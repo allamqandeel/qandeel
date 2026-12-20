@@ -229,6 +229,7 @@ export class StewardshipWorker {
           proposal: validated.proposal, signal: signal.kind,
           heads: new Map(world.topics.map((topic) => [topic.threadId, topic.headRevisionId])),
           provenance: { promptVersion: binding.promptVersion, model: binding.providerModel, reasoningEffort: binding.reasoningEffort },
+          episodeId: trigger.episodeId,
         });
         const written = await this.offer(trigger.userId, act);
         acts.push({ kind: act.kind, signal: signal.kind, outcome: written.outcome, reasonCode: written.reasonCode });

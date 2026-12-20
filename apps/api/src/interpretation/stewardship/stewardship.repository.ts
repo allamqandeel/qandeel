@@ -5,9 +5,8 @@
 // applied (mode, consent, precedence, a stale basis, every 0242 / §2.2 refusal). This file only shapes requests and reads
 // answers defensively: an answer it cannot read is "nothing" - no world, NOT applied - never a guess. Nothing here logs.
 //
-// `server_read_stewardship_world_v1` does not exist yet: its exact proposed signature and semantics are in
-// PROPOSED_DB_READS.md (read 1) for the integration owner (0281). The worker codes against `StewardshipStore`, so its
-// specs run against a fake and nothing here is reached in CI.
+// `server_read_stewardship_world_v1` is 0281's (section 5), built from PROPOSED_DB_READS.md read 1 and verified by
+// database/verify-migration-0281.mjs (W1). The worker codes against `StewardshipStore`, so its specs run against a fake.
 
 import { FOCUS_TOPIC_RELATIONS } from '../../conversational-focus/conversational-focus.types';
 import { EVIDENCE_OWNERS, type EvidenceOwner } from '../interpretation.types';

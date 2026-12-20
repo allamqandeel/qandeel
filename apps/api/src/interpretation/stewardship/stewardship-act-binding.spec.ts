@@ -14,7 +14,7 @@ const build = (proposal: StewardshipProposal, signal: StewardshipActInput['signa
 const KEY = /^[A-Z][A-Z0-9_]{2,63}$/u;
 /** The keys the 0281 writer allows; any other is a 22023 error. */
 const ALLOWED = new Set(['actId', 'kind', 'author', 'reasonCode', 'basis', 'threadId', 'intoThreadId', 'fromThreadId', 'toThreadId', 'relatedThreadId', 'relation', 'name',
-  'subjects', 'moves', 'evidence', 'sessionId', 'sourceCuId', 'promptVersion', 'model', 'reasoningEffort']);
+  'subjects', 'moves', 'evidence', 'sessionId', 'sourceCuId', 'promptVersion', 'model', 'reasoningEffort', 'episodeId']);
 
 const COMMON = {
   actId: ACT_ID, author: 'STEWARDSHIP', promptVersion: 'isr-01-stewardship-v1', model: 'gpt-6-luna', reasoningEffort: 'medium',

@@ -295,7 +295,12 @@ async function catalogue(report) {
       ...((await rows("SELECT to_regprocedure('public.server_record_understanding_act_v1(uuid,jsonb)') IS NOT NULL AS ok"))[0].ok
         ? ['cognition_private.act_person_decided_v1(uuid)',
           'cognition_private.act_revision_v1(uuid,uuid,text,text,text,text,uuid,uuid,text,uuid,uuid,text,uuid,uuid,uuid,uuid,text,text,text,boolean)',
-          'server_record_understanding_act_v1(uuid,jsonb)'] : [])].sort(),
+          'server_record_understanding_act_v1(uuid,jsonb)',
+          // rule M (contract §2.4): the merge closure and the survivor read each topic's current status (ids only; internal).
+          'cognition_private.merge_closure_v1(uuid,uuid[])', 'cognition_private.merge_survivor_v1(uuid,uuid)',
+          // the stewardship world read (contract §4): the topics in force, their attribution and the acts, for the STEWARDSHIP
+          // role only (service_role; SHADOW / ACTIVE only). No present reader is re-pointed by it.
+          'server_read_stewardship_world_v1(uuid,uuid,uuid)'] : [])].sort(),
     'no present reader (Replay resolver, moment read, world, reply) is re-pointed in this slice (until 0253, by its declared list)');
     const modeReaders = (await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.prosrc ~ 'server_activation_mode_v1|activation_modes'
         AND p.prosrc ~ 'understanding' ORDER BY 1`)).map((r) => r.f);
@@ -335,8 +340,10 @@ async function catalogue(report) {
       ...(topics0270 ? ['server_read_interpretation_topics_v1(uuid,uuid)'] : []),
       // RE-ANCHORED by ISR-01 ARC 1 Stage 3 (0281, 2026-12-20; a declared re-anchor): the act writer is a WRITER of the ledger
       // (through the ledger's own triggers) and reads the STEWARDSHIP mode as 0242's writer does; still no projection reads one.
+      // Its world read is the stewardship's INPUT (as 0270's topics are the interpretation's), supplied only while STEWARDSHIP
+      // is SHADOW / ACTIVE; the product's projections still read no mode.
       ...((await rows("SELECT to_regprocedure('public.server_record_understanding_act_v1(uuid,jsonb)') IS NOT NULL AS ok"))[0].ok
-        ? ['server_record_understanding_act_v1(uuid,jsonb)'] : []),
+        ? ['server_read_stewardship_world_v1(uuid,uuid,uuid)', 'server_record_understanding_act_v1(uuid,jsonb)'] : []),
       'server_record_understanding_revision_v1(uuid,jsonb)'], 'only the writers read a mode; the projections never do (§9.3)');
   });
 }

@@ -30,7 +30,10 @@
 --   ACTIVE  APPLIED, or a refusal with nothing written
 -- One decision record per act (decision_kind UNDERSTANDING_ACT). Replaying an applied act id answers APPLIED.
 --
--- NOT CHANGED: every reader (an act is read through 0253's projections as every revision is); every person LEGACY.
+-- READERS: an act is read through 0253's projections as every revision is. RULE M (section 4, contract §2.4): the current
+-- readers keyed by a topic's id read the topics merged into it with it (the topic sheet's Readings, the reply's reading
+-- context, the retrieval's anchor structure); with nothing merged they answer as before, byte for byte.
+-- NOT CHANGED: every as-of reader (Replay); every person LEGACY.
 -- =====================================================================================================================
 
 CREATE FUNCTION pg_temp.isr01_0281_edit(p_function regprocedure, p_edits jsonb) RETURNS void
@@ -247,7 +250,7 @@ END$$;
 --    "threadId"?, "intoThreadId"?, "fromThreadId"?, "toThreadId"?, "relatedThreadId"?, "relation"?, "name"?,
 --    "subjects"?: [{"cuId"} | {"focusId"}], "moves"?: [{"cuId" | "focusId", "toThreadId": uuid | null}],
 --    "evidence"?: {"item": <0238 item, responsibility STEWARDSHIP>, "statement"?: text},
---    "sessionId"?, "sourceCuId"? (a PERSON act inside a conversation), "promptVersion"?, "model"?, "reasoningEffort"?}
+--    "sessionId"?, "sourceCuId"? (a PERSON act inside a conversation), "promptVersion"?, "model"?, "reasoningEffort"?, "episodeId"? (the episode whose end began a stewardship run: counted per episode)}
 -- Outcomes: NOT_ACTIVE | HELD_OWED | APPLIED | SHADOW_ONLY | REJECTED | DISCARDED_CONSENT_CHANGED | DISCARDED_SUPPRESSED
 --           | SKIPPED_NOT_PERMITTED | ACT_CONFLICT (the act id is another person's).
 CREATE FUNCTION public.server_record_understanding_act_v1(p_user_id uuid, p_act jsonb)
@@ -288,12 +291,13 @@ DECLARE
   v_answer record;
   v_overrule boolean;
   v_count integer;
+  v_episode uuid;
 BEGIN
   -- The request (a malformed one is a programming error, 22023).
   IF p_user_id IS NULL OR p_act IS NULL OR jsonb_typeof(p_act) <> 'object'
      OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_act) k WHERE k NOT IN ('actId', 'kind', 'author', 'reasonCode', 'basis', 'threadId',
           'intoThreadId', 'fromThreadId', 'toThreadId', 'relatedThreadId', 'relation', 'name', 'subjects', 'moves', 'evidence',
-          'sessionId', 'sourceCuId', 'promptVersion', 'model', 'reasoningEffort'))
+          'sessionId', 'sourceCuId', 'promptVersion', 'model', 'reasoningEffort', 'episodeId'))
      OR p_act ->> 'actId' IS NULL
      OR p_act ->> 'kind' IS NULL OR p_act ->> 'kind' NOT IN ('MERGE', 'REINSTATE', 'RETIRE', 'SPLIT', 'MOVE', 'DETACH', 'RENAME', 'REDESCRIBE', 'RELATE')
      OR p_act ->> 'author' IS NULL OR p_act ->> 'author' NOT IN ('STEWARDSHIP', 'PERSON', 'OPERATOR')
@@ -316,6 +320,7 @@ BEGIN
   v_from := (p_act ->> 'fromThreadId')::uuid;
   v_to := (p_act ->> 'toThreadId')::uuid;
   v_related := (p_act ->> 'relatedThreadId')::uuid;
+  v_episode := (p_act ->> 'episodeId')::uuid;
   v_session := (p_act ->> 'sessionId')::uuid;
   v_source := (p_act ->> 'sourceCuId')::uuid;
   v_prompt := CASE WHEN p_act ->> 'promptVersion' ~ '^[A-Za-z0-9_.:-]{1,64}$' THEN p_act ->> 'promptVersion' END;
@@ -614,14 +619,234 @@ BEGIN
   INSERT INTO cognition_private.decision_records (user_id, responsibility, mode, decision_kind, outcome, reason_code, subject_ids, session_id,
       prompt_version, model, reasoning_effort)
   VALUES (p_user_id, 'STEWARDSHIP', v_mode, 'UNDERSTANDING_ACT', v_outcome, v_code,
-      ARRAY(SELECT x FROM unnest(ARRAY[v_act, v_thread, v_into, v_from, v_to, v_related, v_new]) x WHERE x IS NOT NULL),
+      ARRAY(SELECT x FROM unnest(ARRAY[v_act, v_thread, v_into, v_from, v_to, v_related, v_new, v_episode]) x WHERE x IS NOT NULL),
       CASE WHEN EXISTS (SELECT 1 FROM public.conversation_sessions s WHERE s.id = v_session AND s.user_id = p_user_id) THEN v_session END,
       v_prompt, v_model, v_effort);
   RETURN QUERY SELECT v_outcome, v_code, CASE WHEN v_outcome = 'APPLIED' THEN v_ids END, CASE WHEN v_outcome = 'APPLIED' THEN v_new END;
 END$$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 4. PRIVILEGES
+-- 4. RULE M - MERGE CLOSURE OF THE CURRENT KNOWLEDGE READERS (contract §2.4)
+-- A merge moves the absorbed topic's strands and units to the survivor in the current projection (its member
+-- re-attributions, section 3), so every reader through 0253's projections already reads them there. What is keyed by a
+-- topic's id directly - the Readings bound to a topic - is read for the survivor together with every topic merged into it
+-- (transitively); a Reading's topic is reported as the topic it now lives in. Nothing is copied; a reinstatement ends it
+-- exactly. As-of reads (Replay) are not touched. With no MERGE in force both helpers return their input unchanged.
+-- ---------------------------------------------------------------------------------------------------------------------
+-- The topics given, then every topic currently MERGED into one of them, transitively (bounded), without repetition.
+CREATE FUNCTION cognition_private.merge_closure_v1(p_user_id uuid, p_threads uuid[]) RETURNS uuid[]
+LANGUAGE plpgsql STABLE SET search_path = '' AS $$
+DECLARE
+  v_out uuid[] := coalesce(p_threads, ARRAY[]::uuid[]);
+  v_frontier uuid[] := coalesce(p_threads, ARRAY[]::uuid[]);
+  v_next uuid[];
+  v_depth integer := 0;
+BEGIN
+  WHILE cardinality(v_frontier) > 0 AND v_depth < 32 LOOP
+    v_next := ARRAY(SELECT DISTINCT r.thread_id FROM cognition_private.understanding_revisions r
+                     WHERE r.user_id = p_user_id AND r.revision_kind = 'MERGE' AND r.related_thread_id = ANY (v_frontier)
+                       AND NOT (r.thread_id = ANY (v_out))
+                       AND EXISTS (SELECT 1 FROM cognition_private.understanding_status_at_v1(p_user_id, r.thread_id, NULL, NULL) s
+                                    WHERE s.status = 'MERGED' AND s.merged_into_thread_id = r.related_thread_id)
+                     ORDER BY 1);
+    v_out := v_out || v_next;
+    v_frontier := v_next;
+    v_depth := v_depth + 1;
+  END LOOP;
+  RETURN v_out;
+END$$;
+
+-- The topic a topic now lives in: itself, or (while MERGED) the topic it was merged into, followed (bounded).
+CREATE FUNCTION cognition_private.merge_survivor_v1(p_user_id uuid, p_thread_id uuid) RETURNS uuid
+LANGUAGE plpgsql STABLE SET search_path = '' AS $$
+DECLARE
+  v_thread uuid := p_thread_id;
+  v_status record;
+  v_depth integer := 0;
+BEGIN
+  WHILE v_thread IS NOT NULL AND v_depth < 32
+        AND EXISTS (SELECT 1 FROM cognition_private.understanding_revisions r WHERE r.thread_id = v_thread AND r.revision_kind = 'MERGE') LOOP
+    SELECT s.status, s.merged_into_thread_id INTO v_status FROM cognition_private.understanding_status_at_v1(p_user_id, v_thread, NULL, NULL) s;
+    EXIT WHEN v_status.status IS DISTINCT FROM 'MERGED' OR v_status.merged_into_thread_id IS NULL;
+    v_thread := v_status.merged_into_thread_id;
+    v_depth := v_depth + 1;
+  END LOOP;
+  RETURN v_thread;
+END$$;
+
+-- The topic sheet's Readings (0251 / 0259's get_my_thread_knowledge_v2): the survivor and every topic merged into it.
+SELECT pg_temp.isr01_0281_edit('public.get_my_thread_knowledge_v2(uuid,integer,integer,text)', jsonb_build_array(
+  jsonb_build_object('count', 2,
+    'from', $e$WHERE b.thread_id = v_thread.id AND b.user_id = caller$e$,
+    'to', $e$WHERE b.thread_id = ANY (cognition_private.merge_closure_v1(caller, ARRAY[v_thread.id])) AND b.user_id = caller -- ISR-01 (0281): rule M$e$)));
+
+-- The reply's reading context: the conversation's topics with every topic merged into them; a Reading's topic is the
+-- topic it now lives in.
+SELECT pg_temp.isr01_0281_edit('public.get_my_reading_context_v5(uuid,text[],real[],text,integer,integer)', jsonb_build_array(
+  jsonb_build_object('count', 1,
+    'from', $e$INTO thread_ids FROM public.session_thread_ids_v1(caller, p_session_id) s WHERE NOT (s.thread_id = ANY (isr_barred_threads));$e$,
+    'to', $e$INTO thread_ids FROM public.session_thread_ids_v1(caller, p_session_id) s WHERE NOT (s.thread_id = ANY (isr_barred_threads));
+  -- ISR-01 (0281): rule M - the topics merged into the conversation's topics are read with them.
+  thread_ids := ARRAY(SELECT x FROM unnest(cognition_private.merge_closure_v1(caller, thread_ids)) x WHERE NOT (x = ANY (isr_barred_threads)));$e$),
+  jsonb_build_object('count', 1,
+    'from', $e$JOIN public.conversation_threads t ON t.id = b.thread_id AND t.user_id = caller AND NOT (t.id = ANY (isr_barred_threads))$e$,
+    'to', $e$JOIN public.conversation_threads t ON t.id = cognition_private.merge_survivor_v1(caller, b.thread_id) AND t.user_id = caller AND NOT (t.id = ANY (isr_barred_threads)) -- ISR-01 (0281): rule M$e$)));
+SELECT pg_temp.isr01_0281_edit('public.get_my_unified_reading_context_v1(uuid,text[],real[],text,integer,integer)', jsonb_build_array(
+  jsonb_build_object('count', 1,
+    'from', $e$INTO thread_ids FROM public.session_thread_ids_v1(caller, p_session_id) s;$e$,
+    'to', $e$INTO thread_ids FROM public.session_thread_ids_v1(caller, p_session_id) s;
+  thread_ids := cognition_private.merge_closure_v1(caller, thread_ids); -- ISR-01 (0281): rule M$e$),
+  jsonb_build_object('count', 1,
+    'from', $e$JOIN public.conversation_threads t ON t.id = b.thread_id AND t.user_id = caller$e$,
+    'to', $e$JOIN public.conversation_threads t ON t.id = cognition_private.merge_survivor_v1(caller, b.thread_id) AND t.user_id = caller -- ISR-01 (0281): rule M$e$)));
+
+-- The unified retrieval's structure: the Readings bound to the anchor topic or to a topic merged into it.
+SELECT pg_temp.isr01_0281_edit('public.server_unified_retrieval_v1(uuid,text,text[],real[],text,integer,text[],uuid,uuid,timestamp with time zone,integer)', jsonb_build_array(
+  jsonb_build_object('count', 1,
+    'from', $e$b.user_id = p_user_id AND b.thread_id = p_anchor_thread_id$e$,
+    'to', $e$b.user_id = p_user_id AND b.thread_id = ANY (cognition_private.merge_closure_v1(p_user_id, ARRAY[p_anchor_thread_id])) -- ISR-01 (0281): rule M
+                    $e$)));
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 5. THE STEWARDSHIP WORLD READ (contract §4; lane A's proposed read 1)
+-- What one stewardship run may judge, released only while STEWARDSHIP is SHADOW or ACTIVE, knowledge is usable, the
+-- conversation is not barred and the triggering episode has ended (LEGACY and HELD: NULL, nothing read). Topics in force,
+-- their current name and gist, their newest units (text: the only content released, for the STEWARDSHIP role), each
+-- unit's attribution in force and evidence, the relations among them, the acts recorded and the acts of this episode.
+-- Bounded: 200 topics, 40 units a topic, 8 evidence items a unit, 50 acts.
+-- ---------------------------------------------------------------------------------------------------------------------
+-- Whether the episode a change was made in is still open: an episode of the anchor conversation (or, unanchored, any
+-- episode of the person) that started by then and has no boundary yet.
+CREATE FUNCTION cognition_private.stewardship_episode_open_v1(p_user_id uuid, p_session_id uuid, p_at timestamptz) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = '' AS $$
+  SELECT EXISTS (SELECT 1 FROM cognition_private.conversation_episodes e
+                  WHERE e.user_id = p_user_id AND (p_session_id IS NULL OR e.session_id = p_session_id)
+                    AND e.boundary_at IS NULL AND e.started_at <= coalesce(p_at, now()))
+$$;
+
+CREATE FUNCTION public.server_read_stewardship_world_v1(p_user_id uuid, p_session_id uuid, p_episode_id uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_mode text;
+  v_episode cognition_private.conversation_episodes;
+  v_world jsonb;
+BEGIN
+  IF p_user_id IS NULL OR p_session_id IS NULL OR p_episode_id IS NULL THEN
+    RAISE EXCEPTION 'COGNITION_REQUEST_INVALID' USING ERRCODE = '22023';
+  END IF;
+  SELECT m.mode INTO v_mode FROM public.server_activation_mode_v1(p_user_id, 'STEWARDSHIP') m;
+  IF v_mode IS NULL OR v_mode NOT IN ('SHADOW', 'ACTIVE') THEN RETURN NULL; END IF;
+  IF NOT cognition_private.knowledge_usable_for_v1(p_user_id) THEN RETURN NULL; END IF;
+  IF cognition_private.subject_barred_v1(p_user_id, 'SESSION', p_session_id) THEN RETURN NULL; END IF;
+  SELECT * INTO v_episode FROM cognition_private.conversation_episodes e
+   WHERE e.id = p_episode_id AND e.user_id = p_user_id AND e.session_id = p_session_id;
+  IF NOT FOUND OR v_episode.boundary_at IS NULL THEN RETURN NULL; END IF;
+
+  WITH bar AS MATERIALIZED (SELECT b.kind, b.id FROM cognition_private.barred_set_v1(p_user_id) b),
+  topic AS MATERIALIZED (
+    SELECT t.id, t.created_at, t.established_session_id, s.status_revision_id,
+           CASE WHEN n.name_source <> 'USER_ALIAS' AND cognition_private.sensitive_inference_excluded_v1(p_user_id, 'THREAD_NAME', t.id)
+                THEN NULL ELSE n.name_text END AS name,
+           (SELECT r.id FROM cognition_private.understanding_revisions r
+             WHERE r.user_id = p_user_id AND (r.thread_id = t.id OR r.related_thread_id = t.id) AND cognition_private.revision_readable_v1(r.id)
+             ORDER BY r.seq DESC LIMIT 1) AS newest_revision
+      FROM public.conversation_threads t
+      CROSS JOIN LATERAL cognition_private.understanding_status_at_v1(p_user_id, t.id, NULL, NULL) s
+      LEFT JOIN LATERAL cognition_private.understanding_name_at_v1(p_user_id, t.id, NULL, NULL) n ON true
+     WHERE t.user_id = p_user_id AND s.status = 'ACTIVE'
+       AND NOT EXISTS (SELECT 1 FROM bar WHERE bar.kind = 'THREAD' AND bar.id = t.id)
+       AND NOT EXISTS (SELECT 1 FROM bar WHERE bar.kind = 'SESSION' AND bar.id = t.established_session_id)),
+  ranked AS MATERIALIZED (
+    SELECT tp.*, nr.committed_at AS revised_at, nr.anchor_session_id AS revised_session
+      FROM topic tp LEFT JOIN cognition_private.understanding_revisions nr ON nr.id = tp.newest_revision
+     ORDER BY greatest(tp.created_at, nr.committed_at) DESC, tp.id
+     LIMIT 200),
+  unit AS MATERIALIZED (
+    SELECT x.thread_id, u.id AS cu_id, u.source_role, u.committed_text, u.session_id, u.session_position, u.created_at,
+           row_number() OVER (PARTITION BY x.thread_id ORDER BY u.created_at DESC, u.session_position DESC, u.id) AS k
+      FROM cognition_private.projected_unit_results_v1(NULL, NULL) x
+      JOIN ranked ON ranked.id = x.thread_id
+      JOIN public.conversation_units u ON u.id = x.cu_id AND u.user_id = p_user_id
+     WHERE x.user_id = p_user_id
+       AND NOT EXISTS (SELECT 1 FROM bar WHERE bar.kind = 'SESSION' AND bar.id = u.session_id))
+  SELECT jsonb_build_object(
+    'now', now(),
+    'episode', jsonb_build_object('episodeId', v_episode.id, 'sessionId', v_episode.session_id, 'endedAt', v_episode.boundary_at),
+    'topics', coalesce((SELECT jsonb_agg(jsonb_build_object(
+        'threadId', r.id, 'name', r.name,
+        'gist', (SELECT es.statement FROM cognition_private.understanding_facets_at_v1(p_user_id, r.id, NULL, NULL) f
+                   JOIN cognition_private.evidence_statements es ON es.item_id = f.gist_evidence_item_id AND es.user_id = p_user_id
+                  WHERE cognition_private.evidence_statement_readable_v1(p_user_id, es.item_id)),
+        'headRevisionId', cognition_private.revision_head_v1(r.id),
+        'establishedAt', r.created_at,
+        'revisedAt', r.revised_at,
+        'revisingEpisodeOpen', CASE WHEN r.revised_at IS NULL
+                                    THEN cognition_private.stewardship_episode_open_v1(p_user_id, r.established_session_id, r.created_at)
+                                    ELSE cognition_private.stewardship_episode_open_v1(p_user_id, r.revised_session, r.revised_at) END,
+        'personNamed', EXISTS (SELECT 1 FROM public.conversation_thread_aliases a WHERE a.thread_id = r.id AND a.user_id = p_user_id)
+                       OR coalesce((SELECT nr.author = 'PERSON' FROM cognition_private.understanding_revisions nr
+                                     WHERE nr.user_id = p_user_id AND nr.thread_id = r.id AND nr.revision_kind = 'NAME'
+                                       AND cognition_private.revision_readable_v1(nr.id) ORDER BY nr.seq DESC LIMIT 1), false),
+        'personReinstated', coalesce((SELECT sr.author = 'PERSON' AND sr.revision_kind = 'REINSTATEMENT'
+                                        FROM cognition_private.understanding_revisions sr WHERE sr.id = r.status_revision_id), false),
+        'personEvidenceItems', (SELECT count(DISTINCT i.id) FROM cognition_private.evidence_items i
+                                  JOIN cognition_private.evidence_references er ON er.item_id = i.id AND er.user_id = p_user_id
+                                 WHERE i.user_id = p_user_id AND i.subject_id = r.id AND er.speaker = 'USER'
+                                   AND er.owner IN ('STATED', 'IMPLIED', 'CONFIRMED')),
+        'embedding', NULL,
+        'units', coalesce((SELECT jsonb_agg(jsonb_build_object(
+            'cuId', un.cu_id, 'speaker', un.source_role, 'text', un.committed_text, 'sessionId', un.session_id,
+            'ordinal', un.session_position, 'committedAt', un.created_at,
+            'hearingDoubtful', un.source_role = 'USER' AND coalesce((SELECT h.doubtful_count > 0 FROM cognition_private.unit_hearing_confidences h
+                                                                    WHERE h.unit_id = un.cu_id AND h.user_id = p_user_id), false),
+            'attributionAuthor', ar.author,
+            'attributionRevisedAt', ar.committed_at,
+            'attributionEpisodeOpen', ar.id IS NOT NULL AND cognition_private.stewardship_episode_open_v1(p_user_id, ar.anchor_session_id, ar.committed_at),
+            'evidence', coalesce((SELECT jsonb_agg(jsonb_build_object('itemId', ev.id, 'itemKind', ev.item_kind, 'subjectThreadId', ev.subject_id, 'owner', ev.owner)
+                                                   ORDER BY ev.recorded_at, ev.id)
+                                    FROM (SELECT i.id, i.item_kind, i.subject_id, er.owner, i.recorded_at
+                                            FROM cognition_private.evidence_references er
+                                            JOIN cognition_private.evidence_items i ON i.id = er.item_id AND i.user_id = p_user_id
+                                           WHERE er.cu_id = un.cu_id AND er.user_id = p_user_id
+                                           ORDER BY i.recorded_at DESC, i.id LIMIT 8) ev), '[]'::jsonb))
+            ORDER BY un.created_at, un.session_position, un.cu_id)
+          FROM unit un
+          LEFT JOIN cognition_private.understanding_revisions ar ON ar.id = cognition_private.act_unit_revision_v1(p_user_id, un.cu_id)
+         WHERE un.thread_id = r.id AND un.k <= 40), '[]'::jsonb))
+      ORDER BY r.id) FROM ranked r), '[]'::jsonb),
+    -- Every relation among the topics: the interpretation's newest per pair (NOT_RELATED included: it keeps two topics
+    -- apart) and the ledger's newest per pair, each with its author.
+    'relations', coalesce((SELECT jsonb_agg(jsonb_build_object('threadId', z.thread_id, 'relatedThreadId', z.related_thread_id,
+                                                               'relation', z.relation, 'author', z.author) ORDER BY z.thread_id, z.related_thread_id, z.author)
+        FROM ((SELECT DISTINCT ON (sr.thread_id, sr.related_thread_id) sr.thread_id, sr.related_thread_id, sr.relation, 'INTERPRETATION'::text AS author
+                 FROM public.conversation_thread_semantic_relations sr
+                WHERE sr.user_id = p_user_id AND sr.thread_id IN (SELECT id FROM ranked) AND sr.related_thread_id IN (SELECT id FROM ranked)
+                ORDER BY sr.thread_id, sr.related_thread_id, sr.anchor_world_version DESC NULLS LAST, sr.id DESC)
+              UNION ALL
+              (SELECT DISTINCT ON (lr.thread_id, lr.related_thread_id) lr.thread_id, lr.related_thread_id, lr.relation, lr.author
+                 FROM cognition_private.understanding_revisions lr
+                WHERE lr.user_id = p_user_id AND lr.revision_kind = 'RELATION' AND cognition_private.revision_readable_v1(lr.id)
+                  AND lr.thread_id IN (SELECT id FROM ranked) AND lr.related_thread_id IN (SELECT id FROM ranked)
+                ORDER BY lr.thread_id, lr.related_thread_id, lr.seq DESC)) z), '[]'::jsonb),
+    'acts', coalesce((SELECT jsonb_agg(jsonb_build_object('actId', ac.act_id, 'author', ac.author, 'kind', ac.act_kind, 'committedAt', ac.committed_at,
+                                                          'threadIds', ac.thread_ids, 'cuIds', ac.cu_ids) ORDER BY ac.committed_at DESC, ac.act_id)
+        FROM (SELECT a.act_id, min(a.author) AS author, min(a.act_kind) AS act_kind, min(lr.committed_at) AS committed_at,
+                     to_jsonb(ARRAY(SELECT DISTINCT x FROM unnest(array_agg(lr.thread_id) || array_agg(lr.related_thread_id)) x WHERE x IS NOT NULL ORDER BY 1)) AS thread_ids,
+                     to_jsonb(ARRAY(SELECT DISTINCT x FROM unnest(array_agg(lr.subject_cu_id)) x WHERE x IS NOT NULL ORDER BY 1)) AS cu_ids
+                FROM cognition_private.understanding_act_revisions a
+                JOIN cognition_private.understanding_revisions lr ON lr.id = a.revision_id
+               WHERE a.user_id = p_user_id AND cognition_private.revision_readable_v1(lr.id)
+               GROUP BY a.act_id
+               ORDER BY min(lr.committed_at) DESC, a.act_id LIMIT 50) ac), '[]'::jsonb),
+    'actsThisEpisode', (SELECT count(*) FROM cognition_private.decision_records d
+                         WHERE d.user_id = p_user_id AND d.responsibility = 'STEWARDSHIP' AND d.decision_kind = 'UNDERSTANDING_ACT'
+                           AND d.outcome IN ('APPLIED', 'SHADOW_ONLY') AND p_episode_id = ANY (d.subject_ids)))
+    INTO v_world;
+  RETURN v_world;
+END$$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 6. PRIVILEGES
 -- ---------------------------------------------------------------------------------------------------------------------
 DO $$
 DECLARE
@@ -630,7 +855,7 @@ BEGIN
   FOR fn IN SELECT p.oid::regprocedure::text FROM pg_proc p
              WHERE p.pronamespace = 'cognition_private'::regnamespace
                AND p.proname IN ('revision_act_v1', 'act_refuse_v1', 'act_unit_topic_v1', 'act_focus_topic_v1', 'act_unit_revision_v1',
-                                 'act_person_decided_v1', 'act_revision_v1', 'act_establish_split_topic_v1') LOOP
+                                 'act_person_decided_v1', 'act_revision_v1', 'act_establish_split_topic_v1', 'merge_closure_v1', 'merge_survivor_v1', 'stewardship_episode_open_v1') LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', fn);
   END LOOP;
 END$$;
@@ -643,6 +868,18 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
     EXECUTE 'GRANT EXECUTE ON FUNCTION public.server_record_understanding_act_v1(uuid, jsonb) TO service_role';
+  END IF;
+END$$;
+
+ALTER FUNCTION public.server_read_stewardship_world_v1(uuid, uuid, uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.server_read_stewardship_world_v1(uuid, uuid, uuid) FROM PUBLIC;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION public.server_read_stewardship_world_v1(uuid, uuid, uuid) FROM anon, authenticated';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.server_read_stewardship_world_v1(uuid, uuid, uuid) TO service_role';
   END IF;
 END$$;
 

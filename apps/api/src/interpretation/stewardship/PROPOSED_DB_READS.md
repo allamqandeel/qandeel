@@ -1,5 +1,10 @@
 # Stewardship (ISR-01 ARC 1 Stage 3, WP3.1): proposed database reads for the integration owner
 
+> **Realized (integration owner, 2026-12-20).** Read 1 is `public.server_read_stewardship_world_v1` in 0281 section 5,
+> with the shape below. `actsThisEpisode` uses the better option: the act takes an optional `episodeId`, and 0281
+> records it in the act decision's `subject_ids`, so the count is exact. `acts` reads 0281's act membership table.
+> `embedding` is always `null` for now: the similarity signal works from text alone.
+
 Lane A coded against a mockable port (`StewardshipStore` in `stewardship.repository.ts`). It wrote no migration. This
 note is for the owner of `database/migrations/0281*`. Everything below is a **proposal**. Nothing here exists in the
 database until 0281 (or a later migration) adds it.

@@ -894,9 +894,13 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
   // and the one placement engine of 0068. It creates, alters or drops no table, updates or deletes no Thread / Home row and
   // emits no establishment event; 0068's validator and writer stay the only authority of a Thread born at a unit.
   const CONSOLIDATED_ESTABLISHMENT_MIGRATION = '0278_intel_semantic_review_01_stage2_focused_completion_v1.sql';
-  {
-    assert.ok(migrations.includes(CONSOLIDATED_ESTABLISHMENT_MIGRATION), `${CONSOLIDATED_ESTABLISHMENT_MIGRATION} exists`);
-    const text = read(`database/migrations/${CONSOLIDATED_ESTABLISHMENT_MIGRATION}`);
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0281, 2026-12-20; a declared re-anchor, Stage 3 contract §2.2 SPLIT):
+  // a SPLIT's topic is established at the act's instant by 0278's rules; 0281 has exactly 0278's reach (the Thread, its Home,
+  // its identity dossier), through the canonical identities and the one placement engine, and emits no establishment event.
+  const SPLIT_ESTABLISHMENT_MIGRATION = '0281_intel_semantic_review_01_stewardship_acts_v1.sql';
+  for (const ESTABLISHMENT of [CONSOLIDATED_ESTABLISHMENT_MIGRATION, SPLIT_ESTABLISHMENT_MIGRATION]) {
+    assert.ok(migrations.includes(ESTABLISHMENT), `${ESTABLISHMENT} exists`);
+    const text = read(`database/migrations/${ESTABLISHMENT}`);
     assert.doesNotMatch(text, /(?:CREATE|ALTER|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?public\.conversation_thread|(?:UPDATE|DELETE\s+FROM)\s+public\.conversation_thread|ThreadEstablished|conversation_thread_establishment_events|canonical_spatial/iu,
       '0278 creates, alters or drops no Thread / Home table, updates or deletes no row of one and emits no establishment event');
     assert.deepEqual([...text.matchAll(/INSERT\s+INTO\s+(public\.conversation_thread\w*)/giu)].map((m) => m[1]),
@@ -923,7 +927,7 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
       'UPDATE public.conversation_threads t SET grounding_emerging_focus_id = NULL, established_session_id = NULL, established_cu_id = NULL, established_sp = NULL WHERE t.user_id = u AND t.id = ANY (v_topics) AND t.established_session_id IS NOT NULL;',
     ], 'its only Thread / Home writes detach the founding anchors of a kept topic and delete its first ANDEEL name');
   }
-  for (const name of migrations.filter((candidate) => !ISR01_THREAD_NAMING_MIGRATIONS.includes(candidate) && candidate !== KNOWLEDGE_IDENTITY_MIGRATION && candidate !== CONSOLIDATED_ESTABLISHMENT_MIGRATION && candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RETRIEVAL_MIGRATION && candidate !== ADAPTIVE_MIGRATION && candidate !== RANK_READ_MIGRATION && candidate !== SUPPLY_READ_MIGRATION && candidate !== KEYSET_READ_MIGRATION && candidate !== RELATIONS_READ_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== RELATION_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION && candidate !== TOPICS_MIGRATION)) {
+  for (const name of migrations.filter((candidate) => !ISR01_THREAD_NAMING_MIGRATIONS.includes(candidate) && candidate !== KNOWLEDGE_IDENTITY_MIGRATION && candidate !== CONSOLIDATED_ESTABLISHMENT_MIGRATION && candidate !== SPLIT_ESTABLISHMENT_MIGRATION && candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RETRIEVAL_MIGRATION && candidate !== ADAPTIVE_MIGRATION && candidate !== RANK_READ_MIGRATION && candidate !== SUPPLY_READ_MIGRATION && candidate !== KEYSET_READ_MIGRATION && candidate !== RELATIONS_READ_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== RELATION_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION && candidate !== TOPICS_MIGRATION)) {
     const text = name === VOICE_MIGRATION ? withoutVoiceRecreations(read(`database/migrations/${name}`))
       // (0191's half coordinator checks and reads the World Thread-identity clock exactly as the FINAL 0071 coordinator
       // does - its stale-token contract - and touches no Thread or Home row; that clock's name is all it carries.)

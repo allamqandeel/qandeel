@@ -17,6 +17,10 @@
 //       reference), the subject re-attributed to it, the source keeps the rest; ACT_SPLIT_WHOLE, ACT_SUBJECT_NOT_OF_TOPIC
 //   V1  MOVE gives a topic to an analysed unit that had none ("this belongs to X")
 //   B1  a stale basis is refused and nothing is written; a replayed act id answers APPLIED with the same revisions
+//   K1  rule M: after a merge the survivor's topic sheet reads the absorbed topic's Readings; reinstatement ends it exactly
+//   K2  rule M byte identity with nothing merged; NEGATIVE CONTROL: without the edit the absorbed Reading is lost
+//   W1  the stewardship world read: nothing under LEGACY, while the episode is open or for another person; the topics in force
+//       with their units, the acts and this episode's acts; a merged topic leaves it; NOT_RELATED is released
 //   H1  A1-H1 / A1-H2: Replays opened BEFORE the acts - every position unchanged row for row, zero digest mismatches, while
 //       the current view changed (merge, split, retirement with a detachment)
 import assert from 'node:assert/strict';
@@ -164,6 +168,33 @@ const counts = async (u) => {
                       (SELECT count(*) FROM public.conversation_threads WHERE user_id = $1)::int AS topics`, [u]);
 };
 const currentUnits = async (w) => { await owner(); return trows('SELECT cu_id, thread_id FROM cognition_private.projected_unit_results_v1(NULL, NULL) WHERE user_id = $1 ORDER BY session_position', [w.u]); };
+
+
+// ------------------------------------------------------------------------------------------------------ rule M fixtures
+async function treading(w, thread, s = w.s) {
+  const id = randomUUID();
+  await treplica(async () => {
+    await tq(`INSERT INTO public.hypotheses (id, user_id, statement, type, domain, scope, origin, status)
+               VALUES ($1, $2, 'قراءة اصطناعية', 'BEHAVIORAL', 'GENERAL', $3, 'SYSTEM_GENERATED', 'CANDIDATE')`, [id, w.u, `CONVERSATION_SESSION:${s}`]);
+    await tq(`INSERT INTO public.thread_reading_bindings (binding_id, user_id, session_id, thread_id, hypothesis_id, bound_sp, bound_event_sequence, world_version)
+               VALUES (gen_random_uuid(), $1, $2, $3, $4, 1, 1, 1)`, [w.u, s, thread, id]);
+  });
+  return id;
+}
+const KNOWLEDGE = 'public.get_my_thread_knowledge_v2(uuid,integer,integer,text)';
+const knowledge = async (w, t) => { const r = JSON.parse(JSON.stringify(await rt.call(w.u, KNOWLEDGE, [t, 32, null, null]))); await owner(); return r; };
+const readingIds = (k) => (k[0]?.readings ?? []).map((r) => r.id).sort();
+const RULE_M_TO = 'WHERE b.thread_id = ANY (cognition_private.merge_closure_v1(caller, ARRAY[v_thread.id])) AND b.user_id = caller -- ISR-01 (0281): rule M';
+const RULE_M_FROM = 'WHERE b.thread_id = v_thread.id AND b.user_id = caller';
+/** The topic sheet's reader as it was before 0281 (inside the scenario's rolled-back transaction). */
+async function withoutRuleM() {
+  await owner();
+  const body = (await tone('SELECT pg_get_functiondef($1::regprocedure) d', [KNOWLEDGE])).d;
+  assert.equal(body.split(RULE_M_TO).length - 1, 2, 'the rule M edit is present twice');
+  await tq(body.split(RULE_M_TO).join(RULE_M_FROM));
+}
+const closure = async (w, t) => { await owner(); return (await tone('SELECT cognition_private.merge_closure_v1($1, ARRAY[$2]::uuid[]) c', [w.u, t])).c; };
+const survivor = async (w, t) => { await owner(); return (await tone('SELECT cognition_private.merge_survivor_v1($1, $2) s', [w.u, t])).s; };
 
 // ------------------------------------------------------------------------------------------------ the Replay proof
 async function openReplay(u, s) {
@@ -359,6 +390,82 @@ async function scenarios(report) {
     const again = await act(w.u, body);
     assert.deepEqual([again.outcome, again.revision_ids], ['APPLIED', first.revision_ids]);
     assert.deepEqual(await counts(w.u), mid);
+  });
+
+
+  await scenario('K1 rule M: after a merge the survivor topic sheet reads the absorbed topic Readings; reinstatement ends it exactly (byte for byte)', async () => {
+    const w = await world();
+    const ra = await treading(w, w.A.id);
+    const rb = await treading(w, w.B.id);
+    const [a0, b0] = [await knowledge(w, w.A.id), await knowledge(w, w.B.id)];
+    assert.deepEqual([readingIds(a0), readingIds(b0)], [[ra], [rb]]);
+    assert.deepEqual([await closure(w, w.A.id), await survivor(w, w.B.id)], [[w.A.id], w.B.id]);
+    assert.equal((await act(w.u, { kind: 'MERGE', author: 'PERSON', threadId: w.B.id, intoThreadId: w.A.id, basis: await basisOf(w.B.id, w.A.id) })).outcome, 'APPLIED');
+    assert.deepEqual(readingIds(await knowledge(w, w.A.id)), [ra, rb].sort(), 'the survivor reads both');
+    assert.deepEqual([await closure(w, w.A.id), await survivor(w, w.B.id)], [[w.A.id, w.B.id], w.A.id]);
+    assert.equal((await act(w.u, { kind: 'REINSTATE', author: 'PERSON', threadId: w.B.id, basis: await basisOf(w.B.id) })).outcome, 'APPLIED');
+    assert.deepEqual([await knowledge(w, w.A.id), await knowledge(w, w.B.id)], [a0, b0], 'byte for byte as before the merge');
+    assert.deepEqual([await closure(w, w.A.id), await survivor(w, w.B.id)], [[w.A.id], w.B.id]);
+  });
+
+  await scenario('K2 rule M byte identity with nothing merged (the reader before 0281 answers the same); NEGATIVE CONTROL: without the edit a merge hides the absorbed Reading', async () => {
+    const w = await world();
+    const ra = await treading(w, w.A.id);
+    const rb = await treading(w, w.B.id);
+    await treading(w, w.C.id);
+    const now = [await knowledge(w, w.A.id), await knowledge(w, w.B.id), await knowledge(w, w.C.id)];
+    await tq('SAVEPOINT k2');
+    await withoutRuleM();
+    assert.deepEqual([await knowledge(w, w.A.id), await knowledge(w, w.B.id), await knowledge(w, w.C.id)], now, 'identical to the reader before 0281');
+    await tq('ROLLBACK TO SAVEPOINT k2');
+    assert.equal((await act(w.u, { kind: 'MERGE', author: 'PERSON', threadId: w.B.id, intoThreadId: w.A.id, basis: await basisOf(w.B.id, w.A.id) })).outcome, 'APPLIED');
+    assert.deepEqual(readingIds(await knowledge(w, w.A.id)), [ra, rb].sort());
+    await withoutRuleM();
+    assert.deepEqual(readingIds(await knowledge(w, w.A.id)), [ra], 'without rule M the absorbed topic Reading is lost from the survivor');
+  });
+
+
+  await scenario('W1 the stewardship world read: gated (LEGACY, open episode, another person), shaped for the worker, counts this episode\u2019s acts', async () => {
+    const WORLD = 'SELECT public.server_read_stewardship_world_v1($1, $2, $3) AS w';
+    const episode = async (w, ended) => {
+      const id = w.x[0].turn;
+      await treplica(() => tq(`INSERT INTO cognition_private.conversation_episodes (id, user_id, session_id, episode_kind, call_id, ordinal, first_turn_id, last_turn_id,
+          turn_count, user_turn_count, written_count, voice_note_count, started_at, last_activity_at, boundary_at, boundary_kind, silence_ms, rule_version, derived_at)
+          VALUES ($1, $2, $3, 'MESSAGE_RUN', NULL, 1, $1, $4, 8, 8, 8, 0, now() - interval '2 hours', now() - interval '90 minutes',
+                  CASE WHEN $5 THEN now() - interval '80 minutes' END, CASE WHEN $5 THEN 'SILENCE' END, 300000, 'EPISODE_V1', now())`,
+      [id, w.u, w.s, w.x[7].turn, ended]));
+      return id;
+    };
+    const read = async (u, s, e) => { await rt.asRole('service_role'); const r = (await tone(WORLD, [u, s, e])).w; await owner(); return r; };
+    const legacy = await world({});
+    assert.equal(await read(legacy.u, legacy.s, await episode(legacy, true)), null, 'LEGACY: nothing');
+    const open = await world();
+    assert.equal(await read(open.u, open.s, await episode(open, false)), null, 'an open episode: nothing');
+    const w = await world();
+    const e = await episode(w, true);
+    assert.equal(await read(open.u, w.s, e), null, 'another person\u2019s episode: nothing');
+    await treplica(() => tq(`INSERT INTO public.conversation_thread_semantic_relations (thread_id, related_thread_id, user_id, relation, understood_session_id, understood_sp, prompt_version)
+        VALUES ($1, $2, $3, 'NOT_RELATED', $4, 5, 'probe-v1')`, [[w.B.id, w.C.id].sort()[0], [w.B.id, w.C.id].sort()[1], w.u, w.s]));
+    const first = await read(w.u, w.s, e);
+    assert.ok(first && first.episode.episodeId === e && first.episode.sessionId === w.s && first.episode.endedAt, 'the envelope');
+    assert.deepEqual(first.topics.map((t) => t.threadId).sort(), [w.A.id, w.B.id, w.C.id].sort());
+    const a = first.topics.find((t) => t.threadId === w.A.id);
+    assert.deepEqual([a.name, a.units.map((u) => u.cuId), a.units[0].speaker, a.units[0].text, a.revisingEpisodeOpen, a.personNamed],
+      ['اسم أ', [w.x[0].id, w.x[1].id], 'USER', 'x', false, false]);
+    assert.equal(a.headRevisionId, null);
+    assert.ok(first.relations.some((r) => [r.threadId, r.relatedThreadId].sort().join() === [w.B.id, w.C.id].sort().join() && r.relation === 'NOT_RELATED' && r.author === 'INTERPRETATION'));
+    assert.deepEqual([first.acts, first.actsThisEpisode], [[], 0]);
+    const m = await act(w.u, { kind: 'MERGE', author: 'STEWARDSHIP', threadId: w.B.id, intoThreadId: w.A.id, basis: await basisOf(w.B.id, w.A.id),
+      evidence: item([w.x[3].id]), episodeId: e });
+    assert.equal(m.outcome, 'APPLIED', JSON.stringify(m));
+    const after = await read(w.u, w.s, e);
+    assert.deepEqual(after.topics.map((t) => t.threadId).sort(), [w.A.id, w.C.id].sort(), 'a merged topic leaves the world');
+    const a2 = after.topics.find((t) => t.threadId === w.A.id);
+    assert.deepEqual(a2.units.map((u) => u.cuId).sort(), [w.x[0].id, w.x[1].id, w.x[2].id, w.x[3].id].sort(), 'the survivor carries the absorbed units');
+    assert.equal(a2.units.find((u) => u.cuId === w.x[3].id).attributionAuthor, 'STEWARDSHIP');
+    assert.equal(after.actsThisEpisode, 1);
+    assert.deepEqual([after.acts.length, after.acts[0].author, after.acts[0].kind], [1, 'STEWARDSHIP', 'MERGE']);
+    assert.ok(after.acts[0].threadIds.includes(w.A.id) && after.acts[0].threadIds.includes(w.B.id));
   });
 
   await scenario('H1 A1-H1 / A1-H2: Replays opened before a merge, a split and a retirement with a detachment - every position unchanged, zero digest mismatches; the current view changed', async () => {

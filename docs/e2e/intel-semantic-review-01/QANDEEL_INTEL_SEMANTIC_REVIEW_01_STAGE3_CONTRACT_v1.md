@@ -274,3 +274,20 @@ Work stops before the cap.
      `revision.worldVersion` token of a projection document, never its as-of content (`verify-migration-0281` H1).
    - **Declared re-anchors** for the new writer: `verify-migration-0242` (ledger readers and mode readers) and
      `verify-migration-0270` (the marker setters).
+3. **2026-12-20, at `0281` (integration owner): the stewardship world read and the episode link.** Lane A proposed
+   (`apps/api/src/interpretation/stewardship/PROPOSED_DB_READS.md`, read 1), and `0281` section 5 adds,
+   `public.server_read_stewardship_world_v1(p_user_id, p_session_id, p_episode_id) RETURNS jsonb`. It is service_role only,
+   STABLE, SECURITY DEFINER, with a pinned search_path.
+   - **Gate.** It returns NULL, and nothing is read, unless all of these hold: STEWARDSHIP is SHADOW or ACTIVE; knowledge is
+     usable; the conversation is not barred; and the episode belongs to that person and conversation and has ended.
+   - **Contents.** The topics in force, minus barred ones, at most 200. For each topic: its name (a sensitive inferred name is
+     withheld, as in `0270`), its gist, and its ledger head. Also its newest 40 units with text, speaker, doubtful hearing,
+     the attribution in force (author, time, whether its episode is still open) and at most 8 evidence items each. Then the
+     relations among those topics (interpretation and ledger, NOT_RELATED included), the newest 50 acts (from the membership
+     table) and `actsThisEpisode`. Unit text is the only content it releases, and only for the STEWARDSHIP role. `embedding`
+     is NULL for now; the similarity signal works on terms alone.
+   - **Episode link.** The act writer accepts an optional `episodeId` key, which it records in the act decision's
+     `subject_ids`. `actsThisEpisode` counts that episode's APPLIED / SHADOW_ONLY act decisions, so the per-episode bound
+     holds across processes. The worker sends its trigger's episode.
+   - **Re-anchor.** `verify-migration-0242`'s ledger-reader and mode-reader censuses name the read. `verify-migration-0281` W1
+     proves the gates, the shape, a merged topic leaving the world and the episode count.
