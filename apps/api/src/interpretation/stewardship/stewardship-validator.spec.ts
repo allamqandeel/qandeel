@@ -197,6 +197,19 @@ describe('GROUNDING_REVIEW (amendment 7): RETIRE only on an INCORRECTLY_ESTABLIS
     }
   });
 
+  it('amendment 9: refuses a RETIRE that leaves a unit of the person without a topic; units of ANDEEL may go to none', () => {
+    expect(check(retire({ moves: [{ unit: 'U1', to: 'NONE' }, { unit: 'U2', to: 'NONE' }] }))).toEqual({ outcome: 'REFUSED', code: 'GROUNDING_PERSON_UNIT_UNPLACED' });
+    expect(check(retire({ moves: [{ unit: 'U1', to: 'NONE' }, { unit: 'U2', to: 'T2' }] }))).toEqual({ outcome: 'REFUSED', code: 'GROUNDING_PERSON_UNIT_UNPLACED' });
+    // The person's unit moved to the topic it is part of: kept (the case above, "keeps a RETIRE ...").
+    expect(check(retire())).toMatchObject({ outcome: 'ACT' });
+  });
+
+  it('amendment 9 binds GROUNDING_REVIEW only: a THIN_TOPIC RETIRE may still send a person unit to none', () => {
+    const THIN: StewardshipSignal = { kind: 'THIN_TOPIC', threadIds: [T(60)], cuIds: [] };
+    const answer = retire({ moves: [{ unit: 'U1', to: 'NONE' }, { unit: 'U2', to: 'NONE' }] }, null);
+    expect(validateStewardship(answer, buildStewardshipRequest(GW, THIN), THIN, GW)).not.toEqual({ outcome: 'REFUSED', code: 'GROUNDING_PERSON_UNIT_UNPLACED' });
+  });
+
   it('keeps MOVES_INCOMPLETE: nothing the person said is left behind', () => {
     expect(check(retire({ moves: [{ unit: 'U2', to: 'NONE' }] }))).toEqual({ outcome: 'REFUSED', code: 'MOVES_INCOMPLETE' });
   });

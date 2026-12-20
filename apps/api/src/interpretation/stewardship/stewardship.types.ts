@@ -18,7 +18,7 @@ export const STEWARDSHIP_SCHEMA_VERSION = 1 as const;
 /** The STEWARDSHIP role's own prompt identity (contract §4: "its own prompt version"). */
 // v2 (amendment 4): the UNNAMED_TOPIC instruction line; v1 was never used in a paid run.
 // v3 (amendment 7, F-3): the GROUNDING_REVIEW signal, its categorical judgement and the answer's `judgement` field.
-export const STEWARDSHIP_PROMPT_VERSION = 'isr-01-stewardship-v3';
+export const STEWARDSHIP_PROMPT_VERSION = 'isr-01-stewardship-v4';
 
 // ------------------------------------------------------------------------------------------------ signals
 

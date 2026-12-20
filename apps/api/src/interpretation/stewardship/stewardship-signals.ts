@@ -42,12 +42,14 @@ export { DISTINCT_RELATIONS };
 export const STEWARDSHIP_SIGNAL_POLICY = Object.freeze({
   /** Rule (c): Jaccard of the two topics' name + gist terms at or above which they are near. */
   termNearness: 0.5,
-  // The three LIKELY_DUPLICATE meaning thresholds (F-2) are PROVISIONAL PLACEHOLDERS awaiting the development calibration:
+  // The LIKELY_DUPLICATE meaning thresholds (F-2), CALIBRATED on the development set only (amendment 9, 2026-12-21: 24 E1
+  // copies, real text-embedding-3-small vectors; 14 duplicate pairs at cosine 0.13-0.62, 50 distinct pairs up to 0.65; these
+  // values nominate 9 / 14 duplicate pairs and 6 / 50 distinct ones; the model decides). Earlier placeholder note follows:
   // the integration owner sets their final values from the development measurement (never from holdout data).
   /** Rule (a), PROVISIONAL: cosine of the two topic vectors at or above which meaning ALONE nominates the pair. */
-  cosineStrong: 0.8,
+  cosineStrong: 0.45,
   /** Rule (b), PROVISIONAL: cosine at or above which a pair with shared / adjacent evidence or longitudinal continuity is nominated. */
-  cosineSupported: 0.65,
+  cosineSupported: 0.4,
   /** Rule (b), PROVISIONAL: units of the person in different conversations at least this far apart are a return to the subject. */
   longitudinalGapMs: 7 * 24 * 60 * 60 * 1000,
   /** Units of one conversation at most this many positions apart are adjacent. */

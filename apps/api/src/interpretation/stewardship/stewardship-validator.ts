@@ -43,7 +43,7 @@ export const STEWARDSHIP_REFUSAL_CODES = Object.freeze([
   'UNITS_EMPTY', 'MOVES_INCOMPLETE', 'MOVE_TARGET_UNKNOWN', 'RELATION_UNKNOWN', 'RELATION_UNCHANGED', 'NAME_UNUSABLE', 'NAME_UNCHANGED',
   'NAME_SENSITIVE_NOT_STATED', 'STATEMENT_UNUSABLE', 'STATEMENT_UNCHANGED', 'STATEMENT_SENSITIVE_NOT_STATED', 'SPLIT_WHOLE', 'SPLIT_WITHOUT_PERSON_UNIT',
   'EVIDENCE_UNKNOWN', 'WITHOUT_EVIDENCE', 'EVIDENCE_NOT_OF_TOPIC', 'RESTS_ON_QANDEEL_ONLY', 'RESTS_ON_UNOWNED_EVIDENCE', 'RESTS_ON_UNCERTAIN_HEARING',
-  'MERGE_WITHOUT_IDENTITY', 'GROUNDING_NOT_INCORRECTLY_ESTABLISHED', 'GROUNDING_NOT_NOMINATED', 'GROUNDING_WITHOUT_PERSON_UNIT',
+  'MERGE_WITHOUT_IDENTITY', 'GROUNDING_NOT_INCORRECTLY_ESTABLISHED', 'GROUNDING_NOT_NOMINATED', 'GROUNDING_WITHOUT_PERSON_UNIT', 'GROUNDING_PERSON_UNIT_UNPLACED',
 ] as const);
 export type StewardshipRefusalCode = (typeof STEWARDSHIP_REFUSAL_CODES)[number];
 
@@ -179,6 +179,10 @@ function validateAct(act: Record<string, unknown>, request: StewardshipRequest, 
         if (unit.topicRef !== topic.ref) throw new Refused('UNIT_NOT_OF_TOPIC');
         if (seen.has(unit.cuId)) throw new Refused('UNIT_DUPLICATE');
         seen.add(unit.cuId);
+        // Amendment 9 (F-3 safety, 2026-12-21): the false-topic review never leaves the person's own words without a topic.
+        // On the development set its one RETIRE judged a facet of a duplicated matter INCORRECTLY_ESTABLISHED and sent four
+        // rightly placed person units to no topic (A1-C5 77.3 %). Under GROUNDING_REVIEW a person unit moves to a topic.
+        if (move.to === 'NONE' && grounding && unit.speaker === 'USER') throw new Refused('GROUNDING_PERSON_UNIT_UNPLACED');
         if (move.to === 'NONE') return { cuId: unit.cuId, toThreadId: null };
         const target = typeof move.to === 'string' ? topicByRef.get(move.to) : undefined;
         if (target === undefined || target.ref === topic.ref) throw new Refused('MOVE_TARGET_UNKNOWN');

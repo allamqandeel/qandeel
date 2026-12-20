@@ -64,41 +64,42 @@ describe('LIKELY_DUPLICATE', () => {
       topic(T(n), n === 1 ? 'moving abroad' : 'relocation plan', null, [unit(U(n), 'z', { sessionId: n === 1 ? SESSION_A : SESSION_B, ordinal: n * 9_000, ...over })],
         { embedding: n === 1 ? [1, 0] : c === null ? null : at(c) });
 
-    it('the provisional thresholds are the Product Owner\'s placeholders (cosineStrong 0.80, cosineSupported 0.65, seven days)', () => {
-      expect(P.cosineStrong).toBe(0.8);
-      expect(P.cosineSupported).toBe(0.65);
+    // RE-ANCHORED by amendment 9 (2026-12-21; declared): the placeholders are replaced by the development calibration.
+    it('the thresholds are the development calibration (cosineStrong 0.45, cosineSupported 0.40, seven days)', () => {
+      expect(P.cosineStrong).toBe(0.45);
+      expect(P.cosineSupported).toBe(0.4);
       expect(P.longitudinalGapMs).toBe(7 * DAY);
       expect(P.cosineSupported).toBeLessThan(P.cosineStrong);
     });
 
     it('(a) cosine >= cosineStrong nominates the pair on meaning alone, with no evidence in common', () => {
-      const w = world([far(1, null), far(2, 0.81)]);
+      const w = world([far(1, null), far(2, 0.46)]);
       expect(duplicatePairEvidence(w, w.topics[0], w.topics[1]).rule).toBe('a');
       expect(likelyDuplicates(w)).toHaveLength(1);
-      const below = world([far(1, null), far(2, 0.79)]);
+      const below = world([far(1, null), far(2, 0.44)]);
       expect(duplicatePairEvidence(below, below.topics[0], below.topics[1])).toMatchObject({ rule: null, sharedOrAdjacent: false, longitudinal: false });
     });
 
     it('(b) cosine >= cosineSupported with shared / adjacent evidence', () => {
-      const near = topic(T(2), 'relocation plan', null, [unit(U(2), 'y')], { embedding: at(0.7) });
+      const near = topic(T(2), 'relocation plan', null, [unit(U(2), 'y')], { embedding: at(0.42) });
       const a1 = topic(T(1), 'moving abroad', null, [unit(U(1), 'x')], { embedding: [1, 0] });
       const w = world([a1, near]);
       expect(duplicatePairEvidence(w, a1, near)).toMatchObject({ rule: 'b', sharedOrAdjacent: true });
-      const weak = { ...near, embedding: at(0.6) };
+      const weak = { ...near, embedding: at(0.38) };
       expect(duplicatePairEvidence(world([a1, weak]), a1, weak).rule).toBeNull();
     });
 
     it('(b) cosine >= cosineSupported with longitudinal continuity: the person\'s units in different conversations >= 7 days apart', () => {
       const a1 = far(1, null, { committedAt: iso(10 * DAY) });
-      const b1 = far(2, 0.7, { committedAt: iso(1 * DAY) });
+      const b1 = far(2, 0.42, { committedAt: iso(1 * DAY) });
       expect(longitudinalContinuity(a1, b1)).toBe(true);
       expect(duplicatePairEvidence(world([a1, b1]), a1, b1)).toMatchObject({ rule: 'b', longitudinal: true, sharedOrAdjacent: false });
       // Six days apart is not a return to the subject; the same conversation never is; an assistant unit never is.
-      const b6 = far(2, 0.7, { committedAt: iso(4 * DAY) });
+      const b6 = far(2, 0.42, { committedAt: iso(4 * DAY) });
       expect(duplicatePairEvidence(world([a1, b6]), a1, b6).rule).toBeNull();
-      const sameSession = far(2, 0.7, { committedAt: iso(1 * DAY), sessionId: SESSION_A });
+      const sameSession = far(2, 0.42, { committedAt: iso(1 * DAY), sessionId: SESSION_A });
       expect(longitudinalContinuity(a1, sameSession)).toBe(false);
-      const assistant = far(2, 0.7, { committedAt: iso(1 * DAY), speaker: 'ASSISTANT' });
+      const assistant = far(2, 0.42, { committedAt: iso(1 * DAY), speaker: 'ASSISTANT' });
       expect(longitudinalContinuity(a1, assistant)).toBe(false);
     });
 

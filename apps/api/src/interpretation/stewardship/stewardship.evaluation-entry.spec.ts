@@ -14,18 +14,18 @@ describe('evaluation diagnostics (F-2)', () => {
     unit(U(2), 'b', { sessionId: SESSION_A, ordinal: 2, committedAt: iso(20 * DAY), speaker: 'ASSISTANT' }),
     unit(U(3), 'c', { sessionId: SESSION_B, ordinal: 1, committedAt: iso(2 * DAY), attributionAuthor: 'PERSON', attributionRevisedAt: iso(2 * DAY) }),
   ], { embedding: [1, 0], personEvidenceItems: 2 });
-  const B = topic(T(2), 'relocation plan', null, [unit(U(4), 'd', { sessionId: SESSION_B, ordinal: 9_000, committedAt: iso(1 * DAY) })], { embedding: at(0.7) });
+  const B = topic(T(2), 'relocation plan', null, [unit(U(4), 'd', { sessionId: SESSION_B, ordinal: 9_000, committedAt: iso(1 * DAY) })], { embedding: at(0.42) }); // RE-ANCHORED by amendment 9 (declared)
   const C = topic(T(3), null, null, [unit(U(5), 'e', { sessionId: SESSION_A, ordinal: 9_000, committedAt: OLD, evidence: [item(T(1))] })], { unnamed: true });
   const W = world([C, B, A]);
 
   it('each pair gains its cosine, longitudinal continuity and the candidate rule at the current policy', () => {
     const pairs = pairDiagnostics(W);
     expect(pairs.map((p) => [p.a, p.b])).toEqual([[T(1), T(2)], [T(1), T(3)], [T(2), T(3)]]);
-    expect(pairs[0]).toMatchObject({ cosine: 0.7, longitudinal: true, sharedOrAdjacent: false, candidateRule: 'b', relatedAsDistinct: false });
+    expect(pairs[0]).toMatchObject({ cosine: 0.42, longitudinal: true, sharedOrAdjacent: false, candidateRule: 'b', relatedAsDistinct: false });
     expect(pairs[1]).toMatchObject({ cosine: null, candidateRule: null });
     expect(pairs[2]).toMatchObject({ cosine: null, longitudinal: true, candidateRule: null }); // nine days apart, but no vector
     const related = pairDiagnostics(world([A, B], { relations: [{ threadId: T(1), relatedThreadId: T(2), relation: 'NOT_RELATED', author: 'PERSON' }] }));
-    expect(related[0]).toMatchObject({ relatedAsDistinct: true, candidateRule: null, cosine: 0.7 });
+    expect(related[0]).toMatchObject({ relatedAsDistinct: true, candidateRule: null, cosine: 0.42 });
   });
 
   it('each topic in force gets its features, ids and numbers only', () => {
@@ -34,7 +34,7 @@ describe('evaluation diagnostics (F-2)', () => {
     expect(topics[0]).toEqual({
       threadId: T(1), personUnits: 2, assistantUnits: 1, personEvidenceItems: 2, hearingDoubtfulPersonUnits: 1, sessions: 2, spanMs: 18 * DAY,
       unnamed: false, personNamed: false, personPlacedUnits: 1, unitsWhoseOwnEvidenceIsAboutAnotherTopic: 0,
-      maxCosineToOtherTopic: 0.7, nearestOtherTopicSharesEvidence: false, gistPresent: true, ageMs: Date.parse(NOW) - Date.parse(OLD),
+      maxCosineToOtherTopic: 0.42, nearestOtherTopicSharesEvidence: false, gistPresent: true, ageMs: Date.parse(NOW) - Date.parse(OLD),
       signals: ['LIKELY_DUPLICATE', 'MISATTRIBUTED_UNIT'], // the second: named as where T(3)'s unit's evidence points
       grounding: { nominated: false, failing: 'PERSON_PLACED_UNIT' }, // amendment 7: the person placed U(3) in it
     });

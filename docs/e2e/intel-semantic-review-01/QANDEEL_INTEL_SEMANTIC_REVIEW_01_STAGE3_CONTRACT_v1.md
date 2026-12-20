@@ -491,3 +491,30 @@ Work stops before the cap.
      - The runtime supplies no per-item read of the person's kept-apart pairs; it needs a read, i.e. a migration.
      - Consolidation's establishments are not guarded.
      - `cosineNear` is provisional.
+9. **2026-12-21: the F-2 calibration and the F-3 safety correction, from the paid development pass.**
+   - *The pass.* Stewardship ran alone (prompt v3, head 721fc793) over byte copies of 24 E1 development runs:
+     - USD 0.006900, real text-embedding-3-small topic vectors;
+     - each source untouched;
+     - 12 copies refused by the free preflight's "the paid path must ask" rule and not run.
+   - *F-2 calibration (development only).*
+     - The 14 duplicate pairs lie at cosine 0.13–0.62 (median ≈ 0.46). The 50 distinct pairs reach 0.65.
+     - The placeholders (0.80 / 0.65) nominated none of them.
+     - Requiring shared or adjacent evidence halves recall: at cosine ≥ 0.45, 4 of 14 duplicate pairs instead of 8.
+     - Calibrated: `cosineStrong` 0.45 (meaning alone) and `cosineSupported` 0.40 (with shared or adjacent evidence or
+       longitudinal continuity). These nominate 9 / 14 duplicate pairs and put 6 / 50 distinct pairs to the model.
+     - Similarity still only nominates: MERGE or RELATE remains the model's grounded, validated answer.
+     - Not tuned on W and not on any holdout.
+   - *F-3: what the real model did.*
+     - 38 GROUNDING_REVIEW asks: LEGITIMATE 22, LEGITIMATE_SPARSE 13, DISTINCT 2, INCORRECTLY_ESTABLISHED 1. The memory
+       avoided 69 repeat asks.
+     - All 3 real false topics present were nominated and judged legitimate (recall 0 / 3).
+     - The one INCORRECTLY_ESTABLISHED was a true topic, a facet of a duplicated matter. Its RETIRE sent four rightly
+       placed person units to no topic (A1-C5 77.3 %, critical threshold 100 %).
+   - *The correction (validator code GROUNDING_PERSON_UNIT_UNPLACED; prompt `isr-01-stewardship-v4`).*
+     - Under GROUNDING_REVIEW a RETIRE must move every unit of the person to a shown topic. Only ANDEEL's units may go to
+       no topic.
+     - The prompt says so, and says that a part, step or detail of a nearby topic goes to that topic.
+     - THIN_TOPIC is unchanged.
+     - Consequence, stated plainly: a topic of incidental talk holding the person's own units cannot be retired by the
+       review. F-3 recall on real false topics remains unmet. It is a residual for the PO, not concealed. Preservation
+       and A1-C2 take precedence.
