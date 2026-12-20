@@ -27,7 +27,7 @@ export type StewardshipBindingFactory = () => StewardshipBinding;
  * not selected. No retry-replay wrapper: a signal is one call, and a failure is recorded as owed (0241), never retried here.
  *
  * Its ledger family is CONSOLIDATION: the cost ledger's family CHECK (0270, mirrored by `AI_FEATURE_FAMILIES`) has no
- * STEWARDSHIP family and a migration is not this lane's (PROPOSED_DB_READS.md, item 4). Stewardship's calls are told
+ * STEWARDSHIP family and a migration is not this lane's (docs/e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_STAGE3_STEWARDSHIP_DB_READS_v1.md, item 4). Stewardship's calls are told
  * apart from consolidation's by the decision records' prompt version (`isr-01-stewardship-v1`) and the role.
  */
 export function brainStewardshipBinding(environment: NodeJS.ProcessEnv, accounting: AiProviderCallAccounting): StewardshipBindingFactory {

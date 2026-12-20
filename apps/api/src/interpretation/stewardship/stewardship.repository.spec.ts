@@ -49,7 +49,7 @@ describe('readStewardshipWorld (read 1, defensively)', () => {
 });
 
 describe('StewardshipRepository', () => {
-  it('reads the world through server_read_stewardship_world_v1 (PROPOSED_DB_READS.md read 1)', async () => {
+  it('reads the world through server_read_stewardship_world_v1 (docs/e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_STAGE3_STEWARDSHIP_DB_READS_v1.md read 1)', async () => {
     const rpc = jest.fn().mockResolvedValue(RAW);
     await new StewardshipRepository({ rpc }).readWorld(TRIGGER);
     expect(rpc).toHaveBeenCalledWith('server_read_stewardship_world_v1', { p_user_id: USER, p_session_id: SESSION_A, p_episode_id: EPISODE });

@@ -455,6 +455,12 @@ async function scenarios(report) {
     assert.equal(a.headRevisionId, null);
     assert.ok(first.relations.some((r) => [r.threadId, r.relatedThreadId].sort().join() === [w.B.id, w.C.id].sort().join() && r.relation === 'NOT_RELATED' && r.author === 'INTERPRETATION'));
     assert.deepEqual([first.acts, first.actsThisEpisode], [[], 0]);
+    const EPISODES = 'SELECT episode_id, session_id FROM public.server_stewardship_episodes_v1($1, 10)';
+    await rt.asRole('service_role');
+    assert.deepEqual((await tq(EPISODES, [w.u])).rows, [{ episode_id: e, session_id: w.s }], 'the ended episode, ids only');
+    assert.deepEqual((await tq(EPISODES, [open.u])).rows, [], 'an open episode is not offered');
+    assert.deepEqual((await tq(EPISODES, [legacy.u])).rows, [], 'LEGACY: nothing');
+    await owner();
     const m = await act(w.u, { kind: 'MERGE', author: 'STEWARDSHIP', threadId: w.B.id, intoThreadId: w.A.id, basis: await basisOf(w.B.id, w.A.id),
       evidence: item([w.x[3].id]), episodeId: e });
     assert.equal(m.outcome, 'APPLIED', JSON.stringify(m));

@@ -5,7 +5,7 @@
 // applied (mode, consent, precedence, a stale basis, every 0242 / §2.2 refusal). This file only shapes requests and reads
 // answers defensively: an answer it cannot read is "nothing" - no world, NOT applied - never a guess. Nothing here logs.
 //
-// `server_read_stewardship_world_v1` is 0281's (section 5), built from PROPOSED_DB_READS.md read 1 and verified by
+// `server_read_stewardship_world_v1` is 0281's (section 5), built from docs/e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_STAGE3_STEWARDSHIP_DB_READS_v1.md read 1 and verified by
 // database/verify-migration-0281.mjs (W1). The worker codes against `StewardshipStore`, so its specs run against a fake.
 
 import { FOCUS_TOPIC_RELATIONS } from '../../conversational-focus/conversational-focus.types';

@@ -142,7 +142,7 @@ export interface StewardshipActRecord {
   readonly cuIds: readonly string[];
 }
 
-/** The world one stewardship run judges on, exactly as the database released it (PROPOSED_DB_READS.md, read 1). */
+/** The world one stewardship run judges on, exactly as the database released it (docs/e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_STAGE3_STEWARDSHIP_DB_READS_v1.md, read 1). */
 export interface StewardshipWorld {
   /** The database's own instant of the read (ISO); every window is measured from it. */
   readonly now: string;

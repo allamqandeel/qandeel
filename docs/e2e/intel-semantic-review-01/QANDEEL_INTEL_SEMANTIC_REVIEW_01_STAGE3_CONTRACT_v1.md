@@ -275,7 +275,7 @@ Work stops before the cap.
    - **Declared re-anchors** for the new writer: `verify-migration-0242` (ledger readers and mode readers) and
      `verify-migration-0270` (the marker setters).
 3. **2026-12-20, at `0281` (integration owner): the stewardship world read and the episode link.** Lane A proposed
-   (`apps/api/src/interpretation/stewardship/PROPOSED_DB_READS.md`, read 1), and `0281` section 5 adds,
+   (`docs/e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_STAGE3_STEWARDSHIP_DB_READS_v1.md`, read 1), and `0281` section 5 adds,
    `public.server_read_stewardship_world_v1(p_user_id, p_session_id, p_episode_id) RETURNS jsonb`. It is service_role only,
    STABLE, SECURITY DEFINER, with a pinned search_path.
    - **Gate.** It returns NULL, and nothing is read, unless all of these hold: STEWARDSHIP is SHADOW or ACTIVE; knowledge is
@@ -291,3 +291,12 @@ Work stops before the cap.
      holds across processes. The worker sends its trigger's episode.
    - **Re-anchor.** `verify-migration-0242`'s ledger-reader and mode-reader censuses name the read. `verify-migration-0281` W1
      proves the gates, the shape, a merged topic leaving the world and the episode count.
+   - **The episodes read.** `public.server_stewardship_episodes_v1(p_user_id, p_limit)` returns the person's newest ended,
+     unbarred episodes, oldest first (ids and times only; at most 200). It has the same gate as the world read. It lets a scan
+     recover a trigger the in-process queue lost, and it drives the evaluation entry
+     (`interpretation/stewardship/stewardship.evaluation-entry.ts`, operator tooling only). That entry runs the product's
+     worker once for each such episode, on a disposable copy.
+   - **Static re-anchors.** Lane A's stewardship files join the Stage 2 interpretation files, by exact name, in four
+     "who may reference this substrate" censuses: committed-CU activation boundary, conversation-focus readiness, the
+     durable-reference substrate, and the reference-attention evaluator. They fall under the same purity assertions. Lane
+     A's database-read note moved out of the source tree into `QANDEEL_INTEL_SEMANTIC_REVIEW_01_STAGE3_STEWARDSHIP_DB_READS_v1.md`.

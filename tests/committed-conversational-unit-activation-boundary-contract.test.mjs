@@ -127,7 +127,13 @@ test('the substrate is reachable ONLY through the named T-03A2 boundary', () => 
   // interpretation/brain-interpretation.provider.ts, interpretation/consolidation/brain-consolidation.provider.ts) reuse
   // ONLY the pure code-point anchor helper and the excerpt bound of T-03A1, exactly as conversational-focus does. The
   // files are named exactly, so a further referencer still fails here; what they may reach is asserted just below.
-  const ISR01_STAGE2_REFERENCERS = ['arabic-span-locator.spec.ts', 'arabic-span-locator.ts', 'brain-consolidation.provider.ts', 'brain-interpretation.provider.ts'];
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (WP3.1, 2026-12-20; a declared re-anchor; was: the Stage 2 list
+  // alone): knowledge stewardship (apps/api/src/interpretation/stewardship) answers through the same frozen seams as the
+  // consolidation it follows - its brain adapter reuses the pure anchor helper / excerpt bound and the type / interface
+  // modules, its validator and repository the frozen TYPE authorities - and every write goes through 0281's act writer. The
+  // files are named exactly and fall under every assertion below that the Stage 2 files do.
+  const ISR01_STAGE3_REFERENCERS = ['brain-stewardship.provider.ts'];
+  const ISR01_STAGE2_REFERENCERS = ['arabic-span-locator.spec.ts', 'arabic-span-locator.ts', 'brain-consolidation.provider.ts', 'brain-interpretation.provider.ts', ...ISR01_STAGE3_REFERENCERS];
   assert.deepEqual(referencing, [
     ...ISR01_STAGE2_REFERENCERS,
     'conversation-temporal.controller.spec.ts',
@@ -135,7 +141,7 @@ test('the substrate is reachable ONLY through the named T-03A2 boundary', () => 
     'conversation.module.ts',
   ], 'only the authorized wiring may reach the committed-CU substrate');
   const interpretationReferencers = walk(API_SRC).filter((file) => file.url.includes('/interpretation/') && ISR01_STAGE2_REFERENCERS.includes(file.name));
-  assert.equal(interpretationReferencers.length, ISR01_STAGE2_REFERENCERS.length, 'the four re-anchored files are the interpretation\'s own');
+  assert.equal(interpretationReferencers.length, ISR01_STAGE2_REFERENCERS.length, 'the re-anchored files are the interpretation\'s own');
   for (const file of interpretationReferencers) {
     const imported = [...stripComments(read(file.path)).matchAll(/from\s+'(?:\.\.\/)+conversation-unit\/([^']+)'/gu)].map((match) => match[1]);
     assert.ok(imported.length > 0 && imported.every((module) => ['cu-anchor-mapper', 'conversation-unit.types'].includes(module)), `${file.name} imports only the pure anchor helper and the type module`);

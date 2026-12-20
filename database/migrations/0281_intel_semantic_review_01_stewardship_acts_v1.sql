@@ -845,6 +845,30 @@ BEGIN
   RETURN v_world;
 END$$;
 
+-- The person's ended episodes a stewardship run may be triggered by, oldest first (the newest p_limit of them, at most 200):
+-- what a scan uses to recover a trigger the in-process queue lost, and an evaluation run to replay the episodes' triggers.
+-- Gated like the world read: nothing unless STEWARDSHIP is SHADOW / ACTIVE and knowledge is usable; barred conversations
+-- are left out. Ids and times only.
+CREATE FUNCTION public.server_stewardship_episodes_v1(p_user_id uuid, p_limit integer)
+RETURNS TABLE(episode_id uuid, session_id uuid, ended_at timestamptz)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_mode text;
+BEGIN
+  IF p_user_id IS NULL OR p_limit IS NULL OR p_limit < 1 OR p_limit > 200 THEN
+    RAISE EXCEPTION 'COGNITION_REQUEST_INVALID' USING ERRCODE = '22023';
+  END IF;
+  SELECT m.mode INTO v_mode FROM public.server_activation_mode_v1(p_user_id, 'STEWARDSHIP') m;
+  IF v_mode IS NULL OR v_mode NOT IN ('SHADOW', 'ACTIVE') OR NOT cognition_private.knowledge_usable_for_v1(p_user_id) THEN RETURN; END IF;
+  RETURN QUERY
+    SELECT z.id, z.session_id, z.boundary_at FROM (
+      SELECT e.id, e.session_id, e.boundary_at FROM cognition_private.conversation_episodes e
+       WHERE e.user_id = p_user_id AND e.boundary_at IS NOT NULL
+         AND NOT cognition_private.subject_barred_v1(p_user_id, 'SESSION', e.session_id)
+       ORDER BY e.boundary_at DESC, e.id DESC LIMIT p_limit) z
+    ORDER BY z.boundary_at, z.id;
+END$$;
+
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 6. PRIVILEGES
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -871,6 +895,17 @@ BEGIN
   END IF;
 END$$;
 
+ALTER FUNCTION public.server_stewardship_episodes_v1(uuid, integer) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.server_stewardship_episodes_v1(uuid, integer) FROM PUBLIC;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION public.server_stewardship_episodes_v1(uuid, integer) FROM anon, authenticated';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.server_stewardship_episodes_v1(uuid, integer) TO service_role';
+  END IF;
+END$$;
 ALTER FUNCTION public.server_read_stewardship_world_v1(uuid, uuid, uuid) OWNER TO postgres;
 REVOKE ALL ON FUNCTION public.server_read_stewardship_world_v1(uuid, uuid, uuid) FROM PUBLIC;
 DO $$
