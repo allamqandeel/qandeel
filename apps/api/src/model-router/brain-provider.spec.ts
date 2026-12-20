@@ -37,7 +37,7 @@ describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 the brain provider selection', () => {
 });
 
 describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 the brain role registry', () => {
-  it('names the sixteen structured roles (fourteen, and ISR-01 Stage 2: INTERPRETATION and CONSOLIDATION), each with its purpose and the Product Owner\'s proposed reasoning effort (to be measured, not final)', () => {
+  it('names the seventeen structured roles (fourteen; ISR-01 Stage 2: INTERPRETATION and CONSOLIDATION; Stage 3: STEWARDSHIP), each with its purpose and the Product Owner\'s proposed reasoning effort (to be measured, not final)', () => {
     expect(Object.fromEntries(ROLES.map((role) => [role, BRAIN_ROLES[role].reasoningEffort]))).toEqual({
       CU_SEGMENTATION: 'low',
       FOCUS_RESOLUTION: 'medium',
@@ -55,6 +55,7 @@ describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 the brain role registry', () => {
       LIVE_ATTENTION: 'none',
       INTERPRETATION: 'medium',
       CONSOLIDATION: 'medium',
+      STEWARDSHIP: 'medium',
     });
     for (const role of ROLES) {
       expect(BRAIN_ROLES[role].purpose.length).toBeGreaterThan(0);
