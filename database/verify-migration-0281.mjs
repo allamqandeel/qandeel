@@ -357,7 +357,7 @@ async function scenarios(report) {
 
   await scenario('N1 amendment 4: the person\u2019s split name outranks a stewardship rename; a confirmed proposed name stays refinable; nameSource is bounded', async () => {
     const rename = async (w, t) => act(w.u, { kind: 'RENAME', author: 'STEWARDSHIP', threadId: t, name: 'اسم أدق', basis: await basisOf(t), evidence: item([w.x[3].id], 'KNOWLEDGE') });
-    const reasonOf = async (t) => { await owner(); return (await tone("SELECT reason_code r FROM cognition_private.understanding_revisions WHERE thread_id = $1 AND revision_kind = 'NAME' ORDER BY seq DESC LIMIT 1", [t])).r; };
+    const reasonOf = async (t) => { await owner(); return (await tone("SELECT reason_code r FROM cognition_private.understanding_revisions WHERE thread_id = $1 AND revision_kind = 'NAME' ORDER BY seq DESC LIMIT 1", [t]))?.r; };
     const given = await world();
     const g = await act(given.u, { kind: 'SPLIT', author: 'PERSON', fromThreadId: given.B.id, name: 'جانب', nameSource: 'PERSON', subjects: [{ cuId: given.x[3].id }], basis: await basisOf(given.B.id) });
     assert.equal(g.outcome, 'APPLIED', JSON.stringify(g));
@@ -370,12 +370,20 @@ async function scenarios(report) {
     assert.equal(await reasonOf(pr.established_thread_id), 'SPLIT_NAME_PROPOSED');
     const refined = await rename(proposed, pr.established_thread_id);
     assert.equal(refined.outcome, 'APPLIED', JSON.stringify(refined));
+    // An unnamed split the person confirmed (ANDEEL names it later through stewardship): applied, no NAME revision, no name yet.
+    const unnamed = await world();
+    const un = await act(unnamed.u, { kind: 'SPLIT', author: 'PERSON', fromThreadId: unnamed.B.id, nameSource: 'ANDEEL', subjects: [{ cuId: unnamed.x[3].id }], basis: await basisOf(unnamed.B.id) });
+    assert.equal(un.outcome, 'APPLIED', JSON.stringify(un));
+    assert.equal(await reasonOf(un.established_thread_id), undefined, 'no NAME revision');
+    await owner();
+    assert.equal((await tone('SELECT name_text FROM cognition_private.understanding_name_at_v1($1, $2, NULL, NULL)', [unnamed.u, un.established_thread_id]))?.name_text ?? null, null);
     // NEGATIVE CONTROL: without the nameSource the person's split name is SPLIT_NAME (the default stays the person's).
     const plain = await world();
     const pl = await act(plain.u, { kind: 'SPLIT', author: 'PERSON', fromThreadId: plain.B.id, name: 'جانب', subjects: [{ cuId: plain.x[3].id }], basis: await basisOf(plain.B.id) });
     assert.equal(await reasonOf(pl.established_thread_id), 'SPLIT_NAME');
     for (const bad of [{ kind: 'RENAME', author: 'PERSON', threadId: plain.B.id, name: 'x', nameSource: 'PERSON', basis: await basisOf(plain.B.id) },
                        { kind: 'SPLIT', author: 'STEWARDSHIP', fromThreadId: plain.B.id, name: 'x', nameSource: 'PERSON', subjects: [{ cuId: plain.x[2].id }], basis: await basisOf(plain.B.id), evidence: item([plain.x[2].id]) },
+                       { kind: 'SPLIT', author: 'PERSON', fromThreadId: plain.B.id, subjects: [{ cuId: plain.x[2].id }], basis: await basisOf(plain.B.id) },
                        { kind: 'SPLIT', author: 'PERSON', fromThreadId: plain.B.id, name: 'x', nameSource: 'SOMEONE', subjects: [{ cuId: plain.x[2].id }], basis: await basisOf(plain.B.id) }]) {
       await owner();
       await tq('SAVEPOINT n1');

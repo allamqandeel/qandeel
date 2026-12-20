@@ -331,13 +331,14 @@ BEGIN
      OR (v_kind IN ('REINSTATE', 'RETIRE', 'RENAME', 'REDESCRIBE') AND (v_thread IS NULL OR NOT (p_act -> 'basis' ? v_thread::text)))
      OR (v_kind = 'RELATE' AND (v_thread IS NULL OR v_related IS NULL OR v_thread = v_related OR NOT (p_act -> 'basis' ? v_thread::text)
                                 OR coalesce(p_act ->> 'relation', '') NOT IN ('PART_OF', 'CONTAINS', 'RELATED', 'NOT_RELATED')))
-     OR (v_kind = 'SPLIT' AND (v_from IS NULL OR NOT (p_act -> 'basis' ? v_from::text) OR p_act ->> 'name' IS NULL
+     OR (v_kind = 'SPLIT' AND (v_from IS NULL OR NOT (p_act -> 'basis' ? v_from::text)
+                               OR (p_act ->> 'name' IS NULL AND NOT (v_author = 'PERSON' AND coalesce(p_act ->> 'nameSource', '') = 'ANDEEL'))
                                OR jsonb_typeof(p_act -> 'subjects') IS DISTINCT FROM 'array'))
      OR (v_kind = 'MOVE' AND (v_to IS NULL OR NOT (p_act -> 'basis' ? v_to::text) OR jsonb_typeof(p_act -> 'subjects') IS DISTINCT FROM 'array'))
      OR (v_kind = 'DETACH' AND jsonb_typeof(p_act -> 'subjects') IS DISTINCT FROM 'array')
      -- amendment 4: who named a split's new topic (a name ANDEEL proposed and the person confirmed stays refinable)
      OR (p_act ? 'nameSource' AND (v_kind <> 'SPLIT' OR coalesce(p_act ->> 'nameSource', '') NOT IN ('PERSON', 'ANDEEL')
-                                   OR (v_author <> 'PERSON' AND p_act ->> 'nameSource' <> 'ANDEEL')))
+                                   OR (v_author <> 'PERSON' AND coalesce(p_act ->> 'nameSource', '') <> 'ANDEEL')))
      OR (v_kind = 'RENAME' AND p_act ->> 'name' IS NULL)
      OR (v_kind = 'REDESCRIBE' AND (NOT (p_act ? 'evidence') OR coalesce(p_act -> 'evidence' ->> 'statement', '') = ''))
      OR (v_kind <> 'RETIRE' AND p_act ? 'moves')
@@ -542,9 +543,12 @@ BEGIN
           END IF;
           v_ids := v_ids || cognition_private.act_revision_v1(p_user_id, v_act, v_kind, v_author, v_reason, 'SPLIT', v_new, v_from, NULL, NULL, NULL,
                      NULL, NULL, v_item, v_session, v_source, v_prompt, v_model, v_effort, false);
+          -- amendment 4: with no name (the person kept the matter apart; ANDEEL names it later through stewardship) no NAME is written.
+          IF p_act ->> 'name' IS NOT NULL THEN
           v_ids := v_ids || cognition_private.act_revision_v1(p_user_id, v_act, v_kind, v_author,
                      CASE WHEN v_author = 'PERSON' AND p_act ->> 'nameSource' = 'ANDEEL' THEN 'SPLIT_NAME_PROPOSED' ELSE 'SPLIT_NAME' END, 'NAME', v_new, NULL, NULL, NULL, NULL,
                      p_act ->> 'name', NULL, v_item, v_session, v_source, v_prompt, v_model, v_effort, false);
+          END IF;
           FOR v_x IN SELECT f FROM unnest(v_focuses) f LOOP
             v_ids := v_ids || cognition_private.act_revision_v1(p_user_id, v_act, v_kind, v_author, 'SPLIT_MEMBER', 'REATTRIBUTION', v_new, NULL, NULL, NULL, v_x.f,
                        NULL, NULL, v_item, v_session, v_source, v_prompt, v_model, v_effort, false);
@@ -756,6 +760,7 @@ BEGIN
     SELECT t.id, t.created_at, t.established_session_id, s.status_revision_id,
            CASE WHEN n.name_source <> 'USER_ALIAS' AND cognition_private.sensitive_inference_excluded_v1(p_user_id, 'THREAD_NAME', t.id)
                 THEN NULL ELSE n.name_text END AS name,
+           n.name_text IS NULL AS unnamed,
            (SELECT r.id FROM cognition_private.understanding_revisions r
              WHERE r.user_id = p_user_id AND (r.thread_id = t.id OR r.related_thread_id = t.id) AND cognition_private.revision_readable_v1(r.id)
              ORDER BY r.seq DESC LIMIT 1) AS newest_revision
@@ -782,7 +787,7 @@ BEGIN
     'now', now(),
     'episode', jsonb_build_object('episodeId', v_episode.id, 'sessionId', v_episode.session_id, 'endedAt', v_episode.boundary_at),
     'topics', coalesce((SELECT jsonb_agg(jsonb_build_object(
-        'threadId', r.id, 'name', r.name,
+        'threadId', r.id, 'name', r.name, 'unnamed', r.unnamed,
         'gist', (SELECT es.statement FROM cognition_private.understanding_facets_at_v1(p_user_id, r.id, NULL, NULL) f
                    JOIN cognition_private.evidence_statements es ON es.item_id = f.gist_evidence_item_id AND es.user_id = p_user_id
                   WHERE cognition_private.evidence_statement_readable_v1(p_user_id, es.item_id)),
