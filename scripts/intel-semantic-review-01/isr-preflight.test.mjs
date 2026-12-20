@@ -314,3 +314,80 @@ test('the judge does not judge A1-K1 for a topic-only case: NOT_MEASURED_TOPIC_O
     assert.equal(c.result.k1.judged, 1); assert.equal(c.result.k1.notMeasuredTopicOnlyCases, 1);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+// ------------------------------------------------------------------------------------------------ ISR-01 Stage 3 (lane C)
+test('Stage 3: stewardship is keyed only when asked (existing command hashes unchanged); asked, it is an expected mode and, across the episode boundary, a required role', () => {
+  const plain = lib.normaliseBatchCommand(paidArgs());
+  assert.equal('stewardship' in plain, false);
+  assert.equal(lib.commandHash(plain), lib.commandHash(lib.normaliseBatchCommand(paidArgs())));
+  const steward = lib.normaliseBatchCommand(paidArgs({ stewardship: 'active', 'episode-close': 'silence' }));
+  assert.equal(steward.stewardship, 'ACTIVE');
+  assert.notEqual(lib.commandHash(steward), lib.commandHash(plain));
+  assert.equal(lib.expectedModes(steward).STEWARDSHIP, 'ACTIVE');
+  assert.equal(lib.expectedModes(plain).STEWARDSHIP, undefined);
+  assert.ok(lib.expectedRoles(steward).present.includes(lib.STEWARDSHIP_ROLE));
+  assert.ok(lib.expectedRoles(plain).absent.includes(lib.STEWARDSHIP_ROLE));
+  assert.ok(lib.KNOWN_ROLES.includes('STEWARDSHIP'));
+});
+
+const W_ARGS = { label: 's3-w', 'source-run': 'E:\\QANDEEL_REPORTS\\INTEL-SEMANTIC-REVIEW-01\\runs\\B0v\\W\\x', reference: 'E:\\QANDEEL_REPORTS\\INTEL-SEMANTIC-REVIEW-01\\validation\\private\\W',
+  'out-root': 'E:\\QANDEEL_REPORTS\\INTEL-SEMANTIC-REVIEW-01\\runs\\W-DRY', 'lane-cap-usd': '1.00', 'ceiling-usd': '0.50' };
+/** The artefacts of a W dry-run preflight when everything is as asked (lane A's entry, STEWARDSHIP only, the source untouched). */
+function wArtefacts(command) {
+  const calls = [{ n: 1, role: 'STEWARDSHIP', usd: 0.001 }, { n: 2, role: 'STEWARDSHIP', usd: 0.001 }];
+  return { command,
+    main: { code: 0, calls, spendState: { schema: 'ISR01_SPEND_STATE_V1', mode: 'simulated', capUsd: 1, settledUsd: 0.002 },
+      summary: { mode: 'simulated', architecture: 'STEWARDSHIP_ONLY', profile: 'stewardship-only', adapter: 'LANE_A_ENTRY', head: HEAD, clean: true,
+        guard: { capUsd: 1, ceilingUsd: 0.5, selfTestAllBlocked: true, blocked: {} }, byRole: { STEWARDSHIP: { requests: 2 } } },
+      report: { schema: 'ISR01_W_DRYRUN_V1', modes: { source: { INTERPRETATION: 'ACTIVE' }, copy: { INTERPRETATION: 'ACTIVE', STEWARDSHIP: 'ACTIVE' } },
+        source: { db: 'isr_src', digestBefore: 'd1', digestAfter: 'd1' }, copy: { db: 'isr_wds_copy' } } },
+    tinyCap: { capUsd: 0.000001, summary: { guard: { blocked: { 'fetch:cost-cap': 1 } } }, spendState: { capUsd: 0.000001, settledUsd: 0 } },
+    spend: { paidStates: [], paidStateDigestBefore: 'd', paidStateDigestAfter: 'd' }, repo: { head: HEAD, clean: true } };
+}
+const wFailed = (a) => lib.evaluateToolPreflight(a).filter((x) => !x.pass).map((x) => x.id).sort();
+
+test('Stage 3: the W dry-run preflight passes on what was asked, and fails on the plan writer, a touched source, another role or a changed mode', () => {
+  const command = lib.normaliseWDryrunCommand(W_ARGS);
+  assert.equal(command.kind, 'W_DRYRUN');
+  assert.equal('interpretationActive' in command, false);
+  assert.deepEqual(wFailed(wArtefacts(command)), []);
+  const plan = wArtefacts(command); plan.main.summary.adapter = 'PLAN_WRITER';
+  assert.deepEqual(wFailed(plan), ['ARCHITECTURE_EXECUTED']);
+  const touched = wArtefacts(command); touched.main.report.source.digestAfter = 'd2';
+  assert.deepEqual(wFailed(touched), ['SOURCE_UNTOUCHED']);
+  const other = wArtefacts(command); other.main.summary.byRole.LUNA_REPLY = { requests: 1 }; other.main.calls.push({ n: 3, role: 'LUNA_REPLY' });
+  assert.deepEqual(wFailed(other), ['PROVIDER_ROLES']);
+  const changed = wArtefacts(command); changed.main.report.modes.copy.RECONCILIATION = 'ACTIVE';
+  assert.deepEqual(wFailed(changed), ['RESPONSIBILITY_MODES']);
+  const noRefusal = wArtefacts(command); noRefusal.tinyCap.summary.guard.blocked = {};
+  assert.deepEqual(wFailed(noRefusal), ['GUARD_REFUSES_OVER_LANE_CAP']);
+  // Contract amendment 2: INTERPRETATION ACTIVE in the copy is asked explicitly (a SPLIT on the marked path).
+  const withInterp = lib.normaliseWDryrunCommand({ ...W_ARGS, 'interpretation-active': true });
+  assert.notEqual(lib.commandHash(withInterp), lib.commandHash(command));
+  const asked = wArtefacts(withInterp); asked.main.report.modes.source = {};
+  assert.deepEqual(wFailed(asked), []);
+  const notAsked = wArtefacts(command); notAsked.main.report.modes.source = {};
+  assert.deepEqual(wFailed(notAsked), ['RESPONSIBILITY_MODES']);
+});
+
+test('Stage 3: a paid W dry run is admitted only by a passing record of the same command, head and tree', () => {
+  const command = lib.normaliseWDryrunCommand(W_ARGS);
+  const assertions = lib.evaluateToolPreflight(wArtefacts(command));
+  const record = { schema: lib.PREFLIGHT_SCHEMA, kind: 'W_DRYRUN', mode: 'simulated', command, commandHash: lib.commandHash(command), head: HEAD, clean: true, assertions, pass: true };
+  assert.equal(lib.admitPaid({ record, command, head: HEAD, clean: true }).ok, true);
+  assert.equal(lib.admitPaid({ record, command: lib.normaliseWDryrunCommand({ ...W_ARGS, 'lane-cap-usd': '2.00' }), head: HEAD, clean: true }).ok, false);
+  assert.equal(lib.admitPaid({ record, command, head: 'b'.repeat(40), clean: true }).ok, false);
+  assert.equal(lib.admitPaid({ record, command, head: HEAD, clean: false }).ok, false);
+  const failing = { ...record, assertions: lib.evaluateToolPreflight({ ...wArtefacts(command), main: { ...wArtefacts(command).main, summary: { ...wArtefacts(command).main.summary, adapter: 'PLAN_WRITER' } } }), pass: false };
+  assert.equal(lib.admitPaid({ record: failing, command, head: HEAD, clean: true }).ok, false);
+});
+
+test('Stage 3: the W dry run refuses what it cannot read or may not open, before touching any database (free invocations only)', () => {
+  const R = 'E:\\QANDEEL_REPORTS\\INTEL-SEMANTIC-REVIEW-01';
+  const refused = (a) => { const r = run('isr-w-dryrun.mjs', a); return r.status === 2 && /NOT RUN/u.test(r.stderr); };
+  assert.ok(refused([]));
+  assert.ok(refused(['--simulated', '--paid', '--label=x']));
+  assert.ok(refused(['--simulated', '--label=x', `--source-run=${R}\\validation\\holdout\\h`, `--reference=${R}\\validation\\private\\W`, `--out-root=${R}\\runs\\x`]));
+  assert.ok(refused(['--paid', '--label=x', `--source-run=${R}\\runs\\B0v\\W\\x`, `--reference=${R}\\validation\\private\\W`, `--out-root=${R}\\runs\\x`, '--plan=oracle']));
+  assert.ok(refused(['--simulated', '--label=x', '--unknown=1']));
+});

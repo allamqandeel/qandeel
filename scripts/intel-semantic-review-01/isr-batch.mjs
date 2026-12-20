@@ -35,7 +35,7 @@ const say = (l) => console.log(`[isr-01 batch] ${l}`);
 const stop = (w) => { console.error(`[isr-01 batch] NOT RUN: ${w}; nothing was sent.`); process.exit(2); };
 // --state-root (simulated ONLY): where a simulated run keeps its guard state when it carries a lane cap (the preflight).
 const KNOWN_OPTIONS = ['paid', 'simulated', 'confirm-cap-usd', 'label', 'cases', 'lanes', 'lane-cap-usd', 'case-ceiling-usd', 'template', 'out-root', 'only', 'stage2', 'db-port',
-  'profile', 'episode-close', 'episode-silence-ms', 'state-root'];
+  'profile', 'episode-close', 'episode-silence-ms', 'state-root', 'stewardship'];
 const read = profileLib.readOptions(process.argv.slice(2), KNOWN_OPTIONS);
 if (read.error) stop(read.error);
 const args = read.args;
@@ -49,6 +49,7 @@ if (paid === simulated) stop('exactly one of --paid / --simulated');
 for (const k of ['label', 'cases', 'out-root', 'template', 'case-ceiling-usd']) if (!args[k]) stop(`--${k} is required`);
 if (!/^[a-z0-9][a-z0-9-]{0,30}$/u.test(args.label)) stop('--label: [a-z0-9-]');
 if (args.stage2 !== undefined && args.stage2 !== 'active') stop('--stage2=active is the only Stage 2 option');
+if (args.stewardship !== undefined && (args.stewardship !== 'active' || args.stage2 !== 'active')) stop('--stewardship=active needs --stage2=active');
 const profile = args.profile ?? 'integrated';
 if (!profileLib.profileNames.includes(profile)) stop(`--profile is one of ${profileLib.profileNames.join(' | ')}`);
 if (profile === 'topic-only' && args.stage2 !== 'active') stop('--profile=topic-only needs --stage2=active');
@@ -111,6 +112,7 @@ const runOne = (lane, c) => new Promise((res) => {
   const a = [join(HERE, 'isr-launch.mjs'), paid ? '--paid' : '--simulated', `--case=${c.f}`, `--ceiling-usd=${args['case-ceiling-usd']}`, `--template=${args.template}`, `--out-root=${outRoot}`];
   if (args['db-port']) a.push(`--db-port=${args['db-port']}`);
   if (args.stage2) a.push(`--stage2=${args.stage2}`);
+  if (args.stewardship) a.push(`--stewardship=${args.stewardship}`);
   if (profile !== 'integrated') a.push(`--profile=${profile}`);
   for (const k of ['episode-close', 'episode-silence-ms']) if (args[k] !== undefined) a.push(`--${k}=${args[k]}`);
   if (paid) a.push(`--confirm-cap-usd=${args['confirm-cap-usd'] ?? ''}`, `--state-dir=${join(REPORTS, 'spend', 'lanes', `${args.label}-L${lane}`)}`, `--lane-cap-usd=${args['lane-cap-usd']}`, `--preflight=${recordPath}`);

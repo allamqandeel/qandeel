@@ -49,6 +49,12 @@ const REPO = resolve(__dirname, '..', '..');
 const STAGE2 = process.env.ISR_STAGE2 ?? '';
 if (STAGE2 !== '' && STAGE2 !== 'active') throw new Error('ISR_STAGE2 is "active" or absent');
 const STAGE2_FIXTURES = process.env.ISR_STAGE2_FIXTURES ?? '';
+// STAGE 3 (ISR-01 ARC 1 Stage 3; the launcher's --stewardship=active, with ISR_STAGE2=active): the person is ALSO ACTIVE for
+// STEWARDSHIP, and the application's stewardship worker host is switched on by its own switch (lane A: apps/api/src/interpretation/
+// stewardship/; the switch name is ISR_STEWARDSHIP_WORKER until lane A names it). understanding.json always carries the
+// content-free `stage3` block (isr-stage3-dump.cjs): the ledger, each topic's status, unit / episode instants, aliases.
+const STEWARDSHIP = process.env.ISR_STEWARDSHIP ?? '';
+if (STEWARDSHIP !== '' && (STEWARDSHIP !== 'active' || STAGE2 !== 'active')) throw new Error('ISR_STEWARDSHIP is "active" with ISR_STAGE2=active, or absent');
 // `ISR_STAGE2_DRAIN=consolidation` (the launcher's --drain, simulated + ACTIVE only): the database is a COPY of one a call
 // harness left (so it is not fresh, and no person is added to it); the run waits until the application's consolidation worker
 // has taken every work row of every person, and then two more scans, so a row that would be offered again is seen.
@@ -61,6 +67,8 @@ if (DRAIN !== '' && (DRAIN !== 'consolidation' || STAGE2 !== 'active')) throw ne
 // anyway fails the run. It never substitutes for an integrated run.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const PROFILE_LIB = require('./isr-profile.cjs') as Json;
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const STAGE3_DUMP = require('./isr-stage3-dump.cjs') as Json;
 const PROFILE: string = process.env.ISR_PROFILE ?? 'integrated';
 if (!PROFILE_LIB.profileNames.includes(PROFILE)) throw new Error('ISR_PROFILE is "integrated" or "topic-only"');
 if (PROFILE === 'topic-only' && (STAGE2 !== 'active' || DRAIN !== '')) throw new Error('ISR_PROFILE=topic-only needs ISR_STAGE2=active and no drain');
@@ -109,6 +117,7 @@ Object.assign(process.env, {
   INTRODUCTION_MEDIA_ERASURE_DISABLED: 'true', VOICE_REPLY_SPEECH_SWEEP_DISABLED: 'true', PUSH_DISPATCH_DISABLED: 'true',
   // Stage 2: the consolidation worker is hosted by the application itself (ConsolidationWorkerHost), switched by its own switch.
   ...(STAGE2 === 'active' ? { ISR_CONSOLIDATION_WORKER: 'on' } : {}),
+  ...(STEWARDSHIP === 'active' ? { ISR_STEWARDSHIP_WORKER: 'on' } : {}),
 });
 
 // ------------------------------------------------------------------------------------------------ provider requests by role
@@ -307,13 +316,13 @@ async function injectVoiceNote(emu: PostgrestEmulator, user: string, sessionId: 
 async function activateStage2(emu: PostgrestEmulator, user: string): Promise<void> {
   await emu.owner("SELECT * FROM cognition_private.install_consent_text_v1($1, 'نص موافقة اصطناعي', 'synthetic consent text')", [STAGE2_CONSENT_TEXT]).catch(() => undefined);
   await emu.asService('SELECT * FROM public.server_grant_cognitive_consent_v1($1, gen_random_uuid(), $2)', [user, STAGE2_CONSENT_TEXT]);
-  for (const responsibility of ['INTERPRETATION', 'CONSOLIDATION', 'RECONCILIATION']) {
+  for (const responsibility of ['INTERPRETATION', 'CONSOLIDATION', 'RECONCILIATION', ...(STEWARDSHIP === 'active' ? ['STEWARDSHIP'] : [])]) {
     await emu.owner("SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, $2, 'ACTIVE', 'ISR_STAGE2_HARNESS')", [user, responsibility]);
   }
   // topic-only: the present Reading writer is stopped by the application's own stop (0258), before any of its providers.
   if (PROFILE === 'topic-only') await emu.owner("SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, 'READING_FORMATION', 'HELD', 'ISR_TOPIC_ONLY_PROFILE')", [user]);
   const modes = await emu.owner("SELECT responsibility, mode FROM cognition_private.activation_modes WHERE user_id = $1 AND mode <> 'LEGACY' ORDER BY responsibility", [user]);
-  const want = JSON.stringify(Object.entries(PROFILE_LIB.expectedModes({ architecture: 'STAGE2_ACTIVE', profile: PROFILE })).sort());
+  const want = JSON.stringify(Object.entries(PROFILE_LIB.expectedModes({ architecture: 'STAGE2_ACTIVE', profile: PROFILE, ...(STEWARDSHIP === 'active' ? { stewardship: 'ACTIVE' } : {}) })).sort());
   if (JSON.stringify(modes.map((m: Json) => [m.responsibility, m.mode]).sort()) !== want) throw new Error('NOT RUN: the person could not be set to the responsibility modes of this architecture and profile');
 }
 /**
@@ -475,7 +484,7 @@ async function main(): Promise<void> {
   if (guard!.mode === 'paid' && !clean) throw new Error('REFUSED: uncommitted changes; a paid run must name a committed head');
   const caseSha256 = createHash('sha256').update(readFileSync(CASE_FILE)).digest('hex');
   writeFileSync(join(OUT, 'started.json'), JSON.stringify({ at: new Date().toISOString(), mode: guard!.mode, db: DB, head: git(['rev-parse', 'HEAD']), clean, caseId: theCase.id, caseSha256, ceilingUsd: CEILING_USD,
-    ...(STAGE2 ? { stage2: STAGE2 } : {}), profile: STAMP.profile, disabled: STAMP.disabled.map((d) => d.path), capUsd: guard!.capUsd,
+    ...(STAGE2 ? { stage2: STAGE2 } : {}), ...(STEWARDSHIP ? { stewardship: STEWARDSHIP } : {}), profile: STAMP.profile, disabled: STAMP.disabled.map((d) => d.path), capUsd: guard!.capUsd,
     ...(EPISODE_CLOSE ? { episodeClose: EPISODE_CLOSE, episodeSilenceMs: EPISODE_SILENCE_MS } : {}), ...(CONTINUATION ? { continuation: true } : {}) }, null, 1));
   const user = CONTINUATION?.user ?? randomUUID();
   if (!CONTINUATION) await c.emu.owner('INSERT INTO auth.users(id) VALUES ($1)', [user]);
@@ -543,6 +552,8 @@ async function main(): Promise<void> {
   const rows = persistCalls();
   const understood = await understanding(c.emu, user);
   if (STAGE2 === 'active') understood.stage2 = await stage2Understanding(c.emu, user, understood);
+  // Stage 3: the content-free ledger read every Stage 3 measure rests on (an empty ledger under LEGACY).
+  understood.stage3 = await STAGE3_DUMP.stage3Dump((sql: string, params: Json[]) => c.emu.owner(sql, params), user).catch((e: Json) => ({ error: String(e?.message ?? e).split('\n')[0] }));
   writeFileSync(join(OUT, 'understanding.json'), JSON.stringify(understood, null, 1));
   const ledger = await productLedger(c.emu, user);
   writeFileSync(join(OUT, 'ledger.json'), JSON.stringify(ledger, null, 1));
@@ -580,6 +591,7 @@ async function main(): Promise<void> {
   for (const b of guard!.run.blocked.slice(selfTestBlocked)) blocked[b] = (blocked[b] ?? 0) + 1;
   writeFileSync(join(OUT, 'summary.json'), JSON.stringify({ caseId: theCase.id, mode: guard!.mode, architecture: STAGE2 === 'active' ? 'STAGE2_ACTIVE' : 'LEGACY',
     profile: STAMP.profile, acceptanceGrade: STAMP.acceptanceGrade, disabled: STAMP.disabled, limitations: STAMP.limitations,
+    ...(STEWARDSHIP === 'active' ? { stewardship: { mode: 'ACTIVE', workerSwitch: process.env.ISR_STEWARDSHIP_WORKER ?? 'off' } } : {}),
     profileEnforcement: { captureComposed: c.captureComposed, violations },
     consolidationWorker: { switch: process.env.ISR_CONSOLIDATION_WORKER ?? 'off' },
     guard: { mode: guard!.mode, capUsd: guard!.capUsd, ceilingUsd: CEILING_USD, selfTestAllBlocked: self.allBlocked === true, blocked },

@@ -46,3 +46,115 @@ A low-cost option for iterating on topic interpretation and consolidation. **It 
 - **What it is not.** It is not the live call path (connection, realtime recogniser, the call's reply, the call analysis worker - `isr-call-harness.ts` drives that, with a stand-in reply). The units are `VOICE_NOTE` units and the reply is a voice message's. The word clock (start / end) is the harness's, since a case has no audio: it weighs only the note's band, never a unit's hearing.
 - **How it is recorded.** `turns.json`: `modalityApproximation` is `CALL_TURN_AS_VOICE_MESSAGE_WITH_RECOGNISER_CONFIDENCE` (with `wordConfidences`, the count carried), `CALL_TURN_AS_VOICE_MESSAGE_HEARING_MAP_NOT_RECORDED` (the product refused the map), or `CALL_TURN_AS_WRITTEN` with `asWrittenReason` (a LEGACY replay, no words, a word without a confidence, ...): such a turn carries no confidence at all. `summary.json`: `callTurns` (per value), `callTurnsAsWritten`, `callTurnsWithRecogniserConfidence`, and `hearing` (turns that carried confidences, the product's hearing maps, units with a hearing summary, `hearingDoubtfulUnits`, and the doubtful units the product's own provider requests showed, per role). `understanding.json`: `hearingMaps`, `unitHearing` (numbers only). `isr-score.mjs` carries `callTurnsWithRecogniserConfidence` and `hearingDoubtfulUnits` (`NOT_RECORDED_BY_EVERY_RUN` for runs made before this).
 - **Comparability.** Stage 2 runs made before this delivered every call turn as written (person units `TEXT`, no hearing); a run made after it is not like-for-like with them on call cases.
+
+## Stage 3 — Knowledge Stewardship evaluation (lane C: WP3.0, WP3.4, WP3.5)
+
+The Stage 3 contract's measures (§3.1) are ADDED next to the existing ones. Every earlier key of `isr-score.mjs` and its value
+are unchanged: the shared mapping moved into `isr-stage3-measures.mjs` (`mapCase`) as it was. A Stage 3 measure that the
+run did not record reads `NOT_RECORDED`, never zero.
+
+- **`isr-stage3-dump.cjs`**: the content-free ledger read that `isr-replay.ts` writes as `understanding.json` → `stage3`
+  (`ISR01_STAGE3_DUMP_V1`). It holds the revisions (ids, kinds, authors, threads, units, `committed_at`, `detached`, the act),
+  the status of each topic now (`understanding_status_at_v1`), unit times, episodes and alias times. Contract amendment 1:
+  a detachment is a `REATTRIBUTION` with `detached = true` (0272). Contract amendment 2: an act is NOT a ledger column. The
+  dump joins `cognition_private.understanding_act_revisions` (0281) on `revision_id` and takes the act's id, kind and
+  author from that membership row. Before 0281 an act is the evidence item its revisions share, else the single revision.
+- **`isr-stage3-measures.mjs`** (pure) and **`isr-score-stage3.mjs`** (per case and aggregate). The keys and where they come from:
+
+  - `A1-T3c` is A1-T3 over the topics that were CREATED. `A1-T3p` uses the topics in force now.
+  - `A1-T3v` is how long a duplicate stays visible (units, minutes) and what ended it. `A1-T3l` counts the episodes to the
+    ending act.
+  - `A1-C1` and `A1-C2` count stewardship removals: supported ones and wrong ones (the `separate` pairs are named).
+  - `A1-C3` is reinstatement exactness: the run's half here, and the drills' half through `--drills=<isr-drills report>`.
+  - `A1-S1` counts acts overturned by stewardship or the person. A self-reversal with no person unit between counts as a
+    DEFECT.
+  - `A1-S2` is related-but-distinct topics kept distinct.
+  - `A1-NC1` and `A1-NC2` cover natural corrections (below).
+  - The cost line is STEWARDSHIP USD per closed episode, with the 0.005 stop line.
+  - The K3 split is text vs call. `--baseline=<earlier score>` adds the +5 % deltas.
+
+### `expected.topicCorrections` (A1-NC1 / NC2), optional
+
+`expected.corrections` already exists in the development cases, with another meaning: knowledge corrections (RENAME,
+MOVE_PLAN, …). The natural TOPIC corrections are therefore a separate block:
+
+```json
+"topicCorrections": [
+  { "turn": "<case turn id>", "kind": "SAME_AS|NOT_A_TOPIC|NOT_PART_OF|BELONGS_TO|CALL_IT|SEPARATE", "intended": true,
+    "topics": ["<reference topic ref>", "..."], "confirmTurn": "<turn id, when a confirmation is expected>" },
+  { "turn": "<case turn id>", "kind": "SAME_AS", "intended": false }
+]
+```
+
+- `intended: true` is a correction the person means. It is found when a PERSON act made inside the conversation (its
+  revisions carry a source unit of that turn, or of `confirmTurn`) has the same kind and touches one of `topics` (`CALL_IT`
+  also counts a person alias created during that turn).
+- `intended: false` is a NEGATIVE entry: a turn that only sounds like a correction. Any applied act on it is a false
+  correction (A1-NC2, critical).
+- With 0281, the kind is read from the act's kind (MERGE→SAME_AS, RETIRE→NOT_A_TOPIC, DETACH→NOT_PART_OF, MOVE→BELONGS_TO,
+  RENAME→CALL_IT, SPLIT→SEPARATE). Before 0281 it is inferred from the revisions.
+- The synthetic fixture is `validation\dev\NC\nc-synthetic-01.json`. Related-but-distinct pairs for A1-S2 reuse the existing
+  `expected.separate` pairs.
+
+### The W dry run (`isr-w-dryrun.mjs`, A1-C4 / A1-C5)
+
+`--source-run` names a kept run (W: `runs\B0v\W\<stamp>-w-world`). `--reference` names its case.
+
+1. A read-only digest of the source.
+2. `CREATE DATABASE <isr_wd…> TEMPLATE <source>`, a byte copy.
+3. The migrations that the run's head lacked are applied to the COPY.
+4. STEWARDSHIP is set ACTIVE in the copy only. INTERPRETATION is also set ACTIVE with `--interpretation-active`, which a
+   SPLIT on the marked path needs.
+5. A before snapshot.
+6. Stewardship ONLY (`isr-stewardship-run.ts` under `isr-guard.cjs`).
+7. An after snapshot, then `wRepair` (A1-C4 / C5) and C1 / C2 / S1 on the copy.
+8. The source digest again (`sourceUntouched`). The copy is dropped unless `--keep-copy`.
+
+The report (`ISR01_W_DRYRUN_V1`) holds ids, kinds, counts and digests only.
+
+**Lane A's entry (the interface).** The module `apps/api/src/interpretation/stewardship/stewardship.evaluation-entry.ts`
+(`ISR_STEWARDSHIP_ENTRY` overrides it) exports:
+
+```
+runStewardshipForEvaluation({ app, userId, trigger: 'EVALUATION_DRY_RUN' })
+  -> { signals, proposals, acts: [{ kind, outcome, reasonCode }] }
+```
+
+`app` is the composed Nest application. The STEWARDSHIP role's requests go through the Model Router under the guard. Its
+structured format must be named `stewardship`: the role tag is the format name.
+
+- Without that entry, a paid run refuses (`STEWARDSHIP_ENTRY_ABSENT`).
+- `--simulated --plan=none|oracle|<file>` (`ISR01_STEWARDSHIP_PLAN_V1`, acts `{kind: MERGE|RETIRE, threadId, intoThreadId,
+  evidenceCuId}`) gives CONTROLLED answers. The act writer (0281) writes them when present; otherwise the grounded writer
+  (0272) writes the kind revision only.
+- `--paid` needs `isr-preflight.mjs --tool=w-dryrun` (profile `stewardship-only`, record `<label>.w-dryrun-preflight.json`).
+  Its assertions include ARCHITECTURE_EXECUTED (adapter LANE_A_ENTRY), RESPONSIBILITY_MODES, SOURCE_UNTOUCHED and
+  PROVIDER_ROLES (STEWARDSHIP only). The batch preflight's 16 assertions are unchanged.
+
+### The live-call evaluation (`isr-call-harness.ts --stage3=live --segments=<file>`, WP3.5)
+
+The harness drives timed recogniser segments (`ISR01_CALL_SEGMENTS_V1`, for example `cases/stage3-call-segments.json`)
+through the in-process live call path.
+
+**Segment fields.** `{id, text, startMs, endMs, ref, durable, live, answer?}`:
+
+- `ref` is the reference topic key.
+- `durable` is the controlled durable reading.
+- `live` is the controlled live attention reading.
+- `answer` is the RECONCILIATION verdict. The default is `REFERENCE`, the verdict that makes `ref` true.
+
+**How it runs.** The application's ConsolidationWorker runs in process during the call. A sampler records, with
+timestamps, the topics in force, the current attribution and the reconciling revisions.
+
+**What it reports (`stage3`).**
+
+- A1-L1: agreement with the reference where live ≠ durable.
+- A1-L2: late corrections committed before END.
+- A1-L3: p50 / p95 from a revision's `committed_at` to the first sample that shows it.
+- A1-K2: first-half topics visible during the call.
+- A1-L4 stays `INVARIANT_TEST`.
+
+`--paid` is refused: there is no paid composition in this lane.
+
+`isr-launch.mjs` / `isr-batch.mjs --stewardship=active` (needs `--stage2=active`) sets STEWARDSHIP ACTIVE for the replayed
+person and adds it to the command only when given, so every existing command hash is unchanged.
