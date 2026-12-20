@@ -93,7 +93,7 @@ function scoreCase(c, dir) {
   const replyMs = turns.filter((t) => !t.error).map((t) => t.replyMs);
   const profile = profileLib.profileOfSummary(summary); const topicOnly = profile === 'topic-only';
   return {
-    caseId: c.id, set: c.set, categories: c.categories, head: started.head, runDir: dir, profile, architecture: summary.architecture ?? 'LEGACY', turns: summary.turns, replayed: summary.replayed, usd: summary.usd,
+    caseId: c.id, set: c.set, categories: c.categories, head: started.head, runDir: dir, profile, architecture: summary.architecture ?? 'LEGACY', stewardship: summary.stewardship?.mode ?? 'OFF', turns: summary.turns, replayed: summary.replayed, usd: summary.usd,
     voiceNotes: summary.voiceNotes ?? 0, callTurnsAsWritten: summary.callTurnsAsWritten ?? 0,
     // P-6: call turns delivered with the case's own recogniser confidences, and the units the PRODUCT marked hearing-doubtful
     // (null: a run made before the replay recorded them - never read as zero).
@@ -161,6 +161,8 @@ const result = {
   schema: 'ISR01_SCORE_V1', at: new Date().toISOString(), holdout: HOLDOUT, heads: [...new Set(rows.map((r) => r.head))],
   // THE PROFILE STAMP: what ran, what was switched off, and what this table therefore cannot say.
   profile: profiles.length === 1 ? profiles[0] : 'MIXED', profiles, architectures: [...new Set(rows.map((r) => r.architecture))].sort(),
+  // Stage 3: STEWARDSHIP's mode per run (additive stamp; OFF = the run carried no stewardship block).
+  stewardshipModes: [...new Set(rows.map((r) => r.stewardship))].sort(),
   acceptanceGrade: stamps.length > 0 && stamps.every((p) => p.acceptanceGrade), mixedProfilesAllowed: profiles.length > 1,
   disabled: stamps.flatMap((p) => p.disabled.map((d) => ({ profile: p.profile, path: d.path, roles: d.roles, switch: d.switch }))),
   notMeasured: stamps.flatMap((p) => p.notMeasured ?? []), limitations: stamps.flatMap((p) => p.limitations),
