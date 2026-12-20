@@ -19,6 +19,10 @@ const HOLDS = {
   'human-model/him-calculation.registry.ts:models': 'registered calculation models (code)',
   'human-model/him-definition.registry.ts:definitions': 'registered metric definitions (code)',
   'hypothesis/unified-retrieval.service.ts:memo': 'a turn\'s query vector (no candidate, no item)',
+  // RE-ANCHORED by ISR-01 ARC 1 Stage 3 (WP3.1, 2026-12-20; declared): the stewardship worker's queue and its record of the
+  // episodes already run - ids and the consent epoch only (no Memory item, no Reading, no content).
+  'interpretation/stewardship/stewardship.worker.ts:pending': 'settled episodes waiting for stewardship (person, conversation, episode ids; consent epoch)',
+  'interpretation/stewardship/stewardship.worker.ts:ran': 'person:episode keys already run',
   'live-analysis/call-analysis.worker.ts:draining': 'call ids being drained',
   'live-analysis/call-analysis.worker.ts:again': 'call ids to drain again',
   'live-analysis/call-analysis.worker.ts:timers': 'timers per call',
