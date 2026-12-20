@@ -19,7 +19,12 @@ import type {
 import type { FocusResolutionProviderErrorCode } from '../conversational-focus/focus-resolution-provider.types';
 import type { ThreadEstablishmentPath } from '../thread-establishment/thread-establishment.types';
 
-export const INTERPRETATION_SCHEMA_VERSION = 1 as const;
+/**
+ * 2 (ISR-01 Stage 3, contract §3.4 / §7 amendment 6, the creation-time duplicate guard): a topic row of the request may be
+ * marked `possiblySame`, and every subject reading carries `differsFrom` (the person's units that show it is a different
+ * matter from each marked topic; [] otherwise). 1: every earlier request and answer.
+ */
+export const INTERPRETATION_SCHEMA_VERSION = 2 as const;
 /**
  * v2 (Stage 2 targeted semantic correction): how subjects are told apart (one matter each; a unit that only frames what
  * is about to be told has none yet; matters told together stay several), the frozen meaning of TE-02 (two or more units,
@@ -35,8 +40,14 @@ export const INTERPRETATION_SCHEMA_VERSION = 1 as const;
  * supported; the answer to an open separation question may supply the units and the person's own name. Naming the new
  * topic is ANDEEL's job: the person is never asked for a name only so that a split can be confirmed. Every other rule,
  * field and wording is unchanged.
+ * v6 (ISR-01 Stage 3, contract §3.4 / §7 amendment 6, the CREATION-TIME DUPLICATE GUARD; schema 2): the server marks the
+ * person's topics nearest to the item (top 3, deterministic: `interpretation-duplicate-guard.ts`) `possiblySame`; a part,
+ * aspect, step, cost, detail, feeling, consequence or later stage of a marked topic's matter IS that matter, and a new topic
+ * is established beside a marked one only with `differsFrom` - for EVERY marked topic, the person's units of the subject's
+ * evidence that show it is a different matter. Without it the validator refuses the establishment (the subject stays an open
+ * strand); nothing is bound by retrieval (CA-02). Every other rule, field and wording is unchanged.
  */
-export const INTERPRETATION_PROMPT_VERSION = 'isr-01-interpretation-v5';
+export const INTERPRETATION_PROMPT_VERSION = 'isr-01-interpretation-v6';
 
 /** §2.6: the six kinds of a natural correction of the person's world. */
 export const TOPIC_CORRECTION_KINDS = Object.freeze(['SAME_AS', 'NOT_A_TOPIC', 'NOT_PART_OF', 'BELONGS_TO', 'CALL_IT', 'SEPARATE'] as const);
@@ -133,6 +144,11 @@ export interface InterpretationTopic {
   readonly lastAliveAt: string | null;
   readonly inThisConversation: boolean;
   readonly foundBy: readonly TopicFoundBy[];
+  /**
+   * v6 (schema 2, the creation-time duplicate guard): one of the person's topics nearest to this item (top 3), shown as
+   * POSSIBLY the same subject. Present (true) only on those rows. A finding of retrieval, never evidence and never a binding.
+   */
+  readonly possiblySame?: true;
 }
 
 /** The provisional live reading of a call: a hint, never a fact. */
@@ -236,6 +252,19 @@ export interface SubjectReadingProposal {
   readonly name: string | null;
   readonly gist: string | null;
   readonly related: readonly SubjectRelationProposal[];
+  /**
+   * v6 (schema 2): establishing beside a topic marked `possiblySame` - for each marked T#, the person's U# / P# of this
+   * subject's evidence that show it is a different matter. [] when nothing is marked or nothing is established.
+   */
+  readonly differsFrom?: readonly SubjectDifferenceProposal[];
+}
+
+/** v6 (schema 2): how the subject is shown to differ from one marked topic. Refs only. UNTRUSTED until validated. */
+export interface SubjectDifferenceProposal {
+  /** `T#`, a topic marked `possiblySame`. */
+  readonly topic: string;
+  /** The person's `U#` / `P#` of this subject's evidence that show the difference. */
+  readonly units: readonly string[];
 }
 
 export interface TopicUpdateProposal {

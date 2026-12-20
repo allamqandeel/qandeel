@@ -58,7 +58,7 @@ function units(...texts: readonly (string | { readonly assistant: string })[]): 
   }));
 }
 const request = (unitList: InterpretationUnit[], rest: Partial<InterpretationRequest> = {}): InterpretationRequest => ({
-  schemaVersion: 1, units: unitList, episode: [], strands: [], topics: [], liveSubjects: [], ...rest,
+  schemaVersion: 2, units: unitList, episode: [], strands: [], topics: [], liveSubjects: [], ...rest,
 });
 const reading = (ref: string, subject: Partial<UnitReadingProposal['subject']> = {}, rest: Partial<UnitReadingProposal> = {}): UnitReadingProposal => ({
   unit: ref, functions: ['INFORM_REPORT'], position: 'UNMARKED', replyTo: null,

@@ -88,6 +88,8 @@ export function interpretationData(request: InterpretationRequest): string {
     schemaVersion: request.schemaVersion,
     topics: request.topics.map((topic) => ({
       ref: topic.ref, name: topic.name, gist: topic.gist, surfaces: topic.surfaces, lastAliveAt: topic.lastAliveAt, inThisConversation: topic.inThisConversation,
+      // v6 (the duplicate guard): only on a marked row, so an item with nothing marked shows its topics exactly as before.
+      ...(topic.possiblySame === true ? { possiblySame: true } : {}),
     })),
     ...((request.earlier ?? []).length > 0
       ? { earlier: (request.earlier ?? []).map((item) => ({ ref: item.ref, kind: item.kind, text: item.text, at: item.at, strand: item.strandRef })) }
@@ -115,8 +117,15 @@ export function interpretationData(request: InterpretationRequest): string {
 export const TOPIC_CORRECTION_INSTRUCTION = 'topicCorrection is null unless, in these units, the PERSON themself corrects how QANDEEL has organised their topics. SAME_AS: topic and otherTopic are one and the same matter. NOT_A_TOPIC: topic is not a matter of their life at all (QANDEEL misunderstood). NOT_PART_OF: the units do not belong to topic. BELONGS_TO: the units belong to otherTopic (topic: the one they leave, or null). CALL_IT: the person wants topic called name. SEPARATE: the units are a matter of their own, separate from topic. units: the U# / P# of the person that the correction moves (for SEPARATE: the person\'s units that form that other matter, [] only when it is not clear which they are), otherwise []. For SEPARATE, name is ONE short natural title for that other matter and nameSource says whose it is: PERSON when the person themself says what to call it (name: their words), ANDEEL when you propose it from the person\'s own words in those units (in the language and dialect they use; never a cut of their sentence, a generic word or a claim their words do not support); name and nameSource are null when their words in those units support no title, and for every other kind nameSource is null. basis: the U# of the person in which they make the correction. certainty: EXPLICIT when they plainly say it, TENTATIVE when it seems meant but is not plain. A question ("is this the same as ...?"), doubt, a wish, disagreeing with what QANDEEL concluded about them, or correcting a fact of their life is NOT a correction of their topics: topicCorrection is null for it. Name only topics T# you were shown. correctionAnswer is null unless pendingCorrection is present (the one confirmation QANDEEL asked about such a correction, with the topics it names): CONFIRMS when the person clearly accepts it, DECLINES when they clearly reject it, with the U# that says so; going on talking about something else is no answer (null). When the person confirms a SEPARATE pendingCorrection: units are the person\'s U# / P# that form the separate matter only when pendingCorrection asks UNITS and their answer makes them clear, otherwise []; name is what the person themself says to call it, in their own words, otherwise null. Never guess either.';
 
 /**
- * Prompt `isr-01-interpretation-v5` (INTERPRETATION_PROMPT_VERSION; v4 added the topicCorrection / correctionAnswer rule, v5 only its
- * natural separation - Stage 3 amendment 4). Static: identical for every item. Each rule is stated
+ * v6 (ISR-01 Stage 3, contract §3.4 / §7 amendment 6, the creation-time duplicate guard): what a topic marked possiblySame
+ * asks of an establishment - attach when the subject is that matter (a part, aspect, step, cost, detail, feeling, consequence
+ * or later stage of it included); establish beside it only with differsFrom, for every marked topic, on the person's units.
+ */
+export const DUPLICATE_GUARD_INSTRUCTION = 'possiblySame marks the known topics T# nearest to these units: each may be the very matter they are about. Before a subject becomes a NEW topic (isTopic true, sameAs null) while any topic is marked possiblySame, judge it against each marked topic: a part, aspect, step, cost, detail, feeling, consequence, update or later stage of a marked topic\'s matter IS that matter - read its units as TOPIC with that T# (or give sameAs) and establish nothing. Different matters stay different: sharing a person, a place, a day, a mood or an area of life does not make them one. Establish beside the marked topics only when the person\'s own words show the subject is a different matter of their life; then differsFrom lists EVERY marked topic, each with the person\'s U# / P# from this subject\'s evidence that show it is a different matter. When that is not clear, isTopic is false and the subject stays an open strand. Being marked is not evidence of sameness. differsFrom is [] when no topic is marked or the subject is not established.';
+
+/**
+ * Prompt `isr-01-interpretation-v6` (INTERPRETATION_PROMPT_VERSION; v4 added the topicCorrection / correctionAnswer rule, v5 only its
+ * natural separation - Stage 3 amendment 4, v6 only the creation-time duplicate guard). Static: identical for every item. Each rule is stated
  * once. The three evidence paths are the frozen Stage 6.5 §7 definitions, in the wording of the establishment judge they
  * replace (thread-establishment/brain-thread-establishment.provider.ts); the test itself is CA-02's.
  */
@@ -137,6 +146,7 @@ export const INTERPRETATION_INSTRUCTIONS = [
   'related: a known topic T# that the subject is PART_OF, CONTAINS or is RELATED to, when the relation is real and evident from the conversation, and NOT_RELATED when the person says an understood connection is wrong. Most subjects relate to none: [] is the normal answer, and similar words are never a relation.',
   'topicUpdates: only when what the person said in these units changes what a known topic T# should be called or how it is described: the new name and/or gist (null for the one that stands) and the U# / P# evidence. Usually [].',
   'signals: what these units added, each with its unit and, when it concerns one, the subject ref. SUBJECT_CLEAR: a subject became clear. STATED_FACT: the person stated a fact of their life. TIME_ANCHORED: something tied to a date or a time. CORRECTION_OR_NEGATION: the person corrected or negated something. STRAND_RESOLVED: an open strand became clear or closed. TOPIC_MOVED: the understanding of a topic moved enough to rename or re-describe it. BEARS_ON_READING: material that bears on how the person is understood. [] when nothing was added.',
+  DUPLICATE_GUARD_INSTRUCTION,
   TOPIC_CORRECTION_INSTRUCTION,
   SENSITIVE_INFERENCE_INSTRUCTION,
   'When unsure, say so with the uncertain values (subject NONE with UNRESOLVED_ATTENTION, FUNCTION_UNRESOLVED, unsureBetween, isTopic false, null) rather than guessing, and always return the whole JSON object.',
@@ -186,7 +196,7 @@ export const INTERPRETATION_SCHEMA: object = Object.freeze({
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['ref', 'sameAs', 'continues', 'unsureBetween', 'isTopic', 'path', 'evidence', 'selectionQuote', 'name', 'gist', 'related'],
+        required: ['ref', 'sameAs', 'continues', 'unsureBetween', 'isTopic', 'path', 'evidence', 'selectionQuote', 'name', 'gist', 'related', 'differsFrom'],
         properties: {
           ref: REF,
           sameAs: NULLABLE_REF,
@@ -205,6 +215,16 @@ export const INTERPRETATION_SCHEMA: object = Object.freeze({
               additionalProperties: false,
               required: ['topic', 'relation'],
               properties: { topic: REF, relation: { type: 'string', enum: [...FOCUS_TOPIC_RELATIONS] } },
+            },
+          },
+          // v6 (schema 2, the duplicate guard): [] unless established beside topics marked possiblySame.
+          differsFrom: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['topic', 'units'],
+              properties: { topic: REF, units: REFS },
             },
           },
         },

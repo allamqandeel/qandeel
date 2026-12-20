@@ -51,7 +51,7 @@ const build = (rest: Partial<Parameters<typeof buildInterpretationRequest>[0]> =
 describe('buildInterpretationRequest', () => {
   it('numbers the item\'s units in evaluation order and marks only the units whose hearing is doubtful', () => {
     const request = build({ hearingDoubtfulCuIds: new Set(['a1']) });
-    expect(request.schemaVersion).toBe(1);
+    expect(request.schemaVersion).toBe(2);
     expect(request.units).toEqual([
       { ref: 'U1', cuId: 'u1', speaker: 'USER', text: 'العفش لسه في الكراتين', hearingDoubtful: false },
       { ref: 'U2', cuId: 'a1', speaker: 'ASSISTANT', text: 'هتفضيه إمتى؟', hearingDoubtful: true },
@@ -61,9 +61,10 @@ describe('buildInterpretationRequest', () => {
 
   it('lists the conversation\'s own topics first, then the wider world as found, one row per topic', () => {
     const request = build();
+    // v6 (the duplicate guard): the conversation's own topic and the one found by meaning are marked possiblySame.
     expect(request.topics).toEqual([
-      { ref: 'T1', threadId: T_MOVE, name: 'النقل لشقة جديدة', gist: null, surfaces: ['النقل'], lastAliveAt: null, inThisConversation: true, foundBy: ['CONVERSATION'] },
-      { ref: 'T2', threadId: T_GARDEN, name: 'جنينة البيت', gist: 'بيزرع جنينة البيت.', surfaces: [], lastAliveAt: '2026-11-01T00:00:00Z', inThisConversation: false, foundBy: ['WORDS', 'MEANING'] },
+      { ref: 'T1', threadId: T_MOVE, name: 'النقل لشقة جديدة', gist: null, surfaces: ['النقل'], lastAliveAt: null, inThisConversation: true, foundBy: ['CONVERSATION'], possiblySame: true },
+      { ref: 'T2', threadId: T_GARDEN, name: 'جنينة البيت', gist: 'بيزرع جنينة البيت.', surfaces: [], lastAliveAt: '2026-11-01T00:00:00Z', inThisConversation: false, foundBy: ['WORDS', 'MEANING'], possiblySame: true },
       { ref: 'T3', threadId: T_TRIP, name: null, gist: null, surfaces: [], lastAliveAt: null, inThisConversation: false, foundBy: ['TIME'] },
     ]);
   });
@@ -71,7 +72,7 @@ describe('buildInterpretationRequest', () => {
   it('keeps a topic bound in the conversation even when the topic reader did not answer it', () => {
     const request = build({ worldTopics: [] });
     expect(request.topics).toEqual([
-      { ref: 'T1', threadId: T_MOVE, name: null, gist: null, surfaces: ['النقل'], lastAliveAt: null, inThisConversation: true, foundBy: ['CONVERSATION'] },
+      { ref: 'T1', threadId: T_MOVE, name: null, gist: null, surfaces: ['النقل'], lastAliveAt: null, inThisConversation: true, foundBy: ['CONVERSATION'], possiblySame: true },
     ]);
   });
 

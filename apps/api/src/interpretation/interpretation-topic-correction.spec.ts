@@ -16,7 +16,7 @@ const T_HOUSE = 'aaaaaaaa-aaaa-5aaa-8aaa-aaaaaaaaaaa2';
 const PENDING = 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1';
 
 const REQUEST: InterpretationRequest = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   units: [
     { ref: 'U1', cuId: 'cu-u1', speaker: 'USER', text: 'الجنينة وتجديد البيت موضوع واحد مش اتنين', hearingDoubtful: false },
     { ref: 'U2', cuId: 'cu-u2', speaker: 'USER', text: 'والكلام ده تبع الجنينة', hearingDoubtful: false },
@@ -166,8 +166,9 @@ describe('ISR-01 Stage 3 natural correction - the answer to the one confirmation
 
 describe('ISR-01 Stage 3 natural correction - the request, the prompt and the schema (v4, v5)', () => {
   it('bumps the prompt version; the rule tells corrections from questions, doubt and disagreement', () => {
-    // DECLARED RE-ANCHOR (ISR-01 Stage 3 contract §7 amendment 4, natural separation): v5. Previous pin: 'isr-01-interpretation-v4'.
-    expect(INTERPRETATION_PROMPT_VERSION).toBe('isr-01-interpretation-v5');
+    // DECLARED RE-ANCHOR (ISR-01 Stage 3 contract §3.4 / §7 amendment 6, the creation-time duplicate guard): v6. Previous pin:
+    // 'isr-01-interpretation-v5' (amendment 4, natural separation; v4 before it). The correction rule itself is unchanged.
+    expect(INTERPRETATION_PROMPT_VERSION).toBe('isr-01-interpretation-v6');
     expect(INTERPRETATION_INSTRUCTIONS).toContain('topicCorrection is null unless');
     expect(INTERPRETATION_INSTRUCTIONS).toContain('is NOT a correction of their topics');
     expect(INTERPRETATION_INSTRUCTIONS).not.toMatch(/DETACH/u);

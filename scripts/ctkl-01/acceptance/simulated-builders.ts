@@ -13,6 +13,12 @@ const tagged = (data: string, tag: string): Json => {
   if (!inner) throw new Error(`simulated: no <${tag}> in the request`);
   return JSON.parse(inner);
 };
+/** FNV-1a of a text (deterministic; the simulated transport's own hash). */
+const fnv1a = (text: string): number => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h >>> 0;
+};
 
 export const ACCEPTANCE_SIMULATED_BUILDERS: Record<string, Builder> = {
   // One unit: the whole source text (a turn is one Conversational Unit).
@@ -64,6 +70,15 @@ export const ACCEPTANCE_SIMULATED_BUILDERS: Record<string, Builder> = {
     const signals: Json[] = [];
     let opened: string | null = null;
     let lastUser: string | null = null;
+    // ISR-01 Stage 3 (prompt v6, the creation-time duplicate guard). The topics the request marked possiblySame. By default the
+    // stand-in reads as before and, when it establishes, states a difference from every marked topic on its unit (accepted).
+    // ISR01_SIM_DUPLICATE_GUARD=1 (an operator's simulated exercise of the guard, never a default): the item's first person
+    // unit, when topics are marked, opens a new subject in one case of two even beside a strand, and the stand-in then gives
+    // one of the three answers the guard decides between, chosen by the unit's words (deterministic; no criterion): it
+    // ATTACHES to the nearest marked topic (TOPIC), establishes with differsFrom for every marked topic (accepted), or
+    // establishes with none (the validator refuses; the subject stays an open strand).
+    const marked = ((source.topics ?? []) as Json[]).filter((topic) => topic.possiblySame === true).map((topic) => String(topic.ref));
+    const exercise = process.env.ISR01_SIM_DUPLICATE_GUARD === '1' && marked.length > 0;
     for (const unit of (source.units ?? []) as Json[]) {
       const text = String(unit.text);
       if (unit.speaker !== 'USER') {
@@ -75,16 +90,23 @@ export const ACCEPTANCE_SIMULATED_BUILDERS: Record<string, Builder> = {
       const functions = [/[?؟]\s*$/u.test(text.trim()) ? 'ASK' : 'INFORM_REPORT'];
       const words = text.split(/\s+/u);
       const quote = words.slice(0, 4).join(' ');
-      if (latest !== null || opened !== null) {
+      const challenge = exercise && opened === null && units.every((u) => u.subject.kind === 'NONE') && fnv1a(text) % 2 === 0;
+      if ((latest !== null || opened !== null) && !challenge) {
         const ref = opened ?? latest;
         units.push({ unit: unit.ref, functions, position: 'FOLLOW_UP', replyTo: null,
           subject: { kind: opened !== null ? 'NEW' : 'STRAND', ref, reason: 'DIRECT_SUBJECT', quote: null, owner: 'STATED' } });
         continue;
       }
+      const shape = !exercise ? 'DIFFERS' : (['ATTACH', 'DIFFERS', 'ESTABLISH'] as const)[Math.floor(fnv1a(text) / 2) % 3];
+      if (shape === 'ATTACH') {
+        units.push({ unit: unit.ref, functions, position: 'FOLLOW_UP', replyTo: null, subject: { kind: 'TOPIC', ref: marked[0], reason: 'DIRECT_SUBJECT', quote: null, owner: 'STATED' } });
+        continue;
+      }
       opened = 'N1';
       units.push({ unit: unit.ref, functions, position: 'INITIATING', replyTo: null, subject: { kind: 'NEW', ref: 'N1', reason: 'DIRECT_SUBJECT', quote, owner: 'STATED' } });
       subjects.push({ ref: 'N1', sameAs: null, unsureBetween: [], isTopic: true, path: 'TE-01', evidence: [unit.ref], selectionQuote: quote,
-        name: words.slice(0, 5).join(' ').replace(/[.,!?؟،]+$/u, '').slice(0, 60), gist: text.replace(/\s+/gu, ' ').trim().slice(0, 400), related: [] });
+        name: words.slice(0, 5).join(' ').replace(/[.,!?؟،]+$/u, '').slice(0, 60), gist: text.replace(/\s+/gu, ' ').trim().slice(0, 400), related: [],
+        differsFrom: shape === 'DIFFERS' ? marked.map((topic) => ({ topic, units: [unit.ref] })) : [] });
       signals.push({ kind: 'SUBJECT_CLEAR', unit: unit.ref, subject: 'N1' });
     }
     return { units, subjects, topicUpdates: [], signals };

@@ -65,7 +65,9 @@ const mode = modes[0];
 
 const KEEP = ['PATH', 'Path', 'PATHEXT', 'SYSTEMROOT', 'SystemRoot', 'SYSTEMDRIVE', 'SystemDrive', 'COMSPEC', 'ComSpec', 'WINDIR', 'windir', 'TEMP', 'TMP',
   'USERPROFILE', 'HOME', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'HOMEDRIVE', 'HOMEPATH', 'LANG', 'TZ'];
-const PASS = /^(?:[A-Z_]+_REASONING_EFFORT|READING_MEANING_DOOR)$/u;
+// ISR01_SIM_DUPLICATE_GUARD: an operator's simulated exercise of the creation-time duplicate guard (Stage 3 §3.4), read only by
+// the simulated interpretation stand-in (scripts/ctkl-01/acceptance/simulated-builders.ts); inert in a paid run.
+const PASS = /^(?:[A-Z_]+_REASONING_EFFORT|READING_MEANING_DOOR|ISR01_SIM_DUPLICATE_GUARD)$/u;
 const baseEnv = () => {
   const env = Object.fromEntries(KEEP.filter((n) => process.env[n] !== undefined).map((n) => [n, process.env[n]]));
   Object.assign(env, { READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: 'open' });

@@ -72,6 +72,10 @@ export const INTERPRETATION_REJECTION_CODES = Object.freeze([
   'CORRECTION_NAME_UNUSABLE', 'CORRECTION_ANSWER_DROPPED',
   // v5 (amendment 4, natural separation): a name, or the answer's units, the person's own units do not support
   'CORRECTION_NAME_UNGROUNDED', 'CORRECTION_COMPLETION_DROPPED',
+  // v6 (schema 2, the creation-time duplicate guard): a new topic beside a topic marked possiblySame without the person's
+  // evidence that it differs - for some marked topic no difference was stated, or one was stated on units that are not the
+  // person's units of the subject's own evidence
+  'SUBJECT_DIFFERENCE_NOT_SHOWN', 'SUBJECT_DIFFERENCE_UNGROUNDED',
 ] as const);
 export type InterpretationRejectionCode = (typeof INTERPRETATION_REJECTION_CODES)[number];
 
@@ -407,6 +411,32 @@ export function validateInterpretation(proposal: InterpretationProposal, request
   };
 
   // ---- 2. Subject readings. ----
+  // v6: the topics the request marked possibly the same subject (the creation-time duplicate guard).
+  const marked = request.topics.filter((topic) => topic.possiblySame === true);
+  /**
+   * v6 (contract §3.4): whether a new topic may be established beside the marked topics. For EVERY marked topic the answer
+   * names it in differsFrom with units that are all the PERSON's units of this subject's own evidence (cited, or pointing at
+   * it). null: shown; otherwise the content-free refusal. Meaning is the model's; this checks only that the difference was
+   * stated, for each marked topic, and that it rests on the person's words of this subject.
+   */
+  const differenceRefusal = (value: unknown, evidence: readonly EvidenceUnit[]): InterpretationRejectionCode | null => {
+    const personEvidence = new Set(evidence.filter((unit) => unit.speaker === 'USER').map((unit) => unit.cuId));
+    const stated = new Map<string, boolean>();
+    for (const item of listOf(value)) {
+      const topic = isRecord(item) && isString(item.topic) ? topicByRef.get(item.topic) : undefined;
+      // A difference from a topic that is not marked was not asked for: it is not read.
+      if (!isRecord(item) || topic === undefined || topic.possiblySame !== true) continue;
+      const refs = listOf(item.units);
+      const grounded = refs.length > 0 && refs.every((ref) => {
+        const unit = evidenceUnit(ref);
+        return unit !== null && unit.speaker === 'USER' && personEvidence.has(unit.cuId);
+      });
+      stated.set(topic.threadId, (stated.get(topic.threadId) ?? false) || grounded);
+    }
+    if (marked.some((topic) => !stated.has(topic.threadId))) return 'SUBJECT_DIFFERENCE_NOT_SHOWN';
+    if (marked.some((topic) => stated.get(topic.threadId) !== true)) return 'SUBJECT_DIFFERENCE_UNGROUNDED';
+    return null;
+  };
   const subjects: ValidatedSubject[] = [];
   const seenSubjects = new Set<string>();
   const subjectEntries = listOf(proposal.subjects);
@@ -510,6 +540,22 @@ export function validateInterpretation(proposal: InterpretationProposal, request
       if (ownership === 'UNCERTAIN_HEARING' && (establish || name !== null || gist !== null || related.length > 0)) {
         // Doubtful hearing may say where talk belongs (sameAs stands); it establishes and states nothing.
         reject('SUBJECT', ref, OWNERSHIP_CODE.UNCERTAIN_HEARING);
+        establish = false;
+        selectionAnchor = null;
+        name = null;
+        gist = null;
+        related = [];
+      }
+    }
+
+    // v6 (the creation-time duplicate guard, contract §3.4): a NEW topic beside a topic marked possiblySame only with the
+    // person's evidence that the subject differs from each. Without it the establishment is refused and the subject stays an
+    // open strand (its units keep their readings); it is never bound to a marked topic here - retrieval finds candidates, it
+    // never binds or merges (CA-02). Attaching to a marked topic is the answer's own choice (TOPIC / sameAs), not this rule's.
+    if (establish && marked.length > 0) {
+      const refusal = differenceRefusal(entry.differsFrom, evidence);
+      if (refusal !== null) {
+        reject('SUBJECT', ref, refusal);
         establish = false;
         selectionAnchor = null;
         name = null;

@@ -185,6 +185,48 @@ const STEWARDSHIP_IDLE_CEILING_MS = 180_000;
 const stewardshipRecord = (r: Json): Json => ({ episodeId: r.episodeId ?? null, ran: r.ran, signals: r.signals ?? 0, asked: r.asked ?? 0,
   acts: (r.acts ?? []).map((a: Json) => ({ kind: a.kind ?? null, outcome: a.outcome ?? null, reasonCode: a.reasonCode ?? null })), refused: r.refused ?? [],
   at: new Date().toISOString() });
+// ISR-01 Stage 3 (contract §3.4 / §7 amendment 6, the creation-time duplicate guard, prompt v6): what each interpretation
+// was shown as possibly the same subject and what became of an establishment beside it. The harness wraps the composed
+// runtime's own interpret() (its answer is returned untouched) and records each item content-free: counts and closed codes.
+const GUARD_REFUSALS = ['SUBJECT_DIFFERENCE_NOT_SHOWN', 'SUBJECT_DIFFERENCE_UNGROUNDED'];
+const guardItems: Json[] = [];
+const guardRecord = (item: Json): Json => {
+  const marked = (item.request.topics as Json[]).filter((topic) => topic.possiblySame === true);
+  const markedIds = new Set(marked.map((topic) => topic.threadId));
+  const v = item.validated;
+  const refusals = (v.rejections as Json[]).filter((r) => GUARD_REFUSALS.includes(r.code)).map((r) => r.code);
+  return {
+    promptVersion: item.binding?.promptVersion ?? null, schemaVersion: item.request.schemaVersion, reasked: item.reasked === true,
+    topicsShown: item.request.topics.length, marked: marked.length, markedInConversation: marked.filter((topic) => topic.inThisConversation).length,
+    established: (v.subjects as Json[]).filter((subject) => subject.establish).length, refusals,
+    // the answer's own attachment to a marked topic: units read on it directly, and subjects said to be it
+    unitsOnMarked: (v.units as Json[]).filter((u) => u.subject.kind === 'TOPIC' && markedIds.has(u.subject.threadId)).length,
+    sameAsMarked: (v.subjects as Json[]).filter((subject) => subject.sameAsThreadId !== null && markedIds.has(subject.sameAsThreadId)).length,
+  };
+};
+function observeGuard(runtime: Json): void {
+  if (runtime === null || runtime === undefined || typeof runtime.interpret !== 'function') return;
+  const original = runtime.interpret.bind(runtime);
+  runtime.interpret = async (input: Json) => {
+    const item = await original(input);
+    try { guardItems.push(guardRecord(item)); } catch { guardItems.push({ unreadable: true }); }
+    return item;
+  };
+}
+const guardSummary = (): Json => {
+  const withMarked = guardItems.filter((x) => x.marked > 0);
+  const count = (xs: Json[], f: (x: Json) => number) => xs.reduce((n, x) => n + (f(x) ?? 0), 0);
+  return {
+    items: guardItems.length, itemsWithMarked: withMarked.length, marked: count(guardItems, (x) => x.marked),
+    markedInConversation: count(guardItems, (x) => x.markedInConversation),
+    establishedBesideMarked: count(withMarked, (x) => x.established), establishedNothingMarked: count(guardItems.filter((x) => !(x.marked > 0)), (x) => x.established),
+    refused: Object.fromEntries(GUARD_REFUSALS.map((code) => [code, count(guardItems, (x) => (x.refusals ?? []).filter((r: string) => r === code).length)])),
+    unitsOnMarked: count(guardItems, (x) => x.unitsOnMarked), sameAsMarked: count(guardItems, (x) => x.sameAsMarked),
+    promptVersions: [...new Set(guardItems.map((x) => x.promptVersion))], schemaVersions: [...new Set(guardItems.map((x) => x.schemaVersion))],
+    unreadable: guardItems.filter((x) => x.unreadable).length, rows: guardItems,
+  };
+};
+
 /** Waits until the application's stewardship worker holds nothing queued and is not draining (bounded; recorded, never hidden). */
 async function stewardshipIdle(label: string): Promise<Json> {
   if (stewardshipWorker === null) return null;
@@ -241,7 +283,9 @@ async function compose(): Promise<{ app: Json; emu: PostgrestEmulator; conversat
     const prior = deps.observe;
     deps.observe = (r: Json) => { stewardshipRuns.push(stewardshipRecord(r)); prior?.(r); };
   }
-  return { app, emu, conversations: app.get(ConversationService), notes: app.get(VoiceNotesService), captureComposed, interpretation: app.get(InterpretationRuntime, { strict: false }) };
+  const interpretation = app.get(InterpretationRuntime, { strict: false });
+  if (STAGE2 === 'active') observeGuard(interpretation);
+  return { app, emu, conversations: app.get(ConversationService), notes: app.get(VoiceNotesService), captureComposed, interpretation };
 }
 
 async function waitSettled(emu: PostgrestEmulator, user: string, label: string, ceilingMs = 900_000): Promise<number> {
@@ -643,6 +687,7 @@ async function main(): Promise<void> {
       byOutcome: stewardshipRuns.reduce((m: Json, r: Json) => ({ ...m, [r.ran]: (m[r.ran] ?? 0) + 1 }), {}),
       signals: stewardshipRuns.reduce((n: number, r: Json) => n + r.signals, 0), asked: stewardshipRuns.reduce((n: number, r: Json) => n + r.asked, 0),
       acts: stewardshipRuns.flatMap((r: Json) => r.acts), endIdle: finalStewardship?.idle ?? null, runs: stewardshipRuns } } : {}),
+    ...(STAGE2 === 'active' ? { duplicateGuard: guardSummary() } : {}),
     profileEnforcement: { captureComposed: c.captureComposed, violations },
     consolidationWorker: { switch: process.env.ISR_CONSOLIDATION_WORKER ?? 'off' },
     guard: { mode: guard!.mode, capUsd: guard!.capUsd, ceilingUsd: CEILING_USD, selfTestAllBlocked: self.allBlocked === true, blocked },

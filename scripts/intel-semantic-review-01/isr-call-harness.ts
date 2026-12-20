@@ -120,6 +120,14 @@ const STAGE3_DUMP = require('./isr-stage3-dump.cjs');
 const PROFILE_LIB = require('./isr-profile.cjs');
 
 /**
+ * ISR-01 Stage 3 (contract §3.4, the creation-time duplicate guard, prompt v6): a controlled reading that opens a new topic
+ * states that it differs from every topic the request marked possiblySame, on the unit that opens it - the stand-in's
+ * readings are its scenario's, so the guard must not refuse them (its own refusal is proved by the specs and the replay).
+ */
+const differsFromMarked = (topics: readonly Json[] | undefined, unitRef: string): Json[] =>
+  (topics ?? []).filter((t: Json) => t.possiblySame === true).map((t: Json) => ({ topic: String(t.ref), units: [unitRef] }));
+
+/**
  * Stage 2: the controlled interpretation of one call half (a stand-in reading, no criterion of the product): the person's
  * unit attends the call's open strand when there is one, else it opens ONE new subject by explicit selection (its own first
  * words), named and stated by them; ANDEEL's unit has no subject. It counts as a provider call of the claimed half.
@@ -138,7 +146,7 @@ function controlledInterpretation(count: () => void, seen: Json[]) {
       opened = true;
       const quote = words.slice(0, 3).join(' ');
       units.push({ unit: unit.ref, functions: ['INFORM_REPORT'], position: 'INITIATING', replyTo: null, subject: { kind: 'NEW', ref: 'N1', reason: 'DIRECT_SUBJECT', quote, owner: 'STATED' } });
-      subjects.push({ ref: 'N1', sameAs: null, unsureBetween: [], isTopic: true, path: 'TE-01', evidence: [unit.ref], selectionQuote: quote, name: quote, gist: String(unit.text), related: [] });
+      subjects.push({ ref: 'N1', sameAs: null, unsureBetween: [], isTopic: true, path: 'TE-01', evidence: [unit.ref], selectionQuote: quote, name: quote, gist: String(unit.text), related: [], differsFrom: differsFromMarked(request.topics, unit.ref) });
       signals.push({ kind: 'SUBJECT_CLEAR', unit: unit.ref, subject: 'N1' });
     }
     return { units, subjects, topicUpdates: [], signals };
@@ -169,7 +177,7 @@ function reconcileInterpretation(count: () => void, seen: Json[], lines: readonl
       }
       const quote = quoteOf(text);
       units.push({ unit: unit.ref, functions: ['INFORM_REPORT'], position: 'INITIATING', replyTo: null, subject: { kind: 'NEW', ref: 'N1', reason: 'DIRECT_SUBJECT', quote, owner: 'STATED' } });
-      subjects.push({ ref: 'N1', sameAs: null, unsureBetween: [], isTopic: true, path: 'TE-01', evidence: [unit.ref], selectionQuote: quote, name: quote, gist: text, related: [] });
+      subjects.push({ ref: 'N1', sameAs: null, unsureBetween: [], isTopic: true, path: 'TE-01', evidence: [unit.ref], selectionQuote: quote, name: quote, gist: text, related: [], differsFrom: differsFromMarked(request.topics, unit.ref) });
       signals.push({ kind: 'SUBJECT_CLEAR', unit: unit.ref, subject: 'N1' });
     }
     return { units, subjects, topicUpdates: [], signals };
@@ -293,7 +301,7 @@ function segmentInterpretation(count: () => void, seen: Json[], s: Segments) {
       const ref = `N${opened.size + 1}`; opened.set(seg.durable, ref);
       const quote = quoteOf(seg.text);
       units.push({ unit: unit.ref, functions: ['INFORM_REPORT'], position: 'INITIATING', replyTo: null, subject: { kind: 'NEW', ref, reason: 'DIRECT_SUBJECT', quote, owner: 'STATED' } });
-      subjects.push({ ref, sameAs: null, unsureBetween: [], isTopic: true, path: 'TE-01', evidence: [unit.ref], selectionQuote: quote, name: durableNameOf(s, seg.durable), gist: seg.text, related: [] });
+      subjects.push({ ref, sameAs: null, unsureBetween: [], isTopic: true, path: 'TE-01', evidence: [unit.ref], selectionQuote: quote, name: durableNameOf(s, seg.durable), gist: seg.text, related: [], differsFrom: differsFromMarked(request.topics, unit.ref) });
       signals.push({ kind: 'SUBJECT_CLEAR', unit: unit.ref, subject: ref });
     }
     return { units, subjects, topicUpdates: [], signals };
@@ -574,7 +582,8 @@ function registerCallLiveSimulatedBuilders(): string[] {
         const quote = words.slice(0, 4).join(' ');
         units.push({ unit: unit.ref, functions: ['INFORM_REPORT'], position: 'INITIATING', replyTo: null, subject: { kind: 'NEW', ref: opened, reason: 'DIRECT_SUBJECT', quote, owner: 'STATED' } });
         subjects.push({ ref: opened, sameAs: null, unsureBetween: [], isTopic: true, path: 'TE-01', evidence: [unit.ref], selectionQuote: quote,
-          name: words.slice(0, 5).join(' ').replace(/[.,!?؟،]+$/u, '').slice(0, 60), gist: text.replace(/\s+/gu, ' ').trim().slice(0, 400), related: [] });
+          name: words.slice(0, 5).join(' ').replace(/[.,!?؟،]+$/u, '').slice(0, 60), gist: text.replace(/\s+/gu, ' ').trim().slice(0, 400), related: [],
+          differsFrom: differsFromMarked(source.topics, unit.ref) });
         signals.push({ kind: 'SUBJECT_CLEAR', unit: unit.ref, subject: opened });
         continue;
       }
@@ -910,7 +919,7 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
   // A real composition: the application's establishment carries the application's interpretation runtime (none built here).
   const interpretation = interpreting && !REAL
     ? new kit.InterpretationRuntime(serverApi, new kit.CognitionGateService(serverApi), null,
-      () => ({ provider: scenario.stage3 ? segmentInterpretation(fakes.count, interpreted, scenario.stage3) : scenario.reconcile ? reconcileInterpretation(fakes.count, interpreted, said.map((x) => x.text)) : controlledInterpretation(fakes.count, interpreted), providerName: 'HARNESS_FAKE', providerModel: 'harness-interpreter', promptVersion: 'isr-01-interpretation-v5', reasoningEffort: 'medium' }), 0)
+      () => ({ provider: scenario.stage3 ? segmentInterpretation(fakes.count, interpreted, scenario.stage3) : scenario.reconcile ? reconcileInterpretation(fakes.count, interpreted, said.map((x) => x.text)) : controlledInterpretation(fakes.count, interpreted), providerName: 'HARNESS_FAKE', providerModel: 'harness-interpreter', promptVersion: 'isr-01-interpretation-v6', reasoningEffort: 'medium' }), 0)
     : undefined;
   // The harness's NEGATIVE CONTROL (`--negative=no-precheck`): the worker's cognition precheck always answers PROCEED, as
   // before 0236 / 0258. The reconciliation must then find M-PROVIDER (a not-permitted or HELD half asked a provider).

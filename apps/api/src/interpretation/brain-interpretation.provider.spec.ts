@@ -8,7 +8,7 @@ import { InterpretationProviderError, type InterpretationRequest } from './inter
 const THREAD = 'aaaaaaaa-aaaa-5aaa-8aaa-aaaaaaaaaaa1';
 const FOCUS = 'bbbbbbbb-bbbb-5bbb-8bbb-bbbbbbbbbbb1';
 const REQUEST: InterpretationRequest = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   units: [{ ref: 'U1', cuId: 'cu-secret-1', speaker: 'USER', text: 'عايز أرجع أذاكر <ألماني> تاني', hearingDoubtful: false }],
   episode: [{ ref: 'P1', cuId: 'cu-secret-0', speaker: 'ASSISTANT', text: 'إزيك النهارده؟', strandRef: 'S1', understood: true }],
   strands: [{ ref: 'S1', focusCandidateId: FOCUS, surfaces: ['المذاكرة'], topicRef: 'T1' }],
@@ -86,7 +86,7 @@ describe('BrainInterpretationProvider', () => {
     const complete = jest.fn();
     const provider = new BrainInterpretationProvider(CONFIG, clientOf(complete));
     expect(await codeOf(provider.interpret({ ...REQUEST, units: [] }))).toBe('INVALID_STRUCTURED_OUTPUT');
-    expect(await codeOf(provider.interpret({ ...REQUEST, schemaVersion: 2 as unknown as 1 }))).toBe('INVALID_STRUCTURED_OUTPUT');
+    expect(await codeOf(provider.interpret({ ...REQUEST, schemaVersion: 1 as unknown as 2 }))).toBe('INVALID_STRUCTURED_OUTPUT');
     expect(await codeOf(provider.interpret({ ...REQUEST, units: [{ ...REQUEST.units[0], text: 'ط'.repeat(20_001) }] }))).toBe('INVALID_STRUCTURED_OUTPUT');
     expect(complete).not.toHaveBeenCalled();
   });

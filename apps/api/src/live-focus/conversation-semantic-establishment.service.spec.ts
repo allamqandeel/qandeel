@@ -2255,7 +2255,8 @@ describe('ISR-01 Stage 2: the unified interpretation under its activation mode',
     const [legacyCommit] = await (async () => { const plain = build(); await plain.service.establishExchange(USER, userTurn, assistantTurn, { analysisPath: 'CALL_EXCHANGE', attempt: 1 }); return plain.h.commitRequests; })();
     expect([commit.focusPromptVersion, commit.threadPromptVersion, commit.continuityPromptVersion]).toEqual(Array(3).fill('isr-01-interpretation-v1'));
     expect([commit.focusModel, commit.threadModel, commit.continuityModel]).toEqual(Array(3).fill('interpreter-model'));
-    expect([commit.focusSchemaVersion, commit.threadSchemaVersion, commit.continuitySchemaVersion]).toEqual(Array(3).fill(1));
+    // DECLARED RE-ANCHOR (ISR-01 Stage 3 §3.4 / §7 amendment 6, the duplicate guard): the interpretation schema is 2 (was 1).
+    expect([commit.focusSchemaVersion, commit.threadSchemaVersion, commit.continuitySchemaVersion]).toEqual(Array(3).fill(2));
     for (const frozen of ['focusEvaluatorVersion', 'focusPolicyVersion', 'threadEvaluatorVersion', 'threadPolicyVersion', 'continuityEvaluatorVersion', 'continuityPolicyVersion', 'lifecycleReducerVersion', 'lfReducerVersion'] as const) {
       expect(commit[frozen]).toBe(legacyCommit[frozen]);
     }

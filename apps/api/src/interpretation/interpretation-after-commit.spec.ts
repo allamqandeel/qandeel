@@ -14,7 +14,7 @@ const T_TRIP = 'aaaaaaaa-aaaa-5aaa-8aaa-aaaaaaaaaaa2';
 const T_NEW = 'aaaaaaaa-aaaa-5aaa-8aaa-aaaaaaaaaaa9';
 const F_OPEN = 'bbbbbbbb-bbbb-5bbb-8bbb-bbbbbbbbbbb1';
 const REQUEST: InterpretationRequest = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   units: [
     { ref: 'U1', cuId: 'cu-1', speaker: 'USER', text: 'عايز أتكلم عن كورس الطبخ اللي اشتركت فيه', hearingDoubtful: false },
     { ref: 'U2', cuId: 'cu-2', speaker: 'USER', text: 'والجنينة زرعت فيها نعناع', hearingDoubtful: false },
