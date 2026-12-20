@@ -256,3 +256,21 @@ Work stops before the cap.
    `0272` (INTEL-29 #5) already records a unit moved to no topic as a `detached` REATTRIBUTION, read by the projections.
    One form is kept (supersession discipline): DETACH acts write `0272`'s form; no kind is added. Measures and drills are
    unchanged ("detach" means that form).
+2. **2026-12-20, at `0281` (integration owner):** §2.1 item 2 first froze an `act_id` column on the ledger. `0281` keeps the
+   ledger's shape and records the same fact in a separate table, `cognition_private.understanding_act_revisions`
+   (`act_id`, `revision_ordinal`, `revision_id` → the ledger, cascading; `user_id` → the account, cascading; `act_kind`,
+   `author`). It is registered `ACCOUNT_CASCADE`, has RLS on and no application grant. `cognition_private.revision_act_v1(revision)`
+   gives a revision's act. A revision written outside an act has no row. Wherever this contract says "one `act_id`", read
+   "one act's rows in that table". Every earlier census of the ledger's columns stays as it was. Also settled by `0281`:
+   - **Answer shape.** The writer returns `(outcome, reason_code, revision_ids uuid[], established_thread_id uuid)`. A replay of
+     an applied act answers APPLIED with the same revisions. An act id that belongs to another person answers `ACT_CONFLICT`.
+   - **More refusal codes:** `ACT_NOTHING_TO_DO`, `ACT_STATEMENT_NOT_RECORDED`, `ACT_SPLIT_ALREADY_ESTABLISHED`,
+     `ACT_EVIDENCE_REFUSED`. Every `REVISION_*` / `EVIDENCE_*` refusal from the ledger's triggers is passed through as is. A
+     fence refusal answers `SKIPPED_NOT_PERMITTED` with the fence's own reason, for example `DISCARD_LEGACY_WRITER_STOPPED`.
+   - **MOVE** may give a topic to an analysed unit that has none ("this belongs to X"). A strand with no topic cannot be moved.
+   - **SPLIT** sets the interpretation marker around its topic inserts only when the person's INTERPRETATION is ACTIVE. For a
+     LEGACY person the present writer still writes those tables. Under HELD the fence refuses, and nothing is written. It
+     advances the person's identity clock (0070), as `0278`'s establishment does. That changes only the present
+     `revision.worldVersion` token of a projection document, never its as-of content (`verify-migration-0281` H1).
+   - **Declared re-anchors** for the new writer: `verify-migration-0242` (ledger readers and mode readers) and
+     `verify-migration-0270` (the marker setters).

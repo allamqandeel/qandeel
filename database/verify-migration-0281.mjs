@@ -1,0 +1,414 @@
+// INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (Knowledge Stewardship), migration 0281 - THE ACT WRITER.
+// Real PostgreSQL. Every scenario runs inside one transaction that is ROLLED BACK (nothing is committed by this verifier).
+// Authority: the frozen Stage 3 contract §2.1 - §2.3 and §3.2 (drills), amendments 1 - 2.
+//
+//   S0  the objects: the act table (registered ACCOUNT_CASCADE, cascades with its revision and its account, RLS on, no
+//       application grant); the act writer executable by service_role only; the person-merge exception exact
+//   L1  LEGACY (every hosted person, D-S3-5): NOT_ACTIVE, nothing read or written (no revision, no item, no decision record)
+//   L2  SHADOW: the verdict only - nothing of the act remains, one decision record
+//   L3  HELD: a STEWARDSHIP act is owed (HELD_OWED, nothing written); a PERSON act is applied
+//   M1  a PERSON merge rests on the act: the absorbed topic MERGED into the survivor, its strand and units follow the
+//       survivor in the current projection; REINSTATE restores the topic and every member exactly (A1-C3)
+//   M2  a STEWARDSHIP merge needs an IDENTITY item on the person's own units: a KNOWLEDGE item is refused and nothing
+//       remains (not even the item); with an IDENTITY item it is applied, resting on that item
+//   P1  precedence: stewardship never supersedes the person (reinstating a person's merge; moving a unit the person moved)
+//   R1  RETIRE with a move to no topic (0272's detached form): retired, the unit has no topic; REINSTATE brings it back
+//   X1  SPLIT: a topic established at the act's instant (origin-detached, its own Home, a dossier from the person's own
+//       reference), the subject re-attributed to it, the source keeps the rest; ACT_SPLIT_WHOLE, ACT_SUBJECT_NOT_OF_TOPIC
+//   V1  MOVE gives a topic to an analysed unit that had none ("this belongs to X")
+//   B1  a stale basis is refused and nothing is written; a replayed act id answers APPLIED with the same revisions
+//   H1  A1-H1 / A1-H2: Replays opened BEFORE the acts - every position unchanged row for row, zero digest mismatches, while
+//       the current view changed (merge, split, retirement with a detachment)
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import process from 'node:process';
+import { createScenarioReport } from './verifier-scenarios.mjs';
+import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
+
+const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
+const tq = (sql, v = []) => rt.q(sql, v);
+const trows = (sql, v = []) => rt.rows(sql, v);
+const tone = async (sql, v = []) => (await trows(sql, v))[0];
+const owner = () => rt.asRole('postgres');
+const TEXT_VERSION = 'COGNITIVE_ANALYSIS_V9281';
+const ACT = 'public.server_record_understanding_act_v1';
+let placement = 0;
+
+// ----------------------------------------------------------------------------------------------- fixtures (0272's own)
+async function treplica(work) {
+  await owner();
+  await tq("SET LOCAL session_replication_role = 'replica'");
+  const out = await work();
+  await tq("SET LOCAL session_replication_role = 'origin'");
+  return out;
+}
+async function tsession(u) {
+  const id = randomUUID();
+  await owner();
+  await tq("INSERT INTO public.conversation_sessions (id, user_id, status, channel) VALUES ($1, $2, 'ACTIVE', 'TEXT')", [id, u]);
+  return id;
+}
+async function tunits(u, s, n) {
+  await owner();
+  let sp = Number((await tone('SELECT coalesce((SELECT current_sp FROM public.session_semantic_clocks WHERE session_id = $1), 0) AS sp', [s])).sp);
+  const out = [];
+  for (let i = 0; i < n; i += 1) {
+    const [turn, batch, unit] = [randomUUID(), randomUUID(), randomUUID()];
+    sp += 1;
+    await tq("INSERT INTO public.conversation_turns (id, session_id, user_id, role, status, content) VALUES ($1, $2, $3, 'USER', 'COMPLETED', 'نص اصطناعي')", [turn, s, u]);
+    await tq(`INSERT INTO public.conversation_unit_commit_batches (id, user_id, session_id, source_turn_id, canonical_fingerprint, source_content_sha256,
+               unit_count, evaluator_version, policy_version, segmentation_provider, segmentation_model, segmentation_prompt_version)
+             VALUES ($1, $2, $3, $4, sha256($5::bytea), sha256($5::bytea), 1, 'v1', 'v1', 'PROBE', 'probe', 'v1')`, [batch, u, s, turn, Buffer.from(`${s}:${turn}`)]);
+    await tq(`INSERT INTO public.conversation_units (id, user_id, session_id, source_turn_id, commit_batch_id, source_role, speaker_state, source_modality,
+               ordinal_within_turn, source_span_start, source_span_end, committed_text, source_content_sha256, session_position)
+             VALUES ($1, $2, $3, $4, $5, 'USER', 'RESOLVED', 'TEXT', 0, 0, 1, 'x', sha256(convert_to('x', 'UTF8')), $6)`, [unit, u, s, turn, batch, sp]);
+    out.push({ id: unit, sp, s, batch, turn });
+  }
+  await tq(`INSERT INTO public.session_semantic_clocks (session_id, user_id, current_sp) VALUES ($1, $2, $3)
+           ON CONFLICT (session_id) DO UPDATE SET current_sp = excluded.current_sp`, [s, u, sp]);
+  return out;
+}
+async function tfocus(u, unit) {
+  const [id, handle] = [randomUUID(), randomUUID()];
+  await treplica(() => tq(`INSERT INTO public.conversation_emerging_focuses (id, user_id, session_id, grounding_handle_id, started_cu_id, started_sp,
+             started_event_sequence) VALUES ($1, $2, $3, $4, $5, $6, 1)`, [id, u, unit.s, handle, unit.id, unit.sp]));
+  return { id, handle };
+}
+const tbind = (u, f, thread, unit, kind) => treplica(() => tq(`INSERT INTO public.conversation_thread_focus_bindings (emerging_focus_id, binding_id,
+    thread_id, user_id, session_id, bound_cu_id, bound_sp, same_sp_event_sequence, binding_kind) VALUES ($1, gen_random_uuid(), $2, $3, $4, $5, $6, 2, $7)`,
+[f, thread, u, unit.s, unit.id, unit.sp, kind]));
+const tresult = (u, unit, outcome, f = null, thread = null, candidates = []) => treplica(() => tq(`INSERT INTO public.conversation_thread_semantic_unit_results
+    (cu_id, commit_batch_id, user_id, session_id, session_position, outcome, emerging_focus_id, thread_id, candidate_thread_ids, thread_layer_event_sequence)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::uuid[], 2)`, [unit.id, unit.batch, u, unit.s, unit.sp, outcome, f, thread, candidates]));
+const treference = (u, unit, wording, handle) => treplica(() => tq(`INSERT INTO public.conversation_reference_resolutions (cu_id, reference_index, user_id,
+    session_id, session_position, same_sp_event_sequence, anchor_text, anchor_occurrence, span_start, span_end, state, resolved_handle_id)
+    VALUES ($1, 0, $2, $3, $4, 1, $5, 1, 0, $6, 'RESOLVED', $7)`, [unit.id, u, unit.s, unit.sp, wording, [...wording].length, handle]));
+async function ttopic(u, unit, firstName) {
+  const f = await tfocus(u, unit);
+  const id = randomUUID();
+  placement += 1;
+  await treplica(async () => {
+    await tq(`INSERT INTO public.conversation_threads (id, user_id, grounding_emerging_focus_id, established_session_id, established_cu_id, established_sp,
+               established_event_sequence, establishment_path) VALUES ($1, $2, $3, $4, $5, $6, 2, 'TE-01')`, [id, u, f.id, unit.s, unit.id, unit.sp]);
+    await tq("INSERT INTO public.conversation_world_spatial_authorities (user_id, address_scheme, created_at) VALUES ($1, 'QANDEEL_OSDAP_V1', now()) ON CONFLICT DO NOTHING", [u]);
+    await tq(`INSERT INTO public.conversation_thread_homes (thread_id, home_anchor_id, user_id, address_scheme, placement_x, placement_y, placement_attempt,
+               placement_base_x, placement_base_y, world_fingerprint, origin_fingerprint, placement_engine_version, established_session_id, established_cu_id,
+               established_sp, established_event_sequence)
+             VALUES ($1, gen_random_uuid(), $2, 'QANDEEL_OSDAP_V1', $3, 0, 0, $3, 0, sha256('w'::bytea), sha256('o'::bytea), 'canonical-home-placement-engine-v1',
+               $4, $5, $6, 2)`, [id, u, placement * 1000, unit.s, unit.id, unit.sp]);
+    await tq('INSERT INTO public.historical_thread_availability (thread_id, user_id, world_version) VALUES ($1, $2, 1000000)', [id, u]);
+    await tq(`INSERT INTO public.conversation_thread_identity_evidence (thread_id, evidence_ordinal, user_id, session_id, cu_id, reference_index, exact_surface,
+               source_kind, created_at) VALUES ($1, 0, $2, $3, $4, 0, 'x', 'ESTABLISHMENT', now())`, [id, u, unit.s, unit.id]);
+    await tq("INSERT INTO public.conversation_thread_semantic_names (thread_id, user_id, name_text, prompt_version) VALUES ($1, $2, $3, 'probe-v1')", [id, u, firstName]);
+  });
+  await tbind(u, f.id, id, unit, 'ESTABLISHMENT');
+  await tresult(u, unit, 'ESTABLISH_NEW', f.id, id);
+  return { id, focus: f.id, handle: f.handle };
+}
+
+/**
+ * One conversation of eight units: A at 1 (attended at 2), B at 3 (attended at 4, whose unit also names a reference no
+ * dossier holds), C at 5 (6: nothing), 7: nothing (analysed, no topic), 8: nothing. The person granted the consent;
+ * `modes` are set for the person.
+ */
+async function world(modes = { STEWARDSHIP: 'ACTIVE' }) {
+  const u = randomUUID();
+  await rt.provisionHumans([u]);
+  await owner();
+  if (!(await tone('SELECT EXISTS (SELECT 1 FROM cognition_private.consent_texts WHERE version = $1) e', [TEXT_VERSION])).e) {
+  await tq("SELECT * FROM cognition_private.install_consent_text_v1($1, 'نص موافقة اصطناعي للاختبار', 'synthetic test consent text')", [TEXT_VERSION]);
+  }
+  await rt.asRole('service_role');
+  assert.equal((await tone('SELECT outcome FROM public.server_grant_cognitive_consent_v1($1, gen_random_uuid(), $2)', [u, TEXT_VERSION])).outcome, 'GRANTED');
+  await owner();
+  for (const [r, m] of Object.entries(modes)) await tq('SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, $2, $3, $4)', [u, r, m, 'VERIFY_0281']);
+  const s = await tsession(u);
+  const x = await tunits(u, s, 8);
+  const A = await ttopic(u, x[0], 'اسم أ');
+  await tresult(u, x[1], 'ATTEND_EXISTING', A.focus, A.id);
+  const B = await ttopic(u, x[2], 'اسم ب');
+  await tresult(u, x[3], 'ATTEND_EXISTING', B.focus, B.id);
+  await treference(u, x[3], 'موضوع جانبي', B.handle);
+  const C = await ttopic(u, x[4], 'اسم ج');
+  await tresult(u, x[5], 'NO_THREAD_ACTION');
+  await tresult(u, x[6], 'NO_THREAD_ACTION');
+  await tresult(u, x[7], 'NO_THREAD_ACTION');
+  return { u, s, x, A, B, C };
+}
+
+// ------------------------------------------------------------------------------------------------------ the act calls
+const head = async (thread) => { await owner(); return (await tone('SELECT cognition_private.revision_head_v1($1) h', [thread])).h; };
+async function basisOf(...threads) {
+  const out = {};
+  for (const t of threads) out[t] = await head(t);
+  return out;
+}
+async function act(u, body) {
+  await rt.asRole('service_role');
+  const r = await tone(`SELECT * FROM ${ACT}($1, $2::jsonb)`, [u, JSON.stringify({ actId: randomUUID(), reasonCode: 'VERIFY_0281', ...body })]);
+  await owner();
+  return r;
+}
+const item = (cuIds, itemClass = 'IDENTITY') => ({
+  item: { itemId: randomUUID(), responsibility: 'STEWARDSHIP', itemClass, itemKind: 'TOPIC_IDENTITY',
+    references: cuIds.map((cuId) => ({ cuId, owner: 'STATED' })) },
+});
+const topicOf = async (cu, s = null, p = null) => { await owner(); return (await tone('SELECT (SELECT x.thread_id FROM cognition_private.projected_unit_results_v1($1, $2) x WHERE x.cu_id = $3) AS t', [s, p, cu])).t; };
+const statusOf = async (u, t) => { await owner(); return tone('SELECT * FROM cognition_private.understanding_status_at_v1($1, $2, NULL, NULL)', [u, t]); };
+const counts = async (u) => {
+  await owner();
+  return tone(`SELECT (SELECT count(*) FROM cognition_private.understanding_revisions WHERE user_id = $1)::int AS revisions,
+                      (SELECT count(*) FROM cognition_private.understanding_act_revisions WHERE user_id = $1)::int AS acts,
+                      (SELECT count(*) FROM cognition_private.evidence_items WHERE user_id = $1)::int AS items,
+                      (SELECT count(*) FROM cognition_private.decision_records WHERE user_id = $1 AND decision_kind = 'UNDERSTANDING_ACT')::int AS decisions,
+                      (SELECT count(*) FROM public.conversation_threads WHERE user_id = $1)::int AS topics`, [u]);
+};
+const currentUnits = async (w) => { await owner(); return trows('SELECT cu_id, thread_id FROM cognition_private.projected_unit_results_v1(NULL, NULL) WHERE user_id = $1 ORDER BY session_position', [w.u]); };
+
+// ------------------------------------------------------------------------------------------------ the Replay proof
+async function openReplay(u, s) {
+  await rt.setGate();
+  const [r] = await rt.call(u, 'public.open_my_replay_selection_v1(uuid,uuid,uuid,uuid,uuid)', [randomUUID(), s, null, null, null]);
+  await owner();
+  assert.equal(r.outcome, 'OPENED', 'the Replay opens');
+}
+const digestEquality = async (u) => {
+  await owner();
+  const r = await tone('SELECT * FROM cognition_private.replay_digest_equality_v1($1)', [u]);
+  return Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Number(v)]));
+};
+async function asOf(w, threads) {
+  const out = {};
+  for (let p = 1; p <= w.x.length; p += 1) {
+    // The document's revision.worldVersion is the person's PRESENT identity clock (0070), which a SPLIT advances so analyses in
+    // flight read the topics again (as 0278's establishment does): a freshness token, not as-of content. Compared on its own below.
+    out[`v1:${p}`] = JSON.parse(JSON.stringify(await rt.call(w.u, 'public.get_session_historical_projection_v1(uuid,integer)', [w.s, p])))
+      .map((d) => ({ ...d, revision: { ...d.revision, worldVersion: '<the present identity clock>' } }));
+    await owner();
+    out[`units:${p}`] = await trows(`SELECT cu_id, session_position, outcome, emerging_focus_id, thread_id FROM cognition_private.projected_unit_results_v1($1, $2)
+        WHERE user_id = $3 ORDER BY session_position, cu_id`, [w.s, p, w.u]);
+    out[`strands:${p}`] = await trows(`SELECT emerging_focus_id, thread_id, binding_kind FROM cognition_private.projected_focus_bindings_v1($1, $2)
+        WHERE user_id = $3 ORDER BY emerging_focus_id, thread_id`, [w.s, p, w.u]);
+    for (const t of threads) {
+      out[`name:${t}:${p}`] = await trows('SELECT * FROM replay_private.resolve_thread_name_at_v1($1, $2, $3, $4)', [w.u, t, w.s, p]);
+      out[`status:${t}:${p}`] = await trows('SELECT status, merged_into_thread_id FROM cognition_private.understanding_status_at_v1($1, $2, $3, $4)', [w.u, t, w.s, p]);
+    }
+  }
+  await owner();
+  return out;
+}
+
+// ------------------------------------------------------------------------------------------------------- scenarios
+async function scenarios(report) {
+  const scenario = async (name, body) => {
+    await owner();
+    await tq('BEGIN');
+    try { await report.isolated(name, body); } finally { await tq('ROLLBACK').catch(() => undefined); }
+  };
+
+  await scenario('S0 the objects: act table registered and cascading, RLS on, no application grant; the writer for service_role only; the person-merge exception exact', async () => {
+    assert.equal((await tone("SELECT coverage c FROM account_erasure_private.coverage_registry WHERE relation = 'cognition_private.understanding_act_revisions'")).c, 'ACCOUNT_CASCADE');
+    assert.equal((await tone("SELECT relrowsecurity r FROM pg_class WHERE oid = 'cognition_private.understanding_act_revisions'::regclass")).r, true);
+    const fks = await trows(`SELECT confrelid::regclass::text t, confdeltype d FROM pg_constraint WHERE conrelid = 'cognition_private.understanding_act_revisions'::regclass AND contype = 'f' ORDER BY 1`);
+    assert.deepEqual(fks, [{ t: 'cognition_private.understanding_revisions', d: 'c' }, { t: 'users', d: 'c' }]);
+    for (const r of ['anon', 'authenticated', 'service_role']) {
+      assert.equal((await tone("SELECT has_table_privilege($1, 'cognition_private.understanding_act_revisions', 'SELECT,INSERT,UPDATE,DELETE') p", [r])).p, false, `${r}: no table grant`);
+      assert.equal((await tone(`SELECT has_function_privilege($1, '${ACT}(uuid,jsonb)', 'EXECUTE') p`, [r])).p, r === 'service_role', `${r}: the writer`);
+    }
+    assert.equal(Number((await tone(`SELECT count(*) n FROM pg_roles r CROSS JOIN pg_proc p WHERE r.rolname IN ('anon', 'authenticated', 'service_role')
+        AND p.pronamespace = 'cognition_private'::regnamespace AND has_function_privilege(r.rolname, p.oid, 'EXECUTE')`)).n), 0, 'no application role executes an internal');
+    const shape = (await tone("SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conname = 'cognition_understanding_revisions_shape_check'")).d;
+    assert.match(shape, /revision_kind = 'MERGE'::text\) AND \(author = 'PERSON'::text\)/u, 'the one exception: a MERGE by the PERSON');
+  });
+
+  await scenario('L1 LEGACY: NOT_ACTIVE, nothing read or written (no revision, act, item or decision record)', async () => {
+    const w = await world({});
+    const before = await counts(w.u);
+    const r = await act(w.u, { kind: 'MERGE', author: 'STEWARDSHIP', threadId: w.B.id, intoThreadId: w.A.id, basis: await basisOf(w.B.id, w.A.id), evidence: item([w.x[3].id]) });
+    assert.equal(r.outcome, 'NOT_ACTIVE');
+    assert.deepEqual(await counts(w.u), before);
+  });
+
+  await scenario('L2 SHADOW: the verdict only - nothing of the act remains, one decision record', async () => {
+    const w = await world({ STEWARDSHIP: 'SHADOW' });
+    const before = await counts(w.u);
+    const r = await act(w.u, { kind: 'MERGE', author: 'PERSON', threadId: w.B.id, intoThreadId: w.A.id, basis: await basisOf(w.B.id, w.A.id) });
+    assert.equal(r.outcome, 'SHADOW_ONLY');
+    assert.deepEqual(await counts(w.u), { ...before, decisions: before.decisions + 1 });
+    assert.equal((await statusOf(w.u, w.B.id)).status, 'ACTIVE');
+  });
+
+  await scenario('L3 HELD: a STEWARDSHIP act is owed and writes nothing; a PERSON act is applied (0258 B-6.4)', async () => {
+    const w = await world({ STEWARDSHIP: 'HELD' });
+    const before = await counts(w.u);
+    const s = await act(w.u, { kind: 'RETIRE', author: 'STEWARDSHIP', threadId: w.C.id, basis: await basisOf(w.C.id), evidence: item([w.x[4].id], 'KNOWLEDGE') });
+    assert.equal(s.outcome, 'HELD_OWED');
+    assert.deepEqual(await counts(w.u), { ...before, decisions: before.decisions + 1 });
+    const p = await act(w.u, { kind: 'RETIRE', author: 'PERSON', threadId: w.C.id, basis: await basisOf(w.C.id) });
+    assert.equal(p.outcome, 'APPLIED');
+    assert.equal((await statusOf(w.u, w.C.id)).status, 'RETIRED');
+  });
+
+  await scenario('M1 a PERSON merge (on the act) moves the strand and units to the survivor; REINSTATE restores the topic and every member exactly (A1-C3)', async () => {
+    const w = await world();
+    const original = await currentUnits(w);
+    const m = await act(w.u, { kind: 'MERGE', author: 'PERSON', threadId: w.B.id, intoThreadId: w.A.id, basis: await basisOf(w.B.id, w.A.id) });
+    assert.equal(m.outcome, 'APPLIED', JSON.stringify(m));
+    const st = await statusOf(w.u, w.B.id);
+    assert.deepEqual([st.status, st.merged_into_thread_id], ['MERGED', w.A.id]);
+    assert.deepEqual([await topicOf(w.x[2].id), await topicOf(w.x[3].id)], [w.A.id, w.A.id], 'B\'s units follow A now');
+    assert.equal((await tone('SELECT count(*)::int n FROM cognition_private.understanding_act_revisions WHERE act_id = (SELECT act_id FROM cognition_private.understanding_act_revisions WHERE revision_id = $1)', [m.revision_ids[0]])).n, m.revision_ids.length);
+    const r = await act(w.u, { kind: 'REINSTATE', author: 'PERSON', threadId: w.B.id, basis: await basisOf(w.B.id) });
+    assert.equal(r.outcome, 'APPLIED', JSON.stringify(r));
+    assert.equal((await statusOf(w.u, w.B.id)).status, 'ACTIVE');
+    assert.deepEqual(await currentUnits(w), original, 'every unit is where it was before the merge');
+  });
+
+  await scenario('M2 a STEWARDSHIP merge needs IDENTITY evidence on the person\'s units: KNOWLEDGE refused with nothing left; IDENTITY applied', async () => {
+    const w = await world();
+    const before = await counts(w.u);
+    const bad = await act(w.u, { kind: 'MERGE', author: 'STEWARDSHIP', threadId: w.B.id, intoThreadId: w.A.id, basis: await basisOf(w.B.id, w.A.id), evidence: item([w.x[3].id], 'KNOWLEDGE') });
+    assert.deepEqual([bad.outcome, bad.reason_code], ['REJECTED', 'REVISION_MERGE_WITHOUT_IDENTITY_EVIDENCE']);
+    assert.deepEqual(await counts(w.u), { ...before, decisions: before.decisions + 1 }, 'nothing of the act remains, not even its item');
+    const good = await act(w.u, { kind: 'MERGE', author: 'STEWARDSHIP', threadId: w.B.id, intoThreadId: w.A.id, basis: await basisOf(w.B.id, w.A.id), evidence: item([w.x[3].id]),
+      promptVersion: 'stewardship-v1', model: 'probe-model', reasoningEffort: 'low' });
+    assert.equal(good.outcome, 'APPLIED', JSON.stringify(good));
+    const rested = await trows('SELECT DISTINCT evidence_item_id IS NOT NULL AS e, author FROM cognition_private.understanding_revisions WHERE id = ANY($1::uuid[])', [good.revision_ids]);
+    assert.deepEqual(rested, [{ e: true, author: 'STEWARDSHIP' }]);
+  });
+
+  await scenario('P1 precedence: stewardship cannot reinstate the person\'s merge, nor move a unit the person moved (ACT_OVERRULES_PERSON)', async () => {
+    const w = await world();
+    assert.equal((await act(w.u, { kind: 'MERGE', author: 'PERSON', threadId: w.B.id, intoThreadId: w.A.id, basis: await basisOf(w.B.id, w.A.id) })).outcome, 'APPLIED');
+    const r = await act(w.u, { kind: 'REINSTATE', author: 'STEWARDSHIP', threadId: w.B.id, basis: await basisOf(w.B.id), evidence: item([w.x[3].id], 'KNOWLEDGE') });
+    assert.deepEqual([r.outcome, r.reason_code], ['REJECTED', 'ACT_OVERRULES_PERSON']);
+    assert.equal((await act(w.u, { kind: 'MOVE', author: 'PERSON', toThreadId: w.C.id, subjects: [{ cuId: w.x[1].id }], basis: await basisOf(w.C.id) })).outcome, 'APPLIED');
+    const m = await act(w.u, { kind: 'MOVE', author: 'STEWARDSHIP', toThreadId: w.A.id, subjects: [{ cuId: w.x[1].id }], basis: await basisOf(w.A.id), evidence: item([w.x[1].id], 'KNOWLEDGE') });
+    assert.deepEqual([m.outcome, m.reason_code], ['REJECTED', 'ACT_OVERRULES_PERSON']);
+    assert.equal(await topicOf(w.x[1].id), w.C.id, 'the person\'s move stands');
+    const o = await act(w.u, { kind: 'MOVE', author: 'OPERATOR', reasonCode: 'OPERATOR_PERSON_ORDER', toThreadId: w.A.id, subjects: [{ cuId: w.x[1].id }], basis: await basisOf(w.A.id), evidence: item([w.x[1].id], 'KNOWLEDGE') });
+    assert.equal(o.outcome, 'APPLIED', 'an operator act on the person\'s own order may');
+  });
+
+  await scenario('R1 RETIRE with a move to no topic (0272\'s detached form); REINSTATE brings the topic and the unit back', async () => {
+    const w = await world();
+    const r = await act(w.u, { kind: 'RETIRE', author: 'PERSON', threadId: w.C.id, moves: [{ cuId: w.x[4].id, toThreadId: null }], basis: await basisOf(w.C.id) });
+    assert.equal(r.outcome, 'APPLIED', JSON.stringify(r));
+    assert.equal((await statusOf(w.u, w.C.id)).status, 'RETIRED');
+    assert.equal(await topicOf(w.x[4].id), null);
+    assert.equal(Number((await tone('SELECT count(*) n FROM cognition_private.understanding_revisions WHERE id = ANY($1::uuid[]) AND detached', [r.revision_ids])).n), 1);
+    const back = await act(w.u, { kind: 'REINSTATE', author: 'PERSON', threadId: w.C.id, basis: await basisOf(w.C.id) });
+    assert.equal(back.outcome, 'APPLIED', JSON.stringify(back));
+    assert.deepEqual([(await statusOf(w.u, w.C.id)).status, await topicOf(w.x[4].id)], ['ACTIVE', w.C.id]);
+  });
+
+  await scenario('X1 SPLIT establishes a topic at the act\'s instant (origin-detached, own Home, dossier from the person\'s reference); refusals', async () => {
+    const w = await world();
+    const whole = await act(w.u, { kind: 'SPLIT', author: 'PERSON', fromThreadId: w.B.id, name: 'جانب', subjects: [{ cuId: w.x[2].id }, { cuId: w.x[3].id }], basis: await basisOf(w.B.id) });
+    assert.deepEqual([whole.outcome, whole.reason_code], ['REJECTED', 'ACT_SPLIT_WHOLE']);
+    const foreign = await act(w.u, { kind: 'SPLIT', author: 'PERSON', fromThreadId: w.B.id, name: 'جانب', subjects: [{ cuId: w.x[0].id }], basis: await basisOf(w.B.id) });
+    assert.deepEqual([foreign.outcome, foreign.reason_code], ['REJECTED', 'ACT_SUBJECT_NOT_OF_TOPIC']);
+    const before = await counts(w.u);
+    const r = await act(w.u, { kind: 'SPLIT', author: 'PERSON', fromThreadId: w.B.id, name: 'جانب', subjects: [{ cuId: w.x[3].id }], basis: await basisOf(w.B.id) });
+    assert.equal(r.outcome, 'APPLIED', JSON.stringify(r));
+    const t = r.established_thread_id;
+    assert.ok(t);
+    const row = await tone('SELECT established_session_id, established_cu_id, grounding_emerging_focus_id FROM public.conversation_threads WHERE id = $1', [t]);
+    assert.deepEqual(row, { established_session_id: null, established_cu_id: null, grounding_emerging_focus_id: null }, 'origin-detached');
+    assert.equal(Number((await tone('SELECT count(*) n FROM public.conversation_thread_homes WHERE thread_id = $1', [t])).n), 1, 'its own Home');
+    assert.equal(Number((await tone("SELECT count(*) n FROM public.conversation_thread_identity_evidence WHERE thread_id = $1 AND cu_id = $2", [t, w.x[3].id])).n), 1, 'a dossier from the person\'s own reference');
+    assert.deepEqual([await topicOf(w.x[3].id), await topicOf(w.x[2].id)], [t, w.B.id], 'the subject left; the source kept the rest');
+    assert.equal((await tone("SELECT name FROM andeel_reply_intent_private.topic_names_v1($1) WHERE thread_id = $2", [w.u, t])).name, 'جانب');
+    assert.equal((await counts(w.u)).topics, before.topics + 1);
+  });
+
+  await scenario('X2 SPLIT for a person whose INTERPRETATION is ACTIVE (the marked writer; the marker restored) and HELD (refused by the fence, nothing written)', async () => {
+    const w = await world({ STEWARDSHIP: 'ACTIVE', INTERPRETATION: 'ACTIVE' });
+    const r = await act(w.u, { kind: 'SPLIT', author: 'PERSON', fromThreadId: w.B.id, name: 'جانب', subjects: [{ cuId: w.x[3].id }], basis: await basisOf(w.B.id) });
+    assert.equal(r.outcome, 'APPLIED', JSON.stringify(r));
+    assert.equal(await topicOf(w.x[3].id), r.established_thread_id);
+    assert.equal((await tone("SELECT coalesce(current_setting('qandeel.cognition_writer', true), '') m")).m, '', 'the marker is restored');
+    const h = await world({ STEWARDSHIP: 'ACTIVE', INTERPRETATION: 'HELD' });
+    const before = await counts(h.u);
+    const held = await act(h.u, { kind: 'SPLIT', author: 'PERSON', fromThreadId: h.B.id, name: 'جانب', subjects: [{ cuId: h.x[3].id }], basis: await basisOf(h.B.id) });
+    assert.deepEqual([held.outcome, held.reason_code], ['SKIPPED_NOT_PERMITTED', 'DISCARD_LEGACY_WRITER_STOPPED']);
+    assert.deepEqual(await counts(h.u), { ...before, decisions: before.decisions + 1 });
+  });
+
+  await scenario('V1 MOVE gives a topic to an analysed unit that had none ("this belongs to X")', async () => {
+    const w = await world();
+    assert.equal(await topicOf(w.x[6].id), null);
+    const r = await act(w.u, { kind: 'MOVE', author: 'PERSON', toThreadId: w.A.id, subjects: [{ cuId: w.x[6].id }], basis: await basisOf(w.A.id) });
+    assert.equal(r.outcome, 'APPLIED', JSON.stringify(r));
+    assert.equal(await topicOf(w.x[6].id), w.A.id);
+    const d = await act(w.u, { kind: 'DETACH', author: 'PERSON', subjects: [{ cuId: w.x[6].id }], basis: {} });
+    assert.equal(d.outcome, 'APPLIED', JSON.stringify(d));
+    assert.equal(await topicOf(w.x[6].id), null, 'and DETACH takes it back to no topic');
+  });
+
+  await scenario('B1 a stale basis is refused with nothing written; a replayed act id answers APPLIED with the same revisions and writes nothing', async () => {
+    const w = await world();
+    const stale = { [w.C.id]: randomUUID() };
+    const before = await counts(w.u);
+    const s = await act(w.u, { kind: 'RETIRE', author: 'PERSON', threadId: w.C.id, basis: stale });
+    assert.deepEqual([s.outcome, s.reason_code], ['REJECTED', 'REVISION_BASIS_STALE']);
+    assert.deepEqual(await counts(w.u), { ...before, decisions: before.decisions + 1 });
+    const body = { actId: randomUUID(), kind: 'RETIRE', author: 'PERSON', threadId: w.C.id, basis: await basisOf(w.C.id) };
+    const first = await act(w.u, body);
+    const mid = await counts(w.u);
+    const again = await act(w.u, body);
+    assert.deepEqual([again.outcome, again.revision_ids], ['APPLIED', first.revision_ids]);
+    assert.deepEqual(await counts(w.u), mid);
+  });
+
+  await scenario('H1 A1-H1 / A1-H2: Replays opened before a merge, a split and a retirement with a detachment - every position unchanged, zero digest mismatches; the current view changed', async () => {
+    const w = await world();
+    await openReplay(w.u, w.s);
+    const bound = await digestEquality(w.u);
+    assert.deepEqual([bound.replays, bound.point_mismatches, bound.projection_mismatches, bound.unavailable], [1, 0, 0, 0]);
+    assert.ok(bound.points >= w.x.length, 'the Replay bound real points');
+    const threads = [w.A.id, w.B.id, w.C.id];
+    const before = await asOf(w, threads);
+    const nowBefore = await currentUnits(w);
+    const split = await act(w.u, { kind: 'SPLIT', author: 'PERSON', fromThreadId: w.B.id, name: 'جانب', subjects: [{ cuId: w.x[3].id }], basis: await basisOf(w.B.id) });
+    assert.equal(split.outcome, 'APPLIED', JSON.stringify(split));
+    assert.equal((await act(w.u, { kind: 'MERGE', author: 'PERSON', threadId: w.B.id, intoThreadId: w.A.id, basis: await basisOf(w.B.id, w.A.id) })).outcome, 'APPLIED');
+    assert.equal((await act(w.u, { kind: 'RETIRE', author: 'PERSON', threadId: w.C.id, moves: [{ cuId: w.x[4].id, toThreadId: null }], basis: await basisOf(w.C.id) })).outcome, 'APPLIED');
+    const after = await asOf(w, threads);
+    assert.deepEqual(Object.keys(after), Object.keys(before));
+    for (const key of Object.keys(before)) {
+      if (process.env.VERIFY_DEBUG && JSON.stringify(after[key]) !== JSON.stringify(before[key])) console.error(key, JSON.stringify(before[key]), '=>', JSON.stringify(after[key]));
+      assert.deepEqual(after[key], before[key], `${key}: unchanged by the acts recorded after it`);
+    }
+    assert.deepEqual(await digestEquality(w.u), bound, 'every bound digest re-derives exactly');
+    const doc = (await rt.call(w.u, 'public.get_session_historical_projection_v1(uuid,integer)', [w.s, 1]))[0];
+    await owner();
+    assert.equal(String(doc.revision.worldVersion), String((await tone('SELECT current_version v FROM public.conversation_world_thread_identity_clocks WHERE user_id = $1', [w.u])).v),
+      'the one field set aside is exactly the present identity clock');
+    assert.notDeepEqual(await currentUnits(w), nowBefore, 'the current understanding did change');
+    for (let p = 1; p <= w.x.length; p += 1) {
+      await owner();
+      const t = await tone('SELECT count(*)::int n FROM cognition_private.projected_unit_results_v1($1, $2) WHERE thread_id = $3', [w.s, p, split.established_thread_id]);
+      assert.equal(t.n, 0, `no hindsight: the split topic is not in any position (${p})`);
+    }
+  });
+}
+
+runVerifier('0281', async (setStage) => {
+  await rt.client.connect();
+  await tq("SET lock_timeout = '20s'"); await tq("SET statement_timeout = '120s'");
+  setStage('scenarios');
+  const report = createScenarioReport('0281', { query: tq, restore: () => owner() });
+  for (const k of ['section', 'isolated']) {
+    const inner = report[k].bind(report);
+    report[k] = (name, body) => inner(name, async () => {
+      try { return await body(); } catch (e) { if (process.env.VERIFY_DEBUG) console.error(name, e); throw e; }
+    });
+  }
+  await scenarios(report);
+  report.print();
+  report.assertAllPassed();
+}, async () => {
+  await tq('ROLLBACK').catch(() => undefined);
+  await rt.client.end().catch(() => undefined);
+});

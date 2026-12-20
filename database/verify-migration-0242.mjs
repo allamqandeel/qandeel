@@ -287,7 +287,15 @@ async function catalogue(report) {
       // the ledger's re-attributions to JUDGE a topic that has no founding conversation where its units are erased (ids only;
       // internal). No present reader is re-pointed by it.
       ...((await rows("SELECT to_regprocedure('public.server_establish_consolidated_topic_v1(uuid,jsonb,text,jsonb)') IS NOT NULL AS ok"))[0].ok
-        ? ['cognition_private.expand_erasure_v1(cognition_private.erasure_runs)'] : [])].sort(),
+        ? ['cognition_private.expand_erasure_v1(cognition_private.erasure_runs)'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 3 (0281, 2026-12-20; a declared re-anchor; Stage 3 contract §2.2 - §2.3): the act writer
+      // writes ledger revisions through the ledger's own triggers and reads the ledger for an act's precedence (whether the
+      // revision in force is the person's) and to reinstate exactly what an act took (service_role only; the two helpers
+      // internal). No present reader is re-pointed by it.
+      ...((await rows("SELECT to_regprocedure('public.server_record_understanding_act_v1(uuid,jsonb)') IS NOT NULL AS ok"))[0].ok
+        ? ['cognition_private.act_person_decided_v1(uuid)',
+          'cognition_private.act_revision_v1(uuid,uuid,text,text,text,text,uuid,uuid,text,uuid,uuid,text,uuid,uuid,uuid,uuid,text,text,text,boolean)',
+          'server_record_understanding_act_v1(uuid,jsonb)'] : [])].sort(),
     'no present reader (Replay resolver, moment read, world, reply) is re-pointed in this slice (until 0253, by its declared list)');
     const modeReaders = (await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.prosrc ~ 'server_activation_mode_v1|activation_modes'
         AND p.prosrc ~ 'understanding' ORDER BY 1`)).map((r) => r.f);
@@ -324,7 +332,12 @@ async function catalogue(report) {
       // checked below) and reads the CONSOLIDATION mode only to refuse when LEGACY. It always was; the census's textual test
       // found it once its body named the understanding ledger. Still no projection reads a mode.
       ...(establishment0278 ? ['server_establish_consolidated_topic_v1(uuid,jsonb,text,jsonb)'] : []),
-      ...(topics0270 ? ['server_read_interpretation_topics_v1(uuid,uuid)'] : []), 'server_record_understanding_revision_v1(uuid,jsonb)'], 'only the writers read a mode; the projections never do (§9.3)');
+      ...(topics0270 ? ['server_read_interpretation_topics_v1(uuid,uuid)'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 3 (0281, 2026-12-20; a declared re-anchor): the act writer is a WRITER of the ledger
+      // (through the ledger's own triggers) and reads the STEWARDSHIP mode as 0242's writer does; still no projection reads one.
+      ...((await rows("SELECT to_regprocedure('public.server_record_understanding_act_v1(uuid,jsonb)') IS NOT NULL AS ok"))[0].ok
+        ? ['server_record_understanding_act_v1(uuid,jsonb)'] : []),
+      'server_record_understanding_revision_v1(uuid,jsonb)'], 'only the writers read a mode; the projections never do (§9.3)');
   });
 }
 

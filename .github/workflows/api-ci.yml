@@ -1970,6 +1970,12 @@ jobs:
       # the brand rule alone; nothing widened or activated (enforcement OFF, providers unchanged); each catalogue re-asks.
       - name: Verify ANDEEL brand-only consent versions (0280) against real PostgreSQL
         run: npm run verify:andeel-identity-01:brand-consent-versions
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0281): the act writer - one act all or none (merge, reinstate, retire, split, move,
+      # detach, rename, redescribe, relate); LEGACY inert, SHADOW verdict only, HELD owed (a person's act applied); the person's
+      # merge rests on the act, every other on IDENTITY evidence; stewardship never overrules the person; exact reinstatement;
+      # a split established at the act's instant (origin-detached); Replays bound before the acts unchanged row for row.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 3 stewardship acts (0281) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:stewardship-acts
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
