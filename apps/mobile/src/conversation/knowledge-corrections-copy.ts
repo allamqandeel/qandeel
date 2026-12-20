@@ -7,6 +7,11 @@
  * place. Arabic is authoritative and written first. Plain and honest: what will happen, that it can be undone, and - when
  * nothing changed - that it could not be done now; never a success sentence (the topic simply changes on the screen).
  *
+ * Stage 3 amendment 4 (2026-12-20): the Copy Gate's approved principles - "you can undo this" only where the operation can
+ * be reinstated (not-a-topic, merge; never split or move); a stale answer has its own natural sentence; concise natural
+ * Egyptian Arabic; no technical terms; no unnecessary notifications. The earlier Arabic rows are revised to Egyptian
+ * Arabic (their first proposals are kept in the Copy Gate document); every row stays PROVISIONAL until the PO approves it.
+ *
  * REUSED rows are read from their own modules, never copied, exactly as approved there:
  *   - cancel    «إلغاء» / "Cancel"                            — COSMOS E-2 Slice B, reused S4-01 (`conversationCatalogCopy().cancel`)
  *   - failed    «تعذّر ذلك الآن.» / "That didn't work right now." — S4-01 Product Copy Gate (`sharedCopy().actionUnavailable`)
@@ -77,20 +82,20 @@ export interface KnowledgeCorrectionsCopy {
 type ProposedRows = Omit<KnowledgeCorrectionsCopy, 'cancel' | 'failed' | 'tryAgain'>;
 
 const AR: ProposedRows = Object.freeze({
-  notATopic: 'ليس موضوعًا', // PROVISIONAL
-  notATopicConfirm: 'لن يظهر هذا بعد الآن كموضوع من مواضيعك. يمكنك التراجع.', // PROVISIONAL
-  sameAs: 'نفس موضوع آخر', // PROVISIONAL
-  sameAsChoose: 'أيّ موضوع؟', // PROVISIONAL
-  sameAsConfirm: (other: string) => `سيصبح هذا الموضوع و«${other}» موضوعًا واحدًا. يمكنك التراجع.`, // PROVISIONAL
+  notATopic: 'ده مش موضوع', // PROVISIONAL — Egyptian revision (Stage 3 Copy Gate principles)
+  notATopicConfirm: 'مش هيظهر تاني كموضوع من مواضيعك. تقدر تتراجع.', // PROVISIONAL — Egyptian revision (Stage 3 Copy Gate principles)
+  sameAs: 'هو نفس موضوع تاني', // PROVISIONAL — Egyptian revision (Stage 3 Copy Gate principles)
+  sameAsChoose: 'أنهي موضوع؟', // PROVISIONAL — Egyptian revision (Stage 3 Copy Gate principles)
+  sameAsConfirm: (other: string) => `الموضوع ده و«${other}» هيبقوا موضوع واحد. تقدر تتراجع.`, // PROVISIONAL — Egyptian revision (Stage 3 Copy Gate principles)
   confirm: 'تأكيد', // PROVISIONAL
   undo: 'تراجع', // PROVISIONAL
-  notNow: 'لا يمكن ذلك الآن.', // PROVISIONAL
-  noteMerged: (topic: string, other: string) => `جمع أنديل «${topic}» مع «${other}».`, // PROVISIONAL
-  noteSplit: (topic: string, other: string) => `فصل أنديل «${topic}» عن «${other}».`, // PROVISIONAL
-  noteRetired: (topic: string) => `لم يعد أنديل يعدّ «${topic}» موضوعًا.`, // PROVISIONAL
-  noteReinstated: (topic: string) => `أعاد أنديل «${topic}» موضوعًا.`, // PROVISIONAL
+  notNow: 'مش هينفع دلوقتي.', // PROVISIONAL — Egyptian revision (Stage 3 Copy Gate principles)
+  noteMerged: (topic: string, other: string) => `أنديل جمع «${topic}» مع «${other}».`, // PROVISIONAL — Egyptian revision (Stage 3 Copy Gate principles)
+  noteSplit: (topic: string, other: string) => `أنديل فصل «${topic}» عن «${other}».`, // PROVISIONAL — Egyptian revision (Stage 3 Copy Gate principles)
+  noteRetired: (topic: string) => `أنديل مبقاش بيعتبر «${topic}» موضوع.`, // PROVISIONAL — Egyptian revision (Stage 3 Copy Gate principles)
+  noteReinstated: (topic: string) => `أنديل رجّع «${topic}» موضوع تاني.`, // PROVISIONAL — Egyptian revision (Stage 3 Copy Gate principles)
   noteSeen: 'تم', // PROVISIONAL
-  removedByYou: (topic: string) => `أزلت «${topic}» من مواضيعك.`, // PROVISIONAL
+  removedByYou: (topic: string) => `شيلت «${topic}» من مواضيعك.`, // PROVISIONAL — Egyptian revision (Stage 3 Copy Gate principles)
   unnamedTopic: 'موضوع بلا اسم', // PROVISIONAL
   split: 'افصل جزء', // PROVISIONAL — NEW in amendment 4
   move: 'انقل جزء', // PROVISIONAL — NEW in amendment 4

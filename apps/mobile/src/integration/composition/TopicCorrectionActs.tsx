@@ -4,11 +4,11 @@
  * (the sheet's chips; the integration layer defines no colour): NO redesign. Hidden unless the server says the person's
  * corrections exist (the flag ANDEEL_KNOWLEDGE_CORRECTIONS and STEWARDSHIP's mode: the notes route answers `active`).
  *
- *   «ليس موضوعًا»     → a confirmation in place → not-a-topic (RETIRE); the topic leaves the world, «تراجع» stays in the rail
- *   «نفس موضوع آخر»   → the person's other topics as chips → a confirmation in place → merge into the chosen one
+ *   «ده مش موضوع»     → a confirmation in place → not-a-topic (RETIRE); the topic leaves the world, «تراجع» stays in the rail
+ *   «هو نفس موضوع تاني» → the person's other topics as chips → a confirmation in place → merge into the chosen one
  *   notes              → each unseen note in the rail, with «تم» and, for a merge or a retirement, «تراجع» (reinstate)
  *
- * Only the confirmed act sends anything; while it is on its way nothing else is sent. «لا يمكن ذلك الآن.» when the server
+ * Only the confirmed act sends anything; while it is on its way nothing else is sent. «مش هينفع دلوقتي.» when the server
  * answered and nothing changed; the neutral refusal and «إعادة المحاولة» (the SAME command) when it is not known to have
  * happened. On success nothing is said: the topics change on the screen.
  *
@@ -17,7 +17,7 @@
  *   «افصل جزء»        → the topic's parts (the person's own words in it, read only now) chosen one or more → an optional
  *                        name (empty: ANDEEL names it later) → confirmed → split (at least one part stays behind)
  *   «انقل جزء»        → the parts chosen → one of the person's other topics → confirmed → move
- * Neither promises an undo: neither can be reinstated («يمكنك التراجع» stays only on not-a-topic and merge, which can).
+ * Neither promises an undo: neither can be reinstated («تقدر تتراجع» stays only on not-a-topic and merge, which can).
  * A stale answer (the topic changed since it was shown, REVISION_BASIS_STALE) has its own words, and the topic and its parts
  * are read again.
  *
