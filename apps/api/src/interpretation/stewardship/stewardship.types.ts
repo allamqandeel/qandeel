@@ -15,7 +15,8 @@ import type { EvidenceOwner } from '../interpretation.types';
 
 export const STEWARDSHIP_SCHEMA_VERSION = 1 as const;
 /** The STEWARDSHIP role's own prompt identity (contract §4: "its own prompt version"). */
-export const STEWARDSHIP_PROMPT_VERSION = 'isr-01-stewardship-v1';
+// v2 (amendment 4): the UNNAMED_TOPIC instruction line; v1 was never used in a paid run.
+export const STEWARDSHIP_PROMPT_VERSION = 'isr-01-stewardship-v2';
 
 // ------------------------------------------------------------------------------------------------ signals
 

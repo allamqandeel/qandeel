@@ -54,7 +54,7 @@ describe('the envelope and the static prompt', () => {
   });
 
   it('is its own prompt, never the consolidation\'s; states the stability posture and the merge rule', () => {
-    expect(STEWARDSHIP_PROMPT_VERSION).toBe('isr-01-stewardship-v1');
+    expect(STEWARDSHIP_PROMPT_VERSION).toBe('isr-01-stewardship-v2');
     expect(STEWARDSHIP_INSTRUCTIONS).not.toBe(CONSOLIDATION_INSTRUCTIONS);
     expect(STEWARDSHIP_INSTRUCTIONS).toContain('A null act is the normal answer');
     expect(STEWARDSHIP_INSTRUCTIONS).toContain('Similar words, a similar name or a shared theme are NEVER enough');
@@ -92,7 +92,7 @@ describe('configuration and the lazy binding', () => {
 
   it('reads the STEWARDSHIP role through the one registry, with its own prompt, timeout and effort', () => {
     expect(loadStewardshipBrainConfig(LUNA)).toMatchObject({
-      provider: 'OPENAI', model: 'gpt-6-luna', reasoningEffort: 'medium', timeoutMs: DEFAULT_STEWARDSHIP_TIMEOUT_MS, maxRetries: 0, promptVersion: 'isr-01-stewardship-v1', schemaVersion: 1,
+      provider: 'OPENAI', model: 'gpt-6-luna', reasoningEffort: 'medium', timeoutMs: DEFAULT_STEWARDSHIP_TIMEOUT_MS, maxRetries: 0, promptVersion: 'isr-01-stewardship-v2', schemaVersion: 1,
     });
     expect(loadStewardshipBrainConfig({ ...LUNA, STEWARDSHIP_REASONING_EFFORT: 'low', STEWARDSHIP_TIMEOUT_MS: '9000' } as NodeJS.ProcessEnv)).toMatchObject({ reasoningEffort: 'low', timeoutMs: 9_000 });
     expect(() => loadStewardshipBrainConfig({ ...LUNA, STEWARDSHIP_TIMEOUT_MS: '5' } as NodeJS.ProcessEnv)).toThrow('STEWARDSHIP_TIMEOUT_MS must be between 1000 and 90000.');
@@ -104,6 +104,6 @@ describe('configuration and the lazy binding', () => {
     const accounting = {} as AiProviderCallAccounting;
     expect(() => brainStewardshipBinding({} as NodeJS.ProcessEnv, accounting)).not.toThrow();
     expect(() => brainStewardshipBinding({} as NodeJS.ProcessEnv, accounting)()).toThrow('MODEL_PROVIDER must be openai or deepseek.');
-    expect(brainStewardshipBinding(LUNA, accounting)()).toMatchObject({ providerName: 'OPENAI', providerModel: 'gpt-6-luna', promptVersion: 'isr-01-stewardship-v1', reasoningEffort: 'medium' });
+    expect(brainStewardshipBinding(LUNA, accounting)()).toMatchObject({ providerName: 'OPENAI', providerModel: 'gpt-6-luna', promptVersion: 'isr-01-stewardship-v2', reasoningEffort: 'medium' });
   });
 });

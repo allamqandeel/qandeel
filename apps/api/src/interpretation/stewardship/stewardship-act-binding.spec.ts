@@ -8,7 +8,7 @@ const SESSION = 'cccccccc-cccc-5ccc-8ccc-ccccccccccc1';
 const PERSON: StewardshipEvidenceRef = { cuId: U(1), speaker: 'USER', owner: 'CONFIRMED', sessionId: SESSION, committedAt: OLD };
 const ANDEEL: StewardshipEvidenceRef = { cuId: U(2), speaker: 'ASSISTANT', owner: 'PROPOSED', sessionId: SESSION, committedAt: OLD };
 const HEADS = new Map<string, string | null>([[T(1), 'rev-1'], [T(2), null], [T(3), 'rev-3']]);
-const PROVENANCE = { promptVersion: 'isr-01-stewardship-v1', model: 'gpt-6-luna', reasoningEffort: 'medium' };
+const PROVENANCE = { promptVersion: 'isr-01-stewardship-v2', model: 'gpt-6-luna', reasoningEffort: 'medium' };
 const build = (proposal: StewardshipProposal, signal: StewardshipActInput['signal'] = 'LIKELY_DUPLICATE') =>
   buildStewardshipAct({ proposal, signal, heads: HEADS, provenance: PROVENANCE, actId: ACT_ID, itemId: ITEM_ID });
 const KEY = /^[A-Z][A-Z0-9_]{2,63}$/u;
@@ -17,10 +17,10 @@ const ALLOWED = new Set(['actId', 'kind', 'author', 'reasonCode', 'basis', 'thre
   'subjects', 'moves', 'evidence', 'sessionId', 'sourceCuId', 'promptVersion', 'model', 'reasoningEffort', 'episodeId', 'episodeActBound']);
 
 const COMMON = {
-  actId: ACT_ID, author: 'STEWARDSHIP', promptVersion: 'isr-01-stewardship-v1', model: 'gpt-6-luna', reasoningEffort: 'medium',
+  actId: ACT_ID, author: 'STEWARDSHIP', promptVersion: 'isr-01-stewardship-v2', model: 'gpt-6-luna', reasoningEffort: 'medium',
 };
 const item = (itemClass: 'IDENTITY' | 'KNOWLEDGE', itemKind: string, subjectId: string, references: unknown[]) => ({
-  itemId: ITEM_ID, responsibility: 'STEWARDSHIP', itemClass, itemKind, subjectId, sessionId: SESSION, sourceCuId: U(1), promptVersion: 'isr-01-stewardship-v1', references,
+  itemId: ITEM_ID, responsibility: 'STEWARDSHIP', itemClass, itemKind, subjectId, sessionId: SESSION, sourceCuId: U(1), promptVersion: 'isr-01-stewardship-v2', references,
 });
 
 const EVERY_KIND: StewardshipProposal[] = [
