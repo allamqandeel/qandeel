@@ -25,6 +25,16 @@
 //   A1  CALL_IT: the alias route, exactly the person's own (the alias ledger row), default-deny, bounds
 //   H1  the ledger heads reader: the person's own topics, the current head and status
 //
+// STAGE 3 AMENDMENT 4 (natural separation, GAP-B1 - naming the new topic is ANDEEL's job):
+//   G1  the one bounded content column: proposed_name (SPLIT only, 1..60 characters, one line) with name_source
+//       (PERSON | ANDEEL), both or neither; the table's check is the last word; never edited while open
+//   G2  the name is NULL once the correction closes, whatever the outcome (confirmed, declined, expired x4, refused, not now)
+//   G3  a bare "yes" completes it with the held name (ANDEEL: SPLIT_NAME_PROPOSED; PERSON: SPLIT_NAME) or unnamed (no NAME
+//       revision); a name the person gives in the answer replaces ANDEEL's; the answer may supply the units; still unclear
+//       is declined (PENDING_SPLIT_UNCLEAR), nothing guessed; a foreign unit in the answer is NOT_FOUND; the completion is bounded
+//   G4  a held name leaves on every erasure path: the conversation's deletion, the consent withdrawal, the topic's governed
+//       erasure, the account's erasure; the episode's silence leaves a content-free row
+//
 // INTEGRATED (0282 section 10-3, the integration owner's counted edit of 0281's act writer):
 //   X2  a STEWARDSHIP / OPERATOR MERGE, SPLIT, RETIREMENT, REINSTATEMENT act writes exactly one note (the act writer calls
 //       cognition_private.record_understanding_note_v1 with its principal revision); a PERSON act, a RENAME, MOVE, DETACH none.
@@ -90,7 +100,7 @@ async function units(u, s, roles) {
     await q(`INSERT INTO public.conversation_units (id, user_id, session_id, source_turn_id, commit_batch_id, source_role, speaker_state, source_modality,
                ordinal_within_turn, source_span_start, source_span_end, committed_text, source_content_sha256, session_position)
              VALUES ($1, $2, $3, $4, $5, $6, 'RESOLVED', 'TEXT', 0, 0, 1, 'x', sha256(convert_to('x', 'UTF8')), $7)`, [unit, u, s, turn, batch, role, sp]);
-    out.push({ id: unit, sp, turn, s, role });
+    out.push({ id: unit, sp, turn, s, role, batch });
   }
   await q(`INSERT INTO public.session_semantic_clocks (session_id, user_id, current_sp) VALUES ($1, $2, $3)
            ON CONFLICT (session_id) DO UPDATE SET current_sp = excluded.current_sp`, [s, u, sp]);
@@ -109,6 +119,69 @@ async function topic(u, s, unit) {
   });
   return id;
 }
+// Stage 3 amendment 4 (natural separation): a world a SPLIT can really be applied in - 0281's own fixture shape (a topic with
+// its focus, Home, availability, identity dossier and first name; the source topic's second unit names a reference no
+// dossier holds), so a confirmed separation reaches the act writer's establishment and is APPLIED.
+let placement = 0;
+const unitResult = (u, unit, outcome, focus = null, thread = null) => replica(() => q(`INSERT INTO public.conversation_thread_semantic_unit_results
+    (cu_id, commit_batch_id, user_id, session_id, session_position, outcome, emerging_focus_id, thread_id, candidate_thread_ids, thread_layer_event_sequence)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, '{}'::uuid[], 2)`, [unit.id, unit.batch, u, unit.s, unit.sp, outcome, focus, thread]));
+async function establishedTopic(u, unit, firstName) {
+  const [id, focus, handle] = [randomUUID(), randomUUID(), randomUUID()];
+  placement += 1;
+  await replica(async () => {
+    await q(`INSERT INTO public.conversation_emerging_focuses (id, user_id, session_id, grounding_handle_id, started_cu_id, started_sp, started_event_sequence)
+             VALUES ($1, $2, $3, $4, $5, $6, 1)`, [focus, u, unit.s, handle, unit.id, unit.sp]);
+    await q(`INSERT INTO public.conversation_threads (id, user_id, grounding_emerging_focus_id, established_session_id, established_cu_id, established_sp,
+               established_event_sequence, establishment_path) VALUES ($1, $2, $3, $4, $5, $6, 2, 'TE-01')`, [id, u, focus, unit.s, unit.id, unit.sp]);
+    await q("INSERT INTO public.conversation_world_spatial_authorities (user_id, address_scheme, created_at) VALUES ($1, 'QANDEEL_OSDAP_V1', now()) ON CONFLICT DO NOTHING", [u]);
+    await q(`INSERT INTO public.conversation_thread_homes (thread_id, home_anchor_id, user_id, address_scheme, placement_x, placement_y, placement_attempt,
+               placement_base_x, placement_base_y, world_fingerprint, origin_fingerprint, placement_engine_version, established_session_id, established_cu_id,
+               established_sp, established_event_sequence)
+             VALUES ($1, gen_random_uuid(), $2, 'QANDEEL_OSDAP_V1', $3, 0, 0, $3, 0, sha256('w'::bytea), sha256('o'::bytea), 'canonical-home-placement-engine-v1',
+               $4, $5, $6, 2)`, [id, u, placement * 1000, unit.s, unit.id, unit.sp]);
+    await q('INSERT INTO public.historical_thread_availability (thread_id, user_id, world_version) VALUES ($1, $2, 1000000)', [id, u]);
+    await q(`INSERT INTO public.conversation_thread_identity_evidence (thread_id, evidence_ordinal, user_id, session_id, cu_id, reference_index, exact_surface,
+               source_kind, created_at) VALUES ($1, 0, $2, $3, $4, 0, 'x', 'ESTABLISHMENT', now())`, [id, u, unit.s, unit.id]);
+    await q("INSERT INTO public.conversation_thread_semantic_names (thread_id, user_id, name_text, prompt_version) VALUES ($1, $2, $3, 'probe-v1')", [id, u, firstName]);
+    await q(`INSERT INTO public.conversation_thread_focus_bindings (emerging_focus_id, binding_id, thread_id, user_id, session_id, bound_cu_id, bound_sp,
+               same_sp_event_sequence, binding_kind) VALUES ($1, gen_random_uuid(), $2, $3, $4, $5, $6, 2, 'ESTABLISHMENT')`, [focus, id, u, unit.s, unit.id, unit.sp]);
+  });
+  await unitResult(u, unit, 'ESTABLISH_NEW', focus, id);
+  return { id, focus, handle };
+}
+/** Four of the person's units: A at x0 (attended at x1), B at x2 (attended at x3, which names a matter of its own). */
+async function separationWorld(modes = { STEWARDSHIP: 'ACTIVE' }) {
+  const u = await person(modes);
+  const s = await newSession(u);
+  const x = await units(u, s, ['USER', 'USER', 'USER', 'USER']);
+  const A = await establishedTopic(u, x[0], 'اسم أ');
+  await unitResult(u, x[1], 'ATTEND_EXISTING', A.focus, A.id);
+  const B = await establishedTopic(u, x[2], 'اسم ب');
+  await unitResult(u, x[3], 'ATTEND_EXISTING', B.focus, B.id);
+  await replica(() => q(`INSERT INTO public.conversation_reference_resolutions (cu_id, reference_index, user_id, session_id, session_position,
+      same_sp_event_sequence, anchor_text, anchor_occurrence, span_start, span_end, state, resolved_handle_id)
+      VALUES ($1, 0, $2, $3, $4, 1, 'موضوع جانبي', 1, 0, 11, 'RESOLVED', $5)`, [x[3].id, u, s, x[3].sp, B.handle]));
+  return { u, s, x, A, B };
+}
+/** A SEPARATE correction held as a pending SPLIT of B (units: x3, unless given), asked by the next reply; the answering unit. */
+async function heldSeparation(w, { name = null, nameSource = null, subjects = [{ cuId: w.x[3].id }] } = {}) {
+  const p = { pendingId: randomUUID(), sessionId: w.s, sourceCuId: w.x[3].id, correctionKind: 'SEPARATE', certainty: 'EXPLICIT',
+    act: { kind: 'SPLIT', fromThreadId: w.B.id, ...(subjects === null ? {} : { subjects }) },
+    ...(name === null ? {} : { proposedName: name, nameSource }) };
+  assert.deepEqual(await propose(w.u, p), { outcome: 'PROPOSED', reason_code: null, pending_id: p.pendingId });
+  const [asking] = await units(w.u, w.s, ['USER']);
+  assert.equal(await ask(w.u, p.pendingId, asking.turn), 'ASKED');
+  const [answer] = await units(w.u, w.s, ['USER']);
+  return { p, answer };
+}
+/** The revisions of one act, in its order (the pending id is the act id). */
+const actRevisions = (actId) => rows(`SELECT r.revision_kind AS kind, r.reason_code AS reason, r.thread_id AS thread, r.author FROM cognition_private.understanding_act_revisions ar
+    JOIN cognition_private.understanding_revisions r ON r.id = ar.revision_id WHERE ar.act_id = $1 ORDER BY ar.revision_ordinal`, [actId]);
+const nameAt = async (u, t) => (await one('SELECT name_text FROM cognition_private.understanding_name_at_v1($1, $2, NULL, NULL)', [u, t]))?.name_text ?? null;
+const topicOfUnit = async (cu) => (await one('SELECT (SELECT x.thread_id FROM cognition_private.projected_unit_results_v1(NULL, NULL) x WHERE x.cu_id = $1) AS t', [cu])).t;
+const nameColumns = async (id) => { const r = await pendingRow(id); return r === undefined ? undefined : [r.state, r.proposed_name, r.name_source]; };
+
 const ACTIVE = { STEWARDSHIP: 'ACTIVE' };
 /** A person in `modes` with one conversation: a USER unit, ANDEEL's unit, two topics. */
 async function world(modes = ACTIVE) {
@@ -160,11 +233,21 @@ async function main() {
       }
       assert.equal((await one('SELECT coverage FROM account_erasure_private.coverage_registry WHERE relation = $1', [rel]))?.coverage, 'ACCOUNT_CASCADE', rel);
     }
-    // Content-free: no text column but the codes.
+    // Content-free: no text column but the codes - and, by declaration, exactly ONE bounded content column.
+    // DECLARED RE-ANCHOR (ISR-01 Stage 3 contract §7 amendment 4, natural separation GAP-B1): the census gains
+    // `pending_corrections.proposed_name` (the one content column: <= 60 characters, SPLIT only, NULL once closed - G1 proves
+    // its bounds and its nulling) and `pending_corrections.name_source` (a code: PERSON | ANDEEL). Previous pin: the seven
+    // code columns act_kind, certainty, correction_kind, outcome_code, state (pending_corrections), author, note_kind
+    // (understanding_notes), and nothing else.
     const textColumns = (await rows(`SELECT table_name || '.' || column_name c FROM information_schema.columns WHERE table_schema = 'cognition_private'
         AND table_name IN ('understanding_notes', 'pending_corrections') AND data_type IN ('text', 'character varying') ORDER BY 1`)).map((r) => r.c);
     assert.deepEqual(textColumns, ['pending_corrections.act_kind', 'pending_corrections.certainty', 'pending_corrections.correction_kind',
-      'pending_corrections.outcome_code', 'pending_corrections.state', 'understanding_notes.author', 'understanding_notes.note_kind']);
+      'pending_corrections.name_source', 'pending_corrections.outcome_code', 'pending_corrections.proposed_name', 'pending_corrections.state',
+      'understanding_notes.author', 'understanding_notes.note_kind']);
+    // No other carrier of content: the only json is the content-free act, the only arrays are ids.
+    assert.deepEqual((await rows(`SELECT column_name || ':' || udt_name c FROM information_schema.columns WHERE table_schema = 'cognition_private'
+        AND table_name IN ('understanding_notes', 'pending_corrections') AND data_type IN ('jsonb', 'json', 'ARRAY') ORDER BY 1`)).map((r) => r.c),
+      ['act:jsonb', 'subject_cu_ids:_uuid', 'thread_ids:_uuid']);
     for (const fn of SERVER_FUNCTIONS) {
       const p = await one(`SELECT has_function_privilege('service_role', $1, 'EXECUTE') s, has_function_privilege('authenticated', $1, 'EXECUTE') au,
           has_function_privilege('anon', $1, 'EXECUTE') an`, [fn]);
@@ -319,13 +402,14 @@ async function main() {
       assert.equal((await propose(w.u, p5)).outcome, 'PROPOSED');
       await replica(() => q("UPDATE cognition_private.pending_corrections SET last_activity_at = last_activity_at - interval '6 minutes' WHERE id = $1", [p5.pendingId]));
       assert.equal((await server('SELECT * FROM public.server_expire_pending_corrections_v1($1)', [w.u]))[0].expired, 1);
-      // GAP-B1: a SPLIT confirmed without its new topic's name cannot become the act - refused and said so.
-      const p6 = { ...sameAs(w), correctionKind: 'SEPARATE', act: { kind: 'SPLIT', fromThreadId: w.t1, subjects: [{ cuId: w.ua.id }] } };
+      // Stage 3 amendment 4 (it replaces the GAP-B1 refusal PENDING_SPLIT_NAME_REQUIRED, which no longer exists): a SPLIT
+      // whose units never became clear is declined at a bare "yes" - nothing is guessed. G1 proves the rest.
+      const p6 = { ...sameAs(w), correctionKind: 'SEPARATE', act: { kind: 'SPLIT', fromThreadId: w.t1 } };
       assert.equal((await propose(w.u, p6)).outcome, 'PROPOSED');
       const [ui] = await units(w.u, w.s, ['USER']);
       assert.equal(await ask(w.u, p6.pendingId, ui.turn), 'ASKED');
       const [uj] = await units(w.u, w.s, ['USER']);
-      assert.deepEqual(await resolve(w.u, p6.pendingId, 'CONFIRM', uj.id), { outcome: 'REFUSED', state: 'REFUSED', reason_code: 'PENDING_SPLIT_NAME_REQUIRED' });
+      assert.deepEqual(await resolve(w.u, p6.pendingId, 'CONFIRM', uj.id), { outcome: 'DECLINED', state: 'DECLINED', reason_code: 'PENDING_SPLIT_UNCLEAR' });
     });
   });
 
@@ -496,6 +580,203 @@ async function main() {
       assert.deepEqual((await heads()).map((r) => [r.thread_id, r.head_revision_id, r.status]), [[w.t1, null, 'ACTIVE']]);
       const retirement = await operatorRevision(w.u, w.t1, 'RETIREMENT');
       assert.deepEqual((await heads()).map((r) => [r.head_revision_id, r.status]), [[retirement, 'RETIRED']]);
+    });
+  });
+
+  // ---------------------------------------------------------------- Stage 3 amendment 4: natural separation (GAP-B1)
+  await report.section('G1 natural separation: the one bounded name column - SPLIT only, 1..60 characters, one line, with its source', async () => {
+    await rolledBack(async () => {
+      const w = await world();
+      const split = (extra) => ({ ...sameAs(w), correctionKind: 'SEPARATE', act: { kind: 'SPLIT', fromThreadId: w.t1, subjects: [{ cuId: w.ub.id }] }, ...extra });
+      const MALFORMED = { outcome: 'REFUSED', reason_code: 'PENDING_NAME_MALFORMED', pending_id: null };
+      assert.deepEqual(await propose(w.u, split({ proposedName: 'ن'.repeat(61), nameSource: 'ANDEEL' })), MALFORMED, '61 characters');
+      assert.deepEqual(await propose(w.u, split({ proposedName: '   ', nameSource: 'ANDEEL' })), MALFORMED, 'blank');
+      assert.deepEqual(await propose(w.u, split({ proposedName: 'اسم\u0007', nameSource: 'ANDEEL' })), MALFORMED, 'a control character');
+      assert.deepEqual(await propose(w.u, split({ proposedName: 7, nameSource: 'ANDEEL' })), MALFORMED, 'not a string');
+      assert.deepEqual(await propose(w.u, split({ proposedName: 'اسم' })), MALFORMED, 'a name without its source');
+      assert.deepEqual(await propose(w.u, split({ nameSource: 'ANDEEL' })), MALFORMED, 'a source without a name');
+      assert.deepEqual(await propose(w.u, split({ proposedName: 'اسم', nameSource: 'SOMEONE' })), MALFORMED, 'an unknown source');
+      assert.deepEqual(await propose(w.u, sameAs(w, { proposedName: 'اسم', nameSource: 'ANDEEL' })), MALFORMED, 'a name on a MERGE');
+      assert.equal((await one('SELECT count(*)::int n FROM cognition_private.pending_corrections WHERE user_id = $1', [w.u])).n, 0, 'nothing was written');
+      // 60 characters, whitespace collapsed; the read releases it (the reply names both matters).
+      const ok = split({ proposedName: `  ${'ن'.repeat(30)}   ${'م'.repeat(29)} `, nameSource: 'ANDEEL' });
+      assert.equal((await propose(w.u, ok)).outcome, 'PROPOSED');
+      const [held] = await readPending(w.u, w.s);
+      assert.deepEqual([held.proposed_name, held.name_source], [`${'ن'.repeat(30)} ${'م'.repeat(29)}`, 'ANDEEL']);
+      assert.equal([...held.proposed_name].length, 60);
+      // The table's check is the last word, whoever writes (the owner, around the functions).
+      const SPLIT_ACT = JSON.stringify({ kind: 'SPLIT', fromThreadId: w.t1 });
+      const MERGE_ACT = JSON.stringify({ kind: 'MERGE', threadId: w.t1, intoThreadId: w.t2 });
+      for (const [label, kind, act, name, source] of [['61 characters', 'SPLIT', SPLIT_ACT, 'x'.repeat(61), 'ANDEEL'], ['a name on a MERGE', 'MERGE', MERGE_ACT, 'x', 'ANDEEL'],
+        ['a name without its source', 'SPLIT', SPLIT_ACT, 'x', null], ['a source without a name', 'SPLIT', SPLIT_ACT, null, 'PERSON'],
+        ['an unknown source', 'SPLIT', SPLIT_ACT, 'x', 'SOMEONE'], ['untrimmed', 'SPLIT', SPLIT_ACT, ' x', 'ANDEEL'], ['two lines', 'SPLIT', SPLIT_ACT, 'x\ny', 'ANDEEL']]) {
+        // A fresh conversation per probe (one open correction per conversation).
+        const s2 = await newSession(w.u);
+        const e = await errorOf(() => q(`INSERT INTO cognition_private.pending_corrections (id, user_id, session_id, source_cu_id, correction_kind, certainty, act,
+            act_kind, thread_ids, subject_cu_ids, proposed_name, name_source)
+          VALUES (gen_random_uuid(), $1, $2, $3, $4, 'EXPLICIT', $5::jsonb, $6, ARRAY[$7::uuid], '{}', $8, $9)`,
+        [w.u, s2, w.ub.id, kind === 'SPLIT' ? 'SEPARATE' : 'SAME_AS', act, kind, w.t1, name, source]));
+        assert.equal(e?.code, '23514', `${label}: ${e?.message}`);
+      }
+      // A closed row never keeps a name (the check), and an open one's name is never edited outside the functions (the guard).
+      // (As the closing function itself, which the guard lets close the row: the check still refuses a close that keeps the name.)
+      await q("SELECT set_config('cognition.person_correction_definer', txid_current()::text, true)");
+      const closed = await errorOf(() => q("UPDATE cognition_private.pending_corrections SET state = 'DECLINED', resolved_at = now() WHERE id = $1", [ok.pendingId]));
+      await q("SELECT set_config('cognition.person_correction_definer', '', true)");
+      assert.equal(closed?.code, '23514', String(closed?.message));
+      const edited = await errorOf(() => q("UPDATE cognition_private.pending_corrections SET proposed_name = 'غيره' WHERE id = $1", [ok.pendingId]));
+      assert.match(String(edited?.message), /COGNITION_PERSON_CORRECTION_RECORD_IS_APPEND_ONLY/u);
+    });
+  });
+
+  await report.section('G2 natural separation: the proposed name is NULL once the correction closes, whatever the outcome', async () => {
+    await rolledBack(async () => {
+      const outcomes = [];
+      // CONFIRMED (a bare "yes" applies it).
+      const c = await separationWorld();
+      const confirmed = await heldSeparation(c, { name: 'موضوع جانبي', nameSource: 'ANDEEL' });
+      assert.deepEqual(await resolve(c.u, confirmed.p.pendingId, 'CONFIRM', confirmed.answer.id), { outcome: 'CONFIRMED', state: 'CONFIRMED', reason_code: 'APPLIED' });
+      outcomes.push(await nameColumns(confirmed.p.pendingId));
+      // DECLINED.
+      const d = await separationWorld();
+      const declined = await heldSeparation(d, { name: 'موضوع جانبي', nameSource: 'PERSON' });
+      assert.equal((await resolve(d.u, declined.p.pendingId, 'DECLINE', declined.answer.id)).outcome, 'DECLINED');
+      outcomes.push(await nameColumns(declined.p.pendingId));
+      // EXPIRED: the person moved on; the episode's silence (read); the sweep; superseded by a newer correction.
+      const e = await separationWorld();
+      const ignored = await heldSeparation(e, { name: 'موضوع جانبي', nameSource: 'ANDEEL' });
+      assert.equal((await resolve(e.u, ignored.p.pendingId, 'IGNORE', ignored.answer.id)).reason_code, 'PERSON_MOVED_ON');
+      outcomes.push(await nameColumns(ignored.p.pendingId));
+      const silent = await heldSeparation(e, { name: 'موضوع جانبي', nameSource: 'ANDEEL' });
+      await replica(() => q("UPDATE cognition_private.pending_corrections SET last_activity_at = last_activity_at - interval '6 minutes' WHERE id = $1", [silent.p.pendingId]));
+      assert.equal((await readPending(e.u, e.s)).length, 0);
+      outcomes.push(await nameColumns(silent.p.pendingId));
+      const swept = await heldSeparation(e, { name: 'موضوع جانبي', nameSource: 'ANDEEL' });
+      await replica(() => q("UPDATE cognition_private.pending_corrections SET last_activity_at = last_activity_at - interval '6 minutes' WHERE id = $1", [swept.p.pendingId]));
+      assert.equal((await server('SELECT * FROM public.server_expire_pending_corrections_v1($1)', [e.u]))[0].expired, 1);
+      outcomes.push(await nameColumns(swept.p.pendingId));
+      const older = await heldSeparation(e, { name: 'موضوع جانبي', nameSource: 'ANDEEL' });
+      assert.equal((await propose(e.u, { ...sameAs({ s: e.s, ub: e.x[3], t1: e.A.id, t2: e.B.id }) })).outcome, 'PROPOSED');
+      outcomes.push(await nameColumns(older.p.pendingId));
+      // REFUSED (the act writer refuses: the source topic left the world before the answer).
+      const r = await separationWorld();
+      const refused = await heldSeparation(r, { name: 'موضوع جانبي', nameSource: 'ANDEEL' });
+      await operatorRevision(r.u, r.B.id, 'RETIREMENT');
+      assert.equal((await resolve(r.u, refused.p.pendingId, 'CONFIRM', refused.answer.id)).outcome, 'REFUSED');
+      outcomes.push(await nameColumns(refused.p.pendingId));
+      // NOT_NOW (a fence: INTERPRETATION is HELD), closed EXPIRED.
+      const h = await separationWorld({ STEWARDSHIP: 'ACTIVE', INTERPRETATION: 'HELD' });
+      const fenced = await heldSeparation(h, { name: 'موضوع جانبي', nameSource: 'ANDEEL' });
+      assert.equal((await resolve(h.u, fenced.p.pendingId, 'CONFIRM', fenced.answer.id)).outcome, 'NOT_NOW');
+      outcomes.push(await nameColumns(fenced.p.pendingId));
+      assert.deepEqual(outcomes, [['CONFIRMED', null, null], ['DECLINED', null, null], ['EXPIRED', null, null], ['EXPIRED', null, null],
+        ['EXPIRED', null, null], ['EXPIRED', null, null], ['REFUSED', null, null], ['EXPIRED', null, null]]);
+      assert.equal((await one("SELECT count(*)::int n FROM cognition_private.pending_corrections WHERE state <> 'PENDING' AND (proposed_name IS NOT NULL OR name_source IS NOT NULL)")).n, 0);
+    });
+  });
+
+  await report.section('G3 natural separation: a bare "yes" completes it - with the proposed name, or unnamed; the person\'s own name replaces ANDEEL\'s; still unclear is declined', async () => {
+    await rolledBack(async () => {
+      const splitOf = async (actId) => { const revs = await actRevisions(actId); return { revs, topic: revs.find((x) => x.kind === 'SPLIT')?.thread }; };
+      // A bare "yes" with ANDEEL's proposed name: the act carries it, refinable (SPLIT_NAME_PROPOSED).
+      const a = await separationWorld();
+      const proposed = await heldSeparation(a, { name: 'موضوع جانبي', nameSource: 'ANDEEL' });
+      assert.deepEqual(await resolve(a.u, proposed.p.pendingId, 'CONFIRM', proposed.answer.id), { outcome: 'CONFIRMED', state: 'CONFIRMED', reason_code: 'APPLIED' });
+      const ap = await splitOf(proposed.p.pendingId);
+      assert.ok(ap.topic, JSON.stringify(ap.revs));
+      assert.deepEqual(ap.revs.filter((x) => x.kind === 'NAME').map((x) => [x.reason, x.author]), [['SPLIT_NAME_PROPOSED', 'PERSON']]);
+      assert.equal(await nameAt(a.u, ap.topic), 'موضوع جانبي');
+      assert.deepEqual([await topicOfUnit(a.x[3].id), await topicOfUnit(a.x[2].id)], [ap.topic, a.B.id], 'the matter left; the source kept the rest');
+      // The person's own name, held: theirs (SPLIT_NAME).
+      const b = await separationWorld();
+      const given = await heldSeparation(b, { name: 'موضوع جانبي', nameSource: 'PERSON' });
+      assert.equal((await resolve(b.u, given.p.pendingId, 'CONFIRM', given.answer.id)).outcome, 'CONFIRMED');
+      assert.deepEqual((await splitOf(given.p.pendingId)).revs.filter((x) => x.kind === 'NAME').map((x) => x.reason), ['SPLIT_NAME']);
+      // Clear units, no grounded name: a bare "yes" establishes it unnamed - no NAME revision, no invented name.
+      const c = await separationWorld();
+      const unnamed = await heldSeparation(c);
+      assert.deepEqual(await resolve(c.u, unnamed.p.pendingId, 'CONFIRM', unnamed.answer.id), { outcome: 'CONFIRMED', state: 'CONFIRMED', reason_code: 'APPLIED' });
+      const cu = await splitOf(unnamed.p.pendingId);
+      assert.ok(cu.topic, JSON.stringify(cu.revs));
+      assert.deepEqual(cu.revs.filter((x) => x.kind === 'NAME'), [], 'no NAME revision');
+      assert.equal(await nameAt(c.u, cu.topic), null, 'unnamed');
+      assert.equal(await topicOfUnit(c.x[3].id), cu.topic);
+      // A name the person gives in the answer replaces ANDEEL's (nameSource PERSON).
+      const d = await separationWorld();
+      const override = await heldSeparation(d, { name: 'اسم مقترح', nameSource: 'ANDEEL' });
+      assert.equal((await resolve(d.u, override.p.pendingId, 'CONFIRM', override.answer.id, { name: '  شغل   البيت ' })).outcome, 'CONFIRMED');
+      const dn = await splitOf(override.p.pendingId);
+      assert.deepEqual(dn.revs.filter((x) => x.kind === 'NAME').map((x) => x.reason), ['SPLIT_NAME']);
+      assert.equal(await nameAt(d.u, dn.topic), 'شغل البيت');
+      // Units unclear when held: the answer supplies them ...
+      const e = await separationWorld();
+      const clarified = await heldSeparation(e, { subjects: null });
+      assert.deepEqual((await readPending(e.u, e.s))[0].subject_cu_ids, []);
+      assert.equal((await resolve(e.u, clarified.p.pendingId, 'CONFIRM', clarified.answer.id, { subjects: [{ cuId: e.x[3].id }] })).outcome, 'CONFIRMED');
+      assert.equal(await topicOfUnit(e.x[3].id), (await splitOf(clarified.p.pendingId)).topic);
+      // ... or, still unclear after the one clarification (a name alone does not make the units clear), it is declined.
+      const f = await separationWorld();
+      const unclear = await heldSeparation(f, { subjects: null });
+      assert.deepEqual(await resolve(f.u, unclear.p.pendingId, 'CONFIRM', unclear.answer.id, { name: 'شيء' }),
+        { outcome: 'DECLINED', state: 'DECLINED', reason_code: 'PENDING_SPLIT_UNCLEAR' });
+      assert.deepEqual(await actRevisions(unclear.p.pendingId), [], 'nothing guessed, nothing written');
+      // Default-deny: a unit of another person in the answer is no answer (nothing changes).
+      const g = await separationWorld();
+      const other = await separationWorld();
+      const foreign = await heldSeparation(g, { name: 'موضوع جانبي', nameSource: 'ANDEEL' });
+      assert.deepEqual(await resolve(g.u, foreign.p.pendingId, 'CONFIRM', foreign.answer.id, { subjects: [{ cuId: other.x[3].id }] }),
+        { outcome: 'NOT_FOUND', state: null, reason_code: null });
+      assert.deepEqual(await nameColumns(foreign.p.pendingId), ['PENDING', 'موضوع جانبي', 'ANDEEL']);
+      // Only `name` and `subjects` complete a SPLIT, each bounded.
+      for (const completion of [{ statement: 'x' }, { nameSource: 'PERSON' }, { name: 'x'.repeat(61) }, { name: 3 }, { subjects: [] }, { subjects: [{ focusId: randomUUID() }] }]) {
+        const err = await errorOf(() => resolve(g.u, foreign.p.pendingId, 'CONFIRM', foreign.answer.id, completion));
+        assert.equal(err?.code, '22023', JSON.stringify(completion));
+      }
+    });
+  });
+
+  await report.section('G4 natural separation: a held proposed name leaves on every erasure path (conversation, withdrawal, topic, account; silence nulls it)', async () => {
+    const heldNames = (u) => one('SELECT count(*)::int n FROM cognition_private.pending_corrections WHERE user_id = $1 AND proposed_name IS NOT NULL', [u]);
+    await rolledBack(async () => {
+      const w = await separationWorld();
+      const { p } = await heldSeparation(w, { name: 'موضوع جانبي', nameSource: 'ANDEEL' });
+      assert.equal(await del(w.u, 'SESSION', w.s), 'DELETED');
+      assert.equal(await pendingRow(p.pendingId), undefined, 'the conversation\'s deletion');
+    });
+    await rolledBack(async () => {
+      const w = await separationWorld();
+      const { p } = await heldSeparation(w, { name: 'موضوع جانبي', nameSource: 'ANDEEL' });
+      assert.equal((await server('SELECT * FROM public.server_withdraw_cognitive_consent_v1($1, $2)', [w.u, randomUUID()]))[0].outcome, 'WITHDRAWN');
+      assert.equal(await pendingRow(p.pendingId), undefined, 'the consent withdrawal');
+    });
+    await rolledBack(async () => {
+      const w = await separationWorld();
+      const { p } = await heldSeparation(w, { name: 'موضوع جانبي', nameSource: 'ANDEEL' });
+      assert.equal(await del(w.u, 'THREAD', w.B.id), 'DELETED');
+      const run = await runOf(w.u, 'THREAD', w.B.id);
+      for (let pass = 0; pass < 4; pass += 1) {
+        const [r] = await rows('SELECT * FROM public.server_erase_cognitive_run_v1($1, 64)', [run.id]);
+        if (r.run_state === 'ERASED' || r.outcome === 'ALREADY_FINISHED') break;
+      }
+      assert.equal((await runOf(w.u, 'THREAD', w.B.id)).state, 'ERASED');
+      assert.equal(await pendingRow(p.pendingId), undefined, 'the topic\'s governed erasure');
+    });
+    await rolledBack(async () => {
+      const w = await separationWorld();
+      const { p } = await heldSeparation(w, { name: 'موضوع جانبي', nameSource: 'ANDEEL' });
+      const [deletion] = await rows(`INSERT INTO personal_data_private.account_deletions (user_id, command_id, status, requested_at, final_at)
+          VALUES ($1, gen_random_uuid(), 'SCHEDULED', clock_timestamp() - interval '8 days', clock_timestamp() - interval '1 day') RETURNING id`, [w.u]);
+      assert.equal((await server('SELECT public.server_erase_account_v1($1) AS outcome', [deletion.id]))[0].outcome, 'ERASED');
+      assert.equal(await pendingRow(p.pendingId), undefined, 'the account\'s erasure (ACCOUNT_CASCADE)');
+      assert.equal((await heldNames(w.u)).n, 0);
+    });
+    await rolledBack(async () => {
+      const w = await separationWorld();
+      const { p } = await heldSeparation(w, { name: 'موضوع جانبي', nameSource: 'ANDEEL' });
+      await replica(() => q("UPDATE cognition_private.pending_corrections SET last_activity_at = last_activity_at - interval '6 minutes' WHERE id = $1", [p.pendingId]));
+      assert.equal((await server('SELECT * FROM public.server_expire_pending_corrections_v1($1)', [w.u]))[0].expired, 1);
+      assert.deepEqual(await nameColumns(p.pendingId), ['EXPIRED', null, null], 'the episode\'s silence keeps a content-free row only');
+      assert.equal((await heldNames(w.u)).n, 0);
     });
   });
 
