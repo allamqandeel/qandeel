@@ -8,13 +8,19 @@
 //   NOT_PART_OF, EXPLICIT, only units of the current item    -> APPLY    DETACH (0272's detached re-attribution, amendment 1)
 //   SAME_AS                                                  -> PENDING  MERGE  {threadId, intoThreadId}
 //   NOT_A_TOPIC                                              -> PENDING  RETIRE {threadId}
-//   SEPARATE                                                 -> PENDING  SPLIT  {fromThreadId, subjects} (its name: GAP-B1)
+//   SEPARATE                                                 -> PENDING  SPLIT  {fromThreadId, subjects?} + its grounded name
+//                                                               (amendment 4: held beside the act, never in it; no subjects when
+//                                                               the units are not yet clear)
 //   BELONGS_TO / NOT_PART_OF, TENTATIVE or of earlier units  -> PENDING  MOVE / DETACH
 //
 // A PENDING correction is asked by the next reply (reply intent CONFIRM_CORRECTION) and answered by the person's next unit.
+// Natural separation (Stage 3 amendment 4, GAP-B1): naming the new topic is ANDEEL's job. A clear separation (its units and
+// a grounded name) is asked naming both matters and a bare "yes" completes it; otherwise the one question clarifies, and the
+// answer's completion (the units, the person's own name) finishes it - or, still unclear, the database declines it.
 
 import { createHash } from 'node:crypto';
 import type { ValidatedCorrectionAnswer, ValidatedTopicCorrection } from '../interpretation/interpretation-validator';
+import type { PendingCorrectionAsk, TopicCorrectionNameSource } from '../interpretation/interpretation.types';
 import type { PersonCorrection } from './person-act';
 
 export type PendingCorrectionKind = 'SAME_AS' | 'NOT_A_TOPIC' | 'NOT_PART_OF' | 'BELONGS_TO' | 'SEPARATE';
@@ -24,7 +30,9 @@ export type CorrectionRoute =
   | { readonly route: 'ALIAS'; readonly threadId: string; readonly alias: string }
   | { readonly route: 'APPLY'; readonly actId: string; readonly act: PersonCorrection; readonly sourceCuId: string }
   | { readonly route: 'PENDING'; readonly pendingId: string; readonly kind: PendingCorrectionKind; readonly certainty: 'EXPLICIT' | 'TENTATIVE';
-      readonly act: PersonCorrection; readonly sourceCuId: string };
+      readonly act: PersonCorrection; readonly sourceCuId: string;
+      /** Amendment 4: a separation's grounded name for the other matter, with whose it is (held while open, never in the act). */
+      readonly proposedName?: { readonly name: string; readonly nameSource: TopicCorrectionNameSource } };
 
 /**
  * A stable id for the same correction understood again (a retried analysis of the same item): the database then answers
@@ -53,8 +61,8 @@ function actOf(correction: ValidatedTopicCorrection): PersonCorrection | null {
     case 'BELONGS_TO':
       return correction.otherThreadId && correction.subjectCuIds.length > 0 ? { kind: 'MOVE', subjects: subjects(correction), toThreadId: correction.otherThreadId } : null;
     case 'SEPARATE':
-      // The name is completed at confirmation (GAP-B1); the pending act carries none.
-      return correction.threadId && correction.subjectCuIds.length > 0 ? { kind: 'SPLIT', fromThreadId: correction.threadId, subjects: subjects(correction), name: '' } : null;
+      // Amendment 4: the act carries no name (it is held beside it); its units may be none yet (the question asks).
+      return correction.threadId ? { kind: 'SPLIT', fromThreadId: correction.threadId, subjects: subjects(correction), name: '' } : null;
     case 'CALL_IT':
       return null;
   }
@@ -72,7 +80,20 @@ export function routeTopicCorrection(sessionId: string, correction: ValidatedTop
   if (correction.certainty === 'EXPLICIT' && correction.currentItemOnly && (correction.kind === 'BELONGS_TO' || correction.kind === 'NOT_PART_OF')) {
     return { route: 'APPLY', actId: correctionId(sessionId, correction, 'ACT'), act, sourceCuId };
   }
-  return { route: 'PENDING', pendingId: correctionId(sessionId, correction, 'PENDING'), kind: correction.kind, certainty: correction.certainty, act, sourceCuId };
+  const proposedName = correction.kind === 'SEPARATE' && correction.name !== null && correction.nameSource !== null && correction.subjectCuIds.length > 0
+    ? { name: correction.name, nameSource: correction.nameSource } : null;
+  return { route: 'PENDING', pendingId: correctionId(sessionId, correction, 'PENDING'), kind: correction.kind, certainty: correction.certainty, act, sourceCuId,
+    ...(proposedName ? { proposedName } : {}) };
+}
+
+/**
+ * Amendment 4: what an open separation's question leaves to the answer, from the held correction - UNITS and NAME when its
+ * units are not clear, NAME when only the name is missing (a bare "yes" then establishes it unnamed), nothing when both are
+ * held (a bare "yes" completes it).
+ */
+export function separationAsks(held: { readonly subject_cu_ids?: readonly string[] | null; readonly proposed_name?: string | null }): PendingCorrectionAsk[] {
+  if (!Array.isArray(held.subject_cu_ids) || held.subject_cu_ids.length === 0) return ['UNITS', 'NAME'];
+  return typeof held.proposed_name === 'string' && held.proposed_name.length > 0 ? [] : ['NAME'];
 }
 
 /**
@@ -84,7 +105,7 @@ export function pendingActJson(act: PersonCorrection): Record<string, unknown> {
     case 'MERGE': return { kind: 'MERGE', threadId: act.threadId, intoThreadId: act.intoThreadId };
     case 'RETIRE': return { kind: 'RETIRE', threadId: act.threadId };
     case 'REINSTATE': return { kind: 'REINSTATE', threadId: act.threadId };
-    case 'SPLIT': return { kind: 'SPLIT', fromThreadId: act.fromThreadId, subjects: act.subjects };
+    case 'SPLIT': return { kind: 'SPLIT', fromThreadId: act.fromThreadId, ...(act.subjects.length > 0 ? { subjects: act.subjects } : {}) };
     case 'MOVE': return { kind: 'MOVE', subjects: act.subjects, toThreadId: act.toThreadId };
     case 'DETACH': return { kind: 'DETACH', subjects: act.subjects };
   }
@@ -96,8 +117,21 @@ export function pendingActJson(act: PersonCorrection): Record<string, unknown> {
  * after the asking reply, so the item the question was asked in never answers it.
  */
 export function routeCorrectionAnswer(pendingId: string | null, answer: ValidatedCorrectionAnswer | undefined, firstPersonCuId: string | null):
-  { readonly pendingId: string; readonly resolution: 'CONFIRM' | 'DECLINE' | 'IGNORE'; readonly cuId: string } | null {
+  { readonly pendingId: string; readonly resolution: 'CONFIRM' | 'DECLINE' | 'IGNORE'; readonly cuId: string; readonly completion: CorrectionCompletion | null } | null {
   if (pendingId === null) return null;
-  if (answer !== undefined && answer.pendingId === pendingId) return { pendingId, resolution: answer.answer === 'CONFIRMS' ? 'CONFIRM' : 'DECLINE', cuId: answer.cuId };
-  return firstPersonCuId === null ? null : { pendingId, resolution: 'IGNORE', cuId: firstPersonCuId };
+  if (answer !== undefined && answer.pendingId === pendingId) {
+    const confirms = answer.answer === 'CONFIRMS';
+    return { pendingId, resolution: confirms ? 'CONFIRM' : 'DECLINE', cuId: answer.cuId, completion: confirms ? completionOf(answer) : null };
+  }
+  return firstPersonCuId === null ? null : { pendingId, resolution: 'IGNORE', cuId: firstPersonCuId, completion: null };
+}
+
+/** Amendment 4: 0282's completion of a confirmed separation - `name` (the person's own) and `subjects` (units); null for none. */
+export interface CorrectionCompletion { readonly name?: string; readonly subjects?: readonly { readonly cuId: string }[] }
+
+function completionOf(answer: ValidatedCorrectionAnswer): CorrectionCompletion | null {
+  const units = answer.completion?.subjectCuIds ?? [];
+  const name = answer.completion?.name;
+  if (units.length === 0 && name === undefined) return null;
+  return { ...(name !== undefined ? { name } : {}), ...(units.length > 0 ? { subjects: units.map((cuId) => ({ cuId })) } : {}) };
 }

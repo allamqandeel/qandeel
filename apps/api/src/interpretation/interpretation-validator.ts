@@ -41,9 +41,11 @@ import {
   CORRECTION_ANSWERS,
   TOPIC_CORRECTION_CERTAINTIES,
   TOPIC_CORRECTION_KINDS,
+  TOPIC_CORRECTION_NAME_SOURCES,
   type CorrectionAnswer,
   type TopicCorrectionCertainty,
   type TopicCorrectionKind,
+  type TopicCorrectionNameSource,
   type EvidenceOwner,
   type InterpretationProposal,
   type InterpretationRequest,
@@ -68,6 +70,8 @@ export const INTERPRETATION_REJECTION_CODES = Object.freeze([
   // v4 (§2.6): the person's natural correction, and the answer to a confirmation
   'CORRECTION_MALFORMED', 'CORRECTION_TOPIC_UNKNOWN', 'CORRECTION_UNIT_UNKNOWN', 'CORRECTION_NOT_THE_PERSONS', 'CORRECTION_NOT_A_STATEMENT',
   'CORRECTION_NAME_UNUSABLE', 'CORRECTION_ANSWER_DROPPED',
+  // v5 (amendment 4, natural separation): a name, or the answer's units, the person's own units do not support
+  'CORRECTION_NAME_UNGROUNDED', 'CORRECTION_COMPLETION_DROPPED',
 ] as const);
 export type InterpretationRejectionCode = (typeof INTERPRETATION_REJECTION_CODES)[number];
 
@@ -75,6 +79,8 @@ export type InterpretationRejectionCode = (typeof INTERPRETATION_REJECTION_CODES
 export const INTERPRETATION_NOTE_CODES = Object.freeze([
   'QUOTE_NOT_LOCATED', 'OWNER_FORCED_PROPOSED', 'REPLY_TO_DROPPED', 'SAME_AS_WINS', 'CONTINUES_DROPPED', 'EVIDENCE_NOT_ABOUT_SUBJECT',
   'CORRECTION_HEARD_DOUBTFULLY',
+  // v5 (amendment 4): a name said to be the person's that is not in their words is recorded as ANDEEL's proposal
+  'CORRECTION_NAME_SOURCE_FORCED_ANDEEL',
 ] as const);
 export type InterpretationNoteCode = (typeof INTERPRETATION_NOTE_CODES)[number];
 
@@ -154,6 +160,11 @@ export interface ValidatedTopicCorrection {
   /** The person's units the correction moves (NOT_PART_OF / BELONGS_TO / SEPARATE). */
   readonly subjectCuIds: readonly string[];
   readonly name: string | null;
+  /**
+   * v5 (amendment 4), SEPARATE with a name: PERSON - located in the person's own words; ANDEEL - proposed from the person's
+   * own units it moves. null otherwise (no name: the units are not clear, or no name is supported).
+   */
+  readonly nameSource: TopicCorrectionNameSource | null;
   /** The person's units of this item that make it. */
   readonly basisCuIds: readonly string[];
   /** Every unit it moves is a unit of THIS item (the "current unit" of §2.6 item 3). */
@@ -164,6 +175,12 @@ export interface ValidatedCorrectionAnswer {
   readonly pendingId: string;
   readonly answer: CorrectionAnswer;
   readonly cuId: string;
+  /**
+   * v5 (amendment 4): what a confirming answer to an open separation made clear - the person's units that form the other
+   * matter (only when its question asked UNITS) and the person's own name for it (their words, located). Present only
+   * when something passed.
+   */
+  readonly completion?: { readonly subjectCuIds?: readonly string[]; readonly name?: string };
 }
 
 export type ValidatedInterpretation =
@@ -570,8 +587,8 @@ export function validateInterpretation(proposal: InterpretationProposal, request
 
   // ---- 5. v4 (§2.6): the person's natural correction, and the answer to the open confirmation. Not counted in
   //         proposalsTotal (the Stage 2 measures stay comparable). ----
-  const topicCorrection = validateTopicCorrection(proposal.topicCorrection, { request, validatedByRef, priorByRef, unitByRef, topicByRef, personWords, reject, note });
-  const correctionAnswer = validateCorrectionAnswer(proposal.correctionAnswer, { request, validatedByRef, unitByRef, reject });
+  const topicCorrection = validateTopicCorrection(proposal.topicCorrection, { request, validatedByRef, priorByRef, unitByRef, topicByRef, personWords, evidenceUnit, reject, note });
+  const correctionAnswer = validateCorrectionAnswer(proposal.correctionAnswer, { request, validatedByRef, unitByRef, personWords, evidenceUnit, reject });
 
   return {
     outcome: 'VALID',
@@ -591,7 +608,63 @@ interface CorrectionContext {
   readonly request: InterpretationRequest;
   readonly validatedByRef: ReadonlyMap<string, ValidatedUnitReading>;
   readonly unitByRef: ReadonlyMap<string, { readonly unit: InterpretationRequest['units'][number]; readonly index: number }>;
+  readonly personWords: readonly string[];
+  /** The ONE ownership view of a cited unit (this item's reading, or the episode unit's recorded / default owner). */
+  readonly evidenceUnit: (ref: unknown) => EvidenceUnit | null;
   readonly reject: (kind: ProposalKind, ref: string, code: InterpretationRejectionCode) => void;
+}
+
+/** The words of the person's own units among these refs (this item or the episode), for grounding checks. */
+function personTextsOf(refs: readonly string[], context: CorrectionContext & {
+  readonly priorByRef?: ReadonlyMap<string, InterpretationRequest['episode'][number]>;
+}): string[] {
+  const texts: string[] = [];
+  for (const ref of refs) {
+    const known = context.unitByRef.get(ref);
+    const prior = context.priorByRef?.get(ref);
+    if (known !== undefined && known.unit.speaker === 'USER') texts.push(known.unit.text);
+    else if (prior !== undefined && prior.speaker === 'USER') texts.push(prior.text);
+  }
+  return texts;
+}
+
+/**
+ * v5 (amendment 4, natural separation): the name of a SEPARATE correction's other matter, grounded the way every name in
+ * this file is - never by a keyword or a similarity:
+ *   - the units that form the other matter are clear (one or more) and rest on the person's own words (CA-06 `ownershipOf`
+ *     SUPPORTED: a clearly heard unit of theirs whose owner is not PROPOSED / HYPOTHETICAL / INFERRED); otherwise no name is
+ *     supported and the pending separation holds none (its question then asks);
+ *   - it carries no sensitive matter the person did not state in those units or in the words that made the correction;
+ *   - it is not the source topic's own name (no distinction);
+ *   - PERSON only when the name is located in the person's own words (the span locator CA-06 uses for quotes); a name
+ *     said to be theirs that is not is recorded as ANDEEL's proposal (never the reverse).
+ * An unusable or ungrounded name costs the name, never the correction.
+ */
+function separationName(
+  value: Record<string, unknown>, movedRefs: readonly string[], basisRefs: readonly string[], sourceName: string | null,
+  context: CorrectionContext & {
+    readonly priorByRef: ReadonlyMap<string, InterpretationRequest['episode'][number]>;
+    readonly note: (kind: ProposalKind, ref: string, code: InterpretationNoteCode) => void;
+  },
+): { name: string | null; nameSource: TopicCorrectionNameSource | null } {
+  const none = { name: null, nameSource: null };
+  if (value.name === null || value.name === undefined) return none;
+  const name = statementOf(value.name, MAX_INTERPRETATION_NAME_CHARS);
+  if (name === null) { context.reject('CORRECTION', 'SEPARATE', 'CORRECTION_NAME_UNUSABLE'); return none; }
+  const moved = movedRefs.map((ref) => context.evidenceUnit(ref)).filter((unit): unit is EvidenceUnit => unit !== null);
+  const sourceKey = sourceName === null ? null : statementOf(sourceName, MAX_INTERPRETATION_NAME_CHARS)?.toLocaleLowerCase();
+  if (moved.length === 0 || ownershipOf(moved) !== 'SUPPORTED' || name.toLocaleLowerCase() === sourceKey) {
+    context.reject('CORRECTION', 'SEPARATE', 'CORRECTION_NAME_UNGROUNDED');
+    return none;
+  }
+  const words = personTextsOf([...movedRefs, ...basisRefs], context);
+  if (checkSensitiveInference([name], words).outcome === 'REJECTED') { context.reject('CORRECTION', 'SEPARATE', 'CORRECTION_NAME_UNUSABLE'); return none; }
+  const claimed: TopicCorrectionNameSource = isMember(TOPIC_CORRECTION_NAME_SOURCES, value.nameSource) ? value.nameSource : 'ANDEEL';
+  if (claimed === 'PERSON' && !words.some((text) => locateCommittedSpan(text, name) !== null)) {
+    context.note('CORRECTION', 'SEPARATE', 'CORRECTION_NAME_SOURCE_FORCED_ANDEEL');
+    return { name, nameSource: 'ANDEEL' };
+  }
+  return { name, nameSource: claimed };
 }
 
 /**
@@ -655,22 +728,27 @@ function validateTopicCorrection(
     if (!subjectCuIds.includes(cuId)) subjectCuIds.push(cuId);
   }
   // 4. What each kind needs, exactly.
-  const needs: Record<TopicCorrectionKind, { topic: boolean | null; other: boolean; units: boolean; name: boolean | null }> = {
+  const needs: Record<TopicCorrectionKind, { topic: boolean | null; other: boolean; units: boolean | null; name: boolean | null }> = {
     SAME_AS: { topic: true, other: true, units: false, name: false },
     NOT_A_TOPIC: { topic: true, other: false, units: false, name: false },
     NOT_PART_OF: { topic: true, other: false, units: true, name: false },
     BELONGS_TO: { topic: null, other: true, units: true, name: false },
     CALL_IT: { topic: true, other: false, units: false, name: true },
-    SEPARATE: { topic: true, other: false, units: true, name: null },
+    // v5 (amendment 4): the units may not be clear yet ([]): the pending separation then asks which they are.
+    SEPARATE: { topic: true, other: false, units: null, name: null },
   };
   const need = needs[kind];
   if ((need.topic !== null && (threadId !== null) !== need.topic) || (otherThreadId !== null) !== need.other
-    || (subjectCuIds.length > 0) !== need.units || (threadId !== null && threadId === otherThreadId)) {
+    || (need.units !== null && (subjectCuIds.length > 0) !== need.units) || (threadId !== null && threadId === otherThreadId)) {
     reject('CORRECTION', kind, 'CORRECTION_MALFORMED');
     return null;
   }
   let name: string | null = null;
-  if (need.name !== false && value.name !== null && value.name !== undefined) {
+  let nameSource: TopicCorrectionNameSource | null = null;
+  if (kind === 'SEPARATE') {
+    const source = [...context.topicByRef.values()].find((topic) => topic.threadId === threadId);
+    ({ name, nameSource } = separationName(value, listOf(value.units).filter(isString), basis.map((reading) => reading.unitRef), source?.name ?? null, context));
+  } else if (need.name !== false && value.name !== null && value.name !== undefined) {
     name = statementOf(value.name, MAX_INTERPRETATION_NAME_CHARS);
     if (name === null || checkSensitiveInference([name], context.personWords).outcome === 'REJECTED') { reject('CORRECTION', kind, 'CORRECTION_NAME_UNUSABLE'); return null; }
   }
@@ -679,7 +757,7 @@ function validateTopicCorrection(
   let certainty: TopicCorrectionCertainty = value.certainty;
   const doubtful = basis.every((reading) => context.unitByRef.get(reading.unitRef)?.unit.hearingDoubtful === true);
   if (doubtful && certainty === 'EXPLICIT') { certainty = 'TENTATIVE'; context.note('CORRECTION', kind, 'CORRECTION_HEARD_DOUBTFULLY'); }
-  return { kind, certainty, threadId, otherThreadId, subjectCuIds, name, basisCuIds: basis.map((reading) => reading.cuId), currentItemOnly };
+  return { kind, certainty, threadId, otherThreadId, subjectCuIds, name, nameSource, basisCuIds: basis.map((reading) => reading.cuId), currentItemOnly };
 }
 
 function validateCorrectionAnswer(value: unknown, context: CorrectionContext): ValidatedCorrectionAnswer | null {
@@ -694,5 +772,31 @@ function validateCorrectionAnswer(value: unknown, context: CorrectionContext): V
     context.reject('CORRECTION', 'ANSWER', 'CORRECTION_ANSWER_DROPPED');
     return null;
   }
-  return { pendingId: pending.pendingId, answer: value.answer, cuId: known.unit.cuId };
+  const answer = { pendingId: pending.pendingId, answer: value.answer, cuId: known.unit.cuId };
+  if (value.answer !== 'CONFIRMS' || pending.kind !== 'SEPARATE') return answer;
+  // v5 (amendment 4): what the answer made clear about an open separation. A part that does not pass costs that part only.
+  const completion: { subjectCuIds?: string[]; name?: string } = {};
+  const unitRefs = listOf(value.units);
+  if ((pending.asks ?? []).includes('UNITS') && unitRefs.length > 0) {
+    // The units that form the other matter: the person's own, resting on their own words (CA-06).
+    const units = unitRefs.map((ref) => context.evidenceUnit(ref));
+    if (units.some((unit) => unit === null || unit.speaker !== 'USER') || ownershipOf(units as EvidenceUnit[]) !== 'SUPPORTED') {
+      context.reject('CORRECTION', 'ANSWER', 'CORRECTION_COMPLETION_DROPPED');
+    } else {
+      completion.subjectCuIds = [...new Set((units as EvidenceUnit[]).map((unit) => unit.cuId))];
+    }
+  }
+  if (value.name !== null && value.name !== undefined) {
+    // The person's own name for it (it replaces ANDEEL's): their words in this item, located; nothing sensitive unstated.
+    const name = statementOf(value.name, MAX_INTERPRETATION_NAME_CHARS);
+    const own = context.request.units.filter((unit) => unit.speaker === 'USER').map((unit) => unit.text);
+    if (name === null || !own.some((text) => locateCommittedSpan(text, name) !== null)) {
+      context.reject('CORRECTION', 'ANSWER', 'CORRECTION_NAME_UNGROUNDED');
+    } else if (checkSensitiveInference([name], context.personWords).outcome === 'REJECTED') {
+      context.reject('CORRECTION', 'ANSWER', 'CORRECTION_NAME_UNUSABLE');
+    } else {
+      completion.name = name;
+    }
+  }
+  return Object.keys(completion).length > 0 ? { ...answer, completion } : answer;
 }

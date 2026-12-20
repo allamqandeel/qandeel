@@ -2,10 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
 import { confirmCorrectionGuidance, type ConfirmableCorrectionKind } from '../reply-intents/confirm-correction';
 import { knowledgeCorrectionsEnabled } from './knowledge-corrections.flag';
+import { separationAsks } from './natural-correction.router';
 
 const KINDS: readonly ConfirmableCorrectionKind[] = ['SAME_AS', 'NOT_A_TOPIC', 'NOT_PART_OF', 'BELONGS_TO', 'SEPARATE'];
 
-interface PendingRow { pending_id: string; correction_kind: string; thread_ids: string[] | null; asked: boolean }
+interface PendingRow { pending_id: string; correction_kind: string; thread_ids: string[] | null; asked: boolean; subject_cu_ids?: string[] | null; proposed_name?: string | null }
 
 /**
  * ISR-01 Stage 3 (contract §2.6 item 4) - the reply's side of a pending correction: the guidance of reply intent
@@ -34,7 +35,11 @@ export class CorrectionConfirmationService {
       }
       return {
         pendingId: row.pending_id,
-        guidance: confirmCorrectionGuidance({ kind: row.correction_kind as ConfirmableCorrectionKind, topicNames: threadIds.map((id) => names.get(id) ?? null) }),
+        guidance: confirmCorrectionGuidance({ kind: row.correction_kind as ConfirmableCorrectionKind, topicNames: threadIds.map((id) => names.get(id) ?? null),
+          // Amendment 4 (natural separation): the held name and whether its units are clear choose the question.
+          ...(row.correction_kind === 'SEPARATE' ? { separation: {
+            newName: typeof row.proposed_name === 'string' && row.proposed_name.length > 0 ? row.proposed_name : null,
+            unitsClear: !separationAsks(row).includes('UNITS') } } : {}) }),
       };
     } catch {
       return null;

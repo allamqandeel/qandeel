@@ -3,12 +3,12 @@ import { GUARDS_METADATA, METHOD_METADATA, PATH_METADATA } from '@nestjs/common/
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
 import { InterpretationRuntime, type InterpretedItem } from '../interpretation/interpretation-runtime';
 import type { ValidatedTopicCorrection } from '../interpretation/interpretation-validator';
-import { confirmCorrectionGuidance } from '../reply-intents/confirm-correction';
+import { confirmCorrectionGuidance, SEPARATION_QUESTION_COPY_PROVISIONAL, separationQuestionExample } from '../reply-intents/confirm-correction';
 import { CorrectionConfirmationService } from './correction-confirmation.service';
 import { KnowledgeCorrectionsController } from './knowledge-corrections.controller';
 import { knowledgeCorrectionsEnabled } from './knowledge-corrections.flag';
 import { CORRECTION_REQUESTS, KnowledgeCorrectionsService } from './knowledge-corrections.service';
-import { correctionId, pendingActJson, routeCorrectionAnswer, routeTopicCorrection } from './natural-correction.router';
+import { correctionId, pendingActJson, routeCorrectionAnswer, routeTopicCorrection, separationAsks } from './natural-correction.router';
 import { answerOf } from './person-act';
 
 // ISR-01 Stage 3 lane B (contract §2.5 / §2.6). Fakes only: no database, no provider. Synthetic ids and names.
@@ -182,7 +182,7 @@ describe('ISR-01 Stage 3 knowledge corrections - the routes (§2.5)', () => {
 });
 
 const correction = (rest: Partial<ValidatedTopicCorrection>): ValidatedTopicCorrection => ({
-  kind: 'SAME_AS', certainty: 'EXPLICIT', threadId: T1, otherThreadId: T2, subjectCuIds: [], name: null, basisCuIds: [CU], currentItemOnly: true, ...rest,
+  kind: 'SAME_AS', certainty: 'EXPLICIT', threadId: T1, otherThreadId: T2, subjectCuIds: [], name: null, nameSource: null, basisCuIds: [CU], currentItemOnly: true, ...rest,
 });
 
 describe('ISR-01 Stage 3 natural correction - the routing table (§2.6 items 2-4)', () => {
@@ -215,9 +215,9 @@ describe('ISR-01 Stage 3 natural correction - the routing table (§2.6 items 2-4
 
   it('the person\'s next unit confirms, declines or goes on (ignored: it expires)', () => {
     expect(routeCorrectionAnswer(null, { pendingId: C, answer: 'CONFIRMS', cuId: CU }, CU)).toBeNull();
-    expect(routeCorrectionAnswer(C, { pendingId: C, answer: 'CONFIRMS', cuId: CU }, 'first')).toEqual({ pendingId: C, resolution: 'CONFIRM', cuId: CU });
-    expect(routeCorrectionAnswer(C, { pendingId: C, answer: 'DECLINES', cuId: CU }, 'first')).toEqual({ pendingId: C, resolution: 'DECLINE', cuId: CU });
-    expect(routeCorrectionAnswer(C, undefined, 'first')).toEqual({ pendingId: C, resolution: 'IGNORE', cuId: 'first' });
+    expect(routeCorrectionAnswer(C, { pendingId: C, answer: 'CONFIRMS', cuId: CU }, 'first')).toEqual({ pendingId: C, resolution: 'CONFIRM', cuId: CU, completion: null });
+    expect(routeCorrectionAnswer(C, { pendingId: C, answer: 'DECLINES', cuId: CU }, 'first')).toEqual({ pendingId: C, resolution: 'DECLINE', cuId: CU, completion: null });
+    expect(routeCorrectionAnswer(C, undefined, 'first')).toEqual({ pendingId: C, resolution: 'IGNORE', cuId: 'first', completion: null });
     expect(routeCorrectionAnswer(C, undefined, null)).toBeNull();
   });
 
@@ -271,6 +271,89 @@ describe('ISR-01 Stage 3 natural correction - the runtime routes one item after 
     expect(rpc.rpc).toHaveBeenLastCalledWith('server_set_person_thread_alias_v1', { p_user_id: U, p_thread_id: T1, p_alias: 'الجنينة' });
     const down = runtime(() => { throw new Error('down'); }).r;
     await expect(down.routeCorrection({ userId: U, sessionId: S, item: item({ topicCorrection: correction({}) }) })).resolves.toEqual(['CORRECTION_NOT_RECORDED']);
+  });
+});
+
+describe('ISR-01 Stage 3 amendment 4 - natural separation (GAP-B1): routing, completion and the question', () => {
+  const separate = (rest: Partial<ValidatedTopicCorrection> = {}) => correction({ kind: 'SEPARATE', otherThreadId: null, subjectCuIds: [CU], ...rest });
+
+  it('a clear separation is held with its grounded name beside the content-free act; no name, or no clear units, holds none', () => {
+    expect(routeTopicCorrection(S, separate({ name: 'شغل البيت', nameSource: 'ANDEEL' }))).toMatchObject({
+      route: 'PENDING', kind: 'SEPARATE', act: { kind: 'SPLIT', fromThreadId: T1, subjects: [{ cuId: CU }] }, proposedName: { name: 'شغل البيت', nameSource: 'ANDEEL' } });
+    expect(routeTopicCorrection(S, separate({ name: 'شغل البيت', nameSource: 'PERSON' }))).toMatchObject({ proposedName: { nameSource: 'PERSON' } });
+    expect('proposedName' in routeTopicCorrection(S, separate())).toBe(false);
+    // Units not yet clear: still held (the question asks which part), with no units and no name.
+    const unclear = routeTopicCorrection(S, separate({ subjectCuIds: [], name: 'شغل البيت', nameSource: 'ANDEEL' }));
+    expect(unclear).toMatchObject({ route: 'PENDING', kind: 'SEPARATE' });
+    expect('proposedName' in unclear).toBe(false);
+    expect(pendingActJson({ kind: 'SPLIT', fromThreadId: T1, subjects: [], name: '' })).toEqual({ kind: 'SPLIT', fromThreadId: T1 });
+  });
+
+  it('what the open question leaves to the answer: both held - nothing; no name - NAME; no units - UNITS and NAME', () => {
+    expect(separationAsks({ subject_cu_ids: [CU], proposed_name: 'شغل البيت' })).toEqual([]);
+    expect(separationAsks({ subject_cu_ids: [CU], proposed_name: null })).toEqual(['NAME']);
+    expect(separationAsks({ subject_cu_ids: [], proposed_name: null })).toEqual(['UNITS', 'NAME']);
+    expect(separationAsks({})).toEqual(['UNITS', 'NAME']);
+  });
+
+  it('a confirming answer carries its completion (the person\'s own name, the units it made clear); a decline never does', () => {
+    expect(routeCorrectionAnswer(C, { pendingId: C, answer: 'CONFIRMS', cuId: CU, completion: { name: 'شغل البيت', subjectCuIds: [CU, C] } }, 'first'))
+      .toEqual({ pendingId: C, resolution: 'CONFIRM', cuId: CU, completion: { name: 'شغل البيت', subjects: [{ cuId: CU }, { cuId: C }] } });
+    expect(routeCorrectionAnswer(C, { pendingId: C, answer: 'CONFIRMS', cuId: CU, completion: { subjectCuIds: [] } }, 'first')).toMatchObject({ completion: null });
+    expect(routeCorrectionAnswer(C, { pendingId: C, answer: 'DECLINES', cuId: CU, completion: { name: 'x' } }, 'first')).toMatchObject({ resolution: 'DECLINE', completion: null });
+  });
+
+  it('the runtime proposes the held name and resolves with the completion', async () => {
+    const rpc = api((name) => (name === 'server_propose_pending_correction_v1' ? [{ outcome: 'PROPOSED', reason_code: null, pending_id: C }]
+      : [{ outcome: 'CONFIRMED', state: 'CONFIRMED', reason_code: 'APPLIED' }]));
+    const r = new InterpretationRuntime(rpc as never, { mode: jest.fn(), recordDecision: jest.fn(), recordFailure: jest.fn() } as never, null, (() => { throw new Error('no provider'); }) as never, 0);
+    const c = separate({ name: 'شغل البيت', nameSource: 'ANDEEL' });
+    const item = {
+      request: { units: [{ ref: 'U1', cuId: CU, speaker: 'USER', text: 'x', hearingDoubtful: false }], pendingCorrection: { pendingId: C, kind: 'SEPARATE', topicRefs: [], asks: ['NAME'] } },
+      validated: { outcome: 'VALID', units: [], subjects: [], topicUpdates: [], signals: [], rejections: [], notes: [], proposalsTotal: 0, topicCorrection: c,
+        correctionAnswer: { pendingId: C, answer: 'CONFIRMS', cuId: CU, completion: { name: 'شغل البيت' } } },
+    } as unknown as InterpretedItem;
+    await expect(r.routeCorrection({ userId: U, sessionId: S, item })).resolves.toEqual(['CORRECTION_ANSWER_CONFIRMED', 'CORRECTION_PENDING_PROPOSED']);
+    expect(rpc.rpc).toHaveBeenNthCalledWith(1, 'server_resolve_pending_correction_v1', { p_user_id: U, p_pending_id: C, p_resolution: 'CONFIRM', p_resolving_cu_id: CU,
+      p_completion: { name: 'شغل البيت' } });
+    expect(rpc.rpc).toHaveBeenNthCalledWith(2, 'server_propose_pending_correction_v1', { p_user_id: U, p_proposal: {
+      pendingId: correctionId(S, c, 'PENDING'), sessionId: S, sourceCuId: CU, correctionKind: 'SEPARATE', certainty: 'EXPLICIT',
+      act: { kind: 'SPLIT', fromThreadId: T1, subjects: [{ cuId: CU }] }, proposedName: 'شغل البيت', nameSource: 'ANDEEL' } });
+  });
+
+  it('the question names both matters when clear, confirms the matter when only the name is missing, and clarifies which part otherwise - never asks for a name', () => {
+    const both = confirmCorrectionGuidance({ kind: 'SEPARATE', topicNames: ['البيت'], separation: { newName: 'شغل البيت', unitsClear: true } });
+    expect(both).toContain('a separate matter of its own, "شغل البيت"');
+    expect(both).toContain('يعني «شغل البيت» حاجة لوحدها، مش جزء من «البيت»؟');
+    expect(both).toContain('So “شغل البيت” is its own thing, not part of “البيت”?');
+    expect(both).toContain('Do not ask them to name anything.');
+    const unnamed = confirmCorrectionGuidance({ kind: 'SEPARATE', topicNames: ['البيت'], separation: { newName: null, unitsClear: true } });
+    expect(unnamed).toContain('يعني الكلام ده حاجة لوحدها، مش جزء من «البيت»؟');
+    expect(unnamed).toContain('ONE short, natural question to confirm it');
+    const clarify = confirmCorrectionGuidance({ kind: 'SEPARATE', topicNames: [null], separation: { newName: null, unitsClear: false } });
+    expect(clarify).toContain('so it is clear which part they mean');
+    expect(clarify).toContain('أنهي حتة بالظبط اللي عايزها لوحدها، بعيد عن «الموضوع ده»؟');
+    expect(clarify).toContain('Which part do you want kept on its own, apart from “that topic”?');
+    // Never a technical word in the person-facing wording; every other kind is byte for byte as before.
+    for (const copy of Object.values(SEPARATION_QUESTION_COPY_PROVISIONAL)) {
+      expect(`${copy.ar} ${copy.en}`).not.toMatch(/topic|split|merge|thread|correction|موضوع منفصل|تقسيم/iu);
+    }
+    expect(separationQuestionExample({ kind: 'SEPARATE', topicNames: ['a<b>'], separation: { newName: '"x"', unitsClear: true } }).en).toBe('So “x” is its own thing, not part of “a b”?');
+    expect(confirmCorrectionGuidance({ kind: 'SAME_AS', topicNames: ['الجنينة', null] })).not.toContain('For example');
+  });
+
+  it('the reply reads the held name and the units to choose the question', async () => {
+    const rpc = api((name) => (name === 'server_read_pending_correction_v1'
+      ? [{ pending_id: C, correction_kind: 'SEPARATE', thread_ids: [T1], asked: false, subject_cu_ids: [CU], proposed_name: 'شغل البيت', name_source: 'ANDEEL' }]
+      : [{ thread_id: T1, name_text: 'البيت' }]));
+    const on = new CorrectionConfirmationService(rpc as never);
+    on.environment = ON;
+    expect((await on.prepare(U, S))?.guidance).toContain('يعني «شغل البيت» حاجة لوحدها، مش جزء من «البيت»؟');
+    const unclear = new CorrectionConfirmationService(api((name) => (name === 'server_read_pending_correction_v1'
+      ? [{ pending_id: C, correction_kind: 'SEPARATE', thread_ids: [T1], asked: false, subject_cu_ids: [], proposed_name: null, name_source: null }]
+      : [{ thread_id: T1, name_text: 'البيت' }])) as never);
+    unclear.environment = ON;
+    expect((await unclear.prepare(U, S))?.guidance).toContain('أنهي حتة بالظبط');
   });
 });
 

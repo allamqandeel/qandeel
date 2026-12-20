@@ -34,6 +34,7 @@ import {
   CORRECTION_ANSWERS,
   TOPIC_CORRECTION_CERTAINTIES,
   TOPIC_CORRECTION_KINDS,
+  TOPIC_CORRECTION_NAME_SOURCES,
   type InterpretationProposal,
   type InterpretationProvider,
   type InterpretationRequest,
@@ -97,7 +98,9 @@ export function interpretationData(request: InterpretationRequest): string {
       ? { liveSubjects: request.liveSubjects.map((live) => ({ ref: live.ref, label: live.label, topic: live.topicRef, provisional: true })) }
       : {}),
     // v4 (§2.6): only while a confirmation is open; otherwise the envelope is byte-identical to v3's.
-    ...(request.pendingCorrection ? { pendingCorrection: { kind: request.pendingCorrection.kind, topics: request.pendingCorrection.topicRefs } } : {}),
+    // v5 (amendment 4): `asks` only when the open question left something of a separation to make clear.
+    ...(request.pendingCorrection ? { pendingCorrection: { kind: request.pendingCorrection.kind, topics: request.pendingCorrection.topicRefs,
+      ...((request.pendingCorrection.asks ?? []).length > 0 ? { asks: request.pendingCorrection.asks } : {}) } } : {}),
     ...(request.reask ? { note: 'The previous answer was not one usable JSON object. Return exactly one JSON object in the given schema.' } : {}),
     units: request.units.map((unit) => ({ ref: unit.ref, speaker: unit.speaker, text: unit.text, hearingDoubtful: unit.hearingDoubtful })),
   })}</interpretation_source>`;
@@ -106,11 +109,14 @@ export function interpretationData(request: InterpretationRequest): string {
 /**
  * v4 (ISR-01 Stage 3, amendment B, contract §2.6): the person's natural correction of their world, told apart from
  * disagreement, uncertainty and questions (which are never corrections), and the answer to the one confirmation asked.
+ * v5 (amendment 4, natural separation): a SEPARATE correction names the units of the other matter and ONE name with its
+ * nameSource (PERSON / ANDEEL / null), and an answer to an open separation may make its units or its name clear.
  */
-export const TOPIC_CORRECTION_INSTRUCTION = 'topicCorrection is null unless, in these units, the PERSON themself corrects how QANDEEL has organised their topics. SAME_AS: topic and otherTopic are one and the same matter. NOT_A_TOPIC: topic is not a matter of their life at all (QANDEEL misunderstood). NOT_PART_OF: the units do not belong to topic. BELONGS_TO: the units belong to otherTopic (topic: the one they leave, or null). CALL_IT: the person wants topic called name. SEPARATE: the units are a matter of their own, separate from topic (name: a short title for it, or null). units: the U# / P# of the person that the correction moves, otherwise []. basis: the U# of the person in which they make the correction. certainty: EXPLICIT when they plainly say it, TENTATIVE when it seems meant but is not plain. A question ("is this the same as ...?"), doubt, a wish, disagreeing with what QANDEEL concluded about them, or correcting a fact of their life is NOT a correction of their topics: topicCorrection is null for it. Name only topics T# you were shown. correctionAnswer is null unless pendingCorrection is present (the one confirmation QANDEEL asked about such a correction, with the topics it names): CONFIRMS when the person clearly accepts it, DECLINES when they clearly reject it, with the U# that says so; going on talking about something else is no answer (null).';
+export const TOPIC_CORRECTION_INSTRUCTION = 'topicCorrection is null unless, in these units, the PERSON themself corrects how QANDEEL has organised their topics. SAME_AS: topic and otherTopic are one and the same matter. NOT_A_TOPIC: topic is not a matter of their life at all (QANDEEL misunderstood). NOT_PART_OF: the units do not belong to topic. BELONGS_TO: the units belong to otherTopic (topic: the one they leave, or null). CALL_IT: the person wants topic called name. SEPARATE: the units are a matter of their own, separate from topic. units: the U# / P# of the person that the correction moves (for SEPARATE: the person\'s units that form that other matter, [] only when it is not clear which they are), otherwise []. For SEPARATE, name is ONE short natural title for that other matter and nameSource says whose it is: PERSON when the person themself says what to call it (name: their words), ANDEEL when you propose it from the person\'s own words in those units (in the language and dialect they use; never a cut of their sentence, a generic word or a claim their words do not support); name and nameSource are null when their words in those units support no title, and for every other kind nameSource is null. basis: the U# of the person in which they make the correction. certainty: EXPLICIT when they plainly say it, TENTATIVE when it seems meant but is not plain. A question ("is this the same as ...?"), doubt, a wish, disagreeing with what QANDEEL concluded about them, or correcting a fact of their life is NOT a correction of their topics: topicCorrection is null for it. Name only topics T# you were shown. correctionAnswer is null unless pendingCorrection is present (the one confirmation QANDEEL asked about such a correction, with the topics it names): CONFIRMS when the person clearly accepts it, DECLINES when they clearly reject it, with the U# that says so; going on talking about something else is no answer (null). When the person confirms a SEPARATE pendingCorrection: units are the person\'s U# / P# that form the separate matter only when pendingCorrection asks UNITS and their answer makes them clear, otherwise []; name is what the person themself says to call it, in their own words, otherwise null. Never guess either.';
 
 /**
- * Prompt `isr-01-interpretation-v4` (INTERPRETATION_PROMPT_VERSION; v4 adds only the topicCorrection / correctionAnswer rule). Static: identical for every item. Each rule is stated
+ * Prompt `isr-01-interpretation-v5` (INTERPRETATION_PROMPT_VERSION; v4 added the topicCorrection / correctionAnswer rule, v5 only its
+ * natural separation - Stage 3 amendment 4). Static: identical for every item. Each rule is stated
  * once. The three evidence paths are the frozen Stage 6.5 §7 definitions, in the wording of the establishment judge they
  * replace (thread-establishment/brain-thread-establishment.provider.ts); the test itself is CA-02's.
  */
@@ -227,13 +233,15 @@ export const INTERPRETATION_SCHEMA: object = Object.freeze({
       anyOf: [{
         type: 'object',
         additionalProperties: false,
-        required: ['kind', 'topic', 'otherTopic', 'units', 'name', 'certainty', 'basis'],
+        required: ['kind', 'topic', 'otherTopic', 'units', 'name', 'nameSource', 'certainty', 'basis'],
         properties: {
           kind: { type: 'string', enum: [...TOPIC_CORRECTION_KINDS] },
           topic: NULLABLE_REF,
           otherTopic: NULLABLE_REF,
           units: REFS,
           name: NULLABLE_NAME,
+          // v5 (amendment 4): whose the SEPARATE name is; null for no name and for every other kind.
+          nameSource: { anyOf: [{ type: 'string', enum: [...TOPIC_CORRECTION_NAME_SOURCES] }, { type: 'null' }] },
           certainty: { type: 'string', enum: [...TOPIC_CORRECTION_CERTAINTIES] },
           basis: REFS,
         },
@@ -243,8 +251,9 @@ export const INTERPRETATION_SCHEMA: object = Object.freeze({
       anyOf: [{
         type: 'object',
         additionalProperties: false,
-        required: ['answer', 'unit'],
-        properties: { answer: { type: 'string', enum: [...CORRECTION_ANSWERS] }, unit: REF },
+        // v5 (amendment 4): units / name - what a confirming answer made clear about an open separation ([] / null otherwise).
+        required: ['answer', 'unit', 'units', 'name'],
+        properties: { answer: { type: 'string', enum: [...CORRECTION_ANSWERS] }, unit: REF, units: REFS, name: NULLABLE_NAME },
       }, { type: 'null' }],
     },
   },
