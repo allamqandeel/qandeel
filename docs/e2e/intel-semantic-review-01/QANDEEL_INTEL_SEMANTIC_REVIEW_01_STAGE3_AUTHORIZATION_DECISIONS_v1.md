@@ -362,3 +362,40 @@ The quality objectives are unchanged, and Stage 3 is not closed. Base `d32f5e56`
     `maxWaitMs` would not move A1-L1 or A1-L2.
   - The bounded correction needs a migration (re-defining `reconcile_settled_subject_v1` from 0271) and a PO choice for a
     label-only live reading against a durable topic. A proposal is returned to the PO.
+
+### 6.2 Targeted evaluation and Lane C (2026-12-21, PO "Targeted Evaluation & Cognitive Freedom" and "Lane C Approval")
+
+- **Lane A: targeted paid replay `s3t-v7`.**
+  - Setup: interpretation v7, head cccbf7cc, the same profile as `s3t-cand1`; free preflight 16/16, command 022eb4d40f5c.
+    14/14 ran; capHits 0; USD 0.419408 (cap 0.60).
+  - Paired with `s3t-cand1` (v6) on the same 14 development cases, v6 → v7:
+
+    | Measure | v6 | v7 |
+    |---|---|---|
+    | created duplicates | 11 / 36 (30.6 %) | 3 / 31 (9.7 %); ad-015 5 → 0 |
+    | discovery | 24 / 30 | 28 / 30 |
+    | false topics | 1 | 0 |
+    | absorbed | 1 | 0 |
+    | distinct pairs preserved | 5 / 5 | 6 / 6 |
+    | no-topic case (ad-069) | violated | kept |
+    | attribution | 140 / 170 (82.4 %) | 154 / 166 (92.8 %) |
+
+  - Not over-conservative: discovery rose. The 3 remaining duplicates (ad-036, ad-028, ad-053) were already there under v6.
+  - The cases were chosen for their failures, so there is regression to the mean, and each case ran once. The global
+    A1-T3c (≤ 5 %) is not established; it needs the paired 53-case replay.
+  - No restriction was simplified: the results give no sign that v7's sentence costs discovery.
+- **Lane B: free simulated W dry run `s3w-v5sim`** (byte copy; source untouched; stand-in answers, so there is no model
+  judgement).
+  - GROUNDING_REVIEW was asked 8 times (0 in `s3w-cand1`).
+  - 24 asks over 6 episodes: the bound of 4 is unchanged.
+  - No acts, so A1-C5 100 % here is trivial. THIN_TOPIC protection rests on the deterministic spec.
+- **Lane C: approved and integrated.** Fast-forward to 5e11a4bd: migration 0287 and consolidation prompt v5 (contract
+  amendment 11).
+  - The agent's checks on the identical tree:
+    - tsc clean;
+    - consolidation jest 105/105;
+    - verify-0287 5/5;
+    - verify-0278 17/17;
+    - static migration tests 16/16, 14/14 and 10/10.
+  - Model use of the new choices (A1-L1 / A1-L2) is unmeasured; a paid live rerun is not authorized.
+- **Spend.** Cumulative USD 29.169703 of 35.50.
