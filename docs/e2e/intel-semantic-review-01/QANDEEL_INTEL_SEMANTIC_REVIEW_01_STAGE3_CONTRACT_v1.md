@@ -540,3 +540,27 @@ Work stops before the cap.
       returned to the PO.
     - Specs re-anchored to the new versions and rules, in declared edits. Under the directive no test was run; the API and
       mobile type checks are clean. The effects are unmeasured.
+11. **2026-12-21: lane C, live-call reconciliation (PO "Modified Option B"; migration `0287`, prompt `isr-01-consolidation-v5`).**
+    The model owns the semantic judgement; the system keeps privacy, consent, evidence integrity, the person's corrections,
+    history and atomicity.
+    - *What was wrong.* A live subject always carries a label. It refers to a topic only when the evaluator was offered
+      that topic, which means the session's named topics. In the paid lane E calls, 50/54 and 63/68 live readings had a
+      label and no topic reference. A reconciliation could only re-attribute units to topics that already existed. So a
+      label-only reading could not be adopted, and the model answered DURABLE_STANDS.
+    - *What the model may now answer.* It may answer DURABLE_STANDS (retain) or STILL_OPEN (uncertain). It may answer
+      LIVE_ADOPTED or BOTH_REFINED with reattributions to a known topic (associate or adopt). It may also answer either one
+      with an `openMatters` entry of `establish: true` (a genuinely new topic). A unit of a known topic is first reattributed
+      to NONE in the same answer. A reconciliation records no plain open matter (OPEN_MATTER_NOT_ESTABLISHED). The prompt
+      says that a null live topic is a missing reference, not evidence that no topic exists.
+    - *How it is written.* `0287` edits only `public.server_decide_reconciliation_v1`. It accepts `establish` (1–4 entries,
+      each exactly 0278's triple) and calls `public.server_establish_consolidated_topic_v1`, the existing canonical path.
+      The call happens inside the decision's all-or-none, after its own revisions, with the clock and authority locked
+      first (0278's order). A refused establishment leaves nothing, and the item becomes STILL_OPEN with the code. The
+      founding writes keep author CONSOLIDATION, as 0278 requires. The decision record and the item's `revision_ids` tie
+      them to the reconciliation.
+    - *Agreement.* Detection is unchanged. Agreement is recorded only when the live reference is one of the turn's durable
+      topics. A live "no topic" is an evaluation that opens no subject, and such a turn is never compared. A label-only
+      subject is therefore never classified as agreement, whether the durable reading has a topic or none. It stays a
+      disagreement for the model.
+    - *Verification.* `database/verify-migration-0287.mjs` (D1, E1–E3) and the re-anchored O1 lock-order census of
+      `verify-migration-0278.mjs`. A1-L1 / A1-L2 need a paid live rerun. That rerun is not authorized and was not run.

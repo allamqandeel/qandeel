@@ -897,6 +897,11 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
     // only cognition_private.stewardship_considerations; it creates, alters or drops no Thread / Home table, names no Home,
     // places nothing and establishes nothing.
     '0286_intel_semantic_review_01_stewardship_considerations_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 lane C (0287, contract §7 amendment 11, 2026-12-21; a declared
+    // re-anchor): 0287 names the person's world thread identity clock (it locks it, in 0278's order, before a reconciliation
+    // decision establishes a topic) and CALLS 0278's one canonical establishment. It writes no Thread / Home table by
+    // statement, creates, alters or drops none, names no Home and places nothing itself.
+    '0287_intel_semantic_review_01_reconciliation_label_only_v1.sql',
   ];
   for (const name of ISR01_THREAD_NAMING_MIGRATIONS) {
     assert.ok(migrations.includes(name), `${name} exists`);

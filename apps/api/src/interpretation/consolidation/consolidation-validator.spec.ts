@@ -271,4 +271,35 @@ describe('validateConsolidation: open matters (Stage 2 semantic completion, P-5)
     const reconciled = validateConsolidation(proposal({ verdict: 'DURABLE_STANDS', openMatters: [matter('ورشة.', 'U1')] }), { ...OPEN_REQUEST, scopeKind: 'RECONCILIATION' });
     expect(valid(reconciled).openMatters).toEqual([]);
   });
+
+  describe('a reconciliation of a live reading named without a topic (0287, Modified Option B)', () => {
+    const LABEL_ONLY: ConsolidationRequest = { ...OPEN_REQUEST, scopeKind: 'RECONCILIATION', live: { label: 'ورشة النجارة', kind: 'PLAN', confidence: 'HIGH', topicRef: null } };
+    const founded = (gist: string, ...refs: string[]) => ({ ...matter(gist, ...refs), establish: true, name: 'ورشة النجارة' });
+
+    it('LIVE_ADOPTED may rest on a topic it establishes alone: the establishment is the change that survived', () => {
+      const result = valid(validateConsolidation(proposal({ verdict: 'LIVE_ADOPTED', openMatters: [founded('بيفكر يفتح ورشة نجارة.', 'U1')] }), LABEL_ONLY));
+      expect(result).toMatchObject({ verdict: 'LIVE_ADOPTED', revisions: [], rejections: [] });
+      expect(result.openMatters).toEqual([{ gist: 'بيفكر يفتح ورشة نجارة.', evidenceRefs: [{ cuId: 'cu-1', speaker: 'USER', owner: 'STATED', sessionId: SESSION }], establish: { name: 'ورشة النجارة' } }]);
+    });
+
+    it('a unit of a known topic founds the new one only when the same answer detaches it first', () => {
+      const detach = { unit: 'U3', to: 'NONE', evidence: [{ unit: 'U3', owner: 'STATED' }] };
+      const result = valid(validateConsolidation(proposal({ verdict: 'BOTH_REFINED', reattributions: [detach], openMatters: [founded('مديره أجّل الميعاد.', 'U3')] }), LABEL_ONLY));
+      expect(result.verdict).toBe('BOTH_REFINED');
+      expect(result.revisions).toMatchObject([{ kind: 'REATTRIBUTION', cuId: 'cu-3', fromThreadId: T_WORK, threadId: null }]);
+      expect(result.openMatters).toHaveLength(1);
+      const undetached = validateConsolidation(proposal({ verdict: 'LIVE_ADOPTED', openMatters: [founded('مديره أجّل الميعاد.', 'U3')] }), LABEL_ONLY);
+      expect(valid(undetached)).toMatchObject({ verdict: 'STILL_OPEN', openMatters: [] });
+      expect(codes(undetached)).toEqual(['OPEN_MATTER_OF_A_TOPIC', 'VERDICT_WITHOUT_REVISIONS']);
+    });
+
+    it('records no open matter, no unnamed topic, and nothing under a verdict that changes nothing', () => {
+      const kept = validateConsolidation(proposal({ verdict: 'LIVE_ADOPTED', openMatters: [matter('ورشة.', 'U1'), { ...founded('ورشة.', 'U1'), name: '' }] }), LABEL_ONLY);
+      expect(valid(kept)).toMatchObject({ verdict: 'STILL_OPEN', openMatters: [] });
+      expect(codes(kept)).toEqual(['OPEN_MATTER_NOT_ESTABLISHED', 'NAME_UNUSABLE', 'VERDICT_WITHOUT_REVISIONS']);
+      for (const verdict of ['DURABLE_STANDS', 'STILL_OPEN'] as const) {
+        expect(valid(validateConsolidation(proposal({ verdict, openMatters: [founded('ورشة.', 'U1')] }), LABEL_ONLY))).toMatchObject({ verdict, openMatters: [], revisions: [] });
+      }
+    });
+  });
 });

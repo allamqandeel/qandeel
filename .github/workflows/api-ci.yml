@@ -2007,6 +2007,11 @@ jobs:
       # in-place negative controls of the head filter and the erasure predicate.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 3 stewardship considerations (0286) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:stewardship-considerations
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 lane C (0287, contract amendment 11, Modified Option B): a reconciliation decision
+      # may establish the topic a label-only live reading named, through 0278's canonical establishment inside its all-or-none;
+      # the detection is unchanged (a label-only live reading is never an agreement); a refused establishment leaves nothing.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 3 reconciliation label-only establishment (0287) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:reconciliation-label-only
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

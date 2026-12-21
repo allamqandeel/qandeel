@@ -199,17 +199,31 @@ export class ConsolidationWorker {
           // One decision is all-or-nothing in the database: a later revision of the same topic rests on this one.
           heads.set(prepared.revision.threadId, prepared.revision.revisionId);
         }
+        // 0287 (Modified Option B): a topic the live reading named without a reference may be established by the decision,
+        // through the ONE canonical establishment (0278), inside the decision's all-or-none - never beside it.
+        const establish = validated.openMatters.flatMap((matter) => {
+          const source = matter.evidenceRefs[0];
+          const references = referencesOf(matter.evidenceRefs);
+          if (matter.establish === null || source === undefined || references.length === 0) return [];
+          return [{
+            item: { itemId: topicFoundingItemId(work.userId, source.cuId), responsibility: 'CONSOLIDATION' as const, itemKind: 'TOPIC_ESTABLISHMENT', subjectId: null,
+              sessionId: source.sessionId, sourceCuId: source.cuId, promptVersion: provenance.promptVersion, references },
+            statement: matter.gist, writes: foundingWrites(matter, matter.establish.name, references, provenance),
+          }];
+        });
         // A verdict that changes something, none of whose changes could be prepared, decides nothing.
-        const decided = REVISING_VERDICTS.includes(verdict) && revisions.length === 0 ? 'STILL_OPEN' : verdict;
+        const decided = REVISING_VERDICTS.includes(verdict) && revisions.length === 0 && establish.length === 0 ? 'STILL_OPEN' : verdict;
         let answer: WriteAnswer;
         try {
-          answer = await this.deps.store.decideReconciliation(work.userId, work.scopeId, token, { verdict: decided, reasonCode: decided, revisions: decided === verdict ? revisions : [] });
+          answer = await this.deps.store.decideReconciliation(work.userId, work.scopeId, token, decided === verdict
+            ? { verdict: decided, reasonCode: decided, revisions, ...(establish.length > 0 ? { establish } : {}) }
+            : { verdict: decided, reasonCode: decided, revisions: [] });
         } catch {
           return settle('FAILED', 'FAILED_OWED', 0, refused);
         }
         if (answer.outcome === 'HELD_OWED') return settle('RETRY', null, 0, refused);
         if (answer.outcome === 'NOT_ACTIVE') return settle('DISCARDED', null, 0, refused);
-        if (answer.outcome === 'APPLIED') applied = decided === verdict ? revisions.length : 0;
+        if (answer.outcome === 'APPLIED') applied = decided === verdict ? revisions.length + establish.length : 0;
         // STALE (the world moved since the detection: 0272 names why in the reason), STILL_OPEN (a revision of the decision
         // was refused), DISCARDED (consent, suppression): nothing of the decision was written; the item is not decided.
         // The settlement below is where the database looks at it again (0275): STALE is re-based and offered once more,
