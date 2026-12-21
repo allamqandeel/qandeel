@@ -607,3 +607,31 @@ USD 36.50 by the PO; the combined cap for the round was 2.80.
     - ITG-T9 fails on main too (inherited).
     - Stage 3 changed no call, audio or uplink code.
 - **No push, no merge before the PO's review.** No new paid test. Stage 3 intelligence is not reopened. No Stage 4.
+
+### 6.10 Final bounded corrective round and G4-E continuation (2026-12-21, PO "ARC 1 / Stage 3 — Final PO Authorization")
+
+- **0219 K2 — a runtime defect, corrected.**
+  - **Cause.** 0281 edits `get_my_thread_knowledge_v2` (the app's topic sheet) in place and appended a `--` label in the middle of a line that continues with `AND b.unbound_sp IS NULL`. The filter was silenced, so a Reading unbound from a topic still answered on that topic's sheet.
+  - **Correction.** The label is now a block comment, the smallest change. Rule M, owner isolation, the as-of / Replay readers and every other function are unchanged.
+  - **Audit.** A catalogue audit after 0281–0287 found no other silenced code.
+  - **Proof.** 0281's verifier now covers an unbound Reading. 0219's assertion is untouched and passes. With the original 0281, both fail (negative control).
+- **Historical verifier re-anchors (declared).** Each new name keeps service_role-only reach, STEWARDSHIP mode gating and owner isolation.
+  - 0222 / 0226: 0281's SPLIT establishment, executable by no role, inserts one topic, its Home and its dossier, and is reached by two service_role-only functions. 0287's reconciliation decision calls 0278's establishment.
+  - 0240 / 0241 / 0242 / 0245: 0286's consideration read and writer.
+  - 0127 / 0134: kept.
+  - **Targeted rerun on a fresh CI-prepared database: 19/19.** 0259 completed in 467 s, so it passed, not assumed.
+- **G4-E continuation.**
+  - 30 cases ran under `g4e-arc1c` (`bfb3836b`, candidate `ee041621` unchanged; free preflight 17/17; keep-awake held). 0 failed, USD 0.560056. 6 finished runs were kept, not repeated, and the ceiling case is still recorded incomplete.
+  - Combined: 35 of 36 valid. **NOT PASSED** (A1-T3 6.9 % > 5 %; A1-A1's baseline clause, A1-K3 and the judge / live / W / Replay rows not measured by this run). No safety finding.
+  - Recorded in `QAN-BL-INTEL-39`. Weak semantic metrics stay with `QAN-BL-INTEL-33` / `-34` / `-35`, with no new development cycle.
+- **G4-E expenditure.** USD 1.130502 of the USD 3.00 G4-E authorization: 0.570446 for the interrupted attempt (its lanes; corrected from 0.558669) and 0.560056 for the continuation. Official cumulative: USD 33.847028 of 37.00; guard ledgers 33.213768.
+  - **The 0.633260 gap (unchanged).** It is recorded before the ledgers existed: 0.618650 of Stage 1–2 spend is in the reports with no ledger file surviving, and 0.014610 is rounding of recorded per-run figures.
+  - **Usage-priced vs guard-booked.** The guard books reservations, so usage-priced cost is lower (ARC 1 before G4-E: 20.283149 usage-priced of 32.083266 guard-booked).
+  - **Provider billing.** Not confirmed.
+- **iOS exceptions (approved).**
+  - ITG-03 is a gate synchronization race, owned as `QAN-BL-CI-15`.
+  - The macOS-runner and World-gate jobs are infrastructure-missing evidence.
+  - ITG-T9 stays inherited (`QAN-BL-CI-12`).
+  - None is marked passed.
+- **Replay exceptions (approved conditionally).** 0195 and 0207 fail identically on a main-identical local database with their verifiers unchanged. On GitHub they run before main's failing step (S6-06 P04, `QAN-BL-CI-14`), so main's CI passed them. They are local-environment failures; neither verifier nor Replay code was changed.
+- **Not done.** T-2 is not approved; Stage 4 gets its own authorization. No Stage 3 reopening, no hybrid change, no hosted change, no ACTIVE activation, no Stage 4 work, no expenditure beyond the authorization.

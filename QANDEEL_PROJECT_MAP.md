@@ -9,6 +9,7 @@
 >
 
 > **2026-12-14, `INTEL-SEMANTIC-REVIEW-01` — ARC 1 (Semantic Foundation) AUTHORIZED and IN PROGRESS (the Product Owner's "Final Contract Approval & Implementation Authorization").**
+> - **2026-12-21 — ARC 1 final corrective round (decisions §6.10): 0281 topic-sheet defect corrected (0219 K2); six historical verifiers re-anchored; G4-E continuation ran the 30 unfinished cases: 35 of 36 valid, NOT PASSED (A1-T3 6.9 %), no safety finding, G4-E USD 1.130502; ITG-03 owned as QAN-BL-CI-15.**
 > - **2026-12-21 — ARC 1 G4-E INCOMPLETE — ENVIRONMENTALLY INTERRUPTED — NOT PASSED (decisions §6.9; QAN-BL-INTEL-39, HIGH): host sleep; 5 valid, 1 ceiling, 2 interrupted, 28 never started; USD 0.558669; ARC 1 independent acceptance unmet; Stage 4 waits on the PO disposition.**
 > - **2026-12-21 — ARC 1 Stage 3 CLOSED — CONDITIONAL ENGINEERING ACCEPTANCE (decisions §6.8; PO Stage 3 Final Acceptance & ARC 1 Closure Directive): final code ee041621 (interpretation v8, consolidation v6, stewardship v5); Copy Gate v2 APPROVED WITH AMENDMENTS (rows 3/9/21/23); G4-E authorized once (cap USD 3.00); push/PR authorized; INTEL-33…38 NOT PASSED; personal acceptance DEFERRED TO FIE — NOT PASSED.**
 > - **2026-12-21 — ARC 1 Stage 3 final hybrid ee041621 (decisions §6.7): interpretation v8 + consolidation v6 (B) + stewardship v5 (A); W confirmation A1-C5 100 %, 0 wrongful removals, Replay intact; CONDITIONAL ENGINEERING ACCEPTANCE recommended, closure awaits PO; QAN-BL-INTEL-33…38 admitted (NOT PASSED); cum USD 32.716526 of 37.00.**

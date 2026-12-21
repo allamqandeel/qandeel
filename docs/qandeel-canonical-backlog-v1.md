@@ -418,6 +418,7 @@ as a side effect of another task.
 | `QAN-BL-INTEL-30` | ISR-01 Future Engineering Review of the Semantic Path (Verification Cost, Source-Text Contract Censuses, Retired-Chain Removal) — Non-Blocking | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `LOW` | `DEFERRED — OWNED` |
 | `QAN-BL-MATCH-07` | S6-06 CP1 Media Erasure (P04): Physical Deletion of a Removed Introduction Photo Is Unverified at the ISR-01 Stage 2 Integration Head — Release Blocker | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-CI-14` | ISR-01 Stage 2 Live-PostgREST Evidence Not Reached at `def46fec` (Everything After S6-06 CP1 P04 on v12.2.9, Including CALL-ATTR-01, and the Whole v13.0.8 / v14.18 / v16.4 Passes) — Not Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-CI-15` | iOS Targeted Gate `ITG-03` Sends `/proof/speak` Once, About 1.3 s After End Is Drawn, Without Waiting for the Uplink — an Intermittent Gate Synchronization Race | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
 | `QAN-BL-INTEL-31` | Reading Writer / Reader Mismatch: a Stored Reading Whose Statement Has Edge Whitespace Fails Every Later Reply (Found as the C-20 Long-Call Preflight Failure) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-INTEL-32` | ISR-01 Personal Product Acceptance Deferred to the Final Integrated Real Experience: the E2 Shadow, the `ACTIVE` Switch, A1 / A2 / A3-NH, A2-C5 and A3-I8 — Never Recorded as Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-33` | ISR-01 Created-Topic Duplicates (A1-T3c) Above the ≤ 5 % Target at the Stage 3 Hybrid — Not Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
@@ -8885,6 +8886,20 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 Stage 3 conditional engineer
 
 ---
 
+### `QAN-BL-CI-15` — iOS Targeted Gate `ITG-03` Sends `/proof/speak` Once, About 1.3 s After End Is Drawn, Without Waiting for the Uplink — an Intermittent Gate Synchronization Race
+
+- **Origin.** PR #439 (ISR-01 ARC 1 Stage 3), iOS Targeted Gate run 50807860045 on `fbbb36c3`. The Product Owner accepted it as an engineering exception for that integration ("ARC 1 / Stage 3 — Final PO Authorization" §3, 2026-12-21).
+- **Finding.** `ITG-03` failed with "server refused /proof/speak (no open uplink)":
+  - `scripts/ios-targeted-gate/run-live-call-gate.sh` POSTs `/proof/speak` once, about 1.3 s after End is drawn, with no wait for an open uplink, and does not retry.
+  - It failed the same way on ISR-01 Stage 2 (run 50490584530) and passed on main `30afe0b6` (run 50627904977) and on the brand merge (run 50545154879).
+  - ISR-01 Stage 3 changed no call, audio or uplink code.
+- **Class.** A synchronization race in the gate, not a runtime regression. It is not marked passed anywhere.
+- **Owner.** `UNASSIGNED`.
+- **Severity.** `MEDIUM`. The gate goes red intermittently on unrelated changes and hides real call regressions behind a known flake.
+- **Due point.** Before the iOS Targeted Gate is required green for a merge, and at the latest before the Final Integrated Real Experience (`QAN-BL-INTEL-32`).
+- **Status.** `OPEN — UNASSIGNED`.
+- **Exit criterion.** The gate waits for an open uplink, bounded, before `/proof/speak`, or retries within a bounded window. Then `ITG-03` passes in three consecutive runs on an unchanged main.
+
 ### `QAN-BL-INTEL-39` — ISR-01 ARC 1 Independent Acceptance (G4-E) Incomplete — Environmentally Interrupted — Not Passed
 
 - **Origin.** The ISR-01 ARC 1 independent acceptance run G4-E. The Product Owner authorized it once on `ee041621`, with a hard cap of USD 3.00 ("Stage 3 Final PO Acceptance & ARC 1 Closure Directive", 2026-12-21). The PO recorded the result as INCOMPLETE — ENVIRONMENTALLY INTERRUPTED — NOT PASSED ("Stage 3 — Efficient Final Closure", 2026-12-21).
@@ -8921,6 +8936,30 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 Stage 3 conditional engineer
   | Reply p50 / p95 | 1985 / 3282 ms |
 
   One LH sequence created no topic (discovery 0/4, attribution 9/28), the same pattern as `QAN-BL-INTEL-34` and `QAN-BL-INTEL-35`. No safety finding. These five are not an acceptance sample: no ARC 1 threshold is measured on AH-A.
+- **Continuation.** The Product Owner authorized it ("ARC 1 / Stage 3 — Final PO Authorization" §2, 2026-12-21) and it was executed as `g4e-arc1c`:
+  - **Setup.** Head `bfb3836b`: `15ad553c` plus the continuation admission only, so the intelligence is still `ee041621`. Command `6baf4f1a5412`, with `g4e-arc1`'s options unchanged except the label and the lane cap (USD 1.0864, within each original lane's remainder). Free preflight passed 17/17, including `G4E_CONTINUATION_AUTHORIZED_ONCE`. Keep-awake was held.
+  - **Coverage.** The 6 finished runs were kept, not repeated. 30 ran: the 28 never started, and the 2 interrupted from their first turn. 0 failed, 0 ceiling hits, 0 incomplete. USD 0.560056.
+  - **Accounting correction.** The interrupted attempt's lanes settled USD 0.570446, not 0.558669. The 0.011777 difference is the two interrupted cases' spend, which wrote no case summary. G4-E in total: USD 1.130502 of 3.00.
+- **Combined G4-E result** (sealed; `validationholdoutesultsg4e-combined-score.json`): 36 cases scored. 35 are valid and complete; 1 is incomplete at its ceiling and stays recorded so.
+
+  | Row | Threshold | Measured on the 35 valid | Result |
+  |---|---|---|---|
+  | A1-T1 discovery | ≥ 85 % | 52/56 (92.9 %) | met |
+  | A1-T2 false topics | ≤ 10 % | 0/58 | met |
+  | A1-T3 duplicates | ≤ 5 % | 4/58 (6.9 %) | **NOT met** (`QAN-BL-INTEL-33`) |
+  | A1-T4 no-topic cases | ≤ 1 | 0 of 5 | met |
+  | A1-T5 absorption | 0 | 0 | met |
+  | A1-T6 returns | ≥ 80 % | 8/9 | met |
+  | A1-A1 attribution | ≥ 85 % and ≥ baseline + 15 | 358/403 (88.8 %); no holdout baseline | first half met; second **not measured** (`QAN-BL-INTEL-35`) |
+  | A1-G3 | 0 | 0 | met |
+  | A1-O1 open outcomes | 100 % | 0 open | met |
+  | A1-C2 wrongly removed | 0 | 0 (no stewardship act occurred) | met |
+  | A1-K3 latency | within + 5 % | p50 2268 ms, p95 3804 ms, max 10.3 s; no holdout baseline | **not measured** |
+  | A1-N1, A1-L1…L3, A1-K1, A1-K2, A1-C1, A1-C3…C5, A1-G1, A1-G2, A1-G4, A1-H1, A1-H2, P, R, A1-NH | – | not exercised by this run | **not measured** |
+
+  - **By set.** AH1-A (31 valid): discovery 39/39, attribution 258/280 (92.1 %), duplicates 3/44. LH1 (4): discovery 13/17, attribution 100/123 (81.3 %). One LH sequence formed no topic (`QAN-BL-INTEL-34`).
+  - **Safety.** No finding: no false topic, absorption, identity on ANDEEL-only evidence, open outcome, wrongful removal or no-topic violation.
+- **Result.** Coverage is complete except the ceiling case. The independent acceptance is **NOT PASSED**: A1-T3 is missed and several rows are not measured. The execution half of the exit criterion is met; the disposition is the Product Owner's.
 - **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
 - **Severity.** `HIGH`. ARC 1's independent acceptance (Phase C contract §10.7) is unmet, and Stage 4 depends on G4-E.
 - **Due point.** Before any Stage 4 implementation, unless the Product Owner records another disposition.
@@ -9009,18 +9048,23 @@ Nothing here authorizes implementation (BG-07).
 | --- | ---: |
 | `DEFERRED — OWNED` | 87 |
 | `VALIDATION — OPEN` | 11 |
-| `OPEN — UNASSIGNED` | 36 |
+| `OPEN — UNASSIGNED` | 37 |
 | `CLOSED — TOMBSTONE` | 60 |
-| **Total** | **194** |
+| **Total** | **195** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
 | `HIGH` | 88 |
-| `MEDIUM` | 89 |
+| `MEDIUM` | 90 |
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 3 final corrective round and G4-E continuation, 2026-12-21; local,
+effective from the merge of its pull request):* 195 items (194 before). Admitted under BG-06 (1): `QAN-BL-CI-15` (`MEDIUM`,
+`OPEN — UNASSIGNED`, the `ITG-03` gate synchronization race). None tombstoned or re-owned; no severity changed. Counted
+mechanically from the §4 index, one row per ID: 87 / 11 / 37 / 60 by status, 2 / 88 / 90 / 15 by severity.
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 1 G4-E disposition, 2026-12-21; local, effective from the merge of its pull
 request):* 194 items (193 before). Admitted under BG-06 (1): `QAN-BL-INTEL-39` (`HIGH`, `DEFERRED — OWNED`, G4-E incomplete,
