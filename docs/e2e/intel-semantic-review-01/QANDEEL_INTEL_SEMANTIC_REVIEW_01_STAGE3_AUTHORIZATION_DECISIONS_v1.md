@@ -447,3 +447,40 @@ USD 36.50 by the PO; the combined cap for the round was 2.80.
   - Of the settled amount, USD 0.664 is guard reservations for failed requests (no provider usage recorded; billing
     unconfirmed).
 - **Not done:** no further run and no code change.
+
+### 6.4 Completion, financial reconciliation and Candidate B (2026-12-21, PO "Maximum Cognitive Freedom & Targeted Closure" and "Financial Reconciliation & Cognitive Freedom Continuation")
+
+- **Evaluation guard.** The cumulative hard cap was raised to USD 37.00 (c833ac4f; a CAP_RAISES entry with the PO
+  authority; tooling only).
+- **Lane closure** (PO-authorized). 43 finished, inactive paid lanes were closed exactly as `isr-batch.mjs` closes its own
+  (`closed`, `closedAt`, `closedBy`). Before closing, each one was confirmed to have no unsettled attempt and no write in
+  the last 30 min.
+  - Originals were backed up to `_work\spend-backup-20261221`; the audit is `_work\spend-lane-closure-20261221.json`.
+  - Settled amounts and attempts are untouched. USD 4.312611 of unused cap was released (commitments only, not spend).
+  - The two active completion lanes were refused by the tool and closed by their own batch.
+- **Reconciled totals.**
+  - The guard's ledgers now hold 90 paid states, all closed, settled USD 31.600023.
+  - The recorded cumulative is USD 32.233284: 31.647698 + the completion run 0.585586.
+  - The recorded figure exceeds the ledgers by USD 0.633261. USD 0.618650 of that predates 2026-12-20: Stage 1–2 spend
+    recorded in the reports without a ledger file present. The higher, recorded figure stays the official cumulative.
+- **Completion `s3f-dev53c`.**
+  - 28/28 ran, INCOMPLETE 0, USD 0.585586, alone in 2 lanes, with a transport watcher.
+  - There were 7 isolated AbortErrors (timeouts) and no burst.
+- **Full 53-case result**, baseline → v6 → current candidate A:
+
+  | Measure | Baseline | v6 | Candidate A | Target |
+  |---|---|---|---|---|
+  | A1-T3c | 29.9 % | 13.4 % | 10.1 % (8/79) | ≤ 5 %: NOT MET |
+  | A1-T1 | 94.8 % | 89.6 % | 89.6 % | no regression: NOT MET |
+  | A1-A1 | 94.3 % | 90.4 % | 91.9 % | no regression: NOT MET |
+  | A1-T4 | — | — | 0 of 9 | 0 of 9: MET |
+  | A1-S2 | — | — | 8/8 | MET |
+
+  - A1-T2: 2 false topics. A1-T5: 0 absorbed. A1-T6: 16/16.
+- **Candidate B** (E:\isr01-s3b, `intel/isr-01-s3-cognitive-freedom`, c0b04ab1).
+  - Prompts interpretation v8, consolidation v6 and stewardship v6.
+  - The creation-time guard's refusal is retired. 37 constraints were inventoried (class 1: 12, class 2: 7, class 3: 5,
+    class 4: 13): 10 removed, 8 simplified, 19 kept.
+  - The answer schemas and all class-1 invariants are kept.
+  - tsc clean; 10 spec files 240/240.
+  - Not adopted. The paid comparison awaits PO approval.
