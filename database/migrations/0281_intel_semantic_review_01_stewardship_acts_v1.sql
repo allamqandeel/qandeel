@@ -782,7 +782,9 @@ END$$;
 SELECT pg_temp.isr01_0281_edit('public.get_my_thread_knowledge_v2(uuid,integer,integer,text)', jsonb_build_array(
   jsonb_build_object('count', 2,
     'from', $e$WHERE b.thread_id = v_thread.id AND b.user_id = caller$e$,
-    'to', $e$WHERE b.thread_id = ANY (cognition_private.merge_closure_v1(caller, ARRAY[v_thread.id])) AND b.user_id = caller -- ISR-01 (0281): rule M$e$)));
+    'to', $e$WHERE b.thread_id = ANY (cognition_private.merge_closure_v1(caller, ARRAY[v_thread.id])) AND b.user_id = caller /* ISR-01 (0281): rule M */$e$)));
+-- ISR-01 (0281) correction, 2026-12-21: a block comment, never a line comment - the original line continues with
+-- "AND b.unbound_sp IS NULL" (an unbound Reading leaves the topic sheet), which a trailing "--" would have silenced.
 
 -- The reply's reading context: the conversation's topics with every topic merged into them; a Reading's topic is the
 -- topic it now lives in.

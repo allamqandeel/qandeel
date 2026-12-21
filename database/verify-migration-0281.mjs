@@ -201,20 +201,21 @@ const currentUnits = async (w) => { await owner(); return trows('SELECT cu_id, t
 
 
 // ------------------------------------------------------------------------------------------------------ rule M fixtures
-async function treading(w, thread, s = w.s) {
+async function treading(w, thread, s = w.s, { unbound = false } = {}) {
   const id = randomUUID();
   await treplica(async () => {
     await tq(`INSERT INTO public.hypotheses (id, user_id, statement, type, domain, scope, origin, status)
                VALUES ($1, $2, 'قراءة اصطناعية', 'BEHAVIORAL', 'GENERAL', $3, 'SYSTEM_GENERATED', 'CANDIDATE')`, [id, w.u, `CONVERSATION_SESSION:${s}`]);
     await tq(`INSERT INTO public.thread_reading_bindings (binding_id, user_id, session_id, thread_id, hypothesis_id, bound_sp, bound_event_sequence, world_version)
                VALUES (gen_random_uuid(), $1, $2, $3, $4, 1, 1, 1)`, [w.u, s, thread, id]);
+    if (unbound) await tq('UPDATE public.thread_reading_bindings SET unbound_sp = 1, unbound_event_sequence = 2 WHERE hypothesis_id = $1', [id]);
   });
   return id;
 }
 const KNOWLEDGE = 'public.get_my_thread_knowledge_v2(uuid,integer,integer,text)';
 const knowledge = async (w, t) => { const r = JSON.parse(JSON.stringify(await rt.call(w.u, KNOWLEDGE, [t, 32, null, null]))); await owner(); return r; };
 const readingIds = (k) => (k[0]?.readings ?? []).map((r) => r.id).sort();
-const RULE_M_TO = 'WHERE b.thread_id = ANY (cognition_private.merge_closure_v1(caller, ARRAY[v_thread.id])) AND b.user_id = caller -- ISR-01 (0281): rule M';
+const RULE_M_TO = 'WHERE b.thread_id = ANY (cognition_private.merge_closure_v1(caller, ARRAY[v_thread.id])) AND b.user_id = caller /* ISR-01 (0281): rule M */';
 const RULE_M_FROM = 'WHERE b.thread_id = v_thread.id AND b.user_id = caller';
 /** The topic sheet's reader as it was before 0281 (inside the scenario's rolled-back transaction). */
 async function withoutRuleM() {
@@ -534,9 +535,14 @@ async function scenarios(report) {
     const ra = await treading(w, w.A.id);
     const rb = await treading(w, w.B.id);
     await treading(w, w.C.id);
+    // CORRECTION (2026-12-21): an unbound Reading leaves the topic sheet, with rule M as without it (0219 K2's rule); the
+    // edit once silenced the line's "AND b.unbound_sp IS NULL" behind a trailing line comment.
+    const gone = await treading(w, w.A.id, w.s, { unbound: true });
     const now = [await knowledge(w, w.A.id), await knowledge(w, w.B.id), await knowledge(w, w.C.id)];
     await tq('SAVEPOINT k2');
     await withoutRuleM();
+    assert.deepEqual(readingIds(now[0]), [ra], 'an unbound Reading does not answer on its topic sheet');
+    assert.ok(!readingIds(now[0]).includes(gone));
     assert.deepEqual([await knowledge(w, w.A.id), await knowledge(w, w.B.id), await knowledge(w, w.C.id)], now, 'identical to the reader before 0281');
     await tq('ROLLBACK TO SAVEPOINT k2');
     assert.equal((await act(w.u, { kind: 'MERGE', author: 'PERSON', threadId: w.B.id, intoThreadId: w.A.id, basis: await basisOf(w.B.id, w.A.id) })).outcome, 'APPLIED');
