@@ -3,7 +3,7 @@ import { GUARDS_METADATA, METHOD_METADATA, PATH_METADATA } from '@nestjs/common/
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
 import { InterpretationRuntime, type InterpretedItem } from '../interpretation/interpretation-runtime';
 import type { ValidatedTopicCorrection } from '../interpretation/interpretation-validator';
-import { confirmCorrectionGuidance, SEPARATION_QUESTION_COPY_PROVISIONAL, separationQuestionExample } from '../reply-intents/confirm-correction';
+import { confirmCorrectionGuidance, SEPARATION_QUESTION_COPY, separationQuestionExample } from '../reply-intents/confirm-correction';
 import { CorrectionConfirmationService } from './correction-confirmation.service';
 import { KnowledgeCorrectionsController } from './knowledge-corrections.controller';
 import { knowledgeCorrectionsEnabled } from './knowledge-corrections.flag';
@@ -337,7 +337,7 @@ describe('ISR-01 Stage 3 amendment 4 - natural separation (GAP-B1): routing, com
     expect(clarify).toContain('أي جزء تحديدًا تريد أن يكون مستقلًا عن «هذا الموضوع»؟');
     expect(clarify).toContain('Which part do you want kept on its own, apart from “that topic”?');
     // Never a technical word in the person-facing wording; every other kind is byte for byte as before.
-    for (const copy of Object.values(SEPARATION_QUESTION_COPY_PROVISIONAL)) {
+    for (const copy of Object.values(SEPARATION_QUESTION_COPY)) {
       expect(`${copy.ar} ${copy.en}`).not.toMatch(/topic|split|merge|thread|correction|موضوع منفصل|تقسيم/iu);
     }
     expect(separationQuestionExample({ kind: 'SEPARATE', topicNames: ['a<b>'], separation: { newName: '"x"', unitsClear: true } }).en).toBe('So “x” is its own thing, not part of “a b”?');

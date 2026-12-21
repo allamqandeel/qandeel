@@ -123,7 +123,13 @@ test('§2 — no other production module of the layer, and no W1A composition, w
   const withoutIsr01S3ProvisionalTables = (text) => {
     const gate = text.match(/proposed: \[([^\]]*)\]/u);
     assert.ok(gate, `${ISR01_S3_CORRECTIONS_COPY} lists its PROVISIONAL rows`);
-    assert.match(text, /status: 'PROVISIONAL — FOR PRODUCT OWNER REVIEW/u, `${ISR01_S3_CORRECTIONS_COPY} is marked PROVISIONAL`);
+    // DECLARED RE-ANCHOR (Copy Gate v2, PO 2026-12-21): previously marked PROVISIONAL; now both languages are APPROVED,
+    // exactly the gate's rows, and the two frozen tables still alone leave the scan.
+    assert.ok(text.includes("status: 'ARABIC APPROVED (PO Stage 3 Final Acceptance & ARC 1 Closure Directive, 2026-12-21; Copy Gate v2, rows 3, 9, 21, 23 amended) · ENGLISH APPROVED (PO, 2026-12-21; Copy Gate v2, verbatim)"), `${ISR01_S3_CORRECTIONS_COPY} is marked APPROVED in both languages`);
+    for (const language of ['arabicApproved', 'englishApproved']) {
+      const approved = text.match(new RegExp(`${language}: \\[([^\\]]*)\\]`, 'u'));
+      assert.ok(approved && approved[1].replace(/\s+/gu, '') === gate[1].replace(/\s+/gu, ''), `${ISR01_S3_CORRECTIONS_COPY} ${language} lists exactly the gate's rows`);
+    }
     const proposed = [...gate[1].matchAll(/'(\w+)'/gu)].map((m) => m[1]);
     let rest = text;
     for (const table of ['AR', 'EN']) {

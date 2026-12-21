@@ -26,12 +26,13 @@ export interface ConfirmableCorrection {
 export type SeparationQuestion = 'SEPARATE_CONFIRM_BOTH' | 'SEPARATE_CONFIRM_UNNAMED' | 'SEPARATE_CLARIFY';
 
 /**
- * Amendment 4 (natural separation) - the separation question's wording. PROVISIONAL until the Copy Gate (D-S3-6): the reply
+ * Amendment 4 (natural separation) - the separation question's wording. APPROVED by the PO (Copy Gate v2 rows 24-26,
+ * 2026-12-21) as conversational EXAMPLES: the model stays free to express their meaning naturally. The reply
  * model is given it as an example to follow in the person's own language and dialect; nothing here is shown verbatim by
  * the server. {source}: the present topic's name; {new}: the other matter's name. No technical term, never a request
  * for a name.
  */
-export const SEPARATION_QUESTION_COPY_PROVISIONAL: Readonly<Record<SeparationQuestion, { readonly ar: string; readonly en: string }>> = Object.freeze({
+export const SEPARATION_QUESTION_COPY: Readonly<Record<SeparationQuestion, { readonly ar: string; readonly en: string }>> = Object.freeze({
   /** Clear (its units and a grounded name): names both matters; a bare "yes" completes it. */
   SEPARATE_CONFIRM_BOTH: Object.freeze({ ar: 'هل «{new}» أمر مستقل، وليس جزءًا من «{source}»؟', en: 'So “{new}” is its own thing, not part of “{source}”?' }),
   /** Its units are clear, no name is supported: a bare "yes" still completes it (ANDEEL names it later). */
@@ -50,10 +51,10 @@ function plain(name: string | null | undefined, fallback: string): string {
   return clean.length === 0 ? fallback : [...clean].slice(0, QUOTE_MAX).join('');
 }
 
-/** The provisional example of the separation question, filled with the person's own topic names, in both languages. */
+/** The approved example (Copy Gate v2 rows 24-26) of the separation question, filled with the person's own topic names, in both languages. */
 export function separationQuestionExample(correction: ConfirmableCorrection): { readonly question: SeparationQuestion; readonly ar: string; readonly en: string } {
   const question = separationQuestion(correction.separation);
-  const copy = SEPARATION_QUESTION_COPY_PROVISIONAL[question];
+  const copy = SEPARATION_QUESTION_COPY[question];
   const fill = (template: string, fallback: string): string => template
     .replace('{source}', plain(correction.topicNames[0], fallback))
     .replace('{new}', plain(correction.separation?.newName, fallback));

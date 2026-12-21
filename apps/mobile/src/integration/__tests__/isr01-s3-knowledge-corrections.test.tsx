@@ -117,11 +117,17 @@ describe('ISR-01 Stage 3 — the PEEK\'s acts and the rail\'s notes', () => {
   });
 });
 
-describe('ISR-01 Stage 3 — the copy (PROVISIONAL, D-S3-6)', () => {
-  it('nothing is approved yet; the reused rows are read from their approved modules', () => {
-    expect(KNOWLEDGE_CORRECTIONS_COPY_GATE.status).toMatch(/^PROVISIONAL — FOR PRODUCT OWNER REVIEW/u);
-    expect(KNOWLEDGE_CORRECTIONS_COPY_GATE.arabicApproved).toEqual([]);
-    expect(KNOWLEDGE_CORRECTIONS_COPY_GATE.englishApproved).toEqual([]);
+// DECLARED RE-ANCHOR (Copy Gate v2 approved by the PO, 2026-12-21): previously PROVISIONAL with nothing approved.
+describe('ISR-01 Stage 3 — the copy (APPROVED, Copy Gate v2, D-S3-6)', () => {
+  it('every proposed row is approved in both languages, the four amended Arabic rows are as approved; the reused rows are read from their approved modules', () => {
+    expect(KNOWLEDGE_CORRECTIONS_COPY_GATE.status.startsWith('ARABIC APPROVED (PO Stage 3 Final Acceptance & ARC 1 Closure Directive, 2026-12-21; Copy Gate v2, rows 3, 9, 21, 23 amended) · ENGLISH APPROVED')).toBe(true);
+    expect(KNOWLEDGE_CORRECTIONS_COPY_GATE.arabicApproved).toEqual(KNOWLEDGE_CORRECTIONS_COPY_GATE.proposed);
+    expect(KNOWLEDGE_CORRECTIONS_COPY_GATE.englishApproved).toEqual(KNOWLEDGE_CORRECTIONS_COPY_GATE.proposed);
+    const ar = knowledgeCorrectionsCopy('ar');
+    expect(ar.sameAs).toBe('هذا الموضوع مكرر');
+    expect(ar.noteMerged('أ', 'ب')).toBe('دمج أنديل «أ» مع «ب».');
+    expect(ar.moveChoose).toBe('إلى أي موضوع تريد نقل الأجزاء؟');
+    expect(ar.stale).toBe('تغير هذا الموضوع للتو. راجعه مرة أخرى.');
     for (const language of ['ar', 'en'] as const) {
       const words = knowledgeCorrectionsCopy(language);
       expect(words.cancel).toBe(conversationCatalogCopy(language).cancel);

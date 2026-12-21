@@ -1,7 +1,8 @@
 /**
- * PROVISIONAL — FOR PRODUCT OWNER REVIEW (ISR-01 Stage 3, D-S3-6). Not approved in either language: the Copy Gate is
- * docs/e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_STAGE3_COPY_GATE_v1.md. Shown only behind the server
- * flag ANDEEL_KNOWLEDGE_CORRECTIONS (off by default), so no person sees a provisional word before the gate closes.
+ * APPROVED — Product Copy Gate v2 (ISR-01 Stage 3, D-S3-6): the PO's "Stage 3 Final PO Acceptance & ARC 1 Closure Directive"
+ * (2026-12-21) approves all rows in both languages, with rows 3, 9, 21 and 23 amended in Arabic. The gate record is
+ * docs/e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_STAGE3_COPY_GATE_v1.md. Still shown only behind the
+ * server flag ANDEEL_KNOWLEDGE_CORRECTIONS (off by default): no hosted activation is authorized.
  *
  * ISR-01 Stage 3 (contract §2.5) — the words of the person's corrections of their topics and of the quiet notes, in ONE
  * place. Arabic is authoritative and written first. Plain and honest: what will happen, that it can be undone, and - when
@@ -14,8 +15,7 @@
  * PO decision 2026-12-21: the Egyptian colloquial wording is REJECTED. Fixed UI strings, controls, confirmations and
  * notifications use concise, natural, accessible Simplified Modern Standard Arabic (principle 3). The merge confirmation
  * (sameAsConfirm) no longer promises an undo in either language, because the person's own merge has no on-screen undo.
- * The earlier proposals (first, then Egyptian) are kept in the Copy Gate document as history; every row stays
- * PROVISIONAL until the PO approves it.
+ * The earlier proposals (first, then Egyptian) are kept in the Copy Gate document as history.
  *
  * REUSED rows are read from their own modules, never copied, exactly as approved there:
  *   - cancel    «إلغاء» / "Cancel"                            — COSMOS E-2 Slice B, reused S4-01 (`conversationCatalogCopy().cancel`)
@@ -27,9 +27,13 @@ import { sharedCopy } from '../shared-world/copy';
 import { conversationCatalogCopy } from './catalog/copy';
 
 export const KNOWLEDGE_CORRECTIONS_COPY_GATE = {
-  status: 'PROVISIONAL — FOR PRODUCT OWNER REVIEW (ISR-01 Stage 3, D-S3-6): 23 new rows (8 NEW in amendment 4), Arabic (Simplified MSA, PO 2026-12-21) and English both proposed; 3 rows REUSE approved wording',
-  arabicApproved: [],
-  englishApproved: [],
+  status: 'ARABIC APPROVED (PO Stage 3 Final Acceptance & ARC 1 Closure Directive, 2026-12-21; Copy Gate v2, rows 3, 9, 21, 23 amended) · ENGLISH APPROVED (PO, 2026-12-21; Copy Gate v2, verbatim) — Product Copy Gate (ISR-01 Stage 3, D-S3-6); 3 rows REUSE approved wording',
+  arabicApproved: ['notATopic', 'notATopicConfirm', 'sameAs', 'sameAsChoose', 'sameAsConfirm', 'confirm', 'undo', 'notNow', 'noteMerged', 'noteSplit',
+    'noteRetired', 'noteReinstated', 'noteSeen', 'removedByYou', 'unnamedTopic', 'split', 'move', 'chooseParts', 'splitName', 'splitConfirm',
+    'moveChoose', 'moveConfirm', 'stale'],
+  englishApproved: ['notATopic', 'notATopicConfirm', 'sameAs', 'sameAsChoose', 'sameAsConfirm', 'confirm', 'undo', 'notNow', 'noteMerged', 'noteSplit',
+    'noteRetired', 'noteReinstated', 'noteSeen', 'removedByYou', 'unnamedTopic', 'split', 'move', 'chooseParts', 'splitName', 'splitConfirm',
+    'moveChoose', 'moveConfirm', 'stale'],
   proposed: ['notATopic', 'notATopicConfirm', 'sameAs', 'sameAsChoose', 'sameAsConfirm', 'confirm', 'undo', 'notNow', 'noteMerged', 'noteSplit',
     'noteRetired', 'noteReinstated', 'noteSeen', 'removedByYou', 'unnamedTopic', 'split', 'move', 'chooseParts', 'splitName', 'splitConfirm',
     'moveChoose', 'moveConfirm', 'stale'],
@@ -87,55 +91,55 @@ export interface KnowledgeCorrectionsCopy {
 type ProposedRows = Omit<KnowledgeCorrectionsCopy, 'cancel' | 'failed' | 'tryAgain'>;
 
 const AR: ProposedRows = Object.freeze({
-  notATopic: 'هذا ليس موضوعًا', // PROVISIONAL — Simplified MSA revision (PO 2026-12-21)
-  notATopicConfirm: 'لن يظهر هذا بعد الآن ضمن موضوعاتك. يمكنك التراجع.', // PROVISIONAL — Simplified MSA revision (PO 2026-12-21)
-  sameAs: 'هذا نفس موضوع آخر', // PROVISIONAL — Simplified MSA revision (PO 2026-12-21)
-  sameAsChoose: 'أي موضوع؟', // PROVISIONAL — Simplified MSA revision (PO 2026-12-21)
-  sameAsConfirm: (other: string) => `سيصبح هذا الموضوع و«${other}» موضوعًا واحدًا.`, // PROVISIONAL — Simplified MSA revision (PO 2026-12-21); no undo promise: the person's own merge has no on-screen undo
-  confirm: 'تأكيد', // PROVISIONAL
-  undo: 'تراجع', // PROVISIONAL
-  notNow: 'لا يمكن فعل ذلك الآن.', // PROVISIONAL — Simplified MSA revision (PO 2026-12-21)
-  noteMerged: (topic: string, other: string) => `جمع أنديل «${topic}» مع «${other}».`, // PROVISIONAL — Simplified MSA revision (PO 2026-12-21)
-  noteSplit: (topic: string, other: string) => `فصل أنديل «${topic}» عن «${other}».`, // PROVISIONAL — Simplified MSA revision (PO 2026-12-21)
-  noteRetired: (topic: string) => `لم يعد أنديل يعتبر «${topic}» موضوعًا.`, // PROVISIONAL — Simplified MSA revision (PO 2026-12-21)
-  noteReinstated: (topic: string) => `أعاد أنديل «${topic}» إلى موضوعاتك.`, // PROVISIONAL — Simplified MSA revision (PO 2026-12-21)
-  noteSeen: 'تم', // PROVISIONAL
-  removedByYou: (topic: string) => `أزلت «${topic}» من موضوعاتك.`, // PROVISIONAL — Simplified MSA revision (PO 2026-12-21)
-  unnamedTopic: 'موضوع بلا اسم', // PROVISIONAL
-  split: 'فصل جزء', // PROVISIONAL — NEW in amendment 4; Simplified MSA revision (PO 2026-12-21)
-  move: 'نقل جزء', // PROVISIONAL — NEW in amendment 4; Simplified MSA revision (PO 2026-12-21)
-  chooseParts: 'اختر الأجزاء', // PROVISIONAL — NEW in amendment 4; Simplified MSA revision (PO 2026-12-21)
-  splitName: 'اسم الموضوع الجديد (اختياري)', // PROVISIONAL — NEW in amendment 4; Simplified MSA revision (PO 2026-12-21)
-  splitConfirm: 'ستصبح الأجزاء التي اخترتها موضوعًا مستقلًا.', // PROVISIONAL — NEW in amendment 4; Simplified MSA revision (PO 2026-12-21)
-  moveChoose: 'إلى أي موضوع تنتقل؟', // PROVISIONAL — NEW in amendment 4; Simplified MSA revision (PO 2026-12-21)
-  moveConfirm: (other: string) => `ستنتقل الأجزاء التي اخترتها إلى «${other}».`, // PROVISIONAL — NEW in amendment 4; Simplified MSA revision (PO 2026-12-21)
-  stale: 'تغير هذا الموضوع قبل قليل. انظر إليه مرة أخرى.', // PROVISIONAL — NEW in amendment 4; Simplified MSA revision (PO 2026-12-21)
+  notATopic: 'هذا ليس موضوعًا', // APPROVED (Copy Gate v2, PO 2026-12-21) — Simplified MSA revision (PO 2026-12-21)
+  notATopicConfirm: 'لن يظهر هذا بعد الآن ضمن موضوعاتك. يمكنك التراجع.', // APPROVED (Copy Gate v2, PO 2026-12-21) — Simplified MSA revision (PO 2026-12-21)
+  sameAs: 'هذا الموضوع مكرر', // APPROVED — Copy Gate v2 row 3, amended by the PO (2026-12-21)
+  sameAsChoose: 'أي موضوع؟', // APPROVED (Copy Gate v2, PO 2026-12-21) — Simplified MSA revision (PO 2026-12-21)
+  sameAsConfirm: (other: string) => `سيصبح هذا الموضوع و«${other}» موضوعًا واحدًا.`, // APPROVED (Copy Gate v2, PO 2026-12-21) — Simplified MSA revision (PO 2026-12-21); no undo promise: the person's own merge has no on-screen undo
+  confirm: 'تأكيد', // APPROVED (Copy Gate v2, PO 2026-12-21)
+  undo: 'تراجع', // APPROVED (Copy Gate v2, PO 2026-12-21)
+  notNow: 'لا يمكن فعل ذلك الآن.', // APPROVED (Copy Gate v2, PO 2026-12-21) — Simplified MSA revision (PO 2026-12-21)
+  noteMerged: (topic: string, other: string) => `دمج أنديل «${topic}» مع «${other}».`, // APPROVED — Copy Gate v2 row 9, amended by the PO (2026-12-21)
+  noteSplit: (topic: string, other: string) => `فصل أنديل «${topic}» عن «${other}».`, // APPROVED (Copy Gate v2, PO 2026-12-21) — Simplified MSA revision (PO 2026-12-21)
+  noteRetired: (topic: string) => `لم يعد أنديل يعتبر «${topic}» موضوعًا.`, // APPROVED (Copy Gate v2, PO 2026-12-21) — Simplified MSA revision (PO 2026-12-21)
+  noteReinstated: (topic: string) => `أعاد أنديل «${topic}» إلى موضوعاتك.`, // APPROVED (Copy Gate v2, PO 2026-12-21) — Simplified MSA revision (PO 2026-12-21)
+  noteSeen: 'تم', // APPROVED (Copy Gate v2, PO 2026-12-21)
+  removedByYou: (topic: string) => `أزلت «${topic}» من موضوعاتك.`, // APPROVED (Copy Gate v2, PO 2026-12-21) — Simplified MSA revision (PO 2026-12-21)
+  unnamedTopic: 'موضوع بلا اسم', // APPROVED (Copy Gate v2, PO 2026-12-21)
+  split: 'فصل جزء', // APPROVED (Copy Gate v2, PO 2026-12-21) — NEW in amendment 4; Simplified MSA revision (PO 2026-12-21)
+  move: 'نقل جزء', // APPROVED (Copy Gate v2, PO 2026-12-21) — NEW in amendment 4; Simplified MSA revision (PO 2026-12-21)
+  chooseParts: 'اختر الأجزاء', // APPROVED (Copy Gate v2, PO 2026-12-21) — NEW in amendment 4; Simplified MSA revision (PO 2026-12-21)
+  splitName: 'اسم الموضوع الجديد (اختياري)', // APPROVED (Copy Gate v2, PO 2026-12-21) — NEW in amendment 4; Simplified MSA revision (PO 2026-12-21)
+  splitConfirm: 'ستصبح الأجزاء التي اخترتها موضوعًا مستقلًا.', // APPROVED (Copy Gate v2, PO 2026-12-21) — NEW in amendment 4; Simplified MSA revision (PO 2026-12-21)
+  moveChoose: 'إلى أي موضوع تريد نقل الأجزاء؟', // APPROVED — Copy Gate v2 row 21, amended by the PO (2026-12-21)
+  moveConfirm: (other: string) => `ستنتقل الأجزاء التي اخترتها إلى «${other}».`, // APPROVED (Copy Gate v2, PO 2026-12-21) — NEW in amendment 4; Simplified MSA revision (PO 2026-12-21)
+  stale: 'تغير هذا الموضوع للتو. راجعه مرة أخرى.', // APPROVED — Copy Gate v2 row 23, amended by the PO (2026-12-21)
 });
 
 const EN: ProposedRows = Object.freeze({
-  notATopic: 'Not a topic', // PROVISIONAL
-  notATopicConfirm: "This will no longer show as one of your topics. You can undo this.", // PROVISIONAL
-  sameAs: 'Same as another topic', // PROVISIONAL
-  sameAsChoose: 'Which topic?', // PROVISIONAL
-  sameAsConfirm: (other: string) => `This topic and “${other}” will become one topic.`, // PROVISIONAL — no undo promise (PO 2026-12-21)
-  confirm: 'Confirm', // PROVISIONAL
-  undo: 'Undo', // PROVISIONAL
-  notNow: "That can't be done right now.", // PROVISIONAL
-  noteMerged: (topic: string, other: string) => `ANDEEL put “${topic}” together with “${other}”.`, // PROVISIONAL
-  noteSplit: (topic: string, other: string) => `ANDEEL separated “${topic}” from “${other}”.`, // PROVISIONAL
-  noteRetired: (topic: string) => `ANDEEL no longer treats “${topic}” as a topic.`, // PROVISIONAL
-  noteReinstated: (topic: string) => `ANDEEL brought back “${topic}” as a topic.`, // PROVISIONAL
-  noteSeen: 'OK', // PROVISIONAL
-  removedByYou: (topic: string) => `You removed “${topic}” from your topics.`, // PROVISIONAL
-  unnamedTopic: 'an unnamed topic', // PROVISIONAL
-  split: 'Separate a part', // PROVISIONAL — NEW in amendment 4
-  move: 'Move a part', // PROVISIONAL — NEW in amendment 4
-  chooseParts: 'Choose the parts', // PROVISIONAL — NEW in amendment 4
-  splitName: 'A name for the new topic (optional)', // PROVISIONAL — NEW in amendment 4
-  splitConfirm: 'The parts you chose will become a topic of their own.', // PROVISIONAL — NEW in amendment 4
-  moveChoose: 'Which topic do they go to?', // PROVISIONAL — NEW in amendment 4
-  moveConfirm: (other: string) => `The parts you chose will move to “${other}”.`, // PROVISIONAL — NEW in amendment 4
-  stale: 'This topic just changed. Take another look.', // PROVISIONAL — NEW in amendment 4
+  notATopic: 'Not a topic', // APPROVED (Copy Gate v2, PO 2026-12-21)
+  notATopicConfirm: "This will no longer show as one of your topics. You can undo this.", // APPROVED (Copy Gate v2, PO 2026-12-21)
+  sameAs: 'Same as another topic', // APPROVED (Copy Gate v2, PO 2026-12-21)
+  sameAsChoose: 'Which topic?', // APPROVED (Copy Gate v2, PO 2026-12-21)
+  sameAsConfirm: (other: string) => `This topic and “${other}” will become one topic.`, // APPROVED (Copy Gate v2, PO 2026-12-21) — no undo promise (PO 2026-12-21)
+  confirm: 'Confirm', // APPROVED (Copy Gate v2, PO 2026-12-21)
+  undo: 'Undo', // APPROVED (Copy Gate v2, PO 2026-12-21)
+  notNow: "That can't be done right now.", // APPROVED (Copy Gate v2, PO 2026-12-21)
+  noteMerged: (topic: string, other: string) => `ANDEEL put “${topic}” together with “${other}”.`, // APPROVED (Copy Gate v2, PO 2026-12-21)
+  noteSplit: (topic: string, other: string) => `ANDEEL separated “${topic}” from “${other}”.`, // APPROVED (Copy Gate v2, PO 2026-12-21)
+  noteRetired: (topic: string) => `ANDEEL no longer treats “${topic}” as a topic.`, // APPROVED (Copy Gate v2, PO 2026-12-21)
+  noteReinstated: (topic: string) => `ANDEEL brought back “${topic}” as a topic.`, // APPROVED (Copy Gate v2, PO 2026-12-21)
+  noteSeen: 'OK', // APPROVED (Copy Gate v2, PO 2026-12-21)
+  removedByYou: (topic: string) => `You removed “${topic}” from your topics.`, // APPROVED (Copy Gate v2, PO 2026-12-21)
+  unnamedTopic: 'an unnamed topic', // APPROVED (Copy Gate v2, PO 2026-12-21)
+  split: 'Separate a part', // APPROVED (Copy Gate v2, PO 2026-12-21) — NEW in amendment 4
+  move: 'Move a part', // APPROVED (Copy Gate v2, PO 2026-12-21) — NEW in amendment 4
+  chooseParts: 'Choose the parts', // APPROVED (Copy Gate v2, PO 2026-12-21) — NEW in amendment 4
+  splitName: 'A name for the new topic (optional)', // APPROVED (Copy Gate v2, PO 2026-12-21) — NEW in amendment 4
+  splitConfirm: 'The parts you chose will become a topic of their own.', // APPROVED (Copy Gate v2, PO 2026-12-21) — NEW in amendment 4
+  moveChoose: 'Which topic do they go to?', // APPROVED (Copy Gate v2, PO 2026-12-21) — NEW in amendment 4
+  moveConfirm: (other: string) => `The parts you chose will move to “${other}”.`, // APPROVED (Copy Gate v2, PO 2026-12-21) — NEW in amendment 4
+  stale: 'This topic just changed. Take another look.', // APPROVED (Copy Gate v2, PO 2026-12-21) — NEW in amendment 4
 });
 
 /** The copy for one Product language. There is no default language. */

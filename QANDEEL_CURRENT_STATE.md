@@ -17,6 +17,7 @@
 >
 
 > **2026-12-14, `INTEL-SEMANTIC-REVIEW-01` — ARC 1 (Semantic Foundation) AUTHORIZED and IN PROGRESS (the Product Owner's "Final Contract Approval & Implementation Authorization").**
+> - **2026-12-21 — ARC 1 Stage 3 CLOSED — CONDITIONAL ENGINEERING ACCEPTANCE (decisions §6.8; PO Stage 3 Final Acceptance & ARC 1 Closure Directive): final code ee041621 (interpretation v8, consolidation v6, stewardship v5); Copy Gate v2 APPROVED WITH AMENDMENTS (rows 3/9/21/23); G4-E authorized once (cap USD 3.00); push/PR authorized; INTEL-33…38 NOT PASSED; personal acceptance DEFERRED TO FIE — NOT PASSED.**
 > - **2026-12-21 — ARC 1 Stage 3 final hybrid ee041621 (decisions §6.7): interpretation v8 + consolidation v6 (B) + stewardship v5 (A); W confirmation A1-C5 100 %, 0 wrongful removals, Replay intact; CONDITIONAL ENGINEERING ACCEPTANCE recommended, closure awaits PO; QAN-BL-INTEL-33…38 admitted (NOT PASSED); cum USD 32.716526 of 37.00.**
 > - **2026-12-21 — ARC 1 Stage 3 B+ final round (decisions §6.6): B+ 2f9830c1 FAILED A1-C5 on W (97.6 %, a TWO_MATTERS MOVE); closure WITHHELD; ad-015 duplicates come from interpretation (lane C refuted); option B-interp + A-stewardship for PO; cum USD 32.711060 of 37.00.**
 > - **2026-12-21 — ARC 1 Stage 3 A/B comparison (decisions §6.5): B better on discovery/attribution/repair at equal cost, but FAILED A1-C5 on W (merge evidence clause removed); neither adopted; recommendation B + one restored clause; cum USD 32.703628 of 37.00.**

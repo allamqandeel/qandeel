@@ -562,3 +562,27 @@ USD 36.50 by the PO; the combined cap for the round was 2.80.
 - **Principle carried into Stages 4–7:** supported cognitive freedom, evidence-grounded knowledge maintenance.
   - Give the model context, knowledge, evidence and capabilities before any new restriction.
   - Changes to established knowledge need the person's own words as evidence.
+
+### 6.8 Stage 3 CLOSED — CONDITIONAL ENGINEERING ACCEPTANCE; Copy Gate approved; G4-E and integration authorized (2026-12-21, PO "Stage 3 Final PO Acceptance & ARC 1 Closure Directive")
+
+- **Stage 3: CLOSED — CONDITIONAL ENGINEERING ACCEPTANCE.**
+  - Final code `ee041621`; closure report head `1268bb6f`.
+  - Interpretation v8, consolidation v6, stewardship v5. The hybrid architecture is approved.
+  - The knowledge-safety results, the 255/255 targeted specs and the 25/25 governance tests are accepted.
+  - `QAN-BL-INTEL-33` … `38` stay owned and NOT PASSED.
+  - No further Stage 3 semantic optimization or corrective cycle is authorized.
+- **Environmental exception (to verify in integration CI).** `@andeel/runtime` does not resolve through the junctioned
+  worktrees' `node_modules`. Effects:
+  - `stewardship.evaluation-entry.spec.ts` does not compile;
+  - mobile `tsc` reports TS2307 on that module and the implicit-any errors that follow from it;
+  - no error is in Stage 3 code.
+- **Copy Gate v2: APPROVED WITH AMENDMENTS** (rows 3, 9, 21, 23 in Arabic). Rows 24–26 are model examples. Applied, with
+  declared re-anchors in `isr01-s3-knowledge-corrections.test.tsx` and `w1a-01-conversation-core-contract.test.mjs`.
+  Checks: contract test 18/18, mobile 7/7, api `knowledge-corrections.spec.ts` 26/26, api `tsc` clean. Gate record:
+  [Copy Gate](QANDEEL_INTEL_SEMANTIC_REVIEW_01_STAGE3_COPY_GATE_v1.md).
+- **G4-E authorized once** on `ee041621`, hard cap USD 3.00 (the reserve). AH-A + LH; no AH-B; no second paid holdout
+  attempt. Model instructions, scoring, thresholds and holdout cases are unchanged.
+- **Push and PR authorized**, with one integration CI cycle. No merge before the PO reviews the integration and G4-E
+  results.
+- **T-2 (Stages 4–5):** an updated proposal is owed. The USD 70 figure is not authorized.
+- **Stage 4 direction:** supported cognitive freedom, evidence-grounded knowledge maintenance.

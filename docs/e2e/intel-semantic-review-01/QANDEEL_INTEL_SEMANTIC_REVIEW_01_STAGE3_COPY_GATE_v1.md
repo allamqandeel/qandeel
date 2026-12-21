@@ -1,8 +1,23 @@
 # ANDEEL — INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 — Copy Gate v1
 
-**Status: PROVISIONAL — FOR PRODUCT OWNER REVIEW** (D-S3-6). None of the new rows is approved in either language. The
-final wording needs the Product Owner's approval. The Arabic rows were rewritten in Simplified Modern Standard Arabic by
-the Product Owner's decision of 2026-12-21 (principle 3 below).
+**Status: APPROVED WITH AMENDMENTS** (D-S3-6; the Product Owner's "Stage 3 Final PO Acceptance & ARC 1 Closure Directive",
+2026-12-21, §2). All 26 rows of Copy Gate v2 are approved in both languages, with four Arabic replacements:
+
+| Row | Approved Arabic |
+|---|---|
+| 3 | هذا الموضوع مكرر |
+| 9 | دمج أنديل «{topic}» مع «{other}». |
+| 21 | إلى أي موضوع تريد نقل الأجزاء؟ |
+| 23 | تغير هذا الموضوع للتو. راجعه مرة أخرى. |
+
+- Rows 24–26 are conversational **examples**: the model stays free to express their meaning naturally in the person's
+  language and dialect.
+- Policy: fixed product UI in Simplified MSA; natural conversation adapts to the person; no promise of undo where undo
+  is unavailable.
+- Historical copy, consent versions and hashes are unchanged.
+- Applied in `knowledge-corrections-copy.ts` and `confirm-correction.ts`. The strings stay behind the server flag
+  `ANDEEL_KNOWLEDGE_CORRECTIONS` (off by default); no hosted activation is authorized.
+- The earlier rows and proposals below are kept as history.
 
 **Scope.** Every user-facing string of Stage 3:
 - the person's corrections of their topics and the quiet notes (contract §2.5, WP3.2, lane B);
