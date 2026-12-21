@@ -6,6 +6,9 @@ import { loadPersonalUnderstandingCaptureBrainConfig } from '../personal-underst
 import { PersonalUnderstandingModule } from '../personal-understanding/personal-understanding.module';
 import { PersonalUnderstandingCaptureProviderError } from '../personal-understanding/personal-understanding.types';
 import { BrainKnowledgeFormationProvider } from './brain-knowledge-formation.provider';
+import { CognitionModule } from '../cognition/cognition.module';
+import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
+import { KnowledgeFormationEpisodeHost } from './knowledge-formation-episode.host';
 import { KnowledgeFormationService } from './knowledge-formation.service';
 import { KNOWLEDGE_FORMATION_PROVIDER, type KnowledgeFormationProvider } from './knowledge-formation.types';
 
@@ -21,8 +24,8 @@ export function createConfiguredKnowledgeFormationProvider(environment: NodeJS.P
 }
 
 @Module({
-  imports: [BackgroundIntelligenceModule, PersonalUnderstandingModule],
-  providers: [KnowledgeFormationService, {
+  imports: [BackgroundIntelligenceModule, PersonalUnderstandingModule, CognitionModule],
+  providers: [KnowledgeFormationService, SupabaseServiceRoleApiService, KnowledgeFormationEpisodeHost, {
     provide: KNOWLEDGE_FORMATION_PROVIDER,
     useFactory: (): KnowledgeFormationProvider => {
       let resolved: KnowledgeFormationProvider | undefined;

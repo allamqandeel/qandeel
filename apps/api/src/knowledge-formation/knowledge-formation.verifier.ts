@@ -34,6 +34,9 @@ export function standingTarget(current: HypothesisStatus, standing: FormationSta
   return null;
 }
 
+/** One citable item: the person's own verified Memory. opens: a pending matter may OPEN on it (a fact of this very message). */
+export interface FormationCitable { readonly memoryId: string; readonly content: string; readonly opens: boolean }
+
 /**
  * Resolves the formation answer against the VERIFIED capture command. A fact handle (f-n) resolves only when that fact was
  * kept as a new Memory by the capture's own verifier; a known handle only to a live known item the same command does not
@@ -46,19 +49,30 @@ export function verifyFormation(
   const newByContent = new Map(command.items.map((item) => [item.content, item] as const));
   const gone = new Set([...command.forget, ...command.ended, ...command.corrections.map((correction) => correction.targetMemoryId)]);
   const knownByHandle = new Map(context.known.map((item) => [item.handle, item] as const));
-  const contentOf = new Map<string, string>();
-  const resolve = (handle: string): string | null => {
+  return verifyFormationWith(extras, (handle) => {
     if (handle.startsWith('f')) {
       const fact = capture.facts[Number(handle.slice(1)) - 1];
       const item = fact ? newByContent.get(asSaid(fact.span)) : undefined;
-      if (!item) return null;
-      contentOf.set(item.memoryId, item.content);
-      return item.memoryId;
+      return item ? { memoryId: item.memoryId, content: item.content, opens: true } : null;
     }
     const known = knownByHandle.get(handle);
-    if (!known || known.ended || gone.has(known.memoryId)) return null;
-    contentOf.set(known.memoryId, known.content);
-    return known.memoryId;
+    return !known || known.ended || gone.has(known.memoryId) ? null : { memoryId: known.memoryId, content: known.content, opens: false };
+  }, [context.message], context.readings);
+}
+
+/** The same protection for any handle space (the turn's f / k handles, the episode's e / k handles). */
+export function verifyFormationWith(
+  extras: KnowledgeFormationExtras, cite: (handle: string) => FormationCitable | null, grounding: readonly string[], known: readonly FormationKnownReading[],
+): VerifiedFormation {
+  const context = { readings: known };
+  const contentOf = new Map<string, string>();
+  const opening = new Set<string>();
+  const resolve = (handle: string): string | null => {
+    const cited = cite(handle);
+    if (!cited) return null;
+    contentOf.set(cited.memoryId, cited.content);
+    if (cited.opens) opening.add(cited.memoryId);
+    return cited.memoryId;
   };
   const resolved = (list: readonly string[], max: number, taken: Set<string>): string[] => {
     const ids: string[] = [];
@@ -96,8 +110,8 @@ export function verifyFormation(
     const contradicting = resolved(proposal.contradicts, MAX_FORMATION_READING_EVIDENCE, taken);
     // A Reading rests on what the person said: with no resolvable support it is not formed.
     if (supporting.length === 0) continue;
-    const grounding = [context.message, ...[...supporting, ...contradicting].map((id) => contentOf.get(id) ?? '')];
-    if (checkSensitiveInference([statement], grounding).outcome !== 'ACCEPTED') continue;
+    const stated = [...grounding, ...[...supporting, ...contradicting].map((id) => contentOf.get(id) ?? '')];
+    if (checkSensitiveInference([statement], stated).outcome !== 'ACCEPTED') continue;
     existing.add(statement);
     readings.push({ id: randomUUID(), statement, type: proposal.type, domain: proposal.domain, supporting, contradicting });
   }
@@ -107,7 +121,7 @@ export function verifyFormation(
   for (const entry of extras.pending) {
     const id = resolve(entry.ref);
     if (id === null || marked.has(id)) continue;
-    const isNew = entry.ref.startsWith('f');
+    const isNew = opening.has(id);
     // A matter opens on a fact of this message and closes on something already known: the other pairings mean nothing.
     if ((entry.state === 'OPEN') !== isNew) continue;
     marked.add(id);
