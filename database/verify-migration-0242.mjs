@@ -321,7 +321,13 @@ async function catalogue(report) {
       // and name from the ledger's own readers (understanding_status_at_v1 / understanding_name_at_v1; internal, behind the
       // service_role topic vector read and writer, SHADOW / ACTIVE only). It writes nothing. No present reader is re-pointed by it.
       ...((await rows("SELECT to_regprocedure('cognition_private.stewardship_topic_texts_v1(uuid,uuid[])') IS NOT NULL AS ok"))[0].ok
-        ? ['cognition_private.stewardship_topic_texts_v1(uuid,uuid[])'] : [])].sort(),
+        ? ['cognition_private.stewardship_topic_texts_v1(uuid,uuid[])'] : []),
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0286, lane F3, the consideration memory; 2026-12-21; a declared
+      // re-anchor, PO "Final PO Authorization"): the consideration writer reads the
+      // ledger head of each topic it names, to record none when a head has moved (STALE). It writes no revision and re-points
+      // no present reader (service_role only; STEWARDSHIP SHADOW / ACTIVE only).
+      ...((await rows("SELECT to_regprocedure('public.server_record_stewardship_consideration_v1(uuid,bigint,uuid,text,uuid[],uuid[],uuid[],text)') IS NOT NULL AS ok"))[0].ok
+        ? ['server_record_stewardship_consideration_v1(uuid,bigint,uuid,text,uuid[],uuid[],uuid[],text)'] : [])].sort(),
     'no present reader (Replay resolver, moment read, world, reply) is re-pointed in this slice (until 0253, by its declared list)');
     const modeReaders = (await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.prosrc ~ 'server_activation_mode_v1|activation_modes'
         AND p.prosrc ~ 'understanding' ORDER BY 1`)).map((r) => r.f);
@@ -364,7 +370,14 @@ async function catalogue(report) {
       // Its world read is the stewardship's INPUT (as 0270's topics are the interpretation's), supplied only while STEWARDSHIP
       // is SHADOW / ACTIVE; the product's projections still read no mode.
       ...((await rows("SELECT to_regprocedure('public.server_record_understanding_act_v1(uuid,jsonb)') IS NOT NULL AS ok"))[0].ok
-        ? ['server_read_stewardship_world_v1(uuid,uuid,uuid)', 'server_record_understanding_act_v1(uuid,jsonb)'] : []),
+        ? ['server_read_stewardship_world_v1(uuid,uuid,uuid)'] : []),
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0286, lane F3, 2026-12-21; a declared re-anchor, PO "Final PO
+      // Authorization"): the consideration writer reads the STEWARDSHIP mode to refuse unless SHADOW / ACTIVE, as the act
+      // writer does; it records the stewardship's own content-free memory, not a projection. Still no projection reads a mode.
+      ...((await rows("SELECT to_regprocedure('public.server_record_stewardship_consideration_v1(uuid,bigint,uuid,text,uuid[],uuid[],uuid[],text)') IS NOT NULL AS ok"))[0].ok
+        ? ['server_record_stewardship_consideration_v1(uuid,bigint,uuid,text,uuid[],uuid[],uuid[],text)'] : []),
+      ...((await rows("SELECT to_regprocedure('public.server_record_understanding_act_v1(uuid,jsonb)') IS NOT NULL AS ok"))[0].ok
+        ? ['server_record_understanding_act_v1(uuid,jsonb)'] : []),
       'server_record_understanding_revision_v1(uuid,jsonb)'], 'only the writers read a mode; the projections never do (§9.3)');
   });
 }

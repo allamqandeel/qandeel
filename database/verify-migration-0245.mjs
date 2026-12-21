@@ -201,6 +201,10 @@ const EPISODE_FAMILY = [
   'cognition_private.stewardship_episode_open_v1', 'public.server_read_stewardship_world_v1', 'public.server_stewardship_episodes_v1',
   'cognition_private.pending_correction_silence_v1',
   'public.server_record_understanding_act_v1', 'cognition_private.historical_lineage_fence_v1',
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0286, lane F3, 2026-12-21; a declared re-anchor, PO "Final PO
+  // Authorization"; previous pin: the list ended at 0283): the consideration writer reads the run's episode only to confirm
+  // it is the person's and to fence its conversation; it reads no boundary and forms, names, ends or splits no topic.
+  'public.server_record_stewardship_consideration_v1',
 ];
 // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0281, 2026-12-20; a declared re-anchor, lane G; previous pin: the
 // rule, the materialiser and the reader): the three 0281 readers above read an episode's boundary to know whether it has

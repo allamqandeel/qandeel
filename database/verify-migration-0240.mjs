@@ -241,6 +241,11 @@ async function catalogue(report) {
       'cognition_private.stewardship_episode_open_v1', // 0281
       'public.server_read_conversation_episodes_v1',
       'public.server_read_stewardship_world_v1', // 0281
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0286, lane F3, the consideration memory; 2026-12-21; a declared
+      // re-anchor, PO "Final PO Authorization"): 0286's consideration writer (service_role only; STEWARDSHIP SHADOW / ACTIVE
+      // only, NOT_ACTIVE before any read) reads the run's episode to confirm it is the person's (NOT_FOUND) and to fence its
+      // conversation. It forms, names, ends or splits no topic and waits on nothing.
+      'public.server_record_stewardship_consideration_v1', // 0286
       'public.server_record_understanding_act_v1', // 0283's edit of 0281's act writer (the act's episode, F-1)
       'public.server_stewardship_episodes_v1', // 0281
     ], 'nothing else reads or waits on an episode');

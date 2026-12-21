@@ -81,6 +81,43 @@ async function withKeptOriginDetach(guard) {
  * conversation_thread_identity_evidence and UPDATEs or DELETEs none; and no function calls it (the API's consolidation
  * runtime is its only caller), so the caller reach is unchanged. Without 0278 the guard runs unchanged.
  */
+/** Adds names to one of the guard's declared lists, kept in the census's own (C collation) order; each list opens once. */
+function addDeclared(guard, list, names) {
+  const re = new RegExp(`(  ${list} constant text\\[\\] := ARRAY\\[)([^\\]]*)\\];`);
+  const m = guard.match(re);
+  assert.ok(m && guard.split(m[0]).length === 2, `the guard's ${list} opens exactly once`);
+  const have = [...m[2].matchAll(/'([^']+)'/gu)].map((x) => x[1]);
+  const all = [...new Set([...have, ...names])].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return guard.replace(m[0], `${m[1]}\n${all.map((x) => `    '${x}'`).join(',\n')}];`);
+}
+/**
+ * RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0281, the stewardship acts, 2026-12-21; a declared re-anchor, PO
+ * "Final PO Authorization"): a SPLIT act establishes its topic through cognition_private.act_establish_split_topic_v1. It
+ * is executable by NO role, it INSERTs exactly one topic, its Home and its identity dossier (and the world clocks, which no
+ * census counts) and UPDATEs or DELETEs no analysis-context row; it is reached only through the server channel's
+ * public.server_record_understanding_act_v1 (0281) and public.server_resolve_pending_correction_v1 (0282), each
+ * service_role only. With them declared, the census is otherwise unchanged. Without 0281 the guard runs unchanged.
+ */
+async function withStewardshipSplit(guard) {
+  const sig = 'cognition_private.act_establish_split_topic_v1(uuid,uuid,uuid[])';
+  const [{ applied }] = await rows(`SELECT to_regprocedure('${sig}') IS NOT NULL AS applied`);
+  if (!applied) return guard;
+  const [fn] = await rows(`SELECT p.prosrc AS src, has_function_privilege('service_role', p.oid, 'EXECUTE') AS service,
+      has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authed, has_function_privilege('anon', p.oid, 'EXECUTE') AS anon,
+      EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x WHERE x.grantee = 0 AND x.privilege_type = 'EXECUTE') AS pub
+      FROM pg_proc p WHERE p.oid = '${sig}'::regprocedure`);
+  assert.deepEqual([fn.service, fn.authed, fn.anon, fn.pub], [false, false, false, false], '0281 SPLIT establishment is executable by no role');
+  const writes = [...new Set([...fn.src.matchAll(/(insert\s+into|update|delete\s+from)\s+(?:public\.)?(conversation_[a-z_]+)\b/giu)]
+    .map((m) => `${m[1].toUpperCase().replace(/\s+/gu, ' ')} ${m[2]}`).filter((w) => !/conversation_world_/u.test(w)))].sort();
+  assert.deepEqual(writes, ['INSERT INTO conversation_thread_homes', 'INSERT INTO conversation_thread_identity_evidence', 'INSERT INTO conversation_threads'],
+    '0281 SPLIT establishment inserts one topic, its Home and its identity dossier, and updates or deletes no analysis-context row');
+  const reach = ['server_record_understanding_act_v1', 'server_resolve_pending_correction_v1'];
+  const present = (await rows(`SELECT p.proname::text AS f, has_function_privilege('service_role', p.oid, 'EXECUTE') AS service,
+      has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authed, has_function_privilege('anon', p.oid, 'EXECUTE') AS anon
+      FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname = ANY($1::text[]) ORDER BY 1`, [reach]));
+  for (const p of present) assert.deepEqual([p.service, p.authed, p.anon], [true, false, false], `${p.f} is the server channel's alone`);
+  return addDeclared(addDeclared(guard, 'declared_writers', ['cognition_private.act_establish_split_topic_v1']), 'declared_callers', present.map((p) => p.f));
+}
 async function withConsolidatedEstablishment(guard) {
   const name = 'public.server_establish_consolidated_topic_v1';
   const [{ applied }] = await rows(`SELECT to_regprocedure('${name}(uuid,jsonb,text,jsonb)') IS NOT NULL AS applied`);
@@ -94,10 +131,19 @@ async function withConsolidatedEstablishment(guard) {
     .map((m) => `${m[1].toUpperCase().replace(/\s+/gu, ' ')} ${m[2]}`).filter((w) => !/conversation_world_/u.test(w));
   assert.deepEqual(writes, ['INSERT INTO conversation_threads', 'INSERT INTO conversation_thread_homes', 'INSERT INTO conversation_thread_identity_evidence'],
     '0278 establishment inserts one topic, its Home and its identity dossier, and updates or deletes no analysis-context row');
-  const [{ callers }] = await rows(`SELECT count(*)::int AS callers FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0287, the label-only reconciliation, 2026-12-21; a declared
+  // re-anchor, PO "Final PO Authorization"): with 0287 applied exactly one function calls it - 0287's
+  // public.server_decide_reconciliation_v1, the server channel's alone (service_role only), which establishes the topic a
+  // label-only live reading named through this one canonical establishment. Without 0287 no function calls it.
+  const callers = (await rows(`SELECT DISTINCT p.proname::text AS f, has_function_privilege('service_role', p.oid, 'EXECUTE') AS service,
+        has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authed, has_function_privilege('anon', p.oid, 'EXECUTE') AS anon
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
       WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND p.oid <> '${name}(uuid,jsonb,text,jsonb)'::regprocedure
-        AND p.prosrc ~ '\\mserver_establish_consolidated_topic_v1\\s*\\('`);
-  assert.equal(callers, 0, '0278 establishment is called by no function');
+        AND p.prosrc ~ '\\mserver_establish_consolidated_topic_v1\\s*\\(' ORDER BY 1`));
+  const labelOnly = (await rows("SELECT count(*)::int AS c FROM pg_proc WHERE proname = 'server_decide_reconciliation_v1' AND prosrc LIKE '%ISR-01 (0287)%'"))[0].c > 0;
+  assert.deepEqual(callers.map((c) => [c.f, c.service, c.authed, c.anon]), labelOnly ? [['server_decide_reconciliation_v1', true, false, false]] : [],
+    '0278 establishment is called by no function (with 0287: by its service_role-only reconciliation decision alone)');
+  if (labelOnly) guard = addDeclared(guard, 'declared_callers', ['server_decide_reconciliation_v1']);
   const writersEnd = "    'public.server_record_thread_semantic_knowledge_v1'];";
   assert.equal(guard.split(writersEnd).length, 2, 'the declared writers close exactly once');
   return guard.replace(writersEnd, "    'public.server_establish_consolidated_topic_v1',\n    'public.server_record_thread_semantic_knowledge_v1'];");
@@ -392,7 +438,7 @@ async function verifyCatalogue(report) {
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, migration 0256, 2026-12-15;
     // declared): with 0256 applied, the post-guard's census admits exactly 0256's kept-origin detach as an erasure writer,
     // excluded from the caller reach like 0222's own erasure writer (see withKeptOriginDetach). Nothing else changes.
-    const GUARD = await withConsolidatedEstablishment(await withInterpretationWrappers(await withKeptOriginDetach(POST_GUARD))); // 0270 / 0278: see the helpers
+    const GUARD = await withConsolidatedEstablishment(await withStewardshipSplit(await withInterpretationWrappers(await withKeptOriginDetach(POST_GUARD)))); // 0270 / 0278 / 0281 / 0287: see the helpers
     await q('BEGIN');
     try {
       await q(GUARD);
