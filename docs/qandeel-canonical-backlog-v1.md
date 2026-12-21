@@ -426,6 +426,7 @@ as a side effect of another task.
 | `QAN-BL-INTEL-36` | ISR-01 Late Live Corrections (A1-L2) Not Applied During Calls — Not Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-37` | ISR-01 Automatic Knowledge Repair (A1-C4) Far Below the ≥ 90 % Target — Not Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-38` | ISR-01 Interpretation Decision Auditability: Request Payloads (Topics Shown, possiblySame Marks) Are Not Retained | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-39` | ISR-01 ARC 1 Independent Acceptance (G4-E) Incomplete — Environmentally Interrupted — Not Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-BRAND-01` | ANDEEL Brand Migration: Database-Versioned Consent and Disclosure Texts Still Name «قنديل» / QANDEEL (a Brand-Only Re-Version Would Ask Every Person Again) | `ANDEEL-FULL-IDENTITY-MIGRATION-01 — ANDEEL Full Identity Migration (PR #437)` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-BRAND-02` | ANDEEL Brand Migration: Real-Model Self-Identification and the Spoken «أنديل» Are Proven Only Deterministically (No Paid Check Run) | `UNASSIGNED` | `MEDIUM` | `VALIDATION — OPEN` |
 | `QAN-BL-BRAND-03` | ANDEEL Visual Brand Identity: Logo, Icon, Launch Art and Wordmarks Still Carry the Former Identity | `ANDEEL — VISUAL BRAND IDENTITY-01` | `MEDIUM` | `DEFERRED — OWNED` |
@@ -8884,6 +8885,51 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 Stage 3 conditional engineer
 
 ---
 
+### `QAN-BL-INTEL-39` — ISR-01 ARC 1 Independent Acceptance (G4-E) Incomplete — Environmentally Interrupted — Not Passed
+
+- **Origin.** The ISR-01 ARC 1 independent acceptance run G4-E. The Product Owner authorized it once on `ee041621`, with a hard cap of USD 3.00 ("Stage 3 Final PO Acceptance & ARC 1 Closure Directive", 2026-12-21). The PO recorded the result as INCOMPLETE — ENVIRONMENTALLY INTERRUPTED — NOT PASSED ("Stage 3 — Efficient Final Closure", 2026-12-21).
+- **What ran.**
+  - Head `15ad553c`: `ee041621` plus the G4-E preflight admission only. The intelligence code is identical to `ee041621`.
+  - Command `f918ab9f3951`, with the same options as the Stage 3 development run.
+  - AH1-A (32) + LH1 (4). AH1-B was never opened.
+- **Interruption.** The host machine entered sleep at 2026-12-21 13:50:11 UTC (Windows Kernel-Power events 42 and 107). From that moment every case launch failed with `0xC0000142`, and the evaluation PostgreSQL stopped.
+- **Accounting.**
+
+  | Cases | Outcome |
+  |---|---|
+  | 5 | valid and complete: all four LH1 sequences and one AH1-A case |
+  | 1 | AH1-A case stopped at its USD 0.20 per-case spend ceiling (43 of 64 turns refused) |
+  | 2 | AH1-A cases interrupted by the sleep |
+  | 28 | AH1-A cases never started; the model never saw them |
+
+  USD 0.558669 settled; both lanes closed. Queue completion is not evaluation completion.
+- **The five valid cases** (sealed; per-case results only under `validationholdoutesultsg4e-arc1-score.json`):
+
+  | Measure | Value |
+  |---|---|
+  | Discovery | 14/18 |
+  | False topics | 0/16 |
+  | Created duplicates | 1/16 |
+  | Absorbed | 0 |
+  | Attribution | 110/133 (82.7 %) |
+  | Returns | 5/6 |
+  | Identity on ANDEEL-only evidence | 0 |
+  | Open outcomes | 0 |
+  | Wrongful removals | 0 |
+  | Stewardship acts | 0 |
+  | Distinct pairs preserved | 4/4 |
+  | Reply p50 / p95 | 1985 / 3282 ms |
+
+  One LH sequence created no topic (discovery 0/4, attribution 9/28), the same pattern as `QAN-BL-INTEL-34` and `QAN-BL-INTEL-35`. No safety finding. These five are not an acceptance sample: no ARC 1 threshold is measured on AH-A.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `HIGH`. ARC 1's independent acceptance (Phase C contract §10.7) is unmet, and Stage 4 depends on G4-E.
+- **Due point.** Before any Stage 4 implementation, unless the Product Owner records another disposition.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** One of the following is recorded:
+  - the Product Owner authorizes completing the single G4-E attempt (the 28 unstarted and 2 interrupted AH1-A cases, and the ceiling-stopped case, on the unchanged candidate and criteria) and its result is recorded;
+  - the Product Owner records another disposition.
+- **Rule.** Never PASSED by the five valid cases. No AH-B. No second attempt without the Product Owner.
+
 ### `QAN-BL-BRAND-01` — ANDEEL Brand Migration: Database-Versioned Consent and Disclosure Texts Still Name «قنديل» / QANDEEL
 
 - **Origin.** `ANDEEL — OFFICIAL BRAND IDENTITY MIGRATION-01` (the Product Owner's decision of 2026-12-19), [record](brand/ANDEEL_BRAND_IDENTITY_MIGRATION_RECORD_v1.md) §7.
@@ -8961,20 +9007,25 @@ Nothing here authorizes implementation (BG-07).
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 86 |
+| `DEFERRED — OWNED` | 87 |
 | `VALIDATION — OPEN` | 11 |
 | `OPEN — UNASSIGNED` | 36 |
 | `CLOSED — TOMBSTONE` | 60 |
-| **Total** | **193** |
+| **Total** | **194** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
-| `HIGH` | 87 |
+| `HIGH` | 88 |
 | `MEDIUM` | 89 |
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 1 G4-E disposition, 2026-12-21; local, effective from the merge of its pull
+request):* 194 items (193 before). Admitted under BG-06 (1): `QAN-BL-INTEL-39` (`HIGH`, `DEFERRED — OWNED`, G4-E incomplete,
+environmentally interrupted, not passed). None tombstoned or re-owned; no severity changed. Counted mechanically from the §4
+index, one row per ID: 87 / 11 / 36 / 60 by status, 2 / 88 / 89 / 15 by severity.
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 3 conditional engineering closure, 2026-12-21; local, effective from the
 merge of its pull request):* 193 items (187 before). Admitted under BG-06 (6, each `MEDIUM`, `DEFERRED — OWNED`):

@@ -586,3 +586,24 @@ USD 36.50 by the PO; the combined cap for the round was 2.80.
   results.
 - **T-2 (Stages 4–5):** an updated proposal is owed. The USD 70 figure is not authorized.
 - **Stage 4 direction:** supported cognitive freedom, evidence-grounded knowledge maintenance.
+
+### 6.9 G4-E: INCOMPLETE — ENVIRONMENTALLY INTERRUPTED — NOT PASSED; targeted CI closure (2026-12-21, PO "Stage 3 — Efficient Final Closure")
+
+- **G4-E (once, on `ee041621`).**
+  - It ran at head `15ad553c` (`ee041621` plus the preflight admission only), command `f918ab9f3951`, after a free preflight that passed 17/17 without opening the holdout.
+  - The host slept at 13:50:11 UTC: 5 valid cases, 1 case stopped at its spend ceiling, 2 interrupted, 28 never started. USD 0.558669 settled.
+  - Recorded INCOMPLETE — ENVIRONMENTALLY INTERRUPTED — NOT PASSED and owned as `QAN-BL-INTEL-39` (`HIGH`).
+  - The five valid cases are reported there. They are not an acceptance sample.
+  - Not done: no rerun, no resumed paid case, no AH-B, no candidate change, no criteria change.
+- **API CI.** One genuine failure: `database/verify-migration-0127.mjs`'s declared server-only allow-list predates the four Stage 3 server functions of 0281 / 0282.
+  - Smallest correction: a declared re-anchor naming them, held to the same rule (service_role only, empty `search_path`).
+  - Main's own API CI (`30afe0b6`) fails later, at the S6-06 PostgREST media proof (P04); that failure is inherited.
+- **Mobile CI.** The lint regression is fixed (`fbbb36c3`). The iOS build producer was not acquired by a hosted runner (capacity), so it is environmental.
+- **iOS gates.**
+  - World gate: all three jobs were not acquired by a runner (infrastructure).
+  - Live call:
+    - ITG-01 and ITG-02 PASS.
+    - ITG-03 fails intermittently, because the gate sends `/proof/speak` once, before the uplink opens (a synchronization race). It failed the same way on Stage 2's run and passed on main.
+    - ITG-T9 fails on main too (inherited).
+    - Stage 3 changed no call, audio or uplink code.
+- **No push, no merge before the PO's review.** No new paid test. Stage 3 intelligence is not reopened. No Stage 4.
