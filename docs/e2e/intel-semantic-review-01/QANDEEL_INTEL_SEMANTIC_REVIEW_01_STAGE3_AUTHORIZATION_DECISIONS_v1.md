@@ -399,3 +399,51 @@ The quality objectives are unchanged, and Stage 3 is not closed. Base `d32f5e56`
     - static migration tests 16/16, 14/14 and 10/10.
   - Model use of the new choices (A1-L1 / A1-L2) is unmeasured; a paid live rerun is not authorized.
 - **Spend.** Cumulative USD 29.169703 of 35.50.
+
+### 6.3 Final quality measurements (2026-12-21, PO "Final Quality Measurements & Closure Readiness")
+
+Frozen candidate 3f80c5b5, template isr_s3i_tpl3 (0001–0287), all free preflights passing. The cumulative cap was raised to
+USD 36.50 by the PO; the combined cap for the round was 2.80.
+
+- **Lane A: paired 53-case replay `s3f-dev53` (USD 1.468699, guard-settled).** INCOMPLETE: 25 cases were clean, 28
+  INCOMPLETE.
+  - Cause, demonstrated from the lane ledgers: at 07:44:28–07:44:43 UTC, 53 requests failed with a transport TypeError
+    within 4–7 ms. They never reached the provider and returned no usage. The guard booked each at its full reservation
+    (USD 0.582). That left the 3 lane caps (0.50) exhausted, and the guard refused the later cases' requests before
+    dispatch.
+  - On the 25 clean cases, baseline → v6 → final:
+
+    | Measure | Baseline | v6 | Final |
+    |---|---|---|---|
+    | A1-T3c | 40.3 % | 21.6 % | 16.7 % |
+    | A1-T1 | 100 % | 93.0 % | 93.0 % |
+    | A1-A1 | 95.6 % | 91.9 % | 91.2 % |
+
+  - Distinct pairs, false and absorbed topics, and returns did not regress.
+  - ad-015 has 5 duplicates in this run, against 0 in the targeted v7 run, with the same code: the run-to-run variance is
+    large. Without ad-015, A1-T3c is 3 / 42 (7.1 %).
+- **Lane B: live calls `s3f-call-ad013` / `s3f-call-ad065` (USD 0.459304 / 0.544876).**
+
+  | Measure | ad-013 | ad-065 | Target |
+  |---|---|---|---|
+  | A1-L1 | 52.8 → 96.2 % | 70.1 → 89.9 % | ≥ 85 %: MET |
+  | A1-L2 | 0 / 7 | 4 / 22 (18.2 %) | ≥ 90 %: NOT MET |
+  | A1-L3 p50 / p95 | 213 / 261 ms | 2 / 147 ms | MET (the harness measurement correction, not a product change) |
+
+  - LIVE_ADOPTED rose from 1 to 2 (ad-013) and from 0 to 7 (ad-065).
+  - Both calls started in the same second and shared one output folder. Each call's artifacts were preserved separately
+    (`calls\ad-013`, `calls\ad-065`). The shared stream journal of ad-013 is mixed, and no measure reads it.
+- **Lane C: real-model W dry run `s3f-w` (USD 0.005116).** The source digest is unchanged.
+
+  | Measure | Before | Now | Target |
+  |---|---|---|---|
+  | A1-C5 | 97.6 % | 100 % | 100 %: MET |
+  | A1-C4 | 8.7 % | 4.3 % | ≥ 90 %: NOT MET |
+
+  - GROUNDING_REVIEW was asked 6 times; the model answered "keep" (NONE) every time. 1 of 15 false topics was resolved.
+  - Duplicates: 17 asked, 1 MERGE, 0 of 8 resolved. No wrongful removals.
+- **Spend.**
+  - Settled USD 2.477995; cumulative 31.647698 of 36.50.
+  - Of the settled amount, USD 0.664 is guard reservations for failed requests (no provider usage recorded; billing
+    unconfirmed).
+- **Not done:** no further run and no code change.

@@ -9,6 +9,7 @@
 >
 
 > **2026-12-14, `INTEL-SEMANTIC-REVIEW-01` — ARC 1 (Semantic Foundation) AUTHORIZED and IN PROGRESS (the Product Owner's "Final Contract Approval & Implementation Authorization").**
+> - **2026-12-21 — ARC 1 Stage 3 final measurements (decisions §6.3): A1-L1 MET, A1-L3 MET (harness fix), A1-C5 MET; A1-T3c (16.7 % on 25 clean cases), A1-L2 and A1-C4 NOT MET; the 53-case replay is INCOMPLETE (a transport failure burst). USD 2.477995, cum 31.647698 of 36.50. Stage 3 NOT closed.**
 > - **2026-12-21 — ARC 1 Stage 3 targeted evaluation + Lane C (decisions §6.2): v7 on 14 cases: duplicates 11 → 3, discovery 24 → 28 of 30; Lane C 0287 / consolidation v5 integrated; USD 0.419408 (cum 29.169703). Stage 3 NOT closed.**
 > - **2026-12-21 — ARC 1 Stage 3 focused round DONE LOCALLY (decisions §6.1): lane B verified by focused specs; lane A v7 paid replay proposed (USD ~0.40, not dispatched); lane C cause found, migration proposal for the PO; Stage 3 NOT closed.**
 > - **2026-12-21 — ARC 1 Stage 3 final corrective round DONE LOCALLY, awaiting the PO closure decision** (the Product Owner's "Final Focused Correction & Closure Directive"; [decisions §6](docs/e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_STAGE3_AUTHORIZATION_DECISIONS_v1.md)): F-1 closed; narrow F-2 (prompt v7), F-3 (a reserved GROUNDING_REVIEW ask), THIN_TOPIC person-unit safeguard (stewardship v5) and an A1-L3 harness measurement fix, all unmeasured; Copy Gate revised to Simplified MSA (PROVISIONAL). USD 0.00, cumulative 28.750295. No push.
