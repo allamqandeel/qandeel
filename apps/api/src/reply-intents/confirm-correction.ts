@@ -33,11 +33,11 @@ export type SeparationQuestion = 'SEPARATE_CONFIRM_BOTH' | 'SEPARATE_CONFIRM_UNN
  */
 export const SEPARATION_QUESTION_COPY_PROVISIONAL: Readonly<Record<SeparationQuestion, { readonly ar: string; readonly en: string }>> = Object.freeze({
   /** Clear (its units and a grounded name): names both matters; a bare "yes" completes it. */
-  SEPARATE_CONFIRM_BOTH: Object.freeze({ ar: 'يعني «{new}» حاجة لوحدها، مش جزء من «{source}»؟', en: 'So “{new}” is its own thing, not part of “{source}”?' }),
+  SEPARATE_CONFIRM_BOTH: Object.freeze({ ar: 'هل «{new}» أمر مستقل، وليس جزءًا من «{source}»؟', en: 'So “{new}” is its own thing, not part of “{source}”?' }),
   /** Its units are clear, no name is supported: a bare "yes" still completes it (ANDEEL names it later). */
-  SEPARATE_CONFIRM_UNNAMED: Object.freeze({ ar: 'يعني الكلام ده حاجة لوحدها، مش جزء من «{source}»؟', en: 'So that’s its own thing, not part of “{source}”?' }),
+  SEPARATE_CONFIRM_UNNAMED: Object.freeze({ ar: 'هل هذا الكلام أمر مستقل، وليس جزءًا من «{source}»؟', en: 'So that’s its own thing, not part of “{source}”?' }),
   /** Its units are not clear: one short question; the answer makes them clear, or nothing changes. */
-  SEPARATE_CLARIFY: Object.freeze({ ar: 'أنهي حتة بالظبط اللي عايزها لوحدها، بعيد عن «{source}»؟', en: 'Which part do you want kept on its own, apart from “{source}”?' }),
+  SEPARATE_CLARIFY: Object.freeze({ ar: 'أي جزء تحديدًا تريد أن يكون مستقلًا عن «{source}»؟', en: 'Which part do you want kept on its own, apart from “{source}”?' }),
 });
 
 export function separationQuestion(separation: ConfirmableCorrection['separation']): SeparationQuestion {
@@ -57,7 +57,7 @@ export function separationQuestionExample(correction: ConfirmableCorrection): { 
   const fill = (template: string, fallback: string): string => template
     .replace('{source}', plain(correction.topicNames[0], fallback))
     .replace('{new}', plain(correction.separation?.newName, fallback));
-  return { question, ar: fill(copy.ar, 'الموضوع ده'), en: fill(copy.en, 'that topic') };
+  return { question, ar: fill(copy.ar, 'هذا الموضوع'), en: fill(copy.en, 'that topic') };
 }
 
 const QUOTE_MAX = 60;

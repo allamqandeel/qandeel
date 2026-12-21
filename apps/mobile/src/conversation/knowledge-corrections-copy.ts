@@ -8,9 +8,14 @@
  * nothing changed - that it could not be done now; never a success sentence (the topic simply changes on the screen).
  *
  * Stage 3 amendment 4 (2026-12-20): the Copy Gate's approved principles - "you can undo this" only where the operation can
- * be reinstated (not-a-topic, merge; never split or move); a stale answer has its own natural sentence; concise natural
- * Egyptian Arabic; no technical terms; no unnecessary notifications. The earlier Arabic rows are revised to Egyptian
- * Arabic (their first proposals are kept in the Copy Gate document); every row stays PROVISIONAL until the PO approves it.
+ * be reinstated (not-a-topic, merge; never split or move); a stale answer has its own natural sentence; no technical
+ * terms; no unnecessary notifications.
+ *
+ * PO decision 2026-12-21: the Egyptian colloquial wording is REJECTED. Fixed UI strings, controls, confirmations and
+ * notifications use concise, natural, accessible Simplified Modern Standard Arabic (principle 3). The merge confirmation
+ * (sameAsConfirm) no longer promises an undo in either language, because the person's own merge has no on-screen undo.
+ * The earlier proposals (first, then Egyptian) are kept in the Copy Gate document as history; every row stays
+ * PROVISIONAL until the PO approves it.
  *
  * REUSED rows are read from their own modules, never copied, exactly as approved there:
  *   - cancel    «إلغاء» / "Cancel"                            — COSMOS E-2 Slice B, reused S4-01 (`conversationCatalogCopy().cancel`)
@@ -22,7 +27,7 @@ import { sharedCopy } from '../shared-world/copy';
 import { conversationCatalogCopy } from './catalog/copy';
 
 export const KNOWLEDGE_CORRECTIONS_COPY_GATE = {
-  status: 'PROVISIONAL — FOR PRODUCT OWNER REVIEW (ISR-01 Stage 3, D-S3-6): 23 new rows (8 NEW in amendment 4), Arabic and English both proposed; 3 rows REUSE approved wording',
+  status: 'PROVISIONAL — FOR PRODUCT OWNER REVIEW (ISR-01 Stage 3, D-S3-6): 23 new rows (8 NEW in amendment 4), Arabic (Simplified MSA, PO 2026-12-21) and English both proposed; 3 rows REUSE approved wording',
   arabicApproved: [],
   englishApproved: [],
   proposed: ['notATopic', 'notATopicConfirm', 'sameAs', 'sameAsChoose', 'sameAsConfirm', 'confirm', 'undo', 'notNow', 'noteMerged', 'noteSplit',
@@ -82,29 +87,29 @@ export interface KnowledgeCorrectionsCopy {
 type ProposedRows = Omit<KnowledgeCorrectionsCopy, 'cancel' | 'failed' | 'tryAgain'>;
 
 const AR: ProposedRows = Object.freeze({
-  notATopic: 'ده مش موضوع', // PROVISIONAL — Egyptian revision (Stage 3 Copy Gate principles)
-  notATopicConfirm: 'مش هيظهر تاني كموضوع من مواضيعك. تقدر تتراجع.', // PROVISIONAL — Egyptian revision (Stage 3 Copy Gate principles)
-  sameAs: 'هو نفس موضوع تاني', // PROVISIONAL — Egyptian revision (Stage 3 Copy Gate principles)
-  sameAsChoose: 'أنهي موضوع؟', // PROVISIONAL — Egyptian revision (Stage 3 Copy Gate principles)
-  sameAsConfirm: (other: string) => `الموضوع ده و«${other}» هيبقوا موضوع واحد. تقدر تتراجع.`, // PROVISIONAL — Egyptian revision (Stage 3 Copy Gate principles)
+  notATopic: 'هذا ليس موضوعًا', // PROVISIONAL — Simplified MSA revision (PO 2026-12-21)
+  notATopicConfirm: 'لن يظهر هذا بعد الآن ضمن موضوعاتك. يمكنك التراجع.', // PROVISIONAL — Simplified MSA revision (PO 2026-12-21)
+  sameAs: 'هذا نفس موضوع آخر', // PROVISIONAL — Simplified MSA revision (PO 2026-12-21)
+  sameAsChoose: 'أي موضوع؟', // PROVISIONAL — Simplified MSA revision (PO 2026-12-21)
+  sameAsConfirm: (other: string) => `سيصبح هذا الموضوع و«${other}» موضوعًا واحدًا.`, // PROVISIONAL — Simplified MSA revision (PO 2026-12-21); no undo promise: the person's own merge has no on-screen undo
   confirm: 'تأكيد', // PROVISIONAL
   undo: 'تراجع', // PROVISIONAL
-  notNow: 'مش هينفع دلوقتي.', // PROVISIONAL — Egyptian revision (Stage 3 Copy Gate principles)
-  noteMerged: (topic: string, other: string) => `أنديل جمع «${topic}» مع «${other}».`, // PROVISIONAL — Egyptian revision (Stage 3 Copy Gate principles)
-  noteSplit: (topic: string, other: string) => `أنديل فصل «${topic}» عن «${other}».`, // PROVISIONAL — Egyptian revision (Stage 3 Copy Gate principles)
-  noteRetired: (topic: string) => `أنديل مبقاش بيعتبر «${topic}» موضوع.`, // PROVISIONAL — Egyptian revision (Stage 3 Copy Gate principles)
-  noteReinstated: (topic: string) => `أنديل رجّع «${topic}» موضوع تاني.`, // PROVISIONAL — Egyptian revision (Stage 3 Copy Gate principles)
+  notNow: 'لا يمكن فعل ذلك الآن.', // PROVISIONAL — Simplified MSA revision (PO 2026-12-21)
+  noteMerged: (topic: string, other: string) => `جمع أنديل «${topic}» مع «${other}».`, // PROVISIONAL — Simplified MSA revision (PO 2026-12-21)
+  noteSplit: (topic: string, other: string) => `فصل أنديل «${topic}» عن «${other}».`, // PROVISIONAL — Simplified MSA revision (PO 2026-12-21)
+  noteRetired: (topic: string) => `لم يعد أنديل يعتبر «${topic}» موضوعًا.`, // PROVISIONAL — Simplified MSA revision (PO 2026-12-21)
+  noteReinstated: (topic: string) => `أعاد أنديل «${topic}» إلى موضوعاتك.`, // PROVISIONAL — Simplified MSA revision (PO 2026-12-21)
   noteSeen: 'تم', // PROVISIONAL
-  removedByYou: (topic: string) => `شيلت «${topic}» من مواضيعك.`, // PROVISIONAL — Egyptian revision (Stage 3 Copy Gate principles)
+  removedByYou: (topic: string) => `أزلت «${topic}» من موضوعاتك.`, // PROVISIONAL — Simplified MSA revision (PO 2026-12-21)
   unnamedTopic: 'موضوع بلا اسم', // PROVISIONAL
-  split: 'افصل جزء', // PROVISIONAL — NEW in amendment 4
-  move: 'انقل جزء', // PROVISIONAL — NEW in amendment 4
-  chooseParts: 'اختار الأجزاء', // PROVISIONAL — NEW in amendment 4
-  splitName: 'اسم للموضوع الجديد (مش لازم)', // PROVISIONAL — NEW in amendment 4
-  splitConfirm: 'الأجزاء اللي اخترتها هتبقى موضوع لوحدها.', // PROVISIONAL — NEW in amendment 4
-  moveChoose: 'تروح لأنهي موضوع؟', // PROVISIONAL — NEW in amendment 4
-  moveConfirm: (other: string) => `الأجزاء اللي اخترتها هتتنقل لـ«${other}».`, // PROVISIONAL — NEW in amendment 4
-  stale: 'الموضوع ده اتغيّر من شوية. بص عليه تاني.', // PROVISIONAL — NEW in amendment 4
+  split: 'فصل جزء', // PROVISIONAL — NEW in amendment 4; Simplified MSA revision (PO 2026-12-21)
+  move: 'نقل جزء', // PROVISIONAL — NEW in amendment 4; Simplified MSA revision (PO 2026-12-21)
+  chooseParts: 'اختر الأجزاء', // PROVISIONAL — NEW in amendment 4; Simplified MSA revision (PO 2026-12-21)
+  splitName: 'اسم الموضوع الجديد (اختياري)', // PROVISIONAL — NEW in amendment 4; Simplified MSA revision (PO 2026-12-21)
+  splitConfirm: 'ستصبح الأجزاء التي اخترتها موضوعًا مستقلًا.', // PROVISIONAL — NEW in amendment 4; Simplified MSA revision (PO 2026-12-21)
+  moveChoose: 'إلى أي موضوع تنتقل؟', // PROVISIONAL — NEW in amendment 4; Simplified MSA revision (PO 2026-12-21)
+  moveConfirm: (other: string) => `ستنتقل الأجزاء التي اخترتها إلى «${other}».`, // PROVISIONAL — NEW in amendment 4; Simplified MSA revision (PO 2026-12-21)
+  stale: 'تغير هذا الموضوع قبل قليل. انظر إليه مرة أخرى.', // PROVISIONAL — NEW in amendment 4; Simplified MSA revision (PO 2026-12-21)
 });
 
 const EN: ProposedRows = Object.freeze({
@@ -112,7 +117,7 @@ const EN: ProposedRows = Object.freeze({
   notATopicConfirm: "This will no longer show as one of your topics. You can undo this.", // PROVISIONAL
   sameAs: 'Same as another topic', // PROVISIONAL
   sameAsChoose: 'Which topic?', // PROVISIONAL
-  sameAsConfirm: (other: string) => `This topic and “${other}” will become one topic. You can undo this.`, // PROVISIONAL
+  sameAsConfirm: (other: string) => `This topic and “${other}” will become one topic.`, // PROVISIONAL — no undo promise (PO 2026-12-21)
   confirm: 'Confirm', // PROVISIONAL
   undo: 'Undo', // PROVISIONAL
   notNow: "That can't be done right now.", // PROVISIONAL

@@ -42,7 +42,7 @@ function harness(options: { mode?: ActivationMode; worlds?: (StewardshipWorld | 
     recordFailure: jest.fn(async () => null),
   } satisfies StewardshipGate;
   const permits: BackgroundPermitGate = { acquire: jest.fn(async () => (options.permit === false ? null : { waitedMs: 0, release })) };
-  const binding: StewardshipBinding = { provider: { steward }, providerName: 'OPENAI', providerModel: 'gpt-6-luna', promptVersion: 'isr-01-stewardship-v4', reasoningEffort: 'medium' };
+  const binding: StewardshipBinding = { provider: { steward }, providerName: 'OPENAI', providerModel: 'gpt-6-luna', promptVersion: 'isr-01-stewardship-v5', reasoningEffort: 'medium' };
   const createBinding = jest.fn(() => binding);
   const observe = jest.fn();
   const worker = new StewardshipWorker({ store, gate, permits, createBinding, observe, ...(options.maxAsks === undefined ? {} : { maxAsksPerEpisode: options.maxAsks }) });
@@ -91,7 +91,7 @@ describe('the run: signal -> one call -> validation -> stability -> one act', ()
     const [userId, act] = h.store.recordAct.mock.calls[0] as unknown as [string, Record<string, unknown>];
     expect(userId).toBe(USER);
     expect(act).toMatchObject({ kind: 'MERGE', author: 'STEWARDSHIP', reasonCode: 'STEWARDSHIP_LIKELY_DUPLICATE', threadId: T(2), intoThreadId: T(1),
-      basis: { [T(2)]: 'rev-b', [T(1)]: 'rev-a' }, promptVersion: 'isr-01-stewardship-v4', model: 'gpt-6-luna', reasoningEffort: 'medium',
+      basis: { [T(2)]: 'rev-b', [T(1)]: 'rev-a' }, promptVersion: 'isr-01-stewardship-v5', model: 'gpt-6-luna', reasoningEffort: 'medium',
       evidence: { item: { responsibility: 'STEWARDSHIP', itemClass: 'IDENTITY', references: [{ cuId: U(1), owner: 'STATED' }] }, statement: null } });
     expect(h.store.readWorld).toHaveBeenCalledTimes(2);
     expect(h.release).toHaveBeenCalledTimes(1);
@@ -165,7 +165,7 @@ describe('the run: failures', () => {
     await expect(h.worker.run(TRIGGER)).resolves.toMatchObject({ ran: 'FAILED', asked: 1 });
     expect(h.gate.recordFailure).toHaveBeenCalledWith(USER, {
       responsibility: 'STEWARDSHIP', mode: 'ACTIVE', decisionKind: 'STEWARDSHIP_RUN', reasonCode: 'STEWARDSHIP_TIMEOUT', subjectIds: [EPISODE], sessionId: SESSION_A,
-      consentEpoch: 4, promptVersion: 'isr-01-stewardship-v4', model: 'gpt-6-luna', reasoningEffort: 'medium',
+      consentEpoch: 4, promptVersion: 'isr-01-stewardship-v5', model: 'gpt-6-luna', reasoningEffort: 'medium',
     }, expect.any(StewardshipProviderError));
     expect(h.release).toHaveBeenCalled();
   });
@@ -274,7 +274,7 @@ describe('the consideration memory (amendment 7, 0286) and GROUNDING_REVIEW', ()
       recordFailure: jest.fn(async () => null),
     } satisfies StewardshipGate;
     const permits: BackgroundPermitGate = { acquire: jest.fn(async () => ({ waitedMs: 0, release: jest.fn().mockResolvedValue(undefined) })) };
-    const binding: StewardshipBinding = { provider: { steward }, providerName: 'OPENAI', providerModel: 'gpt-6-luna', promptVersion: 'isr-01-stewardship-v4', reasoningEffort: 'medium' };
+    const binding: StewardshipBinding = { provider: { steward }, providerName: 'OPENAI', providerModel: 'gpt-6-luna', promptVersion: 'isr-01-stewardship-v5', reasoningEffort: 'medium' };
     const worker = new StewardshipWorker({ store, gate, permits, createBinding: () => binding });
     return { worker, store, steward, records };
   }
@@ -349,12 +349,12 @@ describe('the consideration memory (amendment 7, 0286) and GROUNDING_REVIEW', ()
     expect(none.steward).not.toHaveBeenCalled();
   });
 
-  it('GROUNDING_REVIEW never displaces another signal under the ask bound', async () => {
+  it('under a bound of one ask, GROUNDING_REVIEW does not displace another signal (one ask is reserved for it only when the bound allows two or more)', async () => {
     const G = topic(T(5), 'parking', null, [unit(U(5), 'I parked outside, anyway')], { headRevisionId: 'rev-g' });
     const h = memoryHarness({ worlds: [world([A, B, G])], answers: [{ act: null }] });
     const worker = new StewardshipWorker({ store: h.store, gate: { mode: async () => 'ACTIVE', begin: async () => ({ permitted: true, consentState: 'GRANTED_CURRENT' as const, epoch: 4 }),
       recordFailure: async () => null }, permits: { acquire: async () => ({ waitedMs: 0, release: async () => undefined }) },
-      createBinding: () => ({ provider: { steward: h.steward }, providerName: 'OPENAI', providerModel: 'm', promptVersion: 'isr-01-stewardship-v4', reasoningEffort: 'medium' }),
+      createBinding: () => ({ provider: { steward: h.steward }, providerName: 'OPENAI', providerModel: 'm', promptVersion: 'isr-01-stewardship-v5', reasoningEffort: 'medium' }),
       maxAsksPerEpisode: 1 });
     const run = await worker.run(TRIGGER);
     expect(run.decisions?.map((d) => [d.signal, d.outcome])).toEqual([['LIKELY_DUPLICATE', 'NONE'], ['GROUNDING_REVIEW', 'NOT_ASKED_LIMIT']]);

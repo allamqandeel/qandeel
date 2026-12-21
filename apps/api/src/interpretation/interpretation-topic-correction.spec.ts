@@ -168,7 +168,7 @@ describe('ISR-01 Stage 3 natural correction - the request, the prompt and the sc
   it('bumps the prompt version; the rule tells corrections from questions, doubt and disagreement', () => {
     // DECLARED RE-ANCHOR (ISR-01 Stage 3 contract §3.4 / §7 amendment 6, the creation-time duplicate guard): v6. Previous pin:
     // 'isr-01-interpretation-v5' (amendment 4, natural separation; v4 before it). The correction rule itself is unchanged.
-    expect(INTERPRETATION_PROMPT_VERSION).toBe('isr-01-interpretation-v6');
+    expect(INTERPRETATION_PROMPT_VERSION).toBe('isr-01-interpretation-v7');
     expect(INTERPRETATION_INSTRUCTIONS).toContain('topicCorrection is null unless');
     expect(INTERPRETATION_INSTRUCTIONS).toContain('is NOT a correction of their topics');
     expect(INTERPRETATION_INSTRUCTIONS).not.toMatch(/DETACH/u);

@@ -43,7 +43,7 @@ export const STEWARDSHIP_REFUSAL_CODES = Object.freeze([
   'UNITS_EMPTY', 'MOVES_INCOMPLETE', 'MOVE_TARGET_UNKNOWN', 'RELATION_UNKNOWN', 'RELATION_UNCHANGED', 'NAME_UNUSABLE', 'NAME_UNCHANGED',
   'NAME_SENSITIVE_NOT_STATED', 'STATEMENT_UNUSABLE', 'STATEMENT_UNCHANGED', 'STATEMENT_SENSITIVE_NOT_STATED', 'SPLIT_WHOLE', 'SPLIT_WITHOUT_PERSON_UNIT',
   'EVIDENCE_UNKNOWN', 'WITHOUT_EVIDENCE', 'EVIDENCE_NOT_OF_TOPIC', 'RESTS_ON_QANDEEL_ONLY', 'RESTS_ON_UNOWNED_EVIDENCE', 'RESTS_ON_UNCERTAIN_HEARING',
-  'MERGE_WITHOUT_IDENTITY', 'GROUNDING_NOT_INCORRECTLY_ESTABLISHED', 'GROUNDING_NOT_NOMINATED', 'GROUNDING_WITHOUT_PERSON_UNIT', 'GROUNDING_PERSON_UNIT_UNPLACED',
+  'MERGE_WITHOUT_IDENTITY', 'GROUNDING_NOT_INCORRECTLY_ESTABLISHED', 'GROUNDING_NOT_NOMINATED', 'GROUNDING_WITHOUT_PERSON_UNIT', 'GROUNDING_PERSON_UNIT_UNPLACED', 'THIN_PERSON_UNIT_UNPLACED',
 ] as const);
 export type StewardshipRefusalCode = (typeof STEWARDSHIP_REFUSAL_CODES)[number];
 
@@ -183,6 +183,10 @@ function validateAct(act: Record<string, unknown>, request: StewardshipRequest, 
         // On the development set its one RETIRE judged a facet of a duplicated matter INCORRECTLY_ESTABLISHED and sent four
         // rightly placed person units to no topic (A1-C5 77.3 %). Under GROUNDING_REVIEW a person unit moves to a topic.
         if (move.to === 'NONE' && grounding && unit.speaker === 'USER') throw new Refused('GROUNDING_PERSON_UNIT_UNPLACED');
+        // Final corrective round (2026-12-21, knowledge preservation): sparse evidence alone never loses the person's rightly
+        // attributed words. A THIN_TOPIC RETIRE moves each person unit to the topic it is part of, or is not made (W dry run:
+        // A1-C5 97.6 %). ANDEEL's units may still go to no topic; the person's own corrections are not stewardship acts.
+        if (move.to === 'NONE' && signal.kind === 'THIN_TOPIC' && unit.speaker === 'USER') throw new Refused('THIN_PERSON_UNIT_UNPLACED');
         if (move.to === 'NONE') return { cuId: unit.cuId, toThreadId: null };
         const target = typeof move.to === 'string' ? topicByRef.get(move.to) : undefined;
         if (target === undefined || target.ref === topic.ref) throw new Refused('MOVE_TARGET_UNKNOWN');

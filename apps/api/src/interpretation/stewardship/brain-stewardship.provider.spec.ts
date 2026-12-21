@@ -54,14 +54,14 @@ describe('the envelope and the static prompt', () => {
   });
 
   it('is its own prompt, never the consolidation\'s; states the stability posture and the merge rule', () => {
-    expect(STEWARDSHIP_PROMPT_VERSION).toBe('isr-01-stewardship-v4');
+    expect(STEWARDSHIP_PROMPT_VERSION).toBe('isr-01-stewardship-v5');
     expect(STEWARDSHIP_INSTRUCTIONS).not.toBe(CONSOLIDATION_INSTRUCTIONS);
     expect(STEWARDSHIP_INSTRUCTIONS).toContain('A null act is the normal answer');
     expect(STEWARDSHIP_INSTRUCTIONS).toContain('Similar words, a similar name or a shared theme are NEVER enough');
     expect(JSON.stringify(STEWARDSHIP_SCHEMA)).not.toContain('REINSTATE');
   });
   it('v3 (amendment 7): the GROUNDING_REVIEW instruction explains every category plainly, and that shape alone never retires', () => {
-    expect(STEWARDSHIP_PROMPT_VERSION).toBe('isr-01-stewardship-v4');
+    expect(STEWARDSHIP_PROMPT_VERSION).toBe('isr-01-stewardship-v5');
     expect(STEWARDSHIP_INSTRUCTIONS).toContain('signal GROUNDING_REVIEW');
     for (const category of GROUNDING_JUDGEMENTS) expect(STEWARDSHIP_INSTRUCTIONS).toContain(category + ':');
     expect(STEWARDSHIP_INSTRUCTIONS).toContain('Few units, a long silence or a resemblance to another topic NEVER make a topic incorrectly established on their own');
@@ -106,7 +106,7 @@ describe('configuration and the lazy binding', () => {
 
   it('reads the STEWARDSHIP role through the one registry, with its own prompt, timeout and effort', () => {
     expect(loadStewardshipBrainConfig(LUNA)).toMatchObject({
-      provider: 'OPENAI', model: 'gpt-6-luna', reasoningEffort: 'medium', timeoutMs: DEFAULT_STEWARDSHIP_TIMEOUT_MS, maxRetries: 0, promptVersion: 'isr-01-stewardship-v4', schemaVersion: 1,
+      provider: 'OPENAI', model: 'gpt-6-luna', reasoningEffort: 'medium', timeoutMs: DEFAULT_STEWARDSHIP_TIMEOUT_MS, maxRetries: 0, promptVersion: 'isr-01-stewardship-v5', schemaVersion: 1,
     });
     expect(loadStewardshipBrainConfig({ ...LUNA, STEWARDSHIP_REASONING_EFFORT: 'low', STEWARDSHIP_TIMEOUT_MS: '9000' } as NodeJS.ProcessEnv)).toMatchObject({ reasoningEffort: 'low', timeoutMs: 9_000 });
     expect(() => loadStewardshipBrainConfig({ ...LUNA, STEWARDSHIP_TIMEOUT_MS: '5' } as NodeJS.ProcessEnv)).toThrow('STEWARDSHIP_TIMEOUT_MS must be between 1000 and 90000.');
@@ -118,6 +118,6 @@ describe('configuration and the lazy binding', () => {
     const accounting = {} as AiProviderCallAccounting;
     expect(() => brainStewardshipBinding({} as NodeJS.ProcessEnv, accounting)).not.toThrow();
     expect(() => brainStewardshipBinding({} as NodeJS.ProcessEnv, accounting)()).toThrow('MODEL_PROVIDER must be openai or deepseek.');
-    expect(brainStewardshipBinding(LUNA, accounting)()).toMatchObject({ providerName: 'OPENAI', providerModel: 'gpt-6-luna', promptVersion: 'isr-01-stewardship-v4', reasoningEffort: 'medium' });
+    expect(brainStewardshipBinding(LUNA, accounting)()).toMatchObject({ providerName: 'OPENAI', providerModel: 'gpt-6-luna', promptVersion: 'isr-01-stewardship-v5', reasoningEffort: 'medium' });
   });
 });

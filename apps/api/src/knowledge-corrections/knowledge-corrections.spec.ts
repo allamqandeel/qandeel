@@ -326,15 +326,15 @@ describe('ISR-01 Stage 3 amendment 4 - natural separation (GAP-B1): routing, com
   it('the question names both matters when clear, confirms the matter when only the name is missing, and clarifies which part otherwise - never asks for a name', () => {
     const both = confirmCorrectionGuidance({ kind: 'SEPARATE', topicNames: ['البيت'], separation: { newName: 'شغل البيت', unitsClear: true } });
     expect(both).toContain('a separate matter of its own, "شغل البيت"');
-    expect(both).toContain('يعني «شغل البيت» حاجة لوحدها، مش جزء من «البيت»؟');
+    expect(both).toContain('هل «شغل البيت» أمر مستقل، وليس جزءًا من «البيت»؟');
     expect(both).toContain('So “شغل البيت” is its own thing, not part of “البيت”?');
     expect(both).toContain('Do not ask them to name anything.');
     const unnamed = confirmCorrectionGuidance({ kind: 'SEPARATE', topicNames: ['البيت'], separation: { newName: null, unitsClear: true } });
-    expect(unnamed).toContain('يعني الكلام ده حاجة لوحدها، مش جزء من «البيت»؟');
+    expect(unnamed).toContain('هل هذا الكلام أمر مستقل، وليس جزءًا من «البيت»؟');
     expect(unnamed).toContain('ONE short, natural question to confirm it');
     const clarify = confirmCorrectionGuidance({ kind: 'SEPARATE', topicNames: [null], separation: { newName: null, unitsClear: false } });
     expect(clarify).toContain('so it is clear which part they mean');
-    expect(clarify).toContain('أنهي حتة بالظبط اللي عايزها لوحدها، بعيد عن «الموضوع ده»؟');
+    expect(clarify).toContain('أي جزء تحديدًا تريد أن يكون مستقلًا عن «هذا الموضوع»؟');
     expect(clarify).toContain('Which part do you want kept on its own, apart from “that topic”?');
     // Never a technical word in the person-facing wording; every other kind is byte for byte as before.
     for (const copy of Object.values(SEPARATION_QUESTION_COPY_PROVISIONAL)) {
@@ -350,12 +350,12 @@ describe('ISR-01 Stage 3 amendment 4 - natural separation (GAP-B1): routing, com
       : [{ thread_id: T1, name_text: 'البيت' }]));
     const on = new CorrectionConfirmationService(rpc as never);
     on.environment = ON;
-    expect((await on.prepare(U, S))?.guidance).toContain('يعني «شغل البيت» حاجة لوحدها، مش جزء من «البيت»؟');
+    expect((await on.prepare(U, S))?.guidance).toContain('هل «شغل البيت» أمر مستقل، وليس جزءًا من «البيت»؟');
     const unclear = new CorrectionConfirmationService(api((name) => (name === 'server_read_pending_correction_v1'
       ? [{ pending_id: C, correction_kind: 'SEPARATE', thread_ids: [T1], asked: false, subject_cu_ids: [], proposed_name: null, name_source: null }]
       : [{ thread_id: T1, name_text: 'البيت' }])) as never);
     unclear.environment = ON;
-    expect((await unclear.prepare(U, S))?.guidance).toContain('أنهي حتة بالظبط');
+    expect((await unclear.prepare(U, S))?.guidance).toContain('أي جزء تحديدًا');
   });
 });
 

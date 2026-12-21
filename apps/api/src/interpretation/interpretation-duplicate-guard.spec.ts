@@ -243,9 +243,9 @@ describe('validateInterpretation: the creation-time duplicate guard', () => {
   });
 });
 
-describe('the versioned change (prompt v6, schema 2)', () => {
+describe('the versioned change (prompt v7, schema 2)', () => {
   it('names the new prompt and schema versions', () => {
-    expect(INTERPRETATION_PROMPT_VERSION).toBe('isr-01-interpretation-v6');
+    expect(INTERPRETATION_PROMPT_VERSION).toBe('isr-01-interpretation-v7');
     expect(INTERPRETATION_SCHEMA_VERSION).toBe(2);
   });
 

@@ -316,3 +316,23 @@ environment. The real W world was not modified, and no holdout was opened.
 - The 0245 S1 principle note.
 
 The Product Owner decides how these are taken up. No further paid run was made after this assessment.
+
+## 6. Final corrective round (2026-12-21, "Final Focused Correction & Closure Directive")
+
+The Product Owner authorized one final, narrowly scoped round from baseline 33b8feb9. It came with no paid spend, no
+new evaluation and no new test runs, and existing evidence is reused.
+
+- **F-1: CLOSED** (accepted as is; not reopened).
+- **F-2, F-3, knowledge preservation and the A1-L3 measurement:** corrected as recorded in contract §7 amendment 10.
+  Each improvement is expected, not measured.
+- **Copy Gate: REJECTED and revised.**
+  - Fixed UI strings use Simplified Modern Standard Arabic. Rows 1–26 were revised; conversational dialect is unchanged.
+  - Row 5 no longer promises undo.
+  - Reused approved strings, placeholders, reversibility and the historical and consent hashes are unchanged.
+  - Every row stays PROVISIONAL. The consolidated document for approval is
+    `QANDEEL_INTEL_SEMANTIC_REVIEW_01_STAGE3_COPY_GATE_FOR_PO_REVIEW_v2.md` (reports folder).
+- **Returned to the PO for the closure decision:** A1-L1 / A1-L2 (live reconciliation quality and scheduling), and the
+  unmeasured state of A1-T3c, A1-T1, F-3 recall, A1-C5 and A1-L3 after this round.
+- The other open items of §5.5 stay as recorded there.
+- Spend is unchanged at USD 28.750295. No push, merge, hosted change, activation or W modification; Stage 4 not
+  started. No further corrective round follows automatically.

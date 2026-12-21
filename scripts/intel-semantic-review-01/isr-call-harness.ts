@@ -919,7 +919,7 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
   // A real composition: the application's establishment carries the application's interpretation runtime (none built here).
   const interpretation = interpreting && !REAL
     ? new kit.InterpretationRuntime(serverApi, new kit.CognitionGateService(serverApi), null,
-      () => ({ provider: scenario.stage3 ? segmentInterpretation(fakes.count, interpreted, scenario.stage3) : scenario.reconcile ? reconcileInterpretation(fakes.count, interpreted, said.map((x) => x.text)) : controlledInterpretation(fakes.count, interpreted), providerName: 'HARNESS_FAKE', providerModel: 'harness-interpreter', promptVersion: 'isr-01-interpretation-v6', reasoningEffort: 'medium' }), 0)
+      () => ({ provider: scenario.stage3 ? segmentInterpretation(fakes.count, interpreted, scenario.stage3) : scenario.reconcile ? reconcileInterpretation(fakes.count, interpreted, said.map((x) => x.text)) : controlledInterpretation(fakes.count, interpreted), providerName: 'HARNESS_FAKE', providerModel: 'harness-interpreter', promptVersion: 'isr-01-interpretation-v7', reasoningEffort: 'medium' }), 0)
     : undefined;
   // The harness's NEGATIVE CONTROL (`--negative=no-precheck`): the worker's cognition precheck always answers PROCEED, as
   // before 0236 / 0258. The reconciliation must then find M-PROVIDER (a not-permitted or HELD half asked a provider).
@@ -949,7 +949,10 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
     if (sampling || !scenario.stage3) return;
     sampling = true;
     try {
-      await analysisScope.run(true, () => consolidation!.drain());
+      // Stage 3 final corrective round (2026-12-21): the drain is started, not awaited. Awaiting it stamped a revision
+      // committed early in a drain as visible only when the whole drain (rows of ~5 s model calls each) had ended, which
+      // inflated A1-L3; drain() hands back the drain in flight, so samples keep their own ~0.3 s cadence beside it.
+      void analysisScope.run(true, () => consolidation!.drain());
       const q = (sql: string, params: Json[] = []) => emu.owner(sql, params);
       const at = Date.now();
       const status = await STAGE3_DUMP.statusOf(q, user);
@@ -1130,7 +1133,7 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
     await until('every half\'s attention settled', async () => Number((await emu.owner('SELECT count(*)::int n FROM voice_private.call_attention_settlements WHERE call_id = $1', [callId]))[0].n) >= 2 * said.length, REAL ? 120_000 : 30_000).catch(() => undefined);
     if (scenario.stage3) {
       // The consolidation goes on after END until no reconciliation is open (bounded); the sampler keeps sampling meanwhile.
-      await until('the reconciliations decided', async () => { await sampleOnce(); return Number((await emu.owner("SELECT count(*)::int n FROM cognition_private.reconciliation_items WHERE user_id = $1 AND state = 'OPEN'", [user]))[0].n) === 0; }, REAL ? 300_000 : 45_000).catch(() => undefined);
+      await until('the reconciliations decided', async () => { await analysisScope.run(true, () => consolidation!.drain()); await sampleOnce(); return Number((await emu.owner("SELECT count(*)::int n FROM cognition_private.reconciliation_items WHERE user_id = $1 AND state = 'OPEN'", [user]))[0].n) === 0; }, REAL ? 300_000 : 45_000).catch(() => undefined);
       await sampleOnce();
       clearInterval(sampler!);
       await consolidation!.stop();

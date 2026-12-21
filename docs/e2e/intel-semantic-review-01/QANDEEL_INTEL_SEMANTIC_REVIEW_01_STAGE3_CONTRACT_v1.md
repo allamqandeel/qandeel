@@ -518,3 +518,25 @@ Work stops before the cap.
      - Consequence, stated plainly: a topic of incidental talk holding the person's own units cannot be retired by the
        review. F-3 recall on real false topics remains unmet. It is a residual for the PO, not concealed. Preservation
        and A1-C2 take precedence.
+10. **2026-12-21: the final corrective round (PO "Final Focused Correction & Closure Directive", baseline 33b8feb9).**
+    Narrow corrections inside the existing architecture. No new subsystem, model role, migration or question budget.
+    - *F-2.* Prompt `isr-01-interpretation-v7`, schema 2 unchanged. A marked topic of this conversation that the person is
+      still on is the home of its new aspects: a question, worry, plan, option, step, cost, problem or person in pursuing
+      the same goal or situation. Its T# is reused, and no new name is given. A new wording, name, angle or detail is no
+      difference. A matter with its own goal, situation, relationship or event stays a new topic, even beside a marked
+      one, so discovery is preserved. The validator is unchanged: it already drops, from a subject's evidence (and so from
+      differsFrom), any unit the same answer reads as belonging elsewhere.
+    - *F-3.* The worker reserves one ask of the unchanged per-episode bound (4) for GROUNDING_REVIEW whenever the world
+      nominates one and the bound is at least 2. Other signals use the remaining asks. The judgement categories and the
+      RETIRE rules are unchanged.
+    - *Knowledge preservation.* A THIN_TOPIC RETIRE may not send a person unit to no topic (THIN_PERSON_UNIT_UNPLACED;
+      prompt `isr-01-stewardship-v5`). ANDEEL's units may still go to no topic. MOVE and DETACH are unchanged, and so are
+      the person's own corrections, which are not stewardship acts.
+    - *Live reconciliation (measurement).* The live-call harness sampler started the consolidation drain and awaited it
+      before stamping visibility. A revision committed early in a drain (each row a model call of about 5 s) was
+      therefore counted as visible only at the drain's end, which inflated A1-L3. The drain is now started without being
+      awaited during the call, and still awaited after it. A1-L1 and A1-L2 have no bounded correction: reconciliation
+      mostly decides DURABLE_STANDS / NOT_YET_CLEAR and is often deferred behind the call's own analysis. That is
+      returned to the PO.
+    - Specs re-anchored to the new versions and rules, in declared edits. Under the directive no test was run; the API and
+      mobile type checks are clean. The effects are unmeasured.

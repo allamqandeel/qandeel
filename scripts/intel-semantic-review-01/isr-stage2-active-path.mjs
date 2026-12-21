@@ -48,7 +48,7 @@ const CASE = join(HERE, 'cases', 'stage2-active-path.json');
 // DECLARED RE-ANCHOR (ISR-01 Stage 3 contract §3.4 / §7 amendment 6, the creation-time duplicate guard): v6, schema 2.
 // Previous pins: 'isr-01-interpretation-v5' and schema 1 (v4 added the topicCorrection / correctionAnswer rule; v5 its natural
 // separation, amendment 4; v6 only the duplicate guard: possiblySame topics and differsFrom).
-const INTERPRETATION_PROMPT = 'isr-01-interpretation-v6';
+const INTERPRETATION_PROMPT = 'isr-01-interpretation-v7';
 const INTERPRETATION_SCHEMA = 2;
 const log = (m) => console.error(`[stage2-active-path] ${m}`);
 

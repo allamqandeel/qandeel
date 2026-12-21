@@ -2,7 +2,7 @@
  * ISR-01 Stage 3 contract §7 amendment 4 — WORLD CORRECTION CONTROLS (lane D): split and move chosen from a topic's parts in
  * its PEEK. The wire (the parts read, an unnamed split), the controller (ONE command per confirmed act; a stale answer said
  * apart and the world read again), the PEEK's acts (flag off: nothing new; split with and without a name; move; the stale
- * message; «تقدر تتراجع» only where the operation can be reinstated) and the PROVISIONAL rows. Synthetic ids and words.
+ * message; «يمكنك التراجع» only where the operation can be reinstated and an undo is offered) and the PROVISIONAL rows. Synthetic ids and words.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -180,12 +180,12 @@ describe('amendment 4 — the PEEK\'s split and move', () => {
 });
 
 describe('amendment 4 — the copy (PROVISIONAL)', () => {
-  it('«you can undo this» only where the operation can be reinstated (not-a-topic, merge); never on split or move', () => {
+  it('«you can undo this» only where the operation can be reinstated and an undo is offered (not-a-topic); never on the person\'s merge (no on-screen undo, PO 2026-12-21), split or move', () => {
     for (const language of ['ar', 'en'] as const) {
       const words = knowledgeCorrectionsCopy(language);
-      const undo = language === 'ar' ? 'تقدر تتراجع' : 'You can undo this';
+      const undo = language === 'ar' ? 'يمكنك التراجع' : 'You can undo this';
       expect(words.notATopicConfirm).toContain(undo);
-      expect(words.sameAsConfirm('x')).toContain(undo);
+      expect(words.sameAsConfirm('x')).not.toContain(undo);
       for (const text of [words.splitConfirm, words.moveConfirm('x'), words.stale, words.split, words.move]) expect(text).not.toContain(undo);
     }
   });

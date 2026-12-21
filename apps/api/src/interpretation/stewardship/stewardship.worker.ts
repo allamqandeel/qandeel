@@ -242,8 +242,16 @@ export class StewardshipWorker {
       const touchedTopics = new Set<string>();
       const touchedUnits = new Set<string>();
 
+      // Final corrective round (2026-12-21, F-3): one ask of the unchanged bound is kept for GROUNDING_REVIEW when the world
+      // nominates any. Signals come duplicates first, so on W the review was nominated for 13 false topics and asked 0 times.
+      const reservedForGrounding = maxAsks > 1 && signals.some((signal) => signal.kind === 'GROUNDING_REVIEW') ? 1 : 0;
+      let othersLimitDecided = false;
       for (const signal of signals) {
         if (asked >= maxAsks) { decide(signal, 'NOT_ASKED_LIMIT'); break; }
+        if (signal.kind !== 'GROUNDING_REVIEW' && asked >= maxAsks - reservedForGrounding) {
+          if (!othersLimitDecided) { decide(signal, 'NOT_ASKED_LIMIT'); othersLimitDecided = true; }
+          continue;
+        }
         if (signal.threadIds.some((id) => touchedTopics.has(id)) || signal.cuIds.some((id) => touchedUnits.has(id))) { decide(signal, 'NOT_ASKED_TOUCHED'); continue; }
         const bounded: StewardshipWorld = { ...world, actsThisEpisode: decidedBefore };
         const askable = signalAskable(bounded, signal, policy, decided);

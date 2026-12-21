@@ -47,7 +47,7 @@ export const INTERPRETATION_SCHEMA_VERSION = 2 as const;
  * evidence that show it is a different matter. Without it the validator refuses the establishment (the subject stays an open
  * strand); nothing is bound by retrieval (CA-02). Every other rule, field and wording is unchanged.
  */
-export const INTERPRETATION_PROMPT_VERSION = 'isr-01-interpretation-v6';
+export const INTERPRETATION_PROMPT_VERSION = 'isr-01-interpretation-v7';
 
 /** §2.6: the six kinds of a natural correction of the person's world. */
 export const TOPIC_CORRECTION_KINDS = Object.freeze(['SAME_AS', 'NOT_A_TOPIC', 'NOT_PART_OF', 'BELONGS_TO', 'CALL_IT', 'SEPARATE'] as const);

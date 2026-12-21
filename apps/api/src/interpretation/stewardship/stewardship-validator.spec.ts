@@ -204,10 +204,10 @@ describe('GROUNDING_REVIEW (amendment 7): RETIRE only on an INCORRECTLY_ESTABLIS
     expect(check(retire())).toMatchObject({ outcome: 'ACT' });
   });
 
-  it('amendment 9 binds GROUNDING_REVIEW only: a THIN_TOPIC RETIRE may still send a person unit to none', () => {
+  it('the final corrective round binds THIN_TOPIC too: its RETIRE may not send a person unit to none', () => {
     const THIN: StewardshipSignal = { kind: 'THIN_TOPIC', threadIds: [T(60)], cuIds: [] };
     const answer = retire({ moves: [{ unit: 'U1', to: 'NONE' }, { unit: 'U2', to: 'NONE' }] }, null);
-    expect(validateStewardship(answer, buildStewardshipRequest(GW, THIN), THIN, GW)).not.toEqual({ outcome: 'REFUSED', code: 'GROUNDING_PERSON_UNIT_UNPLACED' });
+    expect(validateStewardship(answer, buildStewardshipRequest(GW, THIN), THIN, GW)).toEqual({ outcome: 'REFUSED', code: 'THIN_PERSON_UNIT_UNPLACED' });
   });
 
   it('keeps MOVES_INCOMPLETE: nothing the person said is left behind', () => {
