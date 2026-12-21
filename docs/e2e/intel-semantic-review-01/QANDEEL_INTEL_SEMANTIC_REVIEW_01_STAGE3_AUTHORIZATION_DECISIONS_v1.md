@@ -528,3 +528,37 @@ USD 36.50 by the PO; the combined cap for the round was 2.80.
   - Replay evidence equals B's: the B replays made 0 stewardship calls.
   - W safety equals A's: C5 100 %.
 - **Report:** `..._STAGE3_B_PLUS_FINAL_REPORT_v1.md`.
+
+### 6.7 Final hybrid B-I / A-S and conditional engineering closure (2026-12-21, PO "Final PO Approval — Hybrid Candidate & Conditional Engineering Closure")
+
+- **Final candidate** `ee041621`, integration branch: interpretation **v8** and consolidation **v6** from candidate B
+  (c0b04ab1, the 11 non-stewardship files, unchanged); stewardship **v5** from A (identical to c6b99359). Migrations
+  0001–0287, unchanged. No new semantics, prompts, layers or model calls.
+- **Targeted verification:**
+  - `tsc --noEmit` (isr-local) clean.
+  - Version pins: v8 / v6 / v5.
+  - 12 spec files 255/255 (interpretation, consolidation, stewardship); `node --check` on two scripts.
+  - **Environment exception:** `stewardship.evaluation-entry.spec.ts` does not compile in the junctioned worktrees
+    (`@andeel/runtime` does not resolve). It was not run, and no repair was started.
+- **W confirmation, real model, isolated copy** (`hy-w`, USD 0.005466):
+  - **A1-C5 100 %**: 19/19 topics, 195/195 units, names 34/34, rows kept.
+  - Wrongful removals **0**; overturns 0.
+  - **Replay as-of digest identical**; **source W untouched**.
+  - A1-C4 4.3 %.
+- **What was not measured.** The exact hybrid was not replayed end to end. Its replay quality is B's measured
+  interpretation and consolidation (the 16 B replay runs made 0 stewardship calls). That is component evidence, **not an
+  integrated validation**.
+- **Lane closure (§5):** cmp-wb, bp-w and hy-w are closed through the audited mechanism, with no unsettled attempt. USD
+  0.088378 of unused commitments was released. Audit: `_work\spend-lane-closure-20261221-w.json`. No paid lane is open.
+- **Expenditure:** official cumulative **USD 32.716526 of 37.00**; ledgers 32.083266 (the known gap of 0.633260). Free
+  after the G4-E (3.00) and E2 (1.00) reserves: 0.283474.
+- **Backlog:** obligations admitted under BG-06, each NOT PASSED with its measured values: `QAN-BL-INTEL-33` (A1-T3c),
+  `-34` (A1-T1), `-35` (A1-A1), `-36` (A1-L2), `-37` (A1-C4) and `-38` (interpretation auditability).
+- **Recommendation: CONDITIONAL ENGINEERING ACCEPTANCE** of Stage 3. The closure itself is the PO's decision.
+- **Still pending:**
+  - Copy Gate v2: PROVISIONAL, a PO decision.
+  - G4-E: not executed; its USD 3.00 reserve is kept.
+  - Personal acceptance: DEFERRED TO FIE — NOT PASSED (`QAN-BL-INTEL-32`).
+- **Principle carried into Stages 4–7:** supported cognitive freedom, evidence-grounded knowledge maintenance.
+  - Give the model context, knowledge, evidence and capabilities before any new restriction.
+  - Changes to established knowledge need the person's own words as evidence.

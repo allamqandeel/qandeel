@@ -420,6 +420,12 @@ as a side effect of another task.
 | `QAN-BL-CI-14` | ISR-01 Stage 2 Live-PostgREST Evidence Not Reached at `def46fec` (Everything After S6-06 CP1 P04 on v12.2.9, Including CALL-ATTR-01, and the Whole v13.0.8 / v14.18 / v16.4 Passes) — Not Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-31` | Reading Writer / Reader Mismatch: a Stored Reading Whose Statement Has Edge Whitespace Fails Every Later Reply (Found as the C-20 Long-Call Preflight Failure) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-INTEL-32` | ISR-01 Personal Product Acceptance Deferred to the Final Integrated Real Experience: the E2 Shadow, the `ACTIVE` Switch, A1 / A2 / A3-NH, A2-C5 and A3-I8 — Never Recorded as Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-33` | ISR-01 Created-Topic Duplicates (A1-T3c) Above the ≤ 5 % Target at the Stage 3 Hybrid — Not Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-34` | ISR-01 Topic Discovery (A1-T1) Below the Baseline at the Stage 3 Hybrid — Not Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-35` | ISR-01 Attribution Quality (A1-A1) Below the Baseline at the Stage 3 Hybrid — Not Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-36` | ISR-01 Late Live Corrections (A1-L2) Not Applied During Calls — Not Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-37` | ISR-01 Automatic Knowledge Repair (A1-C4) Far Below the ≥ 90 % Target — Not Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-38` | ISR-01 Interpretation Decision Auditability: Request Payloads (Topics Shown, possiblySame Marks) Are Not Retained | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-BRAND-01` | ANDEEL Brand Migration: Database-Versioned Consent and Disclosure Texts Still Name «قنديل» / QANDEEL (a Brand-Only Re-Version Would Ask Every Person Again) | `ANDEEL-FULL-IDENTITY-MIGRATION-01 — ANDEEL Full Identity Migration (PR #437)` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-BRAND-02` | ANDEEL Brand Migration: Real-Model Self-Identification and the Spoken «أنديل» Are Proven Only Deterministically (No Paid Check Run) | `UNASSIGNED` | `MEDIUM` | `VALIDATION — OPEN` |
 | `QAN-BL-BRAND-03` | ANDEEL Visual Brand Identity: Logo, Icon, Launch Art and Wordmarks Still Carry the Former Identity | `ANDEEL — VISUAL BRAND IDENTITY-01` | `MEDIUM` | `DEFERRED — OWNED` |
@@ -8757,6 +8763,127 @@ from the merge of its pull request). Nothing here authorizes implementation (BG-
 
 ---
 
+### `QAN-BL-INTEL-33` — ISR-01 Created-Topic Duplicates (A1-T3c) Above the ≤ 5 % Target at the Stage 3 Hybrid — Not Passed
+
+- **Origin.** The ISR-01 ARC 1 Stage 3 conditional engineering closure: the Product Owner's "Final PO Approval — Hybrid Candidate & Conditional Engineering Closure" (2026-12-21) names it as an unresolved quality objective. Admitted under BG-06 after the identifier was checked free.
+- **Finding.** The model opens a new topic beside a shown topic of the same matter.
+- **Measured.**
+  - Development set, 53 cases (candidate A interpretation v7): 10.1 % (8/79). Baseline 29.9 %; v6 13.4 %.
+  - 14 paired cases: candidate B interpretation v8, taken into the hybrid, 32.5 % (13/40), against A 27.6 % (8/29) on the same cases.
+  - The hybrid itself was not replayed end to end.
+- **Limitation.**
+  - The ad-015 trace (existing artifacts) shows every surplus topic established by interpretation alone; no other path is involved.
+  - The establishing call was shown every existing topic, and the same-matter topic was marked possiblySame.
+  - It recurs: A 5 / 5, B 6 / 6 / 6.
+- **Target.** ≤ 5 % (Stage 3 contract §3.1, unchanged).
+- **Rule.** Recorded `NOT PASSED`; never marked passed in a stage or arc record. The Product Owner accepts that the first release ships with it (non-critical semantic quality). Privacy, consent, security, knowledge integrity and release blockers are not waived.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `MEDIUM`.
+- **Due point.** A later ISR-01 stage (4–7) that the Product Owner sequences; at the latest before the Final Integrated Real Experience (`QAN-BL-INTEL-32`).
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** The target is met on the development set and at the next ARC gate on holdout, or the Product Owner records a re-scoped target.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 Stage 3 conditional engineering closure (2026-12-21; local, effective from the merge of its pull request). Nothing here authorizes implementation (BG-07).
+
+---
+
+### `QAN-BL-INTEL-34` — ISR-01 Topic Discovery (A1-T1) Below the Baseline at the Stage 3 Hybrid — Not Passed
+
+- **Origin.** The ISR-01 ARC 1 Stage 3 conditional engineering closure: the Product Owner's "Final PO Approval — Hybrid Candidate & Conditional Engineering Closure" (2026-12-21) names it as an unresolved quality objective. Admitted under BG-06 after the identifier was checked free.
+- **Finding.** Topic discovery regressed against the pre-Stage 3 baseline.
+- **Measured.**
+  - 53 cases (candidate A): 89.6 % (69/77), against the baseline's 94.8 % (73/77).
+  - 14 paired cases: B interpretation v8, in the hybrid, 25/28 (89.3 %), against A 20/28 (71.4 %).
+  - The hybrid was not replayed end to end.
+- **Target.** No regression beyond Phase C §10.6 against the baseline (Stage 3 contract).
+- **Rule.** Recorded `NOT PASSED`; never marked passed in a stage or arc record. The Product Owner accepts that the first release ships with it (non-critical semantic quality). Privacy, consent, security, knowledge integrity and release blockers are not waived.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `MEDIUM`.
+- **Due point.** A later ISR-01 stage (4–7) that the Product Owner sequences; at the latest before the Final Integrated Real Experience (`QAN-BL-INTEL-32`).
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** The target is met on the development set and at the next ARC gate on holdout, or the Product Owner records a re-scoped target.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 Stage 3 conditional engineering closure (2026-12-21; local, effective from the merge of its pull request). Nothing here authorizes implementation (BG-07).
+
+---
+
+### `QAN-BL-INTEL-35` — ISR-01 Attribution Quality (A1-A1) Below the Baseline at the Stage 3 Hybrid — Not Passed
+
+- **Origin.** The ISR-01 ARC 1 Stage 3 conditional engineering closure: the Product Owner's "Final PO Approval — Hybrid Candidate & Conditional Engineering Closure" (2026-12-21) names it as an unresolved quality objective. Admitted under BG-06 after the identifier was checked free.
+- **Finding.** Attribution of the person's units to their topic regressed against the pre-Stage 3 baseline.
+- **Measured.**
+  - 53 cases (candidate A): 91.9 % (530/577), against the baseline's 94.3 %.
+  - 14 paired cases: B interpretation v8, in the hybrid, 87.9 % (123/140), against A 81.1 % (116/143).
+  - The hybrid was not replayed end to end.
+- **Target.** No regression beyond Phase C §10.6 against the baseline.
+- **Rule.** Recorded `NOT PASSED`; never marked passed in a stage or arc record. The Product Owner accepts that the first release ships with it (non-critical semantic quality). Privacy, consent, security, knowledge integrity and release blockers are not waived.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `MEDIUM`.
+- **Due point.** A later ISR-01 stage (4–7) that the Product Owner sequences; at the latest before the Final Integrated Real Experience (`QAN-BL-INTEL-32`).
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** The target is met on the development set and at the next ARC gate on holdout, or the Product Owner records a re-scoped target.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 Stage 3 conditional engineering closure (2026-12-21; local, effective from the merge of its pull request). Nothing here authorizes implementation (BG-07).
+
+---
+
+### `QAN-BL-INTEL-36` — ISR-01 Late Live Corrections (A1-L2) Not Applied During Calls — Not Passed
+
+- **Origin.** The ISR-01 ARC 1 Stage 3 conditional engineering closure: the Product Owner's "Final PO Approval — Hybrid Candidate & Conditional Engineering Closure" (2026-12-21) names it as an unresolved quality objective. Admitted under BG-06 after the identifier was checked free.
+- **Finding.** Right late corrections are rarely applied during a live call.
+- **Measured.** Candidate A, live calls (2026-12-21): ad-013 0/7, ad-065 4/22. Earlier: 0 % (0/31) and 19 % (8/42).
+- **Unchanged by the hybrid.** It changes no live-reconciliation SQL or scheduling, and this was not re-measured.
+- **Target.** ≥ 90 % (Phase C contract, A1-L2).
+- **Rule.** Recorded `NOT PASSED`; never marked passed in a stage or arc record. The Product Owner accepts that the first release ships with it (non-critical semantic quality). Privacy, consent, security, knowledge integrity and release blockers are not waived.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `MEDIUM`.
+- **Due point.** A later ISR-01 stage (4–7) that the Product Owner sequences; at the latest before the Final Integrated Real Experience (`QAN-BL-INTEL-32`).
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** The target is met on the development set and at the next ARC gate on holdout, or the Product Owner records a re-scoped target.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 Stage 3 conditional engineering closure (2026-12-21; local, effective from the merge of its pull request). Nothing here authorizes implementation (BG-07).
+
+---
+
+### `QAN-BL-INTEL-37` — ISR-01 Automatic Knowledge Repair (A1-C4) Far Below the ≥ 90 % Target — Not Passed
+
+- **Origin.** The ISR-01 ARC 1 Stage 3 conditional engineering closure: the Product Owner's "Final PO Approval — Hybrid Candidate & Conditional Engineering Closure" (2026-12-21) names it as an unresolved quality objective. Admitted under BG-06 after the identifier was checked free.
+- **Finding.** Stewardship repairs little of the W reference list. Every freer stewardship variant tried moved or merged knowledge wrongly.
+- **Measured.**
+  - The hybrid (stewardship v5) on the W copy: 4.3 %, missing 0 %, with A1-C5 100 % and wrongful removals 0.
+  - Candidate B stewardship v6: 17.4 %, but A1-C5 93.2 % (two wrongful merges, 15 units).
+  - B+ v7: 8.7 %, but A1-C5 97.6 % (a TWO_MATTERS MOVE, 6 units).
+- **Limitation.** Any future improvement must keep A1-C5 at 100 % and A1-C2 at 0. Changes to established knowledge need stronger evidence (the PO's principle of evidence-grounded knowledge maintenance).
+- **Target.** ≥ 90 % of the reference list, missing ≥ 80 % (Stage 3 contract §3.1).
+- **Rule.** Recorded `NOT PASSED`; never marked passed in a stage or arc record. The Product Owner accepts that the first release ships with it (non-critical semantic quality). Privacy, consent, security, knowledge integrity and release blockers are not waived.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `MEDIUM`.
+- **Due point.** A later ISR-01 stage (4–7) that the Product Owner sequences; at the latest before the Final Integrated Real Experience (`QAN-BL-INTEL-32`).
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** The target is met on the development set and at the next ARC gate on holdout, or the Product Owner records a re-scoped target.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 Stage 3 conditional engineering closure (2026-12-21; local, effective from the merge of its pull request). Nothing here authorizes implementation (BG-07).
+
+---
+
+### `QAN-BL-INTEL-38` — ISR-01 Interpretation Decision Auditability: Request Payloads (Topics Shown, possiblySame Marks) Are Not Retained
+
+- **Origin.** The ISR-01 ARC 1 Stage 3 conditional engineering closure: the Product Owner's "Final PO Approval — Hybrid Candidate & Conditional Engineering Closure" (2026-12-21) names it as an unresolved quality objective. Admitted under BG-06 after the identifier was checked free.
+- **Finding.** The ad-015 trace could establish which path created a topic, but not exactly what the model was shown. Request payloads are not kept.
+- **Limitation.** Which existing topics were shown and marked is inferred from counts and timing. From the fifth turn only the top 3 are marked, and which ones is not recorded.
+- **Requirement.** Privacy-preserving observability: content-free identifiers or digests of the topics shown and marked per interpretation call, with no transcripts or topic text. This follows AGENTS.md §5 and the privacy contract.
+- **Target.** A content-free per-call record sufficient to audit an establishment decision after the fact.
+- **Rule.** Recorded `NOT PASSED`; never marked passed in a stage or arc record. The Product Owner accepts that the first release ships with it (non-critical semantic quality). Privacy, consent, security, knowledge integrity and release blockers are not waived.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `MEDIUM`.
+- **Due point.** A later ISR-01 stage (4–7) that the Product Owner sequences; at the latest before the Final Integrated Real Experience (`QAN-BL-INTEL-32`).
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** The target is met on the development set and at the next ARC gate on holdout, or the Product Owner records a re-scoped target.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 Stage 3 conditional engineering closure (2026-12-21; local, effective from the merge of its pull request). Nothing here authorizes implementation (BG-07).
+
+---
+
 ### `QAN-BL-BRAND-01` — ANDEEL Brand Migration: Database-Versioned Consent and Disclosure Texts Still Name «قنديل» / QANDEEL
 
 - **Origin.** `ANDEEL — OFFICIAL BRAND IDENTITY MIGRATION-01` (the Product Owner's decision of 2026-12-19), [record](brand/ANDEEL_BRAND_IDENTITY_MIGRATION_RECORD_v1.md) §7.
@@ -8834,20 +8961,26 @@ Nothing here authorizes implementation (BG-07).
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 80 |
+| `DEFERRED — OWNED` | 86 |
 | `VALIDATION — OPEN` | 11 |
 | `OPEN — UNASSIGNED` | 36 |
 | `CLOSED — TOMBSTONE` | 60 |
-| **Total** | **187** |
+| **Total** | **193** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
 | `HIGH` | 87 |
-| `MEDIUM` | 83 |
+| `MEDIUM` | 89 |
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 3 conditional engineering closure, 2026-12-21; local, effective from the
+merge of its pull request):* 193 items (187 before). Admitted under BG-06 (6, each `MEDIUM`, `DEFERRED — OWNED`):
+`QAN-BL-INTEL-33` … `QAN-BL-INTEL-38` (A1-T3c, A1-T1, A1-A1, A1-L2, A1-C4 and interpretation auditability, each recorded
+NOT PASSED with its measured values). None tombstoned or re-owned; no severity changed. Counted mechanically from the §4
+index, one row per ID: 86 / 11 / 36 / 60 by status, 2 / 87 / 89 / 15 by severity.
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01`, the Product Owner's "ANDEEL — Intelligence Development Roadmap", 2026-12-20; local,
 effective from the merge of its pull request):* 187 items (186 before). Admitted under BG-06 (1): `QAN-BL-INTEL-32`
