@@ -4666,6 +4666,12 @@ The status is unchanged.
   that runs the World gate reads the iPhone 17 en cell; no dedicated cycle is started for it (the Product Owner,
   2026-12-14).
 
+
+*Re-observation (`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 3, PR #439 merged as `580c84c3`, 2026-12-21):* World gate run 50901759510 on `273686af`:
+- The iPhone SE / 16e en cell failed only on X-PAN-ZOOMED. It is NOT TESTED: the measurement could not establish unambiguous node correspondence, as on main.
+- The two iPhone 17 jobs were cancelled. That is missing evidence, not a pass.
+- Accepted for integration only. Status unchanged.
+
 ### `QAN-BL-CI-05` — Test-Fixture Cleanup / CI Hygiene: the S8B-05 CP2 Spoken-Turn Proof Leaves Orphaned Ledger Usage and Rating Rows in the Shared CI Database
 
 - **Title / Finding:** the teardown of `apps/api/scripts/s8b-05-cp2-spoken-turn-synthetic-proof.ts`
@@ -7751,6 +7757,12 @@ ordering race admitted as `QAN-BL-CI-13`; `ITG-T9` was not reached there.
 
 ---
 
+
+*Re-observation (`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 3, PR #439 merged as `580c84c3`, 2026-12-21):* iOS Targeted Gate run 50901759343 on `273686af`:
+- ITG-01 … ITG-09 passed. UT-1 and UT-2 passed.
+- ITG-T9 FAILED, as on main. UT-3 FAILED ("a tap on End did not draw the call entry again"). This is supplementary touch evidence, recorded and NOT passed.
+- The Product Owner accepted these as an integration exception only. Status unchanged.
+
 ### `QAN-BL-VOICE-17` — Live Call Reversible Interruption (Protocol v4, `REPLY_RESUME`) on iOS: the Swift Engine Changes and Their Tests Were Never Compiled or Run, and Resumption Was Never Shown on an iPhone
 
 - **Origin.** `RECOVERY-01` Task 10 (`QANDEEL-REAL-EXPERIENCE-02`), its closure preparation (2026-12-10)
@@ -8704,6 +8716,11 @@ request). Nothing here authorizes implementation (BG-07).
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 2 conditional integration closure (2026-12-19; local, effective
 from the merge of its pull request). Nothing here authorizes implementation (BG-07).
 
+
+*Re-observation (PR #439 merged as `580c84c3`, 2026-12-21):* API CI run 50901759449 on `273686af` failed only at the S6-06 P04 PostgREST proof and its evidence-recording step, as main does.
+- Accepted for the Stage 3 integration only.
+- `QAN-BL-MATCH-07` stays a release blocker. Status unchanged.
+
 ### `QAN-BL-INTEL-31` — Reading Writer / Reader Mismatch: a Stored Reading Whose Statement Has Edge Whitespace Fails Every Later Reply (Found as the C-20 Long-Call Preflight Failure)
 
 - **Origin.** The E1 evaluation (2026-12-19): the free preflight of the two C-20 long calls (`ad-013`, 59 turns) failed;
@@ -8918,6 +8935,11 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 Stage 3 conditional engineer
   - the hold follows the call across a resume until it is released;
   - the gate detects a resume during the hold and re-runs the step once, bounded.
 
+
+*Observation (PR #439 merged as `580c84c3`, 2026-12-21):* ITG-08 PASSED once, on run 50901759343 (`273686af`: the phone stayed at seq 6 while the database reached 9, then was restored after the cut).
+- One pass does not meet the exit criterion: the hold is unchanged.
+- Status unchanged.
+
 ### `QAN-BL-INTEL-39` — ISR-01 ARC 1 Independent Acceptance (G4-E) Incomplete — Environmentally Interrupted — Not Passed
 
 - **Origin.** The ISR-01 ARC 1 independent acceptance run G4-E. The Product Owner authorized it once on `ee041621`, with a hard cap of USD 3.00 ("Stage 3 Final PO Acceptance & ARC 1 Closure Directive", 2026-12-21). The PO recorded the result as INCOMPLETE — ENVIRONMENTALLY INTERRUPTED — NOT PASSED ("Stage 3 — Efficient Final Closure", 2026-12-21).
@@ -8986,6 +9008,11 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 Stage 3 conditional engineer
   - the Product Owner authorizes completing the single G4-E attempt (the 28 unstarted and 2 interrupted AH1-A cases, and the ceiling-stopped case, on the unchanged candidate and criteria) and its result is recorded;
   - the Product Owner records another disposition.
 - **Rule.** Never PASSED by the five valid cases. No AH-B. No second attempt without the Product Owner.
+- **PO disposition** (2026-12-21, "Stage 3 — Final Merge Authorization"; [Stage 3 decisions §6.12](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_STAGE3_AUTHORIZATION_DECISIONS_v1.md)):
+  - The combined G4-E result stays NOT PASSED: 35 of 36 valid, A1-T3 not met, unmeasured objectives not established.
+  - This item is carried forward to the FIE (`QAN-BL-INTEL-32`) with its outstanding acceptance criteria unchanged (Phase C contract §10.7). The due point is now the FIE. Stage 4 implementation stays governed by its own PO authorization.
+  - AH-A is used, so the FIE needs AH-B or a holdout set the Product Owner designates.
+  - Status unchanged: `DEFERRED — OWNED`.
 
 ### `QAN-BL-BRAND-01` — ANDEEL Brand Migration: Database-Versioned Consent and Disclosure Texts Still Name «قنديل» / QANDEEL
 
