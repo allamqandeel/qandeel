@@ -179,7 +179,7 @@ describe('amendment 4 — the PEEK\'s split and move', () => {
   });
 });
 
-describe('amendment 4 — the copy (PROVISIONAL)', () => {
+describe('amendment 4 — the copy (Copy Gate v2)', () => {
   it('«you can undo this» only where the operation can be reinstated and an undo is offered (not-a-topic); never on the person\'s merge (no on-screen undo, PO 2026-12-21), split or move', () => {
     for (const language of ['ar', 'en'] as const) {
       const words = knowledgeCorrectionsCopy(language);
@@ -190,10 +190,14 @@ describe('amendment 4 — the copy (PROVISIONAL)', () => {
     }
   });
 
-  it('the amendment 4 rows are new PROVISIONAL rows, in both languages', () => {
+  // DECLARED RE-ANCHOR (Copy Gate v2 approved by the PO, 2026-12-21): previously PROVISIONAL with nothing approved.
+  it('the amendment 4 rows are rows of the gate, approved in both languages (Copy Gate v2)', () => {
     expect(KNOWLEDGE_CORRECTIONS_COPY_GATE.newInAmendment4).toEqual(['split', 'move', 'chooseParts', 'splitName', 'splitConfirm', 'moveChoose', 'moveConfirm', 'stale']);
     for (const row of KNOWLEDGE_CORRECTIONS_COPY_GATE.newInAmendment4) expect(KNOWLEDGE_CORRECTIONS_COPY_GATE.proposed).toContain(row);
     expect(KNOWLEDGE_CORRECTIONS_COPY_GATE.proposed).toHaveLength(23);
-    expect(KNOWLEDGE_CORRECTIONS_COPY_GATE.arabicApproved).toEqual([]);
+    for (const row of KNOWLEDGE_CORRECTIONS_COPY_GATE.newInAmendment4) {
+      expect(KNOWLEDGE_CORRECTIONS_COPY_GATE.arabicApproved).toContain(row);
+      expect(KNOWLEDGE_CORRECTIONS_COPY_GATE.englishApproved).toContain(row);
+    }
   });
 });

@@ -150,6 +150,8 @@ function TopicPartsAct({ world, threadId, language, testID, op, onClose, onAppli
   const state = useSyncExternalStore(world.subscribe, world.getState);
   const [parts, setParts] = useState<readonly TopicPart[] | 'LOADING' | 'OFF' | 'UNAVAILABLE'>('LOADING');
   const [generation, setGeneration] = useState(0);
+  // Read the parts again: shown as LOADING from the act itself, never set synchronously inside the effect (react-hooks lint).
+  const readAgain = () => { setParts('LOADING'); setGeneration((n) => n + 1); };
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [name, setName] = useState('');
   const [target, setTarget] = useState<{ readonly id: string; readonly name: string } | null>(null);
@@ -157,7 +159,6 @@ function TopicPartsAct({ world, threadId, language, testID, op, onClose, onAppli
   const [result, setResult] = useState<TopicCorrectionResult | null>(null);
   useEffect(() => {
     let current = true;
-    setParts('LOADING');
     void world.topicParts(threadId).then((outcome) => {
       if (!current) return;
       if (outcome.kind !== 'READ') { setParts(outcome.kind); return; }
@@ -179,7 +180,7 @@ function TopicPartsAct({ world, threadId, language, testID, op, onClose, onAppli
     return (
       <View testID={testID} style={[peekStyles.acts, { width: '100%' }]} pointerEvents="box-none">
         {line(`${testID}:refused`, parts === 'UNAVAILABLE' ? copy.failed : copy.notNow)}
-        {parts === 'UNAVAILABLE' ? chip(`${testID}:retry`, copy.tryAgain, () => setGeneration((n) => n + 1)) : null}
+        {parts === 'UNAVAILABLE' ? chip(`${testID}:retry`, copy.tryAgain, readAgain) : null}
         {cancel}
       </View>
     );
@@ -204,7 +205,7 @@ function TopicPartsAct({ world, threadId, language, testID, op, onClose, onAppli
     setResult(answer === 'APPLIED' ? null : answer);
     if (answer === 'APPLIED') onApplied();
     // The topic changed since it was shown: its parts are read again (the world is read again by the controller).
-    else if (answer === 'STALE') setGeneration((n) => n + 1);
+    else if (answer === 'STALE') readAgain();
   };
   const refusal = refusalOf(result, copy);
   return (
