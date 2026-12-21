@@ -919,7 +919,7 @@ async function runScenarioInner(kit: Kit, emu: PostgrestEmulator, scenario: Scen
   // A real composition: the application's establishment carries the application's interpretation runtime (none built here).
   const interpretation = interpreting && !REAL
     ? new kit.InterpretationRuntime(serverApi, new kit.CognitionGateService(serverApi), null,
-      () => ({ provider: scenario.stage3 ? segmentInterpretation(fakes.count, interpreted, scenario.stage3) : scenario.reconcile ? reconcileInterpretation(fakes.count, interpreted, said.map((x) => x.text)) : controlledInterpretation(fakes.count, interpreted), providerName: 'HARNESS_FAKE', providerModel: 'harness-interpreter', promptVersion: 'isr-01-interpretation-v7', reasoningEffort: 'medium' }), 0)
+      () => ({ provider: scenario.stage3 ? segmentInterpretation(fakes.count, interpreted, scenario.stage3) : scenario.reconcile ? reconcileInterpretation(fakes.count, interpreted, said.map((x) => x.text)) : controlledInterpretation(fakes.count, interpreted), providerName: 'HARNESS_FAKE', providerModel: 'harness-interpreter', promptVersion: 'isr-01-interpretation-v8', reasoningEffort: 'medium' }), 0)
     : undefined;
   // The harness's NEGATIVE CONTROL (`--negative=no-precheck`): the worker's cognition precheck always answers PROCEED, as
   // before 0236 / 0258. The reconciliation must then find M-PROVIDER (a not-permitted or HELD half asked a provider).

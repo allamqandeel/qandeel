@@ -177,45 +177,37 @@ const valid = (proposal: InterpretationProposal, request: InterpretationRequest 
 };
 const guardCodes = (result: Valid): string[] => result.rejections.filter((r) => r.code.startsWith('SUBJECT_DIFFERENCE')).map((r) => `${r.ref}:${r.code}`);
 
-describe('validateInterpretation: the creation-time duplicate guard', () => {
-  it('refuses a new topic beside marked topics when no difference is stated: nothing is established and nothing is bound', () => {
+describe('validateInterpretation: the creation-time duplicate guard (v8: a retrieval hint, never a refusal)', () => {
+  // DECLARED RE-ANCHOR (Stage 3 candidate B, "Maximum Cognitive Freedom", prompt v8): the v6/v7 pins that a new topic beside
+  // a marked topic is refused without differsFrom (SUBJECT_DIFFERENCE_NOT_SHOWN / _UNGROUNDED) are replaced. Whether the
+  // subject is a marked topic's matter is the model's judgement; the establishment still rests on the person's own evidence.
+  it('establishes a new topic beside marked topics without differsFrom (the model judged it a different matter)', () => {
     const result = valid(answer({ differsFrom: [] }));
-    expect(guardCodes(result)).toEqual(['N1:SUBJECT_DIFFERENCE_NOT_SHOWN']);
-    const [subject] = result.subjects;
-    expect(subject).toMatchObject({ ref: 'N1', establish: false, path: null, sameAsThreadId: null, selectionAnchor: null, name: null, gist: null, related: [] });
-    // The units keep their reading (the subject stays an open strand): never moved onto a marked topic by the guard.
-    expect(result.units.slice(0, 2).map((u) => u.subject)).toEqual([{ kind: 'NEW', subjectRef: 'N1' }, { kind: 'NEW', subjectRef: 'N1' }]);
-    // An answer from before schema 2 (no differsFrom at all) is refused the same way.
-    const { differsFrom: _omitted, ...withoutField } = { ...OUD, differsFrom: [] };
-    expect(guardCodes(valid(answer(withoutField)))).toEqual(['N1:SUBJECT_DIFFERENCE_NOT_SHOWN']);
-  });
-
-  it('accepts the new topic when every marked topic is named with the person\'s units of this subject', () => {
-    const result = valid(answer({ differsFrom: [{ topic: 'T1', units: ['U2'] }, { topic: 'T2', units: ['U1'] }] }));
     expect(guardCodes(result)).toEqual([]);
-    expect(result.subjects[0]).toMatchObject({ establish: true, path: 'TE-01', name: 'تعلم العود' });
+    expect(result.subjects[0]).toMatchObject({ ref: 'N1', establish: true, path: 'TE-01', sameAsThreadId: null, name: 'تعلم العود' });
+    // An answer from before schema 2 (no differsFrom at all) is read the same way.
+    const { differsFrom: _omitted, ...withoutField } = { ...OUD, differsFrom: [] };
+    expect(valid(answer(withoutField)).subjects[0].establish).toBe(true);
   });
 
-  it('refuses when only some marked topics are named', () => {
-    const result = valid(answer({ differsFrom: [{ topic: 'T1', units: ['U2'] }] }));
-    expect(guardCodes(result)).toEqual(['N1:SUBJECT_DIFFERENCE_NOT_SHOWN']);
-    expect(result.subjects[0].establish).toBe(false);
-  });
-
-  it('refuses a difference that is not grounded in the person\'s units of this subject', () => {
+  it('does not read differsFrom at all: partial, ungrounded or unknown refs neither refuse nor bind', () => {
     const cases: SubjectReadingProposal['differsFrom'][] = [
-      [{ topic: 'T1', units: ['U9'] }, { topic: 'T2', units: ['U1'] }], // not a unit of the request
-      [{ topic: 'T1', units: ['U3'] }, { topic: 'T2', units: ['U1'] }], // ANDEEL's unit
-      [{ topic: 'T1', units: ['P1'] }, { topic: 'T2', units: ['U1'] }], // the person's, but not this subject's evidence
-      [{ topic: 'T1', units: [] }, { topic: 'T2', units: ['U1'] }], // no unit at all
+      [{ topic: 'T1', units: ['U2'] }],
+      [{ topic: 'T1', units: ['U9'] }, { topic: 'T2', units: ['U1'] }],
+      [{ topic: 'T1', units: ['U3'] }, { topic: 'T9', units: [] }],
     ];
     for (const differsFrom of cases) {
       const result = valid(answer({ differsFrom }));
-      expect(guardCodes(result)).toEqual(['N1:SUBJECT_DIFFERENCE_UNGROUNDED']);
-      expect(result.subjects[0].establish).toBe(false);
+      expect(result.rejections).toEqual([]);
+      expect(result.subjects[0]).toMatchObject({ establish: true, sameAsThreadId: null });
     }
-    // A difference from a topic that is not marked is not asked for and is not read.
-    expect(guardCodes(valid(answer({ differsFrom: [{ topic: 'T1', units: ['U2'] }, { topic: 'T2', units: ['U1'] }, { topic: 'T3', units: ['U9'] }] })))).toEqual([]);
+  });
+
+  it('INVARIANT: a new topic beside marked topics still needs the person\'s own evidence (ANDEEL\'s words never establish)', () => {
+    const result = valid(answer({ evidence: ['U3'], selectionQuote: null, path: 'TE-02' },
+      [unit('U1'), unit('U2'), unit('U3', { kind: 'NEW', ref: 'N1', reason: 'DIRECT_SUBJECT', owner: 'PROPOSED' })]));
+    expect(result.subjects.filter((subject) => subject.establish)).toEqual([]);
+    expect(result.rejections.map((r) => r.code)).toContain('SUBJECT_RESTS_ON_QANDEEL_ONLY');
   });
 
   it('accepts the answer that attaches to a marked topic itself (TOPIC, or sameAs), with no difference asked', () => {
@@ -243,9 +235,9 @@ describe('validateInterpretation: the creation-time duplicate guard', () => {
   });
 });
 
-describe('the versioned change (prompt v7, schema 2)', () => {
+describe('the versioned change (prompt v8, schema 2)', () => {
   it('names the new prompt and schema versions', () => {
-    expect(INTERPRETATION_PROMPT_VERSION).toBe('isr-01-interpretation-v7');
+    expect(INTERPRETATION_PROMPT_VERSION).toBe('isr-01-interpretation-v8');
     expect(INTERPRETATION_SCHEMA_VERSION).toBe(2);
   });
 

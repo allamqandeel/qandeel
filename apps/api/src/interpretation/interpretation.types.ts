@@ -46,8 +46,13 @@ export const INTERPRETATION_SCHEMA_VERSION = 2 as const;
  * is established beside a marked one only with `differsFrom` - for EVERY marked topic, the person's units of the subject's
  * evidence that show it is a different matter. Without it the validator refuses the establishment (the subject stays an open
  * strand); nothing is bound by retrieval (CA-02). Every other rule, field and wording is unchanged.
+ * v8 (ISR-01 Stage 3, candidate B, "Maximum Cognitive Freedom"): the prompt states the objective (one topic per matter of the
+ * person's life; reuse a strand or topic when it is the same matter) and leaves the semantic judgement to the model. The
+ * guard's prescriptions and the opposing "merely resembles is NEW" rule are removed; `possiblySame` is a retrieval hint only
+ * and `differsFrom` is optional context (the validator no longer refuses an establishment without it). Schema 2 unchanged.
+ * The DB identity (0274) accepts `isr-01-interpretation-v<N>` only, hence no suffix.
  */
-export const INTERPRETATION_PROMPT_VERSION = 'isr-01-interpretation-v7';
+export const INTERPRETATION_PROMPT_VERSION = 'isr-01-interpretation-v8';
 
 /** §2.6: the six kinds of a natural correction of the person's world. */
 export const TOPIC_CORRECTION_KINDS = Object.freeze(['SAME_AS', 'NOT_A_TOPIC', 'NOT_PART_OF', 'BELONGS_TO', 'CALL_IT', 'SEPARATE'] as const);

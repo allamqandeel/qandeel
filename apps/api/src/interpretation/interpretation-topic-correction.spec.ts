@@ -76,10 +76,16 @@ describe('ISR-01 Stage 3 natural correction - the validator (§2.6 item 1)', () 
     expect(rejected(result)).toEqual(['CORRECTION_NOT_A_STATEMENT']);
   });
 
-  it('NEGATIVE: disagreeing with what ANDEEL concluded is not a correction of the topics', () => {
+  // DECLARED RE-ANCHOR (Stage 3 candidate B, v8): the earlier pin refused a correction whose basis the model read as
+  // DISAGREE_CHALLENGE (a whitelist of conversational functions). Telling a disagreement about a conclusion from a correction
+  // of the topics is the model's judgement (the prompt still says so); the validator keeps the authorization boundary only:
+  // the person's own, owned unit, never a pure question, a wish, a doubt or ANDEEL's proposal, and never a mere acknowledgement.
+  it('a correction said while disagreeing is the person\'s when the model reads it as one; a mere acknowledgement is not', () => {
     const result = valid(envelope({ topicCorrection: sameAs }, [reading('U1', ['DISAGREE_CHALLENGE']), reading('U2'), reading('U3', ['ACKNOWLEDGE'])]));
-    expect(result.topicCorrection).toBeUndefined();
-    expect(rejected(result)).toEqual(['CORRECTION_NOT_A_STATEMENT']);
+    expect(result.topicCorrection?.kind).toBe('SAME_AS');
+    const acknowledged = valid(envelope({ topicCorrection: sameAs }, [reading('U1', ['ACKNOWLEDGE']), reading('U2'), reading('U3', ['ACKNOWLEDGE'])]));
+    expect(acknowledged.topicCorrection).toBeUndefined();
+    expect(rejected(acknowledged)).toEqual(['CORRECTION_NOT_A_STATEMENT']);
   });
 
   it('NEGATIVE: uncertainty (a hypothetical, a wish, a doubt) is not a correction', () => {
@@ -168,7 +174,7 @@ describe('ISR-01 Stage 3 natural correction - the request, the prompt and the sc
   it('bumps the prompt version; the rule tells corrections from questions, doubt and disagreement', () => {
     // DECLARED RE-ANCHOR (ISR-01 Stage 3 contract §3.4 / §7 amendment 6, the creation-time duplicate guard): v6. Previous pin:
     // 'isr-01-interpretation-v5' (amendment 4, natural separation; v4 before it). The correction rule itself is unchanged.
-    expect(INTERPRETATION_PROMPT_VERSION).toBe('isr-01-interpretation-v7');
+    expect(INTERPRETATION_PROMPT_VERSION).toBe('isr-01-interpretation-v8');
     expect(INTERPRETATION_INSTRUCTIONS).toContain('topicCorrection is null unless');
     expect(INTERPRETATION_INSTRUCTIONS).toContain('is NOT a correction of their topics');
     expect(INTERPRETATION_INSTRUCTIONS).not.toMatch(/DETACH/u);

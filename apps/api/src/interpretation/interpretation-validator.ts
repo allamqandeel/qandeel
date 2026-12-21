@@ -73,8 +73,8 @@ export const INTERPRETATION_REJECTION_CODES = Object.freeze([
   // v5 (amendment 4, natural separation): a name, or the answer's units, the person's own units do not support
   'CORRECTION_NAME_UNGROUNDED', 'CORRECTION_COMPLETION_DROPPED',
   // v6 (schema 2, the creation-time duplicate guard): a new topic beside a topic marked possiblySame without the person's
-  // evidence that it differs - for some marked topic no difference was stated, or one was stated on units that are not the
-  // person's units of the subject's own evidence
+  // evidence that it differs. RETIRED in v8 (Stage 3 candidate B): never emitted any more; kept so that recorded codes of
+  // earlier runs stay members of the closed vocabulary.
   'SUBJECT_DIFFERENCE_NOT_SHOWN', 'SUBJECT_DIFFERENCE_UNGROUNDED',
 ] as const);
 export type InterpretationRejectionCode = (typeof INTERPRETATION_REJECTION_CODES)[number];
@@ -411,32 +411,10 @@ export function validateInterpretation(proposal: InterpretationProposal, request
   };
 
   // ---- 2. Subject readings. ----
-  // v6: the topics the request marked possibly the same subject (the creation-time duplicate guard).
-  const marked = request.topics.filter((topic) => topic.possiblySame === true);
-  /**
-   * v6 (contract §3.4): whether a new topic may be established beside the marked topics. For EVERY marked topic the answer
-   * names it in differsFrom with units that are all the PERSON's units of this subject's own evidence (cited, or pointing at
-   * it). null: shown; otherwise the content-free refusal. Meaning is the model's; this checks only that the difference was
-   * stated, for each marked topic, and that it rests on the person's words of this subject.
-   */
-  const differenceRefusal = (value: unknown, evidence: readonly EvidenceUnit[]): InterpretationRejectionCode | null => {
-    const personEvidence = new Set(evidence.filter((unit) => unit.speaker === 'USER').map((unit) => unit.cuId));
-    const stated = new Map<string, boolean>();
-    for (const item of listOf(value)) {
-      const topic = isRecord(item) && isString(item.topic) ? topicByRef.get(item.topic) : undefined;
-      // A difference from a topic that is not marked was not asked for: it is not read.
-      if (!isRecord(item) || topic === undefined || topic.possiblySame !== true) continue;
-      const refs = listOf(item.units);
-      const grounded = refs.length > 0 && refs.every((ref) => {
-        const unit = evidenceUnit(ref);
-        return unit !== null && unit.speaker === 'USER' && personEvidence.has(unit.cuId);
-      });
-      stated.set(topic.threadId, (stated.get(topic.threadId) ?? false) || grounded);
-    }
-    if (marked.some((topic) => !stated.has(topic.threadId))) return 'SUBJECT_DIFFERENCE_NOT_SHOWN';
-    if (marked.some((topic) => stated.get(topic.threadId) !== true)) return 'SUBJECT_DIFFERENCE_UNGROUNDED';
-    return null;
-  };
+  // v8 (Stage 3 candidate B, "Maximum Cognitive Freedom"): the v6 creation-time duplicate guard no longer refuses an
+  // establishment beside a topic marked possiblySame for want of `differsFrom`. Whether the subject is that topic's matter is
+  // the model's judgement (TOPIC / sameAs); `differsFrom` is optional context and is not read. Every establishment still rests
+  // on the person's own, located, owned evidence below (CA-02 / CA-06): retrieval never binds or merges.
   const subjects: ValidatedSubject[] = [];
   const seenSubjects = new Set<string>();
   const subjectEntries = listOf(proposal.subjects);
@@ -540,22 +518,6 @@ export function validateInterpretation(proposal: InterpretationProposal, request
       if (ownership === 'UNCERTAIN_HEARING' && (establish || name !== null || gist !== null || related.length > 0)) {
         // Doubtful hearing may say where talk belongs (sameAs stands); it establishes and states nothing.
         reject('SUBJECT', ref, OWNERSHIP_CODE.UNCERTAIN_HEARING);
-        establish = false;
-        selectionAnchor = null;
-        name = null;
-        gist = null;
-        related = [];
-      }
-    }
-
-    // v6 (the creation-time duplicate guard, contract §3.4): a NEW topic beside a topic marked possiblySame only with the
-    // person's evidence that the subject differs from each. Without it the establishment is refused and the subject stays an
-    // open strand (its units keep their readings); it is never bound to a marked topic here - retrieval finds candidates, it
-    // never binds or merges (CA-02). Attaching to a marked topic is the answer's own choice (TOPIC / sameAs), not this rule's.
-    if (establish && marked.length > 0) {
-      const refusal = differenceRefusal(entry.differsFrom, evidence);
-      if (refusal !== null) {
-        reject('SUBJECT', ref, refusal);
         establish = false;
         selectionAnchor = null;
         name = null;
@@ -714,15 +676,18 @@ function separationName(
 }
 
 /**
- * Whether a person's unit, as the SAME interpretation read it, can carry a correction: the person states, clarifies,
- * corrects or asks for something (never a question, a wish, a doubt or ANDEEL's proposal - the owner says which), and a
- * question is one only when it also corrects. No word is read here: only the judged vocabulary of the unit's own reading.
+ * Whether a person's unit, as the SAME interpretation read it, can carry a correction: it is the person's own (never a wish,
+ * a doubt, a hypothetical or ANDEEL's proposal - the owner says which), and a question is one only when it also corrects.
+ * v8 (Stage 3 candidate B): no further whitelist of conversational functions - a correction said while disagreeing,
+ * elaborating or shifting focus is the person's correction when the model reads it as one (the authorization boundary is
+ * the person's own, owned statement; a TENTATIVE one is still confirmed first). A unit that merely acknowledges (or whose
+ * function is unresolved) still carries none. No word is read here.
  */
 function carriesCorrection(reading: ValidatedUnitReading): boolean {
   if (NON_SUPPORTING_OWNERS.includes(reading.owner)) return false;
   const functions = reading.functions;
   if (functions.includes('ASK') && !functions.includes('CORRECT')) return false;
-  return functions.some((fn) => fn === 'CORRECT' || fn === 'CLARIFY' || fn === 'INFORM_REPORT' || fn === 'REQUEST');
+  return functions.some((fn) => fn !== 'ACKNOWLEDGE' && fn !== 'FUNCTION_UNRESOLVED');
 }
 
 function validateTopicCorrection(
