@@ -95,11 +95,10 @@ export class MemoryRetrieverService {
   // exactly the usable Memories that are not analysis-produced (0260 over 0237's analysis_memory_chain_v1; the person's
   // explicit "remember" / "correct" Memories stay governed as today). Absent (no gate composed), unchanged.
   //
-  // ISR-01 Stage 4 Step 3 (0289): `sessionId` names the conversation whose Active Knowledge Context this turn belongs to.
-  // The sources and their fences are EXACTLY the ones above. Only when the organization is switched on, ACTIVE for the
+  // ISR-01 Stage 4 Step 3 (0289): the Active Knowledge Context. The sources and their fences are EXACTLY the ones above. Only when the organization is switched on, ACTIVE for the
   // person and the reply's analysed knowledge is covered does the composition change (active-knowledge-context.ts); in
   // every other case, and whenever that one read cannot establish validity, the composition below is served unchanged.
-  async retrieve(userId: string, accessToken: string, content: string, analysedKnowledge?: Promise<boolean>, sessionId?: string): Promise<ReadonlyArray<ModelRouterMemoryContext>> {
+  async retrieve(userId: string, accessToken: string, content: string, analysedKnowledge?: Promise<boolean>): Promise<ReadonlyArray<ModelRouterMemoryContext>> {
     const recall = this.shouldRetrieve(content);
     const terms = memoryQueryTerms(content).slice(0, MAX_RETRIEVAL_QUERY_TERMS);
     const [unfencedKnowledge, unfencedRecent, unfencedSemantic] = await Promise.all([
@@ -124,8 +123,8 @@ export class MemoryRetrieverService {
     // those Memories are not served (the 0229 rule: never a Memory whose standing cannot be established).
     const covered = new Set(knowledge.map((row) => row.id));
     const uncovered = [...new Set([...recent.map((memory) => memory.id), ...semantic.map((row) => row.memory.id)])].filter((id) => !covered.has(id));
-    const organized = this.active && sessionId !== undefined && analysedAllowed && analysedKnowledge !== undefined
-      ? await this.active.turn(userId, sessionId, hitIds(recent, semantic), terms) : null;
+    const organized = this.active && analysedAllowed && analysedKnowledge !== undefined
+      ? await this.active.turn(userId, hitIds(recent, semantic), terms) : null;
     if (organized !== null) {
       let standing = new Set<string>();
       let known = true;

@@ -9,7 +9,7 @@ import { MemoryRetrieverService } from './memory-retriever.service';
 import type { PersonalKnowledgeSource } from './memory.types';
 
 const id = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`;
-const USER = id(901); const OTHER_USER = id(902); const SESSION = id(801);
+const USER = id(901); const OTHER_USER = id(902);
 const item = (n: number, over: Partial<ActiveKnowledgeItem> = {}): ActiveKnowledgeItem => ({ id: id(n), type: 'PERSONAL_FACT', content: `حقيقة رقم ${n}`, source: 'USER_STATED', subject: 'SELF',
   temporal: 'CURRENT', ended: false, pending: null, lastStatedAt: '2026-12-01T10:00:00Z', personName: null, personRelation: null, ...over });
 const answer = (over: Record<string, unknown> = {}) => ({ state: 'ACTIVE', version: 'a'.repeat(32), changed: true, valid: [], picture: [{ id: id(1), sentence: 'بيمر بفترة انتقال في شغله.' }],
@@ -28,25 +28,25 @@ describe('Active Knowledge Context (ISR-01 Stage 4, Step 3)', () => {
     delete process.env.ISR_ACTIVE_KNOWLEDGE;
     expect(activeKnowledgeEnabled()).toBe(false);
     const rpc = jest.fn();
-    expect(await service(rpc).turn(USER, SESSION, [], [])).toBeNull();
+    expect(await service(rpc).turn(USER, [], [])).toBeNull();
     expect(rpc).not.toHaveBeenCalled();
   });
 
   it('one fenced read per turn, bounded; it is never told that anything is already loaded (nothing is retained)', async () => {
     const rpc = jest.fn().mockResolvedValue(answer());
     const s = service(rpc);
-    const turn = await s.turn(USER, SESSION, [id(3), 'not-a-uuid'], ['شغل']);
+    const turn = await s.turn(USER, [id(3), 'not-a-uuid'], ['شغل']);
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(rpc).toHaveBeenCalledWith('server_active_knowledge_v1', { p_user_id: USER, p_hit_memory_ids: [id(3)], p_terms: ['شغل'], p_retained_ids: [], p_loaded_keys: [],
       p_wanted_keys: [], p_known_version: null }, { timeoutMs: ACTIVE_KNOWLEDGE_POLICY.readTimeoutMs });
     expect(turn?.bundles.map((bundle) => bundle.key)).toEqual(['الشغل الجديد']);
-    await s.turn(USER, SESSION, [], []);
+    await s.turn(USER, [], []);
     expect(rpc.mock.calls[1][1]).toMatchObject({ p_retained_ids: [], p_loaded_keys: [], p_wanted_keys: ['الشغل الجديد'], p_known_version: 'a'.repeat(32) });
   });
 
   it('keeps key NAMES only between turns: no item, no sentence, no content', async () => {
     const s = service(jest.fn().mockResolvedValue(answer()));
-    await s.turn(USER, SESSION, [], []);
+    await s.turn(USER, [], []);
     const held = JSON.stringify([...(s as unknown as { kept: Map<string, unknown> }).kept.values()]);
     expect(held).toContain('الشغل الجديد');
     for (const content of ['بيمر بفترة', 'مستني رد', 'حقيقة رقم', id(1), id(3)]) expect(held).not.toContain(content);
@@ -58,28 +58,28 @@ describe('Active Knowledge Context (ISR-01 Stage 4, Step 3)', () => {
       .mockResolvedValueOnce(answer({ inPlay: ['ا', 'ب', 'ج'], bundles: [{ key: 'ا', items: [item(3)] }, { key: 'ب', items: [item(4)] }, { key: 'ج', items: [item(5)] }] }))
       .mockResolvedValue(answer({ inPlay: [], bundles: [] }));
     const s = service(rpc);
-    expect((await s.turn(USER, SESSION, [], []))?.bundles.map((bundle) => bundle.key)).toEqual(['ب', 'ا']);
-    expect((await s.turn(USER, SESSION, [], []))?.bundles.map((bundle) => bundle.key)).toEqual(['ب', 'ا', 'ج']);
-    for (let turn = 0; turn < ACTIVE_KNOWLEDGE_POLICY.recencyTurns; turn += 1) await s.turn(USER, SESSION, [], []);
-    await s.turn(USER, SESSION, [], []);
+    expect((await s.turn(USER, [], []))?.bundles.map((bundle) => bundle.key)).toEqual(['ب', 'ا']);
+    expect((await s.turn(USER, [], []))?.bundles.map((bundle) => bundle.key)).toEqual(['ب', 'ا', 'ج']);
+    for (let turn = 0; turn < ACTIVE_KNOWLEDGE_POLICY.recencyTurns; turn += 1) await s.turn(USER, [], []);
+    await s.turn(USER, [], []);
     expect(rpc.mock.calls.at(-1)?.[1]).toMatchObject({ p_wanted_keys: [] });
   });
 
   it('FAIL-CLOSED: a failed, late or malformed read transmits nothing of the organization and drops the conversation\'s keys', async () => {
     const rpc = jest.fn().mockResolvedValueOnce(answer()).mockRejectedValueOnce(new Error('timeout')).mockResolvedValueOnce({ state: 'ACTIVE', version: 1 }).mockResolvedValue(answer());
     const s = service(rpc);
-    expect(await s.turn(USER, SESSION, [], [])).not.toBeNull();
-    expect(await s.turn(USER, SESSION, [], [])).toBeNull();
+    expect(await s.turn(USER, [], [])).not.toBeNull();
+    expect(await s.turn(USER, [], [])).toBeNull();
     expect(s.size).toBe(0);
-    expect(await s.turn(USER, SESSION, [], [])).toBeNull();
-    await s.turn(USER, SESSION, [], []);
+    expect(await s.turn(USER, [], [])).toBeNull();
+    await s.turn(USER, [], []);
     expect(rpc.mock.calls.at(-1)?.[1]).toMatchObject({ p_wanted_keys: [], p_known_version: null });
   });
 
   it('a person the database does not serve (PICTURE not ACTIVE, or consent bars use) gets nothing and keeps nothing', async () => {
     for (const state of ['INACTIVE', 'UNUSABLE']) {
       const s = service(jest.fn().mockResolvedValue({ state }));
-      expect(await s.turn(USER, SESSION, [], [])).toBeNull();
+      expect(await s.turn(USER, [], [])).toBeNull();
       expect(s.size).toBe(0);
     }
     expect(parseActiveKnowledge({ state: 'INACTIVE' })).toBe('OFF');
@@ -87,27 +87,27 @@ describe('Active Knowledge Context (ISR-01 Stage 4, Step 3)', () => {
     expect(parseActiveKnowledge(null)).toBeNull();
   });
 
-  it('the person\'s command drops their key names at once; another person\'s conversation is untouched; a conversation is never shared between people', async () => {
+  it('the person\'s command drops their key names at once; another person\'s are untouched; nothing is shared between people', async () => {
     const s = service(jest.fn().mockResolvedValue(answer()));
-    await s.turn(USER, SESSION, [], []);
-    await s.turn(OTHER_USER, id(802), [], []);
+    await s.turn(USER, [], []);
+    await s.turn(OTHER_USER, [], []);
     personCachePurge.purgePerson(USER);
     expect(s.size).toBe(1);
-    const rpc = jest.fn().mockResolvedValue(answer());
-    const shared = service(rpc);
-    await shared.turn(USER, SESSION, [], []);
-    await shared.turn(OTHER_USER, SESSION, [], []);
-    expect(rpc.mock.calls[1][1]).toMatchObject({ p_user_id: OTHER_USER, p_wanted_keys: [], p_known_version: null });
-    s.onModuleDestroy(); shared.onModuleDestroy();
+    const rpc = (s as unknown as { serviceApi: { rpc: jest.Mock } }).serviceApi.rpc;
+    await s.turn(OTHER_USER, [], []);
+    expect(rpc.mock.calls.at(-1)?.[1]).toMatchObject({ p_user_id: OTHER_USER, p_wanted_keys: ['الشغل الجديد'] });
+    await s.turn(USER, [], []);
+    expect(rpc.mock.calls.at(-1)?.[1]).toMatchObject({ p_user_id: USER, p_wanted_keys: [], p_known_version: null });
+    s.onModuleDestroy();
   });
 
   it('bounded: an idle conversation starts again; the least recently used conversation goes first', async () => {
     const s = service(jest.fn().mockResolvedValue(answer()));
-    await s.turn(USER, SESSION, [], [], 0);
+    await s.turn(USER, [], [], 0);
     const rpc = (s as unknown as { serviceApi: { rpc: jest.Mock } }).serviceApi.rpc;
-    await s.turn(USER, SESSION, [], [], ACTIVE_KNOWLEDGE_POLICY.sessionTtlMs + 1);
+    await s.turn(USER, [], [], ACTIVE_KNOWLEDGE_POLICY.sessionTtlMs + 1);
     expect(rpc.mock.calls[1][1]).toMatchObject({ p_wanted_keys: [], p_known_version: null });
-    for (let n = 0; n < ACTIVE_KNOWLEDGE_POLICY.maxSessions + 5; n += 1) await s.turn(USER, id(1000 + n), [], []);
+    for (let n = 0; n < ACTIVE_KNOWLEDGE_POLICY.maxSessions + 5; n += 1) await s.turn(id(1000 + n), [], []);
     expect(s.size).toBe(ACTIVE_KNOWLEDGE_POLICY.maxSessions);
   });
 
@@ -148,6 +148,16 @@ describe('Active Knowledge Context (ISR-01 Stage 4, Step 3)', () => {
       expect(context.every((entry) => entry.tier === 'PICTURE' || entry.content.startsWith('معلومة') || /\d$/u.test(entry.content))).toBe(true);
     });
 
+    it('what does not change between two turns leads the slice, byte for byte; only the recall of this turn follows it (a provider prefix cache may help, nothing depends on it)', () => {
+      const recall = (content: string) => () => [{ type: 'PERSONAL_FACT', content, about: 'USER', tier: 'RECALLED' } as ModelRouterMemoryContext];
+      const first = JSON.stringify(composeActiveMemoryContext(turn, [knowledge(10)], recall('الأول')));
+      const second = JSON.stringify(composeActiveMemoryContext(turn, [knowledge(10)], recall('التاني مختلف')));
+      let shared = 0;
+      while (shared < first.length && first[shared] === second[shared]) shared += 1;
+      expect(first.slice(0, shared)).toContain('حقيقة رقم 5');
+      expect(first.slice(shared)).not.toContain('حقيقة رقم');
+    });
+
     it('the one new guidance sentence is rendered only for a PICTURE item or an awaited matter: every other context is byte-identical to before', () => {
       const legacy: ModelRouterMemoryContext[] = [{ type: 'PERSONAL_FACT', content: 'x', about: 'USER', tier: 'CORE' }];
       expect(renderMemoryContextGuidance(legacy)).not.toContain(MEMORY_ACTIVE_KNOWLEDGE_GUIDANCE);
@@ -164,20 +174,19 @@ describe('Active Knowledge Context (ISR-01 Stage 4, Step 3)', () => {
     it('served under the Active Knowledge Context when the read answers; otherwise EXACTLY the legacy composition', async () => {
       const active = { turn: jest.fn().mockResolvedValue({ picture: [{ id: id(1), sentence: 'صورة.' }], pending: [], bundles: [] }) };
       const retriever = new MemoryRetrieverService(runtime() as never, cognition() as never, active as never);
-      const context = await retriever.retrieve(USER, 'token', 'ازيك', Promise.resolve(true), SESSION);
-      expect(active.turn).toHaveBeenCalledWith(USER, SESSION, [], expect.any(Array));
+      const context = await retriever.retrieve(USER, 'token', 'ازيك', Promise.resolve(true));
+      expect(active.turn).toHaveBeenCalledWith(USER, [], expect.any(Array));
       expect(context.map((entry) => entry.tier)).toEqual(['PICTURE', 'CORE']);
       active.turn.mockResolvedValue(null);
-      expect(await retriever.retrieve(USER, 'token', 'ازيك', Promise.resolve(true), SESSION)).toEqual(await legacyOf('ازيك'));
+      expect(await retriever.retrieve(USER, 'token', 'ازيك', Promise.resolve(true))).toEqual(await legacyOf('ازيك'));
     });
 
-    it('never asked without a conversation, without the reply-knowledge gate, or when the reply\'s analysed knowledge is not covered', async () => {
+    it('never asked without the reply-knowledge gate, or when the reply\'s analysed knowledge is not covered', async () => {
       const active = { turn: jest.fn().mockResolvedValue(null) };
       const retriever = new MemoryRetrieverService(runtime() as never, cognition() as never, active as never);
-      await retriever.retrieve(USER, 'token', 'ازيك', Promise.resolve(true));
-      await retriever.retrieve(USER, 'token', 'ازيك', undefined, SESSION);
-      await retriever.retrieve(USER, 'token', 'ازيك', Promise.resolve(false), SESSION);
-      await retriever.retrieve(USER, 'token', 'ازيك', Promise.reject(new Error('gate')), SESSION);
+      await retriever.retrieve(USER, 'token', 'ازيك');
+      await retriever.retrieve(USER, 'token', 'ازيك', Promise.resolve(false));
+      await retriever.retrieve(USER, 'token', 'ازيك', Promise.reject(new Error('gate')));
       expect(active.turn).not.toHaveBeenCalled();
     });
   });

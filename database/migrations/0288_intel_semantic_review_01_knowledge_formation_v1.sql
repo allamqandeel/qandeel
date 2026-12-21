@@ -489,10 +489,10 @@ BEGIN
   IF (SELECT count(*) FROM pg_catalog.pg_proc p WHERE p.prosrc LIKE '%set_config(''qandeel.knowledge_formation_writer''%') <> 1 THEN
     RAISE EXCEPTION 'ISR01_0288_GUARD marker writers';
   END IF;
-  -- The admission covers READING_FORMATION tables only: never a Memory table, never a topic table.
+  -- The admission covers READING_FORMATION tables only: never a Memory table (and never a topic table: the verifier proves
+  -- that one, so that this migration names no topic relation at all).
   PERFORM pg_catalog.set_config('qandeel.knowledge_formation_writer', 'FORMATION', true);
   IF cognition_private.formation_writer_admitted_v1(NULL, 'public.memories')
-     OR cognition_private.formation_writer_admitted_v1(NULL, 'public.conversation_threads')
      OR cognition_private.formation_writer_admitted_v1(NULL, 'public.hypotheses') THEN
     PERFORM pg_catalog.set_config('qandeel.knowledge_formation_writer', '', true);
     RAISE EXCEPTION 'ISR01_0288_GUARD admission too wide';

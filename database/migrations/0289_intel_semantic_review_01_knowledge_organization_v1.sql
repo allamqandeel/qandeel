@@ -79,6 +79,17 @@ LANGUAGE sql STABLE SET search_path = '' AS $$
      AND NOT EXISTS (SELECT 1 FROM cognition_private.barred_set_v1(p_user_id) b WHERE b.kind = 'MEMORY' AND b.id = m.id)
 $$;
 
+-- The keys of the Memories that may be served now. A key is a few words derived from a Memory: where its Memory may not
+-- be served (barred, forgotten, expired, not live), neither may its name - not to the reply, not to the pass.
+CREATE FUNCTION cognition_private.servable_context_keys_v1(p_user_id uuid)
+RETURNS SETOF cognition_private.memory_context_keys
+LANGUAGE sql STABLE SET search_path = '' AS $$
+  SELECT k.* FROM cognition_private.memory_context_keys k
+   WHERE k.user_id = p_user_id
+     AND k.memory_id IN (SELECT cognition_private.servable_memory_ids_v1(p_user_id,
+                           ARRAY(SELECT x.memory_id FROM cognition_private.memory_context_keys x WHERE x.user_id = p_user_id)))
+$$;
+
 -- The sentences every item of which still stands: a Memory live, unbarred and not ended; a Reading the person's, in a
 -- standing that still holds, unbarred. One item gone and the sentence is not served (and is removed at the next commit).
 CREATE FUNCTION cognition_private.personal_picture_valid_v1(p_user_id uuid)
@@ -100,6 +111,13 @@ $$;
 -- ---------------------------------------------------------------------------------------------------------------------
 -- {"keys":[{"memoryId":uuid,"key":text,"terms":[text]}] <=48, "pictureDrop":[uuid] <=12,
 --  "pictureAdd":[{"sentence":text,"memoryIds":[uuid],"readingIds":[uuid]}] <=4}; exactly these keys.
+-- The ONE text rule of a key and of a sentence: any run of white space is one space, none at either end. The shape check
+-- and the writer both use it, so what the check admits the writer can always store.
+CREATE FUNCTION cognition_private.organization_text_v1(p_text text) RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
+  SELECT pg_catalog.btrim(pg_catalog.regexp_replace(p_text, '\s+', ' ', 'g'))
+$$;
+
 CREATE FUNCTION cognition_private.knowledge_organization_shape_valid_v1(p_organization jsonb) RETURNS boolean
 LANGUAGE plpgsql IMMUTABLE SET search_path = '' AS $$
 DECLARE
@@ -120,7 +138,7 @@ BEGIN
     IF pg_catalog.jsonb_typeof(v_item) <> 'object' OR (SELECT count(*) FROM pg_catalog.jsonb_object_keys(v_item)) <> 3
        OR pg_catalog.jsonb_typeof(v_item -> 'memoryId') IS DISTINCT FROM 'string' OR (v_item ->> 'memoryId') !~ v_uuid
        OR pg_catalog.jsonb_typeof(v_item -> 'key') IS DISTINCT FROM 'string'
-       OR pg_catalog.char_length(pg_catalog.btrim(v_item ->> 'key')) NOT BETWEEN 1 AND 60
+       OR pg_catalog.char_length(cognition_private.organization_text_v1(v_item ->> 'key')) NOT BETWEEN 1 AND 60
        OR pg_catalog.jsonb_typeof(v_item -> 'terms') IS DISTINCT FROM 'array' OR pg_catalog.jsonb_array_length(v_item -> 'terms') > 6
        OR EXISTS (SELECT 1 FROM pg_catalog.jsonb_array_elements(v_item -> 'terms') t
                    WHERE pg_catalog.jsonb_typeof(t) <> 'string' OR pg_catalog.char_length(t #>> '{}') NOT BETWEEN 1 AND 60) THEN
@@ -134,7 +152,7 @@ BEGIN
   FOR v_item IN SELECT e FROM pg_catalog.jsonb_array_elements(p_organization -> 'pictureAdd') e LOOP
     IF pg_catalog.jsonb_typeof(v_item) <> 'object' OR (SELECT count(*) FROM pg_catalog.jsonb_object_keys(v_item)) <> 3
        OR pg_catalog.jsonb_typeof(v_item -> 'sentence') IS DISTINCT FROM 'string'
-       OR pg_catalog.char_length(pg_catalog.btrim(v_item ->> 'sentence')) NOT BETWEEN 1 AND 400
+       OR pg_catalog.char_length(cognition_private.organization_text_v1(v_item ->> 'sentence')) NOT BETWEEN 1 AND 400
        OR pg_catalog.jsonb_typeof(v_item -> 'memoryIds') IS DISTINCT FROM 'array'
        OR pg_catalog.jsonb_typeof(v_item -> 'readingIds') IS DISTINCT FROM 'array'
        OR pg_catalog.jsonb_array_length(v_item -> 'memoryIds') + pg_catalog.jsonb_array_length(v_item -> 'readingIds') NOT BETWEEN 1 AND 8
@@ -161,7 +179,7 @@ DECLARE
 BEGIN
   FOR v_item IN SELECT e FROM pg_catalog.jsonb_array_elements(p_organization -> 'keys') e LOOP
     v_memory := (v_item ->> 'memoryId')::uuid;
-    v_key := pg_catalog.lower(pg_catalog.btrim(pg_catalog.regexp_replace(v_item ->> 'key', '\s+', ' ', 'g')));
+    v_key := pg_catalog.btrim(pg_catalog.lower(cognition_private.organization_text_v1(v_item ->> 'key')));
     CONTINUE WHEN NOT EXISTS (SELECT 1 FROM cognition_private.servable_memory_ids_v1(p_user_id, ARRAY[v_memory]))
                OR (SELECT count(*) FROM cognition_private.memory_context_keys k WHERE k.memory_id = v_memory) >= 4;
     INSERT INTO cognition_private.memory_context_keys (memory_id, user_id, context_key, terms)
@@ -179,7 +197,7 @@ BEGIN
     v_memories := ARRAY(SELECT DISTINCT (r #>> '{}')::uuid FROM pg_catalog.jsonb_array_elements(v_item -> 'memoryIds') r);
     v_readings := ARRAY(SELECT DISTINCT (r #>> '{}')::uuid FROM pg_catalog.jsonb_array_elements(v_item -> 'readingIds') r);
     INSERT INTO cognition_private.personal_picture (user_id, sentence, memory_ids, reading_ids, episode_id)
-    VALUES (p_user_id, pg_catalog.btrim(v_item ->> 'sentence'), v_memories, v_readings, p_episode_id);
+    VALUES (p_user_id, cognition_private.organization_text_v1(v_item ->> 'sentence'), v_memories, v_readings, p_episode_id);
     -- Served only if every item stands; a sentence that would never be served is not kept.
     DELETE FROM cognition_private.personal_picture s
      WHERE s.user_id = p_user_id AND s.episode_id = p_episode_id
@@ -201,12 +219,11 @@ BEGIN
       'picture', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', p.id, 'sentence', p.sentence) ORDER BY p.formed_at, p.id), '[]'::jsonb)
                     FROM cognition_private.personal_picture_valid_v1(v.u) p),
       'keys', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('memoryId', k.memory_id, 'key', k.context_key) ORDER BY k.memory_id, k.context_key), '[]'::jsonb)
-                 FROM cognition_private.memory_context_keys k
-                WHERE k.user_id = v.u
-                  AND k.memory_id IN (SELECT (x ->> 'id')::uuid FROM pg_catalog.jsonb_array_elements((v.m -> 'formed') || (v.m -> 'known')) x)),
+                 FROM cognition_private.servable_context_keys_v1(v.u) k
+                WHERE k.memory_id IN (SELECT (x ->> 'id')::uuid FROM pg_catalog.jsonb_array_elements((v.m -> 'formed') || (v.m -> 'known')) x)),
       'vocabulary', (SELECT coalesce(pg_catalog.jsonb_agg(g.context_key ORDER BY g.n DESC, g.context_key), '[]'::jsonb)
-                       FROM (SELECT k.context_key, count(*) AS n FROM cognition_private.memory_context_keys k
-                              WHERE k.user_id = v.u GROUP BY k.context_key ORDER BY count(*) DESC, k.context_key LIMIT 30) g));
+                       FROM (SELECT k.context_key, count(*) AS n FROM cognition_private.servable_context_keys_v1(v.u) k
+                              GROUP BY k.context_key ORDER BY count(*) DESC, k.context_key LIMIT 30) g));
   END LOOP;
   RETURN;
 END;$$;
@@ -290,9 +307,8 @@ BEGIN
   v_changed := p_known_version IS DISTINCT FROM v_version;
 
   SELECT coalesce(pg_catalog.array_agg(DISTINCT k.context_key), '{}'::text[]) INTO v_in_play
-    FROM cognition_private.memory_context_keys k
-   WHERE k.user_id = p_user_id
-     AND (k.memory_id = ANY (p_hit_memory_ids) OR k.terms && p_terms OR k.context_key = ANY (p_wanted_keys));
+    FROM cognition_private.servable_context_keys_v1(p_user_id) k
+   WHERE k.memory_id = ANY (p_hit_memory_ids) OR k.terms && p_terms OR k.context_key = ANY (p_wanted_keys);
 
   RETURN pg_catalog.jsonb_build_object('state', 'ACTIVE', 'version', v_version, 'changed', v_changed,
     'valid', (SELECT coalesce(pg_catalog.jsonb_agg(v), '[]'::jsonb) FROM cognition_private.servable_memory_ids_v1(p_user_id, p_retained_ids) v),
@@ -311,10 +327,9 @@ BEGIN
                                   FROM (SELECT cognition_private.active_knowledge_item_v1(p_user_id, k.memory_id) AS item,
                                                (p.pending_state IS DISTINCT FROM 'OPEN') AS open_first, (p.ended_at IS NOT NULL) AS ended,
                                                coalesce(p.last_stated_at, k.created_at) AS stated, k.memory_id AS id
-                                          FROM cognition_private.memory_context_keys k
+                                          FROM cognition_private.servable_context_keys_v1(p_user_id) k
                                           LEFT JOIN public.memory_retrieval_profiles p ON p.memory_id = k.memory_id AND p.user_id = k.user_id
-                                         WHERE k.user_id = p_user_id AND k.context_key = g.context_key
-                                           AND k.memory_id IN (SELECT cognition_private.servable_memory_ids_v1(p_user_id, ARRAY[k.memory_id]))
+                                         WHERE k.context_key = g.context_key
                                          ORDER BY (p.pending_state IS DISTINCT FROM 'OPEN'), (p.ended_at IS NOT NULL), coalesce(p.last_stated_at, k.created_at) DESC, k.memory_id
                                          LIMIT 12) b) AS items
                           FROM pg_catalog.unnest(v_in_play) g(context_key)
@@ -399,6 +414,7 @@ DECLARE
 BEGIN
   FOREACH fn IN ARRAY ARRAY['cognition_private.organization_active_v1(uuid)', 'cognition_private.servable_memory_ids_v1(uuid,uuid[])',
       'cognition_private.personal_picture_valid_v1(uuid)', 'cognition_private.knowledge_organization_shape_valid_v1(jsonb)',
+      'cognition_private.organization_text_v1(text)', 'cognition_private.servable_context_keys_v1(uuid)',
       'cognition_private.apply_knowledge_organization_v1(uuid,uuid,jsonb)', 'cognition_private.active_knowledge_item_v1(uuid,uuid)',
       'cognition_private.erase_knowledge_organization_v1(cognition_private.erasure_runs)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO postgres', fn);
@@ -442,14 +458,8 @@ BEGIN
   IF (SELECT p.provolatile FROM pg_proc p WHERE p.proname = 'server_active_knowledge_v1' AND p.pronamespace = 'public'::regnamespace) <> 's' THEN
     RAISE EXCEPTION 'ISR01_0289_GUARD the active knowledge read must be STABLE';
   END IF;
-  -- Nothing here names a topic table: a key is never a topic.
-  IF EXISTS (SELECT 1 FROM pg_proc p
-              WHERE p.proname IN ('server_active_knowledge_v1', 'server_claim_formation_episode_v2', 'server_complete_formation_episode_v2',
-                                  'apply_knowledge_organization_v1', 'personal_picture_valid_v1', 'servable_memory_ids_v1',
-                                  'active_knowledge_item_v1', 'erase_knowledge_organization_v1')
-                AND (p.prosrc LIKE '%conversation_threads%' OR p.prosrc LIKE '%thread_%')) THEN
-    RAISE EXCEPTION 'ISR01_0289_GUARD the organization touches a topic table';
-  END IF;
+  -- (That nothing here reads or writes a topic relation is proved by the verifier and by the migration censuses, which
+  -- refuse a migration that so much as names one.)
   IF position('cognition_private.erase_knowledge_organization_v1(p_run)' IN
               (SELECT p.prosrc FROM pg_proc p WHERE p.oid = 'cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)'::regprocedure)) = 0
      OR position('cognition_private.erase_stewardship_considerations_v1(p_run)' IN

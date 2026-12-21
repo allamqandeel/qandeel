@@ -4,7 +4,7 @@ import {
   PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION_V3, PersonalUnderstandingCaptureProviderError,
   type PersonalUnderstandingCaptureCommandV3, type PersonalUnderstandingCaptureOutputV3, type PersonalUnderstandingCaptureRequestV3, type UnderstandingKnownItem,
 } from '../personal-understanding/personal-understanding.types';
-import { BrainKnowledgeFormationProvider, KNOWLEDGE_FORMATION_INSTRUCTIONS, formationData, formationInstructions, formationSchema, parseFormation } from './brain-knowledge-formation.provider';
+import { BrainKnowledgeFormationProvider, KNOWLEDGE_FORMATION_INSTRUCTIONS, formationData, formationInstructions, splitFormation } from './brain-knowledge-formation.provider';
 import { KnowledgeFormationService } from './knowledge-formation.service';
 import { EMPTY_FORMATION, type FormationKnownReading, type KnowledgeFormationExtras } from './knowledge-formation.types';
 import { pruneFormation, standingTarget, verifyFormation } from './knowledge-formation.verifier';
@@ -45,13 +45,15 @@ describe('knowledge formation (ISR-01 Stage 4, Step 2)', () => {
       expect(formationInstructions(request).startsWith(PERSONAL_UNDERSTANDING_CAPTURE_INSTRUCTIONS)).toBe(true);
     });
     it('sends Readings by handle, standing and statement only: no id, no version, no evidence id', () => {
-      const data = JSON.stringify(formationData(request, readings));
+      const data = JSON.stringify(formationData(readings));
       expect(data).toContain('"knownReadings"');
       expect(data).not.toContain(R1);
       expect(data).not.toContain('version');
     });
-    it('extends the capture schema with exactly three required keys and cites handles by enum', () => {
-      const schema = formationSchema(request, readings) as { required: string[]; properties: Record<string, { maxItems: number; items: { properties: Record<string, { items?: { enum: string[] }; enum?: string[] }> } }> };
+    it('extends the capture schema with exactly three required keys and cites handles by enum', async () => {
+      const complete = jest.fn().mockResolvedValue({ content: JSON.stringify({ ...captureOutput, readings: [], readingMoves: [], pending: [] }) });
+      await new BrainKnowledgeFormationProvider({ timeoutMs: 15_000, maxOutputTokens: 2048 } as never, { complete }).form(request, readings);
+      const schema = complete.mock.calls[0][0].schema as { required: string[]; properties: Record<string, { maxItems: number; items: { properties: Record<string, { items?: { enum: string[] }; enum?: string[] }> } }> };
       expect(schema.required).toEqual(['commands', 'context', 'facts', 'memories', 'pending', 'readingMoves', 'readings']);
       expect(schema.properties.readingMoves.maxItems).toBe(1);
       expect(schema.properties.readingMoves.items.properties.handle.enum).toEqual(['r1']);
@@ -59,15 +61,14 @@ describe('knowledge formation (ISR-01 Stage 4, Step 2)', () => {
     });
     it('parses shape only, and refuses anything outside it', () => {
       const answer = { ...captureOutput, readings: [], readingMoves: [{ handle: 'r1', supports: ['f2'], contradicts: [], standing: 'STRONGER' }], pending: [{ ref: 'f1', state: 'OPEN' }] };
-      const parsed = parseFormation(JSON.stringify(answer), request, readings);
-      expect(parsed.capture.facts).toHaveLength(2);
+      const parsed = splitFormation(JSON.stringify(answer), readings);
+      expect(JSON.parse(parsed.capture)).toEqual(captureOutput);
       expect(parsed.extras.readingMoves[0].standing).toBe('STRONGER');
-      const bad = (value: object) => () => parseFormation(JSON.stringify({ ...answer, ...value }), request, readings);
+      const bad = (value: object) => () => splitFormation(JSON.stringify({ ...answer, ...value }), readings);
       expect(bad({ readingMoves: [{ handle: 'r9', supports: [], contradicts: [], standing: 'STRONGER' }, { handle: 'r1', supports: [], contradicts: [], standing: 'MIXED' }] })).toThrow(PersonalUnderstandingCaptureProviderError);
       expect(bad({ pending: [{ ref: 'x1', state: 'OPEN' }] })).toThrow(PersonalUnderstandingCaptureProviderError);
       expect(bad({ readings: [{ statement: 's', type: 'NOPE', domain: 'WORK', supports: ['k1'], contradicts: [] }] })).toThrow(PersonalUnderstandingCaptureProviderError);
-      expect(bad({ extra: 1 })).toThrow(PersonalUnderstandingCaptureProviderError);
-      expect(() => parseFormation(JSON.stringify(captureOutput), request, readings)).toThrow(PersonalUnderstandingCaptureProviderError);
+      expect(() => splitFormation(JSON.stringify(captureOutput), readings)).toThrow(PersonalUnderstandingCaptureProviderError);
     });
     it('makes one request with the capture bounds and no retry; a backfill-only request is never a formation', async () => {
       const complete = jest.fn().mockResolvedValue({ content: JSON.stringify({ ...captureOutput, readings: [], readingMoves: [], pending: [] }) });
@@ -75,6 +76,12 @@ describe('knowledge formation (ISR-01 Stage 4, Step 2)', () => {
       await provider.form(request, readings);
       expect(complete).toHaveBeenCalledTimes(1);
       expect(complete.mock.calls[0][0].maxTokens).toBe(2048);
+      // The capture adapter's own request, widened: its instructions first byte for byte, its data block first, then ours.
+      expect(complete.mock.calls[0][0].instructions).toBe(formationInstructions(request));
+      expect(complete.mock.calls[0][0].data).toMatch(/^<personal_understanding_data>.*<\/personal_understanding_data><knowledge_formation_data>.*<\/knowledge_formation_data>$/su);
+      // An answer key the capture does not know is refused by the capture's own parser, unchanged.
+      const extra = jest.fn().mockResolvedValue({ content: JSON.stringify({ ...captureOutput, readings: [], readingMoves: [], pending: [], extra: 1 }) });
+      await expect(new BrainKnowledgeFormationProvider({ timeoutMs: 15_000, maxOutputTokens: 2048 } as never, { complete: extra }).form(request, readings)).rejects.toBeInstanceOf(PersonalUnderstandingCaptureProviderError);
       expect(complete.mock.calls[0][1]).toMatchObject({ timeout: 15_000, maxRetries: 0 });
       await expect(provider.form({ ...request, currentUserText: null, known: [], memories: [{ handle: 'm1', type: 'PERSONAL_FACT', content: 'x' }] } as never, [])).rejects.toBeInstanceOf(PersonalUnderstandingCaptureProviderError);
       expect(complete).toHaveBeenCalledTimes(1);

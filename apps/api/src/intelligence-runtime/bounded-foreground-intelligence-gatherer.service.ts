@@ -223,10 +223,7 @@ export class BoundedForegroundIntelligenceGathererService {
     // gather - Memory and Hypothesis are independent of each other and of
     // Human Intelligence, so neither is ever a serial stage after the other.
     const memoryRead = this.engine('memory_retrieval', input.path, () =>
-      // ISR-01 Stage 4 (0289): with a gate and a conversation, the conversation is named for its Active Knowledge Context.
-      answer && input.sessionId !== undefined
-        ? this.memoryRetriever.retrieve(input.userId, input.accessToken, input.content, answer, input.sessionId)
-        : this.memoryRetriever.retrieve(input.userId, input.accessToken, input.content, ...gate));
+      this.memoryRetriever.retrieve(input.userId, input.accessToken, input.content, ...gate));
     const hypothesisRead = this.engine('hypothesis_context', input.path, () =>
       this.hypothesisReasoningContext.build(input.userId, input.accessToken, turnOf(input), ...gate));
     // The ONE shared absolute deadline, started at launch. Both sources race

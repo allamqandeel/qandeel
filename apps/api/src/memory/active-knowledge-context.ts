@@ -1,11 +1,16 @@
 // ISR-01 ARC 2 / Stage 4, Step 3: the Active Knowledge Context of the reply.
 //
-// WHAT IT IS. While a conversation (or a call) goes on, the parts of the person's life it has touched stay "in play":
+// WHAT IT IS. While a person is talking (a conversation or a call), the parts of their life it has touched stay "in play":
 // the context keys this turn's own retrieval hit, the keys the turn's words name, and the keys of the last few turns.
 // For the keys in play the reply is given their whole bundle (not four recalled lines), beside the Personal Picture and
 // the matters the person left open.
 //
-// WHAT IS RETAINED, AND WHAT IS NOT (DEC-11, cognition/in-process-cache.census.spec.ts). The session keeps ONLY which
+// KEYED BY THE PERSON, not by the conversation's id: the foreground gatherer's contract (QIR-003: exactly one Memory read,
+// its call unchanged) is left untouched, so no conversation id is carried here. A person idle for `sessionTtlMs` starts
+// again from nothing, which is what bounds one stretch of talking; two conversations of one person at the same time would
+// share key NAMES only (the same person's, and every item is still read through the fence).
+//
+// WHAT IS RETAINED, AND WHAT IS NOT (DEC-11, cognition/in-process-cache.census.spec.ts). The process keeps ONLY which
 // keys are in play and the knowledge version it last saw. It keeps NO Memory, NO Reading and NO Picture sentence: every
 // item sent to the provider is read from the database on the turn that sends it, by ONE fenced read
 // (0289 server_active_knowledge_v1: consent, bars, deletion, expiry, the Picture's validity), so a FORGET, a correction, a
@@ -34,9 +39,9 @@ import type { MemoryRecord, PersonalKnowledgeSource, SemanticMemoryCandidate } f
 import { isHistoricalKnowledge, personOf, projectPersonalKnowledge, type KnowledgeUnit } from './personal-knowledge.projection';
 
 export const ACTIVE_KNOWLEDGE_POLICY = Object.freeze({
-  /** Conversations whose keys one process keeps; the least recently used goes first. */
+  /** People whose keys one process keeps; the least recently used goes first. */
   maxSessions: 512,
-  /** A conversation idle this long starts again from nothing. */
+  /** A person idle this long starts again from nothing. */
   sessionTtlMs: 30 * 60_000,
   /** How many of the latest turns keep a key in play. */
   recencyTurns: 3,
@@ -117,8 +122,8 @@ export function parseActiveKnowledge(raw: unknown): ActiveKnowledgeRead | 'OFF' 
   return { version: r.version, changed: r.changed, picture, pending: pending as ActiveKnowledgeItem[], inPlay: r.inPlay as string[], bundles };
 }
 
-/** What a conversation keeps between turns: key NAMES and a version. No item, no sentence. */
-interface Kept { readonly userId: string; order: string[]; window: string[][]; version: string; touchedAt: number }
+/** What is kept of a person between turns: key NAMES and a version. No item, no sentence. */
+interface Kept { order: string[]; window: string[][]; version: string; touchedAt: number }
 
 @Injectable()
 export class ActiveKnowledgeContextService implements OnModuleDestroy {
@@ -136,7 +141,7 @@ export class ActiveKnowledgeContextService implements OnModuleDestroy {
   }
 
   purgePerson(userId: string): void {
-    for (const [sessionId, kept] of this.kept) if (kept.userId === userId) this.kept.delete(sessionId);
+    this.kept.delete(userId);
   }
 
   get size(): number { return this.kept.size; }
@@ -144,13 +149,13 @@ export class ActiveKnowledgeContextService implements OnModuleDestroy {
   /**
    * One turn. `hits` are the Memories this turn's own (already fenced) retrieval found; `terms` its normalised words.
    * Returns what may be transmitted of the organization, or null: not switched on, not ACTIVE for the person, or the
-   * read could not establish it (then the conversation's keys are dropped too). Never throws.
+   * read could not establish it (then the person's keys are dropped too). Never throws.
    */
-  async turn(userId: string, sessionId: string, hits: readonly string[], terms: readonly string[], now: number = Date.now()): Promise<ActiveKnowledgeTurn | null> {
+  async turn(userId: string, hits: readonly string[], terms: readonly string[], now: number = Date.now()): Promise<ActiveKnowledgeTurn | null> {
     if (!activeKnowledgeEnabled()) return null;
-    const held = this.kept.get(sessionId);
-    const kept = held && held.userId === userId && now - held.touchedAt <= ACTIVE_KNOWLEDGE_POLICY.sessionTtlMs ? held : undefined;
-    if (held && !kept) this.kept.delete(sessionId);
+    const held = this.kept.get(userId);
+    const kept = held && now - held.touchedAt <= ACTIVE_KNOWLEDGE_POLICY.sessionTtlMs ? held : undefined;
+    if (held && !kept) this.kept.delete(userId);
     const wanted = [...new Set((kept?.window ?? []).flat())].slice(-ACTIVE_KNOWLEDGE_POLICY.maxWantedKeys);
     let read: ActiveKnowledgeRead | 'OFF' | null;
     try {
@@ -163,14 +168,14 @@ export class ActiveKnowledgeContextService implements OnModuleDestroy {
       read = null;
     }
     if (read === null || read === 'OFF') {
-      this.kept.delete(sessionId);
+      this.kept.delete(userId);
       return null;
     }
     const inPlay = new Set(read.inPlay);
     const order = [...(kept?.order ?? []).filter((key) => inPlay.has(key)), ...read.inPlay.filter((key) => !(kept?.order ?? []).includes(key))];
     const window = [...(kept?.window ?? []), [...read.inPlay].slice(0, ACTIVE_KNOWLEDGE_POLICY.maxWantedKeys)].slice(-ACTIVE_KNOWLEDGE_POLICY.recencyTurns);
-    this.kept.delete(sessionId);
-    this.kept.set(sessionId, { userId, order, window, version: read.version, touchedAt: now });
+    this.kept.delete(userId);
+    this.kept.set(userId, { order, window, version: read.version, touchedAt: now });
     while (this.kept.size > ACTIVE_KNOWLEDGE_POLICY.maxSessions) this.kept.delete(this.kept.keys().next().value as string);
     const byKey = new Map(read.bundles.map((bundle) => [bundle.key, bundle] as const));
     return { picture: read.picture, pending: read.pending, bundles: order.flatMap((key) => { const bundle = byKey.get(key); return bundle ? [bundle] : []; }) };

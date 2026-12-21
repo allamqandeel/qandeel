@@ -93,7 +93,7 @@ function confirmsKnown(request: PersonalUnderstandingCaptureRequestV3): boolean 
   return request.currentUserText !== null && !request.voiceBand && hasMachineAsrKnown(request);
 }
 
-export function providerData(request: PersonalUnderstandingCaptureRequestV3): object {
+function providerData(request: PersonalUnderstandingCaptureRequestV3): object {
   return {
     currentUserText: request.currentUserText,
     // S8B-03 (E5): a MACHINE_ASR known item carries its source and its typed confirmation to the model.
@@ -129,7 +129,7 @@ function factSchema(): object {
   };
 }
 
-export function captureSchema(request: PersonalUnderstandingCaptureRequestV3): object {
+function captureSchema(request: PersonalUnderstandingCaptureRequestV3): object {
   const hasText = request.currentUserText !== null;
   const knownHandles = request.known.map((item) => item.handle);
   const span = { type: 'string', minLength: 1, maxLength: MAX_UNDERSTANDING_SPAN_CHARS };
@@ -151,7 +151,7 @@ export function captureSchema(request: PersonalUnderstandingCaptureRequestV3): o
   };
 }
 
-export function validRequest(request: PersonalUnderstandingCaptureRequestV3): boolean {
+function validRequest(request: PersonalUnderstandingCaptureRequestV3): boolean {
   if (!request || request.schemaVersion !== PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION_V3) return false;
   if (request.currentUserText !== null && (typeof request.currentUserText !== 'string' || request.currentUserText.trim().length === 0 ||
       [...request.currentUserText].length > MAX_UNDERSTANDING_MESSAGE_CHARS)) return false;
@@ -182,7 +182,7 @@ function exactKeys(value: unknown, keys: readonly string[]): value is Record<str
 }
 
 /** Shape only: exact keys, arrays within bounds. Values are judged by the semantic verifier. */
-export function parseOutput(content: string | undefined, request: PersonalUnderstandingCaptureRequestV3): PersonalUnderstandingCaptureOutputV3 {
+function parseOutput(content: string | undefined, request: PersonalUnderstandingCaptureRequestV3): PersonalUnderstandingCaptureOutputV3 {
   if (content === undefined) throw new PersonalUnderstandingCaptureProviderError('INVALID_STRUCTURED_OUTPUT');
   let value: unknown;
   try { value = JSON.parse(content); } catch { throw new PersonalUnderstandingCaptureProviderError('INVALID_STRUCTURED_OUTPUT'); }
