@@ -200,6 +200,11 @@ describe('ISR-01 G2 §2: discussing ethnic origin, gender identity or a criminal
     // provider carries the instruction and its validator runs the check, one directory deeper like the consolidation's.
     'interpretation/stewardship/brain-stewardship.provider.ts',
     'interpretation/stewardship/stewardship-validator.ts',
+    // RE-ANCHORED by ISR-01 ARC 2 Stage 4 (Steps 2-3, 2026-12-22; declared; was: fifteen importers): Personal Knowledge
+    // Formation forms Readings (turn and episode) and the Personal Picture's sentences, so its two verifiers run the check
+    // before anything is stored. Both are knowledge-forming writers; no reply writer is added.
+    'knowledge-formation/knowledge-formation-episode.ts',
+    'knowledge-formation/knowledge-formation.verifier.ts',
     'live-attention/brain-attention-evaluator.ts',
     'thread-establishment/brain-thread-establishment.provider.ts',
     'thread-establishment/thread-understanding.ts',

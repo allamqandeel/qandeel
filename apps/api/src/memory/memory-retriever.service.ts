@@ -16,6 +16,7 @@ import {
   type KnowledgeUnit,
 } from './personal-knowledge.projection';
 import { MemoryRuntimeService } from './memory-runtime.service';
+import { ActiveKnowledgeContextService, composeActiveMemoryContext, hitIds } from './active-knowledge-context';
 import { normalizeArabicComparison } from './arabic-text';
 import { lexicalMemoryTokens, MAX_RETRIEVAL_QUERY_TERMS, memoryQueryTerms, memoryRetrievalTerms } from './memory-retrieval-terms';
 
@@ -50,7 +51,10 @@ interface RankedMemory extends Candidate { relevance: number; score: number }
 
 @Injectable()
 export class MemoryRetrieverService {
-  constructor(private readonly runtime: MemoryRuntimeService, @Optional() private readonly cognition?: CognitionGateService) {}
+  constructor(
+    private readonly runtime: MemoryRuntimeService, @Optional() private readonly cognition?: CognitionGateService,
+    @Optional() private readonly active?: ActiveKnowledgeContextService,
+  ) {}
 
   /** ISR-01 WP1.0 (0236): the reply context's read fence - only the Memories that may be USED now (consent and marks). */
   private async usable<T>(userId: string, rows: readonly T[] | undefined, id: (row: T) => string): Promise<T[] | undefined> {
@@ -90,7 +94,12 @@ export class MemoryRetrieverService {
   // analysis produced are not supplied: the three paths' candidates pass ONE read, in place of the read filter, that keeps
   // exactly the usable Memories that are not analysis-produced (0260 over 0237's analysis_memory_chain_v1; the person's
   // explicit "remember" / "correct" Memories stay governed as today). Absent (no gate composed), unchanged.
-  async retrieve(userId: string, accessToken: string, content: string, analysedKnowledge?: Promise<boolean>): Promise<ReadonlyArray<ModelRouterMemoryContext>> {
+  //
+  // ISR-01 Stage 4 Step 3 (0289): `sessionId` names the conversation whose Active Knowledge Context this turn belongs to.
+  // The sources and their fences are EXACTLY the ones above. Only when the organization is switched on, ACTIVE for the
+  // person and the reply's analysed knowledge is covered does the composition change (active-knowledge-context.ts); in
+  // every other case, and whenever that one read cannot establish validity, the composition below is served unchanged.
+  async retrieve(userId: string, accessToken: string, content: string, analysedKnowledge?: Promise<boolean>, sessionId?: string): Promise<ReadonlyArray<ModelRouterMemoryContext>> {
     const recall = this.shouldRetrieve(content);
     const terms = memoryQueryTerms(content).slice(0, MAX_RETRIEVAL_QUERY_TERMS);
     const [unfencedKnowledge, unfencedRecent, unfencedSemantic] = await Promise.all([
@@ -115,6 +124,20 @@ export class MemoryRetrieverService {
     // those Memories are not served (the 0229 rule: never a Memory whose standing cannot be established).
     const covered = new Set(knowledge.map((row) => row.id));
     const uncovered = [...new Set([...recent.map((memory) => memory.id), ...semantic.map((row) => row.memory.id)])].filter((id) => !covered.has(id));
+    const organized = this.active && sessionId !== undefined && analysedAllowed && analysedKnowledge !== undefined
+      ? await this.active.turn(userId, sessionId, hitIds(recent, semantic), terms) : null;
+    if (organized !== null) {
+      let standing = new Set<string>();
+      let known = true;
+      if (uncovered.length > 0) {
+        try { standing = await this.runtime.readHistoricalMemoryIds(accessToken, uncovered); } catch { known = false; }
+      }
+      // The 0229 rule holds here too: a recalled Memory whose standing cannot be established is not served.
+      const servable = (id: string) => known || covered.has(id);
+      return composeActiveMemoryContext(organized, knowledge, (exclude, historical, maxBytes) => selectMemories(content,
+        recent.filter((memory) => servable(memory.id)), semantic.filter((row) => servable(row.memory.id)),
+        { exclude, historical: new Set([...historical, ...standing]), tier: 'RECALLED', maxBytes }));
+    }
     if (uncovered.length === 0) return composeMemoryContext(content, knowledge, recent, semantic);
     let historical: Set<string>;
     try {
