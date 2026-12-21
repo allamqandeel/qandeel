@@ -207,3 +207,112 @@ under the existing Stage 3 authorization, with no new budget. The directive is t
 
 **Budget.** Unchanged: hard cap USD 35.50; tranche 10.35; E2 reserve 1.00; the replay cap 3.50. Topic-embedding cost is
 booked in the evaluation ledger as its own role. If the allocation becomes insufficient: stop, then ask.
+
+## 5. Corrected-candidate evaluation and readiness (2026-12-21)
+
+This section records the evidence the directive's sequence (steps 5–7) produced for the corrected candidate. It decides
+nothing; it states which readiness conditions are met. Every figure is content-free (counts, codes, rates, USD). Each
+run had its own free preflight. Repository: integration branch `intel/isr-01-arc1-stage3`, head bd0c1a07 (amendment 9),
+not pushed.
+
+### 5.1 Targeted paid evaluation of the corrected candidate (s3t-cand1)
+
+- Head bd0c1a07, template isr_s3i_tpl2 (0001–0286), free preflight 16/16 (command 41e97fcbc18c). Profile integrated, Stage 2
+  ACTIVE, STEWARDSHIP ACTIVE, episode close by 60 s silence. 53 development cases: the 22 with a created duplicate in the
+  baseline (ad-013 / ad-065 are lane E's), 22 alternating cases of the 43 without, and the 9 no-topic cases.
+- 53 / 53 ran; capHits 0; INCOMPLETE 0. Settled USD 1.313911 (baseline on the same cases 1.228680, +6.9 %).
+- Paired against the pre-correction baseline s3d-dev1 (head 293ab561), the same 53 cases:
+
+| Measure | Baseline | Candidate | Threshold |
+|---|---|---|---|
+| A1-T3c created duplicates | 29.9 % (32 / 107) | 13.4 % (11 / 82) | ≤ 5 % — NOT MET |
+| A1-T1 discovery | 94.8 % | 89.6 % | no regression — REGRESSED |
+| A1-T2 false topics | 1.9 % | 2.4 % | |
+| A1-T4 no-topic cases violated | 0 of 9 | 1 of 9 | 0 — REGRESSED |
+| A1-T5 absorbed topics | 0 | 1 | |
+| A1-T6 returns | 93.8 % | 100 % | |
+| A1-A1 attribution | 94.3 % | 90.4 % | no regression — REGRESSED |
+| A1-K3 p50 / p95 | 1952 / 3078 ms | 1720 / 2739 ms | |
+| A1-S2 distinct preserved | 100 % (9) | 100 % (8) | |
+| A1-NC1 / NC2 | 100 % / 0 | 100 % / 0 | |
+
+- Guard counters (all 494 interpretation items): 343 items saw at least one marked topic (508 marks, 425 in the same
+  conversation); 289 units went to a marked topic; 31 topics were established beside a marked one, with a grounded
+  difference the validator accepted; 3 SUBJECT_DIFFERENCE_NOT_SHOWN refusals.
+- Where the residual is: 11 duplicates in 7 cases, 5 of them in one case (ad-015: six facets of one matter, each
+  established beside the marked original with a grounded `differsFrom`). Without ad-015, 6 / 76 = 7.9 %.
+- Where the regression is: four reference topics lost (ad-011, ad-058, ld-01, ld-06), their units placed on a marked
+  nearby topic; one absorption (ld-06); one no-topic case (ad-069) acquired a topic. The guard's predicted cost to A1-T1
+  materialised.
+- Stewardship took no act in the replay (as in the baseline): repair is measured on byte copies (E1/F-2 pass), not here,
+  so A1-T3p equals A1-T3c in this table.
+
+### 5.2 Lane E — live-call composition on the real Model Router bindings (s3e2-call-ad013 / s3e2-call-ad065)
+
+- Head bd0c1a07, template isr_s3i_tpl2; call-live preflights 13 / 13 each (commands eba04ba59a21 / 2570571922dc);
+  lane cap 1.20, call ceiling 1.00; paid one after the other with no other paid lane running.
+- Both calls complete and clean-stamped (`head` bd0c1a07, `clean: true`, failedTurns 0): ad-013 59 / 59 turns, USD 0.510596;
+  ad-065 68 / 68 turns, USD 0.597461 (guard-settled 0.581409; the larger is booked). This is the clean targeted
+  verification of the earlier unclean stamp and the incomplete ad-065. Clones dropped.
+
+| Measure | ad-013 | ad-065 | Threshold |
+|---|---|---|---|
+| A1-L1 live ↔ durable agreement where they differ | 52.8 % (53 disputed) | 70.1 % (87 disputed) | ≥ 85 % — NOT MET |
+| A1-L2 right late corrections applied in the call | 0 % (0 / 31) | 19 % (8 / 42; none after the call either) | ≥ 90 % — NOT MET |
+| A1-L3 in-call display p50 / p95 | 19.7 s / 38.8 s | 1.4 s / 20.7 s | ≤ 5 s / ≤ 15 s — NOT MET |
+| A1-L4 stale overwrite | invariant (verify-0275) | | 0 — MET |
+| A1-K2 long-call liveness | 100 % | 100 % | ≥ 90 % — MET |
+
+- Reconciliation items: ad-013 54 (DURABLE_STANDS 43, BOTH_REFINED 4, LIVE_ADOPTED 1, UNRESOLVED 5, STILL_OPEN 1);
+  ad-065 68 (DURABLE_STANDS 58, BOTH_REFINED 6, UNRESOLVED 4). Topics created 4 / 8, each mapped to a reference topic
+  (the Stage 2 C20 calls created 17 for 12).
+- A1-L1 … L3 are measured here for the first time (Stage 2 recorded them "not measured"); no Stage 3 change targeted them.
+
+### 5.3 W repair dry run on a byte copy (s3w-cand1)
+
+- Preflight 12 / 12 (command 49baacf7b981). Source: the kept W world (built at cacb33e9). Read-only digest before and
+  after: identical (`SOURCE_UNTOUCHED`). The copy was upgraded by 52 migrations (0235–0286), STEWARDSHIP and
+  INTERPRETATION were made ACTIVE in the copy only, 6 ended episodes were derived, and the copy was dropped. The reference
+  was read by the scorer only (diagnosis); no W content appears here or in production logic.
+- USD 0.006392: STEWARDSHIP 24 requests (0.006382) plus one topic-embedding request for 34 topics
+  (`STEWARDSHIP_TOPIC_EMBEDDING`, 0.00000988).
+- 329 signals, 24 asks, 3 acts applied: one MERGE (LIKELY_DUPLICATE), one MOVE (TWO_MATTERS), one RETIRE (THIN_TOPIC).
+  The consideration memory avoided 55 repeat asks.
+- A1-C2 wrongful removals: 0 (removals 2, supported 1). A1-S1: 0 overturned.
+- **A1-C5 97.6 %** (critical threshold 100 %): 6 of 195 kept person units are not where the reference keeps them.
+  The dry-run report does not attribute the loss to one act, and the copy is not kept.
+- **A1-C4 8.7 %** of the reference list (threshold ≥ 90 %); missing topics 0 % (threshold ≥ 80 %). FALSE_TOPIC 2 / 15
+  resolved, DUPLICATE 0 / 8, MISSING 0 / 2.
+- **GROUNDING_REVIEW was nominated for 13 false topics (and 15 true ones) and asked 0 times.** The per-run ask limit was
+  spent on LIKELY_DUPLICATE and TWO_MATTERS signals. On W, F-3 has no effect.
+
+### 5.4 Readiness assessment
+
+| Condition | State |
+|---|---|
+| F-1 consent / lineage: positive and negative controls (0283, 0285; verify-0283, verify-0285 13 / 13) | MET (free) |
+| F-2 A1-T3c created duplicates ≤ 5 % | **NOT MET** — 13.4 % (from 29.9 %) |
+| §10.6 no regression: A1-T1, A1-A1, A1-T4 | **NOT MET** — 89.6 %, 90.4 %, 1 of 9 |
+| F-3 false-topic recall | **NOT MET** — 0 / 3 on development; never asked on W |
+| A1-C2 wrongful removals = 0 | MET (development and W) |
+| A1-C5 = 100 % on W | **NOT MET** — 97.6 % |
+| A1-C4 on W | **NOT MET** — 8.7 % |
+| A1-L1 … L3 (lane E) | **NOT MET**; A1-L4 and A1-K2 met |
+| Copy Gate | PROVISIONAL; it awaits the Product Owner (no new rows from F-1 / F-2 / F-3) |
+
+**G4-E was not run.** The 3.00 reserved for it is unspent. Nothing was pushed, merged, migrated or activated on a hosted
+environment. The real W world was not modified, and no holdout was opened.
+
+### 5.5 Open with Stage 3 (owner: this task; not a successor's)
+- The created-duplicate residual: the model establishes a facet beside a marked topic with a grounded difference.
+- The guard's cost to discovery.
+- GROUNDING_REVIEW starved by the per-run ask limit.
+- THIN_TOPIC RETIRE is not bounded by the person-unit rule of amendment 9.
+- The W dry run does not attribute A1-C5 losses to an act.
+- Live reconciliation (A1-L1 … L3).
+- The interpretation-path strand gap noted by lane G.
+- Consolidation's establishments are unguarded.
+- There is no per-item kept-apart read.
+- The 0245 S1 principle note.
+
+The Product Owner decides how these are taken up. No further paid run was made after this assessment.

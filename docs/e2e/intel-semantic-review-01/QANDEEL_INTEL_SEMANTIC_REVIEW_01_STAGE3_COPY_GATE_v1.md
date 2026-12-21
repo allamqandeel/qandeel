@@ -9,6 +9,10 @@ final wording needs the Product Owner's approval.
   amendment 4, lane D);
 - natural separation (contract §7 amendment 4, lane B2): the confirmation and clarification examples, rows 24–26.
 
+The F-1, F-2 and F-3 corrections (contract §7 amendments 6–9: the lineage fence, the stewardship world read, the
+consideration memory, GROUNDING_REVIEW and the creation-time duplicate guard) add no person-facing string. They are internal
+and show the person nothing, so this gate's rows are unchanged (checked 2026-12-21).
+
 The words are shown only behind the server flag `ANDEEL_KNOWLEDGE_CORRECTIONS`, which is off by default (D-S3-5). No
 person sees a provisional word before this gate closes.
 
