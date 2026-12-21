@@ -654,7 +654,16 @@ async function verifyStatic() {
       // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 focused completion (2026-12-18; declared): exactly 0278 follows 0277.
       '0278_intel_semantic_review_01_stage2_focused_completion_v1.sql',
       // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (2026-12-19; declared): exactly 0279 follows 0278, and 0280 follows 0279.
-      '0279_andeel_identity_db_rename_v1.sql', '0280_andeel_identity_brand_consent_versions_v1.sql'], 'after 0196 exactly the four COSMOS E-2 migrations, then 0201, then 0202, then 0203, then 0204, then 0205, then 0206, then 0207, then 0208, then 0209, then 0210, then 0211, then 0212, then 0213, then 0214, then 0215 .. 0223'));
+      '0279_andeel_identity_db_rename_v1.sql', '0280_andeel_identity_brand_consent_versions_v1.sql',
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (2026-12-21; declared, PO "Stage 3 — Final CI Disposition" §1): exactly 0281 .. 0287, the
+      // seven approved Stage 3 migrations, follow 0280 in filename order. No other assertion of this verifier changes.
+      '0281_intel_semantic_review_01_stewardship_acts_v1.sql',
+      '0282_intel_semantic_review_01_person_corrections_v1.sql',
+      '0283_intel_semantic_review_01_stewardship_consent_lineage_v1.sql',
+      '0284_intel_semantic_review_01_topic_vectors_v1.sql',
+      '0285_intel_semantic_review_01_stewardship_world_bar_v1.sql',
+      '0286_intel_semantic_review_01_stewardship_considerations_v1.sql',
+      '0287_intel_semantic_review_01_reconciliation_label_only_v1.sql'], 'after 0196 exactly the four COSMOS E-2 migrations, then 0201, then 0202, then 0203, then 0204, then 0205, then 0206, then 0207, then 0208, then 0209, then 0210, then 0211, then 0212, then 0213, then 0214, then 0215 .. 0223'));
   const m0194 = readFileSync(`database/migrations/${M0194}`, 'utf8');
   const executable = m0194.replace(/^\s*--.*$/gmu, '');
   ok(!/GRANT /u.test(executable), '0194 grants nothing');

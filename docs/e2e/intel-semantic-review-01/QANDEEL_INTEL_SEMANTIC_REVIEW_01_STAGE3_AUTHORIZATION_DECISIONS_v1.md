@@ -635,3 +635,11 @@ USD 36.50 by the PO; the combined cap for the round was 2.80.
   - None is marked passed.
 - **Replay exceptions (approved conditionally).** 0195 and 0207 fail identically on a main-identical local database with their verifiers unchanged. On GitHub they run before main's failing step (S6-06 P04, `QAN-BL-CI-14`), so main's CI passed them. They are local-environment failures; neither verifier nor Replay code was changed.
 - **Not done.** T-2 is not approved; Stage 4 gets its own authorization. No Stage 3 reopening, no hybrid change, no hosted change, no ACTIVE activation, no Stage 4 work, no expenditure beyond the authorization.
+
+### 6.11 Final CI disposition: migration filename censuses (2026-12-21, PO "Stage 3 — Final CI Disposition" §1)
+
+- **Failure.** API CI on `d3776035` failed at `verify-migration-0194`: its exact migration filename census ended at 0280.
+- **Scan.** A bounded scan found the identical stale census in 0195, 0196 and 0207. Every file citing 0280 without 0281 was inspected; 0171 ("280 characters") and the s8b-04 consent test are not censuses.
+- **Re-anchor (declared).** In all four, exactly 0281 .. 0287 follow 0280. 0207's tail count goes 75 -> 82. No other assertion changes.
+- **Local verification** (fresh CI-prepared database): 0194, 0195, 0196 and 0207 pass. 0196 fails without the re-anchor (in-place revert).
+- **CORRECTION to §6.10.** 0195 and 0207 were classified there as local-environment failures. That was wrong. These censuses read the migration folder from the checkout, not from the database, so the "main-identical database" run still saw 0281–0287 on disk. Their failure was this same Stage 3 census omission. It is now corrected, and neither verifier nor any Replay code was otherwise changed.
