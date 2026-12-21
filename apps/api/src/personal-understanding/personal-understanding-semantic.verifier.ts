@@ -84,7 +84,7 @@ function label(value: unknown): string | null | undefined {
 }
 
 /** The kept words: the span as said, one terminal full stop. */
-function asSaid(span: string): string { return `${trimSpan(span).replace(/^انا(?=\s)/u, 'أنا')}.`; }
+export function asSaid(span: string): string { return `${trimSpan(span).replace(/^انا(?=\s)/u, 'أنا')}.`; }
 
 export interface SemanticContext {
   readonly message: string;

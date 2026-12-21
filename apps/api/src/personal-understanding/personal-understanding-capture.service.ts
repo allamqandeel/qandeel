@@ -44,7 +44,9 @@ import {
   PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION_V3,
   PersonalUnderstandingCaptureProviderError,
   type PersonalUnderstandingCaptureCommandV3,
+  type PersonalUnderstandingCaptureOutputV3,
   type PersonalUnderstandingCaptureProviderV3,
+  type PersonalUnderstandingCaptureRequestV3,
   type UnderstandingKnownItem,
   type UnderstandingRecentTurn,
   type VerifiedUnderstandingIndex,
@@ -139,27 +141,41 @@ export class PersonalUnderstandingCaptureService {
   }
 
   async propose(plan: PersonalUnderstandingCapturePlan, now = new Date()): Promise<PersonalUnderstandingCaptureCommandV3> {
-    const empty = (index: PersonalUnderstandingCaptureCommandV3['index'], audit: PersonalUnderstandingCaptureCommandV3['audit'] = []): PersonalUnderstandingCaptureCommandV3 =>
-      ({ items: [], index, reaffirmed: [], ended: [], forget: [], corrections: [], audit });
     // CP2 R3: settling needs no model, so a plan with nothing to send makes no provider call at all.
-    if (plan.message === null && plan.backlog.length === 0) return empty([...plan.settle]);
+    if (plan.message === null && plan.backlog.length === 0) return this.unproposed(plan);
     let output;
     try {
-      output = await this.provider.captureV3({
-        schemaVersion: PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION_V3,
-        currentUserText: plan.message,
-        recentTurns: plan.message === null ? [] : [...plan.recentTurns],
-        memories: plan.backlog.map((memory) => ({ handle: memory.handle, type: memory.type, content: memory.content })),
-        known: plan.message === null ? [] : plan.known.map((item) => ({ handle: item.handle, type: item.type, content: item.content,
-          about: knownAbout(item), temporal: item.temporal, ended: item.ended, source: item.source, confirmedByTyping: item.confirmedByTyping })),
-        ...(plan.message !== null && (plan.voiceBand === 'HIGH' || plan.voiceBand === 'MEDIUM') ? { voiceBand: plan.voiceBand } : {}),
-      });
+      output = await this.provider.captureV3(this.request(plan));
     } catch (error) {
       if (isTransportInterruption(error)) throw error;
-      return empty([...plan.settle], [{ part: 'fact', index: -1, verdict: 'PROVIDER_FAILED' }]);
+      return this.unproposed(plan, true);
     }
+    return this.verified(plan, output, now);
+  }
+
+  /** The command of a plan the provider did not answer for (nothing to send, or a deterministic provider failure). */
+  unproposed(plan: PersonalUnderstandingCapturePlan, providerFailed = false): PersonalUnderstandingCaptureCommandV3 {
+    return { items: [], index: [...plan.settle], reaffirmed: [], ended: [], forget: [], corrections: [],
+      audit: providerFailed ? [{ part: 'fact', index: -1, verdict: 'PROVIDER_FAILED' }] : [] };
+  }
+
+  /** The ONE provider request of a plan (ISR-01 Stage 4: the formation call sends the same request, extended). */
+  request(plan: PersonalUnderstandingCapturePlan): PersonalUnderstandingCaptureRequestV3 {
+    return {
+      schemaVersion: PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION_V3,
+      currentUserText: plan.message,
+      recentTurns: plan.message === null ? [] : [...plan.recentTurns],
+      memories: plan.backlog.map((memory) => ({ handle: memory.handle, type: memory.type, content: memory.content })),
+      known: plan.message === null ? [] : plan.known.map((item) => ({ handle: item.handle, type: item.type, content: item.content,
+        about: knownAbout(item), temporal: item.temporal, ended: item.ended, source: item.source, confirmedByTyping: item.confirmedByTyping })),
+      ...(plan.message !== null && (plan.voiceBand === 'HIGH' || plan.voiceBand === 'MEDIUM') ? { voiceBand: plan.voiceBand } : {}),
+    };
+  }
+
+  /** The server's verification of one provider answer: the semantic verifier, then the voice band (unchanged rules). */
+  verified(plan: PersonalUnderstandingCapturePlan, output: PersonalUnderstandingCaptureOutputV3, now = new Date()): PersonalUnderstandingCaptureCommandV3 {
     const index = [...verifyMemoryProposals(output.memories, plan.backlog), ...plan.settle];
-    if (plan.message === null) return empty(index);
+    if (plan.message === null) return { items: [], index, reaffirmed: [], ended: [], forget: [], corrections: [], audit: [] };
     const result = verifySemanticCapture(output, { message: plan.message, recentTurns: plan.recentTurns, known: plan.known, current: plan.current, now });
     const verified: PersonalUnderstandingCaptureCommandV3 = { items: result.items, index, reaffirmed: result.reaffirmed, ended: result.ended, forget: result.forget,
       corrections: result.corrections, audit: result.audit, confirmed: plan.voiceBand ? [] : confirmedKnownIds(output.confirmedKnown, plan.known, result) };
@@ -203,7 +219,7 @@ export class PersonalUnderstandingCaptureService {
 }
 
 /** CTKL-01 Task 6 (PO-A1): the provider's own transport classification - never message text, never a refusal. */
-function isTransportInterruption(error: unknown): boolean {
+export function isTransportInterruption(error: unknown): boolean {
   return error instanceof PersonalUnderstandingCaptureProviderError && (error.code === 'TIMEOUT' || error.code === 'UNAVAILABLE');
 }
 
