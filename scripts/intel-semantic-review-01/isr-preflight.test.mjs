@@ -69,6 +69,11 @@ test('the scripts refuse what they cannot read, before doing anything (free invo
   assert.equal(batch.status, 2); assert.match(batch.stderr, /unknown option --stage2x/u);
   assert.match(run('isr-batch.mjs', ['--simulated', '--label=t', '--cases=x', '--out-root=y', '--template=isr_t', '--case-ceiling-usd=0.50', '--profile=topic-only']).stderr, /topic-only needs --stage2=active/u);
   assert.match(run('isr-cost-by-responsibility.mjs', ['x', '--outt=y']).stderr, /unknown or unreadable option/u);
+  // G4-E (PO 2026-12-21): the surrogate admission exists only for the holdout command; a development command naming it is
+  // refused before anything runs.
+  const g4e = run('isr-preflight.mjs', ['--label=t', '--cases=E:\\QANDEEL_REPORTS\\INTEL-SEMANTIC-REVIEW-01\\validation\\dev\\ad', '--out-root=E:\\QANDEEL_REPORTS\\INTEL-SEMANTIC-REVIEW-01\\runs\\t',
+    '--template=isr_t', '--case-ceiling-usd=0.20', '--lanes=1', '--lane-cap-usd=0.10', '--g4e-surrogate=E:\\QANDEEL_REPORTS\\INTEL-SEMANTIC-REVIEW-01\\validation\\dev\\ad']);
+  assert.equal(g4e.status, 2); assert.match(g4e.stderr, /--g4e-surrogate is only for the G4-E holdout command/u);
 });
 
 test('the command hash is the command: the same whatever the order, different when any option that matters differs', () => {

@@ -63,7 +63,17 @@ const TINY_CEILING_USD = '0.0001';
 const say = (l) => console.log(`[isr-01 preflight] ${l}`);
 const stop = (w) => { console.error(`[isr-01 preflight] NOT RUN: ${w}`); process.exit(2); };
 
-const OWN = ['preflight-case', 'preflight-out-root', 'preflight-record-dir', 'preflight-state-root', 'preflight-keep-db'];
+const OWN = ['preflight-case', 'preflight-out-root', 'preflight-record-dir', 'preflight-state-root', 'preflight-keep-db', 'g4e-surrogate'];
+// G4-E — THE ARC 1 INDEPENDENT ACCEPTANCE RUN (PO "Stage 3 Final PO Acceptance & ARC 1 Closure Directive" §3, 2026-12-21:
+// "Execute G4-E once against the approved final intelligence candidate"; Phase C contract §10.3: the runner opens AH-A once,
+// at the arc's acceptance run). A holdout command is preflighted WITHOUT opening the holdout: --g4e-surrogate=<dev dir>[,..]
+// names development folders, and the three simulated runs execute THE SAME command with only --cases (and, as always,
+// --out-root / --only) replaced by the surrogate. The record keeps the HOLDOUT command and its hash, so the paid batch and
+// every paid launch admit exactly that command (isr-profile.cjs admitPaid / admitPaidLaunch, unchanged). The extra
+// assertion G4E_HOLDOUT_AUTHORIZED_ONCE admits only: the label g4e-arc1; --cases exactly AH1-A and LH1 (never AH1-B);
+// --out-root validation\holdout\runs\g4e, empty; no --only; lanes x lane cap <= USD 3.00; no g4e lane ever started.
+const G4E = Object.freeze({ label: 'g4e-arc1', capUsd: 3.0, folders: Object.freeze(['ah1-a', 'lh1']), forbidden: 'ah1-b',
+  authority: 'PO Stage 3 Final PO Acceptance & ARC 1 Closure Directive §3 (2026-12-21): G4-E once on ee041621, hard cap USD 3.00; no AH-B; no second paid holdout attempt' });
 const BATCH = ['label', 'cases', 'lanes', 'lane-cap-usd', 'case-ceiling-usd', 'template', 'out-root', 'only', 'stage2', 'db-port', 'profile', 'episode-close', 'episode-silence-ms', 'stewardship'];
 const JUDGE_OPTIONS = ['judge', 'label', 'score', 'cases', 'judge-out', 'lane-cap-usd'];
 const argv = process.argv.slice(2);
@@ -237,14 +247,38 @@ ${r.stderr ?? ''}`);
 // ------------------------------------------------------------------------------------------------ a batch command
 const ownLanes = Array.from({ length: command.lanes }, (_, i) => join(SPEND_ROOT, 'lanes', `${args.label}-L${i + 1}`));
 const holdout = command.cases.some(profileLib.isHoldoutPath) || profileLib.isHoldoutPath(command.outRoot);
-if (holdout) {
+const G4E_ON = holdout && args['g4e-surrogate'] !== undefined;
+if (!holdout && args['g4e-surrogate'] !== undefined) stop('--g4e-surrogate is only for the G4-E holdout command');
+let g4e = null;
+if (G4E_ON) {
+  const H = join(REPORTS, 'validation', 'holdout').toLowerCase();
+  const surrogate = String(args['g4e-surrogate']).split(',').map((d) => resolve(d));
+  const want = G4E.folders.map((d) => join(H, d)).sort();
+  const lanesDir = join(SPEND_ROOT, 'lanes');
+  const startedLanes = existsSync(lanesDir) ? readdirSync(lanesDir).filter((d) => d.toLowerCase().startsWith('g4e-') && statSync(join(lanesDir, d)).isDirectory()) : [];
+  const outRootUsed = existsSync(command.outRoot) && readdirSync(command.outRoot).length > 0;
+  // Counted, never opened: the number of case files in each authorised folder.
+  const counts = Object.fromEntries(G4E.folders.map((d) => [d.toUpperCase(), existsSync(join(H, d)) ? readdirSync(join(H, d)).filter((f) => f.endsWith('.json')).length : null]));
+  const checks = {
+    label: args.label === G4E.label,
+    casesExactlyAhALh: JSON.stringify([...command.cases].sort()) === JSON.stringify(want),
+    noAhB: !command.cases.some((d) => d.includes(G4E.forbidden)),
+    outRoot: command.outRoot === join(H, 'runs', 'g4e'),
+    noOnly: command.only === null,
+    withinG4eCap: command.lanes * Number(command.laneCapUsd) <= G4E.capUsd + 1e-9,
+    once: startedLanes.length === 0 && !outRootUsed,
+    surrogateIsDevelopment: surrogate.length > 0 && surrogate.every((d) => !profileLib.isHoldoutPath(d) && /validation[\\/]dev(?:[\\/]|$)/iu.test(d) && existsSync(d)),
+  };
+  g4e = { authority: G4E.authority, checks, counts, surrogate, pass: Object.values(checks).every(Boolean) };
+}
+if (holdout && !G4E_ON) {
   // Never opened. A holdout lane cannot be preflighted on its own cases: the record fails, and the paid command stays refused.
   const before = paidStates(ownLanes);
   const assertions = profileLib.evaluatePreflight({ command, main: null, tinyCap: null, tinyCeiling: null, spend: { paidStates: before.states, paidStateDigestBefore: before.digest, paidStateDigestAfter: before.digest }, repo: repo(), template: null });
   await finish({ ...base(), template: { name: command.template }, note: 'HOLDOUT_NOT_OPENED', assertions, pass: false }, []);
 }
 const candidates = [];
-for (const dir of String(args.cases).split(',')) {
+for (const dir of (G4E_ON ? g4e.surrogate : String(args.cases).split(','))) {
   const walk = (p) => { if (statSync(p).isDirectory()) for (const f of readdirSync(p).sort()) walk(join(p, f)); else if (p.endsWith('.json')) { const c = readJson(p); if (c?.schema === 'ISR01_CASE_V1') candidates.push({ id: c.id, turns: c.conversations.reduce((s, cv) => s + cv.turns.length, 0) }); } };
   walk(dir);
 }
@@ -255,7 +289,7 @@ if (!chosen) stop('--preflight-case is not a case of the selection');
 
 /** The command as written, with ONLY what a free run must change: the mode, where it writes, and the one case. */
 const runBatch = (name, overrides = {}, drop = []) => {
-  const o = { ...Object.fromEntries(BATCH.filter((k) => args[k] !== undefined).map((k) => [k, args[k]])), 'out-root': join(pfOut, name), only: chosen.id, 'state-root': join(stateRoot, name), ...overrides };
+  const o = { ...Object.fromEntries(BATCH.filter((k) => args[k] !== undefined).map((k) => [k, args[k]])), ...(G4E_ON ? { cases: g4e.surrogate.join(',') } : {}), 'out-root': join(pfOut, name), only: chosen.id, 'state-root': join(stateRoot, name), ...overrides };
   for (const k of drop) delete o[k];
   const r = node('isr-batch.mjs', ['--simulated', ...Object.entries(o).map(([k, v]) => `--${k}=${v}`)]);
   writeFileSync(join(pfOut, `${name}.log`), `${r.stdout ?? ''}\n${r.stderr ?? ''}`);
@@ -283,10 +317,13 @@ const files = migrationFiles();
 const inspected = main.started?.db ? await inspectDatabase(main.started.db, command.dbPort).catch((e) => ({ error: e.message })) : { error: 'no run database' };
 const template = { name: args.template, port: command.dbPort, migrationFiles: { count: files.count, last: files.last }, probe: inspected.probe ?? null, fingerprint: inspected.fingerprint ?? null, ...(inspected.error ? { error: inspected.error } : {}) };
 const now = repo();
-const assertions = profileLib.evaluatePreflight({ command, main, tinyCap: { ...tinyCap, capUsd: Number(TINY_CAP_USD) }, tinyCeiling: { ...tinyCeiling, ceilingUsd: Number(TINY_CEILING_USD) },
+// G4-E: the run-side assertions read the surrogate the runs executed (development only); the record keeps the holdout command.
+const evaluated = G4E_ON ? { ...command, cases: g4e.surrogate.map((d) => d.toLowerCase()), outRoot: pfOut.toLowerCase() } : command;
+const assertions = profileLib.evaluatePreflight({ command: evaluated, main, tinyCap: { ...tinyCap, capUsd: Number(TINY_CAP_USD) }, tinyCeiling: { ...tinyCeiling, ceilingUsd: Number(TINY_CEILING_USD) },
   spend: { paidStates: after.states, paidStateDigestBefore: before.digest, paidStateDigestAfter: after.digest }, repo: now, template });
+if (G4E_ON) assertions.push({ id: 'G4E_HOLDOUT_AUTHORIZED_ONCE', pass: g4e.pass, expected: { label: G4E.label, cases: 'AH1-A + LH1 only (never AH1-B)', outRoot: 'validation\\holdout\\runs\\g4e, empty', only: 'none', capUsd: G4E.capUsd, once: 'no g4e lane ever started' }, observed: g4e.checks });
 const stamp = profileLib.stampOf(command.profile);
-await finish({ ...base(), ...now, template, preflightCase: chosen.id, selection: selection.length, profile: stamp.profile, acceptanceGrade: stamp.acceptanceGrade, disabled: stamp.disabled.map((d) => ({ path: d.path, roles: d.roles, switch: d.switch })),
+await finish({ ...base(), ...now, template, ...(G4E_ON ? { g4e: { authority: g4e.authority, holdoutNotOpened: true, holdoutCaseFiles: g4e.counts, surrogate: g4e.surrogate } } : {}), preflightCase: chosen.id, selection: selection.length, profile: stamp.profile, acceptanceGrade: stamp.acceptanceGrade, disabled: stamp.disabled.map((d) => ({ path: d.path, roles: d.roles, switch: d.switch })),
   runs: { out: pfOut, exit: { main: main.code, tinyCap: tinyCap.code, tinyCeiling: tinyCeiling.code } },
   requests: main.summary ? Object.fromEntries(Object.entries(main.summary.byRole ?? {}).map(([k, v]) => [k, v.requests])) : null,
   assertions, pass: assertions.length > 0 && assertions.every((a) => a.pass) }, dbs);
