@@ -3,7 +3,7 @@ import type { BackgroundPermitGate } from '../../live-analysis/background-permit
 import type { ConsolidationBinding } from './consolidation-binding';
 import type { ConsolidationStore, GroundedRevisionWrite, WriteAnswer } from './consolidation.repository';
 import { ConsolidationProviderError, type ConsolidationProposal, type ConsolidationRequest, type ConsolidationResult, type ConsolidationScope, type ConsolidationWork } from './consolidation.types';
-import { ConsolidationWorker } from './consolidation.worker';
+import { ConsolidationWorker, topicFoundingItemId } from './consolidation.worker';
 
 // Every sentence here is synthetic. The database, the gate, the permits and the provider are all fakes.
 
@@ -311,6 +311,36 @@ describe('ConsolidationWorker: a RECONCILIATION row', () => {
     const [write] = h.store.decideReconciliation.mock.calls[0][3].revisions as GroundedRevisionWrite[];
     expect(write.revision).toMatchObject({ kind: 'REATTRIBUTION', author: 'RECONCILIATION', threadId: T_GERMAN, subjectCuId: 'cu-2', detached: true, basisRevisionId: 'head-german' });
     expect(write.item).toMatchObject({ subjectId: T_GERMAN, references: [{ cuId: 'cu-2', owner: 'STATED' }] });
+  });
+
+  it('0287: a live reading named without a topic may be adopted by establishing it - inside the ONE decision, by the canonical establishment', async () => {
+    const labelOnly: ConsolidationScope = { ...scope, live: { label: 'ضغط الشغل', kind: 'CONCERN', confidence: 'HIGH', threadId: null } };
+    const h = harness({ work, scope: labelOnly, answer: { verdict: 'BOTH_REFINED', topics: [],
+      reattributions: [{ unit: 'U2', to: 'NONE', evidence: [{ unit: 'U2', owner: 'STATED' }] }],
+      openMatters: [{ establish: true, name: 'ضغط الشغل', gist: 'مديره بيأجل الميعاد كل مرة.', evidence: [{ unit: 'U2', owner: 'STATED' }] }] } });
+    expect(await h.worker.processOne()).toMatchObject({ settled: 'DONE', cognitiveOutcome: 'KNOWLEDGE_CHANGED', applied: 2, refused: [] });
+    // Nothing is established beside the decision: a refused decision leaves no topic behind.
+    expect(h.store.establishTopic).not.toHaveBeenCalled();
+    expect(h.store.recordOpenMatter).not.toHaveBeenCalled();
+    const decision = h.store.decideReconciliation.mock.calls[0][3];
+    expect(decision).toMatchObject({ verdict: 'BOTH_REFINED', reasonCode: 'BOTH_REFINED' });
+    expect(decision.revisions).toHaveLength(1);
+    expect(decision.revisions[0].revision).toMatchObject({ kind: 'REATTRIBUTION', author: 'RECONCILIATION', subjectCuId: 'cu-2', detached: true });
+    expect(decision.establish).toHaveLength(1);
+    const [founding] = decision.establish;
+    expect(founding.item).toMatchObject({ responsibility: 'CONSOLIDATION', itemKind: 'TOPIC_ESTABLISHMENT', subjectId: null, sourceCuId: 'cu-2', references: [{ cuId: 'cu-2', owner: 'STATED' }] });
+    expect(founding.item.itemId).toBe(topicFoundingItemId(USER, 'cu-2'));
+    expect(founding.statement).toBe('مديره بيأجل الميعاد كل مرة.');
+    expect(founding.writes.map((write: { revision: { kind: string; author: string } }) => [write.revision.kind, write.revision.author]))
+      .toEqual([['NAME', 'CONSOLIDATION'], ['GIST', 'CONSOLIDATION'], ['REATTRIBUTION', 'CONSOLIDATION']]);
+  });
+
+  it('0287: a verdict that changes nothing carries no establishment', async () => {
+    const h = harness({ work, scope, answer: { verdict: 'DURABLE_STANDS', topics: [], reattributions: [],
+      openMatters: [{ establish: true, name: 'x', gist: 'مديره بيأجل الميعاد.', evidence: [{ unit: 'U2', owner: 'STATED' }] }] } });
+    h.store.decideReconciliation.mockResolvedValue({ outcome: 'NO_CHANGE', reasonCode: 'DURABLE_STANDS' });
+    await h.worker.processOne();
+    expect(h.store.decideReconciliation.mock.calls[0][3]).toEqual({ verdict: 'DURABLE_STANDS', reasonCode: 'DURABLE_STANDS', revisions: [] });
   });
 
   it('DURABLE_STANDS and STILL_OPEN write no revision and no evidence item', async () => {

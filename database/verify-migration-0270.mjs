@@ -346,7 +346,12 @@ async function catalogue(report) {
     // at the consolidation instant is the new chain's own writer of a topic and its Home, and sets the marker around those two
     // inserts only (restored before anything else is written). 0236's fence still decides: only a person whose INTERPRETATION is ACTIVE.
     const established = (await rows("SELECT to_regprocedure('public.server_establish_consolidated_topic_v1(uuid,jsonb,text,jsonb)') IS NOT NULL AS ok"))[0].ok;
-    assert.deepEqual(setters, [...WRAPPED.map(([w]) => w), ...(established ? ['server_establish_consolidated_topic_v1'] : [])].sort(), 'only the three wrappers (and, from 0278, the consolidated establishment) set the marker');
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0281, 2026-12-20; declared; Stage 3 contract §2.2 SPLIT): a SPLIT's
+    // topic is established at the act's instant by 0278's rules; its establishment sets the marker around its topic inserts only,
+    // and only for a person whose INTERPRETATION is ACTIVE (restored before anything else is written).
+    const split = (await rows("SELECT to_regprocedure('cognition_private.act_establish_split_topic_v1(uuid,uuid,uuid[])') IS NOT NULL AS ok"))[0].ok;
+    assert.deepEqual(setters, [...WRAPPED.map(([w]) => w), ...(established ? ['server_establish_consolidated_topic_v1'] : []),
+      ...(split ? ['act_establish_split_topic_v1'] : [])].sort(), 'only the three wrappers (and, from 0278, the consolidated establishment; from 0281, a SPLIT\'s establishment) set the marker');
     assert.equal((await one("SELECT coverage c FROM account_erasure_private.coverage_registry WHERE relation = 'cognition_private.evidence_statements'")).c, 'ACCOUNT_CASCADE');
   });
 }

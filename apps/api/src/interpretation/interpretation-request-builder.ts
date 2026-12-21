@@ -8,12 +8,18 @@
 //
 // Retrieval FINDS candidates. It never establishes, binds, merges or splits anything (CA-02): a found topic is one more
 // row of `topics` the interpretation may or may not say the person is talking about.
+//
+// ISR-01 Stage 3 (contract §3.4, §7 amendment 6): the creation-time duplicate guard. The topics nearest to the item (top 3,
+// deterministic: interpretation-duplicate-guard.ts) are marked `possiblySame` on their rows. A mark is shown, never acted on:
+// establishing beside a marked topic needs the person's evidence that the subject differs (the validator's rule).
+import { selectPossiblySame } from './interpretation-duplicate-guard';
 import type { CurrentCuInput, PriorContext } from '../conversational-focus/conversational-focus.types';
 import type { FocusAttentionHistoryEntry } from '../thread-establishment/thread-establishment.types';
 import {
   INTERPRETATION_SCHEMA_VERSION,
   type InterpretationEarlier,
   type InterpretationLiveSubject,
+  type InterpretationPendingCorrection,
   type InterpretationPrior,
   type InterpretationRequest,
   type InterpretationStrand,
@@ -60,6 +66,20 @@ export interface InterpretationRequestInput {
   readonly earlier?: readonly InterpretationEarlierItem[];
   /** Units of the item whose hearing is known to be uncertain (CA-04). */
   readonly hearingDoubtfulCuIds?: ReadonlySet<string>;
+  /** ISR-01 Stage 3 (§2.6): the open confirmation of this conversation, when one was asked. Absent: nothing is shown. */
+  readonly pendingCorrection?: {
+    readonly pendingId: string; readonly kind: InterpretationPendingCorrection['kind']; readonly threadIds: readonly string[];
+    /** v5 (amendment 4): what an open separation's question left to make clear (absent / empty: nothing). */
+    readonly asks?: InterpretationPendingCorrection['asks'];
+  } | null;
+  /**
+   * v6 (the duplicate guard): what the server knows of nearness beyond words - the cosine of the item's query vector and each
+   * shown topic's vector (0284), and the pairs of topics the person kept apart. Absent: words and the conversation only.
+   */
+  readonly topicNearness?: {
+    readonly cosineByThread?: ReadonlyMap<string, number>;
+    readonly keptApart?: readonly (readonly [string, string])[];
+  };
 }
 
 export function buildInterpretationRequest(input: InterpretationRequestInput): InterpretationRequest {
@@ -89,7 +109,7 @@ export function buildInterpretationRequest(input: InterpretationRequestInput): I
     if (threadId !== undefined) surfacesOfThread.set(threadId, unique([...(surfacesOfThread.get(threadId) ?? []), ...strand.surfaces]));
   }
 
-  const topics: InterpretationTopic[] = order.map((threadId) => {
+  const rows: InterpretationTopic[] = order.map((threadId) => {
     const known = world.get(threadId);
     const here = surfacesOfThread.has(threadId) || known?.inSession === true;
     return {
@@ -103,6 +123,17 @@ export function buildInterpretationRequest(input: InterpretationRequestInput): I
       foundBy: unique<TopicFoundBy>([...(here ? (['CONVERSATION'] as const) : []), ...(known?.foundBy ?? [])]),
     };
   });
+
+  // v6: the topics possibly the same subject as what the item is about - nearest to the person's words of the item and of
+  // the conversation's open strands (what a new subject would be established from).
+  const queryText = [
+    ...input.sequence.filter((cu) => cu.sourceRole === 'USER').map((cu) => cu.committedText),
+    ...strands.filter((strand) => strand.topicRef === null).flatMap((strand) => strand.surfaces),
+  ].join('\n');
+  const marked = new Set(selectPossiblySame({
+    topics: rows, queryText, cosineByThread: input.topicNearness?.cosineByThread, keptApart: input.topicNearness?.keptApart,
+  }));
+  const topics: InterpretationTopic[] = rows.map((topic) => (marked.has(topic.threadId) ? { ...topic, possiblySame: true as const } : topic));
 
   // The conversation so far, in order. What each earlier unit attended, and whether it was understood at all.
   const attended = new Map(input.focusAttentionHistory.map((entry) => [entry.cuId, entry]));
@@ -141,7 +172,15 @@ export function buildInterpretationRequest(input: InterpretationRequestInput): I
       strandRef: item.focusId === null ? null : strandRef.get(item.focusId) ?? null, unitIds: item.unitIds,
     }));
 
-  return { schemaVersion: INTERPRETATION_SCHEMA_VERSION, units, episode, strands, topics, liveSubjects, earlier };
+  // ISR-01 Stage 3 (§2.6): the open confirmation, its topics as refs of THIS request (one not shown is omitted).
+  const pending = input.pendingCorrection ?? null;
+  const pendingCorrection: InterpretationPendingCorrection | null = pending === null ? null : {
+    pendingId: pending.pendingId, kind: pending.kind,
+    topicRefs: pending.threadIds.flatMap((threadId) => (topicRef.has(threadId) ? [topicRef.get(threadId) as string] : [])),
+    ...((pending.asks ?? []).length > 0 ? { asks: pending.asks } : {}),
+  };
+
+  return { schemaVersion: INTERPRETATION_SCHEMA_VERSION, units, episode, strands, topics, liveSubjects, earlier, ...(pendingCorrection ? { pendingCorrection } : {}) };
 }
 
 function unique<T>(values: readonly T[]): T[] {

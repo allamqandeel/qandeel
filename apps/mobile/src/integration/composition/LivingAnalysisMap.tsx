@@ -110,6 +110,7 @@ import {
 import { heldContextEntry, inspectionRequestOf } from '../projection/projection-coordinator';
 import { knowledgeAhead, type KnowledgeRevisionSource } from '../../temporal';
 import { PeekDeleteAct } from './PeekDeleteAct';
+import { TopicCorrectionActs, QuietNotesStrip, useKnowledgeCorrections } from './TopicCorrectionActs';
 import { TopicKnowledgeList } from './TopicKnowledgeList';
 import type { IntegrationSessionRuntime } from '../runtime/integration-runtime';
 import type { ProductLocale } from '../locale/product-locale';
@@ -184,6 +185,9 @@ export const PERSONAL_CURRENT_PEEK_INSET_TEST_ID = `${PERSONAL_CURRENT_PEEK_TEST
 export const PERSONAL_CURRENT_PEEK_KNOWLEDGE_TEST_ID = `${PERSONAL_CURRENT_PEEK_TEST_ID}:knowledge`;
 /** ISR-01 S1-D: the person's own deletion of the CURRENT topic, in its PEEK. */
 export const PERSONAL_CURRENT_PEEK_DELETE_TEST_ID = `${PERSONAL_CURRENT_PEEK_TEST_ID}:delete`;
+/** ISR-01 Stage 3 (§2.5): the person's corrections of the topic in the PEEK, and the quiet notes in the rail. */
+export const PERSONAL_CURRENT_PEEK_CORRECTIONS_TEST_ID = 'living-analysis-map:personal-current-peek:corrections';
+export const PERSONAL_WORLD_NOTES_TEST_ID = 'living-analysis-map:personal-world:notes';
 export type PersonalWorldMode = 'SESSION' | 'CURRENT';
 /** The rail's holder: the rail stays mounted in it, and is inert and hidden beneath an open PEEK. */
 export const PERSONAL_RAIL_HOLDER_TEST_ID = 'andeel-personal-rail-holder';
@@ -963,6 +967,8 @@ function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips,
   const copy = analysisCopy(language);
   const removal = understandingDeletionCopy(language);
   const state = useSyncExternalStore(world.subscribe, world.getState);
+  // ISR-01 Stage 3 (§2.5): the person's corrections and the quiet notes - shown only when the server says they exist.
+  const corrections = useKnowledgeCorrections(world);
   const thread = focused === null ? null : state.threads.find((candidate) => candidate.id === focused) ?? null;
   // One focused Thread is one group; a new served name is new content of the same subject.
   const content: SheetContent | null = thread === null ? null : { key: `${thread.id}:${thread.name.source}:${thread.name.text ?? ''}`, group: thread.id };
@@ -993,7 +999,9 @@ function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips,
       <CosmosSheetStage expanded={false}>
         <CosmosWorldView owner={owner} world="PERSONAL" language={language} glass={glass} drift={!driftPaused}
           worldLabel={copy.worldModeAllTopics} zoomInLabel={copy.moreDetail} zoomOutLabel={copy.lessDetail} accessibleMarks={false}
-          home={home} rail={<View pointerEvents="box-none">{chips}<Text testID={PERSONAL_WORLD_MODE_NOTE_TEST_ID} style={peekStyles.chipText}>{note}</Text></View>} />
+          home={home} rail={<View pointerEvents="box-none">{chips}<Text testID={PERSONAL_WORLD_MODE_NOTE_TEST_ID} style={peekStyles.chipText}>{note}</Text>
+            {corrections.on ? <QuietNotesStrip world={world} language={language} testID={PERSONAL_WORLD_NOTES_TEST_ID} notes={corrections.notes} onChanged={corrections.reread} /> : null}
+          </View>} />
       </CosmosSheetStage>
       <CosmosDetailSheet phase={sheet.phase} onSettle={sheet.settle} glass={glass} language={language} allowExpanded={false}
         bodyDrags={!overflows} subject={content?.group ?? null} accent>
@@ -1015,6 +1023,13 @@ function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips,
                   onDelete={() => onDeleteTopic(thread.id)} testID={PERSONAL_CURRENT_PEEK_DELETE_TEST_ID} />
               </View>
             )}
+            {/* ISR-01 Stage 3 (§2.5): the person's corrections of this topic, behind the server flag; no redesign. */}
+            {corrections.on ? (
+              <View style={peekStyles.inset} pointerEvents="box-none">
+                <TopicCorrectionActs key={`correct:${thread.id}`} world={world} threadId={thread.id} language={language}
+                  testID={PERSONAL_CURRENT_PEEK_CORRECTIONS_TEST_ID} onApplied={corrections.reread} />
+              </View>
+            ) : null}
             <TopicConversationsList key={thread.id} world={world} threadId={thread.id} language={language} currentSessionId={currentSessionId}
               onOpen={(conversation) => (conversation.covered ? onOpenTopic(thread.id, conversation.sessionId, conversation.latestSp) : onOpenPlain(conversation.sessionId))} />
             {/* CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 E-C: the topic's Readings across conversations, after Task 5's list. */}

@@ -5,13 +5,13 @@
 //        zero cost: the guard's refusal proof (open / tiny cap / concurrent reservation), on ISR-01's own state files
 //   node scripts/intel-semantic-review-01/isr-launch.mjs --simulated --case=<abs case.json> [--ceiling-usd=0.50]
 //        zero cost: no key; the local stand-in answers every request below the guard
-//   node scripts/intel-semantic-review-01/isr-launch.mjs --paid --confirm-cap-usd=30.00 --case=<abs case.json> --ceiling-usd=<x>
+//   node scripts/intel-semantic-review-01/isr-launch.mjs --paid --confirm-cap-usd=37.00 --case=<abs case.json> --ceiling-usd=<x>
 //        PAID, inside the Product Owner's USD 30.00 TOTAL hard cap (2026-12-15; USD 3.00 before, OD-6), cumulative across every paid run
 //
 // 1. The child's environment is built from an allow-list (OS basics, MODEL_PROVIDER=openai, the declared qualification mode
 //    as the mechanism the evaluation runs under, hybrid retrieval ON, operator `*_REASONING_EFFORT` overrides). --paid reads
 //    the per-user key FILE into the child's environment only (never printed, logged or written).
-// 2. --paid refuses unless --confirm-cap-usd=30.00 is given and the cumulative state has not reached the cap. The state lives
+// 2. --paid refuses unless --confirm-cap-usd=37.00 is given and the cumulative state has not reached the cap. The state lives
 //    OUTSIDE the repository and is never reset by this launcher.
 // 3. Each run gets a FRESH database cloned from the migrated template (isr-db.mjs) and its own output directory, outside the
 //    repository: E:\QANDEEL_REPORTS\INTEL-SEMANTIC-REVIEW-01\runs\<mode>\<stamp>-<case id>\.
@@ -40,8 +40,8 @@ import profileLib from './isr-profile.cjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..', '..');
-const CAP_USD = 30.0; // PO 2026-12-15, raised from 3.00 (cumulative; the guard's CAP_RAISES records the raise in the state)
-const PRIOR_CAPS = [3.0];
+const CAP_USD = 37.0; // PO 2026-12-21 (Maximum Cognitive Freedom & Targeted Closure §2), raised from 35.50 (PO 2026-12-20, D-S3-8), before from 30.00; 2026-12-15 from 3.00 (cumulative; the guard's CAP_RAISES records each raise in the state)
+const PRIOR_CAPS = [3.0, 30.0, 35.5];
 const REPORTS = 'E:\\QANDEEL_REPORTS\\INTEL-SEMANTIC-REVIEW-01';
 const KEY_FILE = join(homedir(), '.qandeel', 'openai-api-key.txt');
 const log = (line) => console.log(`[isr-01 launch] ${line}`);
@@ -50,7 +50,7 @@ const refuse = (why) => { console.error(`[isr-01 launch] NOT RUN: ${why}; nothin
 // STRICT: every argument is --flag or --name=value with a known name, once. Nothing is ever kept as a stray key.
 const FLAGS = ['guard-test', 'simulated', 'paid', 'judge'];
 const VALUED = ['case', 'ceiling-usd', 'confirm-cap-usd', 'state-dir', 'template', 'out-root', 'lane-cap-usd', 'score', 'cases', 'judge-out', 'db-port', 'stage2', 'fixtures', 'drain',
-  'profile', 'episode-close', 'episode-silence-ms', 'preflight'];
+  'profile', 'episode-close', 'episode-silence-ms', 'preflight', 'stewardship'];
 const read = profileLib.readOptions(process.argv.slice(2), [...FLAGS, ...VALUED]);
 if (read.error) refuse(read.error);
 for (const [k, v] of Object.entries(read.args)) {
@@ -60,12 +60,14 @@ for (const [k, v] of Object.entries(read.args)) {
 const opt = (name) => (typeof read.args[name] === 'string' ? read.args[name] : undefined);
 const JUDGE = read.args.judge === true;
 const modes = ['guard-test', 'simulated', 'paid'].filter((m) => read.args[m] === true);
-if (modes.length !== 1) refuse('usage: --guard-test | --simulated --case=<abs> | --paid --confirm-cap-usd=30.00 --case=<abs> --ceiling-usd=<x> --preflight=<abs record>');
+if (modes.length !== 1) refuse('usage: --guard-test | --simulated --case=<abs> | --paid --confirm-cap-usd=37.00 --case=<abs> --ceiling-usd=<x> --preflight=<abs record>');
 const mode = modes[0];
 
 const KEEP = ['PATH', 'Path', 'PATHEXT', 'SYSTEMROOT', 'SystemRoot', 'SYSTEMDRIVE', 'SystemDrive', 'COMSPEC', 'ComSpec', 'WINDIR', 'windir', 'TEMP', 'TMP',
   'USERPROFILE', 'HOME', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'HOMEDRIVE', 'HOMEPATH', 'LANG', 'TZ'];
-const PASS = /^(?:[A-Z_]+_REASONING_EFFORT|READING_MEANING_DOOR)$/u;
+// ISR01_SIM_DUPLICATE_GUARD: an operator's simulated exercise of the creation-time duplicate guard (Stage 3 §3.4), read only by
+// the simulated interpretation stand-in (scripts/ctkl-01/acceptance/simulated-builders.ts); inert in a paid run.
+const PASS = /^(?:[A-Z_]+_REASONING_EFFORT|READING_MEANING_DOOR|ISR01_SIM_DUPLICATE_GUARD)$/u;
 const baseEnv = () => {
   const env = Object.fromEntries(KEEP.filter((n) => process.env[n] !== undefined).map((n) => [n, process.env[n]]));
   Object.assign(env, { READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: 'open' });
@@ -92,6 +94,10 @@ if (mode === 'guard-test') {
 
 const stage2 = opt('stage2');
 if (stage2 !== undefined && (stage2 !== 'active' || JUDGE)) refuse('--stage2=active is the only Stage 2 option, and it is not a judge option');
+// ISR-01 Stage 3: --stewardship=active (with --stage2=active) - the person is also ACTIVE for STEWARDSHIP and the application's
+// stewardship worker host is switched on (isr-replay.ts ISR_STEWARDSHIP).
+const stewardship = opt('stewardship');
+if (stewardship !== undefined && (stewardship !== 'active' || stage2 !== 'active' || JUDGE || opt('drain') !== undefined)) refuse('--stewardship=active needs --stage2=active (and is neither a judge nor a drain option)');
 const fixtures = opt('fixtures');
 if (fixtures !== undefined && (mode !== 'simulated' || !isAbsolute(fixtures) || !existsSync(fixtures))) refuse('--fixtures=<absolute module> is for --simulated only');
 // ISR-01 Stage 2: --drain=consolidation boots the application (its consolidation worker ON) over a COPY of a database a
@@ -116,7 +122,7 @@ if (!ceiling || !/^\d{1,2}\.\d{1,4}$/u.test(ceiling) || !(Number(ceiling) > 0 &&
 const spendState = join(stateDir, mode, 'spend-state.json');
 // LANES (parallel paid runs). Each parallel lane has its OWN spend state (a guard state is written by one process only)
 // with a LOWER cap (CTKL_CAP_USD): the lane's share. The task's cap holds across every paid state: before a lane runs,
-// the settled amount of every OTHER paid state plus this lane's whole cap must stay within USD 30.00.
+// the settled amount of every OTHER paid state plus this lane's whole cap must stay within the hard cap (CAP_USD).
 const laneCap = opt('lane-cap-usd');
 const SPEND_ROOT = join(REPORTS, 'spend');
 const paidStates = () => {
@@ -156,7 +162,7 @@ else {
     : (resolve(recordPath) === resolve(profileLib.preflightRecordPath(SPEND_ROOT, record?.command?.label ?? ''))
       ? profileLib.admitPaidLaunch({ record, head: headNow, clean: cleanNow,
         launch: { template: opt('template') ?? 'isr_tpl', dbPort: opt('db-port') ?? '55630', ceilingUsd: ceiling, laneCapUsd: laneCap ?? null, architecture: stage2 === 'active' ? 'STAGE2_ACTIVE' : 'LEGACY',
-          profile, episodeClose: episodeClose ?? null, episodeSilenceMs: episodeSilenceMs === undefined ? null : Number(episodeSilenceMs), outRoot: opt('out-root') ?? join(REPORTS, 'runs', mode),
+          profile, stewardship: stewardship === 'active' ? 'ACTIVE' : null, episodeClose: episodeClose ?? null, episodeSilenceMs: episodeSilenceMs === undefined ? null : Number(episodeSilenceMs), outRoot: opt('out-root') ?? join(REPORTS, 'runs', mode),
           casePath, caseId: theCase.id, spendRoot: SPEND_ROOT, stateDir } })
       : { ok: false, why: 'the preflight record is not the one kept beside the lanes' });
   if (!admitted.ok) refuse(`PREFLIGHT: ${admitted.why}`);
@@ -210,11 +216,11 @@ const cloned = spawnSync(process.execPath, [join(HERE, 'isr-db.mjs'), 'clone', d
 if (cloned.status !== 0) { key = ''; refuse(`could not clone the template: ${cloned.stderr.trim()}`); }
 const head = spawnSync('git', ['-C', REPO, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
 const sealed = /validation[\\/]holdout/iu.test(casePath);
-log(`${mode.toUpperCase()} replay${stage2 ? ' [STAGE 2 ACTIVE]' : ' [LEGACY]'} [profile ${profile}]${episodeClose ? ' [episode close]' : ''}; head ${head}; case ${sealed ? '(sealed holdout)' : theCase.id}; db ${db}; ceiling USD ${ceiling}; cap USD ${laneCap ?? CAP_USD}; out ${sealed ? '(sealed)' : out}`);
+log(`${mode.toUpperCase()} replay${stage2 ? ' [STAGE 2 ACTIVE]' : ' [LEGACY]'}${stewardship ? ' [STEWARDSHIP ACTIVE]' : ''} [profile ${profile}]${episodeClose ? ' [episode close]' : ''}; head ${head}; case ${sealed ? '(sealed holdout)' : theCase.id}; db ${db}; ceiling USD ${ceiling}; cap USD ${laneCap ?? CAP_USD}; out ${sealed ? '(sealed)' : out}`);
 const env = { ...baseEnv(), OPENAI_API_KEY: key, CTKL_SPEND_STATE: spendState, CTKL_RUN_LABEL: `isr01-${mode}-${stamp}-${theCase.id}`, CTKL_DISPOSABLE_DB: `127.0.0.1:${dbPort}`,
   ISR_DB: db, ISR_OUT: out, ISR_CASE_FILE: casePath, ISR_CEILING_USD: ceiling, ...(mode === 'simulated' ? { CTKL_SIMULATED: '1' } : {}), ...(laneCap !== undefined ? { CTKL_CAP_USD: laneCap } : {}),
   ...(stage2 ? { ISR_STAGE2: stage2 } : {}), ...(fixtures ? { ISR_STAGE2_FIXTURES: fixtures } : {}), ...(drain ? { ISR_STAGE2_DRAIN: drain } : {}),
-  ISR_PROFILE: profile, ...(episodeClose ? { ISR_EPISODE_CLOSE: episodeClose } : {}), ...(episodeSilenceMs ? { ISR_EPISODE_SILENCE_MS: episodeSilenceMs } : {}) };
+  ISR_PROFILE: profile, ...(stewardship ? { ISR_STEWARDSHIP: stewardship } : {}), ...(episodeClose ? { ISR_EPISODE_CLOSE: episodeClose } : {}), ...(episodeSilenceMs ? { ISR_EPISODE_SILENCE_MS: episodeSilenceMs } : {}) };
 key = '';
 const driver = [join(REPO, 'node_modules', 'ts-node', 'dist', 'bin.js'), '--project', join(REPO, 'apps', 'api', 'tsconfig.json'), join(HERE, 'isr-replay.ts')];
 const code = node(mode === 'simulated' ? [GUARD, SIMULATED] : [GUARD], driver, env).status ?? 1;

@@ -1,6 +1,6 @@
 // INTEL-SEMANTIC-REVIEW-01 — operator batch runner: every case of one or more folders, in parallel LANES (operator-only).
 //
-//   node scripts/intel-semantic-review-01/isr-batch.mjs --paid --confirm-cap-usd=30.00 --label=<b0-ad> --cases=<dir>[,<dir>]
+//   node scripts/intel-semantic-review-01/isr-batch.mjs --paid --confirm-cap-usd=37.00 --label=<b0-ad> --cases=<dir>[,<dir>]
 //        --lanes=<n> --lane-cap-usd=<x> --case-ceiling-usd=<x> --template=<isr_tpl_b0> --out-root=<abs> [--only=<id,id>]
 //   node scripts/intel-semantic-review-01/isr-batch.mjs --simulated ... (same, zero cost; no lanes' state)
 //   ... --stage2=active   every case runs with the person ACTIVE for INTERPRETATION + CONSOLIDATION + RECONCILIATION and the
@@ -35,7 +35,7 @@ const say = (l) => console.log(`[isr-01 batch] ${l}`);
 const stop = (w) => { console.error(`[isr-01 batch] NOT RUN: ${w}; nothing was sent.`); process.exit(2); };
 // --state-root (simulated ONLY): where a simulated run keeps its guard state when it carries a lane cap (the preflight).
 const KNOWN_OPTIONS = ['paid', 'simulated', 'confirm-cap-usd', 'label', 'cases', 'lanes', 'lane-cap-usd', 'case-ceiling-usd', 'template', 'out-root', 'only', 'stage2', 'db-port',
-  'profile', 'episode-close', 'episode-silence-ms', 'state-root'];
+  'profile', 'episode-close', 'episode-silence-ms', 'state-root', 'stewardship'];
 const read = profileLib.readOptions(process.argv.slice(2), KNOWN_OPTIONS);
 if (read.error) stop(read.error);
 const args = read.args;
@@ -49,6 +49,7 @@ if (paid === simulated) stop('exactly one of --paid / --simulated');
 for (const k of ['label', 'cases', 'out-root', 'template', 'case-ceiling-usd']) if (!args[k]) stop(`--${k} is required`);
 if (!/^[a-z0-9][a-z0-9-]{0,30}$/u.test(args.label)) stop('--label: [a-z0-9-]');
 if (args.stage2 !== undefined && args.stage2 !== 'active') stop('--stage2=active is the only Stage 2 option');
+if (args.stewardship !== undefined && (args.stewardship !== 'active' || args.stage2 !== 'active')) stop('--stewardship=active needs --stage2=active');
 const profile = args.profile ?? 'integrated';
 if (!profileLib.profileNames.includes(profile)) stop(`--profile is one of ${profileLib.profileNames.join(' | ')}`);
 if (profile === 'topic-only' && args.stage2 !== 'active') stop('--profile=topic-only needs --stage2=active');
@@ -105,12 +106,25 @@ const queues = Array.from({ length: lanes }, () => []); const load = Array(lanes
 for (const c of todo) { const i = load.indexOf(Math.min(...load)); queues[i].push(c); load[i] += c.turns; }
 
 const results = [];
+// What the run itself recorded (ISR-01 Stage 3, 2026-12-20): a lane cap can refuse a request's reservation inside a case
+// without failing the launcher (the reply fails, the replay goes on, the launcher exits 0). s3d-dev1 reported three such
+// cases as finished. A case is INCOMPLETE when its run recorded a failed turn or a request the guard never sent.
+const recordedOutcome = (id, since) => {
+  const runs = readdirSync(outRoot).map((d) => join(outRoot, d)).filter((p) => existsSync(join(p, 'started.json')) && existsSync(join(p, 'summary.json'))
+    && statSync(join(p, 'started.json')).mtimeMs >= since && JSON.parse(readFileSync(join(p, 'started.json'), 'utf8')).caseId === id);
+  if (runs.length !== 1) return { recorded: false, failedTurns: null, unsentRequests: null };
+  const summary = JSON.parse(readFileSync(join(runs[0], 'summary.json'), 'utf8'));
+  const raw = existsSync(join(runs[0], 'calls.json')) ? JSON.parse(readFileSync(join(runs[0], 'calls.json'), 'utf8')) : [];
+  const calls = Array.isArray(raw) ? raw : (raw.calls ?? []);
+  return { recorded: true, failedTurns: Number(summary.failedTurns ?? 0), unsentRequests: calls.filter((x) => x.refusedByCeiling || (x.n === null && x.settled !== true)).length };
+};
 const QUOTA_STOP = join(REPORTS, 'spend', 'PROVIDER_QUOTA_EXHAUSTED.json');
 if (paid && existsSync(QUOTA_STOP)) stop('the provider quota stop is set (spend\PROVIDER_QUOTA_EXHAUSTED.json); remove it once the quota is restored');
 const runOne = (lane, c) => new Promise((res) => {
   const a = [join(HERE, 'isr-launch.mjs'), paid ? '--paid' : '--simulated', `--case=${c.f}`, `--ceiling-usd=${args['case-ceiling-usd']}`, `--template=${args.template}`, `--out-root=${outRoot}`];
   if (args['db-port']) a.push(`--db-port=${args['db-port']}`);
   if (args.stage2) a.push(`--stage2=${args.stage2}`);
+  if (args.stewardship) a.push(`--stewardship=${args.stewardship}`);
   if (profile !== 'integrated') a.push(`--profile=${profile}`);
   for (const k of ['episode-close', 'episode-silence-ms']) if (args[k] !== undefined) a.push(`--${k}=${args[k]}`);
   if (paid) a.push(`--confirm-cap-usd=${args['confirm-cap-usd'] ?? ''}`, `--state-dir=${join(REPORTS, 'spend', 'lanes', `${args.label}-L${lane}`)}`, `--lane-cap-usd=${args['lane-cap-usd']}`, `--preflight=${recordPath}`);
@@ -121,9 +135,12 @@ const runOne = (lane, c) => new Promise((res) => {
   p.stdout.on('data', take); p.stderr.on('data', take);
   p.on('close', (code) => {
     const usd = /done: \d+\/\d+ turns, USD ([\d.]+)/u.exec(tail)?.[1];
-    const capHit = /CEILING|cost-cap|cap of USD .* is reached|would exceed the task cap/u.test(tail);
-    results.push({ lane, id: c.id, code, usd: usd ? Number(usd) : null, minutes: Math.round((Date.now() - t0) / 600) / 100, capHit });
-    say(sealed ? `lane ${lane}: a case finished (exit ${code}); ${results.length}/${todo.length}` : `lane ${lane}: ${c.id} exit ${code} USD ${usd ?? '?'} (${results.length}/${todo.length})`);
+    const seen = recordedOutcome(c.id, t0 - 1000);
+    const capHit = /CEILING|cost-cap|cap of USD .* is reached|would exceed the task cap/u.test(tail) || (seen.unsentRequests ?? 0) > 0;
+    const incomplete = code === 0 && (!seen.recorded || seen.failedTurns > 0 || seen.unsentRequests > 0);
+    results.push({ lane, id: c.id, code, usd: usd ? Number(usd) : null, minutes: Math.round((Date.now() - t0) / 600) / 100, capHit,
+      incomplete, failedTurns: seen.failedTurns, unsentRequests: seen.unsentRequests });
+    say(sealed ? `lane ${lane}: a case finished (exit ${code}); ${results.length}/${todo.length}` : `lane ${lane}: ${c.id} exit ${code} USD ${usd ?? '?'}${results.at(-1).incomplete ? ` INCOMPLETE (failed turns ${results.at(-1).failedTurns}, unsent requests ${results.at(-1).unsentRequests})` : ''} (${results.length}/${todo.length})`);
     res(code);
   });
 });
@@ -146,7 +163,9 @@ const total = results.reduce((s, r) => s + (r.usd ?? 0), 0);
 const stamp = profileLib.stampOf(profile);
 const log = { label: args.label, architecture: command.architecture, profile: stamp.profile, acceptanceGrade: stamp.acceptanceGrade, disabled: stamp.disabled.map((d) => d.path), mode: paid ? 'paid' : 'simulated',
   ...(sealed ? {} : { command }), commandHash: profileLib.commandHash(command), at: new Date().toISOString(), cases: all.length, kept: all.length - todo.length, ran: results.length,
-  failed: results.filter((r) => r.code !== 0).length, capHits: results.filter((r) => r.capHit).length, usd: Math.round(total * 1e6) / 1e6,
+  failed: results.filter((r) => r.code !== 0).length, capHits: results.filter((r) => r.capHit).length,
+  incomplete: results.filter((r) => r.incomplete).length, incompleteCases: sealed ? undefined : results.filter((r) => r.incomplete).map((r) => r.id), usd: Math.round(total * 1e6) / 1e6,
   ...(sealed ? {} : { results }) };
 writeFileSync(join(outRoot, `batch-${args.label}-${Date.now()}.json`), JSON.stringify(log, null, 1));
 say(JSON.stringify({ ...log, results: undefined }));
+if (log.incomplete > 0) say(`INCOMPLETE: ${log.incomplete} case(s) recorded failed turns or requests the guard never sent; they are NOT a complete evaluation${sealed ? '' : `: ${log.incompleteCases.join(', ')}`}. Re-run them under a new label and its own preflight.`);

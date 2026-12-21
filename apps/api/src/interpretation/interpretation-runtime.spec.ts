@@ -139,9 +139,52 @@ describe('InterpretationRuntime.worldTopics', () => {
 
   it('shows nothing of the world when the topic read does not land or answers something else', async () => {
     const failing = fakeRpc({ server_read_interpretation_topics_v1: () => { throw new Error('PT409'); } });
-    expect(await runtime(failing).worldTopics({ userId: USER, sessionId: SESSION, sourceTurnId: TURN, text: 'النيل' })).toEqual({ topics: [], heads: new Map() });
+    expect(await runtime(failing).worldTopics({ userId: USER, sessionId: SESSION, sourceTurnId: TURN, text: 'النيل' })).toEqual({ topics: [], heads: new Map(), cosineByThread: new Map() });
     const odd = fakeRpc({ server_read_interpretation_topics_v1: () => null });
     expect((await runtime(odd).worldTopics({ userId: USER, sessionId: SESSION, sourceTurnId: TURN, text: 'النيل' })).topics).toEqual([]);
+  });
+});
+
+describe('InterpretationRuntime.worldTopics: nearness by meaning for the duplicate guard (v6)', () => {
+  const SHA = 'a'.repeat(64);
+  const vectors = () => [
+    { thread_id: 's-1', content_sha256: SHA, vector_state: 'CURRENT', embedding: [1, 0], vector_known: true },
+    { thread_id: 'w-1', content_sha256: SHA, vector_state: 'CURRENT', embedding: [0, 1], vector_known: true },
+    { thread_id: 'w-2', content_sha256: SHA, vector_state: 'STALE', embedding: [1, 0], vector_known: true },
+  ];
+  const ROWS = [row('s-1', { in_session: true }), row('w-1'), row('w-2')];
+  const QUERY = { state: 'QUERIED', query: { embedding: [1, 0], model: 'embed-model', dimensions: 2 } };
+  const read = (search: jest.Mock, queryFor: jest.Mock, vectorRead: RpcHandler = () => vectors()) => {
+    const rpc = fakeRpc({ server_read_interpretation_topics_v1: () => ROWS, server_read_stewardship_topic_vectors_v1: vectorRead });
+    return { rpc, go: () => runtime(rpc, undefined, undefined, { search, queryFor }).worldTopics({ userId: USER, sessionId: SESSION, sourceTurnId: TURN, text: 'النيل' }) };
+  };
+
+  it('reads the shown topics\' vectors once and gives the cosine with the turn\'s query vector the search already computed', async () => {
+    const queryFor = jest.fn().mockResolvedValue(QUERY);
+    const { rpc, go } = read(jest.fn().mockResolvedValue({ state: 'ANSWERED', query: 'QUERIED', candidates: [] }), queryFor);
+    const { cosineByThread } = await go();
+    expect(cosineByThread).toEqual(new Map([['s-1', 1], ['w-1', 0]]));
+    expect(queryFor).toHaveBeenCalledWith(USER, TURN, 'النيل');
+    expect(rpc.named('server_read_stewardship_topic_vectors_v1')).toEqual([{ name: 'server_read_stewardship_topic_vectors_v1',
+      body: { p_user_id: USER, p_thread_ids: ['s-1', 'w-1', 'w-2'], p_embedding_model: 'embed-model', p_dimensions: 2 } }]);
+  });
+
+  it('asks for no query vector and reads no vector unless the search answered with the query vector (no new embedding)', async () => {
+    for (const query of ['NO_EMBEDDER', 'UNAVAILABLE', undefined]) {
+      const queryFor = jest.fn().mockResolvedValue(QUERY);
+      const { rpc, go } = read(jest.fn().mockResolvedValue({ state: 'ANSWERED', query, candidates: [] }), queryFor);
+      expect((await go()).cosineByThread).toEqual(new Map());
+      expect(queryFor).not.toHaveBeenCalled();
+      expect(rpc.named('server_read_stewardship_topic_vectors_v1')).toEqual([]);
+    }
+  });
+
+  it('is fail-soft: a vector read or a query that does not land leaves the guard its words and the conversation', async () => {
+    const answered = () => jest.fn().mockResolvedValue({ state: 'ANSWERED', query: 'QUERIED', candidates: [] });
+    expect((await read(answered(), jest.fn().mockResolvedValue(QUERY), () => { throw new Error('PT403'); }).go()).cosineByThread).toEqual(new Map());
+    expect((await read(answered(), jest.fn().mockResolvedValue(QUERY), () => null).go()).cosineByThread).toEqual(new Map());
+    expect((await read(answered(), jest.fn().mockRejectedValue(new Error('down'))).go()).cosineByThread).toEqual(new Map());
+    expect((await read(answered(), jest.fn().mockResolvedValue({ state: 'FAILED' })).go()).cosineByThread).toEqual(new Map());
   });
 });
 

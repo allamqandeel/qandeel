@@ -39,7 +39,7 @@ export type { ConversationCatalogController, ConversationCatalogControllerOption
 export { conversationDisplayName, createConversationCatalogController } from './conversation-catalog-controller';
 export { CONVERSATION_CATALOG_COPY_GATE, conversationCatalogCopy, type ConversationCatalogCopy } from './catalog/copy';
 // COSMOS E-2 corrections, Slice C: the user-level CURRENT Personal World (the Product Owner's D-5, Option U).
-export type { CurrentPersonalWorldController, CurrentPersonalWorldControllerOptions, CurrentPersonalWorldState, CurrentPersonalWorldStatus } from './current-personal-world-controller';
+export type { CurrentPersonalWorldController, CurrentPersonalWorldControllerOptions, CurrentPersonalWorldState, CurrentPersonalWorldStatus, TopicCorrectionResult } from './current-personal-world-controller';
 export { createCurrentPersonalWorldController } from './current-personal-world-controller';
 export type { CurrentWorldFreshnessSource } from './current-personal-world-freshness';
 export { currentKnowledgeOf, followCurrentWorldFreshness } from './current-personal-world-freshness';
@@ -52,6 +52,7 @@ export { CONVERSATION_CATALOG_TEST_ID, ConversationCatalogSurface, whenOf as con
 export type { UnderstandingDeletionCommands, UnderstandingDeletionResult, UnderstandingDeletionSend } from './understanding-deletion';
 export { createUnderstandingDeletionCommands, mintDeletionCommandId } from './understanding-deletion';
 export { UNDERSTANDING_DELETION_COPY_GATE, understandingDeletionCopy, type UnderstandingDeletionCopy } from './deletion-copy';
+export { KNOWLEDGE_CORRECTIONS_COPY_GATE, knowledgeCorrectionsCopy, type KnowledgeCorrectionsCopy } from './knowledge-corrections-copy';
 
 export type { DirectedParagraph, ParagraphDirection, PhysicalSide } from './bidi';
 export { directedParagraphs, oppositeSide, paragraphDirection, readerDirection, readerSide, withDirectionMark } from './bidi';

@@ -90,6 +90,11 @@ export interface ReconciliationDecision {
   readonly reasonCode: string;
   /** Each with its own evidence item and statement: the decision records them in its ONE transaction, or none of them. */
   readonly revisions: readonly GroundedRevisionWrite[];
+  /**
+   * 0287: topics the decision establishes - each exactly what `establishTopic` sends (0278's canonical establishment) -
+   * applied inside the same all-or-none transaction, after the revisions. Absent or empty: none.
+   */
+  readonly establish?: readonly { readonly item: EvidenceItemWrite; readonly statement: string; readonly writes: readonly TopicFoundingWrite[] }[];
 }
 
 /** One line of the reconciliation backlog (0275 `server_reconciliation_backlog_v1`). Content-free. */
@@ -232,7 +237,12 @@ export class ConsolidationRepository implements ConsolidationStore {
       p_user_id: userId, p_item_id: itemId, p_claim_token: claimToken,
       p_decision: { verdict: decision.verdict, reasonCode: decision.reasonCode,
         // 0272: each element is {item, statement, revision} - written with the decision, all or none.
-        revisions: decision.revisions.map((write) => ({ item: itemPayload(write.item), statement: write.statement, revision: write.revision })) },
+        revisions: decision.revisions.map((write) => ({ item: itemPayload(write.item), statement: write.statement, revision: write.revision })),
+        // 0287: each element is what `establishTopic` sends; the topic is derived in the database (no subjectId anywhere).
+        ...(decision.establish === undefined || decision.establish.length === 0 ? {} : {
+          establish: decision.establish.map((entry) => ({ item: foundingPayload(entry.item), statement: entry.statement,
+            writes: entry.writes.map((write) => ({ item: foundingPayload(write.item), statement: write.statement, revision: write.revision })) })),
+        }) },
     }));
   }
 
@@ -242,10 +252,9 @@ export class ConsolidationRepository implements ConsolidationStore {
    * free counts: nothing ends unseen. An answer that cannot be read is no rows.
    */
   async establishTopic(userId: string, item: EvidenceItemWrite, statement: string, writes: readonly TopicFoundingWrite[]): Promise<WriteAnswer> {
-    const { subjectId: _derived, ...founding } = itemPayload(item) as Record<string, unknown>;
     return answerOf(await this.serviceApi.rpc<unknown>('server_establish_consolidated_topic_v1', {
-      p_user_id: userId, p_item: founding, p_statement: statement,
-      p_writes: writes.map((write) => { const { subjectId: _topic, ...payload } = itemPayload(write.item) as Record<string, unknown>; return { item: payload, statement: write.statement, revision: write.revision }; }),
+      p_user_id: userId, p_item: foundingPayload(item), p_statement: statement,
+      p_writes: writes.map((write) => ({ item: foundingPayload(write.item), statement: write.statement, revision: write.revision })),
     }));
   }
 
@@ -285,4 +294,10 @@ export class ConsolidationRepository implements ConsolidationStore {
 function itemPayload(item: EvidenceItemWrite): Record<string, unknown> {
   return { itemId: item.itemId, responsibility: item.responsibility, itemClass: 'KNOWLEDGE', itemKind: item.itemKind, subjectId: item.subjectId,
     sessionId: item.sessionId, sourceCuId: item.sourceCuId, promptVersion: item.promptVersion, references: item.references.map((reference) => ({ cuId: reference.cuId, owner: reference.owner })) };
+}
+
+/** An item of a topic's founding (0278): its topic is derived in the database, so it carries no subjectId at all. */
+function foundingPayload(item: EvidenceItemWrite): Record<string, unknown> {
+  const { subjectId: _derived, ...founding } = itemPayload(item);
+  return founding;
 }

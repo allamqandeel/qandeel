@@ -13,8 +13,14 @@ import type { FocusResolutionProviderErrorCode } from '../../conversational-focu
 import type { CognitiveOutcome, EvidenceOwner, KnowledgeSignal } from '../interpretation.types';
 
 export const CONSOLIDATION_SCHEMA_VERSION = 1 as const;
-/** v2 (0275): the units carry `hearingDoubtful`; a reconsidered reconciliation carries its later units. */
-export const CONSOLIDATION_PROMPT_VERSION = 'isr-01-consolidation-v4';
+/**
+ * v2 (0275): the units carry `hearingDoubtful`; a reconsidered reconciliation carries its later units. v5 (0287, Modified
+ * Option B): a reconciliation may establish the topic a live reading named without a reference, through `openMatters`.
+ * v6 (Stage 3 candidate B, "Maximum Cognitive Freedom"): objective and options only; the conservative defaults ("only when
+ * the units make it clear", "[] is the normal answer", "leave it out rather than guessing") are removed, and the person's
+ * later words (a correction included) are named as what decides a reconciliation. Schema and validator unchanged.
+ */
+export const CONSOLIDATION_PROMPT_VERSION = 'isr-01-consolidation-v6';
 
 export const CONSOLIDATION_SCOPE_KINDS = Object.freeze(['TOPIC', 'ITEM', 'EPISODE', 'RECONCILIATION'] as const);
 export type ConsolidationScopeKind = (typeof CONSOLIDATION_SCOPE_KINDS)[number];

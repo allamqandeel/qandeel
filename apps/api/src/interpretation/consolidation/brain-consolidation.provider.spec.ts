@@ -202,7 +202,7 @@ describe('the consolidation role configuration and its lazy binding', () => {
   it('reads the selected brain through the role table, with its own bounds and identities', () => {
     const config = loadConsolidationBrainConfig(DEEPSEEK);
     expect(config).toMatchObject({ provider: 'DEEPSEEK', timeoutMs: DEFAULT_CONSOLIDATION_TIMEOUT_MS, maxOutputTokens: 8_192, maxRetries: 0, promptVersion: CONSOLIDATION_PROMPT_VERSION, schemaVersion: 1 });
-    expect(CONSOLIDATION_PROMPT_VERSION).toBe('isr-01-consolidation-v4');
+    expect(CONSOLIDATION_PROMPT_VERSION).toBe('isr-01-consolidation-v6');
     expect(loadConsolidationBrainConfig({ ...DEEPSEEK, CONSOLIDATION_TIMEOUT_MS: '45000' }).timeoutMs).toBe(45_000);
     for (const bad of ['999', '90001', 'abc', '1.5']) expect(() => loadConsolidationBrainConfig({ ...DEEPSEEK, CONSOLIDATION_TIMEOUT_MS: bad })).toThrow(/CONSOLIDATION_TIMEOUT_MS/u);
   });
@@ -215,7 +215,7 @@ describe('the consolidation role configuration and its lazy binding', () => {
       const a = accounting();
       const binding = brainConsolidationBinding(environment, a)();
       expect(binding.provider).toBeInstanceOf(BrainConsolidationProvider);
-      expect(binding).toMatchObject({ providerName: name, providerModel: loadConsolidationBrainConfig(environment).model, promptVersion: 'isr-01-consolidation-v4' });
+      expect(binding).toMatchObject({ providerName: name, providerModel: loadConsolidationBrainConfig(environment).model, promptVersion: 'isr-01-consolidation-v6' });
       expect(a.track).not.toHaveBeenCalled();
     }
     expect(() => brainConsolidationBinding({ ...DEEPSEEK, NODE_ENV: 'production' }, idle)()).toThrow(/production/u);

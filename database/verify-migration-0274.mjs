@@ -179,7 +179,7 @@ async function main() {
       const legacy = await person();
       const active = await person({ INTERPRETATION: 'ACTIVE' });
       for (const [table, column] of Object.entries(GUARDED)) {
-        for (const version of ['isr-01-interpretation-v1', 'isr-01-interpretation-v2', 'isr-01-interpretation-v7']) {
+        for (const version of ['isr-01-interpretation-v1', 'isr-01-interpretation-v2', 'isr-01-interpretation-v7', 'isr-01-interpretation-v8']) {
           assert.ok(refusedByGuard(await insertError(table, column, legacy, version)), `${table}: a LEGACY person, ${version}`);
           assert.ok(refusedByGuard(await insertError(table, column, active, version)), `${table}: an ACTIVE person without the writer's mark, ${version}`);
         }

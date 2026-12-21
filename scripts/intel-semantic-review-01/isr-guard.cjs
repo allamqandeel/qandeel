@@ -53,11 +53,15 @@ const OPENAI_HOST = 'api.openai.com';
 // threshold; a larger body COULD, and is refused before sending.
 const LONG_CONTEXT_MAX_BODY_BYTES = 272_000;
 // ISR-01: the Product Owner's total hard cap. 2026-12-14 (OD-6): USD 3.00. Raised 2026-12-15 ("ARC 1 — Continued
-// Implementation & Baseline Authorization", §1) to USD 30.00 TOTAL, cumulative with the USD 0.7888 already spent. Each
+// Implementation & Baseline Authorization", §1) to USD 30.00 TOTAL, cumulative with the USD 0.7888 already spent. Raised
+// 2026-12-20 (Stage 3 approval, D-S3-8) to USD 35.50 TOTAL, cumulative with the USD 23.6635 already spent. Each
 // raise is an entry of CAP_RAISES; a state at an earlier cap is carried forward ONLY along that list, with the raise
-// recorded in the state (never reset, never a fresh state).
-const HARD_CAP_USD = 30.00;
-const CAP_RAISES = [{ fromUsd: 3.00, toUsd: 30.00, authority: 'PO 2026-12-15 ARC 1 Continued Implementation & Baseline Authorization §1' }];
+// recorded in the state (never reset, never a fresh state). Raised 2026-12-21 (PO "Maximum Cognitive Freedom & Targeted
+// Closure" §2) to USD 37.00 TOTAL, cumulative.
+const HARD_CAP_USD = 37.00;
+const CAP_RAISES = [{ fromUsd: 3.00, toUsd: 30.00, authority: 'PO 2026-12-15 ARC 1 Continued Implementation & Baseline Authorization §1' },
+  { fromUsd: 30.00, toUsd: 35.50, authority: 'PO 2026-12-20 Stage 3 approval D-S3-8 (tranche T-S3 USD 10.35, D-9 moved to the AI cost audit; USD 1.00 kept for the FIE shadow)' },
+  { fromUsd: 35.50, toUsd: 37.00, authority: 'PO 2026-12-21 Maximum Cognitive Freedom & Targeted Closure §2 (cumulative ceiling USD 37.00; G4-E and E2 reserves kept)' }];
 // The baseline replays thousands of turns (each turn ~10 requests); the attempt ceiling is a runaway stop, not a budget.
 const HARD_MAX_ATTEMPTS = 40000;
 
@@ -101,7 +105,7 @@ if (fs.existsSync(statePath)) {
   if (spend.schema !== 'ISR01_SPEND_STATE_V1') throw new Error('CTKL01_GUARD: the spend state is not a CTKL-01 state');
   if (spend.mode !== MODE) throw new Error(`CTKL01_GUARD: the spend state belongs to a ${spend.mode} run, not ${MODE}`);
   // An authorized raise carries a state forward (recorded); anything else is refused.
-  for (const r of CAP_RAISES) if (spend.capUsd === r.fromUsd && CAP_USD === r.toUsd && !process.env.CTKL_CAP_USD) {
+  for (const r of CAP_RAISES) if (spend.capUsd === r.fromUsd && r.toUsd <= CAP_USD && !process.env.CTKL_CAP_USD) {
     (spend.capRaises ??= []).push({ ...r, at: new Date().toISOString(), settledUsdAtRaise: spend.settledUsd, attemptsAtRaise: spend.attempts.length });
     spend.capUsd = r.toUsd;
   }

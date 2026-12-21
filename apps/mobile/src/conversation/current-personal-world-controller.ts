@@ -7,8 +7,19 @@
  */
 import type { CurrentPersonalThread, CurrentPersonalWorld, DisclosedThreadRelation, TopicConversationsCursor } from '@andeel/runtime';
 
-import type { CurrentPersonalWorldApiClient, TopicConversationsOutcome, TopicKnowledgeOutcome, TopicKnowledgePageRequest } from '../runtime-entry';
-import { createUnderstandingDeletionCommands, type UnderstandingDeletionResult } from './understanding-deletion';
+import type {
+  CurrentPersonalWorldApiClient, KnowledgeCorrectionOutcome, TopicConversationsOutcome, TopicCorrectionAct, TopicKnowledgeOutcome, TopicKnowledgePageRequest,
+  TopicPartsOutcome, UnderstandingNotesOutcome,
+} from '../runtime-entry';
+import { createUnderstandingDeletionCommands, mintDeletionCommandId, type UnderstandingDeletionResult } from './understanding-deletion';
+
+/**
+ * ISR-01 Stage 3 (§2.5): what a correction did, as a surface needs it. APPLIED - the topics changed (the world is read
+ * again); NOT_NOW - the server answered and nothing changed (said so, never shown as a success); FAILED - not known to have
+ * happened (a retry sends the SAME command). STALE (Stage 3 amendment 4) - the topic changed since it was shown
+ * (REVISION_BASIS_STALE): nothing changed, and the surface says so in its own words and shows the topic again.
+ */
+export type TopicCorrectionResult = 'APPLIED' | 'STALE' | 'NOT_NOW' | 'FAILED';
 
 export type CurrentPersonalWorldStatus = 'IDLE' | 'LOADING' | 'READY' | 'UNAVAILABLE';
 
@@ -55,12 +66,31 @@ export interface CurrentPersonalWorldController {
   deleteReading(readingId: string): Promise<UnderstandingDeletionResult>;
   /** ISR-01 S1-D: this Reading was deleted in this generation: whatever page still carries it, it is not drawn. */
   readingDeleted(readingId: string): boolean;
+  /**
+   * ISR-01 Stage 3 (§2.5): the quiet notes - and whether the person's corrections exist at all. OFF (the server flag, or not
+   * active for this person) and UNAVAILABLE both mean: show no correction act.
+   */
+  understandingNotes(): Promise<UnderstandingNotesOutcome>;
+  /** ISR-01 Stage 3: the person saw a note. */
+  seeUnderstandingNote(noteId: string): Promise<boolean>;
+  /**
+   * ISR-01 Stage 3 (§2.5): the person's confirmed correction of one topic (merge into another, not a topic, reinstate).
+   * APPLIED reads the world again; a retry of an unsettled act sends the SAME command.
+   */
+  correctTopic(threadId: string, act: TopicCorrectionAct): Promise<TopicCorrectionResult>;
+  /** Stage 3 amendment 4 (World correction controls): the parts of one topic the person may split off or move. */
+  topicParts(threadId: string): Promise<TopicPartsOutcome>;
+  /** Stage 3 amendment 4: the person's chosen parts to another of their topics (a MOVE), by command, as `correctTopic`. */
+  moveParts(cuIds: readonly string[], toThreadId: string): Promise<TopicCorrectionResult>;
+  /** ISR-01 Stage 3: the topics the person said were not topics in this generation, each with its undo (a REINSTATE). */
+  removedTopics(): readonly { readonly threadId: string; readonly name: string | null }[];
   retire(): void;
 }
 
 export interface CurrentPersonalWorldControllerOptions {
   readonly transport: Pick<CurrentPersonalWorldApiClient, 'read'>
-    & Partial<Pick<CurrentPersonalWorldApiClient, 'topicConversations' | 'topicKnowledge' | 'deleteTopic' | 'deleteReading'>>;
+    & Partial<Pick<CurrentPersonalWorldApiClient, 'topicConversations' | 'topicKnowledge' | 'deleteTopic' | 'deleteReading'
+      | 'understandingNotes' | 'seeUnderstandingNote' | 'correctTopic' | 'topicParts' | 'moveUnits'>>;
   readonly isCurrent: () => boolean;
   /** ISR-01 S1-D: the command id of a new confirmed deletion (tests pin it). */
   readonly newCommandId?: () => string;
@@ -84,11 +114,34 @@ export function createCurrentPersonalWorldController(options: CurrentPersonalWor
   const deletedThreads = new Set<string>();
   const deletedReadings = new Set<string>();
   const deletions = createUnderstandingDeletionCommands(options.newCommandId);
+  // ISR-01 Stage 3: the command of a correction that did not settle, kept for the person's retry of the SAME act.
+  const corrections = new Map<string, string>();
+  let removed: readonly { readonly threadId: string; readonly name: string | null }[] = [];
   const withoutDeleted = (threads: readonly CurrentPersonalThread[], relations: readonly DisclosedThreadRelation[]) => ({
     threads: threads.filter((thread) => !deletedThreads.has(thread.id)),
     relations: relations.filter((relation) => !deletedThreads.has(relation.a) && !deletedThreads.has(relation.b)),
   });
   const held = (world: CurrentPersonalWorld) => set({ status: 'READY', ...withoutDeleted(world.threads, world.relations), asOf: world.asOf });
+  /**
+   * One confirmed correction, settled: the SAME command until the server is known to have answered; only APPLIED is a
+   * change; a stale topic (amendment 4) is said apart from every other "nothing changed".
+   */
+  const settleCorrection = async (key: string, send: (commandId: string) => Promise<KnowledgeCorrectionOutcome>): Promise<TopicCorrectionResult | KnowledgeCorrectionOutcome> => {
+    const commandId = corrections.get(key) ?? (options.newCommandId ?? mintDeletionCommandId)();
+    corrections.set(key, commandId);
+    let outcome: KnowledgeCorrectionOutcome;
+    try {
+      outcome = await send(commandId);
+    } catch {
+      return 'FAILED';
+    }
+    if (outcome.kind === 'UNAVAILABLE' || outcome.kind === 'UNAUTHENTICATED') return 'FAILED';
+    corrections.delete(key);
+    // The topic changed since it was shown: nothing changed, and the world is read again (re-present it).
+    if (outcome.kind === 'NOT_NOW' && outcome.outcome === 'STALE') { if (live()) controller.refresh(); return 'STALE'; }
+    if (outcome.kind !== 'APPLIED') return outcome.kind === 'NOT_NOW' ? 'NOT_NOW' : 'FAILED';
+    return outcome;
+  };
 
   const controller: CurrentPersonalWorldController = {
     getState: () => state,
@@ -149,6 +202,55 @@ export function createCurrentPersonalWorldController(options: CurrentPersonalWor
       return result;
     },
     readingDeleted: (readingId) => deletedReadings.has(readingId),
+    removedTopics: () => removed,
+    async understandingNotes() {
+      const read = options.transport.understandingNotes;
+      if (!live() || read === undefined) return { kind: 'OFF' };
+      try {
+        const outcome = await read.call(options.transport);
+        return live() ? outcome : { kind: 'OFF' };
+      } catch {
+        return { kind: 'UNAVAILABLE', detail: 'the notes read failed' };
+      }
+    },
+    async seeUnderstandingNote(noteId) {
+      const send = options.transport.seeUnderstandingNote;
+      if (!live() || send === undefined) return false;
+      return send.call(options.transport, noteId).catch(() => false);
+    },
+    async correctTopic(threadId, act) {
+      const send = options.transport.correctTopic;
+      if (!live() || send === undefined) return 'FAILED';
+      const settled = await settleCorrection(`${threadId}:${JSON.stringify(act)}`, (commandId) => send.call(options.transport, threadId, act, commandId));
+      if (typeof settled === 'string') return settled;
+      if (act.kind === 'NOT_A_TOPIC') {
+        const name = state.threads.find((thread) => thread.id === threadId)?.name.text ?? null;
+        removed = [...removed.filter((entry) => entry.threadId !== threadId), { threadId, name }];
+      } else if (act.kind === 'REINSTATE') {
+        removed = removed.filter((entry) => entry.threadId !== threadId);
+      }
+      if (live()) { set({}); controller.refresh(); }
+      return 'APPLIED';
+    },
+    async topicParts(threadId) {
+      const read = options.transport.topicParts;
+      if (!live() || read === undefined) return { kind: 'OFF' };
+      try {
+        const outcome = await read.call(options.transport, threadId);
+        return live() ? outcome : { kind: 'OFF' };
+      } catch {
+        return { kind: 'UNAVAILABLE', detail: 'the parts read failed' };
+      }
+    },
+    async moveParts(cuIds, toThreadId) {
+      const send = options.transport.moveUnits;
+      if (!live() || send === undefined || cuIds.length === 0) return 'FAILED';
+      const subjects = cuIds.map((cuId) => ({ cuId }));
+      const settled = await settleCorrection(`move:${toThreadId}:${JSON.stringify(subjects)}`, (commandId) => send.call(options.transport, subjects, toThreadId, commandId));
+      if (typeof settled === 'string') return settled;
+      if (live()) { set({}); controller.refresh(); }
+      return 'APPLIED';
+    },
     retire() {
       retired = true;
       listeners.clear();

@@ -1970,6 +1970,48 @@ jobs:
       # the brand rule alone; nothing widened or activated (enforcement OFF, providers unchanged); each catalogue re-asks.
       - name: Verify ANDEEL brand-only consent versions (0280) against real PostgreSQL
         run: npm run verify:andeel-identity-01:brand-consent-versions
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0281): the act writer - one act all or none (merge, reinstate, retire, split, move,
+      # detach, rename, redescribe, relate); LEGACY inert, SHADOW verdict only, HELD owed (a person's act applied); the person's
+      # merge rests on the act, every other on IDENTITY evidence; stewardship never overrules the person; exact reinstatement;
+      # a split established at the act's instant (origin-detached); Replays bound before the acts unchanged row for row.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 3 stewardship acts (0281) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:stewardship-acts
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0282): the person's corrections - quiet notes (one per stewardship / operator
+      # merge, split, retirement, reinstatement, written by the act writer), pending corrections confirmed by the person
+      # through the act writer, the CALL_IT alias route; content-free, default-deny, append-only, erased with their subjects.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 3 person corrections (0282) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:person-corrections
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0283, PO finding F-1): STEWARDSHIP's consent lineage - a STEWARDSHIP act carries
+      # the person's triggering episode, whose last turn must be of the current consent epoch (strict, in flight); the units it
+      # cites are historical lineage (permitted when told, no withdrawal since, nothing barred) instead of strict sources, so a
+      # consent command no longer discards every later act; every other writer fenced exactly as before; real concurrency.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 3 stewardship consent lineage (0283) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:stewardship-consent-lineage
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0284, finding F-2): stewardship's topic vectors - item kind TOPIC in the one
+      # knowledge index (thread_id = the topic), its fenced writer (mode, consent, epoch, the bar) and narrow read (a stale or a
+      # suppressed topic's vector never returned), once per digest, erased with the topic, a kept topic and the consent;
+      # service_role only, default-deny.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 3 topic vectors (0284) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:topic-vectors
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0285, lane G): the stewardship world read withholds every barred subject - a
+      # suppressed unit, the units of a suppressed strand or conversation (id and text), evidence items about a barred subject
+      # or resting on a withheld unit (listed and counted), a gist resting on one (in the world and TOPIC TEXT FORMAT 1), and
+      # withheld topics and units named by the acts; the act fence and the grants unchanged; the predicates removed as the
+      # negative control.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 3 stewardship world bar (0285) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:stewardship-world-bar
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0286, contract amendment 7): stewardship's consideration memory - one
+      # content-free record per answered signal (kind, topics, their heads, units, an outcome code), its fenced writer (mode,
+      # consent, epoch, the bar) and its read at the topics' present heads only (a new head re-opens the signal); erased with
+      # the topics and conversations it names and with the consent, the account cascading; service_role only, default-deny;
+      # in-place negative controls of the head filter and the erasure predicate.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 3 stewardship considerations (0286) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:stewardship-considerations
+      # INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 lane C (0287, contract amendment 11, Modified Option B): a reconciliation decision
+      # may establish the topic a label-only live reading named, through 0278's canonical establishment inside its all-or-none;
+      # the detection is unchanged (a label-only live reading is never an agreement); a refused establishment leaves nothing.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 3 reconciliation label-only establishment (0287) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:reconciliation-label-only
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

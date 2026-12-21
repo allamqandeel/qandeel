@@ -372,7 +372,30 @@ async function catalogue(report) {
       ...((await rows("SELECT to_regprocedure('public.server_establish_consolidated_topic_v1(uuid,jsonb,text,jsonb)') IS NOT NULL AS ok"))[0].ok
         ? ['public.server_consolidation_ended_conversations_v1', 'public.server_establish_consolidated_topic_v1'] : []),
       ...((await rows("SELECT to_regprocedure('cognition_private.reconsider_reconciliation_v1(uuid,uuid,uuid[],boolean)') IS NOT NULL AS ok"))[0].ok
-        ? ['cognition_private.reconsider_reconciliation_v1'] : [])].sort(),
+        ? ['cognition_private.reconsider_reconciliation_v1'] : []),
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0281 / 0282 / 0283 / 0284, 2026-12-20; a declared re-anchor,
+      // lane G; previous pin: the list ended at 0278 / 0275). STEWARDSHIP's own path - every one reads STEWARDSHIP's mode and
+      // does nothing for a LEGACY person (NOT_ACTIVE, NULL or no row), so the present path still reads no mode:
+      //   0281  the act writer (LEGACY: NOT_ACTIVE before anything; HELD: owed), the world read and the ended-episodes scan
+      //         (SHADOW / ACTIVE only);
+      //   0282  cognition_private.stewardship_mode_v1, the one accessor its person-correction surfaces call (each answers
+      //         NOT_ACTIVE / nothing under LEGACY);
+      //   0283  cognition_private.stewardship_statement_fence_v1, the STEWARDSHIP twin of 0270's statement fence (listed above
+      //         with 0270): its item's responsibility must be ACTIVE;
+      //   0284  the topic vector read and writer (SHADOW / ACTIVE only).
+      ...((await rows("SELECT to_regprocedure('public.server_record_understanding_act_v1(uuid,jsonb)') IS NOT NULL AS ok"))[0].ok
+        ? ['public.server_read_stewardship_world_v1', 'public.server_record_understanding_act_v1', 'public.server_stewardship_episodes_v1'] : []),
+      ...((await rows("SELECT to_regprocedure('cognition_private.stewardship_mode_v1(uuid)') IS NOT NULL AS ok"))[0].ok
+        ? ['cognition_private.stewardship_mode_v1'] : []),
+      ...((await rows("SELECT to_regprocedure('cognition_private.stewardship_statement_fence_v1()') IS NOT NULL AS ok"))[0].ok
+        ? ['cognition_private.stewardship_statement_fence_v1'] : []),
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0286, lane F3, the consideration memory; 2026-12-21; a declared
+      // re-anchor, PO "Final PO Authorization"): the consideration read and writer read
+      // STEWARDSHIP's mode and answer NOT_ACTIVE / nothing for a LEGACY or HELD person, so the present path still reads no mode.
+      ...((await rows("SELECT to_regprocedure('public.server_record_stewardship_consideration_v1(uuid,bigint,uuid,text,uuid[],uuid[],uuid[],text)') IS NOT NULL AS ok"))[0].ok
+        ? ['public.server_read_stewardship_considerations_v1', 'public.server_record_stewardship_consideration_v1'] : []),
+      ...((await rows("SELECT to_regprocedure('public.server_read_stewardship_topic_vectors_v1(uuid,uuid[],text,integer)') IS NOT NULL AS ok"))[0].ok
+        ? ['public.server_read_stewardship_topic_vectors_v1', 'public.server_record_stewardship_topic_vector_v1'] : [])].sort(),
       'a mode change can change only what these functions do');
   });
 }

@@ -15,7 +15,7 @@ const F_OPEN = 'bbbbbbbb-bbbb-5bbb-8bbb-bbbbbbbbbbb1';
 const F_BOUND = 'bbbbbbbb-bbbb-5bbb-8bbb-bbbbbbbbbbb2';
 
 const REQUEST: InterpretationRequest = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   units: [
     { ref: 'U1', cuId: 'cu-u1', speaker: 'USER', text: 'عايز أتكلم عن ورشة النجارة اللي بفكر أفتحها', hearingDoubtful: false },
     { ref: 'U2', cuId: 'cu-u2', speaker: 'USER', text: 'وكمان موضوع الجنينة لسه شاغلني', hearingDoubtful: false },

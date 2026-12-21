@@ -27,6 +27,8 @@ export const CONSOLIDATION_REJECTION_CODES = Object.freeze([
   'RELATION_DROPPED', 'REATTRIBUTION_MALFORMED', 'REATTRIBUTION_UNIT_UNKNOWN', 'REATTRIBUTION_TARGET_UNKNOWN', 'REATTRIBUTION_DUPLICATE',
   'EVIDENCE_UNKNOWN', 'WITHOUT_EVIDENCE', 'RESTS_ON_QANDEEL_ONLY', 'RESTS_ON_UNOWNED_EVIDENCE', 'RESTS_ON_UNCERTAIN_HEARING', 'EVIDENCE_NOT_OF_TOPIC',
   'VERDICT_INVALID', 'VERDICT_WITHOUT_REVISIONS', 'OPEN_MATTER_MALFORMED', 'OPEN_MATTER_OF_A_TOPIC', 'OPEN_MATTER_DUPLICATE',
+  // 0287: a reconciliation keeps a matter only as a topic it establishes; one it would merely keep open is not its to record.
+  'OPEN_MATTER_NOT_ESTABLISHED',
 ] as const);
 export type ConsolidationRejectionCode = (typeof CONSOLIDATION_REJECTION_CODES)[number];
 
@@ -192,9 +194,14 @@ export function validateConsolidation(proposal: ConsolidationProposal, request: 
   // and is not only doubtfully heard; a unit tells ONE matter.
   const openMatters: ValidatedOpenMatter[] = [];
   const told = new Set<string>();
-  for (const entry of request.scopeKind === 'RECONCILIATION' || !Array.isArray(proposal.openMatters) ? [] : (proposal.openMatters as readonly unknown[])) {
+  // 0287 (Modified Option B): a RECONCILIATION may establish the topic a live reading named without a reference - the same
+  // judgement, evidence rule and canonical establishment as consolidation's (0278). A matter it would only keep open is
+  // refused there: the decision records topics, never open matters.
+  const reconciling = request.scopeKind === 'RECONCILIATION';
+  for (const entry of !Array.isArray(proposal.openMatters) ? [] : (proposal.openMatters as readonly unknown[])) {
     proposalsTotal += 1;
     if (!isRecord(entry)) { reject('OPEN_MATTER', '?', 'OPEN_MATTER_MALFORMED'); continue; }
+    if (reconciling && entry.establish !== true) { reject('OPEN_MATTER', '?', 'OPEN_MATTER_NOT_ESTABLISHED'); continue; }
     const cited = evidenceOf(entry.evidence);
     if (typeof cited === 'string') { reject('OPEN_MATTER', '?', cited); continue; }
     const evidence = cited.filter((item) => item.unit.speaker === 'USER');
@@ -212,10 +219,12 @@ export function validateConsolidation(proposal: ConsolidationProposal, request: 
     const named = entry.establish === true ? statementOf(entry.name, MAX_INTERPRETATION_NAME_CHARS) : null;
     const establish = named !== null && checkSensitiveInference([named], personWords).outcome !== 'REJECTED' ? { name: named } : null;
     if (entry.establish === true && establish === null) reject('OPEN_MATTER', ref, 'NAME_UNUSABLE');
+    if (reconciling && establish === null) continue;
     openMatters.push({ gist, evidenceRefs: publicRefs(evidence), establish });
   }
 
   let revisions: ConsolidationRevision[] = [...reattributions, ...statements];
+  let established: readonly ValidatedOpenMatter[] = openMatters;
   let verdict: ReconciliationVerdict | null = null;
   if (request.scopeKind === 'RECONCILIATION') {
     proposalsTotal += 1;
@@ -224,13 +233,14 @@ export function validateConsolidation(proposal: ConsolidationProposal, request: 
       verdict = 'STILL_OPEN';
     } else {
       verdict = proposal.verdict as ReconciliationVerdict;
-      // A verdict that changes something must carry a change that survived; one that does not, carries none.
-      if (REVISING_VERDICTS.includes(verdict) && revisions.length === 0) {
+      // A verdict that changes something must carry a change that survived (0287: a revision, or a topic it establishes);
+      // one that does not, carries none.
+      if (REVISING_VERDICTS.includes(verdict) && revisions.length === 0 && openMatters.length === 0) {
         reject('VERDICT', verdict, 'VERDICT_WITHOUT_REVISIONS');
         verdict = 'STILL_OPEN';
       }
     }
-    if (!REVISING_VERDICTS.includes(verdict)) revisions = [];
+    if (!REVISING_VERDICTS.includes(verdict)) { revisions = []; established = []; }
   }
-  return { outcome: 'VALID', verdict, revisions, openMatters, rejections, proposalsTotal };
+  return { outcome: 'VALID', verdict, revisions, openMatters: established, rejections, proposalsTotal };
 }

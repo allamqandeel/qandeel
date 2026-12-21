@@ -99,6 +99,16 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   'POST /understanding/deletions/topics/:topicId': 'AUTHENTICATED',
   'POST /understanding/deletions/readings/:readingId': 'AUTHENTICATED',
   'POST /understanding/deletions/conversations/:conversationId': 'AUTHENTICATED',
+  // ISR-01 Stage 3 (WP3.2, contract §2.5): the person's corrections of their topics and the quiet notes (behind ANDEEL_KNOWLEDGE_CORRECTIONS).
+  'POST /understanding/corrections/topics/:threadId/merge': 'AUTHENTICATED',
+  'POST /understanding/corrections/topics/:threadId/split': 'AUTHENTICATED',
+  'POST /understanding/corrections/topics/:threadId/not-a-topic': 'AUTHENTICATED',
+  'POST /understanding/corrections/topics/:threadId/reinstate': 'AUTHENTICATED',
+  'POST /understanding/corrections/units/move': 'AUTHENTICATED',
+  'GET /understanding/corrections/notes': 'AUTHENTICATED',
+  // ISR-01 Stage 3 contract §7 amendment 4 (World correction controls, lane D): a topic's parts to split off or move.
+  'GET /understanding/corrections/topics/:threadId/parts': 'AUTHENTICATED',
+  'POST /understanding/corrections/notes/:noteId/seen': 'AUTHENTICATED',
   // ISR-01 DEC-01 (0250): "Not now" changes no consent; "delete everything now" is an irreversible erasure.
   'POST /understanding/consent/defer': 'AUTHENTICATED',
   'POST /understanding/consent/erase': 'SECURITY_SENSITIVE',

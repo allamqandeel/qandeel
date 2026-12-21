@@ -153,6 +153,10 @@ const FILES = {
   consolidationAdapter: 'apps/api/src/interpretation/consolidation/brain-consolidation.provider.ts',
   consolidationConfig: 'apps/api/src/interpretation/consolidation/consolidation-provider.config.ts',
   consolidationBinding: 'apps/api/src/interpretation/consolidation/consolidation-binding.ts',
+  // ISR-01 ARC 1 Stage 3 (WP3.1, 2026-12-20): knowledge stewardship - its adapter, configuration and ONE lazy composition.
+  stewardshipAdapter: 'apps/api/src/interpretation/stewardship/brain-stewardship.provider.ts',
+  stewardshipConfig: 'apps/api/src/interpretation/stewardship/stewardship-provider.config.ts',
+  stewardshipBinding: 'apps/api/src/interpretation/stewardship/stewardship-binding.ts',
   // CALL-ATTR-01 (2026-11-27): the call analysis worker, whose claimed items reach the semantic bindings' providers.
   callAnalysisWorker: 'apps/api/src/live-analysis/call-analysis.worker.ts',
   migration0175: 'database/migrations/0175_s8a_04_shared_social_memory_v1.sql',
@@ -198,6 +202,7 @@ const PROVIDER_CALL = { DEEPSEEK: 'chat.completions.create(', OPENAI: 'responses
 /**
  * RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (WP2.1 / WP2.2, 2026-12-17; a declared re-anchor; was: fourteen):
  * sixteen - the unified interpretation and the scoped consolidation joined the census (the last two entries).
+ * ISR-01 ARC 1 Stage 3 (WP3.1, 2026-12-20): seventeen - knowledge stewardship joined (the last entry).
  * The sixteen structured adapters: each one's brain role (the ONE role table), its ledger family, the ONE composition that
  * builds it through the structured-brain factory, and the accounting that composition passes (the production accounting,
  * or the accounting it is HANDED where a synthetic harness shares the composition).
@@ -251,6 +256,8 @@ const ADAPTER_CENSUS = [
   // boundary and SYNTHETIC_ONLY gate, zero SDK retries. Not frozen: Stage 2 is still under review.
   { key: 'interpretationAdapter', role: 'INTERPRETATION', family: 'INTERPRETATION', composition: 'interpretationBinding', handed: true },
   { key: 'consolidationAdapter', role: 'CONSOLIDATION', family: 'CONSOLIDATION', composition: 'consolidationBinding', handed: true },
+  // ISR-01 Stage 3: STEWARDSHIP is accounted under the CONSOLIDATION family until 0281 widens the 0270 CHECK.
+  { key: 'stewardshipAdapter', role: 'STEWARDSHIP', family: 'CONSOLIDATION', composition: 'stewardshipBinding', handed: true },
 ];
 // Kept wide on purpose: a reintroduced Anthropic Messages or Gemini transport, or a third SDK client, is still a census
 // entry that does not exist, so the census test fails on it.
@@ -261,7 +268,7 @@ const ADAPTERS = ADAPTER_CENSUS.map((entry) => entry.key);
 const ROLE_CONFIGS = ['cuConfig', 'focusConfig', 'threadConfig', 'continuityConfig', 'intentConfig', 'associationConfig', 'candidateConfig', 'understandingConfig', 'sharedReadingConfig',
   'sharedMemoryConfig', 'publicSemanticConfig',
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (WP2.1 / WP2.2, 2026-12-17; a declared re-anchor; was: eleven).
-  'interpretationConfig', 'consolidationConfig'];
+  'interpretationConfig', 'consolidationConfig', 'stewardshipConfig'];
 const CONFIGS = ['routerConfig', 'openaiRouterConfig', ...ROLE_CONFIGS];
 /** A provider other than the two selectable ones, its credential, its SDK or its endpoint. */
 const FOREIGN_PROVIDER = /ANTHROPIC_API_KEY|GOOGLE_AI_API_KEY|GEMINI_API_KEY|@anthropic-ai\/|@google\/(?:genai|generative-ai)|api\.anthropic\.com|generativelanguage\.googleapis\.com|\bnew Anthropic\(|ClaudeModelRouter|GeminiModelRouter|accountedAnthropicMessagesClient|accountedGeminiTransport/u;

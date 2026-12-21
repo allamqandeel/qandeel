@@ -1,4 +1,6 @@
-import { MAX_READING_EMBEDDING_BATCH, ReadingEmbeddingUnavailableError, type ReadingEmbedder, type ReadingEmbeddingConfiguration } from './reading-embedder';
+import {
+  EMBEDDING_PURPOSE_HEADER, EMBEDDING_PURPOSES, MAX_READING_EMBEDDING_BATCH, ReadingEmbeddingUnavailableError, type ReadingEmbedder, type ReadingEmbeddingConfiguration,
+} from './reading-embedder';
 
 // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214): the OpenAI Embeddings transport of the Reading embedder. One call per batch, the
 // configured model and dimensions only, float encoding (no base64 decoding), zero retries, the caller's timeout and abort
@@ -19,7 +21,7 @@ export interface OpenAIEmbeddingsResponse {
 
 export interface OpenAIEmbeddingsClient {
   embeddings: {
-    create(body: OpenAIEmbeddingsRequest, options: { timeout: number; maxRetries: 0; signal?: AbortSignal }): Promise<OpenAIEmbeddingsResponse>;
+    create(body: OpenAIEmbeddingsRequest, options: { timeout: number; maxRetries: 0; signal?: AbortSignal; headers?: Record<string, string> }): Promise<OpenAIEmbeddingsResponse>;
   };
 }
 
@@ -30,9 +32,12 @@ export function openAIReadingEmbedder(client: OpenAIEmbeddingsClient, configurat
       if (texts.length < 1 || texts.length > MAX_READING_EMBEDDING_BATCH || texts.some((text) => typeof text !== 'string' || text.trim().length === 0)) {
         throw new ReadingEmbeddingUnavailableError('An embedding batch is one to sixty-four non-empty texts.');
       }
+      const bounded = { timeout: options.timeoutMs, maxRetries: 0, ...(options.signal ? { signal: options.signal } : {}) } as const;
+      // ISR-01 (0284): a known purpose only, as one constant content-free header (never anything of the texts).
+      const purpose = options.purpose !== undefined && (EMBEDDING_PURPOSES as readonly string[]).includes(options.purpose) ? options.purpose : null;
       const response = await client.embeddings.create(
         { model: configuration.model, input: [...texts], dimensions: configuration.dimensions, encoding_format: 'float' },
-        { timeout: options.timeoutMs, maxRetries: 0, ...(options.signal ? { signal: options.signal } : {}) },
+        purpose === null ? bounded : { ...bounded, headers: { [EMBEDDING_PURPOSE_HEADER]: purpose } },
       );
       return readVectors(response, texts.length, configuration.dimensions);
     },

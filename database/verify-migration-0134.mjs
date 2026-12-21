@@ -191,6 +191,13 @@ async function verifyCatalog() {
     'server_read_understanding_as_of_v1(uuid,uuid[],uuid,integer)',
     'server_read_understanding_current_v1(uuid,uuid[])',
     'server_record_understanding_revision_v1(uuid,jsonb)',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (migrations 0281 the stewardship act table and 0282 the person's
+    // corrections and quiet notes, 2026-12-21; a declared re-anchor, the same as 0127's): four more server-channel functions
+    // of the same layer, held to the same rule (service_role only, search_path '', server_ name).
+    'server_acknowledge_understanding_note_v1(uuid,uuid)',
+    'server_read_understanding_heads_v1(uuid,uuid[])',
+    'server_read_understanding_notes_v1(uuid,integer)',
+    'server_record_understanding_act_v1(uuid,jsonb)',
   ];
   const exposed = await rows(`SELECT p.oid::regprocedure::text AS signature, p.proconfig,
       has_function_privilege('anon', p.oid, 'EXECUTE') AS anon, has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authenticated,

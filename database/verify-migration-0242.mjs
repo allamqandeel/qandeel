@@ -287,7 +287,47 @@ async function catalogue(report) {
       // the ledger's re-attributions to JUDGE a topic that has no founding conversation where its units are erased (ids only;
       // internal). No present reader is re-pointed by it.
       ...((await rows("SELECT to_regprocedure('public.server_establish_consolidated_topic_v1(uuid,jsonb,text,jsonb)') IS NOT NULL AS ok"))[0].ok
-        ? ['cognition_private.expand_erasure_v1(cognition_private.erasure_runs)'] : [])].sort(),
+        ? ['cognition_private.expand_erasure_v1(cognition_private.erasure_runs)'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 3 (0281, 2026-12-20; a declared re-anchor; Stage 3 contract §2.2 - §2.3): the act writer
+      // writes ledger revisions through the ledger's own triggers and reads the ledger for an act's precedence (whether the
+      // revision in force is the person's) and to reinstate exactly what an act took (service_role only; the two helpers
+      // internal). No present reader is re-pointed by it.
+      ...((await rows("SELECT to_regprocedure('public.server_record_understanding_act_v1(uuid,jsonb)') IS NOT NULL AS ok"))[0].ok
+        ? ['cognition_private.act_person_decided_v1(uuid)',
+          'cognition_private.act_revision_v1(uuid,uuid,text,text,text,text,uuid,uuid,text,uuid,uuid,text,uuid,uuid,uuid,uuid,text,text,text,boolean)',
+          'server_record_understanding_act_v1(uuid,jsonb)',
+          // rule M (contract §2.4): the merge closure and the survivor read each topic's current status (ids only; internal).
+          'cognition_private.merge_closure_v1(uuid,uuid[])', 'cognition_private.merge_survivor_v1(uuid,uuid)',
+          // the stewardship world read (contract §4): the topics in force, their attribution and the acts, for the STEWARDSHIP
+          // role only (service_role; SHADOW / ACTIVE only). No present reader is re-pointed by it.
+          'server_read_stewardship_world_v1(uuid,uuid,uuid)'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 3 (0282, 2026-12-20; a declared re-anchor; Stage 3 contract §2.5): the person's
+      // corrections read the ledger for ids and heads only - the basis an API act is computed against (the heads read), that a
+      // proposed correction names the person's own topics in force, that a quiet note describes its act's own revision, and
+      // the append-only guard's refusal. Every write goes through 0281's act writer. No present reader is re-pointed by them.
+      ...((await rows("SELECT to_regprocedure('public.server_read_understanding_heads_v1(uuid,uuid[])') IS NOT NULL AS ok"))[0].ok
+        ? ['cognition_private.guard_person_correction_record_v1()', 'cognition_private.record_understanding_note_v1(uuid,uuid,uuid,text,text,uuid,uuid)',
+          'server_propose_pending_correction_v1(uuid,jsonb)', 'server_read_understanding_heads_v1(uuid,uuid[])'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 3 contract §7 amendment 4 (0282 section 13, "World correction controls", lane D,
+      // 2026-12-20; a declared re-anchor; previous pin: the 0282 list just above, ending at server_read_understanding_heads_v1):
+      // the topic parts read takes the topic's current status from the ledger's own status reader (a merged or retired topic
+      // offers no parts) and returns the person's own units attributed to it now (ids and their existing text; SHADOW /
+      // ACTIVE only, service_role only). It writes nothing. No present reader is re-pointed by it.
+      ...((await rows("SELECT to_regprocedure('public.server_read_topic_parts_v1(uuid,uuid)') IS NOT NULL AS ok"))[0].ok
+        ? ['server_read_topic_parts_v1(uuid,uuid)'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 3 (0284, finding F-2, with 0285's edit; 2026-12-20; a declared re-anchor, lane G;
+      // previous pin: the list ended at 0282's topic parts read): TOPIC TEXT FORMAT 1 is the stewardship world read's topics,
+      // names and gists exactly as that read (listed above with 0281) releases them, so it takes each topic's current status
+      // and name from the ledger's own readers (understanding_status_at_v1 / understanding_name_at_v1; internal, behind the
+      // service_role topic vector read and writer, SHADOW / ACTIVE only). It writes nothing. No present reader is re-pointed by it.
+      ...((await rows("SELECT to_regprocedure('cognition_private.stewardship_topic_texts_v1(uuid,uuid[])') IS NOT NULL AS ok"))[0].ok
+        ? ['cognition_private.stewardship_topic_texts_v1(uuid,uuid[])'] : []),
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0286, lane F3, the consideration memory; 2026-12-21; a declared
+      // re-anchor, PO "Final PO Authorization"): the consideration writer reads the
+      // ledger head of each topic it names, to record none when a head has moved (STALE). It writes no revision and re-points
+      // no present reader (service_role only; STEWARDSHIP SHADOW / ACTIVE only).
+      ...((await rows("SELECT to_regprocedure('public.server_record_stewardship_consideration_v1(uuid,bigint,uuid,text,uuid[],uuid[],uuid[],text)') IS NOT NULL AS ok"))[0].ok
+        ? ['server_record_stewardship_consideration_v1(uuid,bigint,uuid,text,uuid[],uuid[],uuid[],text)'] : [])].sort(),
     'no present reader (Replay resolver, moment read, world, reply) is re-pointed in this slice (until 0253, by its declared list)');
     const modeReaders = (await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.prosrc ~ 'server_activation_mode_v1|activation_modes'
         AND p.prosrc ~ 'understanding' ORDER BY 1`)).map((r) => r.f);
@@ -324,7 +364,21 @@ async function catalogue(report) {
       // checked below) and reads the CONSOLIDATION mode only to refuse when LEGACY. It always was; the census's textual test
       // found it once its body named the understanding ledger. Still no projection reads a mode.
       ...(establishment0278 ? ['server_establish_consolidated_topic_v1(uuid,jsonb,text,jsonb)'] : []),
-      ...(topics0270 ? ['server_read_interpretation_topics_v1(uuid,uuid)'] : []), 'server_record_understanding_revision_v1(uuid,jsonb)'], 'only the writers read a mode; the projections never do (§9.3)');
+      ...(topics0270 ? ['server_read_interpretation_topics_v1(uuid,uuid)'] : []),
+      // RE-ANCHORED by ISR-01 ARC 1 Stage 3 (0281, 2026-12-20; a declared re-anchor): the act writer is a WRITER of the ledger
+      // (through the ledger's own triggers) and reads the STEWARDSHIP mode as 0242's writer does; still no projection reads one.
+      // Its world read is the stewardship's INPUT (as 0270's topics are the interpretation's), supplied only while STEWARDSHIP
+      // is SHADOW / ACTIVE; the product's projections still read no mode.
+      ...((await rows("SELECT to_regprocedure('public.server_record_understanding_act_v1(uuid,jsonb)') IS NOT NULL AS ok"))[0].ok
+        ? ['server_read_stewardship_world_v1(uuid,uuid,uuid)'] : []),
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0286, lane F3, 2026-12-21; a declared re-anchor, PO "Final PO
+      // Authorization"): the consideration writer reads the STEWARDSHIP mode to refuse unless SHADOW / ACTIVE, as the act
+      // writer does; it records the stewardship's own content-free memory, not a projection. Still no projection reads a mode.
+      ...((await rows("SELECT to_regprocedure('public.server_record_stewardship_consideration_v1(uuid,bigint,uuid,text,uuid[],uuid[],uuid[],text)') IS NOT NULL AS ok"))[0].ok
+        ? ['server_record_stewardship_consideration_v1(uuid,bigint,uuid,text,uuid[],uuid[],uuid[],text)'] : []),
+      ...((await rows("SELECT to_regprocedure('public.server_record_understanding_act_v1(uuid,jsonb)') IS NOT NULL AS ok"))[0].ok
+        ? ['server_record_understanding_act_v1(uuid,jsonb)'] : []),
+      'server_record_understanding_revision_v1(uuid,jsonb)'], 'only the writers read a mode; the projections never do (§9.3)');
   });
 }
 

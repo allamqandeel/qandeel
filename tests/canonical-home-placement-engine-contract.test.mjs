@@ -502,7 +502,25 @@ test('no database, Supabase, Nest, runtime, mobile, provider or B1 / B2a import;
       // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 corrective completion (0272, 2026-12-18; a declared re-anchor):
       // the 0272 verifier carries the same one literal fixture Home (0256's world factory, for its Replay integrity proof)
       // under the same pinned shape, and never defines, mirrors or calls an engine.
-      || file === 'database/verify-migration-0272.mjs') {
+      || file === 'database/verify-migration-0272.mjs'
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0281, 2026-12-20; a declared re-anchor): the 0281 verifier
+      // carries 0272's one literal fixture Home under the same pinned shape, and never defines, mirrors or calls an engine.
+      || file === 'database/verify-migration-0281.mjs'
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 contract §7 amendment 4 (natural separation, 0282, 2026-12-20;
+      // a declared re-anchor; previous pin: the list ended at verify-migration-0281.mjs): the 0282 verifier carries 0281's one
+      // literal fixture Home under the same pinned shape, so a confirmed separation can really be applied, and never defines,
+      // mirrors or calls an engine.
+      || file === 'database/verify-migration-0282.mjs'
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0283, STEWARDSHIP's consent lineage, PO finding F-1, 2026-12-20;
+      // a declared re-anchor; previous pin: the list ended at verify-migration-0282.mjs): the 0283 verifier carries 0281's one
+      // literal fixture Home under the same pinned shape, so a stewardship act can really be applied to a topic, and never
+      // defines, mirrors or calls an engine.
+      || file === 'database/verify-migration-0283.mjs'
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0285, the stewardship world read's bar, lane G, 2026-12-20; a
+      // declared re-anchor; previous pin: the list ended at verify-migration-0283.mjs): the 0285 verifier carries 0283's one
+      // literal fixture Home under the same pinned shape, so a stewardship act can really be applied to a topic the world read
+      // releases, and never defines, mirrors or calls an engine.
+      || file === 'database/verify-migration-0285.mjs') {
       const text = read(file);
       assert.equal((text.match(/OSDAP/gu) ?? []).length, 2, `${file} names the scheme exactly twice, as fixture values`);
       assert.equal((text.match(/home-placement/gu) ?? []).length, 1, `${file} names the engine version exactly once, as a fixture value`);
@@ -531,7 +549,9 @@ test('no database, Supabase, Nest, runtime, mobile, provider or B1 / B2a import;
     // the Product Owner's D-2 / D-3 and "PR #436 Targeted CI Correction"): 0278 names the frozen scheme id exactly three
     // times, each the literal value 0068's own writer uses (the authority upsert, its check, the Home row), and reaches
     // nothing else of the TypeScript engine. Its placement reach is pinned in full further down.
-    if (file === 'database/migrations/0278_intel_semantic_review_01_stage2_focused_completion_v1.sql') {
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0281, 2026-12-20; a declared re-anchor, Stage 3 contract §2.2 SPLIT):
+    // a SPLIT's topic is established at the act's instant by 0278's rules; 0281 is held to exactly 0278's pins here and below.
+    if (file === 'database/migrations/0278_intel_semantic_review_01_stage2_focused_completion_v1.sql' || file === 'database/migrations/0281_intel_semantic_review_01_stewardship_acts_v1.sql') {
       const text = read(file);
       assert.equal((text.match(/OSDAP/gu) ?? []).length, 3, `${file} names the scheme exactly three times`);
       assert.equal((text.match(/'QANDEEL_OSDAP_V1'/gu) ?? []).length, 3, `${file} names the scheme only as the frozen literal`);
@@ -941,7 +961,31 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
     // results (new evidence offers an open item again). Neither writes a Thread / Home table by statement, creates, alters
     // or drops one, names a Home, places or establishes anything.
     '0274_intel_semantic_review_01_stage2_discovery_correction_v1.sql',
-    '0275_intel_semantic_review_01_reconciliation_reconsideration_v1.sql'];
+    '0275_intel_semantic_review_01_reconciliation_reconsideration_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0282, the person's corrections, 2026-12-20; a declared re-anchor):
+    // 0282 READS the person's own Threads (that a corrected topic is theirs, its current name for a quiet note) and its notes
+    // table references the Thread table by foreign key (a note goes with its topic). It changes topics only through the ONE
+    // act writer (0281), never by a statement of its own; it creates, alters or drops no Thread / Home table, names no Home,
+    // places nothing and establishes nothing.
+    '0282_intel_semantic_review_01_person_corrections_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0284, stewardship's topic vectors, finding F-2, 2026-12-20; a
+    // declared re-anchor): 0284 READS the person's own Threads (the topics in force whose name and gist it embeds, as 0281's
+    // world read releases them) and its TOPIC rows of the knowledge index carry thread_id (0243's foreign key: the vector goes
+    // with its topic). It writes only cognition_private.knowledge_embeddings; it creates, alters or drops no Thread / Home
+    // table, names no Home, places nothing and establishes nothing.
+    '0284_intel_semantic_review_01_topic_vectors_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0285, the stewardship world read's bar, lane G, 2026-12-20; a
+    // declared re-anchor): 0285 READS the person's own Threads (the topics founded in a barred conversation, which the
+    // stewardship world read and 0284's topic text helper withhold). It redefines those two readers only; it writes nothing,
+    // creates, alters or drops no Thread / Home table, names no Home, places nothing and establishes nothing.
+    '0285_intel_semantic_review_01_stewardship_world_bar_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0286, stewardship's consideration memory, contract amendment 7,
+    // 2026-12-20; a declared re-anchor): 0286 READS the person's own Threads (each recorded topic must be the person's and in
+    // force) and its records carry thread_ids (content-free ids of the topics a signal named, erased with them). It writes
+    // only cognition_private.stewardship_considerations; it creates, alters or drops no Thread / Home table, names no Home,
+    // places nothing and establishes nothing.
+    '0286_intel_semantic_review_01_stewardship_considerations_v1.sql',
+  ];
   for (const name of ISR01_THREAD_NAMING_MIGRATIONS) {
     assert.ok(migrations.includes(name), `${name} exists`);
     assert.doesNotMatch(read(`database/migrations/${name}`), /(?:CREATE|ALTER|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?public\.conversation_thread|(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.conversation_thread|home_anchor|canonical_spatial|osdap|home_placement|compute_canonical_home_placement|placement_x|placement_y/iu,
@@ -977,9 +1021,14 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
   //   immutability  ONE Home INSERT; no UPDATE or DELETE of a Thread, Home or authority row; no table created, altered
   //                 or dropped; no trigger touched. 0068's immutability triggers stay the only word on a committed Home.
   const CONSOLIDATED_ESTABLISHMENT_MIGRATION = '0278_intel_semantic_review_01_stage2_focused_completion_v1.sql';
-  {
-    assert.ok(migrations.includes(CONSOLIDATED_ESTABLISHMENT_MIGRATION), `${CONSOLIDATED_ESTABLISHMENT_MIGRATION} exists`);
-    const text = read(`database/migrations/${CONSOLIDATED_ESTABLISHMENT_MIGRATION}`);
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0281, 2026-12-20; a declared re-anchor, Stage 3 contract §2.2 SPLIT):
+  // a SPLIT's topic is established at the act's instant by 0278's rules (cognition_private.act_establish_split_topic_v1),
+  // so 0281 is held to every one of 0278's pins, statement by statement. 0281 also creates one table of its own (the act
+  // membership) and re-creates one ledger CHECK: no Thread / Home / authority table is created, altered or dropped.
+  const SPLIT_ESTABLISHMENT_MIGRATION = '0281_intel_semantic_review_01_stewardship_acts_v1.sql';
+  for (const [ESTABLISHMENT, identityArg] of [[CONSOLIDATED_ESTABLISHMENT_MIGRATION, 'v_item_id'], [SPLIT_ESTABLISHMENT_MIGRATION, 'p_act_id']]) {
+    assert.ok(migrations.includes(ESTABLISHMENT), `${ESTABLISHMENT} exists`);
+    const text = read(`database/migrations/${ESTABLISHMENT}`);
     const flat = text.replace(/\s+/gu, ' ');
     const at = (needle) => { const i = flat.indexOf(needle); assert.ok(i >= 0 && flat.indexOf(needle, i + 1) < 0, `0278 carries exactly once: ${needle.slice(0, 70)}`); return i; };
     const upsert = at("INSERT INTO public.conversation_world_spatial_authorities (user_id, address_scheme) VALUES (p_user_id, 'QANDEEL_OSDAP_V1') ON CONFLICT (user_id) DO NOTHING;");
@@ -988,20 +1037,20 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
     const world = at('FROM public.conversation_thread_homes h WHERE h.user_id = p_user_id AND h.address_scheme = v_authority.address_scheme;');
     const engine = at("SELECT p.placement_x, p.placement_y, p.placement_attempt, p.base_x, p.base_y, p.world_fingerprint, p.origin_fingerprint INTO v_place FROM public.compute_canonical_home_placement_v1(p_user_id::text, v_thread::text, 'NONE', ARRAY[]::text[], v_ids, v_x, v_y) p;");
     const home = at("INSERT INTO public.conversation_thread_homes (thread_id, home_anchor_id, user_id, address_scheme, placement_x, placement_y, placement_attempt, placement_base_x, placement_base_y, world_fingerprint, origin_fingerprint, placement_engine_version, established_session_id, established_cu_id, established_sp, established_event_sequence) VALUES (v_thread, v_home, p_user_id, 'QANDEEL_OSDAP_V1', v_place.placement_x, v_place.placement_y, v_place.placement_attempt, v_place.base_x, v_place.base_y, v_place.world_fingerprint, v_place.origin_fingerprint, 'canonical-home-placement-engine-v1', NULL, NULL, NULL, 2);");
-    const identity = at('SELECT c.thread_id, c.home_anchor_id INTO v_thread, v_home FROM public.canonical_thread_identities_v1(p_user_id, v_item_id) c;');
+    const identity = at(`SELECT c.thread_id, c.home_anchor_id INTO v_thread, v_home FROM public.canonical_thread_identities_v1(p_user_id, ${identityArg}) c;`);
     assert.ok(identity < upsert && upsert < lock && lock < refuse && refuse < world && world < engine && engine < home,
       '0278: canonical identity, then the authority locked, then the world read under the lock, then the ONE engine, then the Home');
     assert.equal((text.match(/compute_canonical_home_placement_v1/gu) ?? []).length, 1, '0278 calls the one engine exactly once and never defines it');
     assert.equal((text.match(/INSERT\s+INTO\s+public\.conversation_thread_homes/giu) ?? []).length, 1, '0278 inserts exactly one Home per establishment');
     assert.equal((text.match(/conversation_world_spatial_authorities/gu) ?? []).length, 3, '0278 names the authority only to type its row, create it if absent and lock it');
     assert.match(text, /^  v_authority public.conversation_world_spatial_authorities;$/mu, 'the third naming is the row variable');
-    assert.doesNotMatch(text, /(?:UPDATE|DELETE\s+FROM)\s+public\.conversation_(?:threads|thread_homes|world_spatial_authorities)\b|(?:CREATE|ALTER|DROP)\s+TABLE|(?:CREATE|ALTER|DROP)\s+TRIGGER|DISABLE\s+TRIGGER|session_replication_role/iu,
+    assert.doesNotMatch(text, /(?:UPDATE|DELETE\s+FROM)\s+public\.conversation_(?:threads|thread_homes|world_spatial_authorities)\b|(?:CREATE|ALTER|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?public\.conversation_|(?:CREATE|ALTER|DROP)\s+TRIGGER|DISABLE\s+TRIGGER|session_replication_role/iu,
       '0278 updates or deletes no Thread, Home or authority row, changes no table and touches no trigger: a committed Home stays immutable');
     assert.doesNotMatch(text, /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+\S*(?:placement|home|osdap)\S*\s*\(/iu, '0278 defines no placement or Home function of its own');
     assert.doesNotMatch(text, /placement_(?:x|y|base_x|base_y)\s*(?::=|[-+*\/])|(?:[-+*\/])\s*(?:v_place\.|h\.placement_)/u, '0278 performs no coordinate arithmetic: every coordinate is the engine\'s');
     assert.doesNotMatch(text.replace('public.compute_canonical_home_placement_v1(', '').replaceAll("'QANDEEL_OSDAP_V1'", ''), /canonical_spatial|osdap|home_placement/iu, '0278 names no placement surface beside its one call of the one engine');
   }
-  for (const name of migrations.filter((candidate) => !ISR01_THREAD_NAMING_MIGRATIONS.includes(candidate) && candidate !== CONSOLIDATED_ESTABLISHMENT_MIGRATION && candidate !== KNOWLEDGE_IDENTITY_MIGRATION && candidate !== TOPICS_MIGRATION && candidate !== CLAIM_FENCE_MIGRATION && candidate !== REVALIDATION_MIGRATION && candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RETRIEVAL_MIGRATION && candidate !== ADAPTIVE_MIGRATION && candidate !== RANK_READ_MIGRATION && candidate !== SUPPLY_READ_MIGRATION && candidate !== KEYSET_READ_MIGRATION && candidate !== RELATIONS_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
+  for (const name of migrations.filter((candidate) => !ISR01_THREAD_NAMING_MIGRATIONS.includes(candidate) && candidate !== CONSOLIDATED_ESTABLISHMENT_MIGRATION && candidate !== SPLIT_ESTABLISHMENT_MIGRATION && candidate !== KNOWLEDGE_IDENTITY_MIGRATION && candidate !== TOPICS_MIGRATION && candidate !== CLAIM_FENCE_MIGRATION && candidate !== REVALIDATION_MIGRATION && candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RETRIEVAL_MIGRATION && candidate !== ADAPTIVE_MIGRATION && candidate !== RANK_READ_MIGRATION && candidate !== SUPPLY_READ_MIGRATION && candidate !== KEYSET_READ_MIGRATION && candidate !== RELATIONS_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION)) {
     const text = name === VOICE_MIGRATION ? withoutVoiceRecreations(read(`database/migrations/${name}`))
       : name === MIGRATION_0191 ? withoutLiveCallRecreations(read(`database/migrations/${name}`))
         // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0279, 2026-12-19; declared): 0279 is read without its 65 generated

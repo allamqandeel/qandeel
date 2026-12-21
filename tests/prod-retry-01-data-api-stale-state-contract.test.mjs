@@ -151,7 +151,15 @@ test('40P01 is never converted, and PT409 is raised only by the eleven and the t
   // person who is not ACTIVE), and no other PT409. Terminal, never retried; not a stale-state site
   // (verify-migration-0271 proves the outcome; verify-migration-0150 counts it apart).
   const m0271 = '0271_intel_semantic_review_01_consolidation_reconciliation_v1.sql';
-  assert.deepEqual(raisingPt409, ['0135_ai_usage_cost_credit_ledger_v1.sql', M0150_NAME, m0170, m0175, m0184, m0187, m0188, m0190, m0191, m0217, m0222, m0268, m0270, m0271]);
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0283, STEWARDSHIP's consent lineage, PO finding F-1, 2026-12-20; a
+  // declared re-anchor): 0283's three fences of a STEWARDSHIP act's evidence (the item, its references, its statement) raise
+  // that SAME controlled refusal, and no other PT409, at four sites (one, one, two: the statement fence's lineage verdict
+  // and a responsibility that is not ACTIVE, as 0270's). Terminal, never retried; not stale-state sites
+  // (verify-migration-0283 proves the outcomes; verify-migration-0150 counts them apart).
+  const m0283 = '0283_intel_semantic_review_01_stewardship_consent_lineage_v1.sql';
+  assert.deepEqual(raisingPt409, ['0135_ai_usage_cost_credit_ledger_v1.sql', M0150_NAME, m0170, m0175, m0184, m0187, m0188, m0190, m0191, m0217, m0222, m0268, m0270, m0271, m0283]);
+  assert.deepEqual(read(`${MIGRATIONS}/${m0283}`).replace(/--[^\n]*/gu, '').match(/RAISE EXCEPTION '[A-Z_]+' USING ERRCODE\s*=\s*'PT409'/gu),
+    Array.from({ length: 4 }, () => "RAISE EXCEPTION 'COGNITION_KNOWLEDGE_DISCARDED' USING ERRCODE = 'PT409'"), m0283);
   assert.deepEqual(read(`${MIGRATIONS}/${m0271}`).replace(/--[^\n]*/gu, '').match(/RAISE EXCEPTION '[A-Z_]+' USING ERRCODE\s*=\s*'PT409'/gu),
     ["RAISE EXCEPTION 'COGNITION_KNOWLEDGE_DISCARDED' USING ERRCODE = 'PT409'"], m0271);
   assert.deepEqual(read(`${MIGRATIONS}/${m0270}`).replace(/--[^\n]*/gu, '').match(/RAISE EXCEPTION '[A-Z_]+' USING ERRCODE\s*=\s*'PT409'/gu),

@@ -20,7 +20,11 @@ import {
   type InterpretationLiveHint,
   type InterpretationWorldTopic,
 } from './interpretation-request-builder';
+import { answerOf, personAct, threadsOf, type ActAnswerRow } from '../knowledge-corrections/person-act';
+import { pendingActJson, routeCorrectionAnswer, routeTopicCorrection, separationAsks } from '../knowledge-corrections/natural-correction.router';
 import { decisionOfOutcome } from './interpretation-outcome';
+import { queryCosines } from './interpretation-duplicate-guard';
+import { readTopicVectorRows } from './stewardship/stewardship.repository';
 import type { InterpretationKnowledge } from './interpretation-shadow';
 import { validateInterpretation, type ValidatedEvidenceRef, type ValidatedInterpretation } from './interpretation-validator';
 import {
@@ -29,6 +33,7 @@ import {
   type EvidenceOwner,
   type InterpretationRequest,
   type KnowledgeSignal,
+  type PendingCorrectionAsk,
   type TopicFoundBy,
 } from './interpretation.types';
 
@@ -64,9 +69,21 @@ export interface InterpretationGate {
 export interface InterpretationRetrieval {
   search(request: { userId: string; turnId: string; responsibility: string; text: string; limit: number; kinds?: readonly ('TOPIC_NAME_GIST' | 'MEMORY_ITEM')[]; anchorSessionId?: string | null }): Promise<{
     readonly state: string;
+    /** How the search's meaning stage was fed (QUERIED: the turn's query vector exists). */
+    readonly query?: string;
     readonly candidates: readonly { readonly kind: string; readonly itemId: string; readonly stages: readonly string[] }[];
   }>;
+  /**
+   * The turn's ONE query vector, memoised per (person, turn, words) by the search above (unified-retrieval.service.ts). Asked
+   * only right after a search of the SAME turn and words answered QUERIED, so it is the memo: never a new embedding.
+   */
+  queryFor?(userId: string, turnId: string, text: string): Promise<InterpretationQueryOutcome> | null;
 }
+
+/** The query vector outcome as the duplicate guard reads it (structurally the retrieval's ReadingQueryOutcome). */
+export type InterpretationQueryOutcome =
+  | { readonly state: 'QUERIED'; readonly query: { readonly embedding: readonly number[]; readonly model: string; readonly dimensions: number } }
+  | { readonly state: string; readonly query?: undefined };
 
 export interface InterpretationContextInput {
   readonly userId: string;
@@ -90,7 +107,10 @@ interface TopicRow { thread_id: string; name_text: string | null; gist: string |
 
 const STAGE_FOUND_BY: Readonly<Record<string, TopicFoundBy>> = { WORDS: 'WORDS', MEANING: 'MEANING', STRUCTURE: 'STRUCTURE', TIME: 'TIME' };
 const RETRIEVAL_LIMIT = 32;
+/** 0284's read bound (at most 200 topics per read). */
+const MAX_TOPIC_VECTOR_READ = 200;
 const CODE = /^[A-Z][A-Z0-9_]{2,63}$/u;
+const PENDING_KINDS = Object.freeze(['SAME_AS', 'NOT_A_TOPIC', 'NOT_PART_OF', 'BELONGS_TO', 'SEPARATE'] as const);
 
 export class InterpretationRuntime {
   private held: InterpretationBinding | undefined;
@@ -115,7 +135,9 @@ export class InterpretationRuntime {
    * configured work bound. The database applies consent, the bar and the activation mode; a read that does not land shows
    * the interpretation the conversation's own topics only (a strand then stays a strand; nothing is invented).
    */
-  async worldTopics(input: { userId: string; sessionId: string; sourceTurnId: string; text: string }): Promise<{ topics: InterpretationWorldTopic[]; heads: Map<string, string | null> }> {
+  async worldTopics(input: { userId: string; sessionId: string; sourceTurnId: string; text: string }): Promise<{ topics: InterpretationWorldTopic[]; heads: Map<string, string | null>;
+    /** v6 (the duplicate guard): the cosine of the turn's query vector and each shown topic's vector, where both exist. */
+    cosineByThread: Map<string, number> }> {
     let rows: TopicRow[] = [];
     try {
       const read = await this.serviceApi.rpc<TopicRow[]>('server_read_interpretation_topics_v1', { p_user_id: input.userId, p_session_id: input.sessionId });
@@ -124,12 +146,14 @@ export class InterpretationRuntime {
       rows = [];
     }
     const found = new Map<string, Set<TopicFoundBy>>();
+    let queried = false;
     if (this.retrieval !== null && input.text.trim() !== '' && rows.some((row) => !row.in_session)) {
       try {
         const result = await this.retrieval.search({
           userId: input.userId, turnId: input.sourceTurnId, responsibility: 'INTERPRETATION', text: input.text, limit: RETRIEVAL_LIMIT,
           kinds: ['TOPIC_NAME_GIST'], anchorSessionId: input.sessionId,
         });
+        queried = result.query === 'QUERIED';
         for (const candidate of result.candidates) {
           if (candidate.kind !== 'TOPIC_NAME_GIST') continue;
           const stages = found.get(candidate.itemId) ?? new Set<TopicFoundBy>();
@@ -152,7 +176,30 @@ export class InterpretationRuntime {
       threadId: row.thread_id, name: row.name_text, gist: row.gist, lastAliveAt: row.last_alive_at, inSession: row.in_session,
       foundBy: [...(found.get(row.thread_id) ?? []), ...(!row.in_session && !found.has(row.thread_id) ? (['TIME'] as const) : [])],
     });
-    return { topics: [...inSession, ...chosen].map(toTopic), heads };
+    const topics = [...inSession, ...chosen].map(toTopic);
+    return { topics, heads, cosineByThread: queried ? await this.topicCosines(input, topics.map((topic) => topic.threadId)) : new Map() };
+  }
+
+  /**
+   * v6 (the creation-time duplicate guard, contract §3.4): how near each shown topic is to the item by meaning - the cosine
+   * of the turn's query vector (the one the search above already computed: the retrieval's memo, no new embedding) and the
+   * topic's vector (0284 `server_read_stewardship_topic_vectors_v1`: name + gist, only a CURRENT vector of a topic in force;
+   * nothing for a topic without one, such as a topic established in the episode still going on). Fail-soft: a read or a
+   * vector that does not land leaves the guard its words and the conversation (an empty map). Numbers only.
+   */
+  private async topicCosines(input: { userId: string; sourceTurnId: string; text: string }, threadIds: readonly string[]): Promise<Map<string, number>> {
+    if (this.retrieval?.queryFor === undefined || threadIds.length === 0) return new Map();
+    try {
+      const outcome = await this.retrieval.queryFor(input.userId, input.sourceTurnId, input.text);
+      if (outcome === null || outcome.state !== 'QUERIED' || outcome.query === undefined) return new Map();
+      const { embedding, model, dimensions } = outcome.query;
+      const read = await this.serviceApi.rpc<unknown>('server_read_stewardship_topic_vectors_v1', {
+        p_user_id: input.userId, p_thread_ids: threadIds.slice(0, MAX_TOPIC_VECTOR_READ), p_embedding_model: model, p_dimensions: dimensions,
+      });
+      return queryCosines(embedding, readTopicVectorRows(read, dimensions) ?? []);
+    } catch {
+      return new Map();
+    }
   }
 
   /**
@@ -251,12 +298,18 @@ export class InterpretationRuntime {
     const binding = (this.held ??= this.createBinding());
     const liveSubjects = await this.liveHints(input);
     const text = input.sequence.filter((cu) => cu.sourceRole === 'USER').map((cu) => cu.committedText).join('\n');
-    const { topics, heads } = await this.worldTopics({ userId: input.userId, sessionId: input.sessionId, sourceTurnId: input.sourceTurnId, text });
+    const { topics, heads, cosineByThread } = await this.worldTopics({ userId: input.userId, sessionId: input.sessionId, sourceTurnId: input.sourceTurnId, text });
     const hearingDoubtfulCuIds = await this.doubtfullyHeard(input);
+    const pendingCorrection = await this.askedCorrection(input.userId, input.sessionId);
     const request = buildInterpretationRequest({
       sequence: input.sequence, priorContext: input.priorContext, focusAttentionHistory: input.focusAttentionHistory,
       focusThreadBindings: input.focusThreadBindings, worldTopics: topics, liveSubjects, hearingDoubtfulCuIds,
       earlier: await this.earlier({ userId: input.userId, sessionId: input.sessionId, sourceTurnId: input.sourceTurnId, text }),
+      pendingCorrection,
+      // v6 (the duplicate guard): nearness by meaning where vectors exist. No read of the pairs the person kept apart exists
+      // per item (their PERSON SPLIT / NOT_RELATED revisions are read only by the stewardship world read of an ENDED
+      // episode), so none are supplied here; the guard skips such a pair whenever they are (contract §7 amendment 6 record).
+      topicNearness: { cosineByThread },
     });
     const started = Date.now();
     let validated = validateInterpretation(await binding.provider.interpret(request), request);
@@ -267,6 +320,92 @@ export class InterpretationRuntime {
     }
     if (validated.outcome === 'REJECTED') throw new InterpretationProviderError('INVALID_STRUCTURED_OUTPUT');
     return { request, validated, binding, durationMs: Date.now() - started, reasked, headRevisionIds: heads };
+  }
+
+  /**
+   * ISR-01 Stage 3 (§2.6): the confirmation ANDEEL asked in this conversation, still open - shown to the interpretation so
+   * the person's next unit can answer it. Only an ASKED one (an unasked one is not yet a question). One read; a read that
+   * does not land (or a LEGACY STEWARDSHIP person: the database answers nothing) shows none.
+   */
+  private async askedCorrection(userId: string, sessionId: string): Promise<{ pendingId: string; kind: 'SAME_AS' | 'NOT_A_TOPIC' | 'NOT_PART_OF' | 'BELONGS_TO' | 'SEPARATE'; threadIds: string[];
+    asks?: PendingCorrectionAsk[] } | null> {
+    try {
+      const row = first(await this.serviceApi.rpc<{ pending_id: string; correction_kind: string; thread_ids: string[] | null; asked: boolean;
+        subject_cu_ids?: string[] | null; proposed_name?: string | null }[]>('server_read_pending_correction_v1', { p_user_id: userId, p_session_id: sessionId }));
+      if (row === undefined || row.asked !== true || !PENDING_KINDS.includes(row.correction_kind as never)) return null;
+      return { pendingId: row.pending_id, kind: row.correction_kind as 'SAME_AS', threadIds: Array.isArray(row.thread_ids) ? row.thread_ids : [],
+        ...(row.correction_kind === 'SEPARATE' ? { asks: separationAsks(row) } : {}) };
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * ISR-01 Stage 3 (§2.6), ACTIVE, after the commit: the person's natural correction and their answer to the open
+   * confirmation, routed (knowledge-corrections/natural-correction.router.ts). CALL_IT is the person's alias; an explicit
+   * BELONGS_TO / NOT_PART_OF of this item's units is the person's act at once (anchored in the Session at their unit);
+   * every other correction waits as a pending correction for one confirmation. Each step is its own call: a refusal costs
+   * itself only. Answers content-free codes (never fails the analysis it follows).
+   */
+  async routeCorrection(input: { userId: string; sessionId: string; item: InterpretedItem }): Promise<string[]> {
+    const codes: string[] = [];
+    const { request, validated } = input.item;
+    const step = async (name: string, body: Record<string, unknown>): Promise<Record<string, unknown> | undefined> => {
+      try {
+        return first(await this.serviceApi.rpc<Record<string, unknown>[]>(name, body));
+      } catch {
+        codes.push('CORRECTION_NOT_RECORDED');
+        return undefined;
+      }
+    };
+    // 1. The answer to the open question (the person's next unit confirms, declines, or goes on: it expires).
+    const firstPersonCuId = request.units.find((unit) => unit.speaker === 'USER')?.cuId ?? null;
+    const answer = routeCorrectionAnswer(request.pendingCorrection?.pendingId ?? null, validated.correctionAnswer, firstPersonCuId);
+    if (answer !== null) {
+      // v5 (amendment 4): a confirmed separation may carry what the answer made clear (the units, the person's own name).
+      const resolved = await step('server_resolve_pending_correction_v1', {
+        p_user_id: input.userId, p_pending_id: answer.pendingId, p_resolution: answer.resolution, p_resolving_cu_id: answer.cuId, p_completion: answer.completion,
+      });
+      if (resolved && typeof resolved.outcome === 'string') codes.push(`CORRECTION_ANSWER_${resolved.outcome}`);
+    }
+    // 2. A new correction.
+    const route = routeTopicCorrection(input.sessionId, validated.topicCorrection);
+    if (route.route === 'NONE') {
+      if (route.reason === 'TENTATIVE_ALIAS') codes.push('CORRECTION_TENTATIVE_ALIAS_DROPPED');
+      return codes;
+    }
+    if (route.route === 'ALIAS') {
+      const aliased = await step('server_set_person_thread_alias_v1', { p_user_id: input.userId, p_thread_id: route.threadId, p_alias: route.alias });
+      if (aliased && typeof aliased.outcome === 'string') codes.push(`CORRECTION_ALIAS_${aliased.outcome}`);
+      return codes;
+    }
+    if (route.route === 'PENDING') {
+      const proposed = await step('server_propose_pending_correction_v1', { p_user_id: input.userId, p_proposal: {
+        pendingId: route.pendingId, sessionId: input.sessionId, sourceCuId: route.sourceCuId, correctionKind: route.kind, certainty: route.certainty,
+        act: pendingActJson(route.act),
+        // v5 (amendment 4): a separation's grounded name, held only while it is open (0282 nulls it when it closes).
+        ...(route.proposedName ? { proposedName: route.proposedName.name, nameSource: route.proposedName.nameSource } : {}) } });
+      if (proposed && typeof proposed.outcome === 'string') codes.push(`CORRECTION_PENDING_${proposed.outcome}`);
+      return codes;
+    }
+    // APPLY: the person's act now, the basis read now (the item's own revisions may have moved a head).
+    const threads = threadsOf(route.act);
+    let basis: Record<string, string | null> = {};
+    if (threads.length > 0) {
+      try {
+        const heads = await this.serviceApi.rpc<{ thread_id: string; head_revision_id: string | null }[]>('server_read_understanding_heads_v1', { p_user_id: input.userId, p_thread_ids: threads });
+        basis = Object.fromEntries((Array.isArray(heads) ? heads : []).map((head) => [head.thread_id, head.head_revision_id ?? null]));
+      } catch {
+        codes.push('CORRECTION_NOT_RECORDED');
+        return codes;
+      }
+      if (threads.some((thread) => !(thread in basis))) { codes.push('CORRECTION_NOT_ACTIVE'); return codes; }
+    }
+    const applied = await step('server_record_understanding_act_v1', { p_user_id: input.userId,
+      p_act: personAct(route.actId, route.act, basis, 'PERSON_NATURAL_CORRECTION', { sessionId: input.sessionId, sourceCuId: route.sourceCuId }) });
+    const answerOfAct = answerOf(applied as ActAnswerRow | undefined);
+    if (answerOfAct !== null) codes.push(`CORRECTION_APPLY_${typeof answerOfAct === 'string' ? answerOfAct : answerOfAct.outcome}`);
+    return codes;
   }
 
   /**

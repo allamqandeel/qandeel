@@ -682,21 +682,41 @@ async function main() {
   });
 
   await report.section('O1 the lock order: clock, authority, naming lock, then every check; no writer takes them in another order', async () => {
-    const def = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [ESTABLISH])).d.replace(/\s+/gu, ' ');
-    const at = (needle) => { const i = def.indexOf(needle); assert.ok(i >= 0 && def.indexOf(needle, i + 1) < 0, `once: ${needle}`); return i; };
-    const order = [
-      at('FROM public.conversation_world_thread_identity_clocks c WHERE c.user_id = p_user_id FOR UPDATE'),
-      at('FROM public.conversation_world_spatial_authorities w WHERE w.user_id = p_user_id FOR UPDATE'),
-      at('pg_advisory_xact_lock(public.conversation_naming_lock_key_v1(p_user_id))'),
-      at("'TOPIC_ALREADY_ESTABLISHED'"),
-      at("'ESTABLISHMENT_WITHOUT_PERSON_EVIDENCE'"),
-      at("'ESTABLISHMENT_EVIDENCE_OF_A_TOPIC'"),
-    ];
-    assert.deepEqual(order, [...order].sort((x, y) => x - y), 'clock, authority, naming lock, then the replay and evidence checks');
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0281, 2026-12-20; a declared re-anchor, Stage 3 contract §2.2 SPLIT;
+    // was: this establishment alone): a SPLIT's topic is established at the act's instant by THESE rules, so 0281's
+    // establishment (cognition_private.act_establish_split_topic_v1) is held to exactly this order - clock, authority, naming
+    // lock, then its own replay and evidence refusals - and is the only other body allowed all three.
+    const SPLIT_ESTABLISH = 'cognition_private.act_establish_split_topic_v1(uuid,uuid,uuid[])';
+    const split = (await one('SELECT to_regprocedure($1) IS NOT NULL AS ok', [SPLIT_ESTABLISH])).ok;
+    for (const [fn, checks] of [[ESTABLISH, ["'TOPIC_ALREADY_ESTABLISHED'", "'ESTABLISHMENT_WITHOUT_PERSON_EVIDENCE'", "'ESTABLISHMENT_EVIDENCE_OF_A_TOPIC'"]],
+                                ...(split ? [[SPLIT_ESTABLISH, ["'ACT_SPLIT_ALREADY_ESTABLISHED'", "'ACT_SPLIT_WITHOUT_PERSON_EVIDENCE'", "'ACT_SPLIT_WITHOUT_IDENTITY_SURFACE'"]]] : [])]) {
+      const def = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d.replace(/\s+/gu, ' ');
+      const at = (needle) => { const i = def.indexOf(needle); assert.ok(i >= 0 && def.indexOf(needle, i + 1) < 0, `${fn} once: ${needle}`); return i; };
+      const order = [
+        at('FROM public.conversation_world_thread_identity_clocks c WHERE c.user_id = p_user_id FOR UPDATE'),
+        at('FROM public.conversation_world_spatial_authorities w WHERE w.user_id = p_user_id FOR UPDATE'),
+        at('pg_advisory_xact_lock(public.conversation_naming_lock_key_v1(p_user_id))'),
+        ...checks.map(at),
+      ];
+      assert.deepEqual(order, [...order].sort((x, y) => x - y), `${fn}: clock, authority, naming lock, then the replay and evidence checks`);
+    }
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 lane C (0287, contract §7 amendment 11, 2026-12-21; a declared
+    // re-anchor): a reconciliation decision that establishes a topic (through THIS establishment) takes the clock and the
+    // authority BEFORE its own revision writers take the naming lock, then calls the establishment - the same order. It is
+    // held to that order here and is the third body allowed all three.
+    const DECIDE = 'public.server_decide_reconciliation_v1(uuid,uuid,uuid,jsonb)';
+    if ((await one('SELECT pg_get_functiondef($1::regprocedure) LIKE $2 AS ok', [DECIDE, '%server_establish_consolidated_topic_v1(%'])).ok) {
+      const def = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [DECIDE])).d.replace(/\s+/gu, ' ');
+      const at = (needle) => { const i = def.indexOf(needle); assert.ok(i >= 0 && def.indexOf(needle, i + 1) < 0, `${DECIDE} once: ${needle}`); return i; };
+      const order = [at('FROM public.conversation_world_thread_identity_clocks c WHERE c.user_id = p_user_id FOR UPDATE'),
+        at('FROM public.conversation_world_spatial_authorities w WHERE w.user_id = p_user_id FOR UPDATE'),
+        at('cognition_private.record_grounded_revision_v1('), at('public.server_record_understanding_revision_v1('), at('public.server_establish_consolidated_topic_v1(')];
+      assert.deepEqual(order, [...order].sort((x, y) => x - y), `${DECIDE}: clock, authority, the revision writers, then the establishment`);
+    }
     // Every other writer, in its own body: the authority after the clock; never the naming lock (or a revision writer)
     // together with the clock or the authority.
     const others = await rows(`SELECT p.oid::regprocedure::text fn, lower(regexp_replace(p.prosrc, '\\s+', ' ', 'g')) s FROM pg_proc p
-      WHERE p.oid <> $1::regprocedure AND p.prosrc ~* '(spatial_authorities|identity_clocks|naming_lock_key|record_grounded_revision_v1|server_record_understanding_revision_v1|insert\\s+into\\s+cognition_private\\.understanding_revisions)'`, [ESTABLISH]);
+      WHERE p.oid <> $1::regprocedure AND p.oid <> $2::regprocedure AND p.oid::regprocedure::text <> 'cognition_private.act_establish_split_topic_v1(uuid,uuid,uuid[])' AND p.prosrc ~* '(spatial_authorities|identity_clocks|naming_lock_key|record_grounded_revision_v1|server_record_understanding_revision_v1|insert\\s+into\\s+cognition_private\\.understanding_revisions)'`, [ESTABLISH, DECIDE]);
     assert.ok(others.length > 0);
     for (const { fn, s } of others) {
       const authority = s.search(/spatial_authorities w where w\.user_id = [a-z_.]+ for update/u);

@@ -187,7 +187,31 @@ const EPISODE_FAMILY = [
   'cognition_private.derive_episodes_v1', 'cognition_private.materialise_episodes_v1', 'cognition_private.operator_set_episode_silence_v1',
   'cognition_private.guard_episode_record_v1', 'cognition_private.erasure_step_v1', 'cognition_private.erasure_remaining_v1',
   'public.server_derive_conversation_episodes_v1', 'public.server_read_conversation_episodes_v1',
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0281 / 0282 / 0283, 2026-12-20; a declared re-anchor, lane G;
+  // previous pin: the eight above). Stage 3's STEWARDSHIP is triggered by an ENDED episode and acts for it (contract §4);
+  // none of these forms, names, ends or splits a topic FROM an episode or its boundary - a topic changes only through a
+  // judged act of the act writer, and the no-topic-writer and no-foreign-trigger checks below stay as they were:
+  //   0281  the world read (the triggering episode must be the person's and ended), its stewardship_episode_open_v1
+  //         (whether a change's episode is still open: a fact shown to the judge), server_stewardship_episodes_v1 (the
+  //         ended episodes a scan recovers, ids and times only);
+  //   0282  pending_correction_silence_v1 reads the episode POLICY's silence only: a pending correction outlives no
+  //         silence longer than an episode's (a question's expiry, never a topic's);
+  //   0283  the act writer (as 0283 edits it) checks that a STEWARDSHIP act's episode is the person's, and
+  //         historical_lineage_fence_v1 reads that episode's last turn as the act's in-flight source (PO finding F-1).
+  'cognition_private.stewardship_episode_open_v1', 'public.server_read_stewardship_world_v1', 'public.server_stewardship_episodes_v1',
+  'cognition_private.pending_correction_silence_v1',
+  'public.server_record_understanding_act_v1', 'cognition_private.historical_lineage_fence_v1',
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0286, lane F3, 2026-12-21; a declared re-anchor, PO "Final PO
+  // Authorization"; previous pin: the list ended at 0283): the consideration writer reads the run's episode only to confirm
+  // it is the person's and to fence its conversation; it reads no boundary and forms, names, ends or splits no topic.
+  'public.server_record_stewardship_consideration_v1',
 ];
+// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0281, 2026-12-20; a declared re-anchor, lane G; previous pin: the
+// rule, the materialiser and the reader): the three 0281 readers above read an episode's boundary to know whether it has
+// ENDED (the world read and the scan answer only for ended episodes; stewardship_episode_open_v1 reports an open one). None
+// sets, moves or derives a boundary, and none takes a boundary for a topic's end.
+const BOUNDARY_READERS = ['cognition_private.derive_episodes_v1', 'cognition_private.materialise_episodes_v1', 'public.server_read_conversation_episodes_v1',
+  'cognition_private.stewardship_episode_open_v1', 'public.server_read_stewardship_world_v1', 'public.server_stewardship_episodes_v1'];
 const READS_EPISODES = '(conversation_episodes|episode_policy|derive_episodes_v1|materialise_episodes_v1)';
 async function catalogueReaders() {
   return (await rows(`SELECT n.nspname || '.' || p.proname f FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
@@ -332,8 +356,7 @@ async function scenarios(report) {
     assert.ok(readers.includes('public.server_read_conversation_episodes_v1') && readers.includes('cognition_private.erasure_step_v1'), 'the check sees the known readers');
     const boundary = (await rows(`SELECT n.nspname || '.' || p.proname f FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
                                    WHERE p.prosrc ~ 'boundary_at' AND p.prosrc ~ $1 ORDER BY 1`, [READS_EPISODES])).map((x) => x.f);
-    assert.deepEqual(boundary.filter((f) => !['cognition_private.derive_episodes_v1', 'cognition_private.materialise_episodes_v1',
-      'public.server_read_conversation_episodes_v1'].includes(f)), [], 'only the rule, the materialiser and the reader handle an episode\'s boundary');
+    assert.deepEqual(boundary.filter((f) => !BOUNDARY_READERS.includes(f)), [], 'only the rule, the materialiser and the reader (and, since 0281, the stewardship readers of an ended episode) handle an episode\'s boundary');
     const digest = await rows(`SELECT n.nspname || '.' || p.proname f, p.prosrc ~ $1 reads FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
                                 WHERE p.prosrc ~ 'EPISODE_DIGEST' ORDER BY 1`, [`${READS_EPISODES}|boundary_at|boundary_kind`]);
     assert.ok(digest.length >= 3, 'the 0243 knowledge functions name EPISODE_DIGEST');

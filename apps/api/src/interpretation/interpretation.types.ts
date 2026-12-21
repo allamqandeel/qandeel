@@ -19,13 +19,55 @@ import type {
 import type { FocusResolutionProviderErrorCode } from '../conversational-focus/focus-resolution-provider.types';
 import type { ThreadEstablishmentPath } from '../thread-establishment/thread-establishment.types';
 
-export const INTERPRETATION_SCHEMA_VERSION = 1 as const;
+/**
+ * 2 (ISR-01 Stage 3, contract §3.4 / §7 amendment 6, the creation-time duplicate guard): a topic row of the request may be
+ * marked `possiblySame`, and every subject reading carries `differsFrom` (the person's units that show it is a different
+ * matter from each marked topic; [] otherwise). 1: every earlier request and answer.
+ */
+export const INTERPRETATION_SCHEMA_VERSION = 2 as const;
 /**
  * v2 (Stage 2 targeted semantic correction): how subjects are told apart (one matter each; a unit that only frames what
  * is about to be told has none yet; matters told together stay several), the frozen meaning of TE-02 (two or more units,
  * not "several"), and an open strand judged again on the whole conversation. The schema is unchanged.
+ * v4 (ISR-01 Stage 3, amendment B, contract §2.6 / §3.4): the person's natural correction of the world - ONE optional
+ * `topicCorrection` and, only when a confirmation was asked, ONE optional `correctionAnswer` (both nullable fields of the
+ * fixed answer object; the request gains `pendingCorrection` only when a confirmation is open). Every other rule, field and
+ * wording is unchanged. Measured on the development cases before it is relied on (§3.4: A1-NC1 / NC2 and no regression
+ * beyond §10.6 on A1-T1, T2, T6, A1-A1, K1, K3).
+ * v5 (ISR-01 Stage 3, contract §7 amendment 4, natural separation - GAP-B1): a SEPARATE correction names the units that form
+ * the other matter ([] only when that is not clear) and gives one name with its `nameSource` - PERSON when the person
+ * themself says what to call it, ANDEEL when proposed from the person's own words in those units, null when none is
+ * supported; the answer to an open separation question may supply the units and the person's own name. Naming the new
+ * topic is ANDEEL's job: the person is never asked for a name only so that a split can be confirmed. Every other rule,
+ * field and wording is unchanged.
+ * v6 (ISR-01 Stage 3, contract §3.4 / §7 amendment 6, the CREATION-TIME DUPLICATE GUARD; schema 2): the server marks the
+ * person's topics nearest to the item (top 3, deterministic: `interpretation-duplicate-guard.ts`) `possiblySame`; a part,
+ * aspect, step, cost, detail, feeling, consequence or later stage of a marked topic's matter IS that matter, and a new topic
+ * is established beside a marked one only with `differsFrom` - for EVERY marked topic, the person's units of the subject's
+ * evidence that show it is a different matter. Without it the validator refuses the establishment (the subject stays an open
+ * strand); nothing is bound by retrieval (CA-02). Every other rule, field and wording is unchanged.
+ * v8 (ISR-01 Stage 3, candidate B, "Maximum Cognitive Freedom"): the prompt states the objective (one topic per matter of the
+ * person's life; reuse a strand or topic when it is the same matter) and leaves the semantic judgement to the model. The
+ * guard's prescriptions and the opposing "merely resembles is NEW" rule are removed; `possiblySame` is a retrieval hint only
+ * and `differsFrom` is optional context (the validator no longer refuses an establishment without it). Schema 2 unchanged.
+ * The DB identity (0274) accepts `isr-01-interpretation-v<N>` only, hence no suffix.
  */
-export const INTERPRETATION_PROMPT_VERSION = 'isr-01-interpretation-v3';
+export const INTERPRETATION_PROMPT_VERSION = 'isr-01-interpretation-v8';
+
+/** §2.6: the six kinds of a natural correction of the person's world. */
+export const TOPIC_CORRECTION_KINDS = Object.freeze(['SAME_AS', 'NOT_A_TOPIC', 'NOT_PART_OF', 'BELONGS_TO', 'CALL_IT', 'SEPARATE'] as const);
+export type TopicCorrectionKind = (typeof TOPIC_CORRECTION_KINDS)[number];
+/** §2.6: EXPLICIT - the person plainly corrects; TENTATIVE - they seem to, but it is not plain (it is confirmed first). */
+export const TOPIC_CORRECTION_CERTAINTIES = Object.freeze(['EXPLICIT', 'TENTATIVE'] as const);
+export type TopicCorrectionCertainty = (typeof TOPIC_CORRECTION_CERTAINTIES)[number];
+/** v5 (amendment 4): who gave a SEPARATE correction's name - the person's own explicit words, or ANDEEL from them. */
+export const TOPIC_CORRECTION_NAME_SOURCES = Object.freeze(['PERSON', 'ANDEEL'] as const);
+export type TopicCorrectionNameSource = (typeof TOPIC_CORRECTION_NAME_SOURCES)[number];
+/** v5 (amendment 4): what the one clarification of a held separation asks the person to make clear. */
+export type PendingCorrectionAsk = 'UNITS' | 'NAME';
+/** The person's answer to the one confirmation question. */
+export const CORRECTION_ANSWERS = Object.freeze(['CONFIRMS', 'DECLINES'] as const);
+export type CorrectionAnswer = (typeof CORRECTION_ANSWERS)[number];
 
 /** CA-06 - who owns a piece of evidence. The eight owners of migration 0238, in its order. */
 export const EVIDENCE_OWNERS = Object.freeze(['STATED', 'IMPLIED', 'CONFIRMED', 'DENIED', 'PROPOSED', 'HYPOTHETICAL', 'REPORTED', 'INFERRED'] as const);
@@ -107,6 +149,11 @@ export interface InterpretationTopic {
   readonly lastAliveAt: string | null;
   readonly inThisConversation: boolean;
   readonly foundBy: readonly TopicFoundBy[];
+  /**
+   * v6 (schema 2, the creation-time duplicate guard): one of the person's topics nearest to this item (top 3), shown as
+   * POSSIBLY the same subject. Present (true) only on those rows. A finding of retrieval, never evidence and never a binding.
+   */
+  readonly possiblySame?: true;
 }
 
 /** The provisional live reading of a call: a hint, never a fact. */
@@ -142,8 +189,27 @@ export interface InterpretationRequest {
   readonly topics: readonly InterpretationTopic[];
   readonly liveSubjects: readonly InterpretationLiveSubject[];
   readonly earlier?: readonly InterpretationEarlier[];
+  /**
+   * ISR-01 Stage 3 (§2.6): the ONE confirmation question ANDEEL asked about a correction it understood earlier in this
+   * conversation, still open. Present only then; the person's units may answer it (`correctionAnswer`).
+   */
+  readonly pendingCorrection?: InterpretationPendingCorrection;
   /** Set on the ONE bounded re-ask after an answer that was not a usable envelope. */
   readonly reask?: true;
+}
+
+/** The open confirmation as the interpretation is shown it: the correction's kind and the topics (T#) it names. */
+export interface InterpretationPendingCorrection {
+  /** Server side only (never shown): the pending correction it answers. */
+  readonly pendingId: string;
+  readonly kind: Exclude<TopicCorrectionKind, 'CALL_IT'>;
+  /** The topics it names, as refs of this request (a topic not shown here is omitted). */
+  readonly topicRefs: readonly string[];
+  /**
+   * v5 (amendment 4), a held SEPARATE only: what its question left open - UNITS (which of the person's words form the other
+   * matter) and / or NAME (what it is). Absent or empty: the question named both matters and a bare "yes" completes it.
+   */
+  readonly asks?: readonly PendingCorrectionAsk[];
 }
 
 // ---- proposal (the model's answer; refs only, never ids). UNTRUSTED until validated. ----
@@ -191,6 +257,19 @@ export interface SubjectReadingProposal {
   readonly name: string | null;
   readonly gist: string | null;
   readonly related: readonly SubjectRelationProposal[];
+  /**
+   * v6 (schema 2): establishing beside a topic marked `possiblySame` - for each marked T#, the person's U# / P# of this
+   * subject's evidence that show it is a different matter. [] when nothing is marked or nothing is established.
+   */
+  readonly differsFrom?: readonly SubjectDifferenceProposal[];
+}
+
+/** v6 (schema 2): how the subject is shown to differ from one marked topic. Refs only. UNTRUSTED until validated. */
+export interface SubjectDifferenceProposal {
+  /** `T#`, a topic marked `possiblySame`. */
+  readonly topic: string;
+  /** The person's `U#` / `P#` of this subject's evidence that show the difference. */
+  readonly units: readonly string[];
 }
 
 export interface TopicUpdateProposal {
@@ -213,6 +292,38 @@ export interface InterpretationProposal {
   readonly subjects: readonly SubjectReadingProposal[];
   readonly topicUpdates: readonly TopicUpdateProposal[];
   readonly signals: readonly SignalProposal[];
+  /** v4 (§2.6): the person's correction of their world in these units, or null (the normal answer). */
+  readonly topicCorrection?: TopicCorrectionProposal | null;
+  /** v4 (§2.6): only with a `pendingCorrection` - the person's answer to it in these units, or null. */
+  readonly correctionAnswer?: CorrectionAnswerProposal | null;
+}
+
+/** v4 (§2.6). Refs only: T# topics, U# / P# units. UNTRUSTED until validated. */
+export interface TopicCorrectionProposal {
+  readonly kind: TopicCorrectionKind;
+  /** The topic corrected (SAME_AS: the one that is the same as `otherTopic`; BELONGS_TO: the one units leave, or null). */
+  readonly topic: string | null;
+  /** SAME_AS: the topic it is the same as; BELONGS_TO: the topic the units belong to. Otherwise null. */
+  readonly otherTopic: string | null;
+  /** NOT_PART_OF / BELONGS_TO / SEPARATE: the person's units the correction moves (U# / P#). Otherwise []. */
+  readonly units: readonly string[];
+  /** CALL_IT: the person's name for the topic; SEPARATE: a short name for the separate matter, or null. */
+  readonly name: string | null;
+  /** v5 (amendment 4), SEPARATE: PERSON - the person said the name; ANDEEL - proposed from the person's words; null - no name. */
+  readonly nameSource?: TopicCorrectionNameSource | null;
+  readonly certainty: TopicCorrectionCertainty;
+  /** The person's units of THIS item in which they make the correction (U#). */
+  readonly basis: readonly string[];
+}
+
+export interface CorrectionAnswerProposal {
+  readonly answer: CorrectionAnswer;
+  /** The person's unit of this item that answers (U#). */
+  readonly unit: string;
+  /** v5 (amendment 4), only when the question asks UNITS: the person's U# / P# that form the separate matter; otherwise []. */
+  readonly units?: readonly string[];
+  /** v5 (amendment 4), only when the question asks NAME: what the person says to call it, in their own words; otherwise null. */
+  readonly name?: string | null;
 }
 
 export interface InterpretationProvider {

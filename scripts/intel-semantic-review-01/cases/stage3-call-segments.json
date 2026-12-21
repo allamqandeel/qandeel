@@ -1,0 +1,18 @@
+{
+ "schema": "ISR01_CALL_SEGMENTS_V1",
+ "id": "s3-synthetic-1",
+ "note": "Synthetic lines (no person's words). Three topics; segment 3 is heard by the live lane as the first topic while the durable reading puts it in the second (the reference is the live one: a late correction); segment 5 is heard live as the third topic while the durable reading (the reference) keeps it in the second.",
+ "topics": [
+  { "key": "garden", "label": "زراعة البلكونة" },
+  { "key": "exam", "label": "امتحان الرخصة" },
+  { "key": "trip", "label": "رحلة أسوان" }
+ ],
+ "segments": [
+  { "id": "s1", "text": "زرعت نعناع في البلكونة امبارح", "startMs": 0, "endMs": 1400, "ref": "garden", "durable": "garden", "live": null },
+  { "id": "s2", "text": "امتحان الرخصة بتاعي الأسبوع الجاي", "startMs": 3000, "endMs": 4600, "ref": "exam", "durable": "exam", "live": null },
+  { "id": "s3", "text": "والنعناع ده محتاج شمس كتير", "startMs": 6200, "endMs": 7600, "ref": "garden", "durable": "exam", "live": "garden" },
+  { "id": "s4", "text": "ناوي أسافر أسوان في الإجازة", "startMs": 9200, "endMs": 10800, "ref": "trip", "durable": "trip", "live": null },
+  { "id": "s5", "text": "الرخصة دي هتفرق معايا جدا", "startMs": 12400, "endMs": 13800, "ref": "exam", "durable": "exam", "live": "trip" },
+  { "id": "s6", "text": "وأسوان في الشتا جوها حلو", "startMs": 15400, "endMs": 16800, "ref": "trip", "durable": "trip", "live": null }
+ ]
+}

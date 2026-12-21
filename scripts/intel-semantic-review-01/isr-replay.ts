@@ -49,6 +49,12 @@ const REPO = resolve(__dirname, '..', '..');
 const STAGE2 = process.env.ISR_STAGE2 ?? '';
 if (STAGE2 !== '' && STAGE2 !== 'active') throw new Error('ISR_STAGE2 is "active" or absent');
 const STAGE2_FIXTURES = process.env.ISR_STAGE2_FIXTURES ?? '';
+// STAGE 3 (ISR-01 ARC 1 Stage 3; the launcher's --stewardship=active, with ISR_STAGE2=active): the person is ALSO ACTIVE for
+// STEWARDSHIP, and the application's stewardship worker host is switched on by its own switch (lane A: apps/api/src/interpretation/
+// stewardship/; the switch name is ISR_STEWARDSHIP_WORKER until lane A names it). understanding.json always carries the
+// content-free `stage3` block (isr-stage3-dump.cjs): the ledger, each topic's status, unit / episode instants, aliases.
+const STEWARDSHIP = process.env.ISR_STEWARDSHIP ?? '';
+if (STEWARDSHIP !== '' && (STEWARDSHIP !== 'active' || STAGE2 !== 'active')) throw new Error('ISR_STEWARDSHIP is "active" with ISR_STAGE2=active, or absent');
 // `ISR_STAGE2_DRAIN=consolidation` (the launcher's --drain, simulated + ACTIVE only): the database is a COPY of one a call
 // harness left (so it is not fresh, and no person is added to it); the run waits until the application's consolidation worker
 // has taken every work row of every person, and then two more scans, so a row that would be offered again is seen.
@@ -61,6 +67,8 @@ if (DRAIN !== '' && (DRAIN !== 'consolidation' || STAGE2 !== 'active')) throw ne
 // anyway fails the run. It never substitutes for an integrated run.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const PROFILE_LIB = require('./isr-profile.cjs') as Json;
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const STAGE3_DUMP = require('./isr-stage3-dump.cjs') as Json;
 const PROFILE: string = process.env.ISR_PROFILE ?? 'integrated';
 if (!PROFILE_LIB.profileNames.includes(PROFILE)) throw new Error('ISR_PROFILE is "integrated" or "topic-only"');
 if (PROFILE === 'topic-only' && (STAGE2 !== 'active' || DRAIN !== '')) throw new Error('ISR_PROFILE=topic-only needs ISR_STAGE2=active and no drain');
@@ -109,6 +117,7 @@ Object.assign(process.env, {
   INTRODUCTION_MEDIA_ERASURE_DISABLED: 'true', VOICE_REPLY_SPEECH_SWEEP_DISABLED: 'true', PUSH_DISPATCH_DISABLED: 'true',
   // Stage 2: the consolidation worker is hosted by the application itself (ConsolidationWorkerHost), switched by its own switch.
   ...(STAGE2 === 'active' ? { ISR_CONSOLIDATION_WORKER: 'on' } : {}),
+  ...(STEWARDSHIP === 'active' ? { ISR_STEWARDSHIP_WORKER: 'on' } : {}),
 });
 
 // ------------------------------------------------------------------------------------------------ provider requests by role
@@ -122,6 +131,16 @@ const spentUsd = (): number => {
   const attempts = new Map(guard.spend().attempts.map((a) => [a.n, a]));
   return calls.reduce((s, c) => { const a = c.n === null ? undefined : attempts.get(c.n); return s + (a ? Number(a.actualUsd ?? a.reservationUsd) : 0); }, 0);
 };
+// F-2 (0284): the stewardship topic vectors' embeddings carry one constant purpose header (apps/api reading-embedder.ts).
+const EMBEDDING_PURPOSE_HEADER = 'x-andeel-embedding-purpose';
+function embeddingPurposeOf(init: Json): string | null {
+  const headers = init?.headers;
+  if (!headers) return null;
+  if (typeof headers.get === 'function') return headers.get(EMBEDDING_PURPOSE_HEADER);
+  const entries: [string, unknown][] = Array.isArray(headers) ? headers : Object.entries(headers);
+  const hit = entries.find(([k]) => String(k).toLowerCase() === EMBEDDING_PURPOSE_HEADER);
+  return hit ? String(hit[1]) : null;
+}
 function installProviderTagger(): void {
   const below = globalThis.fetch;
   globalThis.fetch = (async (input: Json, init: Json = {}) => {
@@ -132,7 +151,7 @@ function installProviderTagger(): void {
     const scope = turnScope.getStore();
     // The brief QANDEEL replied from, per turn (outside the repository): the baseline of same-conversation knowledge (A1-K1).
     if (scope && !url.endsWith('/v1/embeddings') && !body?.text?.format?.name) appendFileSync(join(OUT, 'briefs.jsonl'), JSON.stringify({ conversation: scope.conversation, turn: scope.turn, input: body?.input ?? null, instructions: body?.instructions ?? null }) + '\n');
-    const role = url.endsWith('/v1/embeddings') ? (scope ? 'QUERY_EMBEDDING' : 'INDEX_EMBEDDING') : (body?.text?.format?.name ? String(body.text.format.name).toUpperCase() : 'LUNA_REPLY');
+    const role = url.endsWith('/v1/embeddings') ? (embeddingPurposeOf(init) === 'stewardship-topic-v1' ? 'STEWARDSHIP_TOPIC_EMBEDDING' : scope ? 'QUERY_EMBEDDING' : 'INDEX_EMBEDDING') : (body?.text?.format?.name ? String(body.text.format.name).toUpperCase() : 'LUNA_REPLY');
     const doubtfulShown = (String(init.body ?? '').match(/hearingDoubtful\\*"\s*:\s*true/gu) ?? []).length;
     if (doubtfulShown > 0) shownDoubtful[role] = (shownDoubtful[role] ?? 0) + doubtfulShown;
     if (spentUsd() >= CEILING_USD) {
@@ -155,6 +174,71 @@ function persistCalls(): Json[] {
 }
 
 // ------------------------------------------------------------------------------------------------ the composition
+// ISR-01 Stage 3: what the application's OWN stewardship worker did. A run that finds no signal writes nothing to the
+// ledger, so without this record a replay could not tell "stewardship ran and had nothing to do" from "it never ran". The
+// harness attaches an observer to the worker that ConsolidationWorkerHost composed (the dependency the worker already
+// declares, `observe`) and records each run content-free: ids, outcome, counts and reason codes. Nothing is called from here:
+// the worker drains its own queue on its own timer; the harness only waits for it to be idle.
+const stewardshipRuns: Json[] = [];
+let stewardshipWorker: Json = null;
+const STEWARDSHIP_IDLE_CEILING_MS = 180_000;
+const stewardshipRecord = (r: Json): Json => ({ episodeId: r.episodeId ?? null, ran: r.ran, signals: r.signals ?? 0, asked: r.asked ?? 0,
+  acts: (r.acts ?? []).map((a: Json) => ({ kind: a.kind ?? null, outcome: a.outcome ?? null, reasonCode: a.reasonCode ?? null })), refused: r.refused ?? [],
+  at: new Date().toISOString() });
+// ISR-01 Stage 3 (contract §3.4 / §7 amendment 6, the creation-time duplicate guard, prompt v6): what each interpretation
+// was shown as possibly the same subject and what became of an establishment beside it. The harness wraps the composed
+// runtime's own interpret() (its answer is returned untouched) and records each item content-free: counts and closed codes.
+const GUARD_REFUSALS = ['SUBJECT_DIFFERENCE_NOT_SHOWN', 'SUBJECT_DIFFERENCE_UNGROUNDED'];
+const guardItems: Json[] = [];
+const guardRecord = (item: Json): Json => {
+  const marked = (item.request.topics as Json[]).filter((topic) => topic.possiblySame === true);
+  const markedIds = new Set(marked.map((topic) => topic.threadId));
+  const v = item.validated;
+  const refusals = (v.rejections as Json[]).filter((r) => GUARD_REFUSALS.includes(r.code)).map((r) => r.code);
+  return {
+    promptVersion: item.binding?.promptVersion ?? null, schemaVersion: item.request.schemaVersion, reasked: item.reasked === true,
+    topicsShown: item.request.topics.length, marked: marked.length, markedInConversation: marked.filter((topic) => topic.inThisConversation).length,
+    established: (v.subjects as Json[]).filter((subject) => subject.establish).length, refusals,
+    // the answer's own attachment to a marked topic: units read on it directly, and subjects said to be it
+    unitsOnMarked: (v.units as Json[]).filter((u) => u.subject.kind === 'TOPIC' && markedIds.has(u.subject.threadId)).length,
+    sameAsMarked: (v.subjects as Json[]).filter((subject) => subject.sameAsThreadId !== null && markedIds.has(subject.sameAsThreadId)).length,
+  };
+};
+function observeGuard(runtime: Json): void {
+  if (runtime === null || runtime === undefined || typeof runtime.interpret !== 'function') return;
+  const original = runtime.interpret.bind(runtime);
+  runtime.interpret = async (input: Json) => {
+    const item = await original(input);
+    try { guardItems.push(guardRecord(item)); } catch { guardItems.push({ unreadable: true }); }
+    return item;
+  };
+}
+const guardSummary = (): Json => {
+  const withMarked = guardItems.filter((x) => x.marked > 0);
+  const count = (xs: Json[], f: (x: Json) => number) => xs.reduce((n, x) => n + (f(x) ?? 0), 0);
+  return {
+    items: guardItems.length, itemsWithMarked: withMarked.length, marked: count(guardItems, (x) => x.marked),
+    markedInConversation: count(guardItems, (x) => x.markedInConversation),
+    establishedBesideMarked: count(withMarked, (x) => x.established), establishedNothingMarked: count(guardItems.filter((x) => !(x.marked > 0)), (x) => x.established),
+    refused: Object.fromEntries(GUARD_REFUSALS.map((code) => [code, count(guardItems, (x) => (x.refusals ?? []).filter((r: string) => r === code).length)])),
+    unitsOnMarked: count(guardItems, (x) => x.unitsOnMarked), sameAsMarked: count(guardItems, (x) => x.sameAsMarked),
+    promptVersions: [...new Set(guardItems.map((x) => x.promptVersion))], schemaVersions: [...new Set(guardItems.map((x) => x.schemaVersion))],
+    unreadable: guardItems.filter((x) => x.unreadable).length, rows: guardItems,
+  };
+};
+
+/** Waits until the application's stewardship worker holds nothing queued and is not draining (bounded; recorded, never hidden). */
+async function stewardshipIdle(label: string): Promise<Json> {
+  if (stewardshipWorker === null) return null;
+  const t0 = Date.now();
+  const before = stewardshipRuns.length;
+  const busy = () => stewardshipWorker.queued > 0 || stewardshipWorker.draining !== null;
+  while (busy() && Date.now() - t0 < STEWARDSHIP_IDLE_CEILING_MS) await new Promise((r) => setTimeout(r, 500));
+  const idle = !busy();
+  if (!idle) log(`${label}: the stewardship worker was still busy after ${STEWARDSHIP_IDLE_CEILING_MS} ms`);
+  return { waitedMs: Date.now() - t0, idle, runs: stewardshipRuns.slice(before) };
+}
+
 async function compose(): Promise<{ app: Json; emu: PostgrestEmulator; conversations: Json; notes: Json; captureComposed: boolean; interpretation: Json }> {
   installProviderTagger();
   if (guard.mode === 'simulated') {
@@ -191,7 +275,17 @@ async function compose(): Promise<{ app: Json; emu: PostgrestEmulator; conversat
   const dispatcher: Json = app.get(PostResponseIntelligenceDispatcherService, { strict: false });
   const captureComposed = dispatcher.understanding !== undefined && dispatcher.understanding !== null;
   if (captureComposed !== (PROFILE !== 'topic-only')) throw new Error(`NOT RUN: the capture service is ${captureComposed ? '' : 'not '}composed under profile ${PROFILE}`);
-  return { app, emu, conversations: app.get(ConversationService), notes: app.get(VoiceNotesService), captureComposed, interpretation: app.get(InterpretationRuntime, { strict: false }) };
+  if (STEWARDSHIP === 'active') {
+    const { ConsolidationWorkerHost } = await import('../../apps/api/src/live-analysis/consolidation-worker.host');
+    stewardshipWorker = (app.get(ConsolidationWorkerHost, { strict: false }) as Json)?.stewardship ?? null;
+    if (stewardshipWorker === null || typeof stewardshipWorker.enqueue !== 'function') throw new Error('NOT RUN: STEWARDSHIP is ACTIVE but the application composed no stewardship worker');
+    const deps: Json = stewardshipWorker.deps;
+    const prior = deps.observe;
+    deps.observe = (r: Json) => { stewardshipRuns.push(stewardshipRecord(r)); prior?.(r); };
+  }
+  const interpretation = app.get(InterpretationRuntime, { strict: false });
+  if (STAGE2 === 'active') observeGuard(interpretation);
+  return { app, emu, conversations: app.get(ConversationService), notes: app.get(VoiceNotesService), captureComposed, interpretation };
 }
 
 async function waitSettled(emu: PostgrestEmulator, user: string, label: string, ceilingMs = 900_000): Promise<number> {
@@ -307,13 +401,13 @@ async function injectVoiceNote(emu: PostgrestEmulator, user: string, sessionId: 
 async function activateStage2(emu: PostgrestEmulator, user: string): Promise<void> {
   await emu.owner("SELECT * FROM cognition_private.install_consent_text_v1($1, 'نص موافقة اصطناعي', 'synthetic consent text')", [STAGE2_CONSENT_TEXT]).catch(() => undefined);
   await emu.asService('SELECT * FROM public.server_grant_cognitive_consent_v1($1, gen_random_uuid(), $2)', [user, STAGE2_CONSENT_TEXT]);
-  for (const responsibility of ['INTERPRETATION', 'CONSOLIDATION', 'RECONCILIATION']) {
+  for (const responsibility of ['INTERPRETATION', 'CONSOLIDATION', 'RECONCILIATION', ...(STEWARDSHIP === 'active' ? ['STEWARDSHIP'] : [])]) {
     await emu.owner("SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, $2, 'ACTIVE', 'ISR_STAGE2_HARNESS')", [user, responsibility]);
   }
   // topic-only: the present Reading writer is stopped by the application's own stop (0258), before any of its providers.
   if (PROFILE === 'topic-only') await emu.owner("SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, 'READING_FORMATION', 'HELD', 'ISR_TOPIC_ONLY_PROFILE')", [user]);
   const modes = await emu.owner("SELECT responsibility, mode FROM cognition_private.activation_modes WHERE user_id = $1 AND mode <> 'LEGACY' ORDER BY responsibility", [user]);
-  const want = JSON.stringify(Object.entries(PROFILE_LIB.expectedModes({ architecture: 'STAGE2_ACTIVE', profile: PROFILE })).sort());
+  const want = JSON.stringify(Object.entries(PROFILE_LIB.expectedModes({ architecture: 'STAGE2_ACTIVE', profile: PROFILE, ...(STEWARDSHIP === 'active' ? { stewardship: 'ACTIVE' } : {}) })).sort());
   if (JSON.stringify(modes.map((m: Json) => [m.responsibility, m.mode]).sort()) !== want) throw new Error('NOT RUN: the person could not be set to the responsibility modes of this architecture and profile');
 }
 /**
@@ -475,7 +569,7 @@ async function main(): Promise<void> {
   if (guard!.mode === 'paid' && !clean) throw new Error('REFUSED: uncommitted changes; a paid run must name a committed head');
   const caseSha256 = createHash('sha256').update(readFileSync(CASE_FILE)).digest('hex');
   writeFileSync(join(OUT, 'started.json'), JSON.stringify({ at: new Date().toISOString(), mode: guard!.mode, db: DB, head: git(['rev-parse', 'HEAD']), clean, caseId: theCase.id, caseSha256, ceilingUsd: CEILING_USD,
-    ...(STAGE2 ? { stage2: STAGE2 } : {}), profile: STAMP.profile, disabled: STAMP.disabled.map((d) => d.path), capUsd: guard!.capUsd,
+    ...(STAGE2 ? { stage2: STAGE2 } : {}), ...(STEWARDSHIP ? { stewardship: STEWARDSHIP } : {}), profile: STAMP.profile, disabled: STAMP.disabled.map((d) => d.path), capUsd: guard!.capUsd,
     ...(EPISODE_CLOSE ? { episodeClose: EPISODE_CLOSE, episodeSilenceMs: EPISODE_SILENCE_MS } : {}), ...(CONTINUATION ? { continuation: true } : {}) }, null, 1));
   const user = CONTINUATION?.user ?? randomUUID();
   if (!CONTINUATION) await c.emu.owner('INSERT INTO auth.users(id) VALUES ($1)', [user]);
@@ -535,14 +629,22 @@ async function main(): Promise<void> {
       writeFileSync(join(OUT, 'turns.json'), JSON.stringify(turns, null, 1));
       persistCalls();
     }
-    if (silence !== null) { episodeCloses.push(await closeEpisodes(c, user, session.id, conversation.id, silence.silenceMs)); persistCalls(); }
+    if (silence !== null) {
+      const closed: Json = await closeEpisodes(c, user, session.id, conversation.id, silence.silenceMs);
+      const stewardship = await stewardshipIdle(`${conversation.id}/stewardship`);
+      episodeCloses.push(stewardship === null ? closed : { ...closed, stewardship });
+      persistCalls();
+    }
   }
   if (DRAIN !== '') writeFileSync(join(OUT, 'drain.json'), JSON.stringify(await drainConsolidation(c.emu), null, 1));
   const finalSettleMs = await waitSettled(c.emu, user, 'end');
+  const finalStewardship = await stewardshipIdle('end/stewardship');
   writeFileSync(join(OUT, 'replies.json'), JSON.stringify(replies, null, 1));
   const rows = persistCalls();
   const understood = await understanding(c.emu, user);
   if (STAGE2 === 'active') understood.stage2 = await stage2Understanding(c.emu, user, understood);
+  // Stage 3: the content-free ledger read every Stage 3 measure rests on (an empty ledger under LEGACY).
+  understood.stage3 = await STAGE3_DUMP.stage3Dump((sql: string, params: Json[]) => c.emu.owner(sql, params), user).catch((e: Json) => ({ error: String(e?.message ?? e).split('\n')[0] }));
   writeFileSync(join(OUT, 'understanding.json'), JSON.stringify(understood, null, 1));
   const ledger = await productLedger(c.emu, user);
   writeFileSync(join(OUT, 'ledger.json'), JSON.stringify(ledger, null, 1));
@@ -580,6 +682,12 @@ async function main(): Promise<void> {
   for (const b of guard!.run.blocked.slice(selfTestBlocked)) blocked[b] = (blocked[b] ?? 0) + 1;
   writeFileSync(join(OUT, 'summary.json'), JSON.stringify({ caseId: theCase.id, mode: guard!.mode, architecture: STAGE2 === 'active' ? 'STAGE2_ACTIVE' : 'LEGACY',
     profile: STAMP.profile, acceptanceGrade: STAMP.acceptanceGrade, disabled: STAMP.disabled, limitations: STAMP.limitations,
+    ...(STEWARDSHIP === 'active' ? { stewardship: { mode: 'ACTIVE', workerSwitch: process.env.ISR_STEWARDSHIP_WORKER ?? 'off',
+      workerComposed: stewardshipWorker !== null, observed: stewardshipRuns.length,
+      byOutcome: stewardshipRuns.reduce((m: Json, r: Json) => ({ ...m, [r.ran]: (m[r.ran] ?? 0) + 1 }), {}),
+      signals: stewardshipRuns.reduce((n: number, r: Json) => n + r.signals, 0), asked: stewardshipRuns.reduce((n: number, r: Json) => n + r.asked, 0),
+      acts: stewardshipRuns.flatMap((r: Json) => r.acts), endIdle: finalStewardship?.idle ?? null, runs: stewardshipRuns } } : {}),
+    ...(STAGE2 === 'active' ? { duplicateGuard: guardSummary() } : {}),
     profileEnforcement: { captureComposed: c.captureComposed, violations },
     consolidationWorker: { switch: process.env.ISR_CONSOLIDATION_WORKER ?? 'off' },
     guard: { mode: guard!.mode, capUsd: guard!.capUsd, ceilingUsd: CEILING_USD, selfTestAllBlocked: self.allBlocked === true, blocked },

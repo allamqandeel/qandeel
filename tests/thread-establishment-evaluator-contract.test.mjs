@@ -874,6 +874,34 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
     // read function READS the focus-to-Thread bindings and the current unit attribution, to answer an open matter only while
     // it is still no topic. It writes nothing, creates, alters or drops no table, names no Home, places or establishes nothing.
     '0277_intel_semantic_review_01_stage2_semantic_completion_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0282, the person's corrections, 2026-12-20; a declared re-anchor):
+    // 0282 READS the person's own Threads (that a corrected topic is theirs, its current name for a quiet note) and its notes
+    // table references the Thread table by foreign key (a note goes with its topic). It changes topics only through the ONE
+    // act writer (0281), never by a statement of its own; it creates, alters or drops no Thread / Home table, names no Home,
+    // places nothing and establishes nothing.
+    '0282_intel_semantic_review_01_person_corrections_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0284, stewardship's topic vectors, finding F-2, 2026-12-20; a
+    // declared re-anchor): 0284 READS the person's own Threads (the topics in force whose name and gist it embeds, as 0281's
+    // world read releases them) and its TOPIC rows of the knowledge index carry thread_id (0243's foreign key: the vector goes
+    // with its topic). It writes only cognition_private.knowledge_embeddings; it creates, alters or drops no Thread / Home
+    // table, names no Home, places nothing and establishes nothing.
+    '0284_intel_semantic_review_01_topic_vectors_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0285, the stewardship world read's bar, lane G, 2026-12-20; a
+    // declared re-anchor): 0285 READS the person's own Threads (the topics founded in a barred conversation, which the
+    // stewardship world read and 0284's topic text helper withhold). It redefines those two readers only; it writes nothing,
+    // creates, alters or drops no Thread / Home table, names no Home, places nothing and establishes nothing.
+    '0285_intel_semantic_review_01_stewardship_world_bar_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0286, stewardship's consideration memory, contract amendment 7,
+    // 2026-12-20; a declared re-anchor): 0286 READS the person's own Threads (each recorded topic must be the person's and in
+    // force) and its records carry thread_ids (content-free ids of the topics a signal named, erased with them). It writes
+    // only cognition_private.stewardship_considerations; it creates, alters or drops no Thread / Home table, names no Home,
+    // places nothing and establishes nothing.
+    '0286_intel_semantic_review_01_stewardship_considerations_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 lane C (0287, contract §7 amendment 11, 2026-12-21; a declared
+    // re-anchor): 0287 names the person's world thread identity clock (it locks it, in 0278's order, before a reconciliation
+    // decision establishes a topic) and CALLS 0278's one canonical establishment. It writes no Thread / Home table by
+    // statement, creates, alters or drops none, names no Home and places nothing itself.
+    '0287_intel_semantic_review_01_reconciliation_label_only_v1.sql',
   ];
   for (const name of ISR01_THREAD_NAMING_MIGRATIONS) {
     assert.ok(migrations.includes(name), `${name} exists`);
@@ -894,9 +922,13 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
   // and the one placement engine of 0068. It creates, alters or drops no table, updates or deletes no Thread / Home row and
   // emits no establishment event; 0068's validator and writer stay the only authority of a Thread born at a unit.
   const CONSOLIDATED_ESTABLISHMENT_MIGRATION = '0278_intel_semantic_review_01_stage2_focused_completion_v1.sql';
-  {
-    assert.ok(migrations.includes(CONSOLIDATED_ESTABLISHMENT_MIGRATION), `${CONSOLIDATED_ESTABLISHMENT_MIGRATION} exists`);
-    const text = read(`database/migrations/${CONSOLIDATED_ESTABLISHMENT_MIGRATION}`);
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (0281, 2026-12-20; a declared re-anchor, Stage 3 contract §2.2 SPLIT):
+  // a SPLIT's topic is established at the act's instant by 0278's rules; 0281 has exactly 0278's reach (the Thread, its Home,
+  // its identity dossier), through the canonical identities and the one placement engine, and emits no establishment event.
+  const SPLIT_ESTABLISHMENT_MIGRATION = '0281_intel_semantic_review_01_stewardship_acts_v1.sql';
+  for (const ESTABLISHMENT of [CONSOLIDATED_ESTABLISHMENT_MIGRATION, SPLIT_ESTABLISHMENT_MIGRATION]) {
+    assert.ok(migrations.includes(ESTABLISHMENT), `${ESTABLISHMENT} exists`);
+    const text = read(`database/migrations/${ESTABLISHMENT}`);
     assert.doesNotMatch(text, /(?:CREATE|ALTER|DROP)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?public\.conversation_thread|(?:UPDATE|DELETE\s+FROM)\s+public\.conversation_thread|ThreadEstablished|conversation_thread_establishment_events|canonical_spatial/iu,
       '0278 creates, alters or drops no Thread / Home table, updates or deletes no row of one and emits no establishment event');
     assert.deepEqual([...text.matchAll(/INSERT\s+INTO\s+(public\.conversation_thread\w*)/giu)].map((m) => m[1]),
@@ -923,7 +955,7 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
       'UPDATE public.conversation_threads t SET grounding_emerging_focus_id = NULL, established_session_id = NULL, established_cu_id = NULL, established_sp = NULL WHERE t.user_id = u AND t.id = ANY (v_topics) AND t.established_session_id IS NOT NULL;',
     ], 'its only Thread / Home writes detach the founding anchors of a kept topic and delete its first ANDEEL name');
   }
-  for (const name of migrations.filter((candidate) => !ISR01_THREAD_NAMING_MIGRATIONS.includes(candidate) && candidate !== KNOWLEDGE_IDENTITY_MIGRATION && candidate !== CONSOLIDATED_ESTABLISHMENT_MIGRATION && candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RETRIEVAL_MIGRATION && candidate !== ADAPTIVE_MIGRATION && candidate !== RANK_READ_MIGRATION && candidate !== SUPPLY_READ_MIGRATION && candidate !== KEYSET_READ_MIGRATION && candidate !== RELATIONS_READ_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== RELATION_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION && candidate !== TOPICS_MIGRATION)) {
+  for (const name of migrations.filter((candidate) => !ISR01_THREAD_NAMING_MIGRATIONS.includes(candidate) && candidate !== KNOWLEDGE_IDENTITY_MIGRATION && candidate !== CONSOLIDATED_ESTABLISHMENT_MIGRATION && candidate !== SPLIT_ESTABLISHMENT_MIGRATION && candidate !== ZOOM_MIGRATION && candidate !== KNOWLEDGE_LINKS_MIGRATION && candidate !== RETRIEVAL_MIGRATION && candidate !== ADAPTIVE_MIGRATION && candidate !== RANK_READ_MIGRATION && candidate !== SUPPLY_READ_MIGRATION && candidate !== KEYSET_READ_MIGRATION && candidate !== RELATIONS_READ_MIGRATION && candidate !== RECOVERY_MIGRATION && candidate !== DIST01_MIGRATION && candidate !== B2B2_MIGRATION && candidate !== B2B3_MIGRATION && candidate !== B3_MIGRATION && candidate !== B3D_MIGRATION && candidate !== C_MIGRATION && candidate !== ERASURE_MIGRATION && candidate !== RETRY_MIGRATION && candidate !== RELATION_MIGRATION && candidate !== THREAD_NAMES_MIGRATION && candidate !== CURRENT_WORLD_MIGRATION && candidate !== READING_GATE_MIGRATION && candidate !== ATTENTION_MIGRATION && candidate !== TOPICS_MIGRATION)) {
     const text = name === VOICE_MIGRATION ? withoutVoiceRecreations(read(`database/migrations/${name}`))
       // (0191's half coordinator checks and reads the World Thread-identity clock exactly as the FINAL 0071 coordinator
       // does - its stale-token contract - and touches no Thread or Home row; that clock's name is all it carries.)

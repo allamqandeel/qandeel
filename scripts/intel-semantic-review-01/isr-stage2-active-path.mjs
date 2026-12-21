@@ -45,7 +45,12 @@ const stamp = new Date().toISOString().replace(/[-:TZ.]/gu, '').slice(0, 14);
 const ROOT = join('E:\\QANDEEL_REPORTS\\INTEL-SEMANTIC-REVIEW-01\\runs\\simulated\\stage2-active-path', stamp);
 mkdirSync(ROOT, { recursive: true });
 const CASE = join(HERE, 'cases', 'stage2-active-path.json');
-const INTERPRETATION_PROMPT = 'isr-01-interpretation-v3';
+// DECLARED RE-ANCHOR (ISR-01 Stage 3 contract §3.4 / §7 amendment 6, the creation-time duplicate guard): v6, schema 2.
+// Previous pins: 'isr-01-interpretation-v5' and schema 1 (v4 added the topicCorrection / correctionAnswer rule; v5 its natural
+// separation, amendment 4; v6 only the duplicate guard: possiblySame topics and differsFrom).
+// DECLARED RE-ANCHOR (Stage 3 candidate B, "Maximum Cognitive Freedom"): v8 (previous pin 'isr-01-interpretation-v7'); schema 2.
+const INTERPRETATION_PROMPT = 'isr-01-interpretation-v8';
+const INTERPRETATION_SCHEMA = 2;
 const log = (m) => console.error(`[stage2-active-path] ${m}`);
 
 const db = async (name, fn) => { const c = new Client({ host: '127.0.0.1', port: PORT, user: 'postgres', password: 'postgres', database: name }); await c.connect(); try { return await fn((sql, p = []) => c.query(sql, p).then((r) => r.rows)); } finally { await c.end(); } };
@@ -146,7 +151,7 @@ const sha = (s) => createHash('sha256').update(String(s ?? '')).digest('hex').sl
   check('A-02', 'ACTIVE: the person is ACTIVE for the three responsibilities', a?.modes.length === 3 && a.modes.every((m) => m.mode === 'ACTIVE'), a?.modes);
   check('A-03', 'ACTIVE: ONE interpretation judges - no focus / Thread / continuity judge is asked; segmentation stays its own call', judgeCalls(active) === 0 && (r.INTERPRETATION ?? 0) >= turns && (r.CU_SEGMENTATION ?? 0) > 0, r);
   check('A-04', 'ACTIVE: units are committed, and every commit carries the interpretation identity (prompt version, provider, model, schema version)',
-    (a?.units ?? 0) > 0 && only(a.focus, INTERPRETATION_PROMPT) && only(a.thread, INTERPRETATION_PROMPT) && only(a.continuity, INTERPRETATION_PROMPT) && a.focus.every((f) => f.provider && f.model && f.schema === 1),
+    (a?.units ?? 0) > 0 && only(a.focus, INTERPRETATION_PROMPT) && only(a.thread, INTERPRETATION_PROMPT) && only(a.continuity, INTERPRETATION_PROMPT) && a.focus.every((f) => f.provider && f.model && f.schema === INTERPRETATION_SCHEMA),
     { units: a?.units, focus: a?.focus, thread: a?.thread, continuity: a?.continuity });
   check('A-05', 'ACTIVE: the understood name records carry the interpretation identity', only(a?.names, INTERPRETATION_PROMPT), a?.names);
   check('A-06', 'ACTIVE: ONE ANALYSIS_OUTCOME record per analysed item, by INTERPRETATION under ACTIVE, with its prompt version',
