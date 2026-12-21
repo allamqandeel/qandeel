@@ -484,3 +484,29 @@ USD 36.50 by the PO; the combined cap for the round was 2.80.
   - The answer schemas and all class-1 invariants are kept.
   - tsc clean; 10 spec files 240/240.
   - Not adopted. The paid comparison awaits PO approval.
+
+### 6.5 Cognitive freedom comparison, A vs B (2026-12-21, PO "Maximum Cognitive Freedom Comparative Evaluation")
+
+- **Runs:** 20 paid runs; USD 0.470344 of the 0.70 cap.
+  - Official cumulative: USD 32.703628 of 37.00. Free after reserves: 0.296372.
+  - 0 TypeErrors, 5 isolated timeouts.
+- **Candidates:** A 986cfa45 and B c0b04ab1, both unchanged during measurement. The tooling cap commit was cherry-picked
+  onto B as 1202df6b.
+- **Replay** (14 cases), A → B:
+
+  | Measure | A | B |
+  |---|---|---|
+  | Discovery | 20/28 | 25/28 |
+  | Attribution | 81.1 % | 87.9 % |
+  | Duplicates | 8/29 | 13/40 |
+  | ad-015 duplicates per run | 5, 5 | 6, 6, 6 |
+
+  - Equal on both: distinct topics kept 4/4, no-topic control respected, 0 removals.
+- **Cost:** +2.7 % for B; reasoning −2.6 %; latency equal.
+- **W copy on B:**
+  - 8 acts (A: 1); A1-C4 17.4 % (A: 4.3 %).
+  - **A1-C5 93.2 %, FAILED** (critical). Two distinct matters were merged; rows and the as-of digest are intact.
+  - Cause: stewardship v6 removed the merge evidence condition (the person's own words).
+- **Status:** NOT adopted. Report: `..._STAGE3_COGNITIVE_FREEDOM_COMPARISON_REPORT_v1.md`.
+- **Recommendation:** B with that single clause restored, re-measured on W.
+- **Hypothesis:** lane C (0287 / consolidation v5) is the duplicate source; v7 had 3/31 duplicates on the same cases.
