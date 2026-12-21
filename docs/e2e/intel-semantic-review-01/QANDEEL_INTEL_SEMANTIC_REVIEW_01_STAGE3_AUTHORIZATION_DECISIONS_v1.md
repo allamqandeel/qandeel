@@ -510,3 +510,21 @@ USD 36.50 by the PO; the combined cap for the round was 2.80.
 - **Status:** NOT adopted. Report: `..._STAGE3_COGNITIVE_FREEDOM_COMPARISON_REPORT_v1.md`.
 - **Recommendation:** B with that single clause restored, re-measured on W.
 - **Hypothesis:** lane C (0287 / consolidation v5) is the duplicate source; v7 had 3/31 duplicates on the same cases.
+
+### 6.6 B+ final corrective round (2026-12-21, PO "Supported Cognitive Freedom & Closure"): closure WITHHELD
+
+- **B+** (`2f9830c1`, stewardship v7) restores only "MERGE only when the person's own words show the two are the same
+  matter". Targeted specs pass 40/40.
+- **ad-015 trace** (existing artifacts): every surplus topic was established by interpretation; lane C never ran.
+  - The §6.5 lane-C hypothesis is **refuted**.
+  - No paths race, nothing bypasses the check, nothing rests on ANDEEL's words.
+  - Interpretation payloads are not retained (an auditability gap).
+- **W on B+:** A1-C5 **97.6 %, NOT MET** (critical 100 %).
+  - Topics 19/19. Units 189/195: 6 units were moved out by a TWO_MATTERS MOVE (B's removed MOVE qualifier).
+  - C2 0, Replay intact, C4 8.7 %.
+  - USD 0.007432. Cumulative **32.711060 of 37.00**.
+- **Not adopted; Stage 3 not closed.**
+- **Option for the PO:** B interpretation/consolidation + A stewardship v5.
+  - Replay evidence equals B's: the B replays made 0 stewardship calls.
+  - W safety equals A's: C5 100 %.
+- **Report:** `..._STAGE3_B_PLUS_FINAL_REPORT_v1.md`.
