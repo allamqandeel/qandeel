@@ -137,11 +137,11 @@ test('the spend guard: armed with the stated cap and ceiling, and its REFUSAL is
   assert.deepEqual(failed(missing), ['GUARD_REFUSES_OVER_LANE_CAP', 'RUN_REFUSES_OVER_CASE_CEILING']);
 });
 
-test('the cumulative USD 35.50 cap, the paid states, the development set, the head, the tree and the template', () => {
+test('the cumulative USD 37.00 cap, the paid states, the development set, the head, the tree and the template', () => {
   const command = lib.normaliseBatchCommand(paidArgs());
-  const full = artefacts(command); full.spend.paidStates[1].settledUsd = 34.4; // 0.7 + 34.4 + 1.00 > 35.50
+  const full = artefacts(command); full.spend.paidStates[1].settledUsd = 35.9; // 0.7 + 35.9 + 1.00 > 37.00
   assert.deepEqual(failed(full), ['TOTAL_CAP_RESPECTED']);
-  const openLane = artefacts(command); openLane.spend.paidStates.push({ lane: true, closed: false, capUsd: 34, settledUsd: 0, own: false }); // an open lane counts at its cap (USD 34 crosses the 35.50 cap)
+  const openLane = artefacts(command); openLane.spend.paidStates.push({ lane: true, closed: false, capUsd: 34, settledUsd: 0, own: false }); // an open lane counts at its cap (USD 34 crosses the 37.00 cap)
   assert.deepEqual(failed(openLane), ['TOTAL_CAP_RESPECTED']);
   const closedOwn = artefacts(command); closedOwn.spend.paidStates.push({ lane: true, closed: true, capUsd: 1, settledUsd: 0.2, own: true });
   assert.deepEqual(failed(closedOwn), ['TOTAL_CAP_RESPECTED']);
@@ -501,7 +501,7 @@ test('Stage 3 WP3.5: the live-call launcher refuses before any key, clone or run
     assert.ok(refused([]));
     assert.ok(refused(['--simulated', '--paid', '--label=x']));
     assert.ok(refused(['--simulated', '--label=x', `--segments=${R}\\validation\\holdout\\h.json`, '--template=isr_t', `--out-root=${R}\\runs\\x`], /holdout/u));
-    assert.ok(refused(['--paid', '--label=x', `--segments=${seg}`, '--template=isr_t', `--out-root=${R}\\runs\\x`, '--lane-cap-usd=1.00', `--state-dir=${R}\\spend\\lanes\\x-L1`, '--ceiling-usd=0.50', '--confirm-cap-usd=35.50'], /--preflight/u));
+    assert.ok(refused(['--paid', '--label=x', `--segments=${seg}`, '--template=isr_t', `--out-root=${R}\\runs\\x`, '--lane-cap-usd=1.00', `--state-dir=${R}\\spend\\lanes\\x-L1`, '--ceiling-usd=0.50', '--confirm-cap-usd=37.00'], /--preflight/u));
     assert.ok(refused(['--simulated', '--label=x', '--unknown=1']));
     // The harness itself takes no --paid: a paid run is the guard's mode, never an option of the harness.
     const src = readFileSync(join(HERE, 'isr-call-harness.ts'), 'utf8');

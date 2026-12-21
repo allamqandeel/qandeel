@@ -1,6 +1,6 @@
 // INTEL-SEMANTIC-REVIEW-01 — operator batch runner: every case of one or more folders, in parallel LANES (operator-only).
 //
-//   node scripts/intel-semantic-review-01/isr-batch.mjs --paid --confirm-cap-usd=35.50 --label=<b0-ad> --cases=<dir>[,<dir>]
+//   node scripts/intel-semantic-review-01/isr-batch.mjs --paid --confirm-cap-usd=37.00 --label=<b0-ad> --cases=<dir>[,<dir>]
 //        --lanes=<n> --lane-cap-usd=<x> --case-ceiling-usd=<x> --template=<isr_tpl_b0> --out-root=<abs> [--only=<id,id>]
 //   node scripts/intel-semantic-review-01/isr-batch.mjs --simulated ... (same, zero cost; no lanes' state)
 //   ... --stage2=active   every case runs with the person ACTIVE for INTERPRETATION + CONSOLIDATION + RECONCILIATION and the

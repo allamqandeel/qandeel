@@ -4,7 +4,7 @@
 //   node scripts/intel-semantic-review-01/isr-w-dryrun.mjs --simulated --label=<l> --source-run=<abs run dir> --reference=<abs case dir|file>
 //        --out-root=<abs> [--db-port=55640] [--lane-cap-usd=<x> --state-dir=<abs>] [--ceiling-usd=0.50]
 //        [--plan=none|oracle|<abs plan.json>] [--fixtures=<abs module>] [--keep-copy] [--interpretation-active]
-//   node scripts/intel-semantic-review-01/isr-w-dryrun.mjs --paid --confirm-cap-usd=35.50 --preflight=<abs record> --label=<l> --source-run=<abs>
+//   node scripts/intel-semantic-review-01/isr-w-dryrun.mjs --paid --confirm-cap-usd=37.00 --preflight=<abs record> --label=<l> --source-run=<abs>
 //        --reference=<abs> --out-root=<abs> --lane-cap-usd=<x> --state-dir=<abs spend\lanes\<label>-L1> --ceiling-usd=<x> [--db-port=55640]
 //
 // --source-run names a KEPT run (its started.json names its database: W is runs\B0v\W\<stamp>-w-world, database

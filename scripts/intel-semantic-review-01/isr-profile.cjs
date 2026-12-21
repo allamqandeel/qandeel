@@ -14,7 +14,7 @@
 const { createHash } = require('node:crypto');
 const path = require('node:path');
 
-const TOTAL_CAP_USD = 35.5; // PO 2026-12-20 Stage 3 D-S3-8 (was 30.00)
+const TOTAL_CAP_USD = 37.0; // PO 2026-12-21 Maximum Cognitive Freedom & Targeted Closure §2 (was 35.50, PO 2026-12-20 D-S3-8; before 30.00)
 const NOT_MEASURED_TOPIC_ONLY = 'NOT_MEASURED_TOPIC_ONLY';
 const PREFLIGHT_SCHEMA = 'ISR01_PREFLIGHT_V1';
 const LEGACY_JUDGE_ROLES = ['FOCUS_RESOLUTION', 'THREAD_ESTABLISHMENT', 'THREAD_CONTINUITY'];
