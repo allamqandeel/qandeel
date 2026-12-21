@@ -1,12 +1,12 @@
 import {
-  BrainKnowledgeEpisodeProvider, KNOWLEDGE_FORMATION_EPISODE_INSTRUCTIONS, episodeData, episodeMaterial, episodeSchema, formOneEpisode, parseEpisode, verifyEpisode,
+  BrainKnowledgeEpisodeProvider, KNOWLEDGE_FORMATION_EPISODE_INSTRUCTIONS, EMPTY_ORGANIZATION, episodeData, episodeMaterial, episodeSchema, formOneEpisode, organizeEpisode, parseEpisode, verifyEpisode,
   type EpisodeFormationDeps, type EpisodeMaterial,
 } from './knowledge-formation-episode';
 import { formationEpisodeWorkerEnabled } from './knowledge-formation-episode.host';
 import { EMPTY_FORMATION } from './knowledge-formation.types';
 
 const id = (n: number) => `${String(n).repeat(8)}-${String(n).repeat(4)}-4${String(n).repeat(3)}-8${String(n).repeat(3)}-${String(n).repeat(12)}`;
-const E1 = id(1); const E2 = id(2); const K1 = id(3); const K2 = id(4); const R1 = id(5);
+const E1 = id(1); const E2 = id(2); const K1 = id(3); const K2 = id(4); const R1 = id(5); const P1 = id(6);
 const raw = () => ({
   formed: [
     { id: E1, type: 'PERSONAL_FACT', content: 'قبلت عرض الشغل الجديد.', subject: 'SELF', temporal: 'CURRENT', pending: null },
@@ -17,10 +17,15 @@ const raw = () => ({
     { id: K2, type: 'PERSONAL_FACT', content: 'مديري مش بيقدر شغلي.', subject: 'SELF', temporal: 'CURRENT', pending: null },
   ],
   readings: [{ id: R1, version: 4, status: 'ACTIVE', statement: 'يبدو أن عدم التقدير بيدفعه يسيب شغله.', evidence: [`memory:${K2}`] }],
+  picture: [{ id: P1, sentence: 'شغال في شركة ومش مرتاح فيها.' }],
+  keys: [{ memoryId: K1, key: 'الشركة التانية' }],
+  vocabulary: ['الشركة التانية'],
 });
 const all = async (_kind: string, ids: readonly string[]) => ids;
 const answer = { readings: [{ statement: 'يبدو أنه حسم قراره بالانتقال.', type: 'DECISION', domain: 'WORK', supports: ['e1', 'e2'], contradicts: [] }],
-  readingMoves: [{ handle: 'r1', supports: ['e2', 'k2'], contradicts: [], standing: 'STRONGER' }], pending: [{ ref: 'k1', state: 'RESOLVED' }] };
+  readingMoves: [{ handle: 'r1', supports: ['e2', 'k2'], contradicts: [], standing: 'STRONGER' }], pending: [{ ref: 'k1', state: 'RESOLVED' }],
+  contextKeys: [{ ref: 'e1', keys: ['  الشغل   الجديد '] }, { ref: 'k1', keys: ['الشركة التانية', 'الشغل الجديد'] }],
+  picture: { drop: ['p1'], add: [{ sentence: 'بينتقل لشغل جديد بعد ما حس إن شغله مش متقدر.', rests: ['e1', 'k2', 'r1'] }] } };
 
 describe('knowledge formation, episode level (ISR-01 Stage 4, Step 2)', () => {
   let material: EpisodeMaterial;
@@ -34,8 +39,8 @@ describe('knowledge formation, episode level (ISR-01 Stage 4, Step 2)', () => {
 
   it('sends handles, text and standing only: no id, no version; the conversation text is not part of the request', () => {
     const data = JSON.stringify(episodeData(material));
-    for (const secret of [E1, E2, K1, K2, R1, 'version']) expect(data).not.toContain(secret);
-    expect(Object.keys(episodeData(material))).toEqual(['formed', 'known', 'knownReadings']);
+    for (const secret of [E1, E2, K1, K2, R1, P1, 'version']) expect(data).not.toContain(secret);
+    expect(Object.keys(episodeData(material))).toEqual(['formed', 'known', 'knownReadings', 'knownKeys', 'picture']);
     expect(KNOWLEDGE_FORMATION_EPISODE_INSTRUCTIONS).toContain('You are not given the conversation again');
   });
 
@@ -68,12 +73,30 @@ describe('knowledge formation, episode level (ISR-01 Stage 4, Step 2)', () => {
     expect(formation).toMatchObject({ pendingOpen: [], pendingResolved: [K1], pendingDropped: [] });
   });
 
+  it('organizes by id: keys as written (trimmed, lower-cased) with their retrieval words, never one the item already carries; a Picture sentence rests on items of this request', () => {
+    const organization = organizeEpisode(parseEpisode(JSON.stringify(answer), material)!, material);
+    expect(organization.keys.map((entry) => [entry.memoryId, entry.key])).toEqual([[E1, 'الشغل الجديد'], [K1, 'الشغل الجديد']]);
+    expect(organization.keys.every((entry) => entry.terms.length > 0 && entry.terms.length <= 6)).toBe(true);
+    expect(organization.pictureDrop).toEqual([P1]);
+    expect(organization.pictureAdd).toEqual([{ sentence: 'بينتقل لشغل جديد بعد ما حس إن شغله مش متقدر.', memoryIds: [E1, K2], readingIds: [R1] }]);
+  });
+
+  it('refuses, by shape, a key or a sentence that names nothing of this request; drops a secret key and a restated sentence', () => {
+    expect(parseEpisode(JSON.stringify({ ...answer, contextKeys: [{ ref: 'k9', keys: ['x'] }] }), material)).toBeNull();
+    expect(parseEpisode(JSON.stringify({ ...answer, contextKeys: [{ ref: 'e1', keys: [] }] }), material)).toBeNull();
+    expect(parseEpisode(JSON.stringify({ ...answer, picture: { drop: ['p2'], add: [] } }), material)).toBeNull();
+    expect(parseEpisode(JSON.stringify({ ...answer, picture: { drop: [], add: [{ sentence: 'x', rests: [] }] } }), material)).toBeNull();
+    const restated = organizeEpisode({ contextKeys: [{ ref: 'e1', keys: ['my password is hunter2-ABCDEF-123456'] }],
+      picture: { drop: [], add: [{ sentence: 'شغال في شركة ومش مرتاح فيها.', rests: ['e1'] }] } }, material);
+    expect(restated).toEqual(EMPTY_ORGANIZATION);
+  });
+
   describe('one stretch', () => {
     const claimRow = () => [{ episode_id: id(9), user_id: id(8), session_id: id(7), attempt: 1, material: raw() }];
-    const deps = (over: Partial<EpisodeFormationDeps> & { calls?: string[] } = {}): EpisodeFormationDeps & { calls: string[]; committed: unknown[] } => {
-      const calls: string[] = []; const committed: unknown[] = [];
-      return { calls, committed,
-        rpc: (async (name: string, body: Record<string, unknown>) => { calls.push(name); if (name === 'server_claim_formation_episode_v1') return claimRow(); committed.push(body.p_formation); return 'COMPLETED'; }) as never,
+    const deps = (over: Partial<EpisodeFormationDeps> & { calls?: string[] } = {}): EpisodeFormationDeps & { calls: string[]; committed: unknown[]; organized: unknown[] } => {
+      const calls: string[] = []; const committed: unknown[] = []; const organized: unknown[] = [];
+      return { calls, committed, organized,
+        rpc: (async (name: string, body: Record<string, unknown>) => { calls.push(name); if (name === 'server_claim_formation_episode_v2') return claimRow(); committed.push(body.p_formation); organized.push(body.p_organization); return 'COMPLETED'; }) as never,
         permitted: async () => true, usable: async (_user, _kind, ids) => ids,
         read: async () => ({ kind: 'ANSWER', extras: parseEpisode(JSON.stringify(answer), material) }), ...over };
     };
@@ -82,8 +105,9 @@ describe('knowledge formation, episode level (ISR-01 Stage 4, Step 2)', () => {
       const d = deps(); const read = jest.fn(d.read);
       expect(await formOneEpisode({ ...d, read })).toBe('FORMED');
       expect(read).toHaveBeenCalledTimes(1);
-      expect(d.calls).toEqual(['server_claim_formation_episode_v1', 'server_complete_formation_episode_v1']);
+      expect(d.calls).toEqual(['server_claim_formation_episode_v2', 'server_complete_formation_episode_v2']);
       expect((d.committed[0] as { moves: unknown[] }).moves).toHaveLength(1);
+      expect(d.organized[0]).toMatchObject({ pictureDrop: [P1], pictureAdd: [{ memoryIds: [E1, K2], readingIds: [R1] }] });
     });
     it('nothing due: no read, no commit', async () => {
       const read = jest.fn();
@@ -95,6 +119,7 @@ describe('knowledge formation, episode level (ISR-01 Stage 4, Step 2)', () => {
       expect(await formOneEpisode({ ...d, read })).toBe('NOTHING_TO_FORM');
       expect(read).not.toHaveBeenCalled();
       expect(d.committed).toEqual([EMPTY_FORMATION]);
+      expect(d.organized).toEqual([EMPTY_ORGANIZATION]);
     });
     it('fewer than two sendable formed items: no provider call, committed empty', async () => {
       const d = deps({ usable: async (_user, kind, ids) => (kind === 'MEMORY' ? ids.filter((x) => x !== E2) : ids) }); const read = jest.fn();
@@ -104,17 +129,17 @@ describe('knowledge formation, episode level (ISR-01 Stage 4, Step 2)', () => {
     it('an interrupted read commits nothing and leaves the claim to its lease', async () => {
       const d = deps({ read: async () => ({ kind: 'INTERRUPTED' }) });
       expect(await formOneEpisode(d)).toBe('LEFT_FOR_RETRY');
-      expect(d.calls).toEqual(['server_claim_formation_episode_v1']);
+      expect(d.calls).toEqual(['server_claim_formation_episode_v2']);
     });
     it('a malformed answer forms nothing and is committed empty; a lost claim is reported, never retried here', async () => {
       const malformed = deps({ read: async () => ({ kind: 'ANSWER', extras: null }) });
       expect(await formOneEpisode(malformed)).toBe('NOTHING_TO_FORM');
       expect(malformed.committed).toEqual([EMPTY_FORMATION]);
-      const lost = deps({ rpc: (async (name: string) => (name === 'server_claim_formation_episode_v1' ? claimRow() : 'NO_OP')) as never });
+      const lost = deps({ rpc: (async (name: string) => (name === 'server_claim_formation_episode_v2' ? claimRow() : 'NO_OP')) as never });
       expect(await formOneEpisode(lost)).toBe('LOST');
     });
     it('a failed commit is left for retry, and nothing throws', async () => {
-      const failing = deps({ rpc: (async (name: string) => { if (name === 'server_claim_formation_episode_v1') return claimRow(); throw new Error('db'); }) as never });
+      const failing = deps({ rpc: (async (name: string) => { if (name === 'server_claim_formation_episode_v2') return claimRow(); throw new Error('db'); }) as never });
       expect(await formOneEpisode(failing)).toBe('LEFT_FOR_RETRY');
       expect(await formOneEpisode({ ...deps(), rpc: (async () => { throw new Error('db'); }) as never })).toBe('NONE');
     });
@@ -128,6 +153,8 @@ describe('knowledge formation, episode level (ISR-01 Stage 4, Step 2)', () => {
     expect(complete.mock.calls[0][1]).toMatchObject({ maxRetries: 0, timeout: 15_000 });
     const timeout = Object.assign(new Error('timeout'), { name: 'APIConnectionTimeoutError' });
     const slow = new BrainKnowledgeEpisodeProvider({ timeoutMs: 15_000, maxOutputTokens: 2048 } as never, { complete: jest.fn().mockRejectedValue(timeout) });
-    expect(['INTERRUPTED', 'ANSWER']).toContain((await slow.read(material)).kind);
+    expect((await slow.read(material)).kind).toBe('INTERRUPTED');
+    const broken = new BrainKnowledgeEpisodeProvider({ timeoutMs: 15_000, maxOutputTokens: 2048 } as never, { complete: jest.fn().mockRejectedValue(new Error('bad request')) });
+    expect(await broken.read(material)).toEqual({ kind: 'ANSWER', extras: null });
   });
 });

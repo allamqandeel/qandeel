@@ -5,9 +5,11 @@
 // person, a session, a turn, a RUNNING fenced execution at attempt 1 with MEMORY_WRITE and the capture effect claimed.
 //
 //   C0  catalogue: the formation command SECURITY DEFINER, owned by postgres, search_path pinned, executable by
-//       service_role and by neither anon / authenticated / PUBLIC; the three cognition_private functions executable by no
+//       service_role and by neither anon / authenticated / PUBLIC; the five cognition_private functions executable by no
 //       application role; the three pending columns, their CHECK and the partial index; KNOWLEDGE_FORMATION in the closed
-//       source vocabulary (constraint and transition core); exactly one function sets the marker
+//       source vocabulary (constraint and transition core); exactly one function sets the marker; the two episode
+//       commands (definer, postgres, pinned, service_role only) and cognition_private.formation_episodes (postgres, RLS on,
+//       no policy, no application grant, its keys and CHECKs, ACCOUNT_CASCADE in the erasure coverage registry)
 //   L1  LEGACY person (no activation row): COMPLETED; the Memory exactly as v6 writes it for a twin person; NO Reading, NO
 //       pending state, NO KNOWLEDGE_FORMATION lifecycle row
 //   A1  ACTIVE (READING_FORMATION): the Memory, its pending matter OPEN, and the new Reading - SYSTEM_GENERATED, ACTIVE,
@@ -23,7 +25,22 @@
 //   H1  HELD (READING_FORMATION): the formation part writes nothing; the Memory follows v6's own rules
 //   S1  shape: a malformed p_formation raises 22023 INVALID_KNOWLEDGE_FORMATION and writes nothing (no Memory either)
 //   F1  fence: a repeat for a completed execution and a wrong p_attempt answer NO_OP and write nothing
-//   E1  the account erasure removes everything; nothing remains
+//   EP1..EP7 episode-level formation (section 5). The fixture is real: each turn is the formation command itself, and its
+//       execution is finished by the product's own finish command. "Quiet" is made by back-dating ONE column as superuser:
+//       post_response_intelligence_effects.completed_at of the UNDERSTANDING_CAPTURE_PROVIDER effect (the only instant the
+//       claim reads); an expired lease by back-dating formation_episodes.lease_until. Nothing else is touched.
+//   EP1 not due: a recent last capture; a LEGACY person (quiet); a quiet stretch that formed only ONE Memory
+//   EP2 due once quiet: one row at attempt 1 with formed / known / readings; the row CLAIMED under a future lease; a
+//       second ask returns nothing while the lease holds
+//   EP3 the commit: a new Reading on the two formed Memories, a standing move by KNOWLEDGE_FORMATION, the open matter
+//       RESOLVED, the row DONE; a repeat is NO_OP; the stretch is never due again; one more Memory is not enough, a
+//       second makes the next stretch due with ONLY the two new Memories as formed
+//   EP4 fences: bad p_quiet_ms / p_lease_ms 22023; a wrong attempt NO_OP; pendingOpen / malformed 22023; nothing written
+//   EP5 recovery: an expired lease is claimed again at attempt 2, then 3; a stale attempt's commit is NO_OP; after the
+//       third lost lease the row is EXHAUSTED and never offered again
+//   EP6 READING_FORMATION HELD after the claim: COMPLETED, the row DONE, nothing formed
+//   EP7 a RUNNING execution in the conversation: not due (and due as soon as it is finished)
+//   E1  the account erasure removes everything (the formation_episodes rows included); nothing remains
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
@@ -41,7 +58,10 @@ const TEXT_VERSION = 'COGNITIVE_ANALYSIS_V9288';
 const FORMATION = 'public.complete_post_response_knowledge_formation_v1';
 const STOPPED = 'cognition_private.legacy_writer_stopped_v1';
 const ADMITTED = 'cognition_private.formation_writer_admitted_v1';
-const MARKER = "SELECT set_config('qandeel.knowledge_formation_writer', 'FORMATION', true)";
+const CLAIM = 'SELECT episode_id, user_id, session_id, attempt, material FROM public.server_claim_formation_episode_v1($1::integer, $2::integer)';
+const COMPLETE = 'SELECT public.server_complete_formation_episode_v1($1::uuid, $2::integer, $3::jsonb) AS answer';
+const [QUIET_MS, LEASE_MS] = [60000, 600000];
+const MARKER ="SELECT set_config('qandeel.knowledge_formation_writer', 'FORMATION', true)";
 const evidence = {};
 let textInstalled = false;
 let serial = 0;
@@ -144,7 +164,7 @@ const admitted = async (u, relation) => (await one(`SELECT ${ADMITTED}($1, $2) A
 
 // ------------------------------------------------------------------------------------------------------------------- C0
 async function catalogue(report) {
-  await report.section('C0 catalogue: the command (definer, postgres, pinned, service_role only), the three internals, the pending facet, the source vocabulary, one marker writer', async () => {
+  await report.section('C0 catalogue: the command and the two episode commands (definer, postgres, pinned, service_role only), the five internals, the pending facet, the source vocabulary, one marker writer, formation_episodes (RLS, no grant, erasure coverage)', async () => {
     const fns = await rows(`SELECT p.oid::regprocedure::text AS f, p.pronargs AS n, p.prosecdef AS d, pg_get_userbyid(p.proowner) AS o, p.proconfig AS cfg,
       pg_get_function_result(p.oid) AS r, has_function_privilege('service_role', p.oid, 'EXECUTE') AS s, has_function_privilege('authenticated', p.oid, 'EXECUTE') AS au,
       has_function_privilege('anon', p.oid, 'EXECUTE') AS an,
@@ -156,12 +176,45 @@ async function catalogue(report) {
     const v6 = (await one("SELECT pg_get_function_identity_arguments(p.oid) AS args FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname = 'complete_post_response_personal_capture_v6'")).args;
     const mine = (await one('SELECT pg_get_function_identity_arguments($1::regprocedure) AS args', [f.f])).args;
     assert.equal(mine, v6.replace(/, p_attempt integer$/u, ', p_formation jsonb, p_attempt integer'), 'v6\'s 29 parameters, then p_formation, then p_attempt');
-    for (const fn of ['cognition_private.formation_writer_v1()', 'cognition_private.formation_active_v1(uuid)', 'cognition_private.formation_writer_admitted_v1(uuid,text)']) {
-      const r = await one(`SELECT pg_get_userbyid(p.proowner) AS o, p.proconfig AS cfg, has_function_privilege('service_role', p.oid, 'EXECUTE') AS s,
+    const INTERNALS = { 'cognition_private.formation_writer_v1()': false, 'cognition_private.formation_active_v1(uuid)': false,
+      'cognition_private.formation_writer_admitted_v1(uuid,text)': false, 'cognition_private.knowledge_formation_shape_valid_v1(jsonb)': false,
+      'cognition_private.apply_knowledge_formation_v1(uuid,uuid,jsonb,uuid[])': true };   // true: SECURITY DEFINER (the one applying part)
+    for (const [fn, definer] of Object.entries(INTERNALS)) {
+      const r = await one(`SELECT p.prosecdef AS d, pg_get_userbyid(p.proowner) AS o, p.proconfig AS cfg, has_function_privilege('service_role', p.oid, 'EXECUTE') AS s,
         has_function_privilege('authenticated', p.oid, 'EXECUTE') AS au, has_function_privilege('anon', p.oid, 'EXECUTE') AS an,
         EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x WHERE x.grantee = 0) AS pub FROM pg_proc p WHERE p.oid = $1::regprocedure`, [fn]);
-      assert.deepEqual([r.o, r.cfg, r.s, r.au, r.an, r.pub], ['postgres', ['search_path=""'], false, false, false, false], `${fn}: owner-only`);
+      assert.deepEqual([r.d, r.o, r.cfg, r.s, r.au, r.an, r.pub], [definer, 'postgres', ['search_path=""'], false, false, false, false], `${fn}: owner-only`);
     }
+    // The two episode commands.
+    const posture = { d: true, o: 'postgres', cfg: ['search_path=""'], s: true, au: false, an: false, pub: false };
+    assert.deepEqual(await rows(`SELECT p.oid::regprocedure::text AS f, pg_get_function_result(p.oid) AS r, pg_get_function_identity_arguments(p.oid) AS args,
+      p.prosecdef AS d, pg_get_userbyid(p.proowner) AS o, p.proconfig AS cfg, has_function_privilege('service_role', p.oid, 'EXECUTE') AS s,
+      has_function_privilege('authenticated', p.oid, 'EXECUTE') AS au, has_function_privilege('anon', p.oid, 'EXECUTE') AS an,
+      EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x WHERE x.grantee = 0) AS pub
+      FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN ('server_claim_formation_episode_v1', 'server_complete_formation_episode_v1') ORDER BY p.proname`), [
+      { f: 'server_claim_formation_episode_v1(integer,integer)', r: 'TABLE(episode_id uuid, user_id uuid, session_id uuid, attempt integer, material jsonb)',
+        args: 'p_quiet_ms integer, p_lease_ms integer', ...posture },
+      { f: 'server_complete_formation_episode_v1(uuid,integer,jsonb)', r: 'text', args: 'p_episode_id uuid, p_attempt integer, p_formation jsonb', ...posture }], 'the two episode commands');
+    // The watermark table.
+    const TABLE = 'cognition_private.formation_episodes';
+    const ANY = 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER';
+    assert.deepEqual(await one(`SELECT pg_get_userbyid(c.relowner) AS o, c.relrowsecurity AS rls, (SELECT count(*) FROM pg_policy WHERE polrelid = c.oid)::int AS policies,
+      has_table_privilege('service_role', c.oid, '${ANY}') AS s, has_table_privilege('authenticated', c.oid, '${ANY}') AS au, has_table_privilege('anon', c.oid, '${ANY}') AS an,
+      EXISTS (SELECT 1 FROM aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) x WHERE x.grantee = 0) AS pub FROM pg_class c WHERE c.oid = $1::regclass`, [TABLE]),
+    { o: 'postgres', rls: true, policies: 0, s: false, au: false, an: false, pub: false }, 'formation_episodes: postgres, RLS on, no policy, no application grant');
+    assert.deepEqual((await rows(`SELECT a.attname AS c, format_type(a.atttypid, a.atttypmod) AS t, a.attnotnull AS nn FROM pg_attribute a
+      WHERE a.attrelid = $1::regclass AND a.attnum > 0 AND NOT a.attisdropped ORDER BY a.attnum`, [TABLE])).map((c) => `${c.c} ${c.t}${c.nn ? ' NOT NULL' : ''}`), [
+      'id uuid NOT NULL', 'user_id uuid NOT NULL', 'session_id uuid NOT NULL', 'through_execution_id uuid NOT NULL', 'through_at timestamp with time zone NOT NULL',
+      'state text NOT NULL', 'attempt integer NOT NULL', 'claimed_at timestamp with time zone NOT NULL', 'lease_until timestamp with time zone NOT NULL',
+      'completed_at timestamp with time zone'], 'the watermark row');
+    const cons = Object.fromEntries((await rows('SELECT conname AS n, pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conrelid = $1::regclass', [TABLE])).map((c) => [c.n, c.d]));
+    assert.equal(cons.cognition_formation_episodes_once, 'UNIQUE (session_id, through_execution_id)');
+    assert.match(cons.cognition_formation_episodes_state_check ?? '', /ARRAY\['CLAIMED'::text, 'DONE'::text, 'EXHAUSTED'::text\]/u);
+    assert.match(cons.cognition_formation_episodes_attempt_check ?? '', /attempt >= 1.*attempt <= 3/u);
+    assert.match(cons.cognition_formation_episodes_done_check ?? '', /\(state = 'CLAIMED'::text\) = \(completed_at IS NULL\)/u);
+    assert.match(cons.cognition_formation_episodes_user_fk ?? '', /FOREIGN KEY \(user_id\) REFERENCES (public\.)?users\(id\) ON DELETE CASCADE/u);
+    assert.match(cons.cognition_formation_episodes_session_fk ?? '', /FOREIGN KEY \(session_id, user_id\) REFERENCES (public\.)?conversation_sessions\(id, user_id\) ON DELETE CASCADE/u);
+    assert.deepEqual(await rows('SELECT coverage FROM account_erasure_private.coverage_registry WHERE relation = $1', [TABLE]), [{ coverage: 'ACCOUNT_CASCADE' }], 'the erasure coverage registry row');
     assert.deepEqual(await rows(`SELECT column_name AS c, data_type AS t, is_nullable AS n FROM information_schema.columns
       WHERE table_schema = 'public' AND table_name = 'memory_retrieval_profiles' AND column_name LIKE 'pending%' ORDER BY ordinal_position`), [
       { c: 'pending_state', t: 'text', n: 'YES' }, { c: 'pending_since', t: 'timestamp with time zone', n: 'YES' }, { c: 'pending_closed_at', t: 'timestamp with time zone', n: 'YES' }]);
@@ -356,6 +409,245 @@ async function refusals(report) {
   });
 }
 
+// ---------------------------------------------------------------------------------------------------------- EP1 ... EP7
+const claim = (quiet = QUIET_MS, lease = LEASE_MS) => server(CLAIM, [quiet, lease]);
+/** The episode commit as the API calls it. `formation` may be any JSON value. */
+const complete = async (episode, attempt, formation) => (await server(COMPLETE, [episode, attempt, JSON.stringify(formation)]))[0].answer;
+/** The product's own finish of a fenced execution at attempt 1 (RUNNING -> COMPLETED). */
+const finish = async (x) => assert.equal((await server(
+  "SELECT public.finish_post_response_intelligence_execution_v2($1, 'COMPLETED', 'COMPLETED', 'VERIFIER_0288', 1) AS ok", [x]))[0].ok, true, 'the execution is finished');
+/** One finished turn of a conversation: the formation command (COMPLETED) on a real execution, then the product's finish. */
+async function turn(u, s, memories, formation = formationOf()) {
+  const x = await execution(u, s);
+  assert.equal(await form(x, memories, formation), 'COMPLETED');
+  await finish(x);
+  return x;
+}
+/** BACK-DATING (superuser; replica, because the fenced-completion guard admits only the owner's fenced command): the
+ *  capture effect's completed_at, and nothing else, is moved `minutes` into the past. */
+async function captureAgo(x, minutes) {
+  await replica(async () => assert.equal((await q(`UPDATE public.post_response_intelligence_effects SET completed_at = clock_timestamp() - make_interval(mins => $2::integer)
+    WHERE execution_id = $1 AND effect_key = 'UNDERSTANDING_CAPTURE_PROVIDER' AND state = 'COMPLETED'`, [x, minutes])).rowCount, 1, 'one capture effect back-dated'));
+}
+/** BACK-DATING (superuser): the lease of a CLAIMED row, and nothing else, is made to have expired a second ago. */
+const expireLease = async (episode) => assert.equal((await q(
+  "UPDATE cognition_private.formation_episodes SET lease_until = clock_timestamp() - interval '1 second' WHERE id = $1 AND state = 'CLAIMED'", [episode])).rowCount, 1, 'one lease expired');
+const episodesOf = (s) => rows(`SELECT d.id, d.user_id AS u, d.through_execution_id AS through, d.state, d.attempt, d.lease_until > clock_timestamp() AS leased, d.completed_at IS NOT NULL AS completed,
+  d.through_at = (SELECT f.completed_at FROM public.post_response_intelligence_effects f WHERE f.execution_id = d.through_execution_id AND f.effect_key = 'UNDERSTANDING_CAPTURE_PROVIDER') AS at
+  FROM cognition_private.formation_episodes d WHERE d.session_id = $1 ORDER BY d.through_at`, [s]);
+/** What the claim must say of a Memory: read from the tables, never from the claim. */
+const item = async (m) => {
+  const r = await one(`SELECT m.type, m.content, (SELECT a.subject FROM public.memory_subject_attributions a WHERE a.memory_id = m.id) AS subject, p.temporal, p.pending_state AS pending
+    FROM public.memories m JOIN public.memory_retrieval_profiles p ON p.memory_id = m.id WHERE m.id = $1`, [m.id]);
+  assert.deepEqual([r.type, r.content, r.subject, r.temporal], ['PERSONAL_FACT', m.content, 'SELF', 'CURRENT'], 'the fixture Memory');
+  return { id: m.id, ...r };
+};
+const readingItem = async (id) => ({ id, ...await one(
+  'SELECT version, status, statement, supporting_evidence_ids || contradicting_evidence_ids AS evidence FROM public.hypotheses WHERE id = $1', [id]) });
+const byId = (list) => [...list].sort((x, y) => x.id.localeCompare(y.id));
+/** A person with what was ALREADY known (two Memories of two other conversations, each the only Memory of its own: k1
+ *  with an OPEN pending matter and a Reading r0 on it, k2 plain) and one conversation `s` whose two finished turns formed
+ *  m1 and m2. Nothing is back-dated here: the stretch is not quiet yet. */
+async function stretch(modes = { READING_FORMATION: 'ACTIVE' }) {
+  const u = await person(modes);
+  const [k1, k2, m1, m2] = [newMemory(), newMemory(), newMemory(), newMemory()];
+  const r0 = readingOf([k1.id]);
+  await turn(u, await newSession(u), [k1], formationOf({ readings: [r0], pendingOpen: [k1.id] }));
+  await turn(u, await newSession(u), [k2]);
+  const s = await newSession(u);
+  const [x1, x2] = [await turn(u, s, [m1]), await turn(u, s, [m2])];
+  return { u, s, k1, k2, r0, m1, m2, x1, x2 };
+}
+/** The stretch, quiet: x1's capture 180 minutes ago, x2's (the watermark) 170 minutes ago. */
+async function quietStretch(modes) {
+  const f = await stretch(modes);
+  await captureAgo(f.x1, 180); await captureAgo(f.x2, 170);
+  return f;
+}
+/** The one row a claim must return for `f`: its identity checked. */
+function claimed(got, f, attempt) {
+  assert.equal(got.length, 1, 'the claim returns exactly one row');
+  assert.deepEqual([got[0].user_id, got[0].session_id, got[0].attempt], [f.u, f.s, attempt], 'the due stretch, at this attempt');
+  return got[0];
+}
+
+async function episodes(report) {
+  // One person walked forwards through EP1 -> EP2 -> EP3: a failure in one invalidates the next.
+  const f = await stretch();
+  let episode;
+
+  await report.section('EP1 not due: a recent last capture (ACTIVE, two Memories); a LEGACY person, quiet; a quiet stretch that formed only ONE Memory', async () => {
+    const act = await formed(f.u);
+    assert.deepEqual([act.readings, act.pending, (await readingRow(f.r0.id))?.status], [1, 1, 'ACTIVE'], 'the fixture: one Reading, one open matter');
+    assert.deepEqual(await claim(), [], 'recent: nothing is due');
+    const legacyPerson = await quietStretch({});
+    assert.equal(await count('SELECT count(*) FROM cognition_private.activation_modes WHERE user_id = $1', [legacyPerson.u]), 0, 'LEGACY: no activation row');
+    assert.equal(await memoriesOf(legacyPerson.u), 4, 'LEGACY: the same Memories');
+    assert.deepEqual(await claim(), [], 'LEGACY, quiet: nothing is due');
+    // ONE Memory: two finished, quiet turns of an ACTIVE person; only the first formed a Memory.
+    const u1 = await person({ READING_FORMATION: 'ACTIVE' });
+    const s1 = await newSession(u1);
+    const [y1, y2] = [await turn(u1, s1, [newMemory()]), await turn(u1, s1, [])];
+    await captureAgo(y1, 180); await captureAgo(y2, 170);
+    assert.deepEqual(await claim(), [], 'one Memory: nothing is due');
+    assert.equal(await count('SELECT count(*) FROM cognition_private.formation_episodes'), 0, 'an ask that found nothing wrote no watermark row');
+  });
+
+  await report.section('EP2 due once quiet: one row, attempt 1, formed = the two Memories, known = the others (the open matter first, OPEN), readings; CLAIMED under a future lease; the lease holds', async () => {
+    await captureAgo(f.x1, 180); await captureAgo(f.x2, 170);
+    const got = claimed(await claim(), f, 1);
+    episode = got.episode_id;
+    assert.deepEqual(Object.keys(got.material).sort(), ['formed', 'known', 'readings']);
+    assert.deepEqual(got.material.formed, [await item(f.m1), await item(f.m2)], 'formed: exactly the two Memories of the stretch (id, type, content, subject, temporal, pending)');
+    const [k1, k2] = [await item(f.k1), await item(f.k2)];
+    assert.deepEqual([k1.pending, k2.pending], ['OPEN', null]);
+    assert.deepEqual(got.material.known, [k1, k2], 'known: the person\'s other live Memories, the open matter first, never a formed one');
+    assert.deepEqual(got.material.readings, [await readingItem(f.r0.id)], 'readings: id, version, status, statement, evidence');
+    assert.deepEqual(got.material.readings[0], { id: f.r0.id, version: 3, status: 'ACTIVE', statement: f.r0.statement, evidence: [`memory:${f.k1.id}`] });
+    assert.deepEqual(await episodesOf(f.s), [{ id: episode, u: f.u, through: f.x2, state: 'CLAIMED', attempt: 1, leased: true, completed: false, at: true }],
+      'the watermark row: CLAIMED through the last capture, its lease in the future');
+    assert.deepEqual(await claim(), [], 'a second immediate ask returns nothing: the lease holds');
+    assert.deepEqual((await episodesOf(f.s)).map((e) => [e.state, e.attempt]), [['CLAIMED', 1]], 'and changes nothing');
+    evidence.EP2 = { formed: got.material.formed.length, known: got.material.known.map((k) => k.pending), readings: got.material.readings.length };
+  });
+
+  await report.section('EP3 the commit: COMPLETED, the new Reading ACTIVE on the two formed Memories, the move SUPPORTED by KNOWLEDGE_FORMATION, the matter RESOLVED, DONE; a repeat NO_OP; one more Memory is not enough, a second is', async () => {
+    const rNew = readingOf([f.m1.id, f.m2.id]);
+    const before = await readingRow(f.r0.id);
+    const move = { readingId: f.r0.id, expectedVersion: before.version, supporting: [], contradicting: [], standing: 'SUPPORTED' };
+    assert.equal(await complete(episode, 1, formationOf({ readings: [rNew], moves: [move], pendingResolved: [f.k1.id] })), 'COMPLETED');
+    assert.deepEqual(await readingRow(rNew.id), { origin: 'SYSTEM_GENERATED', status: 'ACTIVE', scope: `CONVERSATION_SESSION:${f.s}`, version: 4,
+      supporting: [`memory:${f.m1.id}`, `memory:${f.m2.id}`], contradicting: [] }, 'the new Reading: ACTIVE, of this conversation, on the two formed Memories');
+    assert.deepEqual(await transitionsOf(rNew.id), [{ from: 'CANDIDATE', to: 'ACTIVE', source: 'SYSTEM_GENERATION_ACTIVATION', v: 3 }]);
+    assert.deepEqual(await readingRow(f.r0.id), { ...before, status: 'SUPPORTED', version: before.version + 1 }, 'the move is applied');
+    assert.deepEqual((await transitionsOf(f.r0.id)).at(-1), { from: 'ACTIVE', to: 'SUPPORTED', source: 'KNOWLEDGE_FORMATION', v: before.version }, 'its lifecycle row');
+    assert.deepEqual(await pendingOf(f.k1.id), { state: 'RESOLVED', since: true, closed: true }, 'the open matter is resolved');
+    assert.deepEqual(await episodesOf(f.s), [{ id: episode, u: f.u, through: f.x2, state: 'DONE', attempt: 1, leased: true, completed: true, at: true }], 'the row is DONE, completed_at set');
+    assert.equal((await one("SELECT current_setting('qandeel.knowledge_formation_writer', true) AS m")).m || '', '', 'the marker does not outlive the commit');
+    // A repeat: NO_OP, nothing written.
+    const after = await formed(f.u);
+    assert.deepEqual(after, { readings: 2, updates: 0, transitions: 3, formation: 1, pending: 1 });
+    const again = formationOf({ readings: [readingOf([f.m1.id])], moves: [{ ...move, expectedVersion: before.version + 1, standing: 'WEAK' }], pendingDropped: [f.k1.id] });
+    assert.equal(await complete(episode, 1, again), 'NO_OP', 'a repeat');
+    assert.deepEqual([await formed(f.u), (await readingRow(f.r0.id)).status, (await pendingOf(f.k1.id)).state], [after, 'SUPPORTED', 'RESOLVED'], 'the repeat wrote nothing');
+    // DONE: the same stretch is never due again.
+    assert.deepEqual(await claim(), [], 'after DONE the stretch is not due');
+    // One MORE Memory in a later, quiet turn (its capture back-dated 120 minutes, after the watermark): still not due.
+    const [m3, m4] = [newMemory(), newMemory()];
+    const x3 = await turn(f.u, f.s, [m3]);
+    await captureAgo(x3, 120);
+    assert.deepEqual(await claim(), [], 'one new Memory: not due');
+    assert.equal((await episodesOf(f.s)).length, 1, 'and no row for it');
+    // A second new Memory (its capture back-dated 60 minutes): due again, and formed holds only the two NEW Memories.
+    const x4 = await turn(f.u, f.s, [m4]);
+    await captureAgo(x4, 60);
+    const next = claimed(await claim(), f, 1);
+    assert.notEqual(next.episode_id, episode, 'a new watermark row');
+    assert.deepEqual(next.material.formed, [await item(m3), await item(m4)], 'formed: only the two new Memories');
+    assert.deepEqual(next.material.known, [await item(f.m2), await item(f.m1), await item(f.k2), await item(f.k1)], 'known: everything else, the earlier stretch included, newest first');
+    assert.equal(next.material.known.at(-1).pending, 'RESOLVED');
+    assert.deepEqual(byId(next.material.readings), byId([await readingItem(f.r0.id), await readingItem(rNew.id)]), 'readings: both live Readings at their current versions');
+    assert.deepEqual((await episodesOf(f.s)).map((e) => [e.through, e.state, e.attempt]), [[f.x2, 'DONE', 1], [x4, 'CLAIMED', 1]]);
+    assert.equal(await complete(next.episode_id, 1, formationOf()), 'COMPLETED', 'an empty formation commits the stretch');
+    assert.deepEqual([await formed(f.u), (await episodesOf(f.s)).map((e) => e.state)], [after, ['DONE', 'DONE']], 'and forms nothing');
+    assert.deepEqual(await claim(), [], 'nothing is due');
+    evidence.EP3 = after;
+  });
+
+  await report.section('EP4 fences: bad p_quiet_ms / p_lease_ms 22023; a wrong attempt NO_OP; a non-empty pendingOpen and a malformed formation 22023 INVALID_KNOWLEDGE_FORMATION; nothing written', async () => {
+    const g = await quietStretch();
+    const invalid = (e) => e.code === '22023' && e.message === 'COGNITION_REQUEST_INVALID';
+    for (const [quiet, lease] of [[59999, LEASE_MS], [86400001, LEASE_MS], [0, LEASE_MS], [-60000, LEASE_MS], [null, LEASE_MS],
+      [QUIET_MS, 29999], [QUIET_MS, 600001], [QUIET_MS, 0], [QUIET_MS, null]]) {
+      await assert.rejects(() => claim(quiet, lease), invalid, `p_quiet_ms ${quiet}, p_lease_ms ${lease}`);
+    }
+    assert.deepEqual(await episodesOf(g.s), [], 'a refused ask claims nothing');
+    const got = claimed(await claim(60000, 30000), g, 1);   // both lower bounds are admitted
+    const [before, row] = [await formed(g.u), await episodesOf(g.s)];
+    const full = { readings: [readingOf([g.m1.id, g.m2.id])], pendingResolved: [g.k1.id],
+      moves: [{ readingId: g.r0.id, expectedVersion: 3, supporting: [], contradicting: [], standing: 'SUPPORTED' }] };
+    for (const attempt of [2, 3, 0]) assert.equal(await complete(got.episode_id, attempt, formationOf(full)), 'NO_OP', `attempt ${attempt} does not hold the claim`);
+    assert.equal(await complete(randomUUID(), 1, formationOf(full)), 'NO_OP', 'an episode that does not exist');
+    const bad = (e) => e.code === '22023' && e.message === 'INVALID_KNOWLEDGE_FORMATION';
+    const { pendingDropped: _dropped, ...missingKey } = formationOf(full);
+    const malformed = {
+      'a non-empty pendingOpen (a formed Memory)': formationOf({ ...full, pendingOpen: [g.m1.id] }),
+      'a non-empty pendingOpen (any uuid)': formationOf({ pendingOpen: [randomUUID()] }),
+      'a missing key': missingKey,
+      'an extra key': { ...formationOf(full), extra: [] },
+      'not an object': [],
+      'JSON null': null,
+      'three readings': formationOf({ readings: [readingOf([g.m1.id]), readingOf([g.m1.id]), readingOf([g.m1.id])] }),
+      'a bad standing': formationOf({ moves: [{ ...full.moves[0], standing: 'REJECTED' }] }),
+      'a bad uuid in pendingResolved': formationOf({ pendingResolved: ['x'] }),
+    };
+    for (const [name, formation] of Object.entries(malformed)) await assert.rejects(() => complete(got.episode_id, 1, formation), bad, name);
+    await assert.rejects(() => server(COMPLETE, [got.episode_id, 1, null]), bad, 'SQL NULL formation');
+    await assert.rejects(() => server(COMPLETE, [got.episode_id, null, JSON.stringify(formationOf())]), bad, 'SQL NULL attempt');
+    await assert.rejects(() => server(COMPLETE, [null, 1, JSON.stringify(formationOf())]), bad, 'SQL NULL episode');
+    assert.deepEqual([await formed(g.u), await episodesOf(g.s), (await pendingOf(g.k1.id)).state, (await readingRow(g.r0.id)).version], [before, row, 'OPEN', 3],
+      'nothing was written; the row is still CLAIMED at attempt 1');
+    assert.deepEqual([row[0].state, row[0].attempt], ['CLAIMED', 1]);
+    assert.equal(await complete(got.episode_id, 1, formationOf(full)), 'COMPLETED', 'the holder still commits a well-formed formation');
+    assert.deepEqual([(await formed(g.u)).readings, (await episodesOf(g.s))[0].state, (await pendingOf(g.k1.id)).state], [2, 'DONE', 'RESOLVED']);
+    evidence.EP4 = Object.keys(malformed).length + 3;
+  });
+
+  await report.section('EP5 recovery: an expired lease is claimed again at attempt 2, then 3; the stale attempt 1 commits NO_OP; after the third lost lease the row is EXHAUSTED, returned to nobody, never offered again', async () => {
+    const g = await quietStretch();
+    const first = claimed(await claim(), g, 1);
+    const before = await formed(g.u);
+    const full = formationOf({ readings: [readingOf([g.m1.id, g.m2.id])], pendingResolved: [g.k1.id] });
+    await expireLease(first.episode_id);
+    const second = claimed(await claim(), g, 2);
+    assert.equal(second.episode_id, first.episode_id, 'the same watermark row');
+    assert.deepEqual(second.material, first.material, 'the same material');
+    assert.deepEqual((await episodesOf(g.s)).map((e) => [e.state, e.attempt, e.leased, e.completed]), [['CLAIMED', 2, true, false]]);
+    assert.equal(await complete(first.episode_id, 1, full), 'NO_OP', 'the stale attempt 1');
+    assert.deepEqual(await claim(), [], 'attempt 2 holds the lease');
+    await expireLease(first.episode_id);
+    claimed(await claim(), g, 3);
+    assert.equal(await complete(first.episode_id, 1, full), 'NO_OP', 'the stale attempt 1, again');
+    assert.equal(await complete(first.episode_id, 2, full), 'NO_OP', 'the stale attempt 2');
+    assert.deepEqual([await formed(g.u), (await episodesOf(g.s)).map((e) => [e.state, e.attempt, e.leased, e.completed])], [before, [['CLAIMED', 3, true, false]]], 'no stale commit wrote anything');
+    await expireLease(first.episode_id);
+    assert.deepEqual(await claim(), [], 'the third lease was lost: no row is returned');
+    assert.deepEqual((await episodesOf(g.s)).map((e) => [e.id, e.state, e.attempt, e.completed]), [[first.episode_id, 'EXHAUSTED', 3, true]], 'EXHAUSTED, completed_at set');
+    assert.deepEqual(await claim(), [], 'it is not offered again');
+    assert.equal(await complete(first.episode_id, 3, full), 'NO_OP', 'an EXHAUSTED row commits nothing');
+    assert.deepEqual([await formed(g.u), (await episodesOf(g.s)).map((e) => e.state), (await pendingOf(g.k1.id)).state], [before, ['EXHAUSTED'], 'OPEN']);
+  });
+
+  await report.section('EP6 mode change: READING_FORMATION HELD after the claim - COMPLETED, the row DONE, no Reading / move / pending change', async () => {
+    const g = await quietStretch();
+    const got = claimed(await claim(), g, 1);
+    const [before, r0] = [await formed(g.u), await readingRow(g.r0.id)];
+    await setMode(g.u, 'READING_FORMATION', 'HELD');
+    const rNew = readingOf([g.m1.id, g.m2.id]);
+    const formation = formationOf({ readings: [rNew], pendingResolved: [g.k1.id],
+      moves: [{ readingId: g.r0.id, expectedVersion: r0.version, supporting: [g.m1.id], contradicting: [], standing: 'SUPPORTED' }] });
+    assert.equal(await complete(got.episode_id, 1, formation), 'COMPLETED');
+    assert.deepEqual((await episodesOf(g.s)).map((e) => [e.state, e.attempt, e.completed]), [['DONE', 1, true]], 'the row is DONE');
+    assert.deepEqual([await formed(g.u), await readingRow(g.r0.id), await readingRow(rNew.id), await pendingOf(g.k1.id)],
+      [before, r0, undefined, { state: 'OPEN', since: true, closed: false }], 'nothing was formed');
+    assert.deepEqual(await claim(), [], 'a HELD person is offered nothing');
+  });
+
+  await report.section('EP7 a RUNNING execution in the conversation: not due; due as soon as it is finished', async () => {
+    const g = await quietStretch();
+    const running = await execution(g.u, g.s);
+    assert.equal((await one('SELECT state FROM public.post_response_intelligence_executions WHERE id = $1', [running])).state, 'RUNNING');
+    assert.deepEqual(await claim(), [], 'a RUNNING execution: the stretch is not whole');
+    assert.deepEqual(await episodesOf(g.s), []);
+    await finish(running);   // its capture never completed: the watermark is still x2
+    const got = claimed(await claim(), g, 1);
+    assert.deepEqual((await episodesOf(g.s)).map((e) => [e.through, e.state]), [[g.x2, 'CLAIMED']]);
+    assert.equal(await complete(got.episode_id, 1, formationOf()), 'COMPLETED');
+    assert.deepEqual(await claim(), [], 'nothing is left due by this verifier');
+    evidence.EP = (await rows('SELECT state, count(*)::int AS n FROM cognition_private.formation_episodes GROUP BY state ORDER BY state')).map((r) => `${r.state}:${r.n}`).join(' ');
+  });
+}
+
 // --------------------------------------------------------------------------------------------------------------- erase
 async function erase(label = 'E1') {
   for (const u of committedUsers.splice(0)) {
@@ -369,9 +661,10 @@ async function erase(label = 'E1') {
       (SELECT count(*) FROM public.hypothesis_updates WHERE user_id = $1)::int AS updates,
       (SELECT count(*) FROM public.hypothesis_lifecycle_transitions WHERE user_id = $1)::int AS transitions,
       (SELECT count(*) FROM public.post_response_intelligence_executions WHERE user_id = $1)::int AS executions,
+      (SELECT count(*) FROM cognition_private.formation_episodes WHERE user_id = $1)::int AS episodes,
       (SELECT count(*) FROM cognition_private.activation_modes WHERE user_id = $1)::int AS modes,
       (SELECT count(*) FROM cognition_private.consent_heads WHERE user_id = $1)::int AS heads`, [u]);
-    assert.deepEqual(left, { memories: 0, profiles: 0, readings: 0, updates: 0, transitions: 0, executions: 0, modes: 0, heads: 0 }, `${label}: nothing of the person remains`);
+    assert.deepEqual(left, { memories: 0, profiles: 0, readings: 0, updates: 0, transitions: 0, executions: 0, episodes: 0, modes: 0, heads: 0 }, `${label}: nothing of the person remains`);
     await replica(async () => {
       await q('DELETE FROM personal_data_private.account_deletions WHERE user_id = $1', [u]);
       await q('DELETE FROM auth.users WHERE id = $1', [u]);
@@ -392,8 +685,15 @@ runVerifier('0288', async (setStage) => {
   setStage('legacy'); await legacy(report);
   setStage('active'); await active(report);
   setStage('refusals'); await refusals(report);
+  setStage('episodes'); await episodes(report);
   setStage('account');
-  await report.section('E1 the account erasure removes everything; nothing remains', async () => { await erase(); await removeText(); });
+  await report.section('E1 the account erasure removes everything (formation_episodes included); nothing remains', async () => {
+    const [users, held] = [committedUsers.length, await count('SELECT count(*) FROM cognition_private.formation_episodes')];
+    assert.ok(held >= 6, 'the erasure is proven on a database that holds watermark rows');
+    await erase(); await removeText();
+    assert.equal(await count('SELECT count(*) FROM cognition_private.formation_episodes'), 0, 'no watermark row of anyone remains');
+    evidence.E1 = { users, episodes: held };
+  });
   report.print();
   console.log(`0288 EVIDENCE ${JSON.stringify(evidence)}`);
   report.assertAllPassed();

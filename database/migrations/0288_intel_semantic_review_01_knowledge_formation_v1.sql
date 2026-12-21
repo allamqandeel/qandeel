@@ -410,7 +410,8 @@ BEGIN
   RETURN;
 END;$$;
 
--- Commits one stretch: only the attempt that holds the claim, only while its lease is the row's, once. The formation part
+-- Commits one stretch: only the attempt that holds the claim, once (the attempt is the fence: a lapsed lease nobody has
+-- re-claimed still commits, a re-claimed one answers NO_OP). The formation part
 -- is 0288's own (same shape, same canonical cores, same skip-not-fail, same consent fence under the watermark execution's
 -- turn). A stretch opens no pending matter (a matter opens on the turn that states it).
 CREATE FUNCTION public.server_complete_formation_episode_v1(p_episode_id uuid, p_attempt integer, p_formation jsonb)
