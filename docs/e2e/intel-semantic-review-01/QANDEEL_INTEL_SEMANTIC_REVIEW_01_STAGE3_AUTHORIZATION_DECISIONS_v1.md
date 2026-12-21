@@ -336,3 +336,29 @@ new evaluation and no new test runs, and existing evidence is reused.
 - The other open items of §5.5 stay as recorded there.
 - Spend is unchanged at USD 28.750295. No push, merge, hosted change, activation or W modification; Stage 4 not
   started. No further corrective round follows automatically.
+
+### 6.1 Focused round (2026-12-21, PO "Targeted Quality Achievement & Execution Efficiency" clarification)
+
+The quality objectives are unchanged, and Stage 3 is not closed. Base `d32f5e56`. USD 0.00.
+
+- **Lane B (verified).**
+  - A new worker spec proves the reserved ask: with a bound of 2 and two other signals competing, GROUNDING_REVIEW is
+    asked, and the bound and the total asks are unchanged.
+  - The validator spec proves a THIN_TOPIC RETIRE that sends a person unit to no topic is refused
+    (THIN_PERSON_UNIT_UNPLACED). ANDEEL's units may still go to no topic, and MOVE / DETACH are untouched.
+  - Focused specs pass: stewardship worker, validator, provider, duplicate guard, topic correction and knowledge
+    corrections (101 / 101), plus the mobile world-correction controls (11 / 11).
+- **Lane A (prompt v7: deterministic pins only).** Its effect needs model calls; no recorded response was made under v7.
+  - Proposed targeted paid replay, not dispatched, about USD 0.40 (cap 0.60):
+    - the 7 cases with the 11 residual created duplicates;
+    - the discovery and absorption losses and the no-topic violation;
+    - 2 distinct-topic controls.
+  - The report gives the cases.
+- **Lane C (no code change).**
+  - Dominant cause: on almost every disputed item the live reading carries a label but no topic. `live_thread_ref` is
+    null in 50/54 and 63/68 items; neither side has a topic in 37/54 and 34/68. With nothing to adopt, the model answers
+    DURABLE_STANDS.
+  - Every reconciliation row settled DONE before END, so the permit RETRY delays rows but is not the cause; widening
+    `maxWaitMs` would not move A1-L1 or A1-L2.
+  - The bounded correction needs a migration (re-defining `reconcile_settled_subject_v1` from 0271) and a PO choice for a
+    label-only live reading against a durable topic. A proposal is returned to the PO.

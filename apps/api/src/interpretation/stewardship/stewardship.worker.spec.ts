@@ -359,4 +359,22 @@ describe('the consideration memory (amendment 7, 0286) and GROUNDING_REVIEW', ()
     const run = await worker.run(TRIGGER);
     expect(run.decisions?.map((d) => [d.signal, d.outcome])).toEqual([['LIKELY_DUPLICATE', 'NONE'], ['GROUNDING_REVIEW', 'NOT_ASKED_LIMIT']]);
   });
+
+  it('Stage 3 focused round: with a bound of two, one ask is kept for GROUNDING_REVIEW and the bound itself is unchanged', async () => {
+    const C = topic(T(3), 'Spanish course', 'learning Spanish', [unit(U(3), 'the Spanish course is the same as my evening class')], { headRevisionId: 'rev-c', personNamed: true });
+    const D = topic(T(4), 'Spanish courses', 'learning Spanish', [unit(U(4), 'Spanish class on tuesday')], { headRevisionId: 'rev-d', personNamed: true });
+    const G = topic(T(5), 'parking', null, [unit(U(5), 'I parked outside, anyway')], { headRevisionId: 'rev-g' });
+    const h = memoryHarness({ worlds: [world([A, B, C, D, G])], answers: [{ act: null }, { act: null }] });
+    const worker = new StewardshipWorker({ store: h.store, gate: { mode: async () => 'ACTIVE', begin: async () => ({ permitted: true, consentState: 'GRANTED_CURRENT' as const, epoch: 4 }),
+      recordFailure: async () => null }, permits: { acquire: async () => ({ waitedMs: 0, release: async () => undefined }) },
+      createBinding: () => ({ provider: { steward: h.steward }, providerName: 'OPENAI', providerModel: 'm', promptVersion: 'isr-01-stewardship-v5', reasoningEffort: 'medium' }),
+      maxAsksPerEpisode: 2 });
+    const run = await worker.run(TRIGGER);
+    const decided = (run.decisions ?? []).map((d) => [d.signal, d.outcome]);
+    // The other signals compete for the bound: one is asked, the next is held at the limit, and the review is asked.
+    expect(decided.filter(([signal]) => signal !== 'GROUNDING_REVIEW').map(([, outcome]) => outcome)).toEqual(['NONE', 'NOT_ASKED_LIMIT']);
+    expect(decided.find(([signal]) => signal === 'GROUNDING_REVIEW')?.[1]).not.toBe('NOT_ASKED_LIMIT');
+    expect(h.steward).toHaveBeenCalledTimes(2);
+    expect(run.asked).toBe(2);
+  });
 });
