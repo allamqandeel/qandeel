@@ -643,3 +643,6 @@ USD 36.50 by the PO; the combined cap for the round was 2.80.
 - **Re-anchor (declared).** In all four, exactly 0281 .. 0287 follow 0280. 0207's tail count goes 75 -> 82. No other assertion changes.
 - **Local verification** (fresh CI-prepared database): 0194, 0195, 0196 and 0207 pass. 0196 fails without the re-anchor (in-place revert).
 - **CORRECTION to §6.10.** 0195 and 0207 were classified there as local-environment failures. That was wrong. These censuses read the migration folder from the checkout, not from the database, so the "main-identical database" run still saw 0281–0287 on disk. Their failure was this same Stage 3 census omission. It is now corrected, and neither verifier nor any Replay code was otherwise changed.
+- **ITG-08 on `d3776035`: a gate synchronization weakness, not a runtime regression** (owned as `QAN-BL-CI-16`).
+  - The hold covered epoch 2 only. A `4008 SILENCE` close (no inbound frames from the simulator within the timeout) 3.2 s later resumed the call on epoch 3, which restored seq 6 and delivered events 7–9 as designed.
+  - Stage 3 changed no voice, call, attention or transport code. No production change was made.

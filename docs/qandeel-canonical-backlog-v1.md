@@ -419,6 +419,7 @@ as a side effect of another task.
 | `QAN-BL-MATCH-07` | S6-06 CP1 Media Erasure (P04): Physical Deletion of a Removed Introduction Photo Is Unverified at the ISR-01 Stage 2 Integration Head — Release Blocker | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-CI-14` | ISR-01 Stage 2 Live-PostgREST Evidence Not Reached at `def46fec` (Everything After S6-06 CP1 P04 on v12.2.9, Including CALL-ATTR-01, and the Whole v13.0.8 / v14.18 / v16.4 Passes) — Not Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-CI-15` | iOS Targeted Gate `ITG-03` Sends `/proof/speak` Once, About 1.3 s After End Is Drawn, Without Waiting for the Uplink — an Intermittent Gate Synchronization Race | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
+| `QAN-BL-CI-16` | iOS Targeted Gate `ITG-08` Holds Attention Frames on One Connection Only; a Spontaneous `4008 SILENCE` Resume During the Hold Delivers the Withheld Events and Fails the Step | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
 | `QAN-BL-INTEL-31` | Reading Writer / Reader Mismatch: a Stored Reading Whose Statement Has Edge Whitespace Fails Every Later Reply (Found as the C-20 Long-Call Preflight Failure) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-INTEL-32` | ISR-01 Personal Product Acceptance Deferred to the Final Integrated Real Experience: the E2 Shadow, the `ACTIVE` Switch, A1 / A2 / A3-NH, A2-C5 and A3-I8 — Never Recorded as Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-33` | ISR-01 Created-Topic Duplicates (A1-T3c) Above the ≤ 5 % Target at the Stage 3 Hybrid — Not Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
@@ -8900,6 +8901,23 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 Stage 3 conditional engineer
 - **Status.** `OPEN — UNASSIGNED`.
 - **Exit criterion.** The gate waits for an open uplink, bounded, before `/proof/speak`, or retries within a bounded window. Then `ITG-03` passes in three consecutive runs on an unchanged main.
 
+### `QAN-BL-CI-16` — iOS Targeted Gate `ITG-08` Holds Attention Frames on One Connection Only; a Spontaneous `4008 SILENCE` Resume During the Hold Delivers the Withheld Events and Fails the Step
+
+- **Origin.** PR #439 (ISR-01 ARC 1 Stage 3), iOS Targeted Gate run 50889679732 on `d3776035`. ITG-01, -02, -03 and -07 passed. ITG-08 failed with "nothing was withheld (database lastSeq 9; phone at seq 9)". ITG-04 / -05 / -06 / -09 / -T9 were not reached.
+- **Finding** (from the run's own server events):
+  1. `/proof/attention-hold` held epoch 2.
+  2. 3.2 s later the server closed that connection with `4008 SILENCE`, because no inbound frame from the simulator's client arrived within the silence timeout.
+  3. The call resumed on epoch 3. The resume restored STATE seq 6, then delivered events 7–9 normally.
+  4. The gate's hold covers one connection only, so the resume carried the withheld events.
+- **Class.** A gate synchronization weakness exposed by simulator transport (an uplink stall). It is not a runtime regression: the restore behaved as designed, and ISR-01 Stage 3 changed no voice, call, attention or transport code. It is not marked passed.
+- **Owner.** `UNASSIGNED`.
+- **Severity.** `MEDIUM`.
+- **Due point.** Before the iOS Targeted Gate is required green for a merge, and at the latest before the FIE (`QAN-BL-INTEL-32`).
+- **Status.** `OPEN — UNASSIGNED`.
+- **Exit criterion.** One of the following, then ITG-08 passes in three consecutive runs on an unchanged main:
+  - the hold follows the call across a resume until it is released;
+  - the gate detects a resume during the hold and re-runs the step once, bounded.
+
 ### `QAN-BL-INTEL-39` — ISR-01 ARC 1 Independent Acceptance (G4-E) Incomplete — Environmentally Interrupted — Not Passed
 
 - **Origin.** The ISR-01 ARC 1 independent acceptance run G4-E. The Product Owner authorized it once on `ee041621`, with a hard cap of USD 3.00 ("Stage 3 Final PO Acceptance & ARC 1 Closure Directive", 2026-12-21). The PO recorded the result as INCOMPLETE — ENVIRONMENTALLY INTERRUPTED — NOT PASSED ("Stage 3 — Efficient Final Closure", 2026-12-21).
@@ -9048,18 +9066,22 @@ Nothing here authorizes implementation (BG-07).
 | --- | ---: |
 | `DEFERRED — OWNED` | 87 |
 | `VALIDATION — OPEN` | 11 |
-| `OPEN — UNASSIGNED` | 37 |
+| `OPEN — UNASSIGNED` | 38 |
 | `CLOSED — TOMBSTONE` | 60 |
-| **Total** | **195** |
+| **Total** | **196** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
 | `HIGH` | 88 |
-| `MEDIUM` | 90 |
+| `MEDIUM` | 91 |
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 3 final CI disposition, 2026-12-21; local, effective from the merge of its
+pull request):* 196 items (195 before). Admitted under BG-06 (1): `QAN-BL-CI-16` (`MEDIUM`, `OPEN — UNASSIGNED`, ITG-08's
+single-connection hold). Counted mechanically from the §4 index, one row per ID: 87 / 11 / 38 / 60 by status, 2 / 88 / 91 / 15 by severity.
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 3 final corrective round and G4-E continuation, 2026-12-21; local,
 effective from the merge of its pull request):* 195 items (194 before). Admitted under BG-06 (1): `QAN-BL-CI-15` (`MEDIUM`,
