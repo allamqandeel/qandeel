@@ -74,6 +74,16 @@ const OWN = ['preflight-case', 'preflight-out-root', 'preflight-record-dir', 'pr
 // --out-root validation\holdout\runs\g4e, empty; no --only; lanes x lane cap <= USD 3.00; no g4e lane ever started.
 const G4E = Object.freeze({ label: 'g4e-arc1', capUsd: 3.0, folders: Object.freeze(['ah1-a', 'lh1']), forbidden: 'ah1-b',
   authority: 'PO Stage 3 Final PO Acceptance & ARC 1 Closure Directive §3 (2026-12-21): G4-E once on ee041621, hard cap USD 3.00; no AH-B; no second paid holdout attempt' });
+// G4-E CONTINUATION (PO "ARC 1 / Stage 3 — Final PO Authorization" §2, 2026-12-21): the ONE bounded continuation of the
+// environmentally interrupted G4-E attempt - not a new attempt. Admitted only as the label g4e-arc1c, with every option of
+// the recorded g4e-arc1 command unchanged except the label and the lane cap; the same --cases (AH1-A + LH1, never AH1-B) and
+// the same --out-root, so the batch KEEPS every finished run (the five valid cases and the ceiling-stopped one are never
+// repeated) and runs only the cases that never finished (28 never started; 2 interrupted, which restart from their first
+// turn in a folder of their own, the partial folders unscored); no --only. Money: the g4e-arc1 lanes CLOSED; lanes x lane
+// cap within USD 3.00 less what those lanes settled; the lane cap within each original lane's own remainder (USD 1.40 less
+// its settled). Once: no g4e-arc1c lane ever started, and no g4e lane but g4e-arc1's.
+const G4E_CONTINUATION = Object.freeze({ label: 'g4e-arc1c', of: 'g4e-arc1', capUsd: 3.0, laneCapUsd: 1.4, kept: 6,
+  authority: 'PO "ARC 1 / Stage 3 — Final PO Authorization" §2 (2026-12-21): one bounded continuation of the interrupted G4-E on ee041621; the 30 cases that never finished; no case repeated; no AH-B; no additional budget' });
 const BATCH = ['label', 'cases', 'lanes', 'lane-cap-usd', 'case-ceiling-usd', 'template', 'out-root', 'only', 'stage2', 'db-port', 'profile', 'episode-close', 'episode-silence-ms', 'stewardship'];
 const JUDGE_OPTIONS = ['judge', 'label', 'score', 'cases', 'judge-out', 'lane-cap-usd'];
 const argv = process.argv.slice(2);
@@ -248,8 +258,10 @@ ${r.stderr ?? ''}`);
 const ownLanes = Array.from({ length: command.lanes }, (_, i) => join(SPEND_ROOT, 'lanes', `${args.label}-L${i + 1}`));
 const holdout = command.cases.some(profileLib.isHoldoutPath) || profileLib.isHoldoutPath(command.outRoot);
 const G4E_ON = holdout && args['g4e-surrogate'] !== undefined;
+const CONTINUATION = G4E_ON && args.label === G4E_CONTINUATION.label;
 if (!holdout && args['g4e-surrogate'] !== undefined) stop('--g4e-surrogate is only for the G4-E holdout command');
 let g4e = null;
+let g4eMoney = null;
 if (G4E_ON) {
   const H = join(REPORTS, 'validation', 'holdout').toLowerCase();
   const surrogate = String(args['g4e-surrogate']).split(',').map((d) => resolve(d));
@@ -260,16 +272,37 @@ if (G4E_ON) {
   // Counted, never opened: the number of case files in each authorised folder.
   const counts = Object.fromEntries(G4E.folders.map((d) => [d.toUpperCase(), existsSync(join(H, d)) ? readdirSync(join(H, d)).filter((f) => f.endsWith('.json')).length : null]));
   const checks = {
-    label: args.label === G4E.label,
+    label: args.label === (CONTINUATION ? G4E_CONTINUATION.label : G4E.label),
     casesExactlyAhALh: JSON.stringify([...command.cases].sort()) === JSON.stringify(want),
     noAhB: !command.cases.some((d) => d.includes(G4E.forbidden)),
     outRoot: command.outRoot === join(H, 'runs', 'g4e'),
     noOnly: command.only === null,
-    withinG4eCap: command.lanes * Number(command.laneCapUsd) <= G4E.capUsd + 1e-9,
-    once: startedLanes.length === 0 && !outRootUsed,
+    ...(CONTINUATION ? {} : { withinG4eCap: command.lanes * Number(command.laneCapUsd) <= G4E.capUsd + 1e-9 }),
+    ...(CONTINUATION ? continuationChecks(startedLanes) : { once: startedLanes.length === 0 && !outRootUsed }),
     surrogateIsDevelopment: surrogate.length > 0 && surrogate.every((d) => !profileLib.isHoldoutPath(d) && /validation[\\/]dev(?:[\\/]|$)/iu.test(d) && existsSync(d)),
   };
   g4e = { authority: G4E.authority, checks, counts, surrogate, pass: Object.values(checks).every(Boolean) };
+}
+/** The continuation's checks (G4E_CONTINUATION above). Counts and money only: no case id is read into the record. */
+function continuationChecks(startedLanes) {
+  const prior = [1, 2].map((i) => readJson(join(SPEND_ROOT, 'lanes', `${G4E_CONTINUATION.of}-L${i}`, 'paid', 'spend-state.json')));
+  const settled = prior.reduce((s, p) => s + Number(p?.settledUsd ?? NaN), 0);
+  const priorRecord = readJson(profileLib.preflightRecordPath(SPEND_ROOT, G4E_CONTINUATION.of));
+  const strip = (c) => { const { label, laneCapUsd, ...rest } = c ?? {}; return JSON.stringify(rest); };
+  const finished = existsSync(command.outRoot) ? readdirSync(command.outRoot).map((d) => join(command.outRoot, d))
+    .filter((p) => existsSync(join(p, 'started.json')) && existsSync(join(p, 'summary.json'))).length : -1;
+  const laneCap = Number(command.laneCapUsd);
+  g4eMoney = { priorSettledUsd: Number(settled.toFixed(6)), remainingUsd: Number((G4E_CONTINUATION.capUsd - settled).toFixed(6)),
+    laneRemainderUsd: prior.map((p) => Number((G4E_CONTINUATION.laneCapUsd - Number(p?.settledUsd)).toFixed(6))), finishedKept: finished };
+  return {
+    priorLanesClosed: prior.every((p) => p?.closed === true && p?.mode === 'paid'),
+    priorPreflightPassed: priorRecord?.pass === true,
+    sameOptionsAsG4e: priorRecord?.command !== undefined && strip(priorRecord.command) === strip(command),
+    withinRemainingG4eCap: Number.isFinite(settled) && command.lanes * laneCap <= G4E_CONTINUATION.capUsd - settled + 1e-9,
+    withinOriginalLaneRemainders: prior.every((p) => laneCap <= G4E_CONTINUATION.laneCapUsd - Number(p?.settledUsd) + 1e-9),
+    keepsExactlyTheFinished: finished === G4E_CONTINUATION.kept,
+    once: startedLanes.every((d) => d.toLowerCase().startsWith(`${G4E_CONTINUATION.of}-l`)) && startedLanes.length === 2,
+  };
 }
 if (holdout && !G4E_ON) {
   // Never opened. A holdout lane cannot be preflighted on its own cases: the record fails, and the paid command stays refused.
@@ -321,7 +354,8 @@ const now = repo();
 const evaluated = G4E_ON ? { ...command, cases: g4e.surrogate.map((d) => d.toLowerCase()), outRoot: pfOut.toLowerCase() } : command;
 const assertions = profileLib.evaluatePreflight({ command: evaluated, main, tinyCap: { ...tinyCap, capUsd: Number(TINY_CAP_USD) }, tinyCeiling: { ...tinyCeiling, ceilingUsd: Number(TINY_CEILING_USD) },
   spend: { paidStates: after.states, paidStateDigestBefore: before.digest, paidStateDigestAfter: after.digest }, repo: now, template });
-if (G4E_ON) assertions.push({ id: 'G4E_HOLDOUT_AUTHORIZED_ONCE', pass: g4e.pass, expected: { label: G4E.label, cases: 'AH1-A + LH1 only (never AH1-B)', outRoot: 'validation\\holdout\\runs\\g4e, empty', only: 'none', capUsd: G4E.capUsd, once: 'no g4e lane ever started' }, observed: g4e.checks });
+if (CONTINUATION) assertions.push({ id: 'G4E_CONTINUATION_AUTHORIZED_ONCE', pass: g4e.pass, expected: { label: G4E_CONTINUATION.label, of: G4E_CONTINUATION.of, cases: 'AH1-A + LH1 only (never AH1-B)', outRoot: 'validation\holdout\runs\g4e, the finished runs kept', kept: G4E_CONTINUATION.kept, only: 'none', options: 'g4e-arc1 unchanged but label and lane cap', money: 'lanes x lane cap <= 3.00 - g4e-arc1 settled; lane cap <= each original lane remainder' }, observed: { ...g4e.checks, ...g4eMoney } });
+else if (G4E_ON) assertions.push({ id: 'G4E_HOLDOUT_AUTHORIZED_ONCE', pass: g4e.pass, expected: { label: G4E.label, cases: 'AH1-A + LH1 only (never AH1-B)', outRoot: 'validation\\holdout\\runs\\g4e, empty', only: 'none', capUsd: G4E.capUsd, once: 'no g4e lane ever started' }, observed: g4e.checks });
 const stamp = profileLib.stampOf(command.profile);
 await finish({ ...base(), ...now, template, ...(G4E_ON ? { g4e: { authority: g4e.authority, holdoutNotOpened: true, holdoutCaseFiles: g4e.counts, surrogate: g4e.surrogate } } : {}), preflightCase: chosen.id, selection: selection.length, profile: stamp.profile, acceptanceGrade: stamp.acceptanceGrade, disabled: stamp.disabled.map((d) => ({ path: d.path, roles: d.roles, switch: d.switch })),
   runs: { out: pfOut, exit: { main: main.code, tinyCap: tinyCap.code, tinyCeiling: tinyCeiling.code } },
