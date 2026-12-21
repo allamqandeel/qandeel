@@ -25,7 +25,7 @@
 //   H1  HELD (READING_FORMATION): the formation part writes nothing; the Memory follows v6's own rules
 //   S1  shape: a malformed p_formation raises 22023 INVALID_KNOWLEDGE_FORMATION and writes nothing (no Memory either)
 //   F1  fence: a repeat for a completed execution and a wrong p_attempt answer NO_OP and write nothing
-//   EP1..EP7 episode-level formation (section 5). The fixture is real: each turn is the formation command itself, and its
+//   EP1..EP8 episode-level formation (section 5). The fixture is real: each turn is the formation command itself, and its
 //       execution is finished by the product's own finish command. "Quiet" is made by back-dating ONE column as superuser:
 //       post_response_intelligence_effects.completed_at of the UNDERSTANDING_CAPTURE_PROVIDER effect (the only instant the
 //       claim reads); an expired lease by back-dating formation_episodes.lease_until. Nothing else is touched.
@@ -40,6 +40,7 @@
 //       third lost lease the row is EXHAUSTED and never offered again
 //   EP6 READING_FORMATION HELD after the claim: COMPLETED, the row DONE, nothing formed
 //   EP7 a RUNNING execution in the conversation: not due (and due as soon as it is finished)
+//   EP8 no starvation: older quiet conversations that formed one Memory each never fill the claim's limit
 //   E1  the account erasure removes everything (the formation_episodes rows included); nothing remains
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -409,7 +410,7 @@ async function refusals(report) {
   });
 }
 
-// ---------------------------------------------------------------------------------------------------------- EP1 ... EP7
+// ---------------------------------------------------------------------------------------------------------- EP1 ... EP8
 const claim = (quiet = QUIET_MS, lease = LEASE_MS) => server(CLAIM, [quiet, lease]);
 /** The episode commit as the API calls it. `formation` may be any JSON value. */
 const complete = async (episode, attempt, formation) => (await server(COMPLETE, [episode, attempt, JSON.stringify(formation)]))[0].answer;
@@ -644,6 +645,18 @@ async function episodes(report) {
     assert.deepEqual((await episodesOf(g.s)).map((e) => [e.through, e.state]), [[g.x2, 'CLAIMED']]);
     assert.equal(await complete(got.episode_id, 1, formationOf()), 'COMPLETED');
     assert.deepEqual(await claim(), [], 'nothing is left due by this verifier');
+  });
+
+  await report.section('EP8 no starvation: twenty-one older quiet conversations that formed ONE Memory each do not keep a due stretch waiting', async () => {
+    // The claim looks at twenty conversations an ask. Were the "two Memories" test made AFTER that limit, these twenty-one
+    // (older than the due stretch, never due themselves, never given a watermark row) would fill it on every ask, for ever.
+    const u = await person({ READING_FORMATION: 'ACTIVE' });
+    for (let n = 0; n < 21; n += 1) await captureAgo(await turn(u, await newSession(u), [newMemory()]), 3000 + n);
+    const g = await quietStretch();
+    const got = claimed(await claim(), g, 1);
+    assert.equal(await complete(got.episode_id, 1, formationOf()), 'COMPLETED');
+    assert.deepEqual(await claim(), [], 'nothing is left due by this verifier');
+    assert.equal(await count('SELECT count(*) FROM cognition_private.formation_episodes WHERE user_id = $1', [u]), 0, 'the short conversations were given no row');
     evidence.EP = (await rows('SELECT state, count(*)::int AS n FROM cognition_private.formation_episodes GROUP BY state ORDER BY state')).map((r) => `${r.state}:${r.n}`).join(' ');
   });
 }

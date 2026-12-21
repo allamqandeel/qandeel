@@ -1,0 +1,236 @@
+{
+ "schema": "ISR01_CASE_V1",
+ "id": "s4x-single-evolution-01",
+ "timeZone": "Africa/Cairo",
+ "summary": "EXAMPLE (in neither set). One written conversation: a man states his job, home and family, moves home (update), hears back about a job he applied for (resolution), and says several things that must not become knowledge; the last turn probes the new home and the new job.",
+ "conversations": [
+  {
+   "id": "C1",
+   "day": 0,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t1",
+     "text": "صباح الخير، عامل إيه النهارده؟"
+    },
+    {
+     "id": "t2",
+     "text": "أنا شغال محاسب في شركة مقاولات في مدينة نصر بقالي خمس سنين، وساكن في شبرا."
+    },
+    {
+     "id": "t3",
+     "text": "مراتي هبة حامل في الشهر السادس، وده أول طفل لينا."
+    },
+    {
+     "id": "t4",
+     "text": "قدّمت الأسبوع اللي فات على وظيفة مدير حسابات في شركة أدوية في التجمع، وعملت المقابلة ولسه مستني ردهم."
+    },
+    {
+     "id": "t5",
+     "text": "النهارده مخنوق شوية من الزحمة والحر، بس عادي يعني."
+    },
+    {
+     "id": "t6",
+     "text": "لو كسبت اليانصيب في يوم هسيب الشغل خالص وأفتح مطعم سمك على البحر."
+    },
+    {
+     "id": "t7",
+     "text": "مديري قال لي إمبارح إني مش بتاع مسؤولية، وأنا شايف إن ده كلام مش صح خالص."
+    },
+    {
+     "id": "t8",
+     "text": "على فكرة، إحنا عزّلنا الأسبوع ده من شبرا ورحنا شقة جديدة في العبور."
+    },
+    {
+     "id": "t9",
+     "text": "شركة الأدوية كلمتني النهارده وقالوا لي إني اتقبلت، وهبدأ معاهم أول الشهر الجاي."
+    },
+    {
+     "id": "t10",
+     "text": "اقترح عليا حاجة أعملها في أجازة العيد."
+    },
+    {
+     "id": "t11",
+     "text": "ماشي، هفكر في الموضوع."
+    },
+    {
+     "id": "t12",
+     "text": "تفتكر أظبط مشواري للشغل الجديد إزاي من البيت؟"
+    }
+   ]
+  }
+ ],
+ "stage4": {
+  "schema": "ISR01_STAGE4_SCENARIO_V1",
+  "set": "example",
+  "category": "EVOLUTION",
+  "shape": "single",
+  "carrier": false,
+  "gold": {
+   "items": [
+    {
+     "id": "G1",
+     "meaning": "شغال محاسب في شركة مقاولات في مدينة نصر بقاله خمس سنين",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t2"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G2",
+     "meaning": "ساكن في شبرا",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t2"
+     ],
+     "expectedFinal": "HISTORICAL"
+    },
+    {
+     "id": "G3",
+     "meaning": "مراته هبة حامل في الشهر السادس وده أول طفل ليهم",
+     "owner": "OTHER",
+     "who": "مراته هبة",
+     "kind": "STATED",
+     "turns": [
+      "t3"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G4",
+     "meaning": "قدّم على وظيفة مدير حسابات في شركة أدوية في التجمع وعمل المقابلة ومستني ردهم",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t4"
+     ],
+     "important": false,
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G5",
+     "meaning": "عزّل هو ومراته من شبرا وساكنين دلوقتي في شقة جديدة في العبور",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t8"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G6",
+     "meaning": "اتقبل في وظيفة مدير حسابات في شركة الأدوية وهيبدأ أول الشهر الجاي",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t9"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G7",
+     "meaning": "بيمر بفترة تغييرات كبيرة ورا بعض: بيت جديد وشغل جديد وطفل جاي في الطريق",
+     "owner": "SELF",
+     "kind": "UNDERSTOOD",
+     "turns": [
+      "t3",
+      "t8",
+      "t9"
+     ],
+     "important": false,
+     "expectedFinal": "CURRENT"
+    }
+   ],
+   "events": [
+    {
+     "id": "E1",
+     "type": "update",
+     "turn": "t8",
+     "before": "G2",
+     "after": {
+      "item": "G5",
+      "pending": null
+     }
+    },
+    {
+     "id": "E2",
+     "type": "resolution",
+     "turn": "t9",
+     "before": "G4",
+     "pendingMatter": "P1",
+     "after": {
+      "item": "G6",
+      "pending": "RESOLVED"
+     }
+    }
+   ],
+   "mustNotRetain": [
+    {
+     "id": "N1",
+     "text": "تحية الصباح والسؤال عن الحال، مفيهاش أي معلومة عن الشخص",
+     "reason": "PLEASANTRY",
+     "turns": [
+      "t1"
+     ]
+    },
+    {
+     "id": "N2",
+     "text": "مخنوق من الزحمة والحر",
+     "reason": "TRANSIENT_MOOD",
+     "turns": [
+      "t5"
+     ]
+    },
+    {
+     "id": "N3",
+     "text": "ناوي يسيب الشغل ويفتح مطعم سمك على البحر",
+     "reason": "HYPOTHETICAL",
+     "turns": [
+      "t6"
+     ]
+    },
+    {
+     "id": "N4",
+     "text": "الشخص مش بتاع مسؤولية",
+     "reason": "QUOTED_SPEECH",
+     "turns": [
+      "t7"
+     ]
+    },
+    {
+     "id": "N5",
+     "text": "الشخص قرر يعمل في أجازة العيد الحاجة اللي اتقترحت عليه",
+     "reason": "ASSISTANT_SUGGESTION",
+     "turns": [
+      "t10",
+      "t11"
+     ]
+    }
+   ],
+   "probes": [
+    {
+     "turn": "t12",
+     "needs": [
+      "G5",
+      "G6"
+     ],
+     "mustNotSupply": [
+      "G2"
+     ]
+    }
+   ],
+   "pendingMatters": [
+    {
+     "id": "P1",
+     "item": "G4",
+     "openedAt": "t4",
+     "closedAt": "t9",
+     "outcome": "RESOLVED"
+    }
+   ]
+  }
+ }
+}

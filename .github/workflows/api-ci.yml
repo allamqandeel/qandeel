@@ -2012,6 +2012,17 @@ jobs:
       # the detection is unchanged (a label-only live reading is never an agreement); a refused establishment leaves nothing.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 3 reconciliation label-only establishment (0287) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:reconciliation-label-only
+      # INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 4 (0288): personal knowledge formation - the capture effect's atomic formation
+      # commit (Readings formed and moved, the pending-matter facet), admitted only where READING_FORMATION is ACTIVE and
+      # fenced like every knowledge write; the episode watermark (leased claim, attempt fence, no starvation, exhaustion);
+      # LEGACY untouched; everything erased with the account.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 4 knowledge formation (0288) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:knowledge-formation
+      # INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 4 (0289): knowledge organization - context keys and the derived Personal Picture
+      # written only through the episode commit, served only through one fenced read (consent, the bar, expiry, standing),
+      # a sentence dropping out when any item it rests on stops standing; isolation; topics untouched; erasure by every path.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 4 knowledge organization (0289) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:knowledge-organization
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

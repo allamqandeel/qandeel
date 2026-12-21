@@ -325,13 +325,29 @@ CREATE INDEX cognition_formation_episodes_session_idx ON cognition_private.forma
 -- claiming worker. p_quiet_ms: how long the conversation's last capture must have been complete (the worker passes the
 -- episode silence). A stretch is due when it formed at least two live Memories since the previous watermark: one Memory
 -- is the turn's own business, and a stretch that formed nothing has nothing to read.
+CREATE FUNCTION cognition_private.formation_stretch_memories_v1(p_user_id uuid, p_session_id uuid, p_through_at timestamptz)
+RETURNS uuid[]
+LANGUAGE sql STABLE SET search_path = '' AS $$
+  -- The live Memories this conversation formed after its last finished stretch and up to p_through_at.
+  SELECT coalesce(array_agg(DISTINCT m.id), '{}'::uuid[])
+    FROM public.memories m
+    JOIN public.memory_subject_attributions a ON a.memory_id = m.id AND a.user_id = m.user_id
+    JOIN public.post_response_intelligence_executions e ON e.id = a.execution_id AND e.session_id = p_session_id
+    JOIN public.post_response_intelligence_effects f
+      ON f.execution_id = e.id AND f.effect_key = 'UNDERSTANDING_CAPTURE_PROVIDER' AND f.state = 'COMPLETED'
+   WHERE m.user_id = p_user_id AND m.status = 'ACTIVE' AND (m.expires_at IS NULL OR m.expires_at > CURRENT_TIMESTAMP)
+     AND f.completed_at > (SELECT coalesce(max(d.through_at), '-infinity'::timestamptz)
+                             FROM cognition_private.formation_episodes d
+                            WHERE d.session_id = p_session_id AND d.state IN ('DONE', 'EXHAUSTED'))
+     AND f.completed_at <= p_through_at
+$$;
+
 CREATE FUNCTION public.server_claim_formation_episode_v1(p_quiet_ms integer, p_lease_ms integer)
 RETURNS TABLE (episode_id uuid, user_id uuid, session_id uuid, attempt integer, material jsonb)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   v_due record;
   v_row cognition_private.formation_episodes;
-  v_since timestamptz;
   v_new uuid[];
 BEGIN
   IF p_quiet_ms IS NULL OR p_quiet_ms NOT BETWEEN 60000 AND 86400000 OR p_lease_ms IS NULL OR p_lease_ms NOT BETWEEN 30000 AND 600000 THEN
@@ -353,20 +369,13 @@ BEGIN
        AND NOT EXISTS (SELECT 1 FROM cognition_private.formation_episodes d
                         WHERE d.session_id = last.session_id AND d.through_execution_id = last.execution_id
                           AND (d.state <> 'CLAIMED' OR d.lease_until > pg_catalog.clock_timestamp()))
+       -- A stretch is offered only when it formed at least two Memories. The test is part of the SELECTION, before the
+       -- limit: a quiet conversation that formed less is never among the twenty, so it cannot keep a due one waiting.
+       AND cardinality(cognition_private.formation_stretch_memories_v1(last.user_id, last.session_id, last.completed_at)) >= 2
      ORDER BY last.completed_at
      LIMIT 20
   LOOP
-    SELECT coalesce(max(d.through_at), '-infinity'::timestamptz) INTO v_since
-      FROM cognition_private.formation_episodes d
-     WHERE d.session_id = v_due.session_id AND d.state IN ('DONE', 'EXHAUSTED');
-    SELECT coalesce(array_agg(DISTINCT m.id), '{}'::uuid[]) INTO v_new
-      FROM public.memories m
-      JOIN public.memory_subject_attributions a ON a.memory_id = m.id AND a.user_id = m.user_id
-      JOIN public.post_response_intelligence_executions e ON e.id = a.execution_id AND e.session_id = v_due.session_id
-      JOIN public.post_response_intelligence_effects f
-        ON f.execution_id = e.id AND f.effect_key = 'UNDERSTANDING_CAPTURE_PROVIDER' AND f.state = 'COMPLETED'
-     WHERE m.user_id = v_due.user_id AND m.status = 'ACTIVE' AND (m.expires_at IS NULL OR m.expires_at > CURRENT_TIMESTAMP)
-       AND f.completed_at > v_since AND f.completed_at <= v_due.completed_at;
+    v_new := cognition_private.formation_stretch_memories_v1(v_due.user_id, v_due.session_id, v_due.completed_at);
     CONTINUE WHEN cardinality(v_new) < 2;
 
     INSERT INTO cognition_private.formation_episodes AS d (user_id, session_id, through_execution_id, through_at, state, attempt, lease_until)
@@ -457,6 +466,7 @@ DECLARE
 BEGIN
   FOREACH fn IN ARRAY ARRAY['cognition_private.formation_writer_v1()', 'cognition_private.formation_active_v1(uuid)',
       'cognition_private.formation_writer_admitted_v1(uuid,text)', 'cognition_private.knowledge_formation_shape_valid_v1(jsonb)',
+      'cognition_private.formation_stretch_memories_v1(uuid,uuid,timestamp with time zone)',
       'cognition_private.apply_knowledge_formation_v1(uuid,uuid,jsonb,uuid[])'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO postgres', fn);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', fn);

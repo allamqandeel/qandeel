@@ -16,6 +16,15 @@ export function formationEpisodeWorkerEnabled(environment: NodeJS.ProcessEnv = p
   return environment.NODE_ENV !== 'test' && environment.ISR_FORMATION_EPISODE_WORKER === 'on';
 }
 
+/**
+ * The episode silence this host waits. The policy's five minutes unless configuration names another whole number of
+ * milliseconds the database's claim accepts (one minute to one day); anything else is ignored, never guessed at.
+ */
+export function formationEpisodeQuietMs(environment: NodeJS.ProcessEnv = process.env): number {
+  const value = /^\d{5,8}$/u.test(environment.ISR_FORMATION_EPISODE_QUIET_MS ?? '') ? Number(environment.ISR_FORMATION_EPISODE_QUIET_MS) : NaN;
+  return value >= 60_000 && value <= 86_400_000 ? value : KNOWLEDGE_FORMATION_EPISODE_POLICY.quietMs;
+}
+
 @Injectable()
 export class KnowledgeFormationEpisodeHost implements OnModuleInit, OnModuleDestroy {
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -45,8 +54,9 @@ export class KnowledgeFormationEpisodeHost implements OnModuleInit, OnModuleDest
       // Lazy: the adapter and its credential are read on the first stretch read, never at bootstrap.
       read: (material) => (this.provider ??= this.compose()).read(material),
     };
-    for (let taken = 0; taken < KNOWLEDGE_FORMATION_EPISODE_POLICY.perAsk; taken += 1) {
-      if (await formOneEpisode(deps) === 'NONE') return;
+    const policy = { ...KNOWLEDGE_FORMATION_EPISODE_POLICY, quietMs: formationEpisodeQuietMs() };
+    for (let taken = 0; taken < policy.perAsk; taken += 1) {
+      if (await formOneEpisode(deps, policy) === 'NONE') return;
     }
   }
 

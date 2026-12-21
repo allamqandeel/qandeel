@@ -302,7 +302,7 @@ export type EpisodeFormationResult = 'NONE' | 'FORMED' | 'NOTHING_TO_FORM' | 'LE
  * One stretch: claim, check consent, read, verify, commit. Never throws. LEFT_FOR_RETRY leaves the claim to its lease.
  * A stretch that may not be read (consent, nothing sendable, a malformed answer) is committed empty: it is DONE, not lost.
  */
-export async function formOneEpisode(deps: EpisodeFormationDeps, policy = KNOWLEDGE_FORMATION_EPISODE_POLICY): Promise<EpisodeFormationResult> {
+export async function formOneEpisode(deps: EpisodeFormationDeps, policy: { readonly quietMs: number; readonly leaseMs: number } = KNOWLEDGE_FORMATION_EPISODE_POLICY): Promise<EpisodeFormationResult> {
   let claim: EpisodeClaim | undefined;
   try {
     const rows = await deps.rpc<Array<{ episode_id: string; user_id: string; session_id: string; attempt: number; material: unknown }>>(

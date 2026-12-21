@@ -2,7 +2,7 @@ import {
   BrainKnowledgeEpisodeProvider, KNOWLEDGE_FORMATION_EPISODE_INSTRUCTIONS, EMPTY_ORGANIZATION, episodeData, episodeMaterial, episodeSchema, formOneEpisode, organizeEpisode, parseEpisode, verifyEpisode,
   type EpisodeFormationDeps, type EpisodeMaterial,
 } from './knowledge-formation-episode';
-import { formationEpisodeWorkerEnabled } from './knowledge-formation-episode.host';
+import { formationEpisodeQuietMs, formationEpisodeWorkerEnabled } from './knowledge-formation-episode.host';
 import { EMPTY_FORMATION } from './knowledge-formation.types';
 
 const id = (n: number) => `${String(n).repeat(8)}-${String(n).repeat(4)}-4${String(n).repeat(3)}-8${String(n).repeat(3)}-${String(n).repeat(12)}`;
@@ -156,5 +156,11 @@ describe('knowledge formation, episode level (ISR-01 Stage 4, Step 2)', () => {
     expect((await slow.read(material)).kind).toBe('INTERRUPTED');
     const broken = new BrainKnowledgeEpisodeProvider({ timeoutMs: 15_000, maxOutputTokens: 2048 } as never, { complete: jest.fn().mockRejectedValue(new Error('bad request')) });
     expect(await broken.read(material)).toEqual({ kind: 'ANSWER', extras: null });
+  });
+  it('waits the policy silence unless configuration names a whole number of milliseconds the claim accepts', () => {
+    expect(formationEpisodeQuietMs({})).toBe(300_000);
+    expect(formationEpisodeQuietMs({ ISR_FORMATION_EPISODE_QUIET_MS: '60000' })).toBe(60_000);
+    expect(formationEpisodeQuietMs({ ISR_FORMATION_EPISODE_QUIET_MS: '86400000' })).toBe(86_400_000);
+    for (const bad of ['59999', '86400001', '6e4', '60000.5', ' 60000', '-60000', '']) expect(formationEpisodeQuietMs({ ISR_FORMATION_EPISODE_QUIET_MS: bad })).toBe(300_000);
   });
 });

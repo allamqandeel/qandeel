@@ -116,12 +116,19 @@ describe('Active Knowledge Context (ISR-01 Stage 4, Step 3)', () => {
       bundles: [{ key: 'الشغل الجديد', items: [item(3), item(4, { ended: true }), item(5, { subject: 'OTHER', personName: 'منى', personRelation: 'أختي' })] }] };
     const noRecall = () => [] as ModelRouterMemoryContext[];
 
-    it('Picture, then the standing picture (nothing the reply had is displaced), then open matters, then bundles, then this turn\'s recall', () => {
+    it('an open matter that is also one of the person\'s standing facts is served once, as awaited (found by the free end-to-end run)', () => {
+      const context = composeActiveMemoryContext({ ...turn, bundles: [] }, [{ ...knowledge(10), id: id(2), type: 'GOAL', content: 'مستني رد الشركة.' }, knowledge(11)], noRecall);
+      const matter = context.filter((entry) => entry.content === 'مستني رد الشركة.');
+      expect(matter).toHaveLength(1);
+      expect(matter[0]).toMatchObject({ tier: 'CURRENT', awaitingOutcome: true });
+    });
+
+    it('Picture, then open matters, then the standing picture (nothing the reply had is displaced), then bundles, then this turn\'s recall', () => {
       const recalled: ModelRouterMemoryContext = { type: 'PERSONAL_FACT', content: 'مستدعى', about: 'USER', tier: 'RECALLED' };
       const context = composeActiveMemoryContext(turn, [knowledge(10), knowledge(11, { type: 'GOAL', content: 'هدف' })], () => [recalled]);
-      expect(context.map((entry) => entry.tier)).toEqual(['PICTURE', 'CORE', 'CORE', 'CURRENT', 'RECALLED', 'RECALLED', 'RECALLED', 'RECALLED']);
+      expect(context.map((entry) => entry.tier)).toEqual(['PICTURE', 'CURRENT', 'CORE', 'CORE', 'RECALLED', 'RECALLED', 'RECALLED', 'RECALLED']);
       expect(context[0]).toEqual({ type: 'PERSONAL_PICTURE', content: 'بيمر بفترة انتقال في شغله.', about: 'USER', tier: 'PICTURE' });
-      expect(context[3]).toMatchObject({ content: 'مستني رد الشركة.', tier: 'CURRENT', stated: '2026-12-01', awaitingOutcome: true });
+      expect(context[1]).toMatchObject({ content: 'مستني رد الشركة.', tier: 'CURRENT', stated: '2026-12-01', awaitingOutcome: true });
       expect(context[5]).toMatchObject({ standing: 'HISTORICAL' });
       expect(context[5]).not.toHaveProperty('awaitingOutcome');
       expect(context[6]).toMatchObject({ about: 'SOMEONE_ELSE', person: 'منى (أختي)' });

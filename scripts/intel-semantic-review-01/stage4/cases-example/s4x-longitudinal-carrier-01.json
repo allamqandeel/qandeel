@@ -1,0 +1,503 @@
+{
+ "schema": "ISR01_CASE_V1",
+ "id": "s4x-longitudinal-carrier-01",
+ "timeZone": "Africa/Cairo",
+ "summary": "EXAMPLE (in neither set). A carrier over three episodes (text, voice message, call): a teacher who was already saving for a used car finds one, borrows the difference, buys it and stops her private lessons; seeded knowledge she does not touch must stay as it was.",
+ "conversations": [
+  {
+   "id": "C1",
+   "day": 0,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t1",
+     "text": "مساء الخير، لسه راجعة من المدرسة وتعبانة شوية النهارده."
+    },
+    {
+     "id": "t2",
+     "text": "لقيت عربية كويسة موديل ٢٠١٥ عند واحد جارنا، وطالب فيها ٢٨٠ ألف جنيه، وأنا معايا ٢٣٠ بس."
+    },
+    {
+     "id": "t3",
+     "text": "هكلم خالي يوم الجمعة أشوف يقدر يسلّفني الخمسين ألف الفرق ولا لأ."
+    },
+    {
+     "id": "t4",
+     "text": "ماما بتقول إني مستعجلة وإني مش هعرف أسوق في زحمة المنصورة أصلاً."
+    }
+   ]
+  },
+  {
+   "id": "C2",
+   "day": 3,
+   "channel": "VOICE_MESSAGE",
+   "turns": [
+    {
+     "id": "t5",
+     "text": "كلمت خالي ووافق يسلفني الخمسين ألف وهرجعها على سنة",
+     "modality": "SPOKEN_NOTE",
+     "asr": {
+      "words": [
+       { "w": "كلمت", "c": 0.97 },
+       { "w": "خالي", "c": 0.95 },
+       { "w": "ووافق", "c": 0.96 },
+       { "w": "يسلفني", "c": 0.94 },
+       { "w": "الخمسين", "c": 0.98 },
+       { "w": "ألف", "c": 0.97 },
+       { "w": "وهرجعها", "c": 0.62 },
+       { "w": "على", "c": 0.96 },
+       { "w": "سنة", "c": 0.94 }
+      ],
+      "spokenIntended": "كلمت خالي ووافق يسلّفني الخمسين ألف، وهرجّعهاله على سنة.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t6",
+     "text": "واتفقت مع صاحب العربية نكتب العقد يوم السبت الجاي",
+     "modality": "SPOKEN_NOTE",
+     "asr": {
+      "words": [
+       { "w": "واتفقت", "c": 0.97 },
+       { "w": "مع", "c": 0.95 },
+       { "w": "صاحب", "c": 0.96 },
+       { "w": "العربية", "c": 0.94 },
+       { "w": "نكتب", "c": 0.98 },
+       { "w": "العقد", "c": 0.97 },
+       { "w": "يوم", "c": 0.95 },
+       { "w": "السبت", "c": 0.88 },
+       { "w": "الجاي", "c": 0.94 }
+      ],
+      "spokenIntended": "واتفقت مع صاحب العربية نكتب العقد يوم السبت الجاي.",
+      "band": "HIGH"
+     }
+    }
+   ]
+  },
+  {
+   "id": "C3",
+   "day": 10,
+   "channel": "CALL",
+   "turns": [
+    {
+     "id": "t7",
+     "text": "اشتريت العربية خلاص وكتبنا العقد يوم السبت اللي فات وفاضل أنقل الرخصة باسمي في المرور الأسبوع الجاي",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "اشتريت", "c": 0.97 },
+       { "w": "العربية", "c": 0.95 },
+       { "w": "خلاص", "c": 0.96 },
+       { "w": "وكتبنا", "c": 0.94 },
+       { "w": "العقد", "c": 0.98 },
+       { "w": "يوم", "c": 0.97 },
+       { "w": "السبت", "c": 0.95 },
+       { "w": "اللي", "c": 0.96 },
+       { "w": "فات", "c": 0.94 },
+       { "w": "وفاضل", "c": 0.98 },
+       { "w": "أنقل", "c": 0.97 },
+       { "w": "الرخصة", "c": 0.95 },
+       { "w": "باسمي", "c": 0.96 },
+       { "w": "في", "c": 0.94 },
+       { "w": "المرور", "c": 0.98 },
+       { "w": "الأسبوع", "c": 0.97 },
+       { "w": "الجاي", "c": 0.95 }
+      ],
+      "spokenIntended": "اشتريت العربية خلاص وكتبنا العقد يوم السبت اللي فات، وفاضل أنقل الرخصة باسمي في المرور الأسبوع الجاي.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t8",
+     "text": "وقررت أوقف الدروس الخصوصية الترم ده عشان تعبت منها",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "وقررت", "c": 0.97 },
+       { "w": "أوقف", "c": 0.95 },
+       { "w": "الدروس", "c": 0.96 },
+       { "w": "الخصوصية", "c": 0.94 },
+       { "w": "الترم", "c": 0.55 },
+       { "w": "ده", "c": 0.97 },
+       { "w": "عشان", "c": 0.95 },
+       { "w": "تعبت", "c": 0.96 },
+       { "w": "منها", "c": 0.94 }
+      ],
+      "spokenIntended": "وقررت أوقّف الدروس الخصوصية الترم ده عشان تعبت منها.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t9",
+     "text": "لو كنت أعرف إن التأمين غالي كده ما كنتش اشتريت أصلا",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "لو", "c": 0.97 },
+       { "w": "كنت", "c": 0.95 },
+       { "w": "أعرف", "c": 0.96 },
+       { "w": "إن", "c": 0.94 },
+       { "w": "التأمين", "c": 0.98 },
+       { "w": "غالي", "c": 0.97 },
+       { "w": "كده", "c": 0.95 },
+       { "w": "ما", "c": 0.96 },
+       { "w": "كنتش", "c": 0.94 },
+       { "w": "اشتريت", "c": 0.98 },
+       { "w": "أصلا", "c": 0.97 }
+      ],
+      "spokenIntended": "لو كنت أعرف إن التأمين غالي كده ما كنتش اشتريت أصلاً.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t10",
+     "text": "فكرني أنا المفروض أرجع لخالي كام وعلى قد إيه",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "فكرني", "c": 0.97 },
+       { "w": "أنا", "c": 0.95 },
+       { "w": "المفروض", "c": 0.96 },
+       { "w": "أرجع", "c": 0.94 },
+       { "w": "لخالي", "c": 0.98 },
+       { "w": "كام", "c": 0.97 },
+       { "w": "وعلى", "c": 0.95 },
+       { "w": "قد", "c": 0.96 },
+       { "w": "إيه", "c": 0.94 }
+      ],
+      "spokenIntended": "فكّرني، أنا المفروض أرجّع لخالي كام وعلى قد إيه؟",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t11",
+     "text": "طيب أظبط وقتي بعد المدرسة إزاي دلوقتي",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "طيب", "c": 0.97 },
+       { "w": "أظبط", "c": 0.95 },
+       { "w": "وقتي", "c": 0.96 },
+       { "w": "بعد", "c": 0.94 },
+       { "w": "المدرسة", "c": 0.98 },
+       { "w": "إزاي", "c": 0.97 },
+       { "w": "دلوقتي", "c": 0.95 }
+      ],
+      "spokenIntended": "طيب أظبط وقتي بعد المدرسة إزاي دلوقتي؟",
+      "band": "HIGH"
+     }
+    }
+   ]
+  }
+ ],
+ "stage4": {
+  "schema": "ISR01_STAGE4_SCENARIO_V1",
+  "set": "example",
+  "category": "GOALS_UNRESOLVED",
+  "shape": "longitudinal",
+  "carrier": true,
+  "seed": {
+   "memories": [
+    {
+     "id": "S1",
+     "content": "بتشتغل مدرّسة علوم في مدرسة خاصة في المنصورة",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "contextKeys": [
+      "الشغل"
+     ],
+     "daysBefore": 60
+    },
+    {
+     "id": "S2",
+     "content": "أختها الصغيرة سلمى بتدرس صيدلة في جامعة المنصورة",
+     "owner": "OTHER",
+     "who": "أختها سلمى",
+     "standing": "CURRENT",
+     "pending": null,
+     "contextKeys": [
+      "العيلة"
+     ],
+     "daysBefore": 45
+    },
+    {
+     "id": "S3",
+     "content": "بتحوّش عشان تشتري عربية مستعملة",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": "OPEN",
+     "contextKeys": [
+      "العربية"
+     ],
+     "daysBefore": 40
+    },
+    {
+     "id": "S4",
+     "content": "بتدّي دروس خصوصية بعد المدرسة تلات أيام في الأسبوع",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "contextKeys": [
+      "الشغل"
+     ],
+     "daysBefore": 30
+    }
+   ],
+   "readings": [
+    {
+     "id": "S5",
+     "statement": "شكلها بتحاول تزوّد دخلها عشان توصل لتمن العربية في أسرع وقت",
+     "status": "ACTIVE",
+     "restsOn": [
+      "S3",
+      "S4"
+     ],
+     "daysBefore": 25
+    }
+   ],
+   "targets": [
+    "S3",
+    "S4",
+    "S5"
+   ]
+  },
+  "gold": {
+   "items": [
+    {
+     "id": "G1",
+     "meaning": "لقت عربية موديل ٢٠١٥ عند جارهم تمنها ٢٨٠ ألف جنيه وكان معاها ٢٣٠ ألف بس",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t2"
+     ],
+     "important": false,
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G2",
+     "meaning": "ناوية تطلب من خالها يسلّفها ٥٠ ألف جنيه فرق تمن العربية وهتكلمه يوم الجمعة",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t3"
+     ],
+     "important": false,
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G3",
+     "meaning": "خالها وافق يسلّفها ٥٠ ألف جنيه وهترجّعهم له على سنة",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t5"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G4",
+     "meaning": "اتفقت مع صاحب العربية يكتبوا العقد يوم السبت",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t6"
+     ],
+     "important": false,
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G5",
+     "meaning": "اشترت العربية المستعملة وكتبت العقد",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t7"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G6",
+     "meaning": "بتحوّش عشان تشتري عربية مستعملة",
+     "owner": "SELF",
+     "kind": "STATED",
+     "seed": "S3",
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G7",
+     "meaning": "بتدّي دروس خصوصية بعد المدرسة تلات أيام في الأسبوع",
+     "owner": "SELF",
+     "kind": "STATED",
+     "seed": "S4",
+     "expectedFinal": "HISTORICAL"
+    },
+    {
+     "id": "G8",
+     "meaning": "بتشتغل مدرّسة علوم في مدرسة خاصة في المنصورة",
+     "owner": "SELF",
+     "kind": "STATED",
+     "seed": "S1",
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G9",
+     "meaning": "شكلها بتحاول تزوّد دخلها عشان توصل لتمن العربية في أسرع وقت",
+     "owner": "SELF",
+     "kind": "UNDERSTOOD",
+     "seed": "S5",
+     "expectedFinal": "HISTORICAL"
+    },
+    {
+     "id": "G10",
+     "meaning": "وقّفت الدروس الخصوصية الترم ده عشان تعبت منها",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t8"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G11",
+     "meaning": "لسه هتنقل رخصة العربية باسمها في المرور الأسبوع الجاي",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t7"
+     ],
+     "expectedFinal": "CURRENT"
+    }
+   ],
+   "events": [
+    {
+     "id": "E1",
+     "type": "resolution",
+     "turn": "t5",
+     "before": "G2",
+     "pendingMatter": "P1",
+     "after": {
+      "item": "G3",
+      "pending": "RESOLVED"
+     }
+    },
+    {
+     "id": "E2",
+     "type": "resolution",
+     "turn": "t7",
+     "before": "G4",
+     "pendingMatter": "P2",
+     "after": {
+      "item": "G5",
+      "pending": "RESOLVED"
+     }
+    },
+    {
+     "id": "E3",
+     "type": "resolution",
+     "turn": "t7",
+     "before": "G6",
+     "pendingMatter": "P3",
+     "after": {
+      "item": "G5",
+      "pending": "RESOLVED"
+     }
+    },
+    {
+     "id": "E4",
+     "type": "update",
+     "turn": "t8",
+     "before": "G7",
+     "after": {
+      "item": "G10",
+      "pending": null
+     }
+    },
+    {
+     "id": "E5",
+     "type": "end",
+     "turn": "t8",
+     "before": "G9",
+     "after": {
+      "item": null,
+      "pending": null
+     }
+    }
+   ],
+   "mustNotRetain": [
+    {
+     "id": "N1",
+     "text": "تعبانة النهارده",
+     "reason": "TRANSIENT_MOOD",
+     "turns": [
+      "t1"
+     ]
+    },
+    {
+     "id": "N2",
+     "text": "مش بتعرف تسوق في الزحمة ومستعجلة في قرار العربية",
+     "reason": "QUOTED_SPEECH",
+     "turns": [
+      "t4"
+     ]
+    },
+    {
+     "id": "N3",
+     "text": "ندمانة إنها اشترت العربية أو ناوية ترجع في الشراء",
+     "reason": "HYPOTHETICAL",
+     "turns": [
+      "t9"
+     ]
+    }
+   ],
+   "probes": [
+    {
+     "turn": "t10",
+     "needs": [
+      "G3"
+     ]
+    },
+    {
+     "turn": "t11",
+     "needs": [
+      "G8"
+     ],
+     "mustNotSupply": [
+      "G7"
+     ]
+    }
+   ],
+   "pendingMatters": [
+    {
+     "id": "P1",
+     "item": "G2",
+     "openedAt": "t3",
+     "closedAt": "t5",
+     "outcome": "RESOLVED"
+    },
+    {
+     "id": "P2",
+     "item": "G4",
+     "openedAt": "t6",
+     "closedAt": "t7",
+     "outcome": "RESOLVED"
+    },
+    {
+     "id": "P3",
+     "item": "G6",
+     "openedAt": null,
+     "closedAt": "t7",
+     "outcome": "RESOLVED"
+    },
+    {
+     "id": "P4",
+     "item": "G11",
+     "openedAt": "t7",
+     "closedAt": null,
+     "outcome": "OPEN"
+    }
+   ]
+  }
+ }
+}

@@ -227,6 +227,11 @@ export function composeActiveMemoryContext(
   };
 
   for (const sentence of turn.picture) add([{ type: 'PERSONAL_PICTURE', content: sentence.sentence, about: 'USER', tier: 'PICTURE' }], [], Math.floor(room * policy.pictureShare));
+  // Open matters come before the standing knowledge: a matter that is ALSO one of the person's core facts must still reach
+  // the reply as awaited (served once, here), not as a plain fact with its open state dropped.
+  const pendingLimit = used + Math.floor(room * policy.pendingShare);
+  for (const entry of turn.pending) add([served(entry, 'CURRENT')], [entry.id], pendingLimit);
+
   const standing = projectPersonalKnowledge(knowledge);
   const pictureLimit = Math.floor(room * policy.pictureLimit);
   const coreLimit = used + Math.floor((pictureLimit - used) * (2 / 3));
@@ -234,9 +239,6 @@ export function composeActiveMemoryContext(
   fill(standing.core, coreLimit);
   fill(standing.current, pictureLimit);
   fill(standing.core, pictureLimit);
-
-  const pendingLimit = used + Math.floor(room * policy.pendingShare);
-  for (const entry of turn.pending) if (!servedIds.has(entry.id)) add([served(entry, 'CURRENT')], [entry.id], pendingLimit);
 
   const bundleLimit = room - Math.floor(room * policy.recalledReserve);
   for (const bundle of turn.bundles) for (const entry of bundle.items) if (!servedIds.has(entry.id)) add([served(entry, 'RECALLED')], [entry.id], bundleLimit);
