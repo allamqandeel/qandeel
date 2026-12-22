@@ -24,6 +24,11 @@
 //                   retrieval); legacy = it is not. The PO's evaluation baseline (2026-12-22) is --arch=legacy --base=arc1.
 //   node .../isr-stage4-launch.mjs --judge-run=<abs run dir> --case=<abs scenario.json>
 //        the Stage 4 judge over one finished run, FREE (stand-in verdicts: plumbing only); needs observed.json in the run
+//   node .../isr-stage4-launch.mjs --judge-runs=<abs run dir>,<abs run dir>[,...] --case=<abs scenario.json>
+//        the RUBRIC_V2 re-judge (PO 2026-12-22, Final Focused Diagnostic §4-§6) of several finished, already judged runs of
+//        ONE scenario together: MATCH pooled over their distinct texts (one verdict per text, the same for every run),
+//        CORRECTNESS per run with each row's lifecycle; RESTATES and RELEVANCE reused from each run's V1 judgements.
+//        Writes judgements-v2.json beside each run; the V1 judgements.json is never touched.
 //   --quiet-ms      the product's own episode-silence configuration for this run (60 000 ms at least; default 60 000 here,
 //                   300 000 in the product), so the episode pass is exercised by the product's own worker on the real clock
 import { spawnSync } from 'node:child_process';
@@ -74,7 +79,7 @@ const PORT = '55840';
 const log = (line) => console.log(`[isr-01 stage4 launch] ${line}`);
 const refuse = (why) => { console.error(`[isr-01 stage4 launch] NOT RUN: ${why}; nothing was sent.`); process.exit(2); };
 
-const KNOWN = ['case', 'arch', 'base', 'quiet-ms', 'template', 'out-root', 'ceiling-usd', 'judge-run', 'call', 'mode', 'confirm-cap-usd'];
+const KNOWN = ['case', 'arch', 'base', 'quiet-ms', 'template', 'out-root', 'ceiling-usd', 'judge-run', 'judge-runs', 'call', 'mode', 'confirm-cap-usd'];
 const args = {};
 for (const a of process.argv.slice(2)) {
   const m = /^--([a-z0-9-]+)=(.+)$/u.exec(a);
@@ -118,12 +123,16 @@ const db = `isr_s4r${stamp}_${randomBytes(3).toString('hex')}`;
 const label = `${arch}-on-${base}`;
 const sealed = /sealed/iu.test(casePath);
 const judgeRun = args['judge-run'];
+const judgeRuns = args['judge-runs']?.split(',');
+if (judgeRun !== undefined && judgeRuns !== undefined) refuse('--judge-run or --judge-runs, not both');
+const judgeKind = judgeRuns !== undefined ? 'judge-v2' : judgeRun !== undefined ? 'judge' : null;
 const out = join(outRoot, 'runs', mode, label, `${stamp}-${theCase.id}`);
 const head = spawnSync('git', ['-C', REPO, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
 // The command a preflight record stands for: what is run, not when.
 const caseSha = createHash('sha256').update(readFileSync(casePath)).digest('hex');
-const command = { head, caseId: theCase.id, caseSha, kind: judgeRun !== undefined ? 'judge' : 'replay', arch, base, call: args.call ?? null, quietMs, template };
-const preflightFile = join(outRoot, 'preflight', head, `${theCase.id}-${judgeRun !== undefined ? 'judge' : `${label}${args.call ? '-call' : ''}`}.json`);
+const command = { head, caseId: theCase.id, caseSha, kind: judgeKind ?? 'replay', arch, base, call: args.call ?? null, quietMs, template,
+  ...(judgeRuns !== undefined ? { runs: judgeRuns.length } : {}) };
+const preflightFile = join(outRoot, 'preflight', head, `${theCase.id}-${judgeKind ?? `${label}${args.call ? '-call' : ''}`}.json`);
 
 let spendState; let key = 'sk-simulated';
 if (!PAID) {
@@ -150,7 +159,7 @@ if (!PAID) {
   if (!existsSync(KEY_FILE)) refuse('the OpenAI key file is missing');
   key = readFileSync(KEY_FILE, 'utf8').trim();
   if (!/^sk-[A-Za-z0-9_-]{20,}$/u.test(key)) refuse('the key file does not hold one key');
-  spendState = join(outRoot, 'spend', 'paid', 'lanes', `${stamp}-${theCase.id}-${judgeRun !== undefined ? 'judge' : label}`, 'spend-state.json');
+  spendState = join(outRoot, 'spend', 'paid', 'lanes', `${stamp}-${theCase.id}-${judgeKind ?? label}`, 'spend-state.json');
   // The lane exists (at its whole cap) from this instant, so a launch started a moment later already counts it.
   mkdirSync(dirname(spendState), { recursive: true });
   writeFileSync(spendState, JSON.stringify({ schema: 'ISR01_SPEND_STATE_V1', mode: 'paid', capUsd: lane, maxAttempts: 40000, settledUsd: 0, attempts: [] }, null, 2));
@@ -180,6 +189,19 @@ if (judgeRun !== undefined) {
   Object.assign(env, { NODE_ENV: 'development', ...guardEnv, CTKL_RUN_LABEL: `isr01-s4-judge-${mode}-${stamp}`, ISR_S4_JUDGE_RUN: judgeRun, ISR_S4_JUDGE_CASE: casePath });
   const judged = spawnSync(process.execPath, [...preloads, join(HERE, 'isr-stage4-judge.mjs')], { cwd: REPO, env, stdio: 'inherit' });
   log(`${mode.toUpperCase()} judge exited ${judged.status ?? 1}`);
+  finish(judged.status ?? 1, judged.status === 0);
+}
+if (judgeRuns !== undefined) {
+  if (judgeRuns.length < 2 || judgeRuns.length > 6 || new Set(judgeRuns.map((r) => resolve(r).toLowerCase())).size !== judgeRuns.length) refuse('--judge-runs=<2 to 6 distinct run directories>');
+  for (const run of judgeRuns) {
+    if (!isAbsolute(run) || !inside(run, outRoot) || !existsSync(join(run, 'observed.json')) || !existsSync(join(run, 'judgements.json'))) refuse('--judge-runs: absolute run directories under --out-root, each holding observed.json and its V1 judgements.json');
+    if (PAID && !inside(run, join(outRoot, 'runs', 'paid'))) refuse('a paid judge reads paid runs only');
+    if (JSON.parse(readFileSync(join(run, 'observed.json'), 'utf8')).scenarioId !== theCase.id) refuse('--judge-runs: every run is of the --case scenario');
+  }
+  const env = Object.fromEntries(KEEP.filter((n) => process.env[n] !== undefined).map((n) => [n, process.env[n]]));
+  Object.assign(env, { NODE_ENV: 'development', ...guardEnv, CTKL_RUN_LABEL: `isr01-s4-judge-v2-${mode}-${stamp}`, ISR_S4_JUDGE_RUNS: JSON.stringify(judgeRuns), ISR_S4_JUDGE_CASE: casePath });
+  const judged = spawnSync(process.execPath, [...preloads, join(HERE, 'isr-stage4-judge.mjs')], { cwd: REPO, env, stdio: 'inherit' });
+  log(`${mode.toUpperCase()} V2 judge exited ${judged.status ?? 1}`);
   finish(judged.status ?? 1, judged.status === 0);
 }
 mkdirSync(out, { recursive: true });
