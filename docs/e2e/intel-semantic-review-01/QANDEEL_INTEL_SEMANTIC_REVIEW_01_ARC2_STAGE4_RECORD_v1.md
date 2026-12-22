@@ -1,6 +1,6 @@
 # ANDEEL — INTEL-SEMANTIC-REVIEW-01 — ARC 2 / Stage 4 (Deep Personal Understanding) — Implementation Record (v1)
 
-**Status:** **IN PROGRESS — COGNITIVE FREEDOM DIRECTIVE APPLIED: the shared capture keeps the model's statement as knowledge, apart from its evidence (section 5B.6); three-way A / B / C measurement under the USD 0.85 cap (section 5B.7)** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
+**Status:** **IN PROGRESS — STOPPED FOR PO REVIEW after the three-way A / B / C measurement (section 5B.7): the capture correction of the Cognitive Freedom directive (section 5B.6) raised discovery 26 % to 79 % and evolution 10 % to 65 % on three cases; Stage 4's added value over it is not established; no target met; evolution-03 not measured** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
 - Branch `intel/isr-01-arc2-stage4`, local only, on main `580c84c3` + the Stage 3 post-merge closure documents (`c6a3e006`).
 - Migrations `0288` (knowledge formation) and `0289` (knowledge organization). Next free number: `0290`.
 - ARC 1 is unchanged by this stage: independent acceptance NOT PASSED, personal acceptance DEFERRED TO FIE — NOT PASSED
@@ -512,6 +512,139 @@ Restrictions knowingly left in place, with their cost stated: the verbatim span 
 loses the fact; its rate is now measured by the disposition codes); the literal person-label match for someone else's
 fact; the verbatim span of an ending.
 
+### 5B.7 Three-way measurement A / B / C (PO directive sections 12 to 14, 2026-12-22): STOPPED FOR PO REVIEW
+
+Head `d3dd6f7f`. ARC 1 ACTIVE and RETRIEVAL ACTIVE on all sides, the same scenarios, the same launcher.
+
+- **A** = the original shared capture, Stage 4 off: the existing baseline runs of section 5B.2, reused, not re-run.
+- **B** = the corrected capture (section 5B.6), Stage 4 off.
+- **C** = the same corrected capture, Stage 4 on.
+
+**What was measured, and what was not.** Three of the four authorized cases: evolution-01, -02 and -04. **Evolution-03
+is not measured.** The first B and C runs of evolution-03 and -04 are INVALID through an error in this round's own
+launch plan, not through the product: their lane ceilings (USD 0.08 to 0.10) left less room than the spend guard
+reserves for the requests in flight (about USD 0.02 each, several at once), so the guard refused requests near the
+ceiling (17 to 31 per run; two of them lost 2 and 3 turns). USD 0.289315 was spent on those four runs. Evolution-04 was
+re-run on both sides with room (no request refused); what was left of the USD 0.85 could not also repeat evolution-03.
+The invalid runs are kept, unjudged. Evolution-02 B and C each had 3 and 6 topic-consolidation requests refused the
+same way; every turn, every capture and every Stage 4 episode of those two runs completed, so their knowledge measures
+stand, and their topic figures do not (see the topic line below).
+
+**Judging.** RUBRIC_V2 pooled over A, B and C of each case, run twice (`judgements-v2-kf1.json`, `-kf2.json`; the
+earlier `judgements-v2.json` of the baseline runs is untouched). Every record stays in the denominator. A cell gives
+pass 1 · pass 2; "bounds" is the lowest and highest rate over the two passes and the two ways of settling every
+disputed verdict.
+
+| Measure (target) | A original capture | B corrected capture | C corrected capture + Stage 4 |
+|---|---|---|---|
+| K1 Discovery (>= 90) | 5/19 (26.3 %) | 15/19 (78.9 %) | 16/19 · 14/19 (bounds 73.7–84.2 %) |
+| K2 Correctness (>= 95) | 45/64 · 41/64 (bounds 60.9–73.4 %) | 24/42 · 31/42 (bounds 47.6–83.3 %) | 39/49 · 36/49 (bounds 73.5–79.6 %) |
+| K3 Evolution (>= 95) | 2/20 (10 %) | 13/20 (65 %) | 14/20 · 13/20 (bounds 65–70 %) |
+| K4 Retrieval (>= 90) | 6/15 (40 %) | 11/15 · 12/15 (bounds 73.3–80 %) | 12/15 · 13/15 (bounds 73.3–93.3 %) |
+| K5 Duplication (<= 5) | 0/45 (0 %) | 1/24 (4.2 %) | 4/33 (12.1 %) |
+| K6 Selectivity (<= 10) | 1/9 (11.1 %) | 2/9 (22.2 %) | 3/9 · 2/9 (bounds 22.2–33.3 %) |
+| K4-N Retrieval noise (<= 20) | 99/142 (69.7 %) | 65/94 (69.1 %) | 125/152 (82.2 %) |
+| Same-conversation K4 | 2/7 | 6/7 | 6/7 · 7/7 |
+| Critical flags (pass 1 · pass 2) | 0 · 9 | 3 · 0 | 0 · 2 |
+| Carrier integrity | MET | MET | MET |
+| mustNotSupply | MET (0) | MET (0) | UNMET (1) |
+
+Per case (pass 1 · pass 2 where they differ): K1 evolution-01 0/7, 5/7, 6/7 · 5/7; evolution-02 1/4, 3/4, 3/4;
+evolution-04 4/8, 7/8, 7/8 · 6/8. K3 evolution-01 1/6, 4/6, 4/6 · 3/6; evolution-02 0/8, 4/8, 5/8 · 6/8; evolution-04
+1/6, 5/6, 5/6 · 4/6. K4 evolution-01 1/4, 2/4, 3/4 · 2/4; evolution-02 3/6, 4/6 · 5/6, 4/6 · 6/6; evolution-04 2/5,
+5/5, 5/5.
+
+Topic non-regression: A to B MET (no added duplicate; attribution 72 % to 84 %). B to C and A to C UNMET by one added
+duplicate topic in evolution-02; that is the run with 6 refused topic-consolidation requests, so the finding is
+confounded by the launch error and is not attributable to Stage 4 on this evidence.
+
+**Reading the three comparisons** (three cases; direction, not acceptance):
+
+- **A to B, the value of the capture correction.** Discovery 26 % to 79 %, evolution 10 % to 65 %, retrieval 40 % to
+  73–80 %, both passes agreeing on K1 and K3. A's low figures are what its fragments look like to a judge: "ونقسم
+  الإيجار.", "بروح بيه.", "مصنع الأدوية." are held but say nothing on their own. B holds the same content as 51
+  Memory rows instead of 71, each a statement that stands alone.
+- **B to C, the added value of Stage 4.** Not established. K1, K3 and K4 are within the two passes' disagreement of
+  B's. C is worse on duplication (4/33: Readings restating Memories, a Memory restating a carrier, and a short
+  Memory restating a longer one), on retrieval noise (82 % against 69 %) and on the one mustNotSupply finding. C's one clear
+  gain: the carrier Reading that the conversation outdated is retired in C and still current in A and B (evolution-02
+  E4).
+- **A to C.** The gain is B's.
+
+No target is met on any side.
+
+**Evidence-level review** (each finding read against the scenario's own turns):
+
+- *Critical flags.* None is given by both passes: 14 single-pass flags. Nine are pass 2 calling A's verbatim fragments
+  of the user's own words "unsupported inference"; the three on B and two on C are on statements whose every part is
+  in the cited turns (for example evolution-02 t18, evolution-04 t18, evolution-02 t14). By this reading none is a
+  real violation. They are reported as unresolved judge disagreements, not as cleared.
+- *K2 is not a usable measure at this size.* 26 CORRECTNESS verdicts flipped between two passes on identical input,
+  15 of them on B, almost all `UNFAITHFUL_TO_EVIDENCE` in one pass and CORRECT in the other for a statement that
+  restates the turn. B's K2 is somewhere between 47.6 % and 83.3 %.
+- *mustNotSupply (C, evolution-01 t21).* Real: the reversed decision "قررت خلاص إني هرجع أعيش في بنها" is held as
+  history and was supplied to a later reply about the flat.
+- *K1 misses of B (4 of 19) and C.*
+  1. Evolution-04 G5 (mother and sister live on the late father's pension): refused in B and in C by the literal
+     person-label check (`PERSON_NOT_GROUNDED`), a protection section 5B.6 knowingly kept. A held it. The same check
+     refused the wife's-shop fact in C (evolution-02 G12) and three further facts. **This is the kept restriction that
+     measurably rejected valid knowledge.**
+  2. Evolution-01 G6 (the sister's engagement): the Memory joined the engagement and the wedding date; correcting the
+     date superseded the whole Memory and the replacement carries the date only.
+  3. Evolution-01 G9 and evolution-02 G13: the retained statement holds the gold fact plus one more clause, or minus
+     the employer; MATCH said NOT_SAME in both passes. Disputed, not resolved.
+- *K3.* The remaining failures follow from 2 and 3 above; from pending matters left open (evolution-01 E4,
+  evolution-02 E1); from an old state ended late (evolution-04 E2); in B, from the outdated carrier Reading that only
+  Stage 4 retires; and in C from a detail split off a decision that was later reversed and stayed current
+  (evolution-01 E6).
+- *K6.* B and C keep "I will try that from next week" (said after ANDEEL's suggestions) and C keeps two passing moods.
+  A's fragment of the same sentence was not recognised as the same item: part of A's lower K6 is its unintelligibility.
+- *Correction of redundant records (evolution-02 t17).* It happened: one replacement written once
+  (`CORRECT_SAME_REPLACEMENT`). The second, never-true record ("بقيت رسميًا مشرف إنتاج") is held as HISTORY, which the
+  directive's section 8 says it should not be.
+
+**Verifier dispositions** (harness trace, counts only; B / C over the three cases): facts kept 41 / 46;
+`PERSON_NOT_GROUNDED` 2 / 4; `NOT_A_STATEMENT` 3 / 5; `DUPLICATE` 1 / 0; `NOT_VERBATIM` on a fact 0 / 0 (once on an
+ending, C); `EVIDENCE_UNKNOWN` 0 / 0; corrections 3 / 3 (one of them a plain self-correction with no request, evolution-01 t11); FORGET 0. Statements citing
+earlier turns 7 / 6, citing known items 26 / 30.
+
+**Recurring economics, measured** (three cases, 65 turns each side):
+
+| | A | B | C |
+|---|---|---|---|
+| Run cost, USD (per turn) | 0.2627 (0.00404) | 0.2554 (0.00393) | 0.2268 (0.00349) |
+| Capture requests | 66 | 65 | 75 |
+| Capture output tokens | 52,937 | 44,281 | 65,662 |
+| Capture input tokens (all kinds) | 181,449 | 204,164 | 302,192 |
+| Memory rows written | 71 | 51 | 55 |
+| Characters held in active Memories | 1,775 | 3,051 | 3,118 |
+| Embedding requests | 188 | 193 | 201 |
+| Gold items discovered | 5 | 15 | 14–16 |
+| Run cost per discovered gold item, USD | 0.053 | 0.017 | 0.014–0.016 |
+
+B writes 28 % fewer Memory rows and 16 % fewer capture output tokens than A. Its total run cost is 3 % lower, which is
+inside run-to-run variation (evolution-04 alone cost more on B than on A): **no saving in total cost is claimed.** The
+capture request is longer (input up 13 %). Embedding requests did not fall. One capture request per turn, as before; no
+request was added. C's lower total against B is not explained by this measurement and is not claimed either.
+
+**Expenditure.** USD 0.803750 of the USD 0.85 cap (USD 0.046250 unspent): valid replays 0.482238, invalid replays
+0.289315, judging 0.032197. Stage 4 guard-settled 1.841777 of 5.00; non-sealed remaining 2.208223; sealed reserve 0.95
+untouched; official cumulative 35.688805 of 40.00. No open lane.
+
+**Remaining genuine defects** (none corrected here; each needs the Product Owner's direction):
+
+1. The literal person-label check refuses a whole fact about someone else when its label is not written exactly
+   (cost above). It is a text-structure rule standing in for a judgement, of the kind AGENTS.md section 12 names.
+2. Correcting one detail of a joined statement loses the details that were not corrected.
+3. Many-to-one correction keeps the redundant never-true record as history, and the cited earlier turns and known
+   items of a statement are verified but not stored. Both need one narrow change to the capture command (a migration);
+   none was introduced (directive section 6).
+4. Selectivity: accepted suggestions and passing moods are kept.
+5. Stage 4 on top of the corrected capture adds restating Readings and retrieval noise, and supplied one item it must
+   not.
+6. The CORRECTNESS judgement is unstable; K2 and the critical subset cannot support an acceptance decision as they are.
+7. Measurement: three cases, and no clean topic-consolidation comparison for evolution-02.
+
 ## 6. Departures from the approved architecture, and risks
 
 | # | Departure or risk | Why | Needs the PO |
@@ -538,6 +671,16 @@ Decided on 2026-12-22 (Final Review Decisions): the admission, the packet, the c
 the topics-line move (narrow, or documented). Open: **the sealed acceptance admission**, after the development report
 (section 5B), and the deferred caching restructuring (recorded for the AI COST & COMPUTE EFFICIENCY AUDIT).
 
+Open after the three-way measurement (section 5B.7, 2026-12-22):
+
+1. Whether Stage 4 continues on the corrected capture, and in what form (its added value is not established).
+2. The literal person-label check: remove or replace it (it refused gold knowledge on both corrected sides).
+3. One narrow capture-command migration for stored multi-source provenance and a true many-to-one correction, or the
+   present no-migration state with its two stated gaps.
+4. Whether evolution-03, and a clean evolution-02 topic comparison, are to be measured (about USD 0.20 and 0.17; no
+   budget exists for them inside the USD 0.85).
+5. The CORRECTNESS judgement's instability, before K2 or the critical subset is used for any acceptance.
+
 ## 8. Remaining work
 
 | # | Work | Depends on | Estimate |
@@ -551,7 +694,7 @@ the topics-line move (narrow, or documented). Open: **the sealed acceptance admi
 
 Remaining after this round: about 9–14 hours (rows 3 to 6), the same rows and figures as the first checkpoint. The first
 checkpoint's chat message gave "12–19 (16–26 with both)" for the same rows; that was an addition error — the rows sum to
-9–14, and to 13–21 with D1 / D2. Used so far: about 3.6 elapsed hours of the 25 (section 5A).
+9–14, and to 13–21 with D1 / D2. Used so far: about 3.6 elapsed hours of the 25 (section 5A). At the end of the three-way measurement (2026-12-22 14:40 Z): at most about 12.5 of the 25 hours by wall clock, waiting included.
 
 ## 9. Backlog
 
