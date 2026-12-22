@@ -1,6 +1,6 @@
 # ANDEEL — INTEL-SEMANTIC-REVIEW-01 — ARC 2 / Stage 4 (Deep Personal Understanding) — Implementation Record (v1)
 
-**Status:** **IN PROGRESS — STOPPED AT THE CALIBRATION BOUNDARY FOR PO REVIEW (section 5B.2)** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
+**Status:** **IN PROGRESS — CALIBRATION CORRECTIVE ROUND (section 5B.3): formation deadline corrected, limited candidate re-measurement authorized (USD 0.45)** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
 - Branch `intel/isr-01-arc2-stage4`, local only, on main `580c84c3` + the Stage 3 post-merge closure documents (`c6a3e006`).
 - Migrations `0288` (knowledge formation) and `0289` (knowledge organization). Next free number: `0290`.
 - ARC 1 is unchanged by this stage: independent acceptance NOT PASSED, personal acceptance DEFERRED TO FIE — NOT PASSED
@@ -266,6 +266,34 @@ evolution-01 / 02, losing that formation and charged at reservation. Usage-price
 0.00313); guard-charged +49 % (the reservations). Reply prefix cached 7–9 % on both sides. Stage 4 settled USD 0.836526
 (usage-priced 0.557926); official cumulative 34.683554 of 40.00. Report and options:
 `ANDEEL_STAGE4_CALIBRATION_STOP_REPORT.md` (outside the repository); nothing further runs until the PO decides.
+
+### 5B.3 Calibration corrective round (PO "Calibration Corrective Authorization", 2026-12-22)
+
+Free evidence investigation (calibration artefacts only, USD 0.00, about one hour):
+
+- **Discovery (K1).** Of the 9 gold items the baseline found and the candidate missed:
+  - 3 not kept at all; 1 split (subject and predicate in two rows).
+  - 3 kept with the same words as the baseline but labelled `temporal PAST` (a lasting fact said in the past tense), so they are not CURRENT.
+  - 2 kept with identical text but judged NOT_SAME on the candidate and SAME on the baseline.
+
+  Fragmentation and past-labelling are the shared behaviour of the approved trusted-span capture, which is byte-identical on both sides. They are not systematically different: average words per row 4.3–6.2 against 4.6–5.4; rows of three words or fewer 6–12 against 6–9; PAST-not-ended 1–6 against 2–4. The evidence does not show the Stage 4 instructions causing the gap, so there is no instruction change (§5).
+- **Critical violations (10).** None is a genuine critical violation: every MEMORY row is a verbatim span of the person's words.
+  - 6 are evaluation errors:
+    - 3 ended (historical) rows judged as current claims (the judge's KEPT input carries no ended state; the gold marks all three HISTORICAL);
+    - 2 rows judged differently from identical baseline rows judged CORRECT;
+    - 1 report about another person marked as an assistant suggestion.
+  - 4 are genuine non-critical faults: fragments not self-contained or dropping a hedge, and one passing remark kept.
+- **Duplication (evolution-02).**
+  - 16 of the 17 RESTATES pairs are distinct facts of one turn, or a Reading and the Memories it rests on, grouped by the judge.
+  - The one real duplicate is a correction turn: the candidate correctly superseded both outdated job rows, and the unchanged capture correction command (v6) wrote one replacement per corrected row.
+- **Retrieval (K4).** 3 of 4 misses are gold items never kept (they follow from K1); 1 was kept but not supplied. Noise (K4-N) is high on both sides (standing context of 17–24 items).
+- **Formation timeouts.** The existing bounded recovery (four attempts, 30 s apart, then QUARANTINED) recovered 10 of 13. The 3 lost turns are turns whose request exceeded 15 s on all four attempts. There is no recovery defect; the deadline was the cause.
+
+**Correction (one):** `KNOWLEDGE_FORMATION_TURN_TIMEOUT_MS = 25 000`, the per-turn formation request's own deadline (`brain-knowledge-formation.provider.ts`).
+
+- Unchanged: the capture's 15 s, the reply / streaming / live-call deadlines, `maxOutputTokens`, zero retries and every fence.
+- A live consumer refreshes its delivery, so the 30 s reclaim does not take a 25 s call.
+- Proof: knowledge-formation spec (abort at 25 s, not at 15 s; fails without the change); post-response, formation and capture suites 29 / 29, 867 tests.
 
 ## 6. Departures from the approved architecture, and risks
 

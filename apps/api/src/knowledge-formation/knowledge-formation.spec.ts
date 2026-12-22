@@ -4,7 +4,7 @@ import {
   PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION_V3, PersonalUnderstandingCaptureProviderError,
   type PersonalUnderstandingCaptureCommandV3, type PersonalUnderstandingCaptureOutputV3, type PersonalUnderstandingCaptureRequestV3, type UnderstandingKnownItem,
 } from '../personal-understanding/personal-understanding.types';
-import { BrainKnowledgeFormationProvider, KNOWLEDGE_FORMATION_INSTRUCTIONS, formationData, formationInstructions, splitFormation } from './brain-knowledge-formation.provider';
+import { BrainKnowledgeFormationProvider, KNOWLEDGE_FORMATION_INSTRUCTIONS, KNOWLEDGE_FORMATION_TURN_TIMEOUT_MS, formationData, formationInstructions, splitFormation } from './brain-knowledge-formation.provider';
 import { KnowledgeFormationService } from './knowledge-formation.service';
 import { EMPTY_FORMATION, type FormationKnownReading, type KnowledgeFormationExtras } from './knowledge-formation.types';
 import { pruneFormation, standingTarget, verifyFormation } from './knowledge-formation.verifier';
@@ -70,6 +70,25 @@ describe('knowledge formation (ISR-01 Stage 4, Step 2)', () => {
       expect(bad({ readings: [{ statement: 's', type: 'NOPE', domain: 'WORK', supports: ['k1'], contradicts: [] }] })).toThrow(PersonalUnderstandingCaptureProviderError);
       expect(() => splitFormation(JSON.stringify(captureOutput), readings)).toThrow(PersonalUnderstandingCaptureProviderError);
     });
+    it('aborts a slow formation at 25 s, not at the capture\'s 15 s, and reports it as the capture\'s TIMEOUT', async () => {
+      jest.useFakeTimers();
+      try {
+        let aborted = false;
+        const complete = jest.fn().mockImplementation((_input: unknown, options: { signal: AbortSignal }) => new Promise((_resolve, reject) => {
+          options.signal.addEventListener('abort', () => { aborted = true; reject(new Error('aborted')); });
+        }));
+        const pending = new BrainKnowledgeFormationProvider({ timeoutMs: 15_000, maxOutputTokens: 2048 } as never, { complete }).form(request, readings);
+        const outcome = pending.then(() => 'ANSWERED', (error: unknown) => (error as PersonalUnderstandingCaptureProviderError).code ?? String(error));
+        await jest.advanceTimersByTimeAsync(15_001);
+        expect(aborted).toBe(false);
+        await jest.advanceTimersByTimeAsync(10_000);
+        expect(aborted).toBe(true);
+        await expect(outcome).resolves.toBe('TIMEOUT');
+        expect(complete).toHaveBeenCalledTimes(1);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
     it('makes one request with the capture bounds and no retry; a backfill-only request is never a formation', async () => {
       const complete = jest.fn().mockResolvedValue({ content: JSON.stringify({ ...captureOutput, readings: [], readingMoves: [], pending: [] }) });
       const provider = new BrainKnowledgeFormationProvider({ timeoutMs: 15_000, maxOutputTokens: 2048 } as never, { complete });
@@ -82,7 +101,9 @@ describe('knowledge formation (ISR-01 Stage 4, Step 2)', () => {
       // An answer key the capture does not know is refused by the capture's own parser, unchanged.
       const extra = jest.fn().mockResolvedValue({ content: JSON.stringify({ ...captureOutput, readings: [], readingMoves: [], pending: [], extra: 1 }) });
       await expect(new BrainKnowledgeFormationProvider({ timeoutMs: 15_000, maxOutputTokens: 2048 } as never, { complete: extra }).form(request, readings)).rejects.toBeInstanceOf(PersonalUnderstandingCaptureProviderError);
-      expect(complete.mock.calls[0][1]).toMatchObject({ timeout: 15_000, maxRetries: 0 });
+      // The formation request's own deadline (25 s); the output budget and the zero retries stay the capture's.
+      expect(complete.mock.calls[0][1]).toMatchObject({ timeout: KNOWLEDGE_FORMATION_TURN_TIMEOUT_MS, maxRetries: 0 });
+      expect(KNOWLEDGE_FORMATION_TURN_TIMEOUT_MS).toBe(25_000);
       await expect(provider.form({ ...request, currentUserText: null, known: [], memories: [{ handle: 'm1', type: 'PERSONAL_FACT', content: 'x' }] } as never, [])).rejects.toBeInstanceOf(PersonalUnderstandingCaptureProviderError);
       expect(complete).toHaveBeenCalledTimes(1);
     });
