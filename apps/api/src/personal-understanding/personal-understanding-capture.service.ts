@@ -68,6 +68,8 @@ export interface PersonalUnderstandingCapturePlan {
    * their person labels, handles k1-k40) and the completed turns just before the message. Empty without a message.
    */
   readonly known: ReadonlyArray<UnderstandingKnownItem>;
+  /** The foreground's own command paths act on this message (constraint 4): the model is told, nothing is withheld from it. */
+  readonly commandHandled?: boolean;
   readonly recentTurns: ReadonlyArray<UnderstandingRecentTurn>;
   /** S8B-03: the source turn's voice band; null for a typed turn. A LOW plan carries no message (backfill only). */
   readonly voiceBand?: 'HIGH' | 'MEDIUM' | 'LOW' | null;
@@ -83,9 +85,26 @@ export interface PersonalUnderstandingCapturePlan {
 export function capturableMessage(content: string): string | null {
   const text = content.normalize('NFKC').trim();
   if (text.length === 0 || [...text].length > MAX_UNDERSTANDING_MESSAGE_CHARS) return null;
-  if (isMemoryCommand(text) || interpretInteractionPreferenceCommand(text)) return null;
   if (containsObviousSecret(text)) return null;
   return text;
+}
+
+/**
+ * Whether the foreground's own command paths act on this message (a Memory command, or a way of talking the person asked
+ * for). It no longer keeps the message from being read (PO 2026-12-22, constraint 4): a message that carries an
+ * instruction can carry knowledge beside it. The model is TOLD the instruction was already acted on, so it is not carried
+ * out twice; the foreground's execution and confirmation rules are untouched.
+ */
+export function handledAsCommand(text: string): boolean {
+  return isMemoryCommand(text) || Boolean(interpretInteractionPreferenceCommand(text));
+}
+
+/**
+ * Whether the foreground reads the message as a request to FORGET. An explicit forget and its confirmation stay the
+ * foreground's alone: the capture executes no forget of its own on such a message.
+ */
+function foregroundForgets(text: string): boolean {
+  return interpretMemoryControl(text)?.kind === 'FORGET';
 }
 
 /**
@@ -100,6 +119,26 @@ function isMemoryCommand(text: string): boolean {
   if (intent?.kind !== 'CORRECT' || intent.natural || intent.copula) return intent !== null;
   const replacement = distinctiveWords(intent.replacement);
   return [...distinctiveWords(intent.previous)].some((word) => replacement.has(word));
+}
+
+/**
+ * The known items as the request carries them, with how they hang together (0290; identifiers become handles of this
+ * request and a small number): `formed` is shared by the items formed from one message, `restsOn` names the known items
+ * an item records as a source, `review` marks one whose source changed since. Each is present only when it says something.
+ */
+function knownForRequest(known: ReadonlyArray<UnderstandingKnownItem>): PersonalUnderstandingCaptureRequestV3['known'] {
+  const handleOf = new Map(known.map((item) => [item.memoryId, item.handle]));
+  const turns = new Map<string, number>();
+  for (const item of known) if (item.originTurnId) turns.set(item.originTurnId, (turns.get(item.originTurnId) ?? 0) + 1);
+  const groups = new Map<string, number>();
+  for (const [turnId, count] of turns) if (count > 1) groups.set(turnId, groups.size + 1);
+  return known.map((item) => {
+    const formed = item.originTurnId ? groups.get(item.originTurnId) : undefined;
+    const restsOn = (item.restsOn ?? []).map((id) => handleOf.get(id)).filter((handle): handle is string => handle !== undefined);
+    return { handle: item.handle, type: item.type, content: item.content, about: knownAbout(item), temporal: item.temporal, ended: item.ended,
+      source: item.source, confirmedByTyping: item.confirmedByTyping,
+      ...(formed !== undefined ? { formed } : {}), ...(restsOn.length > 0 ? { restsOn } : {}), ...(item.review === true ? { review: true as const } : {}) };
+  });
 }
 
 function knownAbout(item: UnderstandingKnownItem): string {
@@ -142,7 +181,8 @@ export class PersonalUnderstandingCaptureService {
         content: [...turn.content].slice(0, MAX_UNDERSTANDING_RECENT_TURN_CHARS).join(''),
         // The turn a statement may cite as evidence (same conversation, before the source turn); never sent to the provider.
         ...(typeof (turn as { id?: unknown }).id === 'string' ? { turnId: (turn as { id: string }).id } : {}) }));
-    return { message, backlog, settle, current, known, recentTurns, ...(voiceBand ? { voiceBand } : {}) };
+    return { message, backlog, settle, current, known, recentTurns, ...(voiceBand ? { voiceBand } : {}),
+      ...(handledAsCommand(message) ? { commandHandled: true } : {}) };
   }
 
   async propose(plan: PersonalUnderstandingCapturePlan, now = new Date()): Promise<PersonalUnderstandingCaptureCommandV3> {
@@ -171,9 +211,9 @@ export class PersonalUnderstandingCaptureService {
       currentUserText: plan.message,
       recentTurns: plan.message === null ? [] : [...plan.recentTurns],
       memories: plan.backlog.map((memory) => ({ handle: memory.handle, type: memory.type, content: memory.content })),
-      known: plan.message === null ? [] : plan.known.map((item) => ({ handle: item.handle, type: item.type, content: item.content,
-        about: knownAbout(item), temporal: item.temporal, ended: item.ended, source: item.source, confirmedByTyping: item.confirmedByTyping })),
+      known: plan.message === null ? [] : knownForRequest(plan.known),
       ...(plan.message !== null && (plan.voiceBand === 'HIGH' || plan.voiceBand === 'MEDIUM') ? { voiceBand: plan.voiceBand } : {}),
+      ...(plan.message !== null && plan.commandHandled ? { commandHandled: true as const } : {}),
     };
   }
 
@@ -184,8 +224,15 @@ export class PersonalUnderstandingCaptureService {
     const result = verifySemanticCapture(output, { message: plan.message, recentTurns: plan.recentTurns, known: plan.known, current: plan.current, now });
     const verified: PersonalUnderstandingCaptureCommandV3 = { items: result.items, index, reaffirmed: result.reaffirmed, ended: result.ended, forget: result.forget,
       corrections: result.corrections, audit: result.audit, confirmed: plan.voiceBand ? [] : confirmedKnownIds(output.confirmedKnown, plan.known, result) };
-    traceCaptureDispositions([...plan.message].length, verified);
-    return this.withinVoiceBand(verified, plan.voiceBand ?? null);
+    // Constraint 4: an explicit forget the foreground reads in this message is the foreground's, with its confirmation.
+    const owned = foregroundForgets(plan.message) && verified.forget.length > 0
+      ? { ...verified, forget: [], audit: [...verified.audit, ...verified.forget.map((_id, index) => ({ part: 'command' as const, index, verdict: 'COMMAND_HANDLED' }))] }
+      : verified;
+    traceCaptureDispositions([...plan.message].length, owned);
+    const command = this.withinVoiceBand(owned, plan.voiceBand ?? null);
+    // 0290 (4B): what this request showed as "to review" - the command says so, and what the model left alone is released.
+    const reviewed = plan.known.filter((item) => item.review === true).map((item) => item.memoryId);
+    return reviewed.length > 0 ? { ...command, reviewed } : command;
   }
 
   /**

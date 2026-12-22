@@ -67,14 +67,26 @@ describe('S8A-03 Living Personal Memory - the knowledge picture', () => {
     expect(items.every((item) => item.standing === undefined)).toBe(true);
   });
 
-  it('never projects someone else who is not named as family, an unattributed row, or what the user did not state', () => {
+  // PO 2026-12-22 (constraint 3): no list of kinship words decides who matters. What the model recorded as knowledge
+  // about someone in the person's life is placed whoever that someone is, and stays about that person.
+  it('places the people in the person\'s life by no kin-word list; never an unattributed row, a preference of nobody named, or what the user did not state', () => {
     const friend = row('صاحبي أحمد بيشتغل في بنك.', { subject: 'OTHER' });
     const colleague = row('زميلي ساكن في المعادي.', { subject: 'OTHER', type: 'RELATIONSHIP_CONTEXT' });
     const unattributed = row('مراتي اسمها سارة.', { subject: null, type: 'RELATIONSHIP_CONTEXT' });
     const kinPreference = row('مراتي بتحب الشاي.', { subject: 'OTHER', type: 'STABLE_PREFERENCE' });
     const derived = row('أنا ساكن في الزمالك.', { source: 'SYSTEM_DERIVED', slot: 'RESIDENCE' });
     const picture = projectPersonalKnowledge([friend, colleague, unattributed, kinPreference, derived]);
-    expect([...picture.core, ...picture.current]).toEqual([]);
+    const items = picture.core.flatMap((unit) => unit.items);
+    expect(items.map((item) => [item.content, item.about]).sort()).toEqual(
+      [[friend.content, 'SOMEONE_ELSE'], [colleague.content, 'SOMEONE_ELSE']].sort());
+    expect(picture.current).toEqual([]);
+  });
+
+  it('the person\'s own fact that mentions a relative is their own fact, placed like any other of theirs', () => {
+    const mine = row('أنا وأخويا بنشتغل في نفس الشركة.');
+    const plain = row('أنا بشتغل في شركة أدوية.');
+    const items = projectPersonalKnowledge([mine, plain]).core.flatMap((unit) => unit.items);
+    expect(items.map((item) => [item.content, item.about]).sort()).toEqual([[mine.content, 'USER'], [plain.content, 'USER']].sort());
   });
 
   it('history is never current: an ended or PAST row is in neither tier, and is marked for RECALLED', () => {
@@ -283,10 +295,13 @@ describe('S8A-03 Open Understanding - person labels (0173, CP2 amendment §10)',
     const unlabelled = row('صاحبي أحمد بيشتغل في بنك.', { subject: 'OTHER' });
     const mine = row('أنا ساكن في المعادي.', { slot: 'RESIDENCE', person_name: null, person_relation: null });
     const items = projectPersonalKnowledge([salma, unlabelled, mine]).core.flatMap((unit) => unit.items);
-    expect(items.map((item) => [item.content, item.about, item.person])).toEqual([
+    // PO 2026-12-22 (constraint 1 / 3): an unlabelled fact about someone else is that someone's too - with no person named.
+    expect(items.map((item) => [item.content, item.about, item.person])).toEqual(expect.arrayContaining([
       ['أنا ساكن في المعادي.', 'USER', undefined],
       ['سلمى بقت مدرسة إنجليزي.', 'SOMEONE_ELSE', 'سلمى (مراتي)'],
-    ]);
+      ['صاحبي أحمد بيشتغل في بنك.', 'SOMEONE_ELSE', undefined],
+    ]));
+    expect(items).toHaveLength(3);
   });
 
   it('a recalled SOMEONE_ELSE item names its person too; the guidance sentence is rendered only when an item names one', () => {

@@ -400,28 +400,37 @@ async function verifyBehaviour(report) {
       assert.equal(await capture(x, { items: [{ id, content, type: 'RELATIONSHIP_CONTEXT', subject: 'OTHER', name, relation }] }), 'COMPLETED');
       return { P, s, x, id };
     };
+    // RE-ANCHORED by ISR-01 Stage 4 (0290, PO "Final Cognitive Freedom & Knowledge Integrity Completion", 2026-12-22,
+    // constraint 2; a declared re-anchor): whether a label still names the person of a replacement is no longer decided
+    // by which words occur in the old text, the new text or the message. The request path has no model reading to
+    // follow, so its trigger writes NO label: the replacement stays someone else's, and no unjudged name stands beside
+    // it. D9-A..D9-D below are that rule; public.memory_label_rederive_name_v1 / memory_label_stale_v1 stay defined
+    // (their own assertions above still hold) and are called by nothing.
+    const subjectOf = async (u, id) => (await rows('SELECT public.memory_subject_v1($1, $2) AS s', [u, id]))[0].s;
     const renamed = async () => {
       const d = await sister();
       const next = await command(d.P, d.s, { kind: 'CORRECT', outcome: 'CORRECTED', target: d.id, type: 'RELATIONSHIP_CONTEXT',
         content: 'أختي اسمها لينا.', message: 'لا، أختي اسمها لينا مش ليلى' });
       assert.deepEqual([await statusOf(d.id), await statusOf(next)], ['SUPERSEDED', 'ACTIVE'], 'the foreground correction applied');
-      assert.deepEqual(await labelOf(next), { name: 'لينا', relation: 'أختي', execution: d.x }, 'D9-A the re-derived name, the relation, the verifying provenance');
+      assert.equal(await labelOf(next), null, 'D9-A no unjudged label');
+      assert.equal(await subjectOf(d.P, next), 'OTHER', 'D9-A the replacement stays someone else\'s');
     };
-    await report.isolated('D9-A a foreground correction renaming the person re-derives the verified name from the person\'s own words', renamed);
-    await report.isolated('D9-B the name untouched: the label is kept exactly', async () => {
+    await report.isolated('D9-A a foreground correction renaming the person writes no label: the stale name never stands beside the correction', renamed);
+    await report.isolated('D9-B the name untouched: no label is copied unjudged either (no test of the words decides)', async () => {
       const d = await sister({ content: 'أختي ليلى بتشتغل دكتورة.' });
       const next = await command(d.P, d.s, { kind: 'CORRECT', outcome: 'CORRECTED', target: d.id, type: 'RELATIONSHIP_CONTEXT',
         content: 'أختي ليلى بتشتغل مهندسة.', message: 'لا، أختي ليلى بتشتغل مهندسة' });
-      assert.deepEqual(await labelOf(next), { name: 'ليلى', relation: 'أختي', execution: d.x }, 'D9-B kept');
+      assert.equal(await labelOf(next), null, 'D9-B no unjudged label');
+      assert.equal(await subjectOf(d.P, next), 'OTHER', 'D9-B someone else\'s');
     });
-    await report.isolated('D9-C the name removed: the relation stays; D9-D the relation replaced: the name stays', async () => {
+    await report.isolated('D9-C the name removed, D9-D the relation replaced: no part of the old label is copied', async () => {
       const d = await sister();
       const next = await command(d.P, d.s, { kind: 'CORRECT', outcome: 'CORRECTED', target: d.id, type: 'RELATIONSHIP_CONTEXT', content: 'أختي مسافرة.', message: 'أختي مسافرة' });
-      assert.deepEqual(await labelOf(next), { name: null, relation: 'أختي', execution: d.x }, 'D9-C the stale name is never copied');
+      assert.equal(await labelOf(next), null, 'D9-C the stale name is never copied');
       const e = await sister({ content: 'أختي ليلى بتحب الرسم.' });
       const next2 = await command(e.P, e.s, { kind: 'CORRECT', outcome: 'CORRECTED', target: e.id, type: 'RELATIONSHIP_CONTEXT',
         content: 'صاحبتي ليلى بتحب الرسم.', message: 'قصدي صاحبتي ليلى مش أختي' });
-      assert.deepEqual(await labelOf(next2), { name: 'ليلى', relation: null, execution: e.x }, 'D9-D the stale relation is never copied');
+      assert.equal(await labelOf(next2), null, 'D9-D the stale relation is never copied');
     });
     await report.isolated('D9-E no label on a SELF successor, none without an old label', async () => {
       const a = await residenceAndWork();
@@ -570,13 +579,21 @@ async function verifyBehaviour(report) {
         assert.equal((await livingOf(a.compound))?.endedAt ?? null, null, 'D4-B still held by an un-ended copy: the compound is not ended');
       }, /D4-B still held/u);
     });
-    await report.isolated('N4 NEGATIVE CONTROL: the label carry a no-op - the corrected sister has no name', async () => {
-      await defective(CARRY, (def) => def.replace('BEGIN\n  IF NEW.target_memory_id IS NULL', 'BEGIN\n  RETURN NULL;\n  IF NEW.target_memory_id IS NULL'));
-      await mustFail(renamed, /D9-A the re-derived name/u);
+    // RE-ANCHORED by ISR-01 Stage 4 (0290): the control of the re-anchored D9-A - a trigger that copies the corrected
+    // Memory's label unjudged leaves the old name beside the renamed sister, and D9-A sees it.
+    await report.isolated('N4 NEGATIVE CONTROL: a label carry that copies the old label unjudged - the renamed sister keeps the stale name', async () => {
+      await defective(CARRY, (def) => def.replace('BEGIN\n', `BEGIN
+  INSERT INTO public.memory_person_labels (memory_id, user_id, person_name, person_relation, execution_id)
+    SELECT NEW.result_memory_id, l.user_id, l.person_name, l.person_relation, l.execution_id
+      FROM public.memory_person_labels l WHERE l.memory_id = NEW.target_memory_id AND l.user_id = NEW.user_id;
+`));
+      await mustFail(renamed, /D9-A no unjudged label/u);
     });
-    await report.isolated('N5 NEGATIVE CONTROL: no re-derivation - the renamed sister keeps no name', async () => {
-      await defective(REDERIVE, (def) => def.replace('BEGIN\n  n := coalesce', 'BEGIN\n  RETURN NULL;\n  n := coalesce'));
-      await mustFail(renamed, /D9-A the re-derived name/u);
+    // N5 (the re-derivation off) controlled a path the request no longer takes; the function's own assertions stand above.
+    await report.isolated('N5 the re-derivation is called by nothing: no function of the database names it', async () => {
+      await owner();
+      assert.deepEqual(await rows(`SELECT p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND p.prosrc ~ 'memory_label_rederive_name_v1' ORDER BY 1`), [], 'no caller');
     });
     await report.isolated('N6 NEGATIVE CONTROL: the backfill without the settle - the pre-0228 compound keeps the old city', async () => {
       await defective(BACKFILL, (def) => def.replace('IF v_disposition IS NOT NULL THEN', 'IF false AND v_disposition IS NOT NULL THEN'));

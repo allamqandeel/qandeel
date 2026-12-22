@@ -136,9 +136,9 @@ const FORM2 = `SELECT public.complete_post_response_knowledge_formation_v2(${CAP
 function captureArgs(x, memories, o = {}) {
   const c = o.correct ?? [];
   return [x, memories.map((m) => m.id), memories.map(() => 'PERSONAL_FACT'), memories.map((m) => m.content), memories.map(() => 0.65),
-    memories.map(() => null), memories.map(() => null), memories.map(() => 'CURRENT'), memories.map(() => 'SELF'), memories.map(() => null), memories.map(() => null),
+    memories.map(() => null), memories.map(() => null), memories.map(() => 'CURRENT'), memories.map((m) => m.subject ?? 'SELF'), memories.map((m) => m.name ?? null), memories.map((m) => m.relation ?? null),
     [], [], [], [], [], [], o.ended ?? [], o.forget ?? [], c.map((k) => k.old), c.map((k) => k.id), c.map(() => 'PERSONAL_FACT'), c.map((k) => k.content),
-    c.map(() => 0.65), c.map(() => null), c.map(() => 'CURRENT'), c.map(() => null), c.map(() => null), []];
+    c.map(() => 0.65), c.map(() => null), c.map(() => 'CURRENT'), c.map((k) => k.name ?? null), c.map((k) => k.relation ?? null), []];
 }
 const newMemory = () => { serial += 1; return { id: randomUUID(), content: `حقيقة اصطناعية رقم ${serial} (${randomUUID().slice(0, 8)}) للاختبار.` }; };
 const lineageOf = (parts = {}) => ({ sources: [], supersedes: [], ...parts });
@@ -202,7 +202,7 @@ async function catalogue(report) {
     }
     assert.deepEqual(await rows(`SELECT a.attname AS c, format_type(a.atttypid, a.atttypmod) AS t FROM pg_attribute a
       WHERE a.attrelid = '${SOURCES}'::regclass AND a.attnum > 0 AND NOT a.attisdropped ORDER BY a.attnum`),
-    [{ c: 'memory_id', t: 'uuid' }, { c: 'user_id', t: 'uuid' }, { c: 'source_turn_id', t: 'uuid' }, { c: 'source_memory_id', t: 'uuid' }, { c: 'created_at', t: 'timestamp with time zone' }],
+    [{ c: 'memory_id', t: 'uuid' }, { c: 'user_id', t: 'uuid' }, { c: 'source_turn_id', t: 'uuid' }, { c: 'source_memory_id', t: 'uuid' }, { c: 'created_at', t: 'timestamp with time zone' }, { c: 'reviewed_at', t: 'timestamp with time zone' }],
     'identifiers and a time: no text');
     assert.deepEqual((await rows(`SELECT confrelid::regclass::text AS r, confdeltype AS d FROM pg_constraint WHERE conrelid = '${SOURCES}'::regclass AND contype = 'f' ORDER BY 1, conname`)),
       [{ r: 'conversation_turns', d: 'c' }, { r: 'memories', d: 'c' }, { r: 'memories', d: 'c' }, { r: 'users', d: 'c' }], 'each row goes with its Memory, its source and the account');
@@ -215,8 +215,24 @@ async function catalogue(report) {
     assert.deepEqual(fns.map((f) => [f.f, f.d, f.o, f.cfg, f.r, f.s, f.au, f.an, f.pub]), [
       ['complete_post_response_knowledge_formation_v2', true, 'postgres', ['search_path=""'], 'text', true, false, false, false],
       ['complete_post_response_personal_capture_v7', true, 'postgres', ['search_path=""'], 'text', true, false, false, false]], 'the two commands');
-    const internals = ['capture_lineage_shape_valid_v1', 'apply_capture_lineage_v1', 'memory_source_independent_v1', 'memories_resting_on_barred_v1'];
-    assert.equal(await count('SELECT count(*) FROM pg_proc p WHERE p.pronamespace = \'cognition_private\'::regnamespace AND p.proname = ANY ($1::text[])', [internals]), 4, 'the four internals');
+    const internals = ['capture_lineage_shape_valid_v1', 'apply_capture_lineage_v1', 'memory_source_independent_v1', 'memories_resting_on_barred_v1',
+      'memory_is_current_v1', 'memories_pending_review_v1', 'capture_unlabelled_v1', 'capture_relations_for_v4_v1', 'apply_capture_person_labels_v1',
+      'apply_capture_review_v1', 'undo_capture_review_v1'];
+    assert.equal(await count('SELECT count(*) FROM pg_proc p WHERE p.pronamespace = \'cognition_private\'::regnamespace AND p.proname = ANY ($1::text[])', [internals]), internals.length, 'the internals');
+    // The capture's read of what is known, next version: the server channel only, like v2.
+    assert.deepEqual(await one(`SELECT p.prosecdef AS d, pg_get_userbyid(p.proowner) AS o, has_function_privilege('service_role', p.oid, 'EXECUTE') AS s,
+      has_function_privilege('authenticated', p.oid, 'EXECUTE') AS au, has_function_privilege('anon', p.oid, 'EXECUTE') AS an
+      FROM pg_proc p WHERE p.oid = 'public.background_known_memories_v3(uuid,integer)'::regprocedure`), { d: true, o: 'postgres', s: true, au: false, an: false }, 'the known-items read v3');
+    assert.match((await one("SELECT prosrc AS s FROM pg_proc WHERE oid = 'cognition_private.barred_subjects_v1(uuid)'::regprocedure")).s,
+      /FROM cognition_private\.memories_pending_review_v1\(p_user_id\) r/u, 'the one definition of "barred" reads what is held for review');
+    // The capture commands of earlier migrations are not edited: nothing of the new rules is written into them.
+    for (const fn of ['complete_post_response_personal_capture_v4', 'complete_post_response_personal_capture_core_v6']) {
+      assert.ok(!/0290/u.test((await one("SELECT prosrc AS s FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname = $1", [fn])).s), `${fn} is as its own migration wrote it`);
+    }
+    assert.ok(!/memory_label_stale_v1|memory_label_rederive_name_v1/u.test((await one("SELECT prosrc AS s FROM pg_proc WHERE proname = 'memory_carry_correction_label_v1'")).s),
+      'the request-path label trigger tests no word');
+    assert.ok(!/INSERT|UPDATE|DELETE/u.test((await one("SELECT prosrc AS s FROM pg_proc WHERE proname = 'memory_carry_correction_label_v1'")).s),
+      'and copies no label unjudged');
     assert.equal(await count(`SELECT count(*) FROM pg_roles r CROSS JOIN pg_proc p WHERE r.rolname IN ('anon', 'authenticated', 'service_role')
       AND p.pronamespace = 'cognition_private'::regnamespace AND has_function_privilege(r.rolname, p.oid, 'EXECUTE')`), 0, 'no application role executes an internal');
     // The two closures carry the same union, and the bar's relations are inlinable SQL that read the new branch.
@@ -232,7 +248,7 @@ async function catalogue(report) {
       [randomUUID(), randomUUID()])).map((r) => r['QUERY PLAN']).join('\n');
     assert.ok(!/Function Scan on barred_subjects_v1/u.test(plan) && /subject_id = /u.test(plan), `the relation is still inlined:\n${plan}`);
     // The helper under the bar's relation never reads the relation (no recursion).
-    for (const fn of ['memory_source_independent_v1', 'memories_resting_on_barred_v1']) {
+    for (const fn of ['memory_source_independent_v1', 'memories_resting_on_barred_v1', 'memory_is_current_v1', 'memories_pending_review_v1']) {
       assert.ok(!/barred_subjects_v1|barred_set_v1|subject_barred_v1|barred_ids_v1/u.test((await one('SELECT prosrc AS s FROM pg_proc WHERE proname = $1', [fn])).s), `${fn} does not read the bar`);
     }
     assert.match((await one("SELECT prosrc AS s FROM pg_proc WHERE oid = 'cognition_private.erase_knowledge_organization_v1(cognition_private.erasure_runs)'::regprocedure")).s,
@@ -519,6 +535,136 @@ async function erase(label = 'E1') {
   }
 }
 
+
+// ------------------------------------------------------------------------------------------------------------------- R1
+const KNOWN3 = 'SELECT memory_id, origin_turn_id, rests_on, review FROM public.background_known_memories_v3($1::uuid, $2::integer)';
+const labelOf = async (m) => (await one('SELECT person_name AS name, person_relation AS relation FROM public.memory_person_labels WHERE memory_id = $1', [m.id ?? m])) ?? null;
+const subjectOf = async (u, m) => (await one('SELECT public.memory_subject_v1($1, $2) AS s', [u, m.id ?? m])).s;
+const reviewedOf = async (m) => (await rows(`SELECT reviewed_at IS NOT NULL AS r FROM ${SOURCES} WHERE memory_id = $1 AND source_memory_id IS NOT NULL ORDER BY source_memory_id`, [m.id ?? m])).map((r) => r.r);
+
+async function review(report) {
+  await section(report, 'R1 knowledge that rests on knowledge which changed: nothing is decided for the model; the dependent is held back from the reply until the capture has shown it to the model, which sees it first, marked; what the model leaves alone is served again; independent knowledge is never held', async () => {
+    const P = await world({ READING_FORMATION: 'ACTIVE', PICTURE: 'ACTIVE' });
+    const [base, sibling, apart, dependent, own, wrong, onWrong, pastSource] = Array.from({ length: 8 }, newMemory);
+    const first = await quiet(P, [base, sibling, wrong, pastSource]);
+    await quiet(P, [apart]);
+    await capture(P.u, P.L, [], { ended: [pastSource.id] });
+    // Three statements that record a known Memory as a source; one of them is also supported by the person's own act,
+    // and one cites a Memory that is ALREADY history when it is written.
+    const onPast = newMemory();
+    const formed = await quiet(P, [dependent, own, onWrong, onPast], { lineage: lineageOf({ sources: [
+      cites(dependent, [], [base]), cites(own, [], [base]), cites(onWrong, [], [wrong]), cites(onPast, [], [pastSource])] }) });
+    await q(`INSERT INTO public.memory_typed_confirmations (memory_id, user_id, source_turn_id, basis, command_id) VALUES ($1, $2, $3, 'EXPLICIT_MEMORY_COMMAND', gen_random_uuid())`,
+      [own.id, P.u, formed.turn]);
+    assert.deepEqual(await reviewedOf(onPast), [true], 'a source cited as history is not something to review later');
+    const all = [base, sibling, apart, dependent, own, wrong, onWrong, onPast];
+    assert.deepEqual(await servable(P.u, all), sorted(ids(all)), 'before: everything is servable');
+    // A derived sentence on the dependent.
+    const [g] = await server(CLAIM2, [QUIET_MS, LEASE_MS]);
+    assert.deepEqual([g?.user_id, g?.session_id], [P.u, P.S], 'the due stretch');
+    assert.equal((await server(COMPLETE2, [g.episode_id, g.attempt, JSON.stringify(formationOf()), JSON.stringify({ keys: [], pictureDrop: [],
+      pictureAdd: [{ sentence: 'جملة اصطناعية على معرفة تابعة', memoryIds: [dependent.id], readingIds: [] }, { sentence: 'جملة اصطناعية على معرفة مستقلة', memoryIds: [apart.id], readingIds: [] }] })]))[0].answer, 'COMPLETED');
+    assert.equal((await validOf(P.u)).length, 2, 'before: both sentences are valid');
+    // What the capture is shown: how the known Memories hang together, by identity.
+    const turnA = await execution(P.u, P.L);
+    const shown = await server(KNOWN3, [turnA.turn, 40]);
+    const of = (list, m) => list.find((r) => r.memory_id === m.id);
+    assert.deepEqual(of(shown, dependent).rests_on, [base.id], 'the dependent names what it rests on');
+    assert.ok(of(shown, base).origin_turn_id === first.turn && of(shown, sibling).origin_turn_id === first.turn && of(shown, apart).origin_turn_id !== first.turn,
+      'Memories formed from one message share its turn');
+    assert.ok(shown.every((r) => r.review === false), 'nothing is to review yet');
+    const beforeRead = await read(P.u, all);
+    // The person's base knowledge ENDS, and a mistaken Memory is CORRECTED, in the turn's one command. Nothing else is touched.
+    const right = newMemory();
+    assert.equal(await v7(turnA.x, [], { ended: [base.id], correct: [{ old: wrong.id, ...right }], lineage: lineageOf({ sources: [cites(right, [], [wrong])] }) }), 'COMPLETED');
+    await finish(turnA.x);
+    assert.deepEqual([await statusOf(dependent), await statusOf(onWrong), await statusOf(own), await statusOf(sibling)], ['ACTIVE', 'ACTIVE', 'ACTIVE', 'ACTIVE'], 'no dependent is ended, corrected or erased by the change');
+    assert.deepEqual([await barred(P.u, dependent), await barred(P.u, onWrong)], [true, true], 'what rests on the ended and on the corrected Memory is held back');
+    assert.deepEqual([await barred(P.u, own), await barred(P.u, sibling), await barred(P.u, apart), await barred(P.u, right), await barred(P.u, onPast)], [false, false, false, false, false],
+      'never: what the person\'s own act supports, what was only formed beside it, what is independent, the replacement itself, what cited history');
+    assert.deepEqual(await servable(P.u, [dependent, onWrong, own, sibling, apart, right, onPast]), sorted([own.id, sibling.id, apart.id, right.id, onPast.id]), 'the held ones are not servable');
+    assert.equal((await validOf(P.u)).length, 1, 'the Picture sentence on a held Memory is not valid meanwhile');
+    const heldRead = await read(P.u, [...all, right]);
+    const heldText = JSON.stringify(heldRead);
+    for (const m of [dependent, onWrong]) assert.ok(!heldText.includes(m.id) && !heldText.includes(m.content), 'the reply\'s read holds no held Memory');
+    assert.ok(heldRead.version !== beforeRead.version, 'the knowledge version moved: an active context built before the change is stale');
+    assert.equal(await count(`SELECT count(*) FROM cognition_private.erasure_run_subjects WHERE user_id = $1`, [P.u]), 0, 'nothing is queued for erasure by a hold');
+    // The next request shows the held Memories FIRST, marked; nothing else is marked.
+    const turnB = await execution(P.u, P.L);
+    const next = await server(KNOWN3, [turnB.turn, 40]);
+    assert.deepEqual(sorted(next.slice(0, 2).map((r) => r.memory_id)), sorted([dependent.id, onWrong.id]), 'the Memories to review come first');
+    assert.deepEqual(sorted(next.filter((r) => r.review).map((r) => r.memory_id)), sorted([dependent.id, onWrong.id]), 'and only they are marked');
+    assert.deepEqual(sorted((await server(KNOWN3, [turnB.turn, 1])).map((r) => r.memory_id)).length, 1, 'the bound of the read still holds');
+    // The model's decision, in that turn's one command: it corrects the one built on the mistake, cites the other in a
+    // new statement and leaves it as it is. The command says what it was shown.
+    const [fixed, later] = [newMemory(), newMemory()];
+    assert.equal(await v7(turnB.x, [later], { correct: [{ old: onWrong.id, ...fixed }],
+      lineage: lineageOf({ sources: [cites(later, [], [dependent]), cites(fixed, [], [onWrong, right])], reviewed: [dependent.id, onWrong.id] }) }), 'COMPLETED');
+    await finish(turnB.x);
+    assert.deepEqual([await statusOf(onWrong), await statusOf(fixed), await statusOf(dependent)], ['SUPERSEDED', 'ACTIVE', 'ACTIVE'], 'a held Memory can be corrected; the other stands');
+    assert.deepEqual([await barred(P.u, dependent), await barred(P.u, fixed), await barred(P.u, later)], [false, false, false], 'what the model looked at and left is served again');
+    assert.deepEqual(await reviewedOf(dependent), [true], 'the dependency records that it was looked at');
+    assert.equal((await validOf(P.u)).length, 2, 'and its Picture sentence is valid again');
+    assert.ok((await read(P.u, [...all, right, fixed, later])).version !== heldRead.version, 'the version moved again');
+    // A command that names a Memory it was not shown as "to review" changes nothing of a dependency that is not pending.
+    assert.deepEqual(await reviewedOf(later), [false], 'a dependency whose source is current stays open: a later change will ask again');
+    // Another person's command cannot release anything of this person.
+    const O = await world();
+    const turnO = await execution(O.u, O.S);
+    const [x2, d2] = [newMemory(), newMemory()];
+    await capture(P.u, P.L, [x2]);
+    await capture(P.u, P.L, [d2], { lineage: lineageOf({ sources: [cites(d2, [], [x2])] }) });
+    await capture(P.u, P.L, [], { ended: [x2.id] });
+    assert.equal(await barred(P.u, d2), true, 'held');
+    assert.equal(await v7(turnO.x, [], { lineage: lineageOf({ reviewed: [d2.id] }) }), 'COMPLETED');
+    assert.equal(await barred(P.u, d2), true, 'another person\'s command releases nothing');
+    // A malformed list refuses the whole command.
+    const turnC = await execution(P.u, P.L);
+    for (const bad of [{ reviewed: 'x' }, { reviewed: ['not-a-uuid'] }, { reviewed: [1] }, { reviewed: Array.from({ length: 41 }, () => randomUUID()) }]) {
+      await refused(() => v7(turnC.x, [], { lineage: lineageOf(bad) }), 'INVALID_CAPTURE_LINEAGE');
+    }
+    evidence.R1 = { held: 2, never_held: 5, released: 1, corrected_while_held: 1 };
+  });
+}
+
+// ------------------------------------------------------------------------------------------------------------------- P1
+async function personLabels(report) {
+  await section(report, 'P1 who a Memory is about is the model\'s reading: someone else\'s fact with no label is kept as someone else\'s, with no label and no invented person; a correction takes the label given, whatever words occur where; with none given the corrected Memory\'s label stands', async () => {
+    const P = await world();
+    const unlabelled = { ...newMemory(), subject: 'OTHER' };
+    const named = { ...newMemory(), subject: 'OTHER', name: 'سلمى', relation: 'أختي' };
+    const mine = newMemory();
+    const before = await count('SELECT count(*) FROM public.memory_person_labels');
+    await capture(P.u, P.S, [unlabelled, named, mine]);
+    assert.deepEqual([await subjectOf(P.u, unlabelled), await labelOf(unlabelled)], ['OTHER', null], 'kept as someone else\'s; no label row, no placeholder left');
+    assert.deepEqual(await labelOf(named), { name: 'سلمى', relation: 'أختي' }, 'a given label is kept as given');
+    assert.equal(await count('SELECT count(*) FROM public.memory_person_labels') - before, 1, 'exactly one label row was written');
+    assert.equal(await count("SELECT count(*) FROM public.memory_person_labels WHERE person_relation = '?'"), 0, 'no placeholder anywhere');
+    // The label the model gives for the replacement is taken as given: the name occurs in neither the old nor the new words.
+    const r1 = newMemory();
+    await capture(P.u, P.S, [], { correct: [{ old: named.id, ...r1, name: 'منى', relation: 'أخت المستخدم الكبرى' }] });
+    assert.deepEqual(await labelOf(r1), { name: 'منى', relation: 'أخت المستخدم الكبرى' }, 'the given label, as given');
+    // A relation only: the model says the name no longer stands.
+    const r2 = newMemory();
+    await capture(P.u, P.S, [], { correct: [{ old: r1.id, ...r2, relation: 'أختي' }] });
+    assert.deepEqual(await labelOf(r2), { name: null, relation: 'أختي' }, 'the label given is the whole label');
+    // No label given: the corrected Memory's label stands, with no test of its words.
+    const r3 = newMemory();
+    await capture(P.u, P.S, [], { correct: [{ old: r2.id, ...r3 }] });
+    assert.deepEqual(await labelOf(r3), { name: null, relation: 'أختي' }, 'the corrected Memory\'s label stands');
+    // The unlabelled Memory corrected with no label stays unlabelled; corrected with one, it gains it.
+    const [u1, u2] = [newMemory(), newMemory()];
+    await capture(P.u, P.S, [], { correct: [{ old: unlabelled.id, ...u1 }] });
+    assert.deepEqual([await subjectOf(P.u, u1), await labelOf(u1)], ['OTHER', null], 'still someone else\'s, still no label');
+    await capture(P.u, P.S, [], { correct: [{ old: u1.id, ...u2, relation: 'جاري' }] });
+    assert.deepEqual(await labelOf(u2), { name: null, relation: 'جاري' }, 'the model may say who it is later');
+    // The person's own Memory never carries a label (0173, unchanged).
+    const e = await execution(P.u, P.S);
+    await refused(() => v7(e.x, [], { correct: [{ old: mine.id, ...newMemory(), name: 'x' }] }), 'INVALID_UNDERSTANDING_CAPTURE');
+    evidence.P1 = { unlabelled_kept: 1, labels_as_given: 3 };
+  });
+}
+
 runVerifier('0290', async (setStage) => {
   await a.connect();
   await q("SET lock_timeout = '20s'");
@@ -534,6 +680,8 @@ runVerifier('0290', async (setStage) => {
   setStage('atomicity'); await atomicity(report);
   setStage('many-to-one'); await manyToOne(report);
   setStage('deletion'); await deletion(report);
+  setStage('review'); await review(report);
+  setStage('person-labels'); await personLabels(report);
   setStage('account');
   await section(report, 'E1 the account erasure leaves no recorded source (nor anything else of the person)', async () => {
     const people = [...committedUsers];

@@ -32,7 +32,13 @@ export const MAX_UNDERSTANDING_BACKFILL = 4;
 export const MAX_UNDERSTANDING_KEYS = 16;
 export const MAX_UNDERSTANDING_KEY_LENGTH = 48;
 /** The longest message sent for capture; a longer one is not captured (backfill still runs). */
-export const MAX_UNDERSTANDING_MESSAGE_CHARS = 1_500;
+/**
+ * The longest message the capture reads: the product's own bound on one message (the composer's 20,000 characters, and
+ * the 20,000 a voice transcript may hold). A message is never left unread, and never cut, for its length (PO "Final
+ * Cognitive Freedom & Knowledge Integrity Completion", 2026-12-22, constraint 5): the request grows with the message it
+ * reads and with nothing else - its output bound is unchanged.
+ */
+export const MAX_UNDERSTANDING_MESSAGE_CHARS = 20_000;
 export const MAX_UNDERSTANDING_SPAN_CHARS = 280;
 /** S8A-03 Living Personal Memory: at most ten current items are sent, and at most ten restated / ended per turn (0172). */
 export const MAX_UNDERSTANDING_CURRENT_ITEMS = 10;
@@ -224,6 +230,12 @@ export interface UnderstandingKnownItem {
   readonly confirmedByTyping?: boolean;
   readonly ended: boolean;
   readonly terms: readonly string[];
+  /** 0290: the turn the Memory was formed from (Memories formed from one message share it); never sent to the provider. */
+  readonly originTurnId?: string | null;
+  /** 0290: the known Memories it records as a source (identifiers); sent as handles of this request only. */
+  readonly restsOn?: readonly string[];
+  /** 0290: something it rests on was corrected or ended since, and the model has not had it before it yet. */
+  readonly review?: boolean;
 }
 
 export interface UnderstandingRecentTurn {
@@ -242,7 +254,11 @@ export interface PersonalUnderstandingCaptureRequestV3 {
   readonly recentTurns: readonly UnderstandingRecentTurn[];
   readonly memories: ReadonlyArray<{ readonly handle: string; readonly type: MemoryType; readonly content: string }>;
   readonly known: ReadonlyArray<{ readonly handle: string; readonly type: MemoryType; readonly content: string; readonly about: string;
-    readonly temporal: string | null; readonly ended: boolean; readonly source?: string; readonly confirmedByTyping?: boolean }>;
+    readonly temporal: string | null; readonly ended: boolean; readonly source?: string; readonly confirmedByTyping?: boolean;
+    /** How the known items hang together: the same number = formed from one message / the handles it was built on / to review. */
+    readonly formed?: number; readonly restsOn?: readonly string[]; readonly review?: true }>;
+  /** The product already acted on a memory or preference instruction in this message (the foreground's own commands). */
+  readonly commandHandled?: true;
   /** S8B-03 (E6, M-02): a qualifying Voice Note's band; absent for a typed message (M-03) and for a backfill-only call. */
   readonly voiceBand?: 'HIGH' | 'MEDIUM';
 }
@@ -309,10 +325,12 @@ export interface VerifiedUnderstandingCorrection {
 export interface UnderstandingCaptureLineage {
   readonly sources: ReadonlyArray<{ readonly memoryId: string; readonly turnIds: readonly string[]; readonly memoryIds: readonly string[] }>;
   readonly supersedes: ReadonlyArray<{ readonly memoryId: string; readonly targetIds: readonly string[] }>;
+  /** The known Memories the request showed as "to review": what the model left as it is has been looked at. */
+  readonly reviewed?: readonly string[];
 }
 
 /** The lineage of a verified command: only of what the command still holds (a withheld item carries none). */
-export function captureLineage(command: Pick<PersonalUnderstandingCaptureCommandV3, 'items' | 'corrections'>): UnderstandingCaptureLineage {
+export function captureLineage(command: Pick<PersonalUnderstandingCaptureCommandV3, 'items' | 'corrections' | 'reviewed'>): UnderstandingCaptureLineage {
   const cited = (entry: { readonly memoryId: string; readonly sources?: UnderstandingEvidenceSources }) =>
     entry.sources && entry.sources.turnIds.length + entry.sources.memoryIds.length > 0
       ? [{ memoryId: entry.memoryId, turnIds: [...entry.sources.turnIds], memoryIds: [...entry.sources.memoryIds] }] : [];
@@ -320,13 +338,14 @@ export function captureLineage(command: Pick<PersonalUnderstandingCaptureCommand
     sources: [...command.items.flatMap(cited), ...command.corrections.flatMap(cited)],
     supersedes: command.corrections.filter((c) => (c.alsoTargetMemoryIds?.length ?? 0) > 0)
       .map((c) => ({ memoryId: c.memoryId, targetIds: [...(c.alsoTargetMemoryIds ?? [])] })),
+    ...((command.reviewed?.length ?? 0) > 0 ? { reviewed: [...(command.reviewed ?? [])] } : {}),
   };
 }
 
 /** Content-free reasons the v3 verifier refused a proposal (safe for counters and tests, never carries the words). */
 export type UnderstandingRejectionV3 =
   | 'MALFORMED' | 'NOT_A_STATEMENT' | 'NOT_VERBATIM' | 'TOO_SHORT_OR_LONG' | 'SENSITIVE_DATA' | 'UNCERTAIN_OWNER'
-  | 'OWNER_INFERRED' | 'PERSON_UNRESOLVED' | 'SOURCE_FORGOTTEN' | 'DUPLICATE' | 'EVIDENCE_UNKNOWN'
+  | 'OWNER_INFERRED' | 'SOURCE_FORGOTTEN' | 'COMMAND_HANDLED' | 'DUPLICATE' | 'EVIDENCE_UNKNOWN'
   | 'OVER_BOUND' | 'UNKNOWN_HANDLE' | 'HANDLE_REUSED' | 'NO_CHANGE' | 'REPLACEMENT_REJECTED';
 
 export interface PersonalUnderstandingCaptureCommandV3 extends PersonalUnderstandingCaptureCommand {
@@ -335,6 +354,8 @@ export interface PersonalUnderstandingCaptureCommandV3 extends PersonalUnderstan
   readonly corrections: readonly VerifiedUnderstandingCorrection[];
   /** S8B-03 (E9): earlier MACHINE_ASR Memories this typed message explicitly confirmed (at most three). */
   readonly confirmed?: readonly string[];
+  /** 0290: the known Memories this request showed the model as "to review" (identifiers). */
+  readonly reviewed?: readonly string[];
   /** Content-free verdict per proposal, for counters and tests only: never written, never logged. */
   readonly audit: ReadonlyArray<{ readonly part: 'fact' | 'context' | 'command'; readonly index: number; readonly verdict: string }>;
 }

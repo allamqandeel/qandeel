@@ -5,6 +5,11 @@
 //   - the turn-level formation: the standing capture answer + the three formation keys (a pending matter for a fact that
 //     says the person is waiting for something; one Reading on something known + this turn's first fact, moved afterwards);
 //   - the episode pass: one context key per formed item (its first long word) and one Picture sentence over the first two.
+// PROVENANCE (0290; proof/s4p-provenance-01.json): a message may carry a bracketed directive that makes the stand-in answer
+// the way a model that cites its sources would - never a product input, never read by the product:
+//   «... ⟦من: X؛ Y⟧»   the sentence's fact cites (from) the known items whose content holds X / Y;
+//   «⟦بدل: X⟧ ...»     the sentence is a CORRECT of the known item whose content holds X, citing it.
+// The directive is cut out of the statement and the span. A message with no directive is answered exactly as before.
 // These answers exercise the PRODUCT's verifiers and commits end to end; they say nothing about model quality.
 'use strict';
 const { writeFileSync } = require('node:fs');
@@ -12,11 +17,36 @@ const { join } = require('node:path');
 
 const tagged = (data, tag) => { const inner = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, 'u').exec(String(data))?.[1]; return inner ? JSON.parse(inner) : null; };
 const WAITING = /مستني|مستنية|منتظر|لسه ما ردوش|waiting/u;
+const DIRECTIVE = /\s*⟦(من|بدل):\s*([^⟧]+)⟧\s*/u;
+
+/** The provenance directives of a message, applied to the standing answer (see the header). */
+function directed(answer, schema, data, seen) {
+  const request = tagged(data, 'personal_understanding_data') ?? {};
+  const known = Array.isArray(request.known) ? request.known : [];
+  seen.linksShown += known.filter((k) => k.formed !== undefined || Array.isArray(k.restsOn)).length;
+  seen.reviewShown += known.filter((k) => k.review === true).length;
+  if (!(answer.facts ?? []).some((fact) => DIRECTIVE.test(String(fact.span)))) return answer;
+  const sources = schema.properties?.facts?.items?.properties?.from?.items?.enum ?? [];
+  const targets = schema.properties?.commands?.items?.properties?.handle?.enum ?? [];
+  const handleOf = (token) => known.find((k) => String(k.content).includes(token.trim()))?.handle;
+  const facts = []; const commands = [...(answer.commands ?? [])];
+  for (const fact of answer.facts) {
+    const m = DIRECTIVE.exec(String(fact.span));
+    if (!m) { facts.push(fact); continue; }
+    const clean = String(fact.span).replace(DIRECTIVE, ' ').trim();
+    const handles = m[2].split('؛').map(handleOf).filter((h) => h && sources.includes(h));
+    const next = { ...fact, statement: clean, span: clean, from: handles, keys: clean.split(/\s+/u).filter((w) => w.length > 4).slice(0, 4) };
+    if (m[1] === 'من') { facts.push(next); seen.sourcesCited += handles.length; }
+    else if (handles.length > 0 && targets.includes(handles[0])) { commands.push({ kind: 'CORRECT', handle: handles[0], span: clean, replacement: next }); seen.corrections += 1; }
+  }
+  return { ...answer, facts, commands };
+}
 
 exports.register = (table) => {
   const stood = table.personal_understanding_capture;
   if (typeof stood !== 'function') throw new Error('stage 4 fixtures: no standing capture stand-in to extend');
-  const seen = { capture: 0, formation: 0, episode: 0, formationReadings: 0, formationMoves: 0, formationPending: 0, episodeKeys: 0, episodePictureSentences: 0, knownReadingsShown: 0, pictureShown: 0 };
+  const seen = { capture: 0, formation: 0, episode: 0, formationReadings: 0, formationMoves: 0, formationPending: 0, episodeKeys: 0, episodePictureSentences: 0, knownReadingsShown: 0, pictureShown: 0,
+    sourcesCited: 0, corrections: 0, linksShown: 0, reviewShown: 0 };
   const save = () => { if (process.env.ISR_OUT) writeFileSync(join(process.env.ISR_OUT, 'stage4-fixture-observations.json'), JSON.stringify(seen)); };
   table.personal_understanding_capture = (schema, body, data) => {
     const required = schema.required ?? [];
@@ -33,7 +63,7 @@ exports.register = (table) => {
       save();
       return { contextKeys: keyed, picture: { drop: [], add }, readings: [], readingMoves: [], pending: [] };
     }
-    const answer = stood(schema, body, data);
+    const answer = directed(stood(schema, body, data), schema, data, seen);
     if (!required.includes('readings')) { seen.capture += 1; save(); return answer; }
     const props = schema.properties;
     const cited = props.pending.items.properties.ref.enum ?? [];

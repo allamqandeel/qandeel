@@ -111,6 +111,32 @@ export function campaignPlan(plans) {
   return { feasible: true, expectedUsd: plans.reduce((sum, p) => sum + p.projectedUsd, 0), needsUsd: Math.ceil(needsUsd * 1000) / 1000 };
 }
 
+/** A lane state's charge, as the guard itself would count it: what it settled, plus every reservation never settled (a crash). */
+export const stateCharge = (s) => Number(s.settledUsd ?? 0) + (s.attempts ?? []).filter((a) => !a.settled).reduce((t, a) => t + Number(a.reservationUsd ?? 0), 0);
+/** What a lane HOLDS of an allocation: an OPEN lane its whole cap (it may still spend all of it), a CLOSED lane only its charge. */
+export const stateHolds = (s) => (s.closed ? stateCharge(s) : Math.max(stateCharge(s), Number(s.capUsd ?? 0)));
+
+/**
+ * Whether a paid lane with the cap `laneUsd` may start, given every Stage 4 lane state on disk. The launcher's ONE
+ * admission rule (it calls this and nothing else decides): the lane is counted at its WHOLE cap against the campaign cap,
+ * the Stage 4 cap, the non-sealed limit (the rest is reserved for the sealed set) and the official cumulative cap, on top
+ * of what every other lane holds. A lane that closed therefore gives back its cap less its charge; a lane still open, or
+ * one that crashed with reservations unsettled, gives back nothing. `refusal` is null when the lane may start.
+ */
+export function laneAdmission(states, { laneUsd, campaign, campaignCapUsd, stage4CapUsd, nonSealedLimitUsd, cumulativeBeforeStage4Usd, cumulativeCapUsd }) {
+  const paid = states.filter((s) => s.mode === 'paid');
+  const sum = (list) => list.reduce((t, s) => t + stateHolds(s), 0);
+  const total = sum(paid); const nonSealed = sum(paid.filter((s) => s.sealed !== true));
+  const open = paid.filter((s) => !s.closed).length;
+  const held = campaign === undefined ? null : sum(paid.filter((s) => s.campaign === campaign));
+  let refusal = null;
+  if (held !== null && held + laneUsd > campaignCapUsd + 1e-9) refusal = `campaign ${campaign}: USD ${held.toFixed(6)} held + this lane ${laneUsd} would exceed its cap ${campaignCapUsd}`;
+  else if (total + laneUsd > stage4CapUsd + 1e-9) refusal = `Stage 4 USD ${total.toFixed(6)} + this lane ${laneUsd} would exceed the Stage 4 cap ${stage4CapUsd}`;
+  else if (nonSealed + laneUsd > nonSealedLimitUsd + 1e-9) refusal = `the non-sealed USD ${nonSealed.toFixed(6)} + this lane ${laneUsd} would exceed USD ${nonSealedLimitUsd} (USD ${(stage4CapUsd - nonSealedLimitUsd).toFixed(2)} reserved for the sealed set)`;
+  else if (cumulativeBeforeStage4Usd + total + laneUsd > cumulativeCapUsd + 1e-9) refusal = `the official cumulative would exceed USD ${cumulativeCapUsd}`;
+  return { refusal, total, nonSealed, open, held };
+}
+
 // node isr-stage4-lane-plan.mjs --out-root=<abs> [--plan=<case.json>:<kind>,<case.json>:<kind>...]   (reads only)
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const arg = (name) => process.argv.slice(2).find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);

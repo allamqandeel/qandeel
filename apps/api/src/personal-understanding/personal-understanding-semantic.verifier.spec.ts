@@ -31,14 +31,16 @@ describe('Open Understanding semantic verifier (capture v3)', () => {
     expect(r.items[0]).toMatchObject({ subject: 'OTHER', personName: 'سلمى', personRelation: 'مراتي', slot: null });
   });
 
-  it('never stores an uncertain or inferred owner, nor someone else\'s fact about nobody it can say', () => {
+  // PO 2026-12-22 (constraint 1): a missing label is not doubt about whose the knowledge is. Someone else's fact the
+  // model could not name is kept as someone else's, with no label - no person is invented and none is associated.
+  it('never stores an uncertain or inferred owner; someone else\'s fact with no label is kept as someone else\'s, unlabelled', () => {
     const r = verifySemanticCapture(output({ facts: [
       fact({ span: 'بيشتغل طيار', owner: 'UNCLEAR' }),
       fact({ span: 'بيحب الكورة', owner: 'OTHER', ownerBasis: 'INFERRED', personRelation: 'أخويا' }),
       fact({ span: 'بيشتغل في دبي', owner: 'OTHER', ownerBasis: 'IN_MESSAGE' }),
     ] }), ctx('بيشتغل طيار، وبيحب الكورة، وبيشتغل في دبي'));
-    expect(r.items).toEqual([]);
-    expect(r.audit.map((a) => a.verdict)).toEqual(['UNCERTAIN_OWNER', 'OWNER_INFERRED', 'PERSON_UNRESOLVED']);
+    expect(r.items).toEqual([expect.objectContaining({ content: 'بيشتغل في دبي.', subject: 'OTHER', personName: null, personRelation: null })]);
+    expect(r.audit.map((a) => a.verdict)).toEqual(['UNCERTAIN_OWNER', 'OWNER_INFERRED', 'KEPT']);
   });
 
   // Cognitive Freedom directive §7C: mentioning another person is not an ownership conflict. Whose knowledge it is, is the
@@ -284,17 +286,20 @@ describe('who a person is, is the model\'s reading (Knowledge Integrity directiv
     expect(each.items.map((i) => i.personRelation)).toEqual(['أخويا', 'بنت خالتي']);
   });
 
-  it('never invents a person: with no label from the model, and none or more than one to inherit, the fact is not stored as someone\'s', () => {
+  it('never invents a person: with no label from the model, and none or more than one to inherit, the fact is kept as someone else\'s with NO label', () => {
     const sister = known('k1', 'أختي دينا.', { subject: 'OTHER', personName: 'دينا', personRelation: 'أختي' });
     const friend = known('k2', 'صاحبتي منى.', { subject: 'OTHER', personName: 'منى', personRelation: 'صاحبتي' });
     const mine = known('k3', 'ساكنة في المقطم.');
-    const r = verifySemanticCapture(output({ facts: [
-      other({ statement: 'هتسافر الأسبوع الجاي', span: 'هتسافر' }),
-      other({ statement: 'هتسافر الأسبوع الجاي', span: 'هتسافر', from: ['k1', 'k2'] }),
-      other({ statement: 'هتسافر الأسبوع الجاي', span: 'هتسافر', from: ['k3'] }),
-      other({ statement: 'هتسافر الأسبوع الجاي', span: 'هتسافر', from: ['k1', 'k3'] })] }), ctx('هتسافر الأسبوع الجاي', { known: [sister, friend, mine] }));
-    expect(r.audit.map((a) => a.verdict)).toEqual(['PERSON_UNRESOLVED', 'PERSON_UNRESOLVED', 'PERSON_UNRESOLVED', 'KEPT']);
-    expect(r.items).toEqual([expect.objectContaining({ subject: 'OTHER', personName: 'دينا', personRelation: 'أختي' })]);
+    const read = (from?: string[]) => verifySemanticCapture(output({ facts: [other({ statement: 'هتسافر الأسبوع الجاي', span: 'هتسافر', ...(from ? { from } : {}) })] }),
+      ctx('هتسافر الأسبوع الجاي', { known: [sister, friend, mine] }));
+    // PO 2026-12-22 (constraint 1): a missing label is not doubt about whose the knowledge is.
+    for (const from of [undefined, ['k1', 'k2'], ['k3']]) {
+      const r = read(from);
+      expect(r.audit.map((a) => a.verdict)).toEqual(['KEPT']);
+      expect(r.items).toEqual([expect.objectContaining({ subject: 'OTHER', personName: null, personRelation: null })]);
+    }
+    // One person to inherit from: that person's label.
+    expect(read(['k1', 'k3']).items).toEqual([expect.objectContaining({ subject: 'OTHER', personName: 'دينا', personRelation: 'أختي' })]);
   });
 
   it('a label the store cannot hold is no label: the knowledge is kept, never refused for it', () => {

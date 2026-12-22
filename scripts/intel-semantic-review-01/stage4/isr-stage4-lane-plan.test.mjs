@@ -2,7 +2,7 @@
 // guard's reservations need. Free: no request, no database.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { campaignPlan, laneCommitment, requiredCeiling, PROJECTION_MARGIN, UNKNOWN_USAGE_ALLOWANCE } from './isr-stage4-lane-plan.mjs';
+import { campaignPlan, laneAdmission, laneCommitment, requiredCeiling, stateCharge, stateHolds, PROJECTION_MARGIN, UNKNOWN_USAGE_ALLOWANCE } from './isr-stage4-lane-plan.mjs';
 
 const at = (second, ms, reservationUsd, actualUsd, usageSource = 'reported') => ({ endpoint: 'responses', startedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, second)).toISOString(), totalMs: ms, reservationUsd, actualUsd, usageSource });
 
@@ -49,4 +49,65 @@ test('a campaign run one lane after another needs the earlier costs plus the las
   assert.ok(Math.abs(c.expectedUsd - 0.16) < 1e-12);
   assert.ok(c.needsUsd >= 0.08 * PROJECTION_MARGIN + 0.182 && c.needsUsd < 0.182 * 2);
   assert.equal(campaignPlan([{ feasible: false }]).feasible, false);
+});
+
+// The launcher's paid admission (laneAdmission is the one rule it applies). PO "Final Cognitive Freedom & Knowledge
+// Integrity Completion" (2026-12-22) section 12: the lane ceilings of the next measurement total more than its campaign
+// cap, and that is feasible only because a CLOSED lane holds its charge, not its cap.
+const LIMITS = { stage4CapUsd: 5, nonSealedLimitUsd: 4.05, cumulativeBeforeStage4Usd: 33.847028, cumulativeCapUsd: 40 };
+const state = (capUsd, settledUsd, extra = {}) => ({ mode: 'paid', capUsd, settledUsd, attempts: [], closed: true, ...extra });
+
+test('an open lane holds its whole cap; a closed lane holds its charge; a crashed lane keeps its unsettled reservations', () => {
+  assert.equal(stateHolds(state(0.328, 0.05, { closed: false })), 0.328);
+  assert.equal(stateHolds(state(0.328, 0.2008)), 0.2008);
+  const crashed = state(0.328, 0.1, { attempts: [{ settled: true, reservationUsd: 0.02 }, { settled: false, reservationUsd: 0.02 }, { settled: false, reservationUsd: 0.02 }] });
+  assert.ok(Math.abs(stateCharge(crashed) - 0.14) < 1e-12, 'in flight when it died: counted at the reservation, never forgotten');
+  assert.ok(Math.abs(stateHolds(crashed) - 0.14) < 1e-12);
+  assert.equal(stateHolds({ ...crashed, closed: false }), 0.328);
+});
+
+test('eight lanes whose caps total USD 1.718 run one after another under a campaign cap of USD 1.111, and not side by side', () => {
+  // The planned replay lanes (cap, projected cost): isr-stage4-lane-plan.mjs on the paid history of 2026-12-22.
+  const lanes = [[0.214, 0.106], [0.328, 0.2008], [0.165, 0.0654], [0.177, 0.0752], [0.206, 0.0993], [0.274, 0.1562], [0.185, 0.0815], [0.169, 0.0688]];
+  assert.ok(Math.abs(lanes.reduce((t, l) => t + l[0], 0) - 1.718) < 1e-9);
+  const earlier = [state(0.4, 0.2), state(0.3, 0.1, { campaign: 'another' })];          // other lanes never count against this campaign
+  const ask = (states, laneUsd) => laneAdmission(states, { ...LIMITS, laneUsd, campaign: 'm2', campaignCapUsd: 1.111 });
+  // One after another, each closing at its projected cost with the 20 % margin: every lane is admitted.
+  let states = [...earlier];
+  for (const [capUsd, projectedUsd] of lanes) {
+    const a = ask(states, capUsd);
+    assert.equal(a.refusal, null);
+    const open = state(capUsd, 0, { campaign: 'm2', closed: false });
+    assert.ok(Math.abs(ask([...states, open], 0).held - (a.held + capUsd)) < 1e-9, 'while it runs the lane holds its whole cap');
+    states = [...states, state(capUsd, projectedUsd * PROJECTION_MARGIN, { campaign: 'm2' })];
+  }
+  assert.ok(Math.abs(ask(states, 0).held - lanes.reduce((t, l) => t + l[1] * PROJECTION_MARGIN, 0)) < 1e-9 && ask(states, 0).held < 1.111, 'what the campaign holds at its end is what its lanes were charged (USD 1.02384), not their caps');
+  // Side by side (none closed): the sixth lane is refused, and nothing was sent for it.
+  states = [...earlier]; const refused = [];
+  for (const [capUsd] of lanes) {
+    const a = ask(states, capUsd);
+    if (a.refusal !== null) { refused.push(capUsd); assert.match(a.refusal, /^campaign m2: USD 1\.090000 held \+ this lane 0\.274 would exceed its cap 1\.111$/u); break; }
+    states = [...states, state(capUsd, 0, { campaign: 'm2', closed: false })];
+  }
+  assert.deepEqual(refused, [0.274]);
+});
+
+test('a lane is refused when its whole cap would pass the Stage 4 cap, the non-sealed limit or the cumulative cap', () => {
+  const spent = [state(7, 1.841777)];                                                     // closed: its cap of 7 no longer counts
+  const ask = (states, laneUsd, limits = {}) => laneAdmission(states, { ...LIMITS, ...limits, laneUsd });
+  const now = ask(spent, 0.328);
+  assert.equal(now.refusal, null);
+  assert.ok(Math.abs(now.nonSealed - 1.841777) < 1e-9 && now.open === 0 && now.held === null);
+  // The sealed reserve: non-sealed lanes can never take the last USD 0.95, whatever the Stage 4 cap still allows.
+  assert.equal(ask(spent, 2.208).refusal, null);
+  assert.match(ask(spent, 2.209).refusal, /^the non-sealed USD 1\.841777 \+ this lane 2\.209 would exceed USD 4\.05 \(USD 0\.95 reserved for the sealed set\)$/u);
+  // A sealed lane counts toward the Stage 4 cap and not toward the non-sealed limit.
+  const withSealed = [...spent, state(0.95, 0.9, { sealed: true })];
+  assert.ok(Math.abs(ask(withSealed, 0.1).nonSealed - 1.841777) < 1e-9 && Math.abs(ask(withSealed, 0.1).total - 2.741777) < 1e-9);
+  assert.match(ask([state(5, 4.9, { sealed: true })], 0.2).refusal, /^Stage 4 USD 4\.900000 \+ this lane 0\.2 would exceed the Stage 4 cap 5$/u);
+  // An open lane elsewhere is counted at its whole cap until it closes.
+  assert.match(ask([...spent, state(2, 0.01, { closed: false })], 0.3).refusal, /^the non-sealed USD 3\.841777/u);
+  assert.equal(ask(spent, 0.3, { cumulativeBeforeStage4Usd: 37.9 }).refusal, 'the official cumulative would exceed USD 40');
+  // A simulated state is never money.
+  assert.equal(ask([{ mode: 'simulated', capUsd: 100, settledUsd: 50, attempts: [], closed: false }], 0.3).total, 0);
 });

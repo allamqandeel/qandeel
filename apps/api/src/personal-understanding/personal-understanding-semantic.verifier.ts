@@ -166,12 +166,13 @@ export function verifyFactV3(proposal: UnderstandingFactProposalV3, context: Sem
   if (!sources) return { rejected: 'EVIDENCE_UNKNOWN' };
 
   // Ownership. The user's own knowledge may name other people; a person label belongs to someone else's fact only. Who
-  // the person is, is the model's reading, kept as given. With no label from the model, the cited known Memory's is used.
+  // the person is, is the model's reading, kept as given. With no label from the model, the cited known Memory's is used;
+  // with none to use the knowledge is kept as someone else's with no label - a missing label is not doubt about whose
+  // it is, and no person is invented or associated here.
   if (p.owner === 'OTHER' && personName === null && personRelation === null) {
     const person = citedPerson(p.evidence as string | null, p.from as string[], context);
-    if (!person) return { rejected: 'PERSON_UNRESOLVED' };
-    personName = person.personName;
-    personRelation = person.personRelation;
+    personName = person?.personName ?? null;
+    personRelation = person?.personRelation ?? null;
   }
 
   // Time structure, brought to what the store holds without losing the knowledge: a state expires by itself only when it

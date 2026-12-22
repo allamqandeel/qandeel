@@ -38,7 +38,7 @@ import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkpointWindows } from './isr-stage4-measures.mjs';
-import { laneHistory, requiredCeiling } from './isr-stage4-lane-plan.mjs';
+import { laneAdmission, laneHistory, requiredCeiling, stateCharge } from './isr-stage4-lane-plan.mjs';
 
 // ------------------------------------------------------------------------------------------------ paid limits (PO, 2026-12-22)
 const STAGE4_CAP_USD = 5.00;
@@ -55,20 +55,8 @@ function statesUnder(root, name = 'spend-state.json') {
   walk(root);
   return found;
 }
-/** A state's charge: settled, plus every reservation never settled (a crash), as the guard itself would count it. */
-const chargeOf = (s) => Number(s.settledUsd ?? 0) + (s.attempts ?? []).filter((a) => !a.settled).reduce((t, a) => t + Number(a.reservationUsd ?? 0), 0);
-function stage4Ledger(root) {
-  let total = 0; let nonSealed = 0; let open = 0;
-  for (const q of statesUnder(root)) {
-    const s = JSON.parse(readFileSync(q, 'utf8'));
-    if (s.mode !== 'paid') continue;
-    const charge = s.closed ? chargeOf(s) : Math.max(chargeOf(s), Number(s.capUsd ?? 0));
-    if (!s.closed) open += 1;
-    total += charge;
-    if (s.sealed !== true) nonSealed += charge;
-  }
-  return { total, nonSealed, open };
-}
+// A state's charge and what a lane holds: isr-stage4-lane-plan.mjs (stateCharge / stateHolds / laneAdmission), proved free there.
+const chargeOf = stateCharge;
 function isr01LedgerUsd() {
   return statesUnder('E:\\QANDEEL_REPORTS\\INTEL-SEMANTIC-REVIEW-01\\spend').map((q) => JSON.parse(readFileSync(q, 'utf8'))).filter((s) => s.mode === 'paid').reduce((t, s) => t + chargeOf(s), 0);
 }
@@ -115,7 +103,7 @@ const PAID = mode === 'paid';
 const campaign = args.campaign;
 const campaignCap = args['campaign-cap-usd'];
 if ((campaign === undefined) !== (campaignCap === undefined)) refuse('--campaign=<name> and --campaign-cap-usd=<USD> go together');
-if (campaign !== undefined && (!/^[a-z0-9][a-z0-9-]{0,30}$/u.test(campaign) || !/^d{1,2}.d{1,4}$/u.test(campaignCap) || !(Number(campaignCap) > 0 && Number(campaignCap) <= 5))) refuse('--campaign=<a-z0-9-> --campaign-cap-usd=<USD in (0, 5]>');
+if (campaign !== undefined && (!/^[a-z0-9][a-z0-9-]{0,30}$/u.test(campaign) || !/^\d{1,2}\.\d{1,4}$/u.test(campaignCap) || !(Number(campaignCap) > 0 && Number(campaignCap) <= 5))) refuse('--campaign=<a-z0-9-> --campaign-cap-usd=<USD in (0, 5]>');
 
 // Checkpoints: for each gold event a later event changes again, the last turn before that later event.
 const order = theCase.conversations.flatMap((conversation) => conversation.turns.map((turn) => turn.id));
@@ -173,21 +161,17 @@ if (!PAID) {
   if (record?.ok !== true || JSON.stringify(record.command) !== JSON.stringify(command)) refuse('the preflight record is not a passing free run of this exact command');
   const quota = [join(outRoot, 'spend'), 'E:\\QANDEEL_REPORTS\\INTEL-SEMANTIC-REVIEW-01\\spend'].flatMap((root) => statesUnder(root, 'PROVIDER_QUOTA_EXHAUSTED.json'));
   if (quota.length > 0) refuse('a provider quota stop file exists');
-  const ledger = stage4Ledger(join(outRoot, 'spend', 'paid'));
   const isr01Now = isr01LedgerUsd();
   const drift = Math.max(0, isr01Now - ISR01_LEDGER_SNAPSHOT_USD);
   const lane = Number(ceiling);
   if (!lanePlan.feasible) refuse('no clean paid lane of this kind exists to show the cap is enough');
   if (lane < lanePlan.requiredUsd) refuse(`--ceiling-usd=${ceiling} is below the USD ${lanePlan.requiredUsd.toFixed(3)} this lane needs to finish with no request refused (projected cost, requests settled at their reservation, outstanding reservations)`);
-  if (campaign !== undefined) {
-    const held = statesUnder(join(outRoot, 'spend', 'paid')).map((q) => JSON.parse(readFileSync(q, 'utf8'))).filter((s) => s.mode === 'paid' && s.campaign === campaign)
-      .reduce((t, s) => t + (s.closed ? chargeOf(s) : Math.max(chargeOf(s), Number(s.capUsd ?? 0))), 0);
-    if (held + lane > Number(campaignCap) + 1e-9) refuse(`campaign ${campaign}: USD ${held.toFixed(6)} held + this lane ${lane} would exceed its cap ${campaignCap}`);
-    log(`campaign ${campaign}: USD ${held.toFixed(6)} held of ${campaignCap}`);
-  }
-  if (ledger.total + lane > STAGE4_CAP_USD + 1e-9) refuse(`Stage 4 USD ${ledger.total.toFixed(6)} + this lane ${lane} would exceed the Stage 4 cap ${STAGE4_CAP_USD}`);
-  if (ledger.nonSealed + lane > STAGE4_NON_SEALED_USD + 1e-9) refuse(`the non-sealed USD ${ledger.nonSealed.toFixed(6)} + this lane ${lane} would exceed USD ${STAGE4_NON_SEALED_USD} (USD 0.95 reserved for the sealed set)`);
-  if (OFFICIAL_ISR01_CUMULATIVE_USD + drift + ledger.total + lane > CUMULATIVE_CAP_USD + 1e-9) refuse(`the official cumulative would exceed USD ${CUMULATIVE_CAP_USD}`);
+  // ONE admission rule, counted on every paid Stage 4 lane state on disk (an open lane at its whole cap, a closed one at its charge).
+  const ledger = laneAdmission(statesUnder(join(outRoot, 'spend', 'paid')).map((q) => JSON.parse(readFileSync(q, 'utf8'))), {
+    laneUsd: lane, campaign, campaignCapUsd: campaign !== undefined ? Number(campaignCap) : undefined, stage4CapUsd: STAGE4_CAP_USD,
+    nonSealedLimitUsd: STAGE4_NON_SEALED_USD, cumulativeBeforeStage4Usd: OFFICIAL_ISR01_CUMULATIVE_USD + drift, cumulativeCapUsd: CUMULATIVE_CAP_USD });
+  if (ledger.refusal !== null) refuse(ledger.refusal);
+  if (campaign !== undefined) log(`campaign ${campaign}: USD ${ledger.held.toFixed(6)} held of ${campaignCap}`);
   log(`ledger: Stage 4 USD ${ledger.total.toFixed(6)} (non-sealed ${ledger.nonSealed.toFixed(6)}, open lanes ${ledger.open}); ISR-01 ledgers ${isr01Now.toFixed(6)} (drift ${drift.toFixed(6)}); lane cap USD ${lane}`);
   if (!existsSync(KEY_FILE)) refuse('the OpenAI key file is missing');
   key = readFileSync(KEY_FILE, 'utf8').trim();

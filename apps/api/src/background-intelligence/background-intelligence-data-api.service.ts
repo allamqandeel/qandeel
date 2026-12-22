@@ -183,9 +183,10 @@ export class BackgroundIntelligenceDataApiService {
   // S8B-03 (0186, E5): v2 adds each item's source and whether a MACHINE_ASR item was later confirmed in typed text.
   async listKnownMemories(context: BackgroundIntelligenceExecutionContext, limit: number): Promise<Array<{ memoryId: string; type: MemoryType; content: string;
     subject: 'SELF' | 'OTHER' | 'UNATTRIBUTED'; personName: string | null; personRelation: string | null; temporal: string | null; ended: boolean; terms: string[];
-    source: MemorySource; confirmedByTyping: boolean }>> {
+    source: MemorySource; confirmedByTyping: boolean; originTurnId: string | null; restsOn: string[]; review: boolean }>> {
     this.assertExecutionContext(context);
-    const rows = await this.request<Array<Record<string, unknown>>>('rpc/background_known_memories_v2', {
+    // 0290: v2's read and order, with how the known Memories hang together (identifiers and one flag).
+    const rows = await this.request<Array<Record<string, unknown>>>('rpc/background_known_memories_v3', {
       method: 'POST', body: JSON.stringify({ p_source_turn_id: context.sourceTurnId, p_limit: limit }),
     });
     if (!Array.isArray(rows) || rows.length > limit) throw new Error('BACKGROUND_UNDERSTANDING_KNOWN_INTEGRITY');
@@ -196,12 +197,15 @@ export class BackgroundIntelligenceDataApiService {
           !(row.subject === 'SELF' || row.subject === 'OTHER' || row.subject === 'UNATTRIBUTED') || !nullableText(row.person_name) ||
           !nullableText(row.person_relation) || !nullableText(row.temporal) || typeof row.ended !== 'boolean' ||
           !Array.isArray(row.terms) || !row.terms.every((term) => typeof term === 'string') ||
-          typeof row.source !== 'string' || !(MEMORY_SOURCES as readonly string[]).includes(row.source) || typeof row.confirmed_by_typing !== 'boolean') {
+          typeof row.source !== 'string' || !(MEMORY_SOURCES as readonly string[]).includes(row.source) || typeof row.confirmed_by_typing !== 'boolean' ||
+          !(row.origin_turn_id === null || (typeof row.origin_turn_id === 'string' && BACKGROUND_UUID.test(row.origin_turn_id))) ||
+          !Array.isArray(row.rests_on) || !row.rests_on.every((id) => typeof id === 'string' && BACKGROUND_UUID.test(id)) || typeof row.review !== 'boolean') {
         throw new Error('BACKGROUND_UNDERSTANDING_KNOWN_INTEGRITY');
       }
       return { memoryId: row.memory_id, type: row.type as MemoryType, content: row.content, subject: row.subject, personName: row.person_name,
         personRelation: row.person_relation, temporal: row.temporal, ended: row.ended, terms: row.terms as string[],
-        source: row.source as MemorySource, confirmedByTyping: row.confirmed_by_typing };
+        source: row.source as MemorySource, confirmedByTyping: row.confirmed_by_typing,
+        originTurnId: row.origin_turn_id as string | null, restsOn: row.rests_on as string[], review: row.review };
     });
   }
 

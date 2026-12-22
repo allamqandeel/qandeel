@@ -150,3 +150,18 @@ Nothing here spends anything; it is what the next paid measurement must follow o
 6. **What the report separates**: the capture's effect (corrected capture, Stage 4 off, against the original capture),
    Stage 4's added value (Stage 4 on against off, same capture, same head), the overall result, and recurring cost per
    turn by request kind (`isr-stage4-cost.mjs`).
+7. **Sequential matched pairs** (PO Final Completion, 2026-12-22, sections 11 and 12). One case at a time: B (corrected
+   capture, Stage 4 off), then C (the same, Stage 4 on), then the three-pass judging of both, all under ONE
+   `--campaign` and its cap. The launcher's admission (`laneAdmission`, proved free in
+   `isr-stage4-lane-plan.test.mjs`) counts an open lane at its whole cap and a closed lane at its charge, so lanes
+   whose caps total more than the campaign cap fit one after another and never side by side. Order: evolution-01
+   (the `mustNotSupply` case), evolution-03 (never measured), evolution-02, evolution-04. The pair's result is read
+   before the next pair is started. A lane is never repeated because its launch configuration was wrong: the free
+   preflight of the same command at the same head is what catches that.
+8. **Stop conditions.** No further lane is dispatched after: an INVALID run (a refused request); any `mustNotSupply`
+   violation, or forgotten, replaced or held knowledge served; a lost turn, a failed reply or a capture that did not
+   settle; a lane that cost more than its projection with the margin; a protected measure on B below the corrected
+   capture's measured value by more than the judging range.
+9. **The provenance proof is not an evaluation.** `proof/s4p-provenance-01.json` is a structural fixture with no gold:
+   bracketed directives in its messages make the free stand-in cite real known items and correct them. It runs free
+   through the launcher and is checked by `proof/isr-stage4-provenance-proof.mjs`; it is never a paid lane.

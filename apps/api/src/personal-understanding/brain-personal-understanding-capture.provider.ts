@@ -83,8 +83,24 @@ export const MAX_UNDERSTANDING_CONFIRMED_KNOWN = 3;
  * items include a MACHINE_ASR one (the only case `confirmedKnown` exists). A request with no voice anywhere is byte for
  * byte the S8A-03 request.
  */
+/**
+ * 0290 (PO "Final Cognitive Freedom & Knowledge Integrity Completion", 2026-12-22, constraint 9 and section 5): present
+ * only when a known item of the request carries a link. It tells the model what the links are; what follows from them is
+ * its own reading.
+ */
+export const KNOWN_LINKS_GUIDANCE = 'Known items may show how they hang together: formed (items with the same number came from one message of the user), restsOn (the known items an item was built on) and review. When currentUserText corrects, ends or changes a known item, look at the items linked to it in these ways and decide for each one whether it still holds: give it a CORRECT, mark it ENDED, or leave it as it is. A link is a reason to look, never a reason to change. review: true marks an item built on knowledge that has since been corrected or ended and that has not been looked at yet: decide the same for it whatever currentUserText is about (its span is then any part of currentUserText), and leave it out of your answer when it still holds.';
+
+/** Constraint 4: present only when the foreground's own command paths act on this message. */
+export const COMMAND_HANDLED_GUIDANCE = 'commandHandled is true: ANDEEL has already acted on the instruction that currentUserText carries about its memory or about how it should talk, and what that instruction wrote or changed may not be among the known items yet. Do not carry that instruction out again, and do not repeat as a fact what it asked ANDEEL to remember, correct or forget. Everything else the user communicated in the message is read by the usual rules.';
+
+function hasKnownLinks(request: PersonalUnderstandingCaptureRequestV3): boolean {
+  return request.known.some((item) => item.formed !== undefined || (item.restsOn?.length ?? 0) > 0 || item.review === true);
+}
+
 export function captureInstructions(request: PersonalUnderstandingCaptureRequestV3): string {
   const lines = [PERSONAL_UNDERSTANDING_CAPTURE_INSTRUCTIONS];
+  if (hasKnownLinks(request)) lines.push(KNOWN_LINKS_GUIDANCE);
+  if (request.commandHandled === true) lines.push(COMMAND_HANDLED_GUIDANCE);
   if (hasMachineAsrKnown(request)) lines.push(MACHINE_ASR_SOURCE_GUIDANCE);
   if (request.currentUserText !== null && request.voiceBand) lines.push(voiceMessageGuidance(request.voiceBand));
   if (confirmsKnown(request)) lines.push(TYPED_CONFIRMATION_GUIDANCE);
@@ -103,9 +119,12 @@ function confirmsKnown(request: PersonalUnderstandingCaptureRequestV3): boolean 
 function providerData(request: PersonalUnderstandingCaptureRequestV3): object {
   return {
     currentUserText: request.currentUserText,
+    ...(request.commandHandled === true ? { commandHandled: true } : {}),
     // S8B-03 (E5): a MACHINE_ASR known item carries its source and its typed confirmation to the model.
     known: request.known.map((item) => ({ handle: item.handle, type: item.type, about: item.about, temporal: item.temporal, ended: item.ended, content: item.content,
-      ...(item.source === 'MACHINE_ASR' ? { source: 'MACHINE_ASR', confirmedByTyping: item.confirmedByTyping === true } : {}) })),
+      ...(item.source === 'MACHINE_ASR' ? { source: 'MACHINE_ASR', confirmedByTyping: item.confirmedByTyping === true } : {}),
+      ...(item.formed !== undefined ? { formed: item.formed } : {}), ...((item.restsOn?.length ?? 0) > 0 ? { restsOn: item.restsOn } : {}),
+      ...(item.review === true ? { review: true } : {}) })),
     memories: request.memories.map((memory) => ({ handle: memory.handle, type: memory.type, content: memory.content })),
     // Each recent turn carries the handle a statement may cite it by (t1-t4); its id never leaves the server.
     recentTurns: request.recentTurns.map((turn, index) => ({ handle: recentTurnHandle(index), role: turn.role, content: turn.content })),

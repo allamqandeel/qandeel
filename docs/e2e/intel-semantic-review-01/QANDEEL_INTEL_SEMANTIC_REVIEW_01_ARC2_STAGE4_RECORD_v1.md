@@ -1,8 +1,8 @@
 # ANDEEL — INTEL-SEMANTIC-REVIEW-01 — ARC 2 / Stage 4 (Deep Personal Understanding) — Implementation Record (v1)
 
-**Status:** **IN PROGRESS — STOPPED FOR PO REVIEW before any paid dispatch, after the Knowledge Integrity correction (section 5B.8, local and free: literal person-label rejection and the other text-structure restrictions removed from the shared capture; migration 0290, knowledge provenance, verified locally; two narrow context-assembly corrections; nothing measured since; cognitive freedom not complete, section 5B.8 item 11).** Before it, the three-way A / B / C measurement (section 5B.7): **the capture correction of the Cognitive Freedom directive (section 5B.6) raised discovery 26 % to 79 % and evolution 10 % to 65 % on three cases; Stage 4's added value over it is not established; no target met; evolution-03 not measured** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
+**Status:** **IN PROGRESS — STOPPED AT THE PAID-EVALUATION ADMISSION BOUNDARY after the Final Cognitive Freedom & Knowledge Integrity Completion (section 5B.9, local and free: seven of the ten remaining constraints corrected and three kept as resource or idempotency bounds; migration 0290 completed in place, with a review hold for what rests on corrected knowledge; an end-to-end provenance proof through the application; one sentence added to the episode instruction; a verified sequential financial plan, not approved for dispatch; nothing measured; cognitive freedom not claimed complete, section 5B.9 item 9).** Before it, the Knowledge Integrity correction (section 5B.8, local and free: literal person-label rejection and the other text-structure restrictions removed from the shared capture; migration 0290, knowledge provenance, verified locally; two narrow context-assembly corrections; nothing measured since; cognitive freedom not complete, section 5B.8 item 11). Before it, the three-way A / B / C measurement (section 5B.7): **the capture correction of the Cognitive Freedom directive (section 5B.6) raised discovery 26 % to 79 % and evolution 10 % to 65 % on three cases; Stage 4's added value over it is not established; no target met; evolution-03 not measured** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
 - Branch `intel/isr-01-arc2-stage4`, local only, on main `580c84c3` + the Stage 3 post-merge closure documents (`c6a3e006`).
-- Migrations `0288` (knowledge formation) and `0289` (knowledge organization). Next free number: `0290`.
+- Migrations `0288` (knowledge formation), `0289` (knowledge organization) and `0290` (knowledge provenance; local, completed in place in section 5B.9). Next free number: `0291`.
 - ARC 1 is unchanged by this stage: independent acceptance NOT PASSED, personal acceptance DEFERRED TO FIE — NOT PASSED
   (`QAN-BL-INTEL-32` … `39` stay open with their criteria unchanged).
 
@@ -800,6 +800,108 @@ Each of 1 to 5, 9 and 10 needs a decision or a change outside the one approved m
 
 **12. Engineering time.** About 2.5 elapsed hours in this round; about 15 of the 25 hours used.
 
+### 5B.9 Final Cognitive Freedom & Knowledge Integrity Completion (binding PO authorization, 2026-12-22): STOPPED AT THE PAID-EVALUATION ADMISSION BOUNDARY
+
+Local and free. No provider request, no judging, no push, no PR. Stage 4 stays open. The formation, Interpretation,
+Consolidation and Stewardship prompts are byte-identical; the episode instruction gained one sentence (item 4).
+
+**1. The ten constraints of section 5B.8 item 11.**
+
+| # | Constraint | Disposition | What changed |
+|---|---|---|---|
+| 1 | Someone else's fact with no label | CORRECTED | The verifier keeps it; the commands store it as knowledge about another person with **no label row** (no invented name, no link to an existing person). Capture v4 is handed a structural placeholder that the command removes in the same transaction. Uncertain ownership is still refused. |
+| 2 | Name-in-text test on a correction | CORRECTED | The capture path takes the label the model gives; with none given the corrected Memory's label stands; given under an uncertain voice transcript (0186 E11), none is written. The request-path trigger of 0229 writes **no** label: nothing unjudged is copied. `memory_label_stale_v1` / `memory_label_rederive_name_v1` stay defined and are called by nothing. |
+| 3 | Kinship word list | CORRECTED | The list no longer decides who belongs to the standing "people" group: a Memory about another person, or a relationship Memory, is placed by its attribution and type. `namesFamilyMember` stays defined in the legacy verifier file, called by nothing. |
+| 4 | Command messages never read | CORRECTED | A message the foreground handled as a command is read by the same capture request, told so in one conditional paragraph. The capture's own FORGET is dropped only when the foreground itself executed a FORGET (no second execution); confirmations and FORGET protections unchanged; no new request. |
+| 5 | Messages over 1,500 characters | CORRECTED | The product's limits were confirmed: a typed message and a voice transcript are each at most 20,000 characters. The capture's input bound is now that same number, so no message the product accepts is excluded. Output budget unchanged (2,048 tokens). |
+| 6 | Four recent turns / forty known items | KEPT (resource bound) | Held-for-review items come first. In the five measured runs a person had 14 to 22 Memories at the end, so the capture saw all of them. Beyond 40 the order is review, then kind of knowledge, then recency: an older related Memory can be outside it (item 9). |
+| 7 | Six facts / 280 characters | KEPT (technical bound) | Not reached in measurement: 196 real capture turns, at most 3 kept in one turn, no OVER_BOUND, no TOO_SHORT_OR_LONG; the longest development message is 133 characters. A longer product message can exceed six facts: the excess is counted, not stored (item 9). |
+| 8 | Identical replacement text | KEPT | Structural idempotency of two outputs of one request only. No fuzzy rule. |
+| 9 | Dependents of a corrected or ended Memory | CORRECTED | A dependent whose source is no longer current is **held for review**: still ACTIVE, not served anywhere, its Picture sentence not valid, until the model has been shown it (first in the known items, marked, with what it rests on) and either corrects / ends it or leaves it. Independently supported knowledge is never held. No scheduler, no new request. |
+| 10 | Forget takes dependents | KEPT, with independent support | Unchanged from 0290: a dependent goes with a forgotten source unless the person's own act supports it; `from` names only what the statement could not have been written without. |
+
+**2. Migration 0290, completed in place** (still local and unpushed; no new migration; next free number `0291`).
+Added: `memory_evidence_sources.reviewed_at`; `memories_pending_review_v1`, read by the one definition of "barred";
+`apply_capture_review_v1` / `undo_capture_review_v1` (the release runs before the capture command and is undone exactly
+when the command does not complete); the label steps `capture_unlabelled_v1`, `capture_relations_for_v4_v1`,
+`apply_capture_person_labels_v1`; `background_known_memories_v3` (v2 plus origin turn, what the Memory rests on, and the
+review mark; review first; at most 40). Capture v4 and the core of 0228 are not edited. One earlier function is replaced:
+0229's request-path label trigger. Declared re-anchors: the verifiers of 0223 (a third reader of the source-order rule)
+and 0229 (no unjudged label), and the AI-COST-01 capture-adapter pin.
+
+**3. End-to-end provenance proof** (free; `proof/s4p-provenance-01.json`, `proof/isr-stage4-provenance-proof.mjs`).
+The application ran eight turns over three conversations with a stand-in model whose answers cite real known items
+(`isr-stage4-fixtures.cjs`, bracketed directives in the proof case only). Final state, read through the product's own
+functions: a Memory formed from two earlier Memories records both; a second records its one source; each of two
+corrections' replacements records what it replaced (5 source rows, written with their Memories). After the first source
+was corrected both dependents were shown to the model first, marked, and released when it left them (their 2 rows; a
+replacement's own row is written as already reviewed, so 4 of 5 rows are reviewed at the end).
+After the second source was corrected in the last turn its dependent is held: ACTIVE, not servable, absent from the
+reply's knowledge read; the independent Memory, both replacements and the reviewed dependent are servable (4); no valid
+Picture sentence rests on a replaced or held Memory. Consent withdrawal, forget, deletion and erasure over the same
+relations: verifier 0290 (D1, S1, E1, R1), which also shows a Picture sentence losing validity and the knowledge version
+moving when its Memory is held. The first proof run failed on a stand-in defect (a lost backslash in the directive
+pattern); corrected and rerun.
+
+**4. Reading instruction.** One sentence added to the episode instruction's `readings` paragraph (+298 bytes, episode
+requests only): a Reading adds understanding beyond what any single item already says; saying again what one item
+states is not a Reading; when nothing more is justified none is needed. No classifier, no verification request. Its
+effect is unmeasured.
+
+**5. S1 / S2** stand as built, pending measurement. S1 compares identity and exact containment for the one case it was
+written for and is not used as a general rule; S2 leaves history retrieval and semantic retrieval as they were.
+
+**6. Evaluation integrity.** The five critical-flag adjudications are proposals, marked so in their files. Two were
+revised after reading the evidence: `07979ed0` and `fcaa13d2` are now INCORRECT with the critical flag cleared (a stale
+dependent clause; a changed pronoun), not CORRECT. No finding was cleared because its words occur in the evidence; the
+denominators are the original ones; every evaluation version is kept. Recomputed free: B01 disputed 13, settled 2,
+unresolved 11, product defects 2; C02 disputed 4, settled 1, unresolved 3, product defects 1.
+
+**7. Paid launcher.** A defect was found and corrected: the campaign-cap option's pattern had lost its backslashes, so
+every `--campaign-cap-usd` was refused (it failed closed; no campaign had been started with it). The admission
+arithmetic is now one exported function, `laneAdmission` (same rules, order and messages), proved free in
+`isr-stage4-lane-plan.test.mjs`. No guard, cap or reserve was changed. No paid-mode launch was made in this round, so
+the launcher's paid branch was not exercised end to end.
+
+**8. Financial plan (verified free, not approved for dispatch).** The eight replay lanes' ceilings total USD 1.718 and
+the campaign cap is USD 1.111 because an open lane holds its whole cap and a closed lane holds only its charge: run one
+after another every lane is admitted (the campaign ends holding USD 1.024 at the 20 % margin, 0.853 expected); opened
+side by side the sixth is refused. The paid history shows the same rule at work: 54 closed lanes with caps totalling
+USD 7.329 hold USD 1.841777; requests reserved USD 48.54 in all and settled 1.84; nothing is unsettled. With
+three-pass judging: expected USD 0.909, campaign cap 1.164, in the order evolution-01, -03, -02, -04, each case as
+B (Stage 4 off), C (Stage 4 on), judging. First pair with its judging: expected USD 0.327, cap 0.456. Embeddings are
+inside the replay lanes (USD 0.0013 over 1,284 requests so far). Worst case after the whole plan: Stage 4 USD 3.006,
+non-sealed room left 1.044, the sealed USD 0.95 untouched, cumulative 36.853 of 40.
+
+**9. Remaining restrictions and unverified outcomes.** Cognitive freedom is **not claimed complete**.
+
+- Constraint 6: for a person with more than 40 Memories the capture is not given older knowledge by relevance to the
+  message; nothing records which Memories a reply retrieved, so reusing the reply's retrieval needs a small new hand-off
+  (not built, not authorized).
+- Constraint 7: more than six facts in one message, or one statement over 280 characters, is counted and not stored.
+  The smallest adjustment is ten facts (the proposal bound already is ten) with the output budget raised in proportion.
+- A correction made in the foreground (the request path) of someone else's Memory leaves it without a structured label
+  until the model next writes about that person.
+- Stored importance is still derived from the kind of knowledge, not assigned freely by the model.
+- Not measured with a real model: complete corrected knowledge, the zero-violation `mustNotSupply` requirement, S1, S2,
+  the review hold's effect, duplicates on command turns, the Reading sentence, the quality of unlabelled attribution,
+  the uncertain-voice label path (no scenario covers it).
+
+**10. Verification (once, on the final code).** Migration verifiers on a fresh database with the final 0290: 0290, 0223,
+0228, 0229, 0247, 0249, 0256, 0259, 0262, 0263, 0288, 0289. API type check clean; 57 affected suites, 1,695 tests. The
+two route specs that could not load are an environment-only limitation (the worktree's dependency junction holds the
+runtime package under its former name); with the name mapped they pass. Stage 4 tooling 61 tests; nine root contracts
+that mention a changed file, with the task-closure contract, 283 tests; after the documentation change, the fourteen
+root contracts that read the locators, 285 tests. No broad CI cycle, no full API suite. A whole-repository test
+discovery started by mistake (an empty file list) was stopped after ten minutes; nothing is taken from it.
+
+**11. Economics.** No new request. Added input: the Reading sentence (298 bytes per episode request); per known item at
+most about 45 bytes for when it was formed, what it rests on and the review mark; two guidance paragraphs (under 760 and
+470 bytes) sent only when a link or a handled command is present, so a request with neither is byte-identical to before.
+A message of the full 20,000 characters adds up to about 40 KB of input to its one capture request.
+
+**12. Engineering time and spend.** See section 8. Paid spend in this round: USD 0.00.
+
 ## 6. Departures from the approved architecture, and risks
 
 | # | Departure or risk | Why | Needs the PO |
@@ -825,6 +927,16 @@ No new semantic guard, model responsibility or mandatory model call was added be
 Decided on 2026-12-22 (Final Review Decisions): the admission, the packet, the configuration, live calls on both sides,
 the topics-line move (narrow, or documented). Open: **the sealed acceptance admission**, after the development report
 (section 5B), and the deferred caching restructuring (recorded for the AI COST & COMPUTE EFFICIENCY AUDIT).
+
+Open after the Final Completion (section 5B.9, 2026-12-22):
+
+- The admission of the next paid measurement, and its caps: first pair evolution-01 B then C with three-pass judging
+  (expected USD 0.327, cap 0.456); the whole plan expected USD 0.909 under a campaign cap of 1.164. Not approved.
+- The five critical-flag adjudications (proposals; two revised to INCORRECT with the flag cleared).
+- Constraint 6 beyond forty Memories (a hand-off of the reply's retrieval to the capture) and constraint 7's bounds
+  (ten facts with a proportional output budget): each needs a decision; neither was built.
+- Whether a foreground correction of someone else's Memory may stay without a structured label until the model next
+  writes about that person.
 
 Open after the Knowledge Integrity correction (section 5B.8, 2026-12-22). Items 2 and 3 of the list below are decided
 and done (the label check is removed; migration 0290). New:
@@ -859,7 +971,7 @@ Open after the three-way measurement (section 5B.7, 2026-12-22):
 
 Remaining after this round: about 9–14 hours (rows 3 to 6), the same rows and figures as the first checkpoint. The first
 checkpoint's chat message gave "12–19 (16–26 with both)" for the same rows; that was an addition error — the rows sum to
-9–14, and to 13–21 with D1 / D2. Used so far: about 3.6 elapsed hours of the 25 (section 5A). At the end of the three-way measurement (2026-12-22 14:40 Z): at most about 12.5 of the 25 hours by wall clock, waiting included. At the end of the Knowledge Integrity correction (section 5B.8): about 15 of the 25.
+9–14, and to 13–21 with D1 / D2. Used so far: about 3.6 elapsed hours of the 25 (section 5A). At the end of the three-way measurement (2026-12-22 14:40 Z): at most about 12.5 of the 25 hours by wall clock, waiting included. At the end of the Knowledge Integrity correction (section 5B.8): about 15 of the 25. At the end of the Final Completion (section 5B.9, about 18:45 Z): about 1.4 hours in the round; about 16.6 of the 25.
 
 ## 9. Backlog
 

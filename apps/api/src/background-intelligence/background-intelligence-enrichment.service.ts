@@ -155,7 +155,8 @@ export class BackgroundIntelligenceEnrichmentService {
  async listUnindexedMemories(context:BackgroundIntelligenceExecutionContext,limit:number):Promise<Array<{memoryId:string;type:MemoryType;content:string}>>{this.assert(context);return this.data.listUnindexedMemories(context,limit);}
  /** S8A-03 Living Personal Memory (0172): the owner's current-state Memories a capture may find restated or ended. */
  async listCurrentStateMemories(context:BackgroundIntelligenceExecutionContext,limit:number):Promise<Array<{memoryId:string;type:MemoryType;content:string;terms:string[]}>>{this.assert(context);return this.usableMemories(context,await this.data.listCurrentStateMemories(context,limit),row=>row.memoryId);}
- async listKnownMemories(context:BackgroundIntelligenceExecutionContext,limit:number){this.assert(context);return this.usableMemories(context,await this.data.listKnownMemories(context,limit),row=>row.memoryId);}
+ // 0290: a Memory held back only until the model has reviewed it (review) is exactly what this read must show.
+ async listKnownMemories(context:BackgroundIntelligenceExecutionContext,limit:number){this.assert(context);const rows=await this.data.listKnownMemories(context,limit);const usable=new Set((await this.usableMemories(context,rows,row=>row.memoryId)).map(row=>row.memoryId));return rows.filter(row=>row.review===true||usable.has(row.memoryId));}
  // S8B-03 (E6 / E7 / E12): the source turn's voice band (content-free), for Open Understanding and generation eligibility.
  async readTurnVoiceProvenance(context:BackgroundIntelligenceExecutionContext){this.assert(context);return this.data.readTurnVoiceProvenance(context);}
  /** INTEL-RECOVERY-01 (P9): the structural fact that the turn issued or answered a Memory command (content-free). */

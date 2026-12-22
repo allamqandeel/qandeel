@@ -7,9 +7,10 @@
 //   CORE     what the user told ANDEEL about who they are, present on every turn, from four groups:
 //              1. their current facts with a slot (home, work, employer, study, marital status, smoking) - two or more
 //                 in one slot are ONE UNSETTLED unit, served whole or not at all (CP2 R1);
-//              2. their family and relationships: their own relationship statements, their own facts that name their
-//                 family, and statements about one of their family (OTHER, named in the first person - «مراتي», «ابني»)
-//                 which stay about that person (SOMEONE_ELSE) and are never the user's own fact;
+//              2. the people in their life: their own relationship statements, and what was recorded as knowledge about
+//                 someone else (OTHER), which stays about that person (SOMEONE_ELSE) and is never the user's own fact.
+//                 No list of kinship words decides who belongs here (PO 2026-12-22): whose a statement is, and what
+//                 kind of knowledge it is, were read by the model that understood it;
 //              3. their goals;
 //              4. their other stated facts and preferences, slot or not.
 //            RECOVERY-01 Task 9 v1.1 §10: the groups take turns (each group's best-standing row, then each group's next,
@@ -18,12 +19,11 @@
 //            reserved for an empty group. The byte budget fills in the same order, so byte pressure also falls evenly.
 //   CURRENT  their stated states, plans and decisions, last stated first, with the date they last stated it. Not
 //            mentioning one again never ends it; only the user's explicit ending does (0172 ENDED -> PAST).
-//   Never here: anything PAST or ended (still recallable, marked HISTORICAL), an unattributed Memory, someone else's
-//   fact that does not name the user's family, an Interaction Preference or a Derived Insight (the read excludes them),
-//   and anything not stated or confirmed by the user.
+//   Never here: anything PAST or ended (still recallable, marked HISTORICAL), an unattributed Memory, a preference or a
+//   goal of someone no label names, an Interaction Preference or a Derived Insight (the read excludes them), and
+//   anything not stated or confirmed by the user.
 // RECALLED (the existing retrieval) is composed by the retriever around this picture, within the same MEMORY budget.
 import type { ModelRouterMemoryContext } from '../model-router/model-router.types';
-import { namesFamilyMember } from '../personal-understanding/personal-understanding-capture.verifier';
 import type { PersonalKnowledgeSource } from './memory.types';
 
 /** The most rows one knowledge read returns (0172 caps it at 120); its order drops the least central rows first. */
@@ -76,10 +76,12 @@ export function projectPersonalKnowledge(rows: readonly PersonalKnowledgeSource[
   const coreSelf = self.filter((row) => !isCurrentState(row));
 
   const slotted = coreSelf.filter((row) => row.slot !== null && row.temporal === 'CURRENT').sort(byStanding);
+  // The people in the person's life: what the model that understood it recorded as a relationship of theirs, and what it
+  // recorded as knowledge about someone else. No list of kinship words decides who matters (PO 2026-12-22, constraint 3):
+  // the person's own fact that mentions a relative is placed like any other fact of theirs, by its type and standing.
   const family = live.filter((row) => !isCurrentState(row) && (
-    (row.subject === 'SELF' && (row.type === 'RELATIONSHIP_CONTEXT' || (row.type === 'PERSONAL_FACT' && namesFamilyMember(row.content)))) ||
-    // Open Understanding (amendment §10): someone else's fact is placed by its grounded person label, not by a kin-word list.
-    (row.subject === 'OTHER' && (personOf(row) !== undefined || ((row.type === 'RELATIONSHIP_CONTEXT' || row.type === 'PERSONAL_FACT') && namesFamilyMember(row.content))))
+    (row.subject === 'SELF' && row.type === 'RELATIONSHIP_CONTEXT') ||
+    (row.subject === 'OTHER' && (personOf(row) !== undefined || row.type === 'RELATIONSHIP_CONTEXT' || row.type === 'PERSONAL_FACT'))
   )).sort(byStanding);
   const goals = coreSelf.filter((row) => row.type === 'GOAL').sort(byStanding);
   const other = coreSelf.filter((row) => row.type === 'PERSONAL_FACT' || row.type === 'STABLE_PREFERENCE').sort(byStanding);
