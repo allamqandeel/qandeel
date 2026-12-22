@@ -716,6 +716,9 @@ doubt is a new fact; a forget is an erasure. The model chooses; the database exe
 Two API route specs (`interaction-preference-command.route.spec.ts`, `memory-control-words-answer.route.spec.ts`) do
 not load in this worktree (`@andeel/runtime` unresolved, a module-resolution fault of the worktree, not of a changed
 file); they ran no test and are not counted. The confirmed must-not-supply failure cannot be reproduced without the model.
+The stand-in provider of the free replay cites no sources, so that run exercised the new command with an empty
+lineage only: a populated lineage is proven in the database verifier and at the API boundary (the repository spec),
+not in one end-to-end run. That the model returns the complete corrected knowledge is not verified either.
 
 **6. Stage 4's extra duplication and noise (from the existing artifacts, no new judging; counts recounted from the
 original files and run databases, first judging pass).**
@@ -780,15 +783,20 @@ protection was changed; the Stage 4 and cumulative caps and the sealed reserve a
 3. Which standing facts count as core is partly decided by a list of kinship words (`namesFamilyMember` in the standing
    projection). A relative named another way is not promoted by it; it stays reachable by retrieval.
 4. A message the foreground's command patterns read as a memory or preference command is never read by the capture.
-5. "The same replacement" is recognised by equal normalised text of two outputs of one request.
-6. A Memory that rests on a corrected or ended Memory is not revisited automatically. The model can correct it only if
-   that turn's known items include it; nothing yet guarantees they do.
+5. A message longer than 1,500 characters is not read by the capture at all (S8A-03 input bound): what it says forms no
+   knowledge on that turn. Lifting it raises the prompt budget. Whether a typed message or a voice transcript can
+   exceed 1,500 characters in the product was not established in this round.
+6. The capture sees the last four turns (600 characters each) and at most 40 known items. A person or fact established
+   earlier is visible only if it is among the known items.
 7. The six-fact and 280-character bounds (item 1).
-8. A forget takes every Memory that cites the forgotten one and has no support of its own. 56 of 87 retained
-   statements in the measured runs cited a known item, so one forget can remove more than the person named. The
-   definition of `from` was narrowed to what the statement could not have been written without; the breadth is unmeasured.
+8. "The same replacement" is recognised by equal normalised text of two outputs of one request.
+9. A Memory that rests on a corrected or ended Memory is not revisited automatically. The model can correct it only if
+   that turn's known items include it; nothing yet guarantees they do.
+10. A forget takes every Memory that cites the forgotten one and has no support of its own. 56 of 87 retained
+    statements in the measured runs cited a known item, so one forget can remove more than the person named. The
+    definition of `from` was narrowed to what the statement could not have been written without; the breadth is unmeasured.
 
-Each of 1 to 4 and 6 needs a decision or a change outside the one approved migration.
+Each of 1 to 5, 9 and 10 needs a decision or a change outside the one approved migration.
 
 **12. Engineering time.** About 2.5 elapsed hours in this round; about 15 of the 25 hours used.
 
@@ -823,7 +831,7 @@ and done (the label check is removed; migration 0290). New:
 
 - The next paid measurement (proposal: the corrected capture with Stage 4 off and on, at one head, on the four
   development cases, majority-of-three judging; expected about USD 0.95, cap about USD 1.25).
-- The remaining constraints of section 5B.8 item 11 (five of them need a decision or a change outside 0290).
+- The remaining constraints of section 5B.8 item 11 (seven of the ten need a decision or a change outside 0290).
 - Whether the two context-assembly corrections S1 / S2 stand (unmeasured).
 - Whether a forget should take every Memory that cites the forgotten one (it does now), given how often statements cite.
 - The Reading that restates a Memory (an episode-instruction matter; the prompt was left byte-identical).
