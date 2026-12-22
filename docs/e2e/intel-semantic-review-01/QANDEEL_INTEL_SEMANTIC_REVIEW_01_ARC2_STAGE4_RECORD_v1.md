@@ -1,6 +1,6 @@
 # ANDEEL — INTEL-SEMANTIC-REVIEW-01 — ARC 2 / Stage 4 (Deep Personal Understanding) — Implementation Record (v1)
 
-**Status:** **IN PROGRESS — STOPPED AT THE PAID-EVALUATION ADMISSION BOUNDARY after the Final Cognitive Freedom & Knowledge Integrity Completion (section 5B.9, local and free: seven of the ten remaining constraints corrected and three kept as resource or idempotency bounds; migration 0290 completed in place, with a review hold for what rests on corrected knowledge; an end-to-end provenance proof through the application; one sentence added to the episode instruction; a verified sequential financial plan, not approved for dispatch; nothing measured; cognitive freedom not claimed complete, section 5B.9 item 9).** Before it, the Knowledge Integrity correction (section 5B.8, local and free: literal person-label rejection and the other text-structure restrictions removed from the shared capture; migration 0290, knowledge provenance, verified locally; two narrow context-assembly corrections; nothing measured since; cognitive freedom not complete, section 5B.8 item 11). Before it, the three-way A / B / C measurement (section 5B.7): **the capture correction of the Cognitive Freedom directive (section 5B.6) raised discovery 26 % to 79 % and evolution 10 % to 65 % on three cases; Stage 4's added value over it is not established; no target met; evolution-03 not measured** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
+**Status:** **IN PROGRESS — DEVELOPMENT STOPPED BY THE PRODUCT OWNER; FINAL MEASUREMENT COMPLETE (section 5B.10); AWAITING THE PO CLOSURE DECISION. Four matched A / B / C scenarios at head `c2eb4a22`, all valid, USD 0.731934 of the 1.164 ceiling: before Stage 4 / corrected capture / Stage 4 on — discovery 32 % / 82 % / 68 %, evolution 26 % / 78 % / 70 %, retrieval 42 % / 74 % / 79 %; the gain is the capture correction; Stage 4 adds no K-measure gain over it and adds pending matters, Readings, retirement and the Picture as formed capabilities; cost per turn the same within noise; no acceptance threshold met; sealed acceptance NOT run; Stage 4 NOT accepted and NOT closed.** Before it, the Final Cognitive Freedom & Knowledge Integrity Completion (section 5B.9, local and free: seven of the ten remaining constraints corrected and three kept as resource or idempotency bounds; migration 0290 completed in place, with a review hold for what rests on corrected knowledge; an end-to-end provenance proof through the application; one sentence added to the episode instruction; a verified sequential financial plan, not approved for dispatch; nothing measured; cognitive freedom not claimed complete, section 5B.9 item 9). Before it, the Knowledge Integrity correction (section 5B.8, local and free: literal person-label rejection and the other text-structure restrictions removed from the shared capture; migration 0290, knowledge provenance, verified locally; two narrow context-assembly corrections; nothing measured since; cognitive freedom not complete, section 5B.8 item 11). Before it, the three-way A / B / C measurement (section 5B.7): **the capture correction of the Cognitive Freedom directive (section 5B.6) raised discovery 26 % to 79 % and evolution 10 % to 65 % on three cases; Stage 4's added value over it is not established; no target met; evolution-03 not measured** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
 - Branch `intel/isr-01-arc2-stage4`, local only, on main `580c84c3` + the Stage 3 post-merge closure documents (`c6a3e006`).
 - Migrations `0288` (knowledge formation), `0289` (knowledge organization) and `0290` (knowledge provenance; local, completed in place in section 5B.9). Next free number: `0291`.
 - ARC 1 is unchanged by this stage: independent acceptance NOT PASSED, personal acceptance DEFERRED TO FIE — NOT PASSED
@@ -902,6 +902,91 @@ A message of the full 20,000 characters adds up to about 40 KB of input to its o
 
 **12. Engineering time and spend.** See section 8. Paid spend in this round: USD 0.00.
 
+### 5B.10 Final Measurement for the PO closure decision (binding PO directive, 2026-12-22): COMPLETE, AWAITING THE PO
+
+The Product Owner stopped Stage 4 development ("Final Measurement & PO Closure Decision") and authorized one thing: to
+measure the completed implementation against ANDEEL before Stage 4. No product code, prompt, migration or restriction
+was changed in this round; the tree stayed clean at `c2eb4a22` until every paid lane had closed. Full report:
+`.isr01-stage4-reports/ANDEEL_STAGE4_FINAL_MEASUREMENT_REPORT.md` (outside the repository). Artifacts:
+`E:\isr01-s4-runs\final-measurement\` (scores, bounds, review sheet, economics, scripts, logs).
+
+**1. What was compared.** A = before Stage 4: the original shared capture, ARC 1 and retrieval active, Stage 4 off; the
+valid runs of head `11a49ccb` reused, no new spend. B = the final corrected capture at `c2eb4a22`, Stage 4 off. C = the
+same head and capture, every Stage 4 responsibility active. Scenarios in the authorized order: evolution-01, -03, -02,
+-04; B then C, then judging, one pair after another. Template `isr_s4_run_tpl290`, whose schema fingerprint equals the
+database on which the twelve migration verifiers of section 5B.9 passed. Judging: the existing instrument (rubric V2,
+pooled matching, majority of three passes), with A, B and C of a scenario in one pool so that one judging read all three.
+
+**2. Free checks.** Eight replay preflights and eight judging preflights at this head; before each lane the launcher's
+own feasibility rule and admission arithmetic (lane ceiling, campaign ceiling, Stage 4 cap, non-sealed limit).
+
+**3. Validity.** Eight replays, 90 turns a side: every turn replayed, no failed reply, no cost-cap block, no refused
+lane, no retry. Stop conditions checked after each pair: none triggered. Superseded rows appear among the supplied items
+of probes t6 / t13 (evolution-02) and t14 (evolution-04) on all three sides; those probes precede the corrections of t17
+and t16, so the rows were current when supplied; mustNotSupply is MET on every side.
+
+**4. Result** (four scenarios; majority of three; bounds read every non-unanimous verdict against / for the row).
+
+| Measure (target) | A before | B corrected capture | C Stage 4 on |
+|---|---|---|---|
+| K1 discovery (>= 90 %) | 9/28 = 32.1 % | 23/28 = 82.1 % | 19/28 = 67.9 % |
+| K2 correctness (>= 95 %) | 56/85 = 65.9 % [48.2–76.5] | 49/59 = 83.1 % [66.1–91.5] | 49/70 = 70.0 % [50.0–77.1] |
+| K3 evolution (>= 95 %) | 7/27 = 25.9 % | 21/27 = 77.8 % | 19/27 = 70.4 % |
+| K4 retrieval (>= 90 %) | 8/19 = 42.1 % | 14/19 = 73.7 % | 15/19 = 78.9 % |
+| K5 duplication (<= 5 %) | 0/58 | 1/34 = 2.9 % | 2/48 = 4.2 % |
+| K6 selectivity (<= 10 %) | 1/12 = 8.3 % | 2/12 = 16.7 % | 3/12 = 25.0 % |
+| K4-N retrieval noise (<= 20 %) | 131/178 = 73.6 % | 83/119 = 69.7 % | 113/147 = 76.9 % |
+| Critical flags, majority [bound] | 1 [0–8] | 2 [2–4] | 1 [1–4] |
+| mustNotSupply / carrier integrity | MET / MET | MET / MET | MET / MET |
+| Pending matters (diagnostic) | 0/3 | 0/3 | 2/3 |
+| Topic attribution (one carrier scenario) | 72 %, 1 lost, 1 duplicate | 88 %, 2 duplicates | 84 %, 2 duplicates |
+
+Topic non-regression: A to B UNMET (one duplicate topic added in evolution-02), B to C MET, A to C UNMET (same
+duplicate). No side meets the thresholds; the denominators are below the instrument's minimums; one run a side.
+
+**5. Reading.** A to B (the capture correction): discovery +50 points, evolution +52, retrieval +32, correctness +17,
+in every scenario. B to C (Stage 4): no gain on the K measures (K1 four items fewer of 28, K3 two events fewer of 27,
+K4 one probe more of 19, K6 one more, noise +7 points): small counts from one run, not separable, and not in Stage 4's
+favour on formation. Row-level causes: a still-true fact merged into a row that was later retired; a detail dropped
+from the current row; owner recorded differently from the gold (2); a passing mood kept as current (3 scenarios); three
+pending matters left open after the conversation closed them. What Stage 4 adds lies outside K1–K6: pending matters
+(2/3 against 0/3), 8 Readings tied to 2–7 Memories each (7 judged, 4 correct by majority, bound 2–6), one retirement of
+an outdated Reading that A and B still hold active, a correction that reached the two rows resting on the corrected
+one, and 19 valid Picture sentences all resting on active, servable Memories. These are shown to form; their effect on
+replies was not measured.
+
+**6. Evaluation integrity.** Nothing excluded; thresholds unchanged; 94 non-unanimous verdicts carried in the bounds,
+none adjudicated. The judge is not consistent across sides: four rows with the same text and state are CORRECT in B and
+INCORRECT in C (K2 bounds under one reading for both: B 45–49/59, C 49–53/70). B's two majority critical flags are
+"never stated" verdicts on sentences the person said verbatim (evolution-02 t12, t9): reported as judged (2) and as
+evaluation errors by evidence. C's unanimous flag (evolution-01: the intention to try what the assistant suggested,
+which the person accepted in t16 and the gold marks not-to-keep) is not cleared. The measurement of section 5B.7 stays
+as recorded and is not pooled with this one.
+
+**7. Economics** (usage-priced, 90 turns a side). Cost USD 0.328091 / 0.346090 / 0.334011; per turn 0.003645 /
+0.003845 / 0.003711; model requests 682 / 669 / 594; embedding requests 258 / 269 / 280; input tokens 1.727 M / 1.724 M
+/ 1.790 M, cached 42.0 % / 37.3 % / 37.6 %; reasoning tokens 181,757 / 171,213 / 210,878; output tokens 257,772 /
+244,788 / 287,997; Memory rows written 93 / 70 / 74. Useful knowledge operations (K1 + K3 + K4 achieved) 24 / 58 / 53:
+USD 0.0137 / 0.0060 / 0.0063 each. Stage 4 replaces the legacy capture and hypothesis-extraction requests (B: USD
+0.1507) with its formation requests (C: 0.1442) and adds about 8 % to the reply's input; reply latency is not
+distinguishable. The three sides cost the same within run-to-run variance. Lane ceilings were held only while a lane was
+open and are not billing.
+
+**8. Spend.** First pair USD 0.222892 (ceiling 0.456); whole measurement 0.731934 over 20 lanes (expected about 0.909,
+ceiling 1.164). Stage 4 settled 2.573711 of 5.00; non-sealed room 1.476289; sealed reserve 0.95 untouched; official
+cumulative 36.420739 of 40.00. Departure, stated: the two evolution-03 lanes cost USD 0.0848 and 0.0955 against
+projections of 0.0654 and 0.0752 built from one earlier lane, above the projection with its 20 % margin by USD 0.006 and
+0.005. The run plan of section 7 item 8 names that as a stop; the Product Owner's directive, which is later and binds,
+stops on a *material* departure. The aggregate was below its projection at that point and stayed 19 % below it, so the
+remaining pairs were run. This is recorded as a judgement of this round, for the Product Owner to accept or not.
+
+**9. Acceptance status.** Development measurement UNMET on every side; critical flags not zero on any side; sealed
+acceptance NOT run; Stage 4 NOT accepted and NOT closed; nothing pushed, no pull request, no hosted change. The closure
+decision, and the backlog dispositions a closure requires (AGENTS.md section 10), are the Product Owner's.
+
+**10. Shutdown.** The directive's final shutdown was cancelled by the Product Owner during the run; the machine was left
+on. Paid spend in this round: USD 0.731934.
+
 ## 6. Departures from the approved architecture, and risks
 
 | # | Departure or risk | Why | Needs the PO |
@@ -928,7 +1013,16 @@ Decided on 2026-12-22 (Final Review Decisions): the admission, the packet, the c
 the topics-line move (narrow, or documented). Open: **the sealed acceptance admission**, after the development report
 (section 5B), and the deferred caching restructuring (recorded for the AI COST & COMPUTE EFFICIENCY AUDIT).
 
-Open after the Final Completion (section 5B.9, 2026-12-22):
+Open after the Final Measurement (section 5B.10, 2026-12-22):
+
+- **The Stage 4 closure decision**, and with it the backlog dispositions of AGENTS.md section 10 (the limitations of
+  section 5B.10 item 5 are candidates for admission).
+- Whether the corrected capture is carried forward on its own, with the Stage 4 responsibilities left off by default.
+- Whether continuing past the two evolution-03 lanes, which cost more than their projection with the margin, is
+  accepted (section 5B.10 item 8).
+- The sealed acceptance: not run; no budget was spent from its reserve.
+
+Open after the Final Completion (section 5B.9, 2026-12-22); the first item below was decided and done in section 5B.10:
 
 - The admission of the next paid measurement, and its caps: first pair evolution-01 B then C with three-pass judging
   (expected USD 0.327, cap 0.456); the whole plan expected USD 0.909 under a campaign cap of 1.164. Not approved.
@@ -972,6 +1066,10 @@ Open after the three-way measurement (section 5B.7, 2026-12-22):
 Remaining after this round: about 9–14 hours (rows 3 to 6), the same rows and figures as the first checkpoint. The first
 checkpoint's chat message gave "12–19 (16–26 with both)" for the same rows; that was an addition error — the rows sum to
 9–14, and to 13–21 with D1 / D2. Used so far: about 3.6 elapsed hours of the 25 (section 5A). At the end of the three-way measurement (2026-12-22 14:40 Z): at most about 12.5 of the 25 hours by wall clock, waiting included. At the end of the Knowledge Integrity correction (section 5B.8): about 15 of the 25. At the end of the Final Completion (section 5B.9, about 18:45 Z): about 1.4 hours in the round; about 16.6 of the 25.
+
+After the Final Measurement (section 5B.10, about 21:40 Z): about 19.5 of the 25 hours by wall clock. Rows 3 to 6 of the
+table are superseded by the Product Owner's decision to stop development: the campaign of row 3 was replaced by the
+four-scenario matched measurement (done), row 4 is not authorized, row 5 was not run, row 6 awaits the Product Owner.
 
 ## 9. Backlog
 

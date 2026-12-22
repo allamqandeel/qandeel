@@ -165,3 +165,7 @@ Nothing here spends anything; it is what the next paid measurement must follow o
 9. **The provenance proof is not an evaluation.** `proof/s4p-provenance-01.json` is a structural fixture with no gold:
    bracketed directives in its messages make the free stand-in cite real known items and correct them. It runs free
    through the launcher and is checked by `proof/isr-stage4-provenance-proof.mjs`; it is never a paid lane.
+10. **Executed (2026-12-22, PO "Final Measurement & PO Closure Decision").** The four pairs ran in the order of item 7
+    under campaign `final` (ceiling USD 0.456 for the first pair, 1.164 in all; settled 0.731934); judging tag `fm3`.
+    The pooled judging needs a single-pass judging of each new run first (two small lanes a pair, USD 0.016 in all),
+    which the plan table did not list. Result and the one stated departure from item 8: record section 5B.10.
