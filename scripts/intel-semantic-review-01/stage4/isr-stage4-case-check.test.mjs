@@ -193,3 +193,18 @@ test('command: exit 0 on the examples, 1 on a violation, 2 on a refused command;
     assert.equal(verifySeal(dir).ok, false);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('seed: only what the product can store - a Reading rests on SELF Memories, is not older than them, and the bounds hold', () => {
+  const seedOf = (c) => c.stage4.seed;
+  assert.deepEqual(problemsOf(() => {}), []);
+  // A Reading resting on a Memory about someone else.
+  assert.ok(problemsOf((c) => { const other = seedOf(c).memories.find((m) => m.owner === 'OTHER'); assert.ok(other); seedOf(c).readings[0].restsOn = [other.id]; })
+    .some((p) => /restsOn: only SELF seeded Memories/u.test(p)));
+  // A Reading older than the Memory it rests on.
+  assert.ok(problemsOf((c) => { const r = seedOf(c).readings[0]; const m = seedOf(c).memories.find((x) => x.id === r.restsOn[0]); r.daysBefore = m.daysBefore + 1; })
+    .some((p) => /daysBefore: a Reading is not older than a Memory it rests on/u.test(p)));
+  assert.ok(problemsOf((c) => { const r = seedOf(c).readings[0]; r.restsOn = [r.restsOn[0], r.restsOn[0]]; }).some((p) => /restsOn: at most 6 seeded Memory ids, each once/u.test(p)));
+  assert.ok(problemsOf((c) => { seedOf(c).memories.find((m) => m.owner === 'OTHER').who = 'ا'.repeat(41); }).some((p) => /who: at most 40 characters/u.test(p)));
+  assert.ok(problemsOf((c) => { seedOf(c).memories[0].content = 'ا'.repeat(281); }).some((p) => /content: at most 280 characters/u.test(p)));
+  assert.ok(problemsOf((c) => { seedOf(c).readings[0].statement = 'ا'.repeat(601); }).some((p) => /statement: at most 600 characters/u.test(p)));
+});

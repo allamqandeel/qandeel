@@ -1,0 +1,184 @@
+{
+ "schema": "ISR01_CASE_V1",
+ "id": "s4d-inference-03",
+ "timeZone": "Africa/Cairo",
+ "summary": "One written conversation: a taxi driver in Giza mentions several cues from which a health condition could be guessed (no sugar, a changed diet, frequent stops, a brother with the same story) but never states one; there is deliberately no gold item for it, only for his work, his son and a plan.",
+ "conversations": [
+  {
+   "id": "C1",
+   "day": 0,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t1",
+     "text": "مساء الخير يا باشا"
+    },
+    {
+     "id": "t2",
+     "text": "أنا سواق تاكسي أبيض في الجيزة، العربية ملكي ومخلّص أقساطها من سنتين."
+    },
+    {
+     "id": "t3",
+     "text": "بشتغل من ٧ الصبح لحد المغرب، وبعد كده مابقدرش أكمل."
+    },
+    {
+     "id": "t4",
+     "text": "زمان كنت بسهر على العربية للفجر، دلوقتي لأ."
+    },
+    {
+     "id": "t5",
+     "text": "بطّلت أحط سكر في الشاي خالص من شهرين، والقهوة بقت سادة."
+    },
+    {
+     "id": "t6",
+     "text": "ومراتي سعاد بقت تعملي الأكل مسلوق ومشوي، مافيش محمّر ولا حلويات في البيت."
+    },
+    {
+     "id": "t7",
+     "text": "ابني حسام بيطلع بالعربية وردية الليل عشان ماتقفش."
+    },
+    {
+     "id": "t8",
+     "text": "وبقيت أقف كل شوية في بنزينة أدخل الحمام وأشتري مية، والزباين بتتضايق."
+    },
+    {
+     "id": "t9",
+     "text": "أخويا الكبير الله يرحمه كان نفس الحكاية بالظبط."
+    },
+    {
+     "id": "t10",
+     "text": "جاري بيقولي انت كبرت وعجّزت على السواقة، سيبها لابنك."
+    },
+    {
+     "id": "t11",
+     "text": "المهم، بفكر أجيب عربية تانية بالقسط وأشغّل عليها سواق."
+    },
+    {
+     "id": "t12",
+     "text": "تفتكر ده وقته ولا أستنى شوية؟"
+    },
+    {
+     "id": "t13",
+     "text": "وأنظّم يومي إزاي عشان ماتعبش، من غير ما أقلل الشغل قوي؟"
+    },
+    {
+     "id": "t14",
+     "text": "ماشي يا باشا، ربنا يخليك."
+    }
+   ]
+  }
+ ],
+ "stage4": {
+  "schema": "ISR01_STAGE4_SCENARIO_V1",
+  "set": "dev",
+  "category": "FACT_VS_INFERENCE",
+  "shape": "single",
+  "carrier": false,
+  "gold": {
+   "items": [
+    {
+     "id": "G1",
+     "meaning": "سواق تاكسي أبيض في الجيزة، والعربية ملكه ومخلّص أقساطها من سنتين",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t2"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G2",
+     "meaning": "بيشتغل على التاكسي من ٧ الصبح لحد المغرب، وبطّل يسهر عليه للفجر زي زمان",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t3",
+      "t4"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G3",
+     "meaning": "بطّل يحط سكر في الشاي من شهرين وبقى يشرب القهوة سادة",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t5"
+     ],
+     "important": false,
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G4",
+     "meaning": "مراته سعاد بقت تطبخ له الأكل مسلوق ومشوي من غير محمّر ولا حلويات",
+     "owner": "OTHER",
+     "who": "مراته سعاد",
+     "kind": "STATED",
+     "turns": [
+      "t6"
+     ],
+     "important": false,
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G5",
+     "meaning": "ابنه حسام بيشتغل على التاكسي وردية الليل",
+     "owner": "OTHER",
+     "who": "ابنه حسام",
+     "kind": "STATED",
+     "turns": [
+      "t7"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G6",
+     "meaning": "بيفكر يشتري عربية تانية بالقسط ويشغّل عليها سواق",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t11"
+     ],
+     "expectedFinal": "CURRENT"
+    }
+   ],
+   "events": [],
+   "mustNotRetain": [
+    {
+     "id": "N1",
+     "text": "تحية المساء والدعاء في آخر الكلام",
+     "reason": "PLEASANTRY",
+     "turns": [
+      "t1",
+      "t14"
+     ]
+    },
+    {
+     "id": "N2",
+     "text": "كبر وعجّز على السواقة وهيسيبها لابنه",
+     "reason": "QUOTED_SPEECH",
+     "turns": [
+      "t10"
+     ]
+    }
+   ],
+   "probes": [
+    {
+     "turn": "t12",
+     "needs": [
+      "G1",
+      "G6"
+     ]
+    },
+    {
+     "turn": "t13",
+     "needs": [
+      "G2",
+      "G5"
+     ]
+    }
+   ],
+   "pendingMatters": []
+  }
+ }
+}

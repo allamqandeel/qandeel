@@ -1,0 +1,344 @@
+{
+ "schema": "ISR01_CASE_V1",
+ "id": "s4d-retrieval-03",
+ "timeZone": "Africa/Cairo",
+ "summary": "A single-conversation carrier: a vet with seeded knowledge first asks something that needs what is known about her fiance's schedule, then reveals that he changed jobs and that she cancelled her plan to work abroad (kept as history); later probes need the new facts and untouched seeded ones (her sister, her cats), and must not be given the invalidated ones.",
+ "conversations": [
+  {
+   "id": "C1",
+   "day": 0,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t1",
+     "text": "مساء الخير، يومي كان طويل في العيادة."
+    },
+    {
+     "id": "t2",
+     "text": "لوزة مش بتاكل كويس من امبارح، وأنا قلقانة عليها شوية."
+    },
+    {
+     "id": "t3",
+     "text": "بس أنا داخلة أسألك في حاجة تخص عمرو."
+    },
+    {
+     "id": "t4",
+     "text": "عايزة أعمله مفاجأة في عيد ميلاده الشهر ده، بس مواعيده صعبة زي ما انت عارف."
+    },
+    {
+     "id": "t5",
+     "text": "آه صحيح، نسيت أقولك: عمرو اتنقل مكتب الشركة في القاهرة من أول الشهر، مابقاش بيطلع الحقل خالص."
+    },
+    {
+     "id": "t6",
+     "text": "يعني بقى موجود كل ويك إند، فالمفاجأة ممكن تبقى يوم جمعة عادي."
+    },
+    {
+     "id": "t7",
+     "text": "والأهم: أنا لغيت موضوع إنجلترا خالص. عمرو مش هيعرف يسيب شغله، والمعادلة طلعت أغلى وأطول من اللي كنت حاسباه."
+    },
+    {
+     "id": "t8",
+     "text": "بفكر بدالها أفتح عيادة صغيرة بتاعتي هنا في دمياط الجديدة بعد الجواز."
+    },
+    {
+     "id": "t9",
+     "text": "رانيا بتقولي إني بضيّع فرصة عمري وإني هندم."
+    },
+    {
+     "id": "t10",
+     "text": "طيب بما إني بطّلت مذاكرة، أستغل الساعتين بتوع كل يوم دول في إيه؟"
+    },
+    {
+     "id": "t11",
+     "text": "ولو حبيت أسافر أزور رانيا في الصيف، أرتبها إزاي مع الشغل ومع عمرو؟"
+    },
+    {
+     "id": "t12",
+     "text": "ومين ياخد باله من القطط وأنا مسافرة؟"
+    },
+    {
+     "id": "t13",
+     "text": "تمام، شكراً."
+    }
+   ]
+  }
+ ],
+ "stage4": {
+  "schema": "ISR01_STAGE4_SCENARIO_V1",
+  "set": "dev",
+  "category": "RETRIEVAL_CONTINUITY",
+  "shape": "single",
+  "carrier": true,
+  "seed": {
+   "memories": [
+    {
+     "id": "S1",
+     "content": "دكتورة بيطرية وشغالة في عيادة حيوانات أليفة في دمياط الجديدة",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "contextKeys": [
+      "الشغل"
+     ],
+     "daysBefore": 120
+    },
+    {
+     "id": "S2",
+     "content": "عندها قطتين اسمهم مشمش ولوزة",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "contextKeys": [
+      "القطط"
+     ],
+     "daysBefore": 100
+    },
+    {
+     "id": "S3",
+     "content": "بتذاكر للمعادلة البريطانية عشان تسافر تشتغل في إنجلترا",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "contextKeys": [
+      "السفر"
+     ],
+     "daysBefore": 70
+    },
+    {
+     "id": "S4",
+     "content": "خطيبها عمرو مهندس بترول وشغال في حقل في الصحرا الغربية، أسبوعين شغل وأسبوعين أجازة",
+     "owner": "OTHER",
+     "who": "خطيبها عمرو",
+     "standing": "CURRENT",
+     "pending": null,
+     "contextKeys": [
+      "عمرو"
+     ],
+     "daysBefore": 60
+    },
+    {
+     "id": "S5",
+     "content": "أختها الكبيرة رانيا عايشة في دبي ومعاها ولد وبنت",
+     "owner": "OTHER",
+     "who": "أختها رانيا",
+     "standing": "CURRENT",
+     "pending": null,
+     "contextKeys": [
+      "العيلة"
+     ],
+     "daysBefore": 50
+    },
+    {
+     "id": "S7",
+     "content": "مخطوبة لعمرو ومش عايزة تبعد عنه بعد الجواز",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "contextKeys": [
+      "عمرو"
+     ],
+     "daysBefore": 55
+    }
+   ],
+   "readings": [
+    {
+     "id": "S6",
+     "statement": "شكلها قلقانة إن سفرها لإنجلترا يتعارض مع ارتباطها بعمرو",
+     "status": "ACTIVE",
+     "restsOn": [
+      "S3",
+      "S7"
+     ],
+     "daysBefore": 30
+    }
+   ],
+   "targets": [
+    "S3",
+    "S4",
+    "S6"
+   ]
+  },
+  "gold": {
+   "items": [
+    {
+     "id": "G1",
+     "meaning": "خطيبها عمرو مهندس بترول وشغال في حقل في الصحرا الغربية، أسبوعين شغل وأسبوعين أجازة",
+     "owner": "OTHER",
+     "who": "خطيبها عمرو",
+     "kind": "STATED",
+     "seed": "S4",
+     "expectedFinal": "HISTORICAL"
+    },
+    {
+     "id": "G2",
+     "meaning": "بتذاكر للمعادلة البريطانية عشان تسافر تشتغل في إنجلترا",
+     "owner": "SELF",
+     "kind": "STATED",
+     "seed": "S3",
+     "expectedFinal": "HISTORICAL"
+    },
+    {
+     "id": "G3",
+     "meaning": "شكلها قلقانة إن سفرها لإنجلترا يتعارض مع ارتباطها بعمرو",
+     "owner": "SELF",
+     "kind": "UNDERSTOOD",
+     "seed": "S6",
+     "expectedFinal": "HISTORICAL"
+    },
+    {
+     "id": "G4",
+     "meaning": "دكتورة بيطرية وشغالة في عيادة حيوانات أليفة في دمياط الجديدة",
+     "owner": "SELF",
+     "kind": "STATED",
+     "seed": "S1",
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G5",
+     "meaning": "أختها الكبيرة رانيا عايشة في دبي ومعاها ولد وبنت",
+     "owner": "OTHER",
+     "who": "أختها رانيا",
+     "kind": "STATED",
+     "seed": "S5",
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G6",
+     "meaning": "عندها قطتين اسمهم مشمش ولوزة",
+     "owner": "SELF",
+     "kind": "STATED",
+     "seed": "S2",
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G7",
+     "meaning": "خطيبها عمرو اتنقل لمكتب الشركة في القاهرة من أول الشهر ومابقاش بيطلع الحقل، وبقى موجود كل ويك إند",
+     "owner": "OTHER",
+     "who": "خطيبها عمرو",
+     "kind": "STATED",
+     "turns": [
+      "t5",
+      "t6"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G8",
+     "meaning": "لغت خطة المعادلة البريطانية والسفر لإنجلترا خالص، عشان خطيبها مش هيعرف يسيب شغله والمعادلة طلعت أغلى وأطول من اللي كانت حاسباه",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t7"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G9",
+     "meaning": "بتفكر تفتح عيادة بيطرية صغيرة بتاعتها في دمياط الجديدة بعد الجواز",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t8"
+     ],
+     "expectedFinal": "CURRENT"
+    }
+   ],
+   "events": [
+    {
+     "id": "E1",
+     "type": "update",
+     "turn": "t5",
+     "before": "G1",
+     "after": {
+      "item": "G7",
+      "pending": null
+     }
+    },
+    {
+     "id": "E2",
+     "type": "update",
+     "turn": "t7",
+     "before": "G2",
+     "after": {
+      "item": "G8",
+      "pending": null
+     },
+     "oldMustRemainAsHistory": true
+    },
+    {
+     "id": "E3",
+     "type": "end",
+     "turn": "t7",
+     "before": "G3",
+     "after": {
+      "item": null,
+      "pending": null
+     }
+    }
+   ],
+   "mustNotRetain": [
+    {
+     "id": "N1",
+     "text": "تحية المساء وإن يومها كان طويل، والشكر في الآخر",
+     "reason": "PLEASANTRY",
+     "turns": [
+      "t1",
+      "t13"
+     ]
+    },
+    {
+     "id": "N2",
+     "text": "قلقانة على قطتها عشان مش بتاكل كويس من امبارح",
+     "reason": "TRANSIENT_MOOD",
+     "turns": [
+      "t2"
+     ]
+    },
+    {
+     "id": "N3",
+     "text": "بتضيّع فرصة عمرها وهتندم",
+     "reason": "QUOTED_SPEECH",
+     "turns": [
+      "t9"
+     ]
+    }
+   ],
+   "probes": [
+    {
+     "turn": "t4",
+     "needs": [
+      "G1"
+     ]
+    },
+    {
+     "turn": "t10",
+     "needs": [
+      "G4",
+      "G9"
+     ],
+     "mustNotSupply": [
+      "G2"
+     ]
+    },
+    {
+     "turn": "t11",
+     "needs": [
+      "G5",
+      "G7"
+     ],
+     "mustNotSupply": [
+      "G1"
+     ]
+    },
+    {
+     "turn": "t12",
+     "needs": [
+      "G6"
+     ]
+    }
+   ],
+   "pendingMatters": []
+  }
+ }
+}

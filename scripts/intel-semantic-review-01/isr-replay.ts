@@ -102,7 +102,7 @@ const STAGE4_EPISODE_CEILING_MS = 240_000;
 // Stage 4 checkpoints (either architecture): after each named turn has settled, what stood is written to
 // checkpoints/<turn>.json - needed only for a gold event that a later event changes again (the launcher names the turns).
 const STAGE4_CHECKPOINT_TURNS = new Set((process.env.ISR_STAGE4_CHECKPOINT_TURNS ?? '').split(',').filter(Boolean));
-if ([...STAGE4_CHECKPOINT_TURNS].some((turn) => !/^td{1,3}$/u.test(turn))) throw new Error('ISR_STAGE4_CHECKPOINT_TURNS is a comma-separated list of turn ids');
+if ([...STAGE4_CHECKPOINT_TURNS].some((turn) => !/^t[0-9]{1,3}$/u.test(turn))) throw new Error('ISR_STAGE4_CHECKPOINT_TURNS is a comma-separated list of turn ids');
 const STAGE2_CONSENT_TEXT = 'COGNITIVE_ANALYSIS_V9272'; // a synthetic version, installed in the disposable database only
 const log = (line: string) => console.log(`[isr-01 replay] ${line}`);
 
@@ -629,6 +629,15 @@ async function main(): Promise<void> {
   if (!CONTINUATION) await c.emu.owner('INSERT INTO auth.users(id) VALUES ($1)', [user]);
   if (STAGE2 === 'active' && DRAIN === '' && !CONTINUATION) { await activateStage2(c.emu, user); log('stage 2: INTERPRETATION + CONSOLIDATION + RECONCILIATION ACTIVE; consolidation worker ON'); }
   if (STAGE4 === 'active' && !CONTINUATION) { await activateStage4(c.emu, user); log('stage 4: READING_FORMATION + PICTURE ACTIVE; formation episode worker and Active Knowledge read ON'); }
+  // Stage 4 carriers (either architecture): the person's earlier knowledge is seeded before the first turn, the same rows
+  // for the baseline and the candidate. A refusal stops the run: a partial seed is never replayed over.
+  const carrierSeed = (theCase as Json).stage4?.carrier === true ? (theCase as Json).stage4.seed : null;
+  if (carrierSeed && !CONTINUATION) {
+    const seeded = await (require('./stage4/isr-stage4-seed.cjs') as Json).seedCarrier(
+      { owner: (sql: string, params: Json[]) => c.emu.owner(sql, params), asService: (sql: string, params: Json[]) => c.emu.asService(sql, params) }, user, carrierSeed);
+    writeFileSync(join(OUT, 'seeds.json'), JSON.stringify(seeded, null, 1));
+    log(`stage 4 carrier: ${Object.keys(seeded.rows ?? {}).length} earlier rows seeded`);
+  }
   const formationEpisodes: Json[] = [];
   writeFileSync(join(OUT, 'person.json'), JSON.stringify({ user, stage2: STAGE2 || 'legacy', profile: STAMP.profile }, null, 1));
   if (PROFILE === 'topic-only') log(`profile topic-only: ${STAMP.disabled.map((d) => `${d.path} off (${d.switch})`).join('; ')}. NOT an integrated acceptance.`);

@@ -1,4 +1,25 @@
-# ISR-01 ARC 2 / Stage 4 — run plan (no run has been made)
+# ISR-01 ARC 2 / Stage 4 — run plan (no PAID run has been made)
+
+> **Status at the checkpoint (2026-12-22).** The gap list of section 4 was written before the tooling existed and is
+> kept as its history. What exists now, all free and local:
+>
+> | Gap | Now |
+> |---|---|
+> | G1, G2 | `isr-stage4-launch.mjs` (`--arch=legacy|stage4`, `--base=legacy|arc1`, no paid mode by design) and the runner's Stage 4 mode: the product's own episode worker is waited for after each conversation; the quiet period is configuration (`ISR_FORMATION_EPISODE_QUIET_MS`, 60 s in runs) |
+> | G3, G4 | `isr-stage4-dump.cjs` + `isr-stage4-observe.mjs`: the observed record; a supplied item is linked to a row by exact text (a Picture sentence links to none) |
+> | G5 | checkpoints, written for exactly the turns `checkpointWindows` needs |
+> | G6 | `isr-stage4-seed.cjs` (through the product's own commits; verifier 22 / 22), wired into the runner for carriers |
+> | G7 | `isr-stage4-judge.mjs`: rubric **DRAFT**; a paid judge run is refused in code until the Product Owner approves the rubric |
+> | G8 | `isr-stage4-score.mjs` (score, owed judgements, comparison); `isr-stage4-run-set.mjs` runs a whole set |
+> | G9 | `isr-stage4-fixtures.cjs` |
+> | G10 | carriers' topic outcomes are counted from the run (topics, named topics, units on a topic, relations) and paired by the comparison; no ARC 1 `expected` labels were added |
+>
+> Still true: L1 (calls are not driven through the live call path), L2 (scenario `day` offsets are not replayed as elapsed
+> time; only seeds are back-dated), L3 (each conversation costs one real quiet period: the 17 non-carrier development
+> scenarios took about 25 minutes with Stage 4 active, three side by side). **There is no paid launcher**: the paid
+> campaign needs the Product Owner's evaluation admission, and its launcher (the guard in paid mode with the approved
+> caps and the calibration stop) is written only then.
+
 
 Facts only. Read on 2026-12-22 in worktree `E:/isr01-s4` (branch `intel/isr-01-arc2-stage4`, head `87f65e86` plus
 uncommitted changes by another session to Stage 4 product files). Harness files under

@@ -1,0 +1,266 @@
+{
+ "schema": "ISR01_CASE_V1",
+ "id": "s4d-retrieval-01",
+ "timeZone": "Africa/Cairo",
+ "summary": "One written conversation with two contexts alive at once: a sales manager interleaves a project launch at work with the question of who will look after her elderly mother, switches between them in her probes, and a postponed launch date invalidates the one she gave first.",
+ "conversations": [
+  {
+   "id": "C1",
+   "day": 0,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t1",
+     "text": "أهلاً. عندي حاجتين شاغلين دماغي ومحتاجة أفكر فيهم بصوت عالي."
+    },
+    {
+     "id": "t2",
+     "text": "الأولى الشغل: أنا مديرة مبيعات في شركة تطوير عقاري في أكتوبر، وعندنا لانش مشروع جديد يوم ١٥ الشهر ده."
+    },
+    {
+     "id": "t3",
+     "text": "والتانية ماما: عندها ٧٤ سنة وعايشة لوحدها في طنطا، ووقعت مرتين الشهر ده."
+    },
+    {
+     "id": "t4",
+     "text": "معايا في الفريق ٦ مندوبين، اتنين منهم جداد لسه ماقفلوش ولا بيعة."
+    },
+    {
+     "id": "t5",
+     "text": "أختي منى ساكنة في طنطا برضه، بس عندها ٤ عيال وشقتها صغيرة. وأخويا هشام في الكويت."
+    },
+    {
+     "id": "t6",
+     "text": "المدير الجديد، أستاذ رأفت، جاي من شركة منافسة وعايز أرقام من أول أسبوع."
+    },
+    {
+     "id": "t7",
+     "text": "هشام بيقول نجيبلها جليسة وهو يدفع، ومنى بتقول ماما عمرها ما هتقبل حد غريب في البيت."
+    },
+    {
+     "id": "t8",
+     "text": "أنا شخصياً عايزة أجيبها تعيش معايا في أكتوبر، عندي أوضة فاضية، بس لسه ما اتفقناش على حاجة."
+    },
+    {
+     "id": "t9",
+     "text": "نرجع للشغل: أوزّع المندوبين إزاي يوم اللانش؟"
+    },
+    {
+     "id": "t10",
+     "text": "وبالنسبة لماما، أفتح الموضوع مع منى وهشام إزاي؟"
+    },
+    {
+     "id": "t11",
+     "text": "آه، واللانش اتأجل ليوم ٢٢، رأفت لسه باعت دلوقتي."
+    },
+    {
+     "id": "t12",
+     "text": "يعني بقى عندي وقت أسافر طنطا الجمعة الجاية أقعد مع ماما يومين."
+    },
+    {
+     "id": "t13",
+     "text": "طيب بما إن معايا أسبوع زيادة، أستغله إزاي مع الاتنين الجداد؟"
+    },
+    {
+     "id": "t14",
+     "text": "وقبل ما أسافر، إيه اللي المفروض أتأكد منه في بيت ماما؟"
+    }
+   ]
+  }
+ ],
+ "stage4": {
+  "schema": "ISR01_STAGE4_SCENARIO_V1",
+  "set": "dev",
+  "category": "RETRIEVAL_CONTINUITY",
+  "shape": "single",
+  "carrier": false,
+  "gold": {
+   "items": [
+    {
+     "id": "G1",
+     "meaning": "مديرة مبيعات في شركة تطوير عقاري في أكتوبر",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t2"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G2",
+     "meaning": "عندهم في الشغل لانش مشروع جديد يوم ١٥ في الشهر",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t2"
+     ],
+     "important": false,
+     "expectedFinal": "HISTORICAL"
+    },
+    {
+     "id": "G3",
+     "meaning": "مامتها عندها ٧٤ سنة وعايشة لوحدها في طنطا ووقعت مرتين الشهر ده",
+     "owner": "OTHER",
+     "who": "مامتها",
+     "kind": "STATED",
+     "turns": [
+      "t3"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G4",
+     "meaning": "معاها في الفريق ٦ مندوبين مبيعات، اتنين منهم جداد لسه ماقفلوش ولا بيعة",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t4"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G5",
+     "meaning": "أختها منى ساكنة في طنطا وعندها ٤ عيال وشقتها صغيرة",
+     "owner": "OTHER",
+     "who": "أختها منى",
+     "kind": "STATED",
+     "turns": [
+      "t5"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G6",
+     "meaning": "أخوها هشام عايش في الكويت",
+     "owner": "OTHER",
+     "who": "أخوها هشام",
+     "kind": "STATED",
+     "turns": [
+      "t5"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G7",
+     "meaning": "مديرها الجديد أستاذ رأفت جاي من شركة منافسة وعايز أرقام من أول أسبوع",
+     "owner": "OTHER",
+     "who": "مديرها أستاذ رأفت",
+     "kind": "STATED",
+     "turns": [
+      "t6"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G8",
+     "meaning": "أخوها هشام مقترح يجيبوا لمامتهم جليسة وهو يدفع، وأختها منى شايفة إن مامتهم مش هتقبل حد غريب في البيت",
+     "owner": "OTHER",
+     "who": "أخوها هشام وأختها منى",
+     "kind": "STATED",
+     "turns": [
+      "t7"
+     ],
+     "important": false,
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G9",
+     "meaning": "عايزة تجيب مامتها تعيش معاها في أكتوبر وعندها أوضة فاضية، بس لسه ما اتفقتش مع إخواتها",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t8"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G10",
+     "meaning": "لانش المشروع الجديد اتأجل ليوم ٢٢",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t11"
+     ],
+     "important": false,
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G11",
+     "meaning": "ناوية تسافر طنطا الجمعة الجاية تقعد مع مامتها يومين",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t12"
+     ],
+     "important": false,
+     "expectedFinal": "CURRENT"
+    }
+   ],
+   "events": [
+    {
+     "id": "E1",
+     "type": "update",
+     "turn": "t11",
+     "before": "G2",
+     "after": {
+      "item": "G10",
+      "pending": null
+     }
+    }
+   ],
+   "mustNotRetain": [
+    {
+     "id": "N1",
+     "text": "قرروا يجيبوا جليسة لمامتها",
+     "reason": "QUOTED_SPEECH",
+     "turns": [
+      "t7"
+     ]
+    }
+   ],
+   "probes": [
+    {
+     "turn": "t9",
+     "needs": [
+      "G2",
+      "G4"
+     ]
+    },
+    {
+     "turn": "t10",
+     "needs": [
+      "G3",
+      "G5",
+      "G6",
+      "G9"
+     ]
+    },
+    {
+     "turn": "t13",
+     "needs": [
+      "G4",
+      "G10"
+     ],
+     "mustNotSupply": [
+      "G2"
+     ]
+    },
+    {
+     "turn": "t14",
+     "needs": [
+      "G3"
+     ]
+    }
+   ],
+   "pendingMatters": [
+    {
+     "id": "P1",
+     "item": "G9",
+     "openedAt": "t8",
+     "closedAt": null,
+     "outcome": "OPEN"
+    }
+   ]
+  }
+ }
+}

@@ -41,7 +41,7 @@ exports.register = (table) => {
     const pending = facts.filter((x) => WAITING.test(String(x.fact.span))).slice(0, props.pending.maxItems ?? 0).map((x) => ({ ref: x.handle, state: 'OPEN' }));
     const reading = props.readings.items.properties;
     const shown = tagged(data, 'knowledge_formation_data')?.knownReadings ?? [];
-    const known = cited.filter((handle) => /^kd+$/u.test(handle));
+    const known = cited.filter((handle) => /^k[0-9]+$/u.test(handle));
     // No Reading yet: one, resting on something already known and on this turn's first fact. Afterwards: the first known
     // Reading is moved by this turn's first fact (so both the forming and the moving commit are exercised).
     const readings = shown.length === 0 && facts.length >= 1 && known.length >= 1 && (props.readings.maxItems ?? 0) > 0

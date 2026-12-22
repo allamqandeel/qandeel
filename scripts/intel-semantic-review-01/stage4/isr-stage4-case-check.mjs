@@ -110,19 +110,22 @@ export function checkScenario(c, label = '(file)') {
     if (!seed || typeof seed !== 'object') bad('stage4.seed', 'a carrier starts from seeded Memories / Readings');
     else {
       const memories = Array.isArray(seed.memories) ? seed.memories : []; const readings = Array.isArray(seed.readings) ? seed.readings : [];
-      if (memories.length === 0) bad('stage4.seed.memories', 'at least one seeded Memory');
+      if (memories.length === 0 || memories.length > 60) bad('stage4.seed.memories', 'at least one seeded Memory, at most 60');
       for (const m of memories) {
         const at = `seed ${m?.id}`;
         if (!/^S\d+$/u.test(m?.id ?? '') || seedRows.has(m.id)) bad(at, 'ids S1, S2 ... unique');
         if (!isArabic(m?.content)) bad(`${at}.content`, 'required, in Arabic');
         if (!OWNERS.includes(m?.owner)) bad(`${at}.owner`, OWNERS.join(' | '));
         if ((m?.owner === 'OTHER') !== isText(m?.who)) bad(`${at}.who`, 'required for OTHER, absent for SELF');
+        // The product's own bounds (what the seeding tool can write faithfully; isr-stage4-seed.cjs refuses the rest).
+        if (isText(m?.who) && [...m.who.trim()].length > 40) bad(`${at}.who`, 'at most 40 characters (the person-label bound of the product)');
+        if (isText(m?.content) && [...m.content].length > 280) bad(`${at}.content`, 'at most 280 characters (the bound of the capture)');
         if (!SEED_MEMORY_STANDINGS.includes(m?.standing)) bad(`${at}.standing`, SEED_MEMORY_STANDINGS.join(' | '));
         if (![null, 'OPEN'].includes(m?.pending ?? null)) bad(`${at}.pending`, 'null or OPEN');
         if (!Number.isInteger(m?.daysBefore) || m.daysBefore < 1) bad(`${at}.daysBefore`, 'integer >= 1 (days before the first episode)');
         const keys = m?.contextKeys ?? [];
         if (!Array.isArray(keys) || keys.length > 3 || keys.some((k) => !isText(k) || k.length > 60 || k !== k.trim().toLowerCase())) bad(`${at}.contextKeys`, 'at most 3 keys, each trimmed, lower case, at most 60 characters');
-        seedRows.set(m?.id, { kind: 'MEMORY', current: m?.standing === 'CURRENT', pendingOpen: m?.pending === 'OPEN' });
+        seedRows.set(m?.id, { kind: 'MEMORY', current: m?.standing === 'CURRENT', pendingOpen: m?.pending === 'OPEN', self: m?.owner === 'SELF', daysBefore: m?.daysBefore });
       }
       for (const r of readings) {
         const at = `seed ${r?.id}`;
@@ -131,6 +134,11 @@ export function checkScenario(c, label = '(file)') {
         if (!READING_RETAINED_STATUSES.includes(r?.status)) bad(`${at}.status`, READING_RETAINED_STATUSES.join(' | '));
         if (!Array.isArray(r?.restsOn) || r.restsOn.length === 0 || r.restsOn.some((x) => seedRows.get(x)?.kind !== 'MEMORY')) bad(`${at}.restsOn`, 'at least one seeded Memory id (listed before it)');
         if (!Number.isInteger(r?.daysBefore) || r.daysBefore < 1) bad(`${at}.daysBefore`, 'integer >= 1');
+        const rests = Array.isArray(r?.restsOn) ? r.restsOn.map((x) => seedRows.get(x)).filter((x) => x?.kind === 'MEMORY') : [];
+        if (rests.some((x) => !x.self)) bad(`${at}.restsOn`, 'only SELF seeded Memories (the own Memories of the person): the product admits no other evidence for a Reading');
+        if (Array.isArray(r?.restsOn) && (r.restsOn.length > 6 || dup(r.restsOn).length > 0)) bad(`${at}.restsOn`, 'at most 6 seeded Memory ids, each once');
+        if (Number.isInteger(r?.daysBefore) && rests.some((x) => Number.isInteger(x.daysBefore) && x.daysBefore < r.daysBefore)) bad(`${at}.daysBefore`, 'a Reading is not older than a Memory it rests on');
+        if (isText(r?.statement) && [...r.statement.trim()].length > 600) bad(`${at}.statement`, 'at most 600 characters');
         seedRows.set(r?.id, { kind: 'READING', current: READING_CURRENT_STATUSES.includes(r?.status), pendingOpen: false });
       }
       const targets = seed.targets;

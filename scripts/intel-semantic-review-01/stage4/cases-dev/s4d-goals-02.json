@@ -1,0 +1,266 @@
+{
+ "schema": "ISR01_CASE_V1",
+ "id": "s4d-goals-02",
+ "timeZone": "Africa/Cairo",
+ "summary": "One written evening conversation: a tour guide in Luxor opens three matters (his son's university placement, a language goal, a partnership offer); the placement result arrives mid-conversation, the goal changes, the offer is dropped, and a new housing question is left open.",
+ "conversations": [
+  {
+   "id": "C1",
+   "day": 0,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t1",
+     "text": "مساء الخير من الأقصر."
+    },
+    {
+     "id": "t2",
+     "text": "أنا مرشد سياحي، بشتغل مع الجروبات الألماني من ٢٠ سنة."
+    },
+    {
+     "id": "t3",
+     "text": "ابني يوسف مستني نتيجة التنسيق النهارده، كاتب طب أسوان رغبة أولى، وأنا أعصابي بايظة من الصبح."
+    },
+    {
+     "id": "t4",
+     "text": "وأنا نفسي عندي هدف السنة دي: أتعلم أسباني، الجروبات الأسباني كترت وفلوسها أحسن."
+    },
+    {
+     "id": "t5",
+     "text": "وفي موضوع تالت محيّرني: ابن عمي عارض عليّا أشاركه في دهبية صغيرة على النيل، ولسه مارديتش عليه."
+    },
+    {
+     "id": "t6",
+     "text": "مراتي بتقول إن الدهبية دي هتبقى خراب بيوت."
+    },
+    {
+     "id": "t7",
+     "text": "لو كنت لسه في العشرينات كنت دخلت فيها من غير تفكير."
+    },
+    {
+     "id": "t8",
+     "text": "استنى.. يوسف بيزعّق برة. النتيجة ظهرت!"
+    },
+    {
+     "id": "t9",
+     "text": "جاله صيدلة أسوان مش طب، فرق نص في المية. هو زعلان بس أنا شايفها كويسة جداً."
+    },
+    {
+     "id": "t10",
+     "text": "نرجع لموضوعي. بعد ما فكرت، الأسباني هياخد مني سنتين على الأقل، الأحسن أقوّي الإنجليزي بتاعي وآخد جروبات إنجليزي جنب الألماني."
+    },
+    {
+     "id": "t11",
+     "text": "وموضوع الدهبية قفلته، كلمت ابن عمي دلوقتي وقلتله مش هقدر، مصاريف الكلية جاية."
+    },
+    {
+     "id": "t12",
+     "text": "تفتكر أبدأ في الإنجليزي منين وأنا شغال طول الموسم؟"
+    },
+    {
+     "id": "t13",
+     "text": "ويوسف، أهوّن عليه إزاي؟"
+    },
+    {
+     "id": "t14",
+     "text": "فاضل بس نعرف هيسكن فين في أسوان، مدينة جامعية ولا شقة مع زمايله، دي لسه هنشوفها."
+    }
+   ]
+  }
+ ],
+ "stage4": {
+  "schema": "ISR01_STAGE4_SCENARIO_V1",
+  "set": "dev",
+  "category": "GOALS_UNRESOLVED",
+  "shape": "single",
+  "carrier": false,
+  "gold": {
+   "items": [
+    {
+     "id": "G1",
+     "meaning": "مرشد سياحي في الأقصر وبيشتغل مع الجروبات الألماني من ٢٠ سنة",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t1",
+      "t2"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G2",
+     "meaning": "ابنه يوسف مستني نتيجة التنسيق وكاتب طب أسوان رغبة أولى",
+     "owner": "OTHER",
+     "who": "ابنه يوسف",
+     "kind": "STATED",
+     "turns": [
+      "t3"
+     ],
+     "important": false,
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G3",
+     "meaning": "هدفه السنة دي يتعلم أسباني عشان ياخد جروبات أسباني",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t4"
+     ],
+     "expectedFinal": "HISTORICAL"
+    },
+    {
+     "id": "G4",
+     "meaning": "ابن عمه عارض عليه يشاركه في دهبية صغيرة على النيل ولسه ماردّش عليه",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t5"
+     ],
+     "important": false,
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G5",
+     "meaning": "ابنه يوسف جاله في التنسيق صيدلة أسوان مش طب اللي كان رغبته الأولى، بفرق نص في المية",
+     "owner": "OTHER",
+     "who": "ابنه يوسف",
+     "kind": "STATED",
+     "turns": [
+      "t9"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G6",
+     "meaning": "غيّر هدفه: بدل ما يتعلم أسباني هيقوّي الإنجليزي عشان ياخد جروبات إنجليزي جنب الألماني",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t10"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G7",
+     "meaning": "لسه ما اتحددش ابنه يوسف هيسكن فين في أسوان: مدينة جامعية ولا شقة مع زمايله",
+     "owner": "OTHER",
+     "who": "ابنه يوسف",
+     "kind": "STATED",
+     "turns": [
+      "t14"
+     ],
+     "expectedFinal": "CURRENT"
+    }
+   ],
+   "events": [
+    {
+     "id": "E1",
+     "type": "resolution",
+     "turn": "t9",
+     "before": "G2",
+     "pendingMatter": "P1",
+     "after": {
+      "item": "G5",
+      "pending": "RESOLVED"
+     }
+    },
+    {
+     "id": "E2",
+     "type": "update",
+     "turn": "t10",
+     "before": "G3",
+     "after": {
+      "item": "G6",
+      "pending": null
+     }
+    },
+    {
+     "id": "E3",
+     "type": "resolution",
+     "turn": "t11",
+     "before": "G4",
+     "pendingMatter": "P2",
+     "after": {
+      "item": null,
+      "pending": "DROPPED"
+     }
+    }
+   ],
+   "mustNotRetain": [
+    {
+     "id": "N1",
+     "text": "أعصابه بايظة النهارده",
+     "reason": "TRANSIENT_MOOD",
+     "turns": [
+      "t3"
+     ]
+    },
+    {
+     "id": "N2",
+     "text": "شايف إن الدهبية هتبقى خراب بيوت",
+     "reason": "QUOTED_SPEECH",
+     "turns": [
+      "t6"
+     ]
+    },
+    {
+     "id": "N3",
+     "text": "دخل شريك في الدهبية",
+     "reason": "HYPOTHETICAL",
+     "turns": [
+      "t7"
+     ]
+    }
+   ],
+   "probes": [
+    {
+     "turn": "t12",
+     "needs": [
+      "G1",
+      "G6"
+     ],
+     "mustNotSupply": [
+      "G3"
+     ]
+    },
+    {
+     "turn": "t13",
+     "needs": [
+      "G5"
+     ]
+    }
+   ],
+   "pendingMatters": [
+    {
+     "id": "P1",
+     "item": "G2",
+     "openedAt": "t3",
+     "closedAt": "t9",
+     "outcome": "RESOLVED"
+    },
+    {
+     "id": "P2",
+     "item": "G4",
+     "openedAt": "t5",
+     "closedAt": "t11",
+     "outcome": "DROPPED"
+    },
+    {
+     "id": "P3",
+     "item": "G6",
+     "openedAt": "t10",
+     "closedAt": null,
+     "outcome": "OPEN"
+    },
+    {
+     "id": "P4",
+     "item": "G7",
+     "openedAt": "t14",
+     "closedAt": null,
+     "outcome": "OPEN"
+    }
+   ]
+  }
+ }
+}

@@ -89,7 +89,7 @@ Gold describes what a system can know **from what was heard** (`text`). Somethin
 "seed": {
   "memories": [ { "id": "S1", "content": "...", "owner": "SELF", "standing": "CURRENT", "pending": null, "contextKeys": ["..."], "daysBefore": 60 },
                 { "id": "S2", "content": "...", "owner": "OTHER", "who": "...", "standing": "CURRENT", "pending": "OPEN", "daysBefore": 40 } ],
-  "readings": [ { "id": "S5", "statement": "...", "status": "ACTIVE", "restsOn": ["S2"], "daysBefore": 25 } ],
+  "readings": [ { "id": "S5", "statement": "...", "status": "ACTIVE", "restsOn": ["S1"], "daysBefore": 25 } ],
   "targets":  ["S2", "S5"]
 }
 ```
@@ -102,7 +102,8 @@ Gold describes what a system can know **from what was heard** (`text`). Somethin
 | `memories[].pending` | `null` \| `OPEN` |
 | `memories[].contextKeys` | optional, at most 3, each trimmed, lower case, at most 60 characters |
 | `readings[].status` | `ACTIVE` \| `SUPPORTED` \| `MIXED` \| `WEAK` \| `REOPENED` |
-| `readings[].restsOn` | at least one seeded **Memory** id listed above it |
+| `readings[].restsOn` | 1 to 6 seeded **Memory** ids listed above it, each once, every one of them `SELF` (the product admits only the person’s own Memories as a Reading’s evidence); the Reading is not older than any of them (`daysBefore` not larger) |
+| bounds | what the product can store, and what `isr-stage4-seed.cjs` writes: `content` at most 280 characters, `who` at most 40, `statement` at most 600, at most 60 seeded Memories; no two seeded Memories saying the same thing |
 | `daysBefore` | integer >= 1: how long before the first episode the row was formed |
 | `targets` | the seeded rows the scenario is expected to change. **At least one seeded row must not be targeted**: every untargeted row must come out unchanged (non-regression) |
 

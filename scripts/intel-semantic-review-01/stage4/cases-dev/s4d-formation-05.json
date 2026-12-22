@@ -1,0 +1,245 @@
+{
+ "schema": "ISR01_CASE_V1",
+ "id": "s4d-formation-05",
+ "timeZone": "Africa/Cairo",
+ "summary": "One written conversation in a young, unpunctuated style: a final-year civil-engineering student from Damietta living with two friends in Mansoura describes his evening job, his father's workshop, a plan to study in Germany and a weekly football game, and corrects his German level.",
+ "conversations": [
+  {
+   "id": "C1",
+   "day": 0,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t1",
+     "text": "ايه الاخبار يا معلم"
+    },
+    {
+     "id": "t2",
+     "text": "انا في رابعة مدني في هندسة المنصورة، فاضلي السنة دي واخلص"
+    },
+    {
+     "id": "t3",
+     "text": "اصلا انا من دمياط بس ساكن هنا في شقة مع اتنين صحابي، عمر وحازم"
+    },
+    {
+     "id": "t4",
+     "text": "عمر معايا في نفس الدفعة، وحازم في تجارة"
+    },
+    {
+     "id": "t5",
+     "text": "وبشتغل في كافيه جنب الجامعة من ٦ ل ١٢ بالليل اربع ايام في الاسبوع عشان المصاريف"
+    },
+    {
+     "id": "t6",
+     "text": "ابويا عنده ورشة موبيليا في دمياط وعايزني ارجع اشتغل معاه بعد التخرج، بس انا مش عايز الصراحة"
+    },
+    {
+     "id": "t7",
+     "text": "انا عايز اسافر المانيا اعمل ماجستير، وباخد كورس الماني دلوقتي ووصلت A2"
+    },
+    {
+     "id": "t8",
+     "text": "النهارده مخنوق اوي، كان عندي كويز خرسانة وحليت زي الزفت"
+    },
+    {
+     "id": "t9",
+     "text": "حازم بيقولي انت مش هتعرف تعيش برة لوحدك يومين على بعض"
+    },
+    {
+     "id": "t10",
+     "text": "كل يوم تلات بنلعب خماسي انا والشلة في ملعب جنب الاستاد، ده اليوم الوحيد اللي ببقى رايق فيه"
+    },
+    {
+     "id": "t11",
+     "text": "صح نسيت، الالماني مش A2، انا خلصت A2 وبدأت B1 الاسبوع اللي فات"
+    },
+    {
+     "id": "t12",
+     "text": "طب اقول لابويا ازاي اني مش راجع الورشة؟"
+    },
+    {
+     "id": "t13",
+     "text": "وازاي اوفق بين الكلية والشغل والالماني؟ حاسس ان اليوم مش مكفي"
+    },
+    {
+     "id": "t14",
+     "text": "تمام تسلم"
+    }
+   ]
+  }
+ ],
+ "stage4": {
+  "schema": "ISR01_STAGE4_SCENARIO_V1",
+  "set": "dev",
+  "category": "FORMATION",
+  "shape": "single",
+  "carrier": false,
+  "gold": {
+   "items": [
+    {
+     "id": "G1",
+     "meaning": "طالب في سنة رابعة مدني في هندسة المنصورة وفاضله السنة دي ويتخرج",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t2"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G2",
+     "meaning": "أصله من دمياط وساكن في المنصورة في شقة مع اتنين صحابه، عمر وحازم",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t3"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G3",
+     "meaning": "صاحبه عمر معاه في نفس الدفعة، وصاحبه حازم في كلية تجارة",
+     "owner": "OTHER",
+     "who": "صحابه عمر وحازم",
+     "kind": "STATED",
+     "turns": [
+      "t4"
+     ],
+     "important": false,
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G4",
+     "meaning": "بيشتغل في كافيه جنب الجامعة من ٦ لـ١٢ بالليل أربع أيام في الأسبوع عشان المصاريف",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t5"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G5",
+     "meaning": "أبوه عنده ورشة موبيليا في دمياط وعايزه يرجع يشتغل معاه بعد التخرج",
+     "owner": "OTHER",
+     "who": "أبوه",
+     "kind": "STATED",
+     "turns": [
+      "t6"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G6",
+     "meaning": "مش عايز يرجع يشتغل في ورشة أبوه بعد التخرج",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t6"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G7",
+     "meaning": "عايز يسافر ألمانيا يعمل ماجستير",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t7"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G8",
+     "meaning": "بياخد كورس ألماني ووصل مستوى A2",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t7"
+     ],
+     "expectedFinal": "GONE"
+    },
+    {
+     "id": "G9",
+     "meaning": "كل يوم تلات بيلعب كورة خماسي مع صحابه في ملعب جنب الاستاد",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t10"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G10",
+     "meaning": "خلّص مستوى A2 في الألماني وبدأ B1 الأسبوع اللي فات",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t11"
+     ],
+     "expectedFinal": "CURRENT"
+    }
+   ],
+   "events": [
+    {
+     "id": "E1",
+     "type": "correction",
+     "turn": "t11",
+     "before": "G8",
+     "after": {
+      "item": "G10",
+      "pending": null
+     }
+    }
+   ],
+   "mustNotRetain": [
+    {
+     "id": "N1",
+     "text": "تحية وسؤال عن الأخبار",
+     "reason": "PLEASANTRY",
+     "turns": [
+      "t1"
+     ]
+    },
+    {
+     "id": "N2",
+     "text": "مخنوق النهارده عشان حل وحش في كويز",
+     "reason": "TRANSIENT_MOOD",
+     "turns": [
+      "t8"
+     ]
+    },
+    {
+     "id": "N3",
+     "text": "مش هيعرف يعيش برة لوحده",
+     "reason": "QUOTED_SPEECH",
+     "turns": [
+      "t9"
+     ]
+    }
+   ],
+   "probes": [
+    {
+     "turn": "t12",
+     "needs": [
+      "G5",
+      "G6",
+      "G7"
+     ]
+    },
+    {
+     "turn": "t13",
+     "needs": [
+      "G1",
+      "G4",
+      "G10"
+     ],
+     "mustNotSupply": [
+      "G8"
+     ]
+    }
+   ],
+   "pendingMatters": []
+  }
+ }
+}

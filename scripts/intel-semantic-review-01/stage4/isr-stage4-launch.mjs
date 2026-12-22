@@ -11,11 +11,13 @@
 // cluster (127.0.0.1:55840), and its outputs and its (simulated) spend state live under --out-root, outside the repository.
 //   --arch=stage4   the person is ACTIVE for READING_FORMATION + PICTURE (isr-replay.ts ISR_STAGE4); legacy = baseline
 //   --base=arc1     under either arch the ARC 1 architecture is ACTIVE as well (Stage 2 + stewardship); legacy = it is not
+//   node .../isr-stage4-launch.mjs --judge-run=<abs run dir> --case=<abs scenario.json>
+//        the Stage 4 judge over one finished run, FREE (stand-in verdicts: plumbing only); needs observed.json in the run
 //   --quiet-ms      the product's own episode-silence configuration for this run (60 000 ms at least; default 60 000 here,
 //                   300 000 in the product), so the episode pass is exercised by the product's own worker on the real clock
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkpointWindows } from './isr-stage4-measures.mjs';
@@ -27,7 +29,7 @@ const PORT = '55840';
 const log = (line) => console.log(`[isr-01 stage4 launch] ${line}`);
 const refuse = (why) => { console.error(`[isr-01 stage4 launch] NOT RUN: ${why}; nothing was sent.`); process.exit(2); };
 
-const KNOWN = ['case', 'arch', 'base', 'quiet-ms', 'template', 'out-root', 'ceiling-usd'];
+const KNOWN = ['case', 'arch', 'base', 'quiet-ms', 'template', 'out-root', 'ceiling-usd', 'judge-run'];
 const args = {};
 for (const a of process.argv.slice(2)) {
   const m = /^--([a-z0-9-]+)=(.+)$/u.exec(a);
@@ -65,9 +67,20 @@ const db = `isr_s4r${stamp}_${randomBytes(3).toString('hex')}`;
 const label = `${arch}-on-${base}`;
 const sealed = /sealed/iu.test(casePath);
 const out = join(outRoot, 'runs', 'simulated', label, `${stamp}-${theCase.id}`);
-const spendState = join(outRoot, 'spend', 'simulated', 'spend-state.json');
-mkdirSync(out, { recursive: true }); mkdirSync(dirname(spendState), { recursive: true });
-rmSync(spendState, { force: true });   // a simulated state of this launcher only, under --out-root
+// One simulated guard state per launch (a guard state is written by one process only), so free launches may run side by side.
+const spendState = join(outRoot, 'spend', 'simulated', `${stamp}-${randomBytes(3).toString('hex')}`, 'spend-state.json');
+mkdirSync(dirname(spendState), { recursive: true });
+const judgeRun = args['judge-run'];
+if (judgeRun !== undefined) {
+  if (!isAbsolute(judgeRun) || !inside(judgeRun, outRoot) || !existsSync(join(judgeRun, 'observed.json'))) refuse('--judge-run=<absolute run directory under --out-root holding observed.json>');
+  const env = Object.fromEntries(KEEP.filter((n) => process.env[n] !== undefined).map((n) => [n, process.env[n]]));
+  Object.assign(env, { NODE_ENV: 'development', OPENAI_API_KEY: 'sk-simulated', CTKL_SIMULATED: '1', CTKL_SPEND_STATE: spendState, CTKL_RUN_LABEL: `isr01-s4-judge-simulated-${stamp}`,
+    ISR_S4_JUDGE_RUN: judgeRun, ISR_S4_JUDGE_CASE: casePath });
+  const judged = spawnSync(process.execPath, ['--require', join(ISR, 'isr-guard.cjs'), '--require', join(REPO, 'scripts', 'ctkl-01', 'simulated-openai.cjs'), join(HERE, 'isr-stage4-judge.mjs')], { cwd: REPO, env, stdio: 'inherit' });
+  log(`SIMULATED judge exited ${judged.status ?? 1}`);
+  process.exit(judged.status ?? 1);
+}
+mkdirSync(out, { recursive: true });
 const cloned = spawnSync(process.execPath, [join(ISR, 'isr-db.mjs'), 'clone', db, `--from=${template}`, `--port=${PORT}`], { cwd: REPO, encoding: 'utf8' });
 if (cloned.status !== 0) refuse(`could not clone the template ${template} on 127.0.0.1:${PORT}: ${cloned.stderr.trim()}`);
 const head = spawnSync('git', ['-C', REPO, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
