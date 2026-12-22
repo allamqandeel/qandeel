@@ -1,6 +1,6 @@
 # ANDEEL — INTEL-SEMANTIC-REVIEW-01 — ARC 2 / Stage 4 (Deep Personal Understanding) — Implementation Record (v1)
 
-**Status:** **IN PROGRESS — STOPPED FOR PO REVIEW after the three-way A / B / C measurement (section 5B.7): the capture correction of the Cognitive Freedom directive (section 5B.6) raised discovery 26 % to 79 % and evolution 10 % to 65 % on three cases; Stage 4's added value over it is not established; no target met; evolution-03 not measured** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
+**Status:** **IN PROGRESS — STOPPED FOR PO REVIEW before any paid dispatch, after the Knowledge Integrity correction (section 5B.8, local and free: literal person-label rejection and the other text-structure restrictions removed from the shared capture; migration 0290, knowledge provenance, verified locally; two narrow context-assembly corrections; nothing measured since; cognitive freedom not complete, section 5B.8 item 11).** Before it, the three-way A / B / C measurement (section 5B.7): **the capture correction of the Cognitive Freedom directive (section 5B.6) raised discovery 26 % to 79 % and evolution 10 % to 65 % on three cases; Stage 4's added value over it is not established; no target met; evolution-03 not measured** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
 - Branch `intel/isr-01-arc2-stage4`, local only, on main `580c84c3` + the Stage 3 post-merge closure documents (`c6a3e006`).
 - Migrations `0288` (knowledge formation) and `0289` (knowledge organization). Next free number: `0290`.
 - ARC 1 is unchanged by this stage: independent acceptance NOT PASSED, personal acceptance DEFERRED TO FIE — NOT PASSED
@@ -645,6 +645,153 @@ untouched; official cumulative 35.688805 of 40.00. No open lane.
 6. The CORRECTNESS judgement is unstable; K2 and the critical subset cannot support an acceptance decision as they are.
 7. Measurement: three cases, and no clean topic-consolidation comparison for evolution-02.
 
+### 5B.8 Knowledge Integrity, Cognitive Freedom & Stage 4 Value Correction (binding PO directive, 2026-12-22): STOPPED FOR PO REVIEW
+
+Local work on head `d6f39681`. No paid request, no push, no pull request, no hosted change. The Stage 4 formation,
+episode, Interpretation, Consolidation and Stewardship prompts are byte-identical. Nothing below is measured against a
+model: every figure is from free local checks, and the two Stage 4 corrections are unmeasured until the next
+authorized measurement.
+
+**1. Inherited restrictions inspected (formation, correction and context-supply paths) and their disposition.**
+
+| Restriction | Disposition | Why |
+|---|---|---|
+| A person's name or relation must appear literally in the cited evidence | **Removed** | Who the person is, is the model's reading. It refused six facts in the 126 measured captures. |
+| A fact's, an ending's or a correction's `span` must be the message's own characters | **Removed** (kept for FORGET only) | The span is a pointer; the evidence is the source turn and the cited sources. A forget cannot be undone, so its request must really be in the person's message. |
+| A statement of fewer than two words is refused | **Removed** | A short statement is knowledge like any other. |
+| A message under four characters is never read | **Removed** | A one-word answer to ANDEEL's question can carry knowledge. Cost: one capture request for such a message (none before). |
+| A temporary state must carry 1 to 14 days, or the fact is refused | **Replaced** | A state expires by itself only when the person gave its end and the store's horizon holds it (0173: fifteen days). Otherwise it is kept as current knowledge with no expiry; nothing is refused and nothing expires on a guessed duration. |
+| A person label over 40 characters refuses the fact | **Removed** | The label the store cannot hold is dropped; the knowledge is kept. |
+| A further record of the same mistake that had already ended stays as valid history | **Removed** | A statement that was never true is not history (item 4). |
+| At most six facts from one message | **Kept, made visible** | The database command's own bound (0223). The model is now told it and joins what belongs together; a fact that still does not fit is counted (`OVER_BOUND`), never dropped unseen. It did not occur once in 126 measured captures. Lifting it means editing the capture command and its historical verifiers. |
+| At most 280 characters in one Memory | **Kept, made visible** | The store's bound (0173). The model is told it and gives what is longer as several complete statements; nothing is truncated here. No occurrence measured. |
+| A cited source must be one the request really held | **Kept** | Integrity of evidence, not a semantic rule. |
+| Uncertain or inferred ownership is not stored; a question, supposition, quote, wish or joke is not stored; a secret is never sent or stored | **Kept** | The model's own reading (owner, modality) and a security protection. |
+| Two corrections, three forgets and eight further replaced records per message | **Kept** | Bounded processing of one command. |
+
+**2. Person labels (exact change).** `verifyFactV3` no longer matches a label against any text. The label is kept as the
+model gives it. When the model gives none, the label of the known Memory it cites is used (the item named in
+`evidence`, otherwise the one person its cited items are about). When there is none to use, the fact is not stored as
+someone's (`PERSON_UNRESOLVED`): engineering never invents a person. The instruction now asks the model to say who the
+person is as it understands it, in the person's own language, and to reuse a known item's label so the person stays
+one. No synonym table, no normalisation dictionary, no second model call.
+
+**3. Migration `0290_intel_semantic_review_01_knowledge_provenance_v1.sql`** (the one migration approved; next free is 0291).
+
+- One private table, `cognition_private.memory_evidence_sources`: identifiers only (the Memory, and one earlier turn or
+  one known Memory it rests on). No text is copied; it is not a second store. Default-deny, account cascade, in the
+  erasure coverage registry. The Stage 3 evidence record (0238) could not be reused: it cites conversation units, never
+  another item, and is written outside the capture's transaction.
+- Two commands, `complete_post_response_personal_capture_v7` and `complete_post_response_knowledge_formation_v2`: the
+  earlier command unchanged, then the lineage, **in the same transaction**. A cited source that is not the person's
+  own, is of another conversation, or is no longer there refuses the whole command: no Memory commits without its
+  provenance. Fence, consent and execution protections are the earlier command's own.
+- Many-to-one: the replacement is written once; every further record the same command ended is retired as CORRECTED
+  through the existing equivalence mechanism (`memory_dispose_equivalent_v1`), naming the replacement.
+- Dependencies: the deletion closure and the erasure expansion (0249) and the one definition of "barred" (0259) now
+  include the Memories that rest on a deleted or suppressed Memory, to the fixpoint, unless the Memory is supported by
+  the person's own act (an explicit memory command or typed confirmation). Retrieval eligibility, Picture validity and
+  the reply's read follow through the existing fences; consent erasure removes every row. No semantic engine decides
+  anything: the test is recorded identity.
+- Not changed: capture v4 / v6, the formation command v1, any Replay object, any canonical record.
+
+**4. What a correction now is.** The instruction asks for the complete corrected knowledge (everything the item said
+that still holds, with the mistaken part put right), as one statement or several at the model's choice. No clause
+splitting, no correction call. The replacement keeps the sources it cites, the corrected Memory among them. A Memory
+that was true and then changed is ENDED and stays as history; one that was never true is CORRECTED and does not; a new
+doubt is a new fact; a forget is an erasure. The model chooses; the database executes the choice in one transaction.
+
+**5. Verification (free; each run once on the final code unless noted).**
+
+| Check | Result |
+|---|---|
+| `verify-migration-0290.mjs` on a clone with 0290 | 8 of 8 scenarios: catalogue; multi-source provenance (v7 and formation v2); atomicity (19 malformed lineages and 9 unavailable sources each refuse the whole command, effect still CLAIMED, then the valid command completes); many-to-one (4 records replaced, 1 kept as history, the Picture sentence on a replaced record drops out, the reply's read holds none of them and its version moves); a forgotten Memory's dependents barred at once and erased, an independent and an own-act-supported Memory kept (control: with no recorded source nothing follows); a deleted conversation; consent erasure and its residue probe; account erasure |
+| Historical verifiers on the same schema: 0223, 0247, 0249, 0256, 0259, 0262, 0263, 0288, 0289 | 9 of 9 verified |
+| API tests of the affected directories (capture, post-response, formation, memory, the S8A-03 acceptance spec) | 49 suites, 1,516 tests pass; 2 route specs do not load (note below) |
+| Root contracts that read the migration directory or name a changed file (100 files) and the closure governance contract | 1,419 tests pass after two declared re-anchors (the migration list 101 to 102; the capture adapter's blob pin) |
+| Stage 4 tooling | 58 of 58 |
+| Free end-to-end replay of evolution-01 (Stage 4 on, stand-in provider, template with 0290) | 22 of 22 turns; 22 captures completed through the new command; 22 Memories, as the earlier free runs |
+| Type check | no error in a changed file |
+
+Two API route specs (`interaction-preference-command.route.spec.ts`, `memory-control-words-answer.route.spec.ts`) do
+not load in this worktree (`@andeel/runtime` unresolved, a module-resolution fault of the worktree, not of a changed
+file); they ran no test and are not counted. The confirmed must-not-supply failure cannot be reproduced without the model.
+
+**6. Stage 4's extra duplication and noise (from the existing artifacts, no new judging; counts recounted from the
+original files and run databases, first judging pass).**
+
+- *Supplied items on the probe turns.* B: 94 supplied, 65 irrelevant. C: 152 supplied, 125 irrelevant. The 58 more in
+  C are 45 recalled items and 13 Picture sentences; the standing items are 82 on both sides (59 irrelevant in B, 65 in C).
+- *Readings.* The C runs formed four Readings. Two of them were judged to restate a Memory (three pairs, in both
+  judging passes); the other two duplicate pairs are Memory to Memory. The episode instruction forbids restating a
+  Reading, not a Memory. Not changed here (the prompt stays byte-identical); no classifier and no judge added.
+- *Personal Picture.* A sentence is by instruction a paraphrase of items. Of 13 sentences supplied, 12 were judged
+  irrelevant; 12 arrived together with a Memory they rest on, 4 of them with exactly that Memory's text. Cause: a
+  served sentence withheld only standing facts, never the same Memory arriving through a bundle or the turn's search.
+- *Active context.* A key in play brought its whole bundle, ended knowledge included, with no test of relevance: 48 of
+  the 57 recalled items in C were history, 42 of them irrelevant (B: 11 of 12, 6 irrelevant).
+- *Tokens (from the artifact analysis, not recounted).* The reply brief grew by about 266 input tokens a turn; the
+  widened per-turn request by about 1,240 in and 180 out; the episode pass by about 310 in and 155 out a turn,
+  amortised. C's lower whole-run cost came only from B's 67 hypothesis-intent requests. No sustainable saving is
+  claimed from three cases.
+
+**7. Must-not-supply (C, evolution-01, turn 21).** The item is a second Memory formed at turn 13 that carries the
+decision the person reversed at turn 17. Only the decision's own Memory was ended; this one stayed CURRENT and was
+served. The cause is the lifecycle of knowledge at capture, not retrieval or assembly; B kept one joined Memory and
+ended it. Nothing in the retrieval path was weakened. The corrected instruction (join what belongs together; a
+correction is the complete knowledge) bears on it, but it is **not shown fixed**: the zero-violation requirement stays
+binding and must be measured.
+
+**8. Two narrow Stage 4 corrections (in `active-knowledge-context.ts`, no model call, no prompt change).**
+
+- S1: a Memory that a served Picture sentence rests on and carries word for word is not sent again by any path. The
+  detail of a Memory a sentence only summarises is still sent (amendment 3B unchanged).
+- S2: a bundle brings the current knowledge of a key in play. Ended knowledge reaches the reply when the turn's own
+  search finds it or its words recall it, not merely because its key is in play.
+
+Both use recorded identity and lifecycle state, not keywords or categories. Their effect on K4, K4-N and K5 is unmeasured.
+
+**9. Evaluation reliability (no acceptance target changed, no framework added, no credit spent).**
+
+- `isr-stage4-dispute.mjs`: lists every verdict two judgings of one run disagree on, lets a reviewer settle a disputed
+  verdict against named turns of the scenario (never an agreed one), and writes both readings of what stays unresolved
+  so each measure is reported as a range on its original denominator. On the six measured B and C runs: 29 disputed
+  verdicts (20 CORRECTNESS, 9 MATCH); K2 is 47.6 to 83.3 % for B and 73.5 to 79.6 % for C, the previous report's
+  manual bounds exactly.
+- Five critical flags adjudicated against the scenario files (`E:\isr01-s4-runs\adjudication\`, for reviewer
+  confirmation): three are evaluation errors (the row restates the cited turns), two keep the INCORRECT verdict both
+  judgings gave but not the critical code. No critical violation stands on B or C after it; 24 disputes stay unresolved
+  and are reported as ranges. Originals untouched.
+- The judge can take the majority of three passes with every pass kept on the record (`--judge-passes=3`).
+
+**10. Paid launcher.** The four invalid runs of section 5B.7 came from lane ceilings below what the guard reserves for
+requests in flight. The launcher now computes each lane's required ceiling from the paid history (projected spend with
+a 20 % margin, two largest reservations, the largest outstanding amount seen) and refuses a paid run whose ceiling is
+below it or that has no clean lane to project from; a run with a refused request is marked INVALID. A preflight record
+is written only from a clean committed head, and untracked files now count as uncommitted. No production expenditure
+protection was changed; the Stage 4 and cumulative caps and the sealed reserve are as before.
+
+**11. Constraints that still influence the model's semantic decisions.** Cognitive freedom is **not complete**.
+
+1. Someone else's fact with no label from the model and none to inherit is not stored (the store requires a name or a
+   relation for it, 0223). The knowledge is lost unless the model words it as the person's own.
+2. On a correction of someone else's Memory, the database decides the kept label by whether the name occurs in the new
+   and old words (0228 `memory_label_stale_v1`). A name the model gives can be dropped by a text test.
+3. Which standing facts count as core is partly decided by a list of kinship words (`namesFamilyMember` in the standing
+   projection). A relative named another way is not promoted by it; it stays reachable by retrieval.
+4. A message the foreground's command patterns read as a memory or preference command is never read by the capture.
+5. "The same replacement" is recognised by equal normalised text of two outputs of one request.
+6. A Memory that rests on a corrected or ended Memory is not revisited automatically. The model can correct it only if
+   that turn's known items include it; nothing yet guarantees they do.
+7. The six-fact and 280-character bounds (item 1).
+8. A forget takes every Memory that cites the forgotten one and has no support of its own. 56 of 87 retained
+   statements in the measured runs cited a known item, so one forget can remove more than the person named. The
+   definition of `from` was narrowed to what the statement could not have been written without; the breadth is unmeasured.
+
+Each of 1 to 4 and 6 needs a decision or a change outside the one approved migration.
+
+**12. Engineering time.** About 2.5 elapsed hours in this round; about 15 of the 25 hours used.
+
 ## 6. Departures from the approved architecture, and risks
 
 | # | Departure or risk | Why | Needs the PO |
@@ -671,6 +818,16 @@ Decided on 2026-12-22 (Final Review Decisions): the admission, the packet, the c
 the topics-line move (narrow, or documented). Open: **the sealed acceptance admission**, after the development report
 (section 5B), and the deferred caching restructuring (recorded for the AI COST & COMPUTE EFFICIENCY AUDIT).
 
+Open after the Knowledge Integrity correction (section 5B.8, 2026-12-22). Items 2 and 3 of the list below are decided
+and done (the label check is removed; migration 0290). New:
+
+- The next paid measurement (proposal: the corrected capture with Stage 4 off and on, at one head, on the four
+  development cases, majority-of-three judging; expected about USD 0.95, cap about USD 1.25).
+- The remaining constraints of section 5B.8 item 11 (five of them need a decision or a change outside 0290).
+- Whether the two context-assembly corrections S1 / S2 stand (unmeasured).
+- Whether a forget should take every Memory that cites the forgotten one (it does now), given how often statements cite.
+- The Reading that restates a Memory (an episode-instruction matter; the prompt was left byte-identical).
+
 Open after the three-way measurement (section 5B.7, 2026-12-22):
 
 1. Whether Stage 4 continues on the corrected capture, and in what form (its added value is not established).
@@ -694,7 +851,7 @@ Open after the three-way measurement (section 5B.7, 2026-12-22):
 
 Remaining after this round: about 9–14 hours (rows 3 to 6), the same rows and figures as the first checkpoint. The first
 checkpoint's chat message gave "12–19 (16–26 with both)" for the same rows; that was an addition error — the rows sum to
-9–14, and to 13–21 with D1 / D2. Used so far: about 3.6 elapsed hours of the 25 (section 5A). At the end of the three-way measurement (2026-12-22 14:40 Z): at most about 12.5 of the 25 hours by wall clock, waiting included.
+9–14, and to 13–21 with D1 / D2. Used so far: about 3.6 elapsed hours of the 25 (section 5A). At the end of the three-way measurement (2026-12-22 14:40 Z): at most about 12.5 of the 25 hours by wall clock, waiting included. At the end of the Knowledge Integrity correction (section 5B.8): about 15 of the 25.
 
 ## 9. Backlog
 

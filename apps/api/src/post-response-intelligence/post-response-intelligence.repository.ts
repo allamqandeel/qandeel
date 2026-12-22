@@ -1,5 +1,5 @@
 import type{VerifiedFormation}from'../knowledge-formation/knowledge-formation.types';
-import type{PersonalUnderstandingCaptureCommandV3}from'../personal-understanding/personal-understanding.types';
+import{captureLineage,type PersonalUnderstandingCaptureCommandV3}from'../personal-understanding/personal-understanding.types';
 import { Injectable } from '@nestjs/common';
 import type{HypothesisGenerationIntentExtractionResult}from'../hypothesis/hypothesis-generation-intent-extraction.types';
 import{parseSubjectGroundingUniverseResolution}from'../hypothesis/hypothesis-subject-grounding.authority';
@@ -68,6 +68,9 @@ export class PostResponseIntelligenceRepository implements PostResponseReadiness
   // CTKL-01 Task 6 D (0228, candidate): v6 = v5's fence and v4, then each correction's verified person label (D-2; NULL when the
   // correction named nobody) and the coverage of this turn's compound MEMORY_WRITE Memory by its atomic facts (D-1).
   // ISR-01 Stage 4 (0288): with a formation part, the ONE atomic formation command - v6 unchanged, then the formation, together.
+  // ISR-01 Stage 4 (0290): v7 / formation v2 - the same command, and IN THE SAME TRANSACTION the provenance of what it wrote
+  // (the earlier turns and known Memories each new Memory rests on) and the further records a correction replaces. A cited
+  // source that is not the person's, or is no longer there, refuses the whole command: no Memory commits without it.
   const payload={p_execution_id:id,
    p_memory_ids:command.items.map(item=>item.memoryId),p_types:command.items.map(item=>item.type),p_contents:command.items.map(item=>item.content),
    p_importances:command.items.map(item=>item.importance),p_expires_at:command.items.map(item=>item.expiresAt),p_slots:command.items.map(item=>item.slot),
@@ -81,10 +84,10 @@ export class PostResponseIntelligenceRepository implements PostResponseReadiness
    p_correct_importances:command.corrections.map(c=>c.importance),p_correct_slots:command.corrections.map(c=>c.slot),
    p_correct_temporals:command.corrections.map(c=>c.temporal),
    p_correct_person_names:command.corrections.map(c=>c.personName??null),p_correct_person_relations:command.corrections.map(c=>c.personRelation??null),
-   p_confirmed_memory_ids:command.confirmed??[],p_attempt:attempt};
+   p_confirmed_memory_ids:command.confirmed??[],p_lineage:captureLineage(command),p_attempt:attempt};
   const value=formation
-   ?await this.request<unknown>('rpc/complete_post_response_knowledge_formation_v1',{method:'POST',body:JSON.stringify({...payload,p_formation:formation})})
-   :await this.request<unknown>('rpc/complete_post_response_personal_capture_v6',{method:'POST',body:JSON.stringify(payload)});
+   ?await this.request<unknown>('rpc/complete_post_response_knowledge_formation_v2',{method:'POST',body:JSON.stringify({...payload,p_formation:formation})})
+   :await this.request<unknown>('rpc/complete_post_response_personal_capture_v7',{method:'POST',body:JSON.stringify(payload)});
   if(value==='COMPLETED'||value==='NO_OP')return value;throw new Error('POST_RESPONSE_DATABASE_UNAVAILABLE');}
  /** CTKL-01 AEA (S3 + M3; migration 0220): asked BEFORE the ledger acquire, so a delivery that may not start yet acquires nothing and consumes no attempt. The application supplies the event's subject identities only; the database answers the source exchange's frontier (the 0072 predicate) and the earliest earlier completed turn of the same user whose execution is absent or RUNNING. Anything but exactly one well-formed row is a transport failure (fail closed: the delivery waits). */
  async readiness(userId:string,sessionId:string,sourceTurnId:string):Promise<PostResponseReadiness>{const value=await this.request<unknown>('rpc/server_post_response_readiness_v1',{method:'POST',body:JSON.stringify({p_user_id:userId,p_session_id:sessionId,p_source_turn_id:sourceTurnId})});const parsed=parsePostResponseReadiness(value);if(!parsed)throw new Error('POST_RESPONSE_DATABASE_UNAVAILABLE');return parsed;}

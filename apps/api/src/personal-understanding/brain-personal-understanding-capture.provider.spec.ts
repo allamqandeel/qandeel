@@ -60,7 +60,8 @@ describe('BrainPersonalUnderstandingCaptureProvider (S8A-03 capture schema v3)',
     expect(PERSONAL_UNDERSTANDING_CAPTURE_INSTRUCTIONS).not.toMatch(/speaker|addressForm|MASCULINE|FEMININE/u);
     expect(schema.properties.context).toMatchObject({ maxItems: 1, items: { required: ['handle', 'span', 'status'], properties: {
       handle: { enum: ['k1'] }, status: { enum: ['REAFFIRMED', 'ENDED', 'PAUSED', 'ENDING_PLANNED'] } } } });
-    expect(schema.properties.commands).toMatchObject({ maxItems: 5, items: { properties: { kind: { enum: ['FORGET', 'CORRECT'] }, handle: { enum: ['k1'] } } } });
+    // Three forgets, two corrections and the eight further records one replacement may replace (0290, many-to-one).
+    expect(schema.properties.commands).toMatchObject({ maxItems: 13, items: { properties: { kind: { enum: ['FORGET', 'CORRECT'] }, handle: { enum: ['k1'] } } } });
     expect(schema.properties.facts.maxItems).toBe(10);
     expect(schema.properties.facts.items.properties.owner.enum).toEqual(['SELF', 'OTHER', 'UNCLEAR']);
     expect(schema.properties.facts.items.properties.ownerBasis.enum).toEqual(['IN_SPAN', 'IN_MESSAGE', 'CONVERSATION', 'KNOWN_MEMORY', 'INFERRED']);
@@ -152,7 +153,7 @@ describe('BrainPersonalUnderstandingCaptureProvider (S8A-03 capture schema v3)',
     answer([], [memory, { ...memory, handle: 'm2' }]),
     answer([], [], [], [{ ...command, why: 'x' }]),
     answer([], [], [], [{ ...command, replacement: { ...fact, confidence: 1 } }]),
-    answer([], [], [], Array(6).fill(command)),
+    answer([], [], [], Array(14).fill(command)),
   ])('rejects a malformed answer %#', async (text) => {
     await expect(provider(returning(text)).captureV3(request())).rejects.toEqual(invalid);
   });

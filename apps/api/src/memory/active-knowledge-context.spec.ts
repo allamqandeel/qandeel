@@ -141,13 +141,13 @@ describe('Active Knowledge Context (ISR-01 Stage 4, Step 3)', () => {
     it('emitted slow-changing first (D3): Picture, the standing facts it does not replace, open matters, bundles, this turn\'s finds, then the lexical recall', () => {
       const recalled: ModelRouterMemoryContext = { type: 'PERSONAL_FACT', content: 'مستدعى', about: 'USER', tier: 'RECALLED' };
       const context = composeActiveMemoryContext({ ...turn, direct: [item(6, { content: 'وُجد بالمعنى' })] }, [knowledge(10), knowledge(11, { type: 'GOAL', content: 'هدف' })], () => [recalled]);
-      expect(context.map((entry) => entry.tier)).toEqual(['PICTURE', 'CORE', 'CORE', 'CURRENT', 'RECALLED', 'RECALLED', 'RECALLED', 'RECALLED', 'RECALLED']);
+      // RE-ANCHORED by the Knowledge Integrity directive (PO 2026-12-22, §9C; declared): the bundle's ended Memory is not sent for its key alone (S2).
+      expect(context.map((entry) => entry.tier)).toEqual(['PICTURE', 'CORE', 'CORE', 'CURRENT', 'RECALLED', 'RECALLED', 'RECALLED', 'RECALLED']);
       expect(context[0]).toEqual({ type: 'PERSONAL_PICTURE', content: 'بيمر بفترة انتقال في شغله.', about: 'USER', tier: 'PICTURE' });
       expect(context[3]).toMatchObject({ content: 'مستني رد الشركة.', tier: 'CURRENT', stated: '2026-12-01', awaitingOutcome: true });
-      expect(context[5]).toMatchObject({ standing: 'HISTORICAL' });
-      expect(context[5]).not.toHaveProperty('awaitingOutcome');
-      expect(context[6]).toMatchObject({ about: 'SOMEONE_ELSE', person: 'منى (أختي)' });
-      expect(context[7]).toMatchObject({ content: 'وُجد بالمعنى', tier: 'RECALLED' });
+      expect(context.some((entry) => entry.standing === 'HISTORICAL')).toBe(false);
+      expect(context[5]).toMatchObject({ about: 'SOMEONE_ELSE', person: 'منى (أختي)' });
+      expect(context[6]).toMatchObject({ content: 'وُجد بالمعنى', tier: 'RECALLED' });
       expect(context.at(-1)).toBe(recalled);
     });
 
@@ -165,9 +165,13 @@ describe('Active Knowledge Context (ISR-01 Stage 4, Step 3)', () => {
       expect(pictureCarries(['بيمر بفترة انتقال في شغله.'], ['مديره الجديد صعب'])).toBe(false);
       expect(pictureCarries(['عنده بنت اسمها ليلى عمرها ٥ سنين'], ['عنده بنت اسمها ليلى'])).toBe(true);
       expect(pictureCarries(['عنده بنت'], ['عنده بنت اسمها ليلى'])).toBe(false);
-      // A replaced fact is still served when THIS turn finds it: the specific words are never lost, and never sent twice.
+      // RE-ANCHORED by the Knowledge Integrity directive (PO 2026-12-22, §9B; declared). S1: a Memory the served sentence carries
+      // word for word is not sent again even when THIS turn finds it - the specific words are already there, once.
       const found = contents(composeActiveMemoryContext({ ...carrying, direct: [item(31, { content: 'مديره الجديد صعب' })] }, facts, noRecall));
-      expect(found).toEqual(['اتنقل شغل جديد ومديره الجديد صعب.', 'عنده بنت اسمها ليلى', 'مديره الجديد صعب']);
+      expect(found).toEqual(['اتنقل شغل جديد ومديره الجديد صعب.', 'عنده بنت اسمها ليلى']);
+      // A sentence that only summarises does not stand in for what this turn found: the detail is still served.
+      const detail = contents(composeActiveMemoryContext({ ...turn, pending: [], bundles: [], direct: [item(31, { content: 'مديره الجديد صعب' })] }, [], noRecall));
+      expect(detail).toEqual(['بيمر بفترة انتقال في شغله.', 'مديره الجديد صعب']);
       // A sentence that is not sent (no room) stands in for nothing.
       const long = { id: id(9), sentence: 'جملة طويلة جدا '.repeat(400), rests: [id(32)] };
       expect(contents(composeActiveMemoryContext({ ...turn, picture: [long], pending: [], bundles: [] }, facts, noRecall))).toEqual(young);
@@ -195,8 +199,31 @@ describe('Active Knowledge Context (ISR-01 Stage 4, Step 3)', () => {
       const exclude: string[][] = []; const historical: string[][] = [];
       const context = composeActiveMemoryContext({ ...turn, pending: [item(3, { pending: 'OPEN' })] }, [knowledge(3)], (served, past) => { exclude.push([...served]); historical.push([...past]); return []; });
       expect(context.filter((entry) => entry.content === 'معلومة ثابتة 3' || entry.content === 'حقيقة رقم 3')).toHaveLength(1);
-      expect(exclude[0]).toEqual(expect.arrayContaining([id(3), id(4), id(5)]));
+      // RE-ANCHORED (Knowledge Integrity directive §9C; declared): the ended Memory is not served by its bundle (S2), so the
+      // recall may still bring it when the turn's words ask for it - and is told it is history.
+      expect(exclude[0]).toEqual(expect.arrayContaining([id(3), id(5)]));
+      expect(exclude[0]).not.toContain(id(4));
       expect(historical[0]).toContain(id(4));
+    });
+
+    it('S1 / S2 (Knowledge Integrity directive §9): a bundle never repeats what a served sentence carries, and brings no ended knowledge for its key alone; history this turn found is still served', () => {
+      const contents = (context: ReadonlyArray<ModelRouterMemoryContext>) => context.map((entry) => [entry.content, entry.standing ?? null]);
+      const job = item(30, { content: 'اتنقل شغل جديد' });
+      const before = item(40, { content: 'كان شغال في مرسى', ended: true });
+      const past = item(41, { content: 'سكن في طنطا زمان', temporal: 'PAST' });
+      const now = item(42, { content: 'مرتبه اتحسن' });
+      const world: ActiveKnowledgeTurn = { picture: [{ id: id(1), sentence: 'اتنقل شغل جديد.', rests: [id(30)] }], pending: [], direct: [],
+        bundles: [{ key: 'الشغل', items: [job, before, past, now] }] };
+      const exclude: string[][] = []; const historical: string[][] = [];
+      const recall = (served: ReadonlySet<string>, old: ReadonlySet<string>) => { exclude.push([...served]); historical.push([...old]); return []; };
+      expect(contents(composeActiveMemoryContext(world, [], recall))).toEqual([['اتنقل شغل جديد.', null], ['مرتبه اتحسن', null]]);
+      // The carried Memory counts as served (the recall will not bring it back); the ended ones do not, and are known as history.
+      expect([exclude[0].includes(id(30)), exclude[0].includes(id(40)), exclude[0].includes(id(41))]).toEqual([true, false, false]);
+      expect(historical[0]).toEqual(expect.arrayContaining([id(40), id(41)]));
+      // History is served when THIS turn's own search found it.
+      expect(contents(composeActiveMemoryContext({ ...world, direct: [before] }, [], recall))).toEqual([['اتنقل شغل جديد.', null], ['مرتبه اتحسن', null], ['كان شغال في مرسى', 'HISTORICAL']]);
+      // With no sentence served, the Memory it would have carried is sent as before.
+      expect(contents(composeActiveMemoryContext({ ...world, picture: [] }, [], recall))).toEqual([['اتنقل شغل جديد', null], ['مرتبه اتحسن', null]]);
     });
 
     it('stays inside the ONE memory slice whatever is in play, and never cuts an item', () => {

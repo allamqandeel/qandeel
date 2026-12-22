@@ -127,3 +127,26 @@ Limitations that are decisions, not work, unless chosen otherwise:
 See `STAGE4_CASE_FORMAT.md` section 8 (the three scoring questions, with the recommended answers). For the run itself:
 which carrier scenarios run with `--call=live`, `RETRIEVAL` ACTIVE for both sides, L3 (episode quiet period), and the
 judge rubric text (G7) before any paid judge run.
+
+## 7. Method for the next authorized measurement (PO Knowledge Integrity directive, 2026-12-22, sections 10, 12, 14)
+
+Nothing here spends anything; it is what the next paid measurement must follow once it is authorized.
+
+1. **One candidate version.** Every lane of a measurement runs at ONE clean committed head on a template that carries
+   every migration of that head. Results of different heads are never merged: an earlier head's runs are reported
+   beside the new ones, never pooled with them.
+2. **Lane plan before any lane** (`isr-stage4-lane-plan.mjs`, free): from the paid history it gives each lane's
+   required ceiling (projected spend with a 20 % margin, two largest reservations, the largest outstanding amount seen)
+   and the campaign cap when lanes run one after another. The launcher refuses a paid lane whose ceiling is below its
+   required one, or that has no clean lane to project from; a run with a refused request is INVALID and is not judged.
+3. **Preflight.** The same command, free, at the same clean head. A preflight record is written only from a clean tree
+   (untracked files count).
+4. **Judging.** `--judge-passes=3`: each verdict is the majority of three passes and every pass stays on the record.
+   MATCH stays pooled over the compared runs (RUBRIC_V2). The same rules for every side.
+5. **Disputes** (`isr-stage4-dispute.mjs`, free): every verdict that was not unanimous, or that two judgings read
+   differently, is listed. A reviewer may settle a disputed verdict against named turns of the scenario in an
+   adjudication file (never a verdict every judging agreed on). What stays unresolved is scored both ways, and every
+   measure it touches is reported as a range on its original denominator. No finding is dropped.
+6. **What the report separates**: the capture's effect (corrected capture, Stage 4 off, against the original capture),
+   Stage 4's added value (Stage 4 on against off, same capture, same head), the overall result, and recurring cost per
+   turn by request kind (`isr-stage4-cost.mjs`).

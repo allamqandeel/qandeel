@@ -1,0 +1,137 @@
+#!/usr/bin/env node
+// ISR-01 ARC 2 / Stage 4: whether a paid lane can finish inside its cap, decided before anything is sent.
+//
+// The spend guard (scripts/ctkl-01/openai-guard.cjs) refuses a request when
+//   settled so far + every outstanding reservation + this request's reservation > the lane's cap,
+// and a reservation is an UPPER bound (about USD 0.02 for one `responses` request), several times what the request then
+// costs. A lane whose cap is only a little above its expected cost therefore loses requests near its end, and its run is
+// invalid (2026-12-22: four runs, USD 0.289315). This file reads the lanes already paid for and answers, with no request:
+//   * what each lane's cap had to be for no request to be refused (its peak commitment);
+//   * the cap a planned lane needs: its projected cost with a margin, room for requests settled at their reservation
+//     (usage unknown), and the largest outstanding reservations seen.
+// The launcher refuses a paid lane below that cap, so an infeasible lane is never started. Nothing here weakens the guard.
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/** Requests settled at their whole reservation (usage unknown: an abort, a timeout) a planned lane leaves room for. */
+export const UNKNOWN_USAGE_ALLOWANCE = 2;
+/** The margin on a projected cost (run-to-run variation of the same replay). */
+export const PROJECTION_MARGIN = 1.2;
+/** Used only when no paid lane of that kind exists yet: three concurrent `responses` reservations of USD 0.02. */
+export const DEFAULT_MAX_RESERVATION_USD = 0.02;
+export const DEFAULT_MAX_OUTSTANDING_USD = 0.06;
+
+/**
+ * One lane's timeline, read as the guard counted it: at each request's start, what was settled, what was outstanding and
+ * what it reserved. `peakUsd` is the smallest cap under which no request of this timeline would have been refused.
+ */
+export function laneCommitment(attempts) {
+  const t = attempts.map((a) => {
+    const start = Date.parse(a.startedAt);
+    const reservation = Number(a.reservationUsd ?? 0);
+    return { start, end: start + Number(a.totalMs ?? 0), reservation, actual: Number(a.actualUsd ?? reservation), unknown: a.endpoint === 'responses' && a.usageSource !== 'reported' };
+  });
+  let peakUsd = 0; let maxOutstandingUsd = 0; let concurrency = 0;
+  for (const x of t) {
+    let settled = 0; let outstanding = x.reservation; let together = 1;
+    for (const y of t) {
+      if (y === x) continue;
+      if (y.end <= x.start) settled += y.actual;
+      else if (y.start <= x.start) { outstanding += y.reservation; together += 1; }
+    }
+    peakUsd = Math.max(peakUsd, settled + outstanding);
+    maxOutstandingUsd = Math.max(maxOutstandingUsd, outstanding);
+    concurrency = Math.max(concurrency, together);
+  }
+  return {
+    settledUsd: t.reduce((sum, x) => sum + x.actual, 0), peakUsd, maxOutstandingUsd, concurrency,
+    maxReservationUsd: t.reduce((m, x) => Math.max(m, x.reservation), 0), unknownUsage: t.filter((x) => x.unknown).length, requests: t.length,
+  };
+}
+
+/** Every closed paid lane under <out-root>, with its run's turn count and whether the guard refused a request for cost. */
+export function laneHistory(outRoot) {
+  const lanes = join(outRoot, 'spend', 'paid', 'lanes');
+  if (!existsSync(lanes)) return [];
+  const history = [];
+  for (const name of readdirSync(lanes)) {
+    const m = /^(\d{14})-(.+)-((?:legacy|stage4)-on-(?:legacy|arc1)(?:-call)?|judge(?:-v2(?:-[a-z0-9]{1,12})?)?)$/u.exec(name);
+    const file = join(lanes, name, 'spend-state.json');
+    if (!m || !existsSync(file)) continue;
+    const state = JSON.parse(readFileSync(file, 'utf8'));
+    if (state.mode !== 'paid' || state.closed !== true || !Array.isArray(state.attempts) || state.attempts.length === 0) continue;
+    const [, stamp, caseId, kind] = m;
+    let turns = null; let costCapBlocks = Number(state.costCapBlocks ?? 0);
+    const summary = join(outRoot, 'runs', 'paid', kind, `${stamp}-${caseId}`, 'summary.json');
+    if (existsSync(summary)) {
+      const s = JSON.parse(readFileSync(summary, 'utf8'));
+      turns = Number(s.turns ?? 0) || null;
+      costCapBlocks = Math.max(costCapBlocks, Number(s.guard?.blocked?.['fetch:cost-cap'] ?? 0));
+      if (Number(s.failedTurns ?? 0) > 0) costCapBlocks = Math.max(costCapBlocks, 1);
+    }
+    history.push({ name, stamp, caseId, kind, capUsd: Number(state.capUsd), turns, clean: costCapBlocks === 0, costCapBlocks, ...laneCommitment(state.attempts) });
+  }
+  return history;
+}
+
+/**
+ * The cap a planned lane needs. Projected cost: the dearest CLEAN lane of the same scenario and kind; with none, the
+ * dearest clean per-turn cost of that kind times the scenario's turns. A lane the guard cut short never projects a cost.
+ */
+export function requiredCeiling(history, { caseId, kind, turns, scale = 1 }) {
+  const sameKind = history.filter((l) => l.kind === kind);
+  const clean = sameKind.filter((l) => l.clean);
+  const same = clean.filter((l) => l.caseId === caseId);
+  let projectedUsd = null; let basis = 'none';
+  if (same.length > 0) { projectedUsd = Math.max(...same.map((l) => l.settledUsd)); basis = `${same.length} clean lane(s) of this scenario`; }
+  else {
+    const rates = clean.filter((l) => l.turns).map((l) => l.settledUsd / l.turns);
+    if (rates.length > 0 && turns > 0) { projectedUsd = Math.max(...rates) * turns; basis = `the dearest clean per-turn cost of ${rates.length} lane(s) x ${turns} turns`; }
+    else if (clean.length > 0) { projectedUsd = Math.max(...clean.map((l) => l.settledUsd)); basis = `the dearest of ${clean.length} clean lane(s) of this kind`; }
+  }
+  const maxReservationUsd = sameKind.length > 0 ? Math.max(...sameKind.map((l) => l.maxReservationUsd)) : DEFAULT_MAX_RESERVATION_USD;
+  const maxOutstandingUsd = sameKind.length > 0 ? Math.max(...sameKind.map((l) => l.maxOutstandingUsd)) : DEFAULT_MAX_OUTSTANDING_USD;
+  // `scale`: the planned lane asks the same questions that many times (a three-pass judging of a one-pass history).
+  if (projectedUsd !== null) projectedUsd *= scale;
+  if (projectedUsd === null) return { feasible: false, basis, projectedUsd: null, maxReservationUsd, maxOutstandingUsd, requiredUsd: null };
+  const requiredUsd = projectedUsd * PROJECTION_MARGIN + UNKNOWN_USAGE_ALLOWANCE * maxReservationUsd + maxOutstandingUsd;
+  return { feasible: true, basis, projectedUsd, maxReservationUsd, maxOutstandingUsd, requiredUsd: Math.ceil(requiredUsd * 1000) / 1000 };
+}
+
+/**
+ * A campaign run one lane after another: each lane is started only if what the campaign has settled plus that lane's
+ * whole cap fits the campaign cap. `needsUsd` is the campaign cap under which every lane starts even when each costs
+ * its projection with the margin; `expectedUsd` is what it is expected to settle.
+ */
+export function campaignPlan(plans) {
+  if (plans.some((p) => !p.feasible)) return { feasible: false, expectedUsd: null, needsUsd: null };
+  let before = 0; let needsUsd = 0;
+  for (const p of plans) { needsUsd = Math.max(needsUsd, before + p.requiredUsd); before += p.projectedUsd * PROJECTION_MARGIN; }
+  return { feasible: true, expectedUsd: plans.reduce((sum, p) => sum + p.projectedUsd, 0), needsUsd: Math.ceil(needsUsd * 1000) / 1000 };
+}
+
+// node isr-stage4-lane-plan.mjs --out-root=<abs> [--plan=<case.json>:<kind>,<case.json>:<kind>...]   (reads only)
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const arg = (name) => process.argv.slice(2).find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+  const outRoot = arg('out-root') ?? 'E:\\isr01-s4-runs';
+  const history = laneHistory(outRoot);
+  const usd = (v) => (v === null ? '-' : v.toFixed(4));
+  console.log('lane | cap | settled | peak commitment | max outstanding | unknown usage | clean');
+  for (const l of history.filter((x) => !x.kind.startsWith('judge'))) {
+    console.log(`${l.name} | ${usd(l.capUsd)} | ${usd(l.settledUsd)} | ${usd(l.peakUsd)} | ${usd(l.maxOutstandingUsd)} | ${l.unknownUsage} | ${l.clean ? 'yes' : `NO (${l.costCapBlocks})`}`);
+  }
+  const wanted = (arg('plan') ?? '').split(',').filter(Boolean);
+  if (wanted.length > 0) {
+    const plans = wanted.map((w) => {
+      const at = w.lastIndexOf(':');
+      const theCase = JSON.parse(readFileSync(w.slice(0, at), 'utf8'));
+      const turns = theCase.conversations.reduce((n, c) => n + c.turns.length, 0);
+      return { caseId: theCase.id, kind: w.slice(at + 1), ...requiredCeiling(history, { caseId: theCase.id, kind: w.slice(at + 1), turns }) };
+    });
+    console.log('\nplanned lane | projected | required cap | basis');
+    for (const p of plans) console.log(`${p.caseId} ${p.kind} | ${usd(p.projectedUsd)} | ${usd(p.requiredUsd)} | ${p.basis}`);
+    const c = campaignPlan(plans);
+    console.log(c.feasible ? `\ncampaign, one lane after another: expected USD ${usd(c.expectedUsd)}; needs a campaign cap of USD ${usd(c.needsUsd)}` : '\ncampaign: NOT PLANNABLE (a lane has no clean history to project from)');
+  }
+}

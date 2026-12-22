@@ -27,6 +27,16 @@
 //       their keys came into play) and this turn's own finds last, so consecutive turns share the longest prefix a
 //       provider may serve from its cache. Nothing depends on a cache hit.
 //
+// KNOWLEDGE INTEGRITY DIRECTIVE (PO 2026-12-22, §9; measured on the three-way run, where the Stage 4 side sent the same
+// knowledge as a sentence AND as its Memories, and whole bundles of ended knowledge nobody asked about):
+//   S1  A Memory a SERVED sentence rests on and carries word for word is not sent again by any path. The sentence is the
+//       derived form of that same knowledge; sending both adds bytes and nothing else. A sentence that does not carry a
+//       Memory's detail withholds nothing (amendment 3B, unchanged).
+//   S2  A bundle is the CURRENT knowledge of a key in play. Knowledge that ended is history: it reaches the reply when this
+//       turn's own search finds it (D2) or its words recall it, never merely because its key is in play.
+// Neither reads meaning, matches a keyword list or calls anything: S1 is identity plus 3B's own containment, S2 is the
+// lifecycle state the model itself gave the Memory.
+//
 // RETAINED IS NOT TRANSMITTED. What is sent each turn is bounded by the ONE existing MEMORY slice (MEMORY_BUDGET_BYTES),
 // whatever the conversation's length: a key that falls out of play stops being sent.
 //
@@ -236,9 +246,10 @@ function served(entry: ActiveKnowledgeItem, tier: 'CURRENT' | 'RECALLED'): Model
  *      for it. A sentence that rests on a fact without carrying its detail (a name, a place, a number) does not withhold
  *      it (PO amendment 3B, 2026-12-22), and this turn's search still finds a withheld fact when it is relevant;
  *   4. the Memories this turn's unified search found (D2), in its rank order;
- *   5. the bundles of the keys in play;
+ *   5. the bundles of the keys in play: their current knowledge (S2: an ended Memory is not sent for its key alone);
  *   6. what the lexical paths recalled (the legacy selection, its caps unchanged), over what was not served above.
- * A unit is served whole or skipped. Nothing is served twice. Every byte is measured as the provider guidance renders it.
+ * A unit is served whole or skipped. Nothing is served twice: not as two items, and not as a sentence and the Memory
+ * it carries (S1). Every byte is measured as the provider guidance renders it.
  *
  * HOW IT IS EMITTED (D3): Picture, standing facts oldest first, open matters, bundles in the order their keys came into
  * play, then this turn's finds. What changes least comes first; a new fact is appended behind the older ones.
@@ -296,13 +307,21 @@ export function composeActiveMemoryContext(
   const standing = [...kept].sort((a, b) => age(a).localeCompare(age(b)) || a.ids[0].localeCompare(b.ids[0])).flatMap((unit) => unit.items);
 
   const bundleLimit = room - Math.floor(room * policy.recalledReserve);
+  const past = (entry: ActiveKnowledgeItem) => isHistoricalKnowledge({ ended: entry.ended, temporal: entry.temporal });
+  // S1: a served sentence that carries a Memory it rests on IS that Memory in the reply; it counts as served, once.
+  const carried = (entry: ActiveKnowledgeItem) => {
+    const sentences = restingOn.get(entry.id);
+    if (sentences === undefined || !pictureCarries(sentences, [entry.content])) return false;
+    servedIds.add(entry.id);
+    return true;
+  };
   // D2: this turn's own finds claim their bytes before the wider bundles, and are emitted after them.
   const direct: ModelRouterMemoryContext[] = [];
-  for (const entry of turn.direct) if (!servedIds.has(entry.id)) add(direct, [served(entry, 'RECALLED')], [entry.id], bundleLimit);
+  for (const entry of turn.direct) if (!servedIds.has(entry.id) && !carried(entry)) add(direct, [served(entry, 'RECALLED')], [entry.id], bundleLimit);
   const bundles: ModelRouterMemoryContext[] = [];
-  for (const bundle of turn.bundles) for (const entry of bundle.items) if (!servedIds.has(entry.id)) add(bundles, [served(entry, 'RECALLED')], [entry.id], bundleLimit);
+  // S2: a key in play brings its current knowledge; what ended is served only where this turn found or recalls it.
+  for (const bundle of turn.bundles) for (const entry of bundle.items) if (!servedIds.has(entry.id) && !past(entry) && !carried(entry)) add(bundles, [served(entry, 'RECALLED')], [entry.id], bundleLimit);
 
-  const past = (entry: ActiveKnowledgeItem) => entry.ended || entry.temporal === 'PAST';
   const historical = new Set([...projection.historical, ...[...turn.direct, ...turn.bundles.flatMap((bundle) => bundle.items)].filter(past).map((entry) => entry.id)]);
   const context: ModelRouterMemoryContext[] = [...picture, ...standing, ...pending, ...bundles, ...direct, ...recalled(servedIds, historical, room - used)];
   // The exact bound above makes this unreachable; it is kept so the slice can never be exceeded whatever changes.

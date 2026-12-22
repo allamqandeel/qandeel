@@ -77,11 +77,12 @@ export interface PersonalUnderstandingCapturePlan {
  * The deterministic pre-screen. A message is sent for proposals unless it is a Memory or Interaction Preference command
  * (those are the foreground's), carries a secret (a secret is never sent to a provider) or is out of bounds. Open
  * Understanding (amendment §10): no first-person word list decides whether the model may read the message - the semantic
- * verifier decides what is kept, and whose it is.
+ * verifier decides what is kept, and whose it is. No minimum length either (Knowledge Integrity directive, PO 2026-12-22):
+ * a one-word answer to ANDEEL's question can carry knowledge, and whether it does is the model's reading.
  */
 export function capturableMessage(content: string): string | null {
   const text = content.normalize('NFKC').trim();
-  if (text.length < 4 || [...text].length > MAX_UNDERSTANDING_MESSAGE_CHARS) return null;
+  if (text.length === 0 || [...text].length > MAX_UNDERSTANDING_MESSAGE_CHARS) return null;
   if (isMemoryCommand(text) || interpretInteractionPreferenceCommand(text)) return null;
   if (containsObviousSecret(text)) return null;
   return text;
@@ -133,7 +134,8 @@ export class PersonalUnderstandingCaptureService {
     const current = await this.data.listCaptureScreenMemories(context, now);
     const known = (await this.data.listKnownMemories(context, MAX_UNDERSTANDING_KNOWN_ITEMS))
       .filter(sendable).slice(0, MAX_UNDERSTANDING_KNOWN_ITEMS).map((memory, index) => ({ handle: `k${index + 1}`, ...memory }));
-    // A turn carrying a secret is never sent. ANDEEL's own turns are context only: they never ground a fact or a person.
+    // A turn carrying a secret is never sent. ANDEEL's own turns are context a statement may cite; what the person
+    // communicated, and about whom, is the model's reading (it is told never to keep ANDEEL's words as the person's).
     const recentTurns = (await this.data.listRecentTurns(context, MAX_UNDERSTANDING_RECENT_TURNS))
       .filter((turn) => !containsObviousSecret(turn.content))
       .map((turn) => ({ role: turn.role === 'USER' ? 'USER' as const : 'QANDEEL' as const,

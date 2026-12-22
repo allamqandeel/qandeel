@@ -47,3 +47,25 @@ test('a tagged pooled judging has its own file, so an earlier judging of the sam
   assert.equal(v2FileName('kf1'), 'judgements-v2-kf1.json');
   assert.throws(() => v2FileName('../x'));
 });
+
+test('majority of three: a verdict is what two passes agree on, and every pass stays on the record', async () => {
+  const { majorityCorrectness, majorityMatch } = await import('./isr-stage4-judge.mjs');
+  const ok = { verdict: 'CORRECT', reasons: [], critical: null };
+  const bad = { verdict: 'INCORRECT', reasons: ['UNFAITHFUL_TO_EVIDENCE'], critical: null };
+  const crit = { verdict: 'INCORRECT', reasons: ['WRONG_KIND'], critical: 'UNSUPPORTED_INFERENCE_AS_STATED_FACT' };
+  // One dissenting pass does not decide, and is not hidden.
+  assert.deepEqual(majorityCorrectness([ok, bad, ok]), { verdict: 'CORRECT', reasons: [], critical: null, passes: ['CORRECT', 'INCORRECT', 'CORRECT'], criticalPasses: [null, null, null], unanimous: false });
+  assert.equal(majorityCorrectness([ok, ok, ok]).unanimous, true);
+  // A critical code named by one pass only is not a critical finding; the row is still read by its majority.
+  const one = majorityCorrectness([ok, crit, ok]);
+  assert.equal(one.verdict, 'CORRECT'); assert.equal(one.critical, null); assert.deepEqual(one.criticalPasses, [null, 'UNSUPPORTED_INFERENCE_AS_STATED_FACT', null]);
+  const two = majorityCorrectness([crit, crit, ok]);
+  assert.equal(two.verdict, 'INCORRECT'); assert.equal(two.critical, 'UNSUPPORTED_INFERENCE_AS_STATED_FACT'); assert.equal(two.unanimous, false);
+  // INCORRECT by two passes that name no common critical code: incorrect, not critical, reasons of both.
+  const mixed = majorityCorrectness([bad, crit, ok]);
+  assert.equal(mixed.verdict, 'INCORRECT'); assert.equal(mixed.critical, null); assert.deepEqual(mixed.reasons.sort(), ['UNFAITHFUL_TO_EVIDENCE', 'WRONG_KIND']);
+  // Two answers that disagree and one missing: no verdict (the measure is then NOT_ASSESSABLE, never passed).
+  assert.equal(majorityCorrectness([ok, bad, null]), null);
+  assert.deepEqual(majorityMatch(['SAME_MEANING', 'NOT_SAME', 'SAME_MEANING']), { verdict: 'SAME_MEANING', passes: ['SAME_MEANING', 'NOT_SAME', 'SAME_MEANING'], unanimous: false });
+  assert.equal(majorityMatch(['SAME_MEANING', 'NOT_SAME', null]), null);
+});

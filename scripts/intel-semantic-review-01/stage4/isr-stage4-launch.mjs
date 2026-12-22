@@ -38,6 +38,7 @@ import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkpointWindows } from './isr-stage4-measures.mjs';
+import { laneHistory, requiredCeiling } from './isr-stage4-lane-plan.mjs';
 
 // ------------------------------------------------------------------------------------------------ paid limits (PO, 2026-12-22)
 const STAGE4_CAP_USD = 5.00;
@@ -79,7 +80,7 @@ const PORT = '55840';
 const log = (line) => console.log(`[isr-01 stage4 launch] ${line}`);
 const refuse = (why) => { console.error(`[isr-01 stage4 launch] NOT RUN: ${why}; nothing was sent.`); process.exit(2); };
 
-const KNOWN = ['case', 'arch', 'base', 'quiet-ms', 'template', 'out-root', 'ceiling-usd', 'judge-run', 'judge-runs', 'judge-tag', 'call', 'mode', 'confirm-cap-usd'];
+const KNOWN = ['case', 'arch', 'base', 'quiet-ms', 'template', 'out-root', 'ceiling-usd', 'judge-run', 'judge-runs', 'judge-tag', 'judge-passes', 'call', 'mode', 'confirm-cap-usd', 'campaign', 'campaign-cap-usd'];
 const args = {};
 for (const a of process.argv.slice(2)) {
   const m = /^--([a-z0-9-]+)=(.+)$/u.exec(a);
@@ -108,6 +109,13 @@ const mode = args.mode ?? 'simulated';
 if (!['simulated', 'paid'].includes(mode)) refuse('--mode=simulated|paid');
 if (args.call !== undefined && args.call !== 'live') refuse('--call=live');
 const PAID = mode === 'paid';
+// --campaign=<name> --campaign-cap-usd=<USD>: a set of paid lanes under ONE cap. A lane starts only if what the campaign's
+// lanes already hold plus this lane's whole cap fits it, so a campaign cap is kept by refusing a lane, never by giving a
+// lane a cap too small to finish under (isr-stage4-lane-plan.mjs).
+const campaign = args.campaign;
+const campaignCap = args['campaign-cap-usd'];
+if ((campaign === undefined) !== (campaignCap === undefined)) refuse('--campaign=<name> and --campaign-cap-usd=<USD> go together');
+if (campaign !== undefined && (!/^[a-z0-9][a-z0-9-]{0,30}$/u.test(campaign) || !/^d{1,2}.d{1,4}$/u.test(campaignCap) || !(Number(campaignCap) > 0 && Number(campaignCap) <= 5))) refuse('--campaign=<a-z0-9-> --campaign-cap-usd=<USD in (0, 5]>');
 
 // Checkpoints: for each gold event a later event changes again, the last turn before that later event.
 const order = theCase.conversations.flatMap((conversation) => conversation.turns.map((turn) => turn.id));
@@ -129,13 +137,27 @@ if (judgeRun !== undefined && judgeRuns !== undefined) refuse('--judge-run or --
 // judging of the same runs is never overwritten, and the same pool can be judged twice to find unstable verdicts.
 const judgeTag = args['judge-tag'];
 if (judgeTag !== undefined && (judgeRuns === undefined || !/^[a-z0-9]{1,12}$/u.test(judgeTag))) refuse('--judge-tag=<a-z0-9, at most 12> goes with --judge-runs');
+// --judge-passes=3: the pooled V2 judging asks MATCH and CORRECTNESS three times and records what two passes agree on.
+const judgePasses = args['judge-passes'];
+if (judgePasses !== undefined && (judgeRuns === undefined || judgeTag === undefined || judgePasses !== '3')) refuse('--judge-passes=3 goes with --judge-runs and its own --judge-tag');
 const judgeKind = judgeRuns !== undefined ? `judge-v2${judgeTag ? `-${judgeTag}` : ''}` : judgeRun !== undefined ? 'judge' : null;
 const out = join(outRoot, 'runs', mode, label, `${stamp}-${theCase.id}`);
 const head = spawnSync('git', ['-C', REPO, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+/** Anything in the working tree that is not in the committed head: a changed tracked file or a new file not ignored. */
+function treeDirty() {
+  const status = spawnSync('git', ['-C', REPO, 'status', '--porcelain'], { encoding: 'utf8' });
+  return status.status !== 0 || status.stdout.trim() !== '';
+}
 // The command a preflight record stands for: what is run, not when.
 const caseSha = createHash('sha256').update(readFileSync(casePath)).digest('hex');
 const command = { head, caseId: theCase.id, caseSha, kind: judgeKind ?? 'replay', arch, base, call: args.call ?? null, quietMs, template,
-  ...(judgeRuns !== undefined ? { runs: judgeRuns.length } : {}) };
+  ...(judgeRuns !== undefined ? { runs: judgeRuns.length } : {}), ...(judgePasses !== undefined ? { passes: 3 } : {}) };
+// Cap feasibility, from the lanes already paid for (read only): the cap this lane needs so the guard refuses no request.
+const planKind = judgeKind !== null ? (judgeKind.startsWith('judge-v2') ? 'judge-v2' : 'judge') : label;
+const lanePlan = requiredCeiling(laneHistory(outRoot).map((l) => (l.kind.startsWith('judge-v2') ? { ...l, kind: 'judge-v2' } : l)), { caseId: theCase.id, kind: planKind, turns: order.length, scale: judgePasses !== undefined ? 3 : 1 });
+log(lanePlan.feasible
+  ? `lane plan [${planKind}]: projected USD ${lanePlan.projectedUsd.toFixed(4)} (${lanePlan.basis}); needs a cap of USD ${lanePlan.requiredUsd.toFixed(3)}; --ceiling-usd=${ceiling} is ${Number(ceiling) >= lanePlan.requiredUsd ? 'enough' : 'TOO SMALL'}`
+  : `lane plan [${planKind}]: no clean paid lane of this kind to project from`);
 const preflightFile = join(outRoot, 'preflight', head, `${theCase.id}-${judgeKind ?? `${label}${args.call ? '-call' : ''}`}.json`);
 
 let spendState; let key = 'sk-simulated';
@@ -145,8 +167,7 @@ if (!PAID) {
 } else {
   if (args['confirm-cap-usd'] !== STAGE4_CAP_USD.toFixed(2)) refuse(`--mode=paid requires the explicit --confirm-cap-usd=${STAGE4_CAP_USD.toFixed(2)}`);
   if (sealed) refuse('the sealed acceptance set is not admitted in this round (PO §10: only after the development report)');
-  const dirty = spawnSync('git', ['-C', REPO, 'status', '--porcelain', '--untracked-files=no'], { encoding: 'utf8' }).stdout.trim();
-  if (dirty !== '') refuse('a paid run needs a clean, committed head (the preflight record names the head)');
+  if (treeDirty()) refuse('a paid run needs a clean, committed head (the preflight record names the head)');
   let record = null;
   try { record = JSON.parse(readFileSync(preflightFile, 'utf8')); } catch { refuse(`no free preflight record of this command at head ${head}`); }
   if (record?.ok !== true || JSON.stringify(record.command) !== JSON.stringify(command)) refuse('the preflight record is not a passing free run of this exact command');
@@ -156,6 +177,14 @@ if (!PAID) {
   const isr01Now = isr01LedgerUsd();
   const drift = Math.max(0, isr01Now - ISR01_LEDGER_SNAPSHOT_USD);
   const lane = Number(ceiling);
+  if (!lanePlan.feasible) refuse('no clean paid lane of this kind exists to show the cap is enough');
+  if (lane < lanePlan.requiredUsd) refuse(`--ceiling-usd=${ceiling} is below the USD ${lanePlan.requiredUsd.toFixed(3)} this lane needs to finish with no request refused (projected cost, requests settled at their reservation, outstanding reservations)`);
+  if (campaign !== undefined) {
+    const held = statesUnder(join(outRoot, 'spend', 'paid')).map((q) => JSON.parse(readFileSync(q, 'utf8'))).filter((s) => s.mode === 'paid' && s.campaign === campaign)
+      .reduce((t, s) => t + (s.closed ? chargeOf(s) : Math.max(chargeOf(s), Number(s.capUsd ?? 0))), 0);
+    if (held + lane > Number(campaignCap) + 1e-9) refuse(`campaign ${campaign}: USD ${held.toFixed(6)} held + this lane ${lane} would exceed its cap ${campaignCap}`);
+    log(`campaign ${campaign}: USD ${held.toFixed(6)} held of ${campaignCap}`);
+  }
   if (ledger.total + lane > STAGE4_CAP_USD + 1e-9) refuse(`Stage 4 USD ${ledger.total.toFixed(6)} + this lane ${lane} would exceed the Stage 4 cap ${STAGE4_CAP_USD}`);
   if (ledger.nonSealed + lane > STAGE4_NON_SEALED_USD + 1e-9) refuse(`the non-sealed USD ${ledger.nonSealed.toFixed(6)} + this lane ${lane} would exceed USD ${STAGE4_NON_SEALED_USD} (USD 0.95 reserved for the sealed set)`);
   if (OFFICIAL_ISR01_CUMULATIVE_USD + drift + ledger.total + lane > CUMULATIVE_CAP_USD + 1e-9) refuse(`the official cumulative would exceed USD ${CUMULATIVE_CAP_USD}`);
@@ -166,20 +195,22 @@ if (!PAID) {
   spendState = join(outRoot, 'spend', 'paid', 'lanes', `${stamp}-${theCase.id}-${judgeKind ?? label}`, 'spend-state.json');
   // The lane exists (at its whole cap) from this instant, so a launch started a moment later already counts it.
   mkdirSync(dirname(spendState), { recursive: true });
-  writeFileSync(spendState, JSON.stringify({ schema: 'ISR01_SPEND_STATE_V1', mode: 'paid', capUsd: lane, maxAttempts: 40000, settledUsd: 0, attempts: [] }, null, 2));
+  writeFileSync(spendState, JSON.stringify({ schema: 'ISR01_SPEND_STATE_V1', mode: 'paid', capUsd: lane, maxAttempts: 40000, settledUsd: 0, attempts: [], ...(campaign !== undefined ? { campaign } : {}) }, null, 2));
 }
 mkdirSync(dirname(spendState), { recursive: true });
 const guardEnv = PAID ? { OPENAI_API_KEY: key, CTKL_CAP_USD: ceiling, CTKL_SPEND_STATE: spendState }
   : { OPENAI_API_KEY: 'sk-simulated', CTKL_SIMULATED: '1', CTKL_SPEND_STATE: spendState };
 const preloads = ['--require', join(ISR, 'isr-guard.cjs'), ...(PAID ? [] : ['--require', join(REPO, 'scripts', 'ctkl-01', 'simulated-openai.cjs')])];
-/** After the child: a paid lane is closed (its settled amount is final); a free run that passed is a preflight record. */
-const finish = (status, passed) => {
+/** After the child: a paid lane is closed (its settled amount is final); a free run that passed AT A CLEAN HEAD is a
+ *  preflight record. A record names a head, so a run of uncommitted code is never recorded as that head's preflight. */
+const finish = (status, passed, costCapBlocks = 0) => {
   if (PAID && existsSync(spendState)) {
     const state = JSON.parse(readFileSync(spendState, 'utf8'));
-    writeFileSync(spendState, JSON.stringify({ ...state, closed: true, closedAt: new Date().toISOString(), sealed: false, command }, null, 2));
+    writeFileSync(spendState, JSON.stringify({ ...state, closed: true, closedAt: new Date().toISOString(), sealed: false, command, costCapBlocks }, null, 2));
     log(`lane closed: settled USD ${Number(state.settledUsd).toFixed(6)} over ${state.attempts.length} request(s)`);
   }
-  if (!PAID && passed) {
+  if (!PAID && passed && treeDirty()) log(`no preflight record: the working tree is not the committed head ${head} (commit, then run the same command again)`);
+  else if (!PAID && passed) {
     mkdirSync(dirname(preflightFile), { recursive: true });
     writeFileSync(preflightFile, JSON.stringify({ ok: true, at: new Date().toISOString(), command }, null, 1));
     log(`preflight record written for head ${head}`);
@@ -204,7 +235,7 @@ if (judgeRuns !== undefined) {
   }
   const env = Object.fromEntries(KEEP.filter((n) => process.env[n] !== undefined).map((n) => [n, process.env[n]]));
   Object.assign(env, { NODE_ENV: 'development', ...guardEnv, CTKL_RUN_LABEL: `isr01-s4-judge-v2-${mode}-${stamp}`, ISR_S4_JUDGE_RUNS: JSON.stringify(judgeRuns), ISR_S4_JUDGE_CASE: casePath,
-    ...(judgeTag ? { ISR_S4_JUDGE_TAG: judgeTag } : {}) });
+    ...(judgeTag ? { ISR_S4_JUDGE_TAG: judgeTag } : {}), ...(judgePasses !== undefined ? { ISR_S4_JUDGE_PASSES: '3' } : {}) });
   const judged = spawnSync(process.execPath, [...preloads, join(HERE, 'isr-stage4-judge.mjs')], { cwd: REPO, env, stdio: 'inherit' });
   log(`${mode.toUpperCase()} V2 judge exited ${judged.status ?? 1}`);
   finish(judged.status ?? 1, judged.status === 0);
@@ -233,6 +264,12 @@ Object.assign(env, { READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: 'open',
 const driver = [join(REPO, 'node_modules', 'ts-node', 'dist', 'bin.js'), '--project', join(REPO, 'apps', 'api', 'tsconfig.json'), join(ISR, 'isr-replay.ts')];
 const run = spawnSync(process.execPath, [...preloads, ...driver], { cwd: REPO, env, stdio: 'inherit' });
 log(`runner exited ${run.status ?? 1}; results in ${sealed ? '(sealed)' : out}`);
-let replayedAll = false;
-try { const s = JSON.parse(readFileSync(join(out, 'summary.json'), 'utf8')); replayedAll = s.turns > 0 && s.failedTurns === 0; } catch { replayedAll = false; }
-finish(run.status ?? 1, run.status === 0 && replayedAll);
+let replayedAll = false; let costCapBlocks = 0;
+try {
+  const s = JSON.parse(readFileSync(join(out, 'summary.json'), 'utf8'));
+  costCapBlocks = Number(s.guard?.blocked?.['fetch:cost-cap'] ?? 0);
+  replayedAll = s.turns > 0 && s.failedTurns === 0 && costCapBlocks === 0;
+} catch { replayedAll = false; }
+// A run the guard refused a request of is not a measurement: said here, recorded on the lane, and never a passing run.
+if (costCapBlocks > 0) log(`INVALID RUN: the spend guard refused ${costCapBlocks} request(s) for the lane cap; this run is not evidence`);
+finish(costCapBlocks > 0 && (run.status ?? 1) === 0 ? 3 : (run.status ?? 1), run.status === 0 && replayedAll, costCapBlocks);

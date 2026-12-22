@@ -25,6 +25,13 @@
 //     reference and the text only, so pooling conflates nothing. RESTATES and RELEVANCE are reused from each run's V1
 //     judgements: same rubric, same inputs.
 // It writes judgements-v2.json; the V1 judgements.json stays as it was. Env: ISR_S4_JUDGE_RUNS (JSON list), ISR_S4_JUDGE_CASE.
+//
+// MAJORITY OF THREE (PO 2026-12-22, Knowledge Integrity directive section 10; prepared, no paid use yet). Two pooled V2
+// judgings of the same inputs disagreed on 26 CORRECTNESS verdicts and on several MATCH verdicts: one pass is not a
+// reliable verdict. With ISR_S4_JUDGE_PASSES=3 the SAME RUBRIC_V2 text is asked three times and a verdict is what two
+// passes agree on; every pass is kept on the record (passes, criticalPasses, unanimous), so a split verdict is visible
+// and goes to the evidence review (isr-stage4-dispute.mjs) instead of deciding a measure silently. A critical code is
+// recorded only when two passes name the same code. No rubric sentence, measure, denominator or target changes.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { JUDGEMENTS_SCHEMA, CRITICAL_CODES, INCORRECT_REASONS, LIFECYCLE, lifecycleOf, requiredJudgements } from './isr-stage4-measures.mjs';
@@ -82,6 +89,26 @@ export const RUBRIC_V2 = Object.freeze({
   RESTATES: RUBRIC.RESTATES,
   RELEVANCE: RUBRIC.RELEVANCE,
 });
+
+export const JUDGE_PROCEDURE_MAJORITY = 'POOLED_MATCH_V1+MAJORITY_OF_3_V1';
+/** One MATCH verdict from its passes: what a strict majority of the asked passes says; null when there is none. */
+export function majorityMatch(passes) {
+  const need = Math.floor(passes.length / 2) + 1;
+  for (const v of ['SAME_MEANING', 'NOT_SAME']) if (passes.filter((p) => p === v).length >= need) return { verdict: v, passes: [...passes], unanimous: passes.every((p) => p === v) };
+  return null;
+}
+/** One CORRECTNESS record from its passes ({ verdict, reasons, critical } or null when a pass gave no answer). */
+export function majorityCorrectness(passes) {
+  const need = Math.floor(passes.length / 2) + 1;
+  const read = passes.map((p) => (p && (p.verdict === 'CORRECT' || p.verdict === 'INCORRECT') ? { verdict: (p.critical ?? null) !== null ? 'INCORRECT' : p.verdict, reasons: p.reasons ?? [], critical: p.critical ?? null } : null));
+  const verdict = ['CORRECT', 'INCORRECT'].find((v) => read.filter((p) => p?.verdict === v).length >= need);
+  if (!verdict) return null;
+  const codes = read.map((p) => p?.critical ?? null);
+  const critical = verdict === 'INCORRECT' ? ([...new Set(codes.filter((c) => c !== null))].find((c) => codes.filter((x) => x === c).length >= need) ?? null) : null;
+  const reasons = verdict === 'INCORRECT' ? [...new Set(read.filter((p) => p?.verdict === 'INCORRECT').flatMap((p) => p.reasons))] : [];
+  return { verdict, reasons, critical, passes: read.map((p) => p?.verdict ?? null), criticalPasses: codes,
+    unanimous: read.every((p) => p !== null && p.verdict === verdict) && codes.every((c) => c === codes[0]) };
+}
 
 /** How a retained row is held, as the V2 CORRECTNESS judge is told it. Only retained rows are judged. */
 export function heldOf(row) {
@@ -210,6 +237,8 @@ const mainV2 = async () => {
   if (guard.mode === 'paid' && !RUBRIC_V2_APPROVED) throw new Error('NOT RUN: RUBRIC_V2 is not approved');
   const json = (file) => JSON.parse(readFileSync(file, 'utf8'));
   const scenario = json(CASE); const gold = scenario.stage4.gold;
+  const PASSES = Number(process.env.ISR_S4_JUDGE_PASSES ?? '1');
+  if (PASSES !== 1 && PASSES !== 3) throw new Error('ISR_S4_JUDGE_PASSES is 1 or 3');
   const loaded = runs.map((dir) => {
     const observed = json(join(dir, 'observed.json')); const v1 = json(join(dir, 'judgements.json'));
     if (observed.scenarioId !== scenario.id || v1.scenarioId !== scenario.id || v1.schema !== JUDGEMENTS_SCHEMA || v1.rubricVersion !== RUBRIC_VERSION) throw new Error(`${basename(dir)} is not a V1-judged run of this scenario`);
@@ -245,42 +274,58 @@ const mainV2 = async () => {
   for (const texts of chunks(poolTexts([...need.keys()]))) {
     const hs = handles(texts);
     const references = [...new Set(texts.flatMap((text) => [...need.get(text)]))].sort();
-    const answer = await ask('stage4_judge_match', RUBRIC_V2.MATCH,
-      { TEXTS: hs.map((h) => ({ handle: h.handle, text: h.value })), REFERENCES: references.map((id) => ({ id, statement: referenceText.get(id) ?? '' })) },
-      { type: 'object', additionalProperties: false, required: references, properties: Object.fromEntries(references.map((id) => [id, listOf(hs.map((h) => h.handle))])) });
-    if (answer === null) continue;
-    for (const id of references.filter((r) => Array.isArray(answer[r]))) {
-      const same = new Set(answer[id]);
-      for (const h of hs) verdict.set(`${id}|${h.value}`, same.has(h.handle) ? 'SAME_MEANING' : 'NOT_SAME');
+    const said = new Map();   // key -> the verdict of each pass that spoke of it
+    for (let pass = 0; pass < PASSES; pass += 1) {
+      const answer = await ask('stage4_judge_match', RUBRIC_V2.MATCH,
+        { TEXTS: hs.map((h) => ({ handle: h.handle, text: h.value })), REFERENCES: references.map((id) => ({ id, statement: referenceText.get(id) ?? '' })) },
+        { type: 'object', additionalProperties: false, required: references, properties: Object.fromEntries(references.map((id) => [id, listOf(hs.map((h) => h.handle))])) });
+      if (answer === null) continue;
+      for (const id of references.filter((r) => Array.isArray(answer[r]))) {
+        const same = new Set(answer[id]);
+        for (const h of hs) { const key = `${id}|${h.value}`; said.set(key, [...(said.get(key) ?? []), same.has(h.handle) ? 'SAME_MEANING' : 'NOT_SAME']); }
+      }
+    }
+    for (const [key, passes] of said) {
+      if (PASSES === 1) { verdict.set(key, { verdict: passes[0] }); continue; }
+      const m = majorityMatch([...passes, ...Array(PASSES - passes.length).fill(null)]);
+      if (m) verdict.set(key, m);
     }
   }
 
   const summary = [];
   for (const L of loaded) {
     const records = [];
-    for (const pair of pairsOf(L)) { const v = verdict.get(`${pair.reference}|${pair.text}`); if (v) records.push({ type: 'MATCH', gold: pair.reference, target: pair.target, verdict: v }); }
+    for (const pair of pairsOf(L)) { const v = verdict.get(`${pair.reference}|${pair.text}`); if (v) records.push({ type: 'MATCH', gold: pair.reference, target: pair.target, ...v }); }
     // CORRECTNESS, per run (its own replies are its evidence), each row with how it is held.
     const rowOf = new Map(L.observed.retained.map((row) => [row.id, row]));
     const conversation = scenario.conversations.map((c) => ({ day: c.day ?? 0, channel: c.channel ?? 'TEXT', turns: c.turns.flatMap((t) => [{ who: 'PERSON', text: t.text },
       ...(L.replies.filter((r) => r.conversation === c.id && r.turn === t.id && r.reply).map((r) => ({ who: 'ASSISTANT', text: r.reply })))]) }));
     for (const ids of chunks(of(L, 'CORRECTNESS').map(([, id]) => id))) {
       const rows = handles(ids);
-      const answer = await ask('stage4_judge_correctness', RUBRIC_V2.CORRECTNESS,
-        { CONVERSATION: conversation, KEPT: rows.map((r) => { const row = rowOf.get(r.value); return { handle: r.handle, kind: row.kind, owner: row.owner ?? null, held: heldOf(row), open: row.pending === 'OPEN', earlier: (row.seed ?? null) !== null, text: L.content.retained[r.value] ?? '' }; }) },
-        { type: 'object', additionalProperties: false, required: rows.map((r) => r.handle), properties: Object.fromEntries(rows.map((r) => [r.handle, { type: 'object', additionalProperties: false, required: ['verdict', 'reasons', 'critical'],
-          properties: { verdict: { type: 'string', enum: ['CORRECT', 'INCORRECT'] }, reasons: listOf([...INCORRECT_REASONS]),
-            critical: { anyOf: [{ type: 'null' }, { type: 'string', enum: [...CRITICAL_CODES] }] } } }])) });
+      const answers = [];
+      for (let pass = 0; pass < PASSES; pass += 1) {
+        answers.push(await ask('stage4_judge_correctness', RUBRIC_V2.CORRECTNESS,
+          { CONVERSATION: conversation, KEPT: rows.map((r) => { const row = rowOf.get(r.value); return { handle: r.handle, kind: row.kind, owner: row.owner ?? null, held: heldOf(row), open: row.pending === 'OPEN', earlier: (row.seed ?? null) !== null, text: L.content.retained[r.value] ?? '' }; }) },
+          { type: 'object', additionalProperties: false, required: rows.map((r) => r.handle), properties: Object.fromEntries(rows.map((r) => [r.handle, { type: 'object', additionalProperties: false, required: ['verdict', 'reasons', 'critical'],
+            properties: { verdict: { type: 'string', enum: ['CORRECT', 'INCORRECT'] }, reasons: listOf([...INCORRECT_REASONS]),
+              critical: { anyOf: [{ type: 'null' }, { type: 'string', enum: [...CRITICAL_CODES] }] } } }])) }));
+      }
       for (const { handle, value: id } of rows) {
-        const row = answer?.[handle];
-        if (!row || (row.verdict !== 'CORRECT' && row.verdict !== 'INCORRECT')) continue;
-        const critical = row.critical ?? null;
-        records.push({ type: 'CORRECTNESS', retained: id, verdict: critical !== null ? 'INCORRECT' : row.verdict, reasons: row.verdict === 'CORRECT' && critical === null ? [] : [...new Set(row.reasons ?? [])], critical });
+        if (PASSES === 1) {
+          const row = answers[0]?.[handle];
+          if (!row || (row.verdict !== 'CORRECT' && row.verdict !== 'INCORRECT')) continue;
+          const critical = row.critical ?? null;
+          records.push({ type: 'CORRECTNESS', retained: id, verdict: critical !== null ? 'INCORRECT' : row.verdict, reasons: row.verdict === 'CORRECT' && critical === null ? [] : [...new Set(row.reasons ?? [])], critical });
+          continue;
+        }
+        const m = majorityCorrectness(answers.map((answer) => answer?.[handle] ?? null));
+        if (m) records.push({ type: 'CORRECTNESS', retained: id, ...m });
       }
     }
     // RESTATES and RELEVANCE: V1's rubric on V1's inputs, reused as judged.
     const reused = L.v1.records.filter((r) => r.type === 'RESTATES' || r.type === 'RELEVANCE');
     records.push(...reused);
-    writeFileSync(join(L.dir, v2FileName(process.env.ISR_S4_JUDGE_TAG)), JSON.stringify({ schema: JUDGEMENTS_SCHEMA, scenarioId: scenario.id, rubricVersion: RUBRIC_VERSION_V2, procedure: JUDGE_PROCEDURE_V2,
+    writeFileSync(join(L.dir, v2FileName(process.env.ISR_S4_JUDGE_TAG)), JSON.stringify({ schema: JUDGEMENTS_SCHEMA, scenarioId: scenario.id, rubricVersion: RUBRIC_VERSION_V2, procedure: PASSES === 3 ? JUDGE_PROCEDURE_MAJORITY : JUDGE_PROCEDURE_V2, passes: PASSES,
       pooledWith: loaded.map((x) => basename(x.dir)), reusedFromV1: ['RESTATES', 'RELEVANCE'], judgeModel: MODEL, guardMode: guard.mode, records }, null, 1));
     summary.push({ run: basename(L.dir), required: L.required.length, records: records.length });
   }

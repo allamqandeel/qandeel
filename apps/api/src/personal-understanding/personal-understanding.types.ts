@@ -146,6 +146,17 @@ export const MAX_UNDERSTANDING_RECENT_TURNS = 4;
 export const MAX_UNDERSTANDING_RECENT_TURN_CHARS = 600;
 export const MAX_UNDERSTANDING_FORGETS = 3;
 export const MAX_UNDERSTANDING_CORRECTIONS = 2;
+/**
+ * The most FURTHER known items one message's corrections may replace beside each correction's own target (0290,
+ * many-to-one): the records of the same mistake the same replacement replaces.
+ */
+export const MAX_UNDERSTANDING_CORRECTION_TARGETS = 8;
+/**
+ * The longest stated lifetime the store keeps as a self-expiring state (0173: expiry within fifteen days). A state the
+ * person gave a longer time for, or none, is current knowledge that carries its time in its own words and never expires
+ * by itself.
+ */
+export const MAX_TEMPORARY_STATE_DAYS = 14;
 export const MAX_UNDERSTANDING_LIVING_UPDATES = 20;
 export const MAX_PERSON_LABEL_CHARS = 40;
 
@@ -179,7 +190,7 @@ export interface UnderstandingFactProposalV3 {
   readonly type: UnderstandingFactType;
   readonly slot: UnderstandingSlot | null;
   readonly importance: typeof UNDERSTANDING_IMPORTANCES[number];
-  /** TEMPORARY only: how many days the state lasts (1-14). */
+  /** TEMPORARY only: how many days from now the state lasts, as the person said. */
   readonly days: number | null;
   readonly keys: readonly string[];
 }
@@ -274,18 +285,48 @@ export interface VerifiedUnderstandingCorrection {
   readonly temporal: UnderstandingTemporal;
   readonly terms: readonly string[];
   /**
-   * CTKL-01 Task 6 D-2 (candidate, migration 0228 capture v6): the person label the corrected fact itself names, verified by
-   * the same grounding rule as a new item's (PERSON_NOT_GROUNDED otherwise). Null / absent when the replacement names nobody:
-   * the database then keeps the old label, minus a name the correction replaced. Never set on the user's own fact.
+   * CTKL-01 Task 6 D-2 (candidate, migration 0228 capture v6): the person label the corrected fact itself names, as the
+   * model gave it. Null / absent when the replacement names nobody: the database then keeps the old label, minus a name
+   * the correction replaced. Never set on the user's own fact.
    */
   readonly personName?: string | null;
   readonly personRelation?: string | null;
+  /**
+   * ISR-01 Stage 4 (0290, many-to-one): the further known Memories this ONE replacement replaces - other records of the
+   * same mistake. Each is also sent as an ending (the capture command's own validation of it); the database then retires
+   * it as CORRECTED under this replacement, so it is neither true now nor valid history.
+   */
+  readonly alsoTargetMemoryIds?: readonly string[];
+  /** What the replacement rests on beside its source turn and the Memory it corrects (0290). */
+  readonly sources?: UnderstandingEvidenceSources;
+}
+
+/**
+ * ISR-01 Stage 4 (0290): the provenance the ONE atomic capture command writes with its Memories - for each new Memory
+ * (an item or a correction's replacement) the earlier turns and known Memories it rests on, and for each replacement the
+ * further Memories it replaces. Identifiers only; the database proves each one is the person's.
+ */
+export interface UnderstandingCaptureLineage {
+  readonly sources: ReadonlyArray<{ readonly memoryId: string; readonly turnIds: readonly string[]; readonly memoryIds: readonly string[] }>;
+  readonly supersedes: ReadonlyArray<{ readonly memoryId: string; readonly targetIds: readonly string[] }>;
+}
+
+/** The lineage of a verified command: only of what the command still holds (a withheld item carries none). */
+export function captureLineage(command: Pick<PersonalUnderstandingCaptureCommandV3, 'items' | 'corrections'>): UnderstandingCaptureLineage {
+  const cited = (entry: { readonly memoryId: string; readonly sources?: UnderstandingEvidenceSources }) =>
+    entry.sources && entry.sources.turnIds.length + entry.sources.memoryIds.length > 0
+      ? [{ memoryId: entry.memoryId, turnIds: [...entry.sources.turnIds], memoryIds: [...entry.sources.memoryIds] }] : [];
+  return {
+    sources: [...command.items.flatMap(cited), ...command.corrections.flatMap(cited)],
+    supersedes: command.corrections.filter((c) => (c.alsoTargetMemoryIds?.length ?? 0) > 0)
+      .map((c) => ({ memoryId: c.memoryId, targetIds: [...(c.alsoTargetMemoryIds ?? [])] })),
+  };
 }
 
 /** Content-free reasons the v3 verifier refused a proposal (safe for counters and tests, never carries the words). */
 export type UnderstandingRejectionV3 =
   | 'MALFORMED' | 'NOT_A_STATEMENT' | 'NOT_VERBATIM' | 'TOO_SHORT_OR_LONG' | 'SENSITIVE_DATA' | 'UNCERTAIN_OWNER'
-  | 'OWNER_INFERRED' | 'PERSON_NOT_GROUNDED' | 'TEMPORAL_MISMATCH' | 'DUPLICATE' | 'EVIDENCE_UNKNOWN'
+  | 'OWNER_INFERRED' | 'PERSON_UNRESOLVED' | 'SOURCE_FORGOTTEN' | 'DUPLICATE' | 'EVIDENCE_UNKNOWN'
   | 'OVER_BOUND' | 'UNKNOWN_HANDLE' | 'HANDLE_REUSED' | 'NO_CHANGE' | 'REPLACEMENT_REJECTED';
 
 export interface PersonalUnderstandingCaptureCommandV3 extends PersonalUnderstandingCaptureCommand {

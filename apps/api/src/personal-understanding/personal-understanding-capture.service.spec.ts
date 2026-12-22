@@ -25,6 +25,9 @@ function setup(backlog: Array<{ memoryId: string; type: never; content: string }
   return { data, provider, service: new PersonalUnderstandingCaptureService(data as never, provider) };
 }
 
+// A message that is never sent to a provider (it carries a secret): the service's "no capturable message" cases.
+const NOT_SENT = 'كلمة السر بتاعتي 1234';
+
 describe('S8A-03 capture pre-screen (Open Understanding: no first-person word list)', () => {
   it.each([
     ['أنا ساكن في المعادي وبشتغل مهندس', true],
@@ -35,7 +38,10 @@ describe('S8A-03 capture pre-screen (Open Understanding: no first-person word li
     ['وسلمى بقت مدرسة إنجليزي', true],
     ['انسى إني ساكن في المعادي', false], // a Memory control command is the foreground's
     ['كلمة السر بتاعتي 1234', false], // a secret is never sent to a provider
-    ['أنا', false],
+    // Knowledge Integrity directive §4: no minimum length - a one-word answer can carry knowledge; that is the model's reading.
+    ['أنا', true],
+    ['اه', true],
+    ['   ', false],
     [`أنا ${'ا'.repeat(1_500)}`, false],
   ])('%s -> %s', (message, sent) => {
     expect(capturableMessage(message) !== null).toBe(sent);
@@ -61,7 +67,7 @@ describe('S8A-03 capture pre-screen (Open Understanding: no first-person word li
 describe('PersonalUnderstandingCaptureService (S8A-03 capture schema v3)', () => {
   it('plans nothing - no claim, no call - when there is no capturable message and every Memory is indexed', async () => {
     const { service, data } = setup();
-    await expect(service.prepare(context, 'اه', NOW)).resolves.toBeUndefined();
+    await expect(service.prepare(context, NOT_SENT, NOW)).resolves.toBeUndefined();
     expect(data.listUnindexedMemories).toHaveBeenCalledWith(context, 4);
     expect(data.listCaptureScreenMemories).not.toHaveBeenCalled();
     expect(data.listKnownMemories).not.toHaveBeenCalled();
@@ -74,7 +80,7 @@ describe('PersonalUnderstandingCaptureService (S8A-03 capture schema v3)', () =>
       { memoryId: ID(2), type: 'PERSONAL_FACT' as never, content: 'رقم الحساب 1234.' },
       { memoryId: ID(3), type: 'GOAL' as never, content: 'عايز أتعلم ألماني.' },
     ]);
-    const plan = await service.prepare(context, 'اه', NOW);
+    const plan = await service.prepare(context, NOT_SENT, NOW);
     expect(plan).toEqual({ message: null, current: [], known: [], recentTurns: [], backlog: [
       { handle: 'm1', memoryId: ID(1), type: 'PERSONAL_FACT', content: 'بشتغل مهندس.' },
       { handle: 'm2', memoryId: ID(3), type: 'GOAL', content: 'عايز أتعلم ألماني.' },
@@ -96,7 +102,7 @@ describe('PersonalUnderstandingCaptureService (S8A-03 capture schema v3)', () =>
 
     it('settles all four without the model, so the next backfill read reaches the older eligible Memories', async () => {
       const { service, provider } = setup(unsendable);
-      const plan = await service.prepare(context, 'اه', NOW);
+      const plan = await service.prepare(context, NOT_SENT, NOW);
       expect(plan?.backlog).toEqual([]);
       const command = await service.propose(plan!, NOW);
       expect(provider.calls).toEqual([]); // nothing to send: no provider call at all
@@ -107,7 +113,7 @@ describe('PersonalUnderstandingCaptureService (S8A-03 capture schema v3)', () =>
 
     it('a secret-bearing Memory is settled under no term; a long one under its own words only', async () => {
       const { service } = setup(unsendable);
-      const command = await service.propose((await service.prepare(context, 'اه', NOW))!, NOW);
+      const command = await service.propose((await service.prepare(context, NOT_SENT, NOW))!, NOW);
       const terms = Object.fromEntries(command.index.map((entry) => [entry.memoryId, entry.terms]));
       expect([terms[ID(2)], terms[ID(4)]]).toEqual([[], []]);
       expect(terms[ID(1)].length).toBeGreaterThan(0);

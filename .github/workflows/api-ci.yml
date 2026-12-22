@@ -2023,6 +2023,12 @@ jobs:
       # a sentence dropping out when any item it rests on stops standing; isolation; topics untouched; erasure by every path.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 4 knowledge organization (0289) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:knowledge-organization
+      # INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 4 (0290): knowledge provenance - a Memory's cited earlier turns and known
+      # Memories are written in the capture's own transaction or not at all; one replacement replaces every record of the
+      # same mistake; a Memory that rests on a deleted one is barred at once and erased with it, an independently supported
+      # one is kept; isolation; erasure by every path.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 4 knowledge provenance (0290) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:knowledge-provenance
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
