@@ -196,6 +196,13 @@ const main = async () => {
   console.log(JSON.stringify({ scenarioId: /sealed/iu.test(CASE) ? '(sealed)' : scenario.id, rubricVersion: RUBRIC_VERSION, guardMode: guard.mode, required: required.length, records: records.length, asked, unanswered,
     settledUsd: guard.spend().settledUsd }));
 };
+/** Where one pooled V2 judging is written: its own file per tag, so no earlier judging of the same run is overwritten. */
+export const v2FileName = (tag) => {
+  if (tag === undefined || tag === '') return 'judgements-v2.json';
+  if (!/^[a-z0-9]{1,12}$/u.test(tag)) throw new Error('ISR_S4_JUDGE_TAG: a-z0-9, at most 12');
+  return `judgements-v2-${tag}.json`;
+};
+
 const mainV2 = async () => {
   const runs = JSON.parse(RUNS);
   if (!Array.isArray(runs) || runs.length < 2 || !CASE) throw new Error('ISR_S4_JUDGE_RUNS (two runs or more) and ISR_S4_JUDGE_CASE are required');
@@ -273,7 +280,7 @@ const mainV2 = async () => {
     // RESTATES and RELEVANCE: V1's rubric on V1's inputs, reused as judged.
     const reused = L.v1.records.filter((r) => r.type === 'RESTATES' || r.type === 'RELEVANCE');
     records.push(...reused);
-    writeFileSync(join(L.dir, 'judgements-v2.json'), JSON.stringify({ schema: JUDGEMENTS_SCHEMA, scenarioId: scenario.id, rubricVersion: RUBRIC_VERSION_V2, procedure: JUDGE_PROCEDURE_V2,
+    writeFileSync(join(L.dir, v2FileName(process.env.ISR_S4_JUDGE_TAG)), JSON.stringify({ schema: JUDGEMENTS_SCHEMA, scenarioId: scenario.id, rubricVersion: RUBRIC_VERSION_V2, procedure: JUDGE_PROCEDURE_V2,
       pooledWith: loaded.map((x) => basename(x.dir)), reusedFromV1: ['RESTATES', 'RELEVANCE'], judgeModel: MODEL, guardMode: guard.mode, records }, null, 1));
     summary.push({ run: basename(L.dir), required: L.required.length, records: records.length });
   }

@@ -132,7 +132,7 @@ BUILDERS.personal_understanding_capture = (schema, _body, data) => {
   if (schema.required?.includes('confirmedKnown')) out.confirmedKnown = [];
   if (!span) return out;
   if (known.length === 0) {
-    out.facts.push({ span, owner: 'SELF', ownerBasis: 'IN_SPAN', evidence: null, personName: null, personRelation: null, polarity: 'AFFIRMED', modality: 'STATED',
+    out.facts.push({ statement: span, span, from: [], owner: 'SELF', ownerBasis: 'IN_SPAN', evidence: null, personName: null, personRelation: null, polarity: 'AFFIRMED', modality: 'STATED',
       temporal: 'PLANNED', type: 'GOAL', slot: null, importance: 'USEFUL', days: null, keys: ['synthetic'] });
   } else out.context.push({ handle: known[0].handle, status: 'ENDED', span });
   return out;

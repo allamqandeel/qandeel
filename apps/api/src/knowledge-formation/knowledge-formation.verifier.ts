@@ -52,7 +52,7 @@ export function verifyFormation(
   return verifyFormationWith(extras, (handle) => {
     if (handle.startsWith('f')) {
       const fact = capture.facts[Number(handle.slice(1)) - 1];
-      const item = fact ? newByContent.get(asSaid(fact.span)) : undefined;
+      const item = fact ? newByContent.get(asSaid(fact.statement)) : undefined;
       return item ? { memoryId: item.memoryId, content: item.content, opens: true } : null;
     }
     const known = knownByHandle.get(handle);

@@ -40,3 +40,10 @@ test('pooled texts are distinct and in an order no run decides', () => {
   assert.deepEqual(a, ['أ', 'ب', 'ج']);
   assert.deepEqual(poolTexts(['أ', 'ج', 'ب']), a);
 });
+
+test('a tagged pooled judging has its own file, so an earlier judging of the same run is never overwritten', async () => {
+  const { v2FileName } = await import('./isr-stage4-judge.mjs');
+  assert.equal(v2FileName(undefined), 'judgements-v2.json');
+  assert.equal(v2FileName('kf1'), 'judgements-v2-kf1.json');
+  assert.throws(() => v2FileName('../x'));
+});

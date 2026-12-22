@@ -207,7 +207,7 @@ export class BackgroundIntelligenceDataApiService {
 
   // S8A-03 Open Understanding: the completed turns of the same Session just before the source turn (oldest first), so the capture
   // can understand a short answer or a person named a moment ago. Owner, Session and source come from the execution.
-  async listRecentTurns(context: BackgroundIntelligenceExecutionContext, limit: number): Promise<Array<{ role: 'USER' | 'ASSISTANT'; content: string }>> {
+  async listRecentTurns(context: BackgroundIntelligenceExecutionContext, limit: number): Promise<Array<{ id: string; role: 'USER' | 'ASSISTANT'; content: string }>> {
     this.assertExecutionContext(context);
     const query = new URLSearchParams({ select: 'id,role,content', session_id: `eq.${context.sessionId}`, user_id: `eq.${context.userId}`,
       status: 'eq.COMPLETED', order: 'created_at.desc,id.desc', limit: String(limit + 2) });
@@ -215,7 +215,7 @@ export class BackgroundIntelligenceDataApiService {
     if (!Array.isArray(rows)) throw new Error('BACKGROUND_UNDERSTANDING_TURNS_INTEGRITY');
     const at = rows.findIndex((row) => row?.id === context.sourceTurnId);
     return rows.slice(at < 0 ? rows.length : at + 1).slice(0, limit).reverse().flatMap((row) =>
-      (row.role === 'USER' || row.role === 'ASSISTANT') && typeof row.content === 'string' ? [{ role: row.role, content: row.content }] : []);
+      (row.role === 'USER' || row.role === 'ASSISTANT') && typeof row.content === 'string' && typeof row.id === 'string' ? [{ id: row.id, role: row.role, content: row.content }] : []);
   }
 
   async listActiveMemories(context: BackgroundIntelligenceExecutionContext, limit:number, now=new Date()):Promise<MemoryRecord[]> {

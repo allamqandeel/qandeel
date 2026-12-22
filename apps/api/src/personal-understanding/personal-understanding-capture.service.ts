@@ -34,6 +34,7 @@ import type { MemoryRecord, MemoryType } from '../memory/memory.types';
 import { MAX_UNDERSTANDING_MEMORY_CHARS } from './brain-personal-understanding-capture.provider';
 import { verifyMemoryProposals } from './personal-understanding-capture.verifier';
 import { verifySemanticCapture } from './personal-understanding-semantic.verifier';
+import { traceCaptureDispositions } from './capture-disposition-trace';
 import {
   MAX_UNDERSTANDING_BACKFILL,
   MAX_UNDERSTANDING_KNOWN_ITEMS,
@@ -136,7 +137,9 @@ export class PersonalUnderstandingCaptureService {
     const recentTurns = (await this.data.listRecentTurns(context, MAX_UNDERSTANDING_RECENT_TURNS))
       .filter((turn) => !containsObviousSecret(turn.content))
       .map((turn) => ({ role: turn.role === 'USER' ? 'USER' as const : 'QANDEEL' as const,
-        content: [...turn.content].slice(0, MAX_UNDERSTANDING_RECENT_TURN_CHARS).join('') }));
+        content: [...turn.content].slice(0, MAX_UNDERSTANDING_RECENT_TURN_CHARS).join(''),
+        // The turn a statement may cite as evidence (same conversation, before the source turn); never sent to the provider.
+        ...(typeof (turn as { id?: unknown }).id === 'string' ? { turnId: (turn as { id: string }).id } : {}) }));
     return { message, backlog, settle, current, known, recentTurns, ...(voiceBand ? { voiceBand } : {}) };
   }
 
@@ -179,6 +182,7 @@ export class PersonalUnderstandingCaptureService {
     const result = verifySemanticCapture(output, { message: plan.message, recentTurns: plan.recentTurns, known: plan.known, current: plan.current, now });
     const verified: PersonalUnderstandingCaptureCommandV3 = { items: result.items, index, reaffirmed: result.reaffirmed, ended: result.ended, forget: result.forget,
       corrections: result.corrections, audit: result.audit, confirmed: plan.voiceBand ? [] : confirmedKnownIds(output.confirmedKnown, plan.known, result) };
+    traceCaptureDispositions([...plan.message].length, verified);
     return this.withinVoiceBand(verified, plan.voiceBand ?? null);
   }
 

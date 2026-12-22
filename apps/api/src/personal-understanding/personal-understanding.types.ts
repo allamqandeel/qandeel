@@ -157,8 +157,16 @@ export const UNDERSTANDING_IMPORTANCES = ['CORE', 'USEFUL', 'MINOR'] as const;
 export const UNDERSTANDING_CONTEXT_STATUSES_V3 = ['REAFFIRMED', 'ENDED', 'PAUSED', 'ENDING_PLANNED'] as const;
 export const UNDERSTANDING_COMMAND_KINDS = ['FORGET', 'CORRECT'] as const;
 
+/** The most other sources one fact may cite beside the current message (earlier turns and known items). */
+export const MAX_UNDERSTANDING_FACT_SOURCES = 6;
+
 export interface UnderstandingFactProposalV3 {
+  /** The knowledge as the person meant it: what the Memory holds. Luna's wording; its faithfulness is Luna's. */
+  readonly statement: string;
+  /** The evidence in the current message: the person's own words, verbatim. Never the Memory's content. */
   readonly span: string;
+  /** What else the statement rests on: handles of earlier turns (t1-t4) and of known items (k1-k40). */
+  readonly from: readonly string[];
   readonly owner: typeof UNDERSTANDING_OWNERS[number];
   readonly ownerBasis: typeof UNDERSTANDING_OWNER_BASES[number];
   /** KNOWN_MEMORY only: the k-handle of the known Memory that says who the person is. */
@@ -187,7 +195,7 @@ export interface UnderstandingCommandProposal {
   readonly handle: string;
   /** The user's words that ask for it. */
   readonly span: string;
-  /** CORRECT only: the corrected fact, verbatim from the message. */
+  /** CORRECT only: the right knowledge, as one fact item. */
   readonly replacement: UnderstandingFactProposalV3 | null;
 }
 
@@ -210,7 +218,12 @@ export interface UnderstandingKnownItem {
 export interface UnderstandingRecentTurn {
   readonly role: 'USER' | 'QANDEEL';
   readonly content: string;
+  /** The turn's id, when the reader knows it: what a fact that cites this turn refers to. Never sent to the provider. */
+  readonly turnId?: string;
 }
+
+/** The handle of the n-th recent turn (oldest first): t1-t4. */
+export function recentTurnHandle(index: number): string { return `t${index + 1}`; }
 
 export interface PersonalUnderstandingCaptureRequestV3 {
   readonly schemaVersion: typeof PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION_V3;
@@ -236,9 +249,19 @@ export interface PersonalUnderstandingCaptureProviderV3 {
   captureV3(request: PersonalUnderstandingCaptureRequestV3): Promise<PersonalUnderstandingCaptureOutputV3>;
 }
 
+/**
+ * What a kept statement rests on beside its own source turn (the execution's): the earlier turns of the same
+ * conversation and the known Memories it cited, each proved to be in this capture's request. Identifiers only.
+ */
+export interface UnderstandingEvidenceSources {
+  readonly turnIds: readonly string[];
+  readonly memoryIds: readonly string[];
+}
+
 export interface VerifiedUnderstandingItemV3 extends VerifiedUnderstandingItem {
   readonly personName: string | null;
   readonly personRelation: string | null;
+  readonly sources?: UnderstandingEvidenceSources;
 }
 
 export interface VerifiedUnderstandingCorrection {
@@ -262,7 +285,7 @@ export interface VerifiedUnderstandingCorrection {
 /** Content-free reasons the v3 verifier refused a proposal (safe for counters and tests, never carries the words). */
 export type UnderstandingRejectionV3 =
   | 'MALFORMED' | 'NOT_A_STATEMENT' | 'NOT_VERBATIM' | 'TOO_SHORT_OR_LONG' | 'SENSITIVE_DATA' | 'UNCERTAIN_OWNER'
-  | 'OWNER_INFERRED' | 'PERSON_NOT_GROUNDED' | 'OWNER_CONFLICT' | 'TEMPORAL_MISMATCH' | 'DUPLICATE' | 'OVERLAPPING'
+  | 'OWNER_INFERRED' | 'PERSON_NOT_GROUNDED' | 'TEMPORAL_MISMATCH' | 'DUPLICATE' | 'EVIDENCE_UNKNOWN'
   | 'OVER_BOUND' | 'UNKNOWN_HANDLE' | 'HANDLE_REUSED' | 'NO_CHANGE' | 'REPLACEMENT_REJECTED';
 
 export interface PersonalUnderstandingCaptureCommandV3 extends PersonalUnderstandingCaptureCommand {

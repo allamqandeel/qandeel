@@ -116,7 +116,8 @@ expect((fetch as jest.Mock).mock.calls[0][0]).toBe('https://database.invalid/res
   const rows=[later,{id:context.sourceTurnId,role:'USER',content:'الرسالة نفسها'},{id:'30000000-0000-4000-8000-000000000003',role:'ASSISTANT',content:'رد قنديل'},
    {id:'30000000-0000-4000-8000-000000000002',role:'USER',content:'مراتي سلمى'},{id:'30000000-0000-4000-8000-000000000001',role:'USER',content:'أقدم'}];
   (fetch as jest.Mock).mockResolvedValueOnce({ok:true,status:200,json:async()=>rows}as Response);
-  await expect(service.listRecentTurns(context,2)).resolves.toEqual([{role:'USER',content:'مراتي سلمى'},{role:'ASSISTANT',content:'رد قنديل'}]);
+  // Each turn carries its own id: what a statement that cites it refers to (the id never goes to the provider).
+  await expect(service.listRecentTurns(context,2)).resolves.toEqual([{id:'30000000-0000-4000-8000-000000000002',role:'USER',content:'مراتي سلمى'},{id:'30000000-0000-4000-8000-000000000003',role:'ASSISTANT',content:'رد قنديل'}]);
   const params=new URL((fetch as jest.Mock).mock.calls[0][0]).searchParams;
   expect([params.get('user_id'),params.get('session_id'),params.get('status')]).toEqual([`eq.${context.userId}`,`eq.${context.sessionId}`,'eq.COMPLETED']);
   // The source turn not found in the window: nothing is sent rather than a guess.

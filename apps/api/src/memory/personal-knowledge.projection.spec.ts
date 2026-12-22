@@ -77,14 +77,24 @@ describe('S8A-03 Living Personal Memory - the knowledge picture', () => {
     expect([...picture.core, ...picture.current]).toEqual([]);
   });
 
-  it('history is never current: an ended, PAST or past-tense row is in neither tier, and is marked for RECALLED', () => {
+  it('history is never current: an ended or PAST row is in neither tier, and is marked for RECALLED', () => {
     const ended = row('أنا بدخن.', { slot: 'SMOKING', temporal: 'PAST', ended: true });
     const past = row('أنا ساكن في إسكندرية.', { slot: 'RESIDENCE', temporal: 'PAST' });
-    const pastTense = row('كنت بشتغل في فودافون.', { temporal: null });
     const endedPlan = row('ناوي أسافر ألمانيا.', { temporal: 'PAST', ended: true });
-    const picture = projectPersonalKnowledge([ended, past, pastTense, endedPlan]);
+    const picture = projectPersonalKnowledge([ended, past, endedPlan]);
     expect([...picture.core, ...picture.current]).toEqual([]);
-    expect([...picture.historical].sort()).toEqual([ended.id, past.id, pastTense.id, endedPlan.id].sort());
+    expect([...picture.historical].sort()).toEqual([ended.id, past.id, endedPlan.id].sort());
+  });
+
+  // Cognitive Freedom directive §7D (PO 2026-12-22): a past-tense word does not make knowledge expired. A past event that
+  // established something still true is CURRENT by the model's reading, and no word list overrules it.
+  it('a past-tense word never makes knowledge history: only its ending or the model\'s PAST does', () => {
+    const diploma = row('خلصت دبلومة إدارة الأعمال من سنتين.', { temporal: 'CURRENT' });
+    const salary = row('المرتب مش زي ما كنت متخيل، الزيادة ألف ونص بس.', { temporal: 'CURRENT' });
+    const formerJob = row('كنت بشتغل في فودافون.', { temporal: 'PAST' });
+    const picture = projectPersonalKnowledge([diploma, salary, formerJob]);
+    expect([...picture.historical]).toEqual([formerJob.id]);
+    expect([...picture.core, ...picture.current].flatMap((unit) => unit.items).map((item) => item.content).sort()).toEqual([diploma.content, salary.content].sort());
   });
 
   it('silence never ends a current item: an old, never-restated plan stays CURRENT, with the date it was stated', () => {

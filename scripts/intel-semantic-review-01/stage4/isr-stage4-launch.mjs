@@ -79,7 +79,7 @@ const PORT = '55840';
 const log = (line) => console.log(`[isr-01 stage4 launch] ${line}`);
 const refuse = (why) => { console.error(`[isr-01 stage4 launch] NOT RUN: ${why}; nothing was sent.`); process.exit(2); };
 
-const KNOWN = ['case', 'arch', 'base', 'quiet-ms', 'template', 'out-root', 'ceiling-usd', 'judge-run', 'judge-runs', 'call', 'mode', 'confirm-cap-usd'];
+const KNOWN = ['case', 'arch', 'base', 'quiet-ms', 'template', 'out-root', 'ceiling-usd', 'judge-run', 'judge-runs', 'judge-tag', 'call', 'mode', 'confirm-cap-usd'];
 const args = {};
 for (const a of process.argv.slice(2)) {
   const m = /^--([a-z0-9-]+)=(.+)$/u.exec(a);
@@ -125,7 +125,11 @@ const sealed = /sealed/iu.test(casePath);
 const judgeRun = args['judge-run'];
 const judgeRuns = args['judge-runs']?.split(',');
 if (judgeRun !== undefined && judgeRuns !== undefined) refuse('--judge-run or --judge-runs, not both');
-const judgeKind = judgeRuns !== undefined ? 'judge-v2' : judgeRun !== undefined ? 'judge' : null;
+// --judge-tag=<name>: a pooled V2 judging kept under its own name (judgements-v2-<name>.json), so an earlier pooled
+// judging of the same runs is never overwritten, and the same pool can be judged twice to find unstable verdicts.
+const judgeTag = args['judge-tag'];
+if (judgeTag !== undefined && (judgeRuns === undefined || !/^[a-z0-9]{1,12}$/u.test(judgeTag))) refuse('--judge-tag=<a-z0-9, at most 12> goes with --judge-runs');
+const judgeKind = judgeRuns !== undefined ? `judge-v2${judgeTag ? `-${judgeTag}` : ''}` : judgeRun !== undefined ? 'judge' : null;
 const out = join(outRoot, 'runs', mode, label, `${stamp}-${theCase.id}`);
 const head = spawnSync('git', ['-C', REPO, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
 // The command a preflight record stands for: what is run, not when.
@@ -199,7 +203,8 @@ if (judgeRuns !== undefined) {
     if (JSON.parse(readFileSync(join(run, 'observed.json'), 'utf8')).scenarioId !== theCase.id) refuse('--judge-runs: every run is of the --case scenario');
   }
   const env = Object.fromEntries(KEEP.filter((n) => process.env[n] !== undefined).map((n) => [n, process.env[n]]));
-  Object.assign(env, { NODE_ENV: 'development', ...guardEnv, CTKL_RUN_LABEL: `isr01-s4-judge-v2-${mode}-${stamp}`, ISR_S4_JUDGE_RUNS: JSON.stringify(judgeRuns), ISR_S4_JUDGE_CASE: casePath });
+  Object.assign(env, { NODE_ENV: 'development', ...guardEnv, CTKL_RUN_LABEL: `isr01-s4-judge-v2-${mode}-${stamp}`, ISR_S4_JUDGE_RUNS: JSON.stringify(judgeRuns), ISR_S4_JUDGE_CASE: casePath,
+    ...(judgeTag ? { ISR_S4_JUDGE_TAG: judgeTag } : {}) });
   const judged = spawnSync(process.execPath, [...preloads, join(HERE, 'isr-stage4-judge.mjs')], { cwd: REPO, env, stdio: 'inherit' });
   log(`${mode.toUpperCase()} V2 judge exited ${judged.status ?? 1}`);
   finish(judged.status ?? 1, judged.status === 0);
@@ -212,6 +217,8 @@ const env = Object.fromEntries(KEEP.filter((n) => process.env[n] !== undefined).
 Object.assign(env, { READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: 'open', NODE_ENV: 'development', TS_NODE_TRANSPILE_ONLY: 'true', MODEL_PROVIDER: 'openai',
   OPENAI_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', ...guardEnv,
   CTKL_RUN_LABEL: `isr01-s4-${mode}-${stamp}-${theCase.id}`, CTKL_DISPOSABLE_DB: `127.0.0.1:${PORT}`, ISR_DB: db, ISR_OUT: out, ISR_CASE_FILE: casePath,
+  // The capture verifier's disposition CODES of every turn (content-free; the product never writes them).
+  ANDEEL_EVAL_CAPTURE_DISPOSITIONS: join(out, 'capture-dispositions.jsonl'),
   // The controlled stand-in answers are for a free run only (the replay refuses them in a paid one).
   ISR_CEILING_USD: ceiling, ISR_PROFILE: 'integrated', ...(PAID ? {} : { ISR_STAGE2_FIXTURES: join(HERE, 'isr-stage4-fixtures.cjs') }),
   // The ARC 1 base: Stages 1-3 ACTIVE for the person under EITHER architecture - interpretation, consolidation,

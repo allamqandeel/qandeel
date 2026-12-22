@@ -462,8 +462,8 @@ export function verifyFactProposals(
 
 /**
  * The backfill index rows. Every supplied Memory is indexed under its own words; a valid proposal for its handle adds
- * its keys, slot and time standing. A slot is kept only when the Memory's own words do not contradict it (a past
- * marker without PAST drops the slot), and a TEMPORARY_STATE Memory is always TEMPORARY. Unknown handles are ignored.
+ * its keys, slot and time standing, as the model read them (no word of the Memory overrides that reading); a
+ * TEMPORARY_STATE Memory is always TEMPORARY. Unknown handles are ignored.
  */
 export function verifyMemoryProposals(
   proposals: readonly UnderstandingMemoryProposal[],
@@ -480,8 +480,8 @@ export function verifyMemoryProposals(
     const proposal = byHandle.get(memory.handle);
     let temporal: UnderstandingTemporal = memory.type === 'TEMPORARY_STATE' ? 'TEMPORARY' : proposal?.temporal ?? 'CURRENT';
     if (memory.type !== 'TEMPORARY_STATE' && temporal === 'TEMPORARY') temporal = 'CURRENT';
+    // The slot follows the model's own reading of the time; no past-tense word overrides it (PO 2026-12-22, §7D).
     let slot: UnderstandingSlot | null = proposal?.slot ?? null;
-    if (hasWord(PAST_MARKER, memory.content) && temporal !== 'PAST') slot = null;
     if (temporal === 'PLANNED' || temporal === 'TEMPORARY') slot = null;
     return { memoryId: memory.memoryId, slot, temporal, terms: memoryIndexTerms(memory.content, proposal?.keys ?? []) };
   });

@@ -1,6 +1,6 @@
 # ANDEEL — INTEL-SEMANTIC-REVIEW-01 — ARC 2 / Stage 4 (Deep Personal Understanding) — Implementation Record (v1)
 
-**Status:** **IN PROGRESS — KNOWLEDGE FORMATION (MEANING & TEMPORAL UNDERSTANDING): investigation done, focused proposal STOPPED FOR PO REVIEW (section 5B.5); no protected capture instruction changed** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
+**Status:** **IN PROGRESS — COGNITIVE FREEDOM DIRECTIVE APPLIED: the shared capture keeps the model's statement as knowledge, apart from its evidence (section 5B.6); three-way A / B / C measurement under the USD 0.85 cap (section 5B.7)** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
 - Branch `intel/isr-01-arc2-stage4`, local only, on main `580c84c3` + the Stage 3 post-merge closure documents (`c6a3e006`).
 - Migrations `0288` (knowledge formation) and `0289` (knowledge organization). Next free number: `0290`.
 - ARC 1 is unchanged by this stage: independent acceptance NOT PASSED, personal acceptance DEFERRED TO FIE — NOT PASSED
@@ -410,6 +410,107 @@ The PO did not close Stage 4. A focused investigation of the shared capture was 
 - **Evaluation plan:** the mandatory three-way A / B / C on evolution-01 to 04. A is the reused existing baseline; B and C are new, with the same corrected capture. V2 judging pooled over all three, with MATCH judged twice and a row-level evidence review. Requested cap USD 0.85.
 
 The full proposal is in the Stage 4 reports folder (`ANDEEL_STAGE4_KNOWLEDGE_FORMATION_PROPOSAL.md`).
+
+### 5B.6 Cognitive Freedom directive and the knowledge-formation correction (binding PO directive, 2026-12-22)
+
+**Principle (permanent; AGENTS.md section 12): Luna understands. Engineering enables and protects.** The PO approved the
+5B.5 direction with amendments: meaning as knowledge APPROVED; a mandatory word-provenance check REJECTED; an automatic
+fallback to the verbatim fragment REJECTED. The correction lives in the SHARED capture (one request per turn, as before),
+so it is the same with Stage 4 off and on.
+
+**Restrictions removed (each was confirmed in 5B.5):**
+
+| Restriction | Where it was | Now |
+|---|---|---|
+| The Memory's content is the shortest verbatim span | instructions; `content = asSaid(span)` | The content is the model's `statement`. The span is evidence only. |
+| A full clause is dropped when a fragment inside it is also proposed | verifier, "atomic facts win" | Removed. No text containment decides anything. |
+| A user fact that names a known other person is refused (`OWNER_CONFLICT`) | verifier | Removed. A person label given on the user's own fact is simply not stored. |
+| A span of fewer than two words is refused | verifier | The two-word minimum applies to the statement, not to its evidence. |
+| A past-tense word makes a Memory history, or drops its slot | `isHistoricalKnowledge` (`statesPast`), `verifyMemoryProposals` | Removed. History is an ending or the model's own PAST. |
+| CORRECT only on an explicit request to ANDEEL; the replacement must be a verbatim span | instructions; verifier | A self-correction is a CORRECT. The replacement is a statement. |
+| "لو" / "if" read as HYPOTHETICAL | instructions (keyword hint) | A real doubt, condition or intention of the person is STATED. |
+
+**Engineering protections that remain (the exact list):**
+- Evidence exists: the span is a verbatim part of the person's current message; every source in `from` is a turn or a
+  known Memory this request held (the person's own conversation, same Session, before the source turn; their own known
+  Memories, read under the existing gates). A fact whose evidence fails is not persisted (`NOT_VERBATIM`,
+  `EVIDENCE_UNKNOWN`). Nothing degraded is kept in its place.
+- Ownership: UNCLEAR or INFERRED is never stored; someone else's fact needs a name or relation that literally appears in
+  the cited evidence (`PERSON_NOT_GROUNDED`); someone else's fact takes no slot and no temporary state.
+- Only what the model reads as STATED is kept. The reading is the model's; the policy is engineering's.
+- Technical bounds: the statement fits a Memory (280 characters, 0173), holds no secret, is not an exact repeat; at most
+  six facts a turn, by the model's own importance; TEMPORARY carries 1 to 14 days.
+- FORGET: unchanged (explicit request, the user's own words, by handle, one per item, never on a voice turn).
+- Living state and corrections: by opaque handle, one action per Memory, each grounded in the user's words; a correction
+  keeps the owner. The atomic capture command (0228 v6, and 0288 with Stage 4), its consent fence, voice-band rules,
+  origin-order rule and erasure lineage are unchanged. No migration.
+- These verify structure and provenance only. **None of them claims to prove that a statement is faithful**: that is the
+  model's responsibility and is measured by evaluation.
+
+**Model-facing instruction changes** (`PERSONAL_UNDERSTANDING_CAPTURE_INSTRUCTIONS`; the sentences on `polarity`,
+`type`, `importance`, `keys`, `memories` and the two closing sentences are byte-identical). The nine sentences now read:
+
+> You read one message a user wrote to ANDEEL, their personal companion (the data still labels it QANDEEL; in Arabic أنديل, also written انديل), with the last few turns of the conversation (handles t1-t4) and what ANDEEL already knows about them (known items, handles k1-k40). You are the one who understands the language: read the meaning, not keywords. ANDEEL keeps the knowledge the user actually communicated, as they meant it, and where they said it.
+>
+> currentUserText is always written by the user. Turns with role QANDEEL are ANDEEL's own words: context for what the user meant, never a fact about the user on their own.
+>
+> facts: one item per piece of knowledge the user communicated in currentUserText that is worth remembering about their life, about themselves or about someone in their life. You decide what belongs together: keep related details in one item when separating them would lose their meaning (a fact with its time, its place, its reason, the people in it or what it led to), and keep independent facts apart. Never give the same knowledge twice, once fuller and once as a fragment of it. Skip small talk, passing feelings, jokes and exaggeration, questions, and anything a known item already says.
+>
+> statement is that knowledge in the user's own language, dialect and voice (first person for what is about them), written to be understood on its own later: say who and what it is about, and keep the negation, doubt, condition, time or relation the user gave. You may rephrase, join what the user said in this message, in their earlier turns and in known items, and resolve what a word refers to. Stay faithful: never add a fact, a name, a number or a certainty the user did not give, and never state your own inference as something they said. span is the evidence, not the knowledge: the part of currentUserText that says it, copied character for character (the most telling contiguous part when the words are apart). from lists what else the statement rests on: the handles of earlier turns and known items; an empty array when currentUserText says it all.
+>
+> owner: SELF when the knowledge is about the user and their own life, also when other people are part of it (living with a sister, a project with a brother); OTHER when it is about another person; UNCLEAR when you cannot tell. ownerBasis says where you found whose it is: IN_SPAN (the span itself), IN_MESSAGE (elsewhere in currentUserText), CONVERSATION (the recent turns, such as the user answering ANDEEL's question about them, or going on about someone they named), KNOWN_MEMORY (a known item, whose handle goes in evidence), or INFERRED (a guess). For OTHER give personName and / or personRelation exactly as the user's words or the cited known item write them (for example the name «سلمى» and the relation «مراتي»); never invent either, and use null for what is not written. For SELF both are null. evidence is the known item handle for KNOWN_MEMORY, otherwise null.
+>
+> modality: STATED for what the user really tells about their life, including a real doubt, condition or intention of theirs; QUESTION; HYPOTHETICAL for supposing something that is not their situation; QUOTED (what someone else said, including a joke someone told, reported by the user); WISH; or JOKE_OR_EXAGGERATION (comic exaggeration, teasing or sarcasm not meant literally).
+>
+> temporal says whether the knowledge holds now, not when it happened: CURRENT for what is true now, including what a past event established and still holds (a qualification earned, a company founded, a decision made); PAST only for what used to be true and no longer is (a job they left, a city they moved from); PLANNED for an intention or a step not done yet (applying, waiting for an answer, planning to resign); TEMPORARY for a state limited to a short stated time, and then days is how many days it lasts (1-14); otherwise days is null.
+>
+> context: for a known item that currentUserText speaks about, give its handle with status REAFFIRMED (still true), ENDED (has really ended: finished, stopped, left, replaced, or the person moved away; already done, not planned), PAUSED (stopped for now and will resume; this is NOT ended), or ENDING_PLANNED (the user intends or is about to end it; NOT ended yet). span is the part of currentUserText that says it. A future intention, a pause, a question or silence never makes an item ENDED. When life changed and a new fact replaces a known one (a new job, a new city), propose the new fact and mark the old item ENDED.
+>
+> commands: FORGET only when the user explicitly asks ANDEEL to forget something it knows: the known item's handle (one command per item), replacement null. CORRECT when the user says that something ANDEEL knows was wrong or misstated, whether they ask ANDEEL to fix it or simply correct themselves: the item's handle and replacement, the right knowledge as one fact item (same rules, same owner). When several known items hold the same mistake, give each a CORRECT with the same replacement. A change in the user's life is not a correction (that is a new fact, with the old item ENDED), and a new doubt about a known item is a new fact that states the doubt. span is the user's words that ask for it or correct it. Never for a question or a joke. Otherwise an empty array.
+
+The Stage 4 formation, episode, Interpretation, Consolidation and Stewardship prompts are unchanged.
+
+**Evidence and provenance.**
+- A fact answers three things apart: `statement` (knowledge), `span` (evidence in the current message) and `from`
+  (handles of earlier turns `t1`-`t4` and known items `k1`-`k40` it also rests on). Turn ids never reach the provider.
+- What is stored today, unchanged and atomic: the Memory, and its link to its source turn (attribution → execution →
+  source turn), which the erasure, suppression and consent machinery already follows.
+- Every earlier turn a statement can cite is in the same conversation as that source turn (the reader gives only the
+  Session's last four turns). Deletion and suppression act on conversations, so they already cover those turns.
+- **Not stored: the exact earlier turns and known Memories a statement cited.** The verifier proves they exist and
+  carries their ids on the verified item, but the capture command has no place for them. The existing citation store
+  (`cognition_private.evidence_items` / `evidence_references`, 0238) cannot be written from the capture path reliably: its
+  writer is a separate transaction, refuses under LEGACY, and cites conversation units the capture does not hold.
+  Storing them atomically needs one narrow change to the capture command (a migration). **Not introduced; raised for PO
+  review.** The same narrow change would allow a many-to-one correction (below).
+- A statement may also carry a detail that only a known Memory held (a name it resolved). If that Memory is later
+  deleted, the new Memory keeps the detail. The same was already true of a person label taken from a known Memory.
+  Closing it needs the stored reference above.
+
+**Corrections.** One correction of several redundant records writes the replacement once. The capture command has no
+many-to-one supersede, so the further records leave the present through the existing ending, which keeps them as
+history. That is not the right final state for a statement that was never true; it needs the same narrow command change.
+
+**Free verification (focused; no full-suite repeats).**
+- Capture module 170 / 170, with new cases for: a faithful paraphrase; the PO's diploma sentence kept whole; the
+  production-supervisor and Salma / Dina sentences that exposed the defects; knowledge across turns with its cited turn
+  ids; evidence that does not exist (refused, nothing degraded kept); negation, doubt and a condition; question,
+  supposition, quote, wish, guessed owner and secret still refused; a natural self-correction; one correction of two
+  redundant records; FORGET still explicit; a past-tense word no longer making history; the request schema and the
+  instruction text.
+- The four existing tests that asserted the removed restrictions were rewritten to assert their removal (they failed
+  on the change, as they should).
+- Harness only: the verifier's disposition codes per turn (`capture-dispositions.jsonl`; codes and counts, written only
+  when the evaluation launcher names the file and never in production).
+- These tests show what the architecture permits and protects. They are not evidence that knowledge got better.
+
+**Engineering time.** Section 5A recorded about 3.6 elapsed hours at 2026-12-22 06:00 Z. By wall clock, at most 6.7 more had passed when this directive's implementation was verified (12:40 Z), waiting for decisions included: at most about 10.3 of the 25 hours used, about 14.7 left.
+
+**Cognitive freedom review of this change (AGENTS.md section 12).** New rules introduced: the `from` handle check
+(existence of evidence) and the single write of an identical replacement (exact duplicate). Neither judges meaning.
+Restrictions knowingly left in place, with their cost stated: the verbatim span as required evidence (a copying slip
+loses the fact; its rate is now measured by the disposition codes); the literal person-label match for someone else's
+fact; the verbatim span of an ending.
 
 ## 6. Departures from the approved architecture, and risks
 

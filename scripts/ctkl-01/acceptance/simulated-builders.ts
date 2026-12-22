@@ -153,7 +153,7 @@ export const ACCEPTANCE_SIMULATED_BUILDERS: Record<string, Builder> = {
     for (const sentence of String(request.currentUserText ?? '').match(/[^.!?؟]+[.!?؟]*/gu) ?? []) {
       const span = sentence.trim().replace(/[.!?؟،,]+$/u, '');
       if (!span || /[?؟]\s*$/u.test(sentence.trim())) continue;
-      out.facts.push({ span, owner: 'SELF', ownerBasis: 'IN_SPAN', evidence: null, personName: null, personRelation: null, polarity: 'AFFIRMED', modality: 'STATED',
+      out.facts.push({ statement: span, span, from: [], owner: 'SELF', ownerBasis: 'IN_SPAN', evidence: null, personName: null, personRelation: null, polarity: 'AFFIRMED', modality: 'STATED',
         temporal: 'CURRENT', type: 'PERSONAL_FACT', slot: /\bwork (?:as|at)\b/iu.test(span) ? 'EMPLOYER' : null, importance: 'USEFUL', days: null,
         keys: span.split(/\s+/u).filter((w) => w.length > 4).slice(0, 4) });
     }

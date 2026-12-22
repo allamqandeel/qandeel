@@ -1,20 +1,27 @@
 // S8A-03 Open Understanding (Product Owner decision 2026-10-24, CP2 amendment §10).
 //
-// The unified semantic check of capture schema v3. DeepSeek understands the language; this file never tries to
-// understand it again with word lists. It verifies only what can be proved from the data itself:
-//   * grounding: every kept span is a verbatim part of the user's current message (so nothing is ever put in the user's
-//     mouth), within bounds, without a secret;
-//   * ownership: the model must say whose fact it is and where it found that. UNCLEAR or INFERRED is never stored;
-//     someone else's fact is stored only as that person's (OTHER), and the person's name / relation must literally
-//     appear in the evidence the model cites - the span, the message, the user's own recent turns, or a known Memory -
-//     so an uncertain owner can never become a fact about the user. A SELF fact that names a known other person is
-//     refused (OWNER_CONFLICT);
-//   * statement: only STATED facts are kept (never a question, a supposition, a quote, a wish or a joke / exaggeration);
-//   * structure: a TEMPORARY state carries its own bounded lifetime, a plan carries no slot, someone else's fact never
-//     a slot; atomic facts win over an overlapping compound one; importance decides which facts fit the declared bound;
+// The unified check of capture schema v3 (Cognitive Freedom directive, PO 2026-12-22: Luna understands, engineering
+// enables and protects). The model reads the meaning and writes the knowledge; this file never tries to understand the
+// language again, with word lists or with text matching. KNOWLEDGE AND EVIDENCE ARE TWO THINGS:
+//   * the knowledge is the model's `statement`: what the Memory holds. Its faithfulness is the model's responsibility and
+//     is measured by evaluation; no string rule here claims to prove it;
+//   * the evidence is what the person communicated: the current message (the Memory's source turn), the `span` of it the
+//     model points at, and the earlier turns and known Memories it lists in `from`.
+// What is verified here is only what the data itself can prove:
+//   * evidence: the span is a real, verbatim part of the person's current message, and every cited source is one this
+//     capture's request really held (the person's own conversation and Memories, read under their gates);
+//   * ownership: the model must say whose it is and where it found that. UNCLEAR or INFERRED is never stored; someone
+//     else's fact is stored only as that person's (OTHER), and the person's name / relation must literally appear in the
+//     evidence the model cites. The user's own knowledge may mention other people: that is not an ownership conflict;
+//   * statement: only what the model reads as STATED is kept (never a question, a supposition, a quote, a wish or a joke);
+//   * technical bounds: the statement fits the Memory (0173: 280 characters), holds no secret, is not an exact repeat;
+//     a TEMPORARY state carries its bounded lifetime, a plan no slot, someone else's fact never a slot; importance
+//     decides which facts fit the declared bound;
 //   * living state, forget and correct: only on the user's own known Memories, by opaque handle, one action per Memory,
-//     each grounded in the user's words; a correction's new fact passes the same checks and keeps the owner.
-// Polarity, time and meaning are the model's reading: no closed list overrules them (the adopted direction).
+//     each grounded in the user's words; a correction's new knowledge passes the same checks and keeps the owner, and the
+//     same replacement is written once however many records it corrects.
+// A fuller statement never loses to a fragment, a fragment is never kept in place of a refused statement, and no text
+// containment decides anything: what belongs together is the model's representation.
 import { randomUUID } from 'node:crypto';
 import { normalizeArabicComparison } from '../memory/arabic-text';
 import { memoryIndexTerms } from '../memory/memory-retrieval-terms';
@@ -23,6 +30,7 @@ import type { MemoryRecord } from '../memory/memory.types';
 import {
   MAX_PERSON_LABEL_CHARS,
   MAX_UNDERSTANDING_CORRECTIONS,
+  MAX_UNDERSTANDING_FACT_SOURCES,
   MAX_UNDERSTANDING_FACTS_V3,
   MAX_UNDERSTANDING_FORGETS,
   MAX_UNDERSTANDING_KEY_LENGTH,
@@ -39,7 +47,9 @@ import {
   UNDERSTANDING_POLARITIES,
   UNDERSTANDING_SLOTS,
   UNDERSTANDING_TEMPORALS,
+  recentTurnHandle,
   type PersonalUnderstandingCaptureOutputV3,
+  type UnderstandingEvidenceSources,
   type UnderstandingFactProposalV3,
   type UnderstandingKnownItem,
   type UnderstandingRecentTurn,
@@ -83,7 +93,7 @@ function label(value: unknown): string | null | undefined {
   return [...v].length > MAX_PERSON_LABEL_CHARS ? undefined : v;
 }
 
-/** The kept words: the span as said, one terminal full stop. */
+/** The kept words: the statement, one terminal full stop. */
 export function asSaid(span: string): string { return `${trimSpan(span).replace(/^انا(?=\s)/u, 'أنا')}.`; }
 
 export interface SemanticContext {
@@ -95,23 +105,33 @@ export interface SemanticContext {
   readonly now: Date;
 }
 
-type FactVerdictV3 = { readonly kept: VerifiedUnderstandingItemV3; readonly rank: number; readonly span: string } | { readonly rejected: UnderstandingRejectionV3 };
+type FactVerdictV3 = { readonly kept: VerifiedUnderstandingItemV3; readonly rank: number } | { readonly rejected: UnderstandingRejectionV3 };
 
-/** The names of the people this user's Memories (and this answer) already ground: a SELF span must not name them. */
-function knownNames(context: SemanticContext, proposals: readonly UnderstandingFactProposalV3[]): string[] {
-  const names = new Set<string>();
-  for (const item of context.known) if (item.subject === 'OTHER' && item.personName) names.add(item.personName);
-  for (const p of proposals) if (p?.owner === 'OTHER' && typeof p.personName === 'string' && p.personName.trim()) names.add(clean(p.personName));
-  return [...names];
+/**
+ * The other sources a statement cites: each must be a turn or a known Memory THIS request held. Existence only: what the
+ * statement takes from them is the model's reading. Undefined when a handle names nothing.
+ */
+function citedSources(from: readonly string[], context: SemanticContext): UnderstandingEvidenceSources | undefined {
+  const turnIds: string[] = [];
+  const memoryIds: string[] = [];
+  for (const handle of new Set(from)) {
+    const turn = context.recentTurns.findIndex((_turn, index) => recentTurnHandle(index) === handle);
+    const known = context.known.find((item) => item.handle === handle);
+    if (turn < 0 && !known) return undefined;
+    if (known) memoryIds.push(known.memoryId);
+    else { const id = context.recentTurns[turn].turnId; if (id) turnIds.push(id); }
+  }
+  return { turnIds, memoryIds };
 }
 
 /** Verifies ONE v3 fact proposal. */
-export function verifyFactV3(proposal: UnderstandingFactProposalV3, context: SemanticContext, names: readonly string[]): FactVerdictV3 {
+export function verifyFactV3(proposal: UnderstandingFactProposalV3, context: SemanticContext): FactVerdictV3 {
   const p = proposal as Partial<Record<keyof UnderstandingFactProposalV3, unknown>>;
   const keys = boundedKeys(p.keys);
   const personName = label(p.personName);
   const personRelation = label(p.personRelation);
-  if (typeof p.span !== 'string' || !enumValue(p.owner, UNDERSTANDING_OWNERS) || !enumValue(p.ownerBasis, UNDERSTANDING_OWNER_BASES) ||
+  if (typeof p.statement !== 'string' || !Array.isArray(p.from) || p.from.length > MAX_UNDERSTANDING_FACT_SOURCES || p.from.some((h) => typeof h !== 'string') ||
+      typeof p.span !== 'string' || !enumValue(p.owner, UNDERSTANDING_OWNERS) || !enumValue(p.ownerBasis, UNDERSTANDING_OWNER_BASES) ||
       !(p.evidence === null || typeof p.evidence === 'string') || personName === undefined || personRelation === undefined ||
       !enumValue(p.polarity, UNDERSTANDING_POLARITIES) || !enumValue(p.modality, UNDERSTANDING_MODALITIES_V3) ||
       !enumValue(p.temporal, UNDERSTANDING_TEMPORALS) || !enumValue(p.type, UNDERSTANDING_FACT_TYPES) ||
@@ -123,18 +143,21 @@ export function verifyFactV3(proposal: UnderstandingFactProposalV3, context: Sem
   if (p.owner === 'UNCLEAR') return { rejected: 'UNCERTAIN_OWNER' };
   if (p.ownerBasis === 'INFERRED') return { rejected: 'OWNER_INFERRED' };
 
-  // Grounding: verbatim, bounded, no secret.
+  // The knowledge: bounded to what a Memory holds, never a secret. Its wording and its faithfulness are the model's.
+  const statement = trimSpan(p.statement);
+  if (statement.split(' ').filter(Boolean).length < 2 || [...statement].length > MAX_UNDERSTANDING_SPAN_CHARS - 1) return { rejected: 'TOO_SHORT_OR_LONG' };
+  if (containsObviousSecret(statement)) return { rejected: 'SENSITIVE_DATA' };
+
+  // The evidence: the span is really in the person's current message, and every other cited source is in this request.
   const message = clean(context.message);
   const span = trimSpan(p.span);
-  if (span.split(' ').filter(Boolean).length < 2 || [...span].length > MAX_UNDERSTANDING_SPAN_CHARS) return { rejected: 'TOO_SHORT_OR_LONG' };
+  if (span.length === 0 || [...span].length > MAX_UNDERSTANDING_SPAN_CHARS) return { rejected: 'TOO_SHORT_OR_LONG' };
   if (!message.includes(span)) return { rejected: 'NOT_VERBATIM' };
-  if (containsObviousSecret(span)) return { rejected: 'SENSITIVE_DATA' };
+  const sources = citedSources(p.from as string[], context);
+  if (!sources) return { rejected: 'EVIDENCE_UNKNOWN' };
 
-  // Ownership.
-  if (p.owner === 'SELF') {
-    if (personName !== null || personRelation !== null) return { rejected: 'OWNER_CONFLICT' };
-    if (names.some((name) => appearsIn(span, name))) return { rejected: 'OWNER_CONFLICT' };
-  } else {
+  // Ownership. The user's own knowledge may name other people; a person label belongs to someone else's fact only.
+  if (p.owner === 'OTHER') {
     if (personName === null && personRelation === null) return { rejected: 'PERSON_NOT_GROUNDED' };
     const evidence = groundingText(p.ownerBasis, p.evidence as string | null, span, context);
     if (evidence === undefined) return { rejected: 'PERSON_NOT_GROUNDED' };
@@ -151,9 +174,8 @@ export function verifyFactV3(proposal: UnderstandingFactProposalV3, context: Sem
   if (temporary !== (p.days !== null)) return { rejected: 'TEMPORAL_MISMATCH' };
   if (temporary && ((p.days as number) < 1 || (p.days as number) > 14)) return { rejected: 'TEMPORAL_MISMATCH' };
 
-  const content = asSaid(span);
+  const content = asSaid(statement);
   return {
-    span,
     rank: IMPORTANCE_RANK[p.importance],
     kept: {
       memoryId: randomUUID(),
@@ -167,6 +189,7 @@ export function verifyFactV3(proposal: UnderstandingFactProposalV3, context: Sem
       personName: p.owner === 'OTHER' ? personName : null,
       personRelation: p.owner === 'OTHER' ? personRelation : null,
       terms: memoryIndexTerms(content, keys),
+      ...(sources.turnIds.length + sources.memoryIds.length > 0 ? { sources } : {}),
     },
   };
 }
@@ -202,12 +225,13 @@ export function verifySemanticCapture(output: PersonalUnderstandingCaptureOutput
   const claimed = new Set<string>();
   const message = clean(context.message);
   const facts = Array.isArray(output.facts) ? output.facts : [];
-  const names = knownNames(context, facts);
 
   // Commands.
   const forget: string[] = [];
   const corrections: VerifiedUnderstandingCorrection[] = [];
-  const correctionSpans: string[] = [];
+  // The knowledge each applied correction wrote, by its normalised words: the same replacement is written once.
+  const corrected = new Map<string, string>();
+  const superseded: string[] = [];
   (Array.isArray(output.commands) ? output.commands : []).forEach((command, index) => {
     const c = command as Partial<Record<string, unknown>>;
     const item = typeof c.handle === 'string' && KNOWN_HANDLE.test(c.handle) ? byHandle.get(c.handle) : undefined;
@@ -221,21 +245,31 @@ export function verifySemanticCapture(output: PersonalUnderstandingCaptureOutput
       claimed.add(item.memoryId); forget.push(item.memoryId); audit.push({ part: 'command', index, verdict: 'FORGET' });
       return;
     }
-    if (corrections.length >= MAX_UNDERSTANDING_CORRECTIONS || item.subject === 'UNATTRIBUTED') { audit.push({ part: 'command', index, verdict: 'OVER_BOUND' }); return; }
+    if (item.subject === 'UNATTRIBUTED') { audit.push({ part: 'command', index, verdict: 'OVER_BOUND' }); return; }
     const replacement = c.replacement as UnderstandingFactProposalV3 | null;
     if (!replacement || typeof replacement !== 'object') { audit.push({ part: 'command', index, verdict: 'REPLACEMENT_REJECTED' }); return; }
     // The corrected fact keeps its owner: a correction never moves a fact between the user and someone else.
     const inherited: UnderstandingFactProposalV3 = item.subject === 'OTHER' && replacement.owner === 'OTHER' && replacement.personName == null && replacement.personRelation == null
       ? { ...replacement, personName: item.personName, personRelation: item.personRelation, ownerBasis: 'KNOWN_MEMORY', evidence: item.handle }
       : replacement;
-    const verdict = verifyFactV3(inherited, context, item.subject === 'SELF' ? names : []);
+    const verdict = verifyFactV3(inherited, context);
     if ('rejected' in verdict || verdict.kept.subject !== item.subject || verdict.kept.type === 'TEMPORARY_STATE') {
       audit.push({ part: 'command', index, verdict: `REPLACEMENT_REJECTED:${'rejected' in verdict ? verdict.rejected : 'OWNER_OR_TYPE'}` });
       return;
     }
-    if (normalizeMemoryContent(verdict.kept.content) === normalizeMemoryContent(item.content)) { audit.push({ part: 'command', index, verdict: 'NO_CHANGE' }); return; }
+    const replacementKey = normalizeMemoryContent(verdict.kept.content);
+    if (replacementKey === normalizeMemoryContent(item.content)) { audit.push({ part: 'command', index, verdict: 'NO_CHANGE' }); return; }
+    // One correction of several redundant records: the right knowledge is written ONCE (by the first of them). The
+    // capture command (0228 v6) has no many-to-one supersede, so a further record of the same mistake leaves the present
+    // through the existing ending - never a second copy of the replacement, and never left standing as true now.
+    if (corrected.has(replacementKey)) {
+      if (item.ended) { audit.push({ part: 'command', index, verdict: 'NO_CHANGE' }); return; }
+      claimed.add(item.memoryId); superseded.push(item.memoryId); audit.push({ part: 'command', index, verdict: 'CORRECT_SAME_REPLACEMENT' });
+      return;
+    }
+    if (corrections.length >= MAX_UNDERSTANDING_CORRECTIONS) { audit.push({ part: 'command', index, verdict: 'OVER_BOUND' }); return; }
     claimed.add(item.memoryId);
-    correctionSpans.push(verdict.span);
+    corrected.set(replacementKey, verdict.kept.memoryId);
     // CTKL-01 Task 6 D-2 (candidate, 0228): a replacement that names the person itself carries that label, verified above by
     // verifyFactV3's rule; an inherited one (the replacement named nobody) carries none, so the database decides from the old.
     const named = item.subject === 'OTHER' && inherited === replacement;
@@ -246,14 +280,14 @@ export function verifySemanticCapture(output: PersonalUnderstandingCaptureOutput
   });
 
   // Facts.
-  const accepted: Array<{ kept: VerifiedUnderstandingItemV3; rank: number; span: string; index: number }> = [];
+  const accepted: Array<{ kept: VerifiedUnderstandingItemV3; rank: number; index: number }> = [];
   const restated: string[] = [];
   const seen = new Set<string>();
   facts.forEach((fact, index) => {
-    const verdict = verifyFactV3(fact, context, names);
+    const verdict = verifyFactV3(fact, context);
     if ('rejected' in verdict) { audit.push({ part: 'fact', index, verdict: verdict.rejected }); return; }
     const key = normalizeMemoryContent(verdict.kept.content);
-    if (seen.has(key) || correctionSpans.some((s) => normalizeMemoryContent(asSaid(s)) === key)) { audit.push({ part: 'fact', index, verdict: 'DUPLICATE' }); return; }
+    if (seen.has(key) || corrected.has(key)) { audit.push({ part: 'fact', index, verdict: 'DUPLICATE' }); return; }
     if (screenMemoryCapture(verdict.kept, context.current) === 'EXACT_NORMALIZED_DUPLICATE') {
       const same = context.current.find((m) => typeof m.id === 'string' && m.subject === verdict.kept.subject &&
         screenMemoryCapture(verdict.kept, [m]) === 'EXACT_NORMALIZED_DUPLICATE');
@@ -264,14 +298,8 @@ export function verifySemanticCapture(output: PersonalUnderstandingCaptureOutput
     seen.add(key);
     accepted.push({ ...verdict, index });
   });
-  // Atomic facts win over a compound one that contains them.
-  const atomic = accepted.filter((a) => {
-    const compound = accepted.some((b) => b !== a && b.span.length < a.span.length && a.span.includes(b.span));
-    if (compound) audit.push({ part: 'fact', index: a.index, verdict: 'OVERLAPPING' });
-    return !compound;
-  });
   // Importance decides what fits the declared bound (stable within a rank).
-  const ordered = [...atomic].sort((x, y) => x.rank - y.rank || x.index - y.index);
+  const ordered = [...accepted].sort((x, y) => x.rank - y.rank || x.index - y.index);
   const items: VerifiedUnderstandingItemV3[] = [];
   for (const a of ordered) {
     if (items.length >= MAX_UNDERSTANDING_FACTS_V3) { audit.push({ part: 'fact', index: a.index, verdict: 'OVER_BOUND' }); continue; }
@@ -281,7 +309,7 @@ export function verifySemanticCapture(output: PersonalUnderstandingCaptureOutput
 
   // Living state.
   const reaffirmed: string[] = [];
-  const ended: string[] = [];
+  const ended: string[] = superseded.slice(0, MAX_UNDERSTANDING_LIVING_UPDATES);
   const contextProposals = Array.isArray(output.context) ? output.context : [];
   const counts = new Map<string, number>();
   for (const c of contextProposals) { const h = (c as { handle?: unknown })?.handle; if (typeof h === 'string') counts.set(h, (counts.get(h) ?? 0) + 1); }

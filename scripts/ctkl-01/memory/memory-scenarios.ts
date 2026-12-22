@@ -17,7 +17,7 @@ export interface ScriptedTurn {
 export interface Person { readonly key: 'A' | 'B' | 'C' | 'D'; readonly lang: Lang; readonly sessions: ReadonlyArray<ReadonlyArray<ScriptedTurn>> }
 
 const fact = (span: string, rest: Partial<UnderstandingFactProposalV3>): UnderstandingFactProposalV3 => ({
-  span, owner: 'SELF', ownerBasis: 'IN_SPAN', evidence: null, personName: null, personRelation: null, polarity: 'AFFIRMED', modality: 'STATED',
+  statement: span, span, from: [], owner: 'SELF', ownerBasis: 'IN_SPAN', evidence: null, personName: null, personRelation: null, polarity: 'AFFIRMED', modality: 'STATED',
   temporal: 'CURRENT', type: 'PERSONAL_FACT', slot: null, importance: 'USEFUL', days: null, keys: [], ...rest,
 });
 /** The k-handle of the known Memory whose content holds `words` (the REAL request's own handle); throws when absent. */

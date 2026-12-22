@@ -23,7 +23,7 @@
 //   and anything not stated or confirmed by the user.
 // RECALLED (the existing retrieval) is composed by the retriever around this picture, within the same MEMORY budget.
 import type { ModelRouterMemoryContext } from '../model-router/model-router.types';
-import { namesFamilyMember, statesPast } from '../personal-understanding/personal-understanding-capture.verifier';
+import { namesFamilyMember } from '../personal-understanding/personal-understanding-capture.verifier';
 import type { PersonalKnowledgeSource } from './memory.types';
 
 /** The most rows one knowledge read returns (0172 caps it at 120); its order drops the least central rows first. */
@@ -57,9 +57,13 @@ export interface PersonalKnowledgePicture {
 // S8B-03 (E10): the personal knowledge picture includes what the user said by voice, with its source.
 const STATED_SOURCES = new Set(['USER_STATED', 'USER_CONFIRMED', 'MACHINE_ASR']);
 
-/** Whether a Memory is history, not the present: ended by the user, PAST in its index, or said in the past tense. */
-export function isHistoricalKnowledge(row: Pick<PersonalKnowledgeSource, 'ended' | 'temporal' | 'content'>): boolean {
-  return row.ended || row.temporal === 'PAST' || statesPast(row.content);
+/**
+ * Whether a Memory is history, not the present: ended by the user, or PAST in its index (the reading of the model that
+ * understood it). Never by a word in its text: a past-tense word does not make knowledge expired (Cognitive Freedom
+ * directive, PO 2026-12-22, §7D).
+ */
+export function isHistoricalKnowledge(row: Pick<PersonalKnowledgeSource, 'ended' | 'temporal'> & Partial<Pick<PersonalKnowledgeSource, 'content'>>): boolean {
+  return row.ended || row.temporal === 'PAST';
 }
 
 export function projectPersonalKnowledge(rows: readonly PersonalKnowledgeSource[]): PersonalKnowledgePicture {

@@ -29,7 +29,7 @@ const request: PersonalUnderstandingCaptureRequestV3 = {
   schemaVersion: PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION_V3, currentUserText: MESSAGE, recentTurns: [], memories: [],
   known: known.map((item) => ({ handle: item.handle, type: item.type, content: item.content, about: 'USER', temporal: item.temporal, ended: item.ended })),
 } as PersonalUnderstandingCaptureRequestV3;
-const fact = (span: string) => ({ span, owner: 'SELF', ownerBasis: 'IN_SPAN', evidence: null, personName: null, personRelation: null, polarity: 'AFFIRMED',
+const fact = (span: string) => ({ statement: span, span, from: [], owner: 'SELF', ownerBasis: 'IN_SPAN', evidence: null, personName: null, personRelation: null, polarity: 'AFFIRMED',
   modality: 'STATED', temporal: 'CURRENT', type: 'PERSONAL_FACT', slot: null, importance: 'USEFUL', days: null, keys: [] });
 const captureOutput = { facts: [fact(SPAN1), fact(SPAN2)], memories: [], context: [], commands: [] } as unknown as PersonalUnderstandingCaptureOutputV3;
 const item = (memoryId: string, span: string) => ({ memoryId, type: 'PERSONAL_FACT', content: asSaid(span), importance: 0.6, expiresAt: null, slot: null, temporal: 'CURRENT',

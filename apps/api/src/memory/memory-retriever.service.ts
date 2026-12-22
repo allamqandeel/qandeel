@@ -9,7 +9,6 @@ import {
 } from '../model-router/model-router.types';
 import type { MemoryRecord, PersonalKnowledgeSource, SemanticMemoryCandidate } from './memory.types';
 import {
-  isHistoricalKnowledge,
   PERSONAL_KNOWLEDGE_SOURCE_LIMIT,
   personOf,
   projectPersonalKnowledge,
@@ -307,7 +306,8 @@ export function selectMemories(
     const { memory } = member;
     // CTKL-01 0229 (§9.3 amendment): the degraded read passes the living state alone (no tier), and it labels too.
     const historical = (options.tier !== undefined || options.historical !== undefined) && !member.unsettled &&
-      (options.historical?.has(memory.id) === true || isHistoricalKnowledge({ ended: false, temporal: null, content: memory.content }));
+      // History is the living state's reading alone; a past-tense word in the text no longer decides it (PO 2026-12-22, §7D).
+      options.historical?.has(memory.id) === true;
     return {
       type: memory.type, content: memory.content, source: memory.source, about: aboutOf(memory),
       // S8B-03 (E5): a MACHINE_ASR item says whether the user later confirmed it in typed text.

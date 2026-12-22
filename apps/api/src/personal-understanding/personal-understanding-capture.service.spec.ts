@@ -6,7 +6,7 @@ const NOW = new Date('2026-10-24T10:00:00.000Z');
 const context = { executionId: 'e', sourceTurnId: 't', userId: 'u' } as never;
 const ID = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const fact = (span: string, overrides: Partial<UnderstandingFactProposalV3> = {}): UnderstandingFactProposalV3 => ({
-  span, owner: 'SELF', ownerBasis: 'IN_SPAN', evidence: null, personName: null, personRelation: null, polarity: 'AFFIRMED', modality: 'STATED',
+  statement: span, span, from: [], owner: 'SELF', ownerBasis: 'IN_SPAN', evidence: null, personName: null, personRelation: null, polarity: 'AFFIRMED', modality: 'STATED',
   temporal: 'CURRENT', type: 'PERSONAL_FACT', slot: null, importance: 'USEFUL', days: null, keys: [], ...overrides,
 });
 type Known = { memoryId: string; type: string; content: string; subject: 'SELF' | 'OTHER' | 'UNATTRIBUTED'; personName: string | null;
@@ -125,6 +125,23 @@ describe('PersonalUnderstandingCaptureService (S8A-03 capture schema v3)', () =>
       const failed = await service.propose(plan!, NOW);
       expect(failed).toMatchObject({ items: [], index: [{ memoryId: ID(2), slot: null, temporal: 'CURRENT', terms: [] }], reaffirmed: [], ended: [], forget: [], corrections: [] });
     });
+  });
+
+  // Cognitive Freedom directive (PO 2026-12-22, §6): a statement that rests on an earlier turn names that turn; the
+  // server resolves the handle to the turn's own id. A turn withheld from the request (a secret) cannot be cited at all.
+  it('resolves a cited earlier turn to its id, and a turn that was never sent cannot be evidence', async () => {
+    const T = (n: number) => `40000000-0000-4000-8000-00000000000${n}`;
+    const { service, provider } = setup([], [], [], [
+      { id: T(1), role: 'USER', content: 'فرح دينا أختي قرب' }, { id: T(2), role: 'USER', content: 'الباسورد 1234' }, { id: T(3), role: 'ASSISTANT', content: 'مبروك! امتى؟' },
+    ] as never);
+    const plan = await service.prepare(context, 'بعد أربع شهور، في أكتوبر', NOW);
+    expect(plan!.recentTurns.map((turn) => turn.turnId)).toEqual([T(1), T(3)]);
+    provider.setOutput({ facts: [
+      fact('بعد أربع شهور، في أكتوبر', { statement: 'فرح دينا أختي بعد أربع شهور، في أكتوبر', from: ['t1'], owner: 'OTHER', ownerBasis: 'CONVERSATION', personName: 'دينا', personRelation: 'أختي' }),
+      fact('في أكتوبر', { statement: 'الفرح في أكتوبر تقريبا', from: ['t3'] })] });
+    const command = await service.propose(plan!, NOW);
+    expect(command.items).toEqual([expect.objectContaining({ content: 'فرح دينا أختي بعد أربع شهور، في أكتوبر.', sources: { turnIds: [T(1)], memoryIds: [] } })]);
+    expect(command.audit.map((entry) => entry.verdict)).toEqual(['EVIDENCE_UNKNOWN', 'KEPT']);
   });
 
   it('sends the message, the recent turns and what ANDEEL knows under opaque handles - never an identity or a secret', async () => {
