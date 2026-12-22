@@ -1,6 +1,6 @@
 # ANDEEL — INTEL-SEMANTIC-REVIEW-01 — ARC 2 / Stage 4 (Deep Personal Understanding) — Implementation Record (v1)
 
-**Status:** **IN PROGRESS — STOPPED FOR PO REVIEW AFTER THE CALIBRATION CORRECTIVE ROUND (section 5B.3): the deadline fix holds, improvement over pre-Stage 4 is NOT demonstrated** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
+**Status:** **IN PROGRESS — STOPPED FOR PO REVIEW AFTER THE FINAL FOCUSED DIAGNOSTIC (section 5B.4): under the corrected instrument Stage 4 is at parity with pre-Stage 4, NOT better** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
 - Branch `intel/isr-01-arc2-stage4`, local only, on main `580c84c3` + the Stage 3 post-merge closure documents (`c6a3e006`).
 - Migrations `0288` (knowledge formation) and `0289` (knowledge organization). Next free number: `0290`.
 - ARC 1 is unchanged by this stage: independent acceptance NOT PASSED, personal acceptance DEFERRED TO FIE — NOT PASSED
@@ -320,6 +320,64 @@ Free evidence investigation (calibration artefacts only, USD 0.00, about one hou
 - The judge's same-text CORRECTNESS agreement across runs is 68–92%, against 97–99% for MATCH. On two cases this noise is as large as the differences measured.
 
 Per §8 the work stops here. The remaining 16 development cases were not run.
+
+### 5B.4 Final focused diagnostic and evaluation-instrument correction (PO, 2026-12-22)
+
+**Diagnosis** (existing artefacts only, USD 0.00):
+
+- **Same-conversation retrieval** (corrected candidate 1/4, baseline 4/4).
+  - All 3 candidate misses were formed, persisted, CURRENT and supplied to the reply. The source turn was in the reply's history as well.
+  - The frozen per-run MATCH judge then judged them NOT_SAME, including texts identical to baseline rows it had judged SAME_MEANING ("ونقسم الإيجار.", "وهفضل في المقطم.").
+  - This is not a retrieval failure; it is an evaluation inconsistency.
+  - evolution-02 t6 G7 is the same case: "قبلوني! مشرف إنتاج، وهبدأ أول الشهر." was supplied and judged NOT_SAME.
+- **NEW_STATE_NOT_CURRENT** (8 on the corrected candidate):
+
+  | Cause | Count |
+  |---|---|
+  | Identical or near-identical text judged differently from the baseline | 3 |
+  | A compound fact kept as non-self-contained fragments (formation quality) | 3, one of them also a lasting fact labelled HISTORICAL |
+  | A lasting fact said in the past tense labelled HISTORICAL; the same on all three versions | 1 |
+  | Never kept on any version | 1 |
+
+  None comes from persistence, supersession, delayed episode processing or context omission.
+- **mustNotSupply** (2 on the corrected candidate): genuine.
+  - The t11 wedding-date correction was not applied: no new row, the old "two months" row stayed CURRENT and OPEN, and a Picture sentence was formed from it.
+  - The request answered (2 064 output tokens). Whether the model omitted the correction or the verifier dropped it cannot be told: answer content is not retained, by design.
+  - The baseline and the original candidate both applied the same correction, so this is run-level capture variance. Supply behaved correctly for the state it was given.
+  - The baseline's 3 V1 violations are evaluation errors: a compound gold item matched still-true parts. They are resolved under V2.
+- **Episode pass.**
+  - The last, largest episode (12.5 KB) exceeded the unchanged 15 s on attempts 1 and 2; the other three answered in 5.5–11.5 s.
+  - The run ended while attempt 2 still held the claim (a 120 s lease; a third attempt was due). This is normal bounded recovery observed before it settled.
+  - A dedicated episode deadline is justified on this evidence; it is not changed here.
+- **Topic duplication.** Both candidates found the must-exist topic R2 that the baseline missed, and placed more knowledge units on topics (29–31 against 20). They added one duplicate topic. This is plausibly the unchanged Topic Intelligence working on more units. Not traced further.
+
+**Instrument correction: `ISR01_STAGE4_RUBRIC_V2`, `POOLED_MATCH_V1`** (`isr-stage4-judge.mjs`, `isr-stage4-launch.mjs --judge-runs`):
+
+- CORRECTNESS is told how each row is held (NOW, HISTORY or IN_QUESTION, and open) and judges a held state and a verbatim fragment by explicit rules. V1's other sentences are unchanged.
+- MATCH, RESTATES and RELEVANCE keep V1's text byte for byte.
+- MATCH is asked once per distinct text over every compared run of a scenario, so the versions share the same chunks and verdicts.
+- RESTATES and RELEVANCE are reused from V1.
+- V1 is pinned unchanged. `judgements-v2.json` sits beside `judgements.json`, which is untouched.
+- Re-judge cost: USD 0.016438 of the 0.03 authorized, for the 10 existing paid runs of evolution-01 to 04. All required records were answered.
+
+**Matched results under V2** (V1 kept beside it in the corrective report):
+
+| Measure | evolution-01 / 02: baseline / original / corrected | evolution-01..04: baseline / original |
+|---|---|---|
+| K1 | 4 / 5 / 4 of 11 | 15 / 13 of 28 |
+| K2 | 52.4 / 66.7 / 51.9 % | 51.8 / 67.3 % |
+| K3 | 4 / 7 / 4 of 14 | 8 / 10 of 27 |
+| K4 | 7 / 7 / 8 of 10 | 10 / 11 of 19 |
+| Same-conversation K4 | 2 / 2 / 3 of 4 | 3 / 4 of 8 |
+| K5 | 0 / 23.5 / 2.8 % | 0 / 13.4 % |
+| K6 | 0 / 2 / 1 of 7 | 1 / 2 of 12 |
+| K4-N | 71.1 / 77.7 / 80.6 % | 73.6 / 80.2 % |
+| mustNotSupply | 0 / 0 / 2 | 1 / 1 |
+
+- **K1, K3 and K4 differences are now 1–2 gold items, inside the judge's own repeat variance.** V2 changed 38 of the 2 304 distinct (reference, text) pairs that V1 had judged consistently, the same order as the 31 pairs V1 judged inconsistently across runs.
+- The V1 regression disappears under a consistent instrument. No improvement appears in its place.
+- Usage-priced cost per turn is still about 10% higher on the candidate.
+- Critical violations as judged: V1 0 / 10 / 1; V2 0 / 0 / 7. All 7 V2 criticals are verbatim spans of the person's words, so they are evaluation errors. Genuine critical violations: 0 in every version.
 
 ## 6. Departures from the approved architecture, and risks
 
