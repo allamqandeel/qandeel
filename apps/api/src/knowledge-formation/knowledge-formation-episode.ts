@@ -53,6 +53,16 @@ export const KNOWLEDGE_FORMATION_EPISODE_POLICY = Object.freeze({
   perAsk: 5,
 });
 
+/**
+ * The stretch read's own deadline (PO 2026-12-22, Meaning & Temporal Understanding §8): 25 s. Measured on the paid
+ * corrective run, three reads answered in 5.5-11.5 s and the largest (12.5 KB) passed the capture's 15 s on both attempts.
+ * It is safe under what already exists: a claim is ONE stretch with its own lease (leaseMs, 120 s) and is read at once; the
+ * worker never runs two asks together; the read is aborted at the deadline and a timeout only lets the lease expire (three
+ * attempts, then EXHAUSTED). Unchanged: the output budget (the capture's maxOutputTokens), zero retries, consent, the
+ * capture's own deadline and every reply, streaming and call deadline.
+ */
+export const KNOWLEDGE_FORMATION_EPISODE_TIMEOUT_MS = 25_000;
+
 /** Prompt `isr-01-knowledge-formation-episode-v1`: model-facing provider text, never shown to the person. */
 export const KNOWLEDGE_FORMATION_EPISODE_INSTRUCTIONS = [
   'You keep ANDEEL\'s understanding of one person alive. ANDEEL (in Arabic أنديل, also written انديل; the data may still label it QANDEEL) is their personal companion. A stretch of their conversation has just ended. You are not given the conversation again: each message was already read once. You are given what was kept from it (formed, handles e1-e12: things the person said in this stretch, in their own words), what ANDEEL already knew (known, handles k1-k40: the most recent part of it, not everything ANDEEL knows, so an item missing here is not thereby unknown or untrue; pending true marks something that was waiting on an outcome; keys are the context keys an item already carries) and ANDEEL\'s current understandings of the person (knownReadings, handles r1-r12: tentative readings of what is going on in their life, each resting on things they said).',
@@ -268,14 +278,14 @@ export class BrainKnowledgeEpisodeProvider {
 
   async read(material: EpisodeMaterial): Promise<EpisodeReadOutcome> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.config.timeoutMs);
+    const timer = setTimeout(() => controller.abort(), KNOWLEDGE_FORMATION_EPISODE_TIMEOUT_MS);
     try {
       const response = await this.client.complete({
         instructions: KNOWLEDGE_FORMATION_EPISODE_INSTRUCTIONS,
         schema: episodeSchema(material),
         data: `<knowledge_formation_data>${escapeBrainData(episodeData(material))}</knowledge_formation_data>`,
         maxTokens: this.config.maxOutputTokens,
-      }, { timeout: this.config.timeoutMs, maxRetries: 0, signal: controller.signal });
+      }, { timeout: KNOWLEDGE_FORMATION_EPISODE_TIMEOUT_MS, maxRetries: 0, signal: controller.signal });
       return { kind: 'ANSWER', extras: parseEpisode(response.content, material) };
     } catch (error) {
       // A consent refusal sent nothing and is final for this stretch; a timeout or an unavailable provider is retried by

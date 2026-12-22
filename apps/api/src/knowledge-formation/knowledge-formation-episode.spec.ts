@@ -1,5 +1,5 @@
 import {
-  BrainKnowledgeEpisodeProvider, KNOWLEDGE_FORMATION_EPISODE_INSTRUCTIONS, EMPTY_ORGANIZATION, episodeData, episodeMaterial, episodeSchema, formOneEpisode, organizeEpisode, parseEpisode, verifyEpisode,
+  BrainKnowledgeEpisodeProvider, KNOWLEDGE_FORMATION_EPISODE_INSTRUCTIONS, KNOWLEDGE_FORMATION_EPISODE_POLICY, KNOWLEDGE_FORMATION_EPISODE_TIMEOUT_MS, EMPTY_ORGANIZATION, episodeData, episodeMaterial, episodeSchema, formOneEpisode, organizeEpisode, parseEpisode, verifyEpisode,
   type EpisodeFormationDeps, type EpisodeMaterial,
 } from './knowledge-formation-episode';
 import { formationEpisodeQuietMs, formationEpisodeWorkerEnabled } from './knowledge-formation-episode.host';
@@ -150,12 +150,34 @@ describe('knowledge formation, episode level (ISR-01 Stage 4, Step 2)', () => {
     const provider = new BrainKnowledgeEpisodeProvider({ timeoutMs: 15_000, maxOutputTokens: 2048 } as never, { complete });
     expect((await provider.read(material)).kind).toBe('ANSWER');
     expect(complete).toHaveBeenCalledTimes(1);
-    expect(complete.mock.calls[0][1]).toMatchObject({ maxRetries: 0, timeout: 15_000 });
+    // The stretch read's own deadline (25 s), not the capture's 15 s; the output budget and zero retries are the capture's.
+    expect(complete.mock.calls[0][1]).toMatchObject({ maxRetries: 0, timeout: KNOWLEDGE_FORMATION_EPISODE_TIMEOUT_MS });
+    expect(KNOWLEDGE_FORMATION_EPISODE_TIMEOUT_MS).toBe(25_000);
+    expect(KNOWLEDGE_FORMATION_EPISODE_TIMEOUT_MS).toBeLessThan(KNOWLEDGE_FORMATION_EPISODE_POLICY.leaseMs);
+    expect(complete.mock.calls[0][0].maxTokens).toBe(2048);
     const timeout = Object.assign(new Error('timeout'), { name: 'APIConnectionTimeoutError' });
     const slow = new BrainKnowledgeEpisodeProvider({ timeoutMs: 15_000, maxOutputTokens: 2048 } as never, { complete: jest.fn().mockRejectedValue(timeout) });
     expect((await slow.read(material)).kind).toBe('INTERRUPTED');
     const broken = new BrainKnowledgeEpisodeProvider({ timeoutMs: 15_000, maxOutputTokens: 2048 } as never, { complete: jest.fn().mockRejectedValue(new Error('bad request')) });
     expect(await broken.read(material)).toEqual({ kind: 'ANSWER', extras: null });
+  });
+  it('aborts a slow stretch read at 25 s, not at 15 s, and leaves it to the lease (INTERRUPTED)', async () => {
+    jest.useFakeTimers();
+    try {
+      let aborted = false;
+      const complete = jest.fn().mockImplementation((_input: unknown, options: { signal: AbortSignal }) => new Promise((_resolve, reject) => {
+        options.signal.addEventListener('abort', () => { aborted = true; reject(new Error('aborted')); });
+      }));
+      const pending = new BrainKnowledgeEpisodeProvider({ timeoutMs: 15_000, maxOutputTokens: 2048 } as never, { complete }).read(material);
+      await jest.advanceTimersByTimeAsync(15_001);
+      expect(aborted).toBe(false);
+      await jest.advanceTimersByTimeAsync(10_000);
+      expect(aborted).toBe(true);
+      await expect(pending).resolves.toEqual({ kind: 'INTERRUPTED' });
+      expect(complete).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
   });
   it('waits the policy silence unless configuration names a whole number of milliseconds the claim accepts', () => {
     expect(formationEpisodeQuietMs({})).toBe(300_000);

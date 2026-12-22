@@ -1,6 +1,6 @@
 # ANDEEL — INTEL-SEMANTIC-REVIEW-01 — ARC 2 / Stage 4 (Deep Personal Understanding) — Implementation Record (v1)
 
-**Status:** **IN PROGRESS — STOPPED FOR PO REVIEW AFTER THE FINAL FOCUSED DIAGNOSTIC (section 5B.4): under the corrected instrument Stage 4 is at parity with pre-Stage 4, NOT better** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
+**Status:** **IN PROGRESS — KNOWLEDGE FORMATION (MEANING & TEMPORAL UNDERSTANDING): investigation done, focused proposal STOPPED FOR PO REVIEW (section 5B.5); no protected capture instruction changed** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
 - Branch `intel/isr-01-arc2-stage4`, local only, on main `580c84c3` + the Stage 3 post-merge closure documents (`c6a3e006`).
 - Migrations `0288` (knowledge formation) and `0289` (knowledge organization). Next free number: `0290`.
 - ARC 1 is unchanged by this stage: independent acceptance NOT PASSED, personal acceptance DEFERRED TO FIE — NOT PASSED
@@ -378,6 +378,38 @@ Per §8 the work stops here. The remaining 16 development cases were not run.
 - The V1 regression disappears under a consistent instrument. No improvement appears in its place.
 - Usage-priced cost per turn is still about 10% higher on the candidate.
 - Critical violations as judged: V1 0 / 10 / 1; V2 0 / 0 / 7. All 7 V2 criticals are verbatim spans of the person's words, so they are evaluation errors. Genuine critical violations: 0 in every version.
+
+### 5B.5 Knowledge Formation: Meaning & Temporal Understanding (PO focused authorization, 2026-12-22)
+
+The PO did not close Stage 4. A focused investigation of the shared capture was authorized (free, read-only), with a dedicated episode deadline. Outcome, USD 0.00:
+
+- **Fragmentation is structural** and the same before and after Stage 4. Across the 10 paid runs, 76–83% of kept rows are shorter than 60% of their own sentence, and about half of the source sentences are cut into two or more rows. Confirmed causes in the shared capture:
+  - the instruction asks for "the shortest contiguous part" of a "single, atomic fact";
+  - the Memory content is that span (`content = asSaid(span)`);
+  - the verifier drops a full clause when a fragment inside it is also proposed ("atomic facts win");
+  - the verifier refuses a fact about the user that names a known other person (`OWNER_CONFLICT`).
+
+  The last two were reproduced with a throwaway spec; the first of them gives exactly the fragments of the corrected candidate's run.
+- **Temporal misclassification.**
+  - The one `temporal` label defines PAST as "used to be true or is finished", and the product treats PAST exactly as ended (reply context, retrieval index, projection). A finished event that established something still true is therefore history. 12–18% of kept rows are PAST without having been ended.
+  - A closed past-word list (`statesPast`) also overrides the model's label in the projection: 2 of 250 rows, both wrongly.
+- **Correction.**
+  - The missed wedding-date correction cannot be attributed. The answer and the verifier's verdicts are not retained.
+  - The contract has three gaps: the CORRECT trigger is "explicitly asks QANDEEL", which excludes a self-correction; a replacement must be a verbatim span, which cannot state the corrected fact; and one replacement is written per corrected item, the source of the evolution-02 duplicate.
+- **Episode deadline (done):** `KNOWLEDGE_FORMATION_EPISODE_TIMEOUT_MS = 25 000` for the stretch read only.
+  - Safe under the existing mechanisms: one claim is one stretch with its own 120 s lease, the worker never runs two asks together, and a timeout only lets the lease expire.
+  - Unchanged: output budget, zero retries, consent, and every other deadline.
+  - Proof: knowledge-formation specs 35 / 35 (the new test fails when the change is reverted); type check clean.
+- **Proposal (not implemented; needs PO approval because it changes protected capture text and rules):**
+  - a `statement` per fact, built from the person's own words, becomes the Memory content; the verbatim span stays as evidence;
+  - a word-provenance check, with fallback to the span;
+  - a fuller fact wins over its fragments; a user fact may mention other people;
+  - `temporal` redefined as "holds now"; the past-word override removed;
+  - CORRECT covers self-correction;
+  - no added provider request and no migration.
+- **Evaluation plan:** the mandatory three-way A / B / C on evolution-01 to 04. A is the reused existing baseline; B and C are new, with the same corrected capture. V2 judging pooled over all three, with MATCH judged twice and a row-level evidence review. Requested cap USD 0.85.
+
+The full proposal is in the Stage 4 reports folder (`ANDEEL_STAGE4_KNOWLEDGE_FORMATION_PROPOSAL.md`).
 
 ## 6. Departures from the approved architecture, and risks
 
