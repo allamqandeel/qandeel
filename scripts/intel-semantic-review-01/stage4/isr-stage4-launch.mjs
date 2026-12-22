@@ -190,7 +190,8 @@ const env = Object.fromEntries(KEEP.filter((n) => process.env[n] !== undefined).
 Object.assign(env, { READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: 'open', NODE_ENV: 'development', TS_NODE_TRANSPILE_ONLY: 'true', MODEL_PROVIDER: 'openai',
   OPENAI_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', ...guardEnv,
   CTKL_RUN_LABEL: `isr01-s4-${mode}-${stamp}-${theCase.id}`, CTKL_DISPOSABLE_DB: `127.0.0.1:${PORT}`, ISR_DB: db, ISR_OUT: out, ISR_CASE_FILE: casePath,
-  ISR_CEILING_USD: ceiling, ISR_PROFILE: 'integrated', ISR_STAGE2_FIXTURES: join(HERE, 'isr-stage4-fixtures.cjs'),
+  // The controlled stand-in answers are for a free run only (the replay refuses them in a paid one).
+  ISR_CEILING_USD: ceiling, ISR_PROFILE: 'integrated', ...(PAID ? {} : { ISR_STAGE2_FIXTURES: join(HERE, 'isr-stage4-fixtures.cjs') }),
   // The ARC 1 base: Stages 1-3 ACTIVE for the person under EITHER architecture - interpretation, consolidation,
   // reconciliation, stewardship and the Stage 1 unified retrieval - so baseline and candidate differ by Stage 4 alone.
   ...(base === 'arc1' ? { ISR_STAGE2: 'active', ISR_STEWARDSHIP: 'active', ISR_RETRIEVAL: 'active' } : {}),

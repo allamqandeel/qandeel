@@ -6,7 +6,7 @@
 //        [--base=legacy|arc1] [--parallel=3] [--quiet-ms=60000] [--out-root=E:\isr01-s4-runs] [--only=<id>,<id>]
 //
 // Prints one line per scenario (id, exit, seconds, counts) and a last line with the totals. Exit 0 only when every
-// scenario replayed and was observed. Nothing here can reach a provider: the launcher has no paid mode.
+// scenario replayed and was observed. Nothing here can reach a provider: it never passes --mode=paid to the launcher.
 import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
