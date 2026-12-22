@@ -1,6 +1,6 @@
 # ANDEEL — INTEL-SEMANTIC-REVIEW-01 — ARC 2 / Stage 4 (Deep Personal Understanding) — Implementation Record (v1)
 
-**Status:** **IN PROGRESS — PAID DEVELOPMENT EVALUATION AUTHORIZED (CONDITIONAL) — AMENDMENTS IMPLEMENTED** (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
+**Status:** **IN PROGRESS — STOPPED AT THE CALIBRATION BOUNDARY FOR PO REVIEW (section 5B.2)** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
 - Branch `intel/isr-01-arc2-stage4`, local only, on main `580c84c3` + the Stage 3 post-merge closure documents (`c6a3e006`).
 - Migrations `0288` (knowledge formation) and `0289` (knowledge organization). Next free number: `0290`.
 - ARC 1 is unchanged by this stage: independent acceptance NOT PASSED, personal acceptance DEFERRED TO FIE — NOT PASSED
@@ -246,6 +246,26 @@ over the reply, formation, memory, capability, router, runtime, interpretation, 
 them with a live call, one a carrier), baseline and candidate each. Stop if a reply fails on the ACTIVE retrieval path, a
 privacy / consent / integrity violation appears, or the candidate's unit cost exceeds the assumption (USD 0.10 per
 longitudinal sequence) by more than 25 %.
+
+### 5B.1 Paid launcher refusals (free, nothing sent)
+
+No confirmation; a sealed path (refused before the file is read); no preflight record; a record of another command;
+non-sealed 4.00 + lane 0.10 > 4.05; Stage 4 with open lanes at their cap > 5.00; a provider quota stop file: all seven
+refused before the key was read. First paid attempt (head `1c746acb`): the launcher passed the free stand-in
+(`ISR_STAGE2_FIXTURES`) in paid mode, the replay refused it, 8 lanes closed at USD 0.00 with 0 requests; fixed in
+`11a49ccb`.
+
+### 5B.2 Calibration (paid, head `11a49ccb`): STOPPED FOR PO REVIEW
+
+Four longitudinal cases (evolution-01 … 04), baseline (ARC 1 ACTIVE) and candidate (ARC 1 + Stage 4), RETRIEVAL ACTIVE,
+live calls on 02 / 03, every turn answered on both sides (90 / 90). Baseline → candidate: K1 64.3 → 35.7 %, K2 72.9 →
+82.7 %, K3 37.0 → 40.7 %, K4 73.7 → 52.6 %, K5 0 → 13.4 %, K6 16.7 = 16.7 %, K4-N 73.6 → 80.2 %; critical violations
+0 → 10; carrier integrity MET / MET; mustNotSupply UNMET (4) → MET; topic non-regression UNMET (one duplicate topic).
+The per-turn formation request runs under the capture's 15 s deadline (p50 6.4 s, p95 13.8 s): 13 of 54 timed out on
+evolution-01 / 02, losing that formation and charged at reservation. Usage-priced cost +9 % per turn (0.00287 →
+0.00313); guard-charged +49 % (the reservations). Reply prefix cached 7–9 % on both sides. Stage 4 settled USD 0.836526
+(usage-priced 0.557926); official cumulative 34.683554 of 40.00. Report and options:
+`ANDEEL_STAGE4_CALIBRATION_STOP_REPORT.md` (outside the repository); nothing further runs until the PO decides.
 
 ## 6. Departures from the approved architecture, and risks
 
