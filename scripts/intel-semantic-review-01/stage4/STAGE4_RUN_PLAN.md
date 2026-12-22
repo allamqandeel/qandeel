@@ -169,3 +169,9 @@ Nothing here spends anything; it is what the next paid measurement must follow o
     under campaign `final` (ceiling USD 0.456 for the first pair, 1.164 in all; settled 0.731934); judging tag `fm3`.
     The pooled judging needs a single-pass judging of each new run first (two small lanes a pair, USD 0.016 in all),
     which the plan table did not list. Result and the one stated departure from item 8: record section 5B.10.
+11. **Executed on the candidate branch (2026-12-23, PO "Final Corrective Round").** Candidate D (head `022bbe83`, branch
+    `intel/isr-01-arc2-stage4-candidate-d`) on `s4d-evolution-03` and `s4d-evolution-04` under campaign `corrective` (cap
+    USD 0.35; settled 0.201040); A, B and C reused; all four sides judged together under tag `fc4`. Record section 5B.11.
+12. **Closed (2026-12-23, PO "Final PO Closure & Integration Authorization").** No further paid lane belongs to Stage 4:
+    no corrective round, no `s4d-evolution-02` for D, no sealed run. Stage 4 settled USD 2.774751 of 5.00 over 80 lanes,
+    none open; the sealed reserve USD 0.95 is untouched and is not transferred. Record section 5B.12.

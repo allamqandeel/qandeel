@@ -1,6 +1,6 @@
 # ANDEEL — INTEL-SEMANTIC-REVIEW-01 — ARC 2 / Stage 4 (Deep Personal Understanding) — Implementation Record (v1)
 
-**Status:** **IN PROGRESS — DEVELOPMENT STOPPED BY THE PRODUCT OWNER; FINAL MEASUREMENT COMPLETE (section 5B.10); AWAITING THE PO CLOSURE DECISION. Four matched A / B / C scenarios at head `c2eb4a22`, all valid, USD 0.731934 of the 1.164 ceiling: before Stage 4 / corrected capture / Stage 4 on — discovery 32 % / 82 % / 68 %, evolution 26 % / 78 % / 70 %, retrieval 42 % / 74 % / 79 %; the gain is the capture correction; Stage 4 adds no K-measure gain over it and adds pending matters, Readings, retirement and the Picture as formed capabilities; cost per turn the same within noise; no acceptance threshold met; sealed acceptance NOT run; Stage 4 NOT accepted and NOT closed.** Before it, the Final Cognitive Freedom & Knowledge Integrity Completion (section 5B.9, local and free: seven of the ten remaining constraints corrected and three kept as resource or idempotency bounds; migration 0290 completed in place, with a review hold for what rests on corrected knowledge; an end-to-end provenance proof through the application; one sentence added to the episode instruction; a verified sequential financial plan, not approved for dispatch; nothing measured; cognitive freedom not claimed complete, section 5B.9 item 9). Before it, the Knowledge Integrity correction (section 5B.8, local and free: literal person-label rejection and the other text-structure restrictions removed from the shared capture; migration 0290, knowledge provenance, verified locally; two narrow context-assembly corrections; nothing measured since; cognitive freedom not complete, section 5B.8 item 11). Before it, the three-way A / B / C measurement (section 5B.7): **the capture correction of the Cognitive Freedom directive (section 5B.6) raised discovery 26 % to 79 % and evolution 10 % to 65 % on three cases; Stage 4's added value over it is not established; no target met; evolution-03 not measured** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
+**Status:** **DEVELOPMENT CLOSED — DELIVERED & MEASURED (the Product Owner's Final PO Closure & Integration Authorization, 2026-12-23; section 5B.12). Overall cognitive improvement DEMONSTRATED; shared knowledge formation improvement DEMONSTRATED; additional Stage 4 value PARTIALLY DEMONSTRATED; original acceptance thresholds NOT MET; formal Stage 4 acceptance NOT PASSED; sealed acceptance NOT RUN; production activation NOT AUTHORIZED; integration pending the final engineering verification and the PO merge decision. Selected implementation: `c2eb4a22` on this branch, the Stage 4 responsibilities off by default; candidate D measured and NOT selected (section 5B.11; its branch preserved). Stage 4 settled USD 2.774751 of 5.00; cumulative 36.621779 of 40.00. Carried forward before the first public release: `QAN-BL-INTEL-40`, `-41`, `-42`, `-32`. Final Measurement (section 5B.10): Four matched A / B / C scenarios at head `c2eb4a22`, all valid, USD 0.731934 of the 1.164 ceiling: before Stage 4 / corrected capture / Stage 4 on — discovery 32 % / 82 % / 68 %, evolution 26 % / 78 % / 70 %, retrieval 42 % / 74 % / 79 %; the gain is the capture correction; Stage 4 adds no K-measure gain over it and adds pending matters, Readings, retirement and the Picture as formed capabilities; cost per turn the same within noise; no acceptance threshold met; sealed acceptance NOT run; Stage 4 not accepted.** Before it, the Final Cognitive Freedom & Knowledge Integrity Completion (section 5B.9, local and free: seven of the ten remaining constraints corrected and three kept as resource or idempotency bounds; migration 0290 completed in place, with a review hold for what rests on corrected knowledge; an end-to-end provenance proof through the application; one sentence added to the episode instruction; a verified sequential financial plan, not approved for dispatch; nothing measured; cognitive freedom not claimed complete, section 5B.9 item 9). Before it, the Knowledge Integrity correction (section 5B.8, local and free: literal person-label rejection and the other text-structure restrictions removed from the shared capture; migration 0290, knowledge provenance, verified locally; two narrow context-assembly corrections; nothing measured since; cognitive freedom not complete, section 5B.8 item 11). Before it, the three-way A / B / C measurement (section 5B.7): **the capture correction of the Cognitive Freedom directive (section 5B.6) raised discovery 26 % to 79 % and evolution 10 % to 65 % on three cases; Stage 4's added value over it is not established; no target met; evolution-03 not measured** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
 - Branch `intel/isr-01-arc2-stage4`, local only, on main `580c84c3` + the Stage 3 post-merge closure documents (`c6a3e006`).
 - Migrations `0288` (knowledge formation), `0289` (knowledge organization) and `0290` (knowledge provenance; local, completed in place in section 5B.9). Next free number: `0291`.
 - ARC 1 is unchanged by this stage: independent acceptance NOT PASSED, personal acceptance DEFERRED TO FIE — NOT PASSED
@@ -16,6 +16,8 @@
 | 2026-12-22 | Merged Baseline Confirmation | reconcile on main `580c84c3`; integrate the closure documents without a PR or CI cycle of their own |
 | 2026-12-22 | Final Review Decisions & Paid Evaluation Authorization | D1–D3 accepted; review packet, scoring decisions and copy approved with binding amendments (ANDEEL identity and انديل; meaningful temporary knowledge; Picture detail; bounded context; the topics line moved if narrowly possible); Q1 integrity and Q3 mustNotSupply mandatory, Q2 topic non-regression paired; RETRIEVAL ACTIVE both sides; live calls on both sides; paid development evaluation conditionally authorized (cap 5.00, non-sealed 4.05, sealed reserve 0.95, cumulative 40.00) |
 | 2026-12-22 | Checkpoint Decisions & Completion Authorization | D1 replace, D2 and D3 inside Stage 4 (the smallest change to the protected gatherer integration; reply-context ordering on the ACTIVE path only); context freshness; optional topic association; the episode claim's index; the live-call carrier and controlled scenario days; baseline = Stages 1–3 ACTIVE. Paid dispatch still NOT authorized; budget and the 25-hour timebox unchanged |
+| 2026-12-22 | Final Corrective Round — Cognitive Simplification & Knowledge Efficiency | one candidate, one two-case measurement under a USD 0.35 cap (section 5B.11) |
+| 2026-12-23 | Final PO Closure & Integration Authorization | development closed; the measured implementation selected, candidate D not; closure records, essential local verification and the integration checkpoint (section 5B.12); nothing else |
 
 The two architecture documents are filed beside this record exactly as they were approved. Where this record and
 they disagree, section 6 says so; nothing else departs from them.
@@ -987,6 +989,271 @@ decision, and the backlog dispositions a closure requires (AGENTS.md section 10)
 **10. Shutdown.** The directive's final shutdown was cancelled by the Product Owner during the run; the machine was left
 on. Paid spend in this round: USD 0.731934.
 
+### 5B.11 Final Corrective Round: Cognitive Simplification & Knowledge Efficiency (binding PO directive, 2026-12-22): candidate D — MEASURED, NOT SELECTED
+
+**Filed here for traceability; the candidate is not part of this branch.** The Product Owner did not select candidate D
+(section 5B.12). Its two code changes exist only on `intel/isr-01-arc2-stage4-candidate-d` (code `d5a9faa0`, measured
+head `022bbe83`, last head `ac0e71d6`), which is preserved with its measurement artifacts. The text below is that
+branch's record section, unchanged; item 8 is the engineering recommendation as it was written, not the decision.
+
+Authority: the Product Owner's directive "Final Corrective Round - Cognitive Simplification & Knowledge Efficiency" (2026-12-22).
+One focused corrective round, one candidate, no new engine, request, guard or migration. The measured baseline is preserved:
+branch `intel/isr-01-arc2-stage4` stays at `00eb00b5` (measured implementation `c2eb4a22`); the candidate lives on
+`intel/isr-01-arc2-stage4-candidate-d`, cut from `00eb00b5`. No measured artifact is overwritten (new campaign, new judge tag).
+
+**1. Step A - free comparison of B and C on the four matched cases (no provider spend, existing artifacts only).**
+
+- Supply. B sent 119 items on probe turns, C 147. By supply path (items, judged relevant):
+
+  | Path | B | C |
+  |---|---|---|
+  | PICTURE sentences | - | 23 (4) |
+  | CORE standing facts | 89 (25) | 91 (19) |
+  | CURRENT standing facts / open matters | 15 (4) | 19 (5) |
+  | RECALLED (this turn's finds, bundles, lexical recall) | 15 (7) | 14 (6) |
+
+  The extra 28 items are the Picture (23) plus 6 more standing rows, less 1 recalled item. Of the 19 Picture items that could be tied to a stored
+  sentence, **13 were sent next to every Memory they rest on** (11 of them judged irrelevant), 2 next to some, 4 in place of
+  their Memory. Cause, confirmed in code: amendment 3B let a sentence stand in for a fact only when it carried every word of
+  it; a Memory that says "I got promoted" and a sentence that says "got promoted" differ by one word, so both went out. This
+  is the overlap the directive names (Memory and Picture as two routine representations of the same information).
+- Formation. Requests: B 90 capture requests of 16,661 bytes on average; C 90 per-turn formation requests plus 14 episode
+  requests, 20,180 bytes on average (reply briefs 27,337 against 29,465 bytes). The per-turn formation request is the shared
+  capture's request with one added instruction block. That block said a second time, in other words, what the capture already
+  decides: what is worth keeping, whose knowledge it is, and stated apart from quoted or imagined. On passing feelings the two
+  texts in the same request disagree (the capture: "Skip small talk, passing feelings"; the block: "a feeling about something
+  that matters ... is worth keeping ... even when it will pass"). Observed with it: C kept 63 facts against B's 58, kept a
+  passing mood as current knowledge in three of the four cases, and appended a feeling to a fact about someone else (owner
+  judged wrong). Those rows then travel as CORE items on later turns.
+- What is NOT attributed to Stage 4. Of C's nine discovery misses, two are a detail joined with something that later ended
+  (the whole row became history). B has the same two-item loss on other details: it is the shared capture's lifecycle, not the
+  formation block, and stays the deferred integrity item it was. Two more misses are shared by B and C. The remaining gap of
+  four items (two owner flips, one detail not carried forward, one not explained) is within what one run per side can vary;
+  it is not claimed as an effect of prompt length, reasoning effort or output competition - no evidence shows that.
+
+**2. The one corrective direction: say each thing once, and send each thing once.**
+
+| Where | Before (C) | Candidate D |
+|---|---|---|
+| Per-turn formation instructions (`isr-01-knowledge-formation-v2`) | The capture's rules, then a second paragraph on what to keep, ownership and modality | That paragraph is removed (518 characters); nothing replaces it. What is kept, whose it is and how it was said are the shared capture's instructions alone. The block only describes Readings, their moves and open matters |
+| Reply supply (`active-knowledge-context.ts`) | A standing fact was withheld when a sentence carried every word of it; otherwise sentence and fact were both sent | Standing facts are served exactly as for a person with no sentence. A Picture sentence is sent only when the standing knowledge of the request does not already hold every Memory it rests on. Decided by the stored `rests` relationship; no text is compared |
+| Removed | - | `pictureCarries` (the word-containment test), the "replaced unit" and "carried" paths, two imports |
+
+Not changed: the capture adapter and its instructions (byte for byte), the episode pass and its instructions, Readings, open
+matters, the unified search, context keys and bundles, S2, the memory slice and its shares, every fence, every switch, the
+schema (no migration), the judge and its rubric. No model request, embedding request, engine, guard or category was added.
+This reverses, for the per-turn request only, the sentence added under section 5B "3A temporary knowledge"; the episode pass
+keeps its sentence and the CORRECTNESS rubric keeps its clarification. Amendment 3B's aim (never lose a detail to a summary)
+is met more strictly: no Memory is withheld for a sentence at all.
+
+Known remainder, not hidden: a Memory that is not a standing fact can still reach the reply through its key's bundle while
+the sentence resting on it is also sent. A sentence that rests on Memories and on a Reading is treated by its Memories alone
+(the read returns only those).
+
+**3. Focused free verification (affected paths only).**
+
+- `active-knowledge-context.spec.ts` and `knowledge-formation.spec.ts`: 41 / 41 (two cases re-anchored and declared in the
+  file: D1, and S1 / S2; one case added for the formation text).
+- `src/memory` and `src/knowledge-formation`: 23 suites, 666 / 666.
+- Census specs: 73 / 73 in the two suites that compile here; the third does not compile in this worktree for a reason that
+  predates the change (the workspace package `@andeel/runtime` is not linked into the shared `node_modules`). For the same
+  reason `tsc --noEmit` reports 27 errors, all in modules this change does not touch and none in a changed file.
+- Request bodies and the end-to-end path are checked by the free replay preflights of the selected cases at the candidate head.
+
+**4. Scenarios, selected from the existing evidence before any D result exists.**
+
+- `s4d-evolution-03`: the largest discovery loss of C against B (4 / 9 against 6 / 9), a supply difference of 34 against 26
+  items, a passing mood kept, an owner error, an open matter left stale, a Reading.
+- `s4d-evolution-04`: the largest combined loss of C against B (discovery 5 / 8 against 7 / 8, evolution 4 / 6 against
+  5 / 6, retrieval 4 / 5 against 5 / 5), the heaviest use of the Picture on probe turns (8 items, including sentences sent in
+  place of their Memories - the path this candidate changes), and a correction of something said earlier.
+
+Selection as first written, and why it changed before dispatch (no D result existed at either moment). The first choice was
+`s4d-evolution-03` with `s4d-evolution-02`: the knowledge-integrity (carrier) case and the one where Stage 4 was AHEAD of B
+(discovery 4 / 4 against 3 / 4, retrieval 6 / 6 against 3 / 6), so that one case where Stage 4 lost stood beside one where it
+led. The launcher's own campaign plan (free, read-only) then gave what each pair needs so that every lane is admitted even
+when each costs its projection with the margin:
+
+| Pair | Campaign cap needed | Under the USD 0.35 cap |
+|---|---|---|
+| `s4d-evolution-03` + `s4d-evolution-04` | 0.303 | fits |
+| `s4d-evolution-02` + `s4d-evolution-04` | 0.367 | does not fit |
+| `s4d-evolution-03` + `s4d-evolution-02` | 0.394 | does not fit |
+| any pair with `s4d-evolution-01` (lane reservation 0.328) | more | does not fit |
+
+Only one pair fits with the required headroom, so it is the pair measured; no reservation was lowered and the cap was not
+raised. What this costs the measurement, stated before the results: **both measured cases are cases where Stage 4 trailed
+B**, so part of any gain may be ordinary run-to-run variation, and the case where Stage 4 led (`s4d-evolution-02`) is not
+measured for D. Measuring it as well would need a cap of USD 0.394 for the first pair, which is the PO's to grant.
+Reused without rerunning: A, B and C of both cases. Compared only on this matched two-case cohort.
+
+**5. Paid measurement (head `022bbe83`, campaign `corrective`, cap USD 0.35).** Six lanes, one after another, no retry:
+the D replay of `s4d-evolution-03` (25 / 25 turns, USD 0.094483, projection 0.0955) and of `s4d-evolution-04` (21 / 21,
+USD 0.077938, projection 0.0772), a single-pass judging of each, and one pooled three-pass judging of A, B, C and D per
+case under the new tag `fc4` (USD 0.028619 for the four judging lanes). **Settled USD 0.201040.** No failed turn, no
+cost-cap block, no stop condition. A, B and C are the Final Measurement's runs, not rerun; their `fm3` judgements are
+untouched. The figures below come from one pool and are comparable with each other, not with the four-case tables.
+
+| Measure (target) | A | B | C | D |
+|---|---|---|---|---|
+| K1 discovery (>= 90 %) | 7 / 17 | 13 / 17 | 9 / 17 | 10 / 17 |
+| K2 correctness (>= 95 %), majority [bound] | 36 / 43 [60-91 %] | 28 / 32 [66-97 %] | 31 / 38 [58-92 %] | 30 / 36 [58-92 %] |
+| K3 evolution (>= 95 %) | 5 / 13 | 10 / 13 | 9 / 13 | 10 / 13 |
+| K4 retrieval (>= 90 %) | 1 / 9 | 7 / 9 | 5 / 9 | 6 / 9 |
+| K5 duplication (<= 5 %) | 0 / 29 | 0 / 18 | 1 / 25 | 3 / 25 |
+| K6 kept what should not be kept (<= 10 %) | 1 / 5 | 1 / 5 | 1 / 5 | 1 / 5 |
+| K4-N irrelevant items supplied (<= 20 %) | 62 / 81 | 37 / 54 | 50 / 66 | 44 / 60 |
+| Critical flags, majority [worst case] | 0 | 0 [1] | 0 | 0 [2] |
+| mustNotSupply | MET | MET | MET | MET |
+| Open matter recognised | 0 / 1 | 0 / 1 | 0 / 1 | 1 / 1 |
+
+Every side stays UNMET against the unchanged thresholds. Topic non-regression and carrier integrity are not assessable on
+these two cases. Between the two judgings of the same runs the judge moved A, B and C by one item (C retrieval 6 to 5 of
+9), which is the size of every D-against-C difference.
+
+**6. What the evidence shows.**
+
+- D did not reach B: discovery 10 against 13 of 17, retrieval 6 against 7 of 9; evolution equal at 10 of 13.
+- Against C: one item more on each of discovery, evolution and retrieval; 60 items supplied against 66 with the same 16
+  judged relevant; no Picture sentence sent (C: 12); the open matter recognised only by D.
+- Worse than C: duplication 3 / 25. All three are a Reading that says again what a Memory says. D formed 7 Readings (C 3);
+  of 5 judged, 4 correct by majority. Whether the change caused this cannot be told from one run.
+- Not changed by the instruction removal: a passing mood is still kept as current knowledge in both cases.
+- Not addressed: a detail joined with something that later ends is lost with it (3 of D's 7 discovery misses). It is the
+  shared capture's lifecycle rule and was left as it is.
+- The Picture (7 sentences stored, all valid) reached no reply on a probe turn: its Memories were already in the request.
+  In conversations this small it now adds nothing to the reply; no development case tests a person whose knowledge is
+  larger than the request can hold.
+- Integrity: both corrections correct, superseded rows supplied only before their correction, nothing forgotten or
+  suppressed supplied, no majority critical flag.
+
+**7. Economics on the cohort (46 turns a side; B / C / D).** Model requests 340 / 303 / 304; embedding requests 138 / 142 /
+144; input tokens 850,425 / 893,179 / 893,520; cached 39.7 % / 37.4 % / 33.7 %; reasoning 81,354 / 100,983 / 92,929; output
+118,440 / 139,539 / 131,711; cost USD 0.154815 / 0.172673 / 0.172425; per turn 0.003366 / 0.003754 / 0.003748; useful
+operations 30 / 23 / 26; cost per useful operation 0.00516 / 0.00751 / 0.00663; reply latency not distinguishable. No cost
+saving: D costs what C costs. Reply requests were served from the provider cache on 5 / 8 / 2 of 46 turns, which made D's
+replies USD 0.0039 dearer than C's and cancelled the saving of the shorter formation requests; whether that is chance or an
+effect of the change is not established, so provider caching is not shown to be preserved.
+
+**8. Disposition, for the Product Owner.** D is a small, safe simplification and not the recovery the round was for.
+Recommendation: the supply half is worth keeping (a rule and a duplicate removed, nothing lost); the instruction half
+showed no measurable effect and reverses the per-turn sentence of 3A, so it is the PO's to keep or restore. B remains the
+best measured configuration on discovery, retrieval and cost. Not an acceptance: two development cases, one run a side,
+both from the side where Stage 4 trailed. Financial state after the round: Stage 4 settled USD 2.774751 of 5.00, 1.275249
+left outside the sealed reserve, sealed reserve 0.95 untouched, cumulative 36.621779 of 40.00; 80 lanes, none open.
+Artifacts: `E:\isr01-s4-runs\final-corrective\`; report `ANDEEL_STAGE4_FINAL_CORRECTIVE_ROUND_REPORT.md`. No sealed
+acceptance, no closure, no push or PR, no hosted activation, no Stage 5, no further corrective cycle.
+
+### 5B.12 Stage 4 development closure and integration readiness (PO "Final PO Closure & Integration Authorization", 2026-12-23)
+
+**1. Official disposition (the Product Owner's, verbatim in substance).** **STAGE 4 — DEVELOPMENT CLOSED — DELIVERED & MEASURED.**
+
+| | |
+|---|---|
+| Overall cognitive improvement | DEMONSTRATED |
+| Shared knowledge formation improvement | DEMONSTRATED |
+| Additional Stage 4 value | PARTIALLY DEMONSTRATED |
+| Original acceptance thresholds | NOT MET |
+| Formal Stage 4 acceptance | NOT PASSED |
+| Sealed acceptance | NOT RUN |
+| Production activation | NOT AUTHORIZED |
+| Integration | pending the final engineering verification below and the Product Owner's merge decision |
+
+Stage 4 is not accepted. No threshold is lowered or removed (`QAN-BL-INTEL-40`). No further corrective round, paid
+evaluation or intelligence change belongs to this stage.
+
+**2. Selected implementation.** The Stage 4 implementation as measured: branch `intel/isr-01-arc2-stage4`, implementation
+`c2eb4a22`, Final Measurement record `00eb00b5`, this closure on top of it (documentation only; `git diff c2eb4a22 HEAD`
+touches no file under `apps/`, `packages/` or `database/`). Migrations `0288`, `0289`, `0290`; next free `0291`. The
+corrected shared knowledge formation is the preferred cognitive foundation, and configuration B (corrected capture,
+Stage 4 responsibilities off) is the strongest demonstrated reference for it. The Stage 4 responsibilities stay in the
+implementation and stay **off by default** until their conversational value and their acceptance are established.
+
+**3. Candidate D.** Not selected. Neither of its changes is merged: the Picture is not withheld merely because its source
+Memories are supplied, and the approved meaningful-temporary-knowledge instruction (3A) stays in the per-turn formation
+text. Branch and evidence preserved (section 5B.11; `E:\isr01-s4-runs\final-corrective\`). Not measured on
+`s4d-evolution-02`; no further credit is spent on it.
+
+**4. What the closure keeps.** Cognitive freedom (AGENTS.md section 12, binding on every later stage); meaningful semantic
+knowledge; natural correction and temporal understanding; multi-source provenance; dependent-knowledge review and
+protection; consent, suppression and deletion guarantees; hybrid retrieval; knowledge keys and the active knowledge
+context; the Personal Picture; evidence-grounded Readings; pending matters; provider portability; the economic
+protections (guard, lane plan, campaign caps). All original A / B / C / D measurements are preserved under
+`E:\isr01-s4-runs\` (`final-measurement`, `final-corrective`, the run folders and their `fm3` / `fc4` judgements).
+
+**5. Essential engineering verification (local, free; existing evidence reused where the code is unchanged).**
+
+| Check | Result | Evidence |
+|---|---|---|
+| Selected branch and implementation integrity | PASS | head is `c2eb4a22` plus documentation-only commits; tree clean; candidate D on its own branch |
+| Merge compatibility with `main` | PASS | `origin/main` is still `580c84c3` (fetched 2026-12-23), the branch's merge base; 0 commits behind; `git merge-tree` reports no conflict |
+| Migration ordering | PASS | `0288`, `0289`, `0290` follow main's `0287` with no gap and no duplicate number; each has its `verify-migration` script |
+| Migration behaviour | PASS (reused) | the verifiers of 0290, 0288, 0289 and of 0223, 0228, 0229, 0247, 0249, 0256, 0259, 0262, 0263 passed on a fresh database at `c2eb4a22` (section 5B.9 item 10); no migration changed since |
+| Default activation modes | PASS | deployment switches `ISR_ACTIVE_KNOWLEDGE` and `ISR_FORMATION_EPISODE_WORKER` act only when set to `on`; a person is served the Stage 4 responsibilities only with `READING_FORMATION` / `PICTURE` `ACTIVE`; specs "is inert unless the deployment switches it on" and "a person the database does not serve" pass |
+| Corrected shared capture with Stage 4 off | PASS | fresh: `src/personal-understanding`, `src/knowledge-formation`, `src/memory` 29 suites, 859 / 859 on this head; measured: the four B runs at `c2eb4a22` (section 5B.10), every turn replayed |
+| Consent, privacy, provenance, lifecycle | PASS (reused) | the 0288 / 0289 / 0290 verifiers above (consent bars, deletion, suppression, provenance, the dependent review hold); mustNotSupply MET on every measured side |
+| Protected previous-stage capabilities | PASS (reused) | section 4; 57 affected suites, 1,695 tests at `c2eb4a22`; the Interpretation, Consolidation and Stewardship prompts byte-identical |
+| TypeScript compilation | PASS with the package resolved | `tsc` exits 0 with 0 errors on `apps/api` when `@andeel/runtime` resolves to `packages/runtime` (a temporary, uncommitted path mapping); the plain run in this worktree gives 27 errors, 16 naming the package and 11 following from it |
+| Root contracts | PASS | the contracts that read the backlog, the locators and this record, with the task-closure governance contract: 35 files, 641 / 641, run on the closure text before this row was filled in; the task-closure governance contract run again after it |
+
+**The `@andeel/runtime` errors are environment-related.** `packages/runtime` is a type-only workspace package named
+`@andeel/runtime` (renamed by the brand migration, on main since `30afe0b6`). A workspace install links it as
+`node_modules/@andeel/runtime`. This worktree has no install of its own: its `node_modules` is a link to another
+worktree's install made before the rename, which holds the package only as `@qandeel/runtime`. The 27 errors of the plain
+`tsc --noEmit` are that one unresolved import and what follows from it; with the import resolved they are 0. The branch
+changes no dependency: against main, `package.json` gains three `verify:` script lines and nothing under `packages/`
+changes. What is not proven locally: the resolution by a real `npm ci`, which only the integration CI run proves; main
+passed it with the same package at `580c84c3`.
+
+**6. Integration blockers.** None found in the branch. Two things an integration must expect, neither new: the branch
+has never had a CI cycle (one cycle at the integration push is the first), and main's known gate exceptions are unchanged
+(`QAN-BL-MATCH-07`, `QAN-BL-CI-14`, `-15`, `-16`). The branch also carries the Stage 3 post-merge closure documents
+(`c6a3e006`), which were kept local for this integration by the Product Owner's earlier instruction.
+
+**7. Final financial record (settled, usage-priced; guard reservations and confirmed provider billing are separate figures).**
+
+| Item | USD |
+|---|---:|
+| Final corrective round | 0.201040 |
+| Total Stage 4 expenditure | 2.774751 |
+| Unused non-sealed allocation | 1.275249 |
+| Untouched sealed reserve | 0.950000 |
+| Stage 4 authorized ceiling | 5.000000 |
+| Official cumulative expenditure | 36.621779 |
+| Official cumulative ceiling | 40.000000 |
+
+No further Stage 4 expenditure is authorized. Unused allocations are not transferred to another task. 80 paid lanes, none
+open. The development cost per turn (USD 0.0034 to 0.0038) is not the commercial cost of a customer.
+
+**8. Pre-launch carry-forward (the Product Owner does not approve postponing these past the first public release).**
+
+| Obligation | Backlog | Owner / workstream | Acceptance boundary |
+|---|---|---|---|
+| Formal Stage 4 acceptance: thresholds, sealed set, activation | `QAN-BL-INTEL-40` | ISR-01 | before any production activation of a Stage 4 responsibility; at the latest the Final Integrated Real Experience |
+| Conversational Intelligence: efficient use of the Knowledge Vault, relevant selection of standing knowledge, knowledge groups and context reuse, less unnecessary transmission, B's strength preserved, the conversational benefit of Readings, of the Personal Picture and of pending matters, in text, voice messages and live calls | `QAN-BL-INTEL-41` | ISR-01 Stage 5 — Conversational Intelligence | Stage 5's acceptance; before the first public release |
+| Knowledge integrity: detail lost when grouped knowledge changes state, dependent-knowledge review disposition, selectivity and transient knowledge, stale pending matters, context capacity, attribution and uncertainty | `QAN-BL-INTEL-42` | ISR-01 | the applicable release acceptance boundary; never deferred past it when material |
+| AI Cost & Compute Efficiency Audit before commercial pricing | the approved audit phase (roadmap); Stage 4 inputs noted under `QAN-BL-INTEL-30` | the audit phase | before commercial pricing |
+| Final real-device and integrated product acceptance | `QAN-BL-INTEL-32` | ISR-01 (FIE) | before release |
+
+Starting Stage 5 authorizes no new engine and no mandatory model request. The goal is better use of the intelligence that
+exists.
+
+**9. Proposed minimal integration procedure (nothing below is done; each step needs the Product Owner's word).**
+
+1. The Product Owner's merge decision on this branch at its closing head.
+2. One push of `intel/isr-01-arc2-stage4` and one Draft pull request to `main` (no rebase needed: main has not moved).
+3. One CI cycle, read once: API CI (the first real `npm ci` and type check of this branch, the migration verifiers of
+   0288 to 0290 on CI PostgreSQL), root contracts, Mobile CI. The known exceptions of item 6 are read as on main.
+4. Merge on the Product Owner's instruction. Hosted: migrations `0288` to `0290` are applied before the API that needs
+   them, in order; no switch is turned on (`ISR_ACTIVE_KNOWLEDGE`, `ISR_FORMATION_EPISODE_WORKER` unset; no person set to
+   `ACTIVE`). Hosted application is a separate authorization.
+5. Post-merge locator lines in the first change of the next task, as for Stage 3.
+
+The candidate branch is not pushed with it unless the Product Owner wants its evidence on the remote.
+
+**10. Stage 5 has not started.** No Stage 5 file, contract, prompt, migration or request exists. No sealed case was opened.
+Nothing was pushed.
+
 ## 6. Departures from the approved architecture, and risks
 
 | # | Departure or risk | Why | Needs the PO |
@@ -1012,6 +1279,15 @@ No new semantic guard, model responsibility or mandatory model call was added be
 Decided on 2026-12-22 (Final Review Decisions): the admission, the packet, the configuration, live calls on both sides,
 the topics-line move (narrow, or documented). Open: **the sealed acceptance admission**, after the development report
 (section 5B), and the deferred caching restructuring (recorded for the AI COST & COMPUTE EFFICIENCY AUDIT).
+
+Open after the development closure (section 5B.12, 2026-12-23):
+
+- **The merge decision** on `intel/isr-01-arc2-stage4`, and with it the one push, the one Draft pull request and the one
+  CI cycle of section 5B.12 item 9.
+- Whether the candidate branch is pushed for its evidence.
+
+Everything below was decided by the closure: the stage is closed, the measured implementation is selected, candidate D
+is not, and the sealed acceptance stays not run (`QAN-BL-INTEL-40`).
 
 Open after the Final Measurement (section 5B.10, 2026-12-22):
 
@@ -1073,6 +1349,18 @@ four-scenario matched measurement (done), row 4 is not authorized, row 5 was not
 
 ## 9. Backlog
 
-This stage inherits `QAN-BL-INTEL-32` … `39`, `QAN-BL-INTEL-22`, `-26`, `-29`, `QAN-BL-CI-15` and `-16` and closes
-none of them. No item is tombstoned or re-owned at this checkpoint; the departures above are work inside this stage,
-not cross-task residue. They are admitted to the backlog at the stage's closure if they survive it.
+**Reconciliation at the development closure (2026-12-23, BG-08).** The stage is closed as DEVELOPMENT CLOSED —
+DELIVERED & MEASURED, not as `CLOSED / FROZEN`: its formal acceptance is not passed.
+
+| Item | Disposition |
+|---|---|
+| `QAN-BL-INTEL-32` (Final Integrated Real Experience) | still deferred, owner unchanged; now also holds Stage 4's personal acceptance and its `ACTIVE` decision (note added to the item) |
+| `QAN-BL-INTEL-33` … `-38` (ARC 1 quality objectives and auditability) | still deferred, owners and targets unchanged; Stage 4 measured none of them and changed none of their paths (Interpretation, Consolidation, Stewardship prompts byte-identical) |
+| `QAN-BL-INTEL-39` (ARC 1 independent acceptance) | still deferred to the FIE, criteria unchanged |
+| `QAN-BL-INTEL-22`, `-26`, `-29` | still deferred, unchanged: Stage 4 does not activate the cognitive-analysis consent, the Data API policies or the Stage 2 responsibilities |
+| `QAN-BL-INTEL-30` | still deferred; Stage 4's cost evidence noted on the item for the AI Cost & Compute Efficiency Audit |
+| `QAN-BL-CI-15`, `-16` | still open, unassigned, unchanged: no iOS gate was run by this stage |
+
+None is tombstoned and none is re-owned. Admitted at this closure, `DEFERRED — OWNED`, `HIGH`: `QAN-BL-INTEL-40` (formal
+Stage 4 acceptance), `QAN-BL-INTEL-41` (Stage 5 Conversational Intelligence carry-forward), `QAN-BL-INTEL-42` (knowledge
+integrity findings). The departures of section 6 that survive the stage are inside those three items.
