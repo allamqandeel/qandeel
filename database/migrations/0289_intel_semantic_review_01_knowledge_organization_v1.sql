@@ -276,7 +276,7 @@ $$;
 -- bars use: nothing retained may be sent) or {"state":"ACTIVE","version","changed","valid","picture","pending",
 -- "inPlay","bundles"}. `changed` says the person's knowledge moved since p_known_version: every bundle in play is then
 -- returned afresh and the caller drops the rest of its copy. STABLE: this read can write nothing.
-CREATE FUNCTION public.server_active_knowledge_v1(p_user_id uuid, p_hit_memory_ids uuid[], p_terms text[], p_retained_ids uuid[],
+CREATE FUNCTION public.server_active_knowledge_v1(p_user_id uuid, p_hit_memory_ids uuid[], p_terms text[], p_direct_ids uuid[], p_retained_ids uuid[],
   p_loaded_keys text[], p_wanted_keys text[], p_known_version text)
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
@@ -285,7 +285,8 @@ DECLARE
   v_changed boolean;
   v_in_play text[];
 BEGIN
-  IF p_user_id IS NULL OR p_hit_memory_ids IS NULL OR p_terms IS NULL OR p_retained_ids IS NULL OR p_loaded_keys IS NULL OR p_wanted_keys IS NULL
+  IF p_user_id IS NULL OR p_hit_memory_ids IS NULL OR p_terms IS NULL OR p_direct_ids IS NULL OR p_retained_ids IS NULL OR p_loaded_keys IS NULL
+     OR p_wanted_keys IS NULL OR pg_catalog.cardinality(p_direct_ids) > 16
      OR pg_catalog.cardinality(p_hit_memory_ids) > 64 OR pg_catalog.cardinality(p_terms) > 64 OR pg_catalog.cardinality(p_retained_ids) > 600
      OR pg_catalog.cardinality(p_loaded_keys) > 64 OR pg_catalog.cardinality(p_wanted_keys) > 16 THEN
     RAISE EXCEPTION 'COGNITION_REQUEST_INVALID' USING ERRCODE = '22023';
@@ -312,8 +313,17 @@ BEGIN
 
   RETURN pg_catalog.jsonb_build_object('state', 'ACTIVE', 'version', v_version, 'changed', v_changed,
     'valid', (SELECT coalesce(pg_catalog.jsonb_agg(v), '[]'::jsonb) FROM cognition_private.servable_memory_ids_v1(p_user_id, p_retained_ids) v),
-    'picture', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', s.id, 'sentence', s.sentence) ORDER BY s.formed_at, s.id), '[]'::jsonb)
+    -- `rests`: the Memories a sentence was formed from. The reply sends a standing fact as a fact only while no served
+    -- sentence rests on it (the Picture replaces what it was formed from; nothing is sent twice).
+    'picture', (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', s.id, 'sentence', s.sentence, 'rests', pg_catalog.to_jsonb(s.memory_ids))
+                                                     ORDER BY s.formed_at, s.id), '[]'::jsonb)
                   FROM cognition_private.personal_picture_valid_v1(p_user_id) s),
+    -- The Memories this turn's unified search found (p_direct_ids, in its rank order), each served only where it may be
+    -- served NOW. Found is enough: no key and no settled episode is needed, so a Memory formed a moment ago in this
+    -- conversation is reachable on the next turn that finds it.
+    'direct', (SELECT coalesce(pg_catalog.jsonb_agg(cognition_private.active_knowledge_item_v1(p_user_id, d.id) ORDER BY d.ord), '[]'::jsonb)
+                 FROM (SELECT x.id, min(x.ord) AS ord FROM pg_catalog.unnest(p_direct_ids) WITH ORDINALITY x(id, ord) GROUP BY x.id) d
+                WHERE d.id IN (SELECT cognition_private.servable_memory_ids_v1(p_user_id, p_direct_ids))),
     'pending', (SELECT coalesce(pg_catalog.jsonb_agg(o.item ORDER BY o.since DESC, o.id), '[]'::jsonb)
                   FROM (SELECT cognition_private.active_knowledge_item_v1(p_user_id, p.memory_id) AS item, p.pending_since AS since, p.memory_id AS id
                           FROM public.memory_retrieval_profiles p

@@ -5,15 +5,15 @@ import {
   ACTIVE_KNOWLEDGE_POLICY, ActiveKnowledgeContextService, activeKnowledgeEnabled, composeActiveMemoryContext, parseActiveKnowledge,
   type ActiveKnowledgeItem, type ActiveKnowledgeTurn,
 } from './active-knowledge-context';
-import { MemoryRetrieverService } from './memory-retriever.service';
+import { MEANING_HITS_WAIT_MS, MemoryRetrieverService } from './memory-retriever.service';
 import type { PersonalKnowledgeSource } from './memory.types';
 
 const id = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`;
 const USER = id(901); const OTHER_USER = id(902);
 const item = (n: number, over: Partial<ActiveKnowledgeItem> = {}): ActiveKnowledgeItem => ({ id: id(n), type: 'PERSONAL_FACT', content: `حقيقة رقم ${n}`, source: 'USER_STATED', subject: 'SELF',
   temporal: 'CURRENT', ended: false, pending: null, lastStatedAt: '2026-12-01T10:00:00Z', personName: null, personRelation: null, ...over });
-const answer = (over: Record<string, unknown> = {}) => ({ state: 'ACTIVE', version: 'a'.repeat(32), changed: true, valid: [], picture: [{ id: id(1), sentence: 'بيمر بفترة انتقال في شغله.' }],
-  pending: [item(2, { type: 'GOAL', content: 'مستني رد الشركة.', pending: 'OPEN' })], inPlay: ['الشغل الجديد'], bundles: [{ key: 'الشغل الجديد', items: [item(3), item(4)] }], ...over });
+const answer = (over: Record<string, unknown> = {}) => ({ state: 'ACTIVE', version: 'a'.repeat(32), changed: true, valid: [], picture: [{ id: id(1), sentence: 'بيمر بفترة انتقال في شغله.', rests: [id(30)] }],
+  pending: [item(2, { type: 'GOAL', content: 'مستني رد الشركة.', pending: 'OPEN' })], direct: [], inPlay: ['الشغل الجديد'], bundles: [{ key: 'الشغل الجديد', items: [item(3), item(4)] }], ...over });
 const knowledge = (n: number, over: Partial<PersonalKnowledgeSource> = {}): PersonalKnowledgeSource => ({ id: id(n), type: 'PERSONAL_FACT', content: `معلومة ثابتة ${n}`, source: 'USER_STATED',
   importance: 3, created_at: '2026-11-01T00:00:00Z', expires_at: null, subject: 'SELF', slot: null, temporal: 'CURRENT', last_stated_at: '2026-11-01T00:00:00Z', restated_count: 0,
   ended: false, unsettled: false, ...over } as PersonalKnowledgeSource);
@@ -37,11 +37,25 @@ describe('Active Knowledge Context (ISR-01 Stage 4, Step 3)', () => {
     const s = service(rpc);
     const turn = await s.turn(USER, [id(3), 'not-a-uuid'], ['شغل']);
     expect(rpc).toHaveBeenCalledTimes(1);
-    expect(rpc).toHaveBeenCalledWith('server_active_knowledge_v1', { p_user_id: USER, p_hit_memory_ids: [id(3)], p_terms: ['شغل'], p_retained_ids: [], p_loaded_keys: [],
+    expect(rpc).toHaveBeenCalledWith('server_active_knowledge_v1', { p_user_id: USER, p_hit_memory_ids: [id(3)], p_terms: ['شغل'], p_direct_ids: [], p_retained_ids: [], p_loaded_keys: [],
       p_wanted_keys: [], p_known_version: null }, { timeoutMs: ACTIVE_KNOWLEDGE_POLICY.readTimeoutMs });
     expect(turn?.bundles.map((bundle) => bundle.key)).toEqual(['الشغل الجديد']);
     await s.turn(USER, [], []);
     expect(rpc.mock.calls[1][1]).toMatchObject({ p_retained_ids: [], p_loaded_keys: [], p_wanted_keys: ['الشغل الجديد'], p_known_version: 'a'.repeat(32) });
+  });
+
+  it('D2: the Memories the turn\'s unified search found are asked for as items (bounded, each once) and also count as hits; what the database serves of them is returned', async () => {
+    const rpc = jest.fn().mockResolvedValue(answer({ direct: [item(7), item(8)] }));
+    const many = Array.from({ length: 20 }, (_, n) => id(700 + n));
+    const turn = await service(rpc).turn(USER, [id(3)], ['شغل'], [id(7), 'not-a-uuid', id(7), id(8), ...many]);
+    const sent = rpc.mock.calls[0][1] as { p_direct_ids: string[]; p_hit_memory_ids: string[] };
+    expect(sent.p_direct_ids).toEqual([id(7), id(8), ...many].slice(0, ACTIVE_KNOWLEDGE_POLICY.maxDirectHits));
+    expect(sent.p_hit_memory_ids.slice(0, 2)).toEqual([id(7), id(8)]);
+    expect(sent.p_hit_memory_ids).toContain(id(3));
+    expect(turn?.direct.map((entry) => entry.id)).toEqual([id(7), id(8)]);
+    expect(parseActiveKnowledge(answer({ direct: [{ id: 'bad' }] }))).toBeNull();
+    expect(parseActiveKnowledge(answer({ direct: undefined }))).toBeNull();
+    expect(parseActiveKnowledge(answer({ picture: [{ id: id(1), sentence: 'x' }] }))).toBeNull();
   });
 
   it('keeps key NAMES only between turns: no item, no sentence, no content', async () => {
@@ -103,16 +117,17 @@ describe('Active Knowledge Context (ISR-01 Stage 4, Step 3)', () => {
 
   it('bounded: an idle conversation starts again; the least recently used conversation goes first', async () => {
     const s = service(jest.fn().mockResolvedValue(answer()));
-    await s.turn(USER, [], [], 0);
+    await s.turn(USER, [], [], [], 0);
     const rpc = (s as unknown as { serviceApi: { rpc: jest.Mock } }).serviceApi.rpc;
-    await s.turn(USER, [], [], ACTIVE_KNOWLEDGE_POLICY.sessionTtlMs + 1);
+    await s.turn(USER, [], [], [], ACTIVE_KNOWLEDGE_POLICY.sessionTtlMs + 1);
     expect(rpc.mock.calls[1][1]).toMatchObject({ p_wanted_keys: [], p_known_version: null });
     for (let n = 0; n < ACTIVE_KNOWLEDGE_POLICY.maxSessions + 5; n += 1) await s.turn(id(1000 + n), [], []);
     expect(s.size).toBe(ACTIVE_KNOWLEDGE_POLICY.maxSessions);
   });
 
   describe('what is transmitted', () => {
-    const turn: ActiveKnowledgeTurn = { picture: [{ id: id(1), sentence: 'بيمر بفترة انتقال في شغله.' }], pending: [item(2, { type: 'GOAL', content: 'مستني رد الشركة.', pending: 'OPEN' })],
+    const turn: ActiveKnowledgeTurn = { picture: [{ id: id(1), sentence: 'بيمر بفترة انتقال في شغله.', rests: [id(30), id(31)] }],
+      pending: [item(2, { type: 'GOAL', content: 'مستني رد الشركة.', pending: 'OPEN' })], direct: [],
       bundles: [{ key: 'الشغل الجديد', items: [item(3), item(4, { ended: true }), item(5, { subject: 'OTHER', personName: 'منى', personRelation: 'أختي' })] }] };
     const noRecall = () => [] as ModelRouterMemoryContext[];
 
@@ -123,16 +138,50 @@ describe('Active Knowledge Context (ISR-01 Stage 4, Step 3)', () => {
       expect(matter[0]).toMatchObject({ tier: 'CURRENT', awaitingOutcome: true });
     });
 
-    it('Picture, then open matters, then the standing picture (nothing the reply had is displaced), then bundles, then this turn\'s recall', () => {
+    it('emitted slow-changing first (D3): Picture, the standing facts it does not replace, open matters, bundles, this turn\'s finds, then the lexical recall', () => {
       const recalled: ModelRouterMemoryContext = { type: 'PERSONAL_FACT', content: 'مستدعى', about: 'USER', tier: 'RECALLED' };
-      const context = composeActiveMemoryContext(turn, [knowledge(10), knowledge(11, { type: 'GOAL', content: 'هدف' })], () => [recalled]);
-      expect(context.map((entry) => entry.tier)).toEqual(['PICTURE', 'CURRENT', 'CORE', 'CORE', 'RECALLED', 'RECALLED', 'RECALLED', 'RECALLED']);
+      const context = composeActiveMemoryContext({ ...turn, direct: [item(6, { content: 'وُجد بالمعنى' })] }, [knowledge(10), knowledge(11, { type: 'GOAL', content: 'هدف' })], () => [recalled]);
+      expect(context.map((entry) => entry.tier)).toEqual(['PICTURE', 'CORE', 'CORE', 'CURRENT', 'RECALLED', 'RECALLED', 'RECALLED', 'RECALLED', 'RECALLED']);
       expect(context[0]).toEqual({ type: 'PERSONAL_PICTURE', content: 'بيمر بفترة انتقال في شغله.', about: 'USER', tier: 'PICTURE' });
-      expect(context[1]).toMatchObject({ content: 'مستني رد الشركة.', tier: 'CURRENT', stated: '2026-12-01', awaitingOutcome: true });
+      expect(context[3]).toMatchObject({ content: 'مستني رد الشركة.', tier: 'CURRENT', stated: '2026-12-01', awaitingOutcome: true });
       expect(context[5]).toMatchObject({ standing: 'HISTORICAL' });
       expect(context[5]).not.toHaveProperty('awaitingOutcome');
       expect(context[6]).toMatchObject({ about: 'SOMEONE_ELSE', person: 'منى (أختي)' });
+      expect(context[7]).toMatchObject({ content: 'وُجد بالمعنى', tier: 'RECALLED' });
       expect(context.at(-1)).toBe(recalled);
+    });
+
+    it('D1: the Picture REPLACES the standing facts it was formed from - and only those; with no sentence the standing facts are served exactly as before', () => {
+      const facts = [knowledge(30, { content: 'اتنقل شغل جديد' }), knowledge(31, { content: 'مديره الجديد صعب' }), knowledge(32, { content: 'عنده بنت اسمها ليلى' })];
+      const contents = (context: ReadonlyArray<ModelRouterMemoryContext>) => context.map((entry) => entry.content);
+      const withPicture = contents(composeActiveMemoryContext({ ...turn, pending: [], bundles: [] }, facts, noRecall));
+      expect(withPicture).toEqual(['بيمر بفترة انتقال في شغله.', 'عنده بنت اسمها ليلى']);
+      const young = contents(composeActiveMemoryContext({ ...turn, picture: [], pending: [], bundles: [] }, facts, noRecall));
+      expect(young).toEqual(['اتنقل شغل جديد', 'مديره الجديد صعب', 'عنده بنت اسمها ليلى']);
+      // A replaced fact is still served when THIS turn finds it: the specific words are never lost, and never sent twice.
+      const found = contents(composeActiveMemoryContext({ ...turn, pending: [], bundles: [], direct: [item(31, { content: 'مديره الجديد صعب' })] }, facts, noRecall));
+      expect(found).toEqual(['بيمر بفترة انتقال في شغله.', 'عنده بنت اسمها ليلى', 'مديره الجديد صعب']);
+      // A sentence that is not sent (no room) stands in for nothing.
+      const long = { id: id(9), sentence: 'جملة طويلة جدا '.repeat(400), rests: [id(32)] };
+      expect(contents(composeActiveMemoryContext({ ...turn, picture: [long], pending: [], bundles: [] }, facts, noRecall))).toEqual(young);
+    });
+
+    it('D3: standing facts are emitted oldest first, so a fact learned later lands behind what was already being sent', () => {
+      const older = [knowledge(41, { created_at: '2026-10-01T00:00:00Z', content: 'قديم' }), knowledge(42, { type: 'GOAL', created_at: '2026-10-05T00:00:00Z', content: 'هدف قديم' })];
+      const before = JSON.stringify(composeActiveMemoryContext({ ...turn, pending: [], bundles: [] }, older, noRecall));
+      const after = JSON.stringify(composeActiveMemoryContext({ ...turn, pending: [], bundles: [] }, [knowledge(43, { type: 'RELATIONSHIP_CONTEXT', created_at: '2026-12-20T00:00:00Z', content: 'جديد' }), ...older], noRecall));
+      expect(after.startsWith(before.slice(0, -1))).toBe(true);
+      expect(after).toContain('جديد');
+    });
+
+    it('D2: this turn\'s finds claim their bytes before the wider bundles, and are served once', () => {
+      const big = (n: number) => item(n, { content: 'كلام طويل '.repeat(60) + n });
+      const crowded: ActiveKnowledgeTurn = { picture: [], pending: [], direct: [big(900), item(3)],
+        bundles: Array.from({ length: 16 }, (_, b) => ({ key: `k${b}`, items: [item(3), ...Array.from({ length: 11 }, (_, n) => big(200 + b * 12 + n))] })) };
+      const context = composeActiveMemoryContext(crowded, [], noRecall);
+      expect(context.filter((entry) => entry.content.endsWith('900'))).toHaveLength(1);
+      expect(context.filter((entry) => entry.content === 'حقيقة رقم 3')).toHaveLength(1);
+      expect(Buffer.byteLength(renderMemoryContextGuidance(context), 'utf8')).toBeLessThanOrEqual(MEMORY_BUDGET_BYTES);
     });
 
     it('nothing is served twice, and the recall is told what was served and what is history', () => {
@@ -145,8 +194,8 @@ describe('Active Knowledge Context (ISR-01 Stage 4, Step 3)', () => {
 
     it('stays inside the ONE memory slice whatever is in play, and never cuts an item', () => {
       const big = (n: number) => item(n, { content: 'كلام طويل '.repeat(60) + n });
-      const heavy: ActiveKnowledgeTurn = { picture: Array.from({ length: 12 }, (_, n) => ({ id: id(n + 1), sentence: 'جملة من الصورة '.repeat(20) + n })),
-        pending: Array.from({ length: 6 }, (_, n) => big(100 + n)), bundles: Array.from({ length: 16 }, (_, b) => ({ key: `k${b}`, items: Array.from({ length: 12 }, (_, n) => big(200 + b * 12 + n)) })) };
+      const heavy: ActiveKnowledgeTurn = { picture: Array.from({ length: 12 }, (_, n) => ({ id: id(n + 1), sentence: 'جملة من الصورة '.repeat(20) + n, rests: [id(9000 + n)] })),
+        pending: Array.from({ length: 6 }, (_, n) => big(100 + n)), direct: Array.from({ length: 16 }, (_, n) => big(800 + n)), bundles: Array.from({ length: 16 }, (_, b) => ({ key: `k${b}`, items: Array.from({ length: 12 }, (_, n) => big(200 + b * 12 + n)) })) };
       let room = -1;
       const context = composeActiveMemoryContext(heavy, Array.from({ length: 40 }, (_, n) => knowledge(500 + n)), (_served, _past, maxBytes) => { room = maxBytes; return []; });
       expect(Buffer.byteLength(renderMemoryContextGuidance(context), 'utf8')).toBeLessThanOrEqual(MEMORY_BUDGET_BYTES);
@@ -179,13 +228,30 @@ describe('Active Knowledge Context (ISR-01 Stage 4, Step 3)', () => {
     const legacyOf = async (content: string) => new MemoryRetrieverService(runtime() as never, cognition() as never).retrieve(USER, 'token', content, Promise.resolve(true));
 
     it('served under the Active Knowledge Context when the read answers; otherwise EXACTLY the legacy composition', async () => {
-      const active = { turn: jest.fn().mockResolvedValue({ picture: [{ id: id(1), sentence: 'صورة.' }], pending: [], bundles: [] }) };
+      const active = { turn: jest.fn().mockResolvedValue({ picture: [{ id: id(1), sentence: 'صورة.', rests: [] }], pending: [], direct: [], bundles: [] }) };
       const retriever = new MemoryRetrieverService(runtime() as never, cognition() as never, active as never);
       const context = await retriever.retrieve(USER, 'token', 'ازيك', Promise.resolve(true));
-      expect(active.turn).toHaveBeenCalledWith(USER, [], expect.any(Array));
+      expect(active.turn).toHaveBeenCalledWith(USER, [], expect.any(Array), []);
       expect(context.map((entry) => entry.tier)).toEqual(['PICTURE', 'CORE']);
       active.turn.mockResolvedValue(null);
       expect(await retriever.retrieve(USER, 'token', 'ازيك', Promise.resolve(true))).toEqual(await legacyOf('ازيك'));
+    });
+
+    it('D2: the turn\'s meaning hits reach the one read; a failed search serves the turn by words and keys; a slow one is never waited for past its bound', async () => {
+      const active = { turn: jest.fn().mockResolvedValue({ picture: [], pending: [], direct: [item(7)], bundles: [] }) };
+      const retriever = new MemoryRetrieverService(runtime() as never, cognition() as never, active as never);
+      const context = await retriever.retrieve(USER, 'token', 'ازيك', Promise.resolve(true), Promise.resolve([id(7)]));
+      expect(active.turn).toHaveBeenLastCalledWith(USER, [], expect.any(Array), [id(7)]);
+      expect(context.map((entry) => entry.content)).toContain('حقيقة رقم 7');
+      await retriever.retrieve(USER, 'token', 'ازيك', Promise.resolve(true), Promise.reject(new Error('search')));
+      expect(active.turn).toHaveBeenLastCalledWith(USER, [], expect.any(Array), []);
+      jest.useFakeTimers();
+      try {
+        const pending = retriever.retrieve(USER, 'token', 'ازيك', Promise.resolve(true), new Promise<string[]>(() => undefined));
+        await jest.advanceTimersByTimeAsync(MEANING_HITS_WAIT_MS + 1);
+        await pending;
+        expect(active.turn).toHaveBeenLastCalledWith(USER, [], expect.any(Array), []);
+      } finally { jest.useRealTimers(); }
     });
 
     it('never asked without the reply-knowledge gate, or when the reply\'s analysed knowledge is not covered', async () => {

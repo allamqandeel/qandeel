@@ -70,7 +70,7 @@ const PICTURE = 'cognition_private.personal_picture';
 const CLAIM1 = 'SELECT episode_id, user_id, session_id, attempt, material FROM public.server_claim_formation_episode_v1($1::integer, $2::integer)';
 const CLAIM2 = 'SELECT episode_id, user_id, session_id, attempt, material FROM public.server_claim_formation_episode_v2($1::integer, $2::integer)';
 const COMPLETE2 = 'SELECT public.server_complete_formation_episode_v2($1::uuid, $2::integer, $3::jsonb, $4::jsonb) AS answer';
-const READ = 'SELECT public.server_active_knowledge_v1($1::uuid, $2::uuid[], $3::text[], $4::uuid[], $5::text[], $6::text[], $7::text) AS k';
+const READ = 'SELECT public.server_active_knowledge_v1($1::uuid, $2::uuid[], $3::text[], $4::uuid[], $5::uuid[], $6::text[], $7::text[], $8::text) AS k';
 // QUIET: one hour. Every stretch this verifier makes due is back-dated by days; a turn it does NOT back-date is recent, so
 // its conversation can never become due while the verifier runs (the claim is global: it returns any person's due stretch).
 const [QUIET_MS, LEASE_MS] = [3600000, 600000];
@@ -258,7 +258,7 @@ const keysOf = async (u) => sorted((await rows(`SELECT memory_id AS m, context_k
 const pictureOf = (u) => rows(`SELECT id, sentence, memory_ids, reading_ids, episode_id FROM ${PICTURE} WHERE user_id = $1 ORDER BY formed_at, id`, [u]);
 const validOf = (u) => rows('SELECT id, sentence FROM cognition_private.personal_picture_valid_v1($1) ORDER BY formed_at, id', [u]);
 /** The reply's read as the API calls it. */
-const read = async (u, p = {}) => (await server(READ, [u, p.hits ?? [], p.terms ?? [], p.retained ?? [], p.loaded ?? [], p.wanted ?? [], p.known ?? null]))[0].k;
+const read = async (u, p = {}) => (await server(READ, [u, p.hits ?? [], p.terms ?? [], p.direct ?? [], p.retained ?? [], p.loaded ?? [], p.wanted ?? [], p.known ?? null]))[0].k;
 const organized = async (u) => [await count(`SELECT count(*) FROM ${KEYS} WHERE user_id = $1`, [u]), await count(`SELECT count(*) FROM ${PICTURE} WHERE user_id = $1`, [u])];
 
 // ------------------------------------------------------------------------------------------------------------------- C0
@@ -297,7 +297,7 @@ async function catalogue(report) {
       EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x WHERE x.grantee = 0) AS pub
       FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
        AND p.proname IN ('server_claim_formation_episode_v2', 'server_complete_formation_episode_v2', 'server_active_knowledge_v1') ORDER BY p.proname`), [
-      { f: 'server_active_knowledge_v1(uuid,uuid[],text[],uuid[],text[],text[],text)', r: 'jsonb', vol: 's', ...posture },
+      { f: 'server_active_knowledge_v1(uuid,uuid[],text[],uuid[],uuid[],text[],text[],text)', r: 'jsonb', vol: 's', ...posture },
       { f: 'server_claim_formation_episode_v2(integer,integer)', r: 'TABLE(episode_id uuid, user_id uuid, session_id uuid, attempt integer, material jsonb)', vol: 'v', ...posture },
       { f: 'server_complete_formation_episode_v2(uuid,integer,jsonb,jsonb)', r: 'text', vol: 'v', ...posture }], 'the three public functions; the read is STABLE');
     for (const fn of ['cognition_private.organization_active_v1(uuid)', 'cognition_private.servable_memory_ids_v1(uuid,uuid[])',
@@ -336,7 +336,7 @@ async function catalogue(report) {
     for (const role of ['anon', 'authenticated']) {
       assert.equal(await refused(role, CLAIM2, [QUIET_MS, LEASE_MS]), '42501', `${role} claims`);
       assert.equal(await refused(role, COMPLETE2, [randomUUID(), 1, JSON.stringify(formationOf()), JSON.stringify(orgOf())]), '42501', `${role} commits`);
-      assert.equal(await refused(role, READ, [randomUUID(), [], [], [], [], [], null]), '42501', `${role} reads the active knowledge`);
+      assert.equal(await refused(role, READ, [randomUUID(), [], [], [], [], [], [], null]), '42501', `${role} reads the active knowledge`);
     }
   });
 }
@@ -449,8 +449,8 @@ async function picture(report) {
     const expectPicture = async (valid, stored, label) => {
       const table = await pictureOf(P.u);   // oldest first, as stored
       assert.deepEqual(sorted(ids(await validOf(P.u))), sorted(ids(valid)), `${label}: personal_picture_valid_v1`);
-      assert.deepEqual((await read(P.u)).picture, table.filter((r) => ids(valid).includes(r.id)).map((r) => ({ id: r.id, sentence: r.sentence })),
-        `${label}: the read's picture ({id, sentence}, oldest first)`);
+      assert.deepEqual((await read(P.u)).picture, table.filter((r) => ids(valid).includes(r.id)).map((r) => ({ id: r.id, sentence: r.sentence, rests: r.memory_ids })),
+        `${label}: the read's picture ({id, sentence, rests: the Memories it was formed from}, oldest first)`);
       assert.deepEqual(sorted(ids(table)), sorted(ids(stored)), `${label}: the rows`);
     };
     await expectPicture([sA, sB, sC, sD, sE], [sA, sB, sC, sD, sE], 'before');
@@ -729,9 +729,11 @@ async function activeKnowledge(report) {
 
     // The ACTIVE answer.
     const r0 = await read(V.u);
-    assert.deepEqual(sorted(Object.keys(r0)), ['bundles', 'changed', 'inPlay', 'pending', 'picture', 'state', 'valid', 'version']);
+    assert.deepEqual(sorted(Object.keys(r0)), ['bundles', 'changed', 'direct', 'inPlay', 'pending', 'picture', 'state', 'valid', 'version']);
     assert.match(r0.version, /^[0-9a-f]{32}$/u, 'version: 32 hex');
-    assert.deepEqual([r0.state, r0.changed, r0.valid, r0.inPlay, r0.bundles, r0.picture], ['ACTIVE', true, [], [], [], [{ id: sV.id, sentence: tV }]]);
+    assert.deepEqual([r0.state, r0.changed, r0.valid, r0.inPlay, r0.bundles, r0.direct, r0.picture.map(({ id, sentence }) => ({ id, sentence }))],
+      ['ACTIVE', true, [], [], [], [], [{ id: sV.id, sentence: tV }]]);
+    assert.deepEqual(r0.picture[0].rests, (await pictureOf(V.u)).find((row) => row.id === sV.id).memory_ids, 'a sentence names the Memories it rests on');
     const version = async () => (await read(V.u)).version;
     assert.equal(await version(), r0.version, 'nothing changed: the same version');
     assert.deepEqual([(await read(V.u, { known: r0.version })).changed, (await read(V.u, { known: 'f'.repeat(32) })).changed, (await read(V.u, { known: null })).changed], [false, true, true]);
@@ -743,6 +745,13 @@ async function activeKnowledge(report) {
     assert.deepEqual(sorted((await read(V.u, { retained })).valid), sorted([g[0].id, g13.id, gS2.id, soon.id]), 'valid: live (an ended Memory is still a live one), each once; not the SUPERSEDED, the barred, another person\'s, an unknown id');
     await sleep(Math.max(0, new Date(soon.expires).getTime() - Date.now()) + 300);
     assert.deepEqual(sorted((await read(V.u, { retained })).valid), sorted([g[0].id, g13.id, gS2.id]), 'valid: not the expired Memory');
+
+    // direct: the Memories this turn's search found, as items, in the ORDER GIVEN, each once - and only where the Memory may
+    // be served now (the same fence as `valid`): no key and no sentence is needed for a found Memory to be served.
+    const found = await read(V.u, { direct: [g13.id, soon.id, gS.id, gB.id, oM.id, randomUUID(), g[0].id, g13.id, gS2.id] });
+    assert.deepEqual(ids(found.direct), [g13.id, g[0].id, gS2.id], 'direct: in the order given, once; not the expired, the SUPERSEDED, the barred, another person\'s, an unknown id');
+    assert.deepEqual(sorted(Object.keys(found.direct[0])), ['content', 'ended', 'id', 'lastStatedAt', 'pending', 'personName', 'personRelation', 'source', 'subject', 'temporal', 'type']);
+    assert.deepEqual(found.inPlay, [], 'direct alone brings no key into play (the caller names its hits)');
 
     // inPlay: by a hit Memory, by a stored term, by a wanted key - and nothing else.
     const inPlay = async (p) => sorted((await read(V.u, p)).inPlay);
@@ -879,14 +888,15 @@ async function activeKnowledge(report) {
 
     // Bad parameters.
     const invalid = (e) => e.code === '22023' && e.message === 'COGNITION_REQUEST_INVALID';
-    const call = (over) => server(READ, Object.values({ u: V.u, hits: [], terms: [], retained: [], loaded: [], wanted: [], known: null, ...over }));
+    const call = (over) => server(READ, Object.values({ u: V.u, hits: [], terms: [], direct: [], retained: [], loaded: [], wanted: [], known: null, ...over }));
     const many = (n) => Array.from({ length: n }, () => randomUUID());
     for (const [name, over] of Object.entries({ 'NULL user': { u: null }, 'NULL hits': { hits: null }, 'NULL terms': { terms: null }, 'NULL retained': { retained: null },
       'NULL loaded keys': { loaded: null }, 'NULL wanted keys': { wanted: null }, '65 hits': { hits: many(65) }, '65 terms': { terms: many(65) },
+      'NULL direct': { direct: null }, '17 direct': { direct: many(17) },
       '601 retained': { retained: many(601) }, '65 loaded keys': { loaded: many(65) }, '17 wanted keys': { wanted: many(17) } })) {
       await assert.rejects(() => call(over), invalid, name);
     }
-    assert.equal((await call({ hits: many(64), terms: many(64), retained: many(600), loaded: many(64), wanted: many(16) }))[0].k.state, 'ACTIVE', 'the bounds themselves are admitted');
+    assert.equal((await call({ hits: many(64), terms: many(64), direct: many(16), retained: many(600), loaded: many(64), wanted: many(16) }))[0].k.state, 'ACTIVE', 'the bounds themselves are admitted');
     // STABLE: the read inside a READ ONLY transaction.
     await q('BEGIN TRANSACTION READ ONLY');
     try {
@@ -915,12 +925,14 @@ async function isolation(report) {
     };
     const [a1, b1] = [await build(A, 'a'), await build(B, 'b')];
     const everything = { hits: [a1.m1.id, a1.m2.id, b1.m1.id, b1.m2.id], terms: ['t-shared', 't-a', 't-b'], retained: [a1.m1.id, a1.m2.id, b1.m1.id, b1.m2.id],
+      direct: [a1.m1.id, b1.m1.id, a1.m2.id, b1.m2.id],
       wanted: ['shared', 'only a', 'only b'] };
     for (const [w, mine, theirs, tag] of [[A, a1, b1, 'a'], [B, b1, a1, 'b']]) {
       const r = await read(w.u, everything);
       assert.deepEqual(sorted(r.valid), sorted([mine.m1.id, mine.m2.id]), `${tag}: valid`);
       assert.deepEqual(sorted(r.inPlay), ['shared', `only ${tag}`].sort(), `${tag}: inPlay`);
-      assert.deepEqual(r.picture, [{ id: mine.sentenceId, sentence: mine.text }], `${tag}: picture`);
+      assert.deepEqual(r.picture.map((s) => ({ ...s, rests: sorted(s.rests) })), [{ id: mine.sentenceId, sentence: mine.text, rests: sorted([mine.m1.id, mine.m2.id]) }], `${tag}: picture`);
+      assert.deepEqual(ids(r.direct), [mine.m1.id, mine.m2.id], `${tag}: direct (never another person's Memory)`);
       assert.deepEqual(ids(r.pending), [mine.m1.id], `${tag}: pending`);
       assert.deepEqual(Object.fromEntries(r.bundles.map((b) => [b.key, ids(b.items)])), { shared: [mine.m1.id], [`only ${tag}`]: [mine.m2.id] }, `${tag}: bundles`);
       const text = JSON.stringify(r);

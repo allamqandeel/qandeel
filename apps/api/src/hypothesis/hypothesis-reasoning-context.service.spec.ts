@@ -292,6 +292,29 @@ describe('HypothesisReasoningContextService — CTKL-01 hybrid retrieval (0214)'
     return { hypotheses, confidenceRepository, service: new HypothesisReasoningContextService(hypotheses, evidence, confidenceRepository, undefined, queryEmbedding as never) };
   };
 
+  it('Stage 4 (D2): the turn\'s shared outcome is used as given (nothing is embedded again) and the Memory ids come from the ONE unified search', async () => {
+    const outcome = { state: 'QUERIED' as const, query: { embedding: [0.1], model: 'm', dimensions: 1 } };
+    const queryEmbedding = { configuration: {}, embedQuery: jest.fn().mockResolvedValue(outcome) };
+    const { hypotheses } = make([]);
+    const candidate = (itemId: string) => ({ itemId });
+    const unified = { replyRetrievalMode: jest.fn().mockResolvedValue('LEGACY'), search: jest.fn().mockResolvedValue({ state: 'ANSWERED', query: 'QUERIED', candidates: [candidate('m-2'), candidate('m-1')] }) };
+    const service = new HypothesisReasoningContextService(hypotheses, evidence, { listExactVersionsForTargets: jest.fn().mockResolvedValue([]) } as never, undefined,
+      queryEmbedding as never, undefined, unified as never);
+    const turn = { sessionId: 'session-1', content: 'كلمني عن شغلي', role: 'REPLY' as const };
+    const shared = service.turnKnowledge('user', turn);
+    expect(shared).toBeDefined();
+    await service.build('user', 'token', turn, undefined, shared?.query);
+    expect(queryEmbedding.embedQuery).toHaveBeenCalledTimes(1);
+    expect(hypotheses.listReadingContext).toHaveBeenCalledWith('token', 'session-1', expect.any(Array), outcome.query);
+    expect(await shared?.memoryIds).toEqual(['m-2', 'm-1']);
+    expect(unified.search).toHaveBeenCalledTimes(1);
+    expect(unified.search).toHaveBeenCalledWith({ userId: 'user', responsibility: 'RETRIEVAL', text: turn.content, limit: 16, kinds: ['MEMORY_ITEM'], anchorSessionId: 'session-1', query: outcome, activeOnly: true });
+    // A failed search is an empty list, never a rejection; without the unified retrieval nothing is shared.
+    unified.search.mockRejectedValueOnce(new Error('down'));
+    expect(await service.turnKnowledge('user', turn)?.memoryIds).toEqual([]);
+    expect(new HypothesisReasoningContextService(hypotheses, evidence, {} as never).turnKnowledge('user', turn)).toBeUndefined();
+  });
+
   it('fuses the doors by reciprocal rank: a Reading found by two doors rises above a first place in one; ties keep the database order', () => {
     const rows = [row('first-recent', { recent_rank: 1 }), row('two-doors', { recent_rank: 3, meaning_rank: 2 }), row('tie-a', { reading_terms_rank: 5 }), row('tie-b', { meaning_rank: 5 })];
     expect(READING_FUSION_K).toBe(60);
@@ -708,6 +731,21 @@ describe('HypothesisReasoningContextService — ISR-01 unified retrieval consume
     await legacy.service.build('user', 'token', turn);
     expect(legacy.unified.recordReplyActive).not.toHaveBeenCalled();
     expect(legacy.unified.recordReplyFailure).not.toHaveBeenCalled();
+  });
+
+  it('ACTIVE accepts a Reading found by its words or its conversation that has no vector yet (the engine answers no rank, not offered)', async () => {
+    const unranked = { similarity: null, meaning_rank: null, meaning_margin: null, meaning_offered: false };
+    const { service } = make('ACTIVE', { unified: [
+      unifiedRow('fresh', 1, { ...unranked, retrieval_stages: ['STRUCTURE'], structure_match: true } as Partial<UnifiedReadingContextRow>),
+      unifiedRow('worded', 2, { ...unranked, retrieval_stages: ['WORDS'], word_hits: 2 } as Partial<UnifiedReadingContextRow>)] });
+    const result = await service.build('user', 'token', turn);
+    expect(JSON.stringify(result)).toContain('fresh');
+    expect(JSON.stringify(result)).toContain('worded');
+    // Offered by meaning with no rank, or ranked with no verdict, stays refused.
+    for (const bad of [{ ...unranked, meaning_offered: true }, { meaning_offered: null }]) {
+      const refused = make('ACTIVE', { unified: [unifiedRow('u', 1, bad as unknown as Partial<UnifiedReadingContextRow>)] });
+      await expect(refused.service.build('user', 'token', turn)).rejects.toBeInstanceOf(HypothesisReasoningInvariantError);
+    }
   });
 
   it('ACTIVE refuses a malformed unified page whole', async () => {

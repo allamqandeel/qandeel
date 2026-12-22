@@ -22,7 +22,12 @@
 --      it reads no topic, no episode row and no consolidation work.
 --
 -- WHAT THIS DOES NOT DO
---   No topic table, no interpretation / consolidation / stewardship object, no prompt, no activation mode, no effect key
+--   No topic is read to FORM anything and no topic table is named here: formation never waits for, asks for or depends
+--   on a topic. One OPTIONAL association follows a formed Reading (PO 2026-12-22): where the turns in which its
+--   supporting Memories were said already have a topic, that topic is recorded as the Reading's appearance, through the
+--   existing reader (call_attention_turn_threads_v1) and the existing writer (record_thread_reading_appearance_v1, which
+--   keeps its own write boundary). No topic, no association; a refusal or failure of it leaves the Reading as formed.
+--   No interpretation / consolidation / stewardship object, no prompt, no activation mode, no effect key
 --   and no provider budget is touched. A person in LEGACY is served byte for byte as before: the new function is not
 --   called for them, and the one edited function answers the same for an unmarked transaction.
 
@@ -161,6 +166,9 @@ DECLARE
   v_standing text;
   v_memory uuid;
   v_touched integer;
+  v_threads uuid[];
+  v_thread uuid;
+  v_ctx record;
 BEGIN
   PERFORM pg_catalog.set_config('qandeel.knowledge_formation_writer', 'FORMATION', true);
 
@@ -239,6 +247,34 @@ BEGIN
       SELECT count(*) INTO v_touched FROM public.transition_hypothesis_core_v1(
         p_user_id, v_id, v_version, 'ACTIVE', 'SYSTEM_GENERATION_ACTIVATION');
       IF v_touched <> 1 THEN RAISE EXCEPTION 'FORMATION_READING_SKIPPED' USING ERRCODE = '22023'; END IF;
+      -- THE OPTIONAL TOPIC ASSOCIATION (see the header). The Reading above is formed whatever happens here: each step is
+      -- its own block, and nothing in it is a condition of anything else. The topics are those ALREADY established for
+      -- the turns in which the Reading's supporting Memories were said; formation establishes, names and asks for none.
+      BEGIN
+        v_threads := ARRAY(
+          SELECT DISTINCT t.thread_id
+            FROM pg_catalog.jsonb_array_elements(v_item -> 'supporting') e(v)
+            JOIN public.memory_subject_attributions a ON a.memory_id = (e.v #>> '{}')::uuid AND a.user_id = p_user_id
+            JOIN public.post_response_intelligence_executions x ON x.id = a.execution_id AND x.user_id = p_user_id
+            CROSS JOIN LATERAL voice_private.call_attention_turn_threads_v1(x.source_turn_id) t(thread_id)
+           LIMIT 8);
+        IF pg_catalog.cardinality(v_threads) > 0 THEN
+          SELECT c.session_id, c.session_position, c.same_sp_event_sequence, c.world_version INTO v_ctx
+            FROM public.historical_capture_begin_v1(p_user_id, p_session_id, false) c;
+          IF v_ctx.session_id = p_session_id AND v_ctx.session_position IS NOT NULL THEN
+            FOREACH v_thread IN ARRAY v_threads LOOP
+              BEGIN
+                PERFORM 1 FROM public.record_thread_reading_appearance_v1(
+                  p_user_id, p_session_id, v_thread, v_id, v_ctx.session_position, v_ctx.same_sp_event_sequence, v_ctx.world_version);
+              EXCEPTION WHEN OTHERS THEN
+                NULL;
+              END;
+            END LOOP;
+          END IF;
+        END IF;
+      EXCEPTION WHEN OTHERS THEN
+        NULL;
+      END;
     EXCEPTION WHEN SQLSTATE '22023' OR SQLSTATE 'PT409' OR SQLSTATE '23505' OR SQLSTATE '23514' THEN
       NULL;
     END;
@@ -320,6 +356,16 @@ CREATE TABLE cognition_private.formation_episodes (
   CONSTRAINT cognition_formation_episodes_done_check CHECK ((state = 'CLAIMED') = (completed_at IS NULL))
 );
 CREATE INDEX cognition_formation_episodes_session_idx ON cognition_private.formation_episodes (session_id, through_at DESC);
+-- THE CLAIM'S OWN READS (PO 2026-12-22, the claim query's indexing posture). The worker asks, on every tick, for the
+-- conversations whose understanding effect completed in the last seven days; without these two indexes that is a scan of
+-- every effect row of every turn ever taken, and one scan of every execution per conversation considered (its RUNNING
+-- test and its stretch). The first bounds the window to the completed understanding effects inside it; the second
+-- answers "this conversation's executions". Additive: no existing reader changes its result.
+CREATE INDEX post_response_intelligence_effects_understanding_done_idx
+  ON public.post_response_intelligence_effects (completed_at) INCLUDE (execution_id)
+  WHERE effect_key = 'UNDERSTANDING_CAPTURE_PROVIDER' AND state = 'COMPLETED';
+CREATE INDEX post_response_intelligence_executions_session_idx
+  ON public.post_response_intelligence_executions (session_id, state);
 
 -- Claims at most one due stretch and answers everything the one model call reads: ids, text and standing only, for the
 -- claiming worker. p_quiet_ms: how long the conversation's last capture must have been complete (the worker passes the
@@ -500,7 +546,8 @@ BEGIN
     RAISE EXCEPTION 'ISR01_0288_GUARD marker writers';
   END IF;
   -- The admission covers READING_FORMATION tables only: never a Memory table (and never a topic table: the verifier proves
-  -- that one, so that this migration names no topic relation at all).
+  -- that one, so that this migration names no topic relation at all - the optional association above goes through two
+  -- existing functions, and the Reading's topic appearance is a READING_FORMATION table, admitted like the Reading).
   PERFORM pg_catalog.set_config('qandeel.knowledge_formation_writer', 'FORMATION', true);
   IF cognition_private.formation_writer_admitted_v1(NULL, 'public.memories')
      OR cognition_private.formation_writer_admitted_v1(NULL, 'public.hypotheses') THEN

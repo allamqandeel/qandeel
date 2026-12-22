@@ -98,6 +98,33 @@ const STAGE4 = process.env.ISR_STAGE4 ?? '';
 if (STAGE4 !== '' && (STAGE4 !== 'active' || DRAIN !== '' || PROFILE === 'topic-only')) throw new Error('ISR_STAGE4 is "active" (integrated profile, no drain), or absent');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const STAGE4_DUMP = require('./stage4/isr-stage4-dump.cjs') as Json;
+// Stage 4 evaluation fidelity (PO 2026-12-22): ISR_SCENARIO_DAYS=controlled represents a scenario's `day` offsets by
+// CONTROLLED TIMESTAMPS (stage4/isr-stage4-clock.cjs): before a conversation that is N days later, everything the person
+// already has is moved N days into the past. Real days are never waited for. Unset: every conversation happens "today".
+const SCENARIO_DAYS = process.env.ISR_SCENARIO_DAYS ?? '';
+// ISR_CALL_CARRIER=live drives a scenario's CALL conversation through the product's own live call runtime
+// (stage4/isr-stage4-call.ts: what is the product's and what stands in). Unset: a call turn is delivered as before
+// (as heard speech when the case carries its recogniser words, as written otherwise).
+const CALL_CARRIER = process.env.ISR_CALL_CARRIER ?? '';
+/** Content-free: what each reply's knowledge reads were asked and answered (counts only), for the Stage 4 free proofs. */
+const knowledgeReads: Json[] = [];
+function observeKnowledgeRead(call: Json): void {
+  const scope = turnScope.getStore();
+  const at = scope ? { conversation: scope.conversation, turn: scope.turn } : {};
+  if (call.name === 'server_active_knowledge_v1') {
+    const v: Json = Array.isArray(call.value) ? call.value[0]?.k ?? call.value[0] : call.value?.k ?? call.value;
+    knowledgeReads.push({ ...at, read: 'ACTIVE_KNOWLEDGE', askedDirect: call.body?.p_direct_ids?.length ?? null, askedHits: call.body?.p_hit_memory_ids?.length ?? null,
+      answered: v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => Array.isArray(x)).map(([k, x]) => [k, (x as Json[]).length])) : null });
+  } else if (call.name === 'server_unified_retrieval_v1') {
+    const rows: Json[] = Array.isArray(call.value) ? call.value : [];
+    const stages: Record<string, number> = {};
+    for (const r of rows) for (const s of r.stages ?? []) stages[s] = (stages[s] ?? 0) + 1;
+    knowledgeReads.push({ ...at, read: 'UNIFIED_SEARCH', kinds: call.body?.p_kinds ?? null, responsibility: call.body?.p_responsibility ?? null, withVector: call.body?.p_query_embedding != null, rows: rows.length, stages });
+  } else if (call.name === 'get_my_unified_reading_context_v1') {
+    knowledgeReads.push({ ...at, read: 'UNIFIED_READING_CONTEXT', withVector: call.body?.p_query_embedding != null, rows: Array.isArray(call.value) ? call.value.length : null });
+  }
+}
+const STAGE4_CLOCK = require('./stage4/isr-stage4-clock.cjs') as Json;
 const STAGE4_EPISODE_CEILING_MS = 240_000;
 // Stage 4 checkpoints (either architecture): after each named turn has settled, what stood is written to
 // checkpoints/<turn>.json - needed only for a gold event that a later event changes again (the launcher names the turns).
@@ -138,7 +165,18 @@ Object.assign(process.env, {
 });
 
 // ------------------------------------------------------------------------------------------------ provider requests by role
-interface Call { n: number | null; role: string; conversation: string | null; turn: string | null; at: number; bytes: number; refusedByCeiling?: true }
+interface Call { n: number | null; role: string; conversation: string | null; turn: string | null; at: number; bytes: number; refusedByCeiling?: true; formation?: 'TURN' | 'EPISODE' }
+/**
+ * Stage 4 (PO 2026-12-22, D3): knowledge formation and the episode pass travel as the understanding request's own role (no
+ * new model responsibility, no new ledger family), so the evaluation's telemetry marks them apart here, content-free, from
+ * the request's own schema: the episode pass is the one that asks for the Picture; the per-turn formation the one that asks
+ * for Readings. A legacy capture request carries neither and is not marked.
+ */
+function formationOf(body: Json): 'TURN' | 'EPISODE' | undefined {
+  if (body?.text?.format?.name !== 'personal_understanding_capture') return undefined;
+  const properties = Object.keys(body?.text?.format?.schema?.properties ?? {});
+  return properties.includes('picture') ? 'EPISODE' : properties.some((name) => /reading/iu.test(name)) ? 'TURN' : undefined;
+}
 const calls: Call[] = [];
 // P-6: how many units the application's own provider requests SHOWED as doubtfully heard (`hearingDoubtful: true` in the
 // request the product built; a count per role, never a word). Read from the request, so it is what the model was given.
@@ -179,7 +217,8 @@ function installProviderTagger(): void {
     const before = guard.spend().attempts.length;
     const pending = below(input, init);
     const attempt = guard.spend().attempts[before];
-    calls.push({ n: attempt?.n ?? null, role, conversation: scope?.conversation ?? null, turn: scope?.turn ?? null, at: Date.now(), bytes: Buffer.byteLength(String(init.body ?? ''), 'utf8') });
+    const formation = formationOf(body);
+    calls.push({ n: attempt?.n ?? null, role, conversation: scope?.conversation ?? null, turn: scope?.turn ?? null, at: Date.now(), bytes: Buffer.byteLength(String(init.body ?? ''), 'utf8'), ...(formation ? { formation } : {}) });
     return pending;
   }) as typeof fetch;
 }
@@ -267,7 +306,7 @@ async function compose(): Promise<{ app: Json; emu: PostgrestEmulator; conversat
       log(`simulated mode: controlled fixtures for ${names.join(', ')}`);
     }
   } else if (STAGE2_FIXTURES) throw new Error('NOT RUN: ISR_STAGE2_FIXTURES is for simulated mode only');
-  const emu = new PostgrestEmulator(`postgres://postgres:postgres@127.0.0.1:${PORT}/${DB}`, { passThrough: true, prefixes: ['isr_'], poolMax: 24 });
+  const emu = new PostgrestEmulator(`postgres://postgres:postgres@127.0.0.1:${PORT}/${DB}`, { passThrough: true, prefixes: ['isr_'], poolMax: 24, observe: observeKnowledgeRead });
   emu.install();
   const { Test } = await import('@nestjs/testing');
   const { AppModule } = await import('../../apps/api/src/app.module');
@@ -282,6 +321,7 @@ async function compose(): Promise<{ app: Json; emu: PostgrestEmulator; conversat
   // stage (no claim, no provider request), exactly as it does when CONSOLIDATION's present writer is stopped.
   const { PersonalUnderstandingCaptureService } = await import('../../apps/api/src/personal-understanding/personal-understanding-capture.service');
   if (PROFILE === 'topic-only') builder = builder.overrideProvider(PersonalUnderstandingCaptureService).useValue(null);
+  if (CALL_CARRIER === 'live') builder = await (await import('./stage4/isr-stage4-call')).overrideCallProviders(builder);
   const ref = await builder.compile();
   const app = ref.createNestApplication({ logger: ['error', 'warn'] });
   await app.init();
@@ -629,6 +669,15 @@ async function main(): Promise<void> {
   if (!CONTINUATION) await c.emu.owner('INSERT INTO auth.users(id) VALUES ($1)', [user]);
   if (STAGE2 === 'active' && DRAIN === '' && !CONTINUATION) { await activateStage2(c.emu, user); log('stage 2: INTERPRETATION + CONSOLIDATION + RECONCILIATION ACTIVE; consolidation worker ON'); }
   if (STAGE4 === 'active' && !CONTINUATION) { await activateStage4(c.emu, user); log('stage 4: READING_FORMATION + PICTURE ACTIVE; formation episode worker and Active Knowledge read ON'); }
+  // Stage 4 evaluation (PO 2026-12-22): the Stage 1 unified retrieval ACTIVE for the person, in the baseline and the candidate
+  // alike (the launcher sets it for every run on the ARC 1 base), so the one difference between the two stays Stage 4. It is
+  // what indexes the person's Memories by meaning and lets the unified search answer the reply (0243 / 0251 / 0259).
+  if (process.env.ISR_RETRIEVAL === 'active' && !CONTINUATION) {
+    await c.emu.owner("SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, 'RETRIEVAL', 'ACTIVE', 'ISR_STAGE4_HARNESS')", [user]);
+    const [mode] = await c.emu.owner("SELECT cognition_private.knowledge_mode_active_v1($1, 'RETRIEVAL') AS mode", [user]);
+    if (mode?.mode !== 'ACTIVE') throw new Error('NOT RUN: the person could not be set ACTIVE for retrieval');
+    log('retrieval: RETRIEVAL ACTIVE (the unified search answers the reply; Memories and Readings indexed by meaning)');
+  }
   // Stage 4 carriers (either architecture): the person's earlier knowledge is seeded before the first turn, the same rows
   // for the baseline and the candidate. A refusal stops the run: a partial seed is never replayed over.
   const carrierSeed = (theCase as Json).stage4?.carrier === true ? (theCase as Json).stage4.seed : null;
@@ -639,6 +688,9 @@ async function main(): Promise<void> {
     log(`stage 4 carrier: ${Object.keys(seeded.rows ?? {}).length} earlier rows seeded`);
   }
   const formationEpisodes: Json[] = [];
+  const dayShifts: Json[] = [];
+  const liveCalls: Json[] = [];
+  let scenarioDay = 0;
   writeFileSync(join(OUT, 'person.json'), JSON.stringify({ user, stage2: STAGE2 || 'legacy', profile: STAMP.profile }, null, 1));
   if (PROFILE === 'topic-only') log(`profile topic-only: ${STAMP.disabled.map((d) => `${d.path} off (${d.switch})`).join('; ')}. NOT an integrated acceptance.`);
   const silence = EPISODE_CLOSE === 'silence' ? await episodeSilence(c.emu) : null;
@@ -648,9 +700,48 @@ async function main(): Promise<void> {
   let skippedSpoken = 0; let voiceNotes = 0;
   if (theCase.conversations.some((cv) => cv.turns.some((t) => t.modality === 'SPOKEN_NOTE' || (t.modality === 'SPOKEN_CALL' && STAGE2 === 'active')))) await enableVoiceNotes(c.emu, user);
   for (const conversation of theCase.conversations) {
+    const day: number = Number.isInteger((conversation as Json).day) ? (conversation as Json).day : scenarioDay;
+    if (SCENARIO_DAYS === 'controlled' && !CONTINUATION && day > scenarioDay) {
+      // Nothing of the earlier conversations is in flight when the days pass (as after a real idle period).
+      await waitSettled(c.emu, user, `${conversation.id}/before-days`);
+      await c.emu.owner(STAGE4_CLOCK.ageStatement(user, day - scenarioDay));
+      const { personCachePurge } = await import('../../apps/api/src/cognition/person-cache-purge');
+      personCachePurge.purgePerson(user);
+      const [age] = await c.emu.owner(STAGE4_CLOCK.AGE_PROBE, [user]);
+      dayShifts.push({ before: conversation.id, days: day - scenarioDay, scenarioDay: day, newestMemoryDays: age?.newestMemoryDays === null ? null : Number(age?.newestMemoryDays), newestTurnDays: Number(age?.newestTurnDays) });
+      log(`${conversation.id}: ${day - scenarioDay} scenario day(s) passed by controlled timestamps (the person's newest turn is now ${age?.newestTurnDays} days old)`);
+    }
+    scenarioDay = Math.max(scenarioDay, day);
     const continued = CONTINUATION?.sessions?.[conversation.id];
     const session: Json = continued ? { id: continued } : await c.conversations.createSession(user, userToken(user));
-    for (const turn of conversation.turns) {
+    const asLiveCall = CALL_CARRIER === 'live' && (conversation as Json).channel === 'CALL';
+    if (asLiveCall) {
+      // The whole conversation is ONE call through the product's call runtime; each scenario turn is one spoken turn of it.
+      const live = await import('./stage4/isr-stage4-call');
+      const owner = (sql: string, values?: unknown[]) => c.emu.owner(sql, values as unknown[]);
+      await live.enableLiveCalls(owner, user);
+      const t0 = Date.now();
+      try {
+        const call = await live.driveLiveCall({ app: c.app, owner, user, token: userToken(user), sessionId: session.id, timeZone: theCase.timeZone, turns: conversation.turns as Json,
+          scope: (turn, work) => turnScope.run({ conversation: conversation.id, turn: turn.id }, work),
+          afterTurn: async (turn, r) => {
+            const rec: Json = { conversation: conversation.id, turn: turn.id, session: session.id, chars: turn.text.length, startedAt: Date.now() - (r.replyMs ?? 0), modality: 'SPOKEN_CALL',
+              carrier: 'LIVE_CALL_RUNTIME', heardWith: r.heardWith, userTurnId: r.userTurnId, assistantTurnId: r.assistantTurnId, replyChars: String(r.reply ?? '').length, delivery: r.delivery,
+              committedMs: r.committedMs, replyMs: r.replyMs };
+            replies.push({ conversation: conversation.id, turn: turn.id, reply: r.reply });
+            if (settleEach) rec.settleMs = await waitSettled(c.emu, user, `${conversation.id}/${turn.id}`);
+            turns.push(rec);
+            log(`${conversation.id}/${turn.id}: call turn committed ${r.committedMs} ms, reply played ${r.replyMs} ms (${r.delivery})${settleEach ? `, settled ${rec.settleMs} ms` : ''}; run USD ${spentUsd().toFixed(5)}`);
+            writeFileSync(join(OUT, 'turns.json'), JSON.stringify(turns, null, 1));
+            persistCalls();
+          } });
+        liveCalls.push({ conversation: conversation.id, callId: call.callId, state: call.state, endReason: call.endReason, turns: call.turns.length, of: conversation.turns.length, refused: call.refused.length, ms: Date.now() - t0 });
+      } catch (error) {
+        liveCalls.push({ conversation: conversation.id, error: String((error as Json)?.message ?? error).slice(0, 240), ms: Date.now() - t0 });
+        log(`${conversation.id}: LIVE CALL ERROR ${String((error as Json)?.message ?? error).slice(0, 240)}`);
+      }
+    }
+    for (const turn of asLiveCall ? [] : conversation.turns) {
       if (turn.modality === 'SPOKEN') { skippedSpoken += 1; continue; }
       // P-6: a call turn with its own recogniser words is delivered at the recognition boundary (see "spoken turns").
       const callDelivery = turn.modality === 'SPOKEN_CALL' ? await callDeliveryOf(turn) : null;
@@ -711,6 +802,7 @@ async function main(): Promise<void> {
   const finalSettleMs = await waitSettled(c.emu, user, 'end');
   const finalStewardship = await stewardshipIdle('end/stewardship');
   writeFileSync(join(OUT, 'replies.json'), JSON.stringify(replies, null, 1));
+  writeFileSync(join(OUT, 'knowledge-reads.json'), JSON.stringify(knowledgeReads, null, 1));
   const rows = persistCalls();
   const understood = await understanding(c.emu, user);
   if (STAGE2 === 'active') understood.stage2 = await stage2Understanding(c.emu, user, understood);
@@ -762,6 +854,8 @@ async function main(): Promise<void> {
       acts: stewardshipRuns.flatMap((r: Json) => r.acts), endIdle: finalStewardship?.idle ?? null, runs: stewardshipRuns } } : {}),
     ...(STAGE2 === 'active' ? { duplicateGuard: guardSummary() } : {}),
     profileEnforcement: { captureComposed: c.captureComposed, violations },
+    scenarioDays: { how: SCENARIO_DAYS === 'controlled' ? 'CONTROLLED_TIMESTAMPS' : 'NOT_REPRESENTED', shifts: dayShifts },
+    callCarrier: { how: CALL_CARRIER === 'live' ? 'LIVE_CALL_RUNTIME' : 'AS_TURNS', calls: liveCalls },
     consolidationWorker: { switch: process.env.ISR_CONSOLIDATION_WORKER ?? 'off' },
     ...(STAGE4 === 'active' ? { stage4: { mode: 'ACTIVE', episodeWorkerSwitch: process.env.ISR_FORMATION_EPISODE_WORKER ?? 'off', activeKnowledgeSwitch: process.env.ISR_ACTIVE_KNOWLEDGE ?? 'off',
       quietMs: Number(process.env.ISR_FORMATION_EPISODE_QUIET_MS ?? 300_000), episodes: formationEpisodes } } : {}),

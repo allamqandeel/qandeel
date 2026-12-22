@@ -16,8 +16,19 @@ import { HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION, HypothesisReasoningInvar
 import { MAX_RETRIEVAL_QUERY_TERMS, memoryQueryTerms, memoryRetrievalTerms } from '../memory/memory-retrieval-terms';
 import { READING_QUERY_EMBEDDING, type ReadingQueryEmbedding, type ReadingQueryOutcome } from './reading-query-embedding';
 import { validTimeZone } from '../activity/activity.service';
-import { MAX_UNIFIED_RETRIEVAL_LIMIT, UnifiedRetrievalService, type ReplyRetrievalMode } from './unified-retrieval.service';
+import { MAX_UNIFIED_RETRIEVAL_LIMIT, REPLY_RETRIEVAL_RESPONSIBILITY, UnifiedRetrievalService, type ReplyRetrievalMode } from './unified-retrieval.service';
 import type { HypothesisReadingDoor, HypothesisReadingSelection, UnifiedReadingContextRow } from './hypothesis.types';
+
+/** ISR-01 Stage 4 (D2): how many of the person's Memories one turn's unified search may name to the Memory read. */
+export const MEMORY_MEANING_CANDIDATE_LIMIT = 16;
+
+/** ISR-01 Stage 4 (D2): the turn's ONE query outcome and what the unified search found of the person's Memories with it. */
+export interface TurnKnowledgeQuery {
+  /** The turn's words embedded ONCE (null: no embedder configured). The Reading read uses it in place of its own. */
+  readonly query: Promise<ReadingQueryOutcome | null>;
+  /** Ids only, in the search's own rank order. Never rejects: any failure is an empty list. */
+  readonly memoryIds: Promise<readonly string[]>;
+}
 
 @Injectable()
 export class HypothesisReasoningContextService {
@@ -42,9 +53,10 @@ export class HypothesisReasoningContextService {
    * it is supplied - the result is the NOT_COVERED door, an empty context - and a failure of the assembly cannot fail the
    * turn (nothing of it would be supplied). The reply itself goes on. Absent (no gate composed): unchanged.
    */
-  async build(userId: string, token: string, turn?: HypothesisReasoningTurn, analysedKnowledge?: Promise<boolean>): Promise<HypothesisReasoningContextResult> {
-    if (analysedKnowledge === undefined) return this.assemble(userId, token, turn);
-    const [assembled, covered] = await Promise.allSettled([this.assemble(userId, token, turn), analysedKnowledge]);
+  async build(userId: string, token: string, turn?: HypothesisReasoningTurn, analysedKnowledge?: Promise<boolean>,
+    sharedQuery?: Promise<ReadingQueryOutcome | null>): Promise<HypothesisReasoningContextResult> {
+    if (analysedKnowledge === undefined) return this.assemble(userId, token, turn, sharedQuery);
+    const [assembled, covered] = await Promise.allSettled([this.assemble(userId, token, turn, sharedQuery), analysedKnowledge]);
     if (covered.status === 'fulfilled' && covered.value === true) {
       if (assembled.status === 'rejected') throw assembled.reason;
       return assembled.value;
@@ -52,7 +64,27 @@ export class HypothesisReasoningContextService {
     return { coverageState: 'EMPTY', candidateHypothesisCount: 0, meaningDoor: 'NOT_COVERED' };
   }
 
-  private async assemble(userId: string, token: string, turn?: HypothesisReasoningTurn): Promise<HypothesisReasoningContextResult> {
+  /**
+   * ISR-01 Stage 4 (D2) - THE TURN'S ONE QUERY, SHARED. Started once by the foreground gatherer and handed to both source
+   * reads: this service's own Reading read (`build`'s sharedQuery, in place of embedding the turn's words itself) and the
+   * Memory read, which receives the ids of the person's Memories the SAME unified search found with it (words, meaning and
+   * structure in one read: server_unified_retrieval_v1, kinds MEMORY_ITEM, as the reply's RETRIEVAL consumer). A turn
+   * still embeds its words at most once, and there is no second engine. Ids only: the Memory read serves them through its
+   * own fences. The database answers only under the person's ACTIVE retrieval mode (SHADOW supplies nothing); any failure
+   * is an empty list. Undefined where the unified retrieval is not composed: the caller then reads exactly as before.
+   */
+  turnKnowledge(userId: string, turn: HypothesisReasoningTurn): TurnKnowledgeQuery | undefined {
+    const unified = this.unified;
+    if (!unified) return undefined;
+    const query: Promise<ReadingQueryOutcome | null> = this.queryEmbedding ? this.queryEmbedding.embedQuery(turn.content) : Promise.resolve(null);
+    const memoryIds = query.then((outcome) => unified.search({
+      userId, responsibility: REPLY_RETRIEVAL_RESPONSIBILITY, text: turn.content, limit: MEMORY_MEANING_CANDIDATE_LIMIT, kinds: ['MEMORY_ITEM'],
+      anchorSessionId: turn.sessionId, query: outcome, activeOnly: true,
+    })).then((result) => result.candidates.map((candidate) => candidate.itemId), () => [] as string[]);
+    return { query, memoryIds };
+  }
+
+  private async assemble(userId: string, token: string, turn?: HypothesisReasoningTurn, sharedQuery?: Promise<ReadingQueryOutcome | null>): Promise<HypothesisReasoningContextResult> {
     // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (D-CTKL-04, migration 0213): given the turn, the candidates are the caller's Readings
     // for THIS turn of THIS conversation - the most recently revised ones and the ones in the turn's context (bound to one
     // of the Session's topics, or whose evidence carries the words just said), the latter first - each with the day it
@@ -67,7 +99,11 @@ export class HypothesisReasoningContextService {
     // order. LEGACY, HELD (DEC-10: reading correct, permitted knowledge continues), SHADOW and an unreadable mode: v5 exactly
     // as before; SHADOW also records, off the reply path, what the unified search would have supplied (never supplied).
     const retrieval: Promise<ReplyRetrievalMode> | null = turn === undefined || !this.unified ? null : this.unified.replyRetrievalMode(userId);
-    const meaning: ReadingQueryOutcome | null = turn === undefined || !this.queryEmbedding ? null : await this.queryEmbedding.embedQuery(turn.content);
+    // ISR-01 Stage 4 (D2): the gatherer's shared outcome, when it started one for this turn, is THIS turn's embedding - used
+    // as given, nothing is embedded again here. Without one: exactly as before.
+    const meaning: ReadingQueryOutcome | null = turn === undefined ? null
+      : sharedQuery !== undefined ? await sharedQuery
+        : !this.queryEmbedding ? null : await this.queryEmbedding.embedQuery(turn.content);
     const mode: ReplyRetrievalMode = retrieval === null ? 'LEGACY' : await retrieval;
     // ISR-01 DEC-16 (0259): under ACTIVE the read is RETRIEVAL's decision - recorded (content-free) when it answers, recorded
     // as RETRIEVAL's failure when it throws (the error itself is unchanged).
@@ -255,7 +291,10 @@ export class HypothesisReasoningContextService {
       || (value.conversation_started_at !== null && !Number.isFinite(Date.parse(String(value.conversation_started_at))))
       || !Number.isSafeInteger(value.word_hits) || value.word_hits < 0 || (value.word_hits > 0) !== stages.includes('WORDS')
       || (value.similarity !== null && (typeof value.similarity !== 'number' || !Number.isFinite(value.similarity)))
-      || (value.meaning_rank === null) !== (value.meaning_offered === null)
+      // A Reading the search found by its words or its conversation and that has NO vector yet (formed a moment ago, or no
+      // query vector this turn) is not ranked by meaning: the engine (0243) answers meaning_rank NULL and meaning_offered
+      // FALSE for it. That is a well-formed row. What is refused: offered without a rank, or a rank with no verdict.
+      || (value.meaning_rank === null ? value.meaning_offered === true : typeof value.meaning_offered !== 'boolean')
       || (value.meaning_rank !== null && (!Number.isSafeInteger(value.meaning_rank) || value.meaning_rank < 1))
       || (value.meaning_offered === true) !== stages.includes('MEANING')
       || value.structure_match !== stages.includes('STRUCTURE')) this.reject();

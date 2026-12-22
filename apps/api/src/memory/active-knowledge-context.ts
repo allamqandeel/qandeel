@@ -5,8 +5,8 @@
 // For the keys in play the reply is given their whole bundle (not four recalled lines), beside the Personal Picture and
 // the matters the person left open.
 //
-// KEYED BY THE PERSON, not by the conversation's id: the foreground gatherer's contract (QIR-003: exactly one Memory read,
-// its call unchanged) is left untouched, so no conversation id is carried here. A person idle for `sessionTtlMs` starts
+// KEYED BY THE PERSON, not by the conversation's id: the foreground gatherer still makes exactly one Memory read and
+// carries no conversation id here (its one authorized change, PO 2026-12-22 D2, is the turn's shared query - below). A person idle for `sessionTtlMs` starts
 // again from nothing, which is what bounds one stretch of talking; two conversations of one person at the same time would
 // share key NAMES only (the same person's, and every item is still read through the fence).
 //
@@ -16,6 +16,16 @@
 // (0289 server_active_knowledge_v1: consent, bars, deletion, expiry, the Picture's validity), so a FORGET, a correction, a
 // withdrawal or a new fact is exact on the very next turn, on every API instance, with no purge signal needed for
 // correctness. The purge registered below only drops the key names at once.
+//
+// WHAT THE REPLY IS GIVEN (PO 2026-12-22, D1 / D2 / D3).
+//   D1  The Personal Picture REPLACES the standing projection for what it was formed from: a standing fact is sent as a
+//       fact only while no served sentence rests on it. A person with no valid sentence yet is served the standing facts
+//       exactly as before, so nothing known is lost while the Picture is young, and nothing is sent twice.
+//   D2  This turn's Memories come from the ONE unified search (words, meaning, structure), served directly: found is
+//       enough - no key, no settled episode is needed, so what was formed a moment ago in this conversation is reachable.
+//   D3  The items are EMITTED slow-changing first (Picture, standing facts oldest first, open matters, bundles in the order
+//       their keys came into play) and this turn's own finds last, so consecutive turns share the longest prefix a
+//       provider may serve from its cache. Nothing depends on a cache hit.
 //
 // RETAINED IS NOT TRANSMITTED. What is sent each turn is bounded by the ONE existing MEMORY slice (MEMORY_BUDGET_BYTES),
 // whatever the conversation's length: a key that falls out of play stops being sent.
@@ -55,6 +65,8 @@ export const ACTIVE_KNOWLEDGE_POLICY = Object.freeze({
   pendingShare: 0.12,
   /** Kept for what this turn's own retrieval recalled, whatever the bundles would take. */
   recalledReserve: 0.15,
+  /** D2: how many Memories found by the turn's unified search are asked for as items (0289 admits 16). */
+  maxDirectHits: 16,
 });
 
 export function activeKnowledgeEnabled(environment: NodeJS.ProcessEnv = process.env): boolean {
@@ -69,8 +81,11 @@ export interface ActiveKnowledgeItem {
 export interface ActiveKnowledgeRead {
   readonly version: string;
   readonly changed: boolean;
-  readonly picture: ReadonlyArray<{ readonly id: string; readonly sentence: string }>;
+  /** `rests`: the Memories the sentence was formed from - what it stands in for in the standing knowledge (D1). */
+  readonly picture: ReadonlyArray<{ readonly id: string; readonly sentence: string; readonly rests: readonly string[] }>;
   readonly pending: readonly ActiveKnowledgeItem[];
+  /** D2: the Memories this turn's unified search found, as the database serves them now (its fences), in the search's order. */
+  readonly direct: readonly ActiveKnowledgeItem[];
   readonly inPlay: readonly string[];
   readonly bundles: ReadonlyArray<{ readonly key: string; readonly items: readonly ActiveKnowledgeItem[] }>;
 }
@@ -78,6 +93,7 @@ export interface ActiveKnowledgeRead {
 export interface ActiveKnowledgeTurn {
   readonly picture: ActiveKnowledgeRead['picture'];
   readonly pending: readonly ActiveKnowledgeItem[];
+  readonly direct: readonly ActiveKnowledgeItem[];
   /** The bundles in play, in the order their keys first came into play in this conversation (a stable order). */
   readonly bundles: ActiveKnowledgeRead['bundles'];
 }
@@ -102,15 +118,18 @@ export function parseActiveKnowledge(raw: unknown): ActiveKnowledgeRead | 'OFF' 
   const r = raw as Record<string, unknown>;
   if (r.state === 'INACTIVE' || r.state === 'UNUSABLE') return 'OFF';
   if (r.state !== 'ACTIVE' || !text(r.version, 64) || typeof r.changed !== 'boolean' || !Array.isArray(r.picture) || !Array.isArray(r.pending) ||
-      !Array.isArray(r.inPlay) || !Array.isArray(r.bundles)) return null;
-  const picture: Array<{ id: string; sentence: string }> = [];
+      !Array.isArray(r.direct) || !Array.isArray(r.inPlay) || !Array.isArray(r.bundles)) return null;
+  const picture: Array<{ id: string; sentence: string; rests: string[] }> = [];
   for (const row of r.picture) {
-    const s = row as { id?: unknown; sentence?: unknown };
-    if (typeof s !== 'object' || s === null || !text(s.id, 36) || !UUID.test(s.id) || !text(s.sentence, 2_000)) return null;
-    picture.push({ id: s.id, sentence: s.sentence });
+    const s = row as { id?: unknown; sentence?: unknown; rests?: unknown };
+    if (typeof s !== 'object' || s === null || !text(s.id, 36) || !UUID.test(s.id) || !text(s.sentence, 2_000) ||
+        !Array.isArray(s.rests) || s.rests.length > 8 || !s.rests.every((id) => typeof id === 'string' && UUID.test(id))) return null;
+    picture.push({ id: s.id, sentence: s.sentence, rests: s.rests as string[] });
   }
   const pending = r.pending.map(item);
-  if (pending.some((entry) => entry === null) || !r.inPlay.every((key) => text(key, 60))) return null;
+  const direct = r.direct.map(item);
+  if (pending.some((entry) => entry === null) || direct.some((entry) => entry === null) || direct.length > ACTIVE_KNOWLEDGE_POLICY.maxDirectHits ||
+      !r.inPlay.every((key) => text(key, 60))) return null;
   const bundles: Array<{ key: string; items: ActiveKnowledgeItem[] }> = [];
   for (const row of r.bundles) {
     const b = row as { key?: unknown; items?: unknown };
@@ -119,7 +138,8 @@ export function parseActiveKnowledge(raw: unknown): ActiveKnowledgeRead | 'OFF' 
     if (items.some((entry) => entry === null)) return null;
     bundles.push({ key: b.key, items: items as ActiveKnowledgeItem[] });
   }
-  return { version: r.version, changed: r.changed, picture, pending: pending as ActiveKnowledgeItem[], inPlay: r.inPlay as string[], bundles };
+  return { version: r.version, changed: r.changed, picture, pending: pending as ActiveKnowledgeItem[], direct: direct as ActiveKnowledgeItem[],
+    inPlay: r.inPlay as string[], bundles };
 }
 
 /** What is kept of a person between turns: key NAMES and a version. No item, no sentence. */
@@ -147,20 +167,25 @@ export class ActiveKnowledgeContextService implements OnModuleDestroy {
   get size(): number { return this.kept.size; }
 
   /**
-   * One turn. `hits` are the Memories this turn's own (already fenced) retrieval found; `terms` its normalised words.
+   * One turn. `hits` are the Memories this turn's own (already fenced) retrieval found; `terms` its normalised words;
+   * `meaning` (D2) the ids the turn's unified search found - words, meaning and structure - which the database returns
+   * as items only where it may serve them now (so a Memory formed a moment ago in this very conversation is served as
+   * soon as it is found, with no key and no settled episode behind it).
    * Returns what may be transmitted of the organization, or null: not switched on, not ACTIVE for the person, or the
    * read could not establish it (then the person's keys are dropped too). Never throws.
    */
-  async turn(userId: string, hits: readonly string[], terms: readonly string[], now: number = Date.now()): Promise<ActiveKnowledgeTurn | null> {
+  async turn(userId: string, hits: readonly string[], terms: readonly string[], meaning: readonly string[] = [], now: number = Date.now()): Promise<ActiveKnowledgeTurn | null> {
     if (!activeKnowledgeEnabled()) return null;
     const held = this.kept.get(userId);
     const kept = held && now - held.touchedAt <= ACTIVE_KNOWLEDGE_POLICY.sessionTtlMs ? held : undefined;
     if (held && !kept) this.kept.delete(userId);
     const wanted = [...new Set((kept?.window ?? []).flat())].slice(-ACTIVE_KNOWLEDGE_POLICY.maxWantedKeys);
+    const direct = [...new Set(meaning)].filter((id) => UUID.test(id)).slice(0, ACTIVE_KNOWLEDGE_POLICY.maxDirectHits);
     let read: ActiveKnowledgeRead | 'OFF' | null;
     try {
       read = parseActiveKnowledge(await this.serviceApi.rpc<unknown>('server_active_knowledge_v1', {
-        p_user_id: userId, p_hit_memory_ids: [...new Set(hits)].filter((id) => UUID.test(id)).slice(0, 64), p_terms: [...new Set(terms)].slice(0, 64),
+        p_user_id: userId, p_hit_memory_ids: [...new Set([...direct, ...hits])].filter((id) => UUID.test(id)).slice(0, 64), p_terms: [...new Set(terms)].slice(0, 64),
+        p_direct_ids: direct,
         // Nothing is retained, so nothing is "already loaded": every bundle in play is read afresh on every turn.
         p_retained_ids: [], p_loaded_keys: [], p_wanted_keys: wanted, p_known_version: kept?.version ?? null,
       }, { timeoutMs: ACTIVE_KNOWLEDGE_POLICY.readTimeoutMs }));
@@ -178,7 +203,8 @@ export class ActiveKnowledgeContextService implements OnModuleDestroy {
     this.kept.set(userId, { order, window, version: read.version, touchedAt: now });
     while (this.kept.size > ACTIVE_KNOWLEDGE_POLICY.maxSessions) this.kept.delete(this.kept.keys().next().value as string);
     const byKey = new Map(read.bundles.map((bundle) => [bundle.key, bundle] as const));
-    return { picture: read.picture, pending: read.pending, bundles: order.flatMap((key) => { const bundle = byKey.get(key); return bundle ? [bundle] : []; }) };
+    return { picture: read.picture, pending: read.pending, direct: read.direct,
+      bundles: order.flatMap((key) => { const bundle = byKey.get(key); return bundle ? [bundle] : []; }) };
   }
 }
 
@@ -199,13 +225,20 @@ function served(entry: ActiveKnowledgeItem, tier: 'CURRENT' | 'RECALLED'): Model
 }
 
 /**
- * The reply's memory context under the Active Knowledge Context, inside the ONE existing MEMORY slice:
- *   1. the Personal Picture (derived sentences), then the standing picture (CORE / CURRENT, exactly the legacy projection)
- *      in what is left of the picture's share - so a young Picture displaces nothing the reply had before;
- *   2. the matters left open;
- *   3. the bundles of the keys in play, in a stable order;
- *   4. what this turn's own retrieval recalled (the legacy selection, its caps unchanged), over what was not served above.
+ * The reply's memory context under the Active Knowledge Context, inside the ONE existing MEMORY slice.
+ *
+ * WHAT IS CHOSEN, in this order of claim on the bytes:
+ *   1. the Personal Picture (derived sentences);
+ *   2. the matters left open (so a matter that is also a standing fact reaches the reply as awaited, once);
+ *   3. the standing facts (CORE / CURRENT) NOT replaced by a served sentence (D1): a fact every Memory of which a served
+ *      sentence rests on is not sent as a fact - the sentence stands in for it, and this turn's search still finds it;
+ *   4. the Memories this turn's unified search found (D2), in its rank order;
+ *   5. the bundles of the keys in play;
+ *   6. what the lexical paths recalled (the legacy selection, its caps unchanged), over what was not served above.
  * A unit is served whole or skipped. Nothing is served twice. Every byte is measured as the provider guidance renders it.
+ *
+ * HOW IT IS EMITTED (D3): Picture, standing facts oldest first, open matters, bundles in the order their keys came into
+ * play, then this turn's finds. What changes least comes first; a new fact is appended behind the older ones.
  */
 export function composeActiveMemoryContext(
   turn: ActiveKnowledgeTurn,
@@ -214,37 +247,59 @@ export function composeActiveMemoryContext(
 ): ReadonlyArray<ModelRouterMemoryContext> {
   const policy = ACTIVE_KNOWLEDGE_POLICY;
   const room = MEMORY_BUDGET_BYTES - memoryContextFixedBytes() - (Buffer.byteLength(MEMORY_ACTIVE_KNOWLEDGE_GUIDANCE, 'utf8') + 1);
-  const context: ModelRouterMemoryContext[] = [];
   const servedIds = new Set<string>();
   let used = 0;
-  const add = (items: readonly ModelRouterMemoryContext[], ids: readonly string[], limit: number): boolean => {
+  const add = (into: ModelRouterMemoryContext[], items: readonly ModelRouterMemoryContext[], ids: readonly string[], limit: number): boolean => {
     const bytes = items.reduce((sum, entry) => sum + memoryContextItemBytes(entry), 0);
     if (items.length === 0 || used + bytes > limit) return false;
-    context.push(...items);
+    into.push(...items);
     ids.forEach((id) => servedIds.add(id));
     used += bytes;
     return true;
   };
 
-  for (const sentence of turn.picture) add([{ type: 'PERSONAL_PICTURE', content: sentence.sentence, about: 'USER', tier: 'PICTURE' }], [], Math.floor(room * policy.pictureShare));
-  // Open matters come before the standing knowledge: a matter that is ALSO one of the person's core facts must still reach
-  // the reply as awaited (served once, here), not as a plain fact with its open state dropped.
+  const picture: ModelRouterMemoryContext[] = [];
+  // D1: what the SERVED sentences rest on. Only a sentence that is actually sent stands in for anything.
+  const replaced = new Set<string>();
+  for (const sentence of turn.picture) {
+    if (add(picture, [{ type: 'PERSONAL_PICTURE', content: sentence.sentence, about: 'USER', tier: 'PICTURE' }], [], Math.floor(room * policy.pictureShare))) {
+      sentence.rests.forEach((id) => replaced.add(id));
+    }
+  }
+  // Open matters claim their bytes before the standing knowledge: a matter that is ALSO one of the person's core facts must
+  // still reach the reply as awaited (served once), not as a plain fact with its open state dropped.
+  const pending: ModelRouterMemoryContext[] = [];
   const pendingLimit = used + Math.floor(room * policy.pendingShare);
-  for (const entry of turn.pending) add([served(entry, 'CURRENT')], [entry.id], pendingLimit);
+  for (const entry of turn.pending) add(pending, [served(entry, 'CURRENT')], [entry.id], pendingLimit);
 
-  const standing = projectPersonalKnowledge(knowledge);
+  const projection = projectPersonalKnowledge(knowledge);
   const pictureLimit = Math.floor(room * policy.pictureLimit);
   const coreLimit = used + Math.floor((pictureLimit - used) * (2 / 3));
-  const fill = (units: readonly KnowledgeUnit[], limit: number) => { for (const unit of units) if (!unit.ids.some((id) => servedIds.has(id))) add(unit.items, unit.ids, limit); };
-  fill(standing.core, coreLimit);
-  fill(standing.current, pictureLimit);
-  fill(standing.core, pictureLimit);
+  const kept: KnowledgeUnit[] = [];
+  const fill = (units: readonly KnowledgeUnit[], limit: number) => {
+    for (const unit of units) {
+      if (unit.ids.some((id) => servedIds.has(id)) || unit.ids.every((id) => replaced.has(id))) continue;
+      if (add([], unit.items, unit.ids, limit)) kept.push(unit);
+    }
+  };
+  fill(projection.core, coreLimit);
+  fill(projection.current, pictureLimit);
+  fill(projection.core, pictureLimit);
+  // D3: emitted oldest first (then by id), whatever order they were chosen in - a new fact lands behind the older ones.
+  const formedAt = new Map(knowledge.map((row) => [row.id, row.created_at] as const));
+  const age = (unit: KnowledgeUnit) => unit.ids.map((id) => formedAt.get(id) ?? '').sort()[0] ?? '';
+  const standing = [...kept].sort((a, b) => age(a).localeCompare(age(b)) || a.ids[0].localeCompare(b.ids[0])).flatMap((unit) => unit.items);
 
   const bundleLimit = room - Math.floor(room * policy.recalledReserve);
-  for (const bundle of turn.bundles) for (const entry of bundle.items) if (!servedIds.has(entry.id)) add([served(entry, 'RECALLED')], [entry.id], bundleLimit);
+  // D2: this turn's own finds claim their bytes before the wider bundles, and are emitted after them.
+  const direct: ModelRouterMemoryContext[] = [];
+  for (const entry of turn.direct) if (!servedIds.has(entry.id)) add(direct, [served(entry, 'RECALLED')], [entry.id], bundleLimit);
+  const bundles: ModelRouterMemoryContext[] = [];
+  for (const bundle of turn.bundles) for (const entry of bundle.items) if (!servedIds.has(entry.id)) add(bundles, [served(entry, 'RECALLED')], [entry.id], bundleLimit);
 
-  const historical = new Set([...standing.historical, ...turn.bundles.flatMap((bundle) => bundle.items).filter((entry) => entry.ended || entry.temporal === 'PAST').map((entry) => entry.id)]);
-  context.push(...recalled(servedIds, historical, room - used));
+  const past = (entry: ActiveKnowledgeItem) => entry.ended || entry.temporal === 'PAST';
+  const historical = new Set([...projection.historical, ...[...turn.direct, ...turn.bundles.flatMap((bundle) => bundle.items)].filter(past).map((entry) => entry.id)]);
+  const context: ModelRouterMemoryContext[] = [...picture, ...standing, ...pending, ...bundles, ...direct, ...recalled(servedIds, historical, room - used)];
   // The exact bound above makes this unreachable; it is kept so the slice can never be exceeded whatever changes.
   while (context.length > 0 && Buffer.byteLength(renderMemoryContextGuidance(context), 'utf8') > MEMORY_BUDGET_BYTES) context.pop();
   return context;

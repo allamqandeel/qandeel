@@ -1,6 +1,7 @@
 import { Injectable, Optional, ServiceUnavailableException } from '@nestjs/common';
 import type { ModelRouterMemoryContext, ProcessingPath } from '../model-router/model-router.types';
 import { MemoryRetrieverService } from '../memory/memory-retriever.service';
+import { activeKnowledgeEnabled } from '../memory/active-knowledge-context';
 import { CognitionGateService, type ReplyKnowledgeGate } from '../cognition/cognition-gate.service';
 import { MemoryDataApiError } from '../memory/memory-data-api.service';
 import { HypothesisReasoningContextService } from '../hypothesis/hypothesis-reasoning-context.service';
@@ -218,14 +219,25 @@ export class BoundedForegroundIntelligenceGathererService {
     // The caller may hold the turn's answer already (replyKnowledgeGate below), to gate the turn's other analysed inputs
     // with the SAME one read; otherwise it is started here.
     const answer = (input.replyKnowledge ?? this.cognition?.replyKnowledgeGate(input.userId))?.answer;
-    const gate = answer ? [answer] as const : [] as const;
+    const replyGate = answer ? [answer] as const : [] as const;
     // Both source reads are LAUNCHED HERE, synchronously and exactly once per
     // gather - Memory and Hypothesis are independent of each other and of
     // Human Intelligence, so neither is ever a serial stage after the other.
+    // ISR-01 Stage 4 (D2, PO 2026-12-22): where the Active Knowledge Context is switched on, the turn's words are embedded
+    // ONCE here and that one outcome feeds both reads - the Reading read (in place of its own embedding) and the Memory
+    // read (the Memories the same unified search found with it). Still launched synchronously, still no serial stage and
+    // no second embedding. Switched off, without a Session, or without the unified retrieval: both reads exactly as before.
+    const turn = turnOf(input);
+    const shared = turn !== undefined && activeKnowledgeEnabled() ? this.hypothesisReasoningContext.turnKnowledge(input.userId, turn) : undefined;
+    // Each read keeps its ONE call site. What follows the turn's reply-knowledge gate, when the one embedding is shared, is
+    // that embedding's part for the read: the Memories found with it, or the query outcome itself.
+    type Shared = NonNullable<typeof shared>;
+    const gate: readonly [typeof answer?, Shared['memoryIds']?] = shared === undefined ? replyGate : [answer, shared.memoryIds];
+    const contextGate: readonly [typeof answer?, Shared['query']?] = shared === undefined ? replyGate : [answer, shared.query];
     const memoryRead = this.engine('memory_retrieval', input.path, () =>
       this.memoryRetriever.retrieve(input.userId, input.accessToken, input.content, ...gate));
     const hypothesisRead = this.engine('hypothesis_context', input.path, () =>
-      this.hypothesisReasoningContext.build(input.userId, input.accessToken, turnOf(input), ...gate));
+      this.hypothesisReasoningContext.build(input.userId, input.accessToken, turn, ...contextGate));
     // The ONE shared absolute deadline, started at launch. Both sources race
     // against this same promise: one timer, one window, no per-source
     // deadline, and no fresh window after either source settles.

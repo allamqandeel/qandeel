@@ -10,7 +10,8 @@
 // It never touches the Stage 3 clusters, reports or spend states: its database is cloned on Stage 4's own loopback
 // cluster (127.0.0.1:55840), and its outputs and its (simulated) spend state live under --out-root, outside the repository.
 //   --arch=stage4   the person is ACTIVE for READING_FORMATION + PICTURE (isr-replay.ts ISR_STAGE4); legacy = baseline
-//   --base=arc1     under either arch the ARC 1 architecture is ACTIVE as well (Stage 2 + stewardship); legacy = it is not
+//   --base=arc1     under either arch the ARC 1 architecture is ACTIVE as well (Stage 2 + stewardship + the Stage 1 unified
+//                   retrieval); legacy = it is not. The PO's evaluation baseline (2026-12-22) is --arch=legacy --base=arc1.
 //   node .../isr-stage4-launch.mjs --judge-run=<abs run dir> --case=<abs scenario.json>
 //        the Stage 4 judge over one finished run, FREE (stand-in verdicts: plumbing only); needs observed.json in the run
 //   --quiet-ms      the product's own episode-silence configuration for this run (60 000 ms at least; default 60 000 here,
@@ -29,7 +30,7 @@ const PORT = '55840';
 const log = (line) => console.log(`[isr-01 stage4 launch] ${line}`);
 const refuse = (why) => { console.error(`[isr-01 stage4 launch] NOT RUN: ${why}; nothing was sent.`); process.exit(2); };
 
-const KNOWN = ['case', 'arch', 'base', 'quiet-ms', 'template', 'out-root', 'ceiling-usd', 'judge-run'];
+const KNOWN = ['case', 'arch', 'base', 'quiet-ms', 'template', 'out-root', 'ceiling-usd', 'judge-run', 'call'];
 const args = {};
 for (const a of process.argv.slice(2)) {
   const m = /^--([a-z0-9-]+)=(.+)$/u.exec(a);
@@ -90,8 +91,14 @@ Object.assign(env, { READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: 'open',
   OPENAI_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', OPENAI_API_KEY: 'sk-simulated', CTKL_SIMULATED: '1', CTKL_SPEND_STATE: spendState,
   CTKL_RUN_LABEL: `isr01-s4-simulated-${stamp}-${theCase.id}`, CTKL_DISPOSABLE_DB: `127.0.0.1:${PORT}`, ISR_DB: db, ISR_OUT: out, ISR_CASE_FILE: casePath,
   ISR_CEILING_USD: ceiling, ISR_PROFILE: 'integrated', ISR_STAGE2_FIXTURES: join(HERE, 'isr-stage4-fixtures.cjs'),
-  ...(base === 'arc1' ? { ISR_STAGE2: 'active', ISR_STEWARDSHIP: 'active' } : {}),
+  // The ARC 1 base: Stages 1-3 ACTIVE for the person under EITHER architecture - interpretation, consolidation,
+  // reconciliation, stewardship and the Stage 1 unified retrieval - so baseline and candidate differ by Stage 4 alone.
+  ...(base === 'arc1' ? { ISR_STAGE2: 'active', ISR_STEWARDSHIP: 'active', ISR_RETRIEVAL: 'active' } : {}),
   ...(arch === 'stage4' ? { ISR_STAGE4: 'active', ISR_FORMATION_EPISODE_QUIET_MS: quietMs } : {}),
+  // Scenario days by controlled timestamps, for the baseline and the candidate alike (isr-stage4-clock.cjs).
+  ISR_SCENARIO_DAYS: 'controlled',
+  // --call=live: the scenario's CALL conversation through the product's live call runtime (isr-stage4-call.ts).
+  ...(args.call === 'live' ? { ISR_CALL_CARRIER: 'live' } : {}),
   ...(checkpointTurns.length > 0 ? { ISR_STAGE4_CHECKPOINT_TURNS: checkpointTurns.join(',') } : {}) });
 const driver = [join(REPO, 'node_modules', 'ts-node', 'dist', 'bin.js'), '--project', join(REPO, 'apps', 'api', 'tsconfig.json'), join(ISR, 'isr-replay.ts')];
 const run = spawnSync(process.execPath, ['--require', join(ISR, 'isr-guard.cjs'), '--require', join(REPO, 'scripts', 'ctkl-01', 'simulated-openai.cjs'), ...driver], { cwd: REPO, env, stdio: 'inherit' });

@@ -1,9 +1,10 @@
 # ANDEEL — INTEL-SEMANTIC-REVIEW-01 — ARC 2 / Stage 4 (Deep Personal Understanding) — Implementation Record (v1)
 
-**Status:** **IN PROGRESS — LOCAL IMPLEMENTATION, STOPPED AT THE CHECKPOINT FOR PO REVIEW** (2026-12-22; the checkpoint is taken early, at about 2.5 elapsed engineering hours of the 8 allowed before it, because everything that does not need a Product Owner decision is done). Nothing is pushed,
+**Status:** **IN PROGRESS — LOCAL IMPLEMENTATION COMPLETE FOR D1 / D2 / D3, STOPPED BEFORE PAID DISPATCH FOR PO REVIEW** (2026-12-22, completion round after the Checkpoint Decisions & Completion Authorization). Nothing is pushed,
 no pull request exists, nothing is activated on a hosted environment, and no paid provider request has been made.
 The acceptance evaluation has NOT been run: every figure in this record comes from free local checks, and none of
-them is an acceptance result.
+them is an acceptance result. Section 5A is the completion round; sections 5 to 8 are kept as the first checkpoint
+wrote them where 5A does not say otherwise.
 
 - Branch `intel/isr-01-arc2-stage4`, local only, on main `580c84c3` + the Stage 3 post-merge closure documents (`c6a3e006`).
 - Migrations `0288` (knowledge formation) and `0289` (knowledge organization). Next free number: `0290`.
@@ -18,6 +19,7 @@ them is an acceptance result.
 | 2026-12-21 | Architecture Review Response (amendments A–E) | the [binding addendum v1.1](QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE4_ARCHITECTURE_ADDENDUM_v1.1.md) |
 | 2026-12-21 | Final PO Authorization — Local Implementation | Steps 2 and 3 locally; Step 4 = evaluation artifacts prepared locally only |
 | 2026-12-22 | Merged Baseline Confirmation | reconcile on main `580c84c3`; integrate the closure documents without a PR or CI cycle of their own |
+| 2026-12-22 | Checkpoint Decisions & Completion Authorization | D1 replace, D2 and D3 inside Stage 4 (the smallest change to the protected gatherer integration; reply-context ordering on the ACTIVE path only); context freshness; optional topic association; the episode claim's index; the live-call carrier and controlled scenario days; baseline = Stages 1–3 ACTIVE. Paid dispatch still NOT authorized; budget and the 25-hour timebox unchanged |
 
 The two architecture documents are filed beside this record exactly as they were approved. Where this record and
 they disagree, section 6 says so; nothing else departs from them.
@@ -91,9 +93,12 @@ sealed by manifest and never opened by the implementing session. ARC 1 holdouts 
 
 ## 4. Protection of Stages 1–3
 
-- Byte-identical to main: the Interpretation, Consolidation and Stewardship prompts, the capture adapter
-  (`brain-personal-understanding-capture.provider.ts`) and the foreground gatherer.
-- No topic identifier appears in `0288` or `0289`; the topic pipeline's `OPEN_MATTER` semantics are untouched.
+- Byte-identical to main: the Interpretation, Consolidation and Stewardship prompts and the capture adapter
+  (`brain-personal-understanding-capture.provider.ts`). The foreground gatherer was byte-identical at the first
+  checkpoint; the completion round changed it by the smallest authorized amount (section 5A, D2): its two reads keep
+  their one call site each, stay launched synchronously with one deadline, and its QIR-003 contract test passes unchanged.
+- No topic relation is named in `0288` or `0289`, and nothing is formed from a topic. One optional association
+  follows a formed Reading (section 5A); the topic pipeline's `OPEN_MATTER` semantics are untouched.
 - Declared re-anchors only (each names the two new migrations or the new files; no historical check was weakened):
   the migration filename censuses in `verify-migration-0194/0195/0196/0207.mjs` and
   `tests/s8b-05-live-call-contract.test.mjs`; `cognition/in-process-cache.census.spec.ts`;
@@ -146,43 +151,116 @@ input about 178 KB → 189 KB; the reply request about 24.8 KB → 29.7 KB, almo
 context now having a Reading to carry (the memory context itself grew by 48 bytes). No provider-billed figure
 exists, and none is claimed.
 
+## 5A. Completion round (2026-12-22, after the Checkpoint Decisions & Completion Authorization)
+
+Free and local only. Spend: USD 0.00. No push, no pull request, no hosted change, no paid provider request.
+The approved Interpretation, Consolidation and Stewardship prompts are byte-identical; no model-facing instruction
+text changed in this round; no semantic guard, model responsibility or mandatory model call was added.
+
+### What was built
+
+| Item | What it is now | Where |
+|---|---|---|
+| **D1** Personal Picture | Under the ACTIVE modes the Picture replaces the legacy standing projection. Each sentence carries the Memories it rests on (`rests`); a standing fact is not sent as a fact when every Memory it is made of is covered by a sentence that is actually *served* this turn. No valid sentence: the standing facts are served exactly as before. A replaced fact is still served when this turn's search finds it. Nothing canonical is removed; correction, deletion, consent and invalidation are decided in the database on every read, as before | `0289` (`server_active_knowledge_v1`), `memory/active-knowledge-context.ts` |
+| **D2** hybrid Memory retrieval | The gatherer embeds the turn's words ONCE (`turnKnowledge`) and that one outcome feeds both reads: the Reading context (in place of its own embedding) and the Memory read, which asks the existing unified search (`server_unified_retrieval_v1`, kind `MEMORY_ITEM`: meaning and words, under the `RETRIEVAL` responsibility, ACTIVE rows only). The Memories it finds go to the same database read as before (`p_direct_ids`), which returns only what is servable now. Lexical recall and context-key reuse stay beside it. The Memory read waits at most 2 s for the search and then answers without it. Switched off, without a Session, or without the unified retrieval: both reads are called exactly as before | `intelligence-runtime/bounded-foreground-intelligence-gatherer.service.ts`, `hypothesis/hypothesis-reasoning-context.service.ts`, `hypothesis/unified-retrieval.service.ts`, `memory/memory-retriever.service.ts`, `0289` |
+| **D3** prompt order | ACTIVE path only: the memory context is emitted Picture → standing facts oldest first → open matters → bundles → this turn's finds → lexical recall. No block of the system text was moved and no instruction changed. LEGACY rendering is untouched | `memory/active-knowledge-context.ts` |
+| Context freshness | A Memory formed by turn N's background work is served at turn N+1 of the same conversation or call: standing facts always, others through the turn's search (its words are indexed in the transaction that forms it; its vector by the index worker). Nothing waits for the episode or for context keys. The Picture itself settles at the episode | no new code beyond D2 |
+| Reading topic association | After a Reading is formed, the topics ALREADY established for the turns in which its supporting Memories were said are recorded as its appearance, through the existing reader and the existing writer (which keeps its own write boundary). No topic: no association. Each step is its own block: a refusal or failure leaves the Reading as formed. Formation establishes, names and asks for no topic | `0288` (`apply_knowledge_formation_v1`) |
+| Episode claim | Two additive indexes for the claim's two reads (capture effects completed in the window; executions of a conversation). No scheduler, queue or service | `0288` |
+| Evaluation fidelity | The live-call carrier (`--call=live`), controlled scenario days, the cost report with cached / uncached tokens and formation apart, and a content-free record of each reply's knowledge reads | `scripts/intel-semantic-review-01/stage4/` |
+| Found on the way | A Stage 1 validator on the `RETRIEVAL` ACTIVE path failed the whole reply for a Reading with no vector yet (departure R4). Corrected in one line, with a spec | `hypothesis/hypothesis-reasoning-context.service.ts` |
+
+Migrations: `0288` and `0289` were edited in place (both unpushed). No new migration; next free number `0290`.
+
+### Verification (targeted; the 1,979 root contracts, the full API suite and the 40 dry replays were NOT repeated)
+
+| Check | Result |
+|---|---|
+| API type-check (`tsc`, local config) | clean |
+| Unit suites of the changed areas (memory, intelligence runtime, hypothesis / retrieval, knowledge formation, cognition censuses, conversation, post-response, personal understanding) | 144 suites, 3,501 tests, all passing (one final cycle on the final code) |
+| `verify-migration-0288.mjs` on a database rebuilt from the edited files | 19 / 19 |
+| `verify-migration-0289.mjs` (new signature, `rests`, `direct`: order, servable only, never another person's) | 15 / 15 |
+| Root contract and tooling tests that pin a changed file or function (the QIR-003 gatherer contract, its anti-vacuity mutations unchanged; 15 other contracts; the Stage 4 tooling tests) | 316 / 316 |
+| New: scenario clock and cost report test | 2 / 2 |
+| Episode-claim plans (`EXPLAIN`) | both reads use the new indexes |
+| Free replay, single conversation, Stages 1–4 + `RETRIEVAL` ACTIVE (first run ever with `RETRIEVAL` ACTIVE end to end) | 12 / 12 turns; one query embedding per turn (12 / 12); the formed Reading carries 1 topic association |
+| Free replay, longitudinal carrier (text day 0, voice message day 3, call day 10), Stages 1–4, `--call=live` | 11 / 11 turns; days 3 and 7 passed by controlled timestamps; the call ENDED `USER_ENDED`, 5 / 5 call turns committed, answered `COMPLETE` and settled DURING the call, each with its own formation request; the Picture is served from the second conversation on; no standing fact is sent beside a served sentence that covers it (0 on all 11 turns) |
+| Same carrier, baseline (Stages 1–3 + `RETRIEVAL` ACTIVE, Stage 4 off), `--call=live` | 11 / 11 turns; the same query-embedding count as the candidate (16 = 1 per written or voice-message turn, 2 per call turn: the call's second one is ARC 1's own, present in the baseline) |
+| Hybrid retrieval observed (content-free counts) | on every candidate turn the unified Memory search ran with the turn's vector, returned rows found by their words and (from the second turn on) by meaning, and every id it returned was answered by the database read |
+| Prompt prefix stability, candidate | consecutive replies now differ at the item appended to the END of the memory block (before: about 558 bytes into it, the array being re-ordered each turn) |
+| LEGACY path (legacy architecture on the legacy base) | identical to the first checkpoint's run: same requests per role, same 12 reply prompts (same lengths, same hash once ids and instants are masked), no unified or active-knowledge read |
+
+Not proven here and not claimed: any quality result; any provider-billed cached token (the free stand-in reports none).
+
+### Economics (measured on real request bodies; no saving is claimed)
+
+- Requests per turn, candidate against baseline, same carrier: the reply 1 = 1; query embeddings equal; the per-turn
+  capture is replaced by per-turn formation 1 = 1; the separate Reading-intent request is not made (−1 per turn); the
+  episode pass adds 1 per quiet stretch that formed at least two Memories. Fewer requests is not a cost claim: the
+  formation request carries more input than the capture it replaces.
+- Caching. The evaluation provider caches an exact prefix automatically (1,024 tokens at least). Measured on the real
+  paid Stage 3 baseline bodies (read-only) and on the free Stage 4 bodies: the reply's system text is 22–31 KB; on most
+  turns consecutive replies share only its first ≈ 17 KB (≈ 75 %), because the capability block ends with a per-turn
+  line ("topics of this conversation…") that sits before the charter, the memory context and everything after; and
+  because the system text is one message before the history, a changed tail also keeps the history from being cached.
+  The completion round removed the one break that was inside Stage 4's own block. The two remaining opportunities are
+  not built (departure D3). Cache availability is not a correctness dependency anywhere.
+- With `RETRIEVAL` ACTIVE (both sides): one small index embedding per new Memory / Reading, and the unified Reading read.
+- Formation cost is reported apart (TURN / EPISODE) by `isr-stage4-cost.mjs` from the guard's own usage rows, with
+  cached and uncached input tokens. A material recurring-cost increase stops the campaign for PO review, as ordered.
+
+### Engineering time
+
+| Period | Elapsed | Parallel helper effort inside it (not added to elapsed) |
+|---|---|---|
+| Step 2 start (2026-12-21 21:53 Z) → first checkpoint (00:21 Z) | about 2.5 h | 13 helper runs, about 2.5 agent-hours in total (verifiers, scoring tooling, the two scenario sets, the seeding tool, database set-up); one of them also waited about 2.4 h on a database build |
+| Completion round (04:56 Z → 06:00 Z) | about 1.1 h | 2 read-only investigations, about 6 minutes in total |
+| **Total** | **about 3.6 h of 25** | **about 2.6 agent-hours** (counting both together: about 6.2 h) |
+
 ## 6. Departures from the approved architecture, and risks
 
 | # | Departure or risk | Why | Needs the PO |
 |---|---|---|---|
-| D1 | The Picture **supplements** the legacy standing projection; the approved design said it replaces it | replacing it changes what every reply receives before the evaluation exists to show it is safe | decision |
-| D2 | Memory retrieval by meaning (one unified retrieval) is **not built** | the existing engine (`server_unified_retrieval_v1`, kind `MEMORY_ITEM`) answers only for a person whose ARC 1 `RETRIEVAL` responsibility is SHADOW / ACTIVE, and the turn's one query vector is keyed by the turn id, which the pinned gatherer call (QIR-003) does not give the Memory read; building it means changing that pinned call or embedding the query twice. Today's recall is by words, by the context keys the turn names, and by keys recently in play | decision |
-| D3 | The guidance-level reordering of the reply prompt for provider caching is **not built** | it touches protected reply guidance; correctness does not depend on it | awareness |
+| D1 | **CLOSED (completion round).** Under the ACTIVE modes the derived Picture **replaces** the legacy standing projection: a standing fact is not sent when every Memory it is made of is among the Memories a *served* Picture sentence rests on. Canonical Memories and Readings are untouched; with no valid sentence the standing facts are served exactly as before; a replaced fact is still served when this turn's search finds it | the approved replacement architecture (PO decision D1) | — |
+| D2 | **CLOSED (completion round).** Memory retrieval is hybrid: the turn's ONE query embedding feeds the existing unified search (kind `MEMORY_ITEM`: meaning + words), beside the lexical recall and context-key reuse; no separate engine. It answers by meaning only for a person whose ARC 1 `RETRIEVAL` responsibility is ACTIVE; otherwise words and keys answer as before | PO decision D2 | the evaluation configuration (section 7) |
+| D3 | **CLOSED as authorized, two opportunities left unbuilt.** On the ACTIVE path the memory context is emitted in a stable order (Picture, standing facts oldest first, open matters, bundles, this turn's finds), so a new item is appended instead of reshuffling the block. NOT built (each would change approved copy or both provider adapters): moving the per-turn "topics of this conversation" line out of the capability block, and sending the volatile tail after the history | PO decision D3; anything beyond the ordering is outside it | awareness / decision |
 | D4 | Context keys and the Picture are formed at episode level only (not per turn) | one background request per quiet stretch instead of one more per turn | awareness |
 | D5 | Episodes use their own leased watermark table; keys live in a separate private table | the existing effect table is per turn; a per-conversation stretch has no row there | awareness |
-| D6 | Readings formed by formation carry no topic binding and no confidence evaluation | formation must not depend on the topic pipeline (amendment A) | awareness |
-| D7 | Formation shares the capture's AI feature family and format name | it is the same request; cost by responsibility is therefore not separated in the ledger | awareness |
+| D6 | Readings formed by formation carry no confidence evaluation. **Topic binding: CLOSED (completion round)** — optional, evidence-supported, never a prerequisite (section 5A) | formation must not depend on the topic pipeline (amendment A) | awareness |
+| D7 | Formation shares the capture's AI feature family and format name (no new model responsibility, no new billing line). **Attribution: CLOSED for the evaluation** — the replay tags each request TURN / EPISODE and `isr-stage4-cost.mjs` reports formation apart, with cached and uncached tokens | it is the same request | awareness |
 | D8 | New model-facing copy: the formation block, the episode instructions, one reply guidance sentence | new responsibilities need words | copy review |
-| R1 | The episode claim scans conversations quiet within seven days each minute | fine at present scale; an index or a due-queue is needed before large scale | awareness |
+| R1 | **CLOSED (completion round).** The episode claim had no supporting index (it read every capture effect of seven days, and executions by conversation, without one). Two additive indexes in `0288`; no scheduler, queue or service | the smallest justified correction | — |
 | R2 | One extra small service call per turn when `ISR_ACTIVE_KNOWLEDGE=on`; one background request per quiet stretch with at least two new Memories | the price of the capability | awareness |
-| R3 | The replay harness does not drive calls through the live call path; scenario day offsets are not replayed as elapsed time; each conversation costs one real quiet period | harness limits, stated so no result is over-read | awareness |
+| R3 | **L1 and L2 CLOSED (completion round)**: a carrier's call runs through the live call runtime (`--call=live`); scenario days are controlled timestamps. L3 stands: each conversation costs one real quiet period | harness limits, stated so no result is over-read | awareness |
+| R4 | **Found and corrected: a Stage 1 defect on the `RETRIEVAL` ACTIVE path.** The reply's Reading-context validator (merged with Stage 1) refused a well-formed row — a Reading found by its words or its conversation that has no vector yet (rank NULL, offered FALSE, as the engine of 0243 answers) — and the whole reply failed ("Conversation generation failed"). No evaluation had ever run with `RETRIEVAL` ACTIVE end to end. One validator line corrected, with a spec | D2 needs `RETRIEVAL` ACTIVE; a Reading formed a moment ago is exactly that row | awareness |
+| R5 | With `RETRIEVAL` ACTIVE the knowledge index worker embeds each new Memory and Reading (one small embedding request per new item), and the reply's Reading context comes from the unified search instead of v5 — for the baseline and the candidate alike | the price of retrieval by meaning; not a Stage 4 invention (Stage 1, 0243 / 0251) | awareness |
 
 No new semantic guard, model responsibility or mandatory model call was added beyond the approved architecture.
 
 ## 7. Open decisions for the Product Owner
 
-1. D1 — supplement or replace. 2. D2 — build unified retrieval in this stage or defer. 3. The evaluation
-architecture: baseline and candidate on the LEGACY base, or on ARC 1 ACTIVE (the launcher supports both).
-4. The judge rubric text and the three scoring-definition questions in `stage4/STAGE4_CASE_FORMAT.md` §8.
-5. The new model-facing copy (D8). 6. The evaluation admission itself (paid dispatch).
+1. **The evaluation admission** (paid dispatch; cap USD 5.00, expected 4.46, sealed reservation 0.95). The paid
+   launcher is written only after it.
+2. **The review packet** ([packet](QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE4_REVIEW_PACKET_v1.md)): the judge rubric, the three scoring questions (`STAGE4_CASE_FORMAT.md` §8, item 10, with
+   recommended answers) and the new model-facing copy. None of the copy changed in the completion round.
+3. **The evaluation configuration**: `RETRIEVAL` ACTIVE for the baseline and the candidate (recommended; the Stage 2 /
+   Stage 3 evaluations ran with it in LEGACY), and which carriers run their call with `--call=live`.
+4. **The two caching opportunities left unbuilt** (D3): take them later as their own controlled change, or not.
 
 ## 8. Remaining work
 
 | # | Work | Depends on | Estimate |
 |---|---|---|---|
 | 1 | The Product Owner's decisions of section 7 | the PO | — |
-| 2 | D1 / D2, only if decided for this stage | decisions 1 and 2 | 1–2 h / 3–5 h |
+| 2 | D1 / D2 / D3 and the completion requirements | — | DONE (about 1.1 elapsed hours) |
 | 3 | Development campaign: 20 scenarios on the baseline and on the candidate, the calibration stop after the first four candidate cases, judge, score, comparison | the evaluation admission | 3–4 h, mostly unattended |
 | 4 | One corrective round on the affected cases only | the campaign's result | 3–5 h |
 | 5 | Sealed run (12 scenarios, opened only by the run) and the acceptance statement | the frozen candidate | 1–2 h |
 | 6 | The bounded census inspection, one push, one CI cycle, the closing change (this record to its final state, backlog admission) | the PO's push decision | 2–3 h |
 
-Without items 2: about 9–14 hours, inside the 25-hour timebox.
+Remaining after this round: about 9–14 hours (rows 3 to 6), the same rows and figures as the first checkpoint. The first
+checkpoint's chat message gave "12–19 (16–26 with both)" for the same rows; that was an addition error — the rows sum to
+9–14, and to 13–21 with D1 / D2. Used so far: about 3.6 elapsed hours of the 25 (section 5A).
 
 ## 9. Backlog
 

@@ -14,8 +14,21 @@
 > | G9 | `isr-stage4-fixtures.cjs` |
 > | G10 | carriers' topic outcomes are counted from the run (topics, named topics, units on a topic, relations) and paired by the comparison; no ARC 1 `expected` labels were added |
 >
-> Still true: L1 (calls are not driven through the live call path), L2 (scenario `day` offsets are not replayed as elapsed
-> time; only seeds are back-dated), L3 (each conversation costs one real quiet period: the 17 non-carrier development
+> **Completion round (2026-12-22, after the Checkpoint Decisions).** Closed, free and local:
+>
+> | Limit | Now |
+> |---|---|
+> | L1 | `--call=live` (`isr-stage4-call.ts`): the scenario's `CALL` conversation is ONE call through the product's own live call runtime inside the replay's application - the call service and connection, the turn engine, the call's reply service (its knowledge gathered by the one foreground gatherer), the call analysis worker and each call turn's post-response work. Stand-ins: the recogniser (the case's own words and confidences), the synthesis route, the audio store, the socket, the warm-up and the call router's transport. Baseline and candidate enter the call the same way |
+> | L2 | scenario days are CONTROLLED TIMESTAMPS (`isr-stage4-clock.cjs`, on for every run of the launcher): before a conversation N days later, every instant and date on every row of the person moves N days into the past in one transaction. Real days are never waited for. `summary.json` records each shift (`scenarioDays`) |
+> | cost | `isr-stage4-cost.mjs`: per run and in total - reply, per-turn formation, the episode pass, the legacy capture, ARC 1, embeddings - requests, input / cached / uncached / output tokens and USD, from `calls.json` only |
+> | reads | `knowledge-reads.json` per run (content-free): what each reply's knowledge reads were asked and answered (counts, stages) |
+>
+> `--base=arc1` now also sets the ARC 1 `RETRIEVAL` responsibility ACTIVE, for the baseline and the candidate alike:
+> Memory retrieval by meaning is the existing unified search, which answers only under it. The Stage 2 and Stage 3
+> evaluations ran with `RETRIEVAL` in LEGACY; this is a stated change of the evaluation configuration (a Product
+> Owner decision, see the Stage 4 record).
+>
+> Still true: L3 (each conversation costs one real quiet period: the 17 non-carrier development
 > scenarios took about 25 minutes with Stage 4 active, three side by side). **There is no paid launcher**: the paid
 > campaign needs the Product Owner's evaluation admission, and its launcher (the guard in paid mode with the approved
 > caps and the calibration stop) is written only then.
@@ -107,6 +120,6 @@ Limitations that are decisions, not work, unless chosen otherwise:
 
 ## 6. Decisions the Product Owner still owns
 
-See `STAGE4_CASE_FORMAT.md` section 8. For the run itself: L1 (call delivery in the baseline), L2 (elapsed days), L3
-(episode quiet period), whether a changed untargeted seeded row fails the stage, the acceptance rule for paired topic
-outcomes, and the judge rubric text (G7) before any paid judge run.
+See `STAGE4_CASE_FORMAT.md` section 8 (the three scoring questions, with the recommended answers). For the run itself:
+which carrier scenarios run with `--call=live`, `RETRIEVAL` ACTIVE for both sides, L3 (episode quiet period), and the
+judge rubric text (G7) before any paid judge run.

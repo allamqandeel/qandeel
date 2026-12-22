@@ -18,6 +18,8 @@ async function stage4Dump(q, user) {
         (m.id IN (SELECT cognition_private.servable_memory_ids_v1(m.user_id, ARRAY[m.id]))) AS servable
       FROM public.memories m LEFT JOIN public.memory_retrieval_profiles p ON p.memory_id = m.id AND p.user_id = m.user_id
      WHERE m.user_id = $1 ORDER BY m.created_at, m.id`),
+    // Content-free: how many topics each Reading is associated with now (the optional association of a formed Reading).
+    readingTopics: await safe('SELECT b.hypothesis_id AS reading, count(*)::int AS topics FROM public.thread_reading_bindings b WHERE b.user_id = $1 AND b.unbound_sp IS NULL GROUP BY 1 ORDER BY 1'),
     readings: await safe(`SELECT h.id, h.version, h.status, h.type, h.domain, h.origin, h.statement, h.supporting_evidence_ids, h.contradicting_evidence_ids, h.created_at
       FROM public.hypotheses h WHERE h.user_id = $1 ORDER BY h.created_at, h.id`),
     picture: await safe(`SELECT s.id, s.sentence, s.memory_ids, s.reading_ids, s.episode_id, s.formed_at,

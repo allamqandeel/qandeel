@@ -64,6 +64,52 @@ describe('BoundedForegroundIntelligenceGathererService (QIR-003)', () => {
     gatherer = new BoundedForegroundIntelligenceGathererService(memoryRetriever, hypothesisContext, correlation, telemetry);
   });
 
+  describe('ISR-01 Stage 4 (D2): the turn\'s one shared query', () => {
+    const env = process.env.ISR_ACTIVE_KNOWLEDGE;
+    afterEach(() => { if (env === undefined) delete process.env.ISR_ACTIVE_KNOWLEDGE; else process.env.ISR_ACTIVE_KNOWLEDGE = env; });
+    const shared = { query: Promise.resolve(null), memoryIds: Promise.resolve(['memory-1']) };
+    const withTurnKnowledge = (value: unknown) => {
+      const turnKnowledge = jest.fn().mockReturnValue(value);
+      (hypothesisContext as unknown as { turnKnowledge: jest.Mock }).turnKnowledge = turnKnowledge;
+      return turnKnowledge;
+    };
+    const input = { userId: 'user', accessToken: 'token', content: 'hello', path: 'FAST' as const, sessionId: 'session-1' };
+    const turn = { sessionId: 'session-1', content: 'hello', role: 'REPLY' };
+
+    it('switched off: nothing is started and both reads are called exactly as before', async () => {
+      delete process.env.ISR_ACTIVE_KNOWLEDGE;
+      const turnKnowledge = withTurnKnowledge(shared);
+      await gatherer.gather(input);
+      expect(turnKnowledge).not.toHaveBeenCalled();
+      expect(memoryRetriever.retrieve).toHaveBeenCalledWith('user', 'token', 'hello');
+      expect(hypothesisContext.build).toHaveBeenCalledWith('user', 'token', turn);
+    });
+
+    it('switched on: started ONCE for the turn, and its one outcome handed to both reads (still launched together)', async () => {
+      process.env.ISR_ACTIVE_KNOWLEDGE = 'on';
+      const turnKnowledge = withTurnKnowledge(shared);
+      await gatherer.gather(input);
+      expect(turnKnowledge).toHaveBeenCalledTimes(1);
+      expect(turnKnowledge).toHaveBeenCalledWith('user', turn);
+      expect(memoryRetriever.retrieve).toHaveBeenCalledTimes(1);
+      expect(memoryRetriever.retrieve).toHaveBeenCalledWith('user', 'token', 'hello', undefined, shared.memoryIds);
+      expect(hypothesisContext.build).toHaveBeenCalledTimes(1);
+      expect(hypothesisContext.build).toHaveBeenCalledWith('user', 'token', turn, undefined, shared.query);
+    });
+
+    it('switched on without a Session, or where the unified retrieval is not composed: exactly as before', async () => {
+      process.env.ISR_ACTIVE_KNOWLEDGE = 'on';
+      const turnKnowledge = withTurnKnowledge(undefined);
+      await gatherer.gather({ userId: 'user', accessToken: 'token', content: 'hello', path: 'FAST' });
+      expect(turnKnowledge).not.toHaveBeenCalled();
+      expect(memoryRetriever.retrieve).toHaveBeenLastCalledWith('user', 'token', 'hello');
+      await gatherer.gather(input);
+      expect(turnKnowledge).toHaveBeenCalledTimes(1);
+      expect(memoryRetriever.retrieve).toHaveBeenLastCalledWith('user', 'token', 'hello');
+      expect(hypothesisContext.build).toHaveBeenLastCalledWith('user', 'token', turn);
+    });
+  });
+
   describe('concurrent launch (no serial Memory -> Hypothesis stage)', () => {
     // CTKL-01 (D-CTKL-04): a caller that names its conversation grounds the Hypothesis read in this turn; one read still.
     it('grounds the one Hypothesis read in the turn when the conversation is named', async () => {
