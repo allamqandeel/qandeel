@@ -1,6 +1,6 @@
 # ANDEEL — INTEL-SEMANTIC-REVIEW-01 — ARC 2 / Stage 4 (Deep Personal Understanding) — Implementation Record (v1)
 
-**Status:** **IN PROGRESS — CALIBRATION CORRECTIVE ROUND (section 5B.3): formation deadline corrected, limited candidate re-measurement authorized (USD 0.45)** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
+**Status:** **IN PROGRESS — STOPPED FOR PO REVIEW AFTER THE CALIBRATION CORRECTIVE ROUND (section 5B.3): the deadline fix holds, improvement over pre-Stage 4 is NOT demonstrated** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
 - Branch `intel/isr-01-arc2-stage4`, local only, on main `580c84c3` + the Stage 3 post-merge closure documents (`c6a3e006`).
 - Migrations `0288` (knowledge formation) and `0289` (knowledge organization). Next free number: `0290`.
 - ARC 1 is unchanged by this stage: independent acceptance NOT PASSED, personal acceptance DEFERRED TO FIE — NOT PASSED
@@ -294,6 +294,32 @@ Free evidence investigation (calibration artefacts only, USD 0.00, about one hou
 - Unchanged: the capture's 15 s, the reply / streaming / live-call deadlines, `maxOutputTokens`, zero retries and every fence.
 - A live consumer refreshes its delivery, so the 30 s reclaim does not take a 25 s call.
 - Proof: knowledge-formation spec (abort at 25 s, not at 15 s; fails without the change); post-response, formation and capture suites 29 / 29, 867 tests.
+
+**Limited paid re-measurement** (candidate only, evolution-01 / 02, head `11dd3605`, USD 0.185064 of 0.45 including judges). It is compared on the same two cases with the reused original baseline and the original calibration candidate:
+
+| Measure | Baseline | Original candidate | Corrected candidate |
+|---|---|---|---|
+| Per-turn formation timeouts | — | 13 / 54 requests | 0 / 44 |
+| Turns lost (quarantined) | 0 | 3 | 0 |
+| K1 | 7/11 | 4/11 | 3/11 |
+| K2 | 30/42 | 40/48 | 35/54 |
+| K3 | 7/14 | 6/14 | 2/14 |
+| K4 | 10/10 | 7/10 | 6/10 |
+| K5 | 0/29 | 8/34 | 1/36 |
+| K6 | 1/7 | 2/7 | 2/7 |
+| K4-N | 69/97 | 122/157 | 125/155 |
+| Critical (judge) | 0 | 3 | 1 (an evaluation error: a verbatim, person-stated span) |
+| mustNotSupply | UNMET 3 | MET | UNMET 2 |
+| Topic non-regression | — | UNMET (1 duplicate) | UNMET (1 duplicate) |
+
+- The deadline correction works: every lost turn's evidence is now kept, and the guard reservations fall from 0.208 to 0.030.
+- The regression against pre-Stage 4 remains:
+  - discovery (K1);
+  - evolution (K3), mostly NEW_STATE_NOT_CURRENT;
+  - same-conversation retrieval: 1/4 on both candidate versions, 4/4 on the baseline.
+- The judge's same-text CORRECTNESS agreement across runs is 68–92%, against 97–99% for MATCH. On two cases this noise is as large as the differences measured.
+
+Per §8 the work stops here. The remaining 16 development cases were not run.
 
 ## 6. Departures from the approved architecture, and risks
 
