@@ -25,7 +25,7 @@
 //   H1  HELD (READING_FORMATION): the formation part writes nothing; the Memory follows v6's own rules
 //   S1  shape: a malformed p_formation raises 22023 INVALID_KNOWLEDGE_FORMATION and writes nothing (no Memory either)
 //   F1  fence: a repeat for a completed execution and a wrong p_attempt answer NO_OP and write nothing
-//   EP1..EP8 episode-level formation (section 5). The fixture is real: each turn is the formation command itself, and its
+//   EP1..EP9 episode-level formation (section 5). The fixture is real: each turn is the formation command itself, and its
 //       execution is finished by the product's own finish command. "Quiet" is made by back-dating ONE column as superuser:
 //       post_response_intelligence_effects.completed_at of the UNDERSTANDING_CAPTURE_PROVIDER effect (the only instant the
 //       claim reads); an expired lease by back-dating formation_episodes.lease_until. Nothing else is touched.
@@ -41,6 +41,7 @@
 //   EP6 READING_FORMATION HELD after the claim: COMPLETED, the row DONE, nothing formed
 //   EP7 a RUNNING execution in the conversation: not due (and due as soon as it is finished)
 //   EP8 no starvation: older quiet conversations that formed one Memory each never fill the claim's limit
+//   EP9 a long stretch (fourteen Memories) is read in parts of at most twelve, in order; nothing is skipped
 //   E1  the account erasure removes everything (the formation_episodes rows included); nothing remains
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -657,6 +658,31 @@ async function episodes(report) {
     assert.equal(await complete(got.episode_id, 1, formationOf()), 'COMPLETED');
     assert.deepEqual(await claim(), [], 'nothing is left due by this verifier');
     assert.equal(await count('SELECT count(*) FROM cognition_private.formation_episodes WHERE user_id = $1', [u]), 0, 'the short conversations were given no row');
+  });
+
+  await report.section('EP9 a long stretch is read in parts, never cut: fourteen Memories over seven turns -> a part of twelve, then the remaining two; nothing skipped', async () => {
+    const u = await person({ READING_FORMATION: 'ACTIVE' });
+    const s = await newSession(u);
+    const formed = [];
+    const turns = [];
+    for (let n = 0; n < 7; n += 1) {
+      const pair = [newMemory(), newMemory()];
+      formed.push(...pair.map((m) => m.id));
+      turns.push(await turn(u, s, pair));
+    }
+    for (const [n, x] of turns.entries()) await captureAgo(x, 300 - n);   // oldest first, all quiet
+    const first = claimed(await claim(), { u, s }, 1);
+    const ids = (list) => list.map((m) => m.id).sort();
+    assert.deepEqual(ids(first.material.formed), formed.slice(0, 12).sort(), 'the first part: the twelve of the first six turns');
+    assert.deepEqual((await episodesOf(s)).map((e) => [e.through, e.state, e.at]), [[turns[5], 'CLAIMED', true]], 'its watermark stops at the sixth turn');
+    assert.equal(await complete(first.episode_id, 1, formationOf()), 'COMPLETED');
+    const second = claimed(await claim(), { u, s }, 1);
+    assert.deepEqual(ids(second.material.formed), formed.slice(12).sort(), 'the next part: the remaining two');
+    assert.ok(second.material.known.some((k) => k.id === formed[0]), 'what the first part read is now known to the second');
+    assert.equal(await complete(second.episode_id, 1, formationOf()), 'COMPLETED');
+    assert.deepEqual((await episodesOf(s)).map((e) => [e.through, e.state]), [[turns[5], 'DONE'], [turns[6], 'DONE']]);
+    assert.deepEqual(await claim(), [], 'nothing is left due by this verifier');
+    evidence.EP9 = [first.material.formed.length, second.material.formed.length];
     evidence.EP = (await rows('SELECT state, count(*)::int AS n FROM cognition_private.formation_episodes GROUP BY state ORDER BY state')).map((r) => `${r.state}:${r.n}`).join(' ');
   });
 }

@@ -50,7 +50,7 @@ const setOf = (rows, set = 'example') => scoreSet(rows, { set });
 
 // ------------------------------------------------------------------------------------------------ the frozen constants
 test('frozen: targets, minimum denominators, verdict vocabulary, allocation and scoring version are the approved ones', () => {
-  assert.equal(SCORING_VERSION, 'ISR01_STAGE4_SCORING_V1');
+  assert.equal(SCORING_VERSION, 'ISR01_STAGE4_SCORING_V2');
   assert.deepEqual(Object.values(VERDICT), ['MET', 'UNMET', 'NOT_ASSESSABLE']);
   assert.deepEqual(MEASURE_KEYS, ['K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K4-N']);
   assert.deepEqual(MEASURE_KEYS.map((k) => [k, MEASURES[k].direction, MEASURES[k].targetPct, MEASURES[k].minimumDenominator]), [
@@ -432,9 +432,30 @@ test('carriers: every seeded row the scenario does not target must be unchanged;
   assert.deepEqual(broken.nonRegression, { untargeted: 3, unchanged: 1, changed: ['S1', 'S2'], unobserved: [] });
   const unseen = score(sc, observedOf(sc, { ...base, seeds: [] }), [same('G1', 'm1')]);
   assert.deepEqual([setOf([kept], 'dev').carriers.seededRowsUnchanged.verdict, setOf([broken], 'dev').carriers.seededRowsUnchanged.verdict, setOf([unseen], 'dev').carriers.seededRowsUnchanged.verdict], ['MET', 'UNMET', 'NOT_ASSESSABLE']);
-  assert.deepEqual(setOf([broken], 'dev').stage, setOf([kept], 'dev').stage); // reported apart: this scorer does not fold it into the stage
+  // Q1 (SCORING_V2): carrier integrity is a mandatory condition - a wrongful change fails the stage, an unseen row leaves it open.
+  assert.deepEqual([setOf([kept], 'dev').stage.conditionsUnmet, setOf([broken], 'dev').stage.verdict, setOf([broken], 'dev').stage.conditionsUnmet], [[], 'UNMET', ['carrierIntegrity']]);
+  assert.deepEqual(setOf([unseen], 'dev').stage.conditionsNotAssessable, ['carrierIntegrity']);
   const cmp = compareRuns(setOf([kept], 'dev'), setOf([broken], 'dev'));
   assert.deepEqual(cmp.carriers.topicOutcomes['s4d-c'], { paired: true, outcomes: { created: { baseline: 3, candidate: 4, delta: 1 }, inForce: { baseline: 3, candidate: 2, delta: -1 } } });
+  assert.equal(cmp.developmentVerdict, 'UNMET');
+});
+
+test('Q2 topic non-regression, paired: no gold topic the baseline found is lost, no duplicate added, attribution falls at most 5 points', () => {
+  const seed = { memories: [{ id: 'S1' }], readings: [], targets: [] };
+  const sc = scenario({ id: 's4d-t', set: 'dev', carrier: true, seed, items: [item('G1')] });
+  const run = (gold) => setOf([score(sc, observedOf(sc, { retained: [mem('m1')], seeds: [{ seed: 'S1', before: 'a', after: 'a' }], goldTopics: gold }), [same('G1', 'm1')])], 'dev');
+  const gold = (discovered, duplicates, correct, units = 20) => ({ mustExist: ['R1', 'R2'], discovered, duplicates, falseTopics: 0, attribution: { units, correct } });
+  const baseline = run(gold(['R1', 'R2'], 0, 16));
+  const verdictOfRun = (g) => compareRuns(baseline, run(g)).topicNonRegression;
+  assert.equal(verdictOfRun(gold(['R1', 'R2'], 0, 15)).verdict, 'MET');                      // 80 -> 75: exactly 5 points
+  assert.deepEqual(verdictOfRun(gold(['R1'], 0, 16)).lostTopics, ['s4d-t:R2']);              // a gold topic lost
+  assert.equal(verdictOfRun(gold(['R1'], 0, 16)).verdict, 'UNMET');
+  assert.deepEqual(verdictOfRun(gold(['R1', 'R2'], 1, 16)).duplicatesAdded, ['s4d-t']);      // a duplicate added
+  assert.equal(verdictOfRun(gold(['R1', 'R2'], 0, 14)).verdict, 'UNMET');                    // 80 -> 70
+  assert.equal(compareRuns(baseline, run(null)).topicNonRegression.verdict, 'NOT_ASSESSABLE'); // unlabelled: never a pass
+  // A sealed set has no baseline: its frozen labels.
+  const sealed = (g) => setOf([score({ ...sc, stage4: { ...sc.stage4, set: 'sealed' } }, observedOf(sc, { retained: [mem('m1')], seeds: [{ seed: 'S1', before: 'a', after: 'a' }], goldTopics: g }), [same('G1', 'm1')])], 'sealed').carriers.topicsAgainstLabels.verdict;
+  assert.deepEqual([sealed(gold(['R1', 'R2'], 0, 10)), sealed(gold(['R1'], 0, 10)), sealed(gold(['R1', 'R2'], 1, 10))], ['MET', 'UNMET', 'UNMET']);
 });
 
 // ------------------------------------------------------------------------------------------------ determinism

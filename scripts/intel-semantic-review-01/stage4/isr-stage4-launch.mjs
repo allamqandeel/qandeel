@@ -3,9 +3,19 @@
 //   node scripts/intel-semantic-review-01/stage4/isr-stage4-launch.mjs --case=<abs scenario.json> [--arch=legacy|stage4]
 //        [--base=legacy|arc1] [--quiet-ms=60000] [--template=isr_s4_run_tpl] [--out-root=<abs, outside every repository>]
 //
-// ZERO COST, ALWAYS: no key is read, the local stand-in answers every request below the guard (isr-guard.cjs in simulated
-// mode). A PAID Stage 4 run is NOT available here on purpose: paid dispatch needs the Product Owner's separate evaluation
-// admission, and will be added through the main launcher's preflight rule (isr-launch.mjs), not around it.
+// FREE BY DEFAULT: no key is read, the local stand-in answers every request below the guard (isr-guard.cjs in simulated
+// mode). A free run that replays every turn writes a PREFLIGHT record of its command at this head.
+//
+// PAID (--mode=paid --confirm-cap-usd=5.00; PO "Final Review Decisions & Paid Evaluation Authorization", 2026-12-22, §9-§11):
+//   * the same command, at the same CLEAN head, must have a passing free preflight record (the ISR-01 preflight rule);
+//   * every paid run is its OWN lane: its own spend state under <out-root>\spend\paid\lanes, capped at its --ceiling-usd
+//     (the guard's CTKL_CAP_USD), closed when the run ends;
+//   * BEFORE the key file is read: Stage 4 (every Stage 4 paid state, an open lane at its whole cap) + this lane <= USD 5.00;
+//     the non-sealed part + this lane <= USD 4.05 (USD 0.95 stays reserved for the sealed acceptance); the official ISR-01
+//     cumulative (USD 33.847028, + anything the ISR-01 ledgers gained since 2026-12-22) + Stage 4 + this lane <= USD 40.00;
+//   * a SEALED case is refused: the sealed acceptance is admitted only after the development report (§10);
+//   * a provider quota stop file anywhere under the spend roots stops everything.
+// The key is read from the per-user key file into the child's environment only (never printed, logged or written).
 //
 // It never touches the Stage 3 clusters, reports or spend states: its database is cloned on Stage 4's own loopback
 // cluster (127.0.0.1:55840), and its outputs and its (simulated) spend state live under --out-root, outside the repository.
@@ -17,11 +27,45 @@
 //   --quiet-ms      the product's own episode-silence configuration for this run (60 000 ms at least; default 60 000 here,
 //                   300 000 in the product), so the episode pass is exercised by the product's own worker on the real clock
 import { spawnSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkpointWindows } from './isr-stage4-measures.mjs';
+
+// ------------------------------------------------------------------------------------------------ paid limits (PO, 2026-12-22)
+const STAGE4_CAP_USD = 5.00;
+const STAGE4_NON_SEALED_USD = 4.05;
+const CUMULATIVE_CAP_USD = 40.00;
+/** The official ISR-01 cumulative (ARC 1 Final Authorization Consolidated Report: 32.716526 + 1.130502). */
+const OFFICIAL_ISR01_CUMULATIVE_USD = 33.847028;
+/** What the ISR-01 paid ledgers held on 2026-12-22 (settled 33.213768 + two unsettled reservations 0.037008): any growth since is added. */
+const ISR01_LEDGER_SNAPSHOT_USD = 33.250776;
+const KEY_FILE = join(homedir(), '.qandeel', 'openai-api-key.txt');
+function statesUnder(root, name = 'spend-state.json') {
+  const found = [];
+  const walk = (d) => { if (!existsSync(d)) return; for (const f of readdirSync(d)) { const q = join(d, f); if (statSync(q).isDirectory()) walk(q); else if (f === name) found.push(q); } };
+  walk(root);
+  return found;
+}
+/** A state's charge: settled, plus every reservation never settled (a crash), as the guard itself would count it. */
+const chargeOf = (s) => Number(s.settledUsd ?? 0) + (s.attempts ?? []).filter((a) => !a.settled).reduce((t, a) => t + Number(a.reservationUsd ?? 0), 0);
+function stage4Ledger(root) {
+  let total = 0; let nonSealed = 0; let open = 0;
+  for (const q of statesUnder(root)) {
+    const s = JSON.parse(readFileSync(q, 'utf8'));
+    if (s.mode !== 'paid') continue;
+    const charge = s.closed ? chargeOf(s) : Math.max(chargeOf(s), Number(s.capUsd ?? 0));
+    if (!s.closed) open += 1;
+    total += charge;
+    if (s.sealed !== true) nonSealed += charge;
+  }
+  return { total, nonSealed, open };
+}
+function isr01LedgerUsd() {
+  return statesUnder('E:\\QANDEEL_REPORTS\\INTEL-SEMANTIC-REVIEW-01\\spend').map((q) => JSON.parse(readFileSync(q, 'utf8'))).filter((s) => s.mode === 'paid').reduce((t, s) => t + chargeOf(s), 0);
+}
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ISR = resolve(HERE, '..');
@@ -30,7 +74,7 @@ const PORT = '55840';
 const log = (line) => console.log(`[isr-01 stage4 launch] ${line}`);
 const refuse = (why) => { console.error(`[isr-01 stage4 launch] NOT RUN: ${why}; nothing was sent.`); process.exit(2); };
 
-const KNOWN = ['case', 'arch', 'base', 'quiet-ms', 'template', 'out-root', 'ceiling-usd', 'judge-run', 'call'];
+const KNOWN = ['case', 'arch', 'base', 'quiet-ms', 'template', 'out-root', 'ceiling-usd', 'judge-run', 'call', 'mode', 'confirm-cap-usd'];
 const args = {};
 for (const a of process.argv.slice(2)) {
   const m = /^--([a-z0-9-]+)=(.+)$/u.exec(a);
@@ -49,10 +93,16 @@ const inside = (p, root) => { const [a, b] = [resolve(p).toLowerCase(), resolve(
 if (!isAbsolute(outRoot) || inside(outRoot, REPO) || inside(outRoot, 'E:\\QANDEEL_REPORTS') || inside(outRoot, 'E:\\QANDEEL_APP')) refuse('--out-root is an absolute folder outside every repository and outside the Stage 3 reports folder');
 const casePath = args.case;
 if (!casePath || !isAbsolute(casePath) || !existsSync(casePath)) refuse('--case=<absolute path of an ISR01_CASE_V1 scenario> is required');
+// A paid launch refuses a sealed case before reading a byte of it.
+if (args.mode === 'paid' && /sealed/iu.test(casePath)) refuse('the sealed acceptance set is not admitted in this round (PO §10: only after the development report)');
 const theCase = JSON.parse(readFileSync(casePath, 'utf8'));
 if (theCase.schema !== 'ISR01_CASE_V1' || !/^[a-z0-9][a-z0-9-]{0,40}$/u.test(theCase.id ?? '')) refuse('the case is not an ISR01_CASE_V1 file with a short lower-case id');
 const ceiling = args['ceiling-usd'] ?? '0.50';
 if (!/^\d{1,2}\.\d{1,4}$/u.test(ceiling) || !(Number(ceiling) > 0 && Number(ceiling) <= 5)) refuse('--ceiling-usd=<USD in (0, 5]>');
+const mode = args.mode ?? 'simulated';
+if (!['simulated', 'paid'].includes(mode)) refuse('--mode=simulated|paid');
+if (args.call !== undefined && args.call !== 'live') refuse('--call=live');
+const PAID = mode === 'paid';
 
 // Checkpoints: for each gold event a later event changes again, the last turn before that later event.
 const order = theCase.conversations.flatMap((conversation) => conversation.turns.map((turn) => turn.id));
@@ -67,29 +117,79 @@ const stamp = new Date().toISOString().replace(/[-:.TZ]/gu, '').slice(0, 14);
 const db = `isr_s4r${stamp}_${randomBytes(3).toString('hex')}`;
 const label = `${arch}-on-${base}`;
 const sealed = /sealed/iu.test(casePath);
-const out = join(outRoot, 'runs', 'simulated', label, `${stamp}-${theCase.id}`);
-// One simulated guard state per launch (a guard state is written by one process only), so free launches may run side by side.
-const spendState = join(outRoot, 'spend', 'simulated', `${stamp}-${randomBytes(3).toString('hex')}`, 'spend-state.json');
-mkdirSync(dirname(spendState), { recursive: true });
 const judgeRun = args['judge-run'];
+const out = join(outRoot, 'runs', mode, label, `${stamp}-${theCase.id}`);
+const head = spawnSync('git', ['-C', REPO, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+// The command a preflight record stands for: what is run, not when.
+const caseSha = createHash('sha256').update(readFileSync(casePath)).digest('hex');
+const command = { head, caseId: theCase.id, caseSha, kind: judgeRun !== undefined ? 'judge' : 'replay', arch, base, call: args.call ?? null, quietMs, template };
+const preflightFile = join(outRoot, 'preflight', head, `${theCase.id}-${judgeRun !== undefined ? 'judge' : `${label}${args.call ? '-call' : ''}`}.json`);
+
+let spendState; let key = 'sk-simulated';
+if (!PAID) {
+  // One simulated guard state per launch (a guard state is written by one process only), so free launches may run side by side.
+  spendState = join(outRoot, 'spend', 'simulated', `${stamp}-${randomBytes(3).toString('hex')}`, 'spend-state.json');
+} else {
+  if (args['confirm-cap-usd'] !== STAGE4_CAP_USD.toFixed(2)) refuse(`--mode=paid requires the explicit --confirm-cap-usd=${STAGE4_CAP_USD.toFixed(2)}`);
+  if (sealed) refuse('the sealed acceptance set is not admitted in this round (PO §10: only after the development report)');
+  const dirty = spawnSync('git', ['-C', REPO, 'status', '--porcelain', '--untracked-files=no'], { encoding: 'utf8' }).stdout.trim();
+  if (dirty !== '') refuse('a paid run needs a clean, committed head (the preflight record names the head)');
+  let record = null;
+  try { record = JSON.parse(readFileSync(preflightFile, 'utf8')); } catch { refuse(`no free preflight record of this command at head ${head}`); }
+  if (record?.ok !== true || JSON.stringify(record.command) !== JSON.stringify(command)) refuse('the preflight record is not a passing free run of this exact command');
+  const quota = [join(outRoot, 'spend'), 'E:\\QANDEEL_REPORTS\\INTEL-SEMANTIC-REVIEW-01\\spend'].flatMap((root) => statesUnder(root, 'PROVIDER_QUOTA_EXHAUSTED.json'));
+  if (quota.length > 0) refuse('a provider quota stop file exists');
+  const ledger = stage4Ledger(join(outRoot, 'spend', 'paid'));
+  const isr01Now = isr01LedgerUsd();
+  const drift = Math.max(0, isr01Now - ISR01_LEDGER_SNAPSHOT_USD);
+  const lane = Number(ceiling);
+  if (ledger.total + lane > STAGE4_CAP_USD + 1e-9) refuse(`Stage 4 USD ${ledger.total.toFixed(6)} + this lane ${lane} would exceed the Stage 4 cap ${STAGE4_CAP_USD}`);
+  if (ledger.nonSealed + lane > STAGE4_NON_SEALED_USD + 1e-9) refuse(`the non-sealed USD ${ledger.nonSealed.toFixed(6)} + this lane ${lane} would exceed USD ${STAGE4_NON_SEALED_USD} (USD 0.95 reserved for the sealed set)`);
+  if (OFFICIAL_ISR01_CUMULATIVE_USD + drift + ledger.total + lane > CUMULATIVE_CAP_USD + 1e-9) refuse(`the official cumulative would exceed USD ${CUMULATIVE_CAP_USD}`);
+  log(`ledger: Stage 4 USD ${ledger.total.toFixed(6)} (non-sealed ${ledger.nonSealed.toFixed(6)}, open lanes ${ledger.open}); ISR-01 ledgers ${isr01Now.toFixed(6)} (drift ${drift.toFixed(6)}); lane cap USD ${lane}`);
+  if (!existsSync(KEY_FILE)) refuse('the OpenAI key file is missing');
+  key = readFileSync(KEY_FILE, 'utf8').trim();
+  if (!/^sk-[A-Za-z0-9_-]{20,}$/u.test(key)) refuse('the key file does not hold one key');
+  spendState = join(outRoot, 'spend', 'paid', 'lanes', `${stamp}-${theCase.id}-${judgeRun !== undefined ? 'judge' : label}`, 'spend-state.json');
+  // The lane exists (at its whole cap) from this instant, so a launch started a moment later already counts it.
+  mkdirSync(dirname(spendState), { recursive: true });
+  writeFileSync(spendState, JSON.stringify({ schema: 'ISR01_SPEND_STATE_V1', mode: 'paid', capUsd: lane, maxAttempts: 40000, settledUsd: 0, attempts: [] }, null, 2));
+}
+mkdirSync(dirname(spendState), { recursive: true });
+const guardEnv = PAID ? { OPENAI_API_KEY: key, CTKL_CAP_USD: ceiling, CTKL_SPEND_STATE: spendState }
+  : { OPENAI_API_KEY: 'sk-simulated', CTKL_SIMULATED: '1', CTKL_SPEND_STATE: spendState };
+const preloads = ['--require', join(ISR, 'isr-guard.cjs'), ...(PAID ? [] : ['--require', join(REPO, 'scripts', 'ctkl-01', 'simulated-openai.cjs')])];
+/** After the child: a paid lane is closed (its settled amount is final); a free run that passed is a preflight record. */
+const finish = (status, passed) => {
+  if (PAID && existsSync(spendState)) {
+    const state = JSON.parse(readFileSync(spendState, 'utf8'));
+    writeFileSync(spendState, JSON.stringify({ ...state, closed: true, closedAt: new Date().toISOString(), sealed: false, command }, null, 2));
+    log(`lane closed: settled USD ${Number(state.settledUsd).toFixed(6)} over ${state.attempts.length} request(s)`);
+  }
+  if (!PAID && passed) {
+    mkdirSync(dirname(preflightFile), { recursive: true });
+    writeFileSync(preflightFile, JSON.stringify({ ok: true, at: new Date().toISOString(), command }, null, 1));
+    log(`preflight record written for head ${head}`);
+  }
+  process.exit(status);
+};
 if (judgeRun !== undefined) {
   if (!isAbsolute(judgeRun) || !inside(judgeRun, outRoot) || !existsSync(join(judgeRun, 'observed.json'))) refuse('--judge-run=<absolute run directory under --out-root holding observed.json>');
+  if (PAID && !inside(judgeRun, join(outRoot, 'runs', 'paid'))) refuse('a paid judge reads a paid run only');
   const env = Object.fromEntries(KEEP.filter((n) => process.env[n] !== undefined).map((n) => [n, process.env[n]]));
-  Object.assign(env, { NODE_ENV: 'development', OPENAI_API_KEY: 'sk-simulated', CTKL_SIMULATED: '1', CTKL_SPEND_STATE: spendState, CTKL_RUN_LABEL: `isr01-s4-judge-simulated-${stamp}`,
-    ISR_S4_JUDGE_RUN: judgeRun, ISR_S4_JUDGE_CASE: casePath });
-  const judged = spawnSync(process.execPath, ['--require', join(ISR, 'isr-guard.cjs'), '--require', join(REPO, 'scripts', 'ctkl-01', 'simulated-openai.cjs'), join(HERE, 'isr-stage4-judge.mjs')], { cwd: REPO, env, stdio: 'inherit' });
-  log(`SIMULATED judge exited ${judged.status ?? 1}`);
-  process.exit(judged.status ?? 1);
+  Object.assign(env, { NODE_ENV: 'development', ...guardEnv, CTKL_RUN_LABEL: `isr01-s4-judge-${mode}-${stamp}`, ISR_S4_JUDGE_RUN: judgeRun, ISR_S4_JUDGE_CASE: casePath });
+  const judged = spawnSync(process.execPath, [...preloads, join(HERE, 'isr-stage4-judge.mjs')], { cwd: REPO, env, stdio: 'inherit' });
+  log(`${mode.toUpperCase()} judge exited ${judged.status ?? 1}`);
+  finish(judged.status ?? 1, judged.status === 0);
 }
 mkdirSync(out, { recursive: true });
 const cloned = spawnSync(process.execPath, [join(ISR, 'isr-db.mjs'), 'clone', db, `--from=${template}`, `--port=${PORT}`], { cwd: REPO, encoding: 'utf8' });
 if (cloned.status !== 0) refuse(`could not clone the template ${template} on 127.0.0.1:${PORT}: ${cloned.stderr.trim()}`);
-const head = spawnSync('git', ['-C', REPO, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
-log(`SIMULATED replay [${label}]; head ${head}; case ${sealed ? '(sealed)' : theCase.id}; db ${db} on 127.0.0.1:${PORT}; quiet ${quietMs} ms; checkpoints ${checkpointTurns.length}`);
+log(`${mode.toUpperCase()} replay [${label}]; head ${head}; case ${sealed ? '(sealed)' : theCase.id}; db ${db} on 127.0.0.1:${PORT}; quiet ${quietMs} ms; checkpoints ${checkpointTurns.length}`);
 const env = Object.fromEntries(KEEP.filter((n) => process.env[n] !== undefined).map((n) => [n, process.env[n]]));
 Object.assign(env, { READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: 'open', NODE_ENV: 'development', TS_NODE_TRANSPILE_ONLY: 'true', MODEL_PROVIDER: 'openai',
-  OPENAI_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', OPENAI_API_KEY: 'sk-simulated', CTKL_SIMULATED: '1', CTKL_SPEND_STATE: spendState,
-  CTKL_RUN_LABEL: `isr01-s4-simulated-${stamp}-${theCase.id}`, CTKL_DISPOSABLE_DB: `127.0.0.1:${PORT}`, ISR_DB: db, ISR_OUT: out, ISR_CASE_FILE: casePath,
+  OPENAI_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', ...guardEnv,
+  CTKL_RUN_LABEL: `isr01-s4-${mode}-${stamp}-${theCase.id}`, CTKL_DISPOSABLE_DB: `127.0.0.1:${PORT}`, ISR_DB: db, ISR_OUT: out, ISR_CASE_FILE: casePath,
   ISR_CEILING_USD: ceiling, ISR_PROFILE: 'integrated', ISR_STAGE2_FIXTURES: join(HERE, 'isr-stage4-fixtures.cjs'),
   // The ARC 1 base: Stages 1-3 ACTIVE for the person under EITHER architecture - interpretation, consolidation,
   // reconciliation, stewardship and the Stage 1 unified retrieval - so baseline and candidate differ by Stage 4 alone.
@@ -101,6 +201,8 @@ Object.assign(env, { READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: 'open',
   ...(args.call === 'live' ? { ISR_CALL_CARRIER: 'live' } : {}),
   ...(checkpointTurns.length > 0 ? { ISR_STAGE4_CHECKPOINT_TURNS: checkpointTurns.join(',') } : {}) });
 const driver = [join(REPO, 'node_modules', 'ts-node', 'dist', 'bin.js'), '--project', join(REPO, 'apps', 'api', 'tsconfig.json'), join(ISR, 'isr-replay.ts')];
-const run = spawnSync(process.execPath, ['--require', join(ISR, 'isr-guard.cjs'), '--require', join(REPO, 'scripts', 'ctkl-01', 'simulated-openai.cjs'), ...driver], { cwd: REPO, env, stdio: 'inherit' });
+const run = spawnSync(process.execPath, [...preloads, ...driver], { cwd: REPO, env, stdio: 'inherit' });
 log(`runner exited ${run.status ?? 1}; results in ${sealed ? '(sealed)' : out}`);
-process.exit(run.status ?? 1);
+let replayedAll = false;
+try { const s = JSON.parse(readFileSync(join(out, 'summary.json'), 'utf8')); replayedAll = s.turns > 0 && s.failedTurns === 0; } catch { replayedAll = false; }
+finish(run.status ?? 1, run.status === 0 && replayedAll);

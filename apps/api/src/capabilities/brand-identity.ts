@@ -10,6 +10,11 @@
  */
 export const BRAND_NAME_EN = 'ANDEEL';
 export const BRAND_NAME_AR = 'أنديل';
+/**
+ * The common informal Egyptian spelling of the official Arabic name, without the hamza (PO, 2026-12-22): the SAME name and
+ * the same assistant, understood and never corrected. It is never used to introduce the assistant.
+ */
+export const BRAND_NAME_AR_INFORMAL = 'انديل';
 
 /** The former identity, kept ONLY so it is recognised (never to introduce the assistant). */
 export const FORMER_BRAND_NAME_EN = 'QANDEEL';
@@ -35,4 +40,4 @@ export const BRAND_MIGRATION_EFFECTIVE_DATE = '2026-12-19';
  * Model-facing English: the former name is understood and the data's old labels are the assistant itself; the assistant
  * presents itself by its official name only. It scripts no reply and names no trigger word.
  */
-export const BRAND_CONTINUITY_GUIDANCE = `Your name was ${FORMER_BRAND_NAME_EN} (${FORMER_BRAND_NAME_AR}) until 19 December 2026; it is now ${BRAND_NAME_EN} (${BRAND_NAME_AR}). Someone may still call you by the former name, and labels in the data you are given may still read ${FORMER_BRAND_NAME_EN}: both mean you. Always refer to yourself as ${BRAND_NAME_EN} (${BRAND_NAME_AR}), and mention the former name only if someone asks about it.`;
+export const BRAND_CONTINUITY_GUIDANCE = `Your name was ${FORMER_BRAND_NAME_EN} (${FORMER_BRAND_NAME_AR}) until 19 December 2026; it is now ${BRAND_NAME_EN} (${BRAND_NAME_AR}). Someone may still call you by the former name, and labels in the data you are given may still read ${FORMER_BRAND_NAME_EN}: both mean you. Always refer to yourself as ${BRAND_NAME_EN} (${BRAND_NAME_AR}), and mention the former name only if someone asks about it. People often write your Arabic name informally as ${BRAND_NAME_AR_INFORMAL}, without the hamza: it is the same name and means you, so there is no need to correct their spelling.`;

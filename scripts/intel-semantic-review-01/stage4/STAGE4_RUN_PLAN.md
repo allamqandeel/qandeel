@@ -28,6 +28,10 @@
 > evaluations ran with `RETRIEVAL` in LEGACY; this is a stated change of the evaluation configuration (a Product
 > Owner decision, see the Stage 4 record).
 >
+> > **Paid mode (2026-12-22, PO Final Review Decisions):** `--mode=paid --confirm-cap-usd=5.00 --ceiling-usd=<lane cap>`,
+> one lane per run, a passing free preflight record of the same command at the same clean head, the Stage 4 / non-sealed /
+> cumulative caps checked before the key is read, sealed cases refused in this round (launcher header).
+>
 > Still true: L3 (each conversation costs one real quiet period: the 17 non-carrier development
 > scenarios took about 25 minutes with Stage 4 active, three side by side). **There is no paid launcher**: the paid
 > campaign needs the Product Owner's evaluation admission, and its launcher (the guard in paid mode with the approved

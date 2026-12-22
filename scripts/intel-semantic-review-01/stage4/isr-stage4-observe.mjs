@@ -10,6 +10,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
+import { mapCase } from '../isr-stage3-measures.mjs';
 import { OBSERVED_SCHEMA } from './isr-stage4-measures.mjs';
 
 const arg = (name) => process.argv.slice(2).find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -66,11 +67,27 @@ const probes = (scenario.stage4?.gold?.probes ?? []).map((probe) => {
 const checkpointDir = join(RUN, 'checkpoints');
 const checkpoints = existsSync(checkpointDir) ? readdirSync(checkpointDir).filter((f) => /^t\d+\.json$/u.test(f)).map((f) => ({ afterTurn: f.replace(/\.json$/u, ''), retained: retainedOf(json(join(checkpointDir, f)), seedOf) })) : [];
 const seedsFile = existsSync(join(RUN, 'seeds.json')) ? json(join(RUN, 'seeds.json')) : null;
+// CARRIER INTEGRITY (Q1, PO 2026-12-22): what a wrongful change is - a row no longer retained, or its text, owner, ended
+// state or open matter changed. Evidence added, a reaffirmation (a Reading ACTIVE -> SUPPORTED), context keys, a profile's
+// temporal and membership of a Picture sentence are NOT changes: none of them is in the digest.
 const digestOf = (id) => {
   const m = dump.memories.find((row) => row.id === id);
-  if (m) return sha(JSON.stringify([m.status, m.content, m.subject, m.temporal, m.ended, m.pending_state, [...(m.context_keys ?? [])].sort()]));
+  if (m) return sha(JSON.stringify([m.status, m.content, m.subject, m.ended, m.pending_state]));
   const r = dump.readings.find((row) => row.id === id);
-  return r ? sha(JSON.stringify([r.status, r.version, r.statement, [...(r.supporting_evidence_ids ?? [])].sort(), [...(r.contradicting_evidence_ids ?? [])].sort()])) : null;
+  return r ? sha(JSON.stringify([['ACTIVE', 'SUPPORTED', 'MIXED', 'WEAK', 'REOPENED'].includes(r.status) ? 'RETAINED' : r.status, r.statement])) : null;
+};
+// TOPIC NON-REGRESSION (Q2): the carrier's ARC 1 topic labels (`expected`, LABELLING_RULES.md) read exactly as isr-score.mjs
+// reads them (mapCase): which gold topics were found, the duplicates, the attribution. Without labels: none, never zero.
+const goldTopicsOf = () => {
+  if (!Array.isArray(scenario.expected?.topics) || !existsSync(join(RUN, 'turns.json'))) return null;
+  const { e, units, mapOf } = mapCase(scenario, understanding, json(join(RUN, 'turns.json')));
+  const found = new Map(); for (const [thread, ref] of mapOf) if (ref) found.set(ref, [...(found.get(ref) ?? []), thread]);
+  const scored = units.filter((x) => x.labelled && x.thread !== undefined);
+  return { mustExist: e.topics.filter((t) => t.mustExist).map((t) => t.ref).sort(),
+    discovered: e.topics.filter((t) => t.mustExist && found.has(t.ref)).map((t) => t.ref).sort(),
+    duplicates: [...found.values()].reduce((n, threads) => n + Math.max(0, threads.length - 1), 0),
+    falseTopics: [...mapOf.values()].filter((ref) => ref === null).length,
+    attribution: { units: scored.length, correct: scored.filter((x) => (x.thread ? mapOf.get(x.thread) ?? '__false__' : null) === x.expected).length } };
 };
 const threads = Array.isArray(understanding.threads) ? understanding.threads : [];
 const observed = {
@@ -78,7 +95,8 @@ const observed = {
   retained: retainedOf(dump, seedOf), checkpoints, probes,
   seeds: seedsFile ? Object.entries(seedsFile.rows ?? {}).map(([seed, row]) => ({ seed, before: row.digest, after: digestOf(row.id) })) : [],
   ...(scenario.stage4?.carrier === true ? { topicOutcomes: { topics: threads.length, namedTopics: threads.filter((t) => t.name_text).length,
-    unitsOnATopic: (understanding.unitResults ?? []).filter((u) => u.thread_id).length, relations: (understanding.relations ?? []).filter((r) => !r.error).length } } : {}),
+    unitsOnATopic: (understanding.unitResults ?? []).filter((u) => u.thread_id).length, relations: (understanding.relations ?? []).filter((r) => !r.error).length },
+  goldTopics: goldTopicsOf() } : {}),
 };
 writeFileSync(join(RUN, 'observed.json'), JSON.stringify(observed, null, 1));
 writeFileSync(join(RUN, 'observed-content.json'), JSON.stringify(content, null, 1));

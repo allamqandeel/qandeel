@@ -395,6 +395,8 @@ DECLARE
   v_due record;
   v_row cognition_private.formation_episodes;
   v_new uuid[];
+  v_cut_at timestamptz;
+  v_cut_execution uuid;
 BEGIN
   IF p_quiet_ms IS NULL OR p_quiet_ms NOT BETWEEN 60000 AND 86400000 OR p_lease_ms IS NULL OR p_lease_ms NOT BETWEEN 30000 AND 600000 THEN
     RAISE EXCEPTION 'COGNITION_REQUEST_INVALID' USING ERRCODE = '22023';
@@ -423,6 +425,31 @@ BEGIN
   LOOP
     v_new := cognition_private.formation_stretch_memories_v1(v_due.user_id, v_due.session_id, v_due.completed_at);
     CONTINUE WHEN cardinality(v_new) < 2;
+    -- A LONG STRETCH IS READ IN PARTS, NEVER CUT (PO 2026-12-22, amendment 3C). One pass reads at most twelve formed
+    -- Memories (the bounded context of one call). When the stretch formed more, this claim takes it only through the last
+    -- turn that keeps the part within twelve (always at least its first turn), and its watermark stops there: the rest
+    -- stays due and is the next claim's part, in order. Nothing formed is skipped by the episode pass.
+    IF cardinality(v_new) > 12 THEN
+      SELECT c.completed_at, c.execution_id INTO v_cut_at, v_cut_execution
+        FROM (SELECT x.completed_at, x.execution_id,
+                     sum(x.n) OVER (ORDER BY x.completed_at, x.execution_id) AS running,
+                     row_number() OVER (ORDER BY x.completed_at, x.execution_id) AS position
+                FROM (SELECT f.completed_at, e.id AS execution_id, count(DISTINCT m.id) AS n
+                        FROM public.memories m
+                        JOIN public.memory_subject_attributions a ON a.memory_id = m.id AND a.user_id = m.user_id
+                        JOIN public.post_response_intelligence_executions e ON e.id = a.execution_id AND e.session_id = v_due.session_id
+                        JOIN public.post_response_intelligence_effects f
+                          ON f.execution_id = e.id AND f.effect_key = 'UNDERSTANDING_CAPTURE_PROVIDER' AND f.state = 'COMPLETED'
+                       WHERE m.id = ANY (v_new) AND m.user_id = v_due.user_id
+                       GROUP BY f.completed_at, e.id) x) c
+       WHERE c.running <= 12 OR c.position = 1
+       ORDER BY c.position DESC
+       LIMIT 1;
+      v_due.execution_id := v_cut_execution;
+      v_due.completed_at := v_cut_at;
+      v_new := cognition_private.formation_stretch_memories_v1(v_due.user_id, v_due.session_id, v_due.completed_at);
+      CONTINUE WHEN cardinality(v_new) < 2;
+    END IF;
 
     INSERT INTO cognition_private.formation_episodes AS d (user_id, session_id, through_execution_id, through_at, state, attempt, lease_until)
     VALUES (v_due.user_id, v_due.session_id, v_due.execution_id, v_due.completed_at, 'CLAIMED', 1,

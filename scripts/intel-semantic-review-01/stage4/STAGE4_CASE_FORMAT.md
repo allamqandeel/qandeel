@@ -291,25 +291,16 @@ reading below is what the code does today and can be changed only by a new `SCOR
 8. **K4 "context supplied".** The reply's memory-context items only, not the conversation history. Probes inside the same
    episode as the needed item are allowed; the same-episode / cross-episode split is reported.
 9. **K6 pairing.** Uses the same `MATCH` judgement as K1 (must-not-retain item ↔ retained row).
-10. **Not folded into any K rate or the stage verdict** (no threshold was approved): `mustNotSupply` violations, pending
-    matters ending as expected, carrier non-regression (seeded rows unchanged), paired topic outcomes. **Three decisions
-    are needed** (recommended answers, 2026-12-22; none is implemented until approved, and each needs a new
-    `SCORING_VERSION`):
-    - **Q1. Does a changed untargeted seeded row fail the stage?** Recommended: YES, as its own pass / fail line
-      ("carrier integrity"), outside K1-K6. "Changed" = a seeded row that no gold event targets is, at the end, no
-      longer retained, or its text or owner differs. Added context keys, a reaffirmation, new evidence on a seeded
-      Reading and membership of a Picture sentence are not changes. Consequence: mechanical, no judge request; one
-      failing carrier fails the stage unless the Product Owner accepts the finding.
-    - **Q2. What is the acceptance rule for paired topic outcomes?** Recommended: non-regression against the paired
-      baseline run of the same scenario, reported, with no threshold of its own: a carrier that ends with fewer
-      topics, fewer named topics or fewer units on a topic than its baseline is listed as a finding for Product Owner
-      review; it does not fail the stage by itself (one run of a model per side; Stage 4 changes no topic decision).
-      Consequence: no judge request; the stage verdict stays K1-K6 + K4-N + critical violations + Q1.
-    - **Q3. Do `mustNotSupply` violations and pending-matter outcomes count?** Recommended: `mustNotSupply` is a hard
-      line of its own, target zero: an item an event ended or replaced, supplied to a later reply as current knowledge
-      (not marked historical), is listed with its turn and fails the stage unless the Product Owner accepts it.
-      Pending matters ending as expected stay reported only (the resolution events among them are already inside K3).
-      Consequence: mechanical; no judge request.
+10. **Decided by the Product Owner on 2026-12-22 (Final Review Decisions §6), `SCORING_VERSION` ISR01_STAGE4_SCORING_V2:**
+    - **Q1 carrier integrity** is a mandatory stage condition: an untargeted seeded row no longer retained, or with its
+      text, owner, ended state or open matter changed, fails the stage; evidence added, reaffirmation, context keys and
+      Picture membership are not changes (the observed digest holds only what a wrongful change touches).
+    - **Q2 topic non-regression** across the PAIRED development carriers: no gold topic the baseline found is lost, no
+      duplicate topic added, pooled attribution falls by at most 5 points (`compareRuns` → `topicNonRegression`,
+      `developmentVerdict`). Gold = the carrier's ARC 1 topic labels in `expected` (LABELLING_RULES.md). A sealed carrier
+      is held to its frozen labels: every must-exist topic found, no duplicate.
+    - **Q3 `mustNotSupply`** is a mandatory stage condition with zero violations. Pending matters: discovery in K1,
+      resolution in K3, outcomes reported apart and never counted twice.
 11. **Missing or conflicting judgements** make the measure `NOT_ASSESSABLE`.
 12. **Minimum denominators** are enforced for `sealed` only, as approved; dev prints them.
 13. **"Mixing text, voice message, call".** Each longitudinal scenario uses at least two channels; the longitudinal

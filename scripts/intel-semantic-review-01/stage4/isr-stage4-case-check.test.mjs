@@ -141,7 +141,7 @@ test('seal: a manifest of sha256 per file and one over the sorted list; any chan
     assert.deepEqual(manifest, sealed.manifest);
     assert.deepEqual([manifest.schema, manifest.set, manifest.count, Object.keys(manifest.files).length, manifest.denominators], ['ISR01_STAGE4_SEAL_V1', 'sealed', 12, 12, { K1: 120, K3: 48, K4: 48, K6: 36 }]);
     for (const hash of [...Object.values(manifest.files), manifest.listSha256, manifest.measuresSha256]) assert.match(hash, /^[0-9a-f]{64}$/u);
-    assert.equal(manifest.scoringVersion, 'ISR01_STAGE4_SCORING_V1');
+    assert.equal(manifest.scoringVersion, 'ISR01_STAGE4_SCORING_V2');
     assert.deepEqual(verifySeal(dir), { ok: true, set: 'sealed', count: 12, listSha256: manifest.listSha256, mismatches: [] });
     assert.deepEqual(checkFiles([dir]).problems, []); // the manifest is not read as a scenario
     assert.match(seal(dir).why, /never overwritten/u);

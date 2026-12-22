@@ -46,6 +46,7 @@ import {
   MEMORY_ACTIVE_KNOWLEDGE_GUIDANCE, memoryContextFixedBytes, memoryContextItemBytes, renderMemoryContextGuidance, type ModelRouterMemoryContext,
 } from '../model-router/model-router.types';
 import type { MemoryRecord, PersonalKnowledgeSource, SemanticMemoryCandidate } from './memory.types';
+import { lightArabicStem, normalizeArabicComparison } from './arabic-text';
 import { isHistoricalKnowledge, personOf, projectPersonalKnowledge, type KnowledgeUnit } from './personal-knowledge.projection';
 
 export const ACTIVE_KNOWLEDGE_POLICY = Object.freeze({
@@ -231,7 +232,9 @@ function served(entry: ActiveKnowledgeItem, tier: 'CURRENT' | 'RECALLED'): Model
  *   1. the Personal Picture (derived sentences);
  *   2. the matters left open (so a matter that is also a standing fact reaches the reply as awaited, once);
  *   3. the standing facts (CORE / CURRENT) NOT replaced by a served sentence (D1): a fact every Memory of which a served
- *      sentence rests on is not sent as a fact - the sentence stands in for it, and this turn's search still finds it;
+ *      sentence rests on, and every word of which those sentences carry, is not sent as a fact - the sentence stands in
+ *      for it. A sentence that rests on a fact without carrying its detail (a name, a place, a number) does not withhold
+ *      it (PO amendment 3B, 2026-12-22), and this turn's search still finds a withheld fact when it is relevant;
  *   4. the Memories this turn's unified search found (D2), in its rank order;
  *   5. the bundles of the keys in play;
  *   6. what the lexical paths recalled (the legacy selection, its caps unchanged), over what was not served above.
@@ -260,12 +263,14 @@ export function composeActiveMemoryContext(
 
   const picture: ModelRouterMemoryContext[] = [];
   // D1: what the SERVED sentences rest on. Only a sentence that is actually sent stands in for anything.
-  const replaced = new Set<string>();
+  const restingOn = new Map<string, string[]>();
   for (const sentence of turn.picture) {
     if (add(picture, [{ type: 'PERSONAL_PICTURE', content: sentence.sentence, about: 'USER', tier: 'PICTURE' }], [], Math.floor(room * policy.pictureShare))) {
-      sentence.rests.forEach((id) => replaced.add(id));
+      sentence.rests.forEach((id) => restingOn.set(id, [...(restingOn.get(id) ?? []), sentence.sentence]));
     }
   }
+  const replacedUnit = (unit: KnowledgeUnit) => unit.ids.every((id) => restingOn.has(id)) &&
+    pictureCarries(unit.ids.flatMap((id) => restingOn.get(id) ?? []), unit.items.map((entry) => entry.content));
   // Open matters claim their bytes before the standing knowledge: a matter that is ALSO one of the person's core facts must
   // still reach the reply as awaited (served once), not as a plain fact with its open state dropped.
   const pending: ModelRouterMemoryContext[] = [];
@@ -278,7 +283,7 @@ export function composeActiveMemoryContext(
   const kept: KnowledgeUnit[] = [];
   const fill = (units: readonly KnowledgeUnit[], limit: number) => {
     for (const unit of units) {
-      if (unit.ids.some((id) => servedIds.has(id)) || unit.ids.every((id) => replaced.has(id))) continue;
+      if (unit.ids.some((id) => servedIds.has(id)) || replacedUnit(unit)) continue;
       if (add([], unit.items, unit.ids, limit)) kept.push(unit);
     }
   };
@@ -303,6 +308,21 @@ export function composeActiveMemoryContext(
   // The exact bound above makes this unreachable; it is kept so the slice can never be exceeded whatever changes.
   while (context.length > 0 && Buffer.byteLength(renderMemoryContextGuidance(context), 'utf8') > MEMORY_BUDGET_BYTES) context.pop();
   return context;
+}
+
+const contentWords = (value: string): string[] =>
+  normalizeArabicComparison(value).split(/[^\p{L}\p{N}]+/u).filter((word) => word.length >= 3).map(lightArabicStem);
+
+/**
+ * PO amendment 3B: a Picture sentence stands in for standing facts only when it CARRIES them - every word of three or more
+ * letters of each fact (compared through the shared Arabic normaliser and light stem) is in the sentences resting on it.
+ * A sentence that summarises a fact without its detail leaves the fact served. Lexical and conservative by design: it
+ * errs toward serving the fact (some repetition) and never toward dropping a detail; it reads no meaning and calls nothing.
+ */
+export function pictureCarries(sentences: readonly string[], facts: readonly string[]): boolean {
+  if (sentences.length === 0) return false;
+  const said = new Set(sentences.flatMap(contentWords));
+  return facts.every((fact) => contentWords(fact).every((word) => said.has(word)));
 }
 
 /** For callers that hold the recall sources: the ids this turn's own retrieval found. */

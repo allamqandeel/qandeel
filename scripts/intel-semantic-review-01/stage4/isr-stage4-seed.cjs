@@ -118,9 +118,9 @@ const sha = (text) => createHash('sha256').update(String(text), 'utf8').digest('
 
 // ------------------------------------------------------------------------------------------------ the digest (copied)
 /** isr-stage4-observe.mjs digestOf, the Memory arm: a stage4Dump `memories` row. */
-const memoryDigest = (m) => sha(JSON.stringify([m.status, m.content, m.subject, m.temporal, m.ended, m.pending_state, [...(m.context_keys ?? [])].sort()]));
+const memoryDigest = (m) => sha(JSON.stringify([m.status, m.content, m.subject, m.ended, m.pending_state]));
 /** isr-stage4-observe.mjs digestOf, the Reading arm: a stage4Dump `readings` row. */
-const readingDigest = (r) => sha(JSON.stringify([r.status, r.version, r.statement, [...(r.supporting_evidence_ids ?? [])].sort(), [...(r.contradicting_evidence_ids ?? [])].sort()]));
+const readingDigest = (r) => sha(JSON.stringify([['ACTIVE', 'SUPPORTED', 'MIXED', 'WEAK', 'REOPENED'].includes(r.status) ? 'RETAINED' : r.status, r.statement]));
 /** The digest of one row id in a stage4Dump (null when the row is gone), as the observed record computes `after`. */
 function digestIn(dump, id) {
   const m = (dump.memories ?? []).find((row) => row.id === id);

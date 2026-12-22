@@ -1,11 +1,6 @@
 # ANDEEL — INTEL-SEMANTIC-REVIEW-01 — ARC 2 / Stage 4 (Deep Personal Understanding) — Implementation Record (v1)
 
-**Status:** **IN PROGRESS — LOCAL IMPLEMENTATION COMPLETE FOR D1 / D2 / D3, STOPPED BEFORE PAID DISPATCH FOR PO REVIEW** (2026-12-22, completion round after the Checkpoint Decisions & Completion Authorization). Nothing is pushed,
-no pull request exists, nothing is activated on a hosted environment, and no paid provider request has been made.
-The acceptance evaluation has NOT been run: every figure in this record comes from free local checks, and none of
-them is an acceptance result. Section 5A is the completion round; sections 5 to 8 are kept as the first checkpoint
-wrote them where 5A does not say otherwise.
-
+**Status:** **IN PROGRESS — PAID DEVELOPMENT EVALUATION AUTHORIZED (CONDITIONAL) — AMENDMENTS IMPLEMENTED** (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
 - Branch `intel/isr-01-arc2-stage4`, local only, on main `580c84c3` + the Stage 3 post-merge closure documents (`c6a3e006`).
 - Migrations `0288` (knowledge formation) and `0289` (knowledge organization). Next free number: `0290`.
 - ARC 1 is unchanged by this stage: independent acceptance NOT PASSED, personal acceptance DEFERRED TO FIE — NOT PASSED
@@ -19,6 +14,7 @@ wrote them where 5A does not say otherwise.
 | 2026-12-21 | Architecture Review Response (amendments A–E) | the [binding addendum v1.1](QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE4_ARCHITECTURE_ADDENDUM_v1.1.md) |
 | 2026-12-21 | Final PO Authorization — Local Implementation | Steps 2 and 3 locally; Step 4 = evaluation artifacts prepared locally only |
 | 2026-12-22 | Merged Baseline Confirmation | reconcile on main `580c84c3`; integrate the closure documents without a PR or CI cycle of their own |
+| 2026-12-22 | Final Review Decisions & Paid Evaluation Authorization | D1–D3 accepted; review packet, scoring decisions and copy approved with binding amendments (ANDEEL identity and انديل; meaningful temporary knowledge; Picture detail; bounded context; the topics line moved if narrowly possible); Q1 integrity and Q3 mustNotSupply mandatory, Q2 topic non-regression paired; RETRIEVAL ACTIVE both sides; live calls on both sides; paid development evaluation conditionally authorized (cap 5.00, non-sealed 4.05, sealed reserve 0.95, cumulative 40.00) |
 | 2026-12-22 | Checkpoint Decisions & Completion Authorization | D1 replace, D2 and D3 inside Stage 4 (the smallest change to the protected gatherer integration; reply-context ordering on the ACTIVE path only); context freshness; optional topic association; the episode claim's index; the live-call carrier and controlled scenario days; baseline = Stages 1–3 ACTIVE. Paid dispatch still NOT authorized; budget and the 25-hour timebox unchanged |
 
 The two architecture documents are filed beside this record exactly as they were approved. Where this record and
@@ -217,6 +213,40 @@ Not proven here and not claimed: any quality result; any provider-billed cached 
 | Completion round (04:56 Z → 06:00 Z) | about 1.1 h | 2 read-only investigations, about 6 minutes in total |
 | **Total** | **about 3.6 h of 25** | **about 2.6 agent-hours** (counting both together: about 6.2 h) |
 
+## 5B. Amendments and paid-evaluation readiness (2026-12-22, Final Review Decisions)
+
+| Amendment | What changed | Where | Proof (free, local) |
+|---|---|---|---|
+| §2 identity | The new Stage 4 instructions name ANDEEL (the data's QANDEEL labels are the same companion; أنديل / انديل). The reply's existing identity guidance gains one sentence: انديل, without the hamza, is the same name and means the assistant; no need to correct it. No new identity system, guard or call. Historical records and consent texts untouched | `capabilities/brand-identity.ts` (`BRAND_NAME_AR_INFORMAL`), `knowledge-formation/*` | capability / model-router specs; 18 root contracts pinning these files: 218 / 218 |
+| §3A temporary knowledge | One sentence in the per-turn formation instructions and one in the episode pass: a meaningful current situation, concern or feeling is kept as true now, never as a lasting trait; own statements apart from reported ones; stated apart from inferred, quoted or imagined. The same clarification in the CORRECTNESS rubric | the two instruction constants, `isr-stage4-judge.mjs` | knowledge-formation specs |
+| §3B Picture detail | A standing fact is withheld only when a served sentence rests on it AND carries every word of it (the shared Arabic normaliser and light stem, words of 3+ letters). A summarising sentence withholds nothing; a withheld fact still comes back when this turn's search finds it. No model call, no deduplication engine | `memory/active-knowledge-context.ts` (`pictureCarries`) | active-knowledge spec 21 / 21 |
+| §3C bounded context | `k1-k40` (the 40 most recent known Memories, open matters first), `r1-r12` (the 12 most recently updated Readings), `e1-e12` (formed items of one pass) and the turn's 16 meaning candidates are bounds of ONE operation, not of what is known. Found: a stretch that formed more than twelve Memories had its earliest dropped from the episode pass. Corrected: the claim reads a long stretch in parts of at most twelve, its watermark stopping at the last whole turn of the part; the rest is the next claim. The episode instruction now says the known items are "the most recent part, not everything" | `0288` claim, `knowledge-formation-episode.ts` | verify-0288 20 / 20 (new EP9: 14 Memories → 12 + 2, nothing skipped); verify-0289 15 / 15 |
+| §4 topics line | NOT moved. The line sits in the behavioural guidance (the QIR-004 non-truncatable core); moving it later means a new request field through the integrated context assembler, the budget contract and the shared guidance composer - not a narrow ordering change. Documented as a limitation; its real cost is measured on the paid request bodies | — | — |
+| §6 scoring | `SCORING_VERSION` ISR01_STAGE4_SCORING_V2: Q1 carrier integrity and Q3 mustNotSupply are mandatory stage conditions; Q2 paired topic non-regression (no gold topic lost, no duplicate added, attribution fall ≤ 5 points; sealed: frozen labels). The integrity digest keeps only what a wrongful change touches. The three development carriers received ARC 1 topic labels (`expected`) | `isr-stage4-measures.mjs`, `isr-stage4-observe.mjs`, `isr-stage4-seed.cjs`, `cases-dev/` | tooling tests 41 / 41; case check 20 files, 0 problems |
+| §5 rubric | `RUBRIC_VERSION` ISR01_STAGE4_RUBRIC_V1, approved, frozen | `isr-stage4-judge.mjs` | — |
+| §9 launcher | Paid mode in the Stage 4 launcher: a passing free preflight of the same command at the same clean head; one lane per run; before the key is read, Stage 4 ≤ 5.00, non-sealed ≤ 4.05, official cumulative ≤ 40.00; sealed refused; quota stop honoured | `isr-stage4-launch.mjs` | refusal checks (section 5B.1) |
+| §4 measurement | The cost report adds reasoning tokens, latency p50 / p95, and query / index / topic embeddings apart | `isr-stage4-cost.mjs` | tooling tests |
+
+**Ledger (read-only, 2026-12-22).** Official ISR-01 cumulative USD 33.847028 (ARC 1 Final Authorization Consolidated
+Report). The ISR-01 paid ledgers read USD 33.213768 settled + 0.037008 of two unsettled reservations, no open lane. Stage
+4 at its full cap reaches 38.847028 of 40.00, keeping the USD 1.00 project reserve. The launcher adds any growth of the
+ISR-01 ledgers since that reading.
+
+**Frozen before the first paid request.** Rubric ISR01_STAGE4_RUBRIC_V1 (approved); scoring ISR01_STAGE4_SCORING_V2;
+the development manifest sealed (20 files, list `3bf2bc4f1b09`, denominators K1 114 / K3 49 / K4 95 / K6 66, the scorer
+pinned by hash); the prompts as extracted into the frozen review packet. **Sealed set:** never opened or run by this
+work; `--verify-seal` (hashes only, codes out) finds all 12 files byte-identical to their seal and reports only
+SCORING_VERSION_CHANGED_SINCE_SEAL / SCORER_CHANGED_SINCE_SEAL - the direct result of the PO's V2 scoring decision. The
+seal's scorer pin is re-pinned, without opening a file, when the sealed acceptance is admitted. Seed verifier 22 / 22
+(its call of `server_active_knowledge_v1` was stale since the completion round's `p_direct_ids`; aligned). API suites
+over the reply, formation, memory, capability, router, runtime, interpretation, voice and world modules: 292 suites,
+6,260 tests, all passed. Governance contract 25 / 25.
+
+**Calibration.** The first four development scenarios in manifest order (s4d-evolution-01 … 04: longitudinal, two of
+them with a live call, one a carrier), baseline and candidate each. Stop if a reply fails on the ACTIVE retrieval path, a
+privacy / consent / integrity violation appears, or the candidate's unit cost exceeds the assumption (USD 0.10 per
+longitudinal sequence) by more than 25 %.
+
 ## 6. Departures from the approved architecture, and risks
 
 | # | Departure or risk | Why | Needs the PO |
@@ -239,19 +269,15 @@ No new semantic guard, model responsibility or mandatory model call was added be
 
 ## 7. Open decisions for the Product Owner
 
-1. **The evaluation admission** (paid dispatch; cap USD 5.00, expected 4.46, sealed reservation 0.95). The paid
-   launcher is written only after it.
-2. **The review packet** ([packet](QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE4_REVIEW_PACKET_v1.md)): the judge rubric, the three scoring questions (`STAGE4_CASE_FORMAT.md` §8, item 10, with
-   recommended answers) and the new model-facing copy. None of the copy changed in the completion round.
-3. **The evaluation configuration**: `RETRIEVAL` ACTIVE for the baseline and the candidate (recommended; the Stage 2 /
-   Stage 3 evaluations ran with it in LEGACY), and which carriers run their call with `--call=live`.
-4. **The two caching opportunities left unbuilt** (D3): take them later as their own controlled change, or not.
+Decided on 2026-12-22 (Final Review Decisions): the admission, the packet, the configuration, live calls on both sides,
+the topics-line move (narrow, or documented). Open: **the sealed acceptance admission**, after the development report
+(section 5B), and the deferred caching restructuring (recorded for the AI COST & COMPUTE EFFICIENCY AUDIT).
 
 ## 8. Remaining work
 
 | # | Work | Depends on | Estimate |
 |---|---|---|---|
-| 1 | The Product Owner's decisions of section 7 | the PO | — |
+| 1 | The Product Owner's decisions of section 7 | the PO | DONE (2026-12-22) |
 | 2 | D1 / D2 / D3 and the completion requirements | — | DONE (about 1.1 elapsed hours) |
 | 3 | Development campaign: 20 scenarios on the baseline and on the candidate, the calibration stop after the first four candidate cases, judge, score, comparison | the evaluation admission | 3–4 h, mostly unattended |
 | 4 | One corrective round on the affected cases only | the campaign's result | 3–5 h |

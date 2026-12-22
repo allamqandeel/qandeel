@@ -13,7 +13,10 @@
 //   FORMATION_EPISODE   PERSONAL_UNDERSTANDING_CAPTURE, the episode pass   (Stage 4: the Picture, open matters, re-reading)
 //   CAPTURE_LEGACY      PERSONAL_UNDERSTANDING_CAPTURE, neither            (the baseline's capture: what formation replaces)
 //   ARC1                segmentation, interpretation, consolidation, stewardship, the legacy judges
-//   EMBEDDINGS          QUERY_EMBEDDING (one per answered turn is the rule), INDEX_EMBEDDING, topic embeddings
+//   EMBEDDINGS_QUERY    QUERY_EMBEDDING (one per answered turn is the rule)
+//   EMBEDDINGS_INDEX    INDEX_EMBEDDING (a new Memory / Reading made findable by meaning)
+//   EMBEDDINGS_TOPIC    STEWARDSHIP_TOPIC_EMBEDDING
+// Per line also: reasoning tokens (billed as output, inside it) and request latency p50 / p95 (ms).
 //   OTHER               anything else, by name
 // Formation is the same model responsibility and the same ledger family as the capture it replaces (no new billing
 // line); the replay tags each request TURN / EPISODE from the request's own output format, so it is reported apart here.
@@ -21,13 +24,14 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from '
 import { join, resolve } from 'node:path';
 
 const ARC1 = new Set(['CU_SEGMENTATION', 'INTERPRETATION', 'CONSOLIDATION', 'STEWARDSHIP', 'FOCUS_RESOLUTION', 'THREAD_ESTABLISHMENT', 'THREAD_CONTINUITY']);
-const EMBEDDINGS = new Set(['QUERY_EMBEDDING', 'INDEX_EMBEDDING', 'STEWARDSHIP_TOPIC_EMBEDDING']);
+const EMBEDDINGS = Object.freeze({ QUERY_EMBEDDING: 'EMBEDDINGS_QUERY', INDEX_EMBEDDING: 'EMBEDDINGS_INDEX', STEWARDSHIP_TOPIC_EMBEDDING: 'EMBEDDINGS_TOPIC' });
+const quantile = (xs, q) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))] : null; };
 
 export function lineOf(call) {
   if (call.role === 'LUNA_REPLY') return 'REPLY';
   if (call.role === 'PERSONAL_UNDERSTANDING_CAPTURE') return call.formation === 'TURN' ? 'FORMATION_TURN' : call.formation === 'EPISODE' ? 'FORMATION_EPISODE' : 'CAPTURE_LEGACY';
   if (ARC1.has(call.role)) return 'ARC1';
-  if (EMBEDDINGS.has(call.role)) return 'EMBEDDINGS';
+  if (call.role in EMBEDDINGS) return EMBEDDINGS[call.role];
   return `OTHER:${call.role ?? 'UNKNOWN'}`;
 }
 
@@ -36,7 +40,9 @@ export function costOf(calls, turns) {
   const lines = {};
   for (const call of calls) {
     const key = lineOf(call);
-    const row = (lines[key] ??= { requests: 0, refused: 0, input: 0, cached: 0, uncached: 0, cacheWrite: 0, output: 0, usd: 0 });
+    const row = (lines[key] ??= { requests: 0, refused: 0, input: 0, cached: 0, uncached: 0, cacheWrite: 0, output: 0, reasoning: 0, usd: 0, ms: [] });
+    row.reasoning += Number(call.usage?.reasoning ?? 0);
+    if (Number.isFinite(call.ms)) row.ms.push(call.ms);
     row.requests += 1;
     if (call.httpStatus !== 200) row.refused += 1;
     const u = call.usage ?? {};
@@ -45,6 +51,7 @@ export function costOf(calls, turns) {
     row.usd += Number(call.usd ?? 0);
   }
   for (const row of Object.values(lines)) {
+    row.msP50 = quantile(row.ms, 0.5); row.msP95 = quantile(row.ms, 0.95); delete row.ms;
     row.usd = Number(row.usd.toFixed(6));
     row.cachedShare = row.input > 0 ? Number((row.cached / row.input).toFixed(4)) : null;
     row.usdPerTurn = turns > 0 ? Number((row.usd / turns).toFixed(6)) : null;

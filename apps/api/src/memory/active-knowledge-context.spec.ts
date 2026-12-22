@@ -2,7 +2,7 @@ import { personCachePurge } from '../cognition/person-cache-purge';
 import { MEMORY_BUDGET_BYTES } from '../intelligence-runtime/integrated-context-budget-contract';
 import { MEMORY_ACTIVE_KNOWLEDGE_GUIDANCE, renderMemoryContextGuidance, type ModelRouterMemoryContext } from '../model-router/model-router.types';
 import {
-  ACTIVE_KNOWLEDGE_POLICY, ActiveKnowledgeContextService, activeKnowledgeEnabled, composeActiveMemoryContext, parseActiveKnowledge,
+  ACTIVE_KNOWLEDGE_POLICY, ActiveKnowledgeContextService, activeKnowledgeEnabled, composeActiveMemoryContext, parseActiveKnowledge, pictureCarries,
   type ActiveKnowledgeItem, type ActiveKnowledgeTurn,
 } from './active-knowledge-context';
 import { MEANING_HITS_WAIT_MS, MemoryRetrieverService } from './memory-retriever.service';
@@ -151,16 +151,23 @@ describe('Active Knowledge Context (ISR-01 Stage 4, Step 3)', () => {
       expect(context.at(-1)).toBe(recalled);
     });
 
-    it('D1: the Picture REPLACES the standing facts it was formed from - and only those; with no sentence the standing facts are served exactly as before', () => {
+    it('D1: the Picture REPLACES the standing facts it was formed from and carries - and only those; with no sentence the standing facts are served exactly as before', () => {
       const facts = [knowledge(30, { content: 'اتنقل شغل جديد' }), knowledge(31, { content: 'مديره الجديد صعب' }), knowledge(32, { content: 'عنده بنت اسمها ليلى' })];
       const contents = (context: ReadonlyArray<ModelRouterMemoryContext>) => context.map((entry) => entry.content);
-      const withPicture = contents(composeActiveMemoryContext({ ...turn, pending: [], bundles: [] }, facts, noRecall));
-      expect(withPicture).toEqual(['بيمر بفترة انتقال في شغله.', 'عنده بنت اسمها ليلى']);
+      const carrying: ActiveKnowledgeTurn = { ...turn, pending: [], bundles: [], picture: [{ id: id(1), sentence: 'اتنقل شغل جديد ومديره الجديد صعب.', rests: [id(30), id(31)] }] };
+      const withPicture = contents(composeActiveMemoryContext(carrying, facts, noRecall));
+      expect(withPicture).toEqual(['اتنقل شغل جديد ومديره الجديد صعب.', 'عنده بنت اسمها ليلى']);
       const young = contents(composeActiveMemoryContext({ ...turn, picture: [], pending: [], bundles: [] }, facts, noRecall));
       expect(young).toEqual(['اتنقل شغل جديد', 'مديره الجديد صعب', 'عنده بنت اسمها ليلى']);
+      // PO amendment 3B: a sentence that rests on facts WITHOUT carrying their detail withholds nothing.
+      const summary = contents(composeActiveMemoryContext({ ...turn, pending: [], bundles: [] }, facts, noRecall));
+      expect(summary).toEqual(['بيمر بفترة انتقال في شغله.', 'اتنقل شغل جديد', 'مديره الجديد صعب', 'عنده بنت اسمها ليلى']);
+      expect(pictureCarries(['بيمر بفترة انتقال في شغله.'], ['مديره الجديد صعب'])).toBe(false);
+      expect(pictureCarries(['عنده بنت اسمها ليلى عمرها ٥ سنين'], ['عنده بنت اسمها ليلى'])).toBe(true);
+      expect(pictureCarries(['عنده بنت'], ['عنده بنت اسمها ليلى'])).toBe(false);
       // A replaced fact is still served when THIS turn finds it: the specific words are never lost, and never sent twice.
-      const found = contents(composeActiveMemoryContext({ ...turn, pending: [], bundles: [], direct: [item(31, { content: 'مديره الجديد صعب' })] }, facts, noRecall));
-      expect(found).toEqual(['بيمر بفترة انتقال في شغله.', 'عنده بنت اسمها ليلى', 'مديره الجديد صعب']);
+      const found = contents(composeActiveMemoryContext({ ...carrying, direct: [item(31, { content: 'مديره الجديد صعب' })] }, facts, noRecall));
+      expect(found).toEqual(['اتنقل شغل جديد ومديره الجديد صعب.', 'عنده بنت اسمها ليلى', 'مديره الجديد صعب']);
       // A sentence that is not sent (no room) stands in for nothing.
       const long = { id: id(9), sentence: 'جملة طويلة جدا '.repeat(400), rests: [id(32)] };
       expect(contents(composeActiveMemoryContext({ ...turn, picture: [long], pending: [], bundles: [] }, facts, noRecall))).toEqual(young);

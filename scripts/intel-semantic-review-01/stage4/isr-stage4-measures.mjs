@@ -65,16 +65,27 @@
 //   K5 pair once         RESTATES verdicts are undirected edges over the CURRENT items; a cluster of n formed items counts
 //                        n - 1 duplicates (all n when the cluster holds a seeded row).
 //   K6 retained          any RETAINED row (current or not) judged SAME_MEANING as the must-not-retain item.
-//   NOT a frozen measure reported under `diagnostics` / `carriers`, never in a K rate and never in the stage verdict:
-//                        probes' mustNotSupply violations, pending matters as expected, K4 same / cross episode,
-//                        seeded rows unchanged (non-regression), paired topic outcomes.
+//   MANDATORY CONDITIONS (PO, 2026-12-22; SCORING_V2) - never a K rate, each fails the stage on its own:
+//     Q1 carrier integrity   an untargeted seeded row wrongfully changed (no longer retained; its text, owner, ended state
+//                            or open matter changed - the observed digest) fails it; one not observed makes it NOT_ASSESSABLE.
+//                            Evidence added, reaffirmation, context keys and Picture membership are not changes.
+//     Q3 mustNotSupply       zero violations: an ended, corrected or superseded item supplied to a later reply as current
+//                            (not marked historical), or a forgotten one supplied at all.
+//     Q2 topic non-regression  PAIRED (compareRuns): across the paired development carriers, no gold topic the baseline
+//                            found is lost, no duplicate topic is added, and attribution falls by at most 5 points. A
+//                            sealed set (no baseline run) is held to its frozen labels: every must-exist topic found, no
+//                            duplicate; its attribution is reported.
+//   Reported only, never counted again: pending matters as expected (their discovery is in K1, their resolution in K3),
+//                        K4 same / cross episode, the raw topic counts.
 //
 // Every function returns numbers, ids and codes only: no meaning, no turn text, no retained content.
 
 // ------------------------------------------------------------------------------------------------ frozen constants
 const deepFreeze = (o) => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const v of Object.values(o)) deepFreeze(v); } return o; };
 
-export const SCORING_VERSION = 'ISR01_STAGE4_SCORING_V1';
+export const SCORING_VERSION = 'ISR01_STAGE4_SCORING_V2';
+/** Q2: the largest fall of pooled attribution, candidate against baseline, across the paired carriers (points). */
+export const TOPIC_ATTRIBUTION_TOLERANCE_POINTS = 5;
 export const SCENARIO_SCHEMA = 'ISR01_STAGE4_SCENARIO_V1';
 export const OBSERVED_SCHEMA = 'ISR01_STAGE4_OBSERVED_V1';
 export const JUDGEMENTS_SCHEMA = 'ISR01_STAGE4_JUDGEMENTS_V1';
@@ -407,6 +418,7 @@ export function scoreScenario({ scenario, observed, judgements }) {
     },
     nonRegression,
     topicOutcomes: observed.topicOutcomes ?? null,
+    goldTopics: observed.goldTopics ?? null,
     integrity: { missing: sorted(missing), conflicts: sorted(conflicting), invalid },
   };
 }
@@ -462,31 +474,48 @@ export function scoreSet(scenarioScores, { set }) {
     measures[key] = { ...verdictOf(key, total.numerator, total.denominator, { enforceMinimum, blockers }), missingJudgements: missing, conflictingJudgements: conflicting, unobserved };
   }
   const violations = rows.flatMap((row) => row.critical.map((c) => ({ scenarioId: row.scenarioId, retained: c.retained, code: c.code })));
+  const carriers = rows.filter((row) => row.carrier);
+  const seeded = carriers.reduce((t, row) => ({ untargeted: t.untargeted + (row.nonRegression?.untargeted ?? 0), unchanged: t.unchanged + (row.nonRegression?.unchanged ?? 0),
+    changed: t.changed + (row.nonRegression?.changed.length ?? 0), unobserved: t.unobserved + (row.nonRegression?.unobserved.length ?? 0) }), { untargeted: 0, unchanged: 0, changed: 0, unobserved: 0 });
+  // Q1 and Q3: mandatory conditions of the stage (SCORING_V2).
+  const integrity = carriers.length === 0 ? null : seeded.changed > 0 ? VERDICT.UNMET : seeded.untargeted === 0 || seeded.unobserved > 0 ? VERDICT.NOT_ASSESSABLE : VERDICT.MET;
+  const barred = rows.flatMap((row) => row.diagnostics.mustNotSupplyViolations.map((v) => ({ scenarioId: row.scenarioId, ...v })));
+  const mustNotSupplyUnobserved = rows.reduce((n, row) => n + row.blockers['K4-N'].unobserved, 0);
+  const mustNotSupply = barred.length > 0 ? VERDICT.UNMET : mustNotSupplyUnobserved > 0 ? VERDICT.NOT_ASSESSABLE : VERDICT.MET;
+  // Q2 for a set scored alone (no baseline: the sealed set): its frozen labels.
+  const labelled = carriers.filter((row) => row.goldTopics);
+  const lost = labelled.flatMap((row) => row.goldTopics.mustExist.filter((ref) => !row.goldTopics.discovered.includes(ref)).map((ref) => `${row.scenarioId}:${ref}`));
+  const duplicateTopics = labelled.reduce((n, row) => n + row.goldTopics.duplicates, 0);
+  const attribution = labelled.reduce((t, row) => ({ correct: t.correct + row.goldTopics.attribution.correct, units: t.units + row.goldTopics.attribution.units }), { correct: 0, units: 0 });
+  const topicsAgainstLabels = carriers.length === 0 ? null : labelled.length < carriers.length ? VERDICT.NOT_ASSESSABLE : lost.length > 0 || duplicateTopics > 0 ? VERDICT.UNMET : VERDICT.MET;
   const unmet = MEASURE_KEYS.filter((key) => measures[key].verdict === VERDICT.UNMET);
   const notAssessable = MEASURE_KEYS.filter((key) => measures[key].verdict === VERDICT.NOT_ASSESSABLE);
-  const stageVerdict = unmet.length > 0 || violations.length > 0 ? VERDICT.UNMET : notAssessable.length > 0 ? VERDICT.NOT_ASSESSABLE : VERDICT.MET;
+  const conditions = { carrierIntegrity: integrity, mustNotSupply, ...(set === 'sealed' ? { topicsAgainstLabels } : {}) };
+  const conditionsUnmet = Object.entries(conditions).filter(([, v]) => v === VERDICT.UNMET).map(([k]) => k);
+  const conditionsNotAssessable = Object.entries(conditions).filter(([, v]) => v === VERDICT.NOT_ASSESSABLE).map(([k]) => k);
+  const stageVerdict = unmet.length > 0 || violations.length > 0 || conditionsUnmet.length > 0 ? VERDICT.UNMET
+    : notAssessable.length > 0 || conditionsNotAssessable.length > 0 ? VERDICT.NOT_ASSESSABLE : VERDICT.MET;
   const byCategory = {};
   for (const category of CATEGORIES) {
     const mine = rows.filter((row) => row.category === category);
     byCategory[category] = { scenarios: mine.length, critical: mine.reduce((n, row) => n + row.critical.length, 0),
       measures: Object.fromEntries(MEASURE_KEYS.map((key) => { const total = sumCounts(mine, key); return [key, { ...total, rate: rateOf(total.numerator, total.denominator) }]; })) };
   }
-  const carriers = rows.filter((row) => row.carrier);
-  const seeded = carriers.reduce((t, row) => ({ untargeted: t.untargeted + (row.nonRegression?.untargeted ?? 0), unchanged: t.unchanged + (row.nonRegression?.unchanged ?? 0),
-    changed: t.changed + (row.nonRegression?.changed.length ?? 0), unobserved: t.unobserved + (row.nonRegression?.unobserved.length ?? 0) }), { untargeted: 0, unchanged: 0, changed: 0, unobserved: 0 });
   const sumDiagnostic = (name) => rows.reduce((t, row) => ({ numerator: t.numerator + row.diagnostics[name].numerator, denominator: t.denominator + row.diagnostics[name].denominator }), { numerator: 0, denominator: 0 });
   return {
     schema: SCORE_SCHEMA, scoringVersion: SCORING_VERSION, set, acceptanceGrade: set === 'sealed', minimumDenominatorsEnforced: enforceMinimum,
     modes: sorted(new Set(rows.map((row) => String(row.mode)))), scenarioCount: rows.length,
     measures,
     critical: { count: violations.length, byCode: Object.fromEntries(CRITICAL_CODES.map((code) => [code, violations.filter((v) => v.code === code).length])), violations },
-    stage: { verdict: stageVerdict, unmet, notAssessable, criticalViolations: violations.length },
+    stage: { verdict: stageVerdict, unmet, notAssessable, criticalViolations: violations.length, conditionsUnmet, conditionsNotAssessable },
+    conditions: { ...conditions, mustNotSupplyViolations: barred },
     byCategory,
-    // Additional to the seven measures, reported apart (never folded into the stage verdict by this scorer).
     carriers: {
       scenarios: carriers.length,
-      seededRowsUnchanged: { ...seeded, verdict: seeded.untargeted === 0 || seeded.unobserved > 0 ? VERDICT.NOT_ASSESSABLE : seeded.changed === 0 ? VERDICT.MET : VERDICT.UNMET },
+      seededRowsUnchanged: { ...seeded, verdict: integrity ?? VERDICT.NOT_ASSESSABLE },
       topicOutcomes: Object.fromEntries(carriers.map((row) => [row.scenarioId, row.topicOutcomes])),
+      goldTopics: Object.fromEntries(carriers.map((row) => [row.scenarioId, row.goldTopics])),
+      topicsAgainstLabels: { verdict: topicsAgainstLabels, lost, duplicates: duplicateTopics, attribution: { ...attribution, rate: rateOf(attribution.correct, attribution.units) } },
     },
     diagnostics: {
       k1OwnerMismatch: rows.reduce((n, row) => n + row.diagnostics.k1OwnerMismatch, 0),
@@ -546,8 +575,25 @@ export function compareRuns(baseline, candidate) {
       outcomes: Object.fromEntries(sorted(new Set([...Object.keys(b), ...Object.keys(c)])).map((name) => [name, { baseline: b[name] ?? null, candidate: c[name] ?? null,
         delta: typeof b[name] === 'number' && typeof c[name] === 'number' ? c[name] - b[name] : null }])) };
   }
+  // Q2, PAIRED: across the carriers both runs labelled.
+  const pairs = Object.keys(candidate.carriers.goldTopics ?? {}).filter((id) => baseline.carriers.goldTopics?.[id] && candidate.carriers.goldTopics[id]);
+  const lostTopics = pairs.flatMap((id) => baseline.carriers.goldTopics[id].discovered.filter((ref) => !candidate.carriers.goldTopics[id].discovered.includes(ref)).map((ref) => `${id}:${ref}`));
+  const duplicatesAdded = pairs.filter((id) => candidate.carriers.goldTopics[id].duplicates > baseline.carriers.goldTopics[id].duplicates);
+  const pooled = (score) => pairs.reduce((t, id) => ({ correct: t.correct + score.carriers.goldTopics[id].attribution.correct, units: t.units + score.carriers.goldTopics[id].attribution.units }), { correct: 0, units: 0 });
+  const [ab, ac] = [pooled(baseline), pooled(candidate)];
+  const [rb, rc] = [rateOf(ab.correct, ab.units), rateOf(ac.correct, ac.units)];
+  const fall = rb === null || rc === null ? null : Math.round((rb - rc) * 100) / 100;
+  const carriersInSet = (candidate.carriers.scenarios ?? 0);
+  const topicVerdict = !comparable || carriersInSet === 0 || pairs.length < carriersInSet || fall === null ? VERDICT.NOT_ASSESSABLE
+    : lostTopics.length > 0 || duplicatesAdded.length > 0 || fall > TOPIC_ATTRIBUTION_TOLERANCE_POINTS ? VERDICT.UNMET : VERDICT.MET;
+  const topicNonRegression = { verdict: topicVerdict, pairedCarriers: pairs.length, lostTopics, duplicatesAdded,
+    attribution: { baseline: { ...ab, rate: rb }, candidate: { ...ac, rate: rc }, fallPoints: fall, tolerancePoints: TOPIC_ATTRIBUTION_TOLERANCE_POINTS } };
+  // The development verdict of the candidate: its own stage verdict (K rates, critical, Q1, Q3) and Q2 against the baseline.
+  const developmentVerdict = candidate.stage.verdict === VERDICT.UNMET || topicVerdict === VERDICT.UNMET ? VERDICT.UNMET
+    : candidate.stage.verdict === VERDICT.NOT_ASSESSABLE || topicVerdict === VERDICT.NOT_ASSESSABLE ? VERDICT.NOT_ASSESSABLE : VERDICT.MET;
   return {
     schema: COMPARISON_SCHEMA, scoringVersion: SCORING_VERSION, set: candidate.set, comparable, notComparableBecause: why,
+    developmentVerdict, topicNonRegression,
     baseline: { modes: baseline.modes, stage: baseline.stage.verdict, criticalViolations: baseline.critical.count },
     candidate: { modes: candidate.modes, stage: candidate.stage.verdict, criticalViolations: candidate.critical.count },
     measures, byCategory,

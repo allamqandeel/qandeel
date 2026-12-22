@@ -309,11 +309,12 @@ async function retrieval(p) {
   facts[`${p.kind} memories retrieved by their own words`] = `${found} of ${MEMORY_SEEDS.length}`;
 }
 
-const READ = 'SELECT public.server_active_knowledge_v1($1::uuid, $2::uuid[], $3::text[], $4::uuid[], $5::text[], $6::text[], $7::text) AS k';
+// 0289 (completion round D2): p_user_id, p_hit_memory_ids, p_terms, p_direct_ids, p_retained_ids, p_loaded_keys, p_wanted_keys, p_known_version.
+const READ = 'SELECT public.server_active_knowledge_v1($1::uuid, $2::uuid[], $3::text[], $4::uuid[], $5::uuid[], $6::text[], $7::text[], $8::text) AS k';
 const itemIds = (value) => { const ids = []; JSON.stringify(value, (key, v) => { if (typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(v)) ids.push(v); return v; }); return ids; };
 async function activeKnowledge(p) {
   // ActiveKnowledgeContext.turn: this turn's hits and normalised words; nothing retained, nothing loaded.
-  const turn = async (text, hits = [], wanted = []) => (await asService(READ, [p.user, hits, [...new Set(memoryQueryTerms(text))].slice(0, 64), [], [], wanted, null]))[0].k;
+  const turn = async (text, hits = [], wanted = []) => (await asService(READ, [p.user, hits, [...new Set(memoryQueryTerms(text))].slice(0, 64), [], [], [], wanted, null]))[0].k;
   if (p.kind === 'LEGACY') {
     const k = await turn('الشغل');
     assert.equal(k.state, 'INACTIVE', 'a LEGACY person is served nothing by the Active Knowledge read');
@@ -417,7 +418,7 @@ async function isolation(seeded, bystander) {
     const [rls] = await asUser(bystander, `SELECT (SELECT count(*) FROM public.memories)::int AS memories, (SELECT count(*) FROM public.hypotheses)::int AS readings, (SELECT count(*) FROM public.memory_retrieval_profiles)::int AS profiles,
       (SELECT count(*) FROM public.memory_retrieval_terms)::int AS terms, (SELECT count(*) FROM public.conversation_turns)::int AS turns, (SELECT count(*) FROM public.conversation_sessions)::int AS sessions`);
     assert.deepEqual(rls, { memories: 0, readings: 0, profiles: 0, terms: 0, turns: 0, sessions: 0 }, `${p.kind}: row-level security shows another person nothing`);
-    const k = (await asService(READ, [bystander, memoryIds, [...new Set(SEED.memories.flatMap((m) => memoryQueryTerms(m.content)))].slice(0, 64), [], [], [...new Set(SEED.memories.flatMap((m) => m.contextKeys ?? []))], null]))[0].k;
+    const k = (await asService(READ, [bystander, memoryIds, [...new Set(SEED.memories.flatMap((m) => memoryQueryTerms(m.content)))].slice(0, 64), memoryIds, [], [], [...new Set(SEED.memories.flatMap((m) => m.contextKeys ?? []))], null]))[0].k;
     assert.equal(itemIds([k.pending ?? [], k.bundles ?? []]).filter((id) => ids.includes(id)).length, 0, `${p.kind}: the Active Knowledge read of another person serves none of them`);
     assert.ok((k.pending ?? []).length === 0 && (k.bundles ?? []).length === 0, `${p.kind}: and serves nothing at all`);
   }

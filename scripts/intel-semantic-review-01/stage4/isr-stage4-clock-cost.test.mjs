@@ -20,7 +20,7 @@ test('the clock moves one person by whole days only, on a disposable database, i
 
 test('the cost report keeps formation apart from the capture it replaces, and cached tokens apart from uncached', () => {
   const call = (role, usage, extra = {}) => ({ role, usage, usd: 0.001, httpStatus: 200, ...extra });
-  assert.deepEqual(['LUNA_REPLY', 'CU_SEGMENTATION', 'QUERY_EMBEDDING', 'SOMETHING_NEW'].map((role) => lineOf({ role })), ['REPLY', 'ARC1', 'EMBEDDINGS', 'OTHER:SOMETHING_NEW']);
+  assert.deepEqual(['LUNA_REPLY', 'CU_SEGMENTATION', 'QUERY_EMBEDDING', 'SOMETHING_NEW'].map((role) => lineOf({ role })), ['REPLY', 'ARC1', 'EMBEDDINGS_QUERY', 'OTHER:SOMETHING_NEW']);
   assert.deepEqual([undefined, 'TURN', 'EPISODE'].map((formation) => lineOf({ role: 'PERSONAL_UNDERSTANDING_CAPTURE', formation })), ['CAPTURE_LEGACY', 'FORMATION_TURN', 'FORMATION_EPISODE']);
   const report = costOf([
     call('LUNA_REPLY', { input: 1000, cached: 600, cacheWrite: 0, output: 50 }),
@@ -32,5 +32,5 @@ test('the cost report keeps formation apart from the capture it replaces, and ca
   ], 2);
   assert.deepEqual([report.lines.REPLY.input, report.lines.REPLY.cached, report.lines.REPLY.uncached, report.lines.REPLY.cachedShare], [2000, 600, 1400, 0.3]);
   assert.deepEqual([report.formationUsd, report.captureLegacyUsd, report.queryEmbeddingsPerTurn, report.usd], [0.002, 0, 1, 0.006]);
-  assert.equal(report.lines.EMBEDDINGS.input, 40);
+  assert.equal(report.lines.EMBEDDINGS_QUERY.input, 40);
 });

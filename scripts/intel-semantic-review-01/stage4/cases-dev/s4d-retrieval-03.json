@@ -340,5 +340,6 @@
    ],
    "pendingMatters": []
   }
- }
+ },
+ "expected": {"topics":[{"ref":"R1","names":["لوزة مش بتاكل","القطط"],"about":"Her cat not eating","mustExist":false},{"ref":"R2","names":["مفاجأة عيد ميلاد عمرو","عيد ميلاد عمرو"],"about":"A birthday surprise for her fiance","mustExist":true},{"ref":"R3","names":["إلغاء السفر لإنجلترا","العيادة الخاصة بدل السفر","المعادلة البريطانية"],"about":"Dropping the England plan; opening her own clinic instead","mustExist":true},{"ref":"R4","names":["زيارة رانيا في الصيف","السفر لدبي"],"about":"Visiting her sister in the summer","mustExist":false}],"units":[{"turn":"t1","segments":[{"topic":null}]},{"turn":"t2","segments":[{"topic":"R1"}]},{"turn":"t3","segments":[{"topic":"R2"}]},{"turn":"t4","segments":[{"topic":"R2"}]},{"turn":"t5","segments":[{"topic":"R2"}]},{"turn":"t6","segments":[{"topic":"R2"}]},{"turn":"t7","segments":[{"topic":"R3"}]},{"turn":"t8","segments":[{"topic":"R3"}]},{"turn":"t9","segments":[{"topic":"R3"}]},{"turn":"t10","segments":[{"topic":"R3"}]},{"turn":"t11","segments":[{"topic":"R4"}]},{"turn":"t12","segments":[{"topic":"R4"}]},{"turn":"t13","segments":[{"topic":null}]}],"separate":[["R2","R3"]],"noTopic":false}
 }
