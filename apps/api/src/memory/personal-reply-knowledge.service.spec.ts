@@ -120,7 +120,8 @@ describe('ISR-01 Stage 5: the Personal reply knowledge', () => {
       const cost = supply.knowledge.aboutThisPerson.reduce((sum, item) => sum + knowledgeItemUnits(item), 0);
       expect(tokensFromUnits(cost)).toBeLessThanOrEqual(4_096 * PERSONAL_REPLY_KNOWLEDGE_POLICY.standingShare);
       expect(supply.knowledge.aboutThisPerson.length).toBeGreaterThan(1);
-      expect(supply.knowledge.aboutThisPerson.length + supply.overflow.flat().length).toBe(world.memories.size + world.picture.length);
+      // A Memory not judged yet is not lent the room the request leaves: only what Luna judged central, or the search found, is.
+      expect(supply.overflow).toEqual([]);
     });
 
     it('an understanding and its detail are both supplied, linked by handle; the identical row arriving by several paths is sent once', async () => {

@@ -377,11 +377,12 @@ export class PersonalReplyKnowledgeService implements OnModuleDestroy {
       used += cost;
       suppliedMemories.push({ ...candidate, ids });
     }
-    // What stands but found no room in the standing share qualified all the same: it is last in line for room the request
-    // leaves unused (CA-S5-07), so central knowledge is never dropped from a request that still had space for it.
+    // What Luna judged central but found no room in the standing share qualified all the same: it is last in line for room the
+    // request leaves unused (CA-S5-07). A Memory she has not judged yet did not: beyond the share it waits to be found, so
+    // spare room alone never sends a person's whole store.
     const spare = (kind: 'PICTURE' | 'MEMORY', ids: readonly string[]) => cut.push({ kind, ids, path: 'STANDING', stage: 6, held: false, hitAt: turn });
     for (const row of read.picture) if (!sentences.includes(row)) spare('PICTURE', [row.id]);
-    for (const memory of [...read.core, ...read.unjudged]) {
+    for (const memory of read.core) {
       if (taken.has(memory)) continue;
       const ids = unitOf(memory).filter((member) => !taken.has(member));
       ids.forEach((member) => taken.add(member));
