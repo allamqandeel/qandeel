@@ -8692,6 +8692,12 @@ request). Nothing here authorizes implementation (BG-07).
   touch the queue (`0246`, `0248`, `0254`, `0256`) leave no queue row. The cause stays undiagnosed and is **not**
   classified as environmental. By the Product Owner's final bounded corrective closure of #437 the erasure engine was
   neither investigated further nor changed.
+- **Re-observed on PR #440 (2026-12-23).** API CI run 51337441231 at the ISR-01 Stage 4 integration head `c6c29392`,
+  step 403, v12.2.9: the identical failure (`P04 intro-media/9dea3b54-… is gone from the data directory`). Every other
+  `verify-api` step passed at that head; main `580c84c3` fails the same way (run 50921953829). By the Product Owner's
+  Final PO Merge Authorization (2026-12-23) PR #440 was merged as `19627b06` with this item an explicit release
+  blocker: not closed, not downgraded, not waived; to be resolved and verified before public release; no Matching
+  development inside Stage 4.
 - **Why deferred.** The Product Owner accepted Stage 2 integration conditionally and directed no further CI cycle; the
   requirement is not waived. On 2026-12-20 the Product Owner accepted a conditional engineering exception for the
   integration of PR #437 and continued development only; it does not waive this item or weaken any deletion guarantee.
@@ -8719,6 +8725,10 @@ request). Nothing here authorizes implementation (BG-07).
   CP2, CALL-ATTR-01 T-2) and every proof on v13.0.8, v14.18 and v16.4; the step after it, "API contracts that read
   the changed paths (VAL-01)", was skipped and "Validation evidence (VAL-01)" failed as a consequence. Every `verify-api`
   step before 393 passed at this head.
+- **Re-observed on PR #440 (2026-12-23), API CI run 51337441231 at `c6c29392`, step 403.** Failed at S6-06 CP1 P04 on
+  v12.2.9 (`QAN-BL-MATCH-07`); what follows P04 in that step, and every proof on the later PostgREST versions, not
+  reached and not passed. Every `verify-api` step before 403 passed at this head. Merged as `19627b06` under the
+  Product Owner's documented engineering exception; not passed.
 - **Why deferred.** As for `QAN-BL-MATCH-07`.
 - **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
 - **Severity.** `HIGH`.
@@ -8932,6 +8942,7 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 Stage 3 conditional engineer
 - **Class.** A synchronization race in the gate, not a runtime regression. It is not marked passed anywhere.
 - **Owner.** `UNASSIGNED`.
 - **Severity.** `MEDIUM`. The gate goes red intermittently on unrelated changes and hides real call regressions behind a known flake.
+- **Not exercised on PR #440 (2026-12-23).** The iOS Targeted Gate job was cancelled at the ISR-01 Stage 4 integration head `c6c29392` (run 51337441263): no gate step ran and nothing passed. PR #440 was merged as `19627b06` under the Product Owner's documented exception; the acceptance requirement stands.
 - **Due point.** Before the iOS Targeted Gate is required green for a merge, and at the latest before the Final Integrated Real Experience (`QAN-BL-INTEL-32`).
 - **Status.** `OPEN — UNASSIGNED`.
 - **Exit criterion.** The gate waits for an open uplink, bounded, before `/proof/speak`, or retries within a bounded window. Then `ITG-03` passes in three consecutive runs on an unchanged main.
@@ -8947,6 +8958,7 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 Stage 3 conditional engineer
 - **Class.** A gate synchronization weakness exposed by simulator transport (an uplink stall). It is not a runtime regression: the restore behaved as designed, and ISR-01 Stage 3 changed no voice, call, attention or transport code. It is not marked passed.
 - **Owner.** `UNASSIGNED`.
 - **Severity.** `MEDIUM`.
+- **Not exercised on PR #440 (2026-12-23).** As for `QAN-BL-CI-15`: the gate job was cancelled at `c6c29392` (run 51337441263); ITG-08 did not run and is not passed.
 - **Due point.** Before the iOS Targeted Gate is required green for a merge, and at the latest before the FIE (`QAN-BL-INTEL-32`).
 - **Status.** `OPEN — UNASSIGNED`.
 - **Exit criterion.** One of the following, then ITG-08 passes in three consecutive runs on an unchanged main:
@@ -9116,6 +9128,7 @@ Nothing here authorizes implementation (BG-07).
 - **Target.** Unchanged: K1 ≥ 90 %, K2 ≥ 95 %, K3 ≥ 95 %, K4 ≥ 90 %, K5 ≤ 5 %, K6 ≤ 10 %, K4-N ≤ 20 %, no critical violation; then the sealed set under the same targets (reserve USD 0.95, untouched).
 - **Rule.** Recorded `NOT PASSED`; never marked passed in a stage or arc record; no target is lowered or removed. The Stage 4 responsibilities stay off by default (`ISR_ACTIVE_KNOWLEDGE`, `ISR_FORMATION_EPISODE_WORKER` unset; no person `ACTIVE` for `READING_FORMATION` / `PICTURE`). The corrected shared capture is kept. No hosted activation.
 - **Why deferred.** The Product Owner concluded the stage's development: the remaining improvements are to be made where their value can be measured against the actual user experience.
+- **Assigned at the merge (2026-12-23).** By the Product Owner's Final PO Merge Authorization the remaining Stage 4 acceptance requirements are assigned to the approved integrated Stage 4–5 completion contract. The engineering merge of PR #440 (`19627b06`, APPROVED WITH DOCUMENTED EXCEPTION) is not formal cognitive acceptance: targets unchanged, sealed evaluation NOT RUN, production activation NOT AUTHORIZED.
 - **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
 - **Severity.** `HIGH`.
 - **Due point.** Before any production activation of a Stage 4 responsibility; at the latest the Final Integrated Real Experience (`QAN-BL-INTEL-32`), before the first public release.
@@ -9189,14 +9202,16 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 2 Stage 4 development closure 
   - On the Stage 4 chain the verifier passed 6 of 8 local runs and failed 2 on that statement's limit (once under other local load, once without); on main's chain 3 of 3 valid runs. Main's API CI runs the step in 110 s against about 215 s on the PC.
   - The read the verifier bounds calls the bar nowhere and its function is byte-identical on both chains; its 20,000-Reading p95 was 0.67 to 1.68 s on main's chain and 0.78 to 4.06 s on the Stage 4 chain (4.87 s once under load), budget 5 s. The wider spread is not explained.
 - **Not a defect of authority, isolation or integrity.** No boundary is weakened; the cost falls on background writes. On main the per-row fence already grows with a person's Readings (4 ms a row at 5,000, 6 ms at 20,000); 0290 raises it (7 ms and 11 ms).
-- **Not measured.** The cost when a person has many recorded sources pending review (a Stage 4 responsibility ACTIVE); the same statement in CI at this head; any production write path at a realistic size.
+- **Observed in CI (2026-12-23, read once).** API CI run 51337441231 at `c6c29392`: step 321 (`verify-migration-0218`) passed in 2 min 36 s (110 s on main `580c84c3`, run 50921953829), and step 362 (`verify-migration-0259`) passed in 7 min 22 s (4 min 20 s on main). These are whole-step times, not the statement alone; the 0259 difference was not profiled and its cause is not established.
+- **Not measured.** The cost when a person has many recorded sources pending review (a Stage 4 responsibility ACTIVE); the 20,000-row statement alone in CI; any production write path at a realistic size.
 - **Why deferred.** A correction is a new migration (the bar computed once per statement instead of once per row), which the integration round does not authorize; the verifier was not changed and its limit was not raised.
 - **Anti-duplication.** `QAN-BL-INTEL-27` (the 0259 verifier's own oracle, a verifier design) and `QAN-BL-INTEL-42` (knowledge integrity findings) were checked; neither holds the cost of the write fence.
 - **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
 - **Severity.** `MEDIUM`.
-- **Due point.** Before migration 0290 is applied to a hosted database: the Product Owner's recorded disposition. Before any production activation of a Stage 4 responsibility: the measurement or the correction.
+- **Transferred to Stage 5 (the Product Owner's Final PO Merge Authorization, 2026-12-23).** PR #440 was merged as `19627b06` with this item open. The ISR-01 Stage 5 session holds a separate Product Owner authorization to investigate and, if necessary, correct the regression. The obligation: determine whether the Stage 5 implementation already resolves or reduces it; correct the remaining inefficiency where necessary; preserve every genuine privacy, authorization and knowledge-integrity protection; verify comparable before / after performance without weakening the existing test conditions. The work is not duplicated inside Stage 4.
+- **Due point.** Resolved before migration 0290 is applied to the hosted environment (the Product Owner's disposition, 2026-12-23), and before any production activation of a Stage 4 responsibility.
 - **Status.** `DEFERRED — OWNED`.
-- **Exit criterion.** The per-row cost of the write fence is measured for a person with recorded sources pending review and for a bulk write, and either it is corrected under a separately authorized migration with the bar's equivalence proven, or the Product Owner records that the measured cost is accepted. `verify-migration-0218` passes in API CI at the integration head, the run kept.
+- **Exit criterion.** The per-row cost of the write fence is measured for a person with recorded sources pending review and for a bulk write, and either it is corrected under a separately authorized migration with the bar's equivalence proven, or the Product Owner records that the measured cost is accepted. `verify-migration-0218` passes in API CI at the integration head, the run kept (that sentence alone is met: run 51337441231, step 321; the item stays open).
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 2 Stage 4 database integration verification (2026-12-23; local, effective from the merge of its pull request). Nothing here authorizes implementation (BG-07).
 
@@ -9220,6 +9235,13 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 2 Stage 4 database integration
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 2 Stage 4 post-merge closure, 2026-12-23; PR #440 merged as `19627b06`; local,
+kept for the next integration):* 200 items, unchanged. None admitted, tombstoned or re-owned to another task; no status
+or severity changed. Notes added to `QAN-BL-MATCH-07`, `QAN-BL-CI-14`, `-15`, `-16` (re-observed at `c6c29392`),
+`QAN-BL-INTEL-40` (assigned to the integrated Stage 4–5 completion contract) and `QAN-BL-INTEL-43` (transferred to
+Stage 5; binds before 0290 reaches the hosted environment). Counted mechanically from the §4 index, one row per ID:
+91 / 11 / 38 / 60 by status, 2 / 91 / 92 / 15 by severity.
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 2 Stage 4 database integration verification, 2026-12-23; local, effective from the
 merge of its pull request):* 200 items (199 before). Admitted under BG-06 (1): `QAN-BL-INTEL-43` (`MEDIUM`, `DEFERRED —
