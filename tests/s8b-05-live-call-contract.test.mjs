@@ -294,7 +294,8 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 4 (2026-12-22; declared): exactly 0288 and 0289 follow 0287 (99 -> 101).
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 4, Knowledge Integrity (2026-12-22; declared): exactly 0290 follows 0289 (101 -> 102).
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (2026-12-23; declared): 0291, 0292 and 0293 follow 0290 (102 -> 105).
-  assert.deepEqual(migrations.slice(-105), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (QAN-BL-INTEL-43, 2026-12-23; declared): exactly 0294 follows 0293 (105 -> 106).
+  assert.deepEqual(migrations.slice(-106), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
     '0191_s8b_05_live_call_ordered_halves_v1.sql', '0192_s8b_05_live_call_barge_in_text_turn_v1.sql',
     '0193_s8b_06_session_finished_calls_read_v1.sql', '0194_intel_04_lifecycle_relation_at_binding_sp_v1.sql',
     '0195_s8b_07_replay_original_audio_source_truth_v1.sql', '0196_s8b_07_transient_media_v1.sql',
@@ -368,7 +369,9 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
       // the removed limits), 0292 (the Personal reply's knowledge read) and 0293 (the reply's continuity) follow 0290.
       '0291_intel_semantic_review_01_stage5_knowledge_formation_v1.sql',
       '0292_intel_semantic_review_01_personal_reply_knowledge_v1.sql',
-      '0293_intel_semantic_review_01_reply_continuity_v1.sql'],
+      '0293_intel_semantic_review_01_reply_continuity_v1.sql',
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (QAN-BL-INTEL-43, 2026-12-23; declared): exactly 0294 follows 0293.
+      '0294_intel_semantic_review_01_write_fence_cost_v1.sql'],
   'CP2 adds exactly 0190 after 0189, CP3 exactly 0191 after 0190, CP4 exactly 0192 after 0191, S8B-06 CP3 R3 exactly 0193 after 0192, INTEL-04 exactly 0194 after 0193, S8B-07 CP1-A exactly 0195 after 0194, S8B-07 CP1-B exactly 0196 after 0195, COSMOS E-2 Slice B exactly 0197 after 0196');
   const scripts = JSON.parse(read('package.json')).scripts;
   assert.equal(scripts['verify:live-call-authority:integration'], 'node --env-file-if-exists=.env database/verify-migration-0189.mjs');

@@ -864,6 +864,10 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
     // reader edits carry those readers' existing conversation_threads joins verbatim; it writes no Thread / Home table and
     // establishes nothing.
     '0263_intel_semantic_review_01_topic_derived_bar_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0294, QAN-BL-INTEL-43, 2026-12-23; a declared re-anchor): 0294 quotes
+    // 0263's one binding test (thread_reading_bindings.thread_id) in a counted edit that looks in the barred set already read.
+    // It writes nothing, creates, alters or drops no table, names no Home, places nothing and establishes nothing.
+    '0294_intel_semantic_review_01_write_fence_cost_v1.sql',
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (0270, the interpretation writer, 2026-12-17; a declared re-anchor):
     // 0270 READS the person's own Threads for the topics the interpretation is given and names the Thread name table once,
     // as the string 0252's map keys on; its writer reaches the Thread tables only through the unchanged 0226 commits it

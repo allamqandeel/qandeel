@@ -2044,6 +2044,10 @@ jobs:
       # committed (a forgotten statement is never named), and the Memory request the person is asked to confirm, on every surface.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 5 reply continuity (0293) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:reply-continuity
+      # INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0294, QAN-BL-INTEL-43): the write fence reads the person's barred set once for a
+      # question; the same answers as the definitions before it, on every bar reason, and a deletion committed meanwhile refuses.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 5 write fence cost (0294) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:write-fence-cost
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

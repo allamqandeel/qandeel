@@ -7,7 +7,7 @@ not authorized.
 **Authority:** the approved contract packet filed beside this record (`…ARC2_STAGE5_*_v1.md`); the Final Approval Binding
 Amendments Record binds over the others. Execution authorized by the Product Owner on 2026-12-23.
 **Starting revision:** `dc59e248` (Stage 4 integration branch). Branch `intel/isr-01-arc2-stage5`. Migrations `0291`, `0292`,
-`0293`; next free `0294`.
+`0293`, `0294` (section 11); next free `0295`.
 **Paid spend in Stage 5:** USD 0.00. Cumulative ISR-01 36.621779 of 43.00.
 
 ---
@@ -248,3 +248,48 @@ rate the projection uses (0.00385); real reply lengths can move it. The differen
 - Dispose of `QAN-BL-INTEL-40`, `-41` and `-42` on measured results. None is closed by this record.
 - The erasure finishing first is accepted by the Product Owner as a residual limitation (section 4.3); it goes to the backlog.
 - Engineering effort was not recorded against the 54 hours before the correction of 2026-12-23, and is not reconstructed.
+
+## 11. `QAN-BL-INTEL-43`: the cost of the knowledge write fence (Product Owner authorization, 2026-12-23)
+
+**The regression was still there.** Stage 5 had inherited it from `0290` and had not changed it.
+
+**Cause.** The fence asks, for every row, whether a Reading is barred, and the answer needs the person's whole barred set. The
+function that finds the derived Readings read that set twice (Memories, then topics), and asked again for each Memory and topic a
+candidate rests on. `0290` added two branches to the set. One, what is held for review, was planned and run on every call even
+for a person with nothing to review, and read the Memories resting on a deleted one again for every source.
+
+**Correction: `0294`, two functions, no rule changed.** The barred set is read once for a question and the later tests look in it.
+Nothing to review answers at once. Nothing is kept between rows, statements or transactions, and the fence, its lock, consent,
+epochs, the bar's definition, the closures and the erasure are not edited.
+
+| Measurement (development computer) | Before `0290` | Stage 4 with `0290` | Stage 5 before | Stage 5 after |
+|---|---|---|---|---|
+| Fence trigger, ms a row, 20,000 Readings (3 runs) | 1.51 - 1.69 | not run | 2.15 - 2.22 | 1.29 - 1.35 |
+| Fence trigger, ms a row, 20,000 rows in one statement (1 run) | 1.69 | not run | 2.48 | 1.44 |
+| Unchanged `0218`, 5,000-row statement, s (2 runs) | 10.0, 11.3 | 11.7, 12.8 | 10.8, 12.3 | 6.3, 8.1 |
+| Unchanged `0218`, 20,000-row statement, s (2 runs) | 89.1, 77.2 | 45.9, 50.4 | 43.7, 49.1 | 60.0, 69.9 |
+| 50 sources held for review, ms a row | none exist | not run | 14 - 21 | 10 |
+| 200 held for review, ms a row | none exist | not run | 30 - 34 | 14 - 15 |
+| 200 sources, 10 deletions, statistics not yet taken, ms a row | 7 | not run | a write of at most 40 rows passed 60 s, 3 of 3 | 39 - 66 |
+
+**The whole `0218` statement does not show the gain at 20,000 rows, and is not claimed to.** Its time also holds the foreign key check
+of `reading_embeddings`, which takes about 0.01 or about 1 ms a row from one run to the next on every schema, the one before
+`0290` included: up to about 20 s of 20,000 rows. The fence was therefore timed by itself. `0218` passes on all four schemas with
+its deadlines, sizes and assertions unchanged. Stage 4's 118 s against 214 s was not reproduced here.
+
+**Protections.** Verifier `0294`: on 60 seeded random people the old and new text give the same barred set, and the fence gives the
+answer that set implies (88 refused, 272 admitted); a deletion committed by another connection refuses the very next row of an open
+transaction, with what rested on the deleted Memory; a deliberately weakened copy is caught. The verifiers of the bar, the fence,
+erasure, forgetting, consent, provenance and Stage 5 pass on the new schema (28 with `0294`; `0218` besides). Four files
+that pin the function's text undo `0294`'s declared edits first; the lists of migrations gain one name.
+
+**What remains.**
+- A person with many sources held for review and deletions still pays more for each row (39 - 66 ms at 200 and 10, against 7
+  before `0290`): the closure of the deletions is walked again for each row. Holding it across rows would weaken the protection.
+- One run of that last case stopped at the bench's own 6 s limit; it did not recur in 8 further runs, and is not explained.
+- `0294` needs only `0290`; it was applied to Stage 4's schema by itself. On a hosted database it goes in the same release as `0290`.
+- `INTEL-43` is written in the Stage 4 branch's backlog, not in this one. Its disposition is applied there at the reconciliation,
+  after `0218` and `0294` pass in the API CI of the integrated head, as its exit criterion asks.
+
+**Effort and spend.** About 1 hour of the 2 hour limit (from 14:39 to 15:38 UTC on 2026-12-23), counted against the Stage 5 timebox of
+54 hours as well. Paid spend USD 0.00.

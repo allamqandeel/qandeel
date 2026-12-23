@@ -2,6 +2,9 @@
 // live definitions, read from the migration text itself. Used by verify-migration-0259 to re-derive every pre-0259 body
 // (the old per-item bar, compared with the set-based bar on fixture worlds) and by earlier verifiers that pin or rewrite a
 // definition 0259 edits, as a declared re-anchor (the pinned body plus exactly 0259's counted edits, nothing else).
+// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0294, QAN-BL-INTEL-43, 2026-12-23; declared): 0294's counted edits of the
+// derived Readings (the barred set read once) are undone before the body is compared.
+import { before0294 } from './isr-01-0294-anchor.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0279, declared): historical migration text is read under the live identity
@@ -88,7 +91,8 @@ export const WORK_PAUSED_WEAKENING_0259 = Object.freeze([declaredEdits0259('publ
  * counted edits of its own. `body` (a live definition of `signature`) with exactly those edits undone; unchanged before 0291.
  */
 const TEXT_0291 = readFileSync(new URL('./migrations/0291_intel_semantic_review_01_stage5_knowledge_formation_v1.sql', import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
-export function before0291(body, signature) {
+export function before0291(live, signature) {
+  const body = before0294(live);   // RE-ANCHORED (0294, declared): its edits of the derived Readings are undone first
   if (!body.includes('ISR-01 (0291)')) return body;
   const head = TEXT_0291.indexOf(`SELECT pg_temp.isr01_0291_edit('${signature.slice(0, signature.indexOf('(') + 1)}`);
   assert.ok(head >= 0, `${signature}: 0291 declares its edits`);
