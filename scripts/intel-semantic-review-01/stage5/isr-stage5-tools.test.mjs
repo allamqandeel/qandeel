@@ -45,9 +45,12 @@ test('each fault of a request is found', () => {
 test('the person\'s own words are never taken for product text', () => assert.deepEqual(codes(brief({ message: 'hold lightly, he said', history: [['user', 'canned empathy'], ['assistant', 'ok']] })), []));
 test('a conversation grows, may lose its oldest messages to the budget, and is never rewritten', () => {
   const [a, b, c, d] = [['user', 'a'], ['assistant', 'b'], ['user', 'c'], ['assistant', 'd']];
-  assert.deepEqual(continuityOf(brief({ history: [a, b] }), brief({ history: [a, b, c, d] })), { stable: true, changed: [], appendOnly: true, dropped: 0 });
+  assert.deepEqual(continuityOf(brief({ history: [a, b] }), brief({ history: [a, b, c, d] })), { stable: true, changed: [], appendOnly: true, dropped: 0, tail: ['user:c', 'assistant:d'] });
   assert.equal(continuityOf(brief({ history: [a, b, c, d] }), brief({ history: [c, d, a, b] })).dropped, 2);
   assert.equal(continuityOf(brief({ history: [a, b] }), brief({ history: [['user', 'A'], b, c, d] })).appendOnly, false);
+  const seen = ['user:a', 'assistant:b', 'user:c', 'assistant:d'];
+  assert.equal(continuityOf(brief({ history: [c, d] }), brief({ history: [a, b, c, d, ['user', 'e'], ['assistant', 'f']] }), seen).appendOnly, true);
+  assert.equal(continuityOf(brief({ history: [a, b, c, d] }), brief({ history: [c, d, a, b, ['user', 'e'], ['assistant', 'f']] }), seen).appendOnly, false);
   assert.deepEqual(continuityOf(brief(), brief({ about: [item('m1', 'changed')] })).changed, ['about_this_person']);
 });
 

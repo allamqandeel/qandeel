@@ -135,27 +135,32 @@ export function findingsOf(brief) {
 /** The part of the request that must not change between turns: everything before the conversation. */
 export const stablePartOf = (brief) => { const p = componentsOf(brief); return [p.instructions, p.capabilities, p.about_this_person].join('\n'); };
 /** Two consecutive requests of one conversation: what of the stable part changed, and whether the conversation only grew. */
-export function continuityOf(before, after) {
+/** `seen`: every earlier message of this conversation in order, when known; else what the previous request carried. */
+export function continuityOf(before, after, seen = null) {
   const [a, b] = [componentsOf(before), componentsOf(after)];
   const changed = ['instructions', 'capabilities', 'about_this_person'].filter((k) => a[k] !== b[k]);
   const history = (brief) => messagesOf(brief).slice(0, -1).filter((m) => ['user', 'assistant'].includes(m.role)).map((m) => `${m.role}:${messageText(m)}`);
   const [ha, hb] = [history(before), history(after)];
-  // Past its budget a conversation may also lose its oldest messages: what remains must still be the same messages, then the new ones.
-  const dropped = ha.findIndex((_, k) => ha.slice(k).every((m, i) => m === hb[i]));
-  return { stable: changed.length === 0, changed, appendOnly: ha.length === 0 || dropped >= 0, dropped: Math.max(0, dropped) };
+  // Past its budget a conversation loses old exchanges and may bring one back that the message reaches back to, so a gap is
+  // allowed. What remains must be the same messages in the same order, then at most the one exchange since.
+  const known = seen ?? ha; let from = 0; let kept = 0;
+  for (; kept < hb.length; kept += 1) { const at = known.indexOf(hb[kept], from); if (at < 0) break; from = at + 1; }
+  const tail = hb.slice(kept); const rewritten = tail.length > 2 || tail.some((m) => known.indexOf(m, from) >= 0);
+  return { stable: changed.length === 0, changed, appendOnly: ha.length === 0 || !rewritten, dropped: known.length - kept, tail };
 }
 
 export function inspect(run, { side = 's5', turns = 'all', full = true } = {}) {
   const wanted = turns === 'all' ? null : new Set(turns);
   const lines = [`# What Luna was sent — ${run.dir.split(/[\\/]/u).at(-1)}`, '', `Side: ${side}. Requests read: ${run.briefs.length}. Sizes are characters and the product's conservative token estimate.`, ''];
-  const all = []; const averages = {};
+  const all = []; const averages = {}; const seenOf = new Map();
   const missing = wanted ? [...wanted].filter((t) => !run.briefOf.has(t)) : [];
   run.briefs.forEach((brief, i) => {
     const parts = side === 'legacy' ? legacyComponentsOf(brief) : componentsOf(brief);
     for (const [k, v] of Object.entries(parts)) averages[k] = (averages[k] ?? 0) + v.length;
     const findings = findingsOf(brief);
     const previous = run.briefs[i - 1];
-    const continuity = previous && previous.conversation === brief.conversation ? continuityOf(previous, brief) : null;
+    const continuity = previous && previous.conversation === brief.conversation ? continuityOf(previous, brief, seenOf.get(brief.conversation) ?? null) : null;
+    seenOf.set(brief.conversation, [...(seenOf.get(brief.conversation) ?? []), ...(continuity?.tail ?? [])]);
     // The stable part may change for one reason only that the contract names: the picture or the availability changed.
     if (side === 's5' && continuity && continuity.changed.includes('instructions')) findings.push({ code: 'INSTRUCTIONS_CHANGED', detail: `between ${previous.turn} and ${brief.turn}` });
     if (side === 's5' && continuity && !continuity.appendOnly) findings.push({ code: 'CONVERSATION_NOT_APPEND_ONLY', detail: `between ${previous.turn} and ${brief.turn}` });

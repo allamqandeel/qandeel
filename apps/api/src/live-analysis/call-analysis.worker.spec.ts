@@ -1,4 +1,5 @@
 import type { ConversationTurn } from '../conversation/conversation.types';
+import { CALL_CONTEXT_POLICY } from '../conversation/live-call-reply.service';
 import { CallHalfOrderError, ConversationSemanticIntegrityError, ConversationSemanticUnavailableError } from '../live-focus/conversation-semantic-runtime.types';
 import type { BackgroundPermitGate } from './background-permits';
 import { CallAnalysisRepository, type CallAnalysisClaim, type CallAnalysisSettleOutcome, type CallAnalysisStore, type UnsettledCallExchange } from './call-analysis.repository';
@@ -193,7 +194,7 @@ describe('S8B-05 CP3: the durable ordered analysis worker', () => {
     expect(safety.settleEndedCallSafety).toHaveBeenCalledTimes(1);
     const [request] = safety.settleEndedCallSafety.mock.calls[0] as unknown as [{ readContext: () => Promise<unknown> }];
     await request.readContext();
-    expect(store.readCallContext).toHaveBeenCalledWith(USER, SESSION, CALL, 16);
+    expect(store.readCallContext).toHaveBeenCalledWith(USER, SESSION, CALL, CALL_CONTEXT_POLICY.readLimit);
     expect(store.stored).toEqual(['GUIDED']);
     expect(store.closes).toBe(1);
     expect(observations.filter((o) => o.kind === 'S3')).toEqual([expect.objectContaining({ result: 'CLOSED', callTurnIndex: 3 })]);

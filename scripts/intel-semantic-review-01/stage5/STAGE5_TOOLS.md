@@ -25,11 +25,13 @@ surface, and the comparison turns fixed before any run (`turn`, `dimension`, `cr
 
 * **Lowered conversation budget.** The product lends a conversation whatever room nothing else uses, so a case of payable length
   would fit whole. The harness holds a case to `historyBudgetTokens` plus a quarter of it for what a message reaches back to, and
-  `check` counts both: the written I-1 is held to 6,000 (7,500 in all), its voice and call counterparts to 1,200 (1,500 in all).
+  `check` counts both: the written I-1 is held to 4,000 (5,000 in all), its voice and call counterparts to 1,200 (1,500 in all).
   The value is a harness parameter of that case only. The product never reads it.
 * **What S5-H1 proves.** A comparison turn with S5-H1 depends on an earlier turn that is outside the budget by estimate. The
   estimate uses the product's own token weights and an average reply. After a run, confirm it in the stored request with the
-  inspection tool: if the early turn is still present, the reading of that turn is void for S5-H1.
+  inspection tool. The reading is void for S5-H1 only when nothing had left the conversation. An early exchange that stands after a
+  gap was brought back because the message reaches back to it, which is one of the mechanisms the criterion names: record which
+  one brought the matter back (an earlier exchange, a Memory, a Reading, the picture), or that none did.
 * **Ablation.** `withhold` names what the second reply to that turn is made without: `READING` (S5-V1), `PICTURE` (S5-V2),
   `PENDING` (S5-V3). The two replies form an ordinary pair of the blind sheet.
 * **Requests about Memory.** `memoryRequests` names the turns where the person asks to correct or forget. The harness confirms the
