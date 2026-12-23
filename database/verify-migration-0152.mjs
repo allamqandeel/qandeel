@@ -355,6 +355,11 @@ async function verifyCatalog() {
     ['public.complete_post_response_knowledge_formation_v1', 'complete_post_response_personal_capture_v6'],
     ['public.complete_post_response_knowledge_formation_v2', 'complete_post_response_knowledge_formation_v1'],
     ['public.complete_post_response_personal_capture_v7', 'complete_post_response_personal_capture_v6'],
+    // RE-ANCHORED by ISR-01 ARC 2 / Stage 5 (migration 0291; the Product Owner's baseline reconciliation authorization of
+    // 2026-12-23, Stage 5 record section 12; declared): 0291's capture v8, the runtime's one capture path from Stage 5 on. It
+    // writes no Memory row itself and reaches public.memories through its own attempts step, whose three internals no
+    // application role may execute (they would otherwise stand in the exact list below, and fail it).
+    ['public.complete_post_response_personal_capture_v8', 'complete_post_response_personal_capture_attempts_v8'],
   ];
   const stage4Present = [];
   for (const [name, delegate] of STAGE4_WRITERS) {
@@ -382,7 +387,7 @@ async function verifyCatalog() {
     ...(labelsApplied ? ['public.complete_post_response_personal_capture_v6'] : []),
     ...stage4Present.filter((name) => name.includes('personal_capture')),
     'public.server_erase_personal_account_v1', 'public.server_finalize_memory_control_turn_v2'],
-  'the writable set is exactly {v2, background_record_memory_v1, the 0171, 0172, 0173 (and 0186) capture commands, (0224 the two fenced wrappers, v5 until 0229 retires it), (0228 capture v6), (0288 / 0290 the three commands that run v6), governed erasure}');
+  'the writable set is exactly {v2, background_record_memory_v1, the 0171, 0172, 0173 (and 0186) capture commands, (0224 the two fenced wrappers, v5 until 0229 retires it), (0228 capture v6), (0288 / 0290 the three commands that run v6), (0291 capture v8), governed erasure}');
 
   stage = 'W-1 catalog: CC-M1 is the 0028 L2 body plus exactly one marked line';
   // S8B-03 re-anchor (migration 0186): E1 widens Step A with 'MACHINE_ASR'. Once 0186 is applied the live body is the

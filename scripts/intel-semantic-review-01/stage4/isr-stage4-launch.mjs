@@ -15,6 +15,8 @@
 //     cumulative (USD 33.847028, + anything the ISR-01 ledgers gained since 2026-12-22) + Stage 4 + this lane <= USD 40.00;
 //   * a SEALED case is refused: the sealed acceptance is admitted only after the development report (§10);
 //   * a provider quota stop file anywhere under the spend roots stops everything.
+//   * STAGE 5: --budget=stage5 --confirm-cap-usd=6.00. Its lanes are counted by themselves (USD 6.00, 0.95 of it reserved for the
+//     sealed run) and with every earlier lane inside USD 43.00; an --arch=stage5 lane is refused without it.
 // The key is read from the per-user key file into the child's environment only (never printed, logged or written).
 //
 // It never touches the Stage 3 clusters, reports or spend states: its database is cloned on Stage 4's own loopback
@@ -38,7 +40,7 @@ import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkpointWindows } from './isr-stage4-measures.mjs';
-import { laneAdmission, laneHistory, requiredCeiling, stateCharge } from './isr-stage4-lane-plan.mjs';
+import { STAGE5_BUDGET, laneAdmission, laneHistory, requiredCeiling, stage5Admission, stage5Ceiling, stateCharge } from './isr-stage4-lane-plan.mjs';
 
 // ------------------------------------------------------------------------------------------------ paid limits (PO, 2026-12-22)
 const STAGE4_CAP_USD = 5.00;
@@ -68,7 +70,7 @@ const PORT = '55840';
 const log = (line) => console.log(`[isr-01 stage4 launch] ${line}`);
 const refuse = (why) => { console.error(`[isr-01 stage4 launch] NOT RUN: ${why}; nothing was sent.`); process.exit(2); };
 
-const KNOWN = ['case', 'arch', 'base', 'quiet-ms', 'template', 'out-root', 'ceiling-usd', 'judge-run', 'judge-runs', 'judge-tag', 'judge-passes', 'call', 'mode', 'confirm-cap-usd', 'campaign', 'campaign-cap-usd'];
+const KNOWN = ['case', 'arch', 'base', 'quiet-ms', 'template', 'out-root', 'ceiling-usd', 'judge-run', 'judge-runs', 'judge-tag', 'judge-passes', 'call', 'budget', 'mode', 'confirm-cap-usd', 'campaign', 'campaign-cap-usd'];
 const args = {};
 for (const a of process.argv.slice(2)) {
   const m = /^--([a-z0-9-]+)=(.+)$/u.exec(a);
@@ -97,6 +99,10 @@ const mode = args.mode ?? 'simulated';
 if (!['simulated', 'paid'].includes(mode)) refuse('--mode=simulated|paid');
 if (args.call !== undefined && args.call !== 'live') refuse('--call=live');
 const PAID = mode === 'paid';
+if (args.budget !== undefined && args.budget !== 'stage5') refuse('--budget=stage5');
+const STAGE5_LANE = args.budget === 'stage5';
+if (PAID && arch === 'stage5' && !STAGE5_LANE) refuse('a paid Stage 5 lane is counted against Stage 5\'s own allocation: --budget=stage5');
+const CONFIRMED_CAP = (STAGE5_LANE ? STAGE5_BUDGET.capUsd : STAGE4_CAP_USD).toFixed(2);
 // --campaign=<name> --campaign-cap-usd=<USD>: a set of paid lanes under ONE cap. A lane starts only if what the campaign's
 // lanes already hold plus this lane's whole cap fits it, so a campaign cap is kept by refusing a lane, never by giving a
 // lane a cap too small to finish under (isr-stage4-lane-plan.mjs).
@@ -142,7 +148,7 @@ const command = { head, caseId: theCase.id, caseSha, kind: judgeKind ?? 'replay'
   ...(judgeRuns !== undefined ? { runs: judgeRuns.length } : {}), ...(judgePasses !== undefined ? { passes: 3 } : {}) };
 // Cap feasibility, from the lanes already paid for (read only): the cap this lane needs so the guard refuses no request.
 const planKind = judgeKind !== null ? (judgeKind.startsWith('judge-v2') ? 'judge-v2' : 'judge') : label;
-const lanePlan = requiredCeiling(laneHistory(outRoot).map((l) => (l.kind.startsWith('judge-v2') ? { ...l, kind: 'judge-v2' } : l)), { caseId: theCase.id, kind: planKind, turns: order.length, scale: judgePasses !== undefined ? 3 : 1 });
+const lanePlan = (planKind.startsWith('stage5-') ? stage5Ceiling : requiredCeiling)(laneHistory(outRoot).map((l) => (l.kind.startsWith('judge-v2') ? { ...l, kind: 'judge-v2' } : l)), { caseId: theCase.id, kind: planKind, turns: order.length, scale: judgePasses !== undefined ? 3 : 1 });
 log(lanePlan.feasible
   ? `lane plan [${planKind}]: projected USD ${lanePlan.projectedUsd.toFixed(4)} (${lanePlan.basis}); needs a cap of USD ${lanePlan.requiredUsd.toFixed(3)}; --ceiling-usd=${ceiling} is ${Number(ceiling) >= lanePlan.requiredUsd ? 'enough' : 'TOO SMALL'}`
   : `lane plan [${planKind}]: no clean paid lane of this kind to project from`);
@@ -153,7 +159,7 @@ if (!PAID) {
   // One simulated guard state per launch (a guard state is written by one process only), so free launches may run side by side.
   spendState = join(outRoot, 'spend', 'simulated', `${stamp}-${randomBytes(3).toString('hex')}`, 'spend-state.json');
 } else {
-  if (args['confirm-cap-usd'] !== STAGE4_CAP_USD.toFixed(2)) refuse(`--mode=paid requires the explicit --confirm-cap-usd=${STAGE4_CAP_USD.toFixed(2)}`);
+  if (args['confirm-cap-usd'] !== CONFIRMED_CAP) refuse(`--mode=paid requires the explicit --confirm-cap-usd=${CONFIRMED_CAP}`);
   if (sealed) refuse('the sealed acceptance set is not admitted in this round (PO §10: only after the development report)');
   if (treeDirty()) refuse('a paid run needs a clean, committed head (the preflight record names the head)');
   let record = null;
@@ -167,19 +173,21 @@ if (!PAID) {
   if (!lanePlan.feasible) refuse('no clean paid lane of this kind exists to show the cap is enough');
   if (lane < lanePlan.requiredUsd) refuse(`--ceiling-usd=${ceiling} is below the USD ${lanePlan.requiredUsd.toFixed(3)} this lane needs to finish with no request refused (projected cost, requests settled at their reservation, outstanding reservations)`);
   // ONE admission rule, counted on every paid Stage 4 lane state on disk (an open lane at its whole cap, a closed one at its charge).
-  const ledger = laneAdmission(statesUnder(join(outRoot, 'spend', 'paid')).map((q) => JSON.parse(readFileSync(q, 'utf8'))), {
+  const states = statesUnder(join(outRoot, 'spend', 'paid')).map((q) => JSON.parse(readFileSync(q, 'utf8')));
+  const ledger = STAGE5_LANE ? stage5Admission(states, { laneUsd: lane, campaign, campaignCapUsd: campaign !== undefined ? Number(campaignCap) : undefined,
+    cumulativeBeforeStage4Usd: OFFICIAL_ISR01_CUMULATIVE_USD + drift }) : laneAdmission(states, {
     laneUsd: lane, campaign, campaignCapUsd: campaign !== undefined ? Number(campaignCap) : undefined, stage4CapUsd: STAGE4_CAP_USD,
     nonSealedLimitUsd: STAGE4_NON_SEALED_USD, cumulativeBeforeStage4Usd: OFFICIAL_ISR01_CUMULATIVE_USD + drift, cumulativeCapUsd: CUMULATIVE_CAP_USD });
   if (ledger.refusal !== null) refuse(ledger.refusal);
   if (campaign !== undefined) log(`campaign ${campaign}: USD ${ledger.held.toFixed(6)} held of ${campaignCap}`);
-  log(`ledger: Stage 4 USD ${ledger.total.toFixed(6)} (non-sealed ${ledger.nonSealed.toFixed(6)}, open lanes ${ledger.open}); ISR-01 ledgers ${isr01Now.toFixed(6)} (drift ${drift.toFixed(6)}); lane cap USD ${lane}`);
+  log(`ledger: ${STAGE5_LANE ? 'Stage 5' : 'Stage 4'} USD ${ledger.total.toFixed(6)} (non-sealed ${ledger.nonSealed.toFixed(6)}, open lanes ${ledger.open}); ISR-01 ledgers ${isr01Now.toFixed(6)} (drift ${drift.toFixed(6)}); lane cap USD ${lane}`);
   if (!existsSync(KEY_FILE)) refuse('the OpenAI key file is missing');
   key = readFileSync(KEY_FILE, 'utf8').trim();
   if (!/^sk-[A-Za-z0-9_-]{20,}$/u.test(key)) refuse('the key file does not hold one key');
   spendState = join(outRoot, 'spend', 'paid', 'lanes', `${stamp}-${theCase.id}-${judgeKind ?? label}`, 'spend-state.json');
   // The lane exists (at its whole cap) from this instant, so a launch started a moment later already counts it.
   mkdirSync(dirname(spendState), { recursive: true });
-  writeFileSync(spendState, JSON.stringify({ schema: 'ISR01_SPEND_STATE_V1', mode: 'paid', capUsd: lane, maxAttempts: 40000, settledUsd: 0, attempts: [], ...(campaign !== undefined ? { campaign } : {}) }, null, 2));
+  writeFileSync(spendState, JSON.stringify({ schema: 'ISR01_SPEND_STATE_V1', mode: 'paid', capUsd: lane, maxAttempts: 40000, settledUsd: 0, attempts: [], ...(STAGE5_LANE ? { budget: 'stage5' } : {}), ...(campaign !== undefined ? { campaign } : {}) }, null, 2));
 }
 mkdirSync(dirname(spendState), { recursive: true });
 const guardEnv = PAID ? { OPENAI_API_KEY: key, CTKL_CAP_USD: ceiling, CTKL_SPEND_STATE: spendState }
