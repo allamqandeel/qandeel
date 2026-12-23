@@ -18,9 +18,8 @@
 // correctness. The purge registered below only drops the key names at once.
 //
 // WHAT THE REPLY IS GIVEN (PO 2026-12-22, D1 / D2 / D3).
-//   D1  The Personal Picture REPLACES the standing projection for what it was formed from: a standing fact is sent as a
-//       fact only while no served sentence rests on it. A person with no valid sentence yet is served the standing facts
-//       exactly as before, so nothing known is lost while the Picture is young, and nothing is sent twice.
+//   D1  REMOVED by ISR-01 Stage 5 (R-8): a Picture sentence and the Memories it was formed from are never treated as
+//       equivalent; both are served.
 //   D2  This turn's Memories come from the ONE unified search (words, meaning, structure), served directly: found is
 //       enough - no key, no settled episode is needed, so what was formed a moment ago in this conversation is reachable.
 //   D3  The items are EMITTED slow-changing first (Picture, standing facts oldest first, open matters, bundles in the order
@@ -29,13 +28,10 @@
 //
 // KNOWLEDGE INTEGRITY DIRECTIVE (PO 2026-12-22, §9; measured on the three-way run, where the Stage 4 side sent the same
 // knowledge as a sentence AND as its Memories, and whole bundles of ended knowledge nobody asked about):
-//   S1  A Memory a SERVED sentence rests on and carries word for word is not sent again by any path. The sentence is the
-//       derived form of that same knowledge; sending both adds bytes and nothing else. A sentence that does not carry a
-//       Memory's detail withholds nothing (amendment 3B, unchanged).
+//   S1  REMOVED by ISR-01 Stage 5 (R-8): shared words never decided that two statements mean the same.
 //   S2  A bundle is the CURRENT knowledge of a key in play. Knowledge that ended is history: it reaches the reply when this
 //       turn's own search finds it (D2) or its words recall it, never merely because its key is in play.
-// Neither reads meaning, matches a keyword list or calls anything: S1 is identity plus 3B's own containment, S2 is the
-// lifecycle state the model itself gave the Memory.
+// S2 reads no meaning and matches no keyword list: it is the lifecycle state the model itself gave the Memory.
 //
 // RETAINED IS NOT TRANSMITTED. What is sent each turn is bounded by the ONE existing MEMORY slice (MEMORY_BUDGET_BYTES),
 // whatever the conversation's length: a key that falls out of play stops being sent.
@@ -56,7 +52,6 @@ import {
   MEMORY_ACTIVE_KNOWLEDGE_GUIDANCE, memoryContextFixedBytes, memoryContextItemBytes, renderMemoryContextGuidance, type ModelRouterMemoryContext,
 } from '../model-router/model-router.types';
 import type { MemoryRecord, PersonalKnowledgeSource, SemanticMemoryCandidate } from './memory.types';
-import { lightArabicStem, normalizeArabicComparison } from './arabic-text';
 import { isHistoricalKnowledge, personOf, projectPersonalKnowledge, type KnowledgeUnit } from './personal-knowledge.projection';
 
 export const ACTIVE_KNOWLEDGE_POLICY = Object.freeze({
@@ -241,15 +236,11 @@ function served(entry: ActiveKnowledgeItem, tier: 'CURRENT' | 'RECALLED'): Model
  * WHAT IS CHOSEN, in this order of claim on the bytes:
  *   1. the Personal Picture (derived sentences);
  *   2. the matters left open (so a matter that is also a standing fact reaches the reply as awaited, once);
- *   3. the standing facts (CORE / CURRENT) NOT replaced by a served sentence (D1): a fact every Memory of which a served
- *      sentence rests on, and every word of which those sentences carry, is not sent as a fact - the sentence stands in
- *      for it. A sentence that rests on a fact without carrying its detail (a name, a place, a number) does not withhold
- *      it (PO amendment 3B, 2026-12-22), and this turn's search still finds a withheld fact when it is relevant;
+ *   3. the standing facts (CORE / CURRENT);
  *   4. the Memories this turn's unified search found (D2), in its rank order;
  *   5. the bundles of the keys in play: their current knowledge (S2: an ended Memory is not sent for its key alone);
  *   6. what the lexical paths recalled (the legacy selection, its caps unchanged), over what was not served above.
- * A unit is served whole or skipped. Nothing is served twice: not as two items, and not as a sentence and the Memory
- * it carries (S1). Every byte is measured as the provider guidance renders it.
+ * A unit is served whole or skipped, and no Memory is served twice. Every byte is measured as the provider guidance renders it.
  *
  * HOW IT IS EMITTED (D3): Picture, standing facts oldest first, open matters, bundles in the order their keys came into
  * play, then this turn's finds. What changes least comes first; a new fact is appended behind the older ones.
@@ -273,15 +264,9 @@ export function composeActiveMemoryContext(
   };
 
   const picture: ModelRouterMemoryContext[] = [];
-  // D1: what the SERVED sentences rest on. Only a sentence that is actually sent stands in for anything.
-  const restingOn = new Map<string, string[]>();
   for (const sentence of turn.picture) {
-    if (add(picture, [{ type: 'PERSONAL_PICTURE', content: sentence.sentence, about: 'USER', tier: 'PICTURE' }], [], Math.floor(room * policy.pictureShare))) {
-      sentence.rests.forEach((id) => restingOn.set(id, [...(restingOn.get(id) ?? []), sentence.sentence]));
-    }
+    add(picture, [{ type: 'PERSONAL_PICTURE', content: sentence.sentence, about: 'USER', tier: 'PICTURE' }], [], Math.floor(room * policy.pictureShare));
   }
-  const replacedUnit = (unit: KnowledgeUnit) => unit.ids.every((id) => restingOn.has(id)) &&
-    pictureCarries(unit.ids.flatMap((id) => restingOn.get(id) ?? []), unit.items.map((entry) => entry.content));
   // Open matters claim their bytes before the standing knowledge: a matter that is ALSO one of the person's core facts must
   // still reach the reply as awaited (served once), not as a plain fact with its open state dropped.
   const pending: ModelRouterMemoryContext[] = [];
@@ -294,7 +279,7 @@ export function composeActiveMemoryContext(
   const kept: KnowledgeUnit[] = [];
   const fill = (units: readonly KnowledgeUnit[], limit: number) => {
     for (const unit of units) {
-      if (unit.ids.some((id) => servedIds.has(id)) || replacedUnit(unit)) continue;
+      if (unit.ids.some((id) => servedIds.has(id))) continue;
       if (add([], unit.items, unit.ids, limit)) kept.push(unit);
     }
   };
@@ -308,40 +293,18 @@ export function composeActiveMemoryContext(
 
   const bundleLimit = room - Math.floor(room * policy.recalledReserve);
   const past = (entry: ActiveKnowledgeItem) => isHistoricalKnowledge({ ended: entry.ended, temporal: entry.temporal });
-  // S1: a served sentence that carries a Memory it rests on IS that Memory in the reply; it counts as served, once.
-  const carried = (entry: ActiveKnowledgeItem) => {
-    const sentences = restingOn.get(entry.id);
-    if (sentences === undefined || !pictureCarries(sentences, [entry.content])) return false;
-    servedIds.add(entry.id);
-    return true;
-  };
   // D2: this turn's own finds claim their bytes before the wider bundles, and are emitted after them.
   const direct: ModelRouterMemoryContext[] = [];
-  for (const entry of turn.direct) if (!servedIds.has(entry.id) && !carried(entry)) add(direct, [served(entry, 'RECALLED')], [entry.id], bundleLimit);
+  for (const entry of turn.direct) if (!servedIds.has(entry.id)) add(direct, [served(entry, 'RECALLED')], [entry.id], bundleLimit);
   const bundles: ModelRouterMemoryContext[] = [];
   // S2: a key in play brings its current knowledge; what ended is served only where this turn found or recalls it.
-  for (const bundle of turn.bundles) for (const entry of bundle.items) if (!servedIds.has(entry.id) && !past(entry) && !carried(entry)) add(bundles, [served(entry, 'RECALLED')], [entry.id], bundleLimit);
+  for (const bundle of turn.bundles) for (const entry of bundle.items) if (!servedIds.has(entry.id) && !past(entry)) add(bundles, [served(entry, 'RECALLED')], [entry.id], bundleLimit);
 
   const historical = new Set([...projection.historical, ...[...turn.direct, ...turn.bundles.flatMap((bundle) => bundle.items)].filter(past).map((entry) => entry.id)]);
   const context: ModelRouterMemoryContext[] = [...picture, ...standing, ...pending, ...bundles, ...direct, ...recalled(servedIds, historical, room - used)];
   // The exact bound above makes this unreachable; it is kept so the slice can never be exceeded whatever changes.
   while (context.length > 0 && Buffer.byteLength(renderMemoryContextGuidance(context), 'utf8') > MEMORY_BUDGET_BYTES) context.pop();
   return context;
-}
-
-const contentWords = (value: string): string[] =>
-  normalizeArabicComparison(value).split(/[^\p{L}\p{N}]+/u).filter((word) => word.length >= 3).map(lightArabicStem);
-
-/**
- * PO amendment 3B: a Picture sentence stands in for standing facts only when it CARRIES them - every word of three or more
- * letters of each fact (compared through the shared Arabic normaliser and light stem) is in the sentences resting on it.
- * A sentence that summarises a fact without its detail leaves the fact served. Lexical and conservative by design: it
- * errs toward serving the fact (some repetition) and never toward dropping a detail; it reads no meaning and calls nothing.
- */
-export function pictureCarries(sentences: readonly string[], facts: readonly string[]): boolean {
-  if (sentences.length === 0) return false;
-  const said = new Set(sentences.flatMap(contentWords));
-  return facts.every((fact) => contentWords(fact).every((word) => said.has(word)));
 }
 
 /** For callers that hold the recall sources: the ids this turn's own retrieval found. */
