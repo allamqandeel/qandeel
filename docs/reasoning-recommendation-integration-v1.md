@@ -142,3 +142,14 @@ decisions listed above remain unresolved by design.
 
 Next planned roadmap boundary: **Full Intelligence End-to-End Runtime**, where
 wider composed end-to-end proof belongs.
+
+## Stage 5 amendment — the Personal reply (ISR-01 Stage 5, CA-S5-03)
+
+**Authority:** the Product Owner, 2026-12-23: [controlled amendments](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE5_CONTROLLED_AMENDMENTS_v1.md) and the
+[binding record](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE5_FINAL_APPROVAL_BINDING_AMENDMENTS_RECORD_v1.md), which binds over them.
+**Scope:** the Personal reply only (written chat, voice message, live call). Shared World and Public World are
+unchanged.
+
+Supersedes "Orchestrator integration" and "Central provider guidance". The grounding service is not called and no
+Recommendation context is rendered; Luna decides when advice is appropriate. Two protections are kept in the instruction
+text: no high-impact or irreversible choice is made for the person, and there is no coercion or manipulation.

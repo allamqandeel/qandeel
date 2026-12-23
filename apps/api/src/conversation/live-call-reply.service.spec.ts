@@ -126,7 +126,7 @@ function harness(options: {
   // Task 10 (Workstream A): the language the brain declares on each successive reply (null = it wrote no language).
   languages?: ReadonlyArray<string | null>;
   // ISR-01 Stage 5 (CA-S5-11): the Memory request opened by a reply, and its answer.
-  memoryControl?: { planPendingAnswer?: jest.Mock; openConfirmation?: jest.Mock }; memoryExecutor?: { finalizeMemoryControlTurn: jest.Mock }; voiceNotes?: { memoryCommandVoice: jest.Mock };
+  preferences?: InteractionPreferencesService; memoryControl?: { planPendingAnswer?: jest.Mock; openConfirmation?: jest.Mock }; memoryExecutor?: { finalizeMemoryControlTurn: jest.Mock }; voiceNotes?: { memoryCommandVoice: jest.Mock };
 } = {}) {
   const correlation = new CorrelationService();
   const telemetry = new TelemetryService(correlation);
@@ -182,7 +182,7 @@ function harness(options: {
   const personalReply = personalReplyRequest({
     telemetry, correlation, knowledge: { supply }, ...(options.continuity ? { continuity: { read: jest.fn().mockResolvedValue(options.continuity) } } : {}),
   });
-  const service = new LiveCallReplyService(binding, dataApi, safety, preferences, personalReply, router, options.readingSupply as never, options.replyIntents as never,
+  const service = new LiveCallReplyService(binding, dataApi, safety, options.preferences ?? preferences, personalReply, router, options.readingSupply as never, options.replyIntents as never,
     memoryControl as never, options.memoryExecutor as never, options.voiceNotes as never);
   const order: string[] = [];
   const released: string[] = [];
@@ -585,6 +585,18 @@ describe('ISR-01 Stage 5 (CA-S5-11) — a Memory request on a call is confirmed 
     } finally {
       purge.mockRestore();
     }
+  });
+
+  it('what was committed is said even when the preferences cannot be read: a change is never hidden behind a failed turn', async () => {
+    const preferences = { readForTurn: jest.fn().mockRejectedValue(new Error('down')) } as unknown as InteractionPreferencesService;
+    const h = harness({
+      preferences, memoryControl: { planPendingAnswer: jest.fn().mockResolvedValue(plan) },
+      memoryExecutor: { finalizeMemoryControlTurn: jest.fn().mockResolvedValue(committed('FORGOTTEN')) },
+    });
+    expect((await h.reply('أيوه')).kind).toBe('COMPLETE');
+    expect(h.released).toEqual(['تمام، نسيتها.']);
+    // The same unreadable preferences still fail a turn that committed nothing.
+    expect(await harness({ preferences }).reply('أيوه')).toMatchObject({ kind: 'FAILED', failure: 'UNAVAILABLE' });
   });
 
   it('nothing pending, a failed plan, a failed or empty command: an ordinary reply, once, and nothing is said to have changed', async () => {

@@ -263,3 +263,15 @@ durably authorized and propagated without event incompatibility; historical
 routing remains readable; new claims use only v2 reasons; routing adds zero LLM
 calls and zero intelligence-read latency; and no subsystem gains semantic
 authority from the routing decision.
+
+## Stage 5 amendment — one profile (ISR-01 Stage 5, CA-S5-08)
+
+**Authority:** the Product Owner, 2026-12-23: [controlled amendments](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE5_CONTROLLED_AMENDMENTS_v1.md) and the
+[binding record](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE5_FINAL_APPROVAL_BINDING_AMENDMENTS_RECORD_v1.md), which binds over them.
+**Scope:** the Personal reply only (written chat, voice message, live call). Shared World and Public World are
+unchanged.
+
+Supersedes sections 2, 9 and 10. A Personal reply is not routed by counting characters, question marks or clauses. It
+uses one profile, recorded as `FAST` / `RUNTIME_ROUTING_V2_FAST_DEFAULT`: `low` reasoning effort as the starting
+configuration, an answer ceiling of 2,800 tokens and a 25 s timeout. The final effort is selected from the blind
+`low` / `medium` comparison, which has not run. A live call keeps its own profile.

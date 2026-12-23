@@ -910,3 +910,38 @@ CROSS-TOPIC-KNOWLEDGE-LINKS-01, not by this amendment.
 - `tests/integrated-context-budget-conflict-resolution-v1-contract.test.mjs`
   pins the A3 rule and rejects named A3 regressions. Its re-anchored lines carry
   the CROSS-TOPIC-KNOWLEDGE-LINKS-01 re-anchor comment.
+
+## Amendment A4 — guaranteed minimums for the Personal reply (ISR-01 Stage 5, CA-S5-06 / CA-S5-07)
+
+**Authority:** the Product Owner, 2026-12-23: [controlled amendments](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE5_CONTROLLED_AMENDMENTS_v1.md) and the
+[binding record](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE5_FINAL_APPROVAL_BINDING_AMENDMENTS_RECORD_v1.md), which binds over them.
+**Scope:** the Personal reply only (written chat, voice message, live call). Shared World and Public World are
+unchanged.
+
+Supersedes sections 4, 6 and 8 to 12 (as amended by A1 to A3) for the Personal reply. Unchanged: the global ceiling
+(32,768 estimated tokens within 131,072 bytes), the A3 admission unit, whole exchanges and whole items only, pure
+synchronous assembly, the exact accounting identity, and failing closed when the core alone cannot fit.
+
+| Source | Guaranteed minimum (tokens) |
+|---|---:|
+| Instructions, the turn's moment and the person's message (always sent whole) | 12,288 |
+| Conversation | 8,192 |
+| Memories, Picture sentences and awaited matters | 4,096 |
+| Readings | 6,144 |
+| Human Intelligence (whole or absent) | 2,048 |
+
+- **Each figure is a guarantee, not a maximum.** Capacity left unused goes, in one fixed pass, to: earlier exchanges the
+  person's message reaches back to (at most 2,048 tokens), older contiguous conversation, then knowledge that already
+  qualified for this turn. Nothing is added to fill room.
+- **There is no count of exchanges or items.**
+- **One item too large for the room does not keep a smaller one out.** The facts of one unsettled slot are carried
+  together or not at all, wherever each was offered.
+- **The formal Question and Hypothesis + Recommendation slices no longer exist** (CA-S5-03, CA-S5-04). Readings travel
+  as knowledge items.
+- **The integrated authority charter is not rendered on a Personal reply.** Its three operative rules are in the
+  instruction text, in front of all data. Every other provider request keeps the charter.
+- **Order:** instructions, capabilities, Safety guidance and Human Intelligence, `<about_this_person>`, the
+  conversation, one data item (`<in_play>` and `<now>`), the person's message.
+
+A cost ceiling on the conversation is decided at Checkpoint B from measured cost and latency. Until then the figures
+above are the implemented ones.
