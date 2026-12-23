@@ -319,6 +319,7 @@ function postgrest(rows: Row[], query: URLSearchParams): Row[] {
     if (['select', 'order', 'limit'].includes(key)) continue;
     if (value.startsWith('eq.')) result = result.filter((row) => String(row[key]) === value.slice(3));
     else if (value.startsWith('not.eq.')) result = result.filter((row) => String(row[key]) !== value.slice(7));
+    else if (value.startsWith('neq.')) result = result.filter((row) => String(row[key]) !== value.slice(4));
     else if (value.startsWith('in.(')) { const set = new Set(value.slice(4, -1).split(',')); result = result.filter((row) => set.has(String(row[key]))); }
     else throw new Error(`unsupported filter ${key}=${value}`);
   }
@@ -407,11 +408,10 @@ describe('IP-IMP-01 WP2 — durable interaction-preference commands through the 
     const preferences = new InteractionPreferencesService(new InteractionPreferencesRepository(dataApi as unknown as SupabaseDataApiService));
     const telemetry = { recordRoutingDecision: jest.fn(), recordTurnOutcome: jest.fn(), recordHypothesisContext: jest.fn(), withEngine: jest.fn() };
     const orchestrator = new ConversationOrchestratorService(
-      repository, new ContextBuilderService(repository), new SafetyResponseGateService(), untouchable('BEHAVIORAL_POLICY'),
+      repository, new ContextBuilderService(repository), new SafetyResponseGateService(),
       untouchable('HIM_SELECTION'), untouchable('HIM_SNAPSHOT'), untouchable('HIM_REASONING'), untouchable('HIM_FAST_DEEP'),
       untouchable('HIM_ADAPTATION'), untouchable('HIM_CONTEXTUAL'), untouchable('HIM_REFLECTION'), untouchable('HIM_CROSS_CONTEXT'),
-      untouchable('HIM_BRAIN_CONTEXT'), untouchable('FOREGROUND_GATHER'), untouchable('QUESTION_SELECTION'),
-      untouchable('CONTEXT_BUDGET'), untouchable('RECOMMENDATION'), untouchable('MODEL_ROUTER'), correlation, telemetry as never, memoryControl,
+      untouchable('HIM_BRAIN_CONTEXT'), untouchable('PERSONAL_REPLY_REQUEST'), untouchable('MODEL_ROUTER'), correlation, telemetry as never, memoryControl,
       preferences,
     );
     const semantic = { establish: (_user: string, result: unknown) => Promise.resolve(result) };

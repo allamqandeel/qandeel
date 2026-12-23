@@ -1,6 +1,6 @@
 // ISR-01 ARC 1 G2 Closure (Final PO Decisions §3, 2026-12-15): the reply's ANALYSED knowledge (Readings, Memories formed by
 // analysis, retrieval results) reaches the reply provider ONLY when the cognitive-analysis consent in force names that
-// provider - one gate at the foreground gatherer, one coverage read per turn, checked before the reply request is built.
+// provider - one gate at the one Personal request builder, handed to the knowledge supply, one coverage read per turn, checked before the reply request is built.
 // Not covered: the reply still happens, without analysed knowledge; the person's explicit Memories are unaffected; nothing
 // is recorded as a failure. Counting fakes only: the database answers are scripted, the reply provider is a recording fake.
 import * as cognitionGate from '../cognition/cognition-gate.service';
@@ -8,7 +8,6 @@ import { CognitionGateService, replyKnowledgeTopics, type ReplyKnowledgeGate } f
 import { ProviderDisclosureGateService } from '../cognition/provider-disclosure.service';
 import { capabilityStates } from '../capabilities/andeel-capability-catalogue';
 import { BoundedForegroundIntelligenceGathererService } from '../intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
-import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime/integrated-context-budget-assembler.service';
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
 import type { InteractionPreferencesRepository } from '../interaction-preferences/interaction-preferences.repository';
 import { HypothesisReasoningContextService } from '../hypothesis/hypothesis-reasoning-context.service';
@@ -19,10 +18,11 @@ import type { ModelRouter, ModelRouterRequest } from '../model-router/model-rout
 import { CorrelationService } from '../observability/correlation.service';
 import { TelemetryService } from '../observability/telemetry.service';
 import { LiveCallConversationBinding } from '../voice/call-turn/live-call-conversation.port';
-import { BehavioralResponsePolicyService } from './behavioral-response-policy.service';
 import { LiveCallReplyService } from './live-call-reply.service';
 import type { SafetyResponseGate } from './safety-response-gate.types';
 import type { SupabaseDataApiService } from './supabase-data-api.service';
+import type { PersonalReplyKnowledgeSupply } from './personal-reply-request.types';
+import { knownInPlay, personalReplyRequest, readingItem, sentText, statedItem } from './testing/personal-reply-request.fixture';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const EXPLICIT = '55555555-5555-4555-8555-555555555555'; // the person's own "remember" command (0237: never analysis)
@@ -93,9 +93,18 @@ function harness(options: { provider: 'openai' | 'deepseek'; gate?: boolean; cov
   const correlation = new CorrelationService();
   const telemetry = new TelemetryService(correlation);
   const { service: hypotheses } = hypothesisService(async () => reading);
-  const gatherer = options.gate === false
-    ? new BoundedForegroundIntelligenceGathererService(new MemoryRetrieverService(runtime, cognition), hypotheses, correlation, telemetry)
-    : new BoundedForegroundIntelligenceGathererService(new MemoryRetrieverService(runtime, cognition), hypotheses, correlation, telemetry, cognition);
+  // The REAL gated sources (the Memory read of 0260 / 0236 and the Reading context), each handed the turn's ONE answer the
+  // builder launched. They decide what is supplied; this double only names the items, as the knowledge supply does.
+  const retriever = new MemoryRetrieverService(runtime, cognition);
+  const supply: PersonalReplyKnowledgeSupply = {
+    supply: async ({ userId, accessToken, content, sessionId, role, covered }) => {
+      const [memories, understanding] = await Promise.all([
+        retriever.retrieve(userId, accessToken, content, covered), hypotheses.build(userId, accessToken, { sessionId, content, role }, covered),
+      ]);
+      const readings = 'context' in understanding ? understanding.context.hypotheses : [];
+      return knownInPlay([...memories.map((row, i) => statedItem(`m${i + 1}`, row.content)), ...readings.map((row, i) => readingItem(`u${i + 1}`, row.statement))]);
+    },
+  };
   const requests: ModelRouterRequest[] = [];
   const router: ModelRouter = {
     generate: jest.fn(),
@@ -112,9 +121,12 @@ function harness(options: { provider: 'openai' | 'deepseek'; gate?: boolean; cov
   const states = capabilityStates({ sharedInvitation: false, sharedBirth: false, replayCreation: true, voiceNotes: true, liveCall: true, introductions: false, publicEntry: false });
   const replyIntents = { readCapabilities: jest.fn().mockResolvedValue({ outcome: 'READ', capabilities: { states, topics: ['TOPIC-MARK'] } }), record: jest.fn() };
   const preferences = new InteractionPreferencesService({ read: jest.fn().mockResolvedValue([]) } as unknown as InteractionPreferencesRepository);
-  const service = new LiveCallReplyService(new LiveCallConversationBinding(), dataApi, safety, new BehavioralResponsePolicyService(), preferences, gatherer,
-    new IntegratedContextBudgetAssemblerService(telemetry), router, undefined, replyIntents as never,
-    options.disclosure === undefined ? null : new ProviderDisclosureGateService({ rpc: db.rpc } as never));
+  const personalReply = personalReplyRequest({
+    telemetry, correlation, knowledge: supply, cognition: options.gate === false ? null : cognition,
+    continuity: { read: async () => ({ outcomes: [{ outcome: 'KEPT', what: 'OUTCOME-MARK' }] }) },
+    disclosure: options.disclosure === undefined ? null : new ProviderDisclosureGateService({ rpc: db.rpc } as never),
+  });
+  const service = new LiveCallReplyService(new LiveCallConversationBinding(), dataApi, safety, preferences, personalReply, router, undefined, replyIntents as never);
   const reply = async () => {
     const previous = process.env.MODEL_PROVIDER;
     process.env.MODEL_PROVIDER = options.provider;
@@ -128,7 +140,7 @@ function harness(options: { provider: 'openai' | 'deepseek'; gate?: boolean; cov
       if (previous === undefined) delete process.env.MODEL_PROVIDER; else process.env.MODEL_PROVIDER = previous;
     }
   };
-  const prompt = () => JSON.stringify(requests[0]);
+  const prompt = () => JSON.stringify(requests[0]) + sentText(requests[0]!);
   return { reply, prompt, requests, db };
 }
 
@@ -141,7 +153,8 @@ describe('ISR-01 G2 §3: the reply carries analysed knowledge only to a provider
     expect(h.prompt()).not.toContain('ANALYSED-MEMORY-MARK');
     expect(h.prompt()).toContain('EXPLICIT-MEMORY-MARK');
     expect(h.prompt()).not.toContain('TOPIC-MARK'); // the conversation's topic names are analysed knowledge too
-    // One coverage read for the whole turn (the topic names reuse the gather's answer), asked for the reply provider in use; the Memory read filter REPLACED (not joined) by 0260's; nothing
+    expect(h.prompt()).not.toContain('OUTCOME-MARK'); // and so is what the app kept
+    // One coverage read for the whole turn (the topic names reuse the same answer), asked for the reply provider in use; the Memory read filter REPLACED (not joined) by 0260's; nothing
     // recorded as a failure (no automatic HELD can follow).
     expect(h.db.rpc).toHaveBeenCalledWith('server_cognitive_provider_covered_v1', { p_user_id: USER, p_provider: 'DEEPSEEK' });
     expect([h.db.count('server_cognitive_provider_covered_v1'), h.db.count('server_cognition_read_filter_not_analysis_v1'), h.db.count('server_cognition_read_filter_v1')])
@@ -155,7 +168,8 @@ describe('ISR-01 G2 §3: the reply carries analysed knowledge only to a provider
     expect(h.prompt()).toContain('READING-MARK');
     expect(h.prompt()).toContain('ANALYSED-MEMORY-MARK');
     expect(h.prompt()).toContain('EXPLICIT-MEMORY-MARK');
-    expect(h.prompt()).toContain('«TOPIC-MARK»');
+    expect(h.prompt()).toContain('TOPIC-MARK');
+    expect(h.prompt()).toContain('OUTCOME-MARK');
     expect(h.db.rpc).toHaveBeenCalledWith('server_cognitive_provider_covered_v1', { p_user_id: USER, p_provider: 'OPENAI' });
     expect([h.db.count('server_cognitive_provider_covered_v1'), h.db.count('server_cognition_read_filter_not_analysis_v1')]).toEqual([1, 0]);
   });
@@ -165,16 +179,16 @@ describe('ISR-01 G2 §3: the reply carries analysed knowledge only to a provider
     expect((await h.reply()).kind).toBe('COMPLETE');
     expect(h.prompt()).toContain('READING-MARK');
     expect(h.prompt()).toContain('ANALYSED-MEMORY-MARK');
-    expect(h.prompt()).toContain('«TOPIC-MARK»');
+    expect(h.prompt()).toContain('TOPIC-MARK');
     expect(h.db.count('server_cognitive_provider_covered_v1')).toBe(0);
   });
 
-  it('NEGATIVE CONTROL (topic names alone): without the topic gate the DeepSeek reply guidance names the topic; the other sources stay gated', async () => {
+  it('NEGATIVE CONTROL (topic names alone): without the topic gate the DeepSeek reply names the topic; the other sources stay gated', async () => {
     const bypass = jest.spyOn(cognitionGate, 'replyKnowledgeTopics').mockImplementation((topics) => topics);
     try {
       const h = harness({ provider: 'deepseek' });
       expect((await h.reply()).kind).toBe('COMPLETE');
-      expect(h.prompt()).toContain('«TOPIC-MARK»');
+      expect(h.prompt()).toContain('TOPIC-MARK');
       expect(h.prompt()).not.toContain('READING-MARK');
       expect(bypass).toHaveBeenCalled();
     } finally {
@@ -188,6 +202,7 @@ describe('ISR-01 G2 §3: the reply carries analysed knowledge only to a provider
     expect(h.prompt()).not.toContain('READING-MARK');
     expect(h.prompt()).not.toContain('ANALYSED-MEMORY-MARK');
     expect(h.prompt()).not.toContain('TOPIC-MARK');
+    expect(h.prompt()).not.toContain('OUTCOME-MARK');
     expect(h.prompt()).toContain('EXPLICIT-MEMORY-MARK');
   });
 

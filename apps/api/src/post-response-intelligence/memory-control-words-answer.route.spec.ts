@@ -282,6 +282,7 @@ function postgrest(rows: Row[], query: URLSearchParams): Row[] {
     if (['select', 'order', 'limit'].includes(key)) continue;
     if (value.startsWith('eq.')) result = result.filter((row) => String(row[key]) === value.slice(3));
     else if (value.startsWith('not.eq.')) result = result.filter((row) => String(row[key]) !== value.slice(7));
+    else if (value.startsWith('neq.')) result = result.filter((row) => String(row[key]) !== value.slice(4));
     else if (value.startsWith('in.(')) { const set = new Set(value.slice(4, -1).split(',')); result = result.filter((row) => set.has(String(row[key]))); }
     else throw new Error(`unsupported filter ${key}=${value}`);
   }
@@ -377,11 +378,10 @@ describe('MEM-AR-01B S-2a / MEM-AR-01C S-2b — R2: a clarification answered in 
     const memoryControl = new MemoryControlService(new MemoryControlRepository(dataApi as unknown as MemoryDataApiService), evaluator);
     const telemetry = { recordRoutingDecision: jest.fn(), recordTurnOutcome: jest.fn(), recordHypothesisContext: jest.fn(), withEngine: jest.fn() };
     const orchestrator = new ConversationOrchestratorService(
-      repository, new ContextBuilderService(repository), new SafetyResponseGateService(), untouchable('BEHAVIORAL_POLICY'),
+      repository, new ContextBuilderService(repository), new SafetyResponseGateService(),
       untouchable('HIM_SELECTION'), untouchable('HIM_SNAPSHOT'), untouchable('HIM_REASONING'), untouchable('HIM_FAST_DEEP'),
       untouchable('HIM_ADAPTATION'), untouchable('HIM_CONTEXTUAL'), untouchable('HIM_REFLECTION'), untouchable('HIM_CROSS_CONTEXT'),
-      untouchable('HIM_BRAIN_CONTEXT'), untouchable('FOREGROUND_GATHER'), untouchable('QUESTION_SELECTION'),
-      untouchable('CONTEXT_BUDGET'), untouchable('RECOMMENDATION'), untouchable('MODEL_ROUTER'), correlation, telemetry as never, memoryControl,
+      untouchable('HIM_BRAIN_CONTEXT'), untouchable('PERSONAL_REPLY_REQUEST'), untouchable('MODEL_ROUTER'), correlation, telemetry as never, memoryControl,
       // IP-IMP-01: a Memory command never reads or writes the Interaction Preferences record.
       untouchable('INTERACTION_PREFERENCES'),
     );

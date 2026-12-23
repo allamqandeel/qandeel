@@ -1,4 +1,4 @@
-import { ContextBuilderService, RECENT_CONTEXT_EXCHANGE_LIMIT } from './context-builder.service';
+import { ContextBuilderService, CONVERSATION_READ_PAGE } from './context-builder.service';
 import { ConversationRepository } from './conversation.repository';
 import type { ConversationExchange, ConversationTurn } from './conversation.types';
 
@@ -11,14 +11,15 @@ describe('ContextBuilderService', () => {
     created_at: '2026-01-20T00:00:00.000Z', updated_at: 'now', completed_at: null,
   };
 
+  const at = (minutes: number) => new Date(Date.UTC(2026, 0, 1) + minutes * 60_000).toISOString();
   const exchange = (index: number, overrides: { user?: Partial<ConversationTurn>; assistant?: Partial<ConversationTurn> } = {}): ConversationExchange => {
     const userTurn: ConversationTurn = {
       ...current, id: `user-${index}`, status: 'COMPLETED', content: `input-${index}`, idempotency_key: null,
-      created_at: `2026-01-${String(index * 2 + 1).padStart(2, '0')}T00:00:00.000Z`, completed_at: 'now', ...overrides.user,
+      created_at: at(index * 2 + 1), completed_at: 'now', ...overrides.user,
     };
     return { userTurn, assistantTurn: {
       ...userTurn, id: `assistant-${index}`, role: 'ASSISTANT', content: `response-${index}`,
-      source_turn_id: userTurn.id, created_at: `2026-01-${String(index * 2 + 2).padStart(2, '0')}T00:00:00.000Z`, ...overrides.assistant,
+      source_turn_id: userTurn.id, created_at: at(index * 2 + 2), ...overrides.assistant,
     } };
   };
 
@@ -30,7 +31,7 @@ describe('ContextBuilderService', () => {
   it('builds first-turn context with the current source USER turn exactly once', async () => {
     await expect(builder.build('token-a', 'user-a', current)).resolves.toEqual([{ role: 'USER', content: 'current input' }]);
     expect(repository.findRecentAuthoritativeExchanges).toHaveBeenCalledWith(
-      'token-a', 'session-a', 'user-a', 'current', RECENT_CONTEXT_EXCHANGE_LIMIT,
+      'token-a', 'session-a', 'user-a', 'current', CONVERSATION_READ_PAGE,
     );
   });
 
@@ -65,14 +66,21 @@ describe('ContextBuilderService', () => {
 
   it('truncates only at complete exchange boundaries when excess history is returned', async () => {
     repository.findRecentAuthoritativeExchanges.mockResolvedValue(
-      Array.from({ length: RECENT_CONTEXT_EXCHANGE_LIMIT + 1 }, (_, index) => exchange(index)),
+      Array.from({ length: CONVERSATION_READ_PAGE + 1 }, (_, index) => exchange(index)),
     );
     const context = await builder.build('token-a', 'user-a', current);
-    expect(context).toHaveLength(RECENT_CONTEXT_EXCHANGE_LIMIT * 2 + 1);
+    expect(context).toHaveLength(CONVERSATION_READ_PAGE * 2 + 1);
     expect(context.slice(0, 2)).toEqual([
       { role: 'USER', content: 'input-1' }, { role: 'ASSISTANT', content: 'response-1' },
     ]);
     expect(context.at(-1)).toEqual({ role: 'USER', content: 'current input' });
+  });
+
+  it('carries the whole conversation the page holds: no count of exchanges decides what the reply may remember (CA-S5-07)', async () => {
+    repository.findRecentAuthoritativeExchanges.mockResolvedValue(Array.from({ length: 60 }, (_, index) => exchange(index)));
+    const context = await builder.build('token-a', 'user-a', current);
+    expect(context).toHaveLength(121);
+    expect(context[0]).toEqual({ role: 'USER', content: 'input-0' });
   });
 
   it('never emits an orphan row when a candidate exchange is incomplete at the boundary', async () => {

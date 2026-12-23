@@ -230,7 +230,7 @@ describe('the orchestrator takes the exchange\'s work lease before the generatio
     const correlation = new CorrelationService();
     const inert = {} as never;
     orchestrator = new ConversationOrchestratorService(
-      repository, inert, inert, inert, inert, inert, inert, inert, inert, inert, inert, inert, inert, inert, inert, inert, inert,
+      repository, inert, inert, inert, inert, inert, inert, inert, inert, inert, inert, inert, inert,
       router, correlation, new TelemetryService(correlation), inert, inert,
     );
   });

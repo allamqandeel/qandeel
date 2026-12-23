@@ -347,6 +347,7 @@ function postgrest(rows: Row[], query: URLSearchParams): Row[] {
     if (key === 'or') throw new Error('this path uses no or-filter');
     if (value.startsWith('eq.')) result = result.filter((row) => String(row[key]) === value.slice(3));
     else if (value.startsWith('not.eq.')) result = result.filter((row) => String(row[key]) !== value.slice(7));
+    else if (value.startsWith('neq.')) result = result.filter((row) => String(row[key]) !== value.slice(4));
     else if (value.startsWith('in.(')) { const set = new Set(value.slice(4, -1).split(',')); result = result.filter((row) => set.has(String(row[key]))); }
     else throw new Error(`unsupported filter ${key}=${value}`);
   }
@@ -404,11 +405,10 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
     const memoryControl = new MemoryControlService(new MemoryControlRepository(dataApi as unknown as MemoryDataApiService), new MemoryWriteEvaluatorService());
     const telemetry = { recordRoutingDecision: jest.fn(), recordTurnOutcome: jest.fn(), recordHypothesisContext: jest.fn(), withEngine: jest.fn() };
     const orchestrator = new ConversationOrchestratorService(
-      repository, new ContextBuilderService(repository), new SafetyResponseGateService(), untouchable('BEHAVIORAL_POLICY'),
+      repository, new ContextBuilderService(repository), new SafetyResponseGateService(),
       untouchable('HIM_SELECTION'), untouchable('HIM_SNAPSHOT'), untouchable('HIM_REASONING'), untouchable('HIM_FAST_DEEP'),
       untouchable('HIM_ADAPTATION'), untouchable('HIM_CONTEXTUAL'), untouchable('HIM_REFLECTION'), untouchable('HIM_CROSS_CONTEXT'),
-      untouchable('HIM_BRAIN_CONTEXT'), untouchable('FOREGROUND_GATHER'), untouchable('QUESTION_SELECTION'),
-      untouchable('CONTEXT_BUDGET'), untouchable('RECOMMENDATION'), untouchable('MODEL_ROUTER'), correlation, telemetry as never, memoryControl,
+      untouchable('HIM_BRAIN_CONTEXT'), untouchable('PERSONAL_REPLY_REQUEST'), untouchable('MODEL_ROUTER'), correlation, telemetry as never, memoryControl,
       // IP-IMP-01: a Memory command never reads or writes the Interaction Preferences record.
       untouchable('INTERACTION_PREFERENCES'),
     );
@@ -741,7 +741,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       ]) {
         touched.length = 0;
         await expect(say(content)).rejects.toBeInstanceOf(ServiceUnavailableException);
-        expect(touched).toContain('FOREGROUND_GATHER');
+        expect(touched).toContain('PERSONAL_REPLY_REQUEST');
       }
       expect(JSON.stringify(store.memories)).toBe(before);
       expect([memoryOf(coffee.id).status, memoryOf(ful.id).status]).toEqual(['ACTIVE', 'ACTIVE']);
@@ -754,7 +754,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       const after = JSON.stringify(store.memories);
       touched.length = 0;
       await expect(say('أنا مبقتش بحب القهوة')).rejects.toBeInstanceOf(ServiceUnavailableException);
-      expect(touched).toContain('FOREGROUND_GATHER');
+      expect(touched).toContain('PERSONAL_REPLY_REQUEST');
       expect(JSON.stringify(store.memories)).toBe(after);
       expect(commandShapes()).toEqual([['CORRECT', 'CORRECTED']]);
     });
@@ -1207,7 +1207,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       await expect(say('أنا مش ساكن في أكتوبر، أنا ساكن في طنطا', sessionB, B)).rejects.toBeInstanceOf(ServiceUnavailableException);
       await expect(say("I don't live in October anymore, I live in Tanta.", sessionB, B)).rejects.toBeInstanceOf(ServiceUnavailableException);
       await expect(say('لا، مش ساكن في أكتوبر، ساكن في إسكندرية', sessionB, B)).rejects.toBeInstanceOf(ServiceUnavailableException);
-      expect(touched).toContain('FOREGROUND_GATHER');
+      expect(touched).toContain('PERSONAL_REPLY_REQUEST');
       expect(JSON.stringify(store.memories)).toBe(before);
       expect(store.commands).toEqual([]);
       expect(store.turns.filter((t) => t.role === 'ASSISTANT' && /فاكرها كده أصلًا|already have it/u.test(t.content))).toEqual([]);
@@ -1343,7 +1343,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       ]) {
         touched.length = 0;
         await expect(say(content)).rejects.toBeInstanceOf(ServiceUnavailableException);
-        expect(touched).toContain('FOREGROUND_GATHER');
+        expect(touched).toContain('PERSONAL_REPLY_REQUEST');
       }
       expect(JSON.stringify(store.memories)).toBe(before);
       expect(store.commands).toHaveLength(0);
@@ -1385,10 +1385,10 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
     it('ordinary conversation — and a correction that names nothing remembered — continues on the ordinary path', async () => {
       store.remember(A, 'أنا ساكن في طنطا.');
       await expect(say('أنا بحب القهوة')).rejects.toBeInstanceOf(ServiceUnavailableException);
-      expect(touched).toContain('FOREGROUND_GATHER');
+      expect(touched).toContain('PERSONAL_REPLY_REQUEST');
       touched.length = 0;
       await expect(say('أنا مش متأكد، بس ممكن نتكلم عن الشغل')).rejects.toBeInstanceOf(ServiceUnavailableException);
-      expect(touched).toContain('FOREGROUND_GATHER');
+      expect(touched).toContain('PERSONAL_REPLY_REQUEST');
       expect(store.commands).toHaveLength(0);
     });
   });

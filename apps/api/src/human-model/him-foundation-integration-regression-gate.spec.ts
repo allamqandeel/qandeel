@@ -1,12 +1,11 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import { ConversationOrchestratorService } from '../conversation/conversation-orchestrator.service';
-import { BoundedForegroundIntelligenceGathererService } from '../intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
-import { QuestionForegroundSelectionService } from '../question/question-foreground-selection.service';
-import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime/integrated-context-budget-assembler.service';
 import { CorrelationService } from '../observability/correlation.service';
 import { TelemetryService } from '../observability/telemetry.service';
 import type { ConversationTurn } from '../conversation/conversation.types';
 import { composeServerGuidance, type ModelRouterRequest } from '../model-router/model-router.types';
+import { buildHumanIntelligenceProviderSemantics } from '../model-router/human-intelligence-provider-semantics';
+import { knownInPlay, personalReplyRequest, sentText, statedItem } from '../conversation/testing/personal-reply-request.fixture';
 import { HimTurnContextSelectionService } from './him-turn-context-selection.service';
 import { HimIntelligenceSnapshotService } from './him-intelligence-snapshot.service';
 import { HimReasoningConsumptionService } from './him-reasoning-consumption.service';
@@ -26,7 +25,6 @@ import { HimCrossContextForegroundAggregationService } from './him-cross-context
 import { HimCrossContextForegroundRepository } from './him-cross-context-foreground.repository';
 import { HimBrainContextService } from './him-brain-context.service';
 import { HimBrainContextRepository } from './him-brain-context.repository';
-import { RecommendationGroundingService } from '../recommendation/recommendation-grounding.service';
 import type { HimSnapshotSourceRow } from './him-intelligence-snapshot.types';
 import { DEFAULT_INTERACTION_PREFERENCES } from '../interaction-preferences/interaction-preferences.types';
 
@@ -95,10 +93,10 @@ function setup(sourceRows: HimSnapshotSourceRow[], content = 'hello') {
   // the canonical current user turn.
   const contextBuilder = { build: jest.fn().mockResolvedValue([{ role: 'USER', content }]) };
   const safety = { evaluate: jest.fn().mockReturnValue({ category: 'NONE', disposition: 'ALLOW' }) };
-  const memoryRetriever = { retrieve: jest.fn().mockResolvedValue([{ type: 'GOAL', content: 'memory-only' }]) };
+  // ISR-01 Stage 5: what is known about the person reaches a reply through the ONE knowledge supply.
+  const knowledge = { supply: jest.fn().mockResolvedValue(knownInPlay([statedItem('m1', 'memory-only')])) };
   const memoryWriter = { evaluateAndWrite: jest.fn().mockResolvedValue({ decision: 'SKIP' }) };
   const router = { generate: jest.fn().mockResolvedValue({ content: 'response', routingMetadata: { path: 'FAST' }, usage: { inputTokens: 1, outputTokens: 1 } }) };
-  const hypothesisContext = { build: jest.fn().mockResolvedValue({ coverageState: 'EMPTY', candidateHypothesisCount: 0 }) };
   const hypothesisEligibility = { evaluateWithContext: jest.fn().mockResolvedValue({ eligibility: { status: 'NOT_ELIGIBLE', reason: 'NO_TRIGGER' } }) };
   const hypothesisExtraction = { extract: jest.fn() };
   const hypothesisRequestAssembler = { assemble: jest.fn() };
@@ -136,17 +134,8 @@ function setup(sourceRows: HimSnapshotSourceRow[], content = 'hello') {
   const goalMotivationConsumption = new HimGoalMotivationConsumptionService(new HimGoalMotivationRepository(goalMotivationDataApi as never));
   const relationshipCommunicationConsumption = new HimRelationshipCommunicationConsumptionService(new HimRelationshipCommunicationRepository(relationshipCommunicationDataApi as never));
   const telemetry = new TelemetryService(correlation);
-  // QIR-003: the REAL bounded Memory + Hypothesis foreground gatherer over the
-  // gate's Memory/Hypothesis doubles, so the gate drives the real concurrent
-  // post-Safety launch topology and the real typed-outcome join.
-  const foregroundGatherer = new BoundedForegroundIntelligenceGathererService(memoryRetriever as never, hypothesisContext as never, correlation, telemetry);
-  // QIR-006: the REAL Question foreground selection service over a service-role
-  // transport double that answers with the canonical legitimate-empty row, so
-  // the gate drives the real total-result classification with zero selected
-  // formal Question and zero QuestionContext.
-  const questionSelection = new QuestionForegroundSelectionService({ rpc: jest.fn().mockResolvedValue([{ outcome: 'NO_ELIGIBLE_GAP', binding_id: null, question_type: null }]) } as never, correlation, telemetry);
-  const orchestrator = new ConversationOrchestratorService(repository as never, contextBuilder as never, safety as never, { buildTextGuidance: jest.fn().mockReturnValue('behavior') } as never, selector, snapshot, bridge, policy, new HimInteractionAdaptationService(), new HimContextualCurrentIntelligenceService(reflectionBatchRepository as never), new HimSessionReflectionConsumptionService(), new HimCrossContextForegroundAggregationService(new HimCrossContextForegroundRepository(crossContextForegroundDataApi as never), situationStressConsumption, decisionAttentionConsumption, goalMotivationConsumption, relationshipCommunicationConsumption), new HimBrainContextService(new HimBrainContextRepository(brainContextDataApi as never)), foregroundGatherer, questionSelection, new IntegratedContextBudgetAssemblerService(telemetry), new RecommendationGroundingService(), router,correlation,telemetry,{ plan: jest.fn().mockResolvedValue(null) } as never,{ readForTurn: jest.fn().mockResolvedValue({ preferences: DEFAULT_INTERACTION_PREFERENCES, version: 0 }), planCommand: jest.fn() } as never);
-  return { orchestrator, repository, snapshotRepository, safety, memoryRetriever, hypothesisContext, router, selector, snapshot, bridge, policy, situationStressDataApi, decisionAttentionDataApi, goalMotivationDataApi, relationshipCommunicationDataApi, crossContextForegroundDataApi, brainContextDataApi };
+  const orchestrator = new ConversationOrchestratorService(repository as never, contextBuilder as never, safety as never, selector, snapshot, bridge, policy, new HimInteractionAdaptationService(), new HimContextualCurrentIntelligenceService(reflectionBatchRepository as never), new HimSessionReflectionConsumptionService(), new HimCrossContextForegroundAggregationService(new HimCrossContextForegroundRepository(crossContextForegroundDataApi as never), situationStressConsumption, decisionAttentionConsumption, goalMotivationConsumption, relationshipCommunicationConsumption), new HimBrainContextService(new HimBrainContextRepository(brainContextDataApi as never)), personalReplyRequest({ telemetry, correlation, knowledge }), router,correlation,telemetry,{ plan: jest.fn().mockResolvedValue(null) } as never,{ readForTurn: jest.fn().mockResolvedValue({ preferences: DEFAULT_INTERACTION_PREFERENCES, version: 0 }), planCommand: jest.fn() } as never);
+  return { orchestrator, repository, snapshotRepository, safety, knowledge, router, selector, snapshot, bridge, policy, situationStressDataApi, decisionAttentionDataApi, goalMotivationDataApi, relationshipCommunicationDataApi, crossContextForegroundDataApi, brainContextDataApi };
 }
 
 describe('Foundation integration / regression gate v1', () => {
@@ -165,36 +154,44 @@ describe('Foundation integration / regression gate v1', () => {
     // QHIA-013: the session reasoning data reaches the provider inside the ONE
     // Human Intelligence envelope, with the internal session UUID stripped and
     // every remaining FAST field - metricKey included - preserved exactly.
-    expect(request).toMatchObject({ path: 'FAST', memoryContext: [{ type: 'GOAL', content: 'memory-only' }], humanIntelligence: { sessionReasoningContext: { consumptionMode: 'FAST', eligibleMetricCount: 3 } } });
+    expect(request).toMatchObject({ path: 'FAST', personalReply: { knowledge: { inPlay: [{ statement: 'memory-only' }] } }, humanIntelligence: { sessionReasoningContext: { consumptionMode: 'FAST', eligibleMetricCount: 3 } } });
     expect(request).not.toHaveProperty('himContext');
     const sessionReasoningContext = request.humanIntelligence!.sessionReasoningContext!;
     expect(sessionReasoningContext).not.toHaveProperty('contextId');
     expect(request.context).toEqual([{ role: 'USER', content: 'hello' }]);
     expect(sessionReasoningContext.metrics.map((metric) => Object.keys(metric))).toEqual(Array(3).fill(['metricKey', 'knowledgeState', 'ordinalCategory']));
     expect(sessionReasoningContext.metrics).toContainEqual({ metricKey: 'hse.energy', knowledgeState: 'UNKNOWN', ordinalCategory: null });
-    const guidance = composeServerGuidance(request);
-    expect(guidance).toContain('<user_memory_context>'); expect(guidance).toContain('<him_reasoning_context>');
-    expect(guidance).toContain('FAST intentionally omits timestamps');
+    const sent = sentText(request);
+    expect(sent.lastIndexOf('<in_play>')).toBeLessThan(sent.indexOf('memory-only')); expect(sent).toContain('<him_reasoning_context>');
+    expect(sent).toContain('FAST intentionally omits timestamps');
   });
 
-  it('selects DEEP independently and exposes semantic metadata without provenance or trends', async () => {
-    const content = 'x'.repeat(1000); const { orchestrator, router } = setup(rows.PARTIAL, content);
+  it('keeps a long message on the one FAST route (CA-S5-08)', async () => {
+    const content = 'x'.repeat(1000); const { orchestrator, repository, router } = setup(rows.PARTIAL, content);
     await orchestrator.orchestrate('access-token', 'user', userTurn(content));
+    expect(repository.claimTurn.mock.calls[0][3]).toEqual({ path: 'FAST', reason: 'RUNTIME_ROUTING_V2_FAST_DEFAULT' });
     const request = router.generate.mock.calls[0][0] as ModelRouterRequest;
-    expect(request.path).toBe('DEEP');
-    const sessionReasoningContext = request.humanIntelligence!.sessionReasoningContext!;
+    expect(request.path).toBe('FAST');
+    expect(request.humanIntelligence!.sessionReasoningContext).toMatchObject({ consumptionMode: 'FAST' });
+  });
+
+  it('the DEEP projection still exposes semantic metadata without provenance or trends', async () => {
+    const { snapshot, bridge, policy } = setup(rows.PARTIAL);
+    const himContext = policy.project('DEEP', bridge.transform(await snapshot.getSnapshot('access-token', 'CONVERSATION_SESSION', claimedSession)));
+    const humanIntelligence = buildHumanIntelligenceProviderSemantics({ himContext })!;
+    const sessionReasoningContext = humanIntelligence.sessionReasoningContext!;
     expect(sessionReasoningContext).toMatchObject({ consumptionMode: 'DEEP', contextKind: 'CONVERSATION_SESSION' });
     expect(sessionReasoningContext).not.toHaveProperty('contextId');
     const unknown = sessionReasoningContext.metrics.find((metric) => metric.knowledgeState === 'UNKNOWN')!;
     expect(unknown).toMatchObject({ unknownReason: 'NO_MEASUREMENT', ordinalCategory: null, observationQualifier: null, observedAt: null, freshnessState: 'UNASSESSED', confidenceState: 'UNASSESSED', validityStatus: null });
     for (const forbidden of ['measurementEventId','measurementObservationId','calculationResultId','canonicalBindingId','scaleReference','instrumentId','modelId','trend',claimedSession]) expect(JSON.stringify(sessionReasoningContext)).not.toContain(forbidden);
-    expect(composeServerGuidance(request)).toContain('does not authorize trend or decay inference');
+    expect(composeServerGuidance({ behavioralGuidance: '', humanIntelligence })).toContain('does not authorize trend or decay inference');
   });
 
   it('short-circuits BLOCK before Snapshot, Memory, and Router', async () => {
     const s = setup(rows.FULL); s.safety.evaluate.mockReturnValue({ category: 'RISK', disposition: 'BLOCK', deterministicResponse: 'safe' });
     await s.orchestrator.orchestrate('access-token', 'user', userTurn());
-    expect(s.snapshotRepository.readIntelligenceSnapshot).not.toHaveBeenCalled(); expect(s.memoryRetriever.retrieve).not.toHaveBeenCalled(); expect(s.hypothesisContext.build).not.toHaveBeenCalled(); expect(s.router.generate).not.toHaveBeenCalled();
+    expect(s.snapshotRepository.readIntelligenceSnapshot).not.toHaveBeenCalled(); expect(s.knowledge.supply).not.toHaveBeenCalled(); expect(s.router.generate).not.toHaveBeenCalled();
   });
 
   it('performs zero HIM/model work for COMPLETED and claim-miss currentResult paths', async () => {

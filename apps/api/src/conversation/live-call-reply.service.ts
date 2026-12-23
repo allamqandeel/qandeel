@@ -299,21 +299,17 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       ...(request.timeZone !== undefined ? { timeZone: request.timeZone } : {}),
     });
 
-    let preferences;
-    let preferenceVersion = 0;
-    try {
-      ({ preferences, version: preferenceVersion } = await preferencesRead);
-    } catch {
-      return { kind: 'FAILED', failure: request.signal.aborted ? 'INTERRUPTED' : 'UNAVAILABLE', stages };
-    }
-    const retrieval = await retrievalPromise;
-    const confirmed = await confirmationPromise;
+    const [preferenceRead, retrieval, confirmed] = await Promise.all([preferencesRead.catch(() => null), retrievalPromise, confirmationPromise]);
     mark('context_ready');
+    // Said before anything else can fail the turn: what was committed is never left untold.
     if (confirmed !== null) {
       // The app's own words for what was actually committed, spoken whole: no provider writes them.
       request.release(confirmed, { performance: plainPerformance(true), hints: [] });
       return { kind: 'COMPLETE', stages, context: { windowExchanges: window.exchanges.length, retrievedExchanges: 0, estimatedTokens: 0 } };
     }
+
+    if (preferenceRead === null) return { kind: 'FAILED', failure: request.signal.aborted ? 'INTERRUPTED' : 'UNAVAILABLE', stages };
+    const { preferences, version: preferenceVersion } = preferenceRead;
 
     const { messages, currentUserContent } = foldCallExchanges([...retrieval.exchanges, ...window.exchanges], request.content);
     const { capabilities, source: capabilitySource } = await capabilitiesRead;

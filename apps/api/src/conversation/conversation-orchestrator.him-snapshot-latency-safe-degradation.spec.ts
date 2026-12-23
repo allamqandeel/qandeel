@@ -14,19 +14,13 @@ import type { HimRepository } from '../human-model/him.repository';
 import type { ModelRouter, ModelRouterRequest } from '../model-router/model-router.types';
 import { CorrelationService } from '../observability/correlation.service';
 import { TelemetryService } from '../observability/telemetry.service';
-import { BoundedForegroundIntelligenceGathererService } from '../intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
-import type { QuestionForegroundSelectionService } from '../question/question-foreground-selection.service';
-import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime/integrated-context-budget-assembler.service';
 import { ConversationOrchestratorService } from './conversation-orchestrator.service';
 import type { ConversationRepository } from './conversation.repository';
 import type { ConversationTurn } from './conversation.types';
 import type { ContextBuilder } from './context-builder.types';
-import type { BehavioralResponsePolicy } from './behavioral-response-policy.types';
 import type { SafetyResponseGate } from './safety-response-gate.types';
-import type { MemoryRetrieverService } from '../memory/memory-retriever.service';
-import type { HypothesisReasoningContextService } from '../hypothesis/hypothesis-reasoning-context.service';
-import type { RecommendationGroundingService } from '../recommendation/recommendation-grounding.service';
 import { DEFAULT_INTERACTION_PREFERENCES } from '../interaction-preferences/interaction-preferences.types';
+import { personalReplyRequest } from './testing/personal-reply-request.fixture';
 
 // QHIA-014A permanent remediation proof.
 //
@@ -72,6 +66,21 @@ const sourceRow = (metricKey: string, slotOrder: number): HimSnapshotSourceRow =
   source_binding_status: null, source_instrument_id: null, source_instrument_version: null,
   source_scale_reference: null, source_scale_version: null, source_model_id: null, source_model_version: null,
 });
+/** The same slot with one assessed measurement (a real value the reasoning chain can carry). */
+const assessedRow = (metricKey: string, slotOrder: number): HimSnapshotSourceRow => {
+  const row = sourceRow(metricKey, slotOrder);
+  return {
+    ...row, measurement_event_id: `event-${metricKey}`, event_observed_at: GENERATED_AT, measurement_observation_id: `observation-${metricKey}`,
+    response_code: 'LOW', observation_instrument_id: row.active_instrument_id, observation_instrument_version: 1,
+    observation_scale_reference: row.active_scale_reference, observation_scale_version: 1,
+    snapshot_id: `snapshot-${metricKey}`, value_state: 'ASSESSED', numeric_value: 2, validity_status: 'VALID', snapshot_provenance: 'QANDEEL_HIM_RUNTIME_FOUNDATION_V1',
+    calculation_result_id: `result-${metricKey}`, canonical_binding_id: row.active_binding_id, snapshot_scale_reference: row.active_scale_reference, snapshot_scale_version: 1,
+    result_state: 'ASSESSED', result_numeric_value: 2, result_model_id: row.active_model_id, result_model_version: 1,
+    result_provenance: 'QANDEEL_HIM_CALCULATION_RUNTIME_V1', result_confidence_state: 'UNASSESSED', result_confidence_reference: null, source_binding_status: 'ACTIVE',
+    source_instrument_id: row.active_instrument_id, source_instrument_version: 1, source_scale_reference: row.active_scale_reference, source_scale_version: 1,
+    source_model_id: row.active_model_id, source_model_version: 1,
+  };
+};
 const canonicalRows = (): HimSnapshotSourceRow[] =>
   CONVERSATION_SESSION_SLOTS.map(([metricKey, slotOrder]) => sourceRow(metricKey, slotOrder));
 
@@ -84,8 +93,8 @@ describe('QHIA-014A - HSE Snapshot foreground latency-safe degradation (QHIA-014
   const claimed: ConversationTurn = { ...userTurn, status: 'GENERATING', processing_path: 'FAST', routing_reason: 'RUNTIME_ROUTING_V2_FAST_DEFAULT' };
   const completedUser: ConversationTurn = { ...claimed, status: 'COMPLETED', completed_at: 'now' };
   const assistant: ConversationTurn = { ...completedUser, id: '00000000-0000-4000-8000-000000000103', role: 'ASSISTANT', content: 'response', source_turn_id: TURN, idempotency_key: null };
-  const deepTurn: ConversationTurn = { ...userTurn, content: 'x'.repeat(1000) };
-  const deepClaim: ConversationTurn = { ...claimed, content: deepTurn.content, processing_path: 'DEEP', routing_reason: 'RUNTIME_ROUTING_V2_DEEP_INPUT_SCALE' };
+  const longTurn: ConversationTurn = { ...userTurn, content: 'x'.repeat(1000) };
+  const longClaim: ConversationTurn = { ...claimed, content: longTurn.content };
 
   let himRepository: { readIntelligenceSnapshot: jest.Mock };
   let reflectionRead: jest.Mock;
@@ -121,20 +130,11 @@ describe('QHIA-014A - HSE Snapshot foreground latency-safe degradation (QHIA-014
     } as unknown as ContextBuilder;
     const correlation = new CorrelationService();
     const telemetry = new TelemetryService(correlation);
-    // QIR-003: the REAL bounded Memory + Hypothesis gatherer over this spec's
-    // immediate doubles - the two sources settle instantly, so every timing
-    // proof below still measures ONLY the Human Intelligence lane.
-    const foregroundGatherer = new BoundedForegroundIntelligenceGathererService(
-      { retrieve: jest.fn().mockResolvedValue([]) } as unknown as MemoryRetrieverService,
-      { build: jest.fn().mockResolvedValue({ coverageState: 'EMPTY', candidateHypothesisCount: 0 }) } as unknown as HypothesisReasoningContextService,
-      correlation,
-      telemetry,
-    );
+    // QIR-003 / ISR-01 Stage 5: no knowledge source here, so every timing proof below still measures ONLY the Human Intelligence lane.
     orchestrator = new ConversationOrchestratorService(
       repository,
       contextBuilder,
       { evaluate: jest.fn().mockReturnValue({ category: 'NONE', disposition: 'ALLOW' }) } as unknown as SafetyResponseGate,
-      { buildTextGuidance: jest.fn().mockReturnValue('server-owned policy') } as unknown as BehavioralResponsePolicy,
       new HimTurnContextSelectionService(),
       // The REAL Snapshot service over a controlled repository: the QHIA-014A
       // classification is proven, never mocked away.
@@ -146,15 +146,9 @@ describe('QHIA-014A - HSE Snapshot foreground latency-safe degradation (QHIA-014
       new HimSessionReflectionConsumptionService(),
       { read: aggregateRead } as unknown as HimCrossContextForegroundAggregationService,
       { read: brainRead, consumeSourceRows: jest.fn() } as unknown as HimBrainContextService,
-      foregroundGatherer,
-      // QIR-006: an instantly-empty Question selection double, so every timing
-      // proof below still measures ONLY the Human Intelligence lane and no
-      // extra timer ever enters the fake-timer accounting.
-      { select: jest.fn().mockResolvedValue({ state: 'LEGITIMATE_EMPTY', reason: 'NO_ELIGIBLE_GAP' }) } as unknown as QuestionForegroundSelectionService,
-      // QIR-004: the REAL assembler, so this QHIA-014A remediation proof keeps
-      // running against the production provider-request assembly boundary.
-      new IntegratedContextBudgetAssemblerService(telemetry),
-      { ground: jest.fn().mockReturnValue({ coverageState: 'EMPTY', reason: 'NO_ACTIVE_HYPOTHESES' }) } as unknown as RecommendationGroundingService,
+      // ISR-01 Stage 5: the REAL builder over the REAL assembler, with no knowledge source, so every timing proof below
+      // still measures only the Human Intelligence lane.
+      personalReplyRequest({ telemetry, correlation }),
       router,
       correlation,
       telemetry,
@@ -358,15 +352,23 @@ describe('QHIA-014A - HSE Snapshot foreground latency-safe degradation (QHIA-014
   // -------------------------------------------------------------------------
 
   it('still consumes a canonical Snapshot that answers inside the budget, through the real reasoning chain', async () => {
+    const [[metricKey, slotOrder], ...others] = CONVERSATION_SESSION_SLOTS;
+    himRepository.readIntelligenceSnapshot.mockResolvedValue([assessedRow(metricKey, slotOrder), ...others.map(([key, order]) => sourceRow(key, order))]);
     await expect(orchestrator.orchestrate('token', 'user', userTurn)).resolves.toEqual({ userTurn: completedUser, assistantTurn: assistant });
     expect(router.generate).toHaveBeenCalledTimes(1);
     const envelope = dispatched().humanIntelligence;
     expect(envelope?.sessionReasoningContext).toMatchObject({
       source: 'HIM_REASONING_CONTEXT', contextKind: 'CONVERSATION_SESSION',
-      consumptionMode: 'FAST', coverageState: 'EMPTY', eligibleMetricCount: 3, knownMetricCount: 0, unknownMetricCount: 3,
+      consumptionMode: 'FAST', coverageState: 'PARTIAL', eligibleMetricCount: 3, knownMetricCount: 1, unknownMetricCount: 2,
     });
     // The provider-safe projection never carries the internal session UUID.
     expect(JSON.stringify(envelope)).not.toContain(SESSION);
+  });
+
+  it('CA-S5-05: a canonical Snapshot in which nothing is known tells the reply nothing, so no Human Intelligence is sent', async () => {
+    await expect(orchestrator.orchestrate('token', 'user', userTurn)).resolves.toEqual({ userTurn: completedUser, assistantTurn: assistant });
+    expect(himRepository.readIntelligenceSnapshot).toHaveBeenCalledTimes(1);
+    expect(dispatched()).not.toHaveProperty('humanIntelligence');
   });
 
   it('launches the Snapshot in the same synchronous step as Reflection, aggregate and Brain', async () => {
@@ -399,19 +401,20 @@ describe('QHIA-014A - HSE Snapshot foreground latency-safe degradation (QHIA-014
     } finally { jest.useRealTimers(); }
   });
 
-  it('gives DEEP identical scheduling and identical degradation', async () => {
-    repository.claimTurn.mockResolvedValue(deepClaim);
-    repository.finalizeTurn.mockResolvedValue({ userTurn: { ...deepClaim, status: 'COMPLETED' }, assistantTurn: { ...assistant, processing_path: 'DEEP' } });
+  it('gives a long message identical scheduling and identical degradation, on the one FAST route (CA-S5-08)', async () => {
+    repository.claimTurn.mockResolvedValue(longClaim);
+    repository.finalizeTurn.mockResolvedValue({ userTurn: { ...longClaim, status: 'COMPLETED' }, assistantTurn: assistant });
     jest.useFakeTimers();
     try {
       himRepository.readIntelligenceSnapshot.mockReturnValue(new Promise(() => undefined));
-      const pending = orchestrator.orchestrate('token', 'user', deepTurn);
+      const pending = orchestrator.orchestrate('token', 'user', longTurn);
       await jest.advanceTimersByTimeAsync(299);
       expect(router.generate).not.toHaveBeenCalled();
       await jest.advanceTimersByTimeAsync(1);
       await pending;
       expect(router.generate).toHaveBeenCalledTimes(1);
-      expect(dispatched().path).toBe('DEEP');
+      expect(repository.claimTurn).toHaveBeenCalledWith(SESSION, 'user', TURN, { path: 'FAST', reason: 'RUNTIME_ROUTING_V2_FAST_DEFAULT' });
+      expect(dispatched().path).toBe('FAST');
       expect(dispatched()).not.toHaveProperty('humanIntelligence');
     } finally { jest.useRealTimers(); }
   });
