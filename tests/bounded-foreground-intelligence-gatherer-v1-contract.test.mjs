@@ -226,7 +226,10 @@ function assertBoundedForegroundIntelligenceGathererContract(world) {
   //     anything of it is supplied - TypeScript erasure is never trusted and "it is an array" is never enough.
   if (!exe.knowledge.includes('function parseRead(raw: unknown): KnowledgeRead | \'UNUSABLE\' {') || !exe.knowledge.includes('read = parseRead(await this.serviceApi.rpc<unknown>('))
     violated('the successful boundary is total over unknown runtime values, and the read goes through it');
-  const parser = slice(exe.knowledge, 'function parseRead(', '\n}');
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 Steps 2 and 3 (the Product Owner's implementation authorization, 2026-12-23; declared): the two row parsers
+  // are functions of their own (the unified supply reads the same rows); every proof is still asked of the whole boundary.
+  const parser = ['function parseMemoryRow(', 'function parseReadingRow(', 'function parseRead('].map((start) => slice(exe.knowledge, start, '\n}')).join('\n');
+  for (const row of ['parseMemoryRow(entry)', 'parseReadingRow(entry, known)']) if (!parser.includes(row)) violated(`every supplied row goes through its parser: missing ${row}`);
   for (const proof of [
     "must(r.state === 'ANSWERED' &&", 'content: text(m.content)', 'source: text(m.source)', 'subject: optionalText(m.subject)', 'statement: text(h.statement)',
     'opened: flag(h.opened), contested: flag(h.contested)', 'return must(items.has(memory), memory);', 'return must(readings.has(reading), reading);',

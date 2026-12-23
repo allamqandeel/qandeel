@@ -58,6 +58,12 @@ export class IntegratedContextBudgetInvariantError extends Error {
 
 /** Of the capacity left over, what older exchanges the message reaches back to may use before the newest ones extend. */
 export const EARLIER_EXCHANGES_BUDGET_TOKENS = 2_048;
+/**
+ * ISR-01 Stage 5, Steps 2 and 3: what the last messages brought shares the guaranteed room of what is known, for as many exchanges
+ * as an item stayed in play before (recencyTurns). What older messages brought stays while the conversation leaves it room: it never
+ * takes the place of the conversation itself.
+ */
+export const RECENTLY_BROUGHT_EXCHANGES = 3;
 
 export interface IntegratedContextAssemblyInput {
   readonly path: ProcessingPath;

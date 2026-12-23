@@ -985,6 +985,10 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
     // only cognition_private.stewardship_considerations; it creates, alters or drops no Thread / Home table, names no Home,
     // places nothing and establishes nothing.
     '0286_intel_semantic_review_01_stewardship_considerations_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 Steps 2 and 3 (the Product Owner's implementation authorization, 2026-12-23; declared): 0299 READS the person's own Threads (what a
+    // reflection is shown of the topics, and the topics a context names).
+    // They write no Thread / Home table by statement, create, alter or drop none, name no Home and establish nothing.
+    '0299_intel_semantic_review_01_reflection_v1.sql',
   ];
   for (const name of ISR01_THREAD_NAMING_MIGRATIONS) {
     assert.ok(migrations.includes(name), `${name} exists`);

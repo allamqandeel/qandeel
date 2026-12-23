@@ -323,7 +323,9 @@ function assertIntegratedContextBudgetContract(world) {
     violated('a core that cannot fit the request fails the turn CLOSED');
   if (!exe.assembler.includes('const fits = (cost: Cost): boolean => used.units + cost.units <= global.units && used.bytes + cost.bytes <= global.bytes;'))
     violated('every optional admission stays under the global ceiling, in both units');
-  if (!exe.assembler.includes('.flatMap((exchange) => exchange.messages), current],'))
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 Steps 2 and 3 (the Product Owner's implementation authorization, 2026-12-23; declared): the same whole
+  // exchanges in the same order, by the list of those carried (knowledge placed beside an exchange follows that list).
+  if (!exe.assembler.includes('const kept = [...exchanges.keys()].filter(carried);') || !exe.assembler.includes('context: [...kept.flatMap((index) => exchanges[index].messages), current],'))
     violated('the current user turn is retained by identity and stays the final context message');
   if (/content\.slice\(|currentUserContent\.slice|substring|truncat/u.test(exe.assembler))
     violated('no message, item or current user turn is ever shortened');
@@ -369,10 +371,15 @@ function assertIntegratedContextBudgetContract(world) {
   let cursor = -1;
   for (const step of [
     'extendHistory(tokens(HISTORY_BUDGET_TOKENS));',
-    'admit(everything.filter(({ item }) => !overflow.includes(item)), tokens(MEMORY_BUDGET_TOKENS + READINGS_BUDGET_TOKENS));',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 Steps 2 and 3 (declared): what the last messages brought shares the room of what
+    // is known; what older ones brought comes after the whole conversation. `alone`: an item offered for itself, not only as another's mate.
+    'const known = tokens(MEMORY_BUDGET_TOKENS + READINGS_BUDGET_TOKENS);',
+    'admit(alone.filter(({ item }) => !overflow.includes(item)), known);',
+    'stand(exchanges.length - RECENTLY_BROUGHT_EXCHANGES, known);',
     'if (oldest > 0 && input.earlierExchanges) {',
     'extendHistory(Number.POSITIVE_INFINITY);',
-    'admit(everything, Number.POSITIVE_INFINITY);',
+    'stand(0, Number.POSITIVE_INFINITY);',
+    'admit(alone, Number.POSITIVE_INFINITY);',
   ]) {
     const at = exe.assembler.indexOf(step);
     if (at <= cursor) violated(`guaranteed rooms first, then one leftover pass, in this order: ${step}`);
@@ -438,15 +445,21 @@ function assertIntegratedContextBudgetContract(world) {
   if ((world.orchestrator.match(/this\.router\.generate\(/gu) ?? []).length !== 1)
     violated('exactly one conversational provider invocation exists on the turn path');
   if (!world.orchestrator.includes('messages: context, currentUserContent: userTurn.content,')
-    || !world.personalReply.includes('messages: input.messages, currentUserContent: input.currentUserContent,'))
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 Steps 2 and 3 (the Product Owner's implementation authorization, 2026-12-23;
+    // declared): the same canonical messages, with what the person said elsewhere and nothing learned yet at its place in time; without
+    // any, both are handed over untouched.
+    || !world.personalReply.includes('const messages = withSaidElsewhere(input.messages, supplied.elsewhere ?? []);')
+    || !world.personalReply.includes('supplied.elsewhere?.length ? messages[messages.length - 1]!.content : input.currentUserContent;')
+    || !world.personalReply.includes('          messages, currentUserContent,'))
     violated('the Orchestrator hands the canonical messages AND the canonical current user content to the assembler');
   // QIR-004 Fix 01 (QIR-004-F01), RE-PINNED by ISR-01 Stage 5 (CA-S5-03: the Hypothesis channel is gone, a Reading is an
   // item of what is known): what the reply is recorded as having RECEIVED is authorized by the FINAL request, never by the
   // pre-budget supply, and only after the provider answered.
-  if (!world.personalReply.includes('const sent = assembled.request.personalReply!.knowledge;')
+  if (!world.personalReply.includes('const { knowledge: sent, placed = [] } = assembled.request.personalReply!;')
     // Re-anchored by Stage 5 Step 1 (2026-12-23): the final request also carries an item through the person's own messages in
     // it (`inConversation`, decided by the assembler from what it kept). Nothing the final request does not carry is reported.
-    || !world.personalReply.includes('const handles = new Set([...[...sent.aboutThisPerson, ...sent.inPlay].map((item) => item.h), ...assembled.inConversation.keys()]);')
+    // Stage 5 Steps 2 and 3 (declared): and an item beside the message that brought it, in the final request (`placed`).
+    || !world.personalReply.includes('const handles = new Set([...[...sent.aboutThisPerson, ...sent.inPlay, ...placed.flatMap(({ items }) => items)].map((item) => item.h), ...assembled.inConversation.keys()]);')
     || !world.personalReply.includes('.filter(({ h }) => handles.has(h)).map((handle) => {'))
     violated('only the items the FINAL request carries are reported as supplied');
   // RE-PINNED by ISR-01 Stage 5 (0293): one record for both kinds, Readings and Memories, of the same final request.
@@ -722,7 +735,7 @@ test('B2 - anti-vacuity: the real guard rejects every named regression', () => {
       assembler: shipped.assembler.replace("historyCost.units + cost.units > limitUnits || ", ""),
     }],
     ['History started being reordered', {
-      assembler: shipped.assembler.replace(".flatMap((exchange) => exchange.messages), current],", ".sort((a, b) => a.cost.bytes - b.cost.bytes).flatMap((exchange) => exchange.messages), current],"),
+      assembler: shipped.assembler.replace("[...kept.flatMap((index) => exchanges[index].messages), current],", "[...[...kept].reverse().flatMap((index) => exchanges[index].messages), current],"),
     }],
     // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QIR-004 amendment, PO 2026-12-05): one stop line over both units.
     ['one oversized item started keeping every later one out', {
@@ -783,7 +796,7 @@ test('B2 - anti-vacuity: the real guard rejects every named regression', () => {
       assembler: shipped.assembler.replace("!Number.isSafeInteger(final.units) || ", ""),
     }],
     ['the current user turn stopped being carried by identity', {
-      assembler: shipped.assembler.replace("(exchange) => exchange.messages), current],", "(exchange) => exchange.messages), { role: 'USER' as const, content: input.currentUserContent.slice(0, 4096) }],"),
+      assembler: shipped.assembler.replace("exchanges[index].messages), current],", "exchanges[index].messages), { role: 'USER' as const, content: input.currentUserContent.slice(0, 4096) }],"),
     }],
     ['a World reply lost its charter to the Personal rendering', {
       personalRequest: shipped.personalRequest.replace("instructions: composeServerGuidance(request), messages: request.context", "instructions: request.behavioralGuidance, messages: request.context"),

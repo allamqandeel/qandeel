@@ -815,7 +815,10 @@ function structuredRequestViolations(world) {
   // Every adapter: one neutral request, bounded, retry-free, abortable; unavailability classified by the seam; no provider wire.
   for (const key of ADAPTERS) {
     const adapter = ts(world[key]);
-    if (!/this\.client\.complete\(\s*\{/u.test(adapter)) out.push(`(STRUCTURED) ${key} bypasses the structured-brain seam`);
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 Steps 2 and 3 (the Product Owner's implementation authorization, 2026-12-23; declared): the interpretation
+    // adapter sends either of its two requests through one `ask`, still the seam's own request type and the same bounded call.
+    const seam = key === 'interpretationAdapter' ? /async ask<[^>]*>\(request: StructuredBrainRequest\)[\s\S]*?this\.client\.complete\(\s*request,/u : /this\.client\.complete\(\s*\{/u;
+    if (!seam.test(adapter)) out.push(`(STRUCTURED) ${key} bypasses the structured-brain seam`);
     if (!/\{ timeout: this\.config\.timeoutMs, maxRetries: 0, signal: controller\.signal \}/u.test(adapter)) out.push(`(STRUCTURED) ${key} lost its bounded, retry-free, abortable call`);
     if (/chat\.completions|responses\.create|deepSeekJson|openAIStructured|openAIResponse|\.choices\b|output_text|finish_reason/u.test(adapter)) out.push(`(STRUCTURED) ${key} reaches a provider wire beside the seam`);
     // INTEL-LIVE-01 CP1: the attention port answers a closed result and never throws (the lane is off the voice path); its

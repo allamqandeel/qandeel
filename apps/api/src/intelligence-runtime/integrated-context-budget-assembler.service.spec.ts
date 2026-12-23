@@ -650,3 +650,41 @@ describe('ISR-01 Stage 5 Step 1 (0296): what the conversation already says is no
     expect(handles(offered(long, [digest(long[oldestKept + 2].content)])).inPlay).toEqual(['u1']);
   });
 });
+
+describe('ISR-01 Stage 5, Steps 2 and 3: what earlier messages brought stands beside them and never in place of the conversation', () => {
+  const placed = (count: number, tokens: number) => Array.from({ length: count }, (_, index) => ({ said: `e${index}u ${'ق'.repeat(Math.floor((480 * 100) / 55 / 2))}`, items: [heavy(`m${index}`, tokens)] }));
+  const talk = (count: number) => Array.from({ length: count }, (_, index) => exchange(`e${index}u ${'ق'.repeat(Math.floor((480 * 100) / 55 / 2))}`, `e${index}a ${'ق'.repeat(Math.floor((480 * 100) / 55 / 2))}`)).flat();
+  const standing = (result: IntegratedContextAssemblyResult) => (result.request.personalReply!.placed ?? []).flatMap(({ items }) => items.map(({ h }) => h));
+  const run = (count: number, tokens: number, more: Partial<IntegratedContextAssemblyInput> = {}) =>
+    assembler().assemble(input({ ...conversation(talk(count)), knowledgePlaced: placed(count, tokens), ...more }));
+
+  it('a long conversation carries exactly the exchanges it would carry with nothing beside them, but for the room of the last three', () => {
+    const alone = marks(assembler().assemble(input(conversation(talk(90)))));
+    const together = run(90, 200);
+    expect(alone.length).toBeLessThan(180);
+    // Three items of about 200 are at most two exchanges of about 500; ninety of them were forty.
+    expect(marks(together).length).toBeGreaterThanOrEqual(alone.length - 4);
+    expect(standing(together).slice(-3)).toEqual(['m87', 'm88', 'm89']);
+    expect(standing(together).length).toBeLessThanOrEqual(5);
+    expect(measured(together).tokens).toBeLessThanOrEqual(GLOBAL_MODEL_INPUT_TOKEN_BUDGET);
+  });
+
+  it('while there is room everything a message brought stays, each before the message that brought it', () => {
+    const result = run(6, 100);
+    expect(standing(result)).toEqual(['m0', 'm1', 'm2', 'm3', 'm4', 'm5']);
+    expect(result.request.personalReply!.placed!.map(({ at }) => at)).toEqual([0, 2, 4, 6, 8, 10]);
+  });
+
+  it('what no longer stands beside its message, and this message brought again, is given now', () => {
+    const again = run(90, 200, { knowledgePlacedAgain: new Set(['m2', 'm89']) });
+    expect(handles(again).inPlay).toEqual(['m2']);
+    expect(standing(again)).toContain('m89');
+  });
+
+  it('a fact whose unsettled other no longer stands brings it along, and that other alone is no reason to send anything', () => {
+    const together = [['m2', 'n1']];
+    const with2 = run(90, 200, { knowledge: { aboutThisPerson: [], inPlay: [item('n1', 'خبر')] }, knowledgeTogether: together });
+    expect(handles(with2).inPlay.sort()).toEqual(['m2', 'n1']);
+    expect(handles(run(90, 200, { knowledgeTogether: together })).inPlay).toEqual([]);
+  });
+});
