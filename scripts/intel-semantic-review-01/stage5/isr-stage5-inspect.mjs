@@ -140,7 +140,9 @@ export function continuityOf(before, after) {
   const changed = ['instructions', 'capabilities', 'about_this_person'].filter((k) => a[k] !== b[k]);
   const history = (brief) => messagesOf(brief).slice(0, -1).filter((m) => ['user', 'assistant'].includes(m.role)).map((m) => `${m.role}:${messageText(m)}`);
   const [ha, hb] = [history(before), history(after)];
-  return { stable: changed.length === 0, changed, appendOnly: ha.every((m, i) => m === hb[i]) };
+  // Past its budget a conversation may also lose its oldest messages: what remains must still be the same messages, then the new ones.
+  const dropped = ha.findIndex((_, k) => ha.slice(k).every((m, i) => m === hb[i]));
+  return { stable: changed.length === 0, changed, appendOnly: ha.length === 0 || dropped >= 0, dropped: Math.max(0, dropped) };
 }
 
 export function inspect(run, { side = 's5', turns = 'all', full = true } = {}) {
@@ -162,7 +164,7 @@ export function inspect(run, { side = 's5', turns = 'all', full = true } = {}) {
     const total = Object.values(parts).reduce((n, v) => n + v.length, 0);
     lines.push(`## ${brief.conversation} / ${brief.turn}`, '', '| Component | Characters | Tokens (estimate) | Share |', '|---|---:|---:|---:|');
     for (const [k, v] of Object.entries(parts)) lines.push(`| ${k} | ${v.length} | ${estimateTokens(v)} | ${total === 0 ? 0 : ((100 * v.length) / total).toFixed(1)} % |`);
-    lines.push('', `Since the previous turn: ${continuity === null ? 'first request of this conversation' : `${continuity.stable ? 'stable part byte-identical' : `changed: ${continuity.changed.join(', ')}`}; conversation ${continuity.appendOnly ? 'only grew' : 'NOT append-only'}`}`, '');
+    lines.push('', `Since the previous turn: ${continuity === null ? 'first request of this conversation' : `${continuity.stable ? 'stable part byte-identical' : `changed: ${continuity.changed.join(', ')}`}; conversation ${continuity.appendOnly ? (continuity.dropped > 0 ? `kept its order; the ${continuity.dropped} oldest message(s) left the budget` : 'only grew') : 'NOT append-only'}`}`, '');
     lines.push(findings.length === 0 ? 'Findings: none' : `Findings:\n${findings.map((f) => `- ${f.code}: ${f.detail}`).join('\n')}`, '');
     if (full) for (const [k, v] of Object.entries(parts)) if (v !== '') lines.push(`### ${k}`, '', fence(v), '');
     if (run.replyOf.has(brief.turn)) lines.push('### The reply', '', fence(run.replyOf.get(brief.turn).reply), '');
