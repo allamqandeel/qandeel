@@ -109,6 +109,3 @@ export interface IntegratedContextAssemblyResult {
 
 /** The Shared World and Public World replies' own history bound (UTF-8 bytes), unchanged by Stage 5: they do not assemble here. */
 export const HISTORY_BUDGET_BYTES = 16384;
-export const MEMORY_BUDGET_BYTES = MEMORY_BUDGET_TOKENS * RESOURCE_BYTES_PER_BUDGET_TOKEN;
-export const HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS = READINGS_BUDGET_TOKENS;
-export const HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES = READINGS_BUDGET_TOKENS * RESOURCE_BYTES_PER_BUDGET_TOKEN;

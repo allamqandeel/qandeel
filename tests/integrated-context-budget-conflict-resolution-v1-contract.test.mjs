@@ -446,9 +446,15 @@ function assertIntegratedContextBudgetContract(world) {
   if (!world.personalReply.includes('const sent = assembled.request.personalReply!.knowledge;')
     || !world.personalReply.includes('.filter(({ h }) => handles.has(h)) };'))
     violated('only the items the FINAL request carries are reported as supplied');
-  const receivedAt = world.orchestrator.indexOf('await this.recordReadingSupply(userTurn, assembled.supplied);');
+  // RE-PINNED by ISR-01 Stage 5 (0293): one record for both kinds, Readings and Memories, of the same final request.
+  const receivedAt = world.orchestrator.indexOf('await this.recordSupply(userTurn, assembled.supplied);');
   if (receivedAt < 0 || !(generateAt < receivedAt))
-    violated('received Readings are recorded from the FINAL request, AFTER successful provider generation');
+    violated('received Readings and Memories are recorded from the FINAL request, AFTER successful provider generation');
+  const supplyRecord = slice(world.orchestrator, 'private async recordSupply(', '\n  }');
+  if (!supplyRecord.includes('this.repository.recordReadingSupply({ sourceTurnId: userTurn.id, hypothesisIds: readings })')
+    || !supplyRecord.includes('this.repository.recordMemorySupply({ sourceTurnId: userTurn.id, memoryIds: memories })')
+    || !supplyRecord.includes('await Promise.allSettled(['))
+    violated('what was received is recorded by its own ids alone, both kinds, and a failed record never changes the reply');
   // The already-decided execution semantics are carried through, not re-owned.
   for (const [source, carried] of [
     ['assembler', "task: 'CONVERSATIONAL_RESPONSE',"],
@@ -885,8 +891,11 @@ test('B2 - anti-vacuity: the real guard rejects every named regression', () => {
     ['what was received was recorded before the provider call', {
       orchestrator: shipped.orchestrator.replace(
         "      const candidate = await this.engine('model_router',selection.path,()=>this.router.generate(assembled.request));",
-        "      await this.recordReadingSupply(userTurn, assembled.supplied);\n      const candidate = await this.engine('model_router',selection.path,()=>this.router.generate(assembled.request));",
+        "      await this.recordSupply(userTurn, assembled.supplied);\n      const candidate = await this.engine('model_router',selection.path,()=>this.router.generate(assembled.request));",
       ),
+    }],
+    ['a failed supply record could fail the reply', {
+      orchestrator: shipped.orchestrator.replace("await Promise.allSettled([\n      ...(readings.length > 0", "await Promise.all([\n      ...(readings.length > 0"),
     }],
     ['the no-room regression was gutted from the orchestrator spec', {
       orchestratorSpec: shipped.orchestratorSpec.replaceAll('knowledge that qualified but had no room is neither sent nor recorded as received', 'skipped'),
@@ -1005,7 +1014,6 @@ test('B5 - the guard is structurally independent of every mutable census gap', (
   const worldPaths = Object.values(SOURCES);
   for (const excluded of [
     'apps/api/src/model-router/model-profile.registry.ts',
-    'apps/api/src/memory/memory-retriever.service.ts',
     'apps/api/src/hypothesis/hypothesis-reasoning-context.types.ts',
     'apps/api/src/post-response-intelligence/post-response-intelligence-dispatcher.service.ts',
   ]) {

@@ -34,8 +34,8 @@ import { isBrainProviderNotCovered, type StructuredBrainCallOptions, type Struct
 //     the paths unchanged (both providers stay SYNTHETIC_ONLY and are refused by a production process).
 //   - What the reply CARRIES is bound: the person's ANALYSED knowledge (Readings, Memories formed by analysis, retrieval
 //     results) reaches the reply provider only when the cognitive-analysis consent in force names it - one coverage read per
-//     turn at the foreground gatherer (CognitionGateService.replyKnowledgeCovered, over 0257's answer); not covered, the
-//     reply goes on without it (the NOT_COVERED door; only Memories that are not analysis-produced, 0260 over 0237's rule).
+//     turn at the Personal request builder (CognitionGateService.replyKnowledgeCovered, over 0257's answer); not covered, the
+//     reply goes on without it (0292: only Memories that are not analysis-produced, by 0237's rule).
 //   - A refusal is its OWN outcome, PROVIDER_NOT_COVERED, never a technical failure: the adapters report it so
 //     (structured-brain-client.ts isBrainProviderNotCovered), the cognition gate records it so, and 0260 keeps it out of
 //     the automatic HELD count (0241 / 0259).

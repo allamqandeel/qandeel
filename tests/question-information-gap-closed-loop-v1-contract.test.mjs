@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
 // QIR-006 Question / Information-Gap Closed Loop v1 static contract.
 //
@@ -14,9 +14,16 @@ import { readFileSync, readdirSync } from 'node:fs';
 // global ceiling, the sanitized provider-safe QuestionContext (no internal
 // IDs/codes), the versioned finalization authority with the retired
 // service-role signature closed as a bypass, exactly ONE conversational
-// provider call, the exact QIR-005 provider registry and cap of 3 with no
-// Question provider, and the QIR-003 gatherer staying Memory + Hypothesis
-// only.
+// provider call, and the exact QIR-005 provider registry and cap of 3 with no
+// Question provider.
+//
+// RE-PINNED by ISR-01 Stage 5 (CA-S5-04, 2026-12-23): the foreground selection
+// service, its 300 ms ceiling, its typed outcomes, its metric and the QIR-003
+// gatherer beside it are RETIRED: no Personal reply selects a formal Question.
+// The guard now proves they do not exist and that no application code calls the
+// selection command. The database side (0063: gaps, bindings, the atomic
+// selection command and its scope authority, closure and reopen) is unchanged
+// and stays pinned below, as do the provider-safe context shape and rendering.
 //
 // QIR-008 phase closure repair. This guard once required migration 0063 to be
 // the HIGHEST migration in the live repository. That was correct while QIR-006
@@ -49,10 +56,7 @@ const SOURCES = Object.freeze({
   migration: 'database/migrations/0063_question_information_gap_closed_loop_v1.sql',
   migrationVerifier: 'database/verify-migration-0063.mjs',
   migrationStaticTest: 'database/tests/question-information-gap-closed-loop-v1.test.mjs',
-  selectionTypes: 'apps/api/src/question/question-foreground-selection.types.ts',
   questionContextTypes: 'apps/api/src/question/question-context.types.ts',
-  selectionService: 'apps/api/src/question/question-foreground-selection.service.ts',
-  selectionSpec: 'apps/api/src/question/question-foreground-selection.service.spec.ts',
   questionService: 'apps/api/src/question/question.service.ts',
   orchestrator: 'apps/api/src/conversation/conversation-orchestrator.service.ts',
   assemblerSpec: 'apps/api/src/intelligence-runtime/integrated-context-budget-assembler.service.spec.ts',
@@ -61,13 +65,23 @@ const SOURCES = Object.freeze({
   personalReply: 'apps/api/src/conversation/personal-reply-request.service.ts',
   budgetContract: 'apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts',
   assembler: 'apps/api/src/intelligence-runtime/integrated-context-budget-assembler.service.ts',
-  gatherer: 'apps/api/src/intelligence-runtime/bounded-foreground-intelligence-gatherer.service.ts',
   guidance: 'apps/api/src/model-router/model-router.types.ts',
   providerBudget: 'apps/api/src/post-response-intelligence/post-response-provider-budget.ts',
   postResponseRepository: 'apps/api/src/post-response-intelligence/post-response-intelligence.repository.ts',
   telemetry: 'apps/api/src/observability/telemetry.service.ts',
 });
+// CA-S5-04 / CA-S5-07: what no longer exists, and the application files (specs aside) that call the selection command.
+const RETIRED = Object.freeze([
+  'apps/api/src/question/question-foreground-selection.types.ts',
+  'apps/api/src/question/question-foreground-selection.service.ts',
+  'apps/api/src/intelligence-runtime/bounded-foreground-intelligence-gatherer.types.ts',
+  'apps/api/src/intelligence-runtime/bounded-foreground-intelligence-gatherer.service.ts',
+]);
+const API_SOURCES = 'apps/api/src/';
 const shipped = Object.freeze({
+  retiredPresent: Object.freeze(RETIRED.filter((path) => existsSync(new URL(path, root)))),
+  selectionCallers: Object.freeze(readdirSync(new URL(API_SOURCES, root), { recursive: true }).map((path) => String(path).replaceAll('\\', '/'))
+    .filter((path) => path.endsWith('.ts') && !path.endsWith('.spec.ts') && /select_formal_question_opportunity|QuestionForegroundSelection/u.test(read(`${API_SOURCES}${path}`)))),
   ...Object.fromEntries(Object.entries(SOURCES).map(([key, path]) => [key, read(path)])),
   migrations: Object.freeze(readdirSync(new URL('database/migrations/', root)).filter((name) => name.endsWith('.sql'))),
 });
@@ -185,45 +199,13 @@ function assertQuestionClosedLoopContract(world) {
   if (!Array.isArray(world.migrations) || !world.migrations.includes(TERMINAL_MIGRATION))
     violated('migration 0063 exists');
 
-  // 3. The frozen 300 ms foreground ceiling lives in the Question module (the
-  //    orchestrator gains no timer) and the policy version is exactly "1".
-  if (!world.selectionTypes.includes('export const QUESTION_FOREGROUND_WAIT_BUDGET_MS = 300;'))
-    violated('QUESTION_FOREGROUND_WAIT_BUDGET_MS is frozen at exactly 300');
-  if (/QUESTION_FOREGROUND_WAIT_BUDGET_MS = (?!300;)/u.test(exe.selectionTypes + exe.selectionService))
-    violated('the 300 ms Question foreground ceiling is never redefined');
-  if (!world.selectionTypes.includes("export const QUESTION_FOREGROUND_SELECTION_POLICY_VERSION = '1';"))
-    violated('the QIR-006 selection policy version is exactly "1"');
+  // 3-5. RE-PINNED by ISR-01 Stage 5 (CA-S5-04): the foreground selection service (its 300 ms ceiling, typed outcomes and
+  //      availability classifier) is retired. It does not exist, nothing in the application calls the selection command,
+  //      and the orchestrator names no Question ceiling.
+  if (world.retiredPresent.length !== 0) violated(`a retired foreground source is back: ${world.retiredPresent.join(', ')}`);
+  if (world.selectionCallers.length !== 0) violated(`no application code selects a formal Question: found ${world.selectionCallers.join(', ')}`);
   if (world.orchestrator.includes('QUESTION_FOREGROUND_WAIT_BUDGET_MS'))
-    violated('the orchestrator never names the Question ceiling: the timer lives in the Question module');
-
-  // 4. Typed outcomes and the exact availability classifier: only
-  //    ServiceUnavailableException and canonical 408/429/5xx may degrade;
-  //    everything else stays hard fail-closed with the ORIGINAL error.
-  for (const outcomeLiteral of ["'SELECTED'", "'LEGITIMATE_EMPTY'", "'OPTIONAL_AVAILABILITY_FAILURE'", "'FOREGROUND_BUDGET_EXPIRY'"]) {
-    if (!world.selectionTypes.includes(outcomeLiteral)) violated(`the typed outcome vocabulary carries ${outcomeLiteral}`);
-  }
-  if (!world.selectionTypes.includes("export const QUESTION_LEGITIMATE_EMPTY_REASONS = ['NO_ELIGIBLE_GAP', 'OUTSTANDING_OPEN_QUESTION'] as const;"))
-    violated('the legitimate-empty reasons are exactly the two bounded values');
-  if (!world.selectionService.includes('return status === 408 || status === 429 || (Number.isInteger(status) && status >= 500 && status <= 599);'))
-    violated('the availability classifier approves exactly 408, 429, and 500..599');
-  if (!world.selectionService.includes('if (error instanceof ServiceUnavailableException) return OPTIONAL_AVAILABILITY_FAILURE_OUTCOME;'))
-    violated('the sanitized transport/configuration identity may degrade');
-  if (!world.selectionService.includes('throw error;'))
-    violated('everything else rethrows the ORIGINAL error and fails the turn closed');
-  if (/\.message\.includes\(|\.message\.match\(|\.message\.indexOf\(/u.test(exe.selectionService))
-    violated('no error-message substring matching exists in the selection service');
-  if (!world.selectionService.includes('throw new QuestionForegroundMalformedResultError();'))
-    violated('a malformed successful selection result fails CLOSED through the typed identity');
-
-  // 5. Exactly ONE selection RPC carrying ONLY the caller identity triple: the
-  //    application supplies no gap/hypothesis/confidence identity, no code, no
-  //    objective, no status, and no epoch as authority.
-  if (count(world.selectionService, "this.serviceApi.rpc") !== 1)
-    violated('the selection service issues exactly ONE service-role RPC');
-  if (!world.selectionService.includes("this.serviceApi.rpc<unknown>('select_formal_question_opportunity_v1', {"))
-    violated('the ONE selection RPC targets the canonical atomic selection command');
-  if (!world.selectionService.includes('p_user_id: input.userId, p_session_id: input.sessionId, p_source_turn_id: input.sourceTurnId,'))
-    violated('the selection RPC carries ONLY the caller identity triple');
+    violated('the orchestrator never names a Question ceiling');
 
   // 6. The provider-safe QuestionContext carries the sanitized objective ONLY.
   const contextShape = slice(world.questionContextTypes, 'export interface QuestionContextV1 {', '}');
@@ -249,14 +231,13 @@ function assertQuestionClosedLoopContract(world) {
   }
   if (/NO_ELIGIBLE_EVIDENCE|UNVERIFIED_ASSUMPTIONS|COMPETING_HYPOTHESES_UNASSESSED/u.test(world.questionContextTypes))
     violated('the literal internal missing-information codes never enter the provider-facing Question module');
-  // The SELECTED outcome builds the context exclusively from the derived
-  // question type; the reservation identity never enters the context.
-  if (!world.selectionService.includes('return { state: \'SELECTED\', bindingId: row.binding_id, questionContext: buildQuestionContext(row.question_type) };'))
-    violated('the sanitized QuestionContext is built ONLY from the server-derived question type');
+  // The objective is server-owned and keyed by the question type alone: a leaf module that can read no Hypothesis or gap.
+  if (!world.questionContextTypes.includes('export const QUESTION_INFORMATION_OBJECTIVES: Readonly<Record<FormalQuestionType, string>> = Object.freeze({'))
+    violated('the information objective is the server-owned mapping of the question type, nothing else');
+  if (/^import /mu.test(exe.questionContextTypes)) violated('the provider-safe context module stays a leaf');
 
-  // 7. RE-PINNED by ISR-01 Stage 5 (CA-S5-04): a Personal reply selects, sends and binds NO formal Question. The selection
-  //    service above keeps its own frozen rules for whoever calls it; materialization, delivery authority and closure
-  //    (sections 1-5, 12 onward) are unchanged.
+  // 7. RE-PINNED by ISR-01 Stage 5 (CA-S5-04): a Personal reply selects, sends and binds NO formal Question. Materialization,
+  //    delivery authority and closure in the database (sections 1-2, 12 onward) are unchanged.
   for (const [name, source] of [['orchestrator', exe.orchestrator], ['Personal builder', exe.personalReply]]) {
     if (/questionForegroundSelection|QuestionForegroundSelection|questionContext|questionBindingId|QUESTION_FOREGROUND/u.test(source))
       violated(`a Personal reply selects and carries no formal Question (CA-S5-04): found in the ${name}`);
@@ -274,17 +255,11 @@ function assertQuestionClosedLoopContract(world) {
     violated('the QIR-005 provider-backed registry remains exactly the three frozen effects');
   if (!world.providerBudget.includes('export const POST_RESPONSE_PROVIDER_CALL_BUDGET_V1 = 3;'))
     violated('the QIR-005 hard provider-call budget remains exactly 3');
-  if (/QUESTION_PROVIDER/u.test(exe.providerBudget) || /QUESTION_PROVIDER/u.test(exe.selectionService) || /QUESTION_PROVIDER/u.test(stripSql(world.migration)))
+  if (/QUESTION_PROVIDER/u.test(exe.providerBudget) || /QUESTION_PROVIDER/u.test(stripSql(world.migration)))
     violated('no QUESTION_PROVIDER effect exists anywhere');
-  if (/router\.generate|ModelRouter\b|withProvider\(/u.test(exe.selectionService))
-    violated('the Question selection service makes no provider or LLM call of its own');
 
-  // 9. QIR-003 stays Memory + Hypothesis only: the gatherer names exactly its
-  //    two sources and no Question surface.
-  if (!world.gatherer.includes("'MEMORY' | 'HYPOTHESIS'"))
-    violated('the QIR-003 gatherer still owns exactly Memory and Hypothesis');
-  if (/question/iu.test(exe.gatherer.replace(/not a Question engine \(QIR-006\)/u, '')))
-    violated('no Question surface entered the QIR-003 gatherer');
+  // 9. The QIR-003 gatherer this guard kept Question-free is retired with its two sources (section 3-5); the one supply that
+  //    replaced it is pinned by tests/bounded-foreground-intelligence-gatherer-v1-contract.test.mjs.
 
   // 10. RE-PINNED by ISR-01 Stage 5 (CA-S5-04, CA-S5-07): the Question slice left the Personal budget with its source; the
   //     global ceiling is unchanged and the finite telemetry relation stays as it was.
@@ -398,35 +373,9 @@ function assertQuestionClosedLoopContract(world) {
   if (!world.questionService.includes("if (gap.status !== 'OPEN') throw new BadRequestException('Information gap is not open.');"))
     violated('generateValidated fails closed when the referenced gap is no longer OPEN');
 
-  // 15. Bounded fail-soft telemetry: the exact metric, the finite registries,
-  //     and no identity/content dimension.
-  if (!world.telemetry.includes("createCounter('qandeel.question.foreground_selection')"))
-    violated('the QIR-006 selection metric exists');
-  if (!world.telemetry.includes("const QUESTION_FOREGROUND_OUTCOMES:ReadonlySet<string>=new Set(['SELECTED','LEGITIMATE_EMPTY','OPTIONAL_AVAILABILITY_FAILURE','FOREGROUND_BUDGET_EXPIRY','HARD_FAILURE']);"))
-    violated('the selection outcome registry is exactly the five frozen outcomes');
-  if (!world.telemetry.includes("const QUESTION_FOREGROUND_EMPTY_REASONS:ReadonlySet<string>=new Set(['NO_ELIGIBLE_GAP','OUTSTANDING_OPEN_QUESTION']);"))
-    violated('the empty-reason registry is exactly the two bounded reasons');
-  const questionMetricGates = slice(world.telemetry, ' recordQuestionForegroundSelection(', 'this.questionForegroundSelections.add');
-  for (const gate of ['QUESTION_FOREGROUND_OUTCOMES.has(outcome)', 'isRuntimeRoutingPath(path)', "outcome!=='LEGITIMATE_EMPTY'||!QUESTION_FOREGROUND_EMPTY_REASONS.has(emptyReason)"]) {
-    if (!questionMetricGates.includes(gate))
-      violated(`the selection metric drops anything outside its finite registries: missing ${gate}`);
-  }
-
-  // 16. The deterministic runtime proofs exist.
-  for (const proof of [
-    'freezes the QIR-006 foreground wait ceiling at exactly 300 ms',
-    'issues exactly ONE selection RPC carrying only the caller identity triple',
-    'returns SELECTED with the reservation identity and the exact sanitized provider-safe QuestionContext',
-    'classifies FOREGROUND_BUDGET_EXPIRY at exactly the 300 ms boundary and discards the late fulfillment',
-    'absorbs a late rejection after expiry with no unhandled rejection and no extra outcome',
-    'degrades the approved transient status',
-    'fails CLOSED on authority/integrity status',
-    'treats %s as HARD_FAILURE - never reinterpreted as empty, never fabricated into omission',
-    'keeps telemetry fail-soft: a throwing recorder never alters the selection outcome',
-  ]) {
-    if (!world.selectionSpec.includes(proof))
-      violated(`the focused selection spec proves the bound deterministically: missing ${proof}`);
-  }
+  // 15-16. RE-PINNED by ISR-01 Stage 5 (CA-S5-04): the selection metric and the selection spec left with the selection.
+  if (/question\.foreground_selection|recordQuestionForegroundSelection|QUESTION_FOREGROUND/u.test(world.telemetry))
+    violated('no metric of a foreground selection that does not happen exists');
   // CA-S5-04: the orchestrator spec's selection proofs left with the selection; the assembler spec proves the absence.
   if (!world.assemblerSpec.includes('carries no Formal Question, Recommendation, Hypothesis or Memory channel'))
     violated('the assembler spec proves a Personal request carries no formal Question');
@@ -493,32 +442,17 @@ test('Q2 - anti-vacuity: the real guard rejects every named regression', () => {
         'A later, separately reviewed migration in any domain remains legal by number and by name',
         'No later migration may ever land'),
     }],
-    ['the 300 ms ceiling was raised', {
-      selectionTypes: shipped.selectionTypes.replace('export const QUESTION_FOREGROUND_WAIT_BUDGET_MS = 300;', 'export const QUESTION_FOREGROUND_WAIT_BUDGET_MS = 5000;'),
-    }],
+    ['the retired selection service came back', { retiredPresent: Object.freeze([RETIRED[1]]) }],
+    ['the retired gatherer came back', { retiredPresent: Object.freeze([RETIRED[3]]) }],
+    ['another application file started selecting a formal Question', { selectionCallers: Object.freeze(['conversation/some-new-reader.service.ts']) }],
     ['the orchestrator started owning the Question timer', {
       orchestrator: shipped.orchestrator.replace("const personalReply = this.personalReply.open({", "void QUESTION_FOREGROUND_WAIT_BUDGET_MS;\n      const personalReply = this.personalReply.open({"),
     }],
-    ['a 400-class status became degradable', {
-      selectionService: shipped.selectionService.replace(
-        'return status === 408 || status === 429 || (Number.isInteger(status) && status >= 500 && status <= 599);',
-        'return status === 401 || status === 408 || status === 429 || (Number.isInteger(status) && status >= 500 && status <= 599);',
-      ),
+    ['the provider-safe context started reading Hypotheses', {
+      questionContextTypes: `import { HypothesisService } from '../hypothesis/hypothesis.service';\n${shipped.questionContextTypes}`,
     }],
-    ['malformed success stopped failing closed', {
-      selectionService: shipped.selectionService.replaceAll('throw new QuestionForegroundMalformedResultError();', "return { state: 'LEGITIMATE_EMPTY', reason: 'NO_ELIGIBLE_GAP' };"),
-    }],
-    ['substring matching entered the selection classifier', {
-      selectionService: shipped.selectionService.replace(
-        'if (error instanceof ServiceUnavailableException) return OPTIONAL_AVAILABILITY_FAILURE_OUTCOME;',
-        "if (error instanceof ServiceUnavailableException || String(error?.message).includes('BUSY')) return OPTIONAL_AVAILABILITY_FAILURE_OUTCOME;",
-      ).replace('function classifyQuestionSelectionFailure', 'function classifyQuestionSelectionFailure2').replace('(error) => classifyQuestionSelectionFailure2(error)', '(error) => { if (String(error?.message).includes(\'BUSY\')) return OPTIONAL_AVAILABILITY_FAILURE_OUTCOME; throw error; }'),
-    }],
-    ['a second selection RPC appeared', {
-      selectionService: shipped.selectionService.replace(
-        'const classified = selectionRead.then(',
-        "void this.serviceApi.rpc<unknown>('select_formal_question_opportunity_v1', { p_user_id: input.userId, p_session_id: input.sessionId, p_source_turn_id: input.sourceTurnId });\n    const classified = selectionRead.then(",
-      ),
+    ['the objective stopped being the server-owned mapping', {
+      questionContextTypes: shipped.questionContextTypes.replace('Readonly<Record<FormalQuestionType, string>> = Object.freeze({', 'Record<string, string> = ({'),
     }],
     ['an internal identifier entered QuestionContextV1', {
       questionContextTypes: shipped.questionContextTypes.replace('readonly informationObjective: string;', 'readonly informationObjective: string;\n  readonly informationGapId: string;'),
@@ -543,9 +477,6 @@ test('Q2 - anti-vacuity: the real guard rejects every named regression', () => {
     }],
     ['the QIR-005 cap was raised', {
       providerBudget: shipped.providerBudget.replace('export const POST_RESPONSE_PROVIDER_CALL_BUDGET_V1 = 3;', 'export const POST_RESPONSE_PROVIDER_CALL_BUDGET_V1 = 4;'),
-    }],
-    ['the QIR-003 gatherer grew a Question source', {
-      gatherer: shipped.gatherer.replace("'MEMORY' | 'HYPOTHESIS'", "'MEMORY' | 'HYPOTHESIS' | 'QUESTION'"),
     }],
     ['a Question slice came back', {
       budgetContract: shipped.budgetContract.replace("export const HUMAN_INTELLIGENCE_BUDGET_TOKENS = 2048;", "export const HUMAN_INTELLIGENCE_BUDGET_TOKENS = 2048;\nexport const QUESTION_BUDGET_TOKENS = 2048;"),
@@ -628,18 +559,7 @@ test('Q2 - anti-vacuity: the real guard rejects every named regression', () => {
     ['generateValidated stopped failing closed on a closed gap', {
       questionService: shipped.questionService.replace("if (gap.status !== 'OPEN') throw new BadRequestException('Information gap is not open.');", ''),
     }],
-    ['the selection metric was removed', {
-      telemetry: shipped.telemetry.replaceAll("createCounter('qandeel.question.foreground_selection')", "createCounter('andeel.question.freeform')"),
-    }],
-    ['the selection outcome registry was widened', {
-      telemetry: shipped.telemetry.replace(
-        "const QUESTION_FOREGROUND_OUTCOMES:ReadonlySet<string>=new Set(['SELECTED','LEGITIMATE_EMPTY','OPTIONAL_AVAILABILITY_FAILURE','FOREGROUND_BUDGET_EXPIRY','HARD_FAILURE']);",
-        "const QUESTION_FOREGROUND_OUTCOMES:ReadonlySet<string>=new Set(['SELECTED','LEGITIMATE_EMPTY','OPTIONAL_AVAILABILITY_FAILURE','FOREGROUND_BUDGET_EXPIRY','HARD_FAILURE','ANSWERED']);",
-      ),
-    }],
-    ['the 300 ms boundary proof was gutted from the selection spec', {
-      selectionSpec: shipped.selectionSpec.replaceAll('classifies FOREGROUND_BUDGET_EXPIRY at exactly the 300 ms boundary and discards the late fulfillment', 'skipped'),
-    }],
+    ['the selection metric came back', { telemetry: `${shipped.telemetry}\n// drift\nconst again = meter.createCounter('qandeel.question.foreground_selection');\n` }],
     ['the no-Question proof was gutted from the assembler spec', {
       assemblerSpec: shipped.assemblerSpec.replaceAll('carries no Formal Question, Recommendation, Hypothesis or Memory channel', 'skipped'),
     }],
@@ -729,7 +649,7 @@ test('Q5 - the guard is structurally independent of every mutable census gap', (
   const worldPaths = Object.values(SOURCES);
   for (const excluded of [
     'apps/api/src/model-router/model-profile.registry.ts',
-    'apps/api/src/memory/memory-retriever.service.ts',
+    'apps/api/src/memory/personal-reply-knowledge.service.ts',
     'apps/api/src/hypothesis/hypothesis-reasoning-context.types.ts',
     'apps/api/src/post-response-intelligence/post-response-intelligence-dispatcher.service.ts',
     'apps/api/src/intelligence-runtime/fast-deep-runtime-decision-policy-v2.ts',

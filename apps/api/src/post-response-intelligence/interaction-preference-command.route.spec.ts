@@ -34,7 +34,6 @@ import type { MemoryDataApiService } from '../memory/memory-data-api.service';
 import type { MemoryRecord, MemorySubject, MemoryType } from '../memory/memory.types';
 import type { MemoryWriteResult } from '../memory/memory.types';
 import { normalizeArabicComparison } from '../memory/arabic-text';
-import { selectMemories } from '../memory/memory-retriever.service';
 import { BackgroundIntelligenceAuthorityService } from '../background-intelligence/background-intelligence-authority.service';
 import { BackgroundIntelligenceContextFactory } from '../background-intelligence/background-intelligence-context.factory';
 import type { BackgroundIntelligenceDataApiService, BackgroundMemoryCreateInput } from '../background-intelligence/background-intelligence-data-api.service';
@@ -406,7 +405,7 @@ describe('IP-IMP-01 WP2 — durable interaction-preference commands through the 
     const evaluator = new MemoryWriteEvaluatorService();
     const memoryControl = new MemoryControlService(new MemoryControlRepository(dataApi as unknown as MemoryDataApiService), evaluator);
     const preferences = new InteractionPreferencesService(new InteractionPreferencesRepository(dataApi as unknown as SupabaseDataApiService));
-    const telemetry = { recordRoutingDecision: jest.fn(), recordTurnOutcome: jest.fn(), recordHypothesisContext: jest.fn(), withEngine: jest.fn() };
+    const telemetry = { recordRoutingDecision: jest.fn(), recordTurnOutcome: jest.fn(), withEngine: jest.fn() };
     const orchestrator = new ConversationOrchestratorService(
       repository, new ContextBuilderService(repository), new SafetyResponseGateService(),
       untouchable('HIM_SELECTION'), untouchable('HIM_SNAPSHOT'), untouchable('HIM_REASONING'), untouchable('HIM_FAST_DEEP'),

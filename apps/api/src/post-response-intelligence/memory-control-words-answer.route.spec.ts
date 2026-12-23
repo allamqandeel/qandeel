@@ -32,7 +32,6 @@ import type { MemoryDataApiService } from '../memory/memory-data-api.service';
 import type { MemoryRecord, MemorySubject, MemoryType } from '../memory/memory.types';
 import type { MemoryWriteResult } from '../memory/memory.types';
 import { normalizeArabicComparison } from '../memory/arabic-text';
-import { selectMemories } from '../memory/memory-retriever.service';
 import { BackgroundIntelligenceAuthorityService } from '../background-intelligence/background-intelligence-authority.service';
 import { BackgroundIntelligenceContextFactory } from '../background-intelligence/background-intelligence-context.factory';
 import type { BackgroundIntelligenceDataApiService, BackgroundMemoryCreateInput } from '../background-intelligence/background-intelligence-data-api.service';
@@ -376,7 +375,7 @@ describe('MEM-AR-01B S-2a / MEM-AR-01C S-2b — R2: a clarification answered in 
     const repository = new ConversationRepository(dataApi as unknown as SupabaseDataApiService, serviceApi as unknown as SupabaseServiceRoleApiService, correlation);
     const evaluator = new MemoryWriteEvaluatorService();
     const memoryControl = new MemoryControlService(new MemoryControlRepository(dataApi as unknown as MemoryDataApiService), evaluator);
-    const telemetry = { recordRoutingDecision: jest.fn(), recordTurnOutcome: jest.fn(), recordHypothesisContext: jest.fn(), withEngine: jest.fn() };
+    const telemetry = { recordRoutingDecision: jest.fn(), recordTurnOutcome: jest.fn(), withEngine: jest.fn() };
     const orchestrator = new ConversationOrchestratorService(
       repository, new ContextBuilderService(repository), new SafetyResponseGateService(),
       untouchable('HIM_SELECTION'), untouchable('HIM_SNAPSHOT'), untouchable('HIM_REASONING'), untouchable('HIM_FAST_DEEP'),
@@ -436,9 +435,10 @@ describe('MEM-AR-01B S-2a / MEM-AR-01C S-2b — R2: a clarification answered in 
     expect(store.backgroundRecords.map((r) => r.outcome)).toEqual(['SKIPPED_COMMAND_TURN', 'SKIPPED_COMMAND_TURN']);
     expect(store.memories.filter((m) => m.status === 'ACTIVE').map((m) => m.content)).toEqual(['أنا بحب الفول.']);
 
-    // 5. Later recall cannot serve the forgotten statement: it is in no ACTIVE Memory the retriever reads.
+    // 5. Later recall cannot serve the forgotten statement: it is in no ACTIVE Memory, and only those are read (0292's
+    // servable_memory_ids_v1; the reply's supply is proven on it). RE-PINNED by ISR-01 Stage 5 (CA-S5-07).
     const active = store.memories.filter((m) => m.user_id === A && m.status === 'ACTIVE');
-    expect(selectMemories('إنت فاكر إني بحب الكشري؟', active).map((m) => m.content)).not.toContain('أنا بحب الكشري.');
+    expect(active.map((m) => m.content)).toEqual(['أنا بحب الفول.']);
 
     // 6. An unrelated ordinary statement afterwards is still captured as usual.
     const ordinary = store.ordinaryExchange(A, session, 'أنا بحب البطاطس');

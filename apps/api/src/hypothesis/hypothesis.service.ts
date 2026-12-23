@@ -4,7 +4,7 @@ import { EvidenceService } from '../memory/evidence.service';
 import { canTransitionHypothesis } from './hypothesis-lifecycle';
 import { MAX_RELIANCE_READ_IDS, projectEvidenceReliance, reliableOnly, type HypothesisEvidenceChange } from './hypothesis-evidence-reliance';
 import { HypothesisRepository } from './hypothesis.repository';
-import { HYPOTHESIS_DOMAINS, HYPOTHESIS_ORIGINS, HYPOTHESIS_STATUSES, HYPOTHESIS_TYPES, MAX_ACTIVE_HYPOTHESES, MAX_ASSUMPTIONS, MAX_DISCONFIRMING_CONDITIONS, MAX_READING_CONTEXT_DOOR, MAX_SCOPE_LENGTH, MAX_STATEMENT_LENGTH, MAX_STRUCTURED_TEXT_LENGTH, type CreateHypothesisInput, type EvidenceRole, type HypothesisReadingContextRow, ReadingContextQuery, type HypothesisRecord, type HypothesisStatus, type HypothesisView, type UnifiedReadingContextRow } from './hypothesis.types';
+import { HYPOTHESIS_DOMAINS, HYPOTHESIS_ORIGINS, HYPOTHESIS_STATUSES, HYPOTHESIS_TYPES, MAX_ACTIVE_HYPOTHESES, MAX_ASSUMPTIONS, MAX_DISCONFIRMING_CONDITIONS, MAX_SCOPE_LENGTH, MAX_STATEMENT_LENGTH, MAX_STRUCTURED_TEXT_LENGTH, type CreateHypothesisInput, type EvidenceRole, type HypothesisRecord, type HypothesisStatus, type HypothesisView } from './hypothesis.types';
 
 @Injectable()
 export class HypothesisService {
@@ -26,23 +26,10 @@ export class HypothesisService {
     return this.repository.listActive(token, userId, MAX_ACTIVE_HYPOTHESES);
   }
   /**
-   * CTKL-01 (D-CTKL-04, migration 0213): the caller's Readings for one turn of one of their conversations - the most
-   * recently revised and the ones in the turn's context (bound to one of the Session's topics, or whose evidence carries
-   * the turn's terms) - each with its topic's present name and its conversation's day. Read on the caller's own token.
-   */
-  listReadingContext(token: string, sessionId: string, terms: readonly string[], query: ReadingContextQuery | null = null): Promise<HypothesisReadingContextRow[]> {
-    return this.repository.readReadingContext(token, sessionId, terms, MAX_READING_CONTEXT_DOOR, query);
-  }
-  /** ISR-01 WP1.7 (0251): the reply's unified Reading context, consumer-sized (1..32); nothing unless the caller is ACTIVE. */
-  listUnifiedReadingContext(token: string, sessionId: string, terms: readonly string[], limit: number, query: ReadingContextQuery | null = null): Promise<UnifiedReadingContextRow[]> {
-    return this.repository.readUnifiedReadingContext(token, sessionId, terms, limit, query);
-  }
-  /**
    * INTEL-TM-01 (PG-02): the version-pinned reliance of these owned Hypotheses, read after them. Only NONE may be relied
    * on; an item answered for another version, or not answered, is absent and so never usable. A malformed answer throws.
-   * CTKL-01 (D-CTKL-04): a grounded reading context may hold more items than the database answers in one read (the
-   * recent and the turn's own together, 0213), so the read is paged at the database's bound, each page judged against
-   * exactly the items it asked for; the order of the items is never changed by the read.
+   * The read is paged at the database's bound (a caller may hold more items than it answers in one read), each page judged
+   * against exactly the items it asked for; the order of the items is never changed by the read.
    */
   async readEvidenceReliance(token: string, hypotheses: readonly HypothesisRecord[]): Promise<ReadonlyMap<string, HypothesisEvidenceChange>> {
     const reliance = new Map<string, HypothesisEvidenceChange>();

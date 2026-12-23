@@ -447,7 +447,7 @@ test('P5 - the guard is structurally independent of every mutable census gap', (
   const worldPaths = Object.values(SOURCES);
   for (const excluded of [
     'apps/api/src/model-router/model-profile.registry.ts',
-    'apps/api/src/memory/memory-retriever.service.ts',
+    'apps/api/src/memory/personal-reply-knowledge.service.ts',
     'apps/api/src/hypothesis/hypothesis-reasoning-context.types.ts',
     'apps/api/src/post-response-intelligence/post-response-intelligence-dispatcher.service.ts',
   ]) {

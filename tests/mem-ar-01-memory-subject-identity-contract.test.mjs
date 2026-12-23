@@ -33,7 +33,8 @@ const shipped = Object.freeze({
   evidence: read('apps/api/src/memory/evidence.service.ts'),
   policy: read('apps/api/src/hypothesis/hypothesis-generation.policy.ts'),
   copy: read('apps/api/src/memory/memory-control.copy.ts'),
-  retriever: read('apps/api/src/memory/memory-retriever.service.ts'),
+  // RE-PINNED by ISR-01 Stage 5 (CA-S5-07, 2026-12-23): the retriever is retired; the one knowledge supply says whom each Memory concerns.
+  knowledge: read('apps/api/src/memory/personal-reply-knowledge.service.ts'),
   modelRouter: read('apps/api/src/model-router/model-router.types.ts'),
   subject: read('apps/api/src/memory/memory-subject.ts'),
   control: read('apps/api/src/memory/memory-control.service.ts'),
@@ -102,7 +103,7 @@ function evidenceViolations(w) {
   const role = policy.indexOf("return'EVIDENCE_ROLE_CONFLICT'");
   const support = policy.indexOf("if(value.supportingEvidenceIds.length===0)return'NO_SUPPORTING_EVIDENCE'");
   if (support < 0 || support < role || support < policy.indexOf("return'EVIDENCE_OUTSIDE_REQUEST'")) out.push('NO_SUPPORTING_EVIDENCE is missing or precedes an earlier rejection');
-  if (!/about: aboutOf\(memory\)/u.test(w.retriever) || !/'SELF' \? 'USER' : memory\.subject === 'OTHER' \? 'SOMEONE_ELSE' : 'NOT_RECORDED'/u.test(w.retriever)) out.push('a served Memory does not say whom it concerns');
+  if (!w.knowledge.includes("about: row.subject === 'SELF' ? 'USER' : row.subject === 'OTHER' ? 'SOMEONE_ELSE' : 'NOT_RECORDED',") || !w.knowledge.includes('subject: optionalText(m.subject)')) out.push('a served Memory does not say whom it concerns');
   if (!/NOT_RECORDED means whom it concerns was not established, which neither shows that the user asked to store it nor makes it a personal fact about the user/u.test(w.modelRouter)
     || !/never attribute that person's preferences, intentions or feelings to the user/u.test(w.modelRouter)) out.push('MF-1 lost its corrected wording (RC-2)');
   if (!/subject === 'SELF' \|\| subject === 'OTHER' \? subject : null/u.test(w.subject)) out.push('an unknown subject value is read as established');

@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger, type OnModuleDestroy, Optional } from '@nestjs/common';
 import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { MAX_RETRIEVAL_QUERY_TERMS, memoryQueryTerms } from '../memory/memory-retrieval-terms';
@@ -13,12 +13,11 @@ import { READING_QUERY_EMBEDDING, type ReadingQueryEmbedding, type ReadingQueryO
 // never create, bind, merge or split anything (PO-2, CA-02). The database decides (server_unified_retrieval_v1): the
 // person's mode for the consumer's responsibility (LEGACY / HELD answer nothing), the read fence, the relevance cut.
 //
-// ISR-01 WP1.7 completed (migration 0251): the ONE consumer is the reply's Reading context (HypothesisReasoningContextService):
-// under ACTIVE for the person's retrieval responsibility it reads get_my_unified_reading_context_v1 - this engine - INSTEAD of
-// v5; under SHADOW it reads v5 and this service runs the same search beside it for a content-free comparison record only;
-// under LEGACY and HELD nothing here is called but the mode read. The Memory retriever is unchanged. The query vector comes
-// from the SAME seam and configuration as the Reading meaning door (READING_QUERY_EMBEDDING: text-embedding-3-small at 768,
-// off unless READING_EMBEDDINGS=openai), and the turn's ONE vector is passed in by the consumer (never embedded twice).
+// ISR-01 Stage 5 (CA-S5-07): the reply no longer searches here - its one read (0292, PersonalReplyKnowledgeService) runs the same
+// engine inside the database and records its own decision and failure (0259). What a reply takes from this service is the
+// turn's ONE query vector (queryFor), shared with the interpretation's search; that vector comes from the one seam and
+// configuration of the Reading index (READING_QUERY_EMBEDDING: text-embedding-3-small at 768, off unless
+// READING_EMBEDDINGS=openai) and is never embedded twice for a turn.
 // The knowledge index is filled by KnowledgeEmbeddingIndexWorker (runKnowledgeEmbeddingIndexCycle below).
 
 export type KnowledgeItemKind = 'TOPIC_NAME_GIST' | 'MEMORY_ITEM' | 'EPISODE_DIGEST' | 'READING';
@@ -26,9 +25,6 @@ export type RetrievalStage = 'WORDS' | 'MEANING' | 'STRUCTURE' | 'TIME';
 const KINDS: ReadonlySet<string> = new Set(['TOPIC_NAME_GIST', 'MEMORY_ITEM', 'EPISODE_DIGEST', 'READING']);
 /** ISR-01 (0251): the kinds stage 1 indexes - topic name, Memory item, Reading; the episode digest is stage 2's (WP2.2). */
 export const STAGE_INDEX_KINDS: ReadonlySet<string> = new Set(['TOPIC_NAME_GIST', 'MEMORY_ITEM', 'READING']);
-export const ACTIVATION_MODE_NAMES: ReadonlySet<string> = new Set(['LEGACY', 'SHADOW', 'ACTIVE', 'HELD']);
-/** The reply's retrieval mode (0251 server_reply_retrieval_mode_v1); UNAVAILABLE when unreadable - never ACTIVE then. */
-export type ReplyRetrievalMode = 'LEGACY' | 'SHADOW' | 'ACTIVE' | 'HELD' | 'UNAVAILABLE';
 const STAGES: ReadonlySet<string> = new Set(['WORDS', 'MEANING', 'STRUCTURE', 'TIME']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const SHA = /^[0-9a-f]{64}$/u;
@@ -59,8 +55,6 @@ export interface UnifiedRetrievalRequest {
   readonly since?: Date | null;
   /** ISR-01 (0251): the turn's ONE query outcome, already computed by the consumer: used as given, nothing is embedded. */
   readonly query?: ReadingQueryOutcome | null;
-  /** ISR-01 Stage 4 (D2): a consumer that SUPPLIES what it finds takes only what the database answered under ACTIVE. */
-  readonly activeOnly?: boolean;
 }
 
 export interface UnifiedRetrievalCandidate {
@@ -173,7 +167,7 @@ export class UnifiedRetrievalService implements OnModuleDestroy {
         p_limit: request.limit,
       });
       const candidates = (Array.isArray(rows) ? rows : [])
-        .filter((r) => (r.mode === 'ACTIVE' || (r.mode === 'SHADOW' && request.activeOnly !== true)) && KINDS.has(r.item_kind) && UUID.test(r.item_id)
+        .filter((r) => (r.mode === 'ACTIVE' || r.mode === 'SHADOW') && KINDS.has(r.item_kind) && UUID.test(r.item_id)
           && (kinds === null || kinds.includes(r.item_kind as KnowledgeItemKind)) && Array.isArray(r.stages) && r.stages.every((s) => STAGES.has(s)))
         .slice(0, request.limit)
         .map((r) => ({
@@ -188,86 +182,7 @@ export class UnifiedRetrievalService implements OnModuleDestroy {
       return { state: 'UNAVAILABLE', query: outcome?.state ?? 'NO_EMBEDDER', candidates: [] };
     }
   }
-
-  /**
-   * ISR-01 (0251): the person's mode for the reply's retrieval (the database names the responsibility, one place). Only
-   * ACTIVE switches the reply to the unified read; an unreadable mode is UNAVAILABLE, and the present read is kept.
-   */
-  async replyRetrievalMode(userId: string): Promise<ReplyRetrievalMode> {
-    if (!UUID.test(userId)) return 'UNAVAILABLE';
-    try {
-      const rows = await this.serverApi.rpc<{ responsibility: string; mode: string }[]>('server_reply_retrieval_mode_v1', { p_user_id: userId });
-      const mode = Array.isArray(rows) ? rows[0]?.mode : undefined;
-      return typeof mode === 'string' && ACTIVATION_MODE_NAMES.has(mode) ? (mode as ReplyRetrievalMode) : 'UNAVAILABLE';
-    } catch {
-      return 'UNAVAILABLE';
-    }
-  }
-
-  /**
-   * ISR-01 (0251) SHADOW (§9.3: "the new path records decision records only; readers as LEGACY"): the unified search the
-   * reply WOULD read under ACTIVE (the same engine and arguments as get_my_unified_reading_context_v1: Readings, the
-   * conversation as the anchor, the turn's one query) is run beside the present read and recorded as ONE content-free
-   * decision record (ids and codes: the unified candidates, how many the present read shared). Nothing is supplied from it.
-   * Never throws; never awaited on the reply path.
-   */
-  async recordReplyShadow(userId: string, sessionId: string, text: string, query: ReadingQueryOutcome | null, presentIds: readonly string[]): Promise<void> {
-    try {
-      const mode = await this.replyRetrievalMode(userId);
-      if (mode !== 'SHADOW') return;
-      const result = await this.search({ userId, turnId: randomUUID(), responsibility: REPLY_RETRIEVAL_RESPONSIBILITY, text, kinds: ['READING'],
-        anchorSessionId: sessionId, limit: MAX_UNIFIED_RETRIEVAL_LIMIT, query });
-      if (result.state !== 'ANSWERED') return;
-      const present = new Set(presentIds);
-      const ids = result.candidates.map((c) => c.itemId);
-      const shared = ids.filter((id) => present.has(id)).length;
-      await this.serverApi.rpc<string>('server_record_cognitive_decision_v1', { p_user_id: userId, p_record: {
-        responsibility: REPLY_RETRIEVAL_RESPONSIBILITY, mode: 'SHADOW', decisionKind: 'REPLY_READING_RETRIEVAL', outcome: 'SHADOW_ONLY',
-        reasonCode: `SHARED_${shared}_OF_${ids.length}_PRESENT_${Math.min(present.size, 999)}`, subjectIds: ids, sessionId,
-      } });
-    } catch {
-      this.logger.warn('unified retrieval shadow comparison not recorded');
-    }
-  }
-
-  /**
-   * ISR-01 DEC-16 (0259) ACTIVE: the reply read the unified retrieval - ONE content-free decision record of what it supplied
-   * (the ids, in order; codes only). Never throws; never awaited on the reply path.
-   */
-  async recordReplyActive(userId: string, sessionId: string, suppliedIds: readonly string[]): Promise<void> {
-    try {
-      await this.serverApi.rpc<string>('server_record_cognitive_decision_v1', { p_user_id: userId, p_record: {
-        responsibility: REPLY_RETRIEVAL_RESPONSIBILITY, mode: 'ACTIVE', decisionKind: 'REPLY_READING_RETRIEVAL', outcome: 'APPLIED',
-        subjectIds: suppliedIds.slice(0, MAX_UNIFIED_RETRIEVAL_LIMIT), sessionId,
-      } });
-    } catch {
-      this.logger.warn('unified retrieval decision not recorded');
-    }
-  }
-
-  /**
-   * ISR-01 DEC-16 (0259) ACTIVE: the unified read failed - recorded as RETRIEVAL's failure with NO subject (a read is never
-   * re-done later: nothing is owed), so repeated failures put RETRIEVAL in HELD by the automatic hold (0241) and the reply
-   * reads the present path. Never throws; never awaited on the reply path.
-   */
-  async recordReplyFailure(userId: string, sessionId: string): Promise<void> {
-    try {
-      await this.serverApi.rpc('server_record_cognitive_failure_v1', { p_user_id: userId, p_record: {
-        responsibility: REPLY_RETRIEVAL_RESPONSIBILITY, mode: 'ACTIVE', decisionKind: 'REPLY_READING_RETRIEVAL', reasonCode: 'RETRIEVAL_UNAVAILABLE',
-        subjectIds: [], sessionId,
-      } });
-    } catch {
-      this.logger.warn('unified retrieval failure not recorded');
-    }
-  }
 }
-
-/**
- * ISR-01 (0251): the responsibility the reply's retrieval and the knowledge index act for - the database's
- * cognition_private.reply_retrieval_responsibility_v1(), mirrored for the shadow search's own mode check (the database
- * re-checks it; a mismatch would answer nothing, never something else). DEC-16 (0259): RETRIEVAL, its own responsibility.
- */
-export const REPLY_RETRIEVAL_RESPONSIBILITY = 'RETRIEVAL';
 
 // ------------------------------------------------------------------------------------------------- the item index
 /**

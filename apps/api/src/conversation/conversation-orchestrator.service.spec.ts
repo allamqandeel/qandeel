@@ -45,7 +45,6 @@ import { HypothesisGenerationService } from '../hypothesis/hypothesis-generation
 import type { HypothesisCandidateGenerator } from '../hypothesis/hypothesis-generation.types';
 import { HypothesisCandidateGeneratorError } from '../hypothesis/hypothesis-candidate-generator-provider.types';
 import { ConfidenceService } from '../hypothesis/confidence.service';
-import { HypothesisReasoningInvariantError } from '../hypothesis/hypothesis-reasoning-context.types';
 import { PERSONAL_REPLY_ANSWER_TOKENS } from '../intelligence-runtime/integrated-context-budget-contract';
 import { MemoryDataApiError } from '../memory/memory-data-api.service';
 import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime/integrated-context-budget-assembler.service';
@@ -285,10 +284,9 @@ describe('ConversationOrchestratorService', () => {
     safetyGate = { evaluate: jest.fn().mockReturnValue({ category: 'NONE', disposition: 'ALLOW' }) };
     correlation=new CorrelationService();
     telemetry=new TelemetryService(correlation);
-    // QIR-003: the REAL bounded Memory + Hypothesis foreground gatherer over
-    // the same mocked source services, so every orchestrator proof exercises
-    // the real concurrent-launch / shared-deadline / typed-outcome production
-    // path rather than a gatherer double.
+    // QIR-003: the REAL one Personal request builder over a mocked knowledge
+    // supply, so every orchestrator proof exercises the real launch /
+    // deadline / typed-outcome production path rather than a double of it.
     integratedContextBudget = new IntegratedContextBudgetAssemblerService(telemetry);
     personalReply = personalReplyRequest({ telemetry, correlation, assembler: integratedContextBudget, knowledge });
     orchestrator = new ConversationOrchestratorService(repository, contextBuilder, safetyGate, himSelector, himSnapshot, himBridge, himConsumptionPolicy, himAdaptation, himContextualCurrent, himReflectionConsumption, himCrossContextForeground, himBrainContext, personalReply, router,correlation,telemetry,memoryControl as never,interactionPreferences as never);
@@ -2718,7 +2716,7 @@ describe('ConversationOrchestratorService', () => {
 
     it('fails CLOSED on a non-approved failure: 4xx authority statuses, invariant violations and unexpected errors never degrade', async () => {
       const record = jest.spyOn(telemetry, 'recordForegroundIntelligenceSource');
-      for (const failure of [new MemoryDataApiError(400), new MemoryDataApiError(401), new MemoryDataApiError(403), new MemoryDataApiError(404), new HypothesisReasoningInvariantError(), new Error('private memory query failure')]) {
+      for (const failure of [new MemoryDataApiError(400), new MemoryDataApiError(401), new MemoryDataApiError(403), new MemoryDataApiError(404), new TypeError('KNOWLEDGE_READ_INVARIANT'), new Error('private memory query failure')]) {
         router.generate.mockClear(); repository.failTurn.mockClear(); record.mockClear();
         knowledge.supply.mockRejectedValue(failure);
         repository.claimTurn.mockResolvedValue(claimed);

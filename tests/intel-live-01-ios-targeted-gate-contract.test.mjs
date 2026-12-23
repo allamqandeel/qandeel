@@ -204,7 +204,9 @@ export function violations({ gate, runner, world, server, flows, commands, root,
     if (!w.includes("if (method === 'POST' && REPLY_ACTION_ROUTE.test(path)) return true;") || !/\\\/\(\?:open\|preferences\\\/confirm\)\$\/u;/u.test(w)) {
       out.push('the proof world does not forward exactly the reply line\'s open and preference confirmation');
     }
-    if (!s.includes('new IntegratedContextBudgetAssemblerService(telemetry), router, null, replyIntents);') || !/ConversationHistoricalProjectionController, ReplyIntentsController\]/u.test(s)) {
+    // RE-PINNED by ISR-01 Stage 5 (CA-S5-01): the call reply takes the ONE request builder, composed from the production classes.
+    if (!s.includes('const personalReply = productionPersonalReply({ serviceApi: serverApi, telemetry, correlation });')) out.push('the proof server does not build the call reply with the real request builder');
+    if (!s.includes('personalReply, router, null, replyIntents);') || !/ConversationHistoricalProjectionController, ReplyIntentsController\]/u.test(s)) {
       out.push('the proof server does not pass the REAL reply intents service to the call reply and serve its REAL controller');
     }
     if (!s.includes("@Post('reply-marker')") || !s.includes('`\\n[[act:REPLAY | part: choose]]${said === null ? \'\' : `\\n[[pref:REPLY_LENGTH=ALWAYS_BRIEF | said: ${said}]]`}`')) {

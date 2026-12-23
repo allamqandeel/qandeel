@@ -6,8 +6,8 @@
 // MEM-AR-01A comparison normalizer and light stem, then the closed stop lists below. No meaning is guessed here.
 import { lightArabicStem, normalizeArabicComparison } from './arabic-text';
 
-/** MEM-AR-01A's lexical stop words, unchanged (the recent-Memory ranking reads exactly these). */
-export const MEMORY_STOP_WORDS: ReadonlySet<string> = new Set([
+/** MEM-AR-01A's lexical stop words, unchanged. */
+const MEMORY_STOP_WORDS: ReadonlySet<string> = new Set([
   'a', 'an', 'the', 'is', 'are', 'what', 'did', 'i', 'you', 'about', 'my', 'to', 'we', 'it',
   'فاكر', 'تفتكر', 'لما', 'قلتلك', 'قبل', 'كده', 'عن', 'في', 'من', 'على', 'انا', 'إيه', 'ايه',
   // MEM-AR-01A: «إني», «إنه», «إنها» (post-normalization forms) are particles, never what a Memory is about.
@@ -34,11 +34,6 @@ export const MAX_RETRIEVAL_TERM_LENGTH = 48;
 export const MAX_RETRIEVAL_TERMS_PER_MEMORY = 64;
 /** The most query terms one message sends to the index. */
 export const MAX_RETRIEVAL_QUERY_TERMS = 32;
-
-/** MEM-AR-01A lexical tokens (the recent-Memory ranking): normalized, stop words removed, light-stemmed. */
-export function lexicalMemoryTokens(value: string): Set<string> {
-  return stemmedTokens(value, MEMORY_STOP_WORDS);
-}
 
 /** The retrieval terms of a text, in first-seen order: the shared normalizer, the retrieval stop list, the light stem. */
 export function memoryRetrievalTerms(value: string): string[] {

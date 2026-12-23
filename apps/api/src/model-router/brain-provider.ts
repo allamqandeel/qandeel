@@ -55,8 +55,8 @@ export function selectBrainProvider(environment: NodeJS.ProcessEnv): BrainProvid
  * Shared permissions and Public publication copy name none; no terms or privacy surface exists - QAN-BL-AI-01), so they
  * stay as they are - a reported blocking gap, not an invented consent - behind the providers' SYNTHETIC_ONLY gates, which a
  * production process refuses. What the reply may CARRY is bound, though: the person's analysed knowledge reaches the reply
- * provider only when the cognitive-analysis consent in force names it (the foreground gatherer's one gate,
- * CognitionGateService.replyKnowledgeCovered; 0260 for the Memories).
+ * provider only when the cognitive-analysis consent in force names it (the Personal request builder's one gate,
+ * CognitionGateService.replyKnowledgeCovered; applied by the one knowledge read, 0292).
  */
 export type BrainRoleConsent = 'COGNITIVE_ANALYSIS' | 'SHARED_WORLD' | 'PUBLIC_WORLD';
 

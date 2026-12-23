@@ -1,4 +1,5 @@
-export const RECOMMENDATION_GROUNDING_CONTRACT_VERSION = 1 as const;
+// The rendered shape of the Recommendation section of composeServerGuidance (Shared World and Public World requests). Nothing
+// derives one for a Personal reply: Recommendation is retired there (ISR-01 Stage 5, CA-S5-03).
 
 /** Canonical output order; calibration state is deliberately not an actionable code. */
 export const RECOMMENDATION_ACTIONABLE_MISSING_INFORMATION_CODES = [
@@ -25,12 +26,4 @@ export interface RecommendationGroundingContext {
   readonly unverifiedAssumptionsPresent: boolean;
   readonly contradictingEvidencePresent: boolean;
   readonly sourceTruncated: boolean;
-}
-
-export type RecommendationGroundingResult =
-  | { readonly coverageState: 'EMPTY'; readonly reason: 'NO_ACTIVE_HYPOTHESES' }
-  | { readonly coverageState: 'AVAILABLE'; readonly context: RecommendationGroundingContext };
-
-export class RecommendationGroundingInvariantError extends Error {
-  constructor() { super('RECOMMENDATION_GROUNDING_INVARIANT'); this.name = 'RecommendationGroundingInvariantError'; }
 }

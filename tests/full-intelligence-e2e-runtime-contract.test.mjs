@@ -20,6 +20,7 @@ const apiCi = await readFile(new URL('.github/workflows/api-ci.yml', root), 'utf
 const smokeScript = await readFile(new URL('apps/api/scripts/verify-full-intelligence-end-to-end-runtime.ts', root), 'utf8');
 const routerDouble = await readFile(
   new URL('apps/api/scripts/full-intelligence-e2e-smoke/deterministic-conversational-router.ts', root), 'utf8');
+const personalReplyComposition = await readFile(new URL('apps/api/scripts/personal-reply/production-personal-reply.ts', root), 'utf8');
 const foregroundAdapters = await readFile(
   new URL('apps/api/scripts/full-intelligence-e2e-smoke/pg-foreground-intelligence.adapters.ts', root), 'utf8');
 const smokeSources = [smokeScript, routerDouble, foregroundAdapters].join('\n');
@@ -66,20 +67,24 @@ test('the runtime verifier composes the real foreground production services', ()
     'ConversationRepository',
     'ContextBuilderService',
     'SafetyResponseGateService',
-    'BehavioralResponsePolicyService',
     'MemoryRuntimeService',
-    'MemoryRetrieverService',
     'EvidenceService',
     'HimTurnContextSelectionService',
     'HimIntelligenceSnapshotService',
     'HimReasoningConsumptionService',
     'HimFastDeepConsumptionService',
     'HypothesisService',
-    'HypothesisReasoningContextService',
-    'RecommendationGroundingService',
     'CorrelationService',
     'TelemetryService',
   ]) assert.match(smokeScript, new RegExp(`\\b${productionClass}\\b`, 'u'), `real ${productionClass} is exercised`);
+  // RE-PINNED by ISR-01 Stage 5 (CA-S5-01/03/07): the instruction, Memory, Hypothesis and Recommendation classes were replaced by
+  // the ONE request builder over the ONE knowledge supply, composed from the production classes, never doubled.
+  assert.match(smokeScript, /productionPersonalReply\(\{ serviceApi: serviceRoleApi, telemetry, correlation \}\)/u, 'the one production builder is driven');
+  for (const productionClass of ['PersonalReplyRequestService', 'IntegratedContextBudgetAssemblerService', 'PersonalReplyKnowledgeAdapter', 'PersonalReplyKnowledgeService']) {
+    assert.match(personalReplyComposition, new RegExp(`new ${productionClass}\\(`, 'u'), `real ${productionClass} is composed`);
+  }
+  assert.doesNotMatch(smokeScript, /BehavioralResponsePolicyService|MemoryRetrieverService|HypothesisReasoningContextService|RecommendationGroundingService/u,
+    'no retired foreground class is exercised beside it');
   assert.match(smokeScript, /orchestrator\.orchestrate\(/u, 'the real orchestrator runs the turns');
   assert.doesNotMatch(smokeScript, /finalize_conversation_turn/u,
     'no manual Full-smoke finalization helper: canonical finalization is reached only through the real orchestrator');
@@ -402,24 +407,32 @@ test('the closed-loop scenario order is structurally present', () => {
 
 test('the first-turn pre-background intelligence proofs are present', () => {
   assert.match(smokeScript, /no Memory from this source turn exists before post-response processing/u);
-  assert.match(smokeScript, /no memoryContext before background Memory work/u);
+  assert.match(smokeScript, /no Memory reaches the provider before background Memory work/u);
   assert.match(smokeScript, /stress KNOWN\/HIGH, energy and attention UNKNOWN\/null, FAST fields only, policies UNASSESSED/u);
-  assert.match(smokeScript, /the seeded Hypothesis is consumed at version 1 with no current-version Confidence/u);
-  assert.match(smokeScript, /NONE coverage \(coverage only, never low confidence\)/u);
+  // RE-PINNED by ISR-01 Stage 5 (CA-S5-07): the reply is given what this turn's search found, never a Reading merely for being current;
+  // no Confidence is sent. The seeded Reading is real, at version 1 and unevaluated, before that turn.
+  assert.match(smokeScript, /seeded Hypothesis starts at version 1/u);
+  assert.match(smokeScript, /no current-version Confidence evaluation exists for the seeded Hypothesis/u);
+  assert.match(smokeScript, /assert\.deepEqual\(firstKnowledge\.inPlay, \[\], 'a current Reading no search found is not pushed into the reply'\)/u);
   assert.match(smokeScript, /exactly one pending TURN_FINALIZED outbox event for the source turn/u);
 });
 
-test('the second-turn Memory/HIM/Hypothesis/Recommendation consumption assertions are present', () => {
+test('the second-turn Memory/HIM/understanding consumption assertions are present', () => {
   assert.match(smokeScript, /background-created Memory is consumed by the next real foreground orchestration/u,
     'the central acceptance condition is asserted');
   assert.match(smokeScript, /second request still consumes the real session HIM snapshot/u);
-  assert.match(smokeScript, /seeded hypothesis is now current version 2/u);
-  assert.match(smokeScript, /generated hypothesis is lifecycle-current\/active for reasoning/u);
-  assert.match(smokeScript, /exact-current Confidence targets the exact current version and stays null\/UNCALIBRATED/u);
-  assert.match(smokeScript, /FULL coverage \(never confidence strength\) with the canonical actionable missing-information set/u);
-  assert.match(smokeScript, /'UNVERIFIED_ASSUMPTIONS'\]/u, 'the exact canonical actionable set is asserted');
+  // RE-PINNED by ISR-01 Stage 5 (CA-S5-03/04/07): the Confidence and Recommendation packages are not sent. The canonical state they
+  // came from is still proven in the database, and what the reply receives is the generated Reading resting on the supplied Memory.
+  assert.match(smokeScript, /seeded Hypothesis updated from version 1 to version 2/u);
+  assert.match(smokeScript, /the generated Hypothesis is current\/active for reasoning consumption/u);
+  assert.match(smokeScript, /exact target version matches the current Hypothesis version/u);
+  assert.match(smokeScript, /calibration remains UNCALIBRATED/u);
+  assert.match(smokeScript, /\['UNVERIFIED_ASSUMPTIONS', 'CONFIDENCE_MODEL_UNCALIBRATED'\]/u, 'the exact canonical missing-information set is asserted');
+  assert.match(smokeScript, /the generated current Reading is consumed, resting on the supplied Memory/u);
+  assert.match(smokeScript, /the recorded supply of the turn is exactly the Readings the request carried/u);
+  assert.match(smokeScript, /await assertNoFormalQuestion\('Turn #2'\);/u, 'no formal Question is selected, reserved, bound or rendered');
   assert.match(smokeScript, /previous completed USER \+ ASSISTANT turns and the new USER turn in order/u);
-  assert.match(smokeScript, /central guidance carries the Memory block/u);
+  assert.match(smokeScript, /assertPersonalReplyRequest\(secondCall\.request, secondCall\.serverGuidance, 'Turn #2'\);/u, 'the request as really sent is checked, once per item');
   assert.match(smokeScript, /the Turn #2 event stays pending — no second background cycle runs/u);
 });
 

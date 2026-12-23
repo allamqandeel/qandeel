@@ -51,8 +51,7 @@ const SOURCES = Object.freeze({
   // points - never formatting-sensitive prose.
   budgetContract: 'apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts',
   providerBudget: 'apps/api/src/post-response-intelligence/post-response-provider-budget.ts',
-  gathererTypes: 'apps/api/src/intelligence-runtime/bounded-foreground-intelligence-gatherer.types.ts',
-  questionSelectionTypes: 'apps/api/src/question/question-foreground-selection.types.ts',
+  personalReply: 'apps/api/src/conversation/personal-reply-request.service.ts',
   orchestrator: 'apps/api/src/conversation/conversation-orchestrator.service.ts',
   // The Addendum A capacity proof and the QIR-007 dynamic gate that carries
   // C5-C8. Both are verification-only sources under apps/api/scripts.
@@ -263,8 +262,11 @@ const LIVE_CONSTITUTION = Object.freeze([
   ['budgetContract', 'export const RESOURCE_BYTES_PER_BUDGET_TOKEN = 4;', 'the byte ceiling stays 4 bytes per budget token (131072 in all)'],
   ['budgetContract', 'export const GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES = GLOBAL_MODEL_INPUT_TOKEN_BUDGET * RESOURCE_BYTES_PER_BUDGET_TOKEN;', 'the global model-input text budget stays derived from the token budget'],
   ['budgetContract', 'export const HISTORY_BUDGET_BYTES = 16384;', 'the World replies\' History bound stays 16384'],
-  ['gathererTypes', 'export const QIR_NON_HI_FOREGROUND_WAIT_BUDGET_MS = 5000;', 'the QIR-003 shared non-HI foreground ceiling stays 5000 ms'],
-  ['questionSelectionTypes', 'export const QUESTION_FOREGROUND_WAIT_BUDGET_MS = 300;', 'the QIR-006 Question selection ceiling stays 300 ms'],
+  // RE-PINNED by ISR-01 Stage 5 (CA-S5-07): the same 5000 ms bound, on the one knowledge read of the one request builder.
+  ['personalReply', 'export const REPLY_KNOWLEDGE_WAIT_MS = 5_000;', 'the QIR-003 shared non-HI foreground ceiling stays 5000 ms'],
+  // RE-PINNED by ISR-01 Stage 5 (CA-S5-04): no reply selects a formal Question, so its 300 ms ceiling left with the selection;
+  // the QIR-006 guard proves that nothing in the application calls the selection command.
+  ['questionGuard', "if (world.selectionCallers.length !== 0) violated(", 'no application code selects a formal Question, and the QIR-006 guard proves it'],
   ['orchestrator', 'const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300;', 'the QHIA shared Human Intelligence wait class stays 300 ms'],
   ['providerBudget', "export const POST_RESPONSE_PROVIDER_EFFECTS_V1 = [\n  'ASSOCIATION_PROVIDER',\n  'INTENT_PROVIDER',\n  'CANDIDATE_PROVIDER',\n] as const;", 'the provider-backed registry stays exactly the three frozen effects'],
   ['providerBudget', 'export const POST_RESPONSE_PROVIDER_CALL_BUDGET_V1 = 3;', 'the hard lifecycle provider-call budget stays exactly 3'],
@@ -675,12 +677,10 @@ test('C2 - anti-vacuity: the real guard rejects every named regression', () => {
       budgetContract: shipped.budgetContract.replace("MEMORY_BUDGET_TOKENS = 4096;", "MEMORY_BUDGET_TOKENS = 2048;"),
     }],
     ['the QIR-003 shared non-HI ceiling was raised', {
-      gathererTypes: shipped.gathererTypes.replace('export const QIR_NON_HI_FOREGROUND_WAIT_BUDGET_MS = 5000;',
-        'export const QIR_NON_HI_FOREGROUND_WAIT_BUDGET_MS = 9000;'),
+      personalReply: shipped.personalReply.replace('export const REPLY_KNOWLEDGE_WAIT_MS = 5_000;', 'export const REPLY_KNOWLEDGE_WAIT_MS = 9_000;'),
     }],
-    ['the Question selection ceiling was raised', {
-      questionSelectionTypes: shipped.questionSelectionTypes.replace('export const QUESTION_FOREGROUND_WAIT_BUDGET_MS = 300;',
-        'export const QUESTION_FOREGROUND_WAIT_BUDGET_MS = 5000;'),
+    ['the QIR-006 guard stopped proving that no formal Question is selected', {
+      questionGuard: shipped.questionGuard.replace('if (world.selectionCallers.length !== 0) violated(', 'if (false) violated('),
     }],
     ['the shared Human Intelligence wait class was raised', {
       orchestrator: shipped.orchestrator.replace('const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300;',
@@ -878,7 +878,6 @@ test('C5 - the guard is structurally independent of every mutable census gap', (
   const worldPaths = Object.values(SOURCES);
   for (const excluded of [
     'apps/api/src/model-router/model-profile.registry.ts',
-    'apps/api/src/memory/memory-retriever.service.ts',
     'apps/api/src/hypothesis/hypothesis-reasoning-context.types.ts',
     'apps/api/src/intelligence-runtime/fast-deep-runtime-decision-policy-v2.ts',
     'apps/api/src/post-response-intelligence/post-response-intelligence-dispatcher.service.ts',

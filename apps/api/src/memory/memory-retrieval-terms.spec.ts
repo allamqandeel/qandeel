@@ -1,4 +1,4 @@
-import { lexicalMemoryTokens, memoryIndexTerms, memoryQueryTerms, memoryStatementTerms, memoryRetrievalTerms } from './memory-retrieval-terms';
+import { memoryIndexTerms, memoryQueryTerms, memoryStatementTerms, memoryRetrievalTerms } from './memory-retrieval-terms';
 
 // CTKL-01 0229 (O-2): the lone «ل» proclitic on the QUERY side. Additive only: what the index stores, what the recent
 // ranking compares and what Memory-control resolution reads are unchanged.
@@ -31,8 +31,7 @@ describe('CTKL-01 0229 O-2: the lone «ل» proclitic in the semantic query term
     expect(memoryIndexTerms(words.join(' '), [])).toHaveLength(64);
   });
 
-  it('leaves the index side, the recent-Memory ranking tokens and the stem untouched', () => {
+  it('leaves the index side and the stem untouched', () => {
     expect(memoryIndexTerms('لأختي', [])).toEqual(memoryRetrievalTerms('لأختي'));
-    expect([...lexicalMemoryTokens('لأختي')]).toEqual(memoryRetrievalTerms('لأختي'));
   });
 });

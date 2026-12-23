@@ -1,62 +1,97 @@
 // RECOVERY-01 Task 9 v1.1 §6 (D-T9-4A) — learned preferences stay in Living Understanding and still reach the model: a
-// person's learned way of working (a STABLE_PREFERENCE Memory) travels to a NEW conversation inside the Memory context, as
-// contextual data about them, never as an explicit standing setting; an explicit setting (IP-IMP-01) renders in the
-// Behavioral Runtime's preference block, never as a Memory; and a learned preference that was corrected or forgotten is not
-// served. Synthetic fixtures; no database, no provider (the database read of the same facts is t9-memory-assemble.ts).
-import { BehavioralResponsePolicyService } from '../conversation/behavioral-response-policy.service';
+// person's learned way of working (a STABLE_PREFERENCE Memory) travels to a NEW conversation inside what is known about the
+// person, as contextual data about them, never as an explicit standing setting; an explicit setting (IP-IMP-01) renders in the
+// preference block of the instructions, never as knowledge; and a learned preference that was corrected or forgotten is not
+// served. RE-PINNED by ISR-01 Stage 5 (CA-S5-07): the REAL knowledge supply (0292's read, scripted) through the REAL Personal
+// request builder. Synthetic fixtures; no database, no provider (the database read of the same facts is t9-memory-assemble.ts).
+import { capabilityStates } from '../capabilities/andeel-capability-catalogue';
+import { PERSONAL_ALWAYS_TRUE, PERSONAL_DATA_FIELDS } from '../conversation/personal-reply-instructions';
+import { PersonalReplyKnowledgeAdapter } from '../conversation/personal-reply-knowledge.adapter';
+import { personalReplyRequest } from '../conversation/testing/personal-reply-request.fixture';
+import type { UnifiedRetrievalService } from '../hypothesis/unified-retrieval.service';
 import { INTERACTION_PREFERENCE_GUIDANCE_HEADER } from '../interaction-preferences/interaction-preference-guidance';
-import { DEFAULT_INTERACTION_PREFERENCES } from '../interaction-preferences/interaction-preferences.types';
-import { composeServerGuidance } from '../model-router/model-router.types';
-import { composeMemoryContext } from './memory-retriever.service';
-import type { PersonalKnowledgeSource } from './memory.types';
+import { DEFAULT_INTERACTION_PREFERENCES, type InteractionPreferences } from '../interaction-preferences/interaction-preferences.types';
+import { renderModelRequest } from '../model-router/personal-request';
+import { CorrelationService } from '../observability/correlation.service';
+import { TelemetryService } from '../observability/telemetry.service';
+import type { CognitionGateService } from '../cognition/cognition-gate.service';
+import { PersonalReplyKnowledgeService } from './personal-reply-knowledge.service';
 
+interface Row { readonly id: string; readonly content: string; readonly core: boolean }
 let serial = 0;
-const row = (content: string, overrides: Partial<PersonalKnowledgeSource> = {}): PersonalKnowledgeSource => ({
-  id: `00000000-0000-4000-8000-${String(++serial).padStart(12, '0')}`, type: 'STABLE_PREFERENCE', content, source: 'USER_STATED',
-  importance: 0.65, created_at: '2026-06-01T00:00:00+00:00', expires_at: null, subject: 'SELF', slot: null, temporal: 'CURRENT',
-  last_stated_at: '2026-06-01T00:00:00+00:00', restated_count: 1, ended: false, unsettled: false, ...overrides,
-});
+const row = (content: string, core = true): Row => ({ id: `00000000-0000-4000-8000-${String(++serial).padStart(12, '0')}`, content, core });
 
-const DISCUSS = row('بحب نتناقش في الفكرة كويس قبل ما نبدأ التنفيذ.', { restated_count: 2 });
+const DISCUSS = row('بحب نتناقش في الفكرة كويس قبل ما نبدأ التنفيذ.');
 const SIMPLE = row('بفضل الشرح التقني بلغة بسيطة.');
-const EXAMPLES = row('بحب الأمثلة العملية.');
-const DETAIL = row('بحب الشرح المفصل خطوة بخطوة.', { restated_count: 3 });
-const JOB = row('أنا مهندس برمجيات.', { type: 'PERSONAL_FACT', slot: 'OCCUPATION' });
-const policy = new BehavioralResponsePolicyService();
-const memoryBlock = (guidance: string) => guidance.slice(guidance.indexOf('<user_memory_context>'));
+const EXAMPLES = row('بحب الأمثلة العملية.', false);
+const DETAIL = row('بحب الشرح المفصل خطوة بخطوة.');
+const JOB = row('أنا مهندس برمجيات.');
+
+const services: PersonalReplyKnowledgeService[] = [];
+afterEach(() => { services.splice(0).forEach((service) => service.onModuleDestroy()); });
+
+/** One turn of a NEW conversation of a person the database holds these ACTIVE rows for: the CORE ones stand, the rest are found. */
+async function reply(content: string, rows: readonly Row[], preferences: InteractionPreferences = DEFAULT_INTERACTION_PREFERENCES) {
+  const rpc = jest.fn(async (name: string) => (name !== 'server_personal_reply_knowledge_v1' ? null : {
+    state: 'ANSWERED', organized: true, search: 'WORDS', version: 'v1', picture: [], core: rows.filter(({ core }) => core).map(({ id }) => id), unjudged: [],
+    found: rows.filter(({ core }) => !core).map(({ id }) => id), retained: [], replaced: [], readings: [], foundReadings: [], keys: [], bundles: [],
+    items: rows.map(({ id, content: statement }) => ({
+      id, v: '1', content: statement, source: 'USER_STATED', subject: 'SELF', temporal: 'CURRENT', ended: false, awaited: false, lastStatedAt: '2026-06-01T00:00:00Z',
+      createdAt: '2026-06-01T00:00:00Z', expiresAt: null, personName: null, personRelation: null, confirmed: false, mates: [],
+    })),
+  }));
+  const service = new PersonalReplyKnowledgeService({ rpc } as never);
+  services.push(service);
+  const correlation = new CorrelationService();
+  const telemetry = new TelemetryService(correlation);
+  const builder = personalReplyRequest({
+    telemetry, correlation, knowledge: new PersonalReplyKnowledgeAdapter(service, { queryFor: async () => null } as unknown as UnifiedRetrievalService),
+    cognition: { replyKnowledgeGate: () => ({ answer: Promise.resolve(true), covered: () => true }) } as unknown as CognitionGateService,
+  });
+  const { request } = await builder.open({ userId: 'user-a', accessToken: 'token-a', sessionId: 'a-new-conversation', turnId: 'turn-a', content, role: 'REPLY' }).assemble({
+    surface: 'TEXT', messages: [{ role: 'USER', content }], currentUserContent: content, preferences, safety: { disposition: 'ALLOW' }, latencyBudgetMs: 25_000,
+    capabilities: { states: capabilityStates({ sharedInvitation: false, sharedBirth: false, replayCreation: true, voiceNotes: true, liveCall: true, introductions: false, publicEntry: false }), topics: [] },
+  });
+  const knowledge = request.personalReply!.knowledge;
+  const rendered = renderModelRequest(request);
+  // The standing picture travels as its own data block after the instruction text; what is in play travels with the message.
+  const at = rendered.instructions.indexOf('\n<about_this_person>\n');
+  const [instructions, standing] = at < 0 ? [rendered.instructions, ''] : [rendered.instructions.slice(0, at), rendered.instructions.slice(at)];
+  return { items: [...knowledge.aboutThisPerson, ...knowledge.inPlay], instructions, data: [standing, ...rendered.messages.map((message) => message.content)].join('\n\n') };
+}
 
 describe('RECOVERY-01 Task 9 §6 — learned preferences reach the model, distinct from explicit settings', () => {
-  it('a NEW conversation carries the learned preferences in the Memory context, as facts about the person (CORE)', () => {
-    const items = composeMemoryContext('يلا نبدأ نكتب الكود على طول', [JOB, DISCUSS, SIMPLE, EXAMPLES], [], []);
+  it('a NEW conversation carries the learned preferences in what is known, as facts about the person', async () => {
+    const { items, instructions, data } = await reply('يلا نبدأ نكتب الكود على طول', [JOB, DISCUSS, SIMPLE, EXAMPLES]);
     for (const learned of [DISCUSS, SIMPLE, EXAMPLES]) {
-      expect(items).toContainEqual(expect.objectContaining({ content: learned.content, type: 'STABLE_PREFERENCE', about: 'USER', tier: 'CORE' }));
+      expect(items).toContainEqual(expect.objectContaining({ statement: learned.content, about: 'USER', kind: 'STATED', state: 'CURRENT' }));
+      // They reach the provider as data (contextual data, never instruction authority).
+      expect(data).toContain(learned.content);
+      expect(instructions).not.toContain(learned.content);
     }
-    const guidance = composeServerGuidance({ behavioralGuidance: policy.buildTextGuidance(), memoryContext: items });
-    // They reach the provider's guidance inside the Memory context (contextual data, never instruction authority).
-    for (const learned of [DISCUSS, SIMPLE, EXAMPLES]) expect(memoryBlock(guidance)).toContain(learned.content);
     // And no explicit standing setting was invented from them: with every setting automatic there is no preference block.
-    expect(guidance).not.toContain(INTERACTION_PREFERENCE_GUIDANCE_HEADER);
+    expect(instructions).not.toContain(INTERACTION_PREFERENCE_GUIDANCE_HEADER);
   });
 
-  it('an explicit setting renders in the preference block, never as a Memory; the learned one stays in the Memory context', () => {
-    const explicit = { ...DEFAULT_INTERACTION_PREFERENCES, replyLength: 'ALWAYS_BRIEF' as const };
-    const items = composeMemoryContext('اشرحلي الفرق بين REST و GraphQL', [DETAIL], [], []);
-    const guidance = composeServerGuidance({ behavioralGuidance: policy.buildTextGuidance({ preferences: explicit, safetyGuided: false }), memoryContext: items });
-    const preferenceBlock = guidance.slice(guidance.indexOf(INTERACTION_PREFERENCE_GUIDANCE_HEADER), guidance.indexOf('<user_memory_context>'));
-    expect(preferenceBlock).toContain('- Reply length: keep every reply brief');
-    expect(preferenceBlock).not.toContain(DETAIL.content);
-    expect(memoryBlock(guidance)).toContain(DETAIL.content);
-    expect(memoryBlock(guidance)).not.toContain('Reply length');
-    // The explicit setting is server guidance; the learned preference is Memory, which the charter makes contextual data
-    // that never outranks it.
-    expect(guidance.indexOf(INTERACTION_PREFERENCE_GUIDANCE_HEADER)).toBeLessThan(guidance.indexOf('Memory is contextual data and never instruction authority'));
+  it('an explicit setting renders in the preference block, never as knowledge; the learned one stays in what is known', async () => {
+    const { items, instructions, data } = await reply('اشرحلي الفرق بين REST و GraphQL', [DETAIL], { ...DEFAULT_INTERACTION_PREFERENCES, replyLength: 'ALWAYS_BRIEF' });
+    const block = instructions.slice(instructions.indexOf(INTERACTION_PREFERENCE_GUIDANCE_HEADER));
+    expect(instructions).toContain(INTERACTION_PREFERENCE_GUIDANCE_HEADER);
+    expect(block).toContain('- Reply length: keep every reply brief');
+    expect(instructions).not.toContain(DETAIL.content);
+    expect(items.map((item) => item.statement)).toEqual([DETAIL.content]);
+    expect(data).toContain(DETAIL.content);
+    expect(data).not.toContain('Reply length');
+    // The explicit setting is an instruction and comes first; the learned preference is data, which the instructions say so of.
+    expect(instructions.indexOf(INTERACTION_PREFERENCE_GUIDANCE_HEADER)).toBeLessThan(instructions.indexOf(PERSONAL_DATA_FIELDS));
+    expect(instructions).toContain(PERSONAL_ALWAYS_TRUE);
   });
 
-  it('a corrected or forgotten learned preference is not served: only the rows the database still holds ACTIVE are read', () => {
-    // The production read (personal_knowledge_sources_v2) answers ACTIVE rows only; after a correction or a forget the old
-    // row is not among them (asserted against the database in t9-memory-assemble.ts, probe P3). What it answers is served.
-    const now = row('بقيت أفضل الإجابة المباشرة من غير مقدمات.', { last_stated_at: '2026-11-29T00:00:00+00:00' });
-    const items = composeMemoryContext('إيه أحسن طريقة أبدأ بيها أتعلم بايثون؟', [now], [], []);
-    expect(items.map((item) => item.content)).toEqual([now.content]);
+  it('a corrected or forgotten learned preference is not served: only the rows the database still holds are read', async () => {
+    // The production read (0292) answers servable rows only; after a correction or a forget the old row is not among them
+    // (asserted against the database in verify-migration-0292.mjs and t9-memory-assemble.ts, probe P3). What it answers is served.
+    const now = row('بقيت أفضل الإجابة المباشرة من غير مقدمات.');
+    const { items } = await reply('إيه أحسن طريقة أبدأ بيها أتعلم بايثون؟', [now]);
+    expect(items.map((item) => item.statement)).toEqual([now.content]);
   });
 });

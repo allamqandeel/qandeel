@@ -20,8 +20,11 @@ const src = {
       .filter((name) => /\.tsx?$/u.test(name) && !/__tests__/u.test(name))
       .map((name) => read(`${dir}/${String(name).replace(/\\/gu, '/')}`))).join('\n'),
   projection: read('apps/api/src/understanding/understanding-projection.ts'),
-  reasoning: read('apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts'),
-  signals: read('apps/api/src/hypothesis/hypothesis-user-signal.repository.ts'),
+  // RE-PINNED by ISR-01 Stage 5 (CA-S5-07, 2026-12-23): the reasoning context and its contest reader are retired. The one knowledge
+  // read (0292) answers the contest with each item, the one supply carries it as its state, and the instructions say what it means.
+  knowledgeRead: read('database/migrations/0292_intel_semantic_review_01_personal_reply_knowledge_v1.sql'),
+  knowledge: read('apps/api/src/memory/personal-reply-knowledge.service.ts'),
+  instructions: read('apps/api/src/conversation/personal-reply-instructions.ts'),
   guidance: read('apps/api/src/model-router/model-router.types.ts'),
   controller: read('apps/mobile/src/understanding/understanding-controller.ts'),
   api: read('apps/mobile/src/runtime-entry/understanding-api.ts'),
@@ -138,11 +141,12 @@ function relianceViolations(world) {
   if (!/contested: context\.contests\.has\(hypothesis\.id\),/u.test(world.service)) out.push('the Product projection ignores the contest');
   if (!/if \(facts\.contested\) return 'MIXED';/u.test(world.projection)) out.push('a contested item is not Mixed');
   if (!/if \(value\.underReview === true && value\.confidence !== 'MIXED'\) reject\(\);/u.test(world.projection)) out.push('an item under review could be shown as anything but Mixed');
-  if (!/\.\.\.\(underReview\.has\(candidate\.id\) \? \{ userContest: 'UNDER_REVIEW' as const \} : \{\}\),/u.test(world.reasoning)) out.push('the provider context does not carry the contest');
-  // R1: contests never lapse, so every contest read is bound to the exact current ids — never a capped window.
-  if (!/hypothesis_id: `in\.\(\$\{hypothesisIds\.join\(','\)\}\)`/u.test(world.signals)) out.push('the provider-side contest read is not bound to the current items');
-  if (/limit: '64'/u.test(world.signals)) out.push('a capped contest window');
-  if (!/this\.signals \? this\.signals\.listUnderReview\(token, userId, candidates\.map\(\(\{ id \}\) => id\)\)/u.test(world.reasoning)) out.push('the provider context does not read the contests');
+  if (!world.knowledge.includes("kind: 'UNDERSTANDING', state: row.contested ? 'CONTESTED' : 'CURRENT',")) out.push('the provider context does not carry the contest');
+  if (!world.knowledge.includes('contested: flag(h.contested)')) out.push('an answer without a well-formed contest is not refused');
+  // R1: contests never lapse, so the contest is answered for every item the read returns — never from a capped window.
+  if (!world.knowledgeRead.includes("'contested', EXISTS (SELECT 1 FROM public.understanding_contests c WHERE c.user_id = p_user_id AND c.hypothesis_id = h.id AND c.lifecycle = 'UNDER_REVIEW'),")) out.push('the contest is not read for exactly the item it is about');
+  if (!world.instructions.includes('CONTESTED, the person disagreed with this understanding.')) out.push('the instructions do not say what CONTESTED means');
+  // The Shared and Public Worlds' rendering keeps its own wording, byte for byte (CA-S5-06).
   if (!/userContest UNDER_REVIEW is one the user has explicitly disagreed with: it is contested and under review, so do not rely on it/u.test(world.guidance)) out.push('the guidance does not reduce reliance on a contested item');
   if (/userContest[^.]*(?:certain|confirmed|true)/iu.test(world.guidance.match(/A hypothesis carrying userContest[^.]*\.[^.]*\./u)?.[0] ?? '')) out.push('the guidance turns a contest into certainty');
   return out;
@@ -214,8 +218,11 @@ const PLANTED = [
   ['a disagreement that rejects the item', 'noDeletionViolations', () => plant('migration', "v_item.id, v_item.version, 'MIXED', 'AUTHENTICATED_TRANSITION'", "v_item.id, v_item.version, 'REJECTED', 'AUTHENTICATED_TRANSITION'")],
   ['a contest auto-resolved', 'noDeletionViolations', () => plant('migration', "CHECK (lifecycle IN ('UNDER_REVIEW'))", "CHECK (lifecycle IN ('UNDER_REVIEW', 'RESOLVED'))")],
   ['a decorative badge (projection ignores it)', 'relianceViolations', () => plant('service', 'contested: context.contests.has(hypothesis.id),', 'contested: false,')],
-  ['a capped, unfiltered contest window', 'relianceViolations', () => plant('signals', "hypothesis_id: `in.(${hypothesisIds.join(',')})`, limit: String(hypothesisIds.length),", "limit: '64',")],
-  ['the provider never told', 'relianceViolations',() => plant('reasoning', "...(underReview.has(candidate.id) ? { userContest: 'UNDER_REVIEW' as const } : {}),", '')],
+  ['a capped contest window', 'relianceViolations', () => plant('knowledgeRead', "'contested', EXISTS (SELECT 1 FROM public.understanding_contests c WHERE c.user_id = p_user_id AND c.hypothesis_id = h.id AND c.lifecycle = 'UNDER_REVIEW')", "'contested', h.id IN (SELECT c.hypothesis_id FROM public.understanding_contests c WHERE c.user_id = p_user_id ORDER BY c.created_at DESC LIMIT 64)")],
+  ['a resolved contest still counts', 'relianceViolations', () => plant('knowledgeRead', " AND c.lifecycle = 'UNDER_REVIEW')", ')')],
+  ['the provider never told', 'relianceViolations', () => plant('knowledge', "state: row.contested ? 'CONTESTED' : 'CURRENT',", "state: 'CURRENT',")],
+  ['a malformed contest read as none', 'relianceViolations', () => plant('knowledge', 'contested: flag(h.contested)', 'contested: h.contested === true')],
+  ['the instructions no longer say what CONTESTED means', 'relianceViolations', () => plant('instructions', 'CONTESTED, the person disagreed with this understanding.', 'CONTESTED.')],
   ['guidance that keeps relying on it', 'relianceViolations', () => plant('guidance', 'so do not rely on it', 'so rely on it as usual')],
   ['keyword interception in the conversation path', 'explicitTriggerViolations', () => ({ ...src, conversationPath: `${src.conversationPath}\nif (/I disagree|that is wrong/i.test(content)) await understanding.disagree(ref);` })],
   ['a disagreement not made by one explicit control', 'explicitTriggerViolations', () => plant('strip', 'void controller.disagree();', 'void controller.endDiscussion();')],
