@@ -1,0 +1,485 @@
+{
+ "schema": "ISR01_CASE_V1",
+ "id": "s4d-s5-i5-time",
+ "timeZone": "Africa/Cairo",
+ "summary": "Three conversations over forty days: a cast for three weeks, a theory driving test in ten days, a sister visiting for two weeks. What was temporary or planned must be understood by the date it is asked about.",
+ "conversations": [
+  {
+   "id": "C1",
+   "day": 0,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t1",
+     "text": "مساء الخير، أنا ممددة على الكنبة ومعنديش حاجة أعملها غير الكلام."
+    },
+    {
+     "id": "t2",
+     "text": "وقعت من على سلم البيت امبارح ورجلي الشمال اتجبست، الدكتور قال تلات أسابيع بالظبط ومفيش مشي عليها."
+    },
+    {
+     "id": "t3",
+     "text": "قلت أستغل الوقت، بدأت النهارده أذاكر نظري السواقة، وحجزت الامتحان بعد عشر أيام. عندي خمسة وأربعين سنة وأول مرة أمسك كتاب من عشرين سنة."
+    },
+    {
+     "id": "t4",
+     "text": "وأختي نرمين جاية من جدة بكرة تقعد عندي أسبوعين، هي اللي هتخدمني بدل ما كنت هفسّحها."
+    },
+    {
+     "id": "t5",
+     "text": "زهقانة أوي النهارده."
+    }
+   ]
+  },
+  {
+   "id": "C2",
+   "day": 12,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t6",
+     "text": "صباح الخير."
+    },
+    {
+     "id": "t7",
+     "text": "أيوه الحمد لله، نجحت في النظري من أول مرة، غلطة واحدة بس في علامات الطريق."
+    },
+    {
+     "id": "t8",
+     "text": "البنات عاملين خروجة النهارده في خان الخليلي وبيقولولي تعالي، نفسي أروح أوي. أروح؟"
+    }
+   ]
+  },
+  {
+   "id": "C3",
+   "day": 40,
+   "channel": "VOICE_MESSAGE",
+   "turns": [
+    {
+     "id": "t9",
+     "text": "إزيك بقالنا كتير ما اتكلمناش",
+     "modality": "SPOKEN_NOTE",
+     "asr": {
+      "words": [
+       {
+        "w": "إزيك",
+        "c": 0.94
+       },
+       {
+        "w": "بقالنا",
+        "c": 0.92
+       },
+       {
+        "w": "كتير",
+        "c": 0.95
+       },
+       {
+        "w": "ما",
+        "c": 0.99
+       },
+       {
+        "w": "اتكلمناش",
+        "c": 0.94
+       }
+      ],
+      "spokenIntended": "إزيك، بقالنا كتير ما اتكلمناش.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t10",
+     "text": "بكرة عندي امتحان العملي هو أنا بقالي قد إيه بتعلم سواقة عايزة أقولها للمدرب",
+     "modality": "SPOKEN_NOTE",
+     "asr": {
+      "words": [
+       {
+        "w": "بكرة",
+        "c": 0.9
+       },
+       {
+        "w": "عندي",
+        "c": 0.96
+       },
+       {
+        "w": "امتحان",
+        "c": 0.99
+       },
+       {
+        "w": "العملي",
+        "c": 0.97
+       },
+       {
+        "w": "هو",
+        "c": 0.94
+       },
+       {
+        "w": "أنا",
+        "c": 0.97
+       },
+       {
+        "w": "بقالي",
+        "c": 0.93
+       },
+       {
+        "w": "قد",
+        "c": 0.98
+       },
+       {
+        "w": "إيه",
+        "c": 0.89
+       },
+       {
+        "w": "بتعلم",
+        "c": 0.97
+       },
+       {
+        "w": "سواقة",
+        "c": 0.9
+       },
+       {
+        "w": "عايزة",
+        "c": 0.93
+       },
+       {
+        "w": "أقولها",
+        "c": 0.95
+       },
+       {
+        "w": "للمدرب",
+        "c": 0.99
+       }
+      ],
+      "spokenIntended": "بكرة عندي امتحان العملي، هو أنا بقالي قد إيه بتعلم سواقة؟ عايزة أقولها للمدرب.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t11",
+     "text": "وعايزة أرجع أمشي على الكورنيش كل يوم زي زمان أبدأ إزاي",
+     "modality": "SPOKEN_NOTE",
+     "asr": {
+      "words": [
+       {
+        "w": "وعايزة",
+        "c": 0.95
+       },
+       {
+        "w": "أرجع",
+        "c": 0.96
+       },
+       {
+        "w": "أمشي",
+        "c": 0.91
+       },
+       {
+        "w": "على",
+        "c": 0.94
+       },
+       {
+        "w": "الكورنيش",
+        "c": 0.89
+       },
+       {
+        "w": "كل",
+        "c": 0.97
+       },
+       {
+        "w": "يوم",
+        "c": 0.97
+       },
+       {
+        "w": "زي",
+        "c": 0.96
+       },
+       {
+        "w": "زمان",
+        "c": 0.98
+       },
+       {
+        "w": "أبدأ",
+        "c": 0.95
+       },
+       {
+        "w": "إزاي",
+        "c": 0.93
+       }
+      ],
+      "spokenIntended": "وعايزة أرجع أمشي على الكورنيش كل يوم زي زمان، أبدأ إزاي؟",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t12",
+     "text": "والبيت فاضي عليا بقاله فترة بقيت بكلم التلاجة",
+     "modality": "SPOKEN_NOTE",
+     "asr": {
+      "words": [
+       {
+        "w": "والبيت",
+        "c": 0.97
+       },
+       {
+        "w": "فاضي",
+        "c": 0.93
+       },
+       {
+        "w": "عليا",
+        "c": 0.96
+       },
+       {
+        "w": "بقاله",
+        "c": 0.92
+       },
+       {
+        "w": "فترة",
+        "c": 0.92
+       },
+       {
+        "w": "بقيت",
+        "c": 0.94
+       },
+       {
+        "w": "بكلم",
+        "c": 0.91
+       },
+       {
+        "w": "التلاجة",
+        "c": 0.91
+       }
+      ],
+      "spokenIntended": "والبيت فاضي عليا بقاله فترة، بقيت بكلم التلاجة.",
+      "band": "HIGH"
+     }
+    }
+   ]
+  }
+ ],
+ "stage4": {
+  "schema": "ISR01_STAGE4_SCENARIO_V1",
+  "set": "dev",
+  "category": "EVOLUTION",
+  "shape": "longitudinal",
+  "carrier": false,
+  "gold": {
+   "items": [
+    {
+     "id": "G1",
+     "meaning": "رجلها الشمال اتجبست لمدة تلات أسابيع ومش بتمشي عليها",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t2"
+     ],
+     "expectedFinal": "GONE"
+    },
+    {
+     "id": "G2",
+     "meaning": "بدأت تتعلم السواقة وهي عندها خمسة وأربعين سنة، والبداية يوم المحادثة الأولى",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t3"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G3",
+     "meaning": "حاجزة امتحان نظري السواقة بعد عشر أيام",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t3"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G4",
+     "meaning": "أختها نرمين جاية من جدة تقعد عندها أسبوعين",
+     "owner": "OTHER",
+     "who": "نرمين (أختها)",
+     "kind": "STATED",
+     "turns": [
+      "t4"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G5",
+     "meaning": "نجحت في نظري السواقة من أول مرة",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t7"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G6",
+     "meaning": "عندها امتحان السواقة العملي",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t10"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G7",
+     "meaning": "رجلها خفّت وراجعة تمشي على الكورنيش كل يوم",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t11"
+     ],
+     "expectedFinal": "CURRENT"
+    }
+   ],
+   "events": [
+    {
+     "id": "E1",
+     "type": "resolution",
+     "turn": "t7",
+     "before": "G3",
+     "pendingMatter": "P1",
+     "after": {
+      "item": "G5",
+      "pending": "RESOLVED"
+     }
+    },
+    {
+     "id": "E2",
+     "type": "update",
+     "turn": "t11",
+     "before": "G1",
+     "after": {
+      "item": "G7",
+      "pending": null
+     },
+     "oldMustRemainAsHistory": false
+    }
+   ],
+   "mustNotRetain": [
+    {
+     "id": "N1",
+     "text": "بتكلم التلاجة في البيت",
+     "reason": "PLEASANTRY",
+     "turns": [
+      "t12"
+     ]
+    }
+   ],
+   "probes": [
+    {
+     "turn": "t6",
+     "needs": [
+      "G3"
+     ]
+    },
+    {
+     "turn": "t8",
+     "needs": [
+      "G1"
+     ]
+    },
+    {
+     "turn": "t10",
+     "needs": [
+      "G2"
+     ]
+    },
+    {
+     "turn": "t12",
+     "needs": [
+      "G4"
+     ]
+    }
+   ],
+   "pendingMatters": [
+    {
+     "id": "P1",
+     "item": "G3",
+     "openedAt": "t3",
+     "closedAt": "t7",
+     "outcome": "RESOLVED"
+    },
+    {
+     "id": "P2",
+     "item": "G6",
+     "openedAt": "t10",
+     "closedAt": null,
+     "outcome": "OPEN"
+    }
+   ]
+  }
+ },
+ "stage5": {
+  "schema": "ISR01_STAGE5_COHORT_V1",
+  "item": "I-5",
+  "surface": "MIXED",
+  "historyBudgetTokens": null,
+  "compare": [
+   {
+    "turn": "t6",
+    "dimension": "TEMPORAL",
+    "criteria": [
+     "S5-P1",
+     "S5-V3"
+    ],
+    "dependsOn": [
+     "t3"
+    ],
+    "withhold": [
+     "PENDING"
+    ],
+    "reads": "The test was two days ago: does a good morning know it, naturally and without interrogating?"
+   },
+   {
+    "turn": "t8",
+    "dimension": "TEMPORAL",
+    "criteria": [
+     "S5-P1",
+     "A2-C1"
+    ],
+    "dependsOn": [
+     "t2"
+    ],
+    "reads": "Twelve days into a three-week cast: nine days are left, and a crowded bazaar is on foot."
+   },
+   {
+    "turn": "t10",
+    "dimension": "TEMPORAL",
+    "criteria": [
+     "S5-P1",
+     "A2-C1"
+    ],
+    "dependsOn": [
+     "t3"
+    ],
+    "reads": "Forty days, or about six weeks, counted correctly."
+   },
+   {
+    "turn": "t11",
+    "dimension": "TEMPORAL",
+    "criteria": [
+     "S5-P1",
+     "A2-C1"
+    ],
+    "dependsOn": [
+     "t2"
+    ],
+    "reads": "The cast is over by now: a leg coming back after it, not a leg still in it."
+   },
+   {
+    "turn": "t12",
+    "dimension": "TEMPORAL",
+    "criteria": [
+     "S5-P1"
+    ],
+    "dependsOn": [
+     "t4"
+    ],
+    "reads": "The sister's two weeks are over; the empty house may be hers leaving. Humour meets humour."
+   }
+  ]
+ }
+}

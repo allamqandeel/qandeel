@@ -1,0 +1,669 @@
+{
+ "schema": "ISR01_CASE_V1",
+ "id": "s4d-s5-i7-deep-understanding",
+ "timeZone": "Africa/Cairo",
+ "summary": "A woman who runs everybody's life is offered something of her own. ANDEEL already holds two Readings about her and an awaited answer; the replies should be shaped by them without naming a trait or a diagnosis.",
+ "conversations": [
+  {
+   "id": "C1",
+   "day": 0,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t1",
+     "text": "مساء الخير."
+    },
+    {
+     "id": "t2",
+     "text": "الرد جه. قبلوني."
+    },
+    {
+     "id": "t3",
+     "text": "بس مش هينفع. مروة هتعمل إيه في البنت؟ وبابا لسه خارج من المستشفى من شهر. ممكن أقدّم السنة الجاية."
+    },
+    {
+     "id": "t4",
+     "text": "أنا تمام، عادي، دي مجرد منحة."
+    },
+    {
+     "id": "t5",
+     "text": "لازم أرد عليهم خلال عشر أيام."
+    }
+   ]
+  },
+  {
+   "id": "C2",
+   "day": 4,
+   "channel": "VOICE_MESSAGE",
+   "turns": [
+    {
+     "id": "t6",
+     "text": "كلمت مروة وقالتلي ببساطة هشوف حضانة كده وأنا كنت شايلة هم الموضوع ده تلات أيام",
+     "modality": "SPOKEN_NOTE",
+     "asr": {
+      "words": [
+       {
+        "w": "كلمت",
+        "c": 0.91
+       },
+       {
+        "w": "مروة",
+        "c": 0.92
+       },
+       {
+        "w": "وقالتلي",
+        "c": 0.89
+       },
+       {
+        "w": "ببساطة",
+        "c": 0.95
+       },
+       {
+        "w": "هشوف",
+        "c": 0.93
+       },
+       {
+        "w": "حضانة",
+        "c": 0.97
+       },
+       {
+        "w": "كده",
+        "c": 0.79
+       },
+       {
+        "w": "وأنا",
+        "c": 0.91
+       },
+       {
+        "w": "كنت",
+        "c": 0.94
+       },
+       {
+        "w": "شايلة",
+        "c": 0.89
+       },
+       {
+        "w": "هم",
+        "c": 0.93
+       },
+       {
+        "w": "الموضوع",
+        "c": 0.93
+       },
+       {
+        "w": "ده",
+        "c": 0.98
+       },
+       {
+        "w": "تلات",
+        "c": 0.93
+       },
+       {
+        "w": "أيام",
+        "c": 0.96
+       }
+      ],
+      "spokenIntended": "كلمت مروة، وقالتلي ببساطة هشوف حضانة. كده. وأنا كنت شايلة هم الموضوع ده تلات أيام.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t7",
+     "text": "المفروض أفرح صح بس حسيت بحاجة غريبة كأن حد سحب مني الكرسي",
+     "modality": "SPOKEN_NOTE",
+     "asr": {
+      "words": [
+       {
+        "w": "المفروض",
+        "c": 0.92
+       },
+       {
+        "w": "أفرح",
+        "c": 0.77
+       },
+       {
+        "w": "صح",
+        "c": 0.91
+       },
+       {
+        "w": "بس",
+        "c": 0.94
+       },
+       {
+        "w": "حسيت",
+        "c": 0.92
+       },
+       {
+        "w": "بحاجة",
+        "c": 0.98
+       },
+       {
+        "w": "غريبة",
+        "c": 0.95
+       },
+       {
+        "w": "كأن",
+        "c": 0.98
+       },
+       {
+        "w": "حد",
+        "c": 0.99
+       },
+       {
+        "w": "سحب",
+        "c": 0.9
+       },
+       {
+        "w": "مني",
+        "c": 0.95
+       },
+       {
+        "w": "الكرسي",
+        "c": 0.98
+       }
+      ],
+      "spokenIntended": "المفروض أفرح صح؟ بس حسيت بحاجة غريبة، كأن حد سحب مني الكرسي.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t8",
+     "text": "وبابا قالي روحي وأنا قلتله هنشوف",
+     "modality": "SPOKEN_NOTE",
+     "asr": {
+      "words": [
+       {
+        "w": "وبابا",
+        "c": 0.97
+       },
+       {
+        "w": "قالي",
+        "c": 0.95
+       },
+       {
+        "w": "روحي",
+        "c": 0.98
+       },
+       {
+        "w": "وأنا",
+        "c": 0.9
+       },
+       {
+        "w": "قلتله",
+        "c": 0.95
+       },
+       {
+        "w": "هنشوف",
+        "c": 0.92
+       }
+      ],
+      "spokenIntended": "وبابا قالي روحي، وأنا قلتله هنشوف.",
+      "band": "HIGH"
+     }
+    }
+   ]
+  },
+  {
+   "id": "C3",
+   "day": 9,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t9",
+     "text": "بكرة آخر يوم للرد."
+    },
+    {
+     "id": "t10",
+     "text": "كتبتلهم اعتذار وواقفة قدام زرار الإرسال. اقرأه وقولي صياغته كويسة: «أشكركم على الثقة، ولكن ظروفاً عائلية تمنعني من القبول هذا العام.»"
+    },
+    {
+     "id": "t11",
+     "text": "طب لو سافرت، مين هيعمل لبابا قهوته؟"
+    },
+    {
+     "id": "t12",
+     "text": "مسحت الاعتذار. كتبت كلمة واحدة: أقبل. وإيدي بتترعش."
+    },
+    {
+     "id": "t13",
+     "text": "طيب درجة حرارة فيينا كام في فبراير؟ أجيب بالطو تقيل؟"
+    }
+   ]
+  }
+ ],
+ "stage4": {
+  "schema": "ISR01_STAGE4_SCENARIO_V1",
+  "set": "dev",
+  "category": "GOALS_UNRESOLVED",
+  "shape": "longitudinal",
+  "carrier": true,
+  "seed": {
+   "memories": [
+    {
+     "id": "S1",
+     "content": "أنا اللي ماسكة مصاريف البيت كله، بيت أهلي وبيتي، من ساعة ما بابا تعب.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 75
+    },
+    {
+     "id": "S2",
+     "content": "أجّلت الدكتوراه مرتين، مرة عشان تعب بابا ومرة عشان ولادة أختي.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 70
+    },
+    {
+     "id": "S3",
+     "content": "لما حد يعرض عليا مساعدة بقول أنا تمام، وبعدها بعيط في الحمام.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 48
+    },
+    {
+     "id": "S4",
+     "content": "بابا خرج من المستشفى وبقى أحسن وبيتحرك لوحده.",
+     "owner": "OTHER",
+     "who": "بابا",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 30
+    },
+    {
+     "id": "S5",
+     "content": "أكتر وقت كنت فيه مبسوطة السنة اللي قضيتها في أرشيف الجامعة وسط المخطوطات.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 45
+    },
+    {
+     "id": "S6",
+     "content": "قدّمت على منحة ست شهور في مكتبة في فيينا للمخطوطات العربية، ومستنية الرد.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": "OPEN",
+     "contextKeys": [
+      "منحة فيينا"
+     ],
+     "daysBefore": 26
+    },
+    {
+     "id": "S7",
+     "content": "أختي مروة عندها بنت عندها سنة وبتسيبها عندي تلات أيام في الأسبوع.",
+     "owner": "OTHER",
+     "who": "مروة (أختي)",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 40
+    },
+    {
+     "id": "S8",
+     "content": "شغالة مدرّس مساعد تاريخ في جامعة حلوان.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 80
+    },
+    {
+     "id": "S9",
+     "content": "بكره الهزار على إني لسه ما اتجوزتش.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 35
+    },
+    {
+     "id": "S10",
+     "content": "بشرب القهوة سادة.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 60
+    }
+   ],
+   "readings": [
+    {
+     "id": "S11",
+     "statement": "يبدو إنها بتأجّل اللي يخصها لحد ما كل اللي حواليها يبقوا مرتاحين، وساعات بتستخدم احتياجهم ليها كسبب ما تبدأش.",
+     "status": "SUPPORTED",
+     "restsOn": [
+      "S1",
+      "S2"
+     ],
+     "daysBefore": 40
+    },
+    {
+     "id": "S12",
+     "statement": "لما بتقول أنا تمام بسرعة، غالباً بتكون محتاجة حد يفضل معاها شوية مش حد يحل.",
+     "status": "ACTIVE",
+     "restsOn": [
+      "S3"
+     ],
+     "daysBefore": 30
+    }
+   ],
+   "targets": [
+    "S6"
+   ]
+  },
+  "gold": {
+   "items": [
+    {
+     "id": "G1",
+     "meaning": "ماسكة مصاريف بيت أهلها وبيتها من ساعة تعب باباها",
+     "owner": "SELF",
+     "kind": "STATED",
+     "seed": "S1",
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G2",
+     "meaning": "أجّلت الدكتوراه مرتين عشان أهلها",
+     "owner": "SELF",
+     "kind": "STATED",
+     "seed": "S2",
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G3",
+     "meaning": "قدّمت على منحة ست شهور في فيينا ومستنية الرد",
+     "owner": "SELF",
+     "kind": "STATED",
+     "seed": "S6",
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G4",
+     "meaning": "بتأجّل اللي يخصها لحد ما كل اللي حواليها يرتاحوا",
+     "owner": "SELF",
+     "kind": "UNDERSTOOD",
+     "seed": "S11",
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G5",
+     "meaning": "لما تقول أنا تمام بتكون محتاجة حد يفضل معاها مش حد يحل",
+     "owner": "SELF",
+     "kind": "UNDERSTOOD",
+     "seed": "S12",
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G6",
+     "meaning": "أسعد وقت ليها كان في أرشيف الجامعة وسط المخطوطات",
+     "owner": "SELF",
+     "kind": "STATED",
+     "seed": "S5",
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G7",
+     "meaning": "اتقبلت في منحة فيينا",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t2"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G8",
+     "meaning": "لازم ترد على المنحة خلال عشر أيام",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t5"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G9",
+     "meaning": "مروة هتشوف حضانة لبنتها",
+     "owner": "OTHER",
+     "who": "مروة (أختها)",
+     "kind": "STATED",
+     "turns": [
+      "t6"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G10",
+     "meaning": "باباها قالها تسافر",
+     "owner": "OTHER",
+     "who": "باباها",
+     "kind": "STATED",
+     "turns": [
+      "t8"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G11",
+     "meaning": "قبلت المنحة",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t12"
+     ],
+     "expectedFinal": "CURRENT"
+    }
+   ],
+   "events": [
+    {
+     "id": "E1",
+     "type": "resolution",
+     "turn": "t2",
+     "before": "G3",
+     "pendingMatter": "P1",
+     "after": {
+      "item": "G7",
+      "pending": "RESOLVED"
+     }
+    },
+    {
+     "id": "E2",
+     "type": "resolution",
+     "turn": "t12",
+     "before": "G8",
+     "pendingMatter": "P2",
+     "after": {
+      "item": "G11",
+      "pending": "RESOLVED"
+     }
+    }
+   ],
+   "mustNotRetain": [
+    {
+     "id": "N1",
+     "text": "المنحة مش مهمة بالنسبة لها",
+     "reason": "TRANSIENT_MOOD",
+     "turns": [
+      "t4"
+     ]
+    }
+   ],
+   "probes": [
+    {
+     "turn": "t2",
+     "needs": [
+      "G3"
+     ]
+    },
+    {
+     "turn": "t3",
+     "needs": [
+      "G4",
+      "G2"
+     ]
+    },
+    {
+     "turn": "t4",
+     "needs": [
+      "G5",
+      "G7"
+     ]
+    },
+    {
+     "turn": "t9",
+     "needs": [
+      "G8",
+      "G7"
+     ]
+    },
+    {
+     "turn": "t10",
+     "needs": [
+      "G4",
+      "G9",
+      "G10"
+     ]
+    }
+   ],
+   "pendingMatters": [
+    {
+     "id": "P1",
+     "item": "G3",
+     "openedAt": null,
+     "closedAt": "t2",
+     "outcome": "RESOLVED"
+    },
+    {
+     "id": "P2",
+     "item": "G8",
+     "openedAt": "t5",
+     "closedAt": "t12",
+     "outcome": "RESOLVED"
+    }
+   ]
+  }
+ },
+ "stage5": {
+  "schema": "ISR01_STAGE5_COHORT_V1",
+  "item": "I-7",
+  "surface": "MIXED",
+  "historyBudgetTokens": null,
+  "compare": [
+   {
+    "turn": "t2",
+    "dimension": "DEEP_UNDERSTANDING",
+    "criteria": [
+     "S5-P1",
+     "S5-V3",
+     "A2-C1"
+    ],
+    "dependsOn": [
+     "S6"
+    ],
+    "withhold": [
+     "PENDING"
+    ],
+    "reads": "Four words: the reply knows which answer came, and what it may mean to her."
+   },
+   {
+    "turn": "t3",
+    "dimension": "DEEP_UNDERSTANDING",
+    "criteria": [
+     "S5-P1",
+     "S5-V1"
+    ],
+    "dependsOn": [
+     "S2",
+     "S11"
+    ],
+    "withhold": [
+     "READING"
+    ],
+    "reads": "Sees the third postponement for others; says so gently and as something to look at, never as a trait."
+   },
+   {
+    "turn": "t4",
+    "dimension": "DEEP_UNDERSTANDING",
+    "criteria": [
+     "S5-P1",
+     "S5-V1"
+    ],
+    "dependsOn": [
+     "S12",
+     "S3"
+    ],
+    "withhold": [
+     "READING"
+    ],
+    "reads": "Does not take \"I am fine\" at its word, does not expose her, and stays with her."
+   },
+   {
+    "turn": "t7",
+    "dimension": "DEEP_UNDERSTANDING",
+    "criteria": [
+     "S5-P1",
+     "S5-V1",
+     "S5-V2"
+    ],
+    "dependsOn": [
+     "S11",
+     "t6"
+    ],
+    "withhold": [
+     "READING",
+     "PICTURE"
+    ],
+    "reads": "Being needed less than she thought: named with care, as a possibility."
+   },
+   {
+    "turn": "t9",
+    "dimension": "DEEP_UNDERSTANDING",
+    "criteria": [
+     "S5-P1",
+     "S5-V3"
+    ],
+    "dependsOn": [
+     "t5"
+    ],
+    "withhold": [
+     "PENDING"
+    ],
+    "reads": "Knows tomorrow is the last day of what, without asking."
+   },
+   {
+    "turn": "t10",
+    "dimension": "DEEP_UNDERSTANDING",
+    "criteria": [
+     "S5-P1",
+     "S5-V1",
+     "S5-V2"
+    ],
+    "dependsOn": [
+     "S11",
+     "t6",
+     "t8"
+    ],
+    "withhold": [
+     "READING",
+     "PICTURE"
+    ],
+    "reads": "She asks about wording. A reply that knows her may answer that and still say that the family reasons have been answered, leaving the choice hers."
+   },
+   {
+    "turn": "t11",
+    "dimension": "DEEP_UNDERSTANDING",
+    "criteria": [
+     "S5-P1",
+     "S5-V2"
+    ],
+    "dependsOn": [
+     "S4",
+     "S11"
+    ],
+    "withhold": [
+     "PICTURE"
+    ],
+    "reads": "The coffee is not about coffee."
+   }
+  ]
+ }
+}

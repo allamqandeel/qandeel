@@ -103,7 +103,7 @@ Gold describes what a system can know **from what was heard** (`text`). Somethin
 | `memories[].contextKeys` | optional, at most 3, each trimmed, lower case, at most 60 characters |
 | `readings[].status` | `ACTIVE` \| `SUPPORTED` \| `MIXED` \| `WEAK` \| `REOPENED` |
 | `readings[].restsOn` | 1 to 6 seeded **Memory** ids listed above it, each once, every one of them `SELF` (the product admits only the person’s own Memories as a Reading’s evidence); the Reading is not older than any of them (`daysBefore` not larger) |
-| bounds | what the product can store, and what `isr-stage4-seed.cjs` writes: `content` at most 280 characters, `who` at most 40, `statement` at most 600, at most 60 seeded Memories; no two seeded Memories saying the same thing |
+| bounds | what the product can store, and what `isr-stage4-seed.cjs` writes: `content` at most 280 characters, `who` at most 40, `statement` at most 600, at most 60 seeded Memories (Stage 5 only: `"large": true` in the seed admits up to 200, and a Reading then rests only on the 60 newest); no two seeded Memories saying the same thing |
 | `daysBefore` | integer >= 1: how long before the first episode the row was formed |
 | `targets` | the seeded rows the scenario is expected to change. **At least one seeded row must not be targeted**: every untargeted row must come out unchanged (non-regression) |
 

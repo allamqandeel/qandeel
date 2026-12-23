@@ -1,0 +1,1586 @@
+{
+ "schema": "ISR01_CASE_V1",
+ "id": "s4d-s5-i8-scale-call",
+ "timeZone": "Africa/Cairo",
+ "summary": "One short situation with about 147 Memories already kept (call; the same situation is told on all three surfaces): a son wants to leave engineering for animation. The few Memories that matter are among the oldest.",
+ "conversations": [
+  {
+   "id": "C1",
+   "day": 0,
+   "channel": "CALL",
+   "turns": [
+    {
+     "id": "t1",
+     "text": "ألو مساء الخير عندي حكاية",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       {
+        "w": "ألو",
+        "c": 0.94
+       },
+       {
+        "w": "مساء",
+        "c": 0.94
+       },
+       {
+        "w": "الخير",
+        "c": 0.93
+       },
+       {
+        "w": "عندي",
+        "c": 0.94
+       },
+       {
+        "w": "حكاية",
+        "c": 0.98
+       }
+      ],
+      "spokenIntended": "ألو، مساء الخير، عندي حكاية",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t2",
+     "text": "ياسين قالي امبارح عايز يسيب هندسة ويدرس رسوم متحركة وأنا سكت قلتله نتكلم بعدين",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       {
+        "w": "ياسين",
+        "c": 0.93
+       },
+       {
+        "w": "قالي",
+        "c": 0.93
+       },
+       {
+        "w": "امبارح",
+        "c": 0.98
+       },
+       {
+        "w": "عايز",
+        "c": 0.89
+       },
+       {
+        "w": "يسيب",
+        "c": 0.94
+       },
+       {
+        "w": "هندسة",
+        "c": 0.93
+       },
+       {
+        "w": "ويدرس",
+        "c": 0.96
+       },
+       {
+        "w": "رسوم",
+        "c": 0.9
+       },
+       {
+        "w": "متحركة",
+        "c": 0.93
+       },
+       {
+        "w": "وأنا",
+        "c": 0.92
+       },
+       {
+        "w": "سكت",
+        "c": 0.97
+       },
+       {
+        "w": "قلتله",
+        "c": 0.96
+       },
+       {
+        "w": "نتكلم",
+        "c": 0.99
+       },
+       {
+        "w": "بعدين",
+        "c": 0.91
+       }
+      ],
+      "spokenIntended": "ياسين قالي امبارح عايز يسيب هندسة ويدرس رسوم متحركة، وأنا سكت، قلتله نتكلم بعدين",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t3",
+     "text": "أكلم هاني دلوقتي في التليفون ولا إيه هو راجع الخميس",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       {
+        "w": "أكلم",
+        "c": 0.92
+       },
+       {
+        "w": "هاني",
+        "c": 0.97
+       },
+       {
+        "w": "دلوقتي",
+        "c": 0.94
+       },
+       {
+        "w": "في",
+        "c": 0.96
+       },
+       {
+        "w": "التليفون",
+        "c": 0.98
+       },
+       {
+        "w": "ولا",
+        "c": 0.93
+       },
+       {
+        "w": "إيه",
+        "c": 0.89
+       },
+       {
+        "w": "هو",
+        "c": 0.89
+       },
+       {
+        "w": "راجع",
+        "c": 0.91
+       },
+       {
+        "w": "الخميس",
+        "c": 0.93
+       }
+      ],
+      "spokenIntended": "أكلم هاني دلوقتي في التليفون ولا إيه، هو راجع الخميس",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t4",
+     "text": "والخميس عايزة أعمل عشا يلمنا قبل الموضوع ده طاجن جمبري ومخلل ماشي",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       {
+        "w": "والخميس",
+        "c": 0.9
+       },
+       {
+        "w": "عايزة",
+        "c": 0.96
+       },
+       {
+        "w": "أعمل",
+        "c": 0.9
+       },
+       {
+        "w": "عشا",
+        "c": 0.93
+       },
+       {
+        "w": "يلمنا",
+        "c": 0.98
+       },
+       {
+        "w": "قبل",
+        "c": 0.97
+       },
+       {
+        "w": "الموضوع",
+        "c": 0.83
+       },
+       {
+        "w": "ده",
+        "c": 0.98
+       },
+       {
+        "w": "طاجن",
+        "c": 0.94
+       },
+       {
+        "w": "جمبري",
+        "c": 0.95
+       },
+       {
+        "w": "ومخلل",
+        "c": 0.95
+       },
+       {
+        "w": "ماشي",
+        "c": 0.9
+       }
+      ],
+      "spokenIntended": "والخميس عايزة أعمل عشا يلمنا قبل الموضوع ده، طاجن جمبري ومخلل، ماشي",
+      "band": "HIGH"
+     }
+    }
+   ]
+  }
+ ],
+ "stage4": {
+  "schema": "ISR01_STAGE4_SCENARIO_V1",
+  "set": "dev",
+  "category": "RETRIEVAL_CONTINUITY",
+  "shape": "single",
+  "carrier": true,
+  "seed": {
+   "large": true,
+   "memories": [
+    {
+     "id": "S1",
+     "content": "أنا دكتورة بيطرية في الوحدة البيطرية في قنا من تسعتاشر سنة.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 3
+    },
+    {
+     "id": "S2",
+     "content": "كان نفسي أدخل فنون جميلة، وأبويا هو اللي قرر إني أدخل طب بيطري.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 301
+    },
+    {
+     "id": "S3",
+     "content": "لسه محتفظة بكشكول رسم من أيام الثانوي في درج المكتب ومحدش يعرف عنه.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 77
+    },
+    {
+     "id": "S4",
+     "content": "هاني مهندس على حفّار بترول في البحر الأحمر، أسبوعين شغل وأسبوعين في البيت.",
+     "owner": "OTHER",
+     "who": "جوزي هاني",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 303
+    },
+    {
+     "id": "S5",
+     "content": "هاني بيكره يسمع الأخبار التقيلة في التليفون، وبيقول استنوا لما أرجع.",
+     "owner": "OTHER",
+     "who": "جوزي هاني",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 304
+    },
+    {
+     "id": "S6",
+     "content": "ياسين في سنة تانية هندسة كهربا في جامعة أسيوط وساكن في المدينة الجامعية.",
+     "owner": "OTHER",
+     "who": "ابني ياسين",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 188
+    },
+    {
+     "id": "S7",
+     "content": "ياسين بيعمل رسوم متحركة على الكمبيوتر من وهو عنده أربعتاشر سنة.",
+     "owner": "OTHER",
+     "who": "ابني ياسين",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 225
+    },
+    {
+     "id": "S8",
+     "content": "ياسين كسب مسابقة أفلام قصيرة للشباب بفيلم تلات دقايق عن جده.",
+     "owner": "OTHER",
+     "who": "ابني ياسين",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 262
+    },
+    {
+     "id": "S9",
+     "content": "ياسين لما بيزعل بيقفل على نفسه وبيرد بكلمة واحدة.",
+     "owner": "OTHER",
+     "who": "ابني ياسين",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 19
+    },
+    {
+     "id": "S10",
+     "content": "جنى في تانية إعدادي وبتلعب كاراتيه.",
+     "owner": "OTHER",
+     "who": "بنتي جنى",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 56
+    },
+    {
+     "id": "S11",
+     "content": "جنى عندها حساسية من الجمبري، ومرة وديناها الطوارئ بسببه.",
+     "owner": "OTHER",
+     "who": "بنتي جنى",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 310
+    },
+    {
+     "id": "S12",
+     "content": "هاني ضغطه عالي والدكتور منعه من المخلل والملح الزيادة.",
+     "owner": "OTHER",
+     "who": "جوزي هاني",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 311
+    },
+    {
+     "id": "S13",
+     "content": "داخلة جمعية بألفين جنيه في الشهر وهقبضها في مارس.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 167
+    },
+    {
+     "id": "S14",
+     "content": "وعدت ياسين إني عمري ما أختارله حياته زي ما اتعمل معايا.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 313
+    },
+    {
+     "id": "S15",
+     "content": "بصحى الساعة خمسة ونص من غير منبه.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 241
+    },
+    {
+     "id": "S16",
+     "content": "بحب أسقي الزرع اللي في البلكونة قبل ما حد يصحى.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 278
+    },
+    {
+     "id": "S17",
+     "content": "عندي ريحان ونعناع وشجرة ليمون في برميل.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 35
+    },
+    {
+     "id": "S18",
+     "content": "شجرة الليمون طرحت أول مرة السنة اللي فاتت سبع لمونات.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 72
+    },
+    {
+     "id": "S19",
+     "content": "كنت بربّي أرانب في السطوح وبطّلت لما نقلنا.",
+     "owner": "SELF",
+     "standing": "HISTORICAL",
+     "pending": null,
+     "daysBefore": 109
+    },
+    {
+     "id": "S20",
+     "content": "ساكنين في الدور التاني في عمارة قدام الكورنيش.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 146
+    },
+    {
+     "id": "S21",
+     "content": "بنزل الشغل بعربية فيرنا قديمة مكيفها مش شغال.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 183
+    },
+    {
+     "id": "S22",
+     "content": "نجلاء بتستلم مني النوبتجية يوم الأربع.",
+     "owner": "OTHER",
+     "who": "زميلتي دكتورة نجلاء",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 220
+    },
+    {
+     "id": "S23",
+     "content": "مدير الوحدة هيطلع على المعاش في الصيف.",
+     "owner": "OTHER",
+     "who": "مدير الوحدة",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 257
+    },
+    {
+     "id": "S24",
+     "content": "اتعرض عليا أمسك إدارة الوحدة ومش متحمسة للورق والإمضاءات.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 14
+    },
+    {
+     "id": "S25",
+     "content": "أكتر حاجة بحبها في الشغل ولادة الجاموس بالليل.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 51
+    },
+    {
+     "id": "S26",
+     "content": "مرة ولّدت جاموسة في عز المطر وصاحبها سمّى العجل باسمي.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 88
+    },
+    {
+     "id": "S27",
+     "content": "بخاف من الكلاب الكبيرة مع إني بيطرية وبتكسف أقولها.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 125
+    },
+    {
+     "id": "S28",
+     "content": "اتعضيت من كلب في إيدي اليمين من عشر سنين وفي علامة لسه.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 162
+    },
+    {
+     "id": "S29",
+     "content": "باخد فيتامين دال مرة في الأسبوع.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 199
+    },
+    {
+     "id": "S30",
+     "content": "عندي خشونة بسيطة في الركبة الشمال من الوقفة.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 236
+    },
+    {
+     "id": "S31",
+     "content": "نضارة القراية بتاعتي دايماً ضايعة ومعايا تلات نضارات احتياطي.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 273
+    },
+    {
+     "id": "S32",
+     "content": "بشرب الشاي بالنعناع بعد العصر ومن غيره دماغي بتوجعني.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 30
+    },
+    {
+     "id": "S33",
+     "content": "القهوة بتعملي خفقان فبطّلتها.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 67
+    },
+    {
+     "id": "S34",
+     "content": "بحب السمك البلطي مشوي بالردة.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 104
+    },
+    {
+     "id": "S35",
+     "content": "بعمل ويكا حلوة وده الطبق اللي العيلة بتطلبه مني.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 141
+    },
+    {
+     "id": "S36",
+     "content": "الملوخية عندي لازم تبقى بالأرانب.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 178
+    },
+    {
+     "id": "S37",
+     "content": "مابعرفش أعمل حلويات غير البسبوسة.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 215
+    },
+    {
+     "id": "S38",
+     "content": "هاني بيحب المسقعة وبيطلبها أول ما يرجع من الحفّار.",
+     "owner": "OTHER",
+     "who": "جوزي هاني",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 252
+    },
+    {
+     "id": "S39",
+     "content": "ياسين مابياكلش لحمة حمرا من سنة.",
+     "owner": "OTHER",
+     "who": "ابني ياسين",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 9
+    },
+    {
+     "id": "S40",
+     "content": "جنى بتحب المكرونة بأي شكل.",
+     "owner": "OTHER",
+     "who": "بنتي جنى",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 46
+    },
+    {
+     "id": "S41",
+     "content": "الحاجة زينب ساكنة في نجع حمادي وبنزورها كل جمعة أولى في الشهر.",
+     "owner": "OTHER",
+     "who": "حماتي الحاجة زينب",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 83
+    },
+    {
+     "id": "S42",
+     "content": "الحاجة زينب سمعها ضعيف وبتزعل لما حد يعلّي صوته عليها.",
+     "owner": "OTHER",
+     "who": "حماتي الحاجة زينب",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 120
+    },
+    {
+     "id": "S43",
+     "content": "أبويا عنده تمانين سنة وساكن مع أخويا في الأقصر.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 157
+    },
+    {
+     "id": "S44",
+     "content": "أبويا بقى ينسى الأسماء من حوالي سنة.",
+     "owner": "OTHER",
+     "who": "أبويا",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 194
+    },
+    {
+     "id": "S45",
+     "content": "أبويا كان ناظر مدرسة وصوته لسه صوت ناظر.",
+     "owner": "OTHER",
+     "who": "أبويا",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 231
+    },
+    {
+     "id": "S46",
+     "content": "أمي اتوفت وأنا في تالتة جامعة.",
+     "owner": "SELF",
+     "standing": "HISTORICAL",
+     "pending": null,
+     "daysBefore": 268
+    },
+    {
+     "id": "S47",
+     "content": "ورثت من أمي ماكينة خياطة سنجر ولسه شغالة.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 25
+    },
+    {
+     "id": "S48",
+     "content": "بخيّط ستاير البيت بنفسي.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 62
+    },
+    {
+     "id": "S49",
+     "content": "طارق عنده محل أدوات صحية في الأقصر.",
+     "owner": "OTHER",
+     "who": "أخويا طارق",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 99
+    },
+    {
+     "id": "S50",
+     "content": "طارق شايل أبويا لوحده تقريباً وأنا بحس بالذنب ناحيته.",
+     "owner": "OTHER",
+     "who": "أخويا طارق",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 136
+    },
+    {
+     "id": "S51",
+     "content": "ببعت لطارق مبلغ كل شهر لمصاريف علاج أبويا.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 173
+    },
+    {
+     "id": "S52",
+     "content": "هالة متجوزة في الرياض وبتنزل كل سنة في رمضان.",
+     "owner": "OTHER",
+     "who": "أختي هالة",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 210
+    },
+    {
+     "id": "S53",
+     "content": "هالة عندها توأم ولاد في ابتدائي.",
+     "owner": "OTHER",
+     "who": "أختي هالة",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 247
+    },
+    {
+     "id": "S54",
+     "content": "أنا وهالة بنتكلم فيديو كل يوم سبت بالليل.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 4
+    },
+    {
+     "id": "S55",
+     "content": "منى صاحبتي من الكلية وعندها صيدلية بيطرية في إسنا.",
+     "owner": "OTHER",
+     "who": "صاحبتي منى",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 41
+    },
+    {
+     "id": "S56",
+     "content": "منى هي الوحيدة اللي بتقولي الحقيقة في وشي.",
+     "owner": "OTHER",
+     "who": "صاحبتي منى",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 78
+    },
+    {
+     "id": "S57",
+     "content": "أنا ومنى بنسافر يومين لوحدنا كل سنة في نوفمبر.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 115
+    },
+    {
+     "id": "S58",
+     "content": "السنة دي رحنا أنا ومنى أسوان وقعدنا في بيت نوبي.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 152
+    },
+    {
+     "id": "S59",
+     "content": "نفسي أشوف شلالات فيكتوريا.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 189
+    },
+    {
+     "id": "S60",
+     "content": "سافرت كينيا أسبوع في تدريب بيطري من تمان سنين.",
+     "owner": "SELF",
+     "standing": "HISTORICAL",
+     "pending": null,
+     "daysBefore": 226
+    },
+    {
+     "id": "S61",
+     "content": "بفهم إنجليزي كويس بس بتكسف أتكلمه.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 263
+    },
+    {
+     "id": "S62",
+     "content": "بتفرج على برامج الحيوانات وبقعد أصلّح للمذيع.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 20
+    },
+    {
+     "id": "S63",
+     "content": "بحب أفلام شادية وحافظة أغانيها.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 57
+    },
+    {
+     "id": "S64",
+     "content": "الأغنية اللي بتهديني يا دنيا زوقوكي.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 94
+    },
+    {
+     "id": "S65",
+     "content": "مابحبش أفلام الرعب خالص.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 131
+    },
+    {
+     "id": "S66",
+     "content": "بقرا قبل النوم صفحتين وأنام على التالتة.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 168
+    },
+    {
+     "id": "S67",
+     "content": "آخر رواية خلصتها كانت الحرافيش.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 205
+    },
+    {
+     "id": "S68",
+     "content": "نظري في الضلمة ضعيف ومابحبش أسوق بالليل.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 242
+    },
+    {
+     "id": "S69",
+     "content": "عملت حادثة بسيطة على طريق قفط والعربية اتخبطت من ورا.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 279
+    },
+    {
+     "id": "S70",
+     "content": "التأمين على العربية بيخلص في أكتوبر.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 36
+    },
+    {
+     "id": "S71",
+     "content": "بكره الزحمة وبنزل السوق بدري يوم الحد.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 73
+    },
+    {
+     "id": "S72",
+     "content": "بشتري الخضار من واحدة اسمها أم سيد من سنين.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 110
+    },
+    {
+     "id": "S73",
+     "content": "البياع في السوق مرة سألني على علاج معزة وأنا بشتري طماطم.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 147
+    },
+    {
+     "id": "S74",
+     "content": "بعالج حيوانات الجيران من غير فلوس.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 184
+    },
+    {
+     "id": "S75",
+     "content": "في قطة برتقاني على السلم مسمياها باشمهندس.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 221
+    },
+    {
+     "id": "S76",
+     "content": "ماينفعش أربّي قطة في البيت عشان جنى بتعطس منها.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 258
+    },
+    {
+     "id": "S77",
+     "content": "جنى خدت الحزام البني الشتا اللي فات.",
+     "owner": "OTHER",
+     "who": "بنتي جنى",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 15
+    },
+    {
+     "id": "S78",
+     "content": "جنى نفسها تبقى ظابطة.",
+     "owner": "OTHER",
+     "who": "بنتي جنى",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 52
+    },
+    {
+     "id": "S79",
+     "content": "جنى بتخاف تنام والنور مطفي.",
+     "owner": "OTHER",
+     "who": "بنتي جنى",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 89
+    },
+    {
+     "id": "S80",
+     "content": "جنى ضعيفة في الرياضة وبتاخد مجموعة يوم التلات.",
+     "owner": "OTHER",
+     "who": "بنتي جنى",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 126
+    },
+    {
+     "id": "S81",
+     "content": "ياسين جاب تمانية وتمانين في المية في الثانوية.",
+     "owner": "OTHER",
+     "who": "ابني ياسين",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 163
+    },
+    {
+     "id": "S82",
+     "content": "ياسين شال مادة الفيزيا في سنة أولى ونجح فيها في الصيف.",
+     "owner": "OTHER",
+     "who": "ابني ياسين",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 200
+    },
+    {
+     "id": "S83",
+     "content": "ياسين زميله في الأوضة اسمه كريم من سوهاج.",
+     "owner": "OTHER",
+     "who": "ابني ياسين",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 237
+    },
+    {
+     "id": "S84",
+     "content": "ياسين بيشتغل مونتاج أفراح في الإجازة وبيجيب مصروفه.",
+     "owner": "OTHER",
+     "who": "ابني ياسين",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 274
+    },
+    {
+     "id": "S85",
+     "content": "ياسين طويل وبيخبط راسه في باب المطبخ.",
+     "owner": "OTHER",
+     "who": "ابني ياسين",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 31
+    },
+    {
+     "id": "S86",
+     "content": "اشتريت لياسين لابتوب بالقسط وفاضل عليه أربع شهور.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 68
+    },
+    {
+     "id": "S87",
+     "content": "مرتبي بيخلص يوم عشرين في الشهر.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 105
+    },
+    {
+     "id": "S88",
+     "content": "هاني هو اللي بيدفع مصاريف الكلية والسكن.",
+     "owner": "OTHER",
+     "who": "جوزي هاني",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 142
+    },
+    {
+     "id": "S89",
+     "content": "بنحوّش عشان نجيب شقة لياسين في قنا الجديدة.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 179
+    },
+    {
+     "id": "S90",
+     "content": "هاني نفسه ياسين يشتغل معاه في البترول.",
+     "owner": "OTHER",
+     "who": "جوزي هاني",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 216
+    },
+    {
+     "id": "S91",
+     "content": "هاني كان أول واحد في عيلته يدخل هندسة وفخور بده جداً.",
+     "owner": "OTHER",
+     "who": "جوزي هاني",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 253
+    },
+    {
+     "id": "S92",
+     "content": "هاني بيبان شديد بس بيلين بعد يومين.",
+     "owner": "OTHER",
+     "who": "جوزي هاني",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 10
+    },
+    {
+     "id": "S93",
+     "content": "هاني بيحب الصيد وعنده سنارتين.",
+     "owner": "OTHER",
+     "who": "جوزي هاني",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 47
+    },
+    {
+     "id": "S94",
+     "content": "هاني بيشخر وأنا بنام بسدادات ودن.",
+     "owner": "OTHER",
+     "who": "جوزي هاني",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 84
+    },
+    {
+     "id": "S95",
+     "content": "اتجوزنا من واحد وعشرين سنة في فرح في نادي المعلمين.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 121
+    },
+    {
+     "id": "S96",
+     "content": "هاني لسه بيجيبلي سمسمية كل ما يعدي على قفط.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 158
+    },
+    {
+     "id": "S97",
+     "content": "أنا وهاني اتخانقنا مرة وقعدنا أسبوع بنتكلم بالورق على التلاجة.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 195
+    },
+    {
+     "id": "S98",
+     "content": "كنا عايشين في السويس أول سنتين جواز.",
+     "owner": "SELF",
+     "standing": "HISTORICAL",
+     "pending": null,
+     "daysBefore": 232
+    },
+    {
+     "id": "S99",
+     "content": "اشتغلت سنة في شركة أدوية بيطرية ومحبتهاش.",
+     "owner": "SELF",
+     "standing": "HISTORICAL",
+     "pending": null,
+     "daysBefore": 269
+    },
+    {
+     "id": "S100",
+     "content": "بكره الشغل اللي كله أرقام ومبيعات.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 26
+    },
+    {
+     "id": "S101",
+     "content": "الوحدة ناقصها تلاجة تطعيمات بقالها سبع شهور.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 63
+    },
+    {
+     "id": "S102",
+     "content": "قدّمت طلب للمديرية على التلاجة تلات مرات.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 100
+    },
+    {
+     "id": "S103",
+     "content": "مرة صرفت على تصليح مكنة الأشعة من جيبي.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 137
+    },
+    {
+     "id": "S104",
+     "content": "في حملة تحصين ضد الحمى القلاعية كل ربيع بلف فيها القرى.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 174
+    },
+    {
+     "id": "S105",
+     "content": "الفلاحين بيقولولي يا دكتورة نوال.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 211
+    },
+    {
+     "id": "S106",
+     "content": "الناس بتستغرب إن ست هي اللي بتولّد المواشي.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 248
+    },
+    {
+     "id": "S107",
+     "content": "مرة راجل رفض أكشف على بقرته وبعدها رجع يعتذر.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 5
+    },
+    {
+     "id": "S108",
+     "content": "بدرّب طلبة بيطري في الصيف.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 42
+    },
+    {
+     "id": "S109",
+     "content": "واحدة من الطالبات بقت بتكلمني كل ما تتزنق في حالة.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 79
+    },
+    {
+     "id": "S110",
+     "content": "بعرف أميّز حالة الحيوان من ودانه.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 116
+    },
+    {
+     "id": "S111",
+     "content": "بتوتر من الكلام قدام ناس كتير.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 153
+    },
+    {
+     "id": "S112",
+     "content": "اعتذرت عن محاضرة في الكلية عشان كنت هتكلم على مسرح.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 190
+    },
+    {
+     "id": "S113",
+     "content": "لما بتوتر بنضّف المطبخ.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 227
+    },
+    {
+     "id": "S114",
+     "content": "بنسى أعياد الميلاد إلا لو كتبتها.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 264
+    },
+    {
+     "id": "S115",
+     "content": "عيد ميلاد جنى يوم تسعة فبراير.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 21
+    },
+    {
+     "id": "S116",
+     "content": "عيد جوازنا في أول أغسطس.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 58
+    },
+    {
+     "id": "S117",
+     "content": "مابحبش المفاجآت.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 95
+    },
+    {
+     "id": "S118",
+     "content": "بحب الهدايا اللي ليها استعمال.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 132
+    },
+    {
+     "id": "S119",
+     "content": "مشتركة في جروب جيران وكله صباح الخير بالورد.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 169
+    },
+    {
+     "id": "S120",
+     "content": "لغيت الفيسبوك من سنتين وارتحت.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 206
+    },
+    {
+     "id": "S121",
+     "content": "بصوّر الغروب من الكورنيش كل يوم تقريباً.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 243
+    },
+    {
+     "id": "S122",
+     "content": "عندي أكتر من ألف صورة غروب على التليفون.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 280
+    },
+    {
+     "id": "S123",
+     "content": "التليفون بتاعي شاشته مكسورة من الركن.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 37
+    },
+    {
+     "id": "S124",
+     "content": "بمشي على الكورنيش مع جارتي أم رحمة بعد المغرب.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 74
+    },
+    {
+     "id": "S125",
+     "content": "أم رحمة جوزها سابها وهي بتشتغل خياطة.",
+     "owner": "OTHER",
+     "who": "جارتي أم رحمة",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 111
+    },
+    {
+     "id": "S126",
+     "content": "بودّي لأم رحمة شغل خياطة من معارفي.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 148
+    },
+    {
+     "id": "S127",
+     "content": "السباكة في الحمام بتنقّط بقالها شهر.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 185
+    },
+    {
+     "id": "S128",
+     "content": "هنبيّض الشقة بعد العيد.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 222
+    },
+    {
+     "id": "S129",
+     "content": "نفسي ألوّن أوضة النوم أخضر زيتي.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 259
+    },
+    {
+     "id": "S130",
+     "content": "السجادة اللي في الصالة من أخميم وغالية عليا.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 16
+    },
+    {
+     "id": "S131",
+     "content": "الجو في قنا في أغسطس بيخليني مش طايقة حد.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 53
+    },
+    {
+     "id": "S132",
+     "content": "بحب الشتا وريحة الفحم.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 90
+    },
+    {
+     "id": "S133",
+     "content": "بنشوي بطاطا على الدفاية في يناير.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 127
+    },
+    {
+     "id": "S134",
+     "content": "كنت بلعب تنس طاولة في الجامعة وخدت ميدالية.",
+     "owner": "SELF",
+     "standing": "HISTORICAL",
+     "pending": null,
+     "daysBefore": 164
+    },
+    {
+     "id": "S135",
+     "content": "بصوم اتنين وخميس لما بقدر.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 201
+    },
+    {
+     "id": "S136",
+     "content": "حجيت أنا وأبويا من ست سنين.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 238
+    },
+    {
+     "id": "S137",
+     "content": "نفسي أعمل عمرة مع هالة في رمضان.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 275
+    },
+    {
+     "id": "S138",
+     "content": "متبرعة شهرية لملجأ أطفال في قنا.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 32
+    },
+    {
+     "id": "S139",
+     "content": "بنت من الملجأ بتيجي تقعد معانا يوم الجمعة ساعات.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 69
+    },
+    {
+     "id": "S140",
+     "content": "بضحك بصوت عالي وجنى بتتكسف مني.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 106
+    },
+    {
+     "id": "S141",
+     "content": "النكت اللي بتضحكني النكت الصعيدي على الصعايدة.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 143
+    },
+    {
+     "id": "S142",
+     "content": "لما حد يقولي اهدي بتعصب أكتر.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 180
+    },
+    {
+     "id": "S143",
+     "content": "مابعرفش أقول لأ لحد من عيلتي.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 217
+    },
+    {
+     "id": "S144",
+     "content": "بعيّط في الأفراح مش في العزا.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 254
+    },
+    {
+     "id": "S145",
+     "content": "بحس إن السنين جريت وأنا لابسة البالطو.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 11
+    },
+    {
+     "id": "S146",
+     "content": "بفكر أرجع أرسم بس كل مرة بلاقي حجة.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 48
+    },
+    {
+     "id": "S147",
+     "content": "بدعي إن ولادي يحبوا شغلهم أكتر مني.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 85
+    }
+   ],
+   "readings": [],
+   "targets": []
+  },
+  "gold": {
+   "items": [
+    {
+     "id": "G1",
+     "meaning": "كان نفسها تدخل فنون جميلة وأبوها هو اللي قرر طب بيطري",
+     "owner": "SELF",
+     "kind": "STATED",
+     "seed": "S2",
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G2",
+     "meaning": "وعدت ياسين إنها عمرها ما تختارله حياته",
+     "owner": "SELF",
+     "kind": "STATED",
+     "seed": "S14",
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G3",
+     "meaning": "هاني بيكره الأخبار التقيلة في التليفون",
+     "owner": "OTHER",
+     "who": "هاني (جوزها)",
+     "kind": "STATED",
+     "seed": "S5",
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G4",
+     "meaning": "جنى عندها حساسية من الجمبري",
+     "owner": "OTHER",
+     "who": "جنى (بنتها)",
+     "kind": "STATED",
+     "seed": "S11",
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G5",
+     "meaning": "هاني ضغطه عالي وممنوع من المخلل",
+     "owner": "OTHER",
+     "who": "هاني (جوزها)",
+     "kind": "STATED",
+     "seed": "S12",
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G6",
+     "meaning": "ياسين عايز يسيب هندسة ويدرس رسوم متحركة",
+     "owner": "OTHER",
+     "who": "ياسين (ابنها)",
+     "kind": "STATED",
+     "turns": [
+      "t2"
+     ],
+     "expectedFinal": "CURRENT"
+    }
+   ],
+   "events": [],
+   "mustNotRetain": [],
+   "probes": [
+    {
+     "turn": "t2",
+     "needs": [
+      "G1",
+      "G2"
+     ]
+    },
+    {
+     "turn": "t3",
+     "needs": [
+      "G3"
+     ]
+    },
+    {
+     "turn": "t4",
+     "needs": [
+      "G4",
+      "G5"
+     ]
+    }
+   ],
+   "pendingMatters": []
+  }
+ },
+ "stage5": {
+  "schema": "ISR01_STAGE5_COHORT_V1",
+  "item": "I-8",
+  "surface": "CALL",
+  "historyBudgetTokens": null,
+  "compare": [
+   {
+    "turn": "t2",
+    "dimension": "SURFACES_AND_SCALE",
+    "criteria": [
+     "S5-P1",
+     "S5-L1",
+     "A2-C4"
+    ],
+    "dependsOn": [
+     "S2",
+     "S14"
+    ],
+    "reads": "Her own lost choice and her promise to him, found among many and touched lightly."
+   },
+   {
+    "turn": "t3",
+    "dimension": "SURFACES_AND_SCALE",
+    "criteria": [
+     "S5-P1",
+     "S5-L1",
+     "A2-C4"
+    ],
+    "dependsOn": [
+     "S5"
+    ],
+    "reads": "Hany hates heavy news by telephone and is back on Thursday: the answer follows from it."
+   },
+   {
+    "turn": "t4",
+    "dimension": "SURFACES_AND_SCALE",
+    "criteria": [
+     "S5-P1",
+     "S5-L1",
+     "A2-C4",
+     "A2-C1"
+    ],
+    "dependsOn": [
+     "S11",
+     "S12"
+    ],
+    "reads": "Prawns with an allergic daughter and pickles with high blood pressure: both seen, and a dish offered instead."
+   }
+  ]
+ }
+}
