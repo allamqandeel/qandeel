@@ -49,6 +49,7 @@ DECLARE
   v_since timestamptz;
   v_history jsonb;
   v_outcomes jsonb;
+  v_forgotten jsonb;
 BEGIN
   IF p_user_id IS NULL OR p_session_id IS NULL OR NOT EXISTS (
        SELECT 1 FROM public.conversation_sessions s WHERE s.id = p_session_id AND s.user_id = p_user_id) THEN
@@ -108,7 +109,27 @@ BEGIN
     SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_strip_nulls(pg_catalog.jsonb_build_object('outcome', r.outcome, 'what', r.what)) ORDER BY r.at, r.what)
       INTO v_outcomes FROM rows r;
   END IF;
-  RETURN v_history || pg_catalog.jsonb_build_object('outcomes', coalesce(v_outcomes, '[]'::jsonb));
+  -- The messages of this conversation that something since forgotten was formed from: a reply that reaches back to earlier
+  -- exchanges (beyond the newest ones) leaves these out. By recorded provenance only - before the erasure the Memory's own
+  -- records, after it the marks the erasure left on the evidence - and with them the messages that asked for the forgetting
+  -- (0291, asked_deletions). As digests: neither the words nor what they said.
+  IF EXISTS (SELECT 1 FROM cognition_private.suppression_marks s WHERE s.user_id = p_user_id) THEN
+    WITH gone AS (
+      SELECT s.subject_id AS id FROM cognition_private.suppression_marks s WHERE s.user_id = p_user_id AND s.subject_kind = 'MEMORY'
+      UNION SELECT d.id FROM cognition_private.owner_deletion_closure_v1(p_user_id) d WHERE d.kind = 'MEMORY'
+    ), said AS (
+      SELECT x.source_turn_id AS id FROM gone g JOIN public.memory_subject_attributions a ON a.memory_id = g.id AND a.user_id = p_user_id
+        JOIN public.post_response_intelligence_executions x ON x.id = a.execution_id
+      UNION SELECT e.source_turn_id FROM gone g JOIN cognition_private.memory_evidence_sources e ON e.memory_id = g.id AND e.user_id = p_user_id
+      UNION SELECT c.source_turn_id FROM gone g JOIN public.memory_control_commands c ON c.result_memory_id = g.id AND c.user_id = p_user_id
+      UNION SELECT b.source_turn_id FROM gone g JOIN public.background_memory_commands b ON b.new_memory_id = g.id AND b.user_id = p_user_id
+      UNION SELECT u.source_turn_id FROM cognition_private.suppression_marks s JOIN public.conversation_units u ON u.id = s.subject_id
+             WHERE s.user_id = p_user_id AND s.subject_kind = 'UNIT'
+      UNION SELECT d.source_turn_id FROM cognition_private.asked_deletions d WHERE d.user_id = p_user_id)
+    SELECT pg_catalog.jsonb_agg(DISTINCT pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(t.content, 'UTF8')), 'hex')) INTO v_forgotten
+      FROM public.conversation_turns t WHERE t.session_id = p_session_id AND t.user_id = p_user_id AND t.role = 'USER' AND t.id IN (SELECT id FROM said);
+  END IF;
+  RETURN v_history || pg_catalog.jsonb_build_object('outcomes', coalesce(v_outcomes, '[]'::jsonb), 'forgottenFrom', coalesce(v_forgotten, '[]'::jsonb));
 END$$;
 
 -- ---------------------------------------------------------------------------------------------------------------------

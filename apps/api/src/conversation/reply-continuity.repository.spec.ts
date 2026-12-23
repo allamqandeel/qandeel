@@ -9,8 +9,8 @@ describe('the shared history read of a Personal reply', () => {
   const turn = { userId: 'user-a', sessionId: 'session-a', accessToken: 'token-a' };
 
   it('asks once, for the authenticated person and this conversation, in their zone; UTC without one; the token is not sent on', async () => {
-    const { rpc, repository } = reading({ lastTalkedOn: '2026-12-20', knownSince: '2026-10-01', conversations: 14, outcomes: [] });
-    await expect(repository.read({ ...turn, timeZone: 'Africa/Cairo' })).resolves.toEqual({ lastTalkedOn: '2026-12-20', knownSince: '2026-10-01', conversations: 14, outcomes: [] });
+    const { rpc, repository } = reading({ lastTalkedOn: '2026-12-20', knownSince: '2026-10-01', conversations: 14, outcomes: [], forgottenFrom: ['a'.repeat(64)] });
+    await expect(repository.read({ ...turn, timeZone: 'Africa/Cairo' })).resolves.toEqual({ lastTalkedOn: '2026-12-20', knownSince: '2026-10-01', conversations: 14, outcomes: [], forgottenFrom: ['a'.repeat(64)] });
     await repository.read(turn);
     expect(rpc.mock.calls).toEqual([
       ['server_reply_continuity_v1', { p_user_id: 'user-a', p_session_id: 'session-a', p_time_zone: 'Africa/Cairo' }],
@@ -31,11 +31,15 @@ describe('the shared history read of a Personal reply', () => {
     ['impossible counts', { conversations: -1 }], ['zero conversations', { conversations: 0 }], ['a fraction', { conversations: 1.5 }],
     ['unknown outcomes', { outcomes: [null, 3, { outcome: 'DELETED', what: 'x' }, { what: 'x' }] }],
   ])('leaves out what is not well formed and defaults nothing: %s', async (_name, answer) => {
-    await expect(reading(answer).repository.read(turn)).resolves.toEqual({ outcomes: [] });
+    await expect(reading(answer).repository.read(turn)).resolves.toEqual({ outcomes: [], forgottenFrom: null });
+  });
+
+  it.each([[undefined], [null], ['none'], [['a']], [[7]], [['A'.repeat(64)]]])('messages a forgotten thing came from that are not well formed are UNKNOWN, never "none": %j', async (forgottenFrom) => {
+    expect((await reading({ outcomes: [], forgottenFrom }).repository.read(turn)).forgottenFrom).toBeNull();
   });
 
   it('an outcome without its words is still told', async () => {
-    await expect(reading({ outcomes: [{ outcome: 'KEPT', what: '' }] }).repository.read(turn)).resolves.toEqual({ outcomes: [{ outcome: 'KEPT' }] });
+    await expect(reading({ outcomes: [{ outcome: 'KEPT', what: '' }] }).repository.read(turn)).resolves.toEqual({ outcomes: [{ outcome: 'KEPT' }], forgottenFrom: null });
   });
 
   it('a read that fails is the caller\'s to leave out: it is not answered as an empty history', async () => {

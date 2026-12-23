@@ -146,16 +146,17 @@ export class BackgroundIntelligenceDataApiService {
   // ISR-01 Stage 5 (0291, R-18): what the source turn EXECUTED - the kind of its own memory command row, and whether its own
   // finalization changed the person's preferences. Committed records only; never the message's wording. A call turn executes
   // neither, so it answers null / false.
-  async readTurnCommands(context: BackgroundIntelligenceExecutionContext): Promise<{ memoryCommand: string | null; preferenceChanged: boolean }> {
+  async readTurnCommands(context: BackgroundIntelligenceExecutionContext): Promise<{ memoryCommand: string | null; preferenceChanged: boolean; readEpoch: number }> {
     this.assertExecutionContext(context);
-    const rows = await this.request<Array<{ memory_command: unknown; preference_changed: unknown }>>('rpc/background_turn_commands_v1', {
+    const rows = await this.request<Array<{ memory_command: unknown; preference_changed: unknown; read_epoch: unknown }>>('rpc/background_turn_commands_v1', {
       method: 'POST', body: JSON.stringify({ p_source_turn_id: context.sourceTurnId }),
     });
     const row = Array.isArray(rows) && rows.length === 1 ? rows[0] : undefined;
-    if (!row || !(row.memory_command === null || typeof row.memory_command === 'string') || typeof row.preference_changed !== 'boolean') {
+    if (!row || !(row.memory_command === null || typeof row.memory_command === 'string') || typeof row.preference_changed !== 'boolean'
+      || typeof row.read_epoch !== 'number' || !Number.isSafeInteger(row.read_epoch) || row.read_epoch < 1) {
       throw new Error('BACKGROUND_TURN_COMMANDS_INTEGRITY');
     }
-    return { memoryCommand: row.memory_command, preferenceChanged: row.preference_changed };
+    return { memoryCommand: row.memory_command, preferenceChanged: row.preference_changed, readEpoch: row.read_epoch };
   }
 
   // ISR-01 Stage 5 (0293): the Memories this turn's reply was given. Identifiers only; the known read decides what may be shown.

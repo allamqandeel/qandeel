@@ -1,4 +1,16 @@
+import { createHash } from 'node:crypto';
 import { callRetrievalTerms } from '../voice/call-turn/call-reply';
+
+/**
+ * What a reply reaches back to never includes an exchange that something since forgotten was formed from (0293, recorded
+ * provenance): the newest exchanges are the conversation itself, but bringing an older one back would supply it again.
+ * `null` - it could not be read - brings none back.
+ */
+export function withoutForgotten<T extends { readonly user: string }>(exchanges: readonly T[], forgottenFrom: readonly string[] | null): T[] {
+  if (forgottenFrom === null) return [];
+  if (forgottenFrom.length === 0) return [...exchanges];
+  return exchanges.filter(({ user }) => !forgottenFrom.includes(createHash('sha256').update(user, 'utf8').digest('hex')));
+}
 
 /**
  * ISR-01 Stage 5 (CA-S5-07): the in-conversation retrieval live calls already have, for a written conversation that

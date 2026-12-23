@@ -272,10 +272,12 @@ export interface UnderstandingCaptureLineage {
   readonly supersedes: ReadonlyArray<{ readonly memoryId: string; readonly targetIds: readonly string[] }>;
   /** The known Memories the request showed as "to review": what the model left as it is has been looked at. */
   readonly reviewed?: readonly string[];
+  /** The person's consent epoch the reading began with (0291, 1.7). */
+  readonly readEpoch?: number;
 }
 
 /** The lineage of a verified command: only of what the command still holds (a withheld item carries none). */
-export function captureLineage(command: Pick<PersonalUnderstandingCaptureCommandV3, 'items' | 'corrections' | 'reviewed'>): UnderstandingCaptureLineage {
+export function captureLineage(command: Pick<PersonalUnderstandingCaptureCommandV3, 'items' | 'corrections' | 'reviewed' | 'readEpoch'>): UnderstandingCaptureLineage {
   const cited = (entry: { readonly memoryId: string; readonly sources?: UnderstandingEvidenceSources }) =>
     entry.sources && entry.sources.turnIds.length + entry.sources.memoryIds.length > 0
       ? [{ memoryId: entry.memoryId, turnIds: [...entry.sources.turnIds], memoryIds: [...entry.sources.memoryIds] }] : [];
@@ -284,6 +286,7 @@ export function captureLineage(command: Pick<PersonalUnderstandingCaptureCommand
     supersedes: command.corrections.filter((c) => (c.alsoTargetMemoryIds?.length ?? 0) > 0)
       .map((c) => ({ memoryId: c.memoryId, targetIds: [...(c.alsoTargetMemoryIds ?? [])] })),
     ...((command.reviewed?.length ?? 0) > 0 ? { reviewed: [...(command.reviewed ?? [])] } : {}),
+    ...(command.readEpoch !== undefined ? { readEpoch: command.readEpoch } : {}),
   };
 }
 
@@ -301,6 +304,8 @@ export interface PersonalUnderstandingCaptureCommandV3 extends PersonalUnderstan
   readonly confirmed?: readonly string[];
   /** 0290: the known Memories this request showed the model as "to review" (identifiers). */
   readonly reviewed?: readonly string[];
+  /** 0291: the consent epoch this reading began with. */
+  readonly readEpoch?: number;
   /** Content-free verdict per proposal, for counters and tests only: never written, never logged. */
   readonly audit: ReadonlyArray<{ readonly part: 'fact' | 'context' | 'command'; readonly index: number; readonly verdict: string }>;
 }

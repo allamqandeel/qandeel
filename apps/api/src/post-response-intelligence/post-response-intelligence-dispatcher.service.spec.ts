@@ -100,6 +100,29 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
   const capture={items:[],index:[],reaffirmed:[],ended:[],forget:[],corrections:[],audit:[]};
   const plan={message:'m',backlog:[],settle:[],current:[],known:[],recentTurns:[]};
   const run=async(stopped:readonly string[],mode:string,noOp=false)=>{const cognition=gate(stopped,mode);const understanding={prepare:jest.fn().mockResolvedValue(plan),propose:jest.fn().mockResolvedValue(capture)};const s=setup({cognition,understanding} as never);s.ledger.acquire.mockResolvedValueOnce(running);if(noOp)s.ledger.completeUnderstandingCapture.mockResolvedValueOnce('NO_OP');await expect(s.service.dispatch(JSON.stringify(event('2.0','ALLOW')))).resolves.toBe(true);return{s,understanding};};
+  // 0291 (1.7): the message that asked for a deletion is still read for the rest of what it says - by the shared capture alone.
+  const forgetting=async(over:{evidence?:string;asked?:boolean;stopped?:string[];complete?:()=>Promise<unknown>;plan?:object}={})=>{
+   const asked=jest.fn().mockResolvedValue(over.asked??true);const cognition={...gate(over.stopped??[],'LEGACY'),evidence:jest.fn().mockResolvedValue(over.evidence??'DISCARD_CONSENT_CHANGED'),askedDeletionCapture:asked};
+   const understanding={prepare:jest.fn().mockResolvedValue({...plan,forgetHandled:true,...over.plan}),propose:jest.fn().mockResolvedValue(capture)};const s=setup({cognition,understanding} as never);s.ledger.acquire.mockResolvedValueOnce(running);
+   if(over.complete)s.ledger.completeUnderstandingCapture.mockImplementationOnce(over.complete as never);const acked=await s.service.dispatch(JSON.stringify(event('2.0','ALLOW')));return{s,understanding,asked,acked};};
+  it('a message whose own forget was executed: the capture runs, no other writer or provider begins, the end is not a discard',async()=>{
+   const{s,understanding,asked,acked}=await forgetting();
+   expect(acked).toBe(true);expect(asked).toHaveBeenCalledWith(id.user,id.turn);expect(understanding.propose).toHaveBeenCalledTimes(1);expect(s.ledger.completeUnderstandingCapture).toHaveBeenCalledTimes(1);
+   expect(s.enrichment.evaluateAndWriteMemory).not.toHaveBeenCalled();expect(s.extraction.extract).not.toHaveBeenCalled();
+   expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'SKIPPED','NOT_ELIGIBLE','LEGACY_WRITER_STOPPED',1);
+  });
+  it.each([[{asked:false}],[{evidence:'DISCARD_NOT_PERMITTED'}],[{evidence:'DISCARD_SUPPRESSED'}],[{evidence:'UNAVAILABLE'}]])('anything else keeps the whole refusal: %j',async(over)=>{
+   const{s,understanding}=await forgetting(over);
+   expect(understanding.prepare).not.toHaveBeenCalled();expect(s.enrichment.evaluateAndWriteMemory).not.toHaveBeenCalled();
+   expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'SKIPPED','NOT_ELIGIBLE','ELIGIBILITY_CONSENT_NOT_PERMITTED',1);
+  });
+  it('a deletion confirmed while its message was being read: what was read is discarded and the message is read again; another message\'s deletion is not',async()=>{
+   const refused=async()=>{noteCognitionDiscardIdentity('PT409','COGNITION_KNOWLEDGE_DISCARDED');throw new PostResponseDatabaseError('post-response write refused','REFUSED');};
+   const own=await forgetting({evidence:'PROCEED',stopped:['READING_FORMATION'],complete:refused});
+   expect(own.acked).toBe(false);expect(own.s.ledger.finish).not.toHaveBeenCalled();
+   const other=await forgetting({evidence:'PROCEED',stopped:['READING_FORMATION'],complete:refused,plan:{forgetHandled:false}});
+   expect(other.acked).toBe(true);expect(other.s.ledger.finish).toHaveBeenCalledWith(id.execution,'SKIPPED','NOT_ELIGIBLE','COGNITION_KNOWLEDGE_DISCARDED',1);
+  });
   it('READING_FORMATION ACTIVE: the plain capture, once, committed by the one capture command; the pattern Memory writer rests and the legacy Reading chain stays stopped',async()=>{
    const{s,understanding}=await run(['READING_FORMATION'],'ACTIVE');
    expect(understanding.prepare).toHaveBeenCalledTimes(1);expect(understanding.propose).toHaveBeenCalledTimes(1);

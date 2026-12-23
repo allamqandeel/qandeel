@@ -1,7 +1,8 @@
 import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime/integrated-context-budget-assembler.service';
 import { HISTORY_BUDGET_TOKENS } from '../intelligence-runtime/integrated-context-budget-contract';
 import type { ModelRouterContextMessage } from '../model-router/model-router.types';
-import { rankEarlierExchanges } from './earlier-exchanges';
+import { createHash } from 'node:crypto';
+import { rankEarlierExchanges, withoutForgotten } from './earlier-exchanges';
 
 const ASK = 'فاكر ليه سبت شغل البنك؟';
 const OLD = { user: 'سبت شغل البنك عشان كنت حاسس إني بختفي هناك', reply: 'كأنك كنت محتاج تشوف نفسك تاني' };
@@ -15,6 +16,16 @@ describe('rankEarlierExchanges', () => {
   it('finds nothing for a message with no terms', () => {
     expect(rankEarlierExchanges([OLD], '؟')).toEqual([]);
   });
+});
+
+describe('withoutForgotten (0293): recorded provenance only', () => {
+  const digest = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
+  const other = { user: 'الأكل كان حلو', reply: 'بالهنا' };
+  it('leaves out the exchange something since forgotten came from, and only it', () => {
+    expect(withoutForgotten([OLD, other], [digest(OLD.user)])).toEqual([other]);
+    expect(withoutForgotten([OLD, other], [])).toEqual([OLD, other]);
+  });
+  it('what could not be read brings no older exchange back', () => { expect(withoutForgotten([OLD, other], null)).toEqual([]); });
 });
 
 describe('a written conversation beyond its room', () => {

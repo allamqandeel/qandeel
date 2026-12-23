@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { capabilityStates } from '../capabilities/andeel-capability-catalogue';
 import type { CognitionGateService } from '../cognition/cognition-gate.service';
@@ -40,6 +41,14 @@ describe('the Personal reply request builder', () => {
     });
     return { service, supply, read, replyKnowledgeGate, recorded: () => source.mock.calls };
   };
+
+  it('an older exchange that something since forgotten came from is not brought back; an unread history brings back none', async () => {
+    const [gone, kept] = [{ user: 'رسالة قديمة', reply: 'رد' }, { user: 'رسالة تانية', reply: 'رد' }];
+    const forgottenFrom = [createHash('sha256').update(gone.user, 'utf8').digest('hex')];
+    const of = (read: () => Promise<ReplyContinuity>) => harness({ covered: true, read }).service.open(turn).withoutForgotten([gone, kept]);
+    await expect(of(async () => ({ ...history, forgottenFrom }))).resolves.toEqual([kept]);
+    await expect(of(async () => { throw new Error('down'); })).resolves.toEqual([]);
+  });
 
   it('launches every read at once on open, for this person and turn; assemble joins them', async () => {
     const h = harness({ covered: true });

@@ -13,7 +13,7 @@ import { CorrelationService } from '../observability/correlation.service';
 import { TelemetryService } from '../observability/telemetry.service';
 import type { TurnCapabilities } from '../reply-intents/reply-intents.service';
 import { SPEECH_HINT_POLICY } from '../speech-rendering';
-import { rankEarlierExchanges } from './earlier-exchanges';
+import { rankEarlierExchanges, withoutForgotten } from './earlier-exchanges';
 import { resolveConversationLocale } from './conversation-turn-locale';
 import { PERSONAL_INSTRUCTION_SET, buildPersonalInstructions, type PersonalReplySurface } from './personal-reply-instructions';
 import {
@@ -51,6 +51,8 @@ export interface AssembledPersonalReply extends IntegratedContextAssemblyResult 
 export interface OpenPersonalReply {
   readonly disclosure: ReturnType<ProviderDisclosureGateService['replyGate']> | undefined;
   assemble(input: PersonalReplyAssembly): Promise<AssembledPersonalReply>;
+  /** Older exchanges a surface found itself (a call's retrieval), without those something since forgotten was formed from. */
+  withoutForgotten<T extends { readonly user: string }>(exchanges: readonly T[]): Promise<T[]>;
 }
 
 /**
@@ -84,6 +86,7 @@ export class PersonalReplyRequestService {
     known.catch(() => undefined);
     return {
       disclosure,
+      withoutForgotten: (exchanges) => (exchanges.length === 0 ? Promise.resolve([]) : continuity.then((history) => withoutForgotten(exchanges, forgottenFrom(history)))),
       assemble: async (input) => {
         const [supplied, history] = await Promise.all([known, continuity]);
         const covered = gate === undefined || gate.covered();
@@ -97,7 +100,10 @@ export class PersonalReplyRequestService {
           instructions: input.turnInstruction === undefined ? instructions : `${instructions}\n\n${input.turnInstruction}`,
           ...(input.safety.guidance ? { safetyGuidance: input.safety.guidance } : {}),
           messages: input.messages, currentUserContent: input.currentUserContent,
-          earlierExchanges: (older) => rankEarlierExchanges(older, input.currentUserContent),
+          earlierExchanges: (older) => {
+            const allowed = new Set(withoutForgotten(older, forgottenFrom(history)));
+            return rankEarlierExchanges(older, input.currentUserContent).filter((index) => allowed.has(older[index]!));
+          },
           knowledge: supplied.knowledge, knowledgeOverflow: supplied.overflow, ...(supplied.together ? { knowledgeTogether: supplied.together } : {}),
           moment: replyMoment({
             now, ...(turn.timeZone !== undefined ? { timeZone: turn.timeZone } : {}), topics: replyKnowledgeTopics(input.capabilities.topics, gate),
@@ -135,7 +141,7 @@ export class PersonalReplyRequestService {
   private readContinuity(turn: Omit<PersonalKnowledgeTurn, 'covered'>): Promise<ReplyContinuity> {
     const source = this.continuity;
     if (!source) return Promise.resolve(NO_CONTINUITY);
-    return within(this.engine('reply_continuity', () => source.read(turn)).catch(() => NO_CONTINUITY), REPLY_CONTINUITY_WAIT_MS, NO_CONTINUITY);
+    return within(this.engine('reply_continuity', () => source.read(turn)).catch(() => UNREAD_CONTINUITY), REPLY_CONTINUITY_WAIT_MS, UNREAD_CONTINUITY);
   }
 
   private record(outcome: string): void {
@@ -146,6 +152,10 @@ export class PersonalReplyRequestService {
     return this.correlation.current() ? this.telemetry.withEngine(name, 'FAST', work) : Promise.resolve().then(work);
   }
 }
+
+/** The shared history could not be read: nothing is claimed about it, and nothing older is brought back. */
+const UNREAD_CONTINUITY: ReplyContinuity = Object.freeze({ ...NO_CONTINUITY, forgottenFrom: null });
+const forgottenFrom = (history: ReplyContinuity): readonly string[] | null => (history.forgottenFrom === undefined ? [] : history.forgottenFrom);
 
 const hasItems = ({ knowledge }: SuppliedPersonalKnowledge): boolean => knowledge.aboutThisPerson.length + knowledge.inPlay.length > 0;
 

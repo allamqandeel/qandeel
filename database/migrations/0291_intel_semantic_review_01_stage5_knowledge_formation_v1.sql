@@ -19,8 +19,10 @@
 --          label and is not tied to it;
 --        * a turn that also held an executed memory command keeps its other knowledge. The command's own Memories stay the
 --          command's: the turn's command suppresses the return of what it forgot, disabled or corrected (as a later one does),
---          whatever type label either carries. (A FORGET also moves the person's epoch, 0249: the fence of deletion then
---          discards what its own turn would have added. That is the deletion's protection and is not changed here.)
+--          whatever type label either carries;
+--        * a message that asks to forget something is still a source of the other knowledge in it (PO 2026-12-23). A FORGET
+--          moves the person's epoch (0249), and the fence then refused everything read from the message that asked for it.
+--          Section 1.7: such a message is accepted, and only when the reading began after the deletion.
 --      A capture still forgets at most three Memories: a destructive act is not widened here.
 --   2. background_known_memories_v4: what is to be reviewed, then the Memories the reply was given for this turn, then those
 --      that share words with the conversation, then the latest - whole, within a token budget. No count and no order by kind.
@@ -36,8 +38,9 @@
 --   * No earlier version of a command is edited: v1-v7, claim v1 / v2, complete v1 / v2 and the known reads stay as they are.
 --     Three index functions (0243 as 0251 / 0259 / 0281 left them) are edited in place, by declared counted edits, because
 --     their callers - the reply, the index claim and the index worker - must see parts through the same names.
---   * No deletion, suppression, erasure or consent function changes. The index parts go with their item (every deletion of
---     knowledge_embeddings is by item). No existing row changes. Nothing is switched on.
+--   * No deletion, suppression, erasure or consent function changes. The knowledge fence (0236) gains the one exception of
+--     section 1.7. The index parts go with their item (every deletion of knowledge_embeddings is by item). No existing row
+--     changes. Nothing is switched on.
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 0. The tool: a function's committed text with counted substitutions (temporary; gone with the session)
@@ -146,12 +149,20 @@ SELECT pg_temp.isr01_0291_edit(
          AND (later.created_at, later.id) >= (source_row.created_at, source_row.id));$e$),
     jsonb_build_object('count', 1, 'from', 'HAVING count(*) > 64)', 'to', 'HAVING count(*) > 8192)')));
 
--- 1.3 The core: 0228's text (as 0249 left it), over the write above.
+-- 1.3 The core: 0228's text (as 0249 left it), over the write above. Its bound on the facts that together cover a compound
+--     statement was the old six facts and two corrections: a message of nine facts left its compound standing beside them.
+--     PAYLOAD SANITY now: the facts and the corrections one command may carry.
+ALTER TABLE public.memory_compound_coverages DROP CONSTRAINT memory_compound_coverages_shape_check;
+ALTER TABLE public.memory_compound_coverages ADD CONSTRAINT memory_compound_coverages_shape_check CHECK (
+  cardinality(covering_memory_ids) BETWEEN 2 AND 512 AND cardinality(covering_keys) = cardinality(covering_memory_ids)
+  AND array_position(covering_memory_ids, NULL::uuid) IS NULL AND array_position(covering_keys, NULL::text) IS NULL
+  AND NOT compound_memory_id = ANY (covering_memory_ids));
 SELECT pg_temp.isr01_0291_edit(
   (SELECT p.oid::regprocedure FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname = 'complete_post_response_personal_capture_core_v6'),
   jsonb_build_array(
     jsonb_build_object('count', 1, 'from', 'FUNCTION public.complete_post_response_personal_capture_core_v6(', 'to', 'FUNCTION public.complete_post_response_personal_capture_core_v8('),
-    jsonb_build_object('count', 1, 'from', ':= public.complete_post_response_personal_capture_v4(', 'to', ':= public.complete_post_response_personal_capture_write_v8(')));
+    jsonb_build_object('count', 1, 'from', ':= public.complete_post_response_personal_capture_v4(', 'to', ':= public.complete_post_response_personal_capture_write_v8('),
+    jsonb_build_object('count', 1, 'from', 'OR cardinality(used) > 8;', 'to', 'OR cardinality(used) > 512;')));
 
 -- 1.4 The bounded attempts of a capture that forgets: 0249's text.
 SELECT pg_temp.isr01_0291_edit(
@@ -163,6 +174,9 @@ SELECT pg_temp.isr01_0291_edit(
 -- 1.5 The lineage's shape: 0290's text, PAYLOAD SANITY bounds.
 SELECT pg_temp.isr01_0291_edit('cognition_private.capture_lineage_shape_valid_v1(jsonb)'::regprocedure, jsonb_build_array(
   jsonb_build_object('count', 1, 'from', 'capture_lineage_shape_valid_v1(', 'to', 'capture_lineage_shape_valid_v2('),
+  jsonb_build_object('count', 1, 'from', $e$k NOT IN ('sources', 'supersedes', 'reviewed'))$e$, 'to', $e$k NOT IN ('sources', 'supersedes', 'reviewed', 'readEpoch'))
+     -- 0291 (1.7): the person's epoch the reading began with.
+     OR (p_lineage ? 'readEpoch' AND ((p_lineage ->> 'readEpoch') IS NULL OR pg_catalog.jsonb_typeof(p_lineage -> 'readEpoch') <> 'number' OR (p_lineage ->> 'readEpoch') !~ '^[1-9][0-9]{0,14}$'))$e$),
   jsonb_build_object('count', 1, 'from', $e$(p_lineage -> 'reviewed') > 40$e$, 'to', $e$(p_lineage -> 'reviewed') > 4096$e$),
   jsonb_build_object('count', 1, 'from', '-- The capture''s own bounds: six items and two corrections; two corrections.', 'to', '-- 0291: payload sanity, never a bound on what a message may carry.'),
   jsonb_build_object('count', 1, 'from', $e$(p_lineage -> 'sources') > 8$e$, 'to', $e$(p_lineage -> 'sources') > 512$e$),
@@ -177,7 +191,103 @@ SELECT pg_temp.isr01_0291_edit(
   jsonb_build_array(
     jsonb_build_object('count', 1, 'from', 'FUNCTION public.complete_post_response_personal_capture_v7(', 'to', 'FUNCTION public.complete_post_response_personal_capture_v8('),
     jsonb_build_object('count', 1, 'from', 'capture_lineage_shape_valid_v1(', 'to', 'capture_lineage_shape_valid_v2('),
-    jsonb_build_object('count', 1, 'from', ':= public.complete_post_response_personal_capture_v6(', 'to', ':= public.complete_post_response_personal_capture_attempts_v8(')));
+    jsonb_build_object('count', 1, 'from', E'  v_result := public.complete_post_response_personal_capture_v6(',
+      'to', E'  -- 0291 (1.7): the epoch this reading began with, for this command''s own writes only.\n  PERFORM pg_catalog.set_config(''qandeel.capture_read_epoch'', coalesce(p_lineage ->> ''readEpoch'', ''''), true);\n  v_result := public.complete_post_response_personal_capture_attempts_v8('),
+    jsonb_build_object('count', 1, 'from', E'  -- The provenance of what was just written, or nothing of it (a refusal here rolls the Memories back with it).\n',
+      'to', E'  PERFORM pg_catalog.set_config(''qandeel.capture_read_epoch'', '''', true);\n  -- The provenance of what was just written, or nothing of it (a refusal here rolls the Memories back with it).\n')));
+
+-- 1.7 A MESSAGE THAT ASKS TO FORGET IS STILL A SOURCE. The person asked in this message that something be forgotten; the
+--     deletion that followed moved their epoch past the message's own stamp, so the fence called the whole message out of
+--     date. True only when ALL of it holds:
+--       * the writer is this turn's own shared capture (its effect is claimed), on the tables that hold a Memory;
+--       * its reading began at the person's PRESENT epoch: nothing it saw is older than the deletion, and no act of the
+--         person came between. A reading that was under way when the deletion landed stays refused, and is read again;
+--       * every act since the message is the deletion the person asked for IN this message: the message's own command, or the
+--         question that message opened, answered later. A pause, a withdrawal or any other deletion keeps the refusal.
+--       * what was forgotten still has its record, so its own words are recognized and refused if the message is made to say
+--         them again. Once the erasure has removed it nothing could recognize them, and the refusal stands: the deletion wins.
+--     What was forgotten is not a source: the bar, the consent and the closure are checked as always, on the same write.
+--     The erasure removes the command itself, so that a message asked for a deletion is recorded on its own (0293 leaves such
+--     messages out of what a reply reaches back to): the message, the person and the epoch the deletion moved to - never what
+--     was asked, said or forgotten.
+CREATE TABLE cognition_private.asked_deletions (
+  source_turn_id uuid NOT NULL,
+  epoch_after bigint NOT NULL,
+  user_id uuid NOT NULL,
+  CONSTRAINT asked_deletions_pk PRIMARY KEY (source_turn_id, epoch_after),
+  CONSTRAINT asked_deletions_turn_fk FOREIGN KEY (source_turn_id) REFERENCES public.conversation_turns (id) ON DELETE CASCADE,
+  CONSTRAINT asked_deletions_user_fk FOREIGN KEY (user_id) REFERENCES public.users (id) ON DELETE CASCADE
+);
+CREATE INDEX asked_deletions_user_idx ON cognition_private.asked_deletions (user_id);
+ALTER TABLE cognition_private.asked_deletions OWNER TO postgres;
+ALTER TABLE cognition_private.asked_deletions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON cognition_private.asked_deletions FROM PUBLIC;
+INSERT INTO account_erasure_private.coverage_registry (relation, coverage) VALUES ('cognition_private.asked_deletions', 'ACCOUNT_CASCADE');
+-- In the deletion's own transaction (0249 binds it at commit): the message of the command, and of every question it answers.
+CREATE FUNCTION cognition_private.record_asked_deletion_v1() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  INSERT INTO cognition_private.asked_deletions (source_turn_id, epoch_after, user_id)
+  WITH RECURSIVE asked AS (
+    SELECT c.source_turn_id, c.answers_command_id FROM public.memory_control_commands c
+     WHERE c.id = NEW.command_id AND c.user_id = NEW.user_id AND c.kind = 'FORGET' AND c.outcome = 'FORGOTTEN'
+    UNION
+    SELECT c.source_turn_id, c.answers_command_id FROM public.memory_control_commands c JOIN asked a ON c.id = a.answers_command_id WHERE c.user_id = NEW.user_id)
+  SELECT a.source_turn_id, NEW.epoch_after, NEW.user_id FROM asked a
+  UNION
+  SELECT b.source_turn_id, NEW.epoch_after, NEW.user_id FROM public.background_memory_commands b WHERE b.id = NEW.command_id AND b.user_id = NEW.user_id
+  ON CONFLICT DO NOTHING;
+  RETURN NULL;
+END$$;
+CREATE TRIGGER consent_events_record_asked_deletion AFTER INSERT ON cognition_private.consent_events
+  FOR EACH ROW WHEN (NEW.act = 'SUPPRESS') EXECUTE FUNCTION cognition_private.record_asked_deletion_v1();
+-- Every act of the person since this message is a deletion they asked for in it, and what was forgotten still has its record.
+CREATE FUNCTION cognition_private.only_asked_deletions_since_v1(p_user_id uuid, p_turn_id uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SET search_path = '' AS $$
+DECLARE
+  v_since bigint := coalesce((SELECT e.epoch FROM cognition_private.evidence_epochs e WHERE e.evidence_id = p_turn_id), 1);
+  v_now bigint := (SELECT h.epoch FROM cognition_private.consent_heads h WHERE h.user_id = p_user_id);
+BEGIN
+  IF v_now IS NULL OR v_now <= v_since THEN RETURN false; END IF;
+  RETURN v_now - v_since = (SELECT count(*) FROM cognition_private.asked_deletions d
+                              JOIN cognition_private.consent_events v ON v.user_id = d.user_id AND v.epoch_after = d.epoch_after AND v.act = 'SUPPRESS'
+                              JOIN public.memory_control_commands c ON c.id = v.command_id AND c.user_id = d.user_id
+                              JOIN public.memories m ON m.id = c.target_memory_id AND m.user_id = d.user_id AND m.status = 'DELETED'
+                             WHERE d.source_turn_id = p_turn_id AND d.user_id = p_user_id AND d.epoch_after > v_since AND d.epoch_after <= v_now);
+END$$;
+-- The same question before the capture begins: 0236's precheck (unchanged) calls such a message out of date, and the capture
+-- alone may still begin. Consent, suppression and the conversation are asked again, as for any message.
+CREATE FUNCTION public.server_asked_deletion_capture_v1(p_user_id uuid, p_source_turn_id uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_session uuid := (SELECT t.session_id FROM public.conversation_turns t WHERE t.id = p_source_turn_id AND t.user_id = p_user_id);
+BEGIN
+  RETURN v_session IS NOT NULL AND cognition_private.only_asked_deletions_since_v1(p_user_id, p_source_turn_id)
+     AND cognition_private.evidence_fence_v1(p_user_id, '{}'::uuid[], ARRAY[p_source_turn_id],
+           jsonb_build_array(jsonb_build_object('kind', 'SESSION', 'id', v_session)), false) = 'PROCEED';
+END$$;
+CREATE FUNCTION cognition_private.own_forget_capture_v1(p_user_id uuid, p_owner text, p_relation text, p_sources uuid[])
+RETURNS boolean LANGUAGE plpgsql STABLE SET search_path = '' AS $$
+DECLARE
+  v_read text := nullif(pg_catalog.current_setting('qandeel.capture_read_epoch', true), '');
+  v_turn uuid;
+BEGIN
+  IF v_read IS NULL OR p_owner IS NULL OR p_relation NOT IN ('public.memories', 'public.memory_subject_attributions',
+       'public.memory_person_labels', 'public.memory_compound_coverages', 'public.memory_retrieval_terms') THEN RETURN false; END IF;
+  SELECT x.source_turn_id INTO v_turn FROM public.post_response_intelligence_executions x
+    JOIN public.post_response_intelligence_effects f ON f.execution_id = x.id AND f.effect_key = 'UNDERSTANDING_CAPTURE_PROVIDER' AND f.state = 'CLAIMED'
+   WHERE x.id = split_part(p_owner, ':', 1)::uuid AND x.user_id = p_user_id AND x.state = 'RUNNING';
+  IF v_turn IS NULL OR EXISTS (SELECT 1 FROM unnest(p_sources) s WHERE s IS DISTINCT FROM v_turn) THEN RETURN false; END IF;
+  RETURN EXISTS (SELECT 1 FROM cognition_private.consent_heads h WHERE h.user_id = p_user_id AND h.epoch = v_read::bigint)
+     AND cognition_private.only_asked_deletions_since_v1(p_user_id, v_turn);
+END$$;
+SELECT pg_temp.isr01_0291_edit('cognition_private.knowledge_write_fence_v1()'::regprocedure, jsonb_build_array(
+  jsonb_build_object('count', 1, 'from', E'v_sources, v_lineage, v_subjects, true);\n', 'to', E'v_sources, v_lineage, v_subjects, true);
+  -- ISR-01 (0291, 1.7): the message that asked for the deletion is still a source of the rest of it. Every other check stands.
+  IF v_outcome = ''DISCARD_CONSENT_CHANGED'' AND cognition_private.own_forget_capture_v1((v_row ->> ''user_id'')::uuid, v_token,
+       TG_TABLE_SCHEMA || ''.'' || TG_TABLE_NAME, v_sources) THEN
+    v_outcome := cognition_private.evidence_fence_v1((v_row ->> ''user_id'')::uuid, ''{}''::uuid[], v_lineage || v_sources, v_subjects, true);
+  END IF;\n')));
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 2. WHAT THE CAPTURE SEES
@@ -250,8 +360,9 @@ END;$$;
 -- memory_command: the kind of the turn's own command row (0152), or NULL. preference_changed: the person's preferences were
 -- last written in the transaction that finalized this turn (0153 applies and finalizes in one transaction, so both carry its
 -- instant). A preference that was already so, or that a later turn has changed since, answers false: nothing is then claimed.
+-- read_epoch: the person's epoch as the reading of the turn begins (1.7).
 CREATE FUNCTION public.background_turn_commands_v1(p_source_turn_id uuid)
-RETURNS TABLE(memory_command text, preference_changed boolean)
+RETURNS TABLE(memory_command text, preference_changed boolean, read_epoch bigint)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   v_owner uuid;
@@ -264,7 +375,8 @@ BEGIN
   RETURN QUERY SELECT
     (SELECT c.kind FROM public.memory_control_commands c WHERE c.source_turn_id = p_source_turn_id AND c.user_id = v_owner),
     EXISTS (SELECT 1 FROM public.interaction_preferences i JOIN public.conversation_turns t ON t.id = p_source_turn_id AND t.user_id = v_owner
-             WHERE i.user_id = v_owner AND i.version > 0 AND t.completed_at IS NOT NULL AND i.updated_at = t.completed_at);
+             WHERE i.user_id = v_owner AND i.version > 0 AND t.completed_at IS NOT NULL AND i.updated_at = t.completed_at),
+    coalesce((SELECT h.epoch FROM cognition_private.consent_heads h WHERE h.user_id = v_owner), 1);
 END;$$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -287,6 +399,28 @@ SELECT pg_temp.isr01_0291_edit('cognition_private.knowledge_organization_shape_v
   jsonb_build_object('count', 1, 'from', 'knowledge_organization_shape_valid_v1(', 'to', 'knowledge_organization_shape_valid_v2('),
   jsonb_build_object('count', 1, 'from', $e$(p_organization -> 'keys') > 48$e$, 'to', $e$(p_organization -> 'keys') > 4096$e$),
   jsonb_build_object('count', 1, 'from', $e$(p_organization -> 'pictureAdd') > 4$e$, 'to', $e$(p_organization -> 'pictureAdd') > 12$e$)));
+
+-- 4.1b What a formed Reading may rest on: 0036's rule (0028, 0152, 0186) - the person's own current words, never a derived
+--     insight, one of each duplicate - WITHOUT its window of the 64 newest Memories. The window was the capacity of the older
+--     evidence path, which keeps it; here it let nothing a person said earlier support a new understanding of them.
+SELECT pg_temp.isr01_0291_edit('public.canonical_eligible_memory_ids_v1(uuid,timestamptz)'::regprocedure, jsonb_build_array(
+  jsonb_build_object('count', 1, 'from', 'public.canonical_eligible_memory_ids_v1(', 'to', 'cognition_private.formation_evidence_ids_v1('),
+  jsonb_build_object('count', 1, 'from', E'\n    LIMIT 64\n', 'to', E'\n'),
+  jsonb_build_object('count', 1, 'from', E'\n  LIMIT 64\n', 'to', E'\n')));
+-- Only while the formation writer (0288) is writing; every other caller of the two evidence cores is unchanged.
+CREATE FUNCTION cognition_private.formation_evidence_admitted_v1(p_user_id uuid, p_memory_id uuid) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = '' AS $$
+  SELECT pg_catalog.current_setting('qandeel.knowledge_formation_writer', true) IS NOT DISTINCT FROM 'FORMATION'
+     AND EXISTS (SELECT 1 FROM cognition_private.formation_evidence_ids_v1(p_user_id, CURRENT_TIMESTAMP) e WHERE e.memory_id = p_memory_id)
+$$;
+SELECT pg_temp.isr01_0291_edit(p.oid::regprocedure, jsonb_build_array(jsonb_build_object('count', 1,
+  'from', E'  IF NOT EXISTS (\n    SELECT 1 FROM public.canonical_eligible_memory_ids_v1(p_user_id, CURRENT_TIMESTAMP) canonical\n    WHERE canonical.memory_id=candidate_memory_id\n  )\n',
+  'to', E'  IF NOT EXISTS (\n    SELECT 1 FROM public.canonical_eligible_memory_ids_v1(p_user_id, CURRENT_TIMESTAMP) canonical\n    WHERE canonical.memory_id=candidate_memory_id\n  ) AND NOT cognition_private.formation_evidence_admitted_v1(p_user_id, candidate_memory_id)  -- ISR-01 (0291, 4.1b)\n')))
+  FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN ('background_attach_hypothesis_evidence_v1', 'apply_hypothesis_evidence_update_core_v1');
+
+-- A Reading appears on every topic its facts were said in, not on eight of them (0288); its thirty-two facts are the bound.
+SELECT pg_temp.isr01_0291_edit('cognition_private.apply_knowledge_formation_v1(uuid,uuid,jsonb,uuid[])'::regprocedure, jsonb_build_array(
+  jsonb_build_object('count', 1, 'from', E'\n           LIMIT 8);', 'to', ');')));
 
 -- 4.2 The claim. A stretch is due (a) once the conversation has been quiet for p_quiet_ms, as 0288, or (b) while it goes on,
 --     once it holds p_accumulated new Memories. (b) stops the stretch BEFORE the oldest exchange still being worked on: a
@@ -397,7 +531,7 @@ BEGIN
     END LOOP;
 
     RETURN QUERY
-    WITH eligible AS MATERIALIZED (SELECT c.memory_id FROM public.canonical_eligible_memory_ids_v1(v_row.user_id, CURRENT_TIMESTAMP) c),
+    WITH eligible AS MATERIALIZED (SELECT c.memory_id FROM cognition_private.formation_evidence_ids_v1(v_row.user_id, CURRENT_TIMESTAMP) c),
     item AS MATERIALIZED (
       SELECT m.id, m.created_at, u.o, u.part, jsonb_build_object('id', m.id, 'type', m.type, 'content', m.content,
                'subject', public.memory_subject_v1(m.user_id, m.id), 'temporal', p.temporal, 'pending', p.pending_state,
@@ -544,7 +678,7 @@ BEGIN
   FOR fn IN SELECT p.oid::regprocedure::text FROM pg_catalog.pg_proc p
              WHERE (p.pronamespace = 'cognition_private'::regnamespace
                     AND p.proname IN ('estimated_item_tokens_v1', 'capture_lineage_shape_valid_v2', 'knowledge_formation_shape_valid_v2',
-                                      'knowledge_organization_shape_valid_v2', 'knowledge_text_parts_v1'))
+                                      'knowledge_organization_shape_valid_v2', 'knowledge_text_parts_v1', 'only_asked_deletions_since_v1', 'own_forget_capture_v1', 'record_asked_deletion_v1', 'formation_evidence_ids_v1', 'formation_evidence_admitted_v1'))
                 OR (p.pronamespace = 'public'::regnamespace
                     AND p.proname IN ('complete_post_response_personal_capture_write_v8', 'complete_post_response_personal_capture_core_v8',
                                       'complete_post_response_personal_capture_attempts_v8', 'post_response_personal_capture_result_valid_v5',
@@ -556,7 +690,7 @@ BEGIN
   END LOOP;
   FOR fn IN SELECT p.oid::regprocedure::text FROM pg_catalog.pg_proc p
              WHERE p.pronamespace = 'public'::regnamespace
-               AND p.proname IN ('complete_post_response_personal_capture_v8', 'background_known_memories_v4', 'background_turn_commands_v1',
+               AND p.proname IN ('complete_post_response_personal_capture_v8', 'background_known_memories_v4', 'background_turn_commands_v1', 'server_asked_deletion_capture_v1',
                                  'server_claim_formation_episode_v3', 'server_complete_formation_episode_v3') LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO postgres', fn);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', fn);

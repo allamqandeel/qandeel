@@ -118,13 +118,13 @@ expect((fetch as jest.Mock).mock.calls[0][0]).toBe('https://database.invalid/res
    (fetch as jest.Mock).mockResolvedValueOnce({ok:true,status:200,json:async()=>rows}as Response);
    await expect(service.listKnownMemories(context,choice)).rejects.toThrow('BACKGROUND_UNDERSTANDING_KNOWN_INTEGRITY');}});
  it('ISR-01 Stage 5 (0291): what the turn EXECUTED is read from its own command record, and a malformed answer fails closed',async()=>{const service=new BackgroundIntelligenceDataApiService(),context=await authorize();
-  (fetch as jest.Mock).mockResolvedValueOnce({ok:true,status:200,json:async()=>[{memory_command:'FORGET',preference_changed:false}]}as Response);
-  await expect(service.readTurnCommands(context)).resolves.toEqual({memoryCommand:'FORGET',preferenceChanged:false});
+  (fetch as jest.Mock).mockResolvedValueOnce({ok:true,status:200,json:async()=>[{memory_command:'FORGET',preference_changed:false,read_epoch:7}]}as Response);
+  await expect(service.readTurnCommands(context)).resolves.toEqual({memoryCommand:'FORGET',preferenceChanged:false,readEpoch:7});
   const[url,init]=(fetch as jest.Mock).mock.calls[0];expect(url).toBe('https://database.invalid/rest/v1/rpc/background_turn_commands_v1');
   expect(JSON.parse((init as RequestInit).body as string)).toEqual({p_source_turn_id:context.sourceTurnId});
-  (fetch as jest.Mock).mockResolvedValueOnce({ok:true,status:200,json:async()=>[{memory_command:null,preference_changed:true}]}as Response);
-  await expect(service.readTurnCommands(context)).resolves.toEqual({memoryCommand:null,preferenceChanged:true});
-  for(const rows of [[],[{memory_command:7,preference_changed:false}],[{memory_command:null,preference_changed:'no'}],{}]){
+  (fetch as jest.Mock).mockResolvedValueOnce({ok:true,status:200,json:async()=>[{memory_command:null,preference_changed:true,read_epoch:1}]}as Response);
+  await expect(service.readTurnCommands(context)).resolves.toEqual({memoryCommand:null,preferenceChanged:true,readEpoch:1});
+  for(const rows of [[],[{memory_command:7,preference_changed:false,read_epoch:1}],[{memory_command:null,preference_changed:'no',read_epoch:1}],[{memory_command:null,preference_changed:false}],[{memory_command:null,preference_changed:false,read_epoch:0}],[{memory_command:null,preference_changed:false,read_epoch:'2'}],{}]){
    (fetch as jest.Mock).mockResolvedValueOnce({ok:true,status:200,json:async()=>rows}as Response);
    await expect(service.readTurnCommands(context)).rejects.toThrow();}});
  it('S8A-03 Open Understanding: reads only the completed turns of the same Session BEFORE the source turn, oldest first, owner-scoped',async()=>{const service=new BackgroundIntelligenceDataApiService(),context=await authorize();

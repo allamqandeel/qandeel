@@ -100,8 +100,8 @@ Kept on purpose, reported so that none is hidden:
 | Limit | Basis | Effect |
 |---|---|---|
 | At most three forgets from one message by the capture | K-3 | The rest needs another message |
-| When a reply executed a FORGET, the capture of that same message is discarded by the deletion fence | K-1 | Another fact said in the same message is not captured |
-| Readings rest only on evidence eligible under `0036` | K-1 | Some knowledge is supplied but carries no Reading |
+| A message that asked for a deletion is kept as a source only while the forgotten Memory still has its record (section 4.1) | K-1 | If the erasure finishes before the message is read, the rest of that message is not captured |
+| Readings rest only on the person's own current words, never on a derived insight or someone else's fact (`0036`) | K-1 | Some knowledge is supplied but carries no Reading. The window of the 64 newest Memories no longer applies to formation (section 4.2) |
 | One Reading 2,000 characters and 32 pieces of evidence; one Memory 4 keys; the Picture 12 sentences of 400 characters, each on 8 items | store size | Bounds what one organized result can hold |
 | Person label 40 characters; context key 60 characters, 6 terms | store size | A longer one does not fit |
 | Items the search did not find stay out even when room is free | approved design | A miss by the search is a miss in the reply |
@@ -114,6 +114,39 @@ Kept on purpose, reported so that none is hidden:
 | Call history 1,500 tokens | K-8, until the first-word probe | Earlier exchanges a message reaches back to are added |
 | Fixed grammar for explicit memory and preference commands, and for the shipped fallback writer | K-10 | Anything it does not match is read by Luna |
 | Unusual ways of saying yes to a confirmation | K-3 | The question stays open; nothing is changed |
+
+### 4.1 A message that asks to forget and says more (Product Owner, 2026-12-23)
+
+A committed forget moves the person's epoch, and the deletion fence then called the message that asked for it out of date. The
+correction (`0291` section 1.7, `0293`) uses the existing fence, not a word list, a classifier or a split of the message:
+
+- The message stays a source for **this turn's own shared capture only**, on the tables that hold a Memory, when its reading
+  began after the deletion and every act since the message is a deletion asked for in that message (or in the question it opened).
+  Every other writer, a pause, a withdrawal and any other deletion keep the whole refusal.
+- The worker's first check asks the same question before it begins, and then runs the capture alone.
+- A deletion confirmed while its message was being read discards what was read; the message is read again once.
+- What was forgotten stays barred: its own words are refused by the write, the model is told never to write it in any wording,
+  and an earlier exchange it came from is not brought back into a reply or a call. If that cannot be read, none is brought back.
+- Words the app cannot match to one Memory are no longer answered "not found" by the app: the message goes to Luna whole.
+- `cognition_private.asked_deletions` holds the message, the person and the epoch, never content; it goes with the account.
+
+**The conflict where deletion wins.** After the erasure the forgotten words cannot be recognized, so nothing of the message may
+land. A paraphrase of what was forgotten, unlike its own words, is kept out by Luna's instruction and not by a mechanical check.
+
+### 4.2 The SQL review
+
+The census read TypeScript only. The live text of the capture, formation, confirmation, retrieval and supply commands was
+reviewed, inherited functions included. The removed limits on facts, statement length and passing knowledge are absent, and the
+judged importance is stored unchanged. Three inherited cognitive limits were found and removed in `0291`:
+
+| Found | Effect it had |
+|---|---|
+| Eight facts at most could cover a compound statement (`0228`) | A longer message left its duplicate standing |
+| A Reading could rest only on the 64 newest Memories (`0036` / `0028`) | Nothing said earlier could support a new understanding. The older evidence path keeps its window |
+| A Reading was linked to at most eight topics (`0288`) | The rest were dropped in no particular order |
+
+What remains is registered with its basis in `cognitive-freedom-sql-register.json`; `verify-migration-0291` (Z1) compares it with
+the database, so a new or changed limit fails.
 
 ## 5. Retired, and tests that moved with it
 
@@ -148,6 +181,10 @@ Defects found and corrected while proving this:
 | Twelve improvement scenarios, simulated | 187 replies; every assembled request read; no fault. The six scenarios affected by the last supply change, and the corrected long written case, were run again |
 | Improvement cohort | frozen, list digest `ac6bbdf2…`, before any paid output |
 
+**The correction of 2026-12-23 (targeted, no full cycle):** the seven forget cases and their negative controls (`0293` M1, `0291`
+F3 - F5, D3, Z1); 2,564 API tests of the touched areas; the related database verifiers. `0028`, `0150` and `0152` still fail on
+the Stage 4 schema's own new functions, as section 8 expects.
+
 ## 7. Not verified, and why
 
 - Whether the replies are better, whether Readings, the Picture and pending matters help, retrieval noise, discovery and
@@ -175,4 +212,5 @@ rate the projection uses (0.00385); real reply lengths can move it. The differen
   text-count routing, the integrated authority charter, empty Human Intelligence text, and the review of the history, knowledge
   and instruction arrangements of Shared and Public replies.
 - Dispose of `QAN-BL-INTEL-40`, `-41` and `-42` on measured results. None is closed by this record.
-- The two forget limits in section 4 need the Product Owner's disposition or a backlog item.
+- The two forget limits in section 4 (three forgets a message; the erasure finishing first) need the Product Owner's disposition
+  or a backlog item.

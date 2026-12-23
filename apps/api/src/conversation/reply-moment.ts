@@ -8,6 +8,8 @@ export interface ReplyContinuity {
   readonly knownSince?: string;
   readonly conversations?: number;
   readonly outcomes: readonly MemoryOutcome[];
+  /** Digests of this conversation's messages that something since forgotten was formed from; null: unknown. Never sent to a model. */
+  readonly forgottenFrom?: readonly string[] | null;
 }
 export const NO_CONTINUITY: ReplyContinuity = Object.freeze({ outcomes: Object.freeze([]) as readonly MemoryOutcome[] });
 

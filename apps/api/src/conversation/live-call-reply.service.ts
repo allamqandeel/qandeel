@@ -311,7 +311,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     if (preferenceRead === null) return { kind: 'FAILED', failure: request.signal.aborted ? 'INTERRUPTED' : 'UNAVAILABLE', stages };
     const { preferences, version: preferenceVersion } = preferenceRead;
 
-    const { messages, currentUserContent } = foldCallExchanges([...retrieval.exchanges, ...window.exchanges], request.content);
+    const { messages, currentUserContent } = foldCallExchanges([...await personalReply.withoutForgotten(retrieval.exchanges), ...window.exchanges], request.content);
     const { capabilities, source: capabilitySource } = await capabilitiesRead;
     mark('capabilities_ready');
     // Task 10 (Workstream A): what the voice speaks when this reply declares no language: the conversation's last declared

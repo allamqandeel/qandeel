@@ -515,7 +515,10 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       expect(memoryOf(tea.id).status).toBe('ACTIVE');
       expect(memoryOf(othersCafe.id).status).toBe('ACTIVE');
 
-      expect((await say('انسى إني بحب كافيه النيل.')).reply).toBe('لا أجد شيئًا كهذا فيما أتذكّره.');
+      // Nothing is remembered in these words any more: the app claims nothing, the message is ANDEEL's to read and answer.
+      await expect(say('انسى إني بحب كافيه النيل.')).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(touched).toContain('PERSONAL_REPLY_REQUEST');
+      touched.length = 0;
       expect(store.memories.map((m) => m.status)).toEqual(['DELETED', 'ACTIVE', 'ACTIVE']);
     });
 
@@ -1322,7 +1325,10 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
     it('one reader can never reach another reader\'s Memory', async () => {
       const mine = store.remember(A, 'أنا بحب كافيه النيل.');
       const sessionB = store.session(B);
-      expect((await say('انسى إني بحب كافيه النيل.', sessionB, B)).reply).toBe('لا أجد شيئًا كهذا فيما أتذكّره.');
+      await expect(say('انسى إني بحب كافيه النيل.', sessionB, B)).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(touched).toContain('PERSONAL_REPLY_REQUEST');
+      expect(store.commands).toHaveLength(0);
+      touched.length = 0;
       expect((await say('What do you remember about me?', sessionB, B)).reply).toBe("I don't have anything specific remembered about you yet.");
       expect(memoryOf(mine.id).status).toBe('ACTIVE');
     });
@@ -1358,8 +1364,21 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
     });
     it('«انسى إني بحب المكان ده» never forgets a different preference that merely shares «بحب»', async () => {
       const kushari = store.remember(A, 'أنا بحب الكشري.', 'STABLE_PREFERENCE');
-      expect((await say('انسى إني بحب المكان ده.')).reply).toBe('لا أجد شيئًا كهذا فيما أتذكّره.');
+      await expect(say('انسى إني بحب المكان ده.')).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(touched).toContain('PERSONAL_REPLY_REQUEST');
+      touched.length = 0;
       expect(memoryOf(kushari.id).status).toBe('ACTIVE');
+    });
+
+    // ISR-01 Stage 5 (PO 2026-12-23): a message that asks to forget something may say more. Where its words are not those of one
+    // Memory, the app neither deletes nor answers "not found", and records no command: the whole message is ANDEEL's to understand.
+    it.each(['انسى إني ساكن في طنطا، أنا اتنقلت القاهرة وبدأت شغل جديد', 'Forget my old job. I have started a new job in Cairo.'])('a forget that says more goes to ANDEEL whole, with no command recorded: %s', async (content) => {
+      const home = store.remember(A, 'أنا ساكن في طنطا.');
+      await expect(say(content)).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(touched).toContain('PERSONAL_REPLY_REQUEST');
+      touched.length = 0;
+      expect(memoryOf(home.id).status).toBe('ACTIVE');
+      expect(store.commands).toHaveLength(0);
     });
 
     it('pointing («هي دي») with several options asks again; «انسى التانية» answers', async () => {

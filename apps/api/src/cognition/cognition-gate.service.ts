@@ -146,6 +146,19 @@ export class CognitionGateService {
   }
 
   /**
+   * ISR-01 Stage 5 (0291, 1.7): a message `evidence` calls out of date only because of a deletion the person asked for IN it.
+   * Its shared capture alone may still begin; the write fence still decides. FAIL-CLOSED: unanswerable is false.
+   */
+  async askedDeletionCapture(userId: string, turnId: string): Promise<boolean> {
+    if (!UUID.test(userId) || !UUID.test(turnId)) return false;
+    try {
+      return (await this.serverApi.rpc<unknown>('server_asked_deletion_capture_v1', { p_user_id: userId, p_source_turn_id: turnId })) === true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
    * ISR-01 B-6.1 (migration 0258): the responsibilities whose PRESENT (legacy) writer is stopped for this person now - those
    * ACTIVE or HELD (0252, DEC-10: under HELD the legacy writer does not resume). A present writer asks it BEFORE any provider
    * request, so a stopped writer pays nothing; the committing transaction's fence still decides. A LEGACY person (every

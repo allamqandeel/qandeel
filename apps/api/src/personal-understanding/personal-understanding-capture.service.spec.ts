@@ -1,6 +1,6 @@
 import { FakePersonalUnderstandingCaptureProvider } from './fake-personal-understanding-capture.provider';
 import { capturableMessage, PersonalUnderstandingCaptureService } from './personal-understanding-capture.service';
-import { MAX_UNDERSTANDING_MESSAGE_CHARS } from './personal-understanding.types';
+import { captureLineage, MAX_UNDERSTANDING_MESSAGE_CHARS } from './personal-understanding.types';
 import type { UnderstandingFactProposalV3 } from './personal-understanding.types';
 
 const NOW = new Date('2026-10-24T10:00:00.000Z');
@@ -18,7 +18,7 @@ const known = (n: number, content: string, overrides: Partial<Known> = {}): Know
 
 function setup(backlog: Array<{ memoryId: string; type: never; content: string }> = [], current: Array<{ id?: string; subject?: string | null; type: string; content: string }> = [],
   knownItems: Known[] = [], turns: Array<{ role: 'USER' | 'ASSISTANT'; content: string }> = [],
-  executed: { memoryCommand: string | null; preferenceChanged: boolean } = { memoryCommand: null, preferenceChanged: false }, supplied = jest.fn().mockResolvedValue([])) {
+  executed: { memoryCommand: string | null; preferenceChanged: boolean; readEpoch?: number } = { memoryCommand: null, preferenceChanged: false }, supplied = jest.fn().mockResolvedValue([])) {
   const data = {
     listUnindexedMemories: jest.fn().mockResolvedValue(backlog), listCaptureScreenMemories: jest.fn().mockResolvedValue(current),
     listKnownMemories: jest.fn().mockResolvedValue(knownItems), listRecentTurns: jest.fn().mockResolvedValue(turns),
@@ -257,6 +257,15 @@ describe('PersonalUnderstandingCaptureService (S8A-03 capture schema v3)', () =>
       const command = await service.propose((await service.prepare(context, message, NOW))!, NOW);
       expect(provider.calls[0]).not.toHaveProperty('commandHandled');
       expect(command.forget).toEqual([ID(8)]);
+    });
+    it('the epoch is read before anything the model sees, and the command names it (0291, 1.7)', async () => {
+      const { service, provider, data } = setup([], [], [known(8, 'أنا ساكن في المعادي.')], [], { memoryCommand: 'FORGET', preferenceChanged: false, readEpoch: 4 });
+      provider.setOutput({ facts: [fact('أنا بشتغل في بنك')], commands: [] });
+      const command = await service.propose((await service.prepare(context, message, NOW))!, NOW);
+      expect(captureLineage(command).readEpoch).toBe(4);
+      const first = data.readTurnCommands.mock.invocationCallOrder[0];
+      for (const read of [data.listCaptureScreenMemories, data.listKnownMemories, data.listRecentTurns, data.listUnindexedMemories]) expect(first).toBeLessThan(read.mock.invocationCallOrder[0]);
+      expect(JSON.stringify(provider.calls[0])).not.toContain('readEpoch');
     });
     it.each([[{ memoryCommand: 'CORRECT', preferenceChanged: false }], [{ memoryCommand: null, preferenceChanged: true }]])('another executed command (%j) is marked, and a separate forget in the message is still done', async (executed) => {
       const { service, provider } = setup([], [], [known(8, 'أنا ساكن في المعادي.')], [], executed);

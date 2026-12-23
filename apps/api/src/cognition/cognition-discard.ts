@@ -34,6 +34,12 @@ export function noteCognitionDiscardIdentity(code: unknown, message: unknown): v
   if (scope) scope.discarded = true;
 }
 
+/** The one refusal that is not terminal (0291, 1.7): the message is read again from the present, so this delivery is no discard. */
+export function clearCognitionDiscard(): void {
+  const scope = scopes.getStore();
+  if (scope) scope.discarded = false;
+}
+
 export function cognitionDiscardNoted(): boolean {
   return scopes.getStore()?.discarded === true;
 }

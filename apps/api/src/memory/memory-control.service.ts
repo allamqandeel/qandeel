@@ -274,9 +274,10 @@ export class MemoryControlService {
         if (soft && resolution.state !== 'RESOLVED' && resolution.state !== 'AMBIGUOUS') return null;
         if (resolution.state === 'UNSPECIFIED') return this.deictic(intent.kind, language, turn.previousUserContent, candidates);
         if (resolution.state === 'AMBIGUOUS' || resolution.state === 'PARTIAL') return clarification(intent.kind, language, resolution.options);
-        if (resolution.state === 'NONE') {
-          return { kind: intent.kind, outcome: 'TARGET_NOT_FOUND', candidateMemoryIds: [], reply: plainReply(language, 'TARGET_NOT_FOUND') };
-        }
+        // ISR-01 Stage 5 (PO 2026-12-23): these words match nothing remembered WORD FOR WORD. That is no proof that nothing is
+        // remembered: the person may have said it another way, or said more in the same message. So the app does not answer
+        // "not found"; the message goes on to ANDEEL, who reads it whole and asks for a confirmation (CA-S5-11).
+        if (resolution.state === 'NONE') return null;
         // Unanchored words that happen to match one Memory («امسح الصورة») are confirmed, never acted on directly.
         if (soft) return clarification(intent.kind, language, [resolution.memory]);
         return lifecycleChange(intent.kind, language, resolution.memory);

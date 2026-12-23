@@ -1,4 +1,4 @@
-import{randomUUID}from'node:crypto';import{cognitionDiscardNoted,runInCognitionDiscardScope,type CognitionDiscardScope}from'../cognition/cognition-discard';import{isRecoverableInterruption}from'./post-response-interruption';import{PersonalUnderstandingCaptureService}from'../personal-understanding/personal-understanding-capture.service';import{Inject,Injectable,Optional}from'@nestjs/common';import{BackgroundIntelligenceAuthorityService}from'../background-intelligence/background-intelligence-authority.service';import { CognitionGateService } from '../cognition/cognition-gate.service';
+import{randomUUID}from'node:crypto';import{clearCognitionDiscard,cognitionDiscardNoted,runInCognitionDiscardScope,type CognitionDiscardScope}from'../cognition/cognition-discard';import{isRecoverableInterruption}from'./post-response-interruption';import{PersonalUnderstandingCaptureService}from'../personal-understanding/personal-understanding-capture.service';import{Inject,Injectable,Optional}from'@nestjs/common';import{BackgroundIntelligenceAuthorityService}from'../background-intelligence/background-intelligence-authority.service';import { CognitionGateService } from '../cognition/cognition-gate.service';
 import type{BackgroundIntelligenceExecutionContext}from'../background-intelligence/background-intelligence-authority.service';import{BackgroundIntelligenceEnrichmentService}from'../background-intelligence/background-intelligence-enrichment.service';import{HypothesisGenerationIntentExtractionService}from'../hypothesis/hypothesis-generation-intent-extraction.service';import type{AuthorizedHypothesisGenerationIntent}from'../hypothesis/hypothesis-generation-intent-authority.types';import{HypothesisGenerationRequestAssemblerService}from'../hypothesis/hypothesis-generation-request-assembler.service';import{HYPOTHESIS_CANDIDATE_GENERATOR,type BoundHypothesisCandidateGenerator}from'../hypothesis/hypothesis-candidate-generator-provider.types';import type{HimHypothesisGenerationContext}from'../hypothesis/him-hypothesis-generation-context';import type{HypothesisEvidenceAssociationSnapshot}from'../hypothesis/hypothesis-evidence-association.types';import{isValidRuntimeEventEnvelope,type RuntimeEventEnvelope}from'../runtime-events/runtime-event.types';import{recoverAssociationResult,toDurableAssociationResult}from'./durable-association-result';import type{AssociationRecovery,DurableAssociationResult}from'./durable-association-result';import{recoverConfidenceBatchResult}from'./durable-confidence-batch-result';import{recoverCandidateProviderResult,recoverHypothesisPersistenceResult}from'./durable-generation-result';import type{CandidateProviderRecovery,DurableCandidateProviderResult}from'./durable-generation-result';import{recoverHimBrainContextResult}from'./durable-him-brain-context-result';import type{DurableHimBrainContextResult}from'./durable-him-brain-context-result';import{recoverHypothesisUpdateBatchResult}from'./durable-hypothesis-update-batch-result';import{recoverDurableIntentProviderResult}from'./durable-intent-provider-result';import{ModelAssistedHypothesisAssociationService}from'./model-assisted-hypothesis-association.service';import{PostResponseIntelligenceRepository}from'./post-response-intelligence.repository';import{POST_RESPONSE_PROVIDER_BUDGET_EXHAUSTED_OUTCOME,POST_RESPONSE_PROVIDER_BUDGET_EXHAUSTED_STAGE}from'./post-response-provider-budget';import type{PostResponseProviderBudget,PostResponseProviderEffect}from'./post-response-provider-budget';import{PostResponseProviderBudgetService}from'./post-response-provider-budget.service';import{classifyOperationalFailure}from'../observability/operational-failure';import{TelemetryService}from'../observability/telemetry.service';import type{ConfidenceBatchCommandStatus,HimBrainContextCommandStatus,IntelligenceEffect,IntelligenceEffectState,IntelligenceExecution,PostResponseDispatchOptions,RecoverableIntelligenceEffect}from'./post-response-intelligence.types';import{POST_RESPONSE_DELIVERY_CEILING,POST_RESPONSE_FRONTIER_FINAL_STAGES,POST_RESPONSE_FRONTIER_NOT_ESTABLISHED_OUTCOME,POST_RESPONSE_RECOVERY_EXHAUSTED_STAGE_SUFFIX,RECOVERABLE_INTELLIGENCE_EFFECTS}from'./post-response-intelligence.types';import{SOURCE_SEMANTIC_FRONTIER_NOT_ESTABLISHED}from'../hypothesis/hypothesis-subject-grounding.types';import type{AuthorizedSubjectGroundingUniverse}from'../hypothesis/hypothesis-subject-grounding.types';
 
 type ProviderEffectOpening='OPEN'|'LOST'|'PROVIDER_BUDGET_EXHAUSTED'|'RECOVERY_EXHAUSTED';
@@ -52,13 +52,18 @@ export class PostResponseIntelligenceDispatcherService{
    // ISR-01 Stage 5 (R-9): for a person whose READING_FORMATION is ACTIVE the capture is the turn's one reading and the one
    // writer of Memories (the earlier explicit-statement writer rests); Readings are the deeper pass's (knowledge-formation/).
    let forming=false;
-   if(this.cognition){const permit=await this.cognition.begin(context.userId);if(!permit.permitted||(await this.cognition.usable(context.userId,'SESSION',[context.sessionId])).length===0
+   // ISR-01 Stage 5 (0291, 1.7): the person asked in THIS message that something be forgotten, and it was. Only the shared capture
+   // may still read the message for the rest of what it says; every other writer keeps the refusal, so none begins.
+   let captureOnly=false;
+   if(this.cognition){const permit=await this.cognition.begin(context.userId);if(!permit.permitted||(await this.cognition.usable(context.userId,'SESSION',[context.sessionId])).length===0)return this.terminal(execution,'SKIPPED','NOT_ELIGIBLE','ELIGIBILITY_CONSENT_NOT_PERMITTED');
      // WP1.0 (0236): nor of a turn of a paused period, nor of one whose epoch a later command changed (no backfill: a
      // retry, a redelivery or a restart of this execution meets the same stamp and is skipped the same way).
-     ||(await this.cognition.evidence(context.userId,[context.sourceTurnId]))!=='PROCEED')return this.terminal(execution,'SKIPPED','NOT_ELIGIBLE','ELIGIBILITY_CONSENT_NOT_PERMITTED');
+     const evidence=await this.cognition.evidence(context.userId,[context.sourceTurnId]);
+     captureOnly=evidence==='DISCARD_CONSENT_CHANGED'&&!!this.understanding&&await this.cognition.askedDeletionCapture(context.userId,context.sourceTurnId);
+     if(evidence!=='PROCEED'&&!captureOnly)return this.terminal(execution,'SKIPPED','NOT_ELIGIBLE','ELIGIBILITY_CONSENT_NOT_PERMITTED');
      // DEC-10: under ACTIVE / HELD the present writer does not run (it never resumes because a responsibility was held), so a
      // stopped writer asks no provider and pays nothing. Unanswerable stops every present writer (fail-closed, in the gate).
-     stops=await this.cognition.legacyWriterStops(context.userId);
+     stops=await this.cognition.legacyWriterStops(context.userId);if(captureOnly)stops=new Set([...stops,'READING_FORMATION']);
      forming=!!this.understanding&&!stops.has('CONSOLIDATION')&&stops.has('READING_FORMATION')&&(await this.cognition.mode(context.userId,'READING_FORMATION'))==='ACTIVE';}scope.execution=execution;const turn=await this.enrichment.readCanonicalSourceTurn(context);if(turn.processing_path!==execution.processing_path)return this.terminal(execution,'QUARANTINED','CANONICAL_MISMATCH','CANONICAL_REREAD');
    // INTEL-TM-01 (CC-4): the ONE fail-soft step. For every ALLOW execution, after the canonical reread and before any
    // step that can end the execution early, the reader's withdrawal housekeeping runs once (no provider, no effect key,
@@ -100,10 +105,13 @@ export class PostResponseIntelligenceDispatcherService{
   // happened. It also runs ahead of the post-persistence Confidence resume, so a
   // redelivered execution that already persisted its generated Hypotheses still
   // materializes the Brain Context it owes the next turn.
+  // Not for a message read only for what stands beside its own forget (captureOnly): the fence would refuse the write.
+  if(!captureOnly){
   const brainContext=await this.materializeHimBrainContext(execution,effects,context);
   if(brainContext==='FAILED')return false;
   if(brainContext==='QUARANTINED')return this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','HIM_BRAIN_CONTEXT_MATERIALIZATION');
   if(brainContext==='MATERIALIZED')completed.add('HIM_BRAIN_CONTEXT_MATERIALIZATION');
+  }
   // QAN-AUD-06 post-persistence durable resume. Once generation persistence is
   // durably COMPLETED, the only work this execution can still owe is the
   // managed Confidence batch, so a redelivery rebuilds the generation result
@@ -130,7 +138,7 @@ export class PostResponseIntelligenceDispatcherService{
    if(opened==='LOST')return true;
    if(opened==='RECOVERY_EXHAUSTED')return this.recoveryExhausted(execution,'MEMORY_WRITE');
    if(opened!=='OPEN'){completed.add('MEMORY_WRITE');freshEvidenceId=opened.freshEvidenceId??undefined;}
-   else{try{const result=(stops.has('CONSOLIDATION')||forming)?{decision:'SKIP' as const,reason:LEGACY_WRITER_STOPPED}:await this.enrichment.evaluateAndWriteMemory(context,turn.content,owner);if(!await this.ledger.completeMemory(execution.id,result,owner))return true;completed.add('MEMORY_WRITE');if(result.decision==='WRITE')freshEvidenceId=result.evidenceId;}catch(error){return isRecoverableInterruption(error)?this.interrupted(execution,'MEMORY_WRITE',interrupted):this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','MEMORY_WRITE');}}}
+   else{try{const result=(stops.has('CONSOLIDATION')||forming||captureOnly)?{decision:'SKIP' as const,reason:LEGACY_WRITER_STOPPED}:await this.enrichment.evaluateAndWriteMemory(context,turn.content,owner);if(!await this.ledger.completeMemory(execution.id,result,owner))return true;completed.add('MEMORY_WRITE');if(result.decision==='WRITE')freshEvidenceId=result.evidenceId;}catch(error){return isRecoverableInterruption(error)?this.interrupted(execution,'MEMORY_WRITE',interrupted):this.terminal(execution,'QUARANTINED','INDETERMINATE_EFFECT','MEMORY_WRITE');}}}
   // S8A-03 CP2 (QIR-005 v2): the fourth provider effect, AFTER the deterministic MEMORY_WRITE (whose result, fresh
   // Evidence and contract are unchanged) and BEFORE Association. See captureUnderstanding below.
   // ISR-01 B-6.1 / B-6.2 (0258): Memory capture is CONSOLIDATION's present writer: stopped, it neither claims nor asks.
@@ -457,6 +465,10 @@ export class PostResponseIntelligenceDispatcherService{
    // so at most FOUR requests, each after a non-ACK delivery the consumer retries after POST_RESPONSE_RETRY_POLICY (a fixed
    // 30 s), never an immediate identical retry. A fourth interruption ends the execution durably and visibly (interrupted():
    // QUARANTINED at UNDERSTANDING_CAPTURE_PROVIDER_RECOVERY_EXHAUSTED, the effect still CLAIMED, the exhausted counter).
+   // ISR-01 Stage 5 (0291, 1.7): the person confirmed the forget while the message that asked for it was still being read. What
+   // was read before the deletion is discarded whole, and the message is read again, once, through the same recovery: that
+   // reading begins after the deletion, so the rest of what the message says is not lost with what was forgotten.
+   if(plan.forgetHandled===true&&interrupted!=='UNDERSTANDING_CAPTURE_PROVIDER'&&cognitionDiscardNoted()){clearCognitionDiscard();return'INTERRUPTED';}
    return isRecoverableInterruption(error)?'INTERRUPTED':'QUARANTINED';}
   completed.add('UNDERSTANDING_CAPTURE_PROVIDER');return'DONE';}
  private providerBudgetExhausted(execution:IntelligenceExecution):Promise<true>{

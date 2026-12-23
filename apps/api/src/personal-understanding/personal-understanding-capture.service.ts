@@ -71,6 +71,8 @@ export interface PersonalUnderstandingCapturePlan {
   readonly commandHandled?: boolean;
   /** That command was a FORGET or DISABLE: the turn's forgetting is done, and the capture executes none of its own. */
   readonly forgetHandled?: boolean;
+  /** The person's consent epoch BEFORE anything of this plan was read: the database's proof that nothing in it predates a deletion. */
+  readonly readEpoch?: number;
   readonly recentTurns: ReadonlyArray<UnderstandingRecentTurn>;
   /** S8B-03: the source turn's voice band; null for a typed turn. A LOW plan carries no message (backfill only). */
   readonly voiceBand?: 'HIGH' | 'MEDIUM' | 'LOW' | null;
@@ -131,6 +133,8 @@ export class PersonalUnderstandingCaptureService {
     // S8B-03 (E12): a LOW voice turn calls the provider in the existing backfill mode only - its text is never sent.
     const voiceBand = (await this.data.readTurnVoiceProvenance?.(context))?.asrConfidenceBand ?? null;
     const message = voiceBand === 'LOW' ? null : capturableMessage(currentUserContent);
+    // First of the reads the model sees, so its epoch vouches for all of them (0291, 1.7).
+    const executed = await this.data.readTurnCommands?.(context);
     const unindexed = await this.data.listUnindexedMemories(context, MAX_UNDERSTANDING_BACKFILL);
     const sendable = (memory: { readonly content: string }) =>
       memory.content.trim().length > 0 && [...memory.content].length <= MAX_UNDERSTANDING_MEMORY_CHARS && !containsObviousSecret(memory.content);
@@ -148,17 +152,15 @@ export class PersonalUnderstandingCaptureService {
       .map((turn) => ({ role: turn.role === 'USER' ? 'USER' as const : 'QANDEEL' as const, content: turn.content,
         // The turn a statement may cite as evidence (same conversation, before the source turn); never sent to the provider.
         ...(typeof (turn as { id?: unknown }).id === 'string' ? { turnId: (turn as { id: string }).id } : {}) }));
-    const [suppliedMemoryIds, executed] = await Promise.all([
-      // What the reply was given (0293) helps the choice; without it the message still chooses. It never fails a capture.
-      Promise.resolve(this.data.readTurnMemorySupply?.(context)).then((ids) => ids ?? [], (): readonly string[] => []),
-      this.data.readTurnCommands?.(context),
-    ]);
+    // What the reply was given (0293) helps the choice; without it the message still chooses. It never fails a capture.
+    const suppliedMemoryIds = await Promise.resolve(this.data.readTurnMemorySupply?.(context)).then((ids) => ids ?? [], (): readonly string[] => []);
     const terms = [...new Set([message, ...recentTurns.map((turn) => turn.content)].flatMap(memoryQueryTerms))];
     const known = (await this.data.listKnownMemories(context, { suppliedMemoryIds, terms, tokenBudget: CAPTURE_KNOWN_TOKEN_BUDGET }))
       .filter(sendable).map((memory, index) => ({ handle: `k${index + 1}`, ...memory }));
     return { message, backlog, settle, current, known, recentTurns, ...(voiceBand ? { voiceBand } : {}),
       ...(executed && (executed.memoryCommand !== null || executed.preferenceChanged) ? { commandHandled: true } : {}),
-      ...(executed?.memoryCommand === 'FORGET' || executed?.memoryCommand === 'DISABLE' ? { forgetHandled: true } : {}) };
+      ...(executed?.memoryCommand === 'FORGET' || executed?.memoryCommand === 'DISABLE' ? { forgetHandled: true } : {}),
+      ...(executed?.readEpoch !== undefined ? { readEpoch: executed.readEpoch } : {}) };
   }
 
   async propose(plan: PersonalUnderstandingCapturePlan, now = new Date()): Promise<PersonalUnderstandingCaptureCommandV3> {
@@ -205,7 +207,7 @@ export class PersonalUnderstandingCaptureService {
       ? { ...verified, forget: [], audit: [...verified.audit, ...verified.forget.map((_id, index) => ({ part: 'command' as const, index, verdict: 'COMMAND_HANDLED' }))] }
       : verified;
     traceCaptureDispositions([...plan.message].length, owned);
-    const command = this.withinVoiceBand(owned, plan.voiceBand ?? null);
+    const command = { ...this.withinVoiceBand(owned, plan.voiceBand ?? null), ...(plan.readEpoch !== undefined ? { readEpoch: plan.readEpoch } : {}) };
     // 0290 (4B): what this request showed as "to review" - the command says so, and what the model left alone is released.
     const reviewed = plan.known.filter((item) => item.review === true).map((item) => item.memoryId);
     return reviewed.length > 0 ? { ...command, reviewed } : command;

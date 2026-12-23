@@ -47,6 +47,15 @@ describe('INTEL-SEMANTIC-REVIEW-01 cognition gate', () => {
     expect(untouched.rpc).not.toHaveBeenCalled();
   });
 
+  it('askedDeletionCapture (0291): only an explicit true lets it begin', async () => {
+    const t = '55555555-5555-4555-8555-555555555555';
+    const rpc = api(() => true);
+    await expect(new CognitionGateService(rpc as never).askedDeletionCapture(U, t)).resolves.toBe(true);
+    expect(rpc.rpc).toHaveBeenCalledWith('server_asked_deletion_capture_v1', { p_user_id: U, p_source_turn_id: t });
+    for (const answer of [false, null, 'true', [true]]) await expect(new CognitionGateService(api(() => answer) as never).askedDeletionCapture(U, t)).resolves.toBe(false);
+    await expect(new CognitionGateService(api(() => { throw new Error('down'); }) as never).askedDeletionCapture(U, t)).resolves.toBe(false);
+  });
+
   it('evidence (0236): the database outcome for the de-duplicated ids; anything unknown, malformed or failing is UNAVAILABLE', async () => {
     const t = '55555555-5555-4555-8555-555555555555';
     for (const outcome of ['PROCEED', 'DISCARD_NOT_PERMITTED', 'DISCARD_CONSENT_CHANGED', 'DISCARD_SUPPRESSED']) {

@@ -20,11 +20,15 @@
 //   P3  a correction holds its wording until answered, once; another command, a deletion and a withdrawal each erase it
 //   L1  a live call: the command commits, the half stays the call's to close, and the reply comes back to be spoken; a spoken
 //       forget is refused in the turn that says it, and a MEDIUM answer is refused
+//   M1  a message that asks to forget and says more, through the product's own commands: forgotten without new knowledge; with it;
+//       with a correction; the forgotten words said again; an unclear or foreign request; a spoken one confirmed by voice; and
+//       what is formed and retrieved afterwards. What a forgotten Memory was formed from is named by digest, before its erasure
+//       and after it
 //   W1  the call's page: 200 rows a kind
 //   N1  NEGATIVE CONTROL: an opener without the grounding opens a question on words nobody said (P1 fails)
 //   E1  the account erasure leaves no wording, command or Memory of the people
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import process from 'node:process';
 import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
@@ -106,6 +110,43 @@ async function capture(u, s, source, list, corrections = []) {
     list.map(() => 'SELF'), none, none, [], [], [], [], [], [], [], [], c.map((k) => k.old), c.map((k) => k.id), c.map(() => 'PERSONAL_FACT'), c.map((k) => k.content),
     c.map(() => 0.6), c.map(() => null), c.map(() => 'CURRENT'), c.map(() => null), c.map(() => null), [], JSON.stringify({ sources: [], supersedes: [] }), 1]))[0].answer, 'COMPLETED', 'the capture');
 }
+const V8 = V7.replace('capture_v7', 'capture_v8');
+/** A background execution of an exchange, its capture claimed: what is read now, then what is landed (v8) with that reading's epoch. */
+async function reading(u, s, source) {
+  const x = randomUUID();
+  await q(`INSERT INTO public.post_response_intelligence_executions (id, event_id, user_id, session_id, source_turn_id, event_version, processing_path,
+             safety_disposition, state, current_stage, attempt_count) VALUES ($1, $2, $3, $4, $5, '2.0', 'FAST', 'ALLOW', 'RUNNING', 'VERIFIER_0293', 1)`, [x, randomUUID(), u, s, source]);
+  await q('INSERT INTO public.post_response_intelligence_fenced_executions (execution_id) VALUES ($1)', [x]);
+  for (const key of ['MEMORY_WRITE', 'UNDERSTANDING_CAPTURE_PROVIDER']) await server('SELECT public.claim_post_response_intelligence_effect_v2($1, $2, 1)', [x, key]);
+  const read = async () => ({
+    epoch: Number((await server('SELECT read_epoch AS e FROM public.background_turn_commands_v1($1)', [source]))[0].e),
+    known: (await server("SELECT memory_id AS id, content FROM public.background_known_memories_v4($1, '{}'::uuid[], '{}'::text[], 6000)", [source])),
+  });
+  const land = async (epoch, list, { forget = [], correct = [], cite = [] } = {}) => {
+    const none = list.map(() => null);
+    return (await server(V8, [x, list.map((m) => m.id), list.map(() => 'PERSONAL_FACT'), list.map((m) => m.content), list.map(() => 0.6), none, none, list.map(() => 'CURRENT'),
+      list.map(() => 'SELF'), none, none, [], [], [], [], [], [], [], forget, correct.map((k) => k.old), correct.map((k) => k.id), correct.map(() => 'PERSONAL_FACT'), correct.map((k) => k.content),
+      correct.map(() => 0.6), correct.map(() => null), correct.map(() => 'CURRENT'), correct.map(() => null), correct.map(() => null), [],
+      JSON.stringify({ sources: cite.map((id) => ({ memoryId: list[0].id, turnIds: [], memoryIds: [id] })), supersedes: [], readEpoch: epoch }), 1]))[0].answer;
+  };
+  const end = async () => server("SELECT public.finish_post_response_intelligence_execution_v2($1, 'COMPLETED', 'COMPLETED', 'VERIFIER_0293', 1)", [x]);
+  return { x, read, land, end };
+}
+/** The one unit the establishment makes of an exchange (0249's fixture): what an erasure marks. */
+async function unitOf(u, s, turnId, position) {
+  const [batch, unit] = [randomUUID(), randomUUID()];
+  await replica(async () => {
+    await q(`INSERT INTO public.conversation_unit_commit_batches (id, user_id, session_id, source_turn_id, canonical_fingerprint, source_content_sha256,
+               unit_count, evaluator_version, policy_version, segmentation_provider, segmentation_model, segmentation_prompt_version)
+             VALUES ($1, $2, $3, $4, sha256($5::bytea), sha256($5::bytea), 1, 'v1', 'v1', 'PROBE', 'probe', 'v1')`, [batch, u, s, turnId, Buffer.from(turnId)]);
+    await q(`INSERT INTO public.conversation_units (id, user_id, session_id, source_turn_id, commit_batch_id, source_role, speaker_state, source_modality,
+               ordinal_within_turn, source_span_start, source_span_end, committed_text, source_content_sha256, session_position)
+             VALUES ($1, $2, $3, $4, $5, 'USER', 'RESOLVED', 'TEXT', 0, 0, 1, 'x', sha256(convert_to('x', 'UTF8')), $6)`, [unit, u, s, turnId, batch, position]);
+  });
+}
+const digest = (text) => createHash('sha256').update(text, 'utf8').digest('hex');
+/** What a reply is given when the conversation asks for these Memories by identity. */
+const replyKnowledge = async (u, held) => JSON.stringify((await server("SELECT public.server_personal_reply_knowledge_v1($1, true, '{}', NULL, NULL, NULL, $2::uuid[], '{}', '{}', '{}', NULL) AS k", [u, held]))[0].k);
 const continuity = async (u, s, zone = 'UTC') => (await server('SELECT public.server_reply_continuity_v1($1, $2, $3) AS k', [u, s, zone]))[0].k;
 const open = async (u, t, kind, words, ids, wording = null) =>
   (await server('SELECT public.server_open_memory_confirmation_v1($1, $2, $3, $4, $5::uuid[], $6) AS r', [u, t, kind, words, ids, wording]))[0].r;
@@ -183,7 +224,7 @@ async function history(report) {
   await section(report, 'H1 the shared history is counted facts, in the person\'s own days', async () => {
     const u = await person();
     const [old, now] = [await newSession(u), await newSession(u)];
-    assert.deepEqual(await continuity(u, now), { outcomes: [] }, 'a first conversation has no history');
+    assert.deepEqual(await continuity(u, now), { outcomes: [], forgottenFrom: [] }, 'a first conversation has no history');
     await exchange(u, old, 'قديم', '2026-05-10T22:30:00Z');
     await exchange(u, now);
     const k = await continuity(u, now, 'Africa/Cairo');
@@ -309,6 +350,135 @@ async function confirmation(report) {
   });
 }
 
+async function mixed(report) {
+  await section(report, 'M1 a message that asks to forget and says more: the rest is kept, the forgotten part never comes back', async () => {
+    const u = await person();
+    const s = await newSession(u);
+    const [job, home, sister] = [fact(), fact(), fact()];
+    const first = await exchange(u, s, 'رسالة الشغل القديم');
+    await capture(u, s, first, [job]);
+    const second = await exchange(u, s, 'رسالة السكن');
+    await capture(u, s, second, [home, sister]);
+    await unitOf(u, s, first, 1);
+    await unitOf(u, s, second, 2);
+
+    // (2) Luna reads the whole message: the forget and the new fact in one command.
+    const both = await reading(u, s, await exchange(u, s, 'انسى شغلي القديم، أنا بدأت شغل جديد'));
+    const fresh = fact();
+    assert.equal(await both.land((await both.read()).epoch, [fresh], { forget: [job.id] }), 'COMPLETED');
+    await both.end();
+    assert.deepEqual([await statusOf(job.id), await statusOf(fresh.id)], ['DELETED', 'ACTIVE'], 'forgotten, and the new fact kept');
+
+    // (1) A forget that says nothing else, answered by a yes in the next turn: nothing is written.
+    const ask = await exchange(u, s, 'شيل موضوع السكن');
+    assert.equal(await open(u, ask, 'FORGET', 'شيل موضوع السكن', [home.id]), 'OPENED');
+    await unitOf(u, s, ask, 3);
+    const asked = await reading(u, s, ask);
+    const early = await asked.read();
+    assert.ok(early.known.some((k) => k.id === home.id), 'what this first reading saw');
+    const yes = await turn(u, s, { content: 'أيوه', status: 'GENERATING' });
+    assert.equal((await finalize(u, s, yes, { outcome: 'FORGOTTEN', target: home.id, answers: (await commandOf(ask)).id }))[0].outcome, 'FORGOTTEN');
+    const before = await count('SELECT count(*) FROM public.memories WHERE user_id = $1', [u]);
+    // Read before the yes, landed after it: the whole reading is discarded, new fact included.
+    const more = fact();
+    await assert.rejects(asked.land(early.epoch, [more]), (e) => e.code === 'PT409', 'work begun before the deletion never lands');
+    // CONTROL: without the epoch check the same reading, which saw the forgotten Memory, would have landed.
+    await control(async () => {
+      const def = (await one("SELECT pg_get_functiondef('cognition_private.own_forget_capture_v1(uuid,text,text,uuid[])'::regprocedure) AS s")).s;
+      const anchor = ' AND h.epoch = v_read::bigint';
+      assert.equal(def.split(anchor).length - 1, 1);
+      await q(def.replace(anchor, ''));
+      assert.equal(await asked.land(early.epoch, [more]), 'COMPLETED', 'the control shows the check is what refuses it');
+    });
+    // Read again after it: what was forgotten is not shown, the independent fact is kept, and (4) the same words are not.
+    const again = await asked.read();
+    assert.ok(!again.known.some((k) => k.id === home.id || k.content === home.content), 'the second reading does not see it');
+    assert.equal(await asked.land(again.epoch, [more, { id: randomUUID(), content: home.content }]), 'COMPLETED');
+    await asked.end();
+    assert.equal(await count('SELECT count(*) FROM public.memories WHERE user_id = $1', [u]), before + 1, 'only the independent fact');
+    assert.equal(await count("SELECT count(*) FROM public.memories WHERE user_id = $1 AND content = $2 AND status <> 'DELETED'", [u, home.content]), 0);
+    // When the erasure ran first, nothing could recognize the forgotten words any more: the deletion wins, the message is refused.
+    const goes = fact();
+    await capture(u, s, await exchange(u, s, 'رسالة رابعة'), [goes]);
+    const third = await exchange(u, s, 'انسى الخبر الرابع، وعندي خبر');
+    assert.equal(await open(u, third, 'FORGET', 'انسى الخبر الرابع', [goes.id]), 'OPENED');
+    const late = await reading(u, s, third);
+    const lateYes = await turn(u, s, { content: 'أيوه', status: 'GENERATING' });
+    assert.equal((await finalize(u, s, lateYes, { outcome: 'FORGOTTEN', target: goes.id, answers: (await commandOf(third)).id }))[0].outcome, 'FORGOTTEN');
+    const erased = (await one("SELECT id FROM cognition_private.erasure_runs WHERE user_id = $1 AND subject_id = $2", [u, goes.id])).id;
+    for (let pass = 0; pass < 8; pass += 1) if ((await server('SELECT outcome FROM public.server_erase_cognitive_run_v1($1, 64)', [erased]))[0].outcome === 'ERASED') break;
+    await assert.rejects(async () => late.land((await late.read()).epoch, [fact(), { id: randomUUID(), content: goes.content }]), (e) => e.code === 'PT409', 'erased: nothing of the message lands');
+    await late.end();
+    // The answer's own turn carries no new knowledge and stays a source of nothing.
+    const answer = await reading(u, s, yes);
+    assert.equal(await answer.land((await answer.read()).epoch, []), 'COMPLETED');
+    await answer.end();
+
+    // (3) A correction and a forget in one message.
+    const two = await reading(u, s, await exchange(u, s, 'صلح دي وانسى دي'));
+    const fixed = { old: fresh.id, ...fact() };
+    assert.equal(await two.land((await two.read()).epoch, [], { forget: [sister.id], correct: [fixed] }), 'COMPLETED');
+    await two.end();
+    assert.deepEqual([await statusOf(sister.id), await statusOf(fresh.id), await statusOf(fixed.id)], ['DELETED', 'SUPERSEDED', 'ACTIVE']);
+
+    // (5) Unclear, or someone else's: nothing is deleted, and the rest of the message is ordinary knowledge.
+    const unclear = await exchange(u, s, 'انسى الموضوع ده');
+    assert.equal(await open(u, unclear, 'FORGET', 'انسى الموضوع ده', [fixed.id, more.id]), 'OPENED', 'a question between two');
+    const waiting = await reading(u, s, unclear);
+    const kept = fact();
+    assert.equal(await waiting.land((await waiting.read()).epoch, [kept]), 'COMPLETED');
+    const stranger = await person();
+    const theirs = fact();
+    const ss = await newSession(stranger);
+    await capture(stranger, ss, await exchange(stranger, ss), [theirs]);
+    await waiting.end();
+    const foreign = await reading(u, s, await exchange(u, s, 'انسى اللي عند حد تاني'));
+    await foreign.land((await foreign.read()).epoch, [], { forget: [theirs.id] });   // never this person's to forget: nothing of anyone's changes (below)
+    await foreign.end();
+    assert.deepEqual([await statusOf(fixed.id), await statusOf(more.id), await statusOf(kept.id), await statusOf(theirs.id)], ['ACTIVE', 'ACTIVE', 'ACTIVE', 'ACTIVE']);
+
+    // (6) By voice: the request, then a clearly heard yes, while the first message is still being read.
+    const c = await call(u, s);
+    const said = await half(u, s, c, 1, 'انسى الموضوع التاني، وأنا سافرت', 'HIGH');
+    assert.equal(await open(u, said, 'FORGET', 'انسى الموضوع التاني', [more.id]), 'OPENED');
+    await replica(() => q("UPDATE public.conversation_turns SET status = 'COMPLETED', completed_at = clock_timestamp() WHERE id = $1", [said]));
+    await turn(u, s, { role: 'ASSISTANT', content: 'تأكيد؟', source: said });
+    const spoken = await reading(u, s, said);
+    const stale = await spoken.read();
+    const spokenYes = await half(u, s, c, 2, 'أيوه', 'HIGH');
+    assert.equal((await finalize(u, s, spokenYes, { outcome: 'FORGOTTEN', target: more.id, answers: (await commandOf(said)).id }))[0].outcome, 'FORGOTTEN');
+    const trip = fact();
+    await assert.rejects(spoken.land(stale.epoch, [trip]), (e) => e.code === 'PT409');
+    assert.equal(await spoken.land((await spoken.read()).epoch, [trip]), 'COMPLETED');
+    await spoken.end();
+    assert.deepEqual([await statusOf(more.id), await statusOf(trip.id)], ['DELETED', 'ACTIVE']);
+
+    // (7) Afterwards: what is formed and what is retrieved.
+    const gone = [job, home, sister, more];
+    const next = await reading(u, s, await exchange(u, s, 'كلام عادي بعدها'));
+    const seen = await next.read();
+    assert.deepEqual(seen.known.filter((k) => gone.some((g) => g.id === k.id || g.content === k.content)), [], 'the next capture does not see them');
+    for (const id of [fixed.id, kept.id, trip.id]) assert.ok(seen.known.some((k) => k.id === id), 'the legitimate knowledge is there');
+    await assert.rejects(next.land(seen.epoch, [fact()], { cite: [job.id] }), 'nothing new may rest on what was forgotten');
+    await next.end();
+    const reply = await replyKnowledge(u, [...gone, fixed, kept, trip].map((m) => m.id));
+    for (const g of gone) assert.ok(!reply.includes(g.id) && !reply.includes(g.content), 'no reply is given it');
+    for (const m of [fixed, kept, trip]) assert.ok(reply.includes(m.content), 'a reply is given the rest');
+    const from = (await continuity(u, s)).forgottenFrom;
+    assert.ok(from.includes(digest('رسالة الشغل القديم')) && from.includes(digest('رسالة السكن')), 'the messages they came from are named by digest');
+    for (const asking of ['انسى شغلي القديم، أنا بدأت شغل جديد', 'شيل موضوع السكن', 'صلح دي وانسى دي', 'انسى الموضوع التاني، وأنا سافرت']) assert.ok(from.includes(digest(asking)), 'and the messages that asked');
+    assert.ok(!from.includes(digest('كلام عادي بعدها')) && !from.includes(digest('انسى الموضوع ده')), 'and no other message is');
+    assert.ok(from.every((d) => /^[0-9a-f]{64}$/u.test(d)));
+    assert.deepEqual((await continuity(stranger, ss)).forgottenFrom, [], 'isolation');
+    // After the erasure has removed the forgotten knowledge itself, they are still named.
+    for (const r of await rows("SELECT id FROM cognition_private.erasure_runs WHERE user_id = $1 AND origin = 'OWNER_DELETION' AND subject_kind = 'MEMORY'", [u])) {
+      for (let pass = 0; pass < 8; pass += 1) if ((await server('SELECT outcome FROM public.server_erase_cognitive_run_v1($1, 64)', [r.id]))[0].outcome === 'ERASED') break;
+    }
+    assert.deepEqual([...(await continuity(u, s)).forgottenFrom].sort(), [...from].sort(), 'the same after the erasure');
+    for (const m of [fixed, kept, trip]) assert.equal(await statusOf(m.id), 'ACTIVE', 'the erasure took nothing else');
+  });
+}
+
 async function liveCall(report) {
   await section(report, 'L1 a live call: asked by voice, confirmed by voice, spoken by the call', async () => {
     const u = await person();
@@ -408,6 +578,7 @@ runVerifier('0293', async (setStage) => {
   setStage('history'); await history(report);
   setStage('outcomes'); await outcomes(report);
   setStage('confirmation'); await confirmation(report);
+  setStage('mixed'); await mixed(report);
   setStage('live-call'); await liveCall(report);
   setStage('supply'); await supply(report);
   setStage('negative'); await negative(report);

@@ -5,6 +5,7 @@ import type { ReplyContinuity } from './reply-moment';
 import { SupabaseServiceRoleApiService } from './supabase-service-role-api.service';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/u;
+const DIGEST = /^[0-9a-f]{64}$/u;
 const OUTCOMES: readonly MemoryOutcome['outcome'][] = ['KEPT', 'CORRECTED', 'FORGOTTEN', 'NOT_DONE'];
 
 /**
@@ -24,6 +25,7 @@ export class ReplyContinuityRepository implements ReplyContinuityReader {
     const lastTalkedOn = day(answer?.lastTalkedOn);
     const knownSince = day(answer?.knownSince);
     const conversations = answer?.conversations;
+    const forgottenFrom = answer?.forgottenFrom;
     return {
       ...(lastTalkedOn !== undefined ? { lastTalkedOn } : {}), ...(knownSince !== undefined ? { knownSince } : {}),
       ...(typeof conversations === 'number' && Number.isSafeInteger(conversations) && conversations > 0 ? { conversations } : {}),
@@ -32,6 +34,8 @@ export class ReplyContinuityRepository implements ReplyContinuityReader {
         if (!OUTCOMES.includes(outcome as MemoryOutcome['outcome'])) return [];
         return [{ outcome: outcome as MemoryOutcome['outcome'], ...(outcome !== 'FORGOTTEN' && typeof what === 'string' && what !== '' ? { what } : {}) }];
       }),
+      // Not well formed is unknown, never "nothing was forgotten".
+      forgottenFrom: Array.isArray(forgottenFrom) && forgottenFrom.every((digest) => typeof digest === 'string' && DIGEST.test(digest)) ? forgottenFrom as string[] : null,
     };
   }
 }

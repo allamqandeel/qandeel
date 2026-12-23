@@ -8,9 +8,11 @@
 // cognition_private; the negative control of I1 inside a rolled-back transaction.
 //
 //   C0 catalogue   F1 what a message says is kept whole   F2 the protections stand   F3 an executed command, and only that
-//   K1 what the capture sees   D1 / D2 the deeper pass   I1 full-meaning indexing   E1 account erasure
+//   F4 what the exception of 1.7 refuses   F5 a covered compound   Z1 the SQL limits (cognitive-freedom-sql-register.json)
+//   K1 what the capture sees   D1 - D3 the deeper pass   I1 full-meaning indexing   E1 account erasure
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
@@ -128,6 +130,11 @@ const axis = (n) => { const v = new Array(DIMS).fill(0); v[n] = 1; return v; };
 const newMemory = () => { serial += 1; return { id: randomUUID(), content: `حقيقة اصطناعية رقم ${serial} (${randomUUID().slice(0, 8)}) للاختبار.` }; };
 const lineageOf = (parts = {}) => ({ sources: [], supersedes: [], ...parts });
 const cites = (memory, turnIds = [], memoryIds = []) => ({ memoryId: memory.id ?? memory, turnIds, memoryIds: memoryIds.map((m) => m.id ?? m) });
+const precheck = async (u, turn) => (await server('SELECT public.server_cognition_evidence_v1($1, ARRAY[$2::uuid]) AS o', [u, turn]))[0].o;
+const mayBegin = async (u, turn) => (await server('SELECT public.server_asked_deletion_capture_v1($1, $2) AS ok', [u, turn]))[0].ok;
+/** The numeric limits of one function's text: its comparisons with, and cuts to, a written number other than 0 and 1. */
+const limitsOf = (body) => (body.replace(/--[^\n]*/gu, '').match(/[\w.)\]']*(?: *-> *'\w+'\))? *(?:NOT BETWEEN [\d.]+ AND [\d.]+|(?:>=?|<=?) *(?:[2-9]|\d{2,})[\d.]*|\bLIMIT \(?(?:[2-9]|\d{2,})\d*|\binterval '[^']+')/gu) ?? []).map((t) => t.trim());
+const SQL_REGISTER = JSON.parse(readFileSync(new URL('../scripts/intel-semantic-review-01/stage5/cognitive-freedom-sql-register.json', import.meta.url), 'utf8'));
 const formationOf = () => ({ readings: [], moves: [], pendingOpen: [], pendingResolved: [], pendingDropped: [] });
 const finish = async (x) => assert.equal((await server(
   "SELECT public.finish_post_response_intelligence_execution_v2($1, 'COMPLETED', 'COMPLETED', 'VERIFIER_0291', 1) AS ok", [x]))[0].ok, true, 'the execution is finished');
@@ -186,6 +193,7 @@ async function erase(label = 'E1') {
 }
 
 
+const epochOf = async (turn) => Number((await server('SELECT read_epoch FROM public.background_turn_commands_v1($1::uuid)', [turn]))[0].read_epoch);
 const commandsOf = async (turn) => (await server(TURN_COMMANDS, [turn]))[0];
 const pendingOf = async (m) => (await one('SELECT pending_state AS s FROM public.memory_retrieval_profiles WHERE memory_id = $1', [m.id ?? m]))?.s ?? null;
 /** One claim; a stretch of another scenario's person is never due here (each scenario commits what it made due). */
@@ -288,7 +296,7 @@ async function freedom(report) {
     evidence.F2 = { refused: 6 };
   });
 
-  await section(report, 'F3 a turn that also held an executed memory command keeps its other knowledge; what the command withdrew does not come back under any type; a FORGET still discards the capture of its own turn (the deletion fence, unchanged); only an EXECUTED command is reported', async () => {
+  await section(report, 'F3 a turn that also held an executed memory command keeps its other knowledge; what the command withdrew does not come back under any type, a FORGET included; only an EXECUTED command is reported', async () => {
     const P = await world();
     const [old, keep] = [newMemory(), newMemory()];
     await capture(P.u, P.S, [old]);
@@ -305,14 +313,24 @@ async function freedom(report) {
     assert.equal(await v8(e.x, [keep, back]), 'COMPLETED');
     await finish(e.x);
     assert.deepEqual([await statusOf(keep), await statusOf(back)], ['ACTIVE', undefined], 'the other knowledge is kept; the withdrawn words are not brought back');
-    // A FORGET moves the person's consent epoch (0249): nothing derived from evidence older than the deletion lands, this turn's included.
+    // A FORGET moves the person's consent epoch (0249): the message that asked for it still carries the rest of what it says, and
+    // only a reading that began after the deletion may land it (1.7).
     const gone = await execution(P.u, P.S, async (turn) => {
       await q("UPDATE public.memories SET status = 'DELETED' WHERE id = $1", [keep.id]);
       await q(`INSERT INTO public.memory_control_commands (id, user_id, session_id, source_turn_id, kind, outcome, target_memory_id) VALUES (gen_random_uuid(), $1, $2, $3, 'FORGET', 'FORGOTTEN', $4)`, [P.u, P.S, turn, keep.id]);
     });
     assert.deepEqual(await commandsOf(gone.turn), { memory_command: 'FORGET', preference_changed: false });
-    await assert.rejects(v8(gone.x, [newMemory()]), (x) => x.code === 'PT409', 'the deletion fence is not touched here');
+    // The worker's own first question (0236's precheck, unchanged) and the one that lets this message's capture alone begin.
+    assert.deepEqual([await precheck(P.u, gone.turn), await mayBegin(P.u, gone.turn), await mayBegin(P.u, e.turn), await mayBegin(randomUUID(), gone.turn)],
+      ['DISCARD_CONSENT_CHANGED', true, false, false], 'only the message that asked, only for its own person');
+    const [fresh, again, now] = [newMemory(), { ...newMemory(), content: keep.content, type: 'GOAL' }, await epochOf(gone.turn)];
+    for (const [readEpoch, why] of [[undefined, 'a reading that names no epoch'], [now - 1, 'a reading that began before the deletion']]) {
+      await assert.rejects(v8(gone.x, [fresh], { lineage: lineageOf(readEpoch ? { readEpoch } : {}) }), (x) => x.code === 'PT409', why);
+    }
+    for (const readEpoch of [0, null, '3', 1.5]) await refused(v8(gone.x, [fresh], { lineage: lineageOf({ readEpoch }) }), 'INVALID_CAPTURE_LINEAGE');
+    assert.equal(await v8(gone.x, [fresh, again], { lineage: lineageOf({ readEpoch: now }) }), 'COMPLETED');
     await finish(gone.x);
+    assert.deepEqual([await statusOf(fresh), await statusOf(again), await statusOf(keep)], ['ACTIVE', undefined, 'DELETED'], 'the rest is kept; the forgotten words are not brought back');
     // A preference the turn's own finalization changed: both carry the transaction's instant.
     const p = await execution(P.u, P.S, (turn) => q(`INSERT INTO public.interaction_preferences (user_id, reply_length, version, updated_at)
       SELECT user_id, 'ALWAYS_BRIEF', 1, completed_at FROM public.conversation_turns WHERE id = $1`, [turn]));
@@ -322,7 +340,89 @@ async function freedom(report) {
     assert.deepEqual(await commandsOf(n.turn), { memory_command: null, preference_changed: false }, 'the next turn changed none');
     await finish(n.x);
     await assert.rejects(server(TURN_COMMANDS, [n.turn]), (x) => x.code === '42501', 'only for a RUNNING execution\'s own turn');
-    evidence.F3 = { kept: 1, suppressed: 1 };
+    evidence.F3 = { kept: 2, suppressed: 2 };
+  });
+
+  await section(report, 'Z1 cognitive freedom in SQL: every numeric limit in the live text of the commands this path runs, inherited ones included, is registered with its disposition; the removed ones are absent', async () => {
+    const found = {};
+    for (const p of await rows(`SELECT n.nspname || '.' || p.proname AS name, p.prosrc AS body FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname || '.' || p.proname = ANY ($1::text[]) ORDER BY 1`, [Object.keys(SQL_REGISTER.functions)])) {
+      assert.ok(!(p.name in found), `${p.name} has one definition`);
+      found[p.name] = [...new Set(limitsOf(p.body))].sort();
+    }
+    assert.deepEqual(found, Object.fromEntries(Object.entries(SQL_REGISTER.functions).map(([k, v]) => [k, Object.keys(v).sort()])));
+    for (const [name, limits] of Object.entries(SQL_REGISTER.functions)) for (const [text, disposition] of Object.entries(limits)) assert.match(disposition, /^(?:PROTECTION|RESOURCE_BUDGET|TECHNICAL|STORE_SIZE): \S/u, `${name}: ${text}`);
+    const write = (await one("SELECT prosrc AS s FROM pg_proc WHERE proname = 'complete_post_response_personal_capture_write_v8'")).s;
+    for (const removed of [/item_count > 6\b/u, /correct_count > 2\b/u, /> 280\b/u, /interval '15 days'/u, /EXIT WHEN command_turn/u]) assert.doesNotMatch(write, removed);
+    // CONTROL: the older version still carries them, so their absence above is seen by the same reading.
+    const older = limitsOf((await one("SELECT prosrc AS s FROM pg_proc WHERE proname = 'complete_post_response_personal_capture_v4'")).s);
+    assert.ok(older.some((l) => l.includes('> 280')) && older.some((l) => l.includes('item_count > 6')));
+    evidence.Z1 = { functions: Object.keys(found).length, limits: Object.values(found).flat().length };
+  });
+
+  await section(report, 'F5 a message of twelve facts: the compound statement it was first kept as is covered by all of them', async () => {
+    const P = await world();
+    const parts = Array.from({ length: 12 }, (_, i) => ({ ...newMemory(), content: `كلمة${i} شيء${i}` }));
+    const compound = { id: randomUUID(), content: parts.map((p) => p.content).join(' و') };
+    const e = await execution(P.u, P.S);
+    await replica(async () => {
+      await q("INSERT INTO public.memories (id, user_id, scope, type, content, source, confidence, importance, status) VALUES ($1, $2, 'USER', 'PERSONAL_FACT', $3, 'USER_STATED', 0.8, 0.6, 'ACTIVE')", [compound.id, P.u, compound.content]);
+      await q("INSERT INTO public.memory_subject_attributions (memory_id, user_id, subject, basis, execution_id) VALUES ($1, $2, 'SELF', 'FIRST_PERSON_CAPTURE', $3)", [compound.id, P.u, e.x]);
+    });
+    assert.equal(await v8(e.x, parts), 'COMPLETED');
+    assert.deepEqual((await one('SELECT covering_memory_ids AS c FROM public.memory_compound_coverages WHERE compound_memory_id = $1', [compound.id]))?.c, ids(parts));
+    await finish(e.x);
+  });
+
+  await section(report, 'F4 the exception is only the deletion asked for in the SAME message, only for this turn\'s own Memories: any other act of the person keeps the whole refusal', async () => {
+    const P = await world();
+    const [asked, other, mine] = [newMemory(), newMemory(), newMemory()];
+    await capture(P.u, P.S, [asked, other]);
+    const forget = async (turn, m) => {
+      await q("UPDATE public.memories SET status = 'DELETED' WHERE id = $1", [m.id]);
+      await q(`INSERT INTO public.memory_control_commands (id, user_id, session_id, source_turn_id, kind, outcome, target_memory_id) VALUES (gen_random_uuid(), $1, $2, $3, 'FORGET', 'FORGOTTEN', $4)`, [P.u, P.S, turn, m.id]);
+    };
+    const e = await execution(P.u, P.S, (turn) => forget(turn, asked));
+    assert.equal(await mayBegin(P.u, e.turn), true);
+    const current = async () => ({ lineage: lineageOf({ readEpoch: await epochOf(e.turn) }) });
+    // Only the tables that hold a Memory: a Reading or a Thread of the same turn stays refused, and so does another execution's write.
+    const exempt = async (relation, owner = `${e.x}:1`, sources = [e.turn]) => {
+      let answer;
+      await control(async () => {
+        await q("SELECT set_config('qandeel.capture_read_epoch', $1, true)", [String((await one('SELECT epoch FROM cognition_private.consent_heads WHERE user_id = $1', [P.u])).epoch)]);
+        answer = (await one('SELECT cognition_private.own_forget_capture_v1($1, $2, $3, $4::uuid[]) AS ok', [P.u, owner, relation, sources])).ok;
+      });
+      return answer;
+    };
+    assert.equal(await exempt('public.memories'), true);
+    for (const relation of ['public.hypotheses', 'public.conversation_threads', 'public.memory_embeddings', 'cognition_private.understanding_revisions', 'cognition_private.knowledge_embeddings']) {
+      assert.equal(await exempt(relation), false, relation);
+    }
+    assert.equal(await exempt('public.memories', `${randomUUID()}:1`), false, 'an execution that is not this one');
+    assert.equal(await exempt('public.memories', `${e.x}:1`, [e.turn, randomUUID()]), false, 'another turn among the sources');
+    // A second deletion, asked for elsewhere, while this message is read: refused, whatever epoch the reading names.
+    const later = await execution(P.u, P.L, (turn) => forget(turn, other));
+    await assert.rejects(async () => v8(e.x, [mine], await current()), (x) => x.code === 'PT409', 'another message\'s deletion');
+    assert.equal(await mayBegin(P.u, e.turn), false, 'nor would its reading begin');
+    await finish(later.x); await finish(e.x);
+    // A withdrawal and a new consent: the message was never covered by it.
+    const W = await world();
+    const w = newMemory();
+    await capture(W.u, W.S, [w]);
+    const held = await execution(W.u, W.S, async (turn) => {
+      await q("UPDATE public.memories SET status = 'DELETED' WHERE id = $1", [w.id]);
+      await q(`INSERT INTO public.memory_control_commands (id, user_id, session_id, source_turn_id, kind, outcome, target_memory_id) VALUES (gen_random_uuid(), $1, $2, $3, 'FORGET', 'FORGOTTEN', $4)`, [W.u, W.S, turn, w.id]);
+    });
+    assert.equal((await server('SELECT outcome FROM public.server_withdraw_cognitive_consent_v1($1, $2)', [W.u, randomUUID()]))[0].outcome, 'WITHDRAWN');
+    const epoch = async () => lineageOf({ readEpoch: await epochOf(held.turn) });
+    await assert.rejects(async () => v8(held.x, [newMemory()], { lineage: await epoch() }), (x) => x.code === 'PT409', 'withdrawn');
+    assert.equal(await mayBegin(W.u, held.turn), false, 'withdrawn: no reading begins');
+    assert.equal((await server('SELECT outcome FROM public.server_grant_cognitive_consent_v1($1, $2, $3)', [W.u, randomUUID(), TEXT_VERSION]))[0].outcome, 'GRANTED');
+    await assert.rejects(async () => v8(held.x, [newMemory()], { lineage: await epoch() }), (x) => x.code === 'PT409', 'consent given again later');
+    assert.equal(await mayBegin(W.u, held.turn), false);
+    assert.equal(await memoriesOf(W.u), 1);
+    await finish(held.x);
+    evidence.F4 = { refused: 10 };
   });
 }
 
@@ -427,6 +527,28 @@ async function deeper(report) {
       await refused(() => server(CLAIM3, bad), 'COGNITION_REQUEST_INVALID');
     }
     evidence.D2 = { parts: readParts.length, known: 50 };
+  });
+
+  await section(report, 'D3 a new understanding may rest on anything the person said, not on their 64 newest Memories; whose words they are still decides; the older evidence path keeps its window', async () => {
+    const W = await world({ READING_FORMATION: 'ACTIVE' });
+    const [first, sister] = [newMemory(), { ...newMemory(), subject: 'OTHER', name: 'سارة' }];
+    await quiet(W, [first, sister]);
+    for (let i = 0; i < 4; i += 1) await quiet(W, Array.from({ length: 20 }, newMemory));
+    assert.equal(await complete3((await claim3(W.u, 6, 100000))[0], formationOf()), 'COMPLETED');
+    const last = newMemory();
+    await quiet(W, [last]);
+    const windowed = (await rows('SELECT memory_id AS id FROM public.canonical_eligible_memory_ids_v1($1, CURRENT_TIMESTAMP)', [W.u])).map((r) => r.id);
+    assert.ok(windowed.length === 64 && !windowed.includes(first.id), 'the older path still sees its 64 newest');
+    const [g] = await claim3(W.u, 6, 100000);
+    const evidenceOf = (id) => [...g.material.known, ...g.material.formed].find((m) => m.id === id)?.evidence;
+    assert.deepEqual([evidenceOf(first.id), evidenceOf(last.id), evidenceOf(sister.id)], [true, true, false], 'the first thing they said is evidence; someone else\'s fact is not');
+    const reading = (supporting) => ({ id: randomUUID(), statement: 'قراءة اصطناعية للاختبار', type: 'INTERPRETIVE', domain: 'GENERAL', supporting, contradicting: [] });
+    const [across, borrowed] = [reading([last.id, first.id]), reading([last.id, sister.id])];
+    assert.equal(await complete3(g, { ...formationOf(), readings: [across, borrowed] }), 'COMPLETED');
+    assert.deepEqual(await rows('SELECT id, status, supporting_evidence_ids AS s FROM public.hypotheses WHERE user_id = $1', [W.u]),
+      [{ id: across.id, status: 'ACTIVE', s: [`memory:${last.id}`, `memory:${first.id}`] }], 'formed across the whole time; nothing rests on someone else\'s fact');
+    await assert.rejects(q("SELECT * FROM public.background_attach_hypothesis_evidence_v1($1, $2, $3, 'CONTRADICTING')", [W.u, across.id, `memory:${sister.id}`]), (e) => e.code === '22023');
+    evidence.D3 = { memories: 83 };
   });
 }
 
