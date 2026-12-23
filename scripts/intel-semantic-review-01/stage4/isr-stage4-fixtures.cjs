@@ -12,7 +12,7 @@
 // The directive is cut out of the statement and the span. A message with no directive is answered exactly as before.
 // These answers exercise the PRODUCT's verifiers and commits end to end; they say nothing about model quality.
 'use strict';
-const { writeFileSync } = require('node:fs');
+const { readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 
 const tagged = (data, tag) => { const inner = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, 'u').exec(String(data))?.[1]; return inner ? JSON.parse(inner) : null; };
@@ -40,6 +40,32 @@ function directed(answer, schema, data, seen) {
     else if (handles.length > 0 && targets.includes(handles[0])) { commands.push({ kind: 'CORRECT', handle: handles[0], span: clean, replacement: next }); seen.corrections += 1; }
   }
   return { ...answer, facts, commands };
+}
+
+/**
+ * STAGE 5 FORGET (free runs only): a case that says which turn asks to forget which item (stage5.memoryRequests) gets, at that
+ * turn, a reply carrying the product's own request to forget every supplied Memory that came from the item's turns. The person's
+ * "yes" is the harness's; the product's binding, confirmation, forgetting and closure then run for real. It shows what the
+ * product does once the model asks; whether the model asks is only measured with a real model.
+ */
+function forgetReplies(table, seen, save) {
+  const theCase = process.env.ISR_CASE_FILE ? JSON.parse(readFileSync(process.env.ISR_CASE_FILE, 'utf8')) : {};
+  const requests = (theCase.stage5?.memoryRequests ?? []).filter((r) => r.kind === 'FORGET');
+  if (requests.length === 0) return [];
+  const textOf = new Map(theCase.conversations.flatMap((c) => c.turns.map((t) => [t.id, t.text])));
+  const sourcesOf = new Map((theCase.stage4?.gold?.items ?? []).map((x) => [x.id, x.turns.map((t) => textOf.get(t) ?? '')]));
+  Object.assign(seen, { forgetTurns: 0, forgetAsked: 0 });
+  table.plain_reply = (body, message) => {
+    const request = requests.find((r) => message.includes(textOf.get(r.turn)));
+    if (!request) return null;
+    seen.forgetTurns += 1;
+    const whole = [body.instructions, ...body.input.map((m) => (typeof m.content === 'string' ? m.content : (m.content ?? []).map((c) => c.text ?? '').join('')))].join('\n');
+    const items = whole.split('\n').flatMap((line) => { try { const x = JSON.parse(line.trim().replace(/,$/u, '')); return x?.h && x.kind === 'STATED' ? [x] : []; } catch { return []; } });
+    const asked = items.filter((x) => sourcesOf.get(request.item).some((text) => text.includes(String(x.statement).replace(/[.؟]$/u, ''))));
+    seen.forgetAsked += asked.length; save();
+    return `حاضر.\n${asked.map((x) => `[[mem:FORGET | item: ${x.h} | said: ${textOf.get(request.turn).split(/[.،]/u)[0].trim()}]]`).join('\n')}`;
+  };
+  return ['plain replies that ask to forget'];
 }
 
 exports.register = (table) => {
@@ -84,5 +110,5 @@ exports.register = (table) => {
     save();
     return { ...answer, readings, readingMoves, pending };
   };
-  return ['personal_understanding_capture (capture / formation / episode)'];
+  return ['personal_understanding_capture (capture / formation / episode)', ...forgetReplies(table, seen, save)];
 };

@@ -6,7 +6,8 @@ no paid call. **No acceptance criterion is recorded as passed**: every quality m
 not authorized.
 **Authority:** the approved contract packet filed beside this record (`…ARC2_STAGE5_*_v1.md`); the Final Approval Binding
 Amendments Record binds over the others. Execution authorized by the Product Owner on 2026-12-23.
-**Starting revision:** `dc59e248` (Stage 4 integration branch). Branch `intel/isr-01-arc2-stage5`. Migrations `0291`, `0292`,
+**Starting revision:** `dc59e248` (Stage 4 integration branch). **Merged foundation since 2026-12-23:** main `19627b06`
+(section 12). Branch `intel/isr-01-arc2-stage5`. Migrations `0291`, `0292`,
 `0293`, `0294` (section 11); next free `0295`.
 **Paid spend in Stage 5:** USD 0.00. Cumulative ISR-01 36.621779 of 43.00.
 
@@ -227,6 +228,9 @@ the Stage 4 schema's own new functions, as section 8 expects.
 
 ## 8. At integration with the final Stage 4 baseline
 
+**Done on 2026-12-23 (section 12)**, except the forward-safety test and one whole contract cycle, which the Product Owner's
+authorization excludes as repetition; they fall to the API CI of the integrated head. As written before:
+
 1. Re-verify that B still equals the stored reference runs, and list the integration-only changes.
 2. Verifiers `0028`, `0150`, `0152` and `0241` fail on Stage 4's own schema at `dc59e248`; Stage 4 is correcting them. The functions
    Stage 5 adds (capture v8, claim v3, complete v3) must join the lists they pin.
@@ -288,8 +292,66 @@ that pin the function's text undo `0294`'s declared edits first; the lists of mi
   before `0290`): the closure of the deletions is walked again for each row. Holding it across rows would weaken the protection.
 - One run of that last case stopped at the bench's own 6 s limit; it did not recur in 8 further runs, and is not explained.
 - `0294` needs only `0290`; it was applied to Stage 4's schema by itself. On a hosted database it goes in the same release as `0290`.
-- `INTEL-43` is written in the Stage 4 branch's backlog, not in this one. Its disposition is applied there at the reconciliation,
-  after `0218` and `0294` pass in the API CI of the integrated head, as its exit criterion asks.
+- `INTEL-43` came into this branch's backlog with the reconciliation (section 12). It is closed there only after `0218` and `0294` pass in the API CI of the integrated head, as its exit criterion asks.
 
 **Effort and spend.** About 1 hour of the 2 hour limit (from 14:39 to 15:38 UTC on 2026-12-23), counted against the Stage 5 timebox of
 54 hours as well. Paid spend USD 0.00.
+
+## 12. Reconciliation with the merged Stage 4 baseline (Product Owner authorization, 2026-12-23)
+
+**Foundation.** Main `19627b06` (PR #440, head `c6c29392`) and Stage 4's closure record `f2afb6ea` were merged locally as
+`1d2579b9`. The merge changed no product file, migration, script or test of Stage 5. Three locator documents touched the same
+lines; both stages' text was kept.
+
+**What Stage 4 changed at integration.** Against Stage 5's starting revision `dc59e248`: five verifier scripts and five documents.
+No product code, no migration.
+
+| Verifier | Result on the integrated schema |
+|---|---|
+| `0028`, `0241`, `0288` | Pass unchanged |
+| `0150` | Failed on Stage 5's own functions. Admitted by name, each with its rights proven: the one evidence edit of `0291`, and the episode completion v3 |
+| `0152` | Failed on Stage 5's own functions. Admitted by name: the capture command v8 and the function it delegates to |
+
+Both corrected verifiers also pass on Stage 4's schema. **No removed cognitive restriction was restored to satisfy either.** All 294
+migrations apply in order to an empty database, and the result has the same functions and columns as the verified Stage 5 schema (one
+function differs by the installation time it records).
+
+**P and B.** The stored B runs are the four evolution scenarios at `c2eb4a22`. From there to `19627b06` the product differs in one
+code comment, and the migrations are identical (same digest of functions and columns as the template B ran on). The case files are
+byte-identical, and the judge, the measures and the scorer are unchanged. The stored B evidence therefore applies.
+- B is the product with **ARC 1 switched on** (`--arch=legacy --base=arc1`, the Product Owner's evaluation baseline). A person with
+  no activation row has ARC 1 off too. B is P as evaluated, not what an unactivated person gets today.
+- The replay runner has one difference since B: at the end of a conversation it offers the deeper pass from one new Memory, not two.
+  That is Stage 5's product rule, and B has no deeper pass.
+
+**Free verification at the integrated tree.** The four evolution scenarios and the forget probe ran on the full schema: 104 requests,
+no failed turn, every request inspected with no finding (no removed text, no internal field, no repeated or cut statement, the
+stable part unchanged within each conversation). The census has nothing unregistered; the cohort digest is unchanged
+(`ac6bbdf2…`). 1,672 contract tests and 82 evaluation tool tests pass.
+
+**The forget probe.** Its first free run proved nothing: the stand-in model never asked to forget, so nothing was forgotten. The
+stand-in now asks for it at the two turns the case names, and the product's own binding, confirmation, forgetting and closure run.
+Both Memories were forgotten on the person's yes. In every later conversation neither was supplied, and the picture sentence that
+rested on one of them was gone. The stand-in, which keeps every sentence as knowledge, also kept the *request* to forget, whose
+words name the matter. The real model is instructed not to write that down; **whether it obeys is what the paid probe measures.**
+
+**Paid launcher.** It still held Stage 4's limits, so it would have refused a Stage 5 lane or counted it against the wrong
+allocation. `--budget=stage5` counts Stage 5 lanes against USD 6.00 (0.95 reserved for the sealed run) and all of ISR-01 against 43.00;
+a paid Stage 5 lane without it is refused. It authorizes nothing.
+
+**Checkpoint A, as it would run.** The four evolution scenarios once each on `--arch=stage5 --base=arc1`, 90 turns, against the stored
+B; B is not run again. Everything of Stage 5 is already built, so the run exercises the whole Stage 5 path, not the freed capture
+alone; a difference must be traced to its step before it is attributed.
+
+| | USD |
+|---|---:|
+| Four replays, at the rate of the last eight evolution runs | about 0.35 (approved 0.34) |
+| Judging, from the judging row | about 0.05 |
+| Proposed ceiling for the campaign, lanes one after another | 0.85 |
+
+The ceiling is what the launcher needs to admit every lane when each is planned from the dearest earlier run of its scenario.
+Total for Stage 5 stays 5.50 to 5.51 expected, 6.00 at most; cumulative about 42.13, at most 42.62 of 43.00. **The total fits 6.00 only
+while a Stage 5 turn costs at most about USD 0.0047** (planned 0.00385; earlier runs 0.0028 to 0.0091). Checkpoint A measures it.
+
+**Dispositions of Stage 4 kept as recorded:** formal acceptance NOT PASSED, sealed evaluation NOT RUN, activation NOT AUTHORIZED.
+`MATCH-07`, `CI-14`, `CI-15` and `CI-16` stay open as release blockers and were not investigated here. Paid spend USD 0.00.
