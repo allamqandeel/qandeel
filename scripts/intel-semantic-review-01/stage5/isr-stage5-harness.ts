@@ -80,6 +80,18 @@ export async function installStage5(options: { readonly app: Json; readonly theC
   if (typeof service?.supply !== 'function') throw new Error('NOT RUN: the application composed no Personal knowledge supply');
   service.trace = { record: (t: Json) => { const turn = scope()?.turn; if (turn) (t.event === 'BORROW' ? lent : supplies).set(turn, t); } };
 
+  // The unified path (ISR_UNIFIED): which stored row each handle of a request names, and what became of each reflection. Ids and counts only.
+  if (process.env.ISR_UNIFIED === 'active') {
+    const { LivingKnowledgeService } = await import(`${API}/unified/living-knowledge.service`);
+    const { UnifiedWorkerHost } = await import(`${API}/unified/unified-worker.host`);
+    app.get(LivingKnowledgeService, { strict: false }).observe = (_turn: Json, given: Json) => {
+      const turn = scope()?.turn;
+      if (turn) appendFileSync(join(out, 'living-supply.jsonl'), `${JSON.stringify({ turn, note: given.knowledge.aboutThisPerson.length, handles: given.handles })}\n`);
+    };
+    app.get(UnifiedWorkerHost, { strict: false }).observe = (result: string, audit: Json) =>
+      appendFileSync(join(out, 'reflections.jsonl'), `${JSON.stringify({ at: new Date().toISOString(), result, audit })}\n`);
+  }
+
   const adapter: Json = PersonalReplyKnowledgeAdapter.prototype;
   const supply = adapter.supply;
   adapter.supply = async function (this: Json, turn: Json) {

@@ -217,6 +217,8 @@ function installProviderTagger(): void {
     try { body = JSON.parse(String(init.body ?? '{}')); } catch { /* the guard refuses it */ }
     const scope = turnScope.getStore();
     // The brief QANDEEL replied from, per turn (outside the repository): the baseline of same-conversation knowledge (A1-K1).
+    // The unified path on an authored scenario: the understanding requests too, so a forgetting can be followed through every one of them.
+    if (UNIFIED && body?.text?.format?.name) appendFileSync(join(OUT, 'analysis-requests.jsonl'), JSON.stringify({ at: new Date().toISOString(), name: body.text.format.name, model: body.model, reasoning: body.reasoning ?? null, input: body.input }) + '\n');
     if (scope && !url.endsWith('/v1/embeddings') && !body?.text?.format?.name) appendFileSync(join(OUT, 'briefs.jsonl'), JSON.stringify({ conversation: scope.conversation, turn: scope.turn, ...briefOf(body) }) + '\n');
     const role = url.endsWith('/v1/embeddings') ? (embeddingPurposeOf(init) === 'stewardship-topic-v1' ? 'STEWARDSHIP_TOPIC_EMBEDDING' : scope ? 'QUERY_EMBEDDING' : 'INDEX_EMBEDDING') : (body?.text?.format?.name ? String(body.text.format.name).toUpperCase() : 'LUNA_REPLY');
     const doubtfulShown = (String(init.body ?? '').match(/hearingDoubtful\\*"\s*:\s*true/gu) ?? []).length;
