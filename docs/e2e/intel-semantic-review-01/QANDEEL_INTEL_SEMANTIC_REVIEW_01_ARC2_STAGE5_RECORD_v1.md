@@ -602,3 +602,24 @@ part; 16,000 output tokens. No count of facts, contexts or note sentences. Findi
 **Kept from the present path, disclosed.** Reconciliation stays with its old worker. Joining or splitting topics waits for an ended conversation. The opening note is the
 earlier Picture until the first reflection. There is no optional lookup of further knowledge. The person's own map and history still show what they said and a topic's name; forgetting
 changes what Luna is given and what is stored as knowledge, not the conversation itself.
+
+### 17.1 Found by the final measurement and corrected
+
+Knowledge standing beside earlier messages was charged to the conversation's own room. In a 53-message conversation on one subject it reached 2,165 tokens while the
+conversation shrank to 1,513, which called for still more knowledge. The conversation is now admitted first. What the last three messages brought (`RECENTLY_BROUGHT_EXCHANGES`,
+the three turns an item stayed in play before) shares the guaranteed room of what is known. Older knowledge stays only while the conversation leaves it room, and comes back when a
+message calls for it again. The same conversation measured again: its last request carries 3,474 tokens of conversation and 769 of knowledge (before the correction 1,513 and 2,756; the previous path 4,553 and 335).
+
+### 17.2 Free verification
+
+| Check | Result |
+|---|---|
+| Migration verifiers on PostgreSQL 17 (`0297` / `0298` / `0299` / `0300`) | 12 / 8 / 12 / 10, all pass |
+| API unit suite, whole, on the final code | 10,025 pass, 1 skipped |
+| Root contracts, forward-safety files excluded | all pass; 14 pins moved, each a declared re-anchor beside its reason |
+| Forgetting conversation, simulated | no forgotten word in any later request, before and after the reflection |
+| Replay: history rebuilt at every position of every conversation of three runs of the new path | identical on repetition, positions contiguous |
+| Requests for each written message, simulated | 1.96 to 2.25 (previous path 5.2 to 5.7) |
+| Requests for each call turn, simulated | 3.0 to 3.25 (previous path 5.95 to 6.25): a call reads the person's half and the reply apart, as before |
+
+A simulated run proves what is sent, how often and what is withheld. It proves nothing about what Luna understands. The paid acceptance is not run.
