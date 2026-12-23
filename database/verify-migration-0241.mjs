@@ -249,6 +249,27 @@ const owedItems = async (u, responsibility) => (await owed(u, responsibility)).m
 /** ISR-01 0252 (DEC-10): whether a person's turn committed during HELD is recorded as owed work (and the legacy writer stops). */
 const owedEvidenceInstalled = async () => (await one("SELECT to_regprocedure('cognition_private.record_held_evidence_owed_v1()') IS NOT NULL AS x")).x;
 const heldCompleteInstalled = async () => (await one("SELECT to_regprocedure('cognition_private.legacy_stopped_responsibilities_v1(uuid)') IS NOT NULL AS x")).x;
+/**
+ * RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 / Stage 4 (migrations 0288 and 0289; the Product Owner's integration
+ * authorization of 2026-12-23, record section 5B.14; a declared re-anchor). Stage 4 adds the ACTIVE tests of its own two
+ * responsibilities: READING_FORMATION (0288, Personal Knowledge Formation) and PICTURE (0289, the organization). Each is
+ * admitted to C1 BY NAME and only while its body is exactly the ACTIVE-only test below: it answers true for a person whose
+ * row for that one responsibility is ACTIVE and false for everybody else (no row = LEGACY, SHADOW, HELD), so the present
+ * path still reads no mode. A body that reads anything else, or any further reader, still fails C1.
+ */
+const STAGE4_ACTIVE_TESTS = Object.freeze({ 'cognition_private.formation_active_v1': 'READING_FORMATION', 'cognition_private.organization_active_v1': 'PICTURE' });
+async function stage4ActiveTests() {
+  const present = [];
+  for (const [name, responsibility] of Object.entries(STAGE4_ACTIVE_TESTS)) {
+    const found = await rows('SELECT p.prosrc AS src FROM pg_proc p WHERE p.oid = to_regprocedure($1)', [`${name}(uuid)`]);
+    if (found.length === 0) continue;
+    assert.equal(found[0].src.replace(/\s+/gu, ' ').trim(),
+      `SELECT EXISTS (SELECT 1 FROM cognition_private.activation_modes m WHERE m.user_id = p_user_id AND m.responsibility = '${responsibility}' AND m.mode = 'ACTIVE')`,
+      `${name} is exactly the ACTIVE test of ${responsibility}: false for a LEGACY, SHADOW or HELD person`);
+    present.push(name);
+  }
+  return present;
+}
 
 // ---------------------------------------------------------------------------------------------- evidence items (0238)
 const ref = (unit, owner = 'STATED') => ({ cuId: unit.id, owner });
@@ -395,7 +416,9 @@ async function catalogue(report) {
       ...((await rows("SELECT to_regprocedure('public.server_record_stewardship_consideration_v1(uuid,bigint,uuid,text,uuid[],uuid[],uuid[],text)') IS NOT NULL AS ok"))[0].ok
         ? ['public.server_read_stewardship_considerations_v1', 'public.server_record_stewardship_consideration_v1'] : []),
       ...((await rows("SELECT to_regprocedure('public.server_read_stewardship_topic_vectors_v1(uuid,uuid[],text,integer)') IS NOT NULL AS ok"))[0].ok
-        ? ['public.server_read_stewardship_topic_vectors_v1', 'public.server_record_stewardship_topic_vector_v1'] : [])].sort(),
+        ? ['public.server_read_stewardship_topic_vectors_v1', 'public.server_record_stewardship_topic_vector_v1'] : []),
+      // RE-ANCHORED by ISR-01 ARC 2 / Stage 4 (0288 / 0289; see STAGE4_ACTIVE_TESTS; declared): the two ACTIVE-only tests.
+      ...(await stage4ActiveTests())].sort(),
       'a mode change can change only what these functions do');
   });
 }

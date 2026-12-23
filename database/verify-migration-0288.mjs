@@ -25,7 +25,7 @@
 //   H1  HELD (READING_FORMATION): the formation part writes nothing; the Memory follows v6's own rules
 //   S1  shape: a malformed p_formation raises 22023 INVALID_KNOWLEDGE_FORMATION and writes nothing (no Memory either)
 //   F1  fence: a repeat for a completed execution and a wrong p_attempt answer NO_OP and write nothing
-//   EP1..EP9 episode-level formation (section 5). The fixture is real: each turn is the formation command itself, and its
+//   EP1..EP10 episode-level formation (section 5). The fixture is real: each turn is the formation command itself, and its
 //       execution is finished by the product's own finish command. "Quiet" is made by back-dating ONE column as superuser:
 //       post_response_intelligence_effects.completed_at of the UNDERSTANDING_CAPTURE_PROVIDER effect (the only instant the
 //       claim reads); an expired lease by back-dating formation_episodes.lease_until. Nothing else is touched.
@@ -42,6 +42,9 @@
 //   EP7 a RUNNING execution in the conversation: not due (and due as soon as it is finished)
 //   EP8 no starvation: older quiet conversations that formed one Memory each never fill the claim's limit
 //   EP9 a long stretch (fourteen Memories) is read in parts of at most twelve, in order; nothing is skipped
+//   EP10 the claim as the canonical Evidence primitive's reader (2026-12-23, with the 0028 re-anchor): known is exactly
+//       the primitive's own answer for the claimed person less what the stretch formed; a live Memory the primitive
+//       refuses is absent; no Memory, Reading or conversation of another person appears
 //   E1  the account erasure removes everything (the formation_episodes rows included); nothing remains
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -686,6 +689,51 @@ async function episodes(report) {
     assert.deepEqual((await episodesOf(s)).map((e) => [e.through, e.state]), [[turns[5], 'DONE'], [turns[6], 'DONE']]);
     assert.deepEqual(await claim(), [], 'nothing is left due by this verifier');
     evidence.EP9 = [first.material.formed.length, second.material.formed.length];
+  });
+
+  // The claim is the canonical Evidence primitive's one READER (verify-migration-0028.mjs admits it by name and asserts
+  // its authority). This section is its behaviour: what it hands to formation as `known` is the claimed person's own
+  // canonical Evidence, decided by the one primitive, and never anything of anybody else.
+  await report.section('EP10 known is the claimed person\'s own canonical Evidence and nothing else: a live Memory the canonical primitive refuses is absent; another person\'s Memory, Reading or conversation never appears', async () => {
+    const g = await quietStretch();
+    const other = await stretch();   // another ACTIVE person, four live Memories and a Reading of their own; recent, so nothing of theirs is due
+    // Two LIVE Memories of g's own that the primitive refuses (a derived insight; a fact with no SELF attribution). No
+    // product command writes either as ACTIVE, so they are inserted as the superuser.
+    const refused = [randomUUID(), randomUUID()];
+    await q(`INSERT INTO public.memories (id, user_id, scope, type, content, source, confidence, importance, status)
+             VALUES ($1, $3, 'USER', 'DERIVED_INSIGHT', 'synthetic refused insight', 'USER_STATED', 0.9, 0.6, 'ACTIVE'),
+                    ($2, $3, 'USER', 'PERSONAL_FACT', 'synthetic unattributed fact', 'USER_STATED', 0.9, 0.6, 'ACTIVE')`, [...refused, g.u]);
+    const sorted = (list) => [...list].sort();
+    const liveOf = async (u) => sorted((await rows(
+      "SELECT id FROM public.memories WHERE user_id = $1 AND status = 'ACTIVE' AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)", [u])).map((r) => r.id));
+    const canonicalOf = async (u) => sorted((await rows('SELECT memory_id FROM public.canonical_eligible_memory_ids_v1($1, CURRENT_TIMESTAMP)', [u])).map((r) => r.memory_id));
+    const mine = [g.k1.id, g.k2.id, g.m1.id, g.m2.id];
+    const theirs = [other.k1.id, other.k2.id, other.m1.id, other.m2.id];
+    assert.deepEqual(await liveOf(g.u), sorted([...mine, ...refused]), 'the fixture: the two refused Memories are live Memories of this person');
+    assert.deepEqual(await canonicalOf(g.u), sorted(mine), 'the canonical primitive refuses both and nothing else');
+    assert.deepEqual(await canonicalOf(other.u), sorted(theirs), 'the other person has canonical Evidence of their own in the same database');
+
+    const got = claimed(await claim(), g, 1);
+    const known = sorted(got.material.known.map((k) => k.id));
+    const formedIds = sorted(got.material.formed.map((m) => m.id));
+    assert.deepEqual(formedIds, sorted([g.m1.id, g.m2.id]));
+    assert.deepEqual(known, (await canonicalOf(g.u)).filter((id) => !formedIds.includes(id)), 'known = the primitive\'s own answer for this person, less what the stretch formed');
+    assert.ok(refused.every((id) => !known.includes(id) && !formedIds.includes(id)), 'a live Memory the primitive refuses is handed to nobody');
+    // Everything the claim names - Memories, the Memories its Readings cite, the Readings, the conversation - is this person's.
+    const cited = got.material.readings.flatMap((r) => r.evidence.map((e) => e.replace(/^memory:/u, '')));
+    const named = [...new Set([...known, ...formedIds, ...cited])];
+    assert.deepEqual(sorted((await rows('SELECT id FROM public.memories WHERE id = ANY($1::uuid[]) AND user_id = $2', [named, g.u])).map((r) => r.id)), sorted(named),
+      'every Memory the claim names is the claimed person\'s');
+    assert.ok(theirs.every((id) => !named.includes(id)), 'no Memory of the other person appears');
+    const readingIds = got.material.readings.map((r) => r.id);
+    assert.deepEqual(readingIds, [g.r0.id], 'the Readings are this person\'s own');
+    assert.ok(!readingIds.includes(other.r0.id), 'the other person\'s Reading does not appear');
+    assert.ok(!JSON.stringify(got.material).includes(other.u) && !JSON.stringify(got).includes(other.s), 'the row names no other person and no other conversation');
+    assert.deepEqual(await episodesOf(other.s), [], 'the other person\'s conversation was given no row');
+
+    assert.equal(await complete(got.episode_id, 1, formationOf()), 'COMPLETED');
+    assert.deepEqual(await claim(), [], 'nothing is left due by this verifier');
+    evidence.EP10 = { live: mine.length + refused.length, canonical: mine.length, known: known.length, refused: refused.length, foreign: theirs.length };
     evidence.EP = (await rows('SELECT state, count(*)::int AS n FROM cognition_private.formation_episodes GROUP BY state ORDER BY state')).map((r) => `${r.state}:${r.n}`).join(' ');
   });
 }

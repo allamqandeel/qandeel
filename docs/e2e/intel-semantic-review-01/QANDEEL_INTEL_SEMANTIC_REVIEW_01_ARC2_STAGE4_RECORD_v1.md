@@ -1,6 +1,6 @@
 # ANDEEL — INTEL-SEMANTIC-REVIEW-01 — ARC 2 / Stage 4 (Deep Personal Understanding) — Implementation Record (v1)
 
-**Status:** **DEVELOPMENT CLOSED — DELIVERED & MEASURED (the Product Owner's Final PO Closure & Integration Authorization, 2026-12-23; section 5B.12). Overall cognitive improvement DEMONSTRATED; shared knowledge formation improvement DEMONSTRATED; additional Stage 4 value PARTIALLY DEMONSTRATED; original acceptance thresholds NOT MET; formal Stage 4 acceptance NOT PASSED; sealed acceptance NOT RUN; production activation NOT AUTHORIZED; integration pending the PO merge decision (pull request #440; first CI cycle and the targeted integration correction: section 5B.13). Selected implementation: `c2eb4a22` on this branch, the Stage 4 responsibilities off by default; candidate D measured and NOT selected (section 5B.11; its branch preserved). Stage 4 settled USD 2.774751 of 5.00; cumulative 36.621779 of 40.00. Carried forward before the first public release: `QAN-BL-INTEL-40`, `-41`, `-42`, `-32`. Final Measurement (section 5B.10): Four matched A / B / C scenarios at head `c2eb4a22`, all valid, USD 0.731934 of the 1.164 ceiling: before Stage 4 / corrected capture / Stage 4 on — discovery 32 % / 82 % / 68 %, evolution 26 % / 78 % / 70 %, retrieval 42 % / 74 % / 79 %; the gain is the capture correction; Stage 4 adds no K-measure gain over it and adds pending matters, Readings, retirement and the Picture as formed capabilities; cost per turn the same within noise; no acceptance threshold met; sealed acceptance NOT run; Stage 4 not accepted.** Before it, the Final Cognitive Freedom & Knowledge Integrity Completion (section 5B.9, local and free: seven of the ten remaining constraints corrected and three kept as resource or idempotency bounds; migration 0290 completed in place, with a review hold for what rests on corrected knowledge; an end-to-end provenance proof through the application; one sentence added to the episode instruction; a verified sequential financial plan, not approved for dispatch; nothing measured; cognitive freedom not claimed complete, section 5B.9 item 9). Before it, the Knowledge Integrity correction (section 5B.8, local and free: literal person-label rejection and the other text-structure restrictions removed from the shared capture; migration 0290, knowledge provenance, verified locally; two narrow context-assembly corrections; nothing measured since; cognitive freedom not complete, section 5B.8 item 11). Before it, the three-way A / B / C measurement (section 5B.7): **the capture correction of the Cognitive Freedom directive (section 5B.6) raised discovery 26 % to 79 % and evolution 10 % to 65 % on three cases; Stage 4's added value over it is not established; no target met; evolution-03 not measured** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
+**Status:** **DEVELOPMENT CLOSED — DELIVERED & MEASURED (the Product Owner's Final PO Closure & Integration Authorization, 2026-12-23; section 5B.12). Overall cognitive improvement DEMONSTRATED; shared knowledge formation improvement DEMONSTRATED; additional Stage 4 value PARTIALLY DEMONSTRATED; original acceptance thresholds NOT MET; formal Stage 4 acceptance NOT PASSED; sealed acceptance NOT RUN; production activation NOT AUTHORIZED; integration pending the PO merge decision (pull request #440; first CI cycle and the targeted integration correction: section 5B.13; second CI cycle, the database integration verification, four declared verifier re-anchors and one write-fence cost finding, `QAN-BL-INTEL-43`: section 5B.14). Selected implementation: `c2eb4a22` on this branch, the Stage 4 responsibilities off by default; candidate D measured and NOT selected (section 5B.11; its branch preserved). Stage 4 settled USD 2.774751 of 5.00; cumulative 36.621779 of 40.00. Carried forward before the first public release: `QAN-BL-INTEL-40`, `-41`, `-42`, `-32`. Final Measurement (section 5B.10): Four matched A / B / C scenarios at head `c2eb4a22`, all valid, USD 0.731934 of the 1.164 ceiling: before Stage 4 / corrected capture / Stage 4 on — discovery 32 % / 82 % / 68 %, evolution 26 % / 78 % / 70 %, retrieval 42 % / 74 % / 79 %; the gain is the capture correction; Stage 4 adds no K-measure gain over it and adds pending matters, Readings, retirement and the Picture as formed capabilities; cost per turn the same within noise; no acceptance threshold met; sealed acceptance NOT run; Stage 4 not accepted.** Before it, the Final Cognitive Freedom & Knowledge Integrity Completion (section 5B.9, local and free: seven of the ten remaining constraints corrected and three kept as resource or idempotency bounds; migration 0290 completed in place, with a review hold for what rests on corrected knowledge; an end-to-end provenance proof through the application; one sentence added to the episode instruction; a verified sequential financial plan, not approved for dispatch; nothing measured; cognitive freedom not claimed complete, section 5B.9 item 9). Before it, the Knowledge Integrity correction (section 5B.8, local and free: literal person-label rejection and the other text-structure restrictions removed from the shared capture; migration 0290, knowledge provenance, verified locally; two narrow context-assembly corrections; nothing measured since; cognitive freedom not complete, section 5B.8 item 11). Before it, the three-way A / B / C measurement (section 5B.7): **the capture correction of the Cognitive Freedom directive (section 5B.6) raised discovery 26 % to 79 % and evolution 10 % to 65 % on three cases; Stage 4's added value over it is not established; no target met; evolution-03 not measured** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
 - Branch `intel/isr-01-arc2-stage4`, local only, on main `580c84c3` + the Stage 3 post-merge closure documents (`c6a3e006`).
 - Migrations `0288` (knowledge formation), `0289` (knowledge organization) and `0290` (knowledge provenance; local, completed in place in section 5B.9). Next free number: `0291`.
 - ARC 1 is unchanged by this stage: independent acceptance NOT PASSED, personal acceptance DEFERRED TO FIE — NOT PASSED
@@ -17,6 +17,7 @@
 | 2026-12-22 | Final Review Decisions & Paid Evaluation Authorization | D1–D3 accepted; review packet, scoring decisions and copy approved with binding amendments (ANDEEL identity and انديل; meaningful temporary knowledge; Picture detail; bounded context; the topics line moved if narrowly possible); Q1 integrity and Q3 mustNotSupply mandatory, Q2 topic non-regression paired; RETRIEVAL ACTIVE both sides; live calls on both sides; paid development evaluation conditionally authorized (cap 5.00, non-sealed 4.05, sealed reserve 0.95, cumulative 40.00) |
 | 2026-12-22 | Checkpoint Decisions & Completion Authorization | D1 replace, D2 and D3 inside Stage 4 (the smallest change to the protected gatherer integration; reply-context ordering on the ACTIVE path only); context freshness; optional topic association; the episode claim's index; the live-call carrier and controlled scenario days; baseline = Stages 1–3 ACTIVE. Paid dispatch still NOT authorized; budget and the 25-hour timebox unchanged |
 | 2026-12-22 | Final Corrective Round — Cognitive Simplification & Knowledge Efficiency | one candidate, one two-case measurement under a USD 0.35 cap (section 5B.11) |
+| 2026-12-23 | Final Database Integration Verification & Merge Preparation (PR #440) | focused database integration compatibility review, historical verifier re-anchoring with explicit justification, local database verification, directly related tests and documentation, one consolidated follow-up push (section 5B.14); no new migration, no paid request, no merge without the PO |
 | 2026-12-23 | Final Targeted CI Correction & Integration (PR #440) | one targeted test correction, directly related documentation, focused free verification, essential migration and integration verification, one follow-up push (section 5B.13); no merge without the PO |
 | 2026-12-23 | Final PO Closure & Integration Authorization | development closed; the measured implementation selected, candidate D not; closure records, essential local verification and the integration checkpoint (section 5B.12); nothing else |
 
@@ -1312,6 +1313,126 @@ and none of their sources changed).
 suite or the database tests. Two findings existed and are the two corrections above. The sentence is left as it was written.
 
 **7. Spend.** USD 0.00. Stage 4 settled 2.774751 of 5.00; cumulative 36.621779 of 40.00.
+
+### 5B.14 PR #440: the second CI cycle, the database integration verification and the verifier re-anchors (PO "Final Database Integration Verification & Merge Preparation", 2026-12-23)
+
+Stage 4 development stays closed. This is engineering integration verification: five verifier scripts under `database/`
+changed and nothing else. No migration (0288 is as it was), no product code, no prompt, no default mode, no provider
+request.
+
+**1. The second cycle, head `dc59e248` (one push, read once).**
+
+| Workflow | Result | Reading |
+|---|---|---|
+| Mobile CI | PASS | |
+| iOS World gate | PASS | |
+| API CI (run 51245788820) | FAILED | 473 of 473 unit suites, 10,198 tests passed, 0 failed, 1 skipped (the corrected CP3 test among them); database tests, type checks, build, foundation gate, bootstrap and all 290 migrations passed. It stopped at step 123, "Verify canonical Evidence eligibility" (`verify-migration-0028.mjs:186`). 124 steps succeeded, 281 were NOT executed |
+| iOS Targeted Gate | FAILED workflow, job CANCELLED | as on main `580c84c3`; cause not established, logs unavailable. The conditional inherited exception of section 5B.13 stands; it is not a passed functional test (`QAN-BL-CI-15`, `-16`, the FIE) |
+
+**2. Method.** Instead of correcting 0028 and pushing, every step the interrupted job did not reach was run locally first:
+the 291 steps of `verify-api` from the keep-alive contract to the end (253 migration verifiers, 12 database scripts, 6
+proofs, 20 others), read from the workflow file, in CI order, on one fresh PostgreSQL 17 + pgvector database built as CI
+builds it (the compatible bootstrap, then all 290 migrations), continuing past every failure. Failed steps were then
+investigated together and re-run on fresh databases.
+
+**3. Census of the 291 steps.**
+
+| Class | Steps | Which |
+|---|---|---|
+| Passed in the first pass | 273 | 0288 (21 scenarios), 0289 (15), 0290 (10) among them, and 53 of the 54 ISR-01 verifiers; 0259 passed in 947 s (`QAN-BL-INTEL-27`) |
+| Failed: Stage 4 compatibility, re-anchored, now pass | 4 | 0028, 0150, 0152, 0241 (item 4) |
+| Failed: local environment, pass once the API is built as CI builds it | 3 | 0134, 0135 and the S8B-04 Listen proof load `apps/api/dist`, which CI builds before them |
+| Failed once, unchanged verifiers | 2 | 0218: a Stage 4 cost finding, the verifier passes when run as CI runs it (item 6, `QAN-BL-INTEL-43`). 0221: once, not reproduced (item 6) |
+| Environment-blocked, NOT executed locally | 9 | five Redis steps (publisher startup recovery, Redis Streams dispatch, the A2, Full Intelligence and Integrated Brain smokes); the pinned ffmpeg install and the two S8B-07 media proofs; the final live-PostgREST step (PostgREST, rclone and Docker) |
+| Skipped | 0 | |
+| Confirmed inherited failure | 0 observed locally | the one known inherited failure sits in the final live-PostgREST step, which could not run here (item 7) |
+
+282 of the 291 steps therefore ran and pass at the final tree. A pass in CI order on a fresh database at the final tree
+re-ran the nine that had failed and the three Stage 4 verifiers: 12 of 12. Then the whole list was run a second time,
+in CI order, on one fresh database at the final tree: 282 pass in a single pass, and the same nine could not run.
+
+**4. The four re-anchors (each a declared re-anchor in the verifier, with its date and this section).** Each keeps an
+exact list; none became a count or a pattern.
+
+| Verifier | What it pinned | What Stage 4 legitimately adds | What the verifier asserts now |
+|---|---|---|---|
+| `0028` canonical Evidence eligibility | exactly five functions name `canonical_eligible_memory_ids_v1` | 0288's `server_claim_formation_episode_v1` reads it, so the Memories it shows the model are decided by the one SQL source of truth and not by a second copy | the exact list of six; and for the new one: no EXECUTE for `anon` or `authenticated`, holders exactly `postgres` and `service_role`, SECURITY DEFINER owned by `postgres` with a pinned `search_path`; it asks the primitive exactly once and only about the claimed row's own person, inside a test already narrowed to that person's Memories; it writes none of `memories`, `hypotheses`, `hypothesis_updates`, `confidence_evaluations`, `memory_subject_attributions` |
+| `0150` PROD-RETRY-01 stale-state census | the approved body of `transition_hypothesis_core_v1`; no `cognition_private` function names a core that raises `PT409` | 0288's counted edit adds `'KNOWLEDGE_FORMATION'` to that core's source vocabulary; `cognition_private.apply_knowledge_formation_v1` calls two `PT409` cores and skips the item when one refuses | the body equals the approved body with exactly 0288's declared replacement, the replaced text occurring once; for the formation core: no dynamic SQL, every call of either core sits in a block whose handler names `PT409`, the names occur only at those calls, exactly two commands call it, no trigger or view names it, and no tracked SQLSTATE escapes it. Only those two caller-and-core pairs are discharged |
+| `0152` MEM-AR-01C writer census | the exact list of commands executable by `service_role` that write a Memory | three commands that run capture v6: `complete_post_response_knowledge_formation_v1` and `_v2`, `complete_post_response_personal_capture_v7` | the exact list with the three; each has one overload, is SECURITY DEFINER owned by `postgres` with a pinned `search_path`, is held by exactly `postgres` and `service_role`, writes no Memory itself, and names exactly one other writer, its delegate |
+| `0241` activation hold | the exact list of functions that read a person's activation mode | the ACTIVE tests of Stage 4's own two responsibilities: `formation_active_v1` (`READING_FORMATION`) and `organization_active_v1` (`PICTURE`) | the exact list with the two, each admitted by name and only while its body is exactly the ACTIVE-only test of its one responsibility: false for a person with no row, SHADOW or HELD. This is the default-inactive boundary of Stage 4 |
+
+`verify-migration-0288.mjs` gains scenario **EP10**, the behavioural proof 0028 points to: two people; two live Memories
+the primitive refuses (a `DERIVED_INSIGHT`, and a fact with no SELF attribution); the claim's `known` list equals the
+primitive's answer for the claimed person less what the stretch formed; the refused Memories are absent; every Memory and
+Reading named belongs to that person; nothing of the other person appears and no episode is opened for them. Observed:
+6 live, 4 canonical, 2 known, 2 refused, 4 foreign.
+
+**5. The new consumer: authority and isolation.** Catalogue, on the migrated database: `server_claim_formation_episode_v1`
+is SECURITY DEFINER, owner `postgres`, `search_path` pinned, EXECUTE for `postgres` and `service_role` only. It makes no
+eligibility decision of its own: it filters by the primitive's. 0289's `server_claim_formation_episode_v2` calls v1 and
+does not name the primitive. No `cognition_private` function writes `public.memories` directly. No authority or integrity
+defect was found. Eleven boundaries were broken on purpose on disposable databases (thirteen verifier runs); each was refused:
+
+| Broken boundary | Refused by |
+|---|---|
+| the claim granted to `authenticated` | 0028 |
+| the claim without the canonical filter | 0028 and 0288 EP10 |
+| the claim asking the primitive about another person | 0028 and 0288 EP2 |
+| capture v7 granted to `authenticated` | 0152 |
+| a new undeclared Memory writer executable by `service_role` | 0152 |
+| the formation core's handler without `PT409` | 0150 |
+| a second `cognition_private` function naming a `PT409` core | 0150 |
+| the transition vocabulary widened beyond 0288's edit | 0150 |
+| another function naming the formation core | 0150 |
+| the READING_FORMATION test widened to SHADOW | 0241 |
+| a further, undeclared reader of a person's mode | 0241 |
+
+**6. The two unchanged verifiers that failed once.** Both are byte-identical to main, and both passed in main's API CI.
+
+- `0218` (rank-only meaning door) — **a Stage 4 cost finding, not an environment result.** Its 20,000-Reading scenario
+  first writes 20,000 embedding rows in one statement, under the verifier's 300 s statement limit, and each row passes
+  the knowledge write fence. Migration 0290 widened the one definition of "barred" (a Memory resting on a deleted Memory;
+  a Memory pending review), and every write fence follows that definition, so each fenced row now costs more. Measured on
+  the development PC, fresh databases, the same session: that statement takes 118.5 s on main's chain (migrations through
+  0287) and 214.4 s on the Stage 4 chain; at 5,000 rows 20.2 s and 34.1 s. The fence's total over the same 30,163 calls
+  is 59.3 s and 143.7 s; the two added functions account for 31.6 s and 6.6 s of it. On the Stage 4 chain the verifier
+  passed 6 of 8 local runs (the CI-order pass at the final tree among them) and failed 2, both on that statement's limit:
+  once while other local checks ran, once with none of mine running. On main's chain it passed 3 of 3 valid runs (a
+  fourth was interrupted by the laptop sleeping). Main's CI runs the whole step in 110 s against about 215 s here, so
+  the statement is expected near 100 s of its 300 s in CI; that is an estimate, not a result.
+  What the verifier bounds, the read, is not shown slower: the read function is byte-identical on both chains and the
+  profile shows no call of the bar from it (the bar's call count equals the fenced rows). Its 20,000-Reading p95 was
+  0.67 to 1.68 s on main's chain (3 runs) and 0.78 to 4.06 s on the Stage 4 chain (5 runs alone; 4.87 s once under
+  concurrent load), budget 5 s; the wider spread on the Stage 4 chain is not explained.
+  No authority, isolation or integrity boundary is involved, and the cost is paid on background writes. It is paid by
+  every person once 0290 is applied, whether or not a Stage 4 responsibility is ACTIVE. Nothing was changed for it: a
+  correction is a new migration, which this round does not authorize. Admitted as `QAN-BL-INTEL-43`.
+- `0221` (durable semantic recovery): one scenario of 13 failed once, in a step that took 31 s against 3 to 5 s. It passes
+  in nine later runs: twice on main's chain, twice on the Stage 4 chain, three times on the accumulated database where it
+  had failed, and in both later CI-order passes. The cause of the one occurrence was not established; it is recorded as
+  a local transient, not as a pass of that occurrence.
+
+**7. What local verification does not cover.** The nine environment-blocked steps were not executed: this machine has no
+Redis, Docker, PostgREST, rclone or pinned ffmpeg, and none was downloaded. Reviewed statically instead: the two
+Redis-only scripts reach no file this branch changed; the three smokes reach 5, 12 and 12 changed files, all on paths that
+stay off without the Stage 4 services (the smokes construct neither capture nor formation; retrieval runs its legacy path;
+the active-knowledge read is off by default), and their scripts type-check in CI. Their first execution at this head is in
+CI. The final live-PostgREST step is where main's own API CI fails (S6-06 CP1 P04, the physical deletion of a removed
+introduction photo: `QAN-BL-MATCH-07`, with `QAN-BL-CI-14` for everything after it). That failure is expected again, is
+not a Stage 4 result, and stays a release blocker with its obligations unchanged. Matching and iOS were not reopened.
+
+**8. Protected boundaries (free, deterministic).** Default-inactive Stage 4 responsibilities: 0241 C1 with the two ACTIVE
+tests, and 0288 to 0290. Consent fences, deletion and suppression, multi-source provenance, tenant isolation and the
+knowledge lifecycle: 0288 (21 scenarios), 0289 (15), 0290 (10) and the 51 other ISR-01 verifiers. Corrected shared capture
+and foreground command ownership: section 5B.13, unchanged since (no file under `apps/` or `packages/` differs from
+`dc59e248`). Previous-stage capabilities: the rest of the census.
+
+**9. Final local gates.** Database tests 1,358 / 1,358 (the static verifier-hazard contract included). Root contracts: all
+137 files, 1,979 tests, with this section in place; the contracts that read a file changed after that run, and the
+task-closure governance contract, again after this sentence. `git diff --check` clean. The development PC slept twice
+during the round; the local cluster was restarted and the interrupted measurement repeated.
+
+**10. Spend.** USD 0.00. Stage 4 settled 2.774751 of 5.00; cumulative 36.621779 of 40.00; the sealed reserve untouched.
 
 ## 6. Departures from the approved architecture, and risks
 

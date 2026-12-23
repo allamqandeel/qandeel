@@ -436,6 +436,7 @@ as a side effect of another task.
 | `QAN-BL-INTEL-40` | ISR-01 Stage 4 Formal Acceptance: Original Thresholds Not Met, Sealed Acceptance Not Run, Production Activation Not Authorized — Not Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-41` | ISR-01 Stage 5 Pre-Launch Carry-Forward: Efficient Use of the Knowledge Vault and the Conversational Benefit of Readings, the Personal Picture and Pending Matters Are Not Demonstrated | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-42` | ISR-01 Knowledge Integrity Findings Open at the Stage 4 Development Closure: Grouped-Knowledge Detail Loss, Dependent Review, Transient Knowledge, Stale Pending Matters, Context Capacity, Attribution | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-43` | ISR-01 Migration 0290 Makes Every Fenced Knowledge Write Cost More: the Widened "Barred" Definition Is Evaluated per Row (Verifier 0218's 20,000-Row Statement 118 s to 214 s Against a 300 s Limit on the Development PC) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
 
 ---
 
@@ -9178,24 +9179,52 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 2 Stage 4 development closure 
 
 ---
 
+### `QAN-BL-INTEL-43` — ISR-01 Migration 0290 Makes Every Fenced Knowledge Write Cost More: the Widened "Barred" Definition Is Evaluated per Row (Verifier 0218's 20,000-Row Statement 118 s to 214 s Against a 300 s Limit on the Development PC)
+
+- **Origin.** The ISR-01 ARC 2 Stage 4 database integration verification of pull request #440: the Product Owner's "Final Database Integration Verification & Merge Preparation" (2026-12-23); [Stage 4 record](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE4_RECORD_v1.md) section 5B.14 item 6. Admitted under BG-06 after the identifier was checked free.
+- **Finding.** Migration 0290 added two branches to the one definition of "barred", `cognition_private.barred_subjects_v1`: a Memory resting on a deleted Memory, and a Memory pending review. Every reader and every write fence follows that definition, and the row-level knowledge write fence evaluates it once per written row. Each fenced row therefore costs more, for every person, whether or not a Stage 4 responsibility is ACTIVE.
+- **Measured** (development PC, fresh databases, one session, per-function timing on; main's chain = migrations through 0287):
+  - The unchanged verifier `verify-migration-0218.mjs` writes 20,000 embedding rows in one statement under a 300 s statement limit: 118.5 s on main's chain, 214.4 s on the Stage 4 chain; at 5,000 rows 20.2 s and 34.1 s.
+  - The fence over the same 30,163 calls: 59.3 s and 143.7 s. Of the difference, `memories_pending_review_v1` 31.6 s (25,072 calls) and `memories_resting_on_barred_v1` 6.6 s (50,144 calls); the rest is the bar's own evaluation.
+  - On the Stage 4 chain the verifier passed 6 of 8 local runs and failed 2 on that statement's limit (once under other local load, once without); on main's chain 3 of 3 valid runs. Main's API CI runs the step in 110 s against about 215 s on the PC.
+  - The read the verifier bounds calls the bar nowhere and its function is byte-identical on both chains; its 20,000-Reading p95 was 0.67 to 1.68 s on main's chain and 0.78 to 4.06 s on the Stage 4 chain (4.87 s once under load), budget 5 s. The wider spread is not explained.
+- **Not a defect of authority, isolation or integrity.** No boundary is weakened; the cost falls on background writes. On main the per-row fence already grows with a person's Readings (4 ms a row at 5,000, 6 ms at 20,000); 0290 raises it (7 ms and 11 ms).
+- **Not measured.** The cost when a person has many recorded sources pending review (a Stage 4 responsibility ACTIVE); the same statement in CI at this head; any production write path at a realistic size.
+- **Why deferred.** A correction is a new migration (the bar computed once per statement instead of once per row), which the integration round does not authorize; the verifier was not changed and its limit was not raised.
+- **Anti-duplication.** `QAN-BL-INTEL-27` (the 0259 verifier's own oracle, a verifier design) and `QAN-BL-INTEL-42` (knowledge integrity findings) were checked; neither holds the cost of the write fence.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `MEDIUM`.
+- **Due point.** Before migration 0290 is applied to a hosted database: the Product Owner's recorded disposition. Before any production activation of a Stage 4 responsibility: the measurement or the correction.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** The per-row cost of the write fence is measured for a person with recorded sources pending review and for a bulk write, and either it is corrected under a separately authorized migration with the bar's equivalence proven, or the Product Owner records that the measured cost is accepted. `verify-migration-0218` passes in API CI at the integration head, the run kept.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 2 Stage 4 database integration verification (2026-12-23; local, effective from the merge of its pull request). Nothing here authorizes implementation (BG-07).
+
+---
+
 ## 7. Counts at this baseline
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 90 |
+| `DEFERRED — OWNED` | 91 |
 | `VALIDATION — OPEN` | 11 |
 | `OPEN — UNASSIGNED` | 38 |
 | `CLOSED — TOMBSTONE` | 60 |
-| **Total** | **199** |
+| **Total** | **200** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
 | `HIGH` | 91 |
-| `MEDIUM` | 91 |
+| `MEDIUM` | 92 |
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 2 Stage 4 database integration verification, 2026-12-23; local, effective from the
+merge of its pull request):* 200 items (199 before). Admitted under BG-06 (1): `QAN-BL-INTEL-43` (`MEDIUM`, `DEFERRED —
+OWNED`, the write fence costs more per row since migration 0290). None tombstoned or re-owned; no severity changed. Counted
+mechanically from the §4 index, one row per ID: 91 / 11 / 38 / 60 by status, 2 / 91 / 92 / 15 by severity.
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 2 Stage 4 development closure, 2026-12-23; local, effective from the merge of its
 pull request):* 199 items (196 before). Admitted under BG-06 (3), each `HIGH`, `DEFERRED — OWNED`: `QAN-BL-INTEL-40` (formal
