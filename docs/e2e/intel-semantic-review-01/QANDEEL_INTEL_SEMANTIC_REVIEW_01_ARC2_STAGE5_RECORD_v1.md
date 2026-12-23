@@ -518,12 +518,14 @@ tokens); the request sizes do not explain it and one run cannot separate it from
 ## 16. Step 1, "Lean Reply" (Product Owner authorization, 2026-12-23): local, free verification only
 
 **Authority.** "One conversation. One living knowledge architecture. Three model responsibilities: Reply, Read and Reflect." Only Step 1
-is authorized; Steps 2 to 4 are approved in principle. No paid call was made. **The new instruction copy waits for the Product Owner's
-approval and no paid run uses it before that.** No real model has answered from it.
+is authorized; Steps 2 to 4 are approved in principle. No paid call was made. The Product Owner approved the new instruction copy
+on 2026-12-23 under three conditions, applied in the next commit: supplied knowledge is described as things that may be useful and may have
+nothing to do with the moment; an ordinary correction holds at once, a forgetting is sensitive and always confirmed; the capability catalogue
+stays as it is for now. No real model has answered from it.
 
 | Change | Where |
 |---|---|
-| Instructions rewritten: who ANDEEL is, what protects the person and the grammar the application must read. Rules about how Luna judges, repeated statements and technical explanations are gone. Identity `andeel-personal-reply-v3` (candidate) | `conversation/personal-reply-instructions.ts`, `capabilities/` |
+| Instructions rewritten: who ANDEEL is, what protects the person and the grammar the application must read. Rules about how Luna judges, repeated statements and technical explanations are gone. Identity `andeel-personal-reply-v3` (copy approved 2026-12-23 with three conditions, applied) | `conversation/personal-reply-instructions.ts`, `capabilities/` |
 | An item of knowledge is one readable line (date, what qualifies it in words, the statement) instead of a JSON object with codes. The person's text stays data: control characters, line breaks and tags cannot leave the line | `model-router/personal-request.ts` (`knowledgeLine`) |
 | Knowledge the conversation itself carries is not sent again. Decided by recorded origin, never by resemblance: only a plain, current, settled statement about the person, in their own written words, all of whose source messages are in the messages this request keeps. It returns when its message leaves | `integrated-context-budget-assembler.service.ts`, `0296` |
 | A Memory left to the conversation can still be forgotten or corrected: Luna names it by the person's words, and the application also compares them with the message it came from | `memory/memory-control.service.ts` |

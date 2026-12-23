@@ -15,8 +15,9 @@ import {
 /**
  * ISR-01 ARC 2 / Stage 5 — the ONE instruction set of the Personal reply, on every surface.
  *
- * Step 1 "Lean Reply" (2026-12-23): CANDIDATE copy, awaiting the Product Owner's copy approval; not used in any paid run
- * before it. It keeps what is always true, the means Luna has and what the data lines mean, each said once. It no longer
+ * Step 1 "Lean Reply" (2026-12-23): copy approved by the Product Owner with three conditions, applied here and in the
+ * catalogue (supplied knowledge is possibly useful, never said to be relevant; a correction is not a sensitive operation;
+ * the catalogue stays as it is for now). It keeps what is always true, the means Luna has and what the data lines mean, each said once. It no longer
  * says how Luna should behave where that is Luna's own judgement: how much to say, when to ask, advise, joke or suggest.
  *
  * Shared World and Public World replies keep their own guidance unchanged.
@@ -50,7 +51,7 @@ export type PersonalReplySurface = keyof typeof PERSONAL_SURFACE_LINE;
 
 /** What the data lines mean; the lines themselves are written by `knowledgeLine` (model-router/personal-request.ts). */
 export const PERSONAL_DATA_FIELDS = [
-  '<about_this_person> is what you hold as central about this person; <in_play> is what bears on this conversation now. What their messages in this conversation already say is not repeated there.',
+  '<about_this_person> and <in_play> are things you know that may be useful here: the first comes with every reply, the second was brought up by a search or by recent turns. Any of it may have nothing to do with this moment. What their messages in this conversation already say may be left out.',
   'Each line is a handle, the date it was last said or understood, any notes in brackets, then the statement. Without notes, the person wrote it, about themselves, and it holds now. "heard" was transcribed from their voice, where names, numbers and negation can be misheard. "your understanding" is your own earlier reading, from the items it names; they have not said it. "planned" is not known to have happened.',
   '<now> gives the date and time, the history you share, the topics of this conversation, and what the app kept, corrected or forgot since your last reply. NOT_FORGOTTEN: they asked for it to be forgotten, and it is still kept.',
 ].join('\n');
