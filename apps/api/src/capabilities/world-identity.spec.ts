@@ -3,7 +3,8 @@ import { SAFETY_HUMOUR_SUSPENSION_LINE } from '../interaction-preferences/intera
 import { assemblePublicAndeelRequest, PUBLIC_ANDEEL_FRAME } from '../public-world/public-andeel-model-input';
 import { assembleSharedConversationRequest, SHARED_CONVERSATION_FRAME } from '../shared-world/shared-conversation-model-input';
 import { CAPABILITY_CONTAINER, ANDEEL_ACTION_KINDS } from './andeel-capability-catalogue';
-import { ANDEEL_IDENTITY_GUIDANCE, ANDEEL_INITIATIVE_GUIDANCE, ANDEEL_STANDING_PREFERENCE_GUIDANCE } from './andeel-self-knowledge';
+import { PERSONAL_ALWAYS_TRUE, PERSONAL_CHARACTER, PERSONAL_DATA_FIELDS, PERSONAL_IDENTITY, PERSONAL_INITIATIVE, PERSONAL_LANGUAGE } from '../conversation/personal-reply-instructions';
+import { ANDEEL_CAPABILITY_TRUTH_GUIDANCE, ANDEEL_PREPARED_ACTION_GUIDANCE, ANDEEL_STANDING_PREFERENCE_GUIDANCE } from './andeel-self-knowledge';
 import {
   ANDEEL_PUBLIC_WORLD_ROLE_GUIDANCE, ANDEEL_SHARED_WORLD_ROLE_GUIDANCE, ANDEEL_WORLD_IDENTITY_GUIDANCE, withWorldIdentity,
 } from './world-identity';
@@ -37,8 +38,13 @@ describe('World identity (ID-T9-W1 … W3)', () => {
       expect(guidance).not.toContain(`<${CAPABILITY_CONTAINER}>`);
       expect(guidance).not.toContain('[[act:');
       expect(guidance).not.toContain('[[pref:');
+      expect(guidance).not.toContain('[[mem:');
+      expect(guidance).not.toMatch(/about_this_person|in_play|<now>/u);
       for (const kind of ANDEEL_ACTION_KINDS) expect(guidance).not.toContain(kind);
-      for (const personal of [ANDEEL_IDENTITY_GUIDANCE, ANDEEL_INITIATIVE_GUIDANCE, ANDEEL_STANDING_PREFERENCE_GUIDANCE]) {
+      for (const personal of [
+        PERSONAL_IDENTITY, PERSONAL_CHARACTER, PERSONAL_ALWAYS_TRUE, PERSONAL_LANGUAGE, PERSONAL_INITIATIVE, PERSONAL_DATA_FIELDS,
+        ANDEEL_CAPABILITY_TRUTH_GUIDANCE, ANDEEL_PREPARED_ACTION_GUIDANCE, ANDEEL_STANDING_PREFERENCE_GUIDANCE,
+      ]) {
         expect(guidance).not.toContain(personal);
       }
       expect(guidance).not.toMatch(/Standing interaction preferences|Reply language:|Humour:|Reply length:/u);

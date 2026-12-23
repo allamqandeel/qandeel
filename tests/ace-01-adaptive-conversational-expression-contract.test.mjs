@@ -22,6 +22,8 @@ const policy = await read('apps/api/src/conversation/behavioral-response-policy.
 const locale = await read('apps/api/src/conversation/conversation-turn-locale.ts');
 const orchestrator = await read('apps/api/src/conversation/conversation-orchestrator.service.ts');
 const shared = await read('apps/api/src/shared-world/shared-conversation-model-input.ts');
+const personalReply = await read('apps/api/src/conversation/personal-reply-request.service.ts');
+const assembler = await read('apps/api/src/intelligence-runtime/integrated-context-budget-assembler.service.ts');
 const publicInput = await read('apps/api/src/public-world/public-andeel-model-input.ts');
 const worldIdentity = await read('apps/api/src/capabilities/world-identity.ts');
 const brandIdentity = await read('apps/api/src/capabilities/brand-identity.ts');
@@ -123,8 +125,10 @@ test('P3 / P5: no persona registry, tone engine, sentiment classifier, second pr
     assert.doesNotMatch(source, /ModelRouter|router\.generate|fetch\(|process\.env|await /u, `${name} makes no call`);
   }
   assert.equal((orchestrator.match(/this\.router\.generate\(/gu) ?? []).length, 1, 'the orchestrator still makes exactly ONE provider call per turn');
-  assert.match(orchestrator, /const locale = resolveConversationLocale\(\{ currentUserContent: userTurn\.content, preferences: interactionPreferences\.preferences \}\);/u);
-  assert.match(orchestrator, /        locale, modality: 'TEXT',/u);
+  // RE-PINNED by ISR-01 Stage 5 (CA-S5-01): the one Personal builder resolves the locale and the one assembler sends it.
+  assert.equal((personalReply.match(/locale: resolveConversationLocale\(\{ currentUserContent: turn\.content, preferences: input\.preferences \}\),/gu) ?? []).length, 1);
+  assert.doesNotMatch(personalReply, /sentiment|toneEngine|selectTone|personaRegistry|router\.generate|fetch\(/iu, 'the builder selects no tone and makes no call');
+  assert.match(assembler, /      locale: input\.locale,\r?\n      modality: 'TEXT',/u);
 });
 
 test('WP2: the locale compiler is pure, names a language (ar | en | und) and never a dialect', () => {

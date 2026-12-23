@@ -42,6 +42,8 @@ const SOURCES = Object.freeze({
   gathererSpec: 'apps/api/src/intelligence-runtime/bounded-foreground-intelligence-gatherer.service.spec.ts',
   orchestrator: 'apps/api/src/conversation/conversation-orchestrator.service.ts',
   orchestratorSpec: 'apps/api/src/conversation/conversation-orchestrator.service.spec.ts',
+  // ISR-01 Stage 5 (CA-S5-01): the turn's one bounded knowledge read lives in the one Personal reply builder.
+  personalReply: 'apps/api/src/conversation/personal-reply-request.service.ts',
   telemetry: 'apps/api/src/observability/telemetry.service.ts',
 });
 const shipped = Object.freeze({
@@ -304,42 +306,52 @@ function assertBoundedForegroundIntelligenceGathererContract(world) {
   if (!world.gathererService.includes('onHardFailure?.(error); } catch { /* fail-soft */ }\n        throw error;'))
     violated('the hard-failure continuation rethrows the ORIGINAL error after fail-soft telemetry: the turn fails closed upstream');
 
-  // 8. Orchestrator topology: Safety short-circuit first, then the frozen
-  //    Human Intelligence lane launch, then the gather launch, then the join -
-  //    with the launches strictly before either await.
+  // 8. RE-PINNED by ISR-01 Stage 5 (CA-S5-01/03): what QIR-003 protects on the live turn is unchanged - Safety short-circuit,
+  //    then the Human Intelligence lane and the knowledge read launched before either is awaited - but the knowledge read is
+  //    now the ONE supply of the one Personal builder (personalReply.open), used by text, voice notes and calls alike.
   const blockAt = world.orchestrator.indexOf("safety.disposition === 'BLOCK'");
   const himLaunchAt = world.orchestrator.indexOf("const himForegroundLanePromise = this.engine('him_context'");
-  const gatherLaunchAt = world.orchestrator.indexOf('const foregroundGatherPromise = this.foregroundIntelligenceGatherer.gather({');
-  const swallowAt = world.orchestrator.indexOf('foregroundGatherPromise.catch(() => undefined);');
+  const knowledgeLaunchAt = world.orchestrator.indexOf('const personalReply = this.personalReply.open({');
   const himJoinAt = world.orchestrator.indexOf('await himForegroundLanePromise');
-  const gatherJoinAt = world.orchestrator.indexOf('await foregroundGatherPromise');
-  if (blockAt < 0 || himLaunchAt < 0 || gatherLaunchAt < 0 || swallowAt < 0 || himJoinAt < 0 || gatherJoinAt < 0)
-    violated('the post-Safety launch/join topology exists: BLOCK short-circuit, two launches, swallow handler, two joins');
-  if (!(blockAt < himLaunchAt && himLaunchAt < gatherLaunchAt && gatherLaunchAt < swallowAt && swallowAt < himJoinAt && himJoinAt < gatherJoinAt))
-    violated('Safety precedes both launches, both launches precede both joins, and the swallow handler is attached before any await');
-  if ((world.orchestrator.match(/this\.foregroundIntelligenceGatherer\.gather\(/gu) ?? []).length !== 1)
-    violated('exactly one gather launch per turn: no backup gather and no second read path');
-  for (const retired of ["this.engine('memory_retrieval'", "this.engine('hypothesis_context'", 'this.memoryRetriever', 'this.hypothesisReasoningContext']) {
-    if (world.orchestrator.includes(retired))
-      violated(`the serial foreground stage is gone from the orchestrator: found ${retired}`);
+  const knowledgeJoinAt = world.orchestrator.indexOf('await personalReply.assemble({');
+  if (blockAt < 0 || himLaunchAt < 0 || knowledgeLaunchAt < 0 || himJoinAt < 0 || knowledgeJoinAt < 0)
+    violated('the post-Safety launch/join topology exists: BLOCK short-circuit, two launches, two joins');
+  if (!(blockAt < himLaunchAt && himLaunchAt < knowledgeLaunchAt && knowledgeLaunchAt < himJoinAt && himJoinAt < knowledgeJoinAt))
+    violated('Safety precedes both launches, and both launches precede both joins');
+  if ((world.orchestrator.match(/this\.personalReply\.open\(/gu) ?? []).length !== 1 || (world.personalReply.match(/source\.supply\(/gu) ?? []).length !== 1)
+    violated('exactly one knowledge read per turn: no backup read and no second read path');
+  for (const retired of ["this.engine('memory_retrieval'", "this.engine('hypothesis_context'", 'this.memoryRetriever', 'this.hypothesisReasoningContext', 'foregroundIntelligenceGatherer', 'recommendationGrounding']) {
+    if (exe.orchestrator.includes(retired) || exe.personalReply.includes(retired))
+      violated(`no serial or second foreground knowledge stage exists: found ${retired}`);
   }
+  // open() is synchronous: every read is launched before any await, and the failure handler is attached at once.
+  const open = slice(world.personalReply, '  open(turn: ', '      assemble: async (input) => {');
+  const readAt = open.indexOf('const known = this.readKnowledge({');
+  const swallowAt = open.indexOf('known.catch(() => undefined);');
+  if (readAt < 0 || !(swallowAt > readAt)) violated('the swallow handler is attached to the launched read before any await');
+  if (/\bawait\b/u.test(executable(open))) violated('the reads are launched together: nothing is awaited at launch');
 
-  // 9. Join semantics: typed outcomes drive Memory omission, legitimate-only
-  //    Hypothesis consumption, and legitimate-only Recommendation grounding.
-  if (!world.orchestrator.includes("const memoryContext = memoryForeground.state === 'AVAILABLE' ? memoryForeground.value : [];"))
-    violated('only AVAILABLE Memory reaches the provider request; every other outcome omits the field');
-  if (!world.orchestrator.includes("if (hypothesisForeground.state === 'AVAILABLE' || hypothesisForeground.state === 'LEGITIMATE_EMPTY') hypothesisResult = hypothesisForeground.value;"))
-    violated('Hypothesis is consumed only from a legitimate typed outcome');
-  if (!world.orchestrator.includes('const recommendationGrounding = hypothesisResult ? this.recommendationGrounding.ground(hypothesisResult) : undefined;'))
-    violated('Recommendation grounding runs ONLY on a legitimate Hypothesis result: never on unavailable or expired');
-  if (!world.orchestrator.includes("...(hypothesisResult?.coverageState === 'AVAILABLE' ? { hypothesisContext: hypothesisResult.context } : {}),"))
-    violated('the Hypothesis provider field exists only for an AVAILABLE legitimate result');
-  if (!world.orchestrator.includes("...(recommendationGrounding?.coverageState === 'AVAILABLE' ? { recommendationContext: recommendationGrounding.context } : {}),"))
-    violated('the Recommendation provider field exists only for an AVAILABLE grounding');
-  for (const fabricated of ["coverageState: 'EMPTY'", "coverageState:'EMPTY'"]) {
-    if (exe.orchestrator.includes(fabricated))
-      violated(`an unavailable or expired source is never fabricated into a canonical EMPTY answer: found ${fabricated}`);
-  }
+  // 9. ONE 5000 ms ceiling, bound once, and the typed outcomes: only an availability failure or expiry leaves the source
+  //    out; everything else is recorded as a hard failure and rejects with the ORIGINAL error.
+  const read = slice(world.personalReply, 'private async readKnowledge(', '\n  }');
+  if (!world.personalReply.includes('export const REPLY_KNOWLEDGE_WAIT_MS = 5_000;'))
+    violated('the knowledge read keeps the ONE 5000 ms foreground ceiling');
+  if ((exe.personalReply.match(/REPLY_KNOWLEDGE_WAIT_MS/gu) ?? []).length !== 2
+    || !read.includes("await within(read, REPLY_KNOWLEDGE_WAIT_MS, { state: 'FOREGROUND_BUDGET_EXPIRY', value: NOTHING_SUPPLIED });"))
+    violated('the ceiling is bound exactly once, around the one read, and expiry is its own outcome');
+  if (!read.includes("if (isUnavailable(error)) return { state: 'OPTIONAL_AVAILABILITY_FAILURE', value: NOTHING_SUPPLIED };\n        this.record('HARD_FAILURE');\n        throw error;"))
+    violated('a hard failure is recorded and rethrown as itself; only unavailability leaves the source out');
+  const availability = slice(exe.personalReply, 'function isUnavailable(', '\n}');
+  if (!availability.includes('if (error instanceof ServiceUnavailableException) return true;')
+    || !availability.includes('return error instanceof MemoryDataApiError && (error.status === 408 || error.status === 429 || (error.status >= 500 && error.status <= 599));')
+    || /\.message|upstream/iu.test(availability))
+    violated('unavailability is exactly the approved transport set, by type and status, hard-fail-closed by default');
+  if (!exe.personalReply.includes('.finally(() => clearTimeout(timer));') || (exe.personalReply.match(/setTimeout\(/gu) ?? []).length !== 1)
+    violated('one bounded wait helper owns the timer and always clears it');
+  if (!read.includes("(value) => ({ state: hasItems(value) ? 'AVAILABLE' : 'LEGITIMATE_EMPTY', value }),"))
+    violated('a legitimate empty answer is its own outcome, never confused with an unavailable one');
+  if (!exe.personalReply.includes("try { this.telemetry.recordForegroundIntelligenceSource('MEMORY', outcome, 'FAST'); } catch"))
+    violated('the source outcome is recorded, fail-soft');
 
   // 10. The frozen QHIA lane and the one-provider-call invariant, re-asserted
   //     exactly as the QHIA closure guards freeze them (no new ceiling).
@@ -407,10 +419,12 @@ function assertBoundedForegroundIntelligenceGathererContract(world) {
       violated(`the focused gatherer spec proves the bound deterministically: missing ${proof}`);
   }
   for (const proof of [
-    'QIR-003 - Bounded Foreground Intelligence Gatherer orchestration',
-    'before awaiting any of them',
-    'never an additive 5s + 5s wait',
-    'Recommendation is not grounded',
+    // RE-PINNED by ISR-01 Stage 5: the same proofs on the one knowledge read (no Recommendation: CA-S5-03).
+    'QIR-003 - what is known about the person, joined within one bounded wait',
+    'before awaiting either',
+    'never their sum',
+    'bounds the wait to ONE 5000 ms deadline, leaves the late knowledge out, and discards every late settlement',
+    'fails CLOSED on a non-approved failure',
   ]) {
     if (!world.orchestratorSpec.includes(proof))
       violated(`the orchestrator spec proves the QIR-003 turn topology: missing ${proof}`);
@@ -574,50 +588,41 @@ test('G2 - anti-vacuity: the real guard rejects every named regression', () => {
         '(error) => void error',
       ),
     }],
-    ['the orchestrator awaited the gather at launch (serial again)', {
-      orchestrator: shipped.orchestrator.replace(
-        'const foregroundGatherPromise = this.foregroundIntelligenceGatherer.gather({',
-        'const foregroundGatherPromise = await this.foregroundIntelligenceGatherer.gather({',
-      ),
+    ['the builder awaited the read at launch (serial again)', {
+      personalReply: shipped.personalReply.replace("const known = this.readKnowledge({", "const known = await this.readKnowledge({"),
     }],
     ['the swallow handler was dropped: a fast hard failure could go unhandled', {
-      orchestrator: shipped.orchestrator.replace('      foregroundGatherPromise.catch(() => undefined);\n', ''),
+      personalReply: shipped.personalReply.replace("    known.catch(() => undefined);\n", ""),
     }],
     ['a serial Memory stage reappeared in the orchestrator', {
-      orchestrator: shipped.orchestrator.replace(
-        'const assembled = this.integratedContextBudget.assemble({',
-        "const memoryContextAgain = await this.engine('memory_retrieval',selection.path,()=>this.memoryRetriever.retrieve(userId, accessToken, userTurn.content));\n      void memoryContextAgain;\n      const assembled = this.integratedContextBudget.assemble({",
-      ),
+      orchestrator: shipped.orchestrator.replace("const assembled = await personalReply.assemble({", "const memoryContextAgain = await this.engine('memory_retrieval',selection.path,()=>this.memoryRetriever.retrieve(userId, accessToken, userTurn.content));\n      void memoryContextAgain;\n      const assembled = await personalReply.assemble({"),
     }],
-    ['a second gather launch appeared', {
-      orchestrator: shipped.orchestrator.replace(
-        '      foregroundGatherPromise.catch(() => undefined);',
-        '      void this.foregroundIntelligenceGatherer.gather({ userId, accessToken, content: userTurn.content, path: selection.path });\n      foregroundGatherPromise.catch(() => undefined);',
-      ),
+    ['a second knowledge read appeared', {
+      personalReply: shipped.personalReply.replace("this.engine('personal_knowledge', () => source.supply(turn))", "this.engine('personal_knowledge', () => source.supply(turn).catch(() => source.supply(turn)))"),
     }],
-    ['unavailable Memory reached the provider anyway', {
-      orchestrator: shipped.orchestrator.replace(
-        "const memoryContext = memoryForeground.state === 'AVAILABLE' ? memoryForeground.value : [];",
-        "const memoryContext = memoryForeground.state === 'AVAILABLE' ? memoryForeground.value : previousMemoryContext;",
-      ),
+    ['the knowledge ceiling was raised', {
+      personalReply: shipped.personalReply.replace("REPLY_KNOWLEDGE_WAIT_MS = 5_000;", "REPLY_KNOWLEDGE_WAIT_MS = 15_000;"),
     }],
-    ['Recommendation was grounded for an unavailable or expired Hypothesis', {
-      orchestrator: shipped.orchestrator.replace(
-        'const recommendationGrounding = hypothesisResult ? this.recommendationGrounding.ground(hypothesisResult) : undefined;',
-        "const recommendationGrounding = this.recommendationGrounding.ground(hypothesisResult ?? { coverageState: 'EMPTY', candidateHypothesisCount: 0 });",
-      ),
+    ['the knowledge read lost its ceiling', {
+      personalReply: shipped.personalReply.replace("await within(read, REPLY_KNOWLEDGE_WAIT_MS, { state: 'FOREGROUND_BUDGET_EXPIRY', value: NOTHING_SUPPLIED });", "await read;"),
+    }],
+    ['a hard failure was swallowed into nothing known', {
+      personalReply: shipped.personalReply.replace("        this.record('HARD_FAILURE');\n        throw error;", "        return { state: 'LEGITIMATE_EMPTY', value: NOTHING_SUPPLIED };"),
+    }],
+    ['a refusal was classified as unavailability', {
+      personalReply: shipped.personalReply.replace("error.status === 408 || ", "error.status === 403 || error.status === 408 || "),
+    }],
+    ['the bounded wait stopped clearing its timer', {
+      personalReply: shipped.personalReply.replace(".finally(() => clearTimeout(timer))", ""),
+    }],
+    ['a Recommendation stage came back on the Personal turn (CA-S5-03)', {
+      orchestrator: shipped.orchestrator.replace("      const assembled = await personalReply.assemble({", "      const recommendationGrounding = this.recommendationGrounding.ground(undefined);\n      const assembled = await personalReply.assemble({"),
     }],
     ['a second foreground barrier appeared in the orchestrator', {
-      orchestrator: shipped.orchestrator.replace(
-        'const { memory: memoryForeground, hypothesis: hypothesisForeground } = await foregroundGatherPromise;',
-        'const [{ memory: memoryForeground, hypothesis: hypothesisForeground }] = await Promise.all([foregroundGatherPromise]);',
-      ),
+      orchestrator: shipped.orchestrator.replace("const interactionPreferences = await interactionPreferencesPromise;", "const [interactionPreferences] = await Promise.all([interactionPreferencesPromise]);"),
     }],
     ['a third orchestrator timer appeared', {
-      orchestrator: shipped.orchestrator.replace(
-        '      foregroundGatherPromise.catch(() => undefined);',
-        '      setTimeout(() => undefined, 25);\n      foregroundGatherPromise.catch(() => undefined);',
-      ),
+      orchestrator: shipped.orchestrator.replace("      const personalReply = this.personalReply.open({", "      setTimeout(() => undefined, 25);\n      const personalReply = this.personalReply.open({"),
     }],
     ['the QHIA 300 ms budget was raised', {
       orchestrator: shipped.orchestrator.replace('const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300;', 'const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 5000;'),
@@ -641,7 +646,7 @@ test('G2 - anti-vacuity: the real guard rejects every named regression', () => {
       gathererSpec: shipped.gathererSpec.replaceAll('QIR_NON_HI_FOREGROUND_WAIT_BUDGET_MS - 1', '0'),
     }],
     ['the orchestrator concurrency proof was gutted', {
-      orchestratorSpec: shipped.orchestratorSpec.replace('QIR-003 - Bounded Foreground Intelligence Gatherer orchestration', 'retired block'),
+      orchestratorSpec: shipped.orchestratorSpec.replace('QIR-003 - what is known about the person, joined within one bounded wait', 'retired block'),
     }],
     ['the static guard was deregistered from package scripts', {
       packageJson: shipped.packageJson.replace('"test:bounded-foreground-intelligence-gatherer-v1-contract":', '"test:bounded-foreground-intelligence-gatherer-v1-contract-retired":'),
@@ -668,31 +673,21 @@ test('G2 - anti-vacuity: the real guard rejects every named regression', () => {
 });
 
 test('G3 - forward safety: every change a later QIR task is expected to make stays legal', () => {
-  // QIR-004 already landed as the ONE final normalized provider-request
-  // assembly boundary; a later reviewed QIR task may reshape that surface again
-  // without touching QIR-003 law.
-  const assembleLine = '      const assembled = this.integratedContextBudget.assemble({';
-  assert.ok(shipped.orchestrator.includes(assembleLine), 'the provider-request assembly exists at the baseline to wrap');
-  const budgeted = shipped.orchestrator.replace(assembleLine,
-    '      const assembled = this.integratedContextBudgetV2.assemble({');
-  assert.notDeepEqual(budgeted, shipped.orchestrator);
-  assert.doesNotThrow(() => assertBoundedForegroundIntelligenceGathererContract({ ...shipped, orchestrator: budgeted }),
-    'QIR-004 may add a global integrated context budget');
+  // QIR-004 owns the ONE final request assembly; a later reviewed task may reshape that surface without touching QIR-003
+  // law (RE-ANCHORED by ISR-01 Stage 5: the assembly is inside the Personal builder).
+  const assembleLine = 'const assembled = this.assembler.assemble({';
+  assert.ok(shipped.personalReply.includes(assembleLine), 'the provider-request assembly exists at the baseline to wrap');
+  const budgeted = shipped.personalReply.replace(assembleLine, 'const assembled = this.assemblerV2.assemble({');
+  assert.doesNotThrow(() => assertBoundedForegroundIntelligenceGathererContract({ ...shipped, personalReply: budgeted }),
+    'QIR-004 may change the global integrated context budget');
 
-  // QIR-006: a foreground Question opportunity channel may appear.
-  const recommendationLine = 'const recommendationGrounding = hypothesisResult ? this.recommendationGrounding.ground(hypothesisResult) : undefined;';
-  assert.ok(shipped.orchestrator.includes(recommendationLine), 'the recommendation stage exists at the baseline to extend');
-  const questionChannel = shipped.orchestrator.replace(recommendationLine,
-    `${recommendationLine}\n      const questionOpportunity = await this.engine('question_opportunity',selection.path,()=>this.questionOpportunityChannel.read(userId, accessToken, claimed.session_id));`);
-  assert.notDeepEqual(questionChannel, shipped.orchestrator);
-  assert.doesNotThrow(() => assertBoundedForegroundIntelligenceGathererContract({ ...shipped, orchestrator: questionChannel }),
-    'QIR-006 may add a foreground Question opportunity channel');
-
-  // Both together: a plausible later-phase orchestrator stays legal.
-  const combined = budgeted.replace(recommendationLine,
-    `${recommendationLine}\n      const questionOpportunity = await this.engine('question_opportunity',selection.path,()=>this.questionOpportunityChannel.read(userId, accessToken, claimed.session_id));`);
-  assert.doesNotThrow(() => assertBoundedForegroundIntelligenceGathererContract({ ...shipped, orchestrator: combined }),
-    'the combined later-phase orchestrator stays legal');
+  // Another bounded foreground channel may appear in the orchestrator.
+  const joinLine = '      const interactionPreferences = await interactionPreferencesPromise;';
+  assert.ok(shipped.orchestrator.includes(joinLine), 'a join exists at the baseline to extend');
+  const channel = shipped.orchestrator.replace(joinLine,
+    `${joinLine}\n      const futureOpportunity = await this.engine('future_opportunity',selection.path,()=>this.futureOpportunityChannel.read(userId, accessToken, claimed.session_id));`);
+  assert.doesNotThrow(() => assertBoundedForegroundIntelligenceGathererContract({ ...shipped, orchestrator: channel, personalReply: budgeted }),
+    'a later reviewed foreground channel stays legal');
 
   // Future migrations: a later, separately reviewed migration stays legal -
   // by number AND by domain, including a v2 of this very task's domain.

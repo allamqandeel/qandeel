@@ -55,8 +55,10 @@ const SOURCES = Object.freeze({
   selectionSpec: 'apps/api/src/question/question-foreground-selection.service.spec.ts',
   questionService: 'apps/api/src/question/question.service.ts',
   orchestrator: 'apps/api/src/conversation/conversation-orchestrator.service.ts',
-  orchestratorSpec: 'apps/api/src/conversation/conversation-orchestrator.service.spec.ts',
+  assemblerSpec: 'apps/api/src/intelligence-runtime/integrated-context-budget-assembler.service.spec.ts',
   conversationRepository: 'apps/api/src/conversation/conversation.repository.ts',
+  // ISR-01 Stage 5 (CA-S5-01/04): the one Personal reply builder, which asks for and sends no formal Question.
+  personalReply: 'apps/api/src/conversation/personal-reply-request.service.ts',
   budgetContract: 'apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts',
   assembler: 'apps/api/src/intelligence-runtime/integrated-context-budget-assembler.service.ts',
   gatherer: 'apps/api/src/intelligence-runtime/bounded-foreground-intelligence-gatherer.service.ts',
@@ -252,38 +254,17 @@ function assertQuestionClosedLoopContract(world) {
   if (!world.selectionService.includes('return { state: \'SELECTED\', bindingId: row.binding_id, questionContext: buildQuestionContext(row.question_type) };'))
     violated('the sanitized QuestionContext is built ONLY from the server-derived question type');
 
-  // 7. Orchestrator topology: launched post-Safety on ALLOW only, as a sibling
-  //    lane between the QIR-003 gather launch and the Human Intelligence join,
-  //    joined by a sequential await, never a new barrier or timer.
-  const launchLine = "      const questionSelectionPromise = safety.disposition === 'ALLOW'";
-  const launchAt = world.orchestrator.indexOf(launchLine);
-  const swallowAt = world.orchestrator.indexOf('foregroundGatherPromise.catch(() => undefined);');
-  const questionSwallowAt = world.orchestrator.indexOf('questionSelectionPromise?.catch(() => undefined);');
-  const himJoinAt = world.orchestrator.indexOf('await himForegroundLanePromise');
-  const gatherJoinAt = world.orchestrator.indexOf('await foregroundGatherPromise');
-  const questionJoinAt = world.orchestrator.indexOf('const questionForeground = questionSelectionPromise ? await questionSelectionPromise : undefined;');
-  if (launchAt < 0) violated('the Question selection lane is launched on the exact Safety ALLOW gate');
-  if (questionSwallowAt < 0) violated('the question swallow handler is attached immediately at launch');
-  if (!(swallowAt > 0 && swallowAt < launchAt && launchAt < questionSwallowAt && questionSwallowAt < himJoinAt))
-    violated('Question selection launches in the same post-Safety stage, before any lane is awaited');
-  if (!(gatherJoinAt > 0 && gatherJoinAt < questionJoinAt))
-    violated('the question join is a sequential await after the already-running gather join');
-  if (!world.orchestrator.includes("? this.questionForegroundSelection.select({ userId, sessionId: userTurn.session_id, sourceTurnId: userTurn.id, path: selection.path })"))
-    violated('the orchestrator supplies exactly the caller identity triple plus the path');
-  if (count(world.orchestrator, 'this.questionForegroundSelection.select(') !== 1)
-    violated('exactly one Question selection launch exists per provider-generating turn');
+  // 7. RE-PINNED by ISR-01 Stage 5 (CA-S5-04): a Personal reply selects, sends and binds NO formal Question. The selection
+  //    service above keeps its own frozen rules for whoever calls it; materialization, delivery authority and closure
+  //    (sections 1-5, 12 onward) are unchanged.
+  for (const [name, source] of [['orchestrator', exe.orchestrator], ['Personal builder', exe.personalReply]]) {
+    if (/questionForegroundSelection|QuestionForegroundSelection|questionContext|questionBindingId|QUESTION_FOREGROUND/u.test(source))
+      violated(`a Personal reply selects and carries no formal Question (CA-S5-04): found in the ${name}`);
+  }
   if ((world.orchestrator.match(/Promise\.all\(/gu) ?? []).length !== 1)
-    violated('QIR-006 adds no second foreground barrier');
+    violated('no second foreground barrier');
   if ((world.orchestrator.match(/setTimeout\(/gu) ?? []).length !== 2)
-    violated('QIR-006 adds no new orchestrator timer');
-  // The offered QuestionContext and the binding authority are FINAL-REQUEST
-  // authoritative, mirroring the QIR-004 Fix 01 `consumed` rule.
-  if (!world.orchestrator.includes("...(questionForeground?.state === 'SELECTED' ? { questionContext: questionForeground.questionContext } : {}),"))
-    violated('the sanitized QuestionContext is offered to assembly only on a SELECTED outcome');
-  if (!world.orchestrator.includes("...(assembled.request.questionContext !== undefined && questionForeground?.state === 'SELECTED'"))
-    violated('the binding identity travels to finalization only when the FINAL normalized request carries the QuestionContext');
-  if (!world.orchestrator.includes('? { questionBindingId: questionForeground.bindingId } : {}),'))
-    violated('a budget-omitted Question withholds the binding identity so the reservation is not consumed');
+    violated('no new orchestrator timer');
 
   // 8. Exactly ONE conversational provider invocation, and no Question
   //    provider anywhere: the QIR-005 registry and hard cap stay EXACT.
@@ -305,21 +286,14 @@ function assertQuestionClosedLoopContract(world) {
   if (/question/iu.test(exe.gatherer.replace(/not a Question engine \(QIR-006\)/u, '')))
     violated('no Question surface entered the QIR-003 gatherer');
 
-  // 10. The atomic 8 KiB QUESTION slice inside the unchanged global ceiling.
-  if (!world.budgetContract.includes('export const QUESTION_BUDGET_BYTES = 8192;'))
-    violated('the Question slice is exactly 8192 bytes');
-  if (!world.budgetContract.includes('export const GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES = 131072;'))
+  // 10. RE-PINNED by ISR-01 Stage 5 (CA-S5-04, CA-S5-07): the Question slice left the Personal budget with its source; the
+  //     global ceiling is unchanged and the finite telemetry relation stays as it was.
+  if (!world.budgetContract.includes('export const GLOBAL_MODEL_INPUT_TOKEN_BUDGET = 32768;')
+    || !world.budgetContract.includes('export const GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES = GLOBAL_MODEL_INPUT_TOKEN_BUDGET * RESOURCE_BYTES_PER_BUDGET_TOKEN;')
+    || !world.budgetContract.includes('export const RESOURCE_BYTES_PER_BUDGET_TOKEN = 4;'))
     violated('the global normalized model-input ceiling remains exactly 131072 bytes');
-  if (world.budgetContract.includes('FUTURE_RESERVED_BUDGET_BYTES'))
-    violated('the unused-future-reserve semantics are retired: the reserve became the Question slice');
-  const questionRetention = slice(exe.assembler, 'private retainAtomicQuestion(', '\n  }');
-  if (!questionRetention) violated('the atomic Question retention algorithm exists');
-  if (!questionRetention.includes("if (offeredBytes > QUESTION_BUDGET_BYTES) return { outcome: 'OMITTED_BUDGET', retained: undefined, offeredBytes, retainedBytes: 0 };"))
-    violated('an oversized Question package is omitted ATOMICALLY, never truncated');
-  if (questionRetention.includes("'PARTIALLY_RETAINED'"))
-    violated('PARTIALLY_RETAINED is illegal for QUESTION');
-  if (!exe.assembler.includes('if (question.retainedBytes > QUESTION_BUDGET_BYTES) throw new IntegratedContextBudgetInvariantError();'))
-    violated('the Question slice participates in the fail-closed accounting');
+  if (/QUESTION_BUDGET|FUTURE_RESERVED_BUDGET/u.test(world.budgetContract) || /questionContext/u.test(exe.assembler))
+    violated('no Question slice and no Question source exists in the Personal assembly (CA-S5-04)');
   if (!world.telemetry.includes("['QUESTION',new Set(['NOT_PRESENT','INCLUDED_FULL','OMITTED_BUDGET'])],"))
     violated('the QUESTION telemetry pair set is exactly the three atomic outcomes');
 
@@ -453,19 +427,9 @@ function assertQuestionClosedLoopContract(world) {
     if (!world.selectionSpec.includes(proof))
       violated(`the focused selection spec proves the bound deterministically: missing ${proof}`);
   }
-  for (const proof of [
-    'launches Question selection concurrently in the post-Safety stage',
-    'performs ZERO formal Question selection on a Safety BLOCK',
-    'performs ZERO formal Question selection on a Safety GUIDED turn while the ONE conversational provider call still happens',
-    'sends the sanitized QuestionContext inside the ONE final normalized provider request and binds the reservation at finalization when it survived assembly',
-    'omits an oversized Question ATOMICALLY at the 8 KiB slice and finalizes WITHOUT a binding identity so the reservation is not consumed',
-    'continues the turn with no QuestionContext and exactly ONE provider call on %s',
-    'fails the turn CLOSED with ZERO provider calls when Question selection hard-fails',
-    'never selects on replay, recovery, or a lost claim: zero selection RPCs on every no-work path',
-  ]) {
-    if (!world.orchestratorSpec.includes(proof))
-      violated(`the orchestrator spec proves the QIR-006 turn topology: missing ${proof}`);
-  }
+  // CA-S5-04: the orchestrator spec's selection proofs left with the selection; the assembler spec proves the absence.
+  if (!world.assemblerSpec.includes('carries no Formal Question, Recommendation, Hypothesis or Memory channel'))
+    violated('the assembler spec proves a Personal request carries no formal Question');
   // The database matrix is registered: the real-PostgreSQL verifier and the
   // frozen-migration static test both exist and stay substantive.
   if (typeof world.migrationVerifier !== 'string' || world.migrationVerifier.length < 10000)
@@ -533,7 +497,7 @@ test('Q2 - anti-vacuity: the real guard rejects every named regression', () => {
       selectionTypes: shipped.selectionTypes.replace('export const QUESTION_FOREGROUND_WAIT_BUDGET_MS = 300;', 'export const QUESTION_FOREGROUND_WAIT_BUDGET_MS = 5000;'),
     }],
     ['the orchestrator started owning the Question timer', {
-      orchestrator: shipped.orchestrator.replace('questionSelectionPromise?.catch(() => undefined);', 'questionSelectionPromise?.catch(() => undefined); void QUESTION_FOREGROUND_WAIT_BUDGET_MS;'),
+      orchestrator: shipped.orchestrator.replace("const personalReply = this.personalReply.open({", "void QUESTION_FOREGROUND_WAIT_BUDGET_MS;\n      const personalReply = this.personalReply.open({"),
     }],
     ['a 400-class status became degradable', {
       selectionService: shipped.selectionService.replace(
@@ -562,17 +526,11 @@ test('Q2 - anti-vacuity: the real guard rejects every named regression', () => {
     ['the literal internal code entered the provider-facing module', {
       questionContextTypes: shipped.questionContextTypes.replace("FACT_FINDING: 'Ask for one concrete example", "FACT_FINDING: 'NO_ELIGIBLE_EVIDENCE: Ask for one concrete example"),
     }],
-    ['the Question launch stopped being gated on Safety ALLOW', {
-      orchestrator: shipped.orchestrator.replace(
-        "      const questionSelectionPromise = safety.disposition === 'ALLOW'\n        ? this.questionForegroundSelection.select({ userId, sessionId: userTurn.session_id, sourceTurnId: userTurn.id, path: selection.path })\n        : undefined;",
-        '      const questionSelectionPromise = this.questionForegroundSelection.select({ userId, sessionId: userTurn.session_id, sourceTurnId: userTurn.id, path: selection.path });',
-      ),
+    ['a Question selection came back on the Personal turn', {
+      orchestrator: shipped.orchestrator.replace("const personalReply = this.personalReply.open({", "const questionSelectionPromise = this.questionForegroundSelection.select({ userId, sessionId: userTurn.session_id, sourceTurnId: userTurn.id, path: selection.path });\n      const personalReply = this.personalReply.open({"),
     }],
-    ['the binding authority regressed to the pre-budget selection outcome', {
-      orchestrator: shipped.orchestrator.replace(
-        "...(assembled.request.questionContext !== undefined && questionForeground?.state === 'SELECTED'",
-        "...(questionForeground?.state === 'SELECTED'",
-      ),
+    ['the Personal builder started sending a formal Question', {
+      personalReply: shipped.personalReply.replace("          moment: replyMoment({", "          questionContext: input.questionContext,\n          moment: replyMoment({"),
     }],
     ['a second conversational provider invocation appeared', {
       orchestrator: `${shipped.orchestrator}\n// drift\nconst second = (o) => o.engine('model_router', 'FAST', () => this.router.generate({}));\n`,
@@ -589,17 +547,14 @@ test('Q2 - anti-vacuity: the real guard rejects every named regression', () => {
     ['the QIR-003 gatherer grew a Question source', {
       gatherer: shipped.gatherer.replace("'MEMORY' | 'HYPOTHESIS'", "'MEMORY' | 'HYPOTHESIS' | 'QUESTION'"),
     }],
-    ['the Question slice was widened', {
-      budgetContract: shipped.budgetContract.replace('export const QUESTION_BUDGET_BYTES = 8192;', 'export const QUESTION_BUDGET_BYTES = 16384;'),
+    ['a Question slice came back', {
+      budgetContract: shipped.budgetContract.replace("export const HUMAN_INTELLIGENCE_BUDGET_TOKENS = 2048;", "export const HUMAN_INTELLIGENCE_BUDGET_TOKENS = 2048;\nexport const QUESTION_BUDGET_TOKENS = 2048;"),
     }],
     ['the global ceiling moved', {
-      budgetContract: shipped.budgetContract.replace('export const GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES = 131072;', 'export const GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES = 139264;'),
+      budgetContract: shipped.budgetContract.replace("GLOBAL_MODEL_INPUT_TOKEN_BUDGET = 32768;", "GLOBAL_MODEL_INPUT_TOKEN_BUDGET = 34816;"),
     }],
     ['Question became partially retainable', {
-      assembler: shipped.assembler.replace(
-        "if (offeredBytes > QUESTION_BUDGET_BYTES) return { outcome: 'OMITTED_BUDGET', retained: undefined, offeredBytes, retainedBytes: 0 };",
-        "if (offeredBytes > QUESTION_BUDGET_BYTES) return { outcome: 'PARTIALLY_RETAINED', retained: questionContext, offeredBytes, retainedBytes: 0 };",
-      ),
+      telemetry: shipped.telemetry.replace("['QUESTION',new Set(['NOT_PRESENT','INCLUDED_FULL','OMITTED_BUDGET'])]", "['QUESTION',new Set(['NOT_PRESENT','INCLUDED_FULL','PARTIALLY_RETAINED','OMITTED_BUDGET'])]"),
     }],
     ['the question block stopped rendering last', {
       guidance: shipped.guidance
@@ -685,8 +640,8 @@ test('Q2 - anti-vacuity: the real guard rejects every named regression', () => {
     ['the 300 ms boundary proof was gutted from the selection spec', {
       selectionSpec: shipped.selectionSpec.replaceAll('classifies FOREGROUND_BUDGET_EXPIRY at exactly the 300 ms boundary and discards the late fulfillment', 'skipped'),
     }],
-    ['the GUIDED zero-selection proof was gutted from the orchestrator spec', {
-      orchestratorSpec: shipped.orchestratorSpec.replaceAll('performs ZERO formal Question selection on a Safety GUIDED turn while the ONE conversational provider call still happens', 'skipped'),
+    ['the no-Question proof was gutted from the assembler spec', {
+      assemblerSpec: shipped.assemblerSpec.replaceAll('carries no Formal Question, Recommendation, Hypothesis or Memory channel', 'skipped'),
     }],
     ['the migration verifier was hollowed out', { migrationVerifier: 'retired' }],
     ['the static guard was deregistered from package scripts', {

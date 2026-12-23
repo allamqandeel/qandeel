@@ -21,3 +21,31 @@ describe('MemoryControlRepository and the suppression marks (ISR-01 WP1.0)', () 
     expect((await new MemoryControlRepository(dataApi()).listControllable('token', 'user-a')).map((r) => r.id)).toEqual([a, b]);
   });
 });
+
+// ISR-01 Stage 5 (migration 0293): the two server commands behind a confirmation.
+describe('MemoryControlRepository and the confirmation a reply opened (ISR-01 Stage 5)', () => {
+  const opening = { userId: 'user-a', sourceTurnId: 'turn-a', kind: 'FORGET' as const, said: 'انساها', candidateMemoryIds: ['m-a'] };
+  const repository = (rpc?: jest.Mock) => new MemoryControlRepository({} as MemoryDataApiService, undefined, rpc ? { rpc } as never : undefined);
+
+  it('opens the question through the server command only, with exactly what it was given', async () => {
+    const rpc = jest.fn().mockResolvedValue('CLARIFICATION_REQUIRED');
+    await expect(repository(rpc).openConfirmation(opening)).resolves.toBe('CLARIFICATION_REQUIRED');
+    await repository(rpc).openConfirmation({ ...opening, kind: 'CORRECT', wording: 'ساكن في طنطا' });
+    expect(rpc.mock.calls).toEqual([
+      ['server_open_memory_confirmation_v1', { p_user_id: 'user-a', p_source_turn_id: 'turn-a', p_kind: 'FORGET', p_said: 'انساها', p_candidate_memory_ids: ['m-a'], p_wording: null }],
+      ['server_open_memory_confirmation_v1', { p_user_id: 'user-a', p_source_turn_id: 'turn-a', p_kind: 'CORRECT', p_said: 'انساها', p_candidate_memory_ids: ['m-a'], p_wording: 'ساكن في طنطا' }],
+    ]);
+  });
+
+  it('without the server command nothing is opened, and nothing is claimed', () => {
+    expect(() => repository().openConfirmation(opening)).toThrow('MEMORY_CONFIRMATION_UNAVAILABLE');
+  });
+
+  it('reads the stored wording verbatim; anything else is none', async () => {
+    const rpc = jest.fn().mockResolvedValueOnce(' ساكن في طنطا ').mockResolvedValueOnce(null).mockResolvedValueOnce('  ').mockResolvedValueOnce({});
+    expect(await repository(rpc).findCorrectionWording('user-a', 'command-a')).toBe(' ساكن في طنطا ');
+    expect(rpc).toHaveBeenCalledWith('server_memory_correction_wording_v1', { p_user_id: 'user-a', p_command_id: 'command-a' });
+    for (let i = 0; i < 3; i += 1) expect(await repository(rpc).findCorrectionWording('user-a', 'command-a')).toBeNull();
+    expect(await repository().findCorrectionWording('user-a', 'command-a')).toBeNull();
+  });
+});

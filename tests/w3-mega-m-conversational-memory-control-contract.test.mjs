@@ -48,7 +48,11 @@ const sqlFunction = (sql, name) => {
 function authorityViolations(w) {
   const out = [];
   const code = controlModules(w);
-  if (/model-router|MODEL_ROUTER|\.generate\(|provider/iu.test(code.replace(/\/\/.*$/gmu, '').replace(/\/\*[\s\S]*?\*\//gu, ''))) out.push('a Memory-control module reaches a model or provider');
+  // RE-PINNED by ISR-01 Stage 5 (CA-S5-11): a reply may ASK for a Memory change, which only opens a question the person must
+  // answer. The one thing taken from the reply side is the TYPE of the handles it was sent; exactly that line is excluded.
+  const opened = w.service.slice(w.service.indexOf('  async openConfirmation('), w.service.indexOf('\n  }\n', w.service.indexOf('  async openConfirmation(')));
+  if (!opened.includes('return this.repository.openConfirmation({') || /finalize|FORGOTTEN|CORRECTED|REMEMBERED|newMemory/u.test(opened)) out.push('a reply\'s Memory request changes Memory by itself');
+  if (/model-router|MODEL_ROUTER|\.generate\(|provider/iu.test(code.replace("import type { SuppliedHandle } from '../model-router/personal-reply-context.types';\n", '').replace(/\/\/.*$/gmu, '').replace(/\/\*[\s\S]*?\*\//gu, ''))) out.push('a Memory-control module reaches a model or provider');
   if (/from '\.\.\/(?:understanding|hypothesis|human-model)/u.test(code) || /hypothes|understanding_/iu.test(w.migration.replace(/--.*$/gmu, ''))) out.push('Memory control depends on ANDEEL Understanding / Hypothesis');
   for (const pure of [w.interpreter, w.resolution]) {
     if (/from '(?!\.\/(?:memory(?:-control)?\.types|arabic-text)')/u.test(pure) || /await |fetch\(|Date\.now/u.test(pure)) out.push('interpretation / resolution is not pure and CPU-only');
@@ -185,6 +189,7 @@ test('W3-MEGA-M: every detector is clean on the shipped source', () => {
 const src = shipped;
 const PLANTED = [
   ['a provider decides the target', 'authorityViolations', () => ({ ...src, service: `${src.service}\nimport { MODEL_ROUTER } from '../model-router/model-router.types';` })],
+  ['a reply commits a Memory change without the person', 'authorityViolations', () => ({ ...src, service: src.service.replace('    return this.repository.openConfirmation({', "    if (rows.length === 1) return this.repository.finalize({ outcome: 'FORGOTTEN' });\n    return this.repository.openConfirmation({") })],
   ['Memory control reads Understanding', 'authorityViolations', () => ({ ...src, service: `${src.service}\nimport { UnderstandingService } from '../understanding/understanding.service';` })],
   ['resolution awaits I/O', 'authorityViolations', () => ({ ...src, resolution: `${src.resolution}\nconst x = await fetch('x');` })],
   ['the shared Arabic helper imports I/O', 'authorityViolations', () => ({ ...src, arabicText: `import { readFileSync } from 'node:fs';\n${src.arabicText}` })],

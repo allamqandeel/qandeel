@@ -107,6 +107,25 @@ describe('W3-MEGA-M reply to "which one do you mean?"', () => {
     expect(readClarificationAnswer(content)).toEqual(expected);
   });
 
+  // ISR-01 Stage 5 (CA-S5-11): a yes as people say it, beside words that only repeat what was asked.
+  it.each([
+    'أيوه انساها', 'أيوه امسحها خلاص', 'اه تمام', 'أيوه لو سمحت', 'نعم، صححها لو سمحت', 'أكيد، شيلها خلاص', 'أيوه يا أنديل انساها',
+    'yes, go ahead and delete it', 'yeah ok', 'yes please forget it', 'sure, go ahead', 'yes, do it',
+  ])('a natural yes: %s', (content) => {
+    expect(readClarificationAnswer(content)).toEqual({ type: 'YES' });
+  });
+
+  it.each([
+    'أيوه لا', 'أيوه بس مش دلوقتي', 'أيوه متمسحهاش', 'لا، سيبها خلاص', 'أيوه كنت بحب القهوة', 'تمام انساها', 'خلاص',
+    "yes but don't delete it", "no, don't do it", 'yes I told you about work', 'ok go ahead', 'yes no',
+  ])('a negation, other words, or no yes at the start is never a yes: %s', (content) => {
+    expect(readClarificationAnswer(content)?.type).not.toBe('YES');
+  });
+
+  it.each(['أيوه انساها؟', 'yes, delete it?', 'أيوه امسحها خلاص لو سمحت يا أنديل تمام فعلا'])('a question, or more than eight words, is no answer at all: %s', (content) => {
+    expect(readClarificationAnswer(content)).toBeNull();
+  });
+
   it('longer text or a question is not an answer', () => {
     expect(readClarificationAnswer('I was thinking about what we discussed yesterday and the day before')).toBeNull();
     expect(readClarificationAnswer('ليه بتسأل ده كله يعني؟')).toBeNull();

@@ -418,10 +418,14 @@ function assertIntegratedBrainHardeningContract(world) {
   }
 
   // 9./10. The global ceiling and the atomic Question slice.
-  if (!world.budgetContract.includes('export const GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES = 131072;'))
+  // RE-PINNED by ISR-01 Stage 5 (CA-S5-07, QIR-004 Amendment A4): the same ceiling, declared in tokens and derived in bytes;
+  // the Question slice left with the formal Question of a Personal reply (CA-S5-04).
+  if (!world.budgetContract.includes('export const GLOBAL_MODEL_INPUT_TOKEN_BUDGET = 32768;')
+    || !world.budgetContract.includes('export const RESOURCE_BYTES_PER_BUDGET_TOKEN = 4;')
+    || !world.budgetContract.includes('export const GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES = GLOBAL_MODEL_INPUT_TOKEN_BUDGET * RESOURCE_BYTES_PER_BUDGET_TOKEN;'))
     violated('the global normalized model-input ceiling remains exactly 131072 bytes');
-  if (!world.budgetContract.includes('export const QUESTION_BUDGET_BYTES = 8192;'))
-    violated('the atomic Question slice remains exactly 8192 bytes');
+  if (/QUESTION_BUDGET/u.test(world.budgetContract))
+    violated('no formal Question slice exists for a Personal reply (CA-S5-04)');
   if (!world.verifier.includes('GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES') || !world.verifier.includes('QUESTION_BUDGET_BYTES'))
     violated('the verifier asserts the frozen context-budget ceilings from production');
 
@@ -575,8 +579,8 @@ function assertIntegratedBrainHardeningContract(world) {
     violated('the capacity verdict compares the measured bytes against HUMAN_INTELLIGENCE_BUDGET_BYTES');
   if (!exeCapacity.includes("assert.equal(decision!.outcome, 'INCLUDED_FULL',"))
     violated('the PASS path is proven through the REAL QIR-004 assembler as INCLUDED_FULL');
-  if (!world.budgetContract.includes('export const HUMAN_INTELLIGENCE_BUDGET_BYTES = 8192;'))
-    violated('the atomic Human Intelligence slice remains exactly 8192 bytes');
+  if (!world.budgetContract.includes('export const HUMAN_INTELLIGENCE_BUDGET_TOKENS = 2048;'))
+    violated('the atomic Human Intelligence slice remains exactly 2048 tokens (8192 bytes)');
   if (!world.capacity.includes('export const EXPECTED_CURRENT_MAX_HUMAN_INTELLIGENCE_INCREMENTAL_BYTES = 7518;'))
     violated('the measured current-maximum Human Intelligence footprint remains the exact locked result');
 
@@ -731,10 +735,10 @@ test('QIR7-2 - anti-vacuity: the real guard rejects every named regression', () 
       orchestrator: shipped.orchestrator.replace('const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300;', 'const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 5000;'),
     }],
     ['the global context ceiling moved', {
-      budgetContract: shipped.budgetContract.replace('export const GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES = 131072;', 'export const GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES = 139264;'),
+      budgetContract: shipped.budgetContract.replace("GLOBAL_MODEL_INPUT_TOKEN_BUDGET = 32768;", "GLOBAL_MODEL_INPUT_TOKEN_BUDGET = 34816;"),
     }],
-    ['the Question slice was widened', {
-      budgetContract: shipped.budgetContract.replace('export const QUESTION_BUDGET_BYTES = 8192;', 'export const QUESTION_BUDGET_BYTES = 16384;'),
+    ['a formal Question slice came back', {
+      budgetContract: shipped.budgetContract.replace("export const HUMAN_INTELLIGENCE_BUDGET_TOKENS = 2048;", "export const HUMAN_INTELLIGENCE_BUDGET_TOKENS = 2048;\nexport const QUESTION_BUDGET_TOKENS = 2048;"),
     }],
     ['the external HTTP seal was removed from the verifier', {
       verifier: shipped.verifier.replaceAll('INTEGRATED_BRAIN_E2E_HARDENING_V2_EXTERNAL_HTTP_FORBIDDEN', 'ALLOWED'),
@@ -986,8 +990,7 @@ test('QIR7-2 - anti-vacuity: the real guard rejects every named regression', () 
       contractDoc: shipped.contractDoc.replace('The superseded synthetic figure was `7536`', 'No prior figure existed'),
     }],
     ['the Human Intelligence slice was widened to make the maximum fit', {
-      budgetContract: shipped.budgetContract.replace(
-        'export const HUMAN_INTELLIGENCE_BUDGET_BYTES = 8192;', 'export const HUMAN_INTELLIGENCE_BUDGET_BYTES = 16384;'),
+      budgetContract: shipped.budgetContract.replace("HUMAN_INTELLIGENCE_BUDGET_TOKENS = 2048;", "HUMAN_INTELLIGENCE_BUDGET_TOKENS = 4096;"),
     }],
     ['the frozen 6427 all-active footprint proof was deleted', {
       humanIntelligenceFootprintSpec: shipped.humanIntelligenceFootprintSpec.replace(

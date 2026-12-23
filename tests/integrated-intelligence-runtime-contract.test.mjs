@@ -354,8 +354,9 @@ test('P3 - forward safety: every change a later QIR task is expected to make sta
   // later reviewed revision may swap the policy module and decision function
   // again, and this guard must stay indifferent. (The QIR-002 guard, not this
   // one, owns the v2 policy law.)
-  const routingImport = "import { decideFastDeepRoute } from '../intelligence-runtime/fast-deep-runtime-decision-policy-v2';";
-  const routingCall = 'const selection = decideFastDeepRoute(userTurn.content);';
+  const routingImport = "import { PERSONAL_REPLY_ROUTE } from '../intelligence-runtime/fast-deep-runtime-decision-policy-v2';";
+  // RE-ANCHORED by ISR-01 Stage 5 (CA-S5-08): the one Personal route.
+  const routingCall = 'const selection = PERSONAL_REPLY_ROUTE;';
   assert.ok(shipped.orchestrator.includes(routingImport), 'the current routing policy import exists at the baseline to mutate');
   assert.ok(shipped.orchestrator.includes(routingCall), 'the current routing decision call exists at the baseline to mutate');
   const rerouted = shipped.orchestrator
@@ -380,17 +381,18 @@ test('P3 - forward safety: every change a later QIR task is expected to make sta
   // acquisition surface — a later reviewed revision may reshape it again, and
   // this guard must stay indifferent. (The QIR-003 guard, not this one, owns
   // the gatherer law.)
-  const gatherLaunchLine = '      const foregroundGatherPromise = this.foregroundIntelligenceGatherer.gather({';
-  assert.ok(shipped.orchestrator.includes(gatherLaunchLine), 'the bounded gather launch exists at the baseline to mutate');
+  // RE-ANCHORED by ISR-01 Stage 5 (CA-S5-01): the acquisition surface is the one Personal builder's.
+  const gatherLaunchLine = '      const personalReply = this.personalReply.open({';
+  assert.ok(shipped.orchestrator.includes(gatherLaunchLine), 'the bounded knowledge launch exists at the baseline to mutate');
   const regathered = shipped.orchestrator.replace(gatherLaunchLine,
-    '      const foregroundGatherPromise = this.foregroundIntelligenceGathererV2.gather({');
+    '      const personalReply = this.personalReplyV2.open({');
   assert.notDeepEqual(regathered, shipped.orchestrator);
   assert.doesNotThrow(() => assertIntegratedIntelligenceRuntimeContract({ ...shipped, orchestrator: regathered }),
     'a later reviewed task may revise the bounded foreground acquisition surface');
 
   // QIR-006: a foreground Question opportunity channel appears.
-  const recommendationLine = '      const recommendationGrounding = hypothesisResult ? this.recommendationGrounding.ground(hypothesisResult) : undefined;';
-  assert.ok(shipped.orchestrator.includes(recommendationLine), 'the recommendation stage exists at the baseline to extend');
+  const recommendationLine = '      const interactionPreferences = await interactionPreferencesPromise;';
+  assert.ok(shipped.orchestrator.includes(recommendationLine), 'a foreground join exists at the baseline to extend');
   const questionChannel = shipped.orchestrator.replace(recommendationLine,
     `${recommendationLine}\n      const questionOpportunity = await this.engine('question_opportunity',selection.path,()=>this.questionOpportunityChannel.read(userId, accessToken, claimed.session_id));`);
   assert.notDeepEqual(questionChannel, shipped.orchestrator);
@@ -400,7 +402,7 @@ test('P3 - forward safety: every change a later QIR task is expected to make sta
   // All of the above together — a plausible later-phase orchestrator.
   const combined = rerouted
     .replace(gatherLaunchLine,
-      '      const foregroundGatherPromise = this.foregroundIntelligenceGathererV2.gather({')
+      '      const personalReply = this.personalReplyV2.open({')
     .replace(recommendationLine,
       `${recommendationLine}\n      const questionOpportunity = await this.engine('question_opportunity',selection.path,()=>this.questionOpportunityChannel.read(userId, accessToken, claimed.session_id));`);
   assert.doesNotThrow(() => assertIntegratedIntelligenceRuntimeContract({ ...shipped, orchestrator: combined }),

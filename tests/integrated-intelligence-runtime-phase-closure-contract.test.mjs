@@ -256,13 +256,13 @@ const DEFERRED_STATEMENTS = Object.freeze([
 // The compact live-constitution set: canonical exported constants and stable
 // wiring, never formatting regexes over prose.
 const LIVE_CONSTITUTION = Object.freeze([
-  ['budgetContract', 'export const GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES = 131072;', 'the global model-input text budget stays 131072'],
-  ['budgetContract', 'export const MANDATORY_CORE_BUDGET_BYTES = 65536;', 'the Mandatory Core slice stays 65536'],
-  ['budgetContract', 'export const HISTORY_BUDGET_BYTES = 16384;', 'the History slice stays 16384'],
-  ['budgetContract', 'export const MEMORY_BUDGET_BYTES = 8192;', 'the Memory slice stays 8192'],
-  ['budgetContract', 'export const HUMAN_INTELLIGENCE_BUDGET_BYTES = 8192;', 'the Human Intelligence slice stays 8192'],
-  ['budgetContract', 'export const HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES = 24576;', 'the Hypothesis + Recommendation slice stays 24576'],
-  ['budgetContract', 'export const QUESTION_BUDGET_BYTES = 8192;', 'the Question slice stays 8192'],
+  // RE-PINNED by ISR-01 Stage 5 (CA-S5-07, QIR-004 Amendment A4): the global ceiling is unchanged (32,768 tokens = 131,072
+  // bytes) and the partition is in tokens, guaranteed rooms rather than maxima. The Question and Recommendation slices left
+  // with those sources (CA-S5-03 / CA-S5-04). The freeze document above stays the historical record of QIR v1.
+  ['budgetContract', 'export const GLOBAL_MODEL_INPUT_TOKEN_BUDGET = 32768;', 'the global model-input budget stays 32768 tokens'],
+  ['budgetContract', 'export const RESOURCE_BYTES_PER_BUDGET_TOKEN = 4;', 'the byte ceiling stays 4 bytes per budget token (131072 in all)'],
+  ['budgetContract', 'export const GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES = GLOBAL_MODEL_INPUT_TOKEN_BUDGET * RESOURCE_BYTES_PER_BUDGET_TOKEN;', 'the global model-input text budget stays derived from the token budget'],
+  ['budgetContract', 'export const HISTORY_BUDGET_BYTES = 16384;', 'the World replies\' History bound stays 16384'],
   ['gathererTypes', 'export const QIR_NON_HI_FOREGROUND_WAIT_BUDGET_MS = 5000;', 'the QIR-003 shared non-HI foreground ceiling stays 5000 ms'],
   ['questionSelectionTypes', 'export const QUESTION_FOREGROUND_WAIT_BUDGET_MS = 300;', 'the QIR-006 Question selection ceiling stays 300 ms'],
   ['orchestrator', 'const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300;', 'the QHIA shared Human Intelligence wait class stays 300 ms'],
@@ -277,8 +277,7 @@ const LIVE_CONSTITUTION = Object.freeze([
 // The frozen QIR-004 slice partition. The closure guard recomputes the total
 // rather than restating it, so a silently re-partitioned budget fails here.
 const SLICE_CONSTANTS = Object.freeze([
-  'MANDATORY_CORE_BUDGET_BYTES', 'HISTORY_BUDGET_BYTES', 'MEMORY_BUDGET_BYTES',
-  'HUMAN_INTELLIGENCE_BUDGET_BYTES', 'HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES', 'QUESTION_BUDGET_BYTES',
+  'MANDATORY_CORE_BUDGET_TOKENS', 'HISTORY_BUDGET_TOKENS', 'MEMORY_BUDGET_TOKENS', 'READINGS_BUDGET_TOKENS', 'HUMAN_INTELLIGENCE_BUDGET_TOKENS',
 ]);
 
 // Addendum A scenario markers that must remain live in the QIR-007 dynamic
@@ -458,20 +457,22 @@ function assertIntegratedIntelligenceRuntimePhaseClosureContract(input) {
   for (const [source, required, property] of LIVE_CONSTITUTION) {
     if (!world[source].includes(required)) violated(`${property}: missing ${required}`);
   }
-  // The six isolated slices really sum to the frozen global budget - recomputed
+  // The guaranteed rooms really sum to the frozen global budget - recomputed
   // from the live declarations, never restated.
   const declared = Object.fromEntries(
-    [...world.budgetContract.matchAll(/export const ([A-Z_]+_BYTES) = (\d+);/gu)].map((m) => [m[1], Number(m[2])]),
+    [...world.budgetContract.matchAll(/export const ([A-Z_]+_(?:BYTES|TOKENS|TOKEN_BUDGET|TOKEN)) = (\d+);/gu)].map((m) => [m[1], Number(m[2])]),
   );
   const sliceTotal = SLICE_CONSTANTS.reduce((total, name) => total + (declared[name] ?? Number.NaN), 0);
-  if (sliceTotal !== declared.GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES)
-    violated(`the six isolated slices sum to the frozen global budget: ${sliceTotal} != ${declared.GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES}`);
+  if (sliceTotal !== declared.GLOBAL_MODEL_INPUT_TOKEN_BUDGET)
+    violated(`the guaranteed rooms sum to the frozen global budget: ${sliceTotal} != ${declared.GLOBAL_MODEL_INPUT_TOKEN_BUDGET}`);
   // The Addendum A capacity arithmetic is recomputed from the live sources.
   const measuredMax = Number(/EXPECTED_CURRENT_MAX_HUMAN_INTELLIGENCE_INCREMENTAL_BYTES = (\d+);/u.exec(world.capacityProof)?.[1]);
-  const headroom = declared.HUMAN_INTELLIGENCE_BUDGET_BYTES - measuredMax;
+  // The Human Intelligence room is unchanged by Stage 5: 2048 tokens, 8192 bytes.
+  const humanIntelligenceBytes = declared.HUMAN_INTELLIGENCE_BUDGET_TOKENS * declared.RESOURCE_BYTES_PER_BUDGET_TOKEN;
+  const headroom = humanIntelligenceBytes - measuredMax;
   if (!(measuredMax > 0 && headroom === 674))
     violated(`the frozen Human Intelligence headroom is 674 bytes: got ${headroom}`);
-  if (!(measuredMax <= declared.HUMAN_INTELLIGENCE_BUDGET_BYTES))
+  if (!(measuredMax <= humanIntelligenceBytes))
     violated('the current maximum reachable Human Intelligence footprint fits the frozen slice: verdict PASS');
   if (!flattened.includes(`current maximum REACHABLE coherent HI footprint: ${measuredMax}`))
     violated('the freeze document records the SAME measured maximum the live proof locks');
@@ -665,16 +666,13 @@ test('C2 - anti-vacuity: the real guard rejects every named regression', () => {
       capacityProof: shipped.capacityProof.replaceAll("fastDeepConsumption.project('DEEP', reasoningContext)", 'stubProjection()'),
     }],
     ['the Human Intelligence slice was widened', {
-      budgetContract: shipped.budgetContract.replace('export const HUMAN_INTELLIGENCE_BUDGET_BYTES = 8192;',
-        'export const HUMAN_INTELLIGENCE_BUDGET_BYTES = 16384;'),
+      budgetContract: shipped.budgetContract.replace("HUMAN_INTELLIGENCE_BUDGET_TOKENS = 2048;", "HUMAN_INTELLIGENCE_BUDGET_TOKENS = 4096;"),
     }],
     ['the global budget was raised', {
-      budgetContract: shipped.budgetContract.replace('export const GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES = 131072;',
-        'export const GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES = 262144;'),
+      budgetContract: shipped.budgetContract.replace("GLOBAL_MODEL_INPUT_TOKEN_BUDGET = 32768;", "GLOBAL_MODEL_INPUT_TOKEN_BUDGET = 65536;"),
     }],
-    ['a slice was silently re-partitioned so the six no longer sum to the global budget', {
-      budgetContract: shipped.budgetContract.replace('export const MEMORY_BUDGET_BYTES = 8192;',
-        'export const MEMORY_BUDGET_BYTES = 4096;'),
+    ['a room was silently re-partitioned so the rooms no longer sum to the global budget', {
+      budgetContract: shipped.budgetContract.replace("MEMORY_BUDGET_TOKENS = 4096;", "MEMORY_BUDGET_TOKENS = 2048;"),
     }],
     ['the QIR-003 shared non-HI ceiling was raised', {
       gathererTypes: shipped.gathererTypes.replace('export const QIR_NON_HI_FOREGROUND_WAIT_BUDGET_MS = 5000;',

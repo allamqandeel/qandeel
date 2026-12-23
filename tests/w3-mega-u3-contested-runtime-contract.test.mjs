@@ -166,7 +166,11 @@ function explicitTriggerViolations(world) {
     // the reader's own RECORDED contests as the database answers them (W3-MEGA-U's own term), which is a read of what was
     // explicitly recorded, not an interception of what the reader types; exactly that one interface is excluded, so any
     // other occurrence anywhere on the path is still caught.
-    .replace(/export interface ConversationThreadKnowledgeReading \{[\s\S]*?\n\}/u, '');
+    .replace(/export interface ConversationThreadKnowledgeReading \{[\s\S]*?\n\}/u, '')
+    // ISR-01 Stage 5 re-anchor (CA-S5-01, 2026-12-23): the Personal instructions tell the model what the RECORDED state
+    // CONTESTED means, and carry the approved candour sentence; exactly those two are excluded.
+    .replace('When you have real grounds to disagree, you say so clearly and respectfully instead of agreeing to please.', '')
+    .replace('CONTESTED, the person disagreed with this understanding.', '');
   if (/disagree|contest|I see it differently|أراه بشكل مختلف/iu.test(path)) out.push('the conversation path interprets what the reader says as a disagreement');
   if (!/onPress=\{\(\) => \{\n\s*void controller\.disagree\(\);/u.test(world.strip)) out.push('the act is not one explicit control');
   return out;

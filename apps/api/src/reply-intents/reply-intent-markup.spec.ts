@@ -1,5 +1,5 @@
 import {
-  assertNoReplyIntentMarkup, findMessageEnd, parseActionContent, parsePreferenceContent, REPLY_INTENT_HOLD_LIMIT, ReplyIntentLeakError,
+  assertNoReplyIntentMarkup, findMessageEnd, parseActionContent, parseMemoryContent, parsePreferenceContent, REPLY_INTENT_HOLD_LIMIT, ReplyIntentLeakError,
   ReplyIntentStream, stripReplyIntentMarkup,
 } from './reply-intent-markup';
 
@@ -93,8 +93,70 @@ describe('reply intent markup', () => {
     expect((thrown as Error).message).toBe('REPLY_INTENT_LEAK');
   });
 
+  // ISR-01 Stage 5 (CA-S5-11): the request to confirm a Memory change.
+  describe('the Memory request', () => {
+    it('is removed with its line and read: forget, or correct with the statement as it should read', () => {
+      const forget = ok('قصدك إنك بتحب كافيه النيل؟ أنساها؟\n[[mem:FORGET | item: m3 | said: انسى الموضوع ده]]');
+      expect(forget.text).toBe('قصدك إنك بتحب كافيه النيل؟ أنساها؟');
+      expect(forget.intents).toEqual({ action: null, preferences: [], memory: { operation: 'FORGET', item: 'm3', said: 'انسى الموضوع ده' } });
+      expect(forget.counts).toEqual({ markers: 1, ignoredActions: 0, ignoredPreferences: 0, truncatedTail: 0 });
+      expect(ok('x\n[[mem:CORRECT | item: السكن | to: ساكن في طنطا | said: لا انا نقلت طنطا]]').intents.memory)
+        .toEqual({ operation: 'CORRECT', item: 'السكن', to: 'ساكن في طنطا', said: 'لا انا نقلت طنطا' });
+    });
+
+    it('is absent from the intents when none was written', () => {
+      for (const raw of ['أهلا', 'x\n[[act:OPEN_MY_WORLD]]', 'x [[pref:HUMOUR=DECLINED | said: a]]']) expect('memory' in ok(raw).intents).toBe(false);
+    });
+
+    it('a malformed one is removed all the same and opens nothing', () => {
+      for (const content of [
+        'FORGET', 'FORGET | item: m1', 'FORGET | said: a', 'FORGET | item: | said: a', 'FORGET | item: m1 | said:  ', 'FORGET | item: m1 | to: x | said: a',
+        'CORRECT | item: m1 | said: a', 'CORRECT | item: m1 | to: | said: a', 'DISABLE | item: m1 | said: a', 'forget | item: m1 | said: a', 'FORGET | said: a | item: m1',
+      ]) {
+        expect([content, parseMemoryContent(content)]).toEqual([content, null]);
+        const result = ok(`x\n[[mem:${content}]]`);
+        expect(result.text).toBe('x');
+        expect('memory' in result.intents).toBe(false);
+      }
+    });
+
+    it('the cited words keep their own pipes', () => {
+      expect(parseMemoryContent(' FORGET | item: m1 | said: ده | وده ')).toEqual({ operation: 'FORGET', item: 'm1', said: 'ده | وده' });
+    });
+
+    it('keeps the FIRST well-shaped one; a malformed one before it does not use it up', () => {
+      expect(ok('x\n[[mem:FORGET | item: m1 | said: a]]\n[[mem:FORGET | item: m2 | said: b]]').intents.memory).toMatchObject({ item: 'm1' });
+      const second = ok('x\n[[mem:FORGET]]\n[[mem:FORGET | item: m2 | said: b]]');
+      expect(second.intents.memory).toMatchObject({ item: 'm2' });
+      expect(second.text).toBe('x');
+    });
+
+    it('stands beside an action and a preference, each read on its own', () => {
+      const result = ok('x\n[[act:OPEN_MY_WORLD]]\n[[pref:HUMOUR=DECLINED | said: من غير هزار]]\n[[mem:FORGET | item: m1 | said: a]]');
+      expect(result.text).toBe('x');
+      expect(result.intents.action?.kind).toBe('OPEN_MY_WORLD');
+      expect(result.intents.preferences).toHaveLength(1);
+      expect(result.intents.memory).toMatchObject({ operation: 'FORGET', item: 'm1' });
+    });
+
+    it('one left unclosed ends the reply, is never shown and opens nothing; inside a word it fails closed', () => {
+      const result = ok('تمام.\n[[mem:FORGET | item: m1 | sa');
+      expect(result.text).toBe('تمام.');
+      expect('memory' in result.intents).toBe(false);
+      expect(result.counts.truncatedTail).toBe(1);
+      expect(stripReplyIntentMarkup('ab[[mem:FORGET | item: m1 | said: a]]cd')).toEqual({ kind: 'MALFORMED', reason: 'MARKER_INSIDE_WORD' });
+    });
+
+    it('the tripwire knows it', () => {
+      expect(() => assertNoReplyIntentMarkup('x [[mem:')).toThrow(ReplyIntentLeakError);
+    });
+  });
+
   describe('the stream', () => {
     const replies = [
+      'قصدك كافيه النيل؟ أنساها؟\n[[mem:FORGET | item: m3 | said: انسى الموضوع ده]]',
+      'Change it to Tanta? [[mem:CORRECT | item: m1 | to: lives in Tanta | said: I moved]]\n[[mem:FORGET | item: m2 | said: b]]',
+      'x\n[[mem:FORGET | item',
       'أهلا يا صاحبي. ده خبر حلو جدا!',
       'Sure, I prepared it.\n[[act:SHARED_WORLD_INVITE | name: Our home]]',
       'تمام. [[pref:REPLY_LENGTH=ALWAYS_BRIEF | said: خليك مختصر]] وكمان [[pref:HUMOUR=DECLINED | said: من غير هزار]]',
@@ -115,7 +177,7 @@ describe('reply intent markup', () => {
           if (end.kind === 'OK') expect(end.text.startsWith(released)).toBe(true);
           expect(stream.emittedLength).toBe(released.length);
           // A marker, or a part of one, never leaves.
-          expect(released).not.toMatch(/\[\[(a|ac|act|act:|p|pr|pre|pref|pref:)/u);
+          expect(released).not.toMatch(/\[\[(a|ac|act|act:|p|pr|pre|pref|pref:|m|me|mem|mem:)/u);
         }
       }
     });

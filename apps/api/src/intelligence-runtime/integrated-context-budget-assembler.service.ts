@@ -105,29 +105,35 @@ export class IntegratedContextBudgetAssemblerService {
     let knowledge: PersonalReplyKnowledge = { aboutThisPerson: [], inPlay: [] };
     let heldCost = NOTHING;
     const companions = new Map((input.knowledgeTogether ?? []).flatMap((group) => group.map((h) => [h, group] as const)));
-    const admit = (block: keyof PersonalReplyKnowledge, items: readonly PersonalKnowledgeItem[], limitUnits: number): void => {
-      const seen = new Set<string>();
-      for (const first of items) {
-        if (seen.has(first.h)) continue;
-        // Facts of one unsettled slot are carried together or not at all: one alone would read as settled.
-        const group = companions.get(first.h);
-        const unit = group ? items.filter((item) => group.includes(item.h)) : [first];
-        unit.forEach((item) => seen.add(item.h));
-        const next = { ...knowledge, [block]: [...knowledge[block], ...unit] };
+    const offered = input.knowledge ?? { aboutThisPerson: [], inPlay: [] };
+    const overflow = input.knowledgeOverflow ?? [];
+    type Placed = { readonly block: keyof PersonalReplyKnowledge; readonly item: PersonalKnowledgeItem };
+    const placed = (block: keyof PersonalReplyKnowledge, items: readonly PersonalKnowledgeItem[]): Placed[] => items.map((item) => ({ block, item }));
+    const everything = [...placed('aboutThisPerson', offered.aboutThisPerson), ...placed('inPlay', offered.inPlay), ...placed('inPlay', overflow)];
+    const held = new Set<PersonalKnowledgeItem>();
+    const admit = (candidates: readonly Placed[], limitUnits: number): void => {
+      const tried = new Set<PersonalKnowledgeItem>();
+      for (const first of candidates) {
+        if (held.has(first.item) || tried.has(first.item)) continue;
+        // Facts of one unsettled slot are carried together or not at all, wherever each was offered: one alone would read
+        // as settled.
+        const group = companions.get(first.item.h);
+        const unit = group ? everything.filter(({ item }) => group.includes(item.h)) : [first];
+        unit.forEach(({ item }) => tried.add(item));
+        const joining = (block: keyof PersonalReplyKnowledge) => unit.filter((one) => one.block === block).map(({ item }) => item);
+        const next = { aboutThisPerson: [...knowledge.aboutThisPerson, ...joining('aboutThisPerson')], inPlay: [...knowledge.inPlay, ...joining('inPlay')] };
         const cost = knowledgeCost(next);
         const added = { units: cost.units - heldCost.units, bytes: cost.bytes - heldCost.bytes };
         if (cost.units > limitUnits || !fits(added)) continue;
         used = add(used, added);
         knowledge = next;
         heldCost = cost;
+        unit.forEach(({ item }) => held.add(item));
       }
     };
 
-    const offered = input.knowledge ?? { aboutThisPerson: [], inPlay: [] };
-    const overflow = input.knowledgeOverflow ?? [];
     extendHistory(tokens(HISTORY_BUDGET_TOKENS));
-    admit('aboutThisPerson', offered.aboutThisPerson, tokens(MEMORY_BUDGET_TOKENS + READINGS_BUDGET_TOKENS));
-    admit('inPlay', offered.inPlay, tokens(MEMORY_BUDGET_TOKENS + READINGS_BUDGET_TOKENS));
+    admit(everything.filter(({ item }) => !overflow.includes(item)), tokens(MEMORY_BUDGET_TOKENS + READINGS_BUDGET_TOKENS));
     // What is left goes first to the older exchanges the person's message reaches back to: a long conversation stays usable
     // beyond its room, as an in-call retrieval already keeps it. They add to the newest exchanges and replace none.
     if (oldest > 0 && input.earlierExchanges) {
@@ -145,9 +151,7 @@ export class IntegratedContextBudgetAssemblerService {
     }
     // The one pass over what is left: the conversation first, then the knowledge that qualified but had no room.
     extendHistory(Number.POSITIVE_INFINITY);
-    const waiting = (items: readonly PersonalKnowledgeItem[], held: readonly PersonalKnowledgeItem[]): PersonalKnowledgeItem[] => items.filter((item) => !held.includes(item));
-    admit('aboutThisPerson', waiting(offered.aboutThisPerson, knowledge.aboutThisPerson), Number.POSITIVE_INFINITY);
-    admit('inPlay', [...waiting(offered.inPlay, knowledge.inPlay), ...overflow], Number.POSITIVE_INFINITY);
+    admit(everything, Number.POSITIVE_INFINITY);
     const itemsHeld = knowledge.aboutThisPerson.length + knowledge.inPlay.length;
     const itemsOffered = offered.aboutThisPerson.length + offered.inPlay.length + overflow.length;
 

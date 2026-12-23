@@ -1,126 +1,142 @@
-import { serverAuthoredSentences } from '../model-router/model-output-release-guard';
-import { SAFETY_HUMOUR_SUSPENSION_LINE } from '../interaction-preferences/interaction-preference-guidance';
 import {
-  CAPABILITY_CONTAINER, COMPACT_ACTION_VOCABULARY, ANDEEL_ACTION_KINDS, ANDEEL_CAPABILITY_IDS, capabilityStates, renderCapabilityKnowledge,
-  unknownCapabilityStates, type CapabilityRendering,
+  buildPersonalInstructions, PERSONAL_ALWAYS_TRUE, PERSONAL_CHARACTER, PERSONAL_DATA_FIELDS, PERSONAL_IDENTITY, PERSONAL_INITIATIVE, PERSONAL_LANGUAGE,
+  type PersonalInstructionInput,
+} from '../conversation/personal-reply-instructions';
+import { renderAboutThisPerson } from '../model-router/personal-request';
+import { SAFETY_HUMOUR_SUSPENSION_LINE } from '../interaction-preferences/interaction-preference-guidance';
+import { DEFAULT_INTERACTION_PREFERENCES } from '../interaction-preferences/interaction-preferences.types';
+import { serverAuthoredSentences } from '../model-router/model-output-release-guard';
+import {
+  ANDEEL_ACTION_SPECS, ANDEEL_ACTION_KINDS, ANDEEL_CAPABILITY_IDS, CAPABILITY_CONTAINER, capabilityStates, MAX_TOPICS_NAMED, namedTopics,
+  renderCapabilityKnowledge, unknownCapabilityStates,
 } from './andeel-capability-catalogue';
 import {
-  ANDEEL_CALL_ACTION_GUIDANCE, ANDEEL_CAPABILITY_TRUTH_GUIDANCE, ANDEEL_GUIDED_INITIATIVE_GUIDANCE, ANDEEL_IDENTITY_GUIDANCE,
-  ANDEEL_INITIATIVE_GUIDANCE, ANDEEL_PREPARED_ACTION_GUIDANCE, ANDEEL_STANDING_PREFERENCE_GUIDANCE, withAndeelSelfKnowledge,
+  ANDEEL_CALL_ACTION_GUIDANCE, ANDEEL_CAPABILITY_TRUTH_GUIDANCE, ANDEEL_GUIDED_INITIATIVE_GUIDANCE, ANDEEL_PREPARED_ACTION_GUIDANCE,
+  ANDEEL_STANDING_PREFERENCE_GUIDANCE,
 } from './andeel-self-knowledge';
 
-/** RECOVERY-01 Task 9 — ANDEEL's self-knowledge and the ONE capability catalogue it renders. */
+/** RECOVERY-01 Task 9, as ISR-01 Stage 5 (CA-S5-01) carries it: ANDEEL's self-knowledge and the ONE capability catalogue. */
 describe('ANDEEL self-knowledge', () => {
   const closed = { sharedInvitation: false, sharedBirth: false, replayCreation: false, voiceNotes: false, liveCall: false, introductions: false, publicEntry: false };
-  const RENDERINGS: readonly CapabilityRendering[] = ['FULL', 'COMPACT'];
-  const stateLine = /^For this person now — /u;
+  const open = Object.fromEntries(Object.keys(closed).map((name) => [name, true])) as typeof closed;
+  const instructions = (more: Partial<PersonalInstructionInput> = {}) => buildPersonalInstructions({
+    preferences: DEFAULT_INTERACTION_PREFERENCES, safetyGuided: false, surface: 'TEXT', capabilities: capabilityStates(closed), ...more,
+  });
+  const entry = (text: string, id: string) => text.split('\n').find((line) => line.startsWith(`${id} — `) || line.startsWith(`${id}: `))!;
 
-  it('FULL: one line per capability in catalogue order, then this person\'s availability and this conversation\'s topics, inside the container', () => {
-    const text = renderCapabilityKnowledge(capabilityStates({ ...closed, replayCreation: true }), { rendering: 'FULL', topics: ['مشروع التطبيق', 'التكلفة'] });
-    const lines = text.split('\n');
-    expect(lines[0]).toBe(`<${CAPABILITY_CONTAINER}>`);
-    expect(lines.at(-1)).toBe(`</${CAPABILITY_CONTAINER}>`);
-    expect(lines.slice(1, -3).map((line) => /^([A-Z_]+) — /u.exec(line)?.[1])).toEqual([...ANDEEL_CAPABILITY_IDS]);
-    // v1.2: never the Human Intelligence instruction bullet (the hardening v2 C8 counts those across the guidance).
-    expect(lines.filter((line) => line.startsWith('- '))).toEqual([]);
-    expect(lines.at(-3)).toBe('For this person now — AVAILABLE: CONVERSATION, MY_WORLD, UNDERSTANDING, MEMORY, PREFERENCES, REPLAY, VIDEO_EXPORT; '
-      + 'NOT_AVAILABLE: VOICE_NOTES, LIVE_CALL, SHARED_WORLD, PUBLIC_WORLD, INTRODUCTIONS; NOT_RELEASED: publishing on PUBLIC_WORLD.');
-    expect(lines.at(-2)).toBe('Topics of this conversation, newest first: «مشروع التطبيق» · «التكلفة»');
+  describe('the catalogue is rendered by this person\'s availability', () => {
+    it('one line per capability in catalogue order, then this person\'s availability, inside the container', () => {
+      const lines = renderCapabilityKnowledge(capabilityStates({ ...closed, replayCreation: true })).split('\n');
+      expect(lines[0]).toBe(`<${CAPABILITY_CONTAINER}>`);
+      expect(lines.at(-1)).toBe(`</${CAPABILITY_CONTAINER}>`);
+      expect(lines.slice(1, -2).map((line) => /^([A-Z_]+)(?: — |: )/u.exec(line)?.[1])).toEqual([...ANDEEL_CAPABILITY_IDS]);
+      // v1.2: never the Human Intelligence instruction bullet (the hardening v2 C8 counts those across the guidance).
+      expect(lines.filter((line) => line.startsWith('- '))).toEqual([]);
+      expect(lines.at(-2)).toBe('For this person now — AVAILABLE: CONVERSATION, MY_WORLD, UNDERSTANDING, MEMORY, PREFERENCES, REPLAY, VIDEO_EXPORT; '
+        + 'NOT_AVAILABLE: VOICE_NOTES, LIVE_CALL, SHARED_WORLD, PUBLIC_WORLD, INTRODUCTIONS; NOT_RELEASED: publishing on PUBLIC_WORLD.');
+    });
+
+    it('an available capability carries its full knowledge and its actions; any other its short line and no action grammar', () => {
+      const all = renderCapabilityKnowledge(capabilityStates(open));
+      for (const kind of ANDEEL_ACTION_KINDS) {
+        const capability = ANDEEL_ACTION_SPECS[kind].capability;
+        const line = entry(all, capability);
+        expect([kind, line.includes(' Actions: '), line.split(' Actions: ')[1]?.includes(kind)]).toEqual([kind, true, true]);
+      }
+      const none = renderCapabilityKnowledge(Object.fromEntries(ANDEEL_CAPABILITY_IDS.map((id) => [id, 'NOT_AVAILABLE'])) as never);
+      for (const id of ANDEEL_CAPABILITY_IDS) {
+        expect(entry(all, id).startsWith(`${id} — `)).toBe(true);
+        expect(entry(none, id).startsWith(`${id}: `)).toBe(true); // it still exists for ANDEEL, who can say it is not available
+        expect(entry(none, id).length).toBeLessThan(entry(all, id).length);
+      }
+      expect(none).not.toContain('Actions:');
+      expect(none).not.toMatch(/OPEN_|SHARED_WORLD_INVITE|PUBLIC_DRAFT|\[\[/u);
+    });
+
+    it('UNKNOWN is never read as available, in the line or in the knowledge', () => {
+      const states = unknownCapabilityStates();
+      const ungated = new Set(['CONVERSATION', 'MY_WORLD', 'UNDERSTANDING', 'MEMORY', 'PREFERENCES']);
+      const text = renderCapabilityKnowledge(states);
+      for (const id of ANDEEL_CAPABILITY_IDS) {
+        expect(states[id]).toBe(ungated.has(id) ? 'AVAILABLE' : 'UNKNOWN');
+        expect(entry(text, id).startsWith(ungated.has(id) ? `${id} — ` : `${id}: `)).toBe(true);
+      }
+      expect(text).toContain('UNKNOWN: VOICE_NOTES, LIVE_CALL, SHARED_WORLD, PUBLIC_WORLD, REPLAY, VIDEO_EXPORT, INTRODUCTIONS;');
+      const shut = capabilityStates(closed);
+      for (const id of ANDEEL_CAPABILITY_IDS) expect(shut[id] === 'AVAILABLE').toBe(ungated.has(id));
+    });
+
+    it('changes only when the availability does (part of the cacheable prefix): it names no topic', () => {
+      expect(renderCapabilityKnowledge(capabilityStates(closed))).toBe(renderCapabilityKnowledge(capabilityStates(closed)));
+      expect(renderCapabilityKnowledge(capabilityStates(closed))).not.toContain('Topics of this conversation');
+    });
+
+    // Closure (FIX-4): the original false success ("I forgot it") — a reply never claims a Memory change that did not happen.
+    it('MEMORY: only <now> shows what was saved, corrected or forgotten; the reply asks for a confirmation and the app acts', () => {
+      const line = entry(renderCapabilityKnowledge(capabilityStates(closed)), 'MEMORY');
+      expect(line).toContain('Say that something was saved, corrected or forgotten only when <now> shows it');
+      expect(line).toContain('ask them to confirm');
+      expect(line).toContain('[[mem:FORGET | item: its handle or their words | said: their words]]');
+      expect(line).toContain('[[mem:CORRECT | item: its handle or their words | to: the statement as it should now read | said: their words]]');
+      expect(line).toContain('The app carries it out only when they confirm and it is able to, and it tells them what actually happened');
+      const withheld = renderCapabilityKnowledge({ ...capabilityStates(closed), MEMORY: 'NOT_AVAILABLE' });
+      expect(entry(withheld, 'MEMORY')).toBe('MEMORY: what you carry forward for this person, when they have allowed it; it is not available to them now.');
+      expect(withheld).not.toContain('[[mem:');
+    });
   });
 
-  it('COMPACT: one short line per capability, the shared action vocabulary, then the same turn state', () => {
-    const states = capabilityStates({ ...closed, replayCreation: true });
-    const text = renderCapabilityKnowledge(states, { rendering: 'COMPACT' });
-    const lines = text.split('\n');
-    expect(lines.slice(1, 1 + ANDEEL_CAPABILITY_IDS.length).map((line) => /^([A-Z_]+): /u.exec(line)?.[1])).toEqual([...ANDEEL_CAPABILITY_IDS]);
-    expect(lines.filter((line) => line.startsWith('- '))).toEqual([]);
-    expect(text).toContain(`\n${COMPACT_ACTION_VOCABULARY}\n`);
-    expect(lines.at(-2)).toBe('Topics of this conversation: none yet.');
-    expect(lines.at(-3)).toBe(renderCapabilityKnowledge(states, { rendering: 'FULL' }).split('\n').at(-3));
-    // Genuinely smaller.
-    expect(Buffer.byteLength(text)).toBeLessThan(Buffer.byteLength(renderCapabilityKnowledge(states, { rendering: 'FULL' })) * 0.75);
-  });
-
-  it('never treats an unread gate as AVAILABLE; a capability with no gate stays AVAILABLE', () => {
-    const states = unknownCapabilityStates();
-    const ungated = new Set(['CONVERSATION', 'MY_WORLD', 'UNDERSTANDING', 'MEMORY', 'PREFERENCES']);
-    for (const id of ANDEEL_CAPABILITY_IDS) expect(states[id]).toBe(ungated.has(id) ? 'AVAILABLE' : 'UNKNOWN');
-    expect(renderCapabilityKnowledge(states)).toContain('UNKNOWN: VOICE_NOTES, LIVE_CALL, SHARED_WORLD, PUBLIC_WORLD, REPLAY, VIDEO_EXPORT, INTRODUCTIONS;');
-    const shut = capabilityStates(closed);
-    for (const id of ANDEEL_CAPABILITY_IDS) expect(shut[id] === 'AVAILABLE').toBe(ungated.has(id));
-  });
-
-  // Closure (FIX-4): the original false success ("I forgot it") — a reply never claims or promises a Memory mutation; the
-  // app's own command (0128) carries it out and answers with what actually happened.
-  it('MEMORY: the reply never says or promises that something is forgotten, corrected or saved', () => {
-    const line = renderCapabilityKnowledge(capabilityStates(closed), { rendering: 'FULL' }).split('\n').find((l) => l.startsWith('MEMORY — '));
-    expect(line).toContain('the app itself carries it out and answers them with what actually happened');
-    expect(line).toContain('whenever you are the one replying, nothing was remembered, corrected or forgotten in this turn');
-    expect(line).toContain('Never say that something is forgotten, corrected or saved, and never promise that it will be');
-  });
-
-  it('names every action kind in the knowledge the brain reads, in both renderings', () => {
-    for (const rendering of RENDERINGS) {
-      const text = renderCapabilityKnowledge(capabilityStates(closed), { rendering });
-      for (const kind of ANDEEL_ACTION_KINDS) expect([rendering, kind, text.includes(kind)]).toEqual([rendering, kind, true]);
-    }
-  });
-
-  it('names only well-formed topics, at most eight, quoted as data', () => {
+  it('names only well-formed topics, at most eight, newest first', () => {
     const topics = ['واحد', 'with <tag>', '[[act:X]]', 'ا'.repeat(61), 'اتنين', ...Array.from({ length: 10 }, (_, i) => `t${i}`)];
-    const line = renderCapabilityKnowledge(capabilityStates(closed), { topics }).split('\n').at(-2)!;
-    expect(line).toBe('Topics of this conversation, newest first: «واحد» · «اتنين» · «t0» · «t1» · «t2» · «t3» · «t4» · «t5»');
+    expect(MAX_TOPICS_NAMED).toBe(8);
+    expect(namedTopics(topics)).toEqual(['واحد', 'اتنين', 't0', 't1', 't2', 't3', 't4', 't5']);
   });
 
-  it('everything before the turn state is the same from turn to turn (a cacheable prefix)', () => {
-    for (const rendering of RENDERINGS) {
-      const a = withAndeelSelfKnowledge('TEXT GUIDANCE', { capabilities: capabilityStates(closed), surface: 'TEXT', safetyGuided: false, rendering, topics: [] });
-      const b = withAndeelSelfKnowledge('TEXT GUIDANCE', { capabilities: unknownCapabilityStates(), surface: 'TEXT', safetyGuided: false, rendering, topics: ['مشروع'] });
-      const cut = (text: string) => text.slice(0, text.search(/\nFor this person now — /u));
-      expect(cut(a)).toBe(cut(b));
-      expect(a).not.toBe(b);
-      expect(cut(a).length).toBeGreaterThan(a.length * 0.8);
+  it('the Personal instructions carry them once each, in the fixed order; the call line only on a call', () => {
+    const order = [PERSONAL_IDENTITY, PERSONAL_INITIATIVE, ANDEEL_CAPABILITY_TRUTH_GUIDANCE, ANDEEL_PREPARED_ACTION_GUIDANCE, ANDEEL_STANDING_PREFERENCE_GUIDANCE,
+      renderCapabilityKnowledge(capabilityStates(closed))];
+    for (const surface of ['TEXT', 'VOICE_NOTE', 'CALL'] as const) {
+      const text = instructions({ surface });
+      const at = order.map((part) => text.indexOf(part));
+      expect(at).not.toContain(-1);
+      expect([...at].sort((a, b) => a - b)).toEqual(at);
+      for (const part of order) expect(text.split(part)).toHaveLength(2);
+      expect(text.includes(ANDEEL_CALL_ACTION_GUIDANCE)).toBe(surface === 'CALL');
+      expect(text).not.toContain(ANDEEL_GUIDED_INITIATIVE_GUIDANCE);
     }
-  });
-
-  it('follows the text guidance unchanged, in the fixed order; the call line only on a call', () => {
-    const states = capabilityStates(closed);
-    const base = 'TEXT GUIDANCE';
-    const text = withAndeelSelfKnowledge(base, { capabilities: states, surface: 'TEXT', safetyGuided: false });
-    expect(text).toBe([base, ANDEEL_IDENTITY_GUIDANCE, ANDEEL_INITIATIVE_GUIDANCE, ANDEEL_CAPABILITY_TRUTH_GUIDANCE,
-      ANDEEL_PREPARED_ACTION_GUIDANCE, ANDEEL_STANDING_PREFERENCE_GUIDANCE, renderCapabilityKnowledge(states)].join('\n\n'));
-    expect(withAndeelSelfKnowledge(base, { capabilities: states, surface: 'VOICE_NOTE', safetyGuided: false })).toBe(text);
-    const call = withAndeelSelfKnowledge(base, { capabilities: states, surface: 'CALL', safetyGuided: false });
-    expect(call).toBe(text.replace(`\n\n<${CAPABILITY_CONTAINER}>\n`, `\n\n${ANDEEL_CALL_ACTION_GUIDANCE}\n\n<${CAPABILITY_CONTAINER}>\n`));
   });
 
   it('a Safety GUIDED turn: identity, attention without suggestion, capability truth; the humour suspension stays last', () => {
-    const states = capabilityStates(closed);
-    const guided = `TEXT GUIDANCE\n\n${SAFETY_HUMOUR_SUSPENSION_LINE}`;
-    const text = withAndeelSelfKnowledge(guided, { capabilities: states, surface: 'TEXT', safetyGuided: true });
-    expect(text).toBe(['TEXT GUIDANCE', ANDEEL_IDENTITY_GUIDANCE, ANDEEL_GUIDED_INITIATIVE_GUIDANCE, ANDEEL_CAPABILITY_TRUTH_GUIDANCE,
-      renderCapabilityKnowledge(states), SAFETY_HUMOUR_SUSPENSION_LINE].join('\n\n'));
-    expect(text).not.toContain('[[act:');
-    expect(text).not.toContain('[[pref:');
-    // Total: a GUIDED guidance without the suspension is never failed; the same lines follow it, and nothing is invented.
-    expect(withAndeelSelfKnowledge('TEXT GUIDANCE', { capabilities: states, surface: 'TEXT', safetyGuided: true }))
-      .toBe(['TEXT GUIDANCE', ANDEEL_IDENTITY_GUIDANCE, ANDEEL_GUIDED_INITIATIVE_GUIDANCE, ANDEEL_CAPABILITY_TRUTH_GUIDANCE, renderCapabilityKnowledge(states)].join('\n\n'));
-  });
-
-  it('the capability knowledge is data, not instruction: a reply may repeat it without being withheld as an echo', () => {
-    for (const rendering of RENDERINGS) {
-      const guidance = withAndeelSelfKnowledge('x', { capabilities: capabilityStates(closed), surface: 'TEXT', safetyGuided: false, rendering, topics: ['مشروع التطبيق'] });
-      const sentences = serverAuthoredSentences(guidance);
-      expect(sentences.some((sentence) => sentence.includes('watching a conversation again') || sentence.includes('Watching a conversation again'))).toBe(false);
-      expect(sentences.some((sentence) => sentence.includes('مشروع التطبيق'))).toBe(false);
-      // The instructions themselves stay checked for verbatim echo.
-      expect(sentences.some((sentence) => sentence.startsWith('you are ANDEEL (أنديل), the intelligence'))).toBe(true);
+    for (const surface of ['TEXT', 'VOICE_NOTE', 'CALL'] as const) {
+      const text = instructions({ surface, safetyGuided: true });
+      for (const kept of [PERSONAL_IDENTITY, ANDEEL_GUIDED_INITIATIVE_GUIDANCE, ANDEEL_CAPABILITY_TRUTH_GUIDANCE]) expect(text).toContain(kept);
+      for (const gone of [PERSONAL_INITIATIVE, ANDEEL_PREPARED_ACTION_GUIDANCE, ANDEEL_STANDING_PREFERENCE_GUIDANCE, ANDEEL_CALL_ACTION_GUIDANCE]) expect(text).not.toContain(gone);
+      expect(text).not.toContain('[[act:');
+      expect(text).not.toContain('[[pref:');
+      expect(text.endsWith(`\n\n${SAFETY_HUMOUR_SUSPENSION_LINE}`)).toBe(true);
+      expect(text.split(SAFETY_HUMOUR_SUSPENSION_LINE)).toHaveLength(2);
     }
   });
 
-  it('v1.1 copy: initiative has no quota; prepared actions tell creative wording from invented identifiers; preferences cite the person', () => {
-    expect(ANDEEL_INITIATIVE_GUIDANCE).not.toContain('Most replies need no initiative');
-    expect(ANDEEL_INITIATIVE_GUIDANCE).not.toMatch(/\b(most|rarely|seldom|at most \d|once every)\b/iu);
+  it('the capability knowledge is data, not instruction: a reply may repeat it without being withheld as an echo', () => {
+    const sentences = serverAuthoredSentences(instructions({ capabilities: capabilityStates(open) }));
+    expect(sentences.some((sentence) => /watching a conversation again/iu.test(sentence))).toBe(false);
+    // The instructions themselves stay checked for verbatim echo.
+    expect(sentences.some((sentence) => sentence.startsWith('You are ANDEEL (أنديل), the intelligence'))).toBe(true);
+  });
+
+  // The instructions NAME the containers in prose; a container named is not a container opened.
+  it('every instruction paragraph stays protected from verbatim echo, though the text names the containers it describes', () => {
+    const sentences = serverAuthoredSentences(`${instructions()}\n\nSafety guidance for this turn:\nThis is a server-authored safety sentence that must never be repeated.${renderAboutThisPerson([{ h: 'm1', statement: 'x', about: 'USER', kind: 'STATED', state: 'CURRENT' }])}`);
+    const own = (part: string) => serverAuthoredSentences(part);
+    for (const [name, part] of Object.entries({
+      PERSONAL_IDENTITY, PERSONAL_CHARACTER, PERSONAL_ALWAYS_TRUE, PERSONAL_LANGUAGE, PERSONAL_INITIATIVE, ANDEEL_CAPABILITY_TRUTH_GUIDANCE,
+      ANDEEL_PREPARED_ACTION_GUIDANCE, ANDEEL_STANDING_PREFERENCE_GUIDANCE, PERSONAL_DATA_FIELDS,
+      SAFETY: 'This is a server-authored safety sentence that must never be repeated.',
+    })) expect([name, own(part).filter((sentence) => !sentences.includes(sentence))]).toEqual([name, []]);
+  });
+
+  it('initiative has no quota; prepared actions tell creative wording from invented identifiers; preferences cite the person', () => {
+    expect(PERSONAL_INITIATIVE).not.toMatch(/\b(most|rarely|seldom|at most \d|once every)\b/iu);
     expect(ANDEEL_PREPARED_ACTION_GUIDANCE).toContain('freely and creatively');
     expect(ANDEEL_PREPARED_ACTION_GUIDANCE).toContain('never invent a person, a fact about someone, contact details or any identifier');
     expect(ANDEEL_STANDING_PREFERENCE_GUIDANCE).toContain('[[pref:FIELD=VALUE | said: their words]]');
@@ -128,8 +144,7 @@ describe('ANDEEL self-knowledge', () => {
   });
 
   it('scripts no reply and names no trigger word', () => {
-    for (const line of [ANDEEL_IDENTITY_GUIDANCE, ANDEEL_INITIATIVE_GUIDANCE, ANDEEL_PREPARED_ACTION_GUIDANCE, ANDEEL_STANDING_PREFERENCE_GUIDANCE,
-      ANDEEL_GUIDED_INITIATIVE_GUIDANCE]) {
+    for (const line of [PERSONAL_IDENTITY, PERSONAL_INITIATIVE, ANDEEL_PREPARED_ACTION_GUIDANCE, ANDEEL_STANDING_PREFERENCE_GUIDANCE, ANDEEL_GUIDED_INITIATIVE_GUIDANCE]) {
       expect(line).not.toMatch(/\b(say|reply|respond) ["“']/iu);
       expect(line).not.toMatch(/when (the person|they) (says|writes|types) ["“']/iu);
     }

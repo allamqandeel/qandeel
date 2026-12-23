@@ -14,7 +14,7 @@
 // read by `interpretNaturalReversal`, apart from the explicit requests above. It is only a possible correction: it
 // changes Memory only when the resolution step finds the one fact it reverses; otherwise the turn stays ordinary
 // conversation, and background inference still reads it through its own unchanged grammar.
-import type { NaturalReversal } from './memory-control.types';
+import type { MemoryControlKind, NaturalReversal } from './memory-control.types';
 import { normalizeArabicComparison } from './arabic-text';
 
 export type MemoryControlIntent =
@@ -282,6 +282,13 @@ const YES_BESIDE = new Set([
   ...ANSWER_VERBS, 'انساها', 'انساه', 'انسيها', 'انسيه', 'امسحها', 'امسحه', 'امسحيها', 'امسحيه', 'شيلها', 'شيله', 'احذفها', 'احذفه', 'غيرها', 'غيره',
   'صلحها', 'صلحه', 'صححها', 'صححه', 'عدلها', 'عدله', 'خلاص', 'تمام', 'فعلا', 'لو', 'سمحت', 'سمحتي', 'do', 'go', 'ahead', 'and', 'change', 'fix', 'correct', 'ok', 'okay',
 ]);
+const FORGETTING = new Set(['انسي', 'امسح', 'شيل', 'انساها', 'انساه', 'انسيها', 'انسيه', 'امسحها', 'امسحه', 'امسحيها', 'امسحيه', 'شيلها', 'شيله', 'احذفها', 'احذفه', 'forget', 'delete', 'remove']);
+const CHANGING = new Set(['غيرها', 'غيره', 'صلحها', 'صلحه', 'صححها', 'صححه', 'عدلها', 'عدله', 'change', 'fix']);
+/** A yes joined to an operation other than the one asked about («أيوه غيرها» to a forget question) confirms neither. */
+export function yesNamesAnotherOperation(content: string, asked: MemoryControlKind): boolean {
+  const words = normalizeAnswer(content);
+  return (asked !== 'FORGET' && words.some((word) => FORGETTING.has(word))) || (asked !== 'CORRECT' && words.some((word) => CHANGING.has(word)));
+}
 /** Pointing at the option shown: "that one", «هي دي». With several options it is asked again. */
 const POINTING = /^(?:(?:it(?:'s|\s+is)\s+)?(?:that|this|the)\s+one|that's\s+it|thats\s+it|هي\s+دي|هو\s+ده|دي\s+هي|ده\s+هو|هي|هو|دي|ده)$/u;
 

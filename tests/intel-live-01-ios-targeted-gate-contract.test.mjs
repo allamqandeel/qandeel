@@ -311,7 +311,8 @@ test("ITG-T9's flow reads the reply line's own testIDs and words, and the proof 
   assert.match(code(flow), /assertTrue: \$\{PHASE == 'in-call' \|\| PHASE == 'after-end' \|\| PHASE == 'save'\}/u, 'an unknown phase fails instead of passing empty');
   // The marker the proof server writes is one the ONE parser reads: an action of a known kind and a well-shaped preference.
   const markup = read('apps/api/src/reply-intents/reply-intent-markup.ts');
-  assert.match(markup, /const OPENERS = \['\[\[act:', '\[\[pref:'\] as const;/u);
+  // RE-PINNED by ISR-01 Stage 5 (CA-S5-11): the same two openers, plus the Memory request's.
+  assert.match(markup, /const OPENERS = \['\[\[act:', '\[\[pref:', '\[\[mem:'\] as const;/u);
   assert.match(read('apps/api/src/capabilities/andeel-capability-catalogue.ts'), /part: \{ kind: 'CHOICE', values: \['whole', 'recent', 'topic', 'choose'\], required: true \}/u);
   assert.match(read('apps/api/src/interaction-preferences/interaction-preferences.types.ts'), /REPLY_LENGTH: \['DEFAULT', 'ALWAYS_BRIEF'\]/u);
 });

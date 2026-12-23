@@ -10,7 +10,7 @@ import {
 } from './memory-write-evaluator.service';
 import {
   interpretMemoryControl, interpretNaturalReversal, memoryControlLanguage, readClarificationAnswer, readSubjectAnswer,
-  screenMemorySubject, type ClarificationAnswer, type MemoryControlIntent, type MemorySubjectScreen, type SubjectAnswer,
+  screenMemorySubject, yesNamesAnotherOperation, type ClarificationAnswer, type MemoryControlIntent, type MemorySubjectScreen, type SubjectAnswer,
 } from './memory-control.interpreter';
 import { distinctiveWords, resolveMemoryTarget, resolveReversalTarget, type MemoryTargetResolution } from './memory-control.resolution';
 import {
@@ -91,8 +91,9 @@ export class MemoryControlService {
   }, now = new Date()): Promise<string> {
     const { intent } = input;
     const named = input.supplied.find(({ h }) => h === intent.item);
-    const rows = (named?.memoryId
-      ? await this.repository.findOwned(input.accessToken, input.userId, [named.memoryId])
+    // A handle that names no Memory (an understanding) offers none: it never widens to everything remembered.
+    const rows = (named
+      ? named.memoryId ? await this.repository.findOwned(input.accessToken, input.userId, [named.memoryId]) : []
       : await this.repository.listControllable(input.accessToken, input.userId))
       .filter((memory) => memory.user_id === input.userId && (isCurrent(memory, now) || (intent.operation === 'FORGET' && memory.status === 'DISABLED')));
     let candidates: readonly MemoryRecord[] = [];
@@ -512,7 +513,8 @@ export class MemoryControlService {
         chosen = options[0];
         break;
       case 'YES':
-        if (options.length > 1) return askAgain();
+        // «أيوه غيرها» to a forget question is not a yes to forgetting: nothing changes until the person answers what was asked.
+        if (options.length > 1 || yesNamesAnotherOperation(turn.content, pending.kind)) return askAgain();
         chosen = options[0];
         break;
       case 'OPTION': {
