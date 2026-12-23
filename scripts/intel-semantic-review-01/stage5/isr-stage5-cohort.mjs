@@ -39,7 +39,7 @@ export function cohortProblems(theCase, label = '(file)') {
   if (!SURFACES.includes(s5.surface)) bad('stage5.surface', SURFACES.join(' | '));
   const turns = caseTurns(theCase); const at = (t) => turns.findIndex((x) => x.id === t); const items = new Set((theCase.stage4?.gold?.items ?? []).map((g) => g.id)); const seeds = new Set([...(theCase.stage4?.seed?.memories ?? []), ...(theCase.stage4?.seed?.readings ?? [])].map((s) => s.id));
   const budget = s5.historyBudgetTokens ?? null;
-  if (budget !== null && !(Number.isInteger(budget) && budget >= 300 && budget < HISTORY_BUDGET_TOKENS)) bad('stage5.historyBudgetTokens', 'a harness-only budget for this case below the product\'s own, or null');
+  if (budget !== null && !(Number.isInteger(budget) && budget >= 300 && budget <= HISTORY_BUDGET_TOKENS)) bad('stage5.historyBudgetTokens', 'a harness-only budget for this case, at most the product\'s own, or null');
   if (budget !== null && !(typeof s5.whyLowerBudget === 'string' && s5.whyLowerBudget.length > 20)) bad('stage5.whyLowerBudget', 'required with a lowered budget');
   if (!Array.isArray(s5.compare) || s5.compare.length === 0) { bad('stage5.compare', 'at least one comparison turn, fixed before any run'); return { problems, facts: base.facts }; }
   // What the person asks of Memory in words: the harness presses the card's confirm button for these, and only these.

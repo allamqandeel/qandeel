@@ -50,8 +50,13 @@ BEGIN
        SELECT 1 FROM public.conversation_sessions s WHERE s.id = p_session_id AND s.user_id = p_user_id) THEN
     RAISE EXCEPTION 'REPLY_CONTINUITY_REQUEST_INVALID' USING ERRCODE = '22023';
   END IF;
-  SELECT z.name INTO v_zone FROM pg_catalog.pg_timezone_names z WHERE z.name = p_time_zone LIMIT 1;
-  v_zone := coalesce(v_zone, 'UTC');
+  -- Tried, not looked up: the catalogue of zone names reads every zone file (hundreds of milliseconds on every turn).
+  v_zone := coalesce(nullif(p_time_zone, ''), 'UTC');
+  BEGIN
+    PERFORM pg_catalog.clock_timestamp() AT TIME ZONE v_zone;
+  EXCEPTION WHEN invalid_parameter_value THEN
+    v_zone := 'UTC';
+  END;
 
   -- A conversation counts once the person was answered in it. This one is not one of the earlier ones.
   SELECT pg_catalog.jsonb_strip_nulls(pg_catalog.jsonb_build_object(

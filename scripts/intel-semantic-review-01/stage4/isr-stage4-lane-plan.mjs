@@ -56,7 +56,7 @@ export function laneHistory(outRoot) {
   if (!existsSync(lanes)) return [];
   const history = [];
   for (const name of readdirSync(lanes)) {
-    const m = /^(\d{14})-(.+)-((?:legacy|stage4)-on-(?:legacy|arc1)(?:-call)?|judge(?:-v2(?:-[a-z0-9]{1,12})?)?)$/u.exec(name);
+    const m = /^(\d{14})-(.+)-((?:legacy|stage[45])-on-(?:legacy|arc1)(?:-call)?|judge(?:-v2(?:-[a-z0-9]{1,12})?)?)$/u.exec(name);
     const file = join(lanes, name, 'spend-state.json');
     if (!m || !existsSync(file)) continue;
     const state = JSON.parse(readFileSync(file, 'utf8'));

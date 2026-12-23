@@ -16,7 +16,7 @@ import { scenarioFiles } from './isr-stage4-case-check.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const m = /^--([a-z-]+)=(.+)$/u.exec(a); return m ? [m[1], m[2]] : ['?', a]; }));
 const stop = (why) => { console.error(`[isr-01 stage4 run-set] STOP: ${why}`); process.exit(2); };
-if ('?' in args || !args.cases || !isAbsolute(args.cases) || !['legacy', 'stage4'].includes(args.arch)) stop('--cases=<abs set dir> --arch=legacy|stage4 are required');
+if ('?' in args || !args.cases || !isAbsolute(args.cases) || !['legacy', 'stage4', 'stage5'].includes(args.arch)) stop('--cases=<abs set dir> --arch=legacy|stage4|stage5 are required');
 const parallel = Number(args.parallel ?? 3);
 if (!Number.isInteger(parallel) || parallel < 1 || parallel > 4) stop('--parallel is 1..4');
 const only = args.only ? new Set(args.only.split(',')) : null;

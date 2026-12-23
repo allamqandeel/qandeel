@@ -374,7 +374,8 @@
   "schema": "ISR01_STAGE5_COHORT_V1",
   "item": "I-1",
   "surface": "TEXT",
-  "historyBudgetTokens": null,
+  "historyBudgetTokens": 8192,
+  "whyLowerBudget": "S5-H1: the product lends room nothing else uses to the conversation, so a conversation of this length may still fit whole. The case is held to the guaranteed room, so its late turns depend on what is beyond it.",
   "compare": [
    {
     "turn": "t49",

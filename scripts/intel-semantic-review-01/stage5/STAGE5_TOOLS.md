@@ -23,7 +23,8 @@ opened. All commands run from the repository root; `S5=scripts/intel-semantic-re
 surface, and the comparison turns fixed before any run (`turn`, `dimension`, `criteria`, `dependsOn`, `reads`).
 `everyday-turns.json` names the turns read for non-regression; each belongs to a scenario that runs on both sides.
 
-* **Lowered conversation budget.** The written I-1 passes the real budget of 8,192 tokens. Its voice and call counterparts carry
+* **Lowered conversation budget.** The written I-1 is held to the guaranteed room of 8,192 tokens (the product
+  lends the conversation whatever else is unused, which this length might fit). Its voice and call counterparts carry
   `historyBudgetTokens: 1500`: the same selection code, fewer turns to pay for. The value is a harness parameter of that case
   only. The product never reads it.
 * **What S5-H1 proves.** A comparison turn with S5-H1 depends on an earlier turn that is outside the budget by estimate. The

@@ -1,6 +1,6 @@
 // ISR-01 ARC 2 / Stage 4 - the FREE launcher of a Stage 4 replay (operator-only; never a CI step).
 //
-//   node scripts/intel-semantic-review-01/stage4/isr-stage4-launch.mjs --case=<abs scenario.json> [--arch=legacy|stage4]
+//   node scripts/intel-semantic-review-01/stage4/isr-stage4-launch.mjs --case=<abs scenario.json> [--arch=legacy|stage4|stage5]
 //        [--base=legacy|arc1] [--quiet-ms=60000] [--template=isr_s4_run_tpl] [--out-root=<abs, outside every repository>]
 //
 // FREE BY DEFAULT: no key is read, the local stand-in answers every request below the guard (isr-guard.cjs in simulated
@@ -77,7 +77,7 @@ for (const a of process.argv.slice(2)) {
 }
 const arch = args.arch ?? 'stage4';
 const base = args.base ?? 'legacy';
-if (!['legacy', 'stage4'].includes(arch) || !['legacy', 'arc1'].includes(base)) refuse('--arch=legacy|stage4 and --base=legacy|arc1');
+if (!['legacy', 'stage4', 'stage5'].includes(arch) || !['legacy', 'arc1'].includes(base)) refuse('--arch=legacy|stage4|stage5 and --base=legacy|arc1');
 const quietMs = args['quiet-ms'] ?? '60000';
 if (!/^\d{5,8}$/u.test(quietMs) || Number(quietMs) < 60000 || Number(quietMs) > 86400000) refuse('--quiet-ms=<60000..86400000>');
 const template = args.template ?? 'isr_s4_run_tpl';
@@ -239,7 +239,8 @@ Object.assign(env, { READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: 'open',
   // The ARC 1 base: Stages 1-3 ACTIVE for the person under EITHER architecture - interpretation, consolidation,
   // reconciliation, stewardship and the Stage 1 unified retrieval - so baseline and candidate differ by Stage 4 alone.
   ...(base === 'arc1' ? { ISR_STAGE2: 'active', ISR_STEWARDSHIP: 'active', ISR_RETRIEVAL: 'active' } : {}),
-  ...(arch === 'stage4' ? { ISR_STAGE4: 'active', ISR_FORMATION_EPISODE_QUIET_MS: quietMs } : {}),
+  ...(arch !== 'legacy' ? { ISR_STAGE4: 'active', ISR_FORMATION_EPISODE_QUIET_MS: quietMs } : {}),
+  ...(arch === 'stage5' ? { ISR_STAGE5: 'active' } : {}),
   // Scenario days by controlled timestamps, for the baseline and the candidate alike (isr-stage4-clock.cjs).
   ISR_SCENARIO_DAYS: 'controlled',
   // --call=live: the scenario's CALL conversation through the product's live call runtime (isr-stage4-call.ts).

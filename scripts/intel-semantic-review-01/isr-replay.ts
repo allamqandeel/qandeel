@@ -144,7 +144,13 @@ export interface ReplayConversation { id: string; day?: number; turns: ReplayTur
 // created or activated for them, and the copy must hold exactly them. Absent, the database must be fresh, as before.
 export interface ReplayContinuation { user: string; sessions: Record<string, string>; }
 export interface ReplayCase { schema: 'ISR01_CASE_V1'; id: string; timeZone: string; conversations: ReplayConversation[]; settleEachTurn?: boolean; continuation?: ReplayContinuation; }
-const theCase = JSON.parse(readFileSync(CASE_FILE, 'utf8')) as ReplayCase;
+// STAGE 5 (ISR_STAGE5=active; the Stage 4 launcher's --arch=stage5): the same person and responsibilities as Stage 4, and the
+// evaluation's own additions around the request (stage5/isr-stage5-harness.ts).
+const STAGE5 = process.env.ISR_STAGE5 ?? '';
+if (STAGE5 !== '' && (STAGE5 !== 'active' || STAGE4 !== 'active')) throw new Error('ISR_STAGE5 is "active" with ISR_STAGE4=active, or absent');
+const writtenCase = JSON.parse(readFileSync(CASE_FILE, 'utf8')) as ReplayCase;
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const theCase = (STAGE5 === 'active' ? (require('./stage5/isr-stage5-harness') as Json).withConfirmations(writtenCase) : writtenCase) as ReplayCase;
 if (theCase.schema !== 'ISR01_CASE_V1' || !Array.isArray(theCase.conversations)) throw new Error('not an ISR01_CASE_V1 case');
 
 // ------------------------------------------------------------------------------------------------ the guard (required)
@@ -693,6 +699,7 @@ async function main(): Promise<void> {
   let scenarioDay = 0;
   writeFileSync(join(OUT, 'person.json'), JSON.stringify({ user, stage2: STAGE2 || 'legacy', profile: STAMP.profile }, null, 1));
   if (PROFILE === 'topic-only') log(`profile topic-only: ${STAMP.disabled.map((d) => `${d.path} off (${d.switch})`).join('; ')}. NOT an integrated acceptance.`);
+  const stage5 = STAGE5 === 'active' ? await (await import('./stage5/isr-stage5-harness')).installStage5({ app: c.app, theCase, out: OUT, scope: () => turnScope.getStore() as Json, log }) : null;
   const silence = EPISODE_CLOSE === 'silence' ? await episodeSilence(c.emu) : null;
   const episodeCloses: Json[] = [];
   const turns: Json[] = []; const replies: Json[] = [];
@@ -729,6 +736,7 @@ async function main(): Promise<void> {
               carrier: 'LIVE_CALL_RUNTIME', heardWith: r.heardWith, userTurnId: r.userTurnId, assistantTurnId: r.assistantTurnId, replyChars: String(r.reply ?? '').length, delivery: r.delivery,
               committedMs: r.committedMs, replyMs: r.replyMs };
             replies.push({ conversation: conversation.id, turn: turn.id, reply: r.reply });
+            await stage5?.afterTurn(turn.id, (work) => turnScope.run({ conversation: conversation.id, turn: `${turn.id}-withheld` }, work));
             if (settleEach) rec.settleMs = await waitSettled(c.emu, user, `${conversation.id}/${turn.id}`);
             turns.push(rec);
             log(`${conversation.id}/${turn.id}: call turn committed ${r.committedMs} ms, reply played ${r.replyMs} ms (${r.delivery})${settleEach ? `, settled ${rec.settleMs} ms` : ''}; run USD ${spentUsd().toFixed(5)}`);
@@ -779,6 +787,7 @@ async function main(): Promise<void> {
         }
       }
       rec.replyMs = Date.now() - t0;
+      if (!rec.error) await stage5?.afterTurn(turn.id, (work) => turnScope.run({ conversation: conversation.id, turn: `${turn.id}-withheld` }, work));
       if (settleEach) rec.settleMs = await waitSettled(c.emu, user, `${conversation.id}/${turn.id}`);
       if (STAGE4_CHECKPOINT_TURNS.has(turn.id)) {
         if (!settleEach) rec.settleMs = await waitSettled(c.emu, user, `${conversation.id}/${turn.id}/checkpoint`);
@@ -801,6 +810,7 @@ async function main(): Promise<void> {
   if (DRAIN !== '') writeFileSync(join(OUT, 'drain.json'), JSON.stringify(await drainConsolidation(c.emu), null, 1));
   const finalSettleMs = await waitSettled(c.emu, user, 'end');
   const finalStewardship = await stewardshipIdle('end/stewardship');
+  await stage5?.finish();
   writeFileSync(join(OUT, 'replies.json'), JSON.stringify(replies, null, 1));
   writeFileSync(join(OUT, 'knowledge-reads.json'), JSON.stringify(knowledgeReads, null, 1));
   const rows = persistCalls();
