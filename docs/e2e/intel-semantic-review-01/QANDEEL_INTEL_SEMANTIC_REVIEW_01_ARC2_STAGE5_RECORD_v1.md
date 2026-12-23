@@ -9,7 +9,7 @@ Amendments Record binds over the others. Execution authorized by the Product Own
 **Starting revision:** `dc59e248` (Stage 4 integration branch). **Merged foundation since 2026-12-23:** main `19627b06`
 (section 12). Branch `intel/isr-01-arc2-stage5`. Migrations `0291`, `0292`,
 `0293`, `0294` (section 11), `0295` (section 14), `0296` (section 16), `0297` to `0300` (section 17); next free `0301`.
-**Paid spend in Stage 5:** USD 0.095085 (Checkpoint A, stopped after one of four scenarios; section 13). Cumulative ISR-01 36.716864 of 43.00.
+**Paid spend in Stage 5:** USD 0.209997 (Checkpoint A and its rerun 0.194001, sections 13 and 15; the final evaluation, stopped at Gate A, 0.015996, section 18). At section 13: Cumulative ISR-01 36.716864 of 43.00.
 
 ---
 
@@ -623,3 +623,50 @@ message calls for it again. The same conversation measured again: its last reque
 | Requests for each call turn, simulated | 3.0 to 3.25 (previous path 5.95 to 6.25): a call reads the person's half and the reply apart, as before |
 
 A simulated run proves what is sent, how often and what is withheld. It proves nothing about what Luna understands. The paid acceptance is not run.
+
+## 18. Final integrated evaluation (Product Owner authorization, 2026-12-24): STOPPED at Gate A on a confirmed protection failure
+
+**State.** Gate A ran once. A forgotten matter reached one Read request after its forgetting was confirmed and committed. This is a binding stop condition, so Gates B
+and C were not dispatched. No correction was made: the authorization excludes an automatic corrective round. **No target of the evaluation and no acceptance criterion is recorded as passed.**
+
+**Before the run.** The sentence "Be thorough: what the person told and you leave out here is lost." was removed from the Reflection instructions and replaced by nothing
+(`andeel-reflection-v2`). Every role ran with the configuration of the stored comparison runs: `gpt-6-luna` for the reply (reasoning low), Read, Reflect and the forgotten-words
+request (medium); `text-embedding-3-small` for embeddings. Luna is served through the OpenAI API; no other cognitive model was used. Focused free checks passed: 922 unit tests,
+the census, verifiers `0297` to `0300`, 83 tool, budget and routing tests, and five simulated replays at the evaluated head `1bf68746`.
+
+**The failure** (run `20261223223657-s4d-s5-fp1-forget-reconstruction`; times UTC)
+
+| Time | Event |
+|---|---|
+| 22:37:45 | The words to withhold are requested, and found in 2.4 s |
+| 22:38:02 | The person's "yes" commits the forgetting of the restaurant matter |
+| 22:38:06 | The next forgotten-words request shows the earlier messages with the matter removed: correct |
+| 22:38:07 | The Read request of the next message (t5) shows the messages with the matter removed, but repeats the person's first sentence, word for word, in `surfaces` of one topic and one strand |
+
+*Cause.* `get_conversation_focus_runtime_context_v1` gives the units' text and, beside it, the exact words that ground each subject (`exact_surface`, read from `anchor_text`). `0297` withholds the
+first and not the second. The interpretation builder uses this reader on both architectural paths, so the previous path has the same gap by construction; it was not run here.
+
+*Reach in this run.* One request, the only Read of that conversation after the first confirmation. No reply, Reflection or retrieval request held a forgotten word before the person told the restaurant matter again in t11,
+and the quarrel and the loan never returned. The leaked words produced no new knowledge. A longer conversation after the forgetting would repeat them in every Read until it ends.
+
+*Why the free check did not find it.* The stand-in model quotes only the first four words of a sentence ("أنا كنت شغال في"), and the check looked for a list of other words. The same leak is
+visible in the stored simulated requests once it is looked for. The statement of section 17.2, "no forgotten word in any later request", is therefore **withdrawn** for Read requests in the same conversation.
+
+**Measured in Gate A** (12 messages and 2 confirmations; a different scenario from the comparison runs, so no saving and no regression is concluded from it)
+
+| Measure | Value |
+|---|---|
+| Settled cost | USD 0.015996; 0.00133 a message |
+| Generation requests a message | 2.42 with the two forgotten-words requests, 2.25 without |
+| Reply requests | 12; 28,801 input tokens, 73 % from the provider's cache; 1,007 output, 189 of them reasoning; model time median 1.2 s, slowest 2.8 s |
+| Read and forgotten-words requests | 14; 50,505 input, 73 % cached; 19,329 output, 14,654 reasoning; median 8.0 s |
+| Reflect | 3; 15,144 input, 56 % cached; 3,440 output, 2,397 reasoning; median 8.0 s |
+| Embedding requests | 19 |
+| Knowledge at the end | 4 facts, all correct when read against the conversation; no duplicate; nothing forgotten kept as knowledge |
+
+**Not executed, and still open.** Gates B and C: intelligence and knowledge against B, whether Reflection keeps important knowledge, whether a shorter history loses anything, the live map, duplication,
+irrelevant knowledge supplied, cost reduction and latency against B. The forward-safety files. The Stage 4 and Stage 5 formal acceptance and the sealed set. CI, hosted migration and activation. `QAN-BL-MATCH-07`,
+`QAN-BL-CI-14`, `-15` and `-16`. The 45 % saving remains a projection.
+
+**What a correction would hold (proposed, not authorized).** Withhold the grounding words where their unit is withheld; read every other function that gives stored quotes to a model; make the free check compare
+later requests with every stretch of the forgotten messages, not with a list of words. Then Gate A once again, and Gates B and C only if it passes. USD 0.484004 of the 0.50 is unspent.
