@@ -11,6 +11,7 @@ import { MemoryControlService } from './memory-control.service';
 import { CognitionModule } from '../cognition/cognition.module';
 import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
 import { ActiveKnowledgeContextService } from './active-knowledge-context';
+import { PersonalReplyKnowledgeService } from './personal-reply-knowledge.service';
 
 @Module({
   imports: [CognitionModule],
@@ -18,7 +19,9 @@ import { ActiveKnowledgeContextService } from './active-knowledge-context';
     MemoryDataApiService, MemoryRepository, MemoryRetrievalIndexRepository, MemoryRuntimeService, MemoryRetrieverService,
     MemoryWriteEvaluatorService, EvidenceService, MemoryControlRepository, MemoryControlService,
     SupabaseServiceRoleApiService, ActiveKnowledgeContextService,
+    // ISR-01 Stage 5: the Personal reply's knowledge. One instance, so a conversation's text and call turns share what is in play.
+    PersonalReplyKnowledgeService,
   ],
-  exports: [MemoryDataApiService, MemoryRuntimeService, MemoryRetrieverService, EvidenceService, MemoryControlService],
+  exports: [MemoryDataApiService, MemoryRuntimeService, MemoryRetrieverService, EvidenceService, MemoryControlService, PersonalReplyKnowledgeService],
 })
 export class MemoryModule {}

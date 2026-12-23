@@ -2029,6 +2029,12 @@ jobs:
       # one is kept; isolation; erasure by every path.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 4 knowledge provenance (0290) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:knowledge-provenance
+      # INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0292): the Personal reply's one fenced knowledge read - the standing picture
+      # is what the model judged central, never a type's constant; the search answers every turn; one shared word brings no
+      # context key; what a conversation holds comes back as current content or not at all (corrected, ended, expired,
+      # forgotten); an uncovered provider is given nothing analysis produced; isolation; a content-free inventory.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 5 Personal reply knowledge (0292) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:personal-reply-knowledge
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
