@@ -243,7 +243,7 @@ async function freedom(report) {
     assert.equal(await memoriesOf(P.u), all.length, 'every fact of the message is written');
     const stored = await one('SELECT content, importance FROM public.memories WHERE id = $1', [long.id]);
     assert.deepEqual([stored.content, stored.importance], [long.content, 0.9], 'the long statement is stored whole, with its judged importance');
-    assert.equal(await count('SELECT count(*) FROM public.memory_retrieval_terms WHERE memory_id = $1', [long.id]), 300, 'and found by every one of its terms');
+    assert.equal(await count('SELECT count(*) FROM public.memory_retrieval_terms WHERE memory_id = $1', [long.id]), long.terms.length, 'and found by every one of its terms');
     assert.deepEqual(await rows('SELECT m.id, m.type, p.temporal, m.expires_at IS NULL AS open FROM public.memories m JOIN public.memory_retrieval_profiles p ON p.memory_id = m.id WHERE m.id = ANY ($1::uuid[]) ORDER BY array_position($1::uuid[], m.id)',
       [ids([passing, labelled, far, theirs, theirsFar])]),
     [{ id: passing.id, type: 'TEMPORARY_STATE', temporal: 'TEMPORARY', open: true }, { id: labelled.id, type: 'PERSONAL_FACT', temporal: 'TEMPORARY', open: true },
