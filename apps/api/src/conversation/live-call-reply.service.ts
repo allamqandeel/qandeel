@@ -1,46 +1,45 @@
+import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Optional, type OnModuleInit } from '@nestjs/common';
-import { replyKnowledgeTopics } from '../cognition/cognition-gate.service';
-import { ProviderDisclosureGateService } from '../cognition/provider-disclosure.service';
 import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
-import { BoundedForegroundIntelligenceGathererService } from '../intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
-import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime/integrated-context-budget-assembler.service';
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
 import { ModelRouterProviderError, type ModelRouter, type ModelRouterContextMessage } from '../model-router/model-router.types';
 import { plainPerformance, slicePerformance } from '../speech-rendering/speech-performance';
-import { inEffectPerformance, SpokenLanguageContinuity, withSpokenLanguageInEffect } from '../speech-rendering/spoken-language-continuity';
+import { inEffectPerformance, SpokenLanguageContinuity } from '../speech-rendering/spoken-language-continuity';
 import { callRetrievalTerms } from '../voice/call-turn/call-reply';
 import {
   LiveCallConversationBinding, type LiveCallConversation, type LiveCallReleasedSpeech, type LiveCallReplyOutcome, type LiveCallReplyRequest,
   type LiveCallSafetyRequest,
 } from '../voice/call-turn/live-call-conversation.port';
-import { withSpokenCallReply } from './behavioral-response-policy.service';
-import { BEHAVIORAL_RESPONSE_POLICY, type BehavioralResponsePolicy } from './behavioral-response-policy.types';
-import { resolveConversationLocale } from './conversation-turn-locale';
+import { PersonalReplyRequestService } from './personal-reply-request.service';
 import { SAFETY_RESPONSE_GATE, type SafetyResponseGate, type SafetyResponseGateResult } from './safety-response-gate.types';
 import { SupabaseDataApiService } from './supabase-data-api.service';
 import { ConversationRepository } from './conversation.repository';
-import type { HypothesisReasoningContextResult } from '../hypothesis/hypothesis-reasoning-context.types';
+import type { SuppliedHandle } from '../model-router/personal-reply-context.types';
 import { estimateInputTokens } from '../model-router/input-token-estimate';
-import { withAndeelSelfKnowledge } from '../capabilities/andeel-self-knowledge';
 import { ReplyIntentsService, UNREAD_TURN_CAPABILITIES } from '../reply-intents/reply-intents.service';
 import { CallCapabilityRead, type CallCapabilities } from './live-call-capability-read';
 import { actionAttempted } from '../reply-intents/reply-intents';
+import { personCachePurge } from '../cognition/person-cache-purge';
+import { MemoryControlService } from '../memory/memory-control.service';
+import { VoiceNotesRepository } from '../voice-media/voice-notes.repository';
 
 /** S8B-05 CP2 (contract §5, L1): the live call's own streaming router (REALTIME); null where no call reply may be generated. */
 export const LIVE_CALL_MODEL_ROUTER = Symbol('LIVE_CALL_MODEL_ROUTER');
 
 /**
- * D-05-08 (A1 §4): the spoken path's context window and its in-call retrieval. Tokens are an ESTIMATE (UTF-8 bytes / 4,
- * which over-counts Arabic, so the window errs short); the provider's reported usage is measured in S8B-08.
+ * D-05-08 (A1 §4) as ISR-01 Stage 5 amends it (CA-S5-09). `safety*` is the window the Safety gate has always read and it does
+ * not change. The reply's window is a token budget with no count of exchanges: 1,500 is today's budget, and the first-word
+ * probe decides whether 3,000 or 4,096 keeps the first word within tolerance (`ANDEEL_LIVE_CALL_HISTORY_TOKENS`).
  */
 export const CALL_CONTEXT_POLICY = {
-  maxExchanges: 12,
-  maxEstimatedTokens: 1_500,
-  minExchanges: 4,
-  /** Rows read per kind: enough to fill the window when some pairs fold. */
-  readLimit: 16,
+  safetyMaxExchanges: 12,
+  safetyMaxEstimatedTokens: 1_500,
+  safetyMinExchanges: 4,
+  historyTokens: 1_500,
+  historyTokenChoices: [1_500, 3_000, 4_096],
+  /** One read page per kind (a transport bound, 0293): the token budget decides what is sent. */
+  readLimit: 200,
   retrievalTimeoutMs: 80,
-  retrievalMaxExchanges: 2,
   retrievalMaxBytes: 1_536,
   /**
    * The REALTIME request's whole budget (VA-4); the router also holds its own 5 000 ms ceiling and 2 000 ms first token.
@@ -50,8 +49,11 @@ export const CALL_CONTEXT_POLICY = {
   latencyBudgetMs: 5_000,
 } as const;
 
-/** The recall cues of A1 §4: with one of them, one shared term is enough to retrieve an earlier exchange. */
-export const CALL_RECALL_CUES = ['فاكر', 'قلتلك', 'زي ما قلت'] as const;
+/** The call's history budget: one of the three probed sizes, else today's. */
+export function callHistoryTokens(environment: NodeJS.ProcessEnv = process.env): number {
+  const chosen = Number(environment.ANDEEL_LIVE_CALL_HISTORY_TOKENS);
+  return CALL_CONTEXT_POLICY.historyTokenChoices.find((size) => size === chosen) ?? CALL_CONTEXT_POLICY.historyTokens;
+}
 
 /**
  * CTKL-01 / QIR-004 Amendment A3 (QAN-BL-INTEL-11): the call's history and retrieval budgets spend ESTIMATED TOKENS (the one
@@ -67,31 +69,61 @@ interface Exchange { readonly user: string; readonly reply: string; readonly ear
 
 export type CallRetrievalOutcome = 'HIT' | 'NONE' | 'NOT_ASKED' | 'TIMEOUT' | 'FAILED';
 
-/**
- * C2 + D-05-08: the call's own exchanges, newest first, until 12 or ~1 500 estimated tokens, never fewer than four while
- * there are four; the Session's pre-call exchanges only fill up to those four (the text path's window). Returned in
- * conversation order: pre-call, then the call by `call_turn_index`. C3: a reply's content is what was heard.
- */
-export function selectCallWindow(rows: readonly ContextRow[]): { readonly exchanges: readonly Exchange[]; readonly oldestCallIndex: number | null } {
+interface CallWindow { readonly exchanges: readonly Exchange[]; readonly oldestCallIndex: number | null }
+
+function windowOf(preCall: readonly ContextRow[], call: readonly ContextRow[]): CallWindow {
+  return {
+    exchanges: [...[...preCall].reverse(), ...[...call].reverse()]
+      .map((row) => ({ user: row.user_content, reply: row.reply_content ?? '', ...(row.exchange_kind === 'PRE_CALL' ? { earlier: true } : {}) })),
+    oldestCallIndex: call.length === 0 ? null : call[call.length - 1]!.call_turn_index,
+  };
+}
+
+function rowsNewestFirst(rows: readonly ContextRow[]): { readonly call: ContextRow[]; readonly preCall: ContextRow[] } {
   const valid = rows.filter((row) => typeof row.user_content === 'string');
-  const call = valid.filter((row) => row.exchange_kind === 'CALL' && row.call_turn_index !== null)
-    .sort((a, b) => b.call_turn_index! - a.call_turn_index!);
-  const preCall = valid.filter((row) => row.exchange_kind === 'PRE_CALL');
-  const chosenCall: ContextRow[] = [];
+  return {
+    call: valid.filter((row) => row.exchange_kind === 'CALL' && row.call_turn_index !== null).sort((a, b) => b.call_turn_index! - a.call_turn_index!),
+    preCall: valid.filter((row) => row.exchange_kind === 'PRE_CALL'),
+  };
+}
+
+const rowTokens = (row: ContextRow): number => estimateCallTokens(row.user_content) + estimateCallTokens(row.reply_content ?? '');
+
+/**
+ * The Safety gate's window, unchanged (C2 + D-05-08): the call's own exchanges, newest first, until 12 or ~1 500 estimated
+ * tokens, never fewer than four while there are four; pre-call exchanges only fill up to those four. C3: a reply's content
+ * is what was heard.
+ */
+export function selectCallSafetyWindow(rows: readonly ContextRow[]): CallWindow {
+  const { call, preCall } = rowsNewestFirst(rows);
+  const chosen: ContextRow[] = [];
   let tokens = 0;
   for (const row of call) {
-    const cost = estimateCallTokens(row.user_content) + estimateCallTokens(row.reply_content ?? '');
-    if (chosenCall.length >= CALL_CONTEXT_POLICY.maxExchanges) break;
-    if (chosenCall.length >= CALL_CONTEXT_POLICY.minExchanges && tokens + cost > CALL_CONTEXT_POLICY.maxEstimatedTokens) break;
-    chosenCall.push(row);
+    const cost = rowTokens(row);
+    if (chosen.length >= CALL_CONTEXT_POLICY.safetyMaxExchanges) break;
+    if (chosen.length >= CALL_CONTEXT_POLICY.safetyMinExchanges && tokens + cost > CALL_CONTEXT_POLICY.safetyMaxEstimatedTokens) break;
+    chosen.push(row);
     tokens += cost;
   }
-  const chosenPre = preCall.slice(0, Math.max(0, CALL_CONTEXT_POLICY.minExchanges - chosenCall.length));
-  const ordered = [...chosenPre.reverse(), ...chosenCall.reverse()];
-  return {
-    exchanges: ordered.map((row) => ({ user: row.user_content, reply: row.reply_content ?? '', ...(row.exchange_kind === 'PRE_CALL' ? { earlier: true } : {}) })),
-    oldestCallIndex: chosenCall.length === 0 ? null : chosenCall[0]!.call_turn_index,
-  };
+  return windowOf(preCall.slice(0, Math.max(0, CALL_CONTEXT_POLICY.safetyMinExchanges - chosen.length)), chosen);
+}
+
+/**
+ * CA-S5-09: the reply's window - the call's exchanges newest first, then what came before the call, to the token budget and
+ * with no count. It never holds less than the Safety gate read of the same rows.
+ */
+export function selectCallWindow(rows: readonly ContextRow[], budgetTokens: number): CallWindow {
+  const { call, preCall } = rowsNewestFirst(rows);
+  let tokens = 0;
+  let count = 0;
+  for (const row of [...call, ...preCall]) {
+    tokens += rowTokens(row);
+    if (tokens > budgetTokens) break;
+    count += 1;
+  }
+  const read = selectCallSafetyWindow(rows);
+  if (count <= read.exchanges.length) return read;
+  return windowOf(preCall.slice(0, Math.max(0, count - call.length)), call.slice(0, count));
 }
 
 /** INTEL-RECOVERY-01 (O-2): how unanswered words from before this call are set apart from what is said now. */
@@ -132,18 +164,11 @@ export function foldCallExchanges(exchanges: readonly Exchange[], current: strin
   return { messages, currentUserContent };
 }
 
-/** A1 §4: two distinct shared terms, or one with a recall cue. */
-export function retrievalAsk(content: string): { readonly terms: string[]; readonly recallCue: boolean } | null {
-  const terms = callRetrievalTerms(content);
-  const recallCue = CALL_RECALL_CUES.some((cue) => content.includes(cue));
-  return terms.length >= 2 || (terms.length >= 1 && recallCue) ? { terms, recallCue } : null;
-}
-
-/** At most two exchanges and 1.5 KB, in call order; an exchange that does not fit whole is left out. */
+/** Within 1.5 KB, in call order; an exchange that does not fit whole is left out. */
 export function boundRetrieved(rows: readonly RetrievalRow[]): Exchange[] {
   const kept: RetrievalRow[] = [];
   let bytes = 0;
-  for (const row of rows.slice(0, CALL_CONTEXT_POLICY.retrievalMaxExchanges)) {
+  for (const row of rows) {
     const size = Buffer.byteLength(row.user_content, 'utf8') + Buffer.byteLength(row.reply_content ?? '', 'utf8');
     if (bytes + size > CALL_CONTEXT_POLICY.retrievalMaxBytes) continue;
     kept.push(row);
@@ -173,10 +198,8 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     private readonly binding: LiveCallConversationBinding,
     private readonly dataApi: SupabaseDataApiService,
     @Inject(SAFETY_RESPONSE_GATE) private readonly safetyGate: SafetyResponseGate,
-    @Inject(BEHAVIORAL_RESPONSE_POLICY) private readonly behavioralPolicy: BehavioralResponsePolicy,
     private readonly interactionPreferences: InteractionPreferencesService,
-    private readonly foregroundIntelligenceGatherer: BoundedForegroundIntelligenceGathererService,
-    private readonly integratedContextBudget: IntegratedContextBudgetAssemblerService,
+    private readonly personalReply: PersonalReplyRequestService,
     @Optional() @Inject(LIVE_CALL_MODEL_ROUTER) private readonly router: ModelRouter | null = null,
     // CTKL-01 CP-2 (D-CTKL-11, the live-call supply path): what the call's reply received is recorded for the call's USER
     // half exactly as for a written turn (record_turn_reading_supply_v2; the half is a GENERATING USER turn while its reply
@@ -185,8 +208,10 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     // RECOVERY-01 Task 9: the capability truth and the reply intents ledger; absent (unit tests), every gated capability is
     // UNKNOWN and nothing a call reply prepares is recorded (its markers are still removed by the release guard).
     @Optional() private readonly replyIntents: ReplyIntentsService | null = null,
-    // ISR-01 AI-01 (0265): the Personal reply's disclosure gate; absent (unit tests), nothing is asked.
-    @Optional() private readonly providerDisclosure: ProviderDisclosureGateService | null = null,
+    // ISR-01 Stage 5 (CA-S5-11): a Memory request confirmed by voice. Absent (unit tests), a call changes no Memory on request.
+    @Optional() private readonly memoryControl: MemoryControlService | null = null,
+    @Optional() @Inject(ConversationRepository) private readonly memoryExecutor: Pick<ConversationRepository, 'finalizeMemoryControlTurn'> | null = null,
+    @Optional() private readonly voiceNotes: VoiceNotesRepository | null = null,
   ) {
     // RECOVERY-01 Task 9.1 v1.4 §4: the call's capability read is bounded; a slow Data API never delays the first words.
     const intents = this.replyIntents;
@@ -266,53 +291,45 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
 
     // The retrieval and Memory start only for a turn Safety lets through (a blocked turn reads nothing more).
     const retrievalPromise = this.retrieve(request, window.oldestCallIndex);
-    // CTKL-01 (D-CTKL-04): the call's own conversation grounds the Hypothesis read (0213); D-CTKL-05: read on the person's
-    // clock when the call's upgrade carried their zone.
-    // ISR-01 G2 Closure §3: the turn's ONE reply-knowledge answer (one coverage read, launched with the gather, never awaited
-    // here): it gates the gather's two sources and, below, this conversation's topic names in the call's guidance.
-    const replyKnowledge = this.foregroundIntelligenceGatherer.replyKnowledgeGate?.(request.userId);
-    // ISR-01 AI-01 (0265): the turn's ONE reply-disclosure read, launched here with the gather and never awaited (it never
-    // rejects); read below, before the request is sent, WITHOUT waiting.
-    const replyDisclosure = this.providerDisclosure?.replyGate(request.userId);
-    const gatherPromise = this.foregroundIntelligenceGatherer.gather({ userId: request.userId, accessToken: request.accessToken, content: request.content, path: 'FAST', sessionId: request.sessionId, knowledgeRole: 'LIVE_CALL', ...(request.timeZone !== undefined ? { timeZone: request.timeZone } : {}), ...(replyKnowledge ? { replyKnowledge } : {}) });
-    gatherPromise.catch(() => undefined);
+    // Beside those reads: does this turn answer a Memory question that is waiting? (No read at all unless its words can be an answer.)
+    const confirmationPromise = safety.disposition === 'ALLOW' ? this.answerPendingMemoryQuestion(request) : Promise.resolve(null);
+    // ISR-01 Stage 5: the shared builder's reads (what is known, the shared history, consent coverage, the provider disclosure).
+    const personalReply = this.personalReply.open({
+      userId: request.userId, accessToken: request.accessToken, sessionId: request.sessionId, content: request.content, role: 'LIVE_CALL',
+      ...(request.timeZone !== undefined ? { timeZone: request.timeZone } : {}),
+    });
 
     let preferences;
     let preferenceVersion = 0;
-    let gathered;
     try {
       ({ preferences, version: preferenceVersion } = await preferencesRead);
-      gathered = await gatherPromise;
     } catch {
       return { kind: 'FAILED', failure: request.signal.aborted ? 'INTERRUPTED' : 'UNAVAILABLE', stages };
     }
     const retrieval = await retrievalPromise;
+    const confirmed = await confirmationPromise;
     mark('context_ready');
+    if (confirmed !== null) {
+      // The app's own words for what was actually committed, spoken whole: no provider writes them.
+      request.release(confirmed, { performance: plainPerformance(true), hints: [] });
+      return { kind: 'COMPLETE', stages, context: { windowExchanges: window.exchanges.length, retrievedExchanges: 0, estimatedTokens: 0 } };
+    }
 
     const { messages, currentUserContent } = foldCallExchanges([...retrieval.exchanges, ...window.exchanges], request.content);
-    // RECOVERY-01 Task 9: ANDEEL's self-knowledge after the text guidance; a spoken call reply also learns that a prepared
-    // action waits in the conversation (ID-T9-06). A message typed during the call is answered as text (D-05-07).
     const { capabilities, source: capabilitySource } = await capabilitiesRead;
     mark('capabilities_ready');
-    const textGuidance = withAndeelSelfKnowledge(this.behavioralPolicy.buildTextGuidance({ preferences, safetyGuided: safety.disposition === 'GUIDED' }),
-      { capabilities: capabilities.states, topics: replyKnowledgeTopics(capabilities.topics, replyKnowledge), surface: request.channel === 'TEXT' ? 'TEXT' : 'CALL', safetyGuided: safety.disposition === 'GUIDED' });
-    const memoryContext = gathered.memory.state === 'AVAILABLE' ? gathered.memory.value : [];
-    const hypothesis = gathered.hypothesis.state === 'AVAILABLE' ? gathered.hypothesis.value : undefined;
     // Task 10 (Workstream A): what the voice speaks when this reply declares no language: the conversation's last declared
     // language, else the person's durable reply-language preference, else nothing (the identity follows the text).
     const languageInEffect = request.channel === 'TEXT' ? null : this.spokenLanguage.inEffect(request.sessionId, preferences.replyLanguage);
     let assembled;
     try {
-      assembled = this.integratedContextBudget.assemble({
-        task: 'CONVERSATIONAL_RESPONSE', path: 'FAST', complexity: 'LOW',
-        // S8B-05 CP4 (D-05-07): a message typed during the call is answered in text, without the spoken-reply guidance.
-        behavioralGuidance: request.channel === 'TEXT' ? textGuidance : withSpokenLanguageInEffect(withSpokenCallReply(textGuidance), languageInEffect),
-        ...(safety.safetyGuidance ? { safetyGuidance: safety.safetyGuidance } : {}),
-        messages, currentUserContent, memoryContext,
-        ...(hypothesis?.coverageState === 'AVAILABLE' ? { hypothesisContext: hypothesis.context } : {}),
-        locale: resolveConversationLocale({ currentUserContent: request.content, preferences }),
-        modality: 'TEXT', latencyBudgetMs: CALL_CONTEXT_POLICY.latencyBudgetMs, costBudget: 'LOW', safetyLevel: 'STANDARD',
+      assembled = await personalReply.assemble({
+        // S8B-05 CP4 (D-05-07): a message typed during the call is answered in text.
+        surface: request.channel === 'TEXT' ? 'TEXT' : 'CALL', messages, currentUserContent, preferences, capabilities, languageInEffect,
+        safety: { disposition: safety.disposition, ...(safety.safetyGuidance ? { guidance: safety.safetyGuidance } : {}) },
+        latencyBudgetMs: CALL_CONTEXT_POLICY.latencyBudgetMs,
       });
+      mark('assembled');
     } catch {
       return { kind: 'FAILED', failure: 'UNAVAILABLE', stages };
     }
@@ -327,7 +344,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     // ISR-01 AI-01 (0265): no reply request is sent unless the REPLY disclosure in force names the selected provider - read
     // without a new await (d2's pattern): not covered, PROVIDER_NOT_COVERED (its own class, never a technical failure; the
     // call's existing recovery line, no new words); no answer yet or none at all, a technical UNAVAILABLE (fail-closed).
-    const disclosure = replyDisclosure?.now() ?? 'COVERED';
+    const disclosure = personalReply.disclosure === undefined ? 'COVERED' : personalReply.disclosure.now();
     if (disclosure === 'NOT_COVERED') return { kind: 'FAILED', failure: 'PROVIDER_NOT_COVERED', stages, context };
     if (disclosure !== 'COVERED') return { kind: 'FAILED', failure: 'UNAVAILABLE', stages, context };
 
@@ -354,10 +371,17 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       }
       // CTKL-01 CP-2 (D-CTKL-11): only a COMPLETE reply, only the Readings the FINAL request carried (the QIR-004 rule), and
       // fail-soft: the reply stands. Retrieval forms nothing; the record is read only once the half completed.
-      await this.recordReadingSupply(request.userTurnId, hypothesis, assembled.request.hypothesisContext !== undefined);
+      await this.recordReadingSupply(request.userTurnId, assembled.supplied);
       // RECOVERY-01 Task 9: what the reply prepared waits in the conversation (no call protocol change); best effort.
       if (this.replyIntents && (actionAttempted(streamed.intents) || streamed.intents.preferences.length > 0)) {
         await this.replyIntents.record(request.userId, request.userTurnId, streamed.intents, capabilities.states, safety.disposition === 'GUIDED', preferenceVersion);
+      }
+      if (this.memoryControl && streamed.intents.memory && safety.disposition === 'ALLOW') {
+        try {
+          await this.memoryControl.openConfirmation({
+            accessToken: request.accessToken, userId: request.userId, sourceTurnId: request.userTurnId, intent: streamed.intents.memory, supplied: assembled.supplied,
+          });
+        } catch { /* best effort: nothing was changed and nothing says it was */ }
       }
       return { kind: 'COMPLETE', stages, context };
     } catch (error) {
@@ -368,9 +392,32 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     }
   }
 
-  private async recordReadingSupply(userTurnId: string, hypothesis: HypothesisReasoningContextResult | undefined, sent: boolean): Promise<void> {
-    if (!this.readingSupply || !sent || hypothesis?.coverageState !== 'AVAILABLE' || hypothesis.selection === undefined) return;
-    const included = hypothesis.selection.filter((item) => item.included).map((item) => item.hypothesisId);
+  /**
+   * CA-S5-11: the answer to the pending Memory question, executed by the EXISTING command (its hearing rules read this
+   * turn's band in the database). Returns the reply for the outcome actually committed, or null: ordinary conversation. A
+   * failure is null too - the command is one transaction, so nothing was changed and the reply says nothing was.
+   */
+  private async answerPendingMemoryQuestion(request: LiveCallReplyRequest): Promise<string | null> {
+    if (!this.memoryControl || !this.memoryExecutor || request.signal.aborted) return null;
+    try {
+      const plan = await this.memoryControl.planPendingAnswer({
+        accessToken: request.accessToken, userId: request.userId, sessionId: request.sessionId, sourceTurnId: request.userTurnId, content: request.content,
+        ...(this.voiceNotes ? { readVoiceSource: (answersCommandId: string | undefined) => this.voiceNotes!.memoryCommandVoice(request.userId, request.sessionId, request.userTurnId, answersCommandId) } : {}),
+      });
+      if (!plan || request.signal.aborted) return null;
+      const done = await this.memoryExecutor.finalizeMemoryControlTurn({
+        sessionId: request.sessionId, userId: request.userId, sourceTurnId: request.userTurnId, assistantTurnId: randomUUID(), plan,
+      });
+      if (done?.outcome === 'FORGOTTEN') personCachePurge.purgePerson(request.userId);
+      return done?.assistantTurn.content ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async recordReadingSupply(userTurnId: string, supplied: readonly SuppliedHandle[]): Promise<void> {
+    if (!this.readingSupply) return;
+    const included = supplied.flatMap(({ readingId }) => (readingId === undefined ? [] : [readingId]));
     if (included.length === 0) return;
     try { await this.readingSupply.recordReadingSupply({ sourceTurnId: userTurnId, hypothesisIds: included }); } catch { /* fail-soft: the reply stands */ }
   }
@@ -379,7 +426,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
    * S1: the call's context (C2 + the D-05-08 window, read by the owner) folded as the reply receives it, the turn last, and
    * the ONE gate over it. Null when the context cannot be read (the turn is then neither answered nor judged by default).
    */
-  private evaluateSafety(request: LiveCallSafetyRequest): Promise<{ readonly window: ReturnType<typeof selectCallWindow>; readonly safety: SafetyResponseGateResult } | null> {
+  private evaluateSafety(request: LiveCallSafetyRequest): Promise<{ readonly window: CallWindow; readonly safety: SafetyResponseGateResult } | null> {
     return this.evaluateSafetyOver(() => this.dataApi.request<ContextRow[]>(request.accessToken, 'rpc/call_context_exchanges_v1', {
       method: 'POST', body: JSON.stringify({ p_session_id: request.sessionId, p_call_id: request.callId, p_limit: CALL_CONTEXT_POLICY.readLimit }),
     }), request.content);
@@ -389,7 +436,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
   private async evaluateSafetyOver(
     readContext: () => Promise<unknown>,
     content: string,
-  ): Promise<{ readonly window: ReturnType<typeof selectCallWindow>; readonly safety: SafetyResponseGateResult } | null> {
+  ): Promise<{ readonly window: CallWindow; readonly safety: SafetyResponseGateResult } | null> {
     let rows: unknown;
     try {
       rows = await readContext();
@@ -397,17 +444,21 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       return null;
     }
     if (!Array.isArray(rows)) return null;
-    const window = selectCallWindow(rows as ContextRow[]);
-    return { window, safety: this.safetyGate.evaluate(content, foldCallExchanges(window.exchanges, content).messages) };
+    const read = selectCallSafetyWindow(rows as ContextRow[]);
+    return {
+      window: selectCallWindow(rows as ContextRow[], callHistoryTokens()),
+      safety: this.safetyGate.evaluate(content, foldCallExchanges(read.exchanges, content).messages),
+    };
   }
 
   /** In-call retrieval (A1 §4): one owner-scoped indexed read, raced against 80 ms; never an error for the reply. */
   private async retrieve(request: LiveCallReplyRequest, oldestCallIndex: number | null): Promise<{ readonly outcome: CallRetrievalOutcome; readonly exchanges: Exchange[] }> {
-    const ask = retrievalAsk(request.content);
-    if (!ask) return { outcome: 'NOT_ASKED', exchanges: [] };
+    // No cue phrase decides whether an earlier part may be found (R-3): any shared term may, and it adds to the window only.
+    const terms = callRetrievalTerms(request.content);
+    if (terms.length === 0) return { outcome: 'NOT_ASKED', exchanges: [] };
     const read = this.dataApi.request<RetrievalRow[]>(request.accessToken, 'rpc/call_turn_retrieval_v1', {
       method: 'POST',
-      body: JSON.stringify({ p_call_id: request.callId, p_terms: ask.terms, p_recall_cue: ask.recallCue, p_before_index: oldestCallIndex ?? request.callTurnIndex }),
+      body: JSON.stringify({ p_call_id: request.callId, p_terms: terms, p_recall_cue: true, p_before_index: oldestCallIndex ?? request.callTurnIndex }),
     }).then((rows) => ({ rows }), () => 'FAILED' as const);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<'TIMEOUT'>((resolve) => { timer = setTimeout(() => resolve('TIMEOUT'), CALL_CONTEXT_POLICY.retrievalTimeoutMs); });

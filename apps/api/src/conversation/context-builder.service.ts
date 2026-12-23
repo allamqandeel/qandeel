@@ -4,8 +4,11 @@ import type { ContextBuilder } from './context-builder.types';
 import { ConversationRepository } from './conversation.repository';
 import type { ConversationTurn } from './conversation.types';
 
-// Server-owned TEXT v1 policy. Complete exchanges are bounded, never individual rows.
-export const RECENT_CONTEXT_EXCHANGE_LIMIT = 4;
+/**
+ * ISR-01 Stage 5 (CA-S5-07): one read page of the conversation, newest first. It is a transport bound, not a decision about
+ * how much Luna may remember: the integrated budget decides by tokens which of these exchanges the reply carries.
+ */
+export const CONVERSATION_READ_PAGE = 200;
 
 @Injectable()
 export class ContextBuilderService implements ContextBuilder {
@@ -21,7 +24,7 @@ export class ContextBuilderService implements ContextBuilder {
       sourceTurn.session_id,
       userId,
       sourceTurn.id,
-      RECENT_CONTEXT_EXCHANGE_LIMIT,
+      CONVERSATION_READ_PAGE,
     );
 
     const authoritativeExchanges = recentExchanges
@@ -39,7 +42,7 @@ export class ContextBuilderService implements ContextBuilder {
         left.userTurn.created_at.localeCompare(right.userTurn.created_at) ||
         left.userTurn.id.localeCompare(right.userTurn.id),
       )
-      .slice(-RECENT_CONTEXT_EXCHANGE_LIMIT);
+      .slice(-CONVERSATION_READ_PAGE);
 
     return [
       ...authoritativeExchanges.flatMap(({ userTurn, assistantTurn }) => [

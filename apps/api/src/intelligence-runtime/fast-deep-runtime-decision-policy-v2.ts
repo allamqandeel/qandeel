@@ -122,3 +122,12 @@ export function decideFastDeepRoute(content: string): RuntimeRoutingDecision {
     signals,
   });
 }
+
+/**
+ * ISR-01 Stage 5 (CA-S5-08): a Personal reply is never routed by counting characters, question marks or clauses. It has ONE
+ * profile, recorded with the existing durable pair, and Luna itself decides whether a turn needs reasoning.
+ */
+export const PERSONAL_REPLY_ROUTE: RuntimeRoutingDecision = Object.freeze({
+  policyVersion: RUNTIME_ROUTING_POLICY_VERSION, path: 'FAST', reason: 'RUNTIME_ROUTING_V2_FAST_DEFAULT', complexityScore: 0,
+  signals: readSignals(''),
+});

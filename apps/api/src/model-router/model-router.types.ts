@@ -11,6 +11,7 @@ import type { SpeechPerformance } from '../speech-rendering/speech-performance';
 import type { ReplyIntents } from '../reply-intents/reply-intent-markup';
 import type { ModelOutputWithheldReason } from './model-output-release-guard';
 import type { ModelProviderFailureKind } from './provider-failure';
+import type { PersonalReplyContext } from './personal-request';
 import { inputTokenUnits } from './input-token-estimate';
 
 export type ProcessingPath = 'FAST' | 'DEEP';
@@ -102,6 +103,10 @@ export interface ModelRouterRequest {
   // never a gap/hypothesis/confidence identity, never a missing-information
   // code, never a hypothesis statement, and never a user/session/turn UUID.
   questionContext?: QuestionContextV1;
+  /** ISR-01 Stage 5: the Personal reply's data; its presence selects the Personal rendering (personal-request.ts). */
+  personalReply?: PersonalReplyContext;
+  /** ISR-01 Stage 5 (CA-S5-08): the most this answer may write, in place of the router's bound for its path. */
+  answerTokens?: number;
   locale: 'ar' | 'en' | 'und';
   modality: 'TEXT';
   latencyBudgetMs: number;

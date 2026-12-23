@@ -1,7 +1,7 @@
+import { renderModelRequest, type RenderedModelRequest } from '../../personal-request';
 import { noteProviderAbortCause } from '../../../ai-usage/ai-provider-call-accounting';
 import {
   ModelRouterProviderError,
-  composeServerGuidance,
   type ModelRouter,
   type ModelRouterRequest,
   type ModelRouterResult,
@@ -118,11 +118,12 @@ export class OpenAIModelRouter implements ModelRouter {
     const controller = new AbortController();
     let abortCause: ProviderAbortCause = null;
     const timer = setTimeout(() => { abortCause = 'DEADLINE'; noteProviderAbortCause(controller.signal, 'DEADLINE'); controller.abort(); }, timeout);
-    const serverGuidance = composeServerGuidance(request);
+    const rendered = renderModelRequest(request);
+    const serverGuidance = rendered.instructions;
 
     try {
       const call = () => this.client.responses.create(
-        this.requestBody(request, serverGuidance, modelConfiguration),
+        this.requestBody(request, rendered, modelConfiguration),
         { timeout, maxRetries: 0, signal: controller.signal },
       );
       let response: OpenAIResponseShape;
@@ -213,7 +214,8 @@ export class OpenAIModelRouter implements ModelRouter {
     const abortOnExternal = () => abortFor('EXTERNAL');
     if (options.signal?.aborted) abortFor('EXTERNAL');
     else options.signal?.addEventListener('abort', abortOnExternal, { once: true });
-    const serverGuidance = composeServerGuidance(request);
+    const rendered = renderModelRequest(request);
+    const serverGuidance = rendered.instructions;
     const guard = new IncrementalReleaseGuard({ serverGuidance, safetyGuided: options.safetyGuided });
     const routingMetadata = { path: request.path };
     let answerStarted = false;
@@ -257,7 +259,7 @@ export class OpenAIModelRouter implements ModelRouter {
     let completion: OpenAIStreamedResponse | undefined;
     try {
       const call = () => streamingClient.stream(
-        { ...this.requestBody(request, serverGuidance, modelConfiguration), stream: true, stream_options: { include_obfuscation: false } },
+        { ...this.requestBody(request, rendered, modelConfiguration), stream: true, stream_options: { include_obfuscation: false } },
         { timeout, maxRetries: 0, signal: controller.signal },
         onDelta,
       );
@@ -317,22 +319,25 @@ export class OpenAIModelRouter implements ModelRouter {
   /** The request both paths share; `stream` adds the streaming fields. */
   private requestBody(
     request: ModelRouterRequest,
-    serverGuidance: string,
+    rendered: RenderedModelRequest,
     modelConfiguration: ReturnType<OpenAIModelRouterConfig['resolveModel']>,
   ): OpenAIResponsesRequest {
     return {
       model: modelConfiguration.model,
-      instructions: serverGuidance,
-      input: request.context.map((message) => ({
-        role: message.role === 'USER' ? 'user' as const : 'assistant' as const,
+      instructions: rendered.instructions,
+      input: rendered.messages.map((message) => ({
+        role: OPENAI_ROLE[message.role],
         content: message.content,
       })),
-      max_output_tokens: openAIMaxOutputTokens(this.config.maxOutputTokens[request.path], modelConfiguration.reasoningEffort),
+      max_output_tokens: openAIMaxOutputTokens(request.answerTokens ?? this.config.maxOutputTokens[request.path], modelConfiguration.reasoningEffort),
       reasoning: { effort: modelConfiguration.reasoningEffort },
       store: false,
     };
   }
 }
+
+/** Stage 5: server-supplied data is a `developer` item, never something the person said. */
+const OPENAI_ROLE = { USER: 'user', ASSISTANT: 'assistant', DATA: 'developer' } as const;
 
 const UNKNOWN_USAGE: ModelRouterStreamUsage = { inputTokens: null, outputTokens: null };
 

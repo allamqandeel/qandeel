@@ -114,7 +114,7 @@ export interface OpenAIStructuredRole {
 export interface OpenAIResponsesRequest {
   model: string;
   instructions: string;
-  input: string | Array<{ role: 'user' | 'assistant'; content: string }>;
+  input: string | Array<{ role: 'user' | 'assistant' | 'developer'; content: string }>;
   max_output_tokens: number;
   reasoning: { effort: OpenAIReasoningEffort };
   text?: { format: { type: 'json_schema'; name: string; schema: Record<string, unknown>; strict: true } };

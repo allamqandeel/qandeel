@@ -149,30 +149,12 @@ export class ConversationRepository {
     sourceTurnId: string,
     limit: number,
   ): Promise<ConversationExchange[]> {
-    const assistantQuery = new URLSearchParams({
-      select: TURN_FIELDS,
-      session_id: `eq.${sessionId}`,
-      user_id: `eq.${userId}`,
-      source_turn_id: `not.eq.${sourceTurnId}`,
-      status: 'eq.COMPLETED',
-      role: 'eq.ASSISTANT',
-      order: 'created_at.desc,id.desc',
-      limit: String(limit),
-    });
-    const assistants = await this.dataApi.request<ConversationTurn[]>(accessToken, `conversation_turns?${assistantQuery}`);
-    if (assistants.length === 0) return [];
-
-    const sourceIds = assistants.map(({ source_turn_id: sourceTurn }) => sourceTurn).filter((id): id is string => id !== null);
-    if (sourceIds.length === 0) return [];
-    const userQuery = new URLSearchParams({
-      select: TURN_FIELDS,
-      session_id: `eq.${sessionId}`,
-      user_id: `eq.${userId}`,
-      id: `in.(${sourceIds.join(',')})`,
-      status: 'eq.COMPLETED',
-      role: 'eq.USER',
-    });
-    const users = await this.dataApi.request<ConversationTurn[]>(accessToken, `conversation_turns?${userQuery}`);
+    // Two owner-scoped reads side by side, joined here by the answered turn: no id list in a URL and no serial round trip.
+    const page = (role: 'USER' | 'ASSISTANT', other: Record<string, string>) => this.dataApi.request<ConversationTurn[]>(accessToken, `conversation_turns?${new URLSearchParams({
+      select: TURN_FIELDS, session_id: `eq.${sessionId}`, user_id: `eq.${userId}`, ...other,
+      status: 'eq.COMPLETED', role: `eq.${role}`, order: 'created_at.desc,id.desc', limit: String(limit),
+    })}`);
+    const [assistants, users] = await Promise.all([page('ASSISTANT', { source_turn_id: `not.eq.${sourceTurnId}` }), page('USER', { id: `neq.${sourceTurnId}` })]);
     const usersById = new Map(users.map((turn) => [turn.id, turn]));
 
     return assistants.flatMap((assistantTurn) => {

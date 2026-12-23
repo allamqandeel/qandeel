@@ -7,12 +7,15 @@
  *   [[act:KIND]] or [[act:KIND | field: value | field: value]]   a prepared action (at most one is kept)
  *   [[pref:FIELD=VALUE | said: words]]                            a standing interaction preference the person asked for,
  *                                                                 citing the words of their message that ask for it
+ *   [[mem:FORGET | item: x | said: words]]                       a Memory request to confirm (ISR-01 Stage 5, CA-S5-11): the
+ *   [[mem:CORRECT | item: x | to: y | said: words]]               person wants something forgotten or changed; the app asks nothing
+ *                                                                 of the reply but to open the question - it never changes Memory
  * This module is the ONE parser of that channel. It runs on EVERY Personal reply path — typed, voice note and live call —
  * and, on the spoken paths, IN FRONT of the speech parser (speech-markup.ts), so an intent marker is never shown, spoken,
  * stored with the reply, put in the model's history or read by any intelligence.
  *
  * The certainty rules (S8B-04 CP1 brief C, RECOVERY-01 Task 8), as v1.2 (FIX-2) narrowed rule 3:
- *   1. Only a marker PROVEN to be one is removed: an exact opener (`[[act:` / `[[pref:`, case sensitive), content of
+ *   1. Only a marker PROVEN to be one is removed: an exact opener (`[[act:` / `[[pref:` / `[[mem:`, case sensitive), content of
  *      1–2400 characters with no bracket (v1.2: line breaks allowed, so a drafted text may have paragraphs), and its own
  *      `]]`. Any other `[[` is the reply's own text.
  *   2. A removal never merges two words: a marker with a letter or digit on both sides makes the reply MALFORMED.
@@ -40,12 +43,12 @@
  * removed all the same and simply not acted on (counted).
  */
 
-const OPENERS = ['[[act:', '[[pref:'] as const;
+const OPENERS = ['[[act:', '[[pref:', '[[mem:'] as const;
 /** The longest marker content (v1.2: a Public draft's title 100 and text 2000, with the kind and its separators). */
 export const MAX_MARKER_CONTENT = 2400;
-const CLOSED_MARKER = /\[\[(act|pref):([^[\]]{1,2400})\]\]/gu;
-const CLOSED_MARKER_AT = /^\[\[(?:act|pref):[^[\]]{1,2400}\]\]/u;
-const ANY_OPENER = /\[\[(?:act|pref):/u;
+const CLOSED_MARKER = /\[\[(act|pref|mem):([^[\]]{1,2400})\]\]/gu;
+const CLOSED_MARKER_AT = /^\[\[(?:act|pref|mem):[^[\]]{1,2400}\]\]/u;
+const ANY_OPENER = /\[\[(?:act|pref|mem):/u;
 const WORD_CHAR = /[\p{L}\p{N}ً-ْٰ]/u;
 /** Rule 5a: a closing role token or a special token, by its opening shape (decided as soon as the letter after it arrives). */
 const PROTOCOL_DELIMITER = /\[\[\/\p{L}|<\|\p{L}/u;
@@ -77,6 +80,16 @@ export interface RawPreferenceIntent {
   readonly said: string;
 }
 
+/** ISR-01 Stage 5 (CA-S5-11): the Memory request the reply asked the person to confirm. Shape only; the app grounds and resolves it. */
+export interface RawMemoryIntent {
+  readonly operation: 'FORGET' | 'CORRECT';
+  /** The handle of a supplied item, or words that name it. */
+  readonly item: string;
+  /** CORRECT only: the statement as it should now read. */
+  readonly to?: string;
+  readonly said: string;
+}
+
 export interface ReplyIntents {
   /** The first well-shaped action marker, or null (later ones are removed and ignored). */
   readonly action: RawActionIntent | null;
@@ -86,6 +99,8 @@ export interface ReplyIntents {
    * With no usable action, the app tells the person that nothing was prepared, rather than leave a claim standing.
    */
   readonly rejectedActions?: number;
+  /** The first well-shaped Memory request (later ones are removed and ignored). */
+  readonly memory?: RawMemoryIntent;
 }
 
 export interface ReplyIntentCounts {
@@ -156,6 +171,7 @@ export function stripReplyIntentMarkup(whole: string, options: { readonly final?
   let cursor = 0;
   let markers = 0;
   let action: RawActionIntent | null = null;
+  let memory: RawMemoryIntent | undefined;
   const preferences: RawPreferenceIntent[] = [];
   let ignoredActions = 0;
   let ignoredPreferences = 0;
@@ -185,6 +201,8 @@ export function stripReplyIntentMarkup(whole: string, options: { readonly final?
       const parsed = parseActionContent(match[2]);
       if (parsed === null || action !== null) ignoredActions += 1;
       else action = parsed;
+    } else if (match[1] === 'mem') {
+      memory ??= parseMemoryContent(match[2]) ?? undefined;
     } else {
       const parsed = parsePreferenceContent(match[2]);
       if (parsed === null || preferences.length >= MAX_PREFERENCE_MARKERS) ignoredPreferences += 1;
@@ -200,7 +218,7 @@ export function stripReplyIntentMarkup(whole: string, options: { readonly final?
     // Rule 3 (v1.2): an opener at a word boundary ends the visible reply; inside a word, the boundary is uncertain.
     if (!final || isWordChar(leftover > 0 ? out[leftover - 1] : undefined)) return { kind: 'MALFORMED', reason: 'UNCLOSED_MARKER' };
     if (out.startsWith('[[act:', leftover)) ignoredActions += 1;
-    else ignoredPreferences += 1;
+    else if (out.startsWith('[[pref:', leftover)) ignoredPreferences += 1;
     out = out.slice(0, leftover).replace(/\s+$/u, '');
     truncatedTail = 1;
     markers += 1;
@@ -211,7 +229,7 @@ export function stripReplyIntentMarkup(whole: string, options: { readonly final?
   return {
     kind: 'OK',
     text: out,
-    intents: ignoredActions > 0 ? { action, preferences, rejectedActions: ignoredActions } : { action, preferences },
+    intents: { action, preferences, ...(ignoredActions > 0 ? { rejectedActions: ignoredActions } : {}), ...(memory ? { memory } : {}) },
     counts: { markers, ignoredActions, ignoredPreferences, truncatedTail },
     ...(messageEnd === null ? {} : { beyond: messageEnd }),
   };
@@ -246,6 +264,15 @@ export function findMessageEnd(raw: string, final = true): ReplyMessageEnd | nul
     if (content >= 0 && !opener && !partial) return { boundary: 'AFTER_END_BLOCK', at: previousEnd + content };
   }
   return delimiter >= 0 ? { boundary: 'PROTOCOL_DELIMITER', at: delimiter } : null;
+}
+
+/** `FORGET | item: x | said: words` or `CORRECT | item: x | to: y | said: words`, by shape; the last field keeps its own pipes. */
+export function parseMemoryContent(content: string): RawMemoryIntent | null {
+  const shape = /^\s*(FORGET|CORRECT)\s*\|\s*item\s*:([^|]*)(?:\|\s*to\s*:([^|]*))?\|\s*said\s*:([\s\S]*)$/u.exec(content);
+  if (!shape) return null;
+  const [operation, item, to, said] = [shape[1] as RawMemoryIntent['operation'], shape[2].trim(), shape[3]?.trim(), shape[4].trim()];
+  if (item === '' || said === '' || (operation === 'CORRECT') !== (to !== undefined && to !== '')) return null;
+  return { operation, item, ...(operation === 'CORRECT' ? { to } : {}), said };
 }
 
 /** Thrown by the tripwire before a reply is finalized. It carries no text. */

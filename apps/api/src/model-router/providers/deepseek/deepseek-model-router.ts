@@ -1,7 +1,7 @@
+import { renderModelRequest, type RenderedModelRequest } from '../../personal-request';
 import { noteProviderAbortCause } from '../../../ai-usage/ai-provider-call-accounting';
 import {
   ModelRouterProviderError,
-  composeServerGuidance,
   type ModelRouter,
   type ModelRouterRequest,
   type ModelRouterResult,
@@ -146,11 +146,12 @@ export class DeepSeekModelRouter implements ModelRouter {
     const controller = new AbortController();
     let abortCause: ProviderAbortCause = null;
     const timer = setTimeout(() => { abortCause = 'DEADLINE'; noteProviderAbortCause(controller.signal, 'DEADLINE'); controller.abort(); }, timeout);
-    const serverGuidance = composeServerGuidance(request);
+    const rendered = renderModelRequest(request);
+    const serverGuidance = rendered.instructions;
 
     try {
       const call = () => this.client.chat.completions.create(
-        { ...this.requestBody(request, serverGuidance, modelConfiguration), stream: false },
+        { ...this.requestBody(request, rendered, modelConfiguration), stream: false },
         { timeout, maxRetries: 0, signal: controller.signal },
       );
       let response: Awaited<ReturnType<typeof call>>;
@@ -233,7 +234,8 @@ export class DeepSeekModelRouter implements ModelRouter {
     const abortOnExternal = () => abortFor('EXTERNAL');
     if (options.signal?.aborted) abortFor('EXTERNAL');
     else options.signal?.addEventListener('abort', abortOnExternal, { once: true });
-    const serverGuidance = composeServerGuidance(request);
+    const rendered = renderModelRequest(request);
+    const serverGuidance = rendered.instructions;
     const guard = new IncrementalReleaseGuard({ serverGuidance, safetyGuided: options.safetyGuided });
     const routingMetadata = { path: request.path };
     let answerStarted = false;
@@ -271,7 +273,7 @@ export class DeepSeekModelRouter implements ModelRouter {
     let completion: DeepSeekStreamedCompletion | undefined;
     try {
       const call = () => streamingClient.stream(
-        { ...this.requestBody(request, serverGuidance, modelConfiguration), stream: true, stream_options: { include_usage: true } },
+        { ...this.requestBody(request, rendered, modelConfiguration), stream: true, stream_options: { include_usage: true } },
         { timeout, maxRetries: 0, signal: controller.signal },
         onDelta,
       );
@@ -323,24 +325,26 @@ export class DeepSeekModelRouter implements ModelRouter {
   /** The request body both paths share; `generate` adds `stream: false`, `stream` adds the streaming fields. */
   private requestBody(
     request: ModelRouterRequest,
-    serverGuidance: string,
+    rendered: RenderedModelRequest,
     modelConfiguration: ReturnType<DeepSeekModelRouterConfig['resolveModel']>,
   ): DeepSeekChatCompletionsBody {
     return {
       model: modelConfiguration.model,
       messages: [
-        { role: 'system', content: serverGuidance },
-        ...request.context.map((message) => ({
-          role: message.role === 'USER' ? 'user' as const : 'assistant' as const,
+        { role: 'system', content: rendered.instructions },
+        ...rendered.messages.map((message) => ({
+          role: DEEPSEEK_ROLE[message.role],
           content: message.content,
         })),
       ],
-      max_tokens: this.config.maxOutputTokens[request.path],
+      max_tokens: request.answerTokens ?? this.config.maxOutputTokens[request.path],
       thinking: { type: modelConfiguration.thinking },
       ...('reasoningEffort' in modelConfiguration ? { reasoning_effort: modelConfiguration.reasoningEffort } : {}),
     };
   }
 }
+
+const DEEPSEEK_ROLE = { USER: 'user', ASSISTANT: 'assistant', DATA: 'system' } as const;
 
 const UNKNOWN_USAGE: ModelRouterStreamUsage = { inputTokens: null, outputTokens: null };
 

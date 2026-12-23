@@ -10,11 +10,10 @@
  * read per turn from the existing launch authorities (`CapabilityAvailability`, migration 0233's composition of the
  * existing gates). A future service becomes known to ANDEEL by adding one entry here — no personality change.
  *
- * Two renderings of the same entries (D-T9-4B): FULL (Copy Gate rows CAP-01 … CAP-12) and COMPACT (rows CAP-C01 … CAP-C12
- * and CAP-C-VOCAB). Both are separated the same way: first what never changes for a person (what each capability is and
- * the action vocabulary), then what may change from turn to turn (this person's availability now and this conversation's
- * topics), so the stable part is a cacheable prefix. Neither selects capabilities per turn: every turn carries all of them
- * (no keyword selection, no second model call). The texts are model-facing English; nothing here is shown to the person.
+ * Each entry has a FULL text (Copy Gate rows CAP-01 … CAP-12) and a COMPACT one (CAP-C01 … CAP-C12). Since Stage 5 the
+ * person's availability picks between them: what they can use is described in full with its actions, what they cannot use
+ * now is named compactly. Every turn carries every capability (no keyword selection, no second model call). The texts are
+ * model-facing English; nothing here is shown to the person.
  */
 
 /** Every capability id; the order is the order the model reads them in. */
@@ -166,9 +165,10 @@ const CATALOGUE: readonly CapabilityEntry[] = [
   },
   {
     id: 'MEMORY', state: always,
-    knowledge: 'What you carry forward from what they told you. When they ask in conversation what you remember, or ask to correct or forget something, the app itself carries it out and answers them with what actually happened; so whenever you are the one replying, nothing was remembered, corrected or forgotten in this turn. Never say that something is forgotten, corrected or saved, and never promise that it will be: if they want that, tell them they can ask you directly to forget or correct that specific thing, and the app will say what it did. There is no page for editing it.',
+    // Stage 5 Copy Gate, binding amendments record 3.2 (verbatim). The [[mem:]] line opens a confirmation, never a change.
+    knowledge: 'What you carry forward for this person, when they have allowed it; the availability line says whether it is available to them now. After a reply the app may keep something they said or update something that changed. Not every message leaves anything. What is held reaches you as knowledge on later turns, and <now> lists what was actually kept, corrected or forgotten since your last reply, and anything that could not be done. Say that something was saved, corrected or forgotten only when <now> shows it. When the person wants something forgotten, or a specific item changed, and it is not yet done: ask them to confirm, naming it in your own words, and end your reply with one line, [[mem:FORGET | item: its handle or their words | said: their words]] or [[mem:CORRECT | item: its handle or their words | to: the statement as it should now read | said: their words]], where "said" is copied exactly from their message. The app carries it out only when they confirm and it is able to, and it tells them what actually happened. There is no page for editing it.',
     actions: '',
-    compact: 'what you carry forward; when they ask what you remember, or to correct or forget something, the app does it and answers; when you are replying, nothing was changed this turn, so never say it was.',
+    compact: 'what you carry forward for this person, when they have allowed it; it is not available to them now.',
   },
   {
     id: 'PREFERENCES', state: always,
@@ -210,18 +210,6 @@ const CATALOGUE: readonly CapabilityEntry[] = [
 ];
 
 /**
- * The COMPACT rendering's action vocabulary (Copy Gate row CAP-C-VOCAB): every kind once, its fields and its effect, with
- * the rules that matter only when an action is prepared (grounded targets, the Shared continuity, nothing published).
- */
-export const COMPACT_ACTION_VOCABULARY = [
-  'Actions (KIND fields → what opens):',
-  'OPEN_CONVERSATIONS → the conversation list. OPEN_CONVERSATION topic → the conversation where that topic was discussed. OPEN_MY_WORLD → their World. OPEN_TOPIC topic → that topic in their World. OPEN_UNDERSTANDING. OPEN_REPLY_PREFERENCES → Settings. OPEN_INTRODUCTIONS.',
-  'SHARED_WORLD_INVITE name? (≤80) purpose? (≤500) → they edit your suggestion, enter the other person\'s Shared ID and send it themselves; the invitation carries only the Shared ID; the name and purpose wait with them and become the World\'s settings proposal once it is accepted.',
-  'PUBLIC_DRAFT title (≤100) text (≤2000, paragraphs allowed, no | or brackets) → a private draft they continue; nothing is published.',
-  'REPLAY part: whole | part: recent exchanges: 1-20 (before this one) | part: topic topic, each with said: the person\'s own words that point to it | part: choose (when their words could mean more than one part; they pick it) → ready to watch; VIDEO_EXPORT, the same → that Replay, where they start the video themselves. A topic is a name (≤60) as the person says it or as listed below, never an id, a time or a turn number; if the app cannot find exactly that part, the person chooses it.',
-].join('\n');
-
-/**
  * The availability every capability has when the gates could not be read this turn: a gated capability is UNKNOWN (never
  * AVAILABLE by default); one with no gate at all (the conversation, the map, Understanding, Memory, Preferences) stays
  * AVAILABLE, because no unread gate stands in front of it.
@@ -237,44 +225,34 @@ export function capabilityStates(gates: CapabilityGateReading): Readonly<Record<
 /** The data container the knowledge travels in (an internal container: never echoed, never released, never stored). */
 export const CAPABILITY_CONTAINER = 'qandeel_capabilities';
 
-export type CapabilityRendering = 'FULL' | 'COMPACT';
-/** D-T9-4B: the rendering production uses, set by the full-versus-compact comparison recorded in the Task 9 record. */
-export const SELECTED_CAPABILITY_RENDERING: CapabilityRendering = 'FULL';
-
 /** At most this many of this conversation's topics are named (the 0233 availability read returns ≤ 8). */
 export const MAX_TOPICS_NAMED = 8;
 const TOPIC_TEXT = /^[^\u0000-\u001F\u007F-\u009F<>[\]{}«»]{1,60}$/u;
 
-/**
- * The turn-varying tail, after everything stable: this person's availability now, grouped by state in catalogue order,
- * and the names of this conversation's topics (the person's own data, quoted as data; only well-formed names).
- */
-function renderTurnState(states: Readonly<Record<AndeelCapabilityId, CapabilityState>>, topics: readonly string[]): string {
+/** This conversation's topic names as they travel in the turn's moment (`<now>`): well-formed names only, newest first. */
+export function namedTopics(topics: readonly string[]): readonly string[] {
+  return topics.filter((topic) => TOPIC_TEXT.test(topic)).slice(0, MAX_TOPICS_NAMED);
+}
+
+/** This person's availability now, grouped by state in catalogue order. */
+function renderAvailability(states: Readonly<Record<AndeelCapabilityId, CapabilityState>>): string {
   const ids = (state: CapabilityState): string[] => ANDEEL_CAPABILITY_IDS.filter((id) => (states[id] ?? 'UNKNOWN') === state);
   const groups = (['AVAILABLE', 'NOT_AVAILABLE', 'UNKNOWN'] as const)
     .map((state) => [state, ids(state)] as const).filter(([, list]) => list.length > 0)
     .map(([state, list]) => `${state}: ${list.join(', ')}`);
-  const named = topics.filter((topic) => TOPIC_TEXT.test(topic)).slice(0, MAX_TOPICS_NAMED);
-  return [
-    `For this person now — ${groups.join('; ')}; NOT_RELEASED: publishing on PUBLIC_WORLD.`,
-    named.length === 0 ? 'Topics of this conversation: none yet.' : `Topics of this conversation, newest first: ${named.map((t) => `«${t}»`).join(' · ')}`,
-  ].join('\n');
+  return `For this person now — ${groups.join('; ')}; NOT_RELEASED: publishing on PUBLIC_WORLD.`;
 }
 
 /**
- * The model-facing capability knowledge with this person's current availability and this conversation's topics.
- *   FULL     one line per capability, `ID — knowledge Actions: …`, then the turn's state.
- *   COMPACT  one short line per capability, `ID: …`, the shared action vocabulary, then the turn's state.
- * v1.2 (CI, the Integrated Brain hardening v2 C8): no capability line starts with "- " — that prefix is the Human
- * Intelligence instruction bullet, counted one per authorized instruction across the server guidance.
+ * The model-facing capability knowledge, rendered by this person's availability (Stage 5, binding amendments record 4):
+ *   available       its FULL entry with the actions it offers, `ID — knowledge Actions: …`;
+ *   anything else   its COMPACT line and no action grammar, `ID: …` - ANDEEL still knows it exists and can say so.
+ * It changes only when the availability changes, so it is part of the request's stable prefix; the conversation's topics
+ * travel in `<now>`. v1.2 (Task 9, C8): no capability line starts with "- ", the Human Intelligence instruction bullet.
  */
-export function renderCapabilityKnowledge(
-  states: Readonly<Record<AndeelCapabilityId, CapabilityState>>,
-  options: { readonly topics?: readonly string[]; readonly rendering?: CapabilityRendering } = {},
-): string {
-  const rendering = options.rendering ?? SELECTED_CAPABILITY_RENDERING;
-  const stable = rendering === 'FULL'
-    ? CATALOGUE.map((entry) => `${entry.id} — ${entry.knowledge}${entry.actions === '' ? '' : ` Actions: ${entry.actions}`}`).join('\n')
-    : `${CATALOGUE.map((entry) => `${entry.id}: ${entry.compact}`).join('\n')}\n${COMPACT_ACTION_VOCABULARY}`;
-  return `<${CAPABILITY_CONTAINER}>\n${stable}\n${renderTurnState(states, options.topics ?? [])}\n</${CAPABILITY_CONTAINER}>`;
+export function renderCapabilityKnowledge(states: Readonly<Record<AndeelCapabilityId, CapabilityState>>): string {
+  const entries = CATALOGUE.map((entry) => ((states[entry.id] ?? 'UNKNOWN') === 'AVAILABLE'
+    ? `${entry.id} — ${entry.knowledge}${entry.actions === '' ? '' : ` Actions: ${entry.actions}`}`
+    : `${entry.id}: ${entry.compact}`)).join('\n');
+  return `<${CAPABILITY_CONTAINER}>\n${entries}\n${renderAvailability(states)}\n</${CAPABILITY_CONTAINER}>`;
 }

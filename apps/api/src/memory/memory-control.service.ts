@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import type { SuppliedHandle } from '../model-router/personal-reply-context.types';
+import type { RawMemoryIntent } from '../reply-intents/reply-intent-markup';
 import type { CreateMemoryInput, MemoryRecord, MemorySubject, MemoryType } from './memory.types';
 import { MemoryControlRepository } from './memory-control.repository';
 import {
@@ -66,7 +68,48 @@ export class MemoryControlService {
   private readonly machineAsrConfidence: MachineAsrMemoryConfidence = loadMachineAsrMemoryConfidence();
 
   async plan(turn: MemoryControlTurn, now = new Date()): Promise<MemoryControlPlan | null> {
-    const planned = await this.planTyped(turn, now);
+    return this.heard(turn, await this.planTyped(turn, now));
+  }
+
+  /**
+   * ISR-01 Stage 5 (CA-S5-11): a live call's turn answers the pending question and nothing else - the fixed command grammar
+   * is not run there. `null`: no question is waiting, or the words are not an answer to it, and the call replies as always.
+   */
+  async planPendingAnswer(turn: MemoryControlTurn, now = new Date()): Promise<MemoryControlPlan | null> {
+    return this.heard(turn, await this.planAnswerToPending(turn, now));
+  }
+
+  /**
+   * ISR-01 Stage 5 (CA-S5-11, Part B): the reply understood that the person wants something forgotten or a specific item
+   * changed, and asked them to confirm. This resolves the item (the handle the reply was given, else the words against what
+   * is remembered) and opens the EXISTING pending question. It changes no Memory; the database checks that the cited words
+   * are the person's. The next turn's answer goes through `plan` / `planPendingAnswer` and the existing executor.
+   */
+  async openConfirmation(input: {
+    readonly accessToken: string; readonly userId: string; readonly sourceTurnId: string;
+    readonly intent: RawMemoryIntent; readonly supplied: readonly SuppliedHandle[];
+  }, now = new Date()): Promise<string> {
+    const { intent } = input;
+    const named = input.supplied.find(({ h }) => h === intent.item);
+    const rows = (named?.memoryId
+      ? await this.repository.findOwned(input.accessToken, input.userId, [named.memoryId])
+      : await this.repository.listControllable(input.accessToken, input.userId))
+      .filter((memory) => memory.user_id === input.userId && (isCurrent(memory, now) || (intent.operation === 'FORGET' && memory.status === 'DISABLED')));
+    let candidates: readonly MemoryRecord[] = [];
+    if (named) {
+      candidates = rows;
+    } else {
+      const resolution = resolveMemoryTarget(intent.item, collapseEquivalents(rows));
+      if (resolution.state === 'RESOLVED') candidates = [resolution.memory];
+      else if (resolution.state === 'AMBIGUOUS' || resolution.state === 'PARTIAL') candidates = resolution.options;
+    }
+    return this.repository.openConfirmation({
+      userId: input.userId, sourceTurnId: input.sourceTurnId, kind: intent.operation, said: intent.said,
+      candidateMemoryIds: candidates.map(({ id }) => id), ...(intent.to !== undefined ? { wording: intent.to } : {}),
+    });
+  }
+
+  private async heard(turn: MemoryControlTurn, planned: MemoryControlPlan | null): Promise<MemoryControlPlan | null> {
     if (!planned || !turn.readVoiceSource) return planned;
     const source = await turn.readVoiceSource(planned.answersCommandId);
     return this.voiced(planned, source, memoryControlLanguage(turn.content, turn.previousUserContent));
@@ -115,6 +158,10 @@ export class MemoryControlService {
       const planned = await this.planCommand(turn, intent, now);
       if (planned) return planned;
     }
+    return this.planAnswerToPending(turn, now);
+  }
+
+  private async planAnswerToPending(turn: MemoryControlTurn, now: Date): Promise<MemoryControlPlan | null> {
     // MEM-AR-01C: «عني» / «عن أختي» / «لا» answers the subject question just asked, and only that question.
     const subjectAnswer = readSubjectAnswer(turn.content);
     if (subjectAnswer) {
@@ -349,6 +396,26 @@ export class MemoryControlService {
   }
 
   /**
+   * ISR-01 Stage 5: the statement the person confirmed, written as it was worded - no grammar re-reads it. It is the same
+   * fact with a new value, so its kind, weight, end and subject stay the target's (0152 inherits the subject).
+   */
+  private confirmedCorrection(language: MemoryControlLanguage, target: MemoryRecord, wording: string, now: Date, answersCommandId: string): MemoryControlPlan | null {
+    const screened = this.evaluator.explicitStatementCandidate(wording, now);
+    if (screened.decision === 'SKIP' && screened.reason === 'SENSITIVE_DATA') {
+      return { kind: 'CORRECT', outcome: 'DECLINED_SENSITIVE', candidateMemoryIds: [], answersCommandId, reply: plainReply(language, 'DECLINED_SENSITIVE') };
+    }
+    const reply = correctedReply(language, target.content, wording);
+    return {
+      kind: 'CORRECT', outcome: 'CORRECTED', targetMemoryId: target.id, candidateMemoryIds: [], answersCommandId,
+      newMemory: {
+        id: randomUUID(), type: fallbackType(target.type), content: wording, confidence: 0.98, importance: target.importance,
+        ...(target.expires_at ? { expiresAt: target.expires_at } : {}),
+      },
+      reply, replyIfChanged: plainReply(language, 'TARGET_CHANGED'), replyIfExisting: reply,
+    };
+  }
+
+  /**
    * MEM-AR-01C: a remember request whose subject is known. The database decides under its lock whether this is a new
    * Memory (REMEMBERED), the same fact already kept with this subject (ALREADY_REMEMBERED), or the user's re-confirmation
    * of a fact kept without a subject (RECONFIRMED: a new attributed Memory replaces it, with lineage). The server names
@@ -467,6 +534,13 @@ export class MemoryControlService {
     chosen = await this.preferAtomicFact(turn, pending, chosen, now);
 
     if (pending.kind === 'CORRECT') {
+      // ISR-01 Stage 5: the question a reply opened holds the corrected statement itself. A record that is no longer current
+      // (the background already corrected it) has nothing left to confirm: ordinary conversation, and `<now>` says what was done.
+      const wording = await this.repository.findCorrectionWording(turn.userId, pending.commandId);
+      if (wording !== null) {
+        if (!isCurrent(chosen, now)) return null;
+        return this.confirmedCorrection(language, chosen, wording, now, pending.commandId);
+      }
       const original = interpretMemoryControl(pending.clarifiedTurnContent) ?? interpretNaturalReversal(pending.clarifiedTurnContent);
       if (original?.kind !== 'CORRECT') return null;
       const negation = original.natural === 'NO_LONGER' || original.natural === 'STOPPED';
