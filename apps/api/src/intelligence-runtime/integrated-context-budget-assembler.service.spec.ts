@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { IntegratedContextBudgetAssemblerService } from './integrated-context-budget-assembler.service';
 import {
   EARLIER_EXCHANGES_BUDGET_TOKENS, GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES, GLOBAL_MODEL_INPUT_TOKEN_BUDGET, HISTORY_BUDGET_BYTES, HISTORY_BUDGET_TOKENS,
@@ -42,7 +43,7 @@ const conversation = (history: ReadonlyArray<ModelRouterContextMessage>, current
   messages: [...history, { role: 'USER' as const, content: currentUserContent }], currentUserContent,
 });
 const input = (overrides: Partial<IntegratedContextAssemblyInput> = {}): IntegratedContextAssemblyInput => ({
-  path: 'FAST', instructionSet: 'andeel-personal-reply-v2', instructions: INSTRUCTIONS, ...conversation([]), moment: MOMENT,
+  path: 'FAST', instructionSet: 'andeel-personal-reply-v3', instructions: INSTRUCTIONS, ...conversation([]), moment: MOMENT,
   locale: 'und', latencyBudgetMs: 25_000, answerTokens: PERSONAL_REPLY_ANSWER_TOKENS, ...overrides,
 });
 const item = (h: string, statement: string, more: Partial<PersonalKnowledgeItem> = {}): PersonalKnowledgeItem => ({
@@ -240,7 +241,7 @@ describe('QIR-004 A4 the core is always whole', () => {
     expect(result.request.behavioralGuidance).toBe(INSTRUCTIONS);
     expect(result.request.safetyGuidance).toBe('higher safety');
     expect(result.request.personalReply!.moment).toBe(MOMENT);
-    expect(result.request.personalReply!.instructionSet).toBe('andeel-personal-reply-v2');
+    expect(result.request.personalReply!.instructionSet).toBe('andeel-personal-reply-v3');
     const rendered = renderModelRequest(result.request);
     expect(rendered.instructions).toBe(`${INSTRUCTIONS}\n\nSafety guidance for this turn:\nhigher safety`);
     expect(rendered.messages.at(-1)).toEqual({ role: 'USER', content: CURRENT_USER });
@@ -611,5 +612,41 @@ describe('QIR-004 A4 bounded fail-soft telemetry', () => {
     const explode = jest.fn(() => { throw new Error('telemetry exploded'); });
     const failing = assembler({ recordContextBudgetSourceDecision: explode, recordContextBudgetBytes: explode }).assemble(input(conversation(exchange('q1', 'a1'))));
     expect(failing).toEqual(assembler().assemble(input(conversation(exchange('q1', 'a1')))));
+  });
+});
+
+describe('ISR-01 Stage 5 Step 1 (0296): what the conversation already says is not sent again', () => {
+  const digest = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
+  const known = item('m1', 'اتنقل لبنها');
+  const reading = item('u1', 'قراءة', { kind: 'UNDERSTANDING', rests: ['m1'] });
+  const offered = (history: ReadonlyArray<ModelRouterContextMessage>, digests: readonly string[], more: Partial<IntegratedContextAssemblyInput> = {}) => assembler().assemble(input({
+    ...conversation(history), knowledge: { aboutThisPerson: [], inPlay: [known, reading] }, knowledgeSaidIn: new Map([['m1', digests]]), ...more,
+  }));
+
+  it('left out only by recorded origin, when the very message is in the request; Luna still has it, and nothing names what is not there', () => {
+    const result = offered(exchange('اتنقلت بنها الأسبوع ده', 'مبروك'), [digest('اتنقلت بنها الأسبوع ده')]);
+    expect(handles(result).inPlay).toEqual(['u1']);
+    expect(result.request.personalReply!.knowledge.inPlay[0].rests).toBeUndefined();
+    expect([...result.inConversation]).toEqual([['m1', 'اتنقلت بنها الأسبوع ده']]);
+    expect(result.finalInputTokens).toBe(measured(result).tokens);
+  });
+
+  it('a similar text, another message, the current message alone, or one message of two: it is sent', () => {
+    const history = exchange('اتنقلت بنها الأسبوع ده', 'مبروك');
+    for (const digests of [[digest('اتنقل لبنها')], [digest('اتنقلت بنها الأسبوع ده'), digest('رسالة تانية')], [digest(CURRENT_USER)], []]) {
+      const result = offered(history, digests);
+      expect(handles(result).inPlay).toEqual(['m1', 'u1']);
+      expect(result.inConversation.size).toBe(0);
+    }
+  });
+
+  it('once its message leaves the conversation\'s room the item is sent, and so it is when the exchange it answered has left', () => {
+    const long = Array.from({ length: 80 }, (_, at) => heavyExchange(`e${at}`, 1_000)).flat();
+    const kept = marks(offered(long, [])).filter((mark) => mark.endsWith('u'));
+    const oldestKept = long.findIndex((message) => message.content.startsWith(`${kept[0]} `));
+    expect(oldestKept).toBeGreaterThan(0);
+    expect(handles(offered(long, [digest(long[0].content)])).inPlay).toContain('m1');
+    expect(handles(offered(long, [digest(long[oldestKept].content)])).inPlay).toContain('m1');
+    expect(handles(offered(long, [digest(long[oldestKept + 2].content)])).inPlay).toEqual(['u1']);
   });
 });

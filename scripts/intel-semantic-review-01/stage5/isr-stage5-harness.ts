@@ -17,7 +17,7 @@ interface Scope { readonly conversation: string; readonly turn: string }
 export type Withheld = 'READING' | 'PICTURE' | 'PENDING';
 
 const API = '../../../apps/api/src';
-const PATHS: Record<string, string> = { STANDING: 'STANDING_PICTURE', FOUND: 'FOUND_FOR_THIS_TURN', RELATIONSHIP: 'RELATIONSHIP', CONTEXT_KEY: 'CONTEXT_KEY', OPENED: 'FOUND_FOR_THIS_TURN' };
+const PATHS: Record<string, string> = { STANDING: 'STANDING_PICTURE', FOUND: 'FOUND_FOR_THIS_TURN', NEAREST: 'NEAREST_FOR_THIS_TURN', RELATIONSHIP: 'RELATIONSHIP', CONTEXT_KEY: 'CONTEXT_KEY', OPENED: 'FOUND_FOR_THIS_TURN' };
 const digest = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16);
 
 /** The knowledge of a request without one kind; null when the request carried none of it (there is nothing to compare). */
@@ -42,8 +42,8 @@ export function traceRow(at: Scope & { surface: string }, supply: Json, lent: Js
   const pictures = [...known.values()].filter((x) => x.kind === 'PICTURE').map((x) => ({ id: x.id, kind: 'PICTURE' }));
   const available = [...(supply.available?.memories ?? []).map((id: string) => ({ id, kind: 'MEMORY' })), ...(supply.available?.readings ?? []).map((id: string) => ({ id, kind: 'READING' })), ...pictures];
   const reasons = new Map<string, string>((supply.excluded ?? []).map((x: Json) => [x.id, x.reason === 'BUDGET' || x.reason === 'NOT_FOUND' ? x.reason : /REVIEW/u.test(x.reason) ? 'UNDER_REVIEW' : 'FENCE']));
-  // Selected by the supply, then left out of the request for room.
-  for (const x of known.values()) if (!chosen.has(x.id)) reasons.set(x.id, 'BUDGET');
+  // Selected by the supply, then left out of the request: because the conversation in it already says it, or for room.
+  for (const x of known.values()) if (!chosen.has(x.id)) reasons.set(x.id, (sent.inConversation ?? []).includes(x.h) ? 'IN_CONVERSATION' : 'BUDGET');
   return { schema: 'ISR01_STAGE5_SUPPLY_TRACE_V1', conversation: at.conversation, turn: at.turn, surface: at.surface, available, selected,
     excluded: [...reasons].filter(([id]) => !chosen.has(id)).map(([id, reason]) => ({ id, reason })), found: [...(supply.found?.memories ?? []), ...(supply.found?.readings ?? [])], requestBytes: sent.bytes };
 }
@@ -113,7 +113,7 @@ export async function installStage5(options: { readonly app: Json; readonly theC
     const result = inCaseRoom(this, input);
     const id = scope()?.turn;
     if (id) {
-      sent.set(id, { ...result.request.personalReply.knowledge, bytes: result.finalTextBytes });
+      sent.set(id, { ...result.request.personalReply.knowledge, bytes: result.finalTextBytes, inConversation: [...result.inConversation.keys()] });
       variants.set(id, (withhold.get(id) ?? []).flatMap((kind) => {
         const next = without(input, handles.get(id) ?? [], kind);
         if (next === null) { log(`${id}: nothing of ${kind} was supplied, so there is no reply without it to compare`); return []; }

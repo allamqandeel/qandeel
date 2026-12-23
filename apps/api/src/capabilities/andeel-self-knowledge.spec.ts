@@ -74,13 +74,13 @@ describe('ANDEEL self-knowledge', () => {
     // Closure (FIX-4): the original false success ("I forgot it") — a reply never claims a Memory change that did not happen.
     it('MEMORY: only <now> shows what was saved, corrected or forgotten; a forgetting is confirmed, a correction needs no confirmation', () => {
       const line = entry(renderCapabilityKnowledge(capabilityStates(closed)), 'MEMORY');
-      expect(line).toContain('Say that something was saved, corrected or forgotten only when <now> shows it');
-      expect(line).toContain('when they want something forgotten and it is not yet done, ask them to confirm');
-      expect(line).toContain('What the person corrects or says has changed needs no confirmation: the app can update it from their message after your reply');
+      expect(line).toContain('until it shows there, it is not done');
+      expect(line).toContain('when they want something forgotten, ask them, naming it in your own words');
+      expect(line).toContain('a correction needs no confirmation');
       expect(line).not.toContain('or a specific item changed');
       expect(line).toContain('[[mem:FORGET | item: its handle or their words | said: their words]]');
       expect(line).toContain('[[mem:CORRECT | item: its handle or their words | to: the statement as it should now read | said: their words]]');
-      expect(line).toContain('The app carries out such a line only when they confirm and it is able to, and it tells them what actually happened');
+      expect(line).toContain('The app acts only once they confirm, and tells them what happened');
       const withheld = renderCapabilityKnowledge({ ...capabilityStates(closed), MEMORY: 'NOT_AVAILABLE' });
       expect(entry(withheld, 'MEMORY')).toBe('MEMORY: what you carry forward for this person, when they have allowed it; it is not available to them now.');
       expect(withheld).not.toContain('[[mem:');
@@ -123,7 +123,7 @@ describe('ANDEEL self-knowledge', () => {
     const sentences = serverAuthoredSentences(instructions({ capabilities: capabilityStates(open) }));
     expect(sentences.some((sentence) => /watching a conversation again/iu.test(sentence))).toBe(false);
     // The instructions themselves stay checked for verbatim echo.
-    expect(sentences.some((sentence) => sentence.startsWith('You are ANDEEL (أنديل), the intelligence'))).toBe(true);
+    expect(sentences.some((sentence) => sentence.startsWith('You are ANDEEL (أنديل), talking with one person'))).toBe(true);
   });
 
   // The instructions NAME the containers in prose; a container named is not a container opened.
@@ -140,9 +140,9 @@ describe('ANDEEL self-knowledge', () => {
   it('initiative has no quota; prepared actions tell creative wording from invented identifiers; preferences cite the person', () => {
     expect(PERSONAL_INITIATIVE).not.toMatch(/\b(most|rarely|seldom|at most \d|once every)\b/iu);
     expect(ANDEEL_PREPARED_ACTION_GUIDANCE).toContain('freely and creatively');
-    expect(ANDEEL_PREPARED_ACTION_GUIDANCE).toContain('never invent a person, a fact about someone, contact details or any identifier');
+    expect(ANDEEL_PREPARED_ACTION_GUIDANCE).toContain('never invent a person, a fact about someone or contact details');
     expect(ANDEEL_STANDING_PREFERENCE_GUIDANCE).toContain('[[pref:FIELD=VALUE | said: their words]]');
-    expect(ANDEEL_CALL_ACTION_GUIDANCE).toContain('appears quietly on the call screen once your reply has been heard to the end');
+    expect(ANDEEL_CALL_ACTION_GUIDANCE).toContain('appears quietly on the screen once your reply has been heard to the end');
   });
 
   it('scripts no reply and names no trigger word', () => {

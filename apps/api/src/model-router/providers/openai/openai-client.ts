@@ -111,10 +111,16 @@ export interface OpenAIStructuredRole {
   readonly schemaName: string;
 }
 
+/** A text part of an input message; the mark says that everything up to its end will be sent again. */
+export interface OpenAIInputText { type: 'input_text'; text: string; prompt_cache_breakpoint?: { mode: 'explicit' } }
+
 export interface OpenAIResponsesRequest {
   model: string;
-  instructions: string;
-  input: string | Array<{ role: 'user' | 'assistant' | 'developer'; content: string }>;
+  /** Absent for the Personal reply, whose instructions lead `input` where their end can be marked for reuse. */
+  instructions?: string;
+  input: string | Array<{ role: 'user' | 'assistant' | 'developer'; content: string | OpenAIInputText[] }>;
+  /** `explicit`: only what is marked is written to the provider's cache. */
+  prompt_cache_options?: { mode: 'explicit' };
   max_output_tokens: number;
   reasoning: { effort: OpenAIReasoningEffort };
   text?: { format: { type: 'json_schema'; name: string; schema: Record<string, unknown>; strict: true } };

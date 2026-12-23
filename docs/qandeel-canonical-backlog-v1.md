@@ -9164,6 +9164,7 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 2 Stage 4 development closure 
   - the Personal Picture supplied on every turn whatever the message (0 of 8 judged relevant; the judge's question is itself in doubt);
   - an understanding resting on ended knowledge that stays current until the conversation pauses;
   - actual conversational usefulness and economic efficiency (about 8 % dearer than B on reported usage in one scenario).
+- **After Step 1 "Lean Reply" (2026-12-23, local, free; record section 16).** Assembled requests are 28 % to 42 % smaller in free simulation. Not measured on a real model: quality, cost, latency, provider caching. Still open: the Picture supplied on every turn whatever the message (58 items on the large vault), items kept in play for three turns, forgetting what no background reading has learned yet, and optional access to more knowledge (investigation only).
 - **Rule.** The goal is better use of the intelligence that exists. The start of Stage 5 authorizes no new engine and no mandatory model request. AGENTS.md section 12 binds: no text-matching rule stands in for the model's judgement of relevance.
 - **Why deferred.** Outside Stage 4 by the Product Owner's closure: these are properties of the conversation, measured there.
 - **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` (Stage 5 — Conversational Intelligence).

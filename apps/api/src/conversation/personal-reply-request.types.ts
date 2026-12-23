@@ -27,6 +27,8 @@ export interface SuppliedPersonalKnowledge {
   readonly handles: readonly SuppliedHandle[];
   /** Handles sent together or not at all (K-11: the facts of one unsettled slot). */
   readonly together?: ReadonlyArray<readonly string[]>;
+  /** The messages an item says nothing beyond, by handle (0296, digests); the assembler leaves out what the request already says. */
+  readonly saidIn?: ReadonlyMap<string, readonly string[]>;
   /** Told which overflow items the final request carries; answers with their records. */
   readonly borrowed?: (handles: ReadonlySet<string>) => readonly SuppliedHandle[];
 }

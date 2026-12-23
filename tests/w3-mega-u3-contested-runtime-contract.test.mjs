@@ -25,6 +25,7 @@ const src = {
   knowledgeRead: read('database/migrations/0292_intel_semantic_review_01_personal_reply_knowledge_v1.sql'),
   knowledge: read('apps/api/src/memory/personal-reply-knowledge.service.ts'),
   instructions: read('apps/api/src/conversation/personal-reply-instructions.ts'),
+  lines: read('apps/api/src/model-router/personal-request.ts'),
   guidance: read('apps/api/src/model-router/model-router.types.ts'),
   controller: read('apps/mobile/src/understanding/understanding-controller.ts'),
   api: read('apps/mobile/src/runtime-entry/understanding-api.ts'),
@@ -145,7 +146,8 @@ function relianceViolations(world) {
   if (!world.knowledge.includes('contested: flag(h.contested)')) out.push('an answer without a well-formed contest is not refused');
   // R1: contests never lapse, so the contest is answered for every item the read returns — never from a capped window.
   if (!world.knowledgeRead.includes("'contested', EXISTS (SELECT 1 FROM public.understanding_contests c WHERE c.user_id = p_user_id AND c.hypothesis_id = h.id AND c.lifecycle = 'UNDER_REVIEW'),")) out.push('the contest is not read for exactly the item it is about');
-  if (!world.instructions.includes('CONTESTED, the person disagreed with this understanding.')) out.push('the instructions do not say what CONTESTED means');
+  // Re-anchored by Stage 5 Step 1 (2026-12-23): the item's own line says it in words, so the instructions explain no code.
+  if (!world.lines.includes("item.state === 'CONTESTED' ? 'they said they see it differently'")) out.push('the item does not say that the person sees it differently');
   // The Shared and Public Worlds' rendering keeps its own wording, byte for byte (CA-S5-06).
   if (!/userContest UNDER_REVIEW is one the user has explicitly disagreed with: it is contested and under review, so do not rely on it/u.test(world.guidance)) out.push('the guidance does not reduce reliance on a contested item');
   if (/userContest[^.]*(?:certain|confirmed|true)/iu.test(world.guidance.match(/A hypothesis carrying userContest[^.]*\.[^.]*\./u)?.[0] ?? '')) out.push('the guidance turns a contest into certainty');
@@ -170,11 +172,7 @@ function explicitTriggerViolations(world) {
     // the reader's own RECORDED contests as the database answers them (W3-MEGA-U's own term), which is a read of what was
     // explicitly recorded, not an interception of what the reader types; exactly that one interface is excluded, so any
     // other occurrence anywhere on the path is still caught.
-    .replace(/export interface ConversationThreadKnowledgeReading \{[\s\S]*?\n\}/u, '')
-    // ISR-01 Stage 5 re-anchor (CA-S5-01, 2026-12-23): the Personal instructions tell the model what the RECORDED state
-    // CONTESTED means, and carry the approved candour sentence; exactly those two are excluded.
-    .replace('When you have real grounds to disagree, you say so clearly and respectfully instead of agreeing to please.', '')
-    .replace('CONTESTED, the person disagreed with this understanding.', '');
+    .replace(/export interface ConversationThreadKnowledgeReading \{[\s\S]*?\n\}/u, '');
   if (/disagree|contest|I see it differently|أراه بشكل مختلف/iu.test(path)) out.push('the conversation path interprets what the reader says as a disagreement');
   if (!/onPress=\{\(\) => \{\n\s*void controller\.disagree\(\);/u.test(world.strip)) out.push('the act is not one explicit control');
   return out;
@@ -222,7 +220,7 @@ const PLANTED = [
   ['a resolved contest still counts', 'relianceViolations', () => plant('knowledgeRead', " AND c.lifecycle = 'UNDER_REVIEW')", ')')],
   ['the provider never told', 'relianceViolations', () => plant('knowledge', "state: row.contested ? 'CONTESTED' : 'CURRENT',", "state: 'CURRENT',")],
   ['a malformed contest read as none', 'relianceViolations', () => plant('knowledge', 'contested: flag(h.contested)', 'contested: h.contested === true')],
-  ['the instructions no longer say what CONTESTED means', 'relianceViolations', () => plant('instructions', 'CONTESTED, the person disagreed with this understanding.', 'CONTESTED.')],
+  ['the item no longer says that the person sees it differently', 'relianceViolations', () => plant('lines', "'they said they see it differently'", "'contested'")],
   ['guidance that keeps relying on it', 'relianceViolations', () => plant('guidance', 'so do not rely on it', 'so rely on it as usual')],
   ['keyword interception in the conversation path', 'explicitTriggerViolations', () => ({ ...src, conversationPath: `${src.conversationPath}\nif (/I disagree|that is wrong/i.test(content)) await understanding.disagree(ref);` })],
   ['a disagreement not made by one explicit control', 'explicitTriggerViolations', () => plant('strip', 'void controller.disagree();', 'void controller.endDiscussion();')],

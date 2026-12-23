@@ -10,6 +10,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
+import lines from '../stage5/isr-stage5-lines.cjs';
 import { mapCase } from '../isr-stage3-measures.mjs';
 import { OBSERVED_SCHEMA } from './isr-stage4-measures.mjs';
 
@@ -68,7 +69,9 @@ function stage5Probe(probe, brief) {
 function containerItems(text, name) {
   const found = new RegExp(`^<${name}>\\r?\\n([\\s\\S]*?)\\r?\\n</${name}>`, 'mu').exec(text);
   if (!found) return [];
-  try { const value = JSON.parse(found[1]); return Array.isArray(value) ? value : [value]; } catch { return found[1].split(/\r?\n/u).filter((l) => l.trim() !== '').map((l) => JSON.parse(l)); }
+  const items = lines.parseItems(found[1]);
+  if (items === null) throw new Error('unreadable');
+  return items;
 }
 const probes = (scenario.stage4?.gold?.probes ?? []).map((probe) => {
   const brief = briefs.filter((b) => b.turn === probe.turn).at(-1);

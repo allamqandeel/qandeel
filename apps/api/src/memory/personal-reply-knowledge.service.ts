@@ -6,7 +6,7 @@
 //                    is a share of the knowledge budget, never a count, a type or a slot. Emitted oldest first, so it is the
 //                    same text from one request to the next until the picture itself changes.
 //   inPlay           what bears on this conversation now, in this order of claim on the budget: what this turn's search found
-//                    (its own rank), the Memories the supplied understanding rests on, the Memories under the context keys
+//                    (the nearest by meaning and words together first, 0296), the Memories the supplied understanding rests on, the Memories under the context keys
 //                    this turn's meaning hit, then what the conversation still holds from its last turns.
 // The search runs on every turn: no list of words decides whether the person's knowledge is looked for. An understanding and
 // the Memories it rests on are different things and both are supplied; only the identical row arriving twice is sent once.
@@ -31,6 +31,7 @@ import { personCachePurge } from '../cognition/person-cache-purge';
 import { DataApiError } from '../conversation/supabase-data-api.service';
 import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
 import type { ReadingQueryOutcome } from '../hypothesis/reading-query-embedding';
+import { knowledgeLine } from '../model-router/personal-request';
 import { INPUT_TOKEN_ESTIMATE_SCALE, inputTokenUnits } from '../model-router/input-token-estimate';
 import type { KnowledgeKind, KnowledgeState, PersonalKnowledgeItem, PersonalReplyKnowledge, SuppliedHandle } from '../model-router/personal-reply-context.types';
 import { MAX_RETRIEVAL_QUERY_TERMS, memoryQueryTerms } from './memory-retrieval-terms';
@@ -52,6 +53,11 @@ export const PERSONAL_REPLY_KNOWLEDGE_POLICY = Object.freeze({
   queryWaitMs: 2_000,
   /** The standing picture's share of the knowledge budget; what it leaves unused belongs to what is in play. */
   standingShare: 0.5,
+  /**
+   * Estimated tokens a turn's search may fill. What it found is never cut by this; when that takes less, the next nearest
+   * Memories (0296) use the rest, so a message that shares no word with what matters still reaches it.
+   */
+  searchRoomTokens: 300,
 });
 
 export interface PersonalKnowledgeRequest {
@@ -85,9 +91,11 @@ export interface PersonalKnowledgeSupply {
   readonly handles: readonly SuppliedHandle[];
   /** Handles that are sent together or not at all (the facts of one unsettled slot), wherever they are. */
   readonly together: ReadonlyArray<readonly string[]>;
+  /** By handle: the digests of the messages an item says nothing beyond (never a text, never sent). */
+  readonly saidIn: ReadonlyMap<string, readonly string[]>;
 }
 
-export type SupplyPath = 'STANDING' | 'FOUND' | 'RELATIONSHIP' | 'CONTEXT_KEY' | 'OPENED';
+export type SupplyPath = 'STANDING' | 'FOUND' | 'NEAREST' | 'RELATIONSHIP' | 'CONTEXT_KEY' | 'OPENED';
 export type SuppliedKind = 'MEMORY' | 'READING' | 'PICTURE';
 /** Evaluation only (acceptance plan section 8): ids, codes and sizes of one turn's supply. Never a statement. */
 export interface SupplyTrace {
@@ -120,15 +128,15 @@ export const PERSONAL_SUPPLY_TRACE_SINK = Symbol('PERSONAL_SUPPLY_TRACE_SINK');
 interface MemoryRow {
   readonly id: string; readonly v: string; readonly content: string; readonly source: string; readonly subject: string | null; readonly temporal: string | null;
   readonly ended: boolean; readonly awaited: boolean; readonly lastStatedAt: string; readonly createdAt: string; readonly expiresAt: string | null;
-  readonly personName: string | null; readonly personRelation: string | null; readonly confirmed: boolean; readonly mates: readonly string[];
+  readonly personName: string | null; readonly personRelation: string | null; readonly confirmed: boolean; readonly mates: readonly string[]; readonly saidIn: readonly string[] | null;
 }
 interface ReadingRow {
-  readonly id: string; readonly v: string; readonly statement: string; readonly formedAt: string; readonly opened: boolean; readonly contested: boolean; readonly rests: readonly string[];
+  readonly id: string; readonly v: string; readonly statement: string; readonly formedAt: string; readonly opened: boolean; readonly contested: boolean; readonly basisChanged: boolean; readonly rests: readonly string[];
 }
 interface PictureRow { readonly id: string; readonly sentence: string; readonly formedAt: string; readonly rests: readonly string[] }
 interface KnowledgeRead {
   readonly organized: boolean; readonly search: 'HYBRID' | 'WORDS'; readonly version: string;
-  readonly picture: readonly PictureRow[]; readonly core: readonly string[]; readonly unjudged: readonly string[]; readonly found: readonly string[];
+  readonly picture: readonly PictureRow[]; readonly core: readonly string[]; readonly unjudged: readonly string[]; readonly found: readonly string[]; readonly nearest: readonly string[];
   readonly retained: readonly string[]; readonly replaced: ReadonlyArray<{ readonly from: string; readonly to: string }>;
   readonly readings: ReadonlyMap<string, ReadingRow>; readonly foundReadings: readonly string[];
   readonly keys: ReadonlyArray<{ readonly key: string; readonly hit: boolean }>; readonly bundles: ReadonlyMap<string, readonly string[]>;
@@ -161,7 +169,7 @@ function parseRead(raw: unknown): KnowledgeRead | 'UNUSABLE' {
       id: id(m.id), v: text(m.v), content: text(m.content), source: text(m.source), subject: optionalText(m.subject), temporal: optionalText(m.temporal),
       ended: flag(m.ended), awaited: flag(m.awaited), lastStatedAt: instant(m.lastStatedAt), createdAt: instant(m.createdAt),
       expiresAt: m.expiresAt === null ? null : instant(m.expiresAt), personName: optionalText(m.personName), personRelation: optionalText(m.personRelation),
-      confirmed: flag(m.confirmed), mates: list(m.mates, id),
+      confirmed: flag(m.confirmed), mates: list(m.mates, id), saidIn: m.saidIn === null ? null : list(m.saidIn, text),
     }];
   }));
   // Every Memory the read names must have come with its content: a name alone is never served.
@@ -169,12 +177,12 @@ function parseRead(raw: unknown): KnowledgeRead | 'UNUSABLE' {
   for (const item of items.values()) item.mates.forEach(known);
   const readings = new Map(list(r.readings, (entry): [string, ReadingRow] => {
     const h = record(entry);
-    return [id(h.id), { id: id(h.id), v: text(h.v), statement: text(h.statement), formedAt: instant(h.formedAt), opened: flag(h.opened), contested: flag(h.contested), rests: list(h.rests, known) }];
+    return [id(h.id), { id: id(h.id), v: text(h.v), statement: text(h.statement), formedAt: instant(h.formedAt), opened: flag(h.opened), contested: flag(h.contested), basisChanged: flag(h.basisChanged), rests: list(h.rests, known) }];
   }));
   return {
     organized: flag(r.organized), search: r.search as 'HYBRID' | 'WORDS', version: text(r.version),
     picture: list(r.picture, (entry) => { const p = record(entry); return { id: id(p.id), sentence: text(p.sentence), formedAt: instant(p.formedAt), rests: list(p.rests, id) }; }),
-    core: list(r.core, known), unjudged: list(r.unjudged, known), found: list(r.found, known), retained: list(r.retained, known),
+    core: list(r.core, known), unjudged: list(r.unjudged, known), found: list(r.found, known), nearest: list(r.nearest, known), retained: list(r.retained, known),
     replaced: list(r.replaced, (entry) => { const x = record(entry); return { from: id(x.from), to: known(x.to) }; }),
     readings, foundReadings: list(r.foundReadings, (entry) => { const reading = id(entry); return must(readings.has(reading), reading); }),
     keys: list(r.keys, (entry) => { const k = record(entry); return { key: text(k.key), hit: flag(k.hit) }; }),
@@ -194,11 +202,11 @@ interface Admitted { readonly item: PersonalKnowledgeItem; readonly handle: Supp
 /** What `borrow` needs of the supply it extends: kept beside the supply object, never inside it. */
 interface SupplyContext { readonly userId: string; readonly sessionId: string; readonly held: Held; readonly turn: number; readonly previous: ReadonlyMap<string, string>; readonly overflow: ReadonlyArray<readonly Admitted[]> }
 
-/** The estimated tokens of one item as a line of its block: its JSON and the line break. */
+/** The estimated tokens of one item as a line of its block, as it is sent. */
 export function knowledgeItemUnits(item: PersonalKnowledgeItem): number {
-  return inputTokenUnits(`${JSON.stringify(item)}\n`);
+  return inputTokenUnits(`${knowledgeLine(item)}\n`);
 }
-const itemBytes = (item: PersonalKnowledgeItem): number => Buffer.byteLength(JSON.stringify(item), 'utf8') + 1;
+const itemBytes = (item: PersonalKnowledgeItem): number => Buffer.byteLength(knowledgeLine(item), 'utf8') + 1;
 /** An item is measured with the longest handle it can get, so what it costs never depends on where it lands. */
 const LONGEST_HANDLE = 'm999';
 
@@ -359,7 +367,16 @@ export class PersonalReplyKnowledgeService implements OnModuleDestroy {
       ids: read.bundles.get(key) ?? (held.keys.get(key)?.ids ?? []).map((memory) => replacedBy.get(memory) ?? memory).filter((memory) => read.items.has(memory)) }] as const));
     const wanted: Candidate[] = [];
     const want = (memory: string, path: SupplyPath, stage: number, hitAt: number) => wanted.push({ kind: 'MEMORY', ids: unitOf(memory), path, stage, held: hitAt < turn, hitAt });
-    read.found.forEach((memory) => want(memory, 'FOUND', 1, turn));
+    const nearness = new Map(read.nearest.map((memory, at) => [memory, at]));
+    const near = (memory: string) => nearness.get(memory) ?? Number.POSITIVE_INFINITY;
+    [...read.found].sort((a, b) => (near(a) === near(b) ? 0 : near(a) - near(b))).forEach((memory) => want(memory, 'FOUND', 1, turn));
+    let room = PERSONAL_REPLY_KNOWLEDGE_POLICY.searchRoomTokens * INPUT_TOKEN_ESTIMATE_SCALE - unitCost(read.found.filter((memory) => !standing.has(memory)));
+    for (const memory of read.nearest) {
+      if (read.found.includes(memory) || standing.has(memory)) continue;
+      room -= unitCost(unitOf(memory));
+      if (room < 0) break;
+      want(memory, 'NEAREST', 2, turn);
+    }
     for (const reading of suppliedReadings) if (!reading.held) (read.readings.get(reading.ids[0]) as ReadingRow).rests.forEach((memory) => want(memory, 'RELATIONSHIP', 2, turn));
     for (const { key, hit } of read.keys) if (hit) (keys.get(key) as HeldKey).ids.forEach((memory) => want(memory, 'CONTEXT_KEY', 3, turn));
     for (const [memory, entry] of [...heldItems].sort((a, b) => b[1].hitAt - a[1].hitAt)) if (entry.kind === 'MEMORY' && read.items.has(memory) && read.retained.includes(memory)) want(memory, entry.path, 4, entry.hitAt);
@@ -418,6 +435,7 @@ export class PersonalReplyKnowledgeService implements OnModuleDestroy {
     for (const entry of inPlay) this.hold(next, entry);
     // Hit by this turn and already standing: still in play, so it stays reachable if the picture lets go of it.
     for (const candidate of wanted) if (standing.has(candidate.ids[0])) {
+      if (candidate.path === 'NEAREST') continue;
       const [memory] = candidate.ids;
       const kept = next.items.get(memory);
       if (!kept || kept.hitAt < candidate.hitAt) next.items.set(memory, { kind: 'MEMORY', v: (read.items.get(memory) as MemoryRow).v, hitAt: candidate.hitAt, path: candidate.path });
@@ -434,6 +452,10 @@ export class PersonalReplyKnowledgeService implements OnModuleDestroy {
     const supply: PersonalKnowledgeSupply = {
       outcome: 'SUPPLIED', knowledge: { aboutThisPerson: about.map((entry) => entry.item), inPlay: inPlay.map((entry) => entry.item) },
       overflow: overflow.map((unit) => unit.map((entry) => entry.item)), handles: [...about, ...inPlay].map((entry) => entry.handle),
+      saidIn: new Map([...about, ...inPlay, ...overflow.flat()].flatMap((entry) => {
+        const digests = entry.kind === 'MEMORY' ? saidOnlyIn(read.items.get(entry.id) as MemoryRow) : null;
+        return digests === null ? [] : [[entry.handle.h, digests] as const];
+      })),
       together: togetherOf([...about, ...inPlay, ...overflow.flat()], (memory) => read.items.get(memory)?.mates ?? []),
     };
     const wasSupplied = new Map(previous);
@@ -446,7 +468,8 @@ export class PersonalReplyKnowledgeService implements OnModuleDestroy {
   private hold(held: Held, entry: Admitted): void {
     held.last.set(entry.id, entry.v);
     // What stands is read again every turn: only what a turn hit is in play.
-    if (entry.kind !== 'PICTURE' && entry.path !== 'STANDING') held.items.set(entry.id, { kind: entry.kind, v: entry.v, hitAt: entry.hitAt, path: entry.path });
+    // The nearest are looked for afresh each turn: near one message is not a hit that keeps an item for the next ones.
+    if (entry.kind !== 'PICTURE' && entry.path !== 'STANDING' && entry.path !== 'NEAREST') held.items.set(entry.id, { kind: entry.kind, v: entry.v, hitAt: entry.hitAt, path: entry.path });
   }
 
   private heldFor(request: PersonalKnowledgeRequest, now: number): Held {
@@ -463,7 +486,7 @@ export class PersonalReplyKnowledgeService implements OnModuleDestroy {
 
   private nothing(outcome: 'NOT_PERMITTED' | 'UNAVAILABLE', request: PersonalKnowledgeRequest, turn: number): PersonalKnowledgeSupply {
     this.emit({ event: 'SUPPLY', userId: request.userId, sessionId: request.sessionId, turn, outcome, selected: [], bytes: { standing: 0, inPlay: 0 } });
-    return { outcome, knowledge: { aboutThisPerson: [], inPlay: [] }, overflow: [], handles: [], together: [] };
+    return { outcome, knowledge: { aboutThisPerson: [], inPlay: [] }, overflow: [], handles: [], together: [], saidIn: new Map() };
   }
 
   /** ISR-01 DEC-16 (0259), as the Reading read records it: one content-free record of what the search supplied. Never awaited. */
@@ -527,6 +550,17 @@ function stateOf(row: MemoryRow): KnowledgeState {
   return row.temporal === 'PLANNED' ? 'PLANNED' : row.temporal === 'TEMPORARY' ? 'TEMPORARY' : 'CURRENT';
 }
 
+/**
+ * The messages that already say all of an item, or null. Only a plain one: written by the person, about themselves, holding
+ * now, not corrected, merged, restated, awaited or in question. Whatever Luna or the record adds - that it was only heard,
+ * whom it is about, that it is a plan or has ended - is not in the message, so such an item is always sent. By recorded
+ * provenance: how alike two texts are is never looked at.
+ */
+function saidOnlyIn(row: MemoryRow): readonly string[] | null {
+  return row.saidIn !== null && row.saidIn.length > 0 && kindOf(row) === 'STATED' && row.subject === 'SELF' && stateOf(row) === 'CURRENT' && row.expiresAt === null && row.mates.length === 0
+    ? row.saidIn : null;
+}
+
 function memoryItem(row: MemoryRow, h: string, dayOf: (at: string) => string): PersonalKnowledgeItem {
   const kind = kindOf(row);
   const state = stateOf(row);
@@ -544,7 +578,7 @@ function memoryItem(row: MemoryRow, h: string, dayOf: (at: string) => string): P
 
 function readingItem(row: ReadingRow, h: string, rests: readonly string[], dayOf: (at: string) => string): PersonalKnowledgeItem {
   return { h, statement: row.statement, about: 'USER', formed: dayOf(row.formedAt), kind: 'UNDERSTANDING', state: row.contested ? 'CONTESTED' : 'CURRENT',
-    ...(rests.length > 0 ? { rests } : {}), ...(row.opened ? { opened: true as const } : {}) };
+    ...(rests.length > 0 ? { rests } : {}), ...(row.basisChanged ? { basisChanged: true as const } : {}), ...(row.opened ? { opened: true as const } : {}) };
 }
 
 function pictureItem(row: PictureRow, h: string, rests: readonly string[], dayOf: (at: string) => string): PersonalKnowledgeItem {

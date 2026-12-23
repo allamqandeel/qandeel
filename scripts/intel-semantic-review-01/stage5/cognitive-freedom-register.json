@@ -3373,6 +3373,16 @@
    "basis": "K-12: how long an item stays in play without being found again; it leaves the request, never the Vault, and any later turn can find it"
   },
   {
+   "id": "2e4eb4d31d34",
+   "file": "apps/api/src/memory/personal-reply-knowledge.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "PERSONAL_REPLY_KNOWLEDGE_POLICY",
+   "text": "searchRoomTokens = 300",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "Step 1 (2026-12-23): how much of the next nearest knowledge joins what the search found, in order of nearness; it only adds, never removes a found item, names no topic and judges no meaning"
+  },
+  {
    "id": "ce69a914f9f0",
    "file": "apps/api/src/memory/personal-reply-knowledge.service.ts",
    "kind": "NUMERIC_LIMIT",

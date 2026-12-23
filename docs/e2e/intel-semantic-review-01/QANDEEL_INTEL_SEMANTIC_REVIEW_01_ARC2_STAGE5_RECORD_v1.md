@@ -8,7 +8,7 @@ condition; no further paid dispatch is authorized.
 Amendments Record binds over the others. Execution authorized by the Product Owner on 2026-12-23.
 **Starting revision:** `dc59e248` (Stage 4 integration branch). **Merged foundation since 2026-12-23:** main `19627b06`
 (section 12). Branch `intel/isr-01-arc2-stage5`. Migrations `0291`, `0292`,
-`0293`, `0294` (section 11), `0295` (section 14); next free `0296`.
+`0293`, `0294` (section 11), `0295` (section 14), `0296` (section 16); next free `0297`.
 **Paid spend in Stage 5:** USD 0.095085 (Checkpoint A, stopped after one of four scenarios; section 13). Cumulative ISR-01 36.716864 of 43.00.
 
 ---
@@ -512,3 +512,60 @@ relationship 0 of 19; still in play 0 of 20. Relevant items in all: 9 (B 7).
 tokens); the request sizes do not explain it and one run cannot separate it from the provider's own variation. p50 is within tolerance.
 
 **Spend.** 0.098916 (replay 0.088316, judging 0.010600; expected 0.10). Checkpoint A 0.194001 of 0.85.
+
+---
+
+## 16. Step 1, "Lean Reply" (Product Owner authorization, 2026-12-23): local, free verification only
+
+**Authority.** "One conversation. One living knowledge architecture. Three model responsibilities: Reply, Read and Reflect." Only Step 1
+is authorized; Steps 2 to 4 are approved in principle. No paid call was made. **The new instruction copy waits for the Product Owner's
+approval and no paid run uses it before that.** No real model has answered from it.
+
+| Change | Where |
+|---|---|
+| Instructions rewritten: who ANDEEL is, what protects the person and the grammar the application must read. Rules about how Luna judges, repeated statements and technical explanations are gone. Identity `andeel-personal-reply-v3` (candidate) | `conversation/personal-reply-instructions.ts`, `capabilities/` |
+| An item of knowledge is one readable line (date, what qualifies it in words, the statement) instead of a JSON object with codes. The person's text stays data: control characters, line breaks and tags cannot leave the line | `model-router/personal-request.ts` (`knowledgeLine`) |
+| Knowledge the conversation itself carries is not sent again. Decided by recorded origin, never by resemblance: only a plain, current, settled statement about the person, in their own written words, all of whose source messages are in the messages this request keeps. It returns when its message leaves | `integrated-context-budget-assembler.service.ts`, `0296` |
+| A Memory left to the conversation can still be forgotten or corrected: Luna names it by the person's words, and the application also compares them with the message it came from | `memory/memory-control.service.ts` |
+| What the search found is never cut by order or number; the nearest others fill what is left of the search room (300 tokens) | `0296`, `memory/personal-reply-knowledge.service.ts` |
+| An understanding says when something it rests on has ended since. Nothing is retired by it | `0296` |
+| Stable parts first, with the provider's explicit cache marks (Personal World, OpenAI only) | `providers/openai/` |
+| A listed function word is also recognised in its normalized form («على») | `memory/memory-retrieval-terms.ts` |
+
+Shared and Public requests are what they were.
+
+**Request composition** (average tokens a reply; assembled requests, free simulation; tokens estimated from the ratios of the paid run).
+
+| Case | Turns | Instructions | Knowledge | Knowledge sent before and sent again | Whole request |
+|---|---:|---:|---:|---:|---:|
+| Large vault (about 149 items), text | 4 | 2,913 → 1,874 | 3,604 → 1,944 | 2,500 → 1,352 | 6,726 → 4,027 (-40 %) |
+| Large vault, voice message | 4 | 3,109 → 2,066 | 4,132 → 2,052 | 2,939 → 1,425 | 7,435 → 4,312 (-42 %) |
+| Large vault, call | 4 | 3,191 → 2,066 | 3,049 → 1,900 | 2,079 → 1,272 | 6,421 → 4,154 (-35 %) |
+| Long conversation, text | 53 | 2,913 → 1,874 | 2,601 → 113 | 2,420 → 84 | 8,376 → 4,958 (-41 %) |
+| Long conversation, voice messages | 18 | 3,109 → 2,066 | 564 → 354 | 481 → 296 | 4,455 → 3,202 (-28 %) |
+| Long conversation, call | 19 | 3,191 → 2,066 | 491 → 254 | 418 → 211 | 4,409 → 3,053 (-31 %) |
+| Correction and forgetting | 22 → 20 | 3,014 → 1,939 | 378 → 172 | 285 → 120 | 3,692 → 2,395 (-35 %) |
+| Scenario 01 | 22 | 3,018 → 1,917 | 480 → 248 | 350 → 177 | 3,763 → 2,430 (-35 %) |
+
+**The long written case overstates what leaves.** Simulated Memories are word-for-word copies of messages; real ones are mostly restated,
+heard, about someone else, or an understanding, and are still sent. On the real items of the paid rerun the same rule leaves out 0.18 of
+13.6 items a turn; there the knowledge falls from 890 to 511 tokens, almost all of it by the readable line. The long written case ran on the
+first form of `0296` (same answers, slower) and before the forgetting correction above; every other case ran on the committed product code.
+
+**Retrieval.** On 15 judged probes (239 items, 38 relevant, read from stored evidence) the reading kept 19 of the 38 before and 38 of 38 with the
+search room at 300 tokens, for 167 items in place of 45. The room was chosen on these same probes, so this is a fit, not a proof.
+
+**Corrected and deleted knowledge.** In the correction and forgetting cases every request to forget was opened by the person's own words
+(no line existed to point at), was confirmed, and the forgotten statements are in no later knowledge of any request. What the
+person said stays in that conversation's own messages (section 4.3, unchanged).
+
+**Verification.** Type check clean; API tests 470 suites, 9,963 passed, 1 skipped, and on the final code the 89 suites of the five directories it touches (2,254) again;
+root contracts (forward-safety files not run) all pass after declared re-anchors in five files; verifiers 0134, 0292 (with the 0296 section) and 0293 pass on a
+fresh database; the request inspector reports no finding. The register of limits gained one entry (the search room). The knowledge read on
+152 Memories takes 77 to 83 ms (80 to 111 before).
+
+**Not shown.** Any quality, any real saving in money, whether the provider honours the marks, latency with a real model.
+
+**Still open for Steps 2 to 4.** The standing picture is still sent on every turn (large vault: 1,874 to 1,336 tokens, but 35 to 58 items, because shorter lines let more items fit the same room); items stay in play for
+three turns; relationships add little; two background readings overlap; a statement not yet learned when the person asks to
+forget it depends on section 4.3's handling until Reflection covers it; optional access to more knowledge is not designed.

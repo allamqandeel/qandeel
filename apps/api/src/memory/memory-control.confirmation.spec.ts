@@ -77,6 +77,16 @@ describe('openConfirmation: the reply asked, the app opens the question', () => 
     expect((await setup(rows).open(forget('العربية الجديدة'))).sent.candidateMemoryIds).toEqual([]);
   });
 
+  it('0296: a fact the reply knew from the person\'s own message is named by that message\'s words, however it was remembered', async () => {
+    const said = 'امبارح قعدت مع أصحابي على البحر';
+    const knew = [{ h: 'm1', memoryId: NILE.id, said }];
+    expect((await setup([NILE, ZAMALEK, TEA]).open(forget('قعدت مع أصحابي على البحر'))).sent.candidateMemoryIds).toEqual([]);
+    expect((await setup([NILE, ZAMALEK, TEA]).open(forget('قعدت مع أصحابي على البحر'), knew)).sent.candidateMemoryIds).toEqual([NILE.id]);
+    // Its own words still name another one, and one that is gone is never offered.
+    expect((await setup([NILE, ZAMALEK, TEA]).open(forget('كافيه الزمالك'), knew)).sent.candidateMemoryIds).toEqual([ZAMALEK.id]);
+    expect((await setup([ZAMALEK, TEA]).open(forget('قعدت مع أصحابي على البحر'), knew)).sent.candidateMemoryIds).toEqual([]);
+  });
+
   it('never offers more than three', async () => {
     const cafes = Array.from({ length: 6 }, (_, i) => memory(20 + i, `أنا بحب كافيه رقم ${i}`));
     expect((await setup(cafes).open(forget('الكافيه'))).sent.candidateMemoryIds).toHaveLength(3);

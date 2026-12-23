@@ -57,10 +57,10 @@ It holds identifiers, digests and sizes, **never a statement, a message or a nam
 | `found` | ids the search returned for this turn, before any budget or fence |
 | `requestBytes` | the size of the whole request |
 
-* `paths` (one or more): `STANDING_PICTURE`, `FOUND_FOR_THIS_TURN`, `CONTEXT_KEY`, `RELATIONSHIP`, `IN_PLAY_BEFORE` (kept from the
+* `paths` (one or more): `STANDING_PICTURE`, `FOUND_FOR_THIS_TURN`, `NEAREST_FOR_THIS_TURN` (0296), `CONTEXT_KEY`, `RELATIONSHIP`, `IN_PLAY_BEFORE` (kept from the
   previous turn, not found again).
 * `container`: `about_this_person` or `in_play`. `digest`: any stable hash of the item as supplied. `bytes`: its size in the request.
-* `reason`: `NOT_FOUND`, `BUDGET`, `FENCE`, `UNDER_REVIEW`.
+* `reason`: `NOT_FOUND`, `IN_CONVERSATION` (the request's own messages already say it, by recorded origin: Luna has it), `BUDGET`, `FENCE`, `UNDER_REVIEW`.
 * An item is selected or excluded, never both and never neither. The reader refuses a trace that breaks this.
 
 The reader derives the plan's other fields: **Reused** (supplied on the previous turn, same digest), **Updated** (same id, new

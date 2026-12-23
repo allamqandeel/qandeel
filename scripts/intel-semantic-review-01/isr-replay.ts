@@ -124,6 +124,7 @@ function observeKnowledgeRead(call: Json): void {
     knowledgeReads.push({ ...at, read: 'UNIFIED_READING_CONTEXT', withVector: call.body?.p_query_embedding != null, rows: Array.isArray(call.value) ? call.value.length : null });
   }
 }
+const { briefOf } = require('./stage5/isr-stage5-lines.cjs') as Json;
 const STAGE4_CLOCK = require('./stage4/isr-stage4-clock.cjs') as Json;
 const STAGE4_EPISODE_CEILING_MS = 240_000;
 // Stage 4 checkpoints (either architecture): after each named turn has settled, what stood is written to
@@ -211,7 +212,7 @@ function installProviderTagger(): void {
     try { body = JSON.parse(String(init.body ?? '{}')); } catch { /* the guard refuses it */ }
     const scope = turnScope.getStore();
     // The brief QANDEEL replied from, per turn (outside the repository): the baseline of same-conversation knowledge (A1-K1).
-    if (scope && !url.endsWith('/v1/embeddings') && !body?.text?.format?.name) appendFileSync(join(OUT, 'briefs.jsonl'), JSON.stringify({ conversation: scope.conversation, turn: scope.turn, input: body?.input ?? null, instructions: body?.instructions ?? null }) + '\n');
+    if (scope && !url.endsWith('/v1/embeddings') && !body?.text?.format?.name) appendFileSync(join(OUT, 'briefs.jsonl'), JSON.stringify({ conversation: scope.conversation, turn: scope.turn, ...briefOf(body) }) + '\n');
     const role = url.endsWith('/v1/embeddings') ? (embeddingPurposeOf(init) === 'stewardship-topic-v1' ? 'STEWARDSHIP_TOPIC_EMBEDDING' : scope ? 'QUERY_EMBEDDING' : 'INDEX_EMBEDDING') : (body?.text?.format?.name ? String(body.text.format.name).toUpperCase() : 'LUNA_REPLY');
     const doubtfulShown = (String(init.body ?? '').match(/hearingDoubtful\\*"\s*:\s*true/gu) ?? []).length;
     if (doubtfulShown > 0) shownDoubtful[role] = (shownDoubtful[role] ?? 0) + doubtfulShown;

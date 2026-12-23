@@ -36,12 +36,12 @@ const READING_TEXT = 'READING-MARK the person links tiredness to the design work
 const knowledgeRead = (covered: boolean) => {
   const item = (id: string, content: string) => ({
     id, v: '1', content, source: 'USER_STATED', subject: 'SELF', temporal: 'CURRENT', ended: false, awaited: false, lastStatedAt: '2026-12-01T00:00:00.000Z',
-    createdAt: '2026-12-01T00:00:00.000Z', expiresAt: null, personName: null, personRelation: null, confirmed: false, mates: [],
+    createdAt: '2026-12-01T00:00:00.000Z', expiresAt: null, personName: null, personRelation: null, confirmed: false, mates: [], saidIn: null,
   });
   const memories = covered ? [EXPLICIT, ANALYSED] : [EXPLICIT];
   return {
-    state: 'ANSWERED', organized: true, search: covered ? 'HYBRID' : 'WORDS', version: 'v1', picture: [], core: [], unjudged: [], found: memories, retained: [], replaced: [],
-    readings: covered ? [{ id: READING, v: '1', statement: READING_TEXT, formedAt: '2026-12-02T00:00:00.000Z', opened: false, contested: false, rests: [] }] : [],
+    state: 'ANSWERED', organized: true, search: covered ? 'HYBRID' : 'WORDS', version: 'v1', picture: [], core: [], unjudged: [], found: memories, nearest: [], retained: [], replaced: [],
+    readings: covered ? [{ id: READING, v: '1', statement: READING_TEXT, formedAt: '2026-12-02T00:00:00.000Z', opened: false, contested: false, basisChanged: false, rests: [] }] : [],
     foundReadings: covered ? [READING] : [], keys: [], bundles: [],
     items: memories.map((id) => item(id, id === EXPLICIT ? EXPLICIT_TEXT : ANALYSED_TEXT)),
   };

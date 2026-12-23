@@ -78,6 +78,11 @@ export interface IntegratedContextAssemblyInput {
   readonly knowledgeOverflow?: readonly PersonalKnowledgeItem[];
   /** Handles carried together or not at all, wherever they are offered. */
   readonly knowledgeTogether?: ReadonlyArray<readonly string[]>;
+  /**
+   * For an item that says nothing beyond the messages it was formed from: the digests of those messages. While the request
+   * carries all of them, the conversation itself is where Luna has it and the item is not sent a second time.
+   */
+  readonly knowledgeSaidIn?: ReadonlyMap<string, readonly string[]>;
   readonly moment: ReplyMoment;
   readonly humanIntelligence?: HumanIntelligenceProviderSemantics;
   readonly locale: 'ar' | 'en' | 'und';
@@ -105,6 +110,8 @@ export interface IntegratedContextAssemblyResult {
   readonly outputReserveTokens: number;
   readonly finalRequestTokens: number;
   readonly decisions: ReadonlyArray<IntegratedContextSourceDecision>;
+  /** The items the conversation itself carries (`knowledgeSaidIn`), each with the messages that say it: with Luna, not sent again. */
+  readonly inConversation: ReadonlyMap<string, string>;
 }
 
 /** The Shared World and Public World replies' own history bound (UTF-8 bytes), unchanged by Stage 5: they do not assemble here. */

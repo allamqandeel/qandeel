@@ -47,6 +47,8 @@ test('a conversation grows, may lose its oldest messages to the budget, and is n
   const [a, b, c, d] = [['user', 'a'], ['assistant', 'b'], ['user', 'c'], ['assistant', 'd']];
   assert.deepEqual(continuityOf(brief({ history: [a, b] }), brief({ history: [a, b, c, d] })), { stable: true, changed: [], appendOnly: true, dropped: 0, tail: ['user:c', 'assistant:d'] });
   assert.equal(continuityOf(brief({ history: [a, b, c, d] }), brief({ history: [c, d, a, b] })).dropped, 2);
+  // Two exchanges since: a rewrite unless the application answered one of them itself.
+  assert.deepEqual([1, 2].map((since) => continuityOf(brief({ history: [a, b] }), brief({ history: [a, b, c, d, ['user', 'e'], ['assistant', 'f']] }), null, since).appendOnly), [false, true]);
   assert.equal(continuityOf(brief({ history: [a, b] }), brief({ history: [['user', 'A'], b, c, d] })).appendOnly, false);
   const seen = ['user:a', 'assistant:b', 'user:c', 'assistant:d'];
   assert.equal(continuityOf(brief({ history: [c, d] }), brief({ history: [a, b, c, d, ['user', 'e'], ['assistant', 'f']] }), seen).appendOnly, true);

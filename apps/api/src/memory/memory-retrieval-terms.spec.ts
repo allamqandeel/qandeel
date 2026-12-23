@@ -31,6 +31,11 @@ describe('CTKL-01 0229 O-2: the lone «ل» proclitic in the semantic query term
     expect(memoryIndexTerms(words.join(' '), [])).toHaveLength(64);
   });
 
+  it('ISR-01 Stage 5 Step 1: a listed particle selects nothing in the form it is compared in', () => {
+    expect(memoryRetrievalTerms('على')).toEqual([]);
+    expect(memoryRetrievalTerms('على البحر')).toEqual(memoryRetrievalTerms('البحر'));
+  });
+
   it('leaves the index side and the stem untouched', () => {
     expect(memoryIndexTerms('لأختي', [])).toEqual(memoryRetrievalTerms('لأختي'));
   });

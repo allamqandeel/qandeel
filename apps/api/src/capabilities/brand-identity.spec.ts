@@ -24,10 +24,9 @@ describe('ANDEEL brand identity (canonical source)', () => {
   });
 
   it('Personal (text, voice messages, live calls): the assistant is ANDEEL (أنديل), and the former name is only recognised', () => {
-    expect(PERSONAL_IDENTITY.startsWith('You are ANDEEL (أنديل), the intelligence of the ANDEEL app')).toBe(true);
+    expect(PERSONAL_IDENTITY.startsWith('You are ANDEEL (أنديل), talking with one person')).toBe(true);
     expect(PERSONAL_IDENTITY).not.toMatch(/you are QANDEEL|of the QANDEEL app/iu);
-    expect(PERSONAL_IDENTITY).toContain('Your name was QANDEEL (قنديل) until 19 December 2026; it is now ANDEEL (أنديل).');
-    expect(PERSONAL_IDENTITY).toContain('Someone may still use the former name, and labels in the data may still read QANDEEL: both mean you. Refer to yourself as ANDEEL.');
+    expect(PERSONAL_IDENTITY).toContain('Until 19 December 2026 your name was QANDEEL (قنديل); where that name still appears, it means you.');
   });
 
   it('Shared and Public World: the assistant is ANDEEL (أنديل), and the former name is only recognised', () => {

@@ -21,6 +21,8 @@
 //       ended, expired, forgotten
 //   R1  Readings: found, opened (exact version, open, recent) and held; contested marked; a retired one gone; what each rests
 //       on named; nothing for being of the conversation; none when the provider is not covered
+//   L1  (0296) the nearest by meaning and words together, in order, only where retrieval is ACTIVE; which messages already say a
+//       Memory, by recorded origin, and never once anything else went into it; a Reading whose basis ended says so and stays
 //   U1  two current facts of one single-valued slot name each other and both arrive
 //   P1  a provider the consent does not name: only what analysis did not produce
 //   I1  isolation: no id, key or term of another person is ever answered
@@ -275,7 +277,7 @@ async function standing(report) {
     await replica(() => q('UPDATE public.memory_retrieval_profiles SET restated_count = 3 WHERE memory_id = $1', [said.id]));
     assert.deepEqual((await read(w.u)).unjudged, [said.id, goal.id], 'the person\'s own emphasis first, whatever the type');
     const item = itemOf(k, core);
-    assert.deepEqual(Object.keys(item).sort(), ['awaited', 'confirmed', 'content', 'createdAt', 'ended', 'expiresAt', 'id', 'lastStatedAt', 'mates', 'personName', 'personRelation', 'source', 'subject', 'temporal', 'v']);
+    assert.deepEqual(Object.keys(item).sort(), ['awaited', 'confirmed', 'content', 'createdAt', 'ended', 'expiresAt', 'id', 'lastStatedAt', 'mates', 'personName', 'personRelation', 'saidIn', 'source', 'subject', 'temporal', 'v']);
     assert.deepEqual([item.content, item.subject, item.temporal, item.ended], [core.content, 'SELF', 'CURRENT', false]);
   });
 }
@@ -439,6 +441,48 @@ async function evaluation(report) {
   });
 }
 
+async function lean(report) {
+  await section(report, 'L1 (0296) nearest by meaning and words together; a Memory names the messages that say it only while they alone do; a changed basis is told, never acted on', async () => {
+    const w = await world();
+    const list = await capture(w, Array.from({ length: 6 }, () => newMemory({ importance: 0.6 })));
+    const [meant, worded, common, other] = list;
+    for (const [i, m] of list.entries()) await vector(w.u, 'MEMORY_ITEM', m.id, axis(i));
+    await term(w.u, worded, 'rare'); for (const m of [worded, common, other]) await term(w.u, m, 'common');
+    const k = await read(w.u, { terms: ['rare', 'common'], query: near(0, 5) });
+    assert.deepEqual(sorted(k.nearest.slice(0, 2)), sorted([meant.id, worded.id]), 'the nearest in meaning and the rare word lead');
+    assert.ok(!k.nearest.slice(0, 2).includes(common.id), 'a word many Memories carry says little');
+    assert.ok(k.nearest.every((id) => itemOf(k, id)), 'each with its content');
+    assert.deepEqual((await read(w.u)).nearest, [], 'no word and no vector: no order to give');
+    const plain = await world({ READING_FORMATION: 'ACTIVE' });
+    const [p] = await capture(plain, [newMemory()]); await term(plain.u, p, 'rare');
+    assert.deepEqual((await read(plain.u, { terms: ['rare'] })).nearest, [], 'not where the person\'s retrieval is not ACTIVE');
+
+    const [said, again, wrong, merged] = await capture(w, [newMemory(), newMemory(), newMemory(), newMemory()]);
+    const retained = [said, again, wrong, merged].map((m) => m.id);
+    const origin = (await one(`SELECT encode(sha256(convert_to(t.content, 'UTF8')), 'hex') AS d FROM public.memory_subject_attributions s JOIN public.post_response_intelligence_executions x ON x.id = s.execution_id
+      JOIN public.conversation_turns t ON t.id = x.source_turn_id WHERE s.memory_id = $1`, [said.id])).d;
+    const before = await read(w.u, { retained });
+    for (const m of [said, again, wrong, merged]) assert.deepEqual(itemOf(before, m).saidIn, [origin]);
+    const successor = await supersede(w, wrong);
+    await replica(() => q('UPDATE public.memory_retrieval_profiles SET restated_count = 1 WHERE memory_id = $1', [again.id]));
+    await replica(() => q('INSERT INTO cognition_private.memory_evidence_sources (memory_id, user_id, source_memory_id) VALUES ($1, $2, $3)', [merged.id, w.u, said.id]));
+    const after = await read(w.u, { retained });
+    assert.deepEqual(itemOf(after, said).saidIn, [origin]);
+    for (const [m, why] of [[again, 'restated since'], [successor, 'a correction'], [merged, 'formed from another Memory']]) assert.equal(itemOf(after, m).saidIn, null, why);
+
+    const [b1, b2] = await capture(w, [newMemory({ importance: 0.6 }), newMemory({ importance: 0.6 })]);
+    const r = readingOf([b1.id, b2.id]);
+    await capture(w, [], formationOf({ readings: [r] }));
+    await vector(w.u, 'READING', r.id, axis(40));
+    const reading = async () => (await read(w.u, { query: near(40, 41) })).readings.find((x) => x.id === r.id);
+    assert.equal((await reading()).basisChanged, false);
+    const { status } = await readingRow(r.id);
+    await turn(w.u, w.L, [], formationOf(), { ended: [b1.id] });
+    assert.equal((await reading()).basisChanged, true, 'told');
+    assert.equal((await readingRow(r.id)).status, status, 'and the Reading keeps its standing');
+  });
+}
+
 async function erase(label = 'E1') {
   for (const u of committedUsers.splice(0)) {
     const [del] = await rows(`INSERT INTO personal_data_private.account_deletions (user_id, command_id, status, requested_at, final_at)
@@ -462,7 +506,7 @@ runVerifier('0292', async (setStage) => {
     query: q,
     restore: async () => { await q('ROLLBACK').catch(() => undefined); await q('RESET ROLE').catch(() => undefined); },
   });
-  for (const [stage, run] of [['catalogue', catalogue], ['fences', fences], ['standing', standing], ['search', search], ['keys', keys], ['held', held], ['readings', readings], ['slots', slots],
+  for (const [stage, run] of [['catalogue', catalogue], ['fences', fences], ['standing', standing], ['search', search], ['keys', keys], ['held', held], ['readings', readings], ['lean', lean], ['slots', slots],
     ['uncovered', uncovered], ['isolation', isolation], ['inventory', evaluation]]) { setStage(stage); await run(report); }
   setStage('account');
   await section(report, 'E1 the account erasure leaves nothing of this run', async () => { await erase(); await removeText(); });

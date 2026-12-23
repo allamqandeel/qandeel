@@ -33,6 +33,8 @@ export interface PersonalKnowledgeItem {
   readonly confirmed?: true;
   /** Another current fact on the same matter is supplied too; which of them holds is not known. */
   readonly unsettled?: true;
+  /** UNDERSTANDING only: something it rests on has ended since it was formed. Told, never acted on. */
+  readonly basisChanged?: true;
   /** UNDERSTANDING only: the person opened this one to talk about it now. */
   readonly opened?: true;
 }
@@ -71,4 +73,9 @@ export interface SuppliedHandle {
   readonly memoryId?: string;
   readonly readingId?: string;
   readonly pictureId?: string;
+  /**
+   * Only for a Memory the request leaves to the conversation itself: the person's own message(s) it came from. Luna sees
+   * those words and no handle, so they are also how she can name it. Held for this reply only, never stored.
+   */
+  readonly said?: string;
 }

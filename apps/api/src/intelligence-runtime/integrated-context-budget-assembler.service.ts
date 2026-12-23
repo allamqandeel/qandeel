@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { ModelRouterContextMessage, ModelRouterRequest, ProcessingPath } from '../model-router/model-router.types';
 import { inputTokenUnits, INPUT_TOKEN_ESTIMATE_SCALE, MESSAGE_OVERHEAD_TOKEN_UNITS, REQUEST_OVERHEAD_TOKEN_UNITS, tokensFromUnits } from '../model-router/input-token-estimate';
@@ -110,11 +111,26 @@ export class IntegratedContextBudgetAssemblerService {
     type Placed = { readonly block: keyof PersonalReplyKnowledge; readonly item: PersonalKnowledgeItem };
     const placed = (block: keyof PersonalReplyKnowledge, items: readonly PersonalKnowledgeItem[]): Placed[] => items.map((item) => ({ block, item }));
     const everything = [...placed('aboutThisPerson', offered.aboutThisPerson), ...placed('inPlay', offered.inPlay), ...placed('inPlay', overflow)];
+    // Where each message of the conversation stands, by digest: read only when an item names the messages it came from.
+    const saidAt = new Map<string, number[]>();
+    if (input.knowledgeSaidIn?.size) conversation.slice(0, -1).forEach(({ content }, index) => {
+      const digest = createHash('sha256').update(content, 'utf8').digest('hex');
+      saidAt.set(digest, [...(saidAt.get(digest) ?? []), Math.floor(index / 2)]);
+    });
+    const carried = (index: number): boolean => index < 0 || index >= oldest || reached.has(index);
+    // Every message it came from is in the request, each with the exchange before it, which is what it answers.
+    const inConversation = ({ h }: PersonalKnowledgeItem): boolean => {
+      const digests = input.knowledgeSaidIn?.get(h) ?? [];
+      return digests.length > 0 && digests.every((digest) => {
+        const places = saidAt.get(digest) ?? [];
+        return places.length > 0 && places.every((index) => carried(index) && carried(index - 1));
+      });
+    };
     const held = new Set<PersonalKnowledgeItem>();
     const admit = (candidates: readonly Placed[], limitUnits: number): void => {
       const tried = new Set<PersonalKnowledgeItem>();
       for (const first of candidates) {
-        if (held.has(first.item) || tried.has(first.item)) continue;
+        if (held.has(first.item) || tried.has(first.item) || inConversation(first.item)) continue;
         // Facts of one unsettled slot are carried together or not at all, wherever each was offered: one alone would read
         // as settled.
         const group = companions.get(first.item.h);
@@ -152,10 +168,14 @@ export class IntegratedContextBudgetAssemblerService {
     // The one pass over what is left: the conversation first, then the knowledge that qualified but had no room.
     extendHistory(Number.POSITIVE_INFINITY);
     admit(everything, Number.POSITIVE_INFINITY);
-    const itemsHeld = knowledge.aboutThisPerson.length + knowledge.inPlay.length;
+    // The conversation may have grown past an item's messages after the item was admitted.
+    const alreadyThere = everything.filter(({ item }) => inConversation(item)).map(({ item }) => item);
+    const needed = (item: PersonalKnowledgeItem): boolean => !alreadyThere.includes(item);
+    const beforeHandles = knowledgeCost(knowledge);
+    knowledge = { aboutThisPerson: knowledge.aboutThisPerson.filter(needed), inPlay: knowledge.inPlay.filter(needed) };
+    const itemsHeld = knowledge.aboutThisPerson.length + knowledge.inPlay.length + alreadyThere.length;
     const itemsOffered = offered.aboutThisPerson.length + offered.inPlay.length + overflow.length;
 
-    const beforeHandles = knowledgeCost(knowledge);
     knowledge = withSuppliedHandlesOnly(knowledge);
     const memoryCost = knowledgeCost(knowledge);
     used = add(used, { units: memoryCost.units - beforeHandles.units, bytes: memoryCost.bytes - beforeHandles.bytes });
@@ -199,6 +219,8 @@ export class IntegratedContextBudgetAssemblerService {
     return {
       request, mandatoryCoreBytes: core.bytes, finalTextBytes: final.bytes, mandatoryCoreTokens: tokensFromUnits(core.units), finalInputTokens,
       outputReserveTokens, finalRequestTokens: finalInputTokens + outputReserveTokens, decisions,
+      inConversation: new Map(alreadyThere.map(({ h }) => [h, (input.knowledgeSaidIn?.get(h) ?? [])
+        .map((digest) => conversation[(saidAt.get(digest) as number[])[0] * 2].content).join('\n')])),
     };
   }
 

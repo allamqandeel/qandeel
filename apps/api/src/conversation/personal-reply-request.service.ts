@@ -44,7 +44,7 @@ export interface PersonalReplyAssembly {
 }
 
 export interface AssembledPersonalReply extends IntegratedContextAssemblyResult {
-  /** The records behind the items the FINAL request carries, and only those. */
+  /** The records behind what the FINAL request gives Luna, as an item or as the person's own message, and only those. */
   readonly supplied: readonly SuppliedHandle[];
 }
 
@@ -105,6 +105,7 @@ export class PersonalReplyRequestService {
             return rankEarlierExchanges(older, input.currentUserContent).filter((index) => allowed.has(older[index]!));
           },
           knowledge: supplied.knowledge, knowledgeOverflow: supplied.overflow, ...(supplied.together ? { knowledgeTogether: supplied.together } : {}),
+          ...(supplied.saidIn ? { knowledgeSaidIn: supplied.saidIn } : {}),
           moment: replyMoment({
             now, ...(turn.timeZone !== undefined ? { timeZone: turn.timeZone } : {}), topics: replyKnowledgeTopics(input.capabilities.topics, gate),
             // What the app kept or forgot is analysed knowledge as well: told only to a covered reply.
@@ -116,8 +117,12 @@ export class PersonalReplyRequestService {
           ...(turn.role === 'LIVE_CALL' ? {} : { answerTokens: PERSONAL_REPLY_ANSWER_TOKENS }),
         });
         const sent = assembled.request.personalReply!.knowledge;
-        const handles = new Set([...sent.aboutThisPerson, ...sent.inPlay].map((item) => item.h));
-        return { ...assembled, supplied: [...supplied.handles, ...(supplied.borrowed?.(handles) ?? [])].filter(({ h }) => handles.has(h)) };
+        // What Luna has through the conversation counts as given: the background reading of this turn must know she knew it.
+        const handles = new Set([...[...sent.aboutThisPerson, ...sent.inPlay].map((item) => item.h), ...assembled.inConversation.keys()]);
+        return { ...assembled, supplied: [...supplied.handles, ...(supplied.borrowed?.(handles) ?? [])].filter(({ h }) => handles.has(h)).map((handle) => {
+          const said = assembled.inConversation.get(handle.h);
+          return said === undefined ? handle : { ...handle, said };
+        }) };
       },
     };
   }

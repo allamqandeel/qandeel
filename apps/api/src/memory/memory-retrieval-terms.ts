@@ -26,7 +26,10 @@ const RETRIEVAL_ONLY_STOP_WORDS = [
   'and', 'or', 'of', 'in', 'on', 'at', 'for', 'with', 'that', 'this', 'was', 'were', 'be', 'have', 'has', 'do', 'does',
   'your', 'me', 'know', 'tell', 'where', 'when', 'who', 'how', 'why', 'which', 'am', 'im', 'its', 'there', 'some', 'any',
 ];
-export const MEMORY_RETRIEVAL_STOP_WORDS: ReadonlySet<string> = new Set([...MEMORY_STOP_WORDS, ...RETRIEVAL_ONLY_STOP_WORDS]);
+// ISR-01 Stage 5 Step 1: a word is compared after normalization, so each listed word stands in that form too («على» → «علي»).
+export const MEMORY_RETRIEVAL_STOP_WORDS: ReadonlySet<string> = new Set(
+  [...MEMORY_STOP_WORDS, ...RETRIEVAL_ONLY_STOP_WORDS].flatMap((word) => [word, normalizeArabicComparison(word)]),
+);
 
 /** The longest term the index accepts (0171 CHECK); a longer token is not a word anyone asks with. */
 export const MAX_RETRIEVAL_TERM_LENGTH = 48;

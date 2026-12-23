@@ -13,8 +13,8 @@ import { pathToFileURL } from 'node:url';
 import { cell, parseArgs, readJson, readJsonl, readRun } from './isr-stage5-lib.mjs';
 
 export const TRACE_SCHEMA = 'ISR01_STAGE5_SUPPLY_TRACE_V1';
-export const PATHS = Object.freeze(['STANDING_PICTURE', 'FOUND_FOR_THIS_TURN', 'CONTEXT_KEY', 'RELATIONSHIP', 'IN_PLAY_BEFORE']);
-export const REASONS = Object.freeze(['NOT_FOUND', 'BUDGET', 'FENCE', 'UNDER_REVIEW']);
+export const PATHS = Object.freeze(['STANDING_PICTURE', 'FOUND_FOR_THIS_TURN', 'NEAREST_FOR_THIS_TURN', 'CONTEXT_KEY', 'RELATIONSHIP', 'IN_PLAY_BEFORE']);
+export const REASONS = Object.freeze(['NOT_FOUND', 'IN_CONVERSATION', 'BUDGET', 'FENCE', 'UNDER_REVIEW']);
 export const KINDS = Object.freeze(['MEMORY', 'READING', 'PICTURE']);
 const KEYS = ['schema', 'conversation', 'turn', 'surface', 'available', 'selected', 'excluded', 'found', 'requestBytes'];
 

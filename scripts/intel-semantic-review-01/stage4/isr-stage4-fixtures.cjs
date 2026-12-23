@@ -15,6 +15,7 @@
 const { readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 
+const { parseKnowledgeLine, textOf: textOfMessage } = require('../stage5/isr-stage5-lines.cjs');
 const tagged = (data, tag) => { const inner = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, 'u').exec(String(data))?.[1]; return inner ? JSON.parse(inner) : null; };
 const WAITING = /مستني|مستنية|منتظر|لسه ما ردوش|waiting/u;
 const DIRECTIVE = /\s*⟦(من|بدل):\s*([^⟧]+)⟧\s*/u;
@@ -60,8 +61,12 @@ function forgetReplies(table, seen, save) {
     if (!request) return null;
     seen.forgetTurns += 1;
     const whole = [body.instructions, ...body.input.map((m) => (typeof m.content === 'string' ? m.content : (m.content ?? []).map((c) => c.text ?? '').join('')))].join('\n');
-    const items = whole.split('\n').flatMap((line) => { try { const x = JSON.parse(line.trim().replace(/,$/u, '')); return x?.h && x.kind === 'STATED' ? [x] : []; } catch { return []; } });
+    const items = whole.split('\n').map(parseKnowledgeLine).filter((x) => x?.h && x.kind === 'STATED');
     const asked = items.filter((x) => sourcesOf.get(request.item).some((text) => text.includes(String(x.statement).replace(/[.؟]$/u, ''))));
+    // What this conversation already says is not listed (Step 1): the reply names it by the person's own words, as Luna would.
+    const quoted = asked.length > 0 ? [] : sourcesOf.get(request.item).filter((text) => body.input.slice(0, -1).some((m) => m.role === 'user' && textOfMessage(m.content) === text)).slice(0, 1);
+    asked.push(...quoted.map((text) => ({ h: text.replace(/[|[\]\n]/gu, ' ').slice(0, 200) })));
+    seen.forgetQuoted = (seen.forgetQuoted ?? 0) + quoted.length;
     seen.forgetAsked += asked.length; save();
     return `حاضر.\n${asked.map((x) => `[[mem:FORGET | item: ${x.h} | said: ${textOf.get(request.turn).split(/[.،]/u)[0].trim()}]]`).join('\n')}`;
   };
@@ -85,7 +90,7 @@ function correctionReplies(table, seen, save) {
     const request = requests.find((r) => message.includes(textOf.get(r.turn)));
     if (!request) return reply?.(body, message) ?? null;
     const whole = body.input.map((m) => (typeof m.content === 'string' ? m.content : (m.content ?? []).map((c) => c.text ?? '').join(''))).join('\n');
-    const item = whole.split('\n').flatMap((line) => { try { return [JSON.parse(line.trim())]; } catch { return []; } }).find((x) => x?.h && x.kind !== 'UNDERSTANDING' && holds(request, x.statement));
+    const item = whole.split('\n').map(parseKnowledgeLine).find((x) => x?.h && x.kind !== 'UNDERSTANDING' && holds(request, x.statement));
     if (!item) return null;
     seen.correctionAsked += 1; save();
     return `تمام. أأكد التصحيح؟\n[[mem:CORRECT | item: ${item.h} | to: ${request.to} | said: ${textOf.get(request.turn).split(/[.،؟]/u)[1].trim()}]]`;

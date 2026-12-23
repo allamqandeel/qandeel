@@ -444,7 +444,10 @@ function assertIntegratedContextBudgetContract(world) {
   // item of what is known): what the reply is recorded as having RECEIVED is authorized by the FINAL request, never by the
   // pre-budget supply, and only after the provider answered.
   if (!world.personalReply.includes('const sent = assembled.request.personalReply!.knowledge;')
-    || !world.personalReply.includes('.filter(({ h }) => handles.has(h)) };'))
+    // Re-anchored by Stage 5 Step 1 (2026-12-23): the final request also carries an item through the person's own messages in
+    // it (`inConversation`, decided by the assembler from what it kept). Nothing the final request does not carry is reported.
+    || !world.personalReply.includes('const handles = new Set([...[...sent.aboutThisPerson, ...sent.inPlay].map((item) => item.h), ...assembled.inConversation.keys()]);')
+    || !world.personalReply.includes('.filter(({ h }) => handles.has(h)).map((handle) => {'))
     violated('only the items the FINAL request carries are reported as supplied');
   // RE-PINNED by ISR-01 Stage 5 (0293): one record for both kinds, Readings and Memories, of the same final request.
   const receivedAt = world.orchestrator.indexOf('await this.recordSupply(userTurn, assembled.supplied);');
@@ -886,7 +889,7 @@ test('B2 - anti-vacuity: the real guard rejects every named regression', () => {
     }],
     // QIR-004 Fix 01 (QIR-004-F01): final-request-authoritative consumption.
     ['what was received regressed to the pre-budget supply', {
-      personalReply: shipped.personalReply.replace(".filter(({ h }) => handles.has(h)) };", " };"),
+      personalReply: shipped.personalReply.replace(".filter(({ h }) => handles.has(h)).map((handle) => {", ".map((handle) => {"),
     }],
     ['what was received was recorded before the provider call', {
       orchestrator: shipped.orchestrator.replace(

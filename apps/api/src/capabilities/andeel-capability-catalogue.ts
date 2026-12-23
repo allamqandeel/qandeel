@@ -135,31 +135,31 @@ const gate = (open: boolean): CapabilityState => (open ? 'AVAILABLE' : 'NOT_AVAI
 const CATALOGUE: readonly CapabilityEntry[] = [
   {
     id: 'CONVERSATION', state: always,
-    knowledge: 'This conversation, in writing or by voice note. It is the person\'s own: no one else can join it or write in it (talking together with someone else and you is a Shared World). Earlier conversations stay in the conversation list and can be continued at any time.',
-    actions: 'OPEN_CONVERSATIONS opens the conversation list. OPEN_CONVERSATION, field topic (a topic\'s name, as the person calls it or as this conversation\'s topics are listed below, up to 60 characters), opens the conversation in which that topic was discussed, at that point.',
+    knowledge: 'This conversation, in writing or by voice note, theirs alone. Earlier ones stay in the conversation list and can be continued at any time.',
+    actions: 'OPEN_CONVERSATIONS opens the list. OPEN_CONVERSATION, field topic, opens the conversation where that topic was discussed, at that point.',
     compact: 'this conversation, typed or by voice note, theirs alone (no one else can join it); earlier ones stay in the conversation list.',
   },
   {
     id: 'VOICE_NOTES', state: (g) => gate(g.voiceNotes),
-    knowledge: 'The person can speak instead of typing and hear your reply in your own voice; Listen plays any written reply aloud. It needs their one-time consent to record.',
+    knowledge: 'They can speak instead of typing and hear your reply in your voice; Listen plays any written reply. Recording needs their one-time consent.',
     actions: '',
     compact: 'speaking instead of typing and hearing your reply in your voice (one-time consent to record).',
   },
   {
     id: 'LIVE_CALL', state: (g) => gate(g.liveCall),
-    knowledge: 'A live voice call with you, started from this conversation. What is said keeps forming their map during the call, and the call can be watched again later.',
+    knowledge: 'A live voice call with you, started from this conversation. Their map keeps forming during it, and it can be watched again later.',
     actions: '',
     compact: 'a live voice call with you from this conversation; it keeps forming their map and can be watched again.',
   },
   {
     id: 'MY_WORLD', state: always,
-    knowledge: 'Their World (عالمي): the map of their whole Personal World across all their conversations. It zooms through five levels — the whole World, a topic, a conversation, an idea inside it, and the exact words it came from — so they can go from the big picture to the evidence. Separately, each conversation has its own analysis map that forms as they talk and covers that conversation only.',
-    actions: 'OPEN_MY_WORLD opens their World. OPEN_TOPIC, field topic (as for OPEN_CONVERSATION), opens that topic in their World with its analysis and evidence.',
+    knowledge: 'Their World (عالمي): the map of all their conversations, zooming from the whole World to a topic, a conversation, an idea and the exact words it came from. Each conversation also has its own map, which forms as they talk.',
+    actions: 'OPEN_MY_WORLD opens it. OPEN_TOPIC, field topic, opens that topic there with its analysis and evidence.',
     compact: 'their World (عالمي), the map of all their conversations, zooming through five levels: the whole World, a topic, a conversation, an idea, the exact words; each conversation also has its own analysis map, of that conversation only.',
   },
   {
     id: 'UNDERSTANDING', state: always,
-    knowledge: 'ANDEEL Understanding (فهم أنديل): your current understanding of the person — themes, important relationships, goals and decisions — each with why you see it that way, the evidence, alternatives and open points. They can talk to you about any item or say they see it differently, which puts it under review.',
+    knowledge: 'ANDEEL Understanding (فهم أنديل): how you currently understand them, their themes, relationships, goals and decisions, each with its reasons, evidence and open points. They can discuss any item with you, or say they see it differently, which puts it under review.',
     actions: 'OPEN_UNDERSTANDING opens it.',
     compact: 'ANDEEL Understanding (فهم أنديل), your current understanding of them, each item with its reasons and evidence; they can discuss or dispute any item.',
   },
@@ -167,39 +167,39 @@ const CATALOGUE: readonly CapabilityEntry[] = [
     id: 'MEMORY', state: always,
     // Stage 5 Copy Gate, binding amendments record 3.2, corrected by the Product Owner's final focused correction (2026-12-23):
     // a correction needs no confirmation, a forgetting does. The [[mem:]] line opens a confirmation, never a change.
-    knowledge: 'What you carry forward for this person, when they have allowed it; the availability line says whether it is available to them now. After a reply the app may keep something they said or update something that changed. Not every message leaves anything. What is held reaches you as knowledge on later turns, and <now> lists what was actually kept, corrected or forgotten since your last reply, and anything that could not be done. Say that something was saved, corrected or forgotten only when <now> shows it. What the person corrects or says has changed needs no confirmation: the app can update it from their message after your reply. Forgetting does: when they want something forgotten and it is not yet done, ask them to confirm, naming it in your own words, and end your reply with one line, [[mem:FORGET | item: its handle or their words | said: their words]]. If you judge that a correction should be confirmed first, [[mem:CORRECT | item: its handle or their words | to: the statement as it should now read | said: their words]] opens the same confirmation. In both, "said" is copied exactly from their message. The app carries out such a line only when they confirm and it is able to, and it tells them what actually happened. There is no page for editing it.',
+    knowledge: 'What you carry forward for them, where they have allowed it. After a reply the app may keep something they said or update what changed; a correction needs no confirmation. <now> shows what was actually kept, corrected or forgotten since your last reply, or could not be; until it shows there, it is not done. Forgetting needs their confirmation: when they want something forgotten, ask them, naming it in your own words, and end your reply with [[mem:FORGET | item: its handle or their words | said: their words]]. For a correction you would rather confirm first, [[mem:CORRECT | item: its handle or their words | to: the statement as it should now read | said: their words]] asks the same way. said is copied exactly from their message. The app acts only once they confirm, and tells them what happened. There is no page for editing it.',
     actions: '',
     compact: 'what you carry forward for this person, when they have allowed it; it is not available to them now.',
   },
   {
     id: 'PREFERENCES', state: always,
-    knowledge: 'Their standing reply preferences — language or dialect, reply length, humour, explanation style — set by asking you or in Settings.',
+    knowledge: 'Their standing reply preferences (language or dialect, length, humour, explanation style), set by asking you or in Settings.',
     actions: 'OPEN_REPLY_PREFERENCES opens them in Settings.',
     compact: 'their standing reply preferences (language, length, humour, explanation style), by asking you or in Settings.',
   },
   {
     id: 'SHARED_WORLD', state: (g) => gate(g.sharedInvitation && g.sharedBirth),
-    knowledge: 'A private space the person shares with people they choose, such as a partner, a family member or a colleague, where they talk together with you and you help each of them be heard. Nothing from this private conversation enters it unless they share it there. It begins when the other person accepts an invitation sent to their Shared ID (each person finds their own in Settings and gives it to the other); the World\'s name and purpose are agreed by its members.',
-    actions: 'SHARED_WORLD_INVITE, optional fields name (up to 80 characters) and purpose (up to 500), prepares it: the person reviews and edits your suggested name and purpose, enters the other person\'s Shared ID and sends the invitation themselves. The invitation carries only the Shared ID; their prepared name and purpose wait with them, and once the other person accepts they are offered to them as the World\'s settings proposal, for the members to agree on.',
+    knowledge: 'A private space with people they choose, where they talk together with you and you help each of them be heard. Nothing from this conversation enters it unless they share it there. It begins when the other person accepts an invitation sent to their Shared ID, which each person finds in Settings; its members agree on its name and purpose.',
+    actions: 'SHARED_WORLD_INVITE, optional fields name (up to 80 characters) and purpose (up to 500), prepares it: they edit your suggestions, enter the other person\'s Shared ID and send it themselves. Once it is accepted, the name and purpose are proposed to the members.',
     compact: 'a private space shared with people they choose, begun when the other person accepts an invitation to their Shared ID; nothing from this conversation enters it unless they share it; its name and purpose are agreed by its members.',
   },
   {
     // Public publishing is closed until the Stage 9 launch decision (PUBLICATION_NOT_OPEN); discussions follow the entry gate.
     id: 'PUBLIC_WORLD', state: (g) => gate(g.publicEntry),
-    knowledge: 'Public discussions around topics people publish. Publishing their own topic is not released yet; they can already write a private draft of it.',
-    actions: 'PUBLIC_DRAFT, fields title (up to 100 characters) and text (up to 2000; paragraphs allowed; never a | or a bracket in it; the opening the person continues), prepares a private draft they review and edit; nothing is published.',
+    knowledge: 'Public discussions around topics people publish. Publishing their own topic is not released yet; they can write a private draft of it.',
+    actions: 'PUBLIC_DRAFT, fields title (up to 100 characters) and text (up to 2000), prepares a private draft they review and edit; nothing is published.',
     compact: 'public discussions around published topics; publishing their own is not released yet, a private draft is possible.',
   },
   {
     id: 'REPLAY', state: (g) => gate(g.replayCreation),
     knowledge: 'Watching a conversation again as it unfolded, with its map forming moment by moment: a whole conversation, one call, or a chosen part.',
-    actions: 'REPLAY, field part: whole (this conversation); or part: recent with exchanges: N (the last N exchanges before this one, 1 to 20, never more than you have had); or part: topic with topic: that topic\'s name, as they say it or as listed (where that topic was discussed, in this conversation or another, found by the app in their own conversations). With recent or topic, add said: the person\'s own words in this message that point to that part, exactly as they wrote them, such as "the last three messages", "what we just said" or "the money part"; the app prepares the part only when those words are in their message. Use part: choose when their words could mean more than one part or you cannot tell which, so they choose it themselves. Never write an id, a time or a turn number, and never pick a part their words do not point to. When the app cannot find exactly that part, the person chooses it themselves, and you can say so.',
+    actions: 'REPLAY, field part: whole (this conversation); recent, with exchanges: how many before this one (1 to 20); topic, with topic: its name; or choose, when it is not clear which part they mean, so they choose it themselves. With recent or topic, add said: the words in this message that point to that part, copied exactly. The app finds the part; if it cannot, they choose it.',
     compact: 'watching a conversation again with its map forming moment by moment: the whole, its recent exchanges, or the part about one topic.',
   },
   {
     id: 'VIDEO_EXPORT', state: (g) => gate(g.replayCreation),
-    knowledge: 'Turning a Replay into a video to keep or share. The person starts the video themselves from that Replay; it is made on their phone, and they then choose whether to save it, share it or do nothing with it.',
-    actions: 'VIDEO_EXPORT, the same fields as REPLAY, opens that Replay ready for them to start the video; nothing is made, saved or shared until they do.',
+    knowledge: 'Turning a Replay into a video, made on their phone when they start it, then saved or shared only if they choose.',
+    actions: 'VIDEO_EXPORT, the same fields as REPLAY, opens that Replay ready for them to start the video.',
     compact: 'turning a Replay into a video the person starts themselves, made on their phone, then saved or shared only if they choose.',
   },
   {

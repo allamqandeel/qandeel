@@ -1,3 +1,4 @@
+import { knowledgeLine } from '../model-router/personal-request';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { personCachePurge } from '../cognition/person-cache-purge';
@@ -14,9 +15,9 @@ import {
 const USER = '00000000-0000-4000-8000-0000000000aa';
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 type Args = Record<string, unknown>;
-interface Memory { content: string; v?: string; core?: boolean; unjudged?: boolean; ended?: boolean; awaited?: boolean; temporal?: string; source?: string; subject?: string; expiresAt?: string | null;
+interface Memory { content: string; saidIn?: string[]; v?: string; core?: boolean; unjudged?: boolean; ended?: boolean; awaited?: boolean; temporal?: string; source?: string; subject?: string; expiresAt?: string | null;
   at?: string; said?: string; confirmed?: boolean; mates?: number[]; name?: string; relation?: string; keys?: string[] }
-interface Reading { statement: string; v?: string; rests?: number[]; opened?: boolean; contested?: boolean }
+interface Reading { statement: string; basisChanged?: boolean; v?: string; rests?: number[]; opened?: boolean; contested?: boolean }
 
 class World {
   memories = new Map<number, Memory>();
@@ -24,7 +25,7 @@ class World {
   picture: Array<{ id: number; sentence: string; rests: number[] }> = [];
   replaced = new Map<number, number>();
   /** What the next turn's search finds. */
-  found: number[] = []; foundReadings: number[] = []; hits: string[] = [];
+  found: number[] = []; nearest: number[] = []; foundReadings: number[] = []; hits: string[] = [];
   version = 1; state = 'ANSWERED'; fail = false;
   calls: Args[] = [];
   recorded: string[] = [];
@@ -51,18 +52,18 @@ class World {
     const bundles = keys.filter((key) => changed || !(args.p_loaded_keys as string[]).includes(key)).map((key) => ({ key, ids: under(key).map(id) }));
     const core = [...this.memories].filter(([, m]) => m.core && !m.ended).map(([n]) => n);
     const unjudged = [...this.memories].filter(([, m]) => m.unjudged && !m.ended).map(([n]) => n);
-    const named = new Set([...core, ...unjudged, ...this.found.filter(has), ...retained, ...bundles.flatMap((b) => b.ids.map(number)), ...readings.flatMap((n) => (this.readings.get(n) as Reading).rests ?? []).filter(has)]);
+    const named = new Set([...core, ...unjudged, ...this.found.filter(has), ...this.nearest.filter(has), ...retained, ...bundles.flatMap((b) => b.ids.map(number)), ...readings.flatMap((n) => (this.readings.get(n) as Reading).rests ?? []).filter(has)]);
     for (const n of [...named]) (this.memories.get(n)?.mates ?? []).forEach((mate) => named.add(mate));
     return {
       state: 'ANSWERED', organized: true, search: 'HYBRID', version: `v${this.version}`, changed,
       picture: this.picture.map((p) => ({ id: id(p.id), sentence: p.sentence, formedAt: '2026-12-01T10:00:00Z', rests: p.rests.map(id) })),
-      core: core.map(id), unjudged: unjudged.map(id), found: this.found.filter(has).map(id), retained: retained.map(id), replaced,
-      readings: readings.map((n) => { const r = this.readings.get(n) as Reading; return { id: id(n), v: r.v ?? '1', statement: r.statement, formedAt: '2026-12-02T10:00:00Z', opened: r.opened === true, contested: r.contested === true, rests: (r.rests ?? []).filter(has).map(id) }; }),
+      core: core.map(id), unjudged: unjudged.map(id), found: this.found.filter(has).map(id), nearest: this.nearest.filter(has).map(id), retained: retained.map(id), replaced,
+      readings: readings.map((n) => { const r = this.readings.get(n) as Reading; return { id: id(n), v: r.v ?? '1', statement: r.statement, formedAt: '2026-12-02T10:00:00Z', opened: r.opened === true, contested: r.contested === true, basisChanged: r.basisChanged === true, rests: (r.rests ?? []).filter(has).map(id) }; }),
       foundReadings: this.foundReadings.filter((n) => this.readings.has(n)).map(id), keys: keys.map((key) => ({ key, hit: this.hits.includes(key) })), bundles,
       items: [...named].map((n) => { const m = this.memories.get(n) as Memory; return {
         id: id(n), v: m.v ?? '1', content: m.content, source: m.source ?? 'USER_STATED', subject: m.subject ?? 'SELF', temporal: m.temporal ?? 'CURRENT', ended: m.ended === true, awaited: m.awaited === true,
         lastStatedAt: m.said ?? '2026-12-10T22:30:00Z', createdAt: m.at ?? `2026-11-${String((n % 28) + 1).padStart(2, '0')}T10:00:00Z`, expiresAt: m.expiresAt ?? null, personName: m.name ?? null, personRelation: m.relation ?? null,
-        confirmed: m.confirmed === true, mates: (m.mates ?? []).map(id) }; }),
+        confirmed: m.confirmed === true, mates: (m.mates ?? []).map(id), saidIn: m.saidIn ?? null }; }),
     };
   }
 }
@@ -109,6 +110,45 @@ describe('ISR-01 Stage 5: the Personal reply knowledge', () => {
       const second = await say();
       expect(JSON.stringify(second.knowledge.aboutThisPerson)).toBe(JSON.stringify(first.knowledge.aboutThisPerson));
       expect(said(second.knowledge.inPlay)).toEqual(['مش محوري']);
+    });
+
+    it('0296: what the search found stays, the nearest first; the next nearest fill the search room and are looked for afresh each turn', async () => {
+      const { world, say } = setup();
+      world.memories.set(1, { content: 'لقاها بكلمة' });
+      world.memories.set(2, { content: 'لقاها بالمعنى' });
+      for (let n = 10; n < 60; n += 1) world.memories.set(n, { content: `قريبة ${n} ${'كلام '.repeat(6)}` });
+      Object.assign(world, { found: [1, 2], nearest: [2, ...Array.from({ length: 50 }, (_, at) => at + 10)] });
+      const first = await say();
+      expect(said(first.knowledge.inPlay).slice(0, 2)).toEqual(['لقاها بالمعنى', 'لقاها بكلمة']);
+      expect(said(first.knowledge.inPlay)[2]).toContain('قريبة 10');
+      const near = first.knowledge.inPlay.slice(2);
+      expect(near.length).toBeGreaterThan(1);
+      expect(tokensFromUnits(first.knowledge.inPlay.reduce((sum, item) => sum + knowledgeItemUnits(item), 0))).toBeLessThanOrEqual(PERSONAL_REPLY_KNOWLEDGE_POLICY.searchRoomTokens);
+      // Near one message is not a hit: the next message keeps what was found and brings its own nearest.
+      Object.assign(world, { found: [], nearest: [59] });
+      const second = said((await say()).knowledge.inPlay);
+      expect(second).toEqual(expect.arrayContaining(['لقاها بالمعنى', 'لقاها بكلمة', expect.stringContaining('قريبة 59')]));
+      expect(second).toHaveLength(3);
+    });
+
+    it('0296: only a plain statement names the messages that already say it; anything the record adds is always sent', async () => {
+      const { world, say } = setup();
+      const from = { saidIn: ['digest'] };
+      const rows: Array<[number, Memory]> = [[1, { content: 'ا', ...from }], [2, { content: 'ب' }], [3, { content: 'ج', ...from, source: 'MACHINE_ASR' }], [4, { content: 'د', ...from, subject: 'OTHER', name: 'دينا' }],
+        [5, { content: 'ه', ...from, ended: true }], [6, { content: 'و', ...from, temporal: 'PLANNED' }], [7, { content: 'ز', ...from, awaited: true }], [8, { content: 'ح', ...from, expiresAt: '2026-12-30T12:00:00Z' }],
+        [9, { content: 'ط', ...from, mates: [10] }], [10, { content: 'ي', ...from, mates: [9] }]];
+      rows.forEach(([n, row]) => world.memories.set(n, row));
+      world.found = rows.map(([n]) => n);
+      const supply = await say();
+      const plain = supply.knowledge.inPlay.find(({ statement }) => statement === 'ا')!;
+      expect([...supply.saidIn]).toEqual([[plain.h, ['digest']]]);
+    });
+
+    it('0296: an understanding whose basis changed says so and keeps its standing', async () => {
+      const { world, say } = setup();
+      world.readings.set(80, { statement: 'قراءة', basisChanged: true });
+      world.foundReadings = [80];
+      expect((await say()).knowledge.inPlay[0]).toMatchObject({ statement: 'قراءة', state: 'CURRENT', basisChanged: true });
     });
 
     it('rows no judgement was stored for stand after the judged ones, inside the same share', async () => {
@@ -350,7 +390,7 @@ describe('ISR-01 Stage 5: the Personal reply knowledge', () => {
       await say();
       expect(service.size).toBe(1);
       world.state = 'UNUSABLE';
-      expect(await say()).toEqual({ outcome: 'NOT_PERMITTED', knowledge: { aboutThisPerson: [], inPlay: [] }, overflow: [], handles: [], together: [] });
+      expect(await say()).toEqual({ outcome: 'NOT_PERMITTED', knowledge: { aboutThisPerson: [], inPlay: [] }, overflow: [], handles: [], together: [], saidIn: new Map() });
       expect(service.size).toBe(0);
       world.state = 'ANSWERED';
       await say({ covered: Promise.resolve(false) });
@@ -504,7 +544,7 @@ describe('ISR-01 Stage 5: the Personal reply knowledge', () => {
       expect(trace).toMatchObject({ event: 'SUPPLY', turn: 1, search: 'HYBRID', available: { memories: [id(1), id(2), id(3)], readings: [id(80)] }, inPlay: { items: 2, keys: 1, retired: [] },
         excluded: [{ kind: 'MEMORY', id: id(3), reason: 'NOT_FOUND' }, { kind: 'MEMORY', id: id(999), reason: 'UNDER_REVIEW' }] });
       expect(trace.selected.map(({ id: item, path, change }) => [item, path, change])).toEqual([[id(1), 'STANDING', 'NEW'], [id(2), 'CONTEXT_KEY', 'NEW'], [id(80), 'FOUND', 'NEW']]);
-      expect(trace.bytes.inPlay).toBe(Buffer.byteLength(knowledge.inPlay.map((item) => `${JSON.stringify(item)}\n`).join(''), 'utf8'));
+      expect(trace.bytes.inPlay).toBe(Buffer.byteLength(knowledge.inPlay.map((item) => `${knowledgeLine(item)}\n`).join(''), 'utf8'));
       expect(JSON.stringify(traces)).not.toContain('سر-');
       Object.assign(world, { foundReadings: [], hits: [] });
       for (let turn = 0; turn < 4; turn += 1) await say();

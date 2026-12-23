@@ -7,9 +7,10 @@
 // --side=s5 (default): the approved request (Copy Gate section 4). Exit 1 on any finding.
 // --side=legacy: the request before Stage 5, broken down by its own components. Its findings are listed and are not a
 //                failure: they are the "before".
-import { writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import lines from './isr-stage5-lines.cjs';
 import { cell, estimateTokens, fence, messageText, parseArgs, readRun } from './isr-stage5-lib.mjs';
 
 /** The containers of the approved request, in their order (Copy Gate section 4). */
@@ -53,13 +54,8 @@ export function containersOf(brief) {
   });
   return found;
 }
-/** The items a knowledge container holds: one JSON list, or one JSON object a line. null = not readable. */
-export function itemsOf(body) {
-  const text = body.trim();
-  if (text === '') return [];
-  try { const v = JSON.parse(text); return Array.isArray(v) ? v : [v]; } catch { /* one object a line */ }
-  try { return text.split(/\r?\n/u).filter((l) => l.trim() !== '').map((l) => JSON.parse(l)); } catch { return null; }
-}
+/** The items a knowledge container holds, as objects, whichever way they are written. null = not readable. */
+export const itemsOf = (body) => lines.parseItems(body);
 
 /** The approved request's components, in the approved order. */
 export function componentsOf(brief) {
@@ -136,16 +132,17 @@ export function findingsOf(brief) {
 export const stablePartOf = (brief) => { const p = componentsOf(brief); return [p.instructions, p.capabilities, p.about_this_person].join('\n'); };
 /** Two consecutive requests of one conversation: what of the stable part changed, and whether the conversation only grew. */
 /** `seen`: every earlier message of this conversation in order, when known; else what the previous request carried. */
-export function continuityOf(before, after, seen = null) {
+export function continuityOf(before, after, seen = null, exchangesSince = 1) {
   const [a, b] = [componentsOf(before), componentsOf(after)];
   const changed = ['instructions', 'capabilities', 'about_this_person'].filter((k) => a[k] !== b[k]);
   const history = (brief) => messagesOf(brief).slice(0, -1).filter((m) => ['user', 'assistant'].includes(m.role)).map((m) => `${m.role}:${messageText(m)}`);
   const [ha, hb] = [history(before), history(after)];
   // Past its budget a conversation loses old exchanges and may bring one back that the message reaches back to, so a gap is
-  // allowed. What remains must be the same messages in the same order, then at most the one exchange since.
+  // allowed. What remains must be the same messages in the same order, then at most the exchanges since: one, and one more
+  // for each message the application answered itself (a confirmation reaches no model, so it leaves no request here).
   const known = seen ?? ha; let from = 0; let kept = 0;
   for (; kept < hb.length; kept += 1) { const at = known.indexOf(hb[kept], from); if (at < 0) break; from = at + 1; }
-  const tail = hb.slice(kept); const rewritten = tail.length > 2 || tail.some((m) => known.indexOf(m, from) >= 0);
+  const tail = hb.slice(kept); const rewritten = tail.length > 2 * exchangesSince || tail.some((m) => known.indexOf(m, from) >= 0);
   return { stable: changed.length === 0, changed, appendOnly: ha.length === 0 || !rewritten, dropped: known.length - kept, tail };
 }
 
@@ -153,13 +150,15 @@ export function inspect(run, { side = 's5', turns = 'all', full = true } = {}) {
   const wanted = turns === 'all' ? null : new Set(turns);
   const lines = [`# What Luna was sent — ${run.dir.split(/[\\/]/u).at(-1)}`, '', `Side: ${side}. Requests read: ${run.briefs.length}. Sizes are characters and the product's conservative token estimate.`, ''];
   const all = []; const averages = {}; const seenOf = new Map();
+  const turnsFile = join(run.dir, 'turns.json'); const taken = existsSync(turnsFile) ? [JSON.parse(readFileSync(turnsFile, 'utf8'))].flatMap((t) => t.turns ?? t) : [];
+  const placeOf = (brief) => taken.findIndex((t) => t.conversation === brief.conversation && t.turn === brief.turn);
   const missing = wanted ? [...wanted].filter((t) => !run.briefOf.has(t)) : [];
   run.briefs.forEach((brief, i) => {
     const parts = side === 'legacy' ? legacyComponentsOf(brief) : componentsOf(brief);
     for (const [k, v] of Object.entries(parts)) averages[k] = (averages[k] ?? 0) + v.length;
     const findings = findingsOf(brief);
     const previous = run.briefs[i - 1];
-    const continuity = previous && previous.conversation === brief.conversation ? continuityOf(previous, brief, seenOf.get(brief.conversation) ?? null) : null;
+    const continuity = previous && previous.conversation === brief.conversation ? continuityOf(previous, brief, seenOf.get(brief.conversation) ?? null, Math.max(1, placeOf(brief) - placeOf(previous))) : null;
     seenOf.set(brief.conversation, [...(seenOf.get(brief.conversation) ?? []), ...(continuity?.tail ?? [])]);
     // The stable part may change for one reason only that the contract names: the picture or the availability changed.
     if (side === 's5' && continuity && continuity.changed.includes('instructions')) findings.push({ code: 'INSTRUCTIONS_CHANGED', detail: `between ${previous.turn} and ${brief.turn}` });

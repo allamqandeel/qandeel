@@ -100,7 +100,13 @@ export class MemoryControlService {
     if (named) {
       candidates = rows;
     } else {
-      const resolution = resolveMemoryTarget(intent.item, collapseEquivalents(rows));
+      let resolution = resolveMemoryTarget(intent.item, collapseEquivalents(rows));
+      // The words of a message the conversation still carries name what was remembered from it, however that was worded.
+      const said = new Map(input.supplied.flatMap((one) => (one.memoryId !== undefined && one.said !== undefined ? [[one.memoryId, one.said] as const] : [])));
+      if (resolution.state !== 'RESOLVED' && said.size > 0) {
+        const bySaid = resolveMemoryTarget(intent.item, rows.flatMap((memory) => (said.has(memory.id) ? [{ ...memory, content: said.get(memory.id) as string }] : [])));
+        if (bySaid.state === 'RESOLVED' || resolution.state === 'NONE') resolution = bySaid;
+      }
       if (resolution.state === 'RESOLVED') candidates = [resolution.memory];
       else if (resolution.state === 'AMBIGUOUS' || resolution.state === 'PARTIAL') candidates = resolution.options;
     }

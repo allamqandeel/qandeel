@@ -162,11 +162,12 @@ function providerPriorityViolations(world) {
   if (!/const readingOrder = \[\n\s+\.\.\.\[\.\.\.read\.readings\.values\(\)\]\.filter\(\(row\) => row\.opened\)\.map\(\(row\) => row\.id\),\n\s+\.\.\.read\.foundReadings\.filter\(\(reading\) => \(read\.readings\.get\(reading\) as ReadingRow\)\.contested\),\n\s+\.\.\.read\.foundReadings,\n\s+\.\.\.\[\.\.\.heldItems\][^\n]*\n\s+\]\.filter\(\(reading, at, all\) => all\.indexOf\(reading\) === at\);/u.test(code)) out.push('contests have no priority over ordinary items (20)');
   // The hard bound is the request's own room for understanding (QIR-004 Amendment A4), in the one estimator's unit (21), spent
   // item by item on each item as it is rendered; an item that does not fit is left out whole (22).
+  // Re-anchored by Stage 5 Step 1 (2026-12-23): rendered as one readable line (`knowledgeLine`), measured as rendered.
   if (!/budgetTokens: MEMORY_BUDGET_TOKENS, understandingBudgetTokens: READINGS_BUDGET_TOKENS,/u.test(ts(world.adapter))
     || !/const understandingLimit = Math\.max\(0, Math\.floor\(request\.understandingBudgetTokens\)\) \* INPUT_TOKEN_ESTIMATE_SCALE;/u.test(code)) out.push('the hard bound was raised (21)');
   if (!/for \(const reading of readingOrder\) \{/u.test(code)
     || !/const cost = knowledgeItemUnits\(readingItem\(row, LONGEST_HANDLE, [^\n]*\n\s+if \(understandingUsed \+ cost > understandingLimit\) \{ cut\.push\(candidate\); continue; \}\n\s+understandingUsed \+= cost;/u.test(code)
-    || !/return inputTokenUnits\(`\$\{JSON\.stringify\(item\)\}\\n`\);/u.test(code)) out.push('the bound is not enforced — every hypothesis can be sent (22)');
+    || !/return inputTokenUnits\(`\$\{knowledgeLine\(item\)\}\\n`\);/u.test(code)) out.push('the bound is not enforced — every hypothesis can be sent (22)');
   // The order of what was found is the database search's own rank (0235's one engine), answered as a list and never re-ordered
   // here: the supply sees no similarity, no score and no relevance. The query-embedding type's import path is the only exception.
   if (/similarity|cosine|relevance|\bscore\w*|\brank\w*\(|foundReadings\)?[^\n;]*\.(?:sort|reverse)\(|readingOrder\.(?:sort|reverse)\(/iu.test(code)) out.push('relevance ranking smuggled in (23)');
@@ -281,7 +282,7 @@ const PLANTED = [
   ['21 the understanding room raised to hide the bug', 'providerPriorityViolations', () => plant('adapter', 'understandingBudgetTokens: READINGS_BUDGET_TOKENS,', 'understandingBudgetTokens: 32768,')],
   ['21b the supply ignores the room it was given', 'providerPriorityViolations', () => plant('knowledge', 'Math.max(0, Math.floor(request.understandingBudgetTokens)) * INPUT_TOKEN_ESTIMATE_SCALE', 'Number.MAX_SAFE_INTEGER')],
   ['22 all hypotheses are sent', 'providerPriorityViolations', () => plant('knowledge', '      if (understandingUsed + cost > understandingLimit) { cut.push(candidate); continue; }\n', '')],
-  ['22b what an item costs is not its rendered size', 'providerPriorityViolations', () => plant('knowledge', 'return inputTokenUnits(`${JSON.stringify(item)}\\n`);', 'return 1;')],
+  ['22b what an item costs is not its rendered size', 'providerPriorityViolations', () => plant('knowledge', 'return inputTokenUnits(`${knowledgeLine(item)}\\n`);', 'return 1;')],
   ['23 relevance ranking smuggled in', 'providerPriorityViolations', () => plant('knowledge', '    const understandingLimit = ', '    readingOrder.sort((left, right) => relevance(right) - relevance(left));\n    const understandingLimit = ')],
   ['23b what was found is re-ordered', 'providerPriorityViolations', () => plant('knowledge', '      ...read.foundReadings,\n', '      ...[...read.foundReadings].reverse(),\n')],
   ['23c the supply ranks by the query embedding itself', 'providerPriorityViolations', () => plant('knowledge', '    const understandingLimit = ', '    const nearest = cosine(meaning);\n    const understandingLimit = ')],

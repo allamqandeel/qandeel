@@ -13,8 +13,8 @@ import { composeServerGuidance, type ModelRouterContextMessage, type ModelRouter
  *   data           ONE server item right before the person's message: `<in_play>` and `<now>`
  *   the message    the person's own words, last
  *
- * Everything inside the three containers is DATA, a JSON object per line with `<`, `>` and `&` escaped, so nothing a
- * person ever said can open or close a container. A World reply has no `personalReply` and is rendered exactly as before.
+ * Everything inside the three containers is DATA. What is known is one readable line an item (`knowledgeLine`); the moment is
+ * a JSON object. `<` and `>` are escaped in both, so nothing a person ever said can open or close a container. A World reply has no `personalReply` and is rendered exactly as before.
  */
 export interface PersonalReplyContext {
   readonly instructionSet: string;
@@ -29,6 +29,12 @@ export interface RenderedMessage {
 }
 export interface RenderedModelRequest {
   readonly instructions: string;
+  /**
+   * Personal reply only: `instructions` in its parts, `prefix.join('') === instructions`. The first changes only with the
+   * person's preferences and availability, the second with what is held as central: an adapter whose provider reuses a
+   * marked prefix marks the end of each.
+   */
+  readonly prefix?: readonly [string, string];
   readonly messages: ReadonlyArray<RenderedMessage>;
 }
 
@@ -38,8 +44,32 @@ function escaped(value: unknown): string {
   return JSON.stringify(value).replace(/&/g, '\\u0026').replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
 }
 
+/** One line of text whatever the words held, so an item can neither end its line nor look like another one. */
+const inline = (text: string): string => text.replace(/[\s\u0000-\u001F\u007F-\u009F]+/gu, ' ').trim()
+  .replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
+
+/**
+ * One item as a readable line: `handle date [what is not the ordinary case]: the statement`. The ordinary case - the person
+ * wrote it, about themselves, and it holds now - needs no words; everything else is said in words. All of it stands BEFORE
+ * the statement and is the server's, so nothing inside a statement can pass for it.
+ */
+export function knowledgeLine(item: PersonalKnowledgeItem): string {
+  const person = item.person === undefined ? undefined : inline(item.person).replace(/[[\]:;]/gu, ' ');
+  const notes = [
+    item.about === 'SOMEONE_ELSE' ? `about ${person ?? 'someone else'}` : item.about === 'NOT_RECORDED' ? 'whom it is about is not recorded' : '',
+    item.kind === 'HEARD' ? (item.confirmed ? 'heard, then confirmed in writing' : 'heard') : '',
+    item.kind === 'UNDERSTANDING' ? `your understanding${item.rests?.length ? `, from ${item.rests.join(' ')}` : ''}` : '',
+    item.state === 'PLANNED' ? 'planned' : item.state === 'ENDED' ? 'ended' : item.state === 'AWAITED' ? 'outcome awaited' : item.state === 'CONTESTED' ? 'they said they see it differently' : '',
+    item.state === 'TEMPORARY' ? `temporary${item.until ? ` until ${item.until}` : ''}` : '',
+    item.basisChanged ? 'something it rests on has ended since' : '',
+    item.unsettled ? 'another item here says otherwise' : '',
+    item.opened ? 'they opened this one to talk about it' : '',
+  ].filter((note) => note !== '');
+  return `${[item.h, item.said ?? item.formed, notes.length > 0 ? `[${notes.join('; ')}]` : undefined].filter((part) => part !== undefined).join(' ')}: ${inline(item.statement)}`;
+}
+
 function itemsBlock(container: string, items: readonly PersonalKnowledgeItem[]): string {
-  return `<${container}>\n${items.map((item) => `${escaped(item)}\n`).join('')}</${container}>`;
+  return `<${container}>\n${items.map((item) => `${knowledgeLine(item)}\n`).join('')}</${container}>`;
 }
 
 /** The standing picture as it is appended to the instructions ('' when nothing is held). */
@@ -74,8 +104,11 @@ export function renderModelRequest(request: ModelRouterRequest): RenderedModelRe
   const personal = request.personalReply;
   if (!personal) return { instructions: composeServerGuidance(request), messages: request.context };
   const current = request.context[request.context.length - 1];
+  const prefix = [request.behavioralGuidance,
+    renderPersonalCore(request).slice(request.behavioralGuidance.length) + renderHumanIntelligence(request.humanIntelligence)
+      + renderAboutThisPerson(personal.knowledge.aboutThisPerson)] as const;
   return {
-    instructions: renderPersonalCore(request) + renderHumanIntelligence(request.humanIntelligence) + renderAboutThisPerson(personal.knowledge.aboutThisPerson),
+    instructions: prefix.join(''), prefix,
     messages: [
       ...request.context.slice(0, -1),
       { role: 'DATA', content: renderInPlay(personal.knowledge.inPlay) + renderMoment(personal.moment) },

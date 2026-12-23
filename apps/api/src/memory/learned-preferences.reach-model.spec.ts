@@ -34,10 +34,10 @@ afterEach(() => { services.splice(0).forEach((service) => service.onModuleDestro
 async function reply(content: string, rows: readonly Row[], preferences: InteractionPreferences = DEFAULT_INTERACTION_PREFERENCES) {
   const rpc = jest.fn(async (name: string) => (name !== 'server_personal_reply_knowledge_v1' ? null : {
     state: 'ANSWERED', organized: true, search: 'WORDS', version: 'v1', picture: [], core: rows.filter(({ core }) => core).map(({ id }) => id), unjudged: [],
-    found: rows.filter(({ core }) => !core).map(({ id }) => id), retained: [], replaced: [], readings: [], foundReadings: [], keys: [], bundles: [],
+    found: rows.filter(({ core }) => !core).map(({ id }) => id), nearest: [], retained: [], replaced: [], readings: [], foundReadings: [], keys: [], bundles: [],
     items: rows.map(({ id, content: statement }) => ({
       id, v: '1', content: statement, source: 'USER_STATED', subject: 'SELF', temporal: 'CURRENT', ended: false, awaited: false, lastStatedAt: '2026-06-01T00:00:00Z',
-      createdAt: '2026-06-01T00:00:00Z', expiresAt: null, personName: null, personRelation: null, confirmed: false, mates: [],
+      createdAt: '2026-06-01T00:00:00Z', expiresAt: null, personName: null, personRelation: null, confirmed: false, mates: [], saidIn: null,
     })),
   }));
   const service = new PersonalReplyKnowledgeService({ rpc } as never);
