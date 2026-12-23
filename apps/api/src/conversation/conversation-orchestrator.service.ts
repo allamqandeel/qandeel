@@ -520,7 +520,7 @@ export class ConversationOrchestratorService {
       // parser; a reply without markers is unchanged byte for byte. Uncertain markers fail the turn closed (no text).
       const separated = this.separateReplyIntents(candidate.content);
       const voiceReply = voiceNote ? this.separateVoiceNoteChannel(separated.text, safety.disposition === 'GUIDED') : null;
-      await this.recordReadingSupply(userTurn, assembled.supplied);
+      await this.recordSupply(userTurn, assembled.supplied);
       const finalized = await this.repository.finalizeTurn({
         sessionId: userTurn.session_id, userId, sourceTurnId: userTurn.id,
         assistantTurnId: randomUUID(), content: voiceReply ? voiceReply.text : separated.text, safetyDisposition: safety.disposition,
@@ -645,13 +645,16 @@ export class ConversationOrchestratorService {
    *     reply, marked WITHHELD_TAIL, and no completed event is emitted, so no Memory or later intelligence ever treats
    *     an incomplete reply as complete. Nothing released and no complete reply: the turn fails exactly as today.
    */
-  // CTKL-01 Step B (§12 / D-CTKL-11): what the reply received - the Readings the FINAL request carried - recorded for the OPEN
+  // CTKL-01 Step B (§12 / D-CTKL-11): what the reply received - the Readings and the Memories the FINAL request carried - recorded for the OPEN
   // turn before it completes (the completion event starts the background that may develop them). Fail-soft: a refused or
   // failed record changes nothing about the reply. Nothing is shown and nothing is formed by it.
-  private async recordReadingSupply(userTurn: ConversationTurn, supplied: readonly SuppliedHandle[]): Promise<void> {
-    const included = supplied.flatMap(({ readingId }) => (readingId === undefined ? [] : [readingId]));
-    if (included.length === 0) return;
-    try { await this.repository.recordReadingSupply({ sourceTurnId: userTurn.id, hypothesisIds: included }); } catch { /* fail-soft: the reply stands */ }
+  private async recordSupply(userTurn: ConversationTurn, supplied: readonly SuppliedHandle[]): Promise<void> {
+    const readings = supplied.flatMap(({ readingId }) => (readingId === undefined ? [] : [readingId]));
+    const memories = [...new Set(supplied.flatMap(({ memoryId }) => (memoryId === undefined ? [] : [memoryId])))];
+    await Promise.allSettled([
+      ...(readings.length > 0 ? [this.repository.recordReadingSupply({ sourceTurnId: userTurn.id, hypothesisIds: readings })] : []),
+      ...(memories.length > 0 ? [this.repository.recordMemorySupply({ sourceTurnId: userTurn.id, memoryIds: memories })] : []),
+    ]);
   }
 
   private async streamVoiceNoteReply(live: LiveReplySink, request: ModelRouterRequest, disposition: 'ALLOW' | 'GUIDED', path: ProcessingPath,
@@ -681,7 +684,7 @@ export class ConversationOrchestratorService {
           hints: streamed.hints.filter((hint) => hint.at > tailStart).map((hint) => ({ word: hint.word, at: hint.at - tailStart })),
         });
       }
-      await this.recordReadingSupply(userTurn, supplied);
+      await this.recordSupply(userTurn, supplied);
       const finalized = await this.repository.finalizeTurn({
         sessionId: userTurn.session_id, userId, sourceTurnId: userTurn.id, assistantTurnId: randomUUID(), content: channel.text, safetyDisposition: disposition,
       });

@@ -209,6 +209,9 @@ describe('ConversationRepository write authority', () => {
     expect(serviceApi.rpc).toHaveBeenCalledWith('record_turn_reading_supply_v2', { p_source_turn_id: 'turn', p_hypothesis_ids: ['reading-a', 'reading-b'] });
     serviceApi.rpc.mockResolvedValue(false as never);
     await expect(repository.recordReadingSupply({ sourceTurnId: 'turn', hypothesisIds: ['reading-a'] })).resolves.toBe(false);
+    // ISR-01 Stage 5 (0293): the Memories, under the same law.
+    await expect(repository.recordMemorySupply({ sourceTurnId: 'turn', memoryIds: ['memory-a'] })).resolves.toBe(false);
+    expect(serviceApi.rpc).toHaveBeenLastCalledWith('record_turn_memory_supply_v1', { p_source_turn_id: 'turn', p_memory_ids: ['memory-a'] });
   });
 
   it('finalizes through the server authority channel carrying safety disposition and canonical metadata only', async () => {

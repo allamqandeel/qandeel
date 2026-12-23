@@ -163,6 +163,7 @@ export class BackgroundIntelligenceEnrichmentService {
  async readTurnIsMemoryCommand(context:BackgroundIntelligenceExecutionContext){this.assert(context);return this.data.readTurnIsMemoryCommand(context);}
  /** ISR-01 Stage 5 (0291): the memory command and the preference change the turn EXECUTED (content-free, committed records). */
  async readTurnCommands(context:BackgroundIntelligenceExecutionContext){this.assert(context);return this.data.readTurnCommands(context);}
+ async readTurnMemorySupply(context:BackgroundIntelligenceExecutionContext){this.assert(context);return this.data.readTurnMemorySupply(context);}
  async listRecentTurns(context:BackgroundIntelligenceExecutionContext,limit:number){this.assert(context);return this.data.listRecentTurns(context,limit);}
  async listCaptureScreenMemories(context:BackgroundIntelligenceExecutionContext,now=new Date()):Promise<MemoryRecord[]>{this.assert(context);return this.usableMemories(context,await this.data.listActiveMemories(context,MEMORY_WRITE_DUPLICATE_LOOKUP_LIMIT,now),row=>row.id);}
 

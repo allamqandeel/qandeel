@@ -67,6 +67,7 @@ describe('RECOVERY-01 Task 9 — the orchestrator separates and records what a r
     };
     repository = {
       claimTurn: jest.fn().mockImplementation((_s: string, _u: string, _t: string) => Promise.resolve({ ...turnOf('x'), status: 'GENERATING', processing_path: 'FAST', routing_reason: 'RUNTIME_ROUTING_V2_FAST_DEFAULT' })),
+      recordReadingSupply: jest.fn().mockResolvedValue(true), recordMemorySupply: jest.fn().mockResolvedValue(true),
       finalizeTurn: jest.fn().mockResolvedValue({ userTurn: turnOf('x'), assistantTurn: turnOf('response') }),
       finalizeInteractionPreferenceTurn: jest.fn().mockResolvedValue({ outcome: 'SAVED', userTurn: turnOf('x'), assistantTurn: turnOf('saved') }),
       finalizeMemoryControlTurn: jest.fn(),

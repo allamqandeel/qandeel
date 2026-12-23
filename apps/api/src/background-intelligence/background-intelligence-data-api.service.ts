@@ -158,6 +158,14 @@ export class BackgroundIntelligenceDataApiService {
     return { memoryCommand: row.memory_command, preferenceChanged: row.preference_changed };
   }
 
+  // ISR-01 Stage 5 (0293): the Memories this turn's reply was given. Identifiers only; the known read decides what may be shown.
+  async readTurnMemorySupply(context: BackgroundIntelligenceExecutionContext): Promise<string[]> {
+    this.assertExecutionContext(context);
+    const ids = await this.request<unknown>('rpc/background_turn_memory_supply_v1', { method: 'POST', body: JSON.stringify({ p_source_turn_id: context.sourceTurnId }) });
+    if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string' && BACKGROUND_UUID.test(id))) throw new Error('BACKGROUND_TURN_MEMORY_SUPPLY_INTEGRITY');
+    return ids;
+  }
+
   // S8A-03 CP2 (migration 0171): the bounded backfill read. The source turn names the RUNNING execution, and the
   // database answers at most four of its owner's eligible Memories whose semantic keys are not indexed yet.
   async listUnindexedMemories(context: BackgroundIntelligenceExecutionContext, limit: number): Promise<Array<{ memoryId: string; type: MemoryType; content: string }>> {

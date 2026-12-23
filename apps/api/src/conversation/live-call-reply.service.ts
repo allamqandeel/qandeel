@@ -204,7 +204,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     // CTKL-01 CP-2 (D-CTKL-11, the live-call supply path): what the call's reply received is recorded for the call's USER
     // half exactly as for a written turn (record_turn_reading_supply_v2; the half is a GENERATING USER turn while its reply
     // streams). Optional: a runtime without it (unit tests) records nothing.
-    @Optional() @Inject(ConversationRepository) private readonly readingSupply: Pick<ConversationRepository, 'recordReadingSupply'> | null = null,
+    @Optional() @Inject(ConversationRepository) private readonly readingSupply: Pick<ConversationRepository, 'recordReadingSupply' | 'recordMemorySupply'> | null = null,
     // RECOVERY-01 Task 9: the capability truth and the reply intents ledger; absent (unit tests), every gated capability is
     // UNKNOWN and nothing a call reply prepares is recorded (its markers are still removed by the release guard).
     @Optional() private readonly replyIntents: ReplyIntentsService | null = null,
@@ -367,7 +367,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       }
       // CTKL-01 CP-2 (D-CTKL-11): only a COMPLETE reply, only the Readings the FINAL request carried (the QIR-004 rule), and
       // fail-soft: the reply stands. Retrieval forms nothing; the record is read only once the half completed.
-      await this.recordReadingSupply(request.userTurnId, assembled.supplied);
+      await this.recordSupply(request.userTurnId, assembled.supplied);
       // RECOVERY-01 Task 9: what the reply prepared waits in the conversation (no call protocol change); best effort.
       if (this.replyIntents && (actionAttempted(streamed.intents) || streamed.intents.preferences.length > 0)) {
         await this.replyIntents.record(request.userId, request.userTurnId, streamed.intents, capabilities.states, safety.disposition === 'GUIDED', preferenceVersion);
@@ -411,11 +411,14 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     }
   }
 
-  private async recordReadingSupply(userTurnId: string, supplied: readonly SuppliedHandle[]): Promise<void> {
+  private async recordSupply(userTurnId: string, supplied: readonly SuppliedHandle[]): Promise<void> {
     if (!this.readingSupply) return;
-    const included = supplied.flatMap(({ readingId }) => (readingId === undefined ? [] : [readingId]));
-    if (included.length === 0) return;
-    try { await this.readingSupply.recordReadingSupply({ sourceTurnId: userTurnId, hypothesisIds: included }); } catch { /* fail-soft: the reply stands */ }
+    const readings = supplied.flatMap(({ readingId }) => (readingId === undefined ? [] : [readingId]));
+    const memories = [...new Set(supplied.flatMap(({ memoryId }) => (memoryId === undefined ? [] : [memoryId])))];
+    await Promise.allSettled([
+      ...(readings.length > 0 ? [this.readingSupply.recordReadingSupply({ sourceTurnId: userTurnId, hypothesisIds: readings })] : []),
+      ...(memories.length > 0 ? [this.readingSupply.recordMemorySupply({ sourceTurnId: userTurnId, memoryIds: memories })] : []),
+    ]);
   }
 
   /**

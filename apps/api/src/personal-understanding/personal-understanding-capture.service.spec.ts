@@ -18,14 +18,14 @@ const known = (n: number, content: string, overrides: Partial<Known> = {}): Know
 
 function setup(backlog: Array<{ memoryId: string; type: never; content: string }> = [], current: Array<{ id?: string; subject?: string | null; type: string; content: string }> = [],
   knownItems: Known[] = [], turns: Array<{ role: 'USER' | 'ASSISTANT'; content: string }> = [],
-  executed: { memoryCommand: string | null; preferenceChanged: boolean } = { memoryCommand: null, preferenceChanged: false }, supplied?: { suppliedMemoryIds: jest.Mock }) {
+  executed: { memoryCommand: string | null; preferenceChanged: boolean } = { memoryCommand: null, preferenceChanged: false }, supplied = jest.fn().mockResolvedValue([])) {
   const data = {
     listUnindexedMemories: jest.fn().mockResolvedValue(backlog), listCaptureScreenMemories: jest.fn().mockResolvedValue(current),
     listKnownMemories: jest.fn().mockResolvedValue(knownItems), listRecentTurns: jest.fn().mockResolvedValue(turns),
-    readTurnCommands: jest.fn().mockResolvedValue(executed),
+    readTurnCommands: jest.fn().mockResolvedValue(executed), readTurnMemorySupply: supplied,
   };
   const provider = new FakePersonalUnderstandingCaptureProvider();
-  return { data, provider, service: new PersonalUnderstandingCaptureService(data as never, provider, undefined, supplied) };
+  return { data, provider, service: new PersonalUnderstandingCaptureService(data as never, provider) };
 }
 
 // A message that is never sent to a provider (it carries a secret): the service's "no capturable message" cases.
@@ -209,16 +209,16 @@ describe('PersonalUnderstandingCaptureService (S8A-03 capture schema v3)', () =>
 
   describe('ISR-01 Stage 5 (R-4, R-16): what the capture sees', () => {
     it('asks for the reply\'s own Memories first and by the words of the message and the conversation, within a token budget', async () => {
-      const supplied = { suppliedMemoryIds: jest.fn().mockResolvedValue([ID(7), ID(8)]) };
+      const supplied = jest.fn().mockResolvedValue([ID(7), ID(8)]);
       const { service, data } = setup([], [], [], [{ role: 'USER', content: 'أختي دينا بتحضر للفرح' }], undefined, supplied);
       await service.prepare(context, 'القاعة اتحجزت', NOW);
-      expect(supplied.suppliedMemoryIds).toHaveBeenCalledWith(context);
+      expect(supplied).toHaveBeenCalledWith(context);
       const choice = data.listKnownMemories.mock.calls[0][1] as { suppliedMemoryIds: string[]; terms: string[]; tokenBudget: number };
       expect([choice.suppliedMemoryIds, choice.tokenBudget]).toEqual([[ID(7), ID(8)], 6_000]);
       expect(choice.terms.length).toBeGreaterThan(3);
     });
     it('an unanswerable supplied-Memory reader never costs the capture', async () => {
-      const { service, data } = setup([], [], [], [], undefined, { suppliedMemoryIds: jest.fn().mockRejectedValue(new Error('down')) });
+      const { service, data } = setup([], [], [], [], undefined, jest.fn().mockRejectedValue(new Error('down')));
       await expect(service.prepare(context, 'القاعة اتحجزت', NOW)).resolves.toBeDefined();
       expect(data.listKnownMemories).toHaveBeenCalledWith(context, expect.objectContaining({ suppliedMemoryIds: [] }));
     });

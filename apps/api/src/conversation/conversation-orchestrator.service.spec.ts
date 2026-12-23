@@ -240,7 +240,7 @@ describe('ConversationOrchestratorService', () => {
     repository = {
       claimTurn: jest.fn(), finalizeTurn: jest.fn(), failTurn: jest.fn(), findTurn: jest.fn(),
       findAssistantForSource: jest.fn(), recoverExpiredGeneratingTurn: jest.fn(), finalizeMemoryControlTurn: jest.fn(),
-      recordReadingSupply: jest.fn().mockResolvedValue(true),
+      recordReadingSupply: jest.fn().mockResolvedValue(true), recordMemorySupply: jest.fn().mockResolvedValue(true),
     } as unknown as jest.Mocked<ConversationRepository>;
     router = { generate: jest.fn().mockResolvedValue({ content: 'response', routingMetadata: { path: 'FAST' }, usage: { inputTokens: 1, outputTokens: 1 } }) };
     // QIR-004 retired ContextBuilder.assemble: the builder now owns canonical
@@ -1748,8 +1748,11 @@ describe('ConversationOrchestratorService', () => {
     expect(repository.recordReadingSupply).toHaveBeenCalledTimes(1);
     expect(repository.recordReadingSupply).toHaveBeenCalledWith({ sourceTurnId: 'user-turn', hypothesisIds: ['reading-a'] });
     expect(repository.recordReadingSupply.mock.invocationCallOrder[0]).toBeLessThan(repository.finalizeTurn.mock.invocationCallOrder[0]);
+    // ISR-01 Stage 5 (0293): and the Memories it carried, for the background reading of the same message.
+    expect(repository.recordMemorySupply).toHaveBeenCalledWith({ sourceTurnId: 'user-turn', memoryIds: ['memory-a'] });
+    expect(repository.recordMemorySupply.mock.invocationCallOrder[0]).toBeLessThan(repository.finalizeTurn.mock.invocationCallOrder[0]);
     // A refused or failed record never fails the turn, and nothing is retried.
-    repository.recordReadingSupply.mockRejectedValueOnce(new Error('private failure'));
+    repository.recordReadingSupply.mockRejectedValueOnce(new Error('private failure')); repository.recordMemorySupply.mockRejectedValueOnce(new Error('private failure'));
     await expect(orchestrator.orchestrate('token', 'user', userTurn)).resolves.toEqual({ userTurn: completedUser, assistantTurn: assistant });
     expect(repository.recordReadingSupply).toHaveBeenCalledTimes(2); expect(repository.failTurn).not.toHaveBeenCalled();
     // The records behind the items never reach the provider.

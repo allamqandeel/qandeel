@@ -169,7 +169,7 @@ async function catalogue(report) {
     assert.deepEqual(await rows(`SELECT confrelid::regclass::text AS r, confdeltype AS d FROM pg_constraint WHERE conrelid = '${WORDINGS}'::regclass AND contype = 'f' ORDER BY 1`),
       [{ r: 'conversation_sessions', d: 'c' }, { r: 'memory_control_commands', d: 'c' }, { r: 'users', d: 'c' }]);
     assert.deepEqual(await rows('SELECT coverage FROM account_erasure_private.coverage_registry WHERE relation = $1', [WORDINGS]), [{ coverage: 'ACCOUNT_CASCADE' }]);
-    const names = ['server_memory_correction_wording_v1', 'server_open_memory_confirmation_v1', 'server_reply_continuity_v1'];
+    const names = ['background_turn_memory_supply_v1', 'record_turn_memory_supply_v1', 'server_memory_correction_wording_v1', 'server_open_memory_confirmation_v1', 'server_reply_continuity_v1'];
     assert.deepEqual((await rows(`SELECT p.proname AS f, p.prosecdef AS d, pg_get_userbyid(p.proowner) AS o, p.proconfig AS cfg, has_function_privilege('service_role', p.oid, 'EXECUTE') AS s,
       has_function_privilege('authenticated', p.oid, 'EXECUTE') AS au, has_function_privilege('anon', p.oid, 'EXECUTE') AS an
       FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname = ANY ($1::text[]) ORDER BY 1`, [names])).map((f) => [f.f, f.d, f.o, f.cfg, f.s, f.au, f.an]),
@@ -347,6 +347,34 @@ async function liveCall(report) {
   });
 }
 
+async function supply(report) {
+  await section(report, 'S1 what a reply was given is recorded for its own turn and read only by that turn\'s execution', async () => {
+    const u = await person();
+    const s = await newSession(u);
+    const [m, n] = [fact(), fact()];
+    await capture(u, s, await exchange(u, s), [m, n]);
+    const t = await turn(u, s, { content: 'كلام جديد' });
+    const status = (id, value) => replica(async () => q('UPDATE public.conversation_turns SET status = $2 WHERE id = $1', [id, value]));
+    const record = async (id, ids) => (await server('SELECT public.record_turn_memory_supply_v1($1, $2::uuid[]) AS r', [id, ids]))[0].r;
+    const read = async (id) => (await server('SELECT public.background_turn_memory_supply_v1($1) AS r', [id]))[0].r;
+    await status(t, 'GENERATING');
+    const stranger = await person();
+    const theirs = fact();
+    const other = await newSession(stranger);
+    await capture(stranger, other, await exchange(stranger, other), [theirs]);
+    await assert.rejects(record(t, [m.id, theirs.id]), (e) => e.code === '42501', 'another person\'s Memory');
+    await assert.rejects(record(t, [m.id, m.id]), (e) => e.code === '22023', 'the same Memory twice');
+    assert.equal(await record(t, [m.id, n.id]), true);
+    assert.equal(await record(t, [m.id]), true, 'the first record stands');
+    await assert.rejects(read(t), (e) => e.code === '42501', 'no execution of this turn is running');
+    await q(`INSERT INTO public.post_response_intelligence_executions (id, event_id, user_id, session_id, source_turn_id, event_version, processing_path,
+             safety_disposition, state, current_stage, attempt_count) VALUES ($1, $2, $3, $4, $5, '2.0', 'FAST', 'ALLOW', 'RUNNING', 'VERIFIER_0293', 1)`, [randomUUID(), randomUUID(), u, s, t]);
+    assert.deepEqual([...await read(t)].sort(), [m.id, n.id].sort());
+    await status(t, 'COMPLETED');
+    assert.equal(await record(t, [m.id]), false, 'a turn that is no longer open records nothing');
+  });
+}
+
 async function negative(report) {
   await section(report, 'N1 NEGATIVE CONTROL: without the grounding a question opens on words nobody said', async () => {
     const u = await person();
@@ -381,6 +409,7 @@ runVerifier('0293', async (setStage) => {
   setStage('outcomes'); await outcomes(report);
   setStage('confirmation'); await confirmation(report);
   setStage('live-call'); await liveCall(report);
+  setStage('supply'); await supply(report);
   setStage('negative'); await negative(report);
   setStage('account');
   await section(report, 'E1 the account erasure leaves nothing', async () => { await erase(); });

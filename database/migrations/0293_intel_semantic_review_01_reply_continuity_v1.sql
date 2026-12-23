@@ -20,6 +20,10 @@
 --      call authority (0190), so for a call turn the core commits the same command and answers the reply to be spoken.
 --   4. public.call_context_exchanges_v1       its page bound: 24 becomes 200 rows a kind. How much of it a call's reply carries
 --      is the caller's token budget; the Safety gate's own window is the same.
+--   5. cognition_private.turn_memory_supplies   which Memories a turn's reply was GIVEN (identifiers only, never content), as
+--      0213 already records its Readings, so the background reading of the same message starts from what the reply knew. The
+--      reply writes it while its turn is open; only that turn's own RUNNING execution reads it, and 0291's read decides again
+--      what may still be shown. It leaves with the conversation and the account.
 
 CREATE FUNCTION pg_temp.isr01_0293_edit(p_function regprocedure, p_edits jsonb) RETURNS void LANGUAGE plpgsql AS $$
 DECLARE
@@ -230,12 +234,64 @@ SELECT pg_temp.isr01_0293_edit('public.call_context_exchanges_v1(uuid,uuid,integ
 DROP FUNCTION pg_temp.isr01_0293_edit(regprocedure, jsonb);
 
 -- ---------------------------------------------------------------------------------------------------------------------
+-- 3b. THE MEMORIES A REPLY WAS GIVEN
+-- ---------------------------------------------------------------------------------------------------------------------
+CREATE TABLE cognition_private.turn_memory_supplies (
+  source_turn_id uuid NOT NULL,
+  user_id uuid NOT NULL,
+  memory_ids uuid[] NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
+  CONSTRAINT turn_memory_supplies_pk PRIMARY KEY (source_turn_id),
+  CONSTRAINT turn_memory_supplies_turn_fk FOREIGN KEY (source_turn_id) REFERENCES public.conversation_turns (id) ON DELETE CASCADE,
+  CONSTRAINT turn_memory_supplies_user_fk FOREIGN KEY (user_id) REFERENCES public.users (id) ON DELETE CASCADE,
+  -- PAYLOAD SANITY: what background_known_memories_v4 accepts.
+  CONSTRAINT turn_memory_supplies_bound_check CHECK (cardinality(memory_ids) BETWEEN 1 AND 1024)
+);
+CREATE INDEX turn_memory_supplies_user_idx ON cognition_private.turn_memory_supplies (user_id);
+
+-- False when the turn is no longer open: nothing was written. The person is the turn's own; another's Memory is refused.
+CREATE FUNCTION public.record_turn_memory_supply_v1(p_source_turn_id uuid, p_memory_ids uuid[]) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_owner uuid;
+BEGIN
+  IF p_source_turn_id IS NULL OR p_memory_ids IS NULL OR cardinality(p_memory_ids) NOT BETWEEN 1 AND 1024
+     OR (SELECT count(DISTINCT x) FROM pg_catalog.unnest(p_memory_ids) x) <> cardinality(p_memory_ids) THEN
+    RAISE EXCEPTION 'INVALID_MEMORY_SUPPLY' USING ERRCODE = '22023';
+  END IF;
+  SELECT t.user_id INTO v_owner FROM public.conversation_turns t
+   WHERE t.id = p_source_turn_id AND t.role = 'USER' AND t.status = 'GENERATING' FOR UPDATE;
+  IF NOT FOUND THEN RETURN false; END IF;
+  IF EXISTS (SELECT 1 FROM pg_catalog.unnest(p_memory_ids) x WHERE NOT EXISTS (SELECT 1 FROM public.memories m WHERE m.id = x AND m.user_id = v_owner)) THEN
+    RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE = '42501';
+  END IF;
+  INSERT INTO cognition_private.turn_memory_supplies (source_turn_id, user_id, memory_ids) VALUES (p_source_turn_id, v_owner, p_memory_ids)
+  ON CONFLICT (source_turn_id) DO NOTHING;
+  RETURN true;
+END$$;
+
+CREATE FUNCTION public.background_turn_memory_supply_v1(p_source_turn_id uuid) RETURNS uuid[]
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_owner uuid;
+BEGIN
+  SELECT e.user_id INTO v_owner FROM public.post_response_intelligence_executions e
+   WHERE e.source_turn_id = p_source_turn_id AND e.state = 'RUNNING';
+  IF v_owner IS NULL THEN RAISE EXCEPTION 'UNDERSTANDING_EXECUTION_NOT_ASSOCIATED' USING ERRCODE = '42501'; END IF;
+  RETURN coalesce((SELECT s.memory_ids FROM cognition_private.turn_memory_supplies s WHERE s.source_turn_id = p_source_turn_id AND s.user_id = v_owner), '{}'::uuid[]);
+END$$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
 -- 4. PRIVILEGES, ERASURE COVERAGE AND THE DEPLOY GUARD
 -- ---------------------------------------------------------------------------------------------------------------------
 ALTER TABLE cognition_private.memory_correction_wordings OWNER TO postgres;
 ALTER TABLE cognition_private.memory_correction_wordings ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON cognition_private.memory_correction_wordings FROM PUBLIC;
-INSERT INTO account_erasure_private.coverage_registry (relation, coverage) VALUES ('cognition_private.memory_correction_wordings', 'ACCOUNT_CASCADE');
+ALTER TABLE cognition_private.turn_memory_supplies OWNER TO postgres;
+ALTER TABLE cognition_private.turn_memory_supplies ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON cognition_private.turn_memory_supplies FROM PUBLIC;
+INSERT INTO account_erasure_private.coverage_registry (relation, coverage) VALUES
+  ('cognition_private.memory_correction_wordings', 'ACCOUNT_CASCADE'), ('cognition_private.turn_memory_supplies', 'ACCOUNT_CASCADE');
 
 DO $$
 DECLARE
@@ -246,7 +302,8 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', fn);
   END LOOP;
   FOREACH fn IN ARRAY ARRAY['public.server_reply_continuity_v1(uuid,uuid,text)', 'public.server_memory_correction_wording_v1(uuid,uuid)',
-      'public.server_open_memory_confirmation_v1(uuid,uuid,text,text,uuid[],text)'] LOOP
+      'public.server_open_memory_confirmation_v1(uuid,uuid,text,text,uuid[],text)', 'public.record_turn_memory_supply_v1(uuid,uuid[])',
+      'public.background_turn_memory_supply_v1(uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO postgres', fn);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', fn);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN EXECUTE format('REVOKE ALL ON FUNCTION %s FROM anon, authenticated', fn); END IF;
@@ -256,17 +313,19 @@ END$$;
 
 DO $$
 DECLARE
-  t regclass := 'cognition_private.memory_correction_wordings'::regclass;
+  t regclass;
 BEGIN
-  IF EXISTS (SELECT 1 FROM pg_class c WHERE c.oid = t AND (NOT c.relrowsecurity OR pg_get_userbyid(c.relowner) <> 'postgres')) THEN
-    RAISE EXCEPTION 'ISR01_0293_GUARD % is not default-deny', t;
-  END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname IN ('anon', 'authenticated', 'service_role') AND has_table_privilege(r.rolname, t, 'SELECT,INSERT,UPDATE,DELETE')) THEN
-    RAISE EXCEPTION 'ISR01_0293_GUARD an application role holds a direct privilege on %', t;
-  END IF;
+  FOREACH t IN ARRAY ARRAY['cognition_private.memory_correction_wordings'::regclass, 'cognition_private.turn_memory_supplies'::regclass] LOOP
+    IF EXISTS (SELECT 1 FROM pg_class c WHERE c.oid = t AND (NOT c.relrowsecurity OR pg_get_userbyid(c.relowner) <> 'postgres')) THEN
+      RAISE EXCEPTION 'ISR01_0293_GUARD % is not default-deny', t;
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname IN ('anon', 'authenticated', 'service_role') AND has_table_privilege(r.rolname, t, 'SELECT,INSERT,UPDATE,DELETE')) THEN
+      RAISE EXCEPTION 'ISR01_0293_GUARD an application role holds a direct privilege on %', t;
+    END IF;
+  END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles r CROSS JOIN pg_proc p
               WHERE r.rolname IN ('anon', 'authenticated') AND p.pronamespace = 'public'::regnamespace
-                AND p.proname IN ('server_reply_continuity_v1', 'server_open_memory_confirmation_v1', 'server_memory_correction_wording_v1', 'server_finalize_memory_control_turn_core_v2')
+                AND p.proname IN ('server_reply_continuity_v1', 'server_open_memory_confirmation_v1', 'server_memory_correction_wording_v1', 'record_turn_memory_supply_v1', 'background_turn_memory_supply_v1', 'server_finalize_memory_control_turn_core_v2')
                 AND has_function_privilege(r.rolname, p.oid, 'EXECUTE')) THEN
     RAISE EXCEPTION 'ISR01_0293_GUARD a client role executes a server command';
   END IF;

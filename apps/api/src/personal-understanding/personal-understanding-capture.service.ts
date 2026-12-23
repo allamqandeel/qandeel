@@ -52,17 +52,6 @@ import {
   type VerifiedUnderstandingIndex,
 } from './personal-understanding.types';
 
-/**
- * ISR-01 Stage 5 (R-16): the Memories the reply was GIVEN for a turn. The capture asks for them first, so what the reply
- * knew is what the reading of the message sees. No durable record of them exists yet: until one is wired the port answers
- * none (personal-understanding.module.ts), and the choice rests on the message itself.
- */
-export interface SuppliedMemoryReader {
-  suppliedMemoryIds(context: BackgroundIntelligenceExecutionContext): Promise<readonly string[]>;
-}
-export const SUPPLIED_MEMORY_READER = Symbol('SUPPLIED_MEMORY_READER');
-export const NO_SUPPLIED_MEMORIES: SuppliedMemoryReader = Object.freeze({ suppliedMemoryIds: async () => [] });
-
 export interface PersonalUnderstandingCapturePlan {
   readonly message: string | null;
   readonly backlog: ReadonlyArray<{ readonly handle: string; readonly memoryId: string; readonly type: MemoryType; readonly content: string }>;
@@ -136,7 +125,6 @@ export class PersonalUnderstandingCaptureService {
     private readonly data: BackgroundIntelligenceEnrichmentService,
     @Inject(PERSONAL_UNDERSTANDING_CAPTURE_PROVIDER) private readonly provider: PersonalUnderstandingCaptureProviderV3,
     @Optional() private readonly telemetry?: TelemetryService,
-    @Optional() @Inject(SUPPLIED_MEMORY_READER) private readonly supplied: SuppliedMemoryReader = NO_SUPPLIED_MEMORIES,
   ) {}
 
   async prepare(context: BackgroundIntelligenceExecutionContext, currentUserContent: string, now = new Date()): Promise<PersonalUnderstandingCapturePlan | undefined> {
@@ -161,8 +149,8 @@ export class PersonalUnderstandingCaptureService {
         // The turn a statement may cite as evidence (same conversation, before the source turn); never sent to the provider.
         ...(typeof (turn as { id?: unknown }).id === 'string' ? { turnId: (turn as { id: string }).id } : {}) }));
     const [suppliedMemoryIds, executed] = await Promise.all([
-      // The reply's own selection helps the choice; without it the message still chooses. It never fails a capture.
-      this.supplied.suppliedMemoryIds(context).catch((): readonly string[] => []),
+      // What the reply was given (0293) helps the choice; without it the message still chooses. It never fails a capture.
+      Promise.resolve(this.data.readTurnMemorySupply?.(context)).then((ids) => ids ?? [], (): readonly string[] => []),
       this.data.readTurnCommands?.(context),
     ]);
     const terms = [...new Set([message, ...recentTurns.map((turn) => turn.content)].flatMap(memoryQueryTerms))];

@@ -249,6 +249,11 @@ export class ConversationRepository {
     return value === true;
   }
 
+  // ISR-01 Stage 5 (0293): the Memories the same reply received, under the same law; only this turn's background reads them.
+  async recordMemorySupply(input: { sourceTurnId: string; memoryIds: readonly string[] }): Promise<boolean> {
+    return (await this.serviceApi.rpc<boolean>('record_turn_memory_supply_v1', { p_source_turn_id: input.sourceTurnId, p_memory_ids: [...input.memoryIds] })) === true;
+  }
+
   // S8B-04 (CP2, Fast Voice Path, D-S2): a voice-note reply whose whole failed the incremental output guard (or the
   // provider) AFTER a part of it was let through and may have been heard. The definer locks this GENERATING turn, stores
   // that part as the reply, records its delivery as WITHHELD_TAIL with the reason, and completes the turn WITHOUT a
