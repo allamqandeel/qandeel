@@ -501,6 +501,9 @@ export class MemoryControlService {
     const byId = new Map(owned.filter((memory) => memory.user_id === turn.userId).map((memory) => [memory.id, memory]));
     const options = pending.candidateMemoryIds.map((id) => byId.get(id)).filter((memory): memory is MemoryRecord => memory !== undefined);
     if (options.length === 0) return null;
+    // 0295: the background may already have made the correction this question was about. Then nothing waits for an answer, and a
+    // "no" must not be told that nothing changed: an ordinary turn, and `<now>` says what was done.
+    if (pending.kind === 'CORRECT' && options.every((memory) => !isCurrent(memory, now))) return null;
     const answering = { answersCommandId: pending.commandId };
     const askAgain = (oneAtATime = false): MemoryControlPlan => ({
       ...clarification(pending.kind, language, options, oneAtATime), ...answering,

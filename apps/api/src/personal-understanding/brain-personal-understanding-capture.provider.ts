@@ -131,7 +131,8 @@ function factSchema(sources: readonly string[]): object {
     properties: {
       statement: { type: 'string', minLength: 1, maxLength: MAX_CAPTURE_STATEMENT_CHARS },
       span: { type: 'string', minLength: 1, maxLength: MAX_CAPTURE_STATEMENT_CHARS },
-      from: sources.length === 0 ? { type: 'array', maxItems: 0 }
+      // The provider refuses the WHOLE request over an array that declares no items, even one that may hold nothing (Checkpoint A).
+      from: sources.length === 0 ? { type: 'array', maxItems: 0, items: { type: 'string' } }
         : { type: 'array', maxItems: MAX_CAPTURE_ENTRIES, items: { type: 'string', enum: [...sources] } },
       owner: { type: 'string', enum: [...UNDERSTANDING_OWNERS] },
       ownerBasis: { type: 'string', enum: [...UNDERSTANDING_OWNER_BASES] },

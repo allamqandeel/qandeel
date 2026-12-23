@@ -488,6 +488,69 @@ async function mixed(report) {
   });
 }
 
+/** 0295 (Checkpoint A, t11): a correction the person stated is not lost behind a question nobody answered. */
+async function statedCorrection(report) {
+  await section(report, 'M3 a stated correction is kept while the question about it waits; forgetting still waits for the yes, and the yes still reaches what it names', async () => {
+    const u = await person();
+    const s = await newSession(u);
+    const wedding = { id: randomUUID(), content: 'فرح أختي دينا بعد شهرين.' };
+    const [other, ended, dear] = [fact(), fact(), fact()];
+    await capture(u, s, await exchange(u, s, 'الفرح بعد شهرين'), [wedding, other, ended, dear]);
+    const OCTOBER = 'فرح أختي دينا بعد أربع شهور، في أكتوبر.';
+    const SAID = 'لا استنى، أنا قلتلك فرح دينا بعد شهرين؟ قصدي بعد أربع شهور، في أكتوبر. أنا اللي لخبطت.';
+    const told = async (t) => (await server('SELECT memory_command AS c FROM public.background_turn_commands_v1($1)', [t]))[0].c;
+
+    // The original message: the reply asked, the person did not answer, the reading proposed the same correction.
+    const t11 = await exchange(u, s, SAID);
+    assert.equal(await open(u, t11, 'CORRECT', 'قصدي بعد أربع شهور، في أكتوبر', [wedding.id], OCTOBER), 'OPENED');
+    const r = await reading(u, s, t11);
+    assert.equal(await told(t11), null, 'a correction that was only asked about is not reported as carried out');
+    const fixed = { old: wedding.id, id: randomUUID(), content: OCTOBER };
+    const { epoch } = await r.read();
+    // CONTROL: with the rule as it was, the same answer leaves the old date current.
+    await control(async () => {
+      const def = (await one("SELECT pg_get_functiondef(p.oid) AS s FROM pg_proc p WHERE p.proname = 'complete_post_response_personal_capture_write_v8'")).s;
+      const anchor = "AND c.outcome NOT IN ('CLARIFICATION_REQUIRED', 'SUBJECT_CLARIFICATION_REQUIRED')";
+      assert.equal(def.split(anchor).length - 1, 1);
+      await q(def.replace(anchor, ''));
+      assert.equal(await r.land(epoch, [], { correct: [fixed] }), 'COMPLETED');
+      assert.equal(await statusOf(wedding.id), 'ACTIVE', 'the control loses the correction, as Checkpoint A did');
+    });
+    // A forget proposed on the same message is not carried out here, whatever the open question is about.
+    assert.equal(await r.land(epoch, [], { correct: [fixed], forget: [other.id] }), 'COMPLETED');
+    await r.end();
+    assert.deepEqual([await statusOf(wedding.id), await statusOf(fixed.id), await statusOf(other.id)], ['SUPERSEDED', 'ACTIVE', 'ACTIVE'], 'corrected, and nothing forgotten');
+    assert.deepEqual(await one('SELECT result_code AS c, result_payload ->> \'skippedOperations\' AS n FROM public.post_response_intelligence_effects WHERE execution_id = $1 AND effect_key = \'UNDERSTANDING_CAPTURE_PROVIDER\'', [r.x]),
+      { c: 'UNDERSTANDING_RECORDED', n: '1' }, 'the forget that was not carried out is counted');
+    const known = await replyKnowledge(u, [wedding.id, fixed.id]);
+    assert.ok(known.includes(OCTOBER) && !known.includes(wedding.content), 'the reply is given October and not the old date');
+    assert.ok((await continuity(u, s)).outcomes.some((o) => o.outcome === 'CORRECTED' && o.what === OCTOBER), 'the next reply is told what was corrected');
+
+    // A forget awaiting the yes: nothing it names is moved out of the yes's reach, and nothing is forgotten before it.
+    const ask = await exchange(u, s, 'انسى الموضوع ده');
+    assert.equal(await open(u, ask, 'FORGET', 'انسى الموضوع ده', [dear.id]), 'OPENED');
+    const w = await reading(u, s, ask);
+    assert.equal(await told(ask), 'FORGET', 'a forget is reported as the foreground\'s, asked or done');
+    const [moved, independent] = [{ old: dear.id, id: randomUUID(), content: fact().content }, { old: ended.id, id: randomUUID(), content: fact().content }];
+    assert.equal(await w.land((await w.read()).epoch, [], { correct: [moved, independent] }), 'COMPLETED');
+    await w.end();
+    assert.deepEqual([await statusOf(dear.id), (await one('SELECT status FROM public.memories WHERE id = $1', [moved.id])) ?? null, await statusOf(ended.id), await statusOf(independent.id)], ['ACTIVE', null, 'SUPERSEDED', 'ACTIVE']);
+    const yes = await turn(u, s, { content: 'أيوه', status: 'GENERATING' });
+    assert.equal((await finalize(u, s, yes, { outcome: 'FORGOTTEN', target: dear.id, answers: (await commandOf(ask)).id }))[0].outcome, 'FORGOTTEN');
+    assert.equal(await statusOf(dear.id), 'DELETED', 'the yes reaches it');
+
+    // A command that WAS carried out keeps its message's changes to itself, as before.
+    const done = await exchange(u, s, 'صححها');
+    const made = { id: randomUUID(), content: fact().content };
+    await q(`INSERT INTO public.memory_control_commands (id, user_id, session_id, source_turn_id, kind, outcome, target_memory_id) VALUES (gen_random_uuid(), $1, $2, $3, 'DISABLE', 'DISABLED', $4)`, [u, s, done, fixed.id]);
+    const d = await reading(u, s, done);
+    assert.equal(await told(done), 'DISABLE');
+    assert.equal(await d.land((await d.read()).epoch, [], { correct: [{ old: other.id, ...made }] }), 'COMPLETED');
+    await d.end();
+    assert.equal(await statusOf(other.id), 'ACTIVE', 'the foreground\'s alone');
+  });
+}
+
 async function forgetsLeft(report) {
   await section(report, 'M2 a forget asked for and not carried out is told to the next reply, by name, once, and only while it is still held', async () => {
     const [u, s] = await person().then(async (id) => [id, await newSession(id)]);
@@ -632,6 +695,7 @@ runVerifier('0293', async (setStage) => {
   setStage('outcomes'); await outcomes(report);
   setStage('confirmation'); await confirmation(report);
   setStage('mixed'); await mixed(report);
+  setStage('stated-correction'); await statedCorrection(report);
   setStage('forgets-left'); await forgetsLeft(report);
   setStage('live-call'); await liveCall(report);
   setStage('supply'); await supply(report);

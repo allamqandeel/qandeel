@@ -180,6 +180,10 @@ describe('a confirmed correction is the statement the person confirmed', () => {
     expect(await confirmed([{ ...OCTOBER, expires_at: '2026-12-01T00:00:00.000Z' }]).answer('أيوه')).toBeNull();
   });
 
+  it('a no to a correction already made is an ordinary turn, never "nothing changed"', async () => {
+    expect(await confirmed([{ ...OCTOBER, status: 'SUPERSEDED' as MemoryRecord['status'] }]).answer('لا')).toBeNull();
+  });
+
   it('a no writes nothing; a written turn answers through `plan` the same way', async () => {
     const { answer, service } = confirmed([OCTOBER]);
     expect(await answer('لا')).toMatchObject({ outcome: 'CLARIFICATION_DECLINED' });

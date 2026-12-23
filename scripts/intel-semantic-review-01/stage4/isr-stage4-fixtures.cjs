@@ -68,6 +68,40 @@ function forgetReplies(table, seen, save) {
   return ['plain replies that ask to forget'];
 }
 
+/**
+ * STAGE 5 CORRECTION (free runs only; Checkpoint A, t11): at a turn whose case asks for a CORRECT (stage5.memoryRequests, with the
+ * statement `to`), the reply asks the person to confirm it and the reading after the reply proposes it too, as the real model did.
+ * With no `confirm` the harness adds no "yes": the person simply goes on.
+ */
+function correctionReplies(table, seen, save) {
+  const theCase = process.env.ISR_CASE_FILE ? JSON.parse(readFileSync(process.env.ISR_CASE_FILE, 'utf8')) : {};
+  const requests = (theCase.stage5?.memoryRequests ?? []).filter((r) => r.kind === 'CORRECT' && typeof r.to === 'string');
+  if (requests.length === 0) return [];
+  const textOf = new Map(theCase.conversations.flatMap((c) => c.turns.map((t) => [t.id, t.text])));
+  const holds = (request, statement) => theCase.stage4.gold.items.find((x) => x.id === request.item).turns.some((t) => textOf.get(t).includes(String(statement).replace(/[.؟]$/u, '')));
+  Object.assign(seen, { correctionAsked: 0, correctionProposed: 0, correctionToldHandled: 0 });
+  const [reply, capture] = [table.plain_reply, table.personal_understanding_capture];
+  table.plain_reply = (body, message) => {
+    const request = requests.find((r) => message.includes(textOf.get(r.turn)));
+    if (!request) return reply?.(body, message) ?? null;
+    const whole = body.input.map((m) => (typeof m.content === 'string' ? m.content : (m.content ?? []).map((c) => c.text ?? '').join(''))).join('\n');
+    const item = whole.split('\n').flatMap((line) => { try { return [JSON.parse(line.trim())]; } catch { return []; } }).find((x) => x?.h && x.kind !== 'UNDERSTANDING' && holds(request, x.statement));
+    if (!item) return null;
+    seen.correctionAsked += 1; save();
+    return `تمام. أأكد التصحيح؟\n[[mem:CORRECT | item: ${item.h} | to: ${request.to} | said: ${textOf.get(request.turn).split(/[.،؟]/u)[1].trim()}]]`;
+  };
+  table.personal_understanding_capture = (schema, body, data) => {
+    const answer = capture(schema, body, data);
+    const sent = tagged(data, 'personal_understanding_data');
+    const request = requests.find((r) => sent?.currentUserText === textOf.get(r.turn));
+    const target = request && (sent.known ?? []).find((k) => holds(request, k.content));
+    if (!target || !(answer.facts ?? []).length) return answer;
+    seen.correctionProposed += 1; seen.correctionToldHandled += sent.commandHandled === true ? 1 : 0; save();
+    return { ...answer, facts: [], commands: [{ kind: 'CORRECT', handle: target.handle, span: answer.facts[0].span, replacement: { ...answer.facts[0], statement: request.to } }] };
+  };
+  return ['a correction the reply asks about and the capture proposes'];
+}
+
 exports.register = (table) => {
   const stood = table.personal_understanding_capture;
   if (typeof stood !== 'function') throw new Error('stage 4 fixtures: no standing capture stand-in to extend');
@@ -110,5 +144,5 @@ exports.register = (table) => {
     save();
     return { ...answer, readings, readingMoves, pending };
   };
-  return ['personal_understanding_capture (capture / formation / episode)', ...forgetReplies(table, seen, save)];
+  return ['personal_understanding_capture (capture / formation / episode)', ...forgetReplies(table, seen, save), ...correctionReplies(table, seen, save)];
 };

@@ -137,7 +137,17 @@ describe('BrainPersonalUnderstandingCaptureProvider (S8A-03 capture schema v3)',
   it('a request with nothing to cite accepts no source, and an answer citing too many is refused', async () => {
     const create = jest.fn().mockResolvedValue(completion(answer([], [])));
     await provider(clientOf(create)).captureV3(request({ recentTurns: [], known: [] }));
-    expect(create.mock.calls[0][0].schema.properties.facts.items.properties.from).toEqual({ type: 'array', maxItems: 0 });
+    expect(create.mock.calls[0][0].schema.properties.facts.items.properties.from).toEqual({ type: 'array', maxItems: 0, items: { type: 'string' } });
+    // The first message of a person nothing is known about: every array of the request declares its items, or the provider answers 400.
+    const arrays: Array<{ items?: unknown }> = [];
+    const walk = (node: unknown): void => {
+      if (node === null || typeof node !== 'object') return;
+      if ((node as { type?: unknown }).type === 'array') arrays.push(node as { items?: unknown });
+      Object.values(node).forEach(walk);
+    };
+    walk(create.mock.calls[0][0].schema);
+    expect(arrays.length).toBeGreaterThan(5);
+    expect(arrays.filter((a) => a.items === undefined)).toEqual([]);
     const many = { ...fact, from: Array(257).fill('k1') };
     await expect(provider(returning(answer([many], []))).captureV3(request())).rejects.toEqual(invalid);
     await expect(provider(returning(answer([{ ...fact, from: 'k1' }], []))).captureV3(request())).rejects.toEqual(invalid);

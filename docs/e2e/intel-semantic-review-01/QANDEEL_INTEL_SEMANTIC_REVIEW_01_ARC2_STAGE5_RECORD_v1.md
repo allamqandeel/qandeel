@@ -8,7 +8,7 @@ condition; no further paid dispatch is authorized.
 Amendments Record binds over the others. Execution authorized by the Product Owner on 2026-12-23.
 **Starting revision:** `dc59e248` (Stage 4 integration branch). **Merged foundation since 2026-12-23:** main `19627b06`
 (section 12). Branch `intel/isr-01-arc2-stage5`. Migrations `0291`, `0292`,
-`0293`, `0294` (section 11); next free `0295`.
+`0293`, `0294` (section 11), `0295` (section 14); next free `0296`.
 **Paid spend in Stage 5:** USD 0.095085 (Checkpoint A, stopped after one of four scenarios; section 13). Cumulative ISR-01 36.716864 of 43.00.
 
 ---
@@ -403,3 +403,43 @@ not less.** Replies cost 38 % less; the reading after the reply and the deeper p
 byte-identical; the scoring, the gold and the thresholds are unchanged.
 
 **Not measured:** scenarios 02 to 04, forgetting with the real model, calls, and final conversational quality.
+
+## 14. Focused correction after Checkpoint A (Product Owner authorization, 2026-12-23)
+
+Two engineering corrections, free tests only, nothing paid. No cognitive instruction, selection rule, threshold or gold was changed.
+
+**The lost correction: `0295`.** A command that only *asked* the person no longer withholds the corrections, endings and restatements of
+its message, and a correction that was only asked about is no longer reported to the capture as already carried out. If the person then
+answers yes or no to a correction the background already made, the turn is an ordinary one: nothing is written twice, and a "no" is not
+told that nothing changed (`memory-control.service.ts`).
+
+*Kept:* on a message with any command the capture still carries out no forget; a forget or a stop awaiting the yes changes nothing, and
+what it names, with every equal copy, is not corrected meanwhile, so the yes still reaches it; a command that was carried out, declined or not heard
+clearly keeps its message to itself; ownership, order, voice bands, consent, epochs and the fence are not touched. *Known limit, as
+before:* a second, separate request to forget in the same message as an open question is not carried out; it is counted.
+
+**The first message: confirmed.** The `from` field of the capture was sent as an array with no `items` when there was nothing to cite.
+Evidence: in the stored `legacy-on-arc1` runs, the three empty starts before `d3dd6f7f` (which introduced the field) were accepted and
+every one after it was refused; no seeded start ever was; and the next message of the same person, whose request differs in the shape
+of that field alone, was accepted. The refusal's own text was not kept, so the first accepted answer from the provider is still to be seen in
+a paid run. The field now declares its items and still accepts none. `brain-shared-disclosure-judge.ts` builds its `spans` the
+same way when there is none: **not corrected here** (outside this authorization), and to be corrected before Shared Worlds rely on it.
+
+**Verification (free).** `0293` verifier 14 of 14, with the original words of t11, a control that puts the old rule back and loses the
+correction, the forget that still waits, and the command that was carried out; `0291` verifier 13 of 13 on the same tree; 378 capture and
+memory-control unit tests; the `0194`, `0195`, `0196`, `0207` and `0223` verifiers; 374 contract and tool tests; the census has nothing unregistered; the evolution scenario
+replayed whole with the stand-in (22 turns, no inspection finding):
+the reply asked, nobody answered, the correction was kept, and every reply from t12 to t22 but one was given October; that one (t17)
+was given neither date, and none the old one. `0295` must be in the same hosted release as `0291` to `0294`.
+
+### 14.1 What the stored evidence shows (read only)
+
+| Observation | Cause | Kind |
+|---|---|---|
+| Noise 73 % to 85 % | What this turn's own search found is as noisy as B (13 of 18, 72 %). The rise is what is added beside it: standing picture 8 of 8, relationship 11 of 12, still in play 14 of 16, context key 1 of 1. About as many useful items reached the reply (8, B 7), among 29 more | Approved design; its value is an open question, not a defect |
+| 20 of 25 at the last turn | 9 found, 4 because an understanding rests on them, 4 kept for three turns after their last hit, 3 picture sentences. Neither path has a relevance cut, and the budget (10,240 tokens) is far above the knowledge of a new person, so in a short conversation nearly everything stays. Nothing shows what a large vault does | Approved design, made visible by a small vault |
+| Picture 0 of 8 relevant | The picture is given on every turn by contract; the judge asks whether each item bears on this one message, without the conversation. Which three sentences were kept is Luna's choice, two of them (the diploma, the gym) not obviously central | Mostly the evaluation's assumption; partly a natural choice of the model |
+| Same fact, different verdict | "Lives with Dina in a rented flat in Mokattam" was RELEVANT for B at t21 and t22 and IRRELEVANT for Stage 5 at the same turns. Relevance is judged in one pass, with no majority | Evaluation inconsistency |
+| An outdated understanding supplied as current at t21 and t22 | It rested on two statements already ended (t13, t17). It is read again only by the pass after the conversation pauses | Timing of the approved design; observed, not corrected |
+| The unnecessary confirmation | The MEMORY capability text tells Luna to ask for a confirmation when the person wants "a specific item changed, and it is not yet done". At reply time nothing is ever done yet, so a plain correction always fits. Luna followed the instruction | Inherited instruction (approved copy), not a model error |
+| 16 of 22 replies end with a question (B 3, stage4-on-arc1 5) | The earlier instructions said "do not end replies with a question by habit"; the approved Stage 5 text removed that line as a script, and nothing in the new text asks for questions | Natural model decision once the line was removed. One run a side; whether it is good conversation is a judgement for the Product Owner |
