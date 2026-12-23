@@ -76,10 +76,12 @@ export interface PersonalKnowledgeSupply {
   /** SUPPLIED: read (possibly nothing found). NOT_PERMITTED: the person's consent bars use. UNAVAILABLE: the read failed. */
   readonly outcome: 'SUPPLIED' | 'NOT_PERMITTED' | 'UNAVAILABLE';
   readonly knowledge: PersonalReplyKnowledge;
-  /** Qualifying items the budget cut, in order. Use `borrow`, which admits whole units from the front. */
+  /** Qualifying items the budget cut, in order, each unit whole. */
   readonly overflow: readonly KnowledgeUnit[];
-  /** The handles of `knowledge` (`borrow` adds those it admits). */
+  /** The handles of `knowledge`; those of an overflow unit come back from `borrow` when it was really sent. */
   readonly handles: readonly SuppliedHandle[];
+  /** Handles that are sent together or not at all (the facts of one unsettled slot), wherever they are. */
+  readonly together: ReadonlyArray<readonly string[]>;
 }
 
 export type SupplyPath = 'STANDING' | 'FOUND' | 'RELATIONSHIP' | 'CONTEXT_KEY' | 'OPENED';
@@ -255,31 +257,18 @@ export class PersonalReplyKnowledgeService implements OnModuleDestroy {
   }
 
   /**
-   * Room another part of the request left unused, lent to what is in play (CA-S5-07): the overflow's units are admitted
-   * whole, from the front, until one does not fit. Nothing that did not already qualify can enter this way.
+   * What the request's assembly admitted from the overflow into room another part left unused (CA-S5-07), by handle. It was
+   * sent, so the conversation holds it. Nothing that did not already qualify can enter this way. Returns the handles added.
    */
-  borrow(supply: PersonalKnowledgeSupply, roomTokens: number): PersonalKnowledgeSupply {
+  borrow(supply: PersonalKnowledgeSupply, admittedHandles: ReadonlySet<string>): readonly SuppliedHandle[] {
     const context = this.contexts.get(supply);
-    if (!context || !(roomTokens > 0)) return supply;
-    let units = Math.floor(roomTokens) * INPUT_TOKEN_ESTIMATE_SCALE;
-    let taken = 0;
-    for (const unit of context.overflow) {
-      const cost = unit.reduce((sum, entry) => sum + knowledgeItemUnits(measured(entry.item)), 0);
-      if (cost > units) break;
-      units -= cost;
-      taken += 1;
-    }
-    if (taken === 0) return supply;
-    const admitted = context.overflow.slice(0, taken).flat();
+    if (!context) return [];
+    const admitted = context.overflow.flat().filter((entry) => admittedHandles.has(entry.handle.h));
+    if (admitted.length === 0) return [];
     for (const entry of admitted) this.hold(context.held, entry);
-    const extended: PersonalKnowledgeSupply = {
-      ...supply, knowledge: { ...supply.knowledge, inPlay: [...supply.knowledge.inPlay, ...admitted.map((entry) => entry.item)] },
-      overflow: supply.overflow.slice(taken), handles: [...supply.handles, ...admitted.map((entry) => entry.handle)],
-    };
-    this.contexts.set(extended, { ...context, overflow: context.overflow.slice(taken) });
     this.emit({ event: 'BORROW', userId: context.userId, sessionId: context.sessionId, turn: context.turn, outcome: supply.outcome,
       selected: admitted.map((entry) => traced(entry, context.previous)), bytes: { standing: 0, inPlay: bytesOf(admitted) } });
-    return extended;
+    return admitted.map((entry) => entry.handle);
   }
 
   private compose(request: PersonalKnowledgeRequest, read: KnowledgeRead, held: Held, turn: number, heldItems: Map<string, HeldItem>, now: number): PersonalKnowledgeSupply {
@@ -417,6 +406,7 @@ export class PersonalReplyKnowledgeService implements OnModuleDestroy {
     const supply: PersonalKnowledgeSupply = {
       outcome: 'SUPPLIED', knowledge: { aboutThisPerson: about.map((entry) => entry.item), inPlay: inPlay.map((entry) => entry.item) },
       overflow: overflow.map((unit) => unit.map((entry) => entry.item)), handles: [...about, ...inPlay].map((entry) => entry.handle),
+      together: togetherOf([...about, ...inPlay, ...overflow.flat()], (memory) => read.items.get(memory)?.mates ?? []),
     };
     const wasSupplied = new Map(previous);
     for (const [from, to] of replacedBy) if (wasSupplied.has(from) && !wasSupplied.has(to)) wasSupplied.set(to, '');
@@ -444,7 +434,7 @@ export class PersonalReplyKnowledgeService implements OnModuleDestroy {
 
   private nothing(outcome: 'NOT_PERMITTED' | 'UNAVAILABLE', request: PersonalKnowledgeRequest, turn: number): PersonalKnowledgeSupply {
     this.emit({ event: 'SUPPLY', userId: request.userId, sessionId: request.sessionId, turn, outcome, selected: [], bytes: { standing: 0, inPlay: 0 } });
-    return { outcome, knowledge: { aboutThisPerson: [], inPlay: [] }, overflow: [], handles: [] };
+    return { outcome, knowledge: { aboutThisPerson: [], inPlay: [] }, overflow: [], handles: [], together: [] };
   }
 
   /** ISR-01 DEC-16 (0259), as the Reading read records it: one content-free record of what the search supplied. Never awaited. */
@@ -532,7 +522,16 @@ function pictureItem(row: PictureRow, h: string, rests: readonly string[], dayOf
   return { h, statement: row.sentence, about: 'USER', formed: dayOf(row.formedAt), kind: 'UNDERSTANDING', state: 'CURRENT', ...(rests.length > 0 ? { rests } : {}) };
 }
 
-const measured = (item: PersonalKnowledgeItem): PersonalKnowledgeItem => ({ ...item, h: LONGEST_HANDLE });
+/** The sent handles of each unsettled slot, once per slot. */
+function togetherOf(entries: readonly Admitted[], matesOf: (memory: string) => readonly string[]): string[][] {
+  const memories = new Map(entries.filter((entry) => entry.kind === 'MEMORY').map((entry) => [entry.id, entry.handle.h] as const));
+  const groups = new Map<string, string[]>();
+  for (const memory of memories.keys()) {
+    const group = [memory, ...matesOf(memory)].filter((member) => memories.has(member)).sort();
+    if (group.length > 1) groups.set(group.join(), group.map((member) => memories.get(member) as string));
+  }
+  return [...groups.values()];
+}
 const bytesOf = (entries: readonly Admitted[]): number => entries.reduce((sum, entry) => sum + itemBytes(entry.item), 0);
 function traced(entry: Admitted, previous: ReadonlyMap<string, string>): SupplyTrace['selected'][number] {
   const before = previous.get(entry.id);

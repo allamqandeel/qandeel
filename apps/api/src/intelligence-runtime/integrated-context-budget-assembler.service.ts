@@ -104,9 +104,16 @@ export class IntegratedContextBudgetAssemblerService {
     // the room left does not keep a smaller one out.
     let knowledge: PersonalReplyKnowledge = { aboutThisPerson: [], inPlay: [] };
     let heldCost = NOTHING;
+    const companions = new Map((input.knowledgeTogether ?? []).flatMap((group) => group.map((h) => [h, group] as const)));
     const admit = (block: keyof PersonalReplyKnowledge, items: readonly PersonalKnowledgeItem[], limitUnits: number): void => {
-      for (const item of items) {
-        const next = { ...knowledge, [block]: [...knowledge[block], item] };
+      const seen = new Set<string>();
+      for (const first of items) {
+        if (seen.has(first.h)) continue;
+        // Facts of one unsettled slot are carried together or not at all: one alone would read as settled.
+        const group = companions.get(first.h);
+        const unit = group ? items.filter((item) => group.includes(item.h)) : [first];
+        unit.forEach((item) => seen.add(item.h));
+        const next = { ...knowledge, [block]: [...knowledge[block], ...unit] };
         const cost = knowledgeCost(next);
         const added = { units: cost.units - heldCost.units, bytes: cost.bytes - heldCost.bytes };
         if (cost.units > limitUnits || !fits(added)) continue;

@@ -197,7 +197,7 @@ describe('ISR-01 Stage 5: the Personal reply knowledge', () => {
   });
 
   describe('budget', () => {
-    it('never passes the budget; what it cut is the overflow in order, lent room admits whole units from the front, and rests name only what is supplied', async () => {
+    it('never passes the budget; what it cut is the overflow in order, what the request then admits of it is held, and rests name only what is supplied', async () => {
       const { world, say, service } = setup();
       for (let n = 1; n <= 8; n += 1) world.memories.set(n, { content: `${'كلام '.repeat(30)}${n}` });
       world.found = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -206,11 +206,9 @@ describe('ISR-01 Stage 5: the Personal reply knowledge', () => {
       const supply = await say({ budgetTokens: one * 3 });
       expect(supply.knowledge.inPlay).toHaveLength(3);
       expect(supply.overflow).toHaveLength(5);
-      const lent = service.borrow(supply, one * 2);
-      expect(said(lent.knowledge.inPlay)).toEqual(said(whole.knowledge.inPlay).slice(0, 5));
-      expect(lent.handles.map(({ h }) => h)).toEqual(['m1', 'm2', 'm3', 'm4', 'm5']);
-      expect(lent.overflow).toHaveLength(3);
-      expect(service.borrow(supply, 0)).toBe(supply);
+      expect(said(supply.overflow.slice(0, 2).flat())).toEqual(said(whole.knowledge.inPlay).slice(3, 5));
+      expect(service.borrow(supply, new Set())).toEqual([]);
+      expect(service.borrow(supply, new Set(['m1', 'm4', 'm5'])).map(({ h }) => h)).toEqual(['m4', 'm5']);
       // The borrowed items were supplied, so they are in play; the ones still cut are not.
       world.found = [];
       expect(said((await say()).knowledge.inPlay)).toEqual(said(whole.knowledge.inPlay).slice(0, 5));
@@ -311,7 +309,7 @@ describe('ISR-01 Stage 5: the Personal reply knowledge', () => {
       await say();
       expect(service.size).toBe(1);
       world.state = 'UNUSABLE';
-      expect(await say()).toEqual({ outcome: 'NOT_PERMITTED', knowledge: { aboutThisPerson: [], inPlay: [] }, overflow: [], handles: [] });
+      expect(await say()).toEqual({ outcome: 'NOT_PERMITTED', knowledge: { aboutThisPerson: [], inPlay: [] }, overflow: [], handles: [], together: [] });
       expect(service.size).toBe(0);
       world.state = 'ANSWERED';
       await say({ covered: Promise.resolve(false) });

@@ -76,6 +76,8 @@ export interface IntegratedContextAssemblyInput {
   readonly knowledge?: PersonalReplyKnowledge;
   /** Items that qualified for this turn beyond the guaranteed room, best first; they use only capacity left over. */
   readonly knowledgeOverflow?: readonly PersonalKnowledgeItem[];
+  /** Handles carried together or not at all, wherever they are offered. */
+  readonly knowledgeTogether?: ReadonlyArray<readonly string[]>;
   readonly moment: ReplyMoment;
   readonly humanIntelligence?: HumanIntelligenceProviderSemantics;
   readonly locale: 'ar' | 'en' | 'und';

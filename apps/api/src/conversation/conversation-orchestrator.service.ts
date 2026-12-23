@@ -451,7 +451,7 @@ export class ConversationOrchestratorService {
       // ISR-01 Stage 5: the shared builder's reads (what is known, the shared history, consent coverage, the provider
       // disclosure) start here, beside the lanes above and only for a turn Safety let through.
       const personalReply = this.personalReply.open({
-        userId, accessToken, sessionId: userTurn.session_id, content: userTurn.content, role: 'REPLY',
+        userId, accessToken, sessionId: userTurn.session_id, turnId: userTurn.id, content: userTurn.content, role: 'REPLY',
         ...(options.timeZone !== undefined ? { timeZone: options.timeZone } : {}),
       });
       // The join of the Human Intelligence lane, already running.

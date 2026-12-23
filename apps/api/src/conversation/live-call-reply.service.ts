@@ -295,7 +295,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     const confirmationPromise = safety.disposition === 'ALLOW' ? this.answerPendingMemoryQuestion(request) : Promise.resolve(null);
     // ISR-01 Stage 5: the shared builder's reads (what is known, the shared history, consent coverage, the provider disclosure).
     const personalReply = this.personalReply.open({
-      userId: request.userId, accessToken: request.accessToken, sessionId: request.sessionId, content: request.content, role: 'LIVE_CALL',
+      userId: request.userId, accessToken: request.accessToken, sessionId: request.sessionId, turnId: request.userTurnId, content: request.content, role: 'LIVE_CALL',
       ...(request.timeZone !== undefined ? { timeZone: request.timeZone } : {}),
     });
 

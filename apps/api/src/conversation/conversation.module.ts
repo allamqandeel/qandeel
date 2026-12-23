@@ -20,7 +20,8 @@ import { ModelRouterModule } from '../model-router/model-router.module';
 import { CONTEXT_BUILDER } from './context-builder.types';
 import { ContextBuilderService } from './context-builder.service';
 import { PersonalReplyRequestService } from './personal-reply-request.service';
-import { REPLY_CONTINUITY } from './personal-reply-request.types';
+import { PERSONAL_REPLY_KNOWLEDGE, REPLY_CONTINUITY } from './personal-reply-request.types';
+import { PersonalReplyKnowledgeAdapter } from './personal-reply-knowledge.adapter';
 import { ReplyContinuityRepository } from './reply-continuity.repository';
 import { SafetyResponseGateService } from './safety-response-gate.service';
 import { SAFETY_RESPONSE_GATE } from './safety-response-gate.types';
@@ -151,6 +152,8 @@ export function callAnalysisChainTimeouts(environment: NodeJS.ProcessEnv = proce
     IntegratedContextBudgetAssemblerService,
     ReplyContinuityRepository,
     { provide: REPLY_CONTINUITY, useExisting: ReplyContinuityRepository },
+    PersonalReplyKnowledgeAdapter,
+    { provide: PERSONAL_REPLY_KNOWLEDGE, useExisting: PersonalReplyKnowledgeAdapter },
     ConversationOrchestratorService,
     // T-03A2 / T-03D: the committed-CU / Session-clock / semantic-chain
     // boundary. The classes under `conversation-unit/` and `live-focus/` carry

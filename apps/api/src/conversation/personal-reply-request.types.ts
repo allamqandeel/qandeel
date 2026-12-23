@@ -6,6 +6,8 @@ export interface PersonalKnowledgeTurn {
   readonly userId: string;
   readonly accessToken: string;
   readonly sessionId: string;
+  /** The person's committed turn: one query vector is computed for it, whoever searches. */
+  readonly turnId: string;
   /** The person's words of this turn. */
   readonly content: string;
   readonly role: 'REPLY' | 'LIVE_CALL';
@@ -23,6 +25,10 @@ export interface SuppliedPersonalKnowledge {
   readonly knowledge: PersonalReplyKnowledge;
   readonly overflow: readonly PersonalKnowledgeItem[];
   readonly handles: readonly SuppliedHandle[];
+  /** Handles sent together or not at all (K-11: the facts of one unsettled slot). */
+  readonly together?: ReadonlyArray<readonly string[]>;
+  /** Told which overflow items the final request carries; answers with their records. */
+  readonly borrowed?: (handles: ReadonlySet<string>) => readonly SuppliedHandle[];
 }
 
 export const PERSONAL_REPLY_KNOWLEDGE = Symbol('PERSONAL_REPLY_KNOWLEDGE');

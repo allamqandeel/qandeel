@@ -98,7 +98,7 @@ export class PersonalReplyRequestService {
           ...(input.safety.guidance ? { safetyGuidance: input.safety.guidance } : {}),
           messages: input.messages, currentUserContent: input.currentUserContent,
           earlierExchanges: (older) => rankEarlierExchanges(older, input.currentUserContent),
-          knowledge: supplied.knowledge, knowledgeOverflow: supplied.overflow,
+          knowledge: supplied.knowledge, knowledgeOverflow: supplied.overflow, ...(supplied.together ? { knowledgeTogether: supplied.together } : {}),
           moment: replyMoment({
             now, ...(turn.timeZone !== undefined ? { timeZone: turn.timeZone } : {}), topics: replyKnowledgeTopics(input.capabilities.topics, gate),
             // What the app kept or forgot is analysed knowledge as well: told only to a covered reply.
@@ -111,7 +111,7 @@ export class PersonalReplyRequestService {
         });
         const sent = assembled.request.personalReply!.knowledge;
         const handles = new Set([...sent.aboutThisPerson, ...sent.inPlay].map((item) => item.h));
-        return { ...assembled, supplied: supplied.handles.filter(({ h }) => handles.has(h)) };
+        return { ...assembled, supplied: [...supplied.handles, ...(supplied.borrowed?.(handles) ?? [])].filter(({ h }) => handles.has(h)) };
       },
     };
   }
