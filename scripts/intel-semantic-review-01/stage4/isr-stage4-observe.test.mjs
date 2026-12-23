@@ -78,3 +78,22 @@ test('the scoring command refuses a set with a scenario that has no observed run
   assert.equal(scored.status, 2);
   assert.match(scored.stderr, /no observed run/u);
 });
+
+test('a Stage 5 reply: the items of its two containers are read, and the supply trace names the stored row of each', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'isr-s5-observe-')); t.after(() => rmSync(root, { recursive: true, force: true }));
+  const dir = runDir(root);
+  const input = [{ role: 'user', content: `<about_this_person>\n${JSON.stringify({ statement: 'a picture sentence' })}\n</about_this_person>` },
+    { role: 'user', content: `<in_play>\n${JSON.stringify({ statement: 'beta', state: 'ENDED' })}\n${JSON.stringify({ statement: 'gamma', state: 'AWAITED' })}\n</in_play>` }];
+  writeFileSync(join(dir, 'briefs.jsonl'), `${JSON.stringify({ turn: 't12', input, instructions: 'what <in_play> holds is knowledge' })}\n`);
+  const selected = [{ id: 'p-1', kind: 'PICTURE', container: 'about_this_person', paths: ['STANDING_PICTURE'] },
+    { id: 'm-2', kind: 'MEMORY', container: 'in_play', paths: ['RELATIONSHIP'] }, { id: 'm-3', kind: 'MEMORY', container: 'in_play', paths: ['FOUND_FOR_THIS_TURN'] }];
+  const probe = (rows) => {
+    writeFileSync(join(dir, 'supply-trace.jsonl'), `${JSON.stringify({ turn: 't12', selected: rows })}\n`);
+    const result = run('isr-stage4-observe.mjs', [`--run=${dir}`, `--case=${CASE}`]);
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(readFileSync(join(dir, 'observed.json'), 'utf8')).probes[0];
+  };
+  assert.deepEqual(probe(selected).supplied.map((s) => [s.retainedId, s.standing, s.awaitingOutcome ?? false]), [[null, null, false], ['m-2', 'HISTORICAL', false], ['m-3', null, true]]);
+  // A trace that does not name every item is recorded as unreadable, never guessed.
+  assert.deepEqual([probe(selected.slice(1)).note, probe(selected.slice(1)).supplied], ['STAGE5_CONTEXT_UNREADABLE', []]);
+});

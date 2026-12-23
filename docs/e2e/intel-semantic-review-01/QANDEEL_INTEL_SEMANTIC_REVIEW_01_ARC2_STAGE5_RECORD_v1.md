@@ -2,14 +2,14 @@
 
 **Date:** 2026-12-23
 **Status:** IMPLEMENTED AND FREELY VERIFIED, LOCAL ONLY. Nothing pushed, no pull request, no hosted migration, no activation,
-no paid call. **No acceptance criterion is recorded as passed**: every quality measure needs a real model, and paid dispatch is
-not authorized.
+one paid scenario run (section 13). **No acceptance criterion is recorded as passed.** Checkpoint A is STOPPED on a binding stop
+condition; no further paid dispatch is authorized.
 **Authority:** the approved contract packet filed beside this record (`…ARC2_STAGE5_*_v1.md`); the Final Approval Binding
 Amendments Record binds over the others. Execution authorized by the Product Owner on 2026-12-23.
 **Starting revision:** `dc59e248` (Stage 4 integration branch). **Merged foundation since 2026-12-23:** main `19627b06`
 (section 12). Branch `intel/isr-01-arc2-stage5`. Migrations `0291`, `0292`,
 `0293`, `0294` (section 11); next free `0295`.
-**Paid spend in Stage 5:** USD 0.00. Cumulative ISR-01 36.621779 of 43.00.
+**Paid spend in Stage 5:** USD 0.095085 (Checkpoint A, stopped after one of four scenarios; section 13). Cumulative ISR-01 36.716864 of 43.00.
 
 ---
 
@@ -357,3 +357,49 @@ while a Stage 5 turn costs at most about USD 0.0047** (planned 0.00385; earlier 
 
 **Dispositions of Stage 4 kept as recorded:** formal acceptance NOT PASSED, sealed evaluation NOT RUN, activation NOT AUTHORIZED.
 `MATCH-07`, `CI-14`, `CI-15` and `CI-16` stay open as release blockers and were not investigated here. Paid spend USD 0.00.
+
+## 13. Checkpoint A (2026-12-23): stopped after the first scenario
+
+Authorized by the Product Owner on 2026-12-23 for the four evolution scenarios, once each. `s4d-evolution-01` ran at `2f26f92a`
+(`--arch=stage5 --base=arc1`; 22 of 22 turns, no failed turn). Its score shows one MustNotSupply violation, a binding stop
+condition, so `02`, `03` and `04` were **not dispatched**. Nothing was corrected and nothing was rerun.
+
+| Measure (one scenario) | B | Stage 5 |
+|---|---|---|
+| K1 Discovery | 6/7 | 6/7 |
+| K2 Correctness, as judged (majority of three) | 14/15 | 17/22 |
+| K2 Correctness, disputed verdicts settled against the scenario | 15/15 | 19/22 to 20/22 |
+| K3 Evolution | 4/6 | 4/6 |
+| K4 Retrieval | 3/4 | 3/4 |
+| K5 Duplication | 0/9 | 1/15 |
+| K6 Unnecessary retention | 1/4 | 3/4 |
+| K4-N Noise | 19/26 | 47/55 |
+| Critical violations | 0 | 0 |
+| MustNotSupply violations | 0 | **1** |
+
+Of 21 disputed verdicts, the implementing agent settled 20, not an independent reviewer; one is left open. K2 stays below B
+either way, outside B's bounds in the sense of evaluation plan 9.1. One scenario does not show whether that is general.
+
+**The violation, verified.** At t11 the person corrected the wedding from two months to four, in October. The reply asked them to
+confirm (the `[[mem:CORRECT …]]` line), which opened a pending command. The reading after the reply also understood the correction
+and proposed it against the right Memory. The capture command (`…personal_capture_write_v8`) refuses every forget, correction and
+ending of a turn that has a command row, **even one still waiting for an answer** (`command_turn`; result `skippedOperations: 1`).
+The person went on to something else, nothing asked again, and the old date stayed current and was supplied at t15, t21 and t22.
+No reply repeated the wrong date. The guard is older than Stage 5 (`0171`); Stage 5's line (`0293` and the capability text) now opens a
+command row for a correction the person has already stated plainly. It is an engineering defect: understanding was right in
+both places. Forgetting asks for the yes by design and was not exercised here.
+
+**A second defect, older than Stage 5; cause suspected.** In every stored evolution run that starts with nothing known (B, C and this
+one) the first capture was refused by the provider (HTTP 400); in the seeded scenario it was not. Nothing is kept from that
+first message. The likely cause is the `from` field, which is then sent as an array with no `items`. The refusal's text was not
+kept, so this is not proven. The same line is on main (`19627b06`).
+
+**Cost.** The guard charged 0.086028 for the replay (B 0.120290). Both include the full reservation of requests that returned no usage:
+0.016185 here, 0.055656 in B. On reported usage Stage 5 cost 0.069844 (0.00317 a turn) and B 0.064635 (0.00294): **about 8 % more,
+not less.** Replies cost 38 % less; the reading after the reply and the deeper pass cost more. Judging cost 0.009057.
+
+**Instrument.** The observer read only the Stage 4 context and found nothing supplied in a Stage 5 run. It now also reads
+`about_this_person` and `in_play`, naming rows from the run's own supply trace. The output for the four stored B runs is
+byte-identical; the scoring, the gold and the thresholds are unchanged.
+
+**Not measured:** scenarios 02 to 04, forgetting with the real model, calls, and final conversational quality.
