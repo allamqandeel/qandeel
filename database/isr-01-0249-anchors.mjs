@@ -27,9 +27,24 @@ export async function forgetAtomicityApplied(query) {
 /** Where the body of `fn` (a signature, or a qualified name) lives: its 0249 core once 0249 is applied, else itself. */
 export const bodyHolderOf = (fn, applied) => (applied && CORE_OF.has(fn) ? CORE_OF.get(fn) : fn);
 
-/** A core's source without its one 0249 marked line (asserted to be exactly one); CRLF normalised. */
+/** INTEL-SEMANTIC-REVIEW-01 Stage 5 (0293): the one block it adds to the Memory-control finalize core, exactly as declared there
+ *  (a live call closes its own exchange). verify-migration-0293 proves its behaviour. */
+export const CALL_EXCHANGE_BLOCK_0293 = [
+  '  -- ISR-01 0293: a live call closes its own exchange (0190); the command is committed and its reply is spoken by the call.',
+  "  IF EXISTS (SELECT 1 FROM public.conversation_call_turns ct WHERE ct.turn_id = p_source_turn_id AND ct.user_id = p_user_id AND ct.turn_role = 'USER') THEN",
+  "    RETURN QUERY SELECT applied, pg_catalog.to_jsonb(source_row), pg_catalog.jsonb_build_object('content', reply);",
+  '    RETURN;', '  END IF;', '', ''].join('\n');
+function withoutCallExchangeBlock(src) {
+  if (!src.includes('ISR-01 0293')) return src;
+  assert.equal(src.split(CALL_EXCHANGE_BLOCK_0293).length - 1, 1, 'the 0293 block stands exactly once, as declared');
+  const rest = src.replace(CALL_EXCHANGE_BLOCK_0293, () => '');
+  assert.ok(!rest.includes('ISR-01 0293'), 'nothing else of 0293 stands in the core');
+  return rest;
+}
+
+/** A core's source without its one 0249 marked line (asserted to be exactly one) and 0293's one declared block; CRLF normalised. */
 export function withoutForgetAtomicityLine(src) {
-  const lines = src.replace(/\r\n/gu, '\n').split('\n');
+  const lines = withoutCallExchangeBlock(src.replace(/\r\n/gu, '\n')).split('\n');
   assert.equal(lines.filter((line) => line.includes(FORGET_ATOMICITY_MARK)).length, 1, 'the 0249 core carries exactly one marked line');
   return lines.filter((line) => !line.includes(FORGET_ATOMICITY_MARK)).join('\n');
 }

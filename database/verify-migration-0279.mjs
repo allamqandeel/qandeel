@@ -100,9 +100,12 @@ async function main() {
     }
     const byOid = new Map(before.functions.map((f) => [f.oid, f]));
     const rewritten = [];
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 Stage 5 (0293): a function created after 0279 under the current names has no former
+    // body, so the inverse leaves it as it is. Each is named here; verify-migration-0293 proves its behaviour.
+    const createdSince = new Set(['server_open_memory_confirmation_v1']);
     for (const f of live.functions) {
       const prior = byOid.get(f.oid);
-      assert.equal(prior.prosrc, formerNames(f.prosrc), `C2 ${f.proname}: the body is the former body under the map alone`);
+      assert.equal(prior.prosrc, createdSince.has(f.proname) ? f.prosrc : formerNames(f.prosrc), `C2 ${f.proname}: the body is the former body under the map alone`);
       if (prior.prosrc !== f.prosrc) rewritten.push(f.proname);
       assert.deepEqual([prior.proowner, prior.acl, prior.prosecdef, prior.config, formerNames(prior.args), formerNames(prior.result)],
         [f.proowner, f.acl, f.prosecdef, f.config, formerNames(f.args), formerNames(f.result)], `C2 ${f.proname}: owner, ACL, definer, settings, signature`);
