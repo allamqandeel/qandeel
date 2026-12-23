@@ -349,7 +349,7 @@ function assertIntegratedContextBudgetContract(world) {
     violated('knowledge is budgeted by its ACTUAL rendered contribution');
   if (!memory.includes('if (cost.units > limitUnits || !fits(added)) continue;'))
     violated('knowledge without room is left out whole and blocks no smaller item');
-  if (!memory.includes('const unit = group ? items.filter((item) => group.includes(item.h)) : [first];'))
+  if (!memory.includes('const unit = group ? everything.filter(({ item }) => group.includes(item.h)) : [first];'))
     violated('the facts of one unsettled slot are carried together or not at all');
   if (/rerank|similarity|score/iu.test(exe.assembler))
     violated('knowledge is never reranked here');
@@ -369,12 +369,10 @@ function assertIntegratedContextBudgetContract(world) {
   let cursor = -1;
   for (const step of [
     'extendHistory(tokens(HISTORY_BUDGET_TOKENS));',
-    "admit('aboutThisPerson', offered.aboutThisPerson, tokens(MEMORY_BUDGET_TOKENS + READINGS_BUDGET_TOKENS));",
-    "admit('inPlay', offered.inPlay, tokens(MEMORY_BUDGET_TOKENS + READINGS_BUDGET_TOKENS));",
+    'admit(everything.filter(({ item }) => !overflow.includes(item)), tokens(MEMORY_BUDGET_TOKENS + READINGS_BUDGET_TOKENS));',
     'if (oldest > 0 && input.earlierExchanges) {',
     'extendHistory(Number.POSITIVE_INFINITY);',
-    "admit('aboutThisPerson', waiting(",
-    "admit('inPlay', [...waiting(",
+    'admit(everything, Number.POSITIVE_INFINITY);',
   ]) {
     const at = exe.assembler.indexOf(step);
     if (at <= cursor) violated(`guaranteed rooms first, then one leftover pass, in this order: ${step}`);
@@ -725,7 +723,7 @@ test('B2 - anti-vacuity: the real guard rejects every named regression', () => {
       assembler: shipped.assembler.replace("cost.units > limitUnits || !fits(added)", "!fits(added)"),
     }],
     ['one fact of an unsettled slot started travelling alone', {
-      assembler: shipped.assembler.replace("const unit = group ? items.filter((item) => group.includes(item.h)) : [first];", "const unit = [first];"),
+      assembler: shipped.assembler.replace("const unit = group ? everything.filter(({ item }) => group.includes(item.h)) : [first];", "const unit = [first];"),
     }],
     ['knowledge started taking the leftover before the conversation', {
       assembler: shipped.assembler.replace("    extendHistory(Number.POSITIVE_INFINITY);\n", ""),
