@@ -1,4 +1,4 @@
-import { lexicalMemoryTokens, memoryIndexTerms, memoryQueryTerms, memoryRetrievalTerms } from './memory-retrieval-terms';
+import { lexicalMemoryTokens, memoryIndexTerms, memoryQueryTerms, memoryStatementTerms, memoryRetrievalTerms } from './memory-retrieval-terms';
 
 // CTKL-01 0229 (O-2): the lone «ل» proclitic on the QUERY side. Additive only: what the index stores, what the recent
 // ranking compares and what Memory-control resolution reads are unchanged.
@@ -22,6 +22,13 @@ describe('CTKL-01 0229 O-2: the lone «ل» proclitic in the semantic query term
     expect(memoryQueryTerms('للهدوء')).toEqual(memoryRetrievalTerms('للهدوء'));
     expect(memoryQueryTerms('ليه لما لسه')).toEqual(memoryRetrievalTerms('ليه لما لسه'));
     expect(memoryQueryTerms('lunch with my sister')).toEqual(memoryRetrievalTerms('lunch with my sister'));
+  });
+
+  it('ISR-01 Stage 5 (0291): a statement is indexed by all of its words, not by its opening; the Readings\' own bound is unchanged', () => {
+    const words = Array.from({ length: 150 }, (_, n) => `كلمه${n}`);
+    expect(memoryStatementTerms(words.join(' '), ['مفتاح'])).toHaveLength(151);
+    expect(memoryStatementTerms(words.join(' '), [])).toEqual(expect.arrayContaining(memoryRetrievalTerms(words[149])));
+    expect(memoryIndexTerms(words.join(' '), [])).toHaveLength(64);
   });
 
   it('leaves the index side, the recent-Memory ranking tokens and the stem untouched', () => {

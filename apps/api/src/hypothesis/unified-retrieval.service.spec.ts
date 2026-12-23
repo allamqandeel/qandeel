@@ -157,6 +157,22 @@ describe('ISR-01 WP1.7 runKnowledgeEmbeddingIndexCycle', () => {
     expect(records[0].p_embedding).toEqual(records[1].p_embedding);
   });
 
+  it('ISR-01 Stage 5 (0291): the parts of one long Memory are each recorded under the same item; a batch too large for one request goes in several', async () => {
+    const embedder = fakeReadingEmbedder(768);
+    const parts = Array.from({ length: 20 }, (_, n) => `${n} ${'ح'.repeat(8_000)}`);
+    const records: Record<string, unknown>[] = [];
+    const rpc = api((name, body) => {
+      if (name === 'server_read_knowledge_embedding_work_v1') return parts.map((part) => item(ids[0], part));
+      records.push(body);
+      return [{ outcome: 'RECORDED' }];
+    });
+    const cycle = await runKnowledgeEmbeddingIndexCycle(rpc, embedder, { userId: U, responsibility: 'INTERPRETATION', epoch: 3, timeoutMs: 1_000 });
+    expect(cycle).toEqual({ read: 20, embeddedTexts: 20, outcomes: { RECORDED: 20 } });
+    expect(embedder.calls).toBe(2); // 20 parts of 16 KB: 15 fit one request of 250,000 bytes
+    expect(new Set(records.map((r) => r.p_item_id))).toEqual(new Set([ids[0]]));
+    expect(new Set(records.map((r) => r.p_content_sha256)).size).toBe(20);
+  });
+
   it('nothing to embed: no provider call; a work item whose text does not match its digest stops the cycle', async () => {
     const embedder = fakeReadingEmbedder(768);
     await runKnowledgeEmbeddingIndexCycle(api((name) => (name === 'server_read_knowledge_embedding_work_v1' ? [] : [])), embedder,

@@ -270,6 +270,11 @@ export class UnifiedRetrievalService implements OnModuleDestroy {
 export const REPLY_RETRIEVAL_RESPONSIBILITY = 'RETRIEVAL';
 
 // ------------------------------------------------------------------------------------------------- the item index
+/**
+ * ISR-01 Stage 5 (0291): a text longer than the embedding input arrives as several parts, so one batch may carry far more
+ * text than one provider request takes (300,000 tokens; a token is at least one byte). The batch is split, never cut.
+ */
+export const MAX_EMBEDDING_REQUEST_BYTES = 250_000;
 export interface KnowledgeEmbeddingWorkItem {
   readonly item_kind: string;
   readonly item_id: string;
@@ -308,10 +313,20 @@ export async function runKnowledgeEmbeddingIndexCycle(api: UnifiedRetrievalRpc, 
   const digests = [...toEmbed.keys()];
   const vectors = new Map<string, number[]>();
   if (digests.length > 0) {
-    const made = await runWithAiUsageAttribution({ userId: options.userId },
-      () => embedder.embed(digests.map((d) => toEmbed.get(d) as string), { timeoutMs: options.timeoutMs }));
-    if (!Array.isArray(made) || made.length !== digests.length) throw new Error('KNOWLEDGE_EMBEDDING_PROVIDER_SHAPE');
-    digests.forEach((d, i) => vectors.set(d, made[i]));
+    const requests: string[][] = [];
+    let bytes = Infinity;
+    for (const digest of digests) {
+      const size = Buffer.byteLength(toEmbed.get(digest) as string, 'utf8');
+      if (bytes + size > MAX_EMBEDDING_REQUEST_BYTES) { requests.push([]); bytes = 0; }
+      requests[requests.length - 1].push(digest);
+      bytes += size;
+    }
+    for (const request of requests) {
+      const made = await runWithAiUsageAttribution({ userId: options.userId },
+        () => embedder.embed(request.map((d) => toEmbed.get(d) as string), { timeoutMs: options.timeoutMs }));
+      if (!Array.isArray(made) || made.length !== request.length) throw new Error('KNOWLEDGE_EMBEDDING_PROVIDER_SHAPE');
+      request.forEach((d, i) => vectors.set(d, made[i]));
+    }
   }
   const outcomes: Record<string, number> = {};
   for (const item of work) {
