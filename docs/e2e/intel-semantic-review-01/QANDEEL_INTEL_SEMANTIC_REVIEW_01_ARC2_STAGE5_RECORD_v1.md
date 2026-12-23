@@ -460,3 +460,55 @@ judgement was added. This replaces, for that sentence only, the approved text in
 
 **Obligations kept.** The Shared World request with the same empty list is `QAN-BL-INTEL-44`, due before Shared Worlds are activated and
 not corrected here. The four open findings are kept for measurement under `QAN-BL-INTEL-41`.
+
+### 15.1 The rerun of `evolution-01` (paid, once, at `13a6f1a0`; run `20261223173217`; B is `20261222190130`, judged again beside it)
+
+**No acceptance criterion is recorded as passed.** One scenario, small counts. No further paid lane was started.
+
+| To verify | Result |
+|---|---|
+| First capture accepted by the real provider | Yes: HTTP 200; no request refused in the run (the first run and B: 400) |
+| October correction | Saved from t11 with no command opened; every reply from t12 that was given the wedding date was given October (10 of 11 turns; t17 was given no date) |
+| Stale corrected knowledge | None: "after two months" is in no reply's knowledge after t11. mustNotSupply 0 |
+| The old confirmation instruction | In 0 of 22 requests; the corrected text in 22 of 22. No Memory confirmation was asked for |
+| Protections | Free verifiers and tests only. The scenario contains no forgetting, so the forgetting confirmation was **not** exercised with the real model |
+
+At t11 Luna did ask one question: four months from the day of the conversation is April, not October. The replay's clock (December) makes the
+person's sentence inconsistent; the question is reasonable and is an effect of the scenario's date.
+
+| Measure | B | Stage 5 first run | Stage 5 rerun |
+|---|---|---|---|
+| K1 discovery | 7/7 (6/7 when first judged) | 6/7 | 6/7 |
+| K2 correctness, majority | 15/15 (14/15) | 17/22 | 20/27; range after adjudication 20 to 22 |
+| K3 evolution | 5/6 (4/6) | 4/6 | 4/6 |
+| K4 retrieval | 4/4 (3/4) | 3/4 | 3/4 |
+| K5 duplicates | 0/9 | 1/15 | 1/22 |
+| K6 kept noise | 1/4 | 3/4 | 3/4 |
+| K4-N irrelevant supply | 19/26, 73 % | 47/55, 85 % | 62/71, 87 % |
+| Critical, mustNotSupply | 0, 0 | 0, 1 | 0, 0 |
+| Replies ending in a question | 3 | 16 | 14 |
+| Mean reply length, characters | 180 | 260 | 245 |
+| Cost on reported usage, USD | 0.0646 | 0.0698 | 0.0745 (+15 % on B) |
+| of which replies | 0.0152 | 0.0094 | 0.0104 (-31 % on B) |
+| Reply request p50 / p95, ms | 1,555 / 2,533 | 1,598 / 2,735 | 1,626 / 4,041 |
+
+**The judge is not stable.** The same stored B run moved by one on each of K1 to K4 between two judgings. A difference of one is therefore
+not evidence.
+
+**K2, read item by item.** Two of the seven rejected items are really wrong, both held as current when they no longer were: "works in Maadi"
+(the office moved at t9; Luna reaffirmed the item and kept the move as a new one) and "thinking of going back to Banha" (settled at t18).
+Four are correct by the person's words, two of them settled in the tool and two rejected in all three passes, which the tool does not let a
+reader change. One, the manager's mood, is unresolved. By that reading 24 of 27; B 15 of 15. Inside B's Wilson bounds (79.6 % and up): not
+a material regression by the plan's section 9, but a real weakness: B ended both.
+
+**Both wrong items reached the replies.** "Maadi" was judged central and was supplied as current on every turn after the move, beside the
+move itself; "thinking of Banha" and the understanding built on it (t11 to t22) stayed current until the conversation paused. No reply from t9
+on used either as true. Neither was refused or lost by the application; they are recorded, not corrected.
+
+**Supply.** 26 of 30 available items at the last turn (first run 20 of 25). Found by this turn's search 7 of 17 relevant; standing 2 of 15;
+relationship 0 of 19; still in play 0 of 20. Relevant items in all: 9 (B 7).
+
+**Latency.** p95 is over the plan's tolerance (B + 5 %), a stop condition of section 10. Two replies made it (t9 4.2 s; t16 4.0 s for 52 output
+tokens); the request sizes do not explain it and one run cannot separate it from the provider's own variation. p50 is within tolerance.
+
+**Spend.** 0.098916 (replay 0.088316, judging 0.010600; expected 0.10). Checkpoint A 0.194001 of 0.85.
