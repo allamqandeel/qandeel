@@ -17,7 +17,7 @@ describe('rankEarlierExchanges', () => {
   });
 });
 
-describe('a written conversation beyond its room (S5-H1)', () => {
+describe('a written conversation beyond its room', () => {
   const assemble = (exchanges: ReadonlyArray<{ user: string; reply: string }>, reach: boolean) => {
     const messages: ModelRouterContextMessage[] = [
       ...exchanges.flatMap(({ user, reply }) => [{ role: 'USER' as const, content: user }, { role: 'ASSISTANT' as const, content: reply }]), { role: 'USER', content: ASK },

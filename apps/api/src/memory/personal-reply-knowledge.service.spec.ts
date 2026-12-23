@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { personCachePurge } from '../cognition/person-cache-purge';
+import { DataApiError } from '../conversation/supabase-data-api.service';
 import type { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
 import type { ReadingQueryOutcome } from '../hypothesis/reading-query-embedding';
 import { tokensFromUnits } from '../model-router/input-token-estimate';
 import {
-  knowledgeItemUnits, PERSONAL_REPLY_KNOWLEDGE_POLICY, PersonalReplyKnowledgeService, type PersonalKnowledgeRequest, type PersonalSupplyTraceSink, type SupplyTrace,
+  knowledgeItemUnits, MalformedRead, PERSONAL_REPLY_KNOWLEDGE_POLICY, PersonalReplyKnowledgeService, type PersonalKnowledgeRequest, type PersonalSupplyTraceSink, type SupplyTrace,
 } from './personal-reply-knowledge.service';
 
 // ISR-01 Stage 5 (contract 3.3 / 3.4): the Personal reply's knowledge. The database's read (0292) is played by a small world
@@ -119,7 +120,7 @@ describe('ISR-01 Stage 5: the Personal reply knowledge', () => {
       const cost = supply.knowledge.aboutThisPerson.reduce((sum, item) => sum + knowledgeItemUnits(item), 0);
       expect(tokensFromUnits(cost)).toBeLessThanOrEqual(4_096 * PERSONAL_REPLY_KNOWLEDGE_POLICY.standingShare);
       expect(supply.knowledge.aboutThisPerson.length).toBeGreaterThan(1);
-      expect(supply.overflow).toEqual([]);
+      expect(supply.knowledge.aboutThisPerson.length + supply.overflow.flat().length).toBe(world.memories.size + world.picture.length);
     });
 
     it('an understanding and its detail are both supplied, linked by handle; the identical row arriving by several paths is sent once', async () => {
@@ -197,6 +198,28 @@ describe('ISR-01 Stage 5: the Personal reply knowledge', () => {
   });
 
   describe('budget', () => {
+    it('central knowledge beyond the standing share is last in line for room the request leaves, and never counts as in play', async () => {
+      const { world, say, service } = setup();
+      for (let n = 1; n <= 12; n += 1) world.memories.set(n, { content: `أساسي ${n}`, core: true });
+      world.memories.set(20, { content: 'اتلقى' });
+      world.found = [20];
+      const whole = await say();
+      expect(whole.knowledge.aboutThisPerson).toHaveLength(12);
+      expect(whole.overflow).toEqual([]);
+      const units = whole.knowledge.aboutThisPerson.reduce((sum, item) => sum + knowledgeItemUnits(item), 0);
+      const tight = await say({ budgetTokens: tokensFromUnits(units) });
+      const standing = said(tight.knowledge.aboutThisPerson);
+      const left = said(tight.overflow.flat());
+      expect(standing.length).toBeGreaterThan(0);
+      expect(left.length).toBeGreaterThan(0);
+      expect([...standing, ...left].filter((text) => text !== 'اتلقى').sort()).toEqual(said(whole.knowledge.aboutThisPerson).sort());
+      const handles = tight.overflow.flat().map(({ h }) => h);
+      expect(service.borrow(tight, new Set(handles))).toHaveLength(handles.length);
+      world.found = [];
+      await say();
+      expect(world.calls[2].p_retained_ids).toEqual([id(20)]);
+    });
+
     it('never passes the budget; what it cut is the overflow in order, what the request then admits of it is held, and rests name only what is supplied', async () => {
       const { world, say, service } = setup();
       for (let n = 1; n <= 8; n += 1) world.memories.set(n, { content: `${'كلام '.repeat(30)}${n}` });
@@ -212,6 +235,23 @@ describe('ISR-01 Stage 5: the Personal reply knowledge', () => {
       // The borrowed items were supplied, so they are in play; the ones still cut are not.
       world.found = [];
       expect(said((await say()).knowledge.inPlay)).toEqual(said(whole.knowledge.inPlay).slice(0, 5));
+    });
+
+    // Moved here from the retired reading context (W3-CORR-U, U2/U3): under a tight budget the opened Reading claims it first,
+    // then what the person disagreed with, then the search's own order.
+    it('priority inside the understanding budget: the opened one, then the contested ones the search found, then the rest', async () => {
+      const { world, say } = setup();
+      for (let n = 80; n < 86; n += 1) world.readings.set(n, { statement: `فهم ${n}` });
+      world.readings.set(84, { statement: 'اعترض عليه', contested: true });
+      world.readings.set(85, { statement: 'فتحه', opened: true });
+      world.foundReadings = [80, 81, 82, 83, 84, 85];
+      const whole = await say({ sessionId: id(501) });
+      expect(said(whole.knowledge.inPlay)).toEqual(['فتحه', 'اعترض عليه', 'فهم 80', 'فهم 81', 'فهم 82', 'فهم 83']);
+      const units = whole.knowledge.inPlay.slice(0, 2).reduce((sum, item) => sum + knowledgeItemUnits({ ...item, h: 'm999' }), 0);
+      const tight = await say({ understandingBudgetTokens: tokensFromUnits(units) });
+      expect(tight.knowledge.inPlay).toMatchObject([{ statement: 'فتحه', opened: true }, { statement: 'اعترض عليه', state: 'CONTESTED' }]);
+      expect(tight.knowledge.inPlay).toHaveLength(2);
+      expect(said(tight.overflow.flat())).toEqual(['فهم 80', 'فهم 81', 'فهم 82', 'فهم 83']);
     });
 
     it('Readings have their own budget', async () => {
@@ -341,6 +381,14 @@ describe('ISR-01 Stage 5: the Personal reply knowledge', () => {
       expect((await say()).knowledge.inPlay).toEqual([]);
     });
 
+    it('bounded: the least recently used conversation goes first', async () => {
+      const { say, service } = setup();
+      for (let n = 0; n < PERSONAL_REPLY_KNOWLEDGE_POLICY.maxConversations + 5; n += 1) await say({ sessionId: id(1_000 + n) });
+      expect(service.size).toBe(PERSONAL_REPLY_KNOWLEDGE_POLICY.maxConversations);
+      const held = [...(service as unknown as { kept: Map<string, unknown> }).kept.keys()];
+      expect(held[0]).toBe(`${USER}:${id(1_005)}`);
+    });
+
     it('nothing kept between turns is content', async () => {
       const { world, say, service } = setup();
       world.memories.set(1, { content: 'سر-الذكرى', core: true, keys: ['مفتاح'] });
@@ -357,7 +405,36 @@ describe('ISR-01 Stage 5: the Personal reply knowledge', () => {
   });
 
   describe('failure and trace', () => {
-    it.each([['the read throws', (world: World) => { world.fail = true; }], ['a malformed answer', (world: World) => { world.rpc.mockImplementationOnce(async () => ({ state: 'ANSWERED', items: 'x' })); }]])(
+    it('a query that is late is not waited for past its bound - the turn is searched by its words - and the read has its own bound', async () => {
+      jest.useFakeTimers();
+      try {
+        const { world, say } = setup();
+        const supply = say({ query: new Promise<never>(() => undefined) });
+        await jest.advanceTimersByTimeAsync(PERSONAL_REPLY_KNOWLEDGE_POLICY.queryWaitMs - 1);
+        expect(world.calls).toEqual([]);
+        await jest.advanceTimersByTimeAsync(1);
+        expect((await supply).outcome).toBe('SUPPLIED');
+        expect(world.calls[0]).toMatchObject({ p_covered: true, p_query_embedding: null });
+        expect(world.rpc.mock.calls[0]).toEqual(['server_personal_reply_knowledge_v1', expect.anything(), { timeoutMs: PERSONAL_REPLY_KNOWLEDGE_POLICY.readTimeoutMs }]);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    const refuses = (status: number) => (world: World) => { world.rpc.mockImplementationOnce(async () => { throw new DataApiError(status); }); };
+    it.each([['a malformed answer', (world: World) => { world.rpc.mockImplementationOnce(async () => ({ state: 'ANSWERED', items: 'x' })); }], ['a refused read', refuses(403)], ['a rejected request', refuses(400)]])(
+      '%s is not an outage: it is thrown, recorded, and never softened into a reply without knowledge', async (_name, breakIt) => {
+        const { world, say } = setup();
+        world.memories.set(1, { content: 'أ' });
+        world.found = [1];
+        breakIt(world);
+        await expect(say()).rejects.toBeInstanceOf(Error);
+        await settle();
+        expect(world.recorded).toContain('server_record_cognitive_failure_v1');
+        expect(said((await say()).knowledge.inPlay)).toEqual(['أ']);
+      });
+
+    it.each([['the read throws', (world: World) => { world.fail = true; }], ['a timeout', refuses(408)], ['a rate limit', refuses(429)], ['an outage', refuses(503)]])(
       '%s: nothing is supplied and it says so; the next turn still reuses, revalidated', async (_name, breakIt) => {
         const { world, say } = setup();
         world.memories.set(1, { content: 'أ' });
@@ -372,10 +449,35 @@ describe('ISR-01 Stage 5: the Personal reply knowledge', () => {
         expect(world.recorded).toContain('server_record_cognitive_failure_v1');
       });
 
+    it('DEC-16 (0259): what an engine search supplied is recorded once, ids only; its failure with no subject, and only while ACTIVE; recording never fails a turn', async () => {
+      const { world, say } = setup();
+      const recorded = () => world.rpc.mock.calls.filter(([name]) => name.startsWith('server_record_')).map(([name, args]) => [name, args]);
+      world.readings.set(80, { statement: 'سر' });
+      world.foundReadings = [80];
+      await say();
+      await settle();
+      expect(recorded()).toEqual([['server_record_cognitive_decision_v1', { p_user_id: USER, p_record: { responsibility: 'RETRIEVAL', mode: 'ACTIVE',
+        decisionKind: 'REPLY_READING_RETRIEVAL', outcome: 'APPLIED', subjectIds: [id(80)], sessionId: id(500) } }]]);
+      const answer = world.rpc.getMockImplementation()!;
+      for (const [mode, count] of [['ACTIVE', 1], ['LEGACY', 0]] as const) {
+        world.rpc.mockClear();
+        world.rpc.mockImplementation(async (name, args) => {
+          if (name === 'server_reply_retrieval_mode_v1') return [{ mode }];
+          if (name === 'server_personal_reply_knowledge_v1') throw new Error('down');
+          throw new Error(`the ${name} record failed for ${String(args.p_user_id).length}`);
+        });
+        expect((await say()).outcome).toBe('UNAVAILABLE');
+        await settle();
+        expect(recorded()).toEqual(count === 0 ? [] : [['server_record_cognitive_failure_v1', { p_user_id: USER, p_record: { responsibility: 'RETRIEVAL', mode: 'ACTIVE',
+          decisionKind: 'REPLY_READING_RETRIEVAL', reasonCode: 'RETRIEVAL_UNAVAILABLE', subjectIds: [], sessionId: id(500) } }]]);
+      }
+      world.rpc.mockImplementation(answer);
+    });
+
     it('a named item without its content is a malformed read, never a guess', async () => {
       const { world, say } = setup();
       world.rpc.mockImplementationOnce(async () => ({ state: 'ANSWERED', organized: true, search: 'WORDS', version: 'v', picture: [], core: [id(1)], unjudged: [], found: [], retained: [], replaced: [], readings: [], foundReadings: [], keys: [], bundles: [], items: [] }));
-      expect((await say()).outcome).toBe('UNAVAILABLE');
+      await expect(say()).rejects.toBeInstanceOf(MalformedRead);
     });
 
     it('no sink: no inventory read, no trace, and the product provides none', async () => {

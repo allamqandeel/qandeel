@@ -1,7 +1,7 @@
 import { callRetrievalTerms } from '../voice/call-turn/call-reply';
 
 /**
- * ISR-01 Stage 5 (CA-S5-07, S5-H1): the in-conversation retrieval live calls already have, for a written conversation that
+ * ISR-01 Stage 5 (CA-S5-07): the in-conversation retrieval live calls already have, for a written conversation that
  * outgrew its room. Same rule as the call's (0190 `call_turn_retrieval_v1`): exchanges that share a term with the person's
  * message, the most shared first, then the newest. The page is already in memory: no read, no provider, nothing stored.
  *

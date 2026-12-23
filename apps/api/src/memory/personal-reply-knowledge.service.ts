@@ -23,9 +23,12 @@
 // THE ONE RULE ABOUT CONTENT is K-11: two or more current facts in one single-valued slot are served together, each marked
 // `unsettled`, or not at all. Everything else here is order and capacity. No similarity threshold is applied or invented.
 //
-// FAILURE. If the read fails nothing is supplied and the outcome says so. Nothing here logs what it carries.
+// FAILURE. A read that did not answer (timeout, outage) supplies nothing and the outcome says so. A read that was REFUSED or
+// answered with something malformed is not an outage: it is thrown, and the turn stops before any provider is called.
+// Nothing here logs what it carries.
 import { Inject, Injectable, Logger, type OnModuleDestroy, Optional } from '@nestjs/common';
 import { personCachePurge } from '../cognition/person-cache-purge';
+import { DataApiError } from '../conversation/supabase-data-api.service';
 import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
 import type { ReadingQueryOutcome } from '../hypothesis/reading-query-embedding';
 import { INPUT_TOKEN_ESTIMATE_SCALE, inputTokenUnits } from '../model-router/input-token-estimate';
@@ -43,7 +46,7 @@ export const PERSONAL_REPLY_KNOWLEDGE_POLICY = Object.freeze({
   maxKeys: 16,
   maxRetained: 512,
   maxRetainedReadings: 128,
-  /** The read's own bound; with the wait below it stays inside the gatherer's shared deadline (5,000). */
+  /** The read's own bound; with the wait below it stays inside the request builder's own (5,000). */
   readTimeoutMs: 2_500,
   /** The longest the read waits for the turn's query vector; past it, the turn is searched by its words. */
   queryWaitMs: 2_000,
@@ -133,7 +136,12 @@ interface KnowledgeRead {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
-class MalformedRead extends Error {}
+export class MalformedRead extends Error {}
+/** Refused (any 4xx but a timeout or a rate limit) or malformed: never softened into "no knowledge". */
+function isRefusedOrMalformed(error: unknown): boolean {
+  return error instanceof MalformedRead
+    || (error instanceof DataApiError && error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429);
+}
 const must = <T>(ok: boolean, value: T): T => { if (!ok) throw new MalformedRead(); return value; };
 const record = (value: unknown): Record<string, unknown> => must(typeof value === 'object' && value !== null && !Array.isArray(value), value as Record<string, unknown>);
 const text = (value: unknown): string => must(typeof value === 'string' && value.length > 0, value as string);
@@ -181,7 +189,7 @@ interface HeldKey { readonly hitAt: number; readonly ids: readonly string[] }
 /** Names, ids, versions and turn numbers of one conversation. No statement, no sentence. */
 interface Held { turn: number; version: string | null; items: Map<string, HeldItem>; keys: Map<string, HeldKey>; loaded: Set<string>; last: Map<string, string>; touchedAt: number }
 
-interface Candidate { readonly kind: 'MEMORY' | 'READING'; readonly ids: readonly string[]; readonly path: SupplyPath; readonly stage: number; readonly held: boolean; readonly hitAt: number }
+interface Candidate { readonly kind: SuppliedKind; readonly ids: readonly string[]; readonly path: SupplyPath; readonly stage: number; readonly held: boolean; readonly hitAt: number }
 interface Admitted { readonly item: PersonalKnowledgeItem; readonly handle: SuppliedHandle; readonly kind: SuppliedKind; readonly id: string; readonly v: string; readonly path: SupplyPath; readonly held: boolean; readonly hitAt: number }
 /** What `borrow` needs of the supply it extends: kept beside the supply object, never inside it. */
 interface SupplyContext { readonly userId: string; readonly sessionId: string; readonly held: Held; readonly turn: number; readonly previous: ReadonlyMap<string, string>; readonly overflow: ReadonlyArray<readonly Admitted[]> }
@@ -242,7 +250,11 @@ export class PersonalReplyKnowledgeService implements OnModuleDestroy {
         p_retained_reading_ids: heldItems.filter(([, entry]) => entry.kind === 'READING').map(([reading]) => reading).slice(0, policy.maxRetainedReadings),
         p_loaded_keys: wanted.filter(([key]) => held.loaded.has(key)).map(([key]) => key), p_wanted_keys: wanted.map(([key]) => key), p_known_version: held.version,
       }, { timeoutMs: policy.readTimeoutMs }));
-    } catch {
+    } catch (error) {
+      if (isRefusedOrMalformed(error)) {
+        void this.recordSearchFailure(request.userId, request.sessionId);
+        throw error;
+      }
       // Names only are held and each is judged again by the next read, so a failed read costs this turn, not the conversation.
       this.logger.warn('the reply is given no knowledge: the read did not answer');
       void this.recordSearchFailure(request.userId, request.sessionId);
@@ -365,10 +377,25 @@ export class PersonalReplyKnowledgeService implements OnModuleDestroy {
       used += cost;
       suppliedMemories.push({ ...candidate, ids });
     }
+    // What stands but found no room in the standing share qualified all the same: it is last in line for room the request
+    // leaves unused (CA-S5-07), so central knowledge is never dropped from a request that still had space for it.
+    const spare = (kind: 'PICTURE' | 'MEMORY', ids: readonly string[]) => cut.push({ kind, ids, path: 'STANDING', stage: 6, held: false, hitAt: turn });
+    for (const row of read.picture) if (!sentences.includes(row)) spare('PICTURE', [row.id]);
+    for (const memory of [...read.core, ...read.unjudged]) {
+      if (taken.has(memory)) continue;
+      const ids = unitOf(memory).filter((member) => !taken.has(member));
+      ids.forEach((member) => taken.add(member));
+      spare('MEMORY', ids);
+    }
 
     // Handles in the order the items are sent: Memories, then the understanding that names them, then the overflow.
     const admit = (candidate: Candidate): Admitted[] => candidate.ids.map((entry): Admitted => {
       const common = { id: entry, path: candidate.path, held: candidate.held, hitAt: candidate.hitAt };
+      if (candidate.kind === 'PICTURE') {
+        const row = read.picture.find((one) => one.id === entry) as PictureRow;
+        const h = nextHandle('u');
+        return { ...common, kind: 'PICTURE', v: row.id, handle: { h, pictureId: entry }, item: pictureItem(row, h, row.rests.flatMap((memory) => handleOf.get(memory) ?? []), dayOf) };
+      }
       if (candidate.kind === 'READING') {
         const row = read.readings.get(entry) as ReadingRow;
         const h = nextHandle('u');
@@ -417,7 +444,8 @@ export class PersonalReplyKnowledgeService implements OnModuleDestroy {
 
   private hold(held: Held, entry: Admitted): void {
     held.last.set(entry.id, entry.v);
-    if (entry.kind !== 'PICTURE') held.items.set(entry.id, { kind: entry.kind, v: entry.v, hitAt: entry.hitAt, path: entry.path });
+    // What stands is read again every turn: only what a turn hit is in play.
+    if (entry.kind !== 'PICTURE' && entry.path !== 'STANDING') held.items.set(entry.id, { kind: entry.kind, v: entry.v, hitAt: entry.hitAt, path: entry.path });
   }
 
   private heldFor(request: PersonalKnowledgeRequest, now: number): Held {
