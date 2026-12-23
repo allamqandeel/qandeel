@@ -1,6 +1,6 @@
 # ANDEEL — INTEL-SEMANTIC-REVIEW-01 — ARC 2 / Stage 4 (Deep Personal Understanding) — Implementation Record (v1)
 
-**Status:** **DEVELOPMENT CLOSED — DELIVERED & MEASURED (the Product Owner's Final PO Closure & Integration Authorization, 2026-12-23; section 5B.12). Overall cognitive improvement DEMONSTRATED; shared knowledge formation improvement DEMONSTRATED; additional Stage 4 value PARTIALLY DEMONSTRATED; original acceptance thresholds NOT MET; formal Stage 4 acceptance NOT PASSED; sealed acceptance NOT RUN; production activation NOT AUTHORIZED; integration pending the final engineering verification and the PO merge decision. Selected implementation: `c2eb4a22` on this branch, the Stage 4 responsibilities off by default; candidate D measured and NOT selected (section 5B.11; its branch preserved). Stage 4 settled USD 2.774751 of 5.00; cumulative 36.621779 of 40.00. Carried forward before the first public release: `QAN-BL-INTEL-40`, `-41`, `-42`, `-32`. Final Measurement (section 5B.10): Four matched A / B / C scenarios at head `c2eb4a22`, all valid, USD 0.731934 of the 1.164 ceiling: before Stage 4 / corrected capture / Stage 4 on — discovery 32 % / 82 % / 68 %, evolution 26 % / 78 % / 70 %, retrieval 42 % / 74 % / 79 %; the gain is the capture correction; Stage 4 adds no K-measure gain over it and adds pending matters, Readings, retirement and the Picture as formed capabilities; cost per turn the same within noise; no acceptance threshold met; sealed acceptance NOT run; Stage 4 not accepted.** Before it, the Final Cognitive Freedom & Knowledge Integrity Completion (section 5B.9, local and free: seven of the ten remaining constraints corrected and three kept as resource or idempotency bounds; migration 0290 completed in place, with a review hold for what rests on corrected knowledge; an end-to-end provenance proof through the application; one sentence added to the episode instruction; a verified sequential financial plan, not approved for dispatch; nothing measured; cognitive freedom not claimed complete, section 5B.9 item 9). Before it, the Knowledge Integrity correction (section 5B.8, local and free: literal person-label rejection and the other text-structure restrictions removed from the shared capture; migration 0290, knowledge provenance, verified locally; two narrow context-assembly corrections; nothing measured since; cognitive freedom not complete, section 5B.8 item 11). Before it, the three-way A / B / C measurement (section 5B.7): **the capture correction of the Cognitive Freedom directive (section 5B.6) raised discovery 26 % to 79 % and evolution 10 % to 65 % on three cases; Stage 4's added value over it is not established; no target met; evolution-03 not measured** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
+**Status:** **DEVELOPMENT CLOSED — DELIVERED & MEASURED (the Product Owner's Final PO Closure & Integration Authorization, 2026-12-23; section 5B.12). Overall cognitive improvement DEMONSTRATED; shared knowledge formation improvement DEMONSTRATED; additional Stage 4 value PARTIALLY DEMONSTRATED; original acceptance thresholds NOT MET; formal Stage 4 acceptance NOT PASSED; sealed acceptance NOT RUN; production activation NOT AUTHORIZED; integration pending the PO merge decision (pull request #440; first CI cycle and the targeted integration correction: section 5B.13). Selected implementation: `c2eb4a22` on this branch, the Stage 4 responsibilities off by default; candidate D measured and NOT selected (section 5B.11; its branch preserved). Stage 4 settled USD 2.774751 of 5.00; cumulative 36.621779 of 40.00. Carried forward before the first public release: `QAN-BL-INTEL-40`, `-41`, `-42`, `-32`. Final Measurement (section 5B.10): Four matched A / B / C scenarios at head `c2eb4a22`, all valid, USD 0.731934 of the 1.164 ceiling: before Stage 4 / corrected capture / Stage 4 on — discovery 32 % / 82 % / 68 %, evolution 26 % / 78 % / 70 %, retrieval 42 % / 74 % / 79 %; the gain is the capture correction; Stage 4 adds no K-measure gain over it and adds pending matters, Readings, retirement and the Picture as formed capabilities; cost per turn the same within noise; no acceptance threshold met; sealed acceptance NOT run; Stage 4 not accepted.** Before it, the Final Cognitive Freedom & Knowledge Integrity Completion (section 5B.9, local and free: seven of the ten remaining constraints corrected and three kept as resource or idempotency bounds; migration 0290 completed in place, with a review hold for what rests on corrected knowledge; an end-to-end provenance proof through the application; one sentence added to the episode instruction; a verified sequential financial plan, not approved for dispatch; nothing measured; cognitive freedom not claimed complete, section 5B.9 item 9). Before it, the Knowledge Integrity correction (section 5B.8, local and free: literal person-label rejection and the other text-structure restrictions removed from the shared capture; migration 0290, knowledge provenance, verified locally; two narrow context-assembly corrections; nothing measured since; cognitive freedom not complete, section 5B.8 item 11). Before it, the three-way A / B / C measurement (section 5B.7): **the capture correction of the Cognitive Freedom directive (section 5B.6) raised discovery 26 % to 79 % and evolution 10 % to 65 % on three cases; Stage 4's added value over it is not established; no target met; evolution-03 not measured** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
 - Branch `intel/isr-01-arc2-stage4`, local only, on main `580c84c3` + the Stage 3 post-merge closure documents (`c6a3e006`).
 - Migrations `0288` (knowledge formation), `0289` (knowledge organization) and `0290` (knowledge provenance; local, completed in place in section 5B.9). Next free number: `0291`.
 - ARC 1 is unchanged by this stage: independent acceptance NOT PASSED, personal acceptance DEFERRED TO FIE — NOT PASSED
@@ -17,6 +17,7 @@
 | 2026-12-22 | Final Review Decisions & Paid Evaluation Authorization | D1–D3 accepted; review packet, scoring decisions and copy approved with binding amendments (ANDEEL identity and انديل; meaningful temporary knowledge; Picture detail; bounded context; the topics line moved if narrowly possible); Q1 integrity and Q3 mustNotSupply mandatory, Q2 topic non-regression paired; RETRIEVAL ACTIVE both sides; live calls on both sides; paid development evaluation conditionally authorized (cap 5.00, non-sealed 4.05, sealed reserve 0.95, cumulative 40.00) |
 | 2026-12-22 | Checkpoint Decisions & Completion Authorization | D1 replace, D2 and D3 inside Stage 4 (the smallest change to the protected gatherer integration; reply-context ordering on the ACTIVE path only); context freshness; optional topic association; the episode claim's index; the live-call carrier and controlled scenario days; baseline = Stages 1–3 ACTIVE. Paid dispatch still NOT authorized; budget and the 25-hour timebox unchanged |
 | 2026-12-22 | Final Corrective Round — Cognitive Simplification & Knowledge Efficiency | one candidate, one two-case measurement under a USD 0.35 cap (section 5B.11) |
+| 2026-12-23 | Final Targeted CI Correction & Integration (PR #440) | one targeted test correction, directly related documentation, focused free verification, essential migration and integration verification, one follow-up push (section 5B.13); no merge without the PO |
 | 2026-12-23 | Final PO Closure & Integration Authorization | development closed; the measured implementation selected, candidate D not; closure records, essential local verification and the integration checkpoint (section 5B.12); nothing else |
 
 The two architecture documents are filed beside this record exactly as they were approved. Where this record and
@@ -1253,6 +1254,64 @@ The candidate branch is not pushed with it unless the Product Owner wants its ev
 
 **10. Stage 5 has not started.** No Stage 5 file, contract, prompt, migration or request exists. No sealed case was opened.
 Nothing was pushed.
+
+### 5B.13 PR #440: the first CI cycle and the targeted integration correction (PO "Final Targeted CI Correction & Integration", 2026-12-23)
+
+Stage 4 development stays closed. This is an engineering integration correction: no product behaviour, prompt, migration
+or default mode changed, and no provider request was made.
+
+**1. The first cycle, head `d7a9765a` (pull request #440, one push, read once).**
+
+| Workflow | Result | Reading |
+|---|---|---|
+| Mobile CI (run 51234658429) | PASS | |
+| iOS World gate (run 51234658417) | PASS | the impact plan skipped the device matrix: no device ran |
+| API CI (run 51234658591) | FAILED | `npm run test:api`: 472 of 473 suites, 10,196 tests passed, 1 failed, 1 skipped. The failed step stopped there, so its remaining commands and the 294 steps after it (every database verifier, 0288 to 0290 among them) were NOT executed |
+| iOS Targeted Gate (run 51234658443) | FAILED workflow, job CANCELLED | the same outcome as main `580c84c3` (run 50921953816); cause not established. Accepted by the Product Owner as a conditional inherited exception for integration, not as a passed functional test; its obligation stays (`QAN-BL-CI-15`, `-16`, the FIE) |
+
+**2. Correction A: the historical CP3 test, re-anchored (a new failure, an intended behaviour).**
+`apps/api/src/brain-eval/s8a-03-cp3-memory-acceptance.spec.ts:56` expected the capture pre-screen to withhold two turns of the
+preregistered case set, C10/2 (a FORGET) and C11/2 (a correction), because until 2026-12-22 a message the foreground read as
+a Memory command was never shown to the model. Constraint 4 of section 5B.9 changed that on purpose: such a message is read,
+and the model is told the instruction was already acted on. The assertion now states the approved runtime: no turn of the
+set is withheld, and the same two turns, and only they, are the foreground's commands (`handledAsCommand`), which is what
+makes the capture carry `commandHandled`. Nothing historical is rewritten: the 14 cases, their hash, the preregistration,
+the retrieval-term expectations, the guard caps and the run's FAIL are untouched. The comment above `capturableMessage`,
+which still described the old rule, was corrected (comment only).
+
+**3. Correction B: the 0288 verifier (found locally, in the part of the failed step CI did not reach).**
+`npm run test:database` follows `test:api` in the same CI step. Run locally it gave 1,357 of 1,358: the static
+verifier-hazard contract refused `database/verify-migration-0288.mjs:334` (H2, an expected refusal caught without a
+savepoint). The code was safe in effect (it runs inside a transaction that is always rolled back, and the verifier passed),
+but the contract requires the isolation at the call site. The refusal now sits in its own savepoint, as in the 0287
+verifier. One file under `database/`, a verifier script; no migration changed. Without it the second cycle would have
+stopped at the same step.
+
+**4. Foreground command ownership (free, deterministic).**
+
+| Requirement | Evidence |
+|---|---|
+| A mixed command-and-knowledge message reaches the model | capture service spec, "constraint 4": sent with `commandHandled: true`; provider spec: the mark and its guidance are in the request; `isr01-g2-commands-under-held.spec` |
+| Knowledge beside a command is kept | capture service spec, added case: a forget with a statement beside it keeps the statement |
+| The foreground keeps explicit commands | `memory-control.*` and `interaction-preferences/` are byte-identical to main; their suites pass |
+| FORGET is not executed twice | the capture's own forget on a message the foreground forgets is dropped and audited `COMMAND_HANDLED` (both constraint-4 cases) |
+| Other commands leave no duplicate effect | the model is told not to repeat the instruction; a repeated fact is refused as an exact duplicate of a current Memory or of the correction's replacement (semantic and capture verifier specs). Not measured with a real model on command turns (section 5B.9 item 9); carried under `QAN-BL-INTEL-42` |
+| Confirmation requirements | unchanged: the foreground files are identical to main |
+| Consent, suppression, deletion fences | verifiers 0288, 0289, 0290 on a fresh database at this head; 0249 (FORGET atomicity) and 0229 (command history) at `c2eb4a22`, no migration changed since |
+
+No execution or privacy defect was found.
+
+**5. Local verification before the push.** The corrected test 6 / 6. Historical evaluation, capture, memory and commands,
+interaction preferences and formation suites: 44 suites, 1,095 tests. Database tests 1,358 / 1,358 (130 files). Foundation
+integration gate 9 + 3. Type checks with `@andeel/runtime` resolved to the repository's package: `apps/api` 0 errors,
+`tsconfig.scripts.json` 0 errors. Verifiers 0288, 0289, 0290 on a fresh database: each "verified", exit 0. Root contracts: all 137 files, 1,979 tests (the 35 that read a changed file 641, the other 102 1,338; the task-closure governance contract again after this sentence). Not run locally:
+`nest build`, the other database verifiers and proofs, the full API suite again (472 other suites passed in the first cycle
+and none of their sources changed).
+
+**6. Correction to section 5B.12 item 6.** "None found" was the result of a local verification that had not run the full API
+suite or the database tests. Two findings existed and are the two corrections above. The sentence is left as it was written.
+
+**7. Spend.** USD 0.00. Stage 4 settled 2.774751 of 5.00; cumulative 36.621779 of 40.00.
 
 ## 6. Departures from the approved architecture, and risks
 

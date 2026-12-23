@@ -76,8 +76,10 @@ export interface PersonalUnderstandingCapturePlan {
 }
 
 /**
- * The deterministic pre-screen. A message is sent for proposals unless it is a Memory or Interaction Preference command
- * (those are the foreground's), carries a secret (a secret is never sent to a provider) or is out of bounds. Open
+ * The deterministic pre-screen. A message is sent for proposals unless it carries a secret (a secret is never sent to a
+ * provider) or is out of bounds. A Memory or Interaction Preference command is still the foreground's to execute, but it
+ * no longer withholds the message (PO 2026-12-22, constraint 4; see `handledAsCommand` below): the message is read and
+ * the model is told the instruction was already acted on. Open
  * Understanding (amendment §10): no first-person word list decides whether the model may read the message - the semantic
  * verifier decides what is kept, and whose it is. No minimum length either (Knowledge Integrity directive, PO 2026-12-22):
  * a one-word answer to ANDEEL's question can carry knowledge, and whether it does is the model's reading.

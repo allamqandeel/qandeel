@@ -232,6 +232,23 @@ describe('PersonalUnderstandingCaptureService (S8A-03 capture schema v3)', () =>
       expect(command.audit).toEqual(expect.arrayContaining([{ part: 'command', index: 0, verdict: 'COMMAND_HANDLED' }]));
     });
 
+    // PR #440 integration correction (2026-12-23): the mixed case itself, asserted end to end in the service. The command
+    // is the foreground's; the knowledge said beside it is kept; the capture's forget of the same Memory is not executed.
+    it('a forget with knowledge beside it: the knowledge is kept, the forget stays the foreground\'s (never executed twice)', async () => {
+      const { service, provider } = setup([], [], [known(8, 'أنا ساكن في المعادي.')]);
+      const message = 'انسى إني ساكن في المعادي، وأنا بشتغل في بنك';
+      expect(handledAsCommand(message)).toBe(true);
+      provider.setOutput({
+        facts: [fact('أنا بشتغل في بنك')],
+        commands: [{ kind: 'FORGET', handle: 'k1', span: 'انسى إني ساكن في المعادي', replacement: null }],
+      });
+      const command = await service.propose((await service.prepare(context, message, NOW))!, NOW);
+      expect(provider.calls[0]).toMatchObject({ currentUserText: message, commandHandled: true });
+      expect(command.items.map((item) => item.content)).toEqual(['أنا بشتغل في بنك.']);
+      expect(command.forget).toEqual([]);
+      expect(command.audit).toEqual(expect.arrayContaining([{ part: 'command', index: 0, verdict: 'COMMAND_HANDLED' }]));
+    });
+
     it('a message that is no command carries no mark, and the capture\'s own forget on it is unchanged', async () => {
       const { service, provider } = setup([], [], [known(8, 'عليا قسط عربية.')]);
       provider.setOutput({ commands: [{ kind: 'FORGET', handle: 'k1', span: 'موضوع القسط ده مش عايزك تفتكره', replacement: null }] });

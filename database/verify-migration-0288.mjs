@@ -331,10 +331,13 @@ async function active(report) {
     // The real unmarked insert path: the present writer's create, under its run's owner token, is refused.
     const refused = await control(async () => {
       await q("SELECT set_config('qandeel.post_response_owner', $1, true)", [`${x}:1`]);
+      // The expected refusal is taken inside its own savepoint (verifier-hazard contract H2), as well as inside control()'s
+      // rolled-back transaction: the refusal never leaves the transaction ABORTED for a statement that follows it.
+      await q('SAVEPOINT refusal');
       try {
         await q("SELECT * FROM public.background_create_system_hypothesis_v1($1, $2, 'قراءة قديمة', 'BEHAVIORAL', 'GENERAL', 'PERSONAL', '{}', '{}')", [u, randomUUID()]);
         return null;
-      } catch (e) { return [e.code, e.message, e.detail]; }
+      } catch (e) { await q('ROLLBACK TO SAVEPOINT refusal'); return [e.code, e.message, e.detail]; }
     });
     assert.deepEqual(refused, ['PT409', 'COGNITION_KNOWLEDGE_DISCARDED', 'DISCARD_LEGACY_WRITER_STOPPED'], 'the unmarked legacy Reading writer is refused');
     await control(async () => {

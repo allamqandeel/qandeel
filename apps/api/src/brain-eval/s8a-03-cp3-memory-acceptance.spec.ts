@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { memoryRetrievalTerms } from '../memory/memory-retrieval-terms';
-import { capturableMessage } from '../personal-understanding/personal-understanding-capture.service';
+import { capturableMessage, handledAsCommand } from '../personal-understanding/personal-understanding-capture.service';
 import { REPOSITORY_ROOT } from './brain-eval.paths';
 
 // S8A-03 CP3 — the Focused Real-Model Memory Acceptance harness (scripts/s8a-03), pinned before the one paid run. Founder CP3
@@ -53,7 +53,21 @@ describe('S8A-03 CP3 memory acceptance harness', () => {
     // because the first-person word gate refused the question «بتعلّم لغة إيه حاليًا؟». The Product Owner removed that gate;
     // the question is now read and refused by the semantic verifier (a QUESTION is never a fact). The two Memory commands
     // stay the foreground's. The CP3 run, its preregistration and its FAIL are unchanged history.
-    expect(notSent).toEqual(['C10/2', 'C11/2']);
+    //
+    // Re-anchored 2026-12-23 (ISR-01 Stage 4, PO "Final Targeted CI Correction & Integration"; the behaviour is the
+    // Cognitive Freedom correction of 2026-12-22, constraint 4, Stage 4 record section 5B.9): until then this line read
+    // `expect(notSent).toEqual(['C10/2', 'C11/2'])`, because the pre-screen withheld a whole message once the foreground
+    // read it as a Memory command. A message that carries a command can carry knowledge beside it, so the capture now
+    // reads those two as well and no turn of the set is withheld. What the old line protected is asserted where it now
+    // lives: the same two turns, and only they, are the foreground's commands, and the capture is told so
+    // (`commandHandled`), which is what keeps it from carrying the instruction out a second time. C10/2 is the FORGET:
+    // the capture's own forget on it is dropped (personal-understanding-capture.service.spec, "constraint 4"). The CP3
+    // run of 2026-10-23, its 14 cases and their hash, its preregistration and its FAIL are unchanged history; this pins
+    // the runtime the cases meet today, not the run.
+    expect(notSent).toEqual([]);
+    const foregroundCommands = suite.cases.flatMap((testCase: { id: string; turns: Array<{ text: string }> }) =>
+      testCase.turns.flatMap((turn, index) => (handledAsCommand(turn.text) ? [`${testCase.id}/${index + 1}`] : [])));
+    expect(foregroundCommands).toEqual(['C10/2', 'C11/2']);
     const terms = Object.fromEntries(suite.cases.map((testCase: { id: string; turns: Array<{ text: string; question?: boolean }> }) =>
       [testCase.id, testCase.turns.filter((turn) => turn.question).map((turn) => memoryRetrievalTerms(turn.text))]));
     expect(terms).toEqual({
