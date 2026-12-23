@@ -230,17 +230,21 @@ async function verifyCatalogue(report) {
     // which applies the same rule by the same call, once, and reads each item's origin turn to show which Memories came
     // from one message. 0223's guard, exactly as written, is replayed with that one function set aside (rolled back);
     // any other caller is still refused.
-    const SUCCESSOR = 'public.background_known_memories_v3(uuid,integer)';
-    const [{ successor }] = await rows('SELECT to_regprocedure($1) IS NOT NULL AS successor', [SUCCESSOR]);
-    if (successor) {
-      const [{ src }] = await rows('SELECT prosrc AS src FROM pg_proc WHERE oid = $1::regprocedure', [SUCCESSOR]);
-      assert.equal(src.split(READ_SOURCE_ORDER_GUARD).length - 1, 1, 'the successor read applies the rule, by the same call, once');
-      assert.equal(src.split('public.memory_source_origin_v1(').length - 1, 1, 'and reads the origin once');
+    // RE-ANCHORED by ISR-01 Stage 5 (0291, CA-S5-10, 2026-12-23; declared): the read's next version, v4, and the capture's
+    // next version, ..._capture_write_v8, which is v4's text with declared substitutions: the five write checks unchanged.
+    const successors = [];
+    for (const [name, guard, times, origins] of [['background_known_memories_v3', READ_SOURCE_ORDER_GUARD, 1, 1], ['background_known_memories_v4', 'public.memory_origin_precedes_turn_v1(v_owner, m.id, v_source.id, v_source.created_at)', 1, 1],
+      ['complete_post_response_personal_capture_write_v8', SOURCE_ORDER_GUARD, 5, null]]) {
+      const [found] = await rows("SELECT oid::regprocedure::text AS f, prosrc AS src FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname = $1", [name]);
+      if (!found) continue;
+      successors.push(found.f);
+      assert.equal(found.src.split(guard).length - 1, times, `${name} applies the rule, by the same call`);
+      if (origins !== null) assert.equal(found.src.split('public.memory_source_origin_v1(').length - 1, origins, 'and reads the origin once');
     }
     const replayGuard = async (before = async () => undefined) => {
       await q('SAVEPOINT guard_0223');
       try {
-        if (successor) await q(`DROP FUNCTION ${SUCCESSOR}`);
+        for (const f of successors) await q(`DROP FUNCTION ${f}`);
         await before();
         await q(M0223.slice(start, end + 'END$$;'.length));
       } finally { await q('ROLLBACK TO SAVEPOINT guard_0223'); }
@@ -399,7 +403,9 @@ async function verifyBehaviour(report) {
       const set = (code, value) => q(`UPDATE public.post_response_intelligence_effects SET state = 'COMPLETED', completed_at = CURRENT_TIMESTAMP, result_code = $2, result_payload = $3::jsonb
         WHERE execution_id = $1 AND effect_key = 'UNDERSTANDING_CAPTURE_PROVIDER'`, [x4, code, value === null ? null : JSON.stringify(value)]);
       const id = randomUUID();
-      for (const [code, value] of [['NO_UNDERSTANDING_RECORDED', { skippedOperations: 0 }], ['NO_UNDERSTANDING_RECORDED', { skippedOperations: 26 }],
+      // RE-ANCHORED by ISR-01 Stage 5 (0291; declared): the count is bounded for payload sanity only (9,999), no longer by the old command.
+      const over = (await rows("SELECT to_regprocedure('public.post_response_personal_capture_skipped_result_valid_v2(jsonb)') IS NOT NULL AS applied"))[0].applied ? 10_000 : 26;
+      for (const [code, value] of [['NO_UNDERSTANDING_RECORDED', { skippedOperations: 0 }], ['NO_UNDERSTANDING_RECORDED', { skippedOperations: over }],
         ['NO_UNDERSTANDING_RECORDED', { skippedOperations: 1.5 }], ['NO_UNDERSTANDING_RECORDED', { skippedOperations: '1' }],
         ['NO_UNDERSTANDING_RECORDED', { skippedOperations: 1, memoryIds: [] }], ['NO_UNDERSTANDING_RECORDED', { memoryIds: [id], indexedMemoryIds: [] }],
         ['UNDERSTANDING_RECORDED', { skippedOperations: 1 }], ['UNDERSTANDING_RECORDED', { memoryIds: [id], indexedMemoryIds: [], skippedOperations: 1 }],

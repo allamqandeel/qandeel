@@ -41,7 +41,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
-import { SEARCH_BAR_WEAKENING_0259, WORK_PAUSED_WEAKENING_0259, setBasedBar0259Applied } from './isr-01-0259-anchor.mjs';
+import { SEARCH_BAR_WEAKENING_0259, WORK_PAUSED_WEAKENING_0259, before0291, setBasedBar0259Applied } from './isr-01-0259-anchor.mjs';
 
 const URL_ = process.env.DATABASE_URL;
 const a = new pg.Client({ connectionString: URL_ });
@@ -245,8 +245,9 @@ async function catalogue(report) {
     assert.deepEqual(await one(`SELECT p.prosecdef d, p.provolatile v, has_function_privilege('service_role', p.oid, 'EXECUTE') s, has_function_privilege('authenticated', p.oid, 'EXECUTE') au,
         has_function_privilege('anon', p.oid, 'EXECUTE') an FROM pg_proc p WHERE p.oid = $1::regprocedure`, [CONSUMER]),
     { d: true, v: 's', s: false, au: true, an: false }, 'the consumer: authenticated only, STABLE (it cannot write)');
-    const work_ = (await one('SELECT prosrc s FROM pg_proc WHERE oid = $1::regprocedure', [WORK])).s;
-    const writer = (await one('SELECT prosrc s FROM pg_proc WHERE oid = $1::regprocedure', [WRITER])).s;
+    // RE-ANCHORED by ARC 2 Stage 5 (0291; declared): read with exactly 0291's counted edits undone.
+    const work_ = before0291((await one('SELECT prosrc s FROM pg_proc WHERE oid = $1::regprocedure', [WORK])).s, WORK);
+    const writer = before0291((await one('SELECT prosrc s FROM pg_proc WHERE oid = $1::regprocedure', [WRITER])).s, WRITER);
     assert.equal(work_.split('cognition_private.knowledge_index_stage_kinds_v1()').length - 1, 1);
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-1, 2026-12-15; a declared re-anchor): once 0259 is applied the
     // work reader bars and refuses paused lineage through the set-based relations (one anti-join each).
