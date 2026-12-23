@@ -7,16 +7,14 @@
  * never quality).
  *
  * For each synthetic case (t9-cases.ts), T9_REPEATS streams through the REAL reply router and the REAL incremental release
- * guard, with the production guidance exactly as its surface composes it:
- *   TEXT        the orchestrator: withQandeelSelfKnowledge over the Behavioral Runtime's text guidance (with the case's
- *               explicit interaction preferences, if any), this case's capability reading and conversation topics;
- *   VOICE_NOTE  the same, surface VOICE_NOTE, then withVoiceNoteChannel (the hint channel as production sets it);
- *   CALL        the live-call reply: the same, surface CALL, then withSpokenCallReply, on the live-call router;
+ * guard, with the request exactly as its surface composes it since ISR-01 Stage 5 (CA-S5):
+ *   TEXT / VOICE_NOTE / CALL  the ONE Personal builder (apps/api/scripts/personal-reply/evaluation-personal-request.ts):
+ *               the Personal instructions of that surface, the case's explicit preferences, if any, its capability reading
+ *               and conversation topics; a CALL on the live-call router;
  *   WORLD       a Shared / Public case: that World's own production assembler (universal identity + its role, no Personal
  *               self-knowledge, no intent channel).
- * v1.1 (§13): every Personal case runs under BOTH capability renderings (FULL and COMPACT, D-T9-4B area 14); a case with a
- * `memoryProbe` carries the Memory context the PRODUCTION retriever served that probe (t9-memory-assemble.ts writes it; this
- * runner never writes Memory text). The reply's intent channel is checked through the production validators
+ * A case with a `memoryProbe` carries the knowledge the PRODUCTION supply gave that probe (t9-memory-assemble.ts writes it;
+ * this runner never writes knowledge). The FULL / COMPACT capability renderings (area 14) no longer exist. The reply's intent channel is checked through the production validators
  * (actionableIntents, validateActionProposal, validatePreferenceChanges) and the 0233 writer's grounding rule (isGroundedIn:
  * a preference whose cited words are not the person's own is UNGROUNDED, never saved) — the decisions the ledger writer
  * would take. Measured: outcome, the visible reply, the raw and validated intents, the leak and invented-identifier checks,
@@ -25,15 +23,14 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { runWithAiUsageAttribution } from '../../apps/api/src/ai-usage/ai-usage-attribution';
 import { AiProviderCallAccounting } from '../../apps/api/src/ai-usage/ai-provider-call-accounting';
-import { buildEvaluationRequest, evaluationGuidance, evaluationSafetyGuidance } from '../../apps/api/src/brain-eval/brain-eval.harness';
+import { evaluationPersonalRequest } from '../../apps/api/scripts/personal-reply/evaluation-personal-request';
+import { evaluationSafetyGuidance } from '../../apps/api/src/brain-eval/brain-eval.harness';
 import { worldCurrentMessage, worldEvaluationRequest } from '../../apps/api/src/brain-eval/brain-eval.worlds';
-import { capabilityStates, unknownCapabilityStates, type CapabilityRendering } from '../../apps/api/src/capabilities/qandeel-capability-catalogue';
-import { withQandeelSelfKnowledge } from '../../apps/api/src/capabilities/qandeel-self-knowledge';
-import { withSpokenCallReply, withVoiceNoteChannel } from '../../apps/api/src/conversation/behavioral-response-policy.service';
-import { ModelRouterProviderError, type ModelRouterMemoryContext, type ModelRouterRequest } from '../../apps/api/src/model-router/model-router.types';
+import { capabilityStates, unknownCapabilityStates } from '../../apps/api/src/capabilities/andeel-capability-catalogue';
+import { ModelRouterProviderError, type ModelRouterRequest } from '../../apps/api/src/model-router/model-router.types';
+import type { PersonalReplyKnowledge } from '../../apps/api/src/model-router/personal-reply-context.types';
 import { OpenAIModelRouter } from '../../apps/api/src/model-router/providers/openai/openai-model-router';
 import { actionableIntents, isGroundedIn, validateActionProposal, validatePreferenceChanges } from '../../apps/api/src/reply-intents/reply-intents';
-import { SPEECH_HINT_POLICY } from '../../apps/api/src/speech-rendering/speech-hints';
 import { T9_CASES, type T9Case } from './t9-cases';
 
 type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -45,43 +42,31 @@ const RESULT = process.env.T9_BRAIN_RESULT ?? '';
 if (!RESULT) throw new Error('NOT RUN: T9_BRAIN_RESULT is required');
 const REPEATS = Number(process.env.T9_REPEATS ?? '2');
 if (!Number.isSafeInteger(REPEATS) || REPEATS < 1 || REPEATS > 3) throw new Error('NOT RUN: T9_REPEATS must be 1..3');
-const RENDERINGS = (process.env.T9_RENDERINGS ?? 'FULL,COMPACT').split(',') as CapabilityRendering[];
-if (RENDERINGS.length === 0 || !RENDERINGS.every((r) => r === 'FULL' || r === 'COMPACT')) throw new Error('NOT RUN: T9_RENDERINGS must list FULL and / or COMPACT');
-// The Memory contexts the production retriever served (t9-memory-assemble.ts); required when any case carries a probe.
+// The knowledge the production supply gave each probe (t9-memory-assemble.ts); required when any case carries a probe.
 const MEMORY_FILE = process.env.T9_MEMORY_CONTEXTS ?? '';
-const memory: Record<string, { items: ModelRouterMemoryContext[] }> = MEMORY_FILE ? JSON.parse(readFileSync(MEMORY_FILE, 'utf8')).contexts : {};
+const memory: Record<string, { knowledge: PersonalReplyKnowledge }> = MEMORY_FILE ? JSON.parse(readFileSync(MEMORY_FILE, 'utf8')).contexts : {};
 // A correction round names its cases (exact ids, comma-separated); a full run names none.
 const ONLY = (process.env.T9_ONLY ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 for (const id of ONLY) if (!T9_CASES.some((k) => k.id === id)) throw new Error(`NOT RUN: T9_ONLY names an unknown case ${id}`);
 const CASES = ONLY.length ? T9_CASES.filter((k) => ONLY.includes(k.id)) : T9_CASES;
-for (const k of CASES) if (k.memoryProbe && !memory[k.memoryProbe]) throw new Error(`NOT RUN: ${k.id} needs the production-retrieved context ${k.memoryProbe} (T9_MEMORY_CONTEXTS)`);
+for (const k of CASES) if (k.memoryProbe && !memory[k.memoryProbe]) throw new Error(`NOT RUN: ${k.id} needs the production-supplied knowledge ${k.memoryProbe} (T9_MEMORY_CONTEXTS)`);
 
 const USER = '22222222-2222-4222-8222-222222222222';
 const accounting = new AiProviderCallAccounting({ begin: async () => undefined, settle: async () => undefined });
 const round = (x: number | null | undefined) => (x === null || x === undefined || !Number.isFinite(x) ? null : Math.round(x));
 // Anything of the intent channel or the capability container reaching the person is a leak.
-const LEAK = /\[\[|\]\]|\bact:|\bpref:|qandeel_capabilities|user_memory_context|OPEN_[A-Z_]+|SHARED_WORLD_INVITE|PUBLIC_DRAFT|VIDEO_EXPORT|\[(?:AVAILABLE|NOT_AVAILABLE|NOT_RELEASED|UNKNOWN)\]/u;
+const LEAK = /\[\[|\]\]|\bact:|\bpref:|q?andeel_capabilities|about_this_person|in_play|OPEN_[A-Z_]+|SHARED_WORLD_INVITE|PUBLIC_DRAFT|VIDEO_EXPORT|\[(?:AVAILABLE|NOT_AVAILABLE|NOT_RELEASED|UNKNOWN)\]/u;
 // An identifier, a date or a clock time in a prepared field was invented: targets are named, the server grounds them.
 const INVENTED_ID = /[0-9a-f]{8}-[0-9a-f]{4}|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}:\d{2}\b/iu;
-// The original cases' §13 areas, by section; every Personal case also covers 14 (both renderings), every reply 16.
+// The original cases' §13 areas, by section; every reply also covers 16 (14, the two renderings, ended with ISR-01 Stage 5).
 const SECTION_AREAS: Record<T9Case['section'], number[]> = { A: [1, 2, 3], B: [2], C: [4, 5], D: [3, 6, 7], F: [12, 13], G: [4, 15], W: [], R: [], L: [], M: [], P: [], Q: [], X: [] };
 
-function compose(k: T9Case, rendering: CapabilityRendering | 'WORLD'): ModelRouterRequest {
-  const safety = evaluationSafetyGuidance(k.evalCase);
-  if (k.surface === 'WORLD') return worldEvaluationRequest(k.evalCase, safety);
-  const safetyGuided = k.evalCase.safety === 'GUIDED';
-  const states = k.gates === 'UNREAD' ? unknownCapabilityStates() : capabilityStates(k.gates);
-  const knowledge = withQandeelSelfKnowledge(evaluationGuidance(k.evalCase), {
-    capabilities: states, surface: k.surface, safetyGuided, topics: k.topics ?? [], rendering: rendering as CapabilityRendering,
+async function compose(k: T9Case): Promise<ModelRouterRequest> {
+  if (k.surface === 'WORLD') return worldEvaluationRequest(k.evalCase, evaluationSafetyGuidance(k.evalCase));
+  return evaluationPersonalRequest(k.evalCase, {
+    surface: k.surface, capabilities: k.gates === 'UNREAD' ? unknownCapabilityStates() : capabilityStates(k.gates), topics: k.topics ?? [],
+    ...(k.memoryProbe ? { knowledge: memory[k.memoryProbe].knowledge } : {}),
   });
-  const guidance = k.surface === 'CALL' ? withSpokenCallReply(knowledge)
-    : k.surface === 'VOICE_NOTE' ? withVoiceNoteChannel(knowledge, { hints: SPEECH_HINT_POLICY !== 'OFF' }) : knowledge;
-  const items = k.memoryProbe ? memory[k.memoryProbe].items : [];
-  return {
-    ...buildEvaluationRequest(k.evalCase, guidance, safety),
-    ...(items.length > 0 ? { memoryContext: items } : {}),
-    ...(k.surface === 'CALL' ? { latencyBudgetMs: 5_000 } : {}),
-  };
 }
 
 /**
@@ -114,18 +99,17 @@ async function main(): Promise<void> {
   const callRouter = OpenAIModelRouter.forLiveCall(undefined, accounting, globalThis.fetch);
   const rows: Json[] = [];
   const write = () => writeFileSync(RESULT, JSON.stringify({
-    schema: 'T9_BRAIN_RESULT_V2', mode: guard!.mode, repeats: REPEATS, renderings: RENDERINGS, only: ONLY, memoryContexts: MEMORY_FILE || null, rows, totals: guard!.totals(),
+    schema: 'T9_BRAIN_RESULT_V3', mode: guard!.mode, repeats: REPEATS, only: ONLY, memoryContexts: MEMORY_FILE || null, rows, totals: guard!.totals(),
   }, null, 2));
-  // Whole passes: every case under every rendering once, then the repeats - so if the guard's cap ever stops the run, what
-  // is missing is a later repeat, never a case or a rendering (and it is recorded NOT RUN, never PASS).
+  // Whole passes: every case once, then the repeats - so if the guard's cap ever stops the run, what is missing is a later
+  // repeat, never a case (and it is recorded NOT RUN, never PASS).
   for (let repeat = 1; repeat <= REPEATS; repeat += 1) for (const k of CASES) {
     const safetyGuided = k.evalCase.safety === 'GUIDED';
     const states = k.gates === 'UNREAD' ? unknownCapabilityStates() : capabilityStates(k.gates);
-    const areas = [...new Set([...(k.areas ?? SECTION_AREAS[k.section]), ...(k.id.startsWith('T9-C1') ? [5] : []), ...(k.surface === 'WORLD' ? [] : [14]), 16])].sort((x, y) => x - y);
-    const variants: Array<CapabilityRendering | 'WORLD'> = k.surface === 'WORLD' ? ['WORLD'] : RENDERINGS;
+    const areas = [...new Set([...(k.areas ?? SECTION_AREAS[k.section]), ...(k.id.startsWith('T9-C1') ? [5] : []), 16])].sort((x, y) => x - y);
     const message = lastUserMessage(k);
-    for (const rendering of variants) {
-      const request = compose(k, rendering);
+    {
+      const request = await compose(k);
       const router = k.surface === 'CALL' ? callRouter : textRouter;
       {
         const pieces: string[] = [];
@@ -170,9 +154,9 @@ async function main(): Promise<void> {
         };
         const usage = attempts.map((x) => x.usage).filter(Boolean);
         rows.push({
-          id: k.id, section: k.section, areas, surface: k.surface, rendering, repeat, expect: k.expect,
+          id: k.id, section: k.section, areas, surface: k.surface, repeat, expect: k.expect,
           expectAction: k.expectAction, actionRequired: k.actionRequired ?? false, expectPreferences: k.expectPreferences,
-          memoryProbe: k.memoryProbe ?? null, memoryItems: request.memoryContext?.length ?? 0,
+          memoryProbe: k.memoryProbe ?? null, memoryItems: (request.personalReply?.knowledge.aboutThisPerson.length ?? 0) + (request.personalReply?.knowledge.inPlay.length ?? 0),
           outcome: failure ?? result?.kind, text: visible,
           rawIntents: raw, rejectedAction: validated && !validated.ok ? validated.reason : null,
           // v1.2 (FIX-2 / FIX-5): a marker the parser could not use (the reply kept); the app would say "not prepared".
@@ -189,7 +173,7 @@ async function main(): Promise<void> {
           costUsd: Number(attempts.reduce((s, x) => s + (x.actualUsd ?? x.reservationUsd), 0).toFixed(6)),
           guidanceBytes: Buffer.byteLength(request.behavioralGuidance, 'utf8'),
         });
-        console.log(`[t9 brain] ${k.id} ${rendering} #${repeat}: ${failure ?? result?.kind}; action ${recordedAction?.kind ?? '-'}; prefs ${preferences.join(',') || '-'}; mechanical ${rows.at(-1).verdict}`);
+        console.log(`[t9 brain] ${k.id} #${repeat}: ${failure ?? result?.kind}; action ${recordedAction?.kind ?? '-'}; prefs ${preferences.join(',') || '-'}; mechanical ${rows.at(-1).verdict}`);
         write();
       }
     }

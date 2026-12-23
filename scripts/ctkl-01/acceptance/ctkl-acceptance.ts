@@ -12,8 +12,8 @@
 //
 // WHAT IS REAL. The whole API composition is the production Nest AppModule (Test.createTestingModule({ imports: [AppModule] })
 // = exactly the DI graph the server builds), with REAL providers through the guard: the turn enters by
-// ConversationService.createTurn (the controller's own call: admission, the Orchestrator with Luna, memory retrieval, the
-// hybrid Reading context with the meaning door OPEN and real query embeddings, cross-topic supply, then the FINAL semantic
+// ConversationService.createTurn (the controller's own call: admission, the Orchestrator with Luna, the
+// ONE knowledge read of the reply (0292, ISR-01 Stage 5) with real query embeddings, then the FINAL semantic
 // establishment - CU / focus / Thread providers); the durable outbox is published by the REAL RuntimeEventPublisher and
 // consumed by the REAL PostResponseIntelligenceConsumerService (readiness, permits, ordering, retries, redelivery) into the
 // REAL dispatcher (MEMORY_WRITE, capture, association, intent, candidate generation with Reading relationships = Option R
@@ -125,22 +125,27 @@ function persistCalls(): void {
 }
 
 // ------------------------------------------------------------------------------------------------ what the reads answered
-/** The hybrid Reading read of each foreground turn (0227): the query embedding it was given and every door's rank per Reading. */
+/** The ONE knowledge read of each foreground turn (0292): how it searched, the query vector it was given, and every Reading it answered. */
 const readingReads: Json[] = [];
 function observeRead(call: { name: string; sub: string | null; body: Json; value: unknown }): void {
-  if (!/^get_my_reading_context_v\d+$/u.test(call.name)) return;
+  if (call.name !== 'server_personal_reply_knowledge_v1') return;
   const scope = turnScope.getStore();
-  const rows = Array.isArray(call.value) ? call.value as Json[] : [];
+  const answer: Json = call.value ?? {};
+  const found: string[] = answer.foundReadings ?? [];
   readingReads.push({ person: scope?.person ?? null, turn: scope?.turn ?? null, rpc: call.name, at: Date.now(),
     queryEmbeddingDimensions: Array.isArray(call.body?.p_query_embedding) ? call.body.p_query_embedding.length : null, embeddingModel: call.body?.p_embedding_model ?? null,
-    doorLimit: call.body?.p_door_limit ?? null, terms: Array.isArray(call.body?.p_terms) ? call.body.p_terms.length : null,
-    rows: rows.map((r) => ({ id: r.id, statement: String(r.statement ?? '').slice(0, 160), selection: r.selection ?? null, topic: r.topic_name ?? null,
-      recent: r.recent_rank ?? null, topicRank: r.topic_rank ?? null, evidenceTerms: r.evidence_terms_rank ?? null, readingTerms: r.reading_terms_rank ?? null,
-      meaning: r.meaning_rank ?? null, related: r.related_rank ?? null, meaningOffered: r.meaning_offered ?? null, meaningMargin: r.meaning_margin ?? null })) });
+    state: answer.state ?? null, search: answer.search ?? null, terms: Array.isArray(call.body?.p_terms) ? call.body.p_terms.length : null,
+    memoriesFound: (answer.found ?? []).length,
+    // selection: why the read answers this Reading - this turn's search found it, the person opened it, or the conversation still holds it.
+    rows: ((answer.readings ?? []) as Json[]).map((r) => ({ id: r.id, statement: String(r.statement ?? '').slice(0, 160),
+      selection: r.opened ? 'OPENED' : found.includes(r.id) ? 'FOUND' : 'HELD', rank: found.includes(r.id) ? found.indexOf(r.id) + 1 : null, contested: r.contested ?? null })) });
 }
 function persistReads(): void { writeFileSync(join(OUT, `${PHASE}-reading-reads.json`), JSON.stringify(readingReads, null, 1)); }
 
 // ------------------------------------------------------------------------------------------------ the composition
+/** What the server itself says to Luna in one request: the instructions and the supplied data (never the conversation). */
+const renderedServerText = (rendered: { readonly instructions: string; readonly messages: ReadonlyArray<{ readonly role: string; readonly content: string }> }): string =>
+  [rendered.instructions, ...rendered.messages.filter(({ role }) => role === 'DATA').map(({ content }) => content)].join('\n\n');
 interface Composition { app: Json; emu: PostgrestEmulator; stream: InProcessStream; conversations: Json; luna: Array<{ person: string; turn: string; request: Json; guidance: string; at: number }> }
 async function compose(): Promise<Composition> {
   installProviderTagger();
@@ -154,7 +159,8 @@ async function compose(): Promise<Composition> {
   const { AppModule } = await import('../../../apps/api/src/app.module');
   const { RedisStreamsTransport } = await import('../../../apps/api/src/runtime-events/redis-streams.transport');
   const { RedisPostResponseConsumer } = await import('../../../apps/api/src/post-response-intelligence/redis-post-response-consumer');
-  const { MODEL_ROUTER, composeServerGuidance } = await import('../../../apps/api/src/model-router/model-router.types');
+  const { MODEL_ROUTER } = await import('../../../apps/api/src/model-router/model-router.types');
+  const { renderModelRequest } = await import('../../../apps/api/src/model-router/personal-request');
   const { ConversationService } = await import('../../../apps/api/src/conversation/conversation.service');
   const attributionModule = await import('../../../apps/api/src/ai-usage/ai-usage-attribution');
   currentAttribution = () => attributionModule.currentAiUsageAttribution();
@@ -170,7 +176,7 @@ async function compose(): Promise<Composition> {
   const generate = router.generate.bind(router);
   router.generate = async (request: Json) => {
     const scope = turnScope.getStore();
-    luna.push({ person: scope?.person ?? '?', turn: scope?.turn ?? '?', request: structuredClone(request), guidance: composeServerGuidance(request), at: Date.now() });
+    luna.push({ person: scope?.person ?? '?', turn: scope?.turn ?? '?', request: structuredClone(request), guidance: renderedServerText(renderModelRequest(request)), at: Date.now() });
     return generate(request);
   };
   await app.init();
@@ -278,7 +284,7 @@ function persistPhase(records: TurnRecord[]): void { phaseRecords = records; wri
 async function preflight(emu: PostgrestEmulator): Promise<Json> {
   const [{ n }] = await emu.owner('SELECT (SELECT count(*) FROM public.conversation_turns) + (SELECT count(*) FROM public.memories) + (SELECT count(*) FROM public.hypotheses) AS n');
   const migrations = readdirSync(join(REPO, 'database', 'migrations')).filter((f) => f.endsWith('.sql')).map((f) => f.slice(0, 4)).sort();
-  const functions = (await emu.owner(`SELECT proname FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname IN ('get_my_reading_context_v5', 'get_my_thread_knowledge_v2', 'get_session_live_state_v2', 'read_my_replay_moment_analysis_v4', 'reclaim_post_response_intelligence_effect_v1') ORDER BY 1`)).map((r) => r.proname);
+  const functions = (await emu.owner(`SELECT proname FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname IN ('server_personal_reply_knowledge_v1', 'get_my_thread_knowledge_v2', 'get_session_live_state_v2', 'read_my_replay_moment_analysis_v4', 'reclaim_post_response_intelligence_effect_v1') ORDER BY 1`)).map((r) => r.proname);
   const git = (a: string[]) => execFileSync('git', ['-C', REPO, ...a], { encoding: 'utf8' }).trim();
   const scenarioSha256 = createHash('sha256').update(readFileSync(join(__dirname, 'acceptance-scenario.ts'))).digest('hex');
   return { fresh: Number(n) === 0, latestMigrationInCode: migrations.at(-1), productionReadsPresent: functions, codeHead: git(['rev-parse', 'HEAD']),

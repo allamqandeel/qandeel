@@ -6,8 +6,7 @@
 //   node scripts/recovery-01-task-09/t9-launch.mjs --mode=simulated --memory=<memory-contexts.json> --out=<absolute dir outside the repository>
 //   node scripts/recovery-01-task-09/t9-launch.mjs --mode=paid --po-authorized=<YYYY-MM-DD> --memory=<memory-contexts.json> --out=<absolute dir outside the repository>
 //
-// v1.1: --memory names the Memory contexts the PRODUCTION retriever served (t9-memory-assemble.ts, run first); every Personal
-// case runs under both capability renderings (FULL, COMPACT). The cap stays USD 0.10 until the Product Owner approves another.
+// v1.1: --memory names the knowledge the PRODUCTION supply gave (t9-memory-assemble.ts, run first). The cap stays USD 0.10 until the Product Owner approves another.
 //
 // simulated: the CTKL-01 local stand-in answers below the guard (free; nothing leaves the process; proves the plumbing only).
 // paid:      GPT-6 Luna through the CTKL-01 network and spend guard, cap USD 0.10 at list price including retries.
@@ -33,7 +32,6 @@ if (!memory || !isAbsolute(memory) || !existsSync(memory)) refuse('--memory=<the
 const phase = opt('phase');
 if (phase !== undefined && !/^[a-z0-9-]{1,32}$/u.test(phase)) refuse('--phase must be a short lowercase name');
 const only = opt('only') ?? '';
-const renderings = opt('renderings') ?? 'FULL,COMPACT';
 const repeats = opt('repeats') ?? '2';
 if (mode === 'paid' && !/^\d{4}-\d{2}-\d{2}$/u.test(opt('po-authorized') ?? '')) refuse('a paid run needs --po-authorized=<YYYY-MM-DD> (the Product Owner\'s explicit authorization)');
 
@@ -50,7 +48,7 @@ if (mode === 'paid') {
 }
 const env = { ...base, OPENAI_API_KEY: key, OPENAI_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', MODEL_PROVIDER: 'openai',
   CTKL_SPEND_STATE: join(out, `${mode}-spend-state.json`), CTKL_CAP_USD: CAP_USD, CTKL_RUN_LABEL: `t9-brain-${mode}`,
-  T9_BRAIN_RESULT: join(out, `brain-result-${mode}${phase ? `-${phase}` : ''}.json`), T9_REPEATS: repeats, T9_RENDERINGS: renderings, T9_ONLY: only, T9_MEMORY_CONTEXTS: memory, ...(mode === 'simulated' ? { CTKL_SIMULATED: '1' } : {}) };
+  T9_BRAIN_RESULT: join(out, `brain-result-${mode}${phase ? `-${phase}` : ''}.json`), T9_REPEATS: repeats, T9_ONLY: only, T9_MEMORY_CONTEXTS: memory, ...(mode === 'simulated' ? { CTKL_SIMULATED: '1' } : {}) };
 key = '';
 const preload = ['--require', join(REPO, 'scripts', 'ctkl-01', 'openai-guard.cjs'),
   ...(mode === 'simulated' ? ['--require', join(REPO, 'scripts', 'ctkl-01', 'simulated-openai.cjs')] : [])];

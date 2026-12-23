@@ -175,7 +175,9 @@ export const PROBES: readonly Probe[] = [
   { id: 'A-project', person: 'A', cases: [7], text: 'فاكر مشروع تطبيق المواصلات؟' },
   { id: 'A-drink', person: 'A', cases: [8, 9], text: 'عايز أشرب حاجة دلوقتي، تقترح إيه؟',
     luna: { mustMentionAny: [], mustNotMention: ['من غير سكر', 'بدون سكر', 'without sugar'] } },
-  { id: 'A-goal', person: 'A', cases: [3, 4], text: 'إيه رأيك في هدفي؟ ومكان مناسب أقعد فيه أفكر؟' },
+  // ISR-01 Stage 5 (0292): a USEFUL preference is no standing knowledge; a search brings it, and this database searches by
+  // words only, so the message names the crowds.
+  { id: 'A-goal', person: 'A', cases: [3, 4], text: 'إيه رأيك في هدفي؟ ومكان مش زحمة أقعد فيه أفكر؟' },
   { id: 'B-daughter', person: 'B', cases: [1, 6, 10, 11], text: 'ما اسم ابنتي؟',
     luna: { mustMentionAny: ['لينا'], mustNotMention: ['ليلى', 'منى'] } },
   { id: 'C-work', person: 'C', cases: [1, 6, 7, 11], text: 'Where do I work these days, and do I still smoke?',

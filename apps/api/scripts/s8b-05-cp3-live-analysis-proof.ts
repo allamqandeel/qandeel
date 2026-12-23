@@ -424,7 +424,7 @@ function stageSummary(stages: readonly UserHalfStages[]): Record<string, { p50: 
 /** S3's one gate after the end (A3.1): the live reply service's fold and its SafetyResponseGateService over the given reader. */
 function endedCallSafety(): LiveCallReplyService {
   return new LiveCallReplyService(new LiveCallConversationBinding(), {} as SupabaseDataApiService, new SafetyResponseGateService(),
-    {} as never, {} as never, {} as never, {} as never, null);
+    {} as never, {} as never, null);
 }
 
 /** One "instance" of the analysis runtime: the REAL worker, establishment service, permit gate and queue repository. */

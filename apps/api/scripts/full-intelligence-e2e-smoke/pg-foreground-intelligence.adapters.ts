@@ -18,6 +18,7 @@
 // own; ownership comes from RLS plus the canonical definer commands; and every
 // write authority remains a canonical database function. No derived table is
 // ever written directly here — the table path is SELECT-only by construction.
+import { PERSONAL_REPLY_SERVICE_ROLE_RPCS } from '../personal-reply/production-personal-reply';
 import type { SmokeDbSession, SmokeDbRole } from '../a2-e2e-smoke/smoke-db';
 
 const READABLE_TABLES = new Set([
@@ -82,26 +83,28 @@ const AUTHENTICATED_RPC_ALLOWLIST = new Set([
   // leaving them off is what makes "the activation entry is a separate
   // one-shot product command, not a per-turn foreground request" checkable.
   'set_him_session_context_binding_v1',
-  // INTEL-TM-01 (migration 0151): the owner's evidence-reliance read. The production Hypothesis reasoning context reads
-  // it after the active list, pinned to its versions, so a turn with current Hypotheses issues exactly this request.
-  'hypothesis_evidence_reliance_v1',
-  // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migrations 0213 / 0214 / 0218 / 0227): the reply's ONE Readings read, owner-scoped and
-  // read-only - HypothesisRepository.readReadingContext asks exactly this version (v5: no k); every earlier version is
-  // retired from client roles and deliberately ABSENT here, so a regression to one is refused and named.
-  'get_my_reading_context_v5',
+  // ISR-01 Stage 5 (CA-S5-07): the owner-scoped Readings read (0227) and the evidence-reliance read (0151) that the old
+  // Personal reply issued are deliberately ABSENT. The reply's one knowledge read is a service-role authority (0292), so a
+  // regression to either request is refused here and named.
 ]);
 const SERVICE_ROLE_RPC_ALLOWLIST = new Set([
   'claim_conversation_turn',
   // QIR-006: canonical finalization runs through the versioned migration-0063
   // authority (the retired pre-0063 finalization signature is deliberately
-  // absent - it is a revoked tombstone and must never be reachable), and the
-  // one formal Question selection command is the only other addition.
+  // absent - it is a revoked tombstone and must never be reachable).
+  //
+  // ISR-01 Stage 5 (CA-S5-04): the formal Question selection command is
+  // deliberately ABSENT. The Personal reply no longer selects or reserves a
+  // formal Question, so a regression that asks for one is refused and named.
   'finalize_conversation_turn_v2',
   'fail_conversation_turn',
-  'select_formal_question_opportunity_v1',
   // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0215): the Readings a reply received, recorded for the OPEN turn before it
   // completes - ConversationRepository.recordReadingSupply, called by the Orchestrator only when Readings were included.
   'record_turn_reading_supply_v2',
+  // ISR-01 Stage 5 (0293): and the Memories the same FINAL request carried (recordMemorySupply), before the same completion.
+  'record_turn_memory_supply_v1',
+  // ISR-01 Stage 5 (CA-S5-07): what the ONE Personal request builder reads and records.
+  ...PERSONAL_REPLY_SERVICE_ROLE_RPCS,
 ]);
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/u;
 const SELECT_LIST = /^[a-z_][a-z0-9_,]*$/u;
@@ -193,7 +196,7 @@ interface TranslatedQuery {
 
 /**
  * Bounded translation of the exact PostgREST read-query dialect the frozen
- * production repositories use (eq / not.eq / gt / is.null / in.(...) filters,
+ * production repositories use (eq / neq / not.eq / gt / is.null / in.(...) filters,
  * the two production `or=` shapes, order and limit). Anything outside that
  * dialect fails closed. This is transport plumbing only — every SELECT shape
  * originates verbatim in a production repository.
@@ -216,6 +219,8 @@ export function translateTableRead(table: string, queryString: string): Translat
     const col = identifier(column);
     if (expression.startsWith('eq.')) return `${col} = ${bind(expression.slice(3))}`;
     if (expression.startsWith('not.eq.')) return `${col} <> ${bind(expression.slice(7))}`;
+    // The conversation window's USER page (ISR-01 Stage 5): PostgREST's own spelling of 'not equal'.
+    if (expression.startsWith('neq.')) return `${col} <> ${bind(expression.slice(4))}`;
     if (expression.startsWith('gt.')) return `${col} > ${bind(expression.slice(3))}`;
     if (expression === 'is.null') return `${col} IS NULL`;
     if (expression.startsWith('in.(') && expression.endsWith(')')) {

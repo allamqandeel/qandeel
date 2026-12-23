@@ -3,7 +3,7 @@
  * the other one), F-01, the end of a call during a reply, retrieval / export / erasure, and the injected faults of #38, over
  * TWO instances of the REAL gateway, connection, call authority repository, call turn repository (0190 – 0192), voice media
  * service and track writers, the REAL call turn engine and the REAL LIVE_CALL REALTIME reply service (the one Safety gate,
- * the behavioral policy, the one context assembler, in-call retrieval) with the REAL DeepSeek router, over a REAL local
+ * the one Personal reply request builder, in-call retrieval) with the REAL DeepSeek router, over a REAL local
  * PostgreSQL carrying migrations through 0192. The phone is synthetic: protocol v1 on real WebSockets, real libopus packets
  * of a generated signal, PLAYOUT as it plays, a resume that resends what it still holds.
  *
@@ -35,17 +35,12 @@ import { accountedDeepSeekStreamingChatCompletions } from '../src/ai-usage/accou
 import { AiProviderCallAccounting } from '../src/ai-usage/ai-provider-call-accounting';
 import { SupabaseAiProviderCallLedger } from '../src/ai-usage/ai-provider-call-ledger.repository';
 import { SupabaseAuthService } from '../src/auth/supabase-auth.service';
-import { BehavioralResponsePolicyService } from '../src/conversation/behavioral-response-policy.service';
 import { LiveCallReplyService } from '../src/conversation/live-call-reply.service';
 import { SafetyResponseGateService } from '../src/conversation/safety-response-gate.service';
 import { DataApiError, type SupabaseDataApiService } from '../src/conversation/supabase-data-api.service';
 import type { SupabaseServiceRoleApiService } from '../src/conversation/supabase-service-role-api.service';
-import type { HypothesisReasoningContextService } from '../src/hypothesis/hypothesis-reasoning-context.service';
-import { BoundedForegroundIntelligenceGathererService } from '../src/intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
-import { IntegratedContextBudgetAssemblerService } from '../src/intelligence-runtime/integrated-context-budget-assembler.service';
 import type { InteractionPreferencesRepository } from '../src/interaction-preferences/interaction-preferences.repository';
 import { InteractionPreferencesService } from '../src/interaction-preferences/interaction-preferences.service';
-import type { MemoryRetrieverService } from '../src/memory/memory-retriever.service';
 import { DeepSeekModelRouter } from '../src/model-router/providers/deepseek/deepseek-model-router';
 import { loadDeepSeekLiveCallConfig } from '../src/model-router/providers/deepseek/deepseek-model-router.config';
 import { correlation } from '../src/observability/shared-correlation';
@@ -71,6 +66,7 @@ import { FakeCallSynthesis, fakeCallSynthesisRoute } from '../src/voice/call-tur
 import { FakeCallRecognizer, type FakeCallLine } from '../src/voice/call-turn/testing/fake-call-recognizer';
 import { pcmToWav } from '../src/voice/listen/wav';
 import type { RealtimeRecognition } from '../src/voice/live-note/live-voice-note.service';
+import { productionPersonalReply } from './personal-reply/production-personal-reply';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { Pool } = require('pg') as { Pool: new (config: { connectionString: string; max: number }) => PgPool };
@@ -472,14 +468,10 @@ async function main(): Promise<void> {
   const router = new DeepSeekModelRouter(loadDeepSeekLiveCallConfig(DEEPSEEK_ENV), { chat: { completions: { create: async () => { throw new Error('S8B05_CP4_NO_UNARY'); } } } } as never,
     telemetry, accountedDeepSeekStreamingChatCompletions({ chat: { completions: { create: deepseek.create } } } as never, 'CONVERSATION_REPLY', accounting));
   const binding = new LiveCallConversationBinding();
-  const gatherer = new BoundedForegroundIntelligenceGathererService(
-    { retrieve: async () => [] } as unknown as MemoryRetrieverService,
-    { build: async () => ({ coverageState: 'EMPTY', candidateHypothesisCount: 0 }) } as unknown as HypothesisReasoningContextService,
-    correlation, telemetry,
-  );
-  const replyService = new LiveCallReplyService(binding, ownerApi, new SafetyResponseGateService(), new BehavioralResponsePolicyService(),
-    new InteractionPreferencesService({ read: async () => [] } as unknown as InteractionPreferencesRepository), gatherer,
-    new IntegratedContextBudgetAssemblerService(telemetry), router);
+  // ISR-01 Stage 5 (CA-S5): the REAL one builder with its REAL knowledge and shared-history reads (0292 / 0293) over THIS database.
+  const personalReply = productionPersonalReply({ serviceApi: serverApi, telemetry, correlation });
+  const replyService = new LiveCallReplyService(binding, ownerApi, new SafetyResponseGateService(),
+    new InteractionPreferencesService({ read: async () => [] } as unknown as InteractionPreferencesRepository), personalReply, router);
   replyService.onModuleInit();
   // The recognizer's script is set per scenario (and may be filled in just before the utterance it answers).
   let script: FakeCallLine[] = [];

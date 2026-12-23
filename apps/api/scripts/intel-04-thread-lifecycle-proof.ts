@@ -230,7 +230,7 @@ function semanticService(serverApi: SupabaseServiceRoleApiService, providers: Re
 
 function endedCallSafety(): LiveCallReplyService {
   return new LiveCallReplyService(new LiveCallConversationBinding(), {} as SupabaseDataApiService, new SafetyResponseGateService(),
-    {} as never, {} as never, {} as never, {} as never, null);
+    {} as never, {} as never, null);
 }
 
 const checks: string[] = [];

@@ -553,7 +553,7 @@ async function main(): Promise<void> {
         registered(continuity), permits) as ConversationSemanticEstablishmentService;
     };
     const endedCallSafety = new LiveCallReplyService(new LiveCallConversationBinding(), {} as SupabaseDataApiService, new SafetyResponseGateService(),
-      {} as never, {} as never, {} as never, {} as never, null);
+      {} as never, {} as never, null);
     const worker = () => {
       const instance = new CallAnalysisWorker({
         store: new CallAnalysisRepository(serverApi), semantic: semantic(), permits, safety: endedCallSafety, start: callAnalysisStart(), maxClaimHoldMs: callAnalysisClaimBoundMs(CALL_ANALYSIS_POLICY.permitWaitMs, callAnalysisChainTimeouts()),

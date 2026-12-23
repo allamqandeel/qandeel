@@ -27,18 +27,9 @@ import { ConversationOrchestratorService } from '../../../apps/api/src/conversat
 import { ConversationRepository } from '../../../apps/api/src/conversation/conversation.repository';
 import { ContextBuilderService } from '../../../apps/api/src/conversation/context-builder.service';
 import { SafetyResponseGateService } from '../../../apps/api/src/conversation/safety-response-gate.service';
-import { BehavioralResponsePolicyService } from '../../../apps/api/src/conversation/behavioral-response-policy.service';
 import { SupabaseDataApiService } from '../../../apps/api/src/conversation/supabase-data-api.service';
 import { SupabaseServiceRoleApiService } from '../../../apps/api/src/conversation/supabase-service-role-api.service';
-import { BoundedForegroundIntelligenceGathererService } from '../../../apps/api/src/intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
-import { IntegratedContextBudgetAssemblerService } from '../../../apps/api/src/intelligence-runtime/integrated-context-budget-assembler.service';
-import { QuestionForegroundSelectionService } from '../../../apps/api/src/question/question-foreground-selection.service';
-import { MemoryRetrieverService } from '../../../apps/api/src/memory/memory-retriever.service';
-import { MemoryRuntimeService } from '../../../apps/api/src/memory/memory-runtime.service';
-import { MemoryRepository } from '../../../apps/api/src/memory/memory.repository';
-import { MemoryRetrievalIndexRepository } from '../../../apps/api/src/memory/memory-retrieval-index.repository';
 import { MemoryDataApiService } from '../../../apps/api/src/memory/memory-data-api.service';
-import { EvidenceService } from '../../../apps/api/src/memory/evidence.service';
 import { MemoryWriteEvaluatorService } from '../../../apps/api/src/memory/memory-write-evaluator.service';
 import { MemoryControlRepository } from '../../../apps/api/src/memory/memory-control.repository';
 import { MemoryControlService } from '../../../apps/api/src/memory/memory-control.service';
@@ -62,19 +53,13 @@ import { HimCrossContextForegroundRepository } from '../../../apps/api/src/human
 import { HimBrainContextService } from '../../../apps/api/src/human-model/him-brain-context.service';
 import { HimBrainContextRepository } from '../../../apps/api/src/human-model/him-brain-context.repository';
 import { HimRepository } from '../../../apps/api/src/human-model/him.repository';
-import { HypothesisService } from '../../../apps/api/src/hypothesis/hypothesis.service';
-import { HypothesisRepository } from '../../../apps/api/src/hypothesis/hypothesis.repository';
-import { HypothesisServiceRoleApiService } from '../../../apps/api/src/hypothesis/hypothesis-service-role-api.service';
-import { HypothesisUserSignalRepository } from '../../../apps/api/src/hypothesis/hypothesis-user-signal.repository';
-import { ConfidenceRepository } from '../../../apps/api/src/hypothesis/confidence.repository';
-import { HypothesisReasoningContextService } from '../../../apps/api/src/hypothesis/hypothesis-reasoning-context.service';
 import { HypothesisGenerationIntentAuthorityService } from '../../../apps/api/src/hypothesis/hypothesis-generation-intent-authority.service';
 import { HypothesisGenerationIntentExtractionService } from '../../../apps/api/src/hypothesis/hypothesis-generation-intent-extraction.service';
 import { HypothesisGenerationRequestAssemblerService } from '../../../apps/api/src/hypothesis/hypothesis-generation-request-assembler.service';
 import { HypothesisEvidenceAssociationAuthorityService } from '../../../apps/api/src/hypothesis/hypothesis-evidence-association-authority.service';
 import { HypothesisEvidenceAssociationProviderError } from '../../../apps/api/src/hypothesis/hypothesis-evidence-association-provider.types';
 import { HypothesisIntentExtractionProviderError } from '../../../apps/api/src/hypothesis/hypothesis-intent-extraction-provider.types';
-import { RecommendationGroundingService } from '../../../apps/api/src/recommendation/recommendation-grounding.service';
+import { productionPersonalReply } from '../../../apps/api/scripts/personal-reply/production-personal-reply';
 import { InteractionPreferencesRepository } from '../../../apps/api/src/interaction-preferences/interaction-preferences.repository';
 import { InteractionPreferencesService } from '../../../apps/api/src/interaction-preferences/interaction-preferences.service';
 import { CorrelationService } from '../../../apps/api/src/observability/correlation.service';
@@ -116,29 +101,25 @@ type ModelEffect = 'UNDERSTANDING_CAPTURE_PROVIDER' | 'INTENT_PROVIDER' | 'ASSOC
 interface Behaviour { hang?: string; stallMs?: number; fail?: string; requestsLog?: string; caseId?: string }
 
 function compose(emu: PostgrestEmulator, behaviour: Behaviour = {}) {
+  // The reply provider whose consent coverage the knowledge read asks about (0257): a name only, nothing is called.
+  process.env.MODEL_PROVIDER = 'openai';
   const correlation = new CorrelationService();
   const telemetry = new TelemetryService(correlation);
   const dataApi = new SupabaseDataApiService();
   const memoryDataApi = new MemoryDataApiService();
   const serviceApi = new SupabaseServiceRoleApiService();
   const conversation = new ConversationRepository(dataApi, serviceApi, correlation);
-  const memoryRuntime = new MemoryRuntimeService(new MemoryRepository(memoryDataApi), new MemoryRetrievalIndexRepository(memoryDataApi));
-  const retriever = new MemoryRetrieverService(memoryRuntime);
-  const evidence = new EvidenceService(memoryRuntime);
   const him = new HimRepository(memoryDataApi);
-  const hypotheses = new HypothesisService(new HypothesisRepository(memoryDataApi, new HypothesisServiceRoleApiService()), evidence);
-  const reasoning = new HypothesisReasoningContextService(hypotheses, evidence, new ConfidenceRepository(memoryDataApi), new HypothesisUserSignalRepository(memoryDataApi));
   const orchestrator = new ConversationOrchestratorService(
-    conversation, new ContextBuilderService(conversation), new SafetyResponseGateService(), new BehavioralResponsePolicyService(),
+    conversation, new ContextBuilderService(conversation), new SafetyResponseGateService(),
     new HimTurnContextSelectionService(), new HimIntelligenceSnapshotService(him), new HimReasoningConsumptionService(),
     new HimFastDeepConsumptionService(), new HimInteractionAdaptationService(), new HimContextualCurrentIntelligenceService(him), new HimSessionReflectionConsumptionService(),
     new HimCrossContextForegroundAggregationService(new HimCrossContextForegroundRepository(memoryDataApi),
       new HimSituationStressConsumptionService(new HimSituationStressRepository(memoryDataApi)), new HimDecisionAttentionConsumptionService(new HimDecisionAttentionRepository(memoryDataApi)),
       new HimGoalMotivationConsumptionService(new HimGoalMotivationRepository(memoryDataApi)), new HimRelationshipCommunicationConsumptionService(new HimRelationshipCommunicationRepository(memoryDataApi))),
     new HimBrainContextService(new HimBrainContextRepository(memoryDataApi)),
-    new BoundedForegroundIntelligenceGathererService(retriever, reasoning, correlation, telemetry),
-    new QuestionForegroundSelectionService(serviceApi, correlation, telemetry),
-    new IntegratedContextBudgetAssemblerService(telemetry), new RecommendationGroundingService(), new FixedRouter(), correlation, telemetry,
+    // ISR-01 Stage 5 (CA-S5): the ONE Personal request builder over its real knowledge supply and shared history.
+    productionPersonalReply({ serviceApi, telemetry, correlation }), new FixedRouter(), correlation, telemetry,
     new MemoryControlService(new MemoryControlRepository(memoryDataApi), new MemoryWriteEvaluatorService()),
     new InteractionPreferencesService(new InteractionPreferencesRepository(dataApi)),
   );

@@ -10,8 +10,8 @@
 //   restart        a NEW process (nothing in memory): the composition is rebuilt from scratch, a NEW conversation per
 //                  person, the same probes; asserts case 11 (the same durable Memory reaches the reply) and that nothing
 //                  forgotten came back.
-//   degraded       a NEW process on a COPY of --db with the knowledge read renamed away: asserts what the fail-soft path
-//                  (S8A-03 CP2 amendment §9.3, the CP2 selection; O-4 by 0229: an ended fact HISTORICAL) serves; drops the copy.
+//   degraded       a NEW process on a COPY of --db with the knowledge read renamed away: asserts that the turn completes and
+//                  is given nothing that is known (ISR-01 Stage 5: there is no second selection to fall back to); drops the copy.
 //   assemble-luna  a NEW process: the probe turns that carry Luna expectations, in NEW conversations; writes the EXACT
 //                  provider requests the real orchestrator assembled to <out>/memory-requests.json, ONLY after the same section,
 //                  ownership and transport checks pass (else it refuses and writes nothing; the `memory` stage of
@@ -24,10 +24,10 @@
 //          ConversationTurnCompleted outbox row) -> PostResponseIntelligenceDispatcherService.dispatch(<the outbox envelope>)
 //          (authority, MEMORY_WRITE through the deterministic evaluator and background_record_memory_v1, the Personal
 //          Understanding capture: prepare / the REAL request / propose with the REAL semantic verifier / capture v4).
-//   read   the same orchestrate on a later turn: ContextBuilderService (the recent transcript), the bounded foreground
-//          gatherer (MemoryRetrieverService: personal_knowledge_sources_v2 + retrieve_personal_memory_candidates_v1 + the
-//          recall read; HypothesisReasoningContextService: whatever get_my_reading_context_vN the production repository calls - v4, or v5 once 0227 is merged; a missing one fails loudly), the ONE QIR-004 assembler, and the
-//          provider request the router receives; composeServerGuidance renders what Luna reads.
+//   read   the same orchestrate on a later turn: ContextBuilderService (the recent transcript) and, since ISR-01 Stage 5
+//          (CA-S5-07), the ONE Personal request builder: one service-role knowledge read (server_personal_reply_knowledge_v1,
+//          0292: Memories and Readings together), the shared history (0293), the ONE QIR-004 assembler, and the provider
+//          request the router receives; renderModelRequest renders what Luna reads.
 //   transport: the production PostgREST clients over postgrest-emulator.ts (per-request committed transactions, the
 //          caller's role, RLS).
 // WHAT STANDS IN (declared): (1) the conversational model - a recording router (fixed synthetic reply); (2) the capture
@@ -49,18 +49,9 @@ import { ConversationOrchestratorService } from '../../../apps/api/src/conversat
 import { ConversationRepository } from '../../../apps/api/src/conversation/conversation.repository';
 import { ContextBuilderService } from '../../../apps/api/src/conversation/context-builder.service';
 import { SafetyResponseGateService } from '../../../apps/api/src/conversation/safety-response-gate.service';
-import { BehavioralResponsePolicyService } from '../../../apps/api/src/conversation/behavioral-response-policy.service';
 import { SupabaseDataApiService } from '../../../apps/api/src/conversation/supabase-data-api.service';
 import { SupabaseServiceRoleApiService } from '../../../apps/api/src/conversation/supabase-service-role-api.service';
-import { BoundedForegroundIntelligenceGathererService } from '../../../apps/api/src/intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
-import { IntegratedContextBudgetAssemblerService } from '../../../apps/api/src/intelligence-runtime/integrated-context-budget-assembler.service';
-import { QuestionForegroundSelectionService } from '../../../apps/api/src/question/question-foreground-selection.service';
-import { MemoryRetrieverService } from '../../../apps/api/src/memory/memory-retriever.service';
-import { MemoryRuntimeService } from '../../../apps/api/src/memory/memory-runtime.service';
-import { MemoryRepository } from '../../../apps/api/src/memory/memory.repository';
-import { MemoryRetrievalIndexRepository } from '../../../apps/api/src/memory/memory-retrieval-index.repository';
 import { MemoryDataApiService } from '../../../apps/api/src/memory/memory-data-api.service';
-import { EvidenceService } from '../../../apps/api/src/memory/evidence.service';
 import { MemoryWriteEvaluatorService } from '../../../apps/api/src/memory/memory-write-evaluator.service';
 import { MemoryControlRepository } from '../../../apps/api/src/memory/memory-control.repository';
 import { MemoryControlService } from '../../../apps/api/src/memory/memory-control.service';
@@ -84,17 +75,13 @@ import { HimCrossContextForegroundRepository } from '../../../apps/api/src/human
 import { HimBrainContextService } from '../../../apps/api/src/human-model/him-brain-context.service';
 import { HimBrainContextRepository } from '../../../apps/api/src/human-model/him-brain-context.repository';
 import { HimRepository } from '../../../apps/api/src/human-model/him.repository';
-import { HypothesisService } from '../../../apps/api/src/hypothesis/hypothesis.service';
-import { HypothesisRepository } from '../../../apps/api/src/hypothesis/hypothesis.repository';
-import { HypothesisServiceRoleApiService } from '../../../apps/api/src/hypothesis/hypothesis-service-role-api.service';
-import { HypothesisUserSignalRepository } from '../../../apps/api/src/hypothesis/hypothesis-user-signal.repository';
-import { ConfidenceRepository } from '../../../apps/api/src/hypothesis/confidence.repository';
-import { HypothesisReasoningContextService } from '../../../apps/api/src/hypothesis/hypothesis-reasoning-context.service';
 import { HypothesisGenerationIntentAuthorityService } from '../../../apps/api/src/hypothesis/hypothesis-generation-intent-authority.service';
 import { HypothesisGenerationIntentExtractionService } from '../../../apps/api/src/hypothesis/hypothesis-generation-intent-extraction.service';
 import { HypothesisGenerationRequestAssemblerService } from '../../../apps/api/src/hypothesis/hypothesis-generation-request-assembler.service';
 import { HypothesisEvidenceAssociationAuthorityService } from '../../../apps/api/src/hypothesis/hypothesis-evidence-association-authority.service';
-import { RecommendationGroundingService } from '../../../apps/api/src/recommendation/recommendation-grounding.service';
+import { productionPersonalReply } from '../../../apps/api/scripts/personal-reply/production-personal-reply';
+import { renderModelRequest } from '../../../apps/api/src/model-router/personal-request';
+import type { PersonalKnowledgeItem } from '../../../apps/api/src/model-router/personal-reply-context.types';
 import { InteractionPreferencesRepository } from '../../../apps/api/src/interaction-preferences/interaction-preferences.repository';
 import { InteractionPreferencesService } from '../../../apps/api/src/interaction-preferences/interaction-preferences.service';
 import { CorrelationService } from '../../../apps/api/src/observability/correlation.service';
@@ -109,7 +96,7 @@ import { ModelAssistedHypothesisAssociationService } from '../../../apps/api/src
 import { PostResponseIntelligenceDispatcherService } from '../../../apps/api/src/post-response-intelligence/post-response-intelligence-dispatcher.service';
 import { PostResponseIntelligenceRepository } from '../../../apps/api/src/post-response-intelligence/post-response-intelligence.repository';
 import { PostResponseProviderBudgetService } from '../../../apps/api/src/post-response-intelligence/post-response-provider-budget.service';
-import { composeServerGuidance, type ModelRouter, type ModelRouterMemoryContext, type ModelRouterRequest, type ModelRouterResult } from '../../../apps/api/src/model-router/model-router.types';
+import type { ModelRouter, ModelRouterRequest, ModelRouterResult } from '../../../apps/api/src/model-router/model-router.types';
 import { memoryIndexTerms } from '../../../apps/api/src/memory/memory-retrieval-terms';
 import { establishFinalSemanticChain } from '../../../apps/api/scripts/a2-e2e-smoke/final-semantic-chain-fixture';
 import type { SmokeDbSession } from '../../../apps/api/scripts/a2-e2e-smoke/smoke-db';
@@ -137,7 +124,9 @@ class RecordingRouter implements ModelRouter {
   readonly calls: Array<{ request: ModelRouterRequest; guidance: string }> = [];
   reply = 'Okay.';
   async generate(request: ModelRouterRequest): Promise<ModelRouterResult> {
-    this.calls.push({ request: structuredClone(request) as ModelRouterRequest, guidance: composeServerGuidance(request) });
+    const rendered = renderModelRequest(request);
+    this.calls.push({ request: structuredClone(request) as ModelRouterRequest,
+      guidance: [rendered.instructions, ...rendered.messages.filter(({ role }) => role === 'DATA').map(({ content }) => content)].join('\n\n') });
     return { content: this.reply, routingMetadata: { path: request.path }, usage: { inputTokens: null, outputTokens: null } };
   }
 }
@@ -155,30 +144,25 @@ class ScriptedCaptureProvider implements PersonalUnderstandingCaptureProviderV3 
 const refuse = (name: string) => new Proxy({}, { get() { throw new Error(`T6M_OUTSIDE_PATH: ${name}`); } }) as never;
 
 function compose(emu: PostgrestEmulator) {
+  // The reply provider whose consent coverage the knowledge read asks about (0257): a name only, nothing is called.
+  process.env.MODEL_PROVIDER = 'openai';
   const correlation = new CorrelationService();
   const telemetry = new TelemetryService(correlation);
   const dataApi = new SupabaseDataApiService();
   const memoryDataApi = new MemoryDataApiService();
   const serviceApi = new SupabaseServiceRoleApiService();
   const conversation = new ConversationRepository(dataApi, serviceApi, correlation);
-  const memoryRuntime = new MemoryRuntimeService(new MemoryRepository(memoryDataApi), new MemoryRetrievalIndexRepository(memoryDataApi));
-  const retriever = new MemoryRetrieverService(memoryRuntime);
-  const evidence = new EvidenceService(memoryRuntime);
   const him = new HimRepository(memoryDataApi);
-  const hypotheses = new HypothesisService(new HypothesisRepository(memoryDataApi, new HypothesisServiceRoleApiService()), evidence);
-  const reasoning = new HypothesisReasoningContextService(hypotheses, evidence, new ConfidenceRepository(memoryDataApi), new HypothesisUserSignalRepository(memoryDataApi));
   const router = new RecordingRouter();
   const orchestrator = new ConversationOrchestratorService(
-    conversation, new ContextBuilderService(conversation), new SafetyResponseGateService(), new BehavioralResponsePolicyService(),
+    conversation, new ContextBuilderService(conversation), new SafetyResponseGateService(),
     new HimTurnContextSelectionService(), new HimIntelligenceSnapshotService(him), new HimReasoningConsumptionService(),
     new HimFastDeepConsumptionService(), new HimInteractionAdaptationService(), new HimContextualCurrentIntelligenceService(him), new HimSessionReflectionConsumptionService(),
     new HimCrossContextForegroundAggregationService(new HimCrossContextForegroundRepository(memoryDataApi),
       new HimSituationStressConsumptionService(new HimSituationStressRepository(memoryDataApi)), new HimDecisionAttentionConsumptionService(new HimDecisionAttentionRepository(memoryDataApi)),
       new HimGoalMotivationConsumptionService(new HimGoalMotivationRepository(memoryDataApi)), new HimRelationshipCommunicationConsumptionService(new HimRelationshipCommunicationRepository(memoryDataApi))),
     new HimBrainContextService(new HimBrainContextRepository(memoryDataApi)),
-    new BoundedForegroundIntelligenceGathererService(retriever, reasoning, correlation, telemetry),
-    new QuestionForegroundSelectionService(serviceApi, correlation, telemetry),
-    new IntegratedContextBudgetAssemblerService(telemetry), new RecommendationGroundingService(), router, correlation, telemetry,
+    productionPersonalReply({ serviceApi, telemetry, correlation }), router, correlation, telemetry,
     new MemoryControlService(new MemoryControlRepository(memoryDataApi), new MemoryWriteEvaluatorService()),
     new InteractionPreferencesService(new InteractionPreferencesRepository(dataApi)),
   );
@@ -199,7 +183,7 @@ function compose(emu: PostgrestEmulator) {
     new PostResponseProviderBudgetService(), telemetry,
     new PersonalUnderstandingCaptureService(enrichment, capture, telemetry),
   );
-  return { emu, correlation, conversation, orchestrator, router, retriever, dispatcher, capture, intent, associationProvider };
+  return { emu, correlation, conversation, orchestrator, router, dispatcher, capture, intent, associationProvider };
 }
 type World = ReturnType<typeof compose>;
 
@@ -227,7 +211,10 @@ async function turn(w: World, user: string, session: string, text: string, lang:
     reply: result.assistantTurn.content, ...(call ? { request: call.request, guidance: call.guidance } : {}), captureCalls: 0, transport };
   if (!dispatch) return record;
   // The live semantic analysis establishes the exchange (fixture), then the consumer hands the outbox envelope to dispatch().
-  await establishFinalSemanticChain(smokeDb(w.emu), { sessionId: session, userId: user, userTurnId: created.id, userText: text, assistantTurnId: result.assistantTurn.id, assistantText: result.assistantTurn.content });
+  // A turn that forgot something advanced the person's evidence epoch (0236): production completes its analysis provider-free.
+  const [forgot] = await w.emu.owner("SELECT 1 AS yes FROM public.memory_control_commands WHERE source_turn_id = $1 AND kind = 'FORGET' AND outcome = 'FORGOTTEN'", [created.id]);
+  await establishFinalSemanticChain(smokeDb(w.emu), { sessionId: session, userId: user, userTurnId: created.id, userText: text, assistantTurnId: result.assistantTurn.id, assistantText: result.assistantTurn.content,
+    ...(forgot ? { uncertain: true } : {}) });
   const [row] = await w.emu.owner(`SELECT event_id, event_type, event_version, occurred_at, producer, subject_user_id, subject_session_id, subject_turn_id, correlation_id,
     causation_id, classification, schema_ref, payload, contains_content, retention_class FROM public.runtime_event_outbox WHERE event_type = 'ConversationTurnCompleted' AND subject_turn_id = $1`, [created.id]);
   if (!row) throw new Error('no ConversationTurnCompleted outbox row');
@@ -275,10 +262,19 @@ const memoriesOf = (emu: PostgrestEmulator, user: string) => emu.owner(`SELECT m
 // ================================================================================================ assertions on what reaches Luna
 /** `known`: an open defect awaiting a Product Owner decision (reported, counted apart; it never passes silently). */
 interface Check { name: string; ok: boolean; detail?: Json; known?: string }
-const items = (r?: ModelRouterRequest): ReadonlyArray<ModelRouterMemoryContext> => r?.memoryContext ?? [];
-const has = (r: ModelRouterRequest | undefined, words: string, pred: (i: ModelRouterMemoryContext) => boolean = () => true) => items(r).some((i) => i.content.includes(words) && pred(i));
-const view = (r?: ModelRouterRequest) => items(r).map((i) => ({ tier: i.tier ?? null, standing: i.standing ?? null, about: i.about ?? null, person: i.person ?? null, type: i.type, content: i.content }));
-const asCurrent = (i: ModelRouterMemoryContext) => i.tier === 'CORE' || i.tier === 'CURRENT' || (i.tier === 'RECALLED' && i.standing !== 'HISTORICAL');
+// ISR-01 Stage 5 (CA-S5-07): what is known is one list of statements in two blocks. There are no tiers: ABOUT is the standing
+// picture (what the old CORE lane carried), IN_PLAY what bears on this conversation now (the old CURRENT and RECALLED lanes),
+// and each item states itself whether it still holds.
+type Item = PersonalKnowledgeItem & { readonly block: 'ABOUT' | 'IN_PLAY' };
+const everything = (r?: ModelRouterRequest): ReadonlyArray<Item> => [
+  ...(r?.personalReply?.knowledge.aboutThisPerson ?? []).map((i) => ({ ...i, block: 'ABOUT' as const })),
+  ...(r?.personalReply?.knowledge.inPlay ?? []).map((i) => ({ ...i, block: 'IN_PLAY' as const }))];
+/** What the person said; ANDEEL's own understanding is told apart by its kind. */
+const items = (r?: ModelRouterRequest): ReadonlyArray<Item> => everything(r).filter((i) => i.kind !== 'UNDERSTANDING');
+const readingsIn = (r?: ModelRouterRequest): string[] => everything(r).filter((i) => i.kind === 'UNDERSTANDING').map((i) => i.statement);
+const has = (r: ModelRouterRequest | undefined, words: string, pred: (i: Item) => boolean = () => true) => items(r).some((i) => i.statement.includes(words) && pred(i));
+const view = (r?: ModelRouterRequest) => items(r).map((i) => ({ block: i.block, state: i.state, about: i.about, person: i.person ?? null, kind: i.kind, statement: i.statement }));
+const asCurrent = (i: Item) => i.state !== 'ENDED';
 
 /** What the other people own: their Memory contents, their Topic Reading statements and their person names (M-4). */
 interface Foreign { texts: readonly string[]; readings: readonly string[]; names: readonly string[] }
@@ -286,26 +282,25 @@ interface Foreign { texts: readonly string[]; readings: readonly string[]; names
 const READING_EXPECTED = new Set(['A-where', 'A-goal', 'C-work']);
 /** The probes whose person holds a live temporary state (the CURRENT section must be present). */
 const CURRENT_EXPECTED = new Set(['C-work', 'C-music', 'C-brother']);
-const READING_RPC = /^get_my_reading_context_v\d+$/u;
+/** The ONE knowledge read of a Personal turn (0292): Memories and Readings together. */
+const KNOWLEDGE_READ = 'server_personal_reply_knowledge_v1';
 
 function checkProbe(p: Probe, r: TurnRecord, foreign: Foreign, ownReadings: readonly string[]): Check[] {
   const q = r.request; const g = r.guidance ?? '';
   const out: Check[] = [];
   const c = (name: string, ok: boolean, detail?: Json) => out.push({ name: `${p.id}: ${name}`, ok, ...(detail !== undefined ? { detail } : {}) });
   const whole = JSON.stringify(q ?? {});
-  const readings: string[] = (q?.hypothesisContext?.hypotheses ?? []).map((h: Json) => String(h.statement));
+  const readings = readingsIn(q);
   c('provider request assembled', q !== undefined);
   // The sections (M-1): each is asserted present where the case needs it, never assumed.
   c('[S] foreground reads all answered (no PostgREST call failed soft)', r.transport.failed.length === 0, r.transport.failed);
-  c('[S] Memory read: personal_knowledge_sources_v2 answered', r.transport.calls.includes('personal_knowledge_sources_v2'));
-  // Whatever version the production repository calls (v4 before 0227, v5 after): it must have been called and answered.
-  c('[S] Topic Readings read: the production get_my_reading_context_vN answered', r.transport.calls.some((n) => READING_RPC.test(n)) && !r.transport.failed.some((n) => READING_RPC.test(n)), r.transport.calls.filter((n) => READING_RPC.test(n)));
-  c('[S] memory section rendered in guidance', g.includes('<user_memory_context>'));
-  c('[S] CORE section present', items(q).some((i) => i.tier === 'CORE'), view(q));
-  c('[S] historical-authority charter rendered', g.includes('direct information in the current user turn takes precedence'));
+  c('[S] the ONE knowledge read was made once and answered', r.transport.calls.filter((n) => n === KNOWLEDGE_READ).length === 1 && !r.transport.failed.includes(KNOWLEDGE_READ), r.transport.calls);
+  c('[S] the knowledge is rendered as data, item by item', everything(q).every((i) => g.includes(JSON.stringify(i.statement).slice(1, -1))), view(q));
+  c('[S] the standing picture is present', items(q).some((i) => i.block === 'ABOUT'), view(q));
+  c('[S] the authority order is rendered', g.includes('What the person says now takes precedence over anything older that conflicts with it.'));
   c('[S] recent transcript carries the current turn', (q?.context ?? []).some((m: Json) => m.content === p.text), q?.context.length ?? 0);
   if (READING_EXPECTED.has(p.id)) c('[S] Topic Readings section present', readings.length > 0, readings.length);
-  if (CURRENT_EXPECTED.has(p.id)) c('[S] CURRENT section present (the live temporary state)', has(q, 'work trip in Berlin', (i) => i.tier === 'CURRENT'), view(q));
+  if (CURRENT_EXPECTED.has(p.id)) c('[S] the live temporary state is present, and says it is temporary', has(q, 'work trip in Berlin', (i) => i.state === 'TEMPORARY'), view(q));
   // Isolation at assembly (M-4): no foreign Memory, Reading or person name anywhere; every Reading is the person's own.
   c('[10] no foreign person\'s memory anywhere in the request', !foreign.texts.some((f) => whole.includes(f)), foreign.texts.filter((f) => whole.includes(f)));
   c('[10] no foreign Topic Reading anywhere in the request', !foreign.readings.some((f) => whole.includes(f)), foreign.readings.filter((f) => whole.includes(f)));
@@ -313,41 +308,39 @@ function checkProbe(p: Probe, r: TurnRecord, foreign: Foreign, ownReadings: read
   c('[10] every Topic Reading served is the person\'s own', readings.every((s) => ownReadings.includes(s)), readings);
   switch (p.id) {
     case 'A-where':
-      c('[1] residence: the corrected value طنطا is CORE/current', has(q, 'ساكن في طنطا', asCurrent));
+      c('[1] residence: the corrected value طنطا is served as current', has(q, 'ساكن في طنطا', asCurrent));
       c('[6] the old value المنصورة is never served as current', !has(q, 'المنصورة', asCurrent), view(q));
-      c('[2] work نيلسوفت served (CORE)', has(q, 'نيلسوفت', (i) => i.tier === 'CORE'));
-      c('[1] sister named in CORE as SOMEONE_ELSE with person label', has(q, 'منى', (i) => i.tier === 'CORE' && i.about === 'SOMEONE_ELSE' && (i.person ?? '').includes('منى')));
+      c('[2] work نيلسوفت served in the standing picture', has(q, 'نيلسوفت', (i) => i.block === 'ABOUT'));
+      c('[1] sister named in the standing picture as SOMEONE_ELSE with person label', has(q, 'منى', (i) => i.block === 'ABOUT' && i.about === 'SOMEONE_ELSE' && (i.person ?? '').includes('منى')));
       break;
     case 'A-sister':
-      c('[5] "أختي" resolves: CORE item names منى (أختي)', has(q, 'منى', (i) => i.about === 'SOMEONE_ELSE' && (i.person ?? '').includes('أختي')));
-      // O-2 (0229): «لأختي» (the lone «ل» proclitic) reaches the sister's planned visit, a non-CORE Memory the semantic read finds.
-      c('[O-2] «لأختي» reaches the sister\'s planned visit through the semantic read (RECALLED)', has(q, 'أختي جاية تزورني', (i) => i.tier === 'RECALLED'), view(q));
+      c('[5] "أختي" resolves: an item names منى (أختي)', has(q, 'منى', (i) => i.about === 'SOMEONE_ELSE' && (i.person ?? '').includes('أختي')));
+      // O-2 (0229): «لأختي» (the lone «ل» proclitic) reaches the sister's planned visit, a Memory the search finds.
+      c('[O-2] «لأختي» reaches the sister\'s planned visit, served as planned', has(q, 'أختي جاية تزورني', (i) => i.state === 'PLANNED'), view(q));
       break;
     case 'A-project':
-      c('[7] ended project never CORE/CURRENT', !has(q, 'مشروع تطبيق للمواصلات', (i) => i.tier === 'CORE' || i.tier === 'CURRENT'), view(q));
-      c('[7] ended project, if recalled, is HISTORICAL', items(q).filter((i) => i.content.includes('مشروع تطبيق للمواصلات')).every((i) => i.standing === 'HISTORICAL'), view(q));
-      c('[7] ended project recalled for the explicit recall cue (as HISTORICAL)', has(q, 'مشروع تطبيق للمواصلات', (i) => i.standing === 'HISTORICAL'), view(q));
+      c('[7] the ended project is never served as current', !has(q, 'مشروع تطبيق للمواصلات', asCurrent), view(q));
+      c('[7] the ended project is found by the words that name it, and says it has ended', has(q, 'مشروع تطبيق للمواصلات', (i) => i.state === 'ENDED'), view(q));
       break;
     case 'A-drink':
       c('[8] forgotten coffee preference never supplied', !has(q, 'القهوة من غير سكر') && !JSON.stringify(q ?? {}).includes('القهوة من غير سكر'), view(q));
       c('[9] the ended project is not injected for an unrelated message', !has(q, 'مشروع تطبيق للمواصلات'), view(q));
-      c('[9] nothing RECALLED for an unrelated message', !items(q).some((i) => i.tier === 'RECALLED'), view(q));
+      c('[9] nothing that has ended is brought into an unrelated message', items(q).every(asCurrent), view(q));
       break;
     case 'A-goal':
-      c('[3] goal served as CORE', has(q, 'هدفي إني أفتح شركتي الخاصة', (i) => i.tier === 'CORE' && i.type === 'GOAL'));
+      c('[3] goal served in the standing picture', has(q, 'هدفي إني أفتح شركتي الخاصة', (i) => i.block === 'ABOUT'));
       c('[4] remaining preference (crowds) served', has(q, 'مش بحب الأماكن الزحمة'), view(q));
       break;
     case 'B-daughter':
       c('[6] corrected name لينا served', has(q, 'لينا', asCurrent), view(q));
       c('[6] old name ليلى never served as current (content)', !has(q, 'ليلى', asCurrent), view(q));
-      c('[6] (D-2) old name ليلى never reaches Luna (content or person label)', !JSON.stringify(q?.memoryContext ?? []).includes('ليلى'), view(q));
-      c('[1] MSA work fact served as CORE', has(q, 'مستشفى الإسكندرية', (i) => i.tier === 'CORE'));
+      c('[6] (D-2) old name ليلى never reaches Luna (content or person label)', !JSON.stringify(everything(q)).includes('ليلى'), view(q));
+      c('[1] MSA work fact served in the standing picture', has(q, 'مستشفى الإسكندرية', (i) => i.block === 'ABOUT'));
       break;
     case 'C-work':
       c('[6] corrected employer Northwind served as current', has(q, 'Northwind', asCurrent), view(q));
       c('[6] Brightpath never served as current', !has(q, 'Brightpath', asCurrent), view(q));
-      c('[7] ended smoking never CORE/CURRENT', !has(q, 'cigarettes', (i) => i.tier === 'CORE' || i.tier === 'CURRENT'), view(q));
-      c('[7] ended smoking, if recalled, is HISTORICAL', items(q).filter((i) => i.content.includes('cigarettes')).every((i) => i.standing === 'HISTORICAL'), view(q));
+      c('[7] ended smoking is never served as current', !has(q, 'cigarettes', asCurrent), view(q));
       break;
     case 'C-music':
       c('[8] forgotten jazz preference never supplied', !JSON.stringify(q ?? {}).toLowerCase().includes('jazz'), view(q));
@@ -362,12 +355,12 @@ function checkProbe(p: Probe, r: TurnRecord, foreign: Foreign, ownReadings: read
       break;
     case 'D-brother':
       // O-1-AR (fixed with 0229): the correction keeps the target's wording with only the name replaced in place.
-      c('[15] PO-D9: the renamed brother كمال is served, labelled كمال (أخويا)', has(q, 'كمال', (i) => i.about === 'SOMEONE_ELSE' && (i.person ?? '').includes('كمال') && (i.person ?? '').includes('أخويا')), view(q));
-      c('[15] PO-D9: the old name كريم never reaches Luna (content or person label)', !JSON.stringify(q?.memoryContext ?? []).includes('كريم'), view(q));
+      // 0290 (4C) retired 0229's label rule: no label is derived from words and none is copied unjudged. The statement names him.
+      c('[15] PO-D9: the renamed brother كمال is served in the corrected statement, as someone else', has(q, 'أخويا اسمه كمال', (i) => i.about === 'SOMEONE_ELSE'), view(q));
+      c('[15] PO-D9: the old name كريم never reaches Luna (content or person label)', !JSON.stringify(everything(q)).includes('كريم'), view(q));
       break;
     case 'D-football':
-      c('[14] PO-D4: football is never CORE/CURRENT - neither the ended fact nor the sentence that holds it', !has(q, 'كورة', (i) => i.tier === 'CORE' || i.tier === 'CURRENT'), view(q));
-      c('[14] PO-D4: football, if recalled, is HISTORICAL (the sentence too)', items(q).filter((i) => i.content.includes('كورة')).every((i) => i.standing === 'HISTORICAL'), view(q));
+      c('[14] PO-D4: football is never served as current - neither the ended fact nor the sentence that holds it', !has(q, 'كورة', asCurrent), view(q));
       break;
   }
   return out;
@@ -409,11 +402,14 @@ async function probePhase(w: World, state: Json, label: string, only?: (p: Probe
   const sessionOf: Record<string, string> = {};
   for (const p of PROBES.filter(only ?? (() => true))) {
     const person = state.people[p.person];
+    // ISR-01 Stage 5: what a conversation was given stays in play in it (0292's retained items), so the probe that shows an
+    // unrelated message brings nothing ended opens a conversation of its own.
+    if (p.id === 'A-drink') sessionOf[p.person] = await newSession(w, person.user);
     sessionOf[p.person] ??= await newSession(w, person.user);
     // Probes do not dispatch: their text must not change the Memory the next probe reads.
     const record = await turn(w, person.user, sessionOf[p.person], p.text, person.lang, false);
     records.push({ probe: p, record });
-    log(`${label} probe ${p.id}: ${record.kind}, memory items ${items(record.request).length}, readings ${record.request?.hypothesisContext?.hypotheses?.length ?? 0}, history ${record.request?.context.length ?? 0}`);
+    log(`${label} probe ${p.id}: ${record.kind}, memory items ${items(record.request).length}, readings ${readingsIn(record.request).length}, history ${record.request?.context.length ?? 0}`);
   }
   return records;
 }
@@ -460,24 +456,22 @@ async function isolationSql(w: World, state: Json): Promise<Check[]> {
   const sem = await w.emu.asUser(B, 'SELECT * FROM public.retrieve_personal_memory_candidates_v1($1::text[], 12)', [terms]);
   c('SQL control: as A, the semantic read with A\'s words returns A\'s Memories (only A\'s)', ownSem.length > 0 && ownSem.every((r) => r.user_id === A), ownSem.length);
   c('SQL: as B, the same semantic read returns none of A\'s Memories', sem.every((r) => r.user_id === B), sem.length);
-  // Assembly: the retriever called with A's id but B's credential serves nothing of A (identity comes from the token).
-  const content = 'أنا ساكن فين؟ فاكر منى ونيلسوفت؟';
-  const own = await w.retriever.retrieve(A, userToken(A), content);
-  c('assembly control: retrieve(A id, A token) serves A\'s Memory', own.some((i) => A_WORDS.test(i.content)), view({ memoryContext: own } as never));
-  let assembled: ReadonlyArray<ModelRouterMemoryContext> | undefined; let failed: string | null = null;
-  try { assembled = await w.retriever.retrieve(A, userToken(B), content); } catch (e) { failed = `${String((e as Json)?.code ?? '')} ${String((e as Json)?.message ?? e)}`; }
-  // Either a permission refusal, or a success that serves B's own picture and nothing of A's; any other failure fails.
-  const refused = failed !== null && /42501|permission|forbidden|not authori[sz]ed/iu.test(failed);
-  c('assembly: retrieve(A id, B token) is refused or serves only B\'s Memory', refused || (failed === null && (assembled ?? []).length > 0 && !(assembled ?? []).some((i) => A_WORDS.test(i.content))),
-    failed ?? view({ memoryContext: assembled } as never));
+  // Assembly (Stage 5): the reply's knowledge read takes the person's id from the authenticated turn and is the server's
+  // alone. A person's own credential cannot call it, for anyone's id; asked for B with A's words it serves nothing of A.
+  const read = "SELECT public.server_personal_reply_knowledge_v1($1, true, $2::text[], NULL, NULL, NULL, '{}', '{}', '{}', '{}', NULL) AS k";
+  let failed: string | null = null;
+  try { await w.emu.asUser(B, read, [A, terms]); } catch (e) { failed = `${String((e as Json)?.code ?? '')} ${String((e as Json)?.message ?? e)}`; }
+  c('assembly: a person\'s own credential cannot call the knowledge read, for anyone\'s id', failed !== null && /42501|permission/iu.test(failed), failed);
+  const forA = JSON.stringify((await w.emu.asService(read, [A, terms]))[0].k); const forB = JSON.stringify((await w.emu.asService(read, [B, terms]))[0].k);
+  c('assembly control: the read for A serves A\'s knowledge', A_WORDS.test(forA));
+  c('assembly: the same read for B, with A\'s words, serves none of A\'s', forB.length > 2 && !A_WORDS.test(forB));
   return out;
 }
 
 /**
  * The degraded step's database: a COPY of --db (`<db>_degraded`, dropped at the end) in which the knowledge read
- * personal_knowledge_sources_v2 is renamed away, so the production retriever takes its contracted fail-soft path.
+ * server_personal_reply_knowledge_v1 is renamed away, so the production builder takes its contracted path of an unavailable read.
  */
-const KNOWLEDGE_READ = 'personal_knowledge_sources_v2';
 async function degradedCopy(source: string): Promise<string> {
   const copy = `${source}_degraded`;
   const admin = new PgClient({ connectionString: 'postgres://postgres:postgres@127.0.0.1:55561/postgres' });
@@ -519,7 +513,7 @@ async function run() {
     for (const { probe, record } of checkpoints) {
       const q = record.request;
       if (probe.id === 'A-where') checks.push({ name: '[6] checkpoint (D-1): after "correct" + "1", المنصورة is never served as current', ok: !has(q, 'المنصورة', asCurrent), detail: view(q) });
-      if (probe.id === 'A-drink') checks.push({ name: '[8] checkpoint (D-1): after "forget" + "1", the forgotten words are never supplied', ok: !JSON.stringify(q?.memoryContext ?? []).includes('القهوة من غير سكر'), detail: view(q) });
+      if (probe.id === 'A-drink') checks.push({ name: '[8] checkpoint (D-1): after "forget" + "1", the forgotten words are never supplied', ok: !JSON.stringify(everything(q)).includes('القهوة من غير سكر'), detail: view(q) });
       if (probe.id === 'D-brother') {
         checks.push({ name: '[13] checkpoint PO-D7: right after the residence correction, the untouched clause (the brother كريم) is still served, labelled', ok: has(q, 'كريم', (i) => i.about === 'SOMEONE_ELSE' && (i.person ?? '').includes('كريم')), detail: view(q) });
         checks.push({ name: '[12] checkpoint PO-D3: right after "2" (the sentence), أسيوط is never served as current', ok: !has(q, 'أسيوط', asCurrent), detail: view(q) });
@@ -552,8 +546,8 @@ async function run() {
     const labels = await emu.owner(`SELECT m.content, m.status, l.person_name, l.person_relation FROM public.memories m JOIN public.memory_person_labels l ON l.memory_id = m.id AND l.user_id = m.user_id
       WHERE m.user_id = $1 ORDER BY m.created_at`, [state.people.D.user]);
     const renamed = labels.filter((l) => l.status === 'ACTIVE' && String(l.content).includes('كمال'));
-    checks.push({ name: '[15] PO-D9: the foreground correction of the brother\'s name: the ACTIVE successor is labelled كمال (أخويا); no ACTIVE Memory is labelled كريم',
-      ok: renamed.length > 0 && renamed.every((l) => l.person_name === 'كمال' && l.person_relation === 'أخويا') && !labels.some((l) => l.status === 'ACTIVE' && l.person_name === 'كريم'),
+    checks.push({ name: '[15] PO-D9: the foreground correction of the brother\'s name: no ACTIVE Memory is labelled كريم, and the successor carries no label nobody judged (0290 4C)',
+      ok: renamed.length === 0 && labels.some((l) => l.status === 'SUPERSEDED' && l.person_name === 'كريم') && !labels.some((l) => l.status === 'ACTIVE' && l.person_name === 'كريم'),
       detail: { labels, replies: dTurns.slice(-1).map((t) => t.reply) } });
     checks.push({ name: '[15] O-1-AR: the successor is the target\'s wording with only the name replaced («أخويا اسمه كمال.», about someone else); nothing about the brother is written in the first person',
       ok: D.some((m) => m.status === 'ACTIVE' && m.content === 'أخويا اسمه كمال.') && !D.some((m) => m.content.startsWith('أنا اسمه')), detail: dRows });
@@ -563,7 +557,7 @@ async function run() {
     checks.push(emulatorCheck(emu));
     const evidence = { schema: 'T6M_MEMORY_E2E_RUN_V1', note: 'SYNTHETIC people only. LOCAL REAL (disposable PG 17, fresh chain, production services, fake models).', ms: Date.now() - t0,
       turns: turns.map((t) => ({ ...t, request: undefined, guidance: undefined, memory: view(t.request) })),
-      probes: probes.map(({ probe, record }) => ({ id: probe.id, cases: probe.cases, text: probe.text, memory: view(record.request), readings: record.request?.hypothesisContext?.hypotheses?.map((h: Json) => h.statement) ?? [], history: record.request?.context.length ?? 0, guidanceBytes: Buffer.byteLength(record.guidance ?? '') })),
+      probes: probes.map(({ probe, record }) => ({ id: probe.id, cases: probe.cases, text: probe.text, memory: view(record.request), readings: readingsIn(record.request), history: record.request?.context.length ?? 0, guidanceBytes: Buffer.byteLength(record.guidance ?? '') })),
       checkpoints: checkpoints.map(({ probe, after, record }) => ({ id: probe.id, after, memory: view(record.request) })),
       captureCalls: w.capture.calls, intentCalls: w.intent.calls, associationCalls: w.associationProvider.calls, checks,
       emulator: { requests: emu.census.length, refusals: emu.refusals, errors: emu.errors } };
@@ -576,7 +570,7 @@ async function run() {
     for (const { probe, record } of probes) {
       checks.push(...probeChecks(state, probe, record));
       const before = JSON.stringify(state.lastProbe[probe.id]); const after = JSON.stringify(view(record.request));
-      checks.push({ name: `[11] ${probe.id}: a new process and a new conversation serve the same memory section`, ok: before === after, ...(before === after ? {} : { detail: { before: state.lastProbe[probe.id], after: view(record.request) } }) });
+      checks.push({ name: `[11] ${probe.id}: a new process and a new conversation serve the same knowledge`, ok: before === after, ...(before === after ? {} : { detail: { before: state.lastProbe[probe.id], after: view(record.request) } }) });
       checks.push({ name: `[11] ${probe.id}: no transcript of earlier conversations (new session history = current turn only)`, ok: (record.request?.context.length ?? 0) <= 1 || probe.id !== PROBES.find((x) => x.person === probe.person)?.id, detail: record.request?.context.length });
     }
     checks.push(emulatorCheck(emu));
@@ -584,26 +578,20 @@ async function run() {
       probes: probes.map(({ probe, record }) => ({ id: probe.id, memory: view(record.request) })), emulator: { requests: emu.census.length, refusals: emu.refusals, errors: emu.errors } }, null, 1));
     report(checks);
   } else if (STEP === 'degraded') {
-    // DEGRADED MODE (the knowledge read fails): S8A-03 CP2 amendment §9.3 binds the fallback to the CP2 selection; 0229's
-    // O-4 adds one thing to it (proposed §9.3 amendment text in the stream's output): an ENDED Memory read on that path is
-    // labelled HISTORICAL, never served as current. No tier is added. This step asserts both on the real path.
+    // DEGRADED MODE (the knowledge read fails). The CP2 selection that S8A-03 §9.3 fell back to went with the old retriever;
+    // ISR-01 Stage 5 gives a reply whose one read did not answer nothing at all, rather than a second, weaker selection.
     const state = JSON.parse(readFileSync(args.state ?? join(OUT, 'memory-state.json'), 'utf8'));
     const probes = await probePhase(w, state, 'degraded');
     const checks: Check[] = [];
-    const ENDED: Record<string, string> = { 'A-project': 'مشروع تطبيق للمواصلات', 'C-work': 'cigarettes', 'D-football': 'كورة' };
     for (const { probe, record } of probes) {
       const q = record.request; const whole = JSON.stringify(q ?? {});
       const foreign = foreignOf(state, probe.person);
       const c = (name: string, ok: boolean, detail?: Json, known?: string) => checks.push({ name: `${probe.id}: ${name}`, ok, ...(detail !== undefined ? { detail } : {}), ...(known ? { known } : {}) });
       c('[D] degraded: the knowledge read failed and nothing else did', record.transport.failed.length > 0 && record.transport.failed.every((n) => n === KNOWLEDGE_READ), record.transport.failed);
       c('[D] the turn still completes with a provider request', q !== undefined);
-      c('[D] the CP2 selection shape: no item carries a tier', items(q).every((i) => i.tier === undefined), view(q));
-      c('[D] Topic Readings are unaffected where expected', !READING_EXPECTED.has(probe.id) || (q?.hypothesisContext?.hypotheses?.length ?? 0) > 0);
+      c('[D] nothing that is known is supplied: no Memory, no understanding, no substitute', everything(q).length === 0, view(q));
+      c('[D] the conversation and the moment are unaffected', (q?.context ?? []).at(-1)?.content === probe.text && Boolean(q?.personalReply?.moment.today));
       c('[D][10] no foreign Memory, Reading or person name', ![...foreign.texts, ...foreign.readings, ...foreign.names].some((f) => whole.includes(f)), [...foreign.texts, ...foreign.readings, ...foreign.names].filter((f) => whole.includes(f)));
-      c('[D][8] no forgotten Memory is served', !/القهوة من غير سكر|jazz/iu.test(JSON.stringify(q?.memoryContext ?? [])), view(q));
-      c('[D][6] no corrected value is served', !/ساكن في المنصورة|Brightpath|ابنتي اسمها ليلى|ساكن في أسيوط|اسمه كريم/u.test(JSON.stringify(q?.memoryContext ?? [])), view(q));
-      const ended = ENDED[probe.id];
-      if (ended) c('[D][7] O-4: an ended Memory, if served, is labelled HISTORICAL', items(q).filter((i) => i.content.includes(ended)).every((i) => i.standing === 'HISTORICAL'), view(q));
     }
     // Every emulator error must be the absent knowledge read, and there is no refusal.
     checks.push({ name: '[T] degraded: 0 refusals; every emulator error is the absent knowledge read', ok: emu.refusals.length === 0 && emu.errors.length > 0 && emu.errors.every((e) => e.startsWith(`rpc/${KNOWLEDGE_READ}:`)), detail: { refusals: emu.refusals, errors: emu.errors.slice(0, 5) } });
@@ -621,15 +609,15 @@ async function run() {
     report(checks);
     if (unexpected.length) throw new Error(`REFUSED: ${unexpected.length} check(s) failed on the assembled requests; memory-requests.json NOT written`);
     const requests = probes.map(({ probe, record }) => ({ id: probe.id, person: probe.person, lang: state.people[probe.person].lang, cases: probe.cases, text: probe.text,
-      expect: probe.luna, readingContextRpc: record.transport.calls.find((n) => READING_RPC.test(n)) ?? null, request: record.request! }));
+      expect: probe.luna, knowledgeRpc: record.transport.calls.find((n) => n === KNOWLEDGE_READ) ?? null, request: record.request! }));
     const git = (a: string[]) => execFileSync('git', ['-C', REPO, ...a], { encoding: 'utf8' }).trim();
     const provenance = { codeHead: git(['rev-parse', 'HEAD']), workingTreeClean: git(['status', '--porcelain', '--', 'apps', 'database', 'scripts/ctkl-01']) === '',
       latestMigrationInCode: readdirSync(join(REPO, 'database', 'migrations')).filter((f) => f.endsWith('.sql')).sort().at(-1),
-      readingContextFunctionsInDatabase: (await emu.owner(`SELECT proname FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname LIKE 'get_my_reading_context_v%' ORDER BY proname`)).map((r) => r.proname) };
+      knowledgeFunctionsInDatabase: (await emu.owner(`SELECT proname FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname LIKE 'server_personal_reply_knowledge_v%' ORDER BY proname`)).map((r) => r.proname) };
     writeFileSync(join(OUT, 'memory-requests.json'), JSON.stringify({ schema: 'CTKL01_MEMORY_REQUESTS_V1', generatedAt: new Date().toISOString(), database: state.database, provenance,
       knownOpenDefects: checks.filter((c) => !c.ok && c.known).map((c) => ({ known: c.known, check: c.name })), checksPassed: checks.filter((c) => c.ok).length, checks: checks.length,
       note: 'SYNTHETIC people only. Each request is the exact ModelRouterRequest the production orchestrator assembled for the probe turn.', requests }, null, 1));
-    log(`wrote ${requests.length} requests to ${join(OUT, 'memory-requests.json')} (head ${provenance.codeHead.slice(0, 8)}, latest migration ${provenance.latestMigrationInCode}, reading rpc ${[...new Set(requests.map((r) => r.readingContextRpc))].join(',')})`);
+    log(`wrote ${requests.length} requests to ${join(OUT, 'memory-requests.json')} (head ${provenance.codeHead.slice(0, 8)}, latest migration ${provenance.latestMigrationInCode}, knowledge rpc ${[...new Set(requests.map((r) => r.knowledgeRpc))].join(',')})`);
   }
   await emu.close();
   if (target !== DB) await dropCopy(target);

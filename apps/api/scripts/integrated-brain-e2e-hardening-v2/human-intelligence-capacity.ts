@@ -56,9 +56,13 @@ import { composeServerGuidance } from '../../src/model-router/model-router.types
 import type { IntegratedContextBudgetAssemblerService } from '../../src/intelligence-runtime/integrated-context-budget-assembler.service';
 import {
   GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES,
-  HUMAN_INTELLIGENCE_BUDGET_BYTES,
+  HUMAN_INTELLIGENCE_BUDGET_TOKENS,
+  RESOURCE_BYTES_PER_BUDGET_TOKEN,
   type IntegratedContextAssemblyInput,
 } from '../../src/intelligence-runtime/integrated-context-budget-contract';
+
+/** The Human Intelligence room in bytes: 2 048 tokens at 4 bytes a token (QIR-004 Amendment A4 left it unchanged). */
+const HUMAN_INTELLIGENCE_BUDGET_BYTES = HUMAN_INTELLIGENCE_BUDGET_TOKENS * RESOURCE_BYTES_PER_BUDGET_TOKEN;
 
 // ---------------------------------------------------------------------------
 // The frozen figure this proof deliberately does NOT replace.
@@ -601,12 +605,14 @@ export function proveCurrentMaximumHumanIntelligenceCapacity(
   const verdict: 'PASS' | 'FINDING' = incrementalBytes <= sliceBytes ? 'PASS' : 'FINDING';
 
   const assemblyInput: IntegratedContextAssemblyInput = {
-    task: 'CONVERSATIONAL_RESPONSE', path: 'DEEP', complexity: 'HIGH',
-    behavioralGuidance: BASE_BEHAVIORAL_GUIDANCE,
+    // CA-S5-08: a Personal reply is always FAST. The envelope measured above keeps the DEEP projection, which carries more:
+    // the figure stays the upper bound of what any path can offer.
+    path: 'FAST', instructionSet: 'qir-007-capacity', instructions: BASE_BEHAVIORAL_GUIDANCE,
     messages: [{ role: 'USER', content: CURRENT_USER_CONTENT }],
     currentUserContent: CURRENT_USER_CONTENT,
+    moment: { today: '2026-07-18', weekday: 'Saturday', time: '12:00', timeZone: 'UTC' },
     humanIntelligence,
-    locale: 'und', modality: 'TEXT', latencyBudgetMs: 8000, costBudget: 'LOW', safetyLevel: 'STANDARD',
+    locale: 'und', latencyBudgetMs: 8000,
   };
   const assembled = assembler.assemble(assemblyInput);
   const decision = assembled.decisions.find((item) => item.source === 'HUMAN_INTELLIGENCE');
@@ -620,12 +626,24 @@ export function proveCurrentMaximumHumanIntelligenceCapacity(
       'QIR-007 Addendum A: zero truncation - every offered byte is retained');
     assert.equal(assembled.request.humanIntelligence, humanIntelligence,
       'QIR-007 Addendum A: the exact envelope object survives assembly unmodified');
-    // No borrowing: the assembler grants the same decision whether or not the
-    // other optional slices are present, so Human Intelligence never fits by
-    // consuming another source's unused bytes.
-    const isolated = assembler.assemble({ ...assemblyInput, memoryContext: undefined, questionContext: undefined });
-    assert.equal(isolated.decisions.find((item) => item.source === 'HUMAN_INTELLIGENCE')?.retainedBytes, incrementalBytes,
-      'QIR-007 Addendum A: the decision is made inside the isolated 8192-byte slice - nothing is borrowed');
+    // CA-S5-07: a room is a guaranteed minimum and what is left over is lent. Human Intelligence never lives on what is
+    // lent: with a conversation and knowledge that each want far more than the whole request, the same envelope is still
+    // retained whole.
+    const crowded = assembler.assemble({
+      ...assemblyInput,
+      messages: [...Array.from({ length: 400 }, (_, index) => [
+        { role: 'USER' as const, content: `earlier words ${index} ${'w'.repeat(400)}` }, { role: 'ASSISTANT' as const, content: `earlier reply ${index} ${'r'.repeat(400)}` },
+      ]).flat(), ...assemblyInput.messages],
+      knowledge: { aboutThisPerson: [], inPlay: Array.from({ length: 400 }, (_, index) => ({
+        h: `m${index + 1}`, statement: `a statement ${index} ${'k'.repeat(400)}`, about: 'USER' as const, said: '2026-07-01', kind: 'STATED' as const, state: 'CURRENT' as const })) },
+    });
+    const crowdedOutcome = (source: string) => crowded.decisions.find((item) => item.source === source);
+    assert.deepEqual([crowdedOutcome('HISTORY')?.outcome, crowdedOutcome('MEMORY')?.outcome], ['PARTIALLY_RETAINED', 'PARTIALLY_RETAINED'],
+      'QIR-007 Addendum A anti-vacuity: the conversation and the knowledge really were cut in the crowded request');
+    assert.equal(crowdedOutcome('HUMAN_INTELLIGENCE')?.retainedBytes, incrementalBytes,
+      'QIR-007 Addendum A: the envelope stays whole in its guaranteed 8192-byte room however much the other sources ask for');
+    assert.ok(crowded.finalTextBytes <= GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES,
+      'QIR-007 Addendum A: the crowded request stays inside the global ceiling');
     assert.ok(assembled.finalTextBytes <= GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES,
       'QIR-007 Addendum A: the final normalized request stays inside the frozen 131072-byte global ceiling');
   }

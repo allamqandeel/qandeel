@@ -142,8 +142,10 @@ export async function verify(o: VerifyOptions): Promise<void> {
   const P1 = people.P1.user; const P2 = people.P2.user;
   const turn = (id: string) => turns.find((t) => t.turn === id);
   const requestOf = (id: string) => luna.find((l) => l.turn === id)?.request ?? null;
-  const memoryTexts = (req: Json): string[] => (req?.memoryContext ?? []).map((m: Json) => String(m.content ?? ''));
-  const readingTexts = (req: Json): string[] => (req?.hypothesisContext?.hypotheses ?? []).map((h: Json) => String(h.statement ?? ''));
+  // ISR-01 Stage 5 (CA-S5-07): what the person said, and what ANDEEL understands, are items of the reply's one knowledge.
+  const knownItems = (req: Json): Json[] => [...(req?.personalReply?.knowledge?.aboutThisPerson ?? []), ...(req?.personalReply?.knowledge?.inPlay ?? [])];
+  const memoryTexts = (req: Json): string[] => knownItems(req).filter((i) => i.kind !== 'UNDERSTANDING').map((i) => String(i.statement ?? ''));
+  const readingTexts = (req: Json): string[] => knownItems(req).filter((i) => i.kind === 'UNDERSTANDING').map((i) => String(i.statement ?? ''));
   const p1Turns = turns.filter((t) => t.person === 'P1'); const p2Turns = turns.filter((t) => t.person === 'P2');
   const recallStartMs = recallStarted ? ms(recallStarted.at) : Number.POSITIVE_INFINITY;
   const execOf = (userTurnId: string | null) => db.executions.find((x: Json) => x.source_turn_id === userTurnId);
@@ -161,19 +163,19 @@ export async function verify(o: VerifyOptions): Promise<void> {
   add('S4', 'the verify phase made no provider request', verifyAttempts === 0, 'guard spend state', { attempts: verifyAttempts });
   const lunaTurns = turns.filter((t) => t.kind === 'LUNA');
   const doorPerTurn = lunaTurns.map((t) => { const rr = readingReads.filter((r) => r.person === t.person && r.turn === t.turn); const qe = calls.filter((x) => x.role === 'QUERY_EMBEDDING' && x.turn === t.turn && x.userId === people[t.person].user);
-    return { turn: `${t.person}:${t.turn}`, queryEmbeddings: qe.length, reads: rr.map((r) => ({ rpc: r.rpc, dims: r.queryEmbeddingDimensions, model: r.embeddingModel })) }; });
-  const meaningOffered = readingReads.filter((r) => r.rows.some((x: Json) => x.meaning !== null));
-  add('S5', 'the meaning door was OPEN on every Luna turn: one query embedding per turn, the v5 read given its 768-dimension vector, and meaning ranks answered',
-    doorPerTurn.every((d) => d.queryEmbeddings === 1 && d.reads.length === 1 && /^get_my_reading_context_v[0-9]+$/u.test(d.reads[0].rpc) && d.reads[0].dims === 768) && meaningOffered.length > 0,
-    'guard ledger (QUERY_EMBEDDING per turn) + observed get_my_reading_context_v5 calls', { perTurn: doorPerTurn, turnsWithMeaningRanks: meaningOffered.map((r) => `${r.person}:${r.turn}`) });
+    return { turn: `${t.person}:${t.turn}`, queryEmbeddings: qe.length, reads: rr.map((r) => ({ rpc: r.rpc, state: r.state, search: r.search, dims: r.queryEmbeddingDimensions, model: r.embeddingModel })) }; });
+  const foundTurns = readingReads.filter((r) => r.rows.some((x: Json) => x.selection === 'FOUND'));
+  add('S5', 'the search by meaning was OPEN on every Luna turn: one query embedding per turn, the ONE knowledge read given its 768-dimension vector, and Readings found by it',
+    doorPerTurn.every((d) => d.queryEmbeddings === 1 && d.reads.length === 1 && d.reads[0].state === 'ANSWERED' && d.reads[0].search === 'HYBRID' && d.reads[0].dims === 768) && foundTurns.length > 0,
+    'guard ledger (QUERY_EMBEDDING per turn) + observed server_personal_reply_knowledge_v1 calls', { perTurn: doorPerTurn, turnsWithFoundReadings: foundTurns.map((r) => `${r.person}:${r.turn}`) });
 
   // ---------------------------------------------------------------- (1) earlier knowledge remembered when relevant
   const t9 = requestOf('T9');
-  add('1a', 'T9 ("where am I working these days?"): the corrected workplace reached Luna as remembered knowledge', memoryTexts(t9).some((m) => mentions(m, 'Riverside')), 'recall-luna.json T9 memoryContext',
-    { memoryContext: memoryTexts(t9).map((m) => m.slice(0, 120)) });
+  add('1a', 'T9 ("where am I working these days?"): the corrected workplace reached Luna as remembered knowledge', memoryTexts(t9).some((m) => mentions(m, 'Riverside')), 'recall-luna.json T9 personalReply.knowledge',
+    { supplied: memoryTexts(t9).map((m) => m.slice(0, 120)) });
   const u4 = requestOf('U4');
-  add('1b', 'U4 ("my brother is visiting"): P2\'s brother reached Luna from the earlier conversation', [...memoryTexts(u4), ...readingTexts(u4)].some((m) => mentions(m, 'كريم')), 'recall-luna.json U4 memoryContext',
-    { memoryContext: memoryTexts(u4).map((m) => m.slice(0, 120)) });
+  add('1b', 'U4 ("my brother is visiting"): P2\'s brother reached Luna from the earlier conversation', [...memoryTexts(u4), ...readingTexts(u4)].some((m) => mentions(m, 'كريم')), 'recall-luna.json U4 personalReply.knowledge',
+    { supplied: memoryTexts(u4).map((m) => m.slice(0, 120)) });
 
   // ---------------------------------------------------------------- (2) implicit reference, no lexical overlap
   const shared = [...contentWords(turn('T6')?.text ?? '')].filter((w) => contentWords(turn('T2')?.text ?? '').has(w));
@@ -181,13 +183,13 @@ export async function verify(o: VerifyOptions): Promise<void> {
   const t6 = requestOf('T6');
   const wedding = ['Hannah', 'speech', 'married', 'wedding', 'reception'];
   const t6Knowledge = [...memoryTexts(t6), ...readingTexts(t6)].filter((m) => wedding.some((w) => mentions(m, w)));
-  add('2b', 'T6: the wedding-speech knowledge from C1 reached Luna (memory retrieval / Reading supply, not the conversation window)', t6Knowledge.length > 0, 'recall-luna.json T6 memoryContext + hypothesisContext',
-    { matching: t6Knowledge.map((m) => m.slice(0, 120)), readingRows: readingReads.find((r) => r.turn === 'T6')?.rows.map((x: Json) => ({ selection: x.selection, meaning: x.meaning, evidenceTerms: x.evidenceTerms })) ?? null });
+  add('2b', 'T6: the wedding-speech knowledge from C1 reached Luna (memory retrieval / Reading supply, not the conversation window)', t6Knowledge.length > 0, 'recall-luna.json T6 personalReply.knowledge',
+    { matching: t6Knowledge.map((m) => m.slice(0, 120)), readingRows: readingReads.find((r) => r.turn === 'T6')?.rows.map((x: Json) => ({ selection: x.selection, rank: x.rank })) ?? null });
 
   const t6Read = readingReads.find((r) => r.person === 'P1' && r.turn === 'T6');
-  const t6Offered = (t6Read?.rows ?? []).filter((x: Json) => x.meaningOffered === true || x.selection === 'MEANING');
-  add('2c', 'T6: the meaning door itself OFFERED Readings for the implicit reference (meaning_offered / selection MEANING), from the real query embedding', t6Offered.length > 0,
-    'observed get_my_reading_context_v5 rows of T6', { offered: t6Offered.map((x: Json) => ({ id: x.id, selection: x.selection, meaning: x.meaning, margin: x.meaningMargin, statement: String(x.statement).slice(0, 100) })) });
+  const t6Offered = (t6Read?.rows ?? []).filter((x: Json) => x.selection === 'FOUND');
+  add('2c', 'T6: with no content word shared, the search by meaning FOUND Readings for the implicit reference, from the real query embedding', t6Read?.search === 'HYBRID' && t6Offered.length > 0,
+    'observed server_personal_reply_knowledge_v1 Readings of T6', { found: t6Offered.map((x: Json) => ({ id: x.id, rank: x.rank, statement: String(x.statement).slice(0, 100) })) });
 
   // ---------------------------------------------------------------- (3) a new topic connected to older knowledge (Option R)
   const c4TurnIds = new Set(p1Turns.filter((t) => t.conversation === 'C4').map((t) => t.userTurnId));
@@ -197,12 +199,14 @@ export async function verify(o: VerifyOptions): Promise<void> {
   add('3a', `a C4 turn formed a Reading related (Option R) to a Reading formed in C1/C2, by the ${simulated ? 'SIMULATED stand-in' : 'REAL'} candidate provider`, optionR.length > 0 && optionRCalls.every((n: number) => n >= 1),
     'hypothesis_reading_relationships + guard ledger (HYPOTHESIS_CANDIDATE_GENERATION of that source turn)',
     { relationships: optionR.map((r: Json, i: number) => ({ turn: p1Turns.find((t) => t.userTurnId === r.source_turn_id)?.turn, reading: r.hypothesis_id, relatedOlder: r.related_hypothesis_ids.filter((id: string) => olderIds.has(id)), candidateCalls: optionRCalls[i] })) });
-  const relatedRows = readingReads.filter((r) => r.person === 'P1' && r.phase === 'recall').flatMap((r) => r.rows.filter((x: Json) => x.related !== null).map((x: Json) => ({ turn: r.turn, id: x.id, statement: x.statement, selection: x.selection })));
+  // The reply's supply has no "related" door (CA-S5-07): a related Reading is carried because the turn finds, opens or holds it.
+  const inOptionR = new Set(optionR.flatMap((r: Json) => [r.hypothesis_id, ...r.related_hypothesis_ids]));
+  const relatedRows = readingReads.filter((r) => r.person === 'P1' && r.phase === 'recall').flatMap((r) => r.rows.filter((x: Json) => inOptionR.has(x.id)).map((x: Json) => ({ turn: r.turn, id: x.id, statement: x.statement, selection: x.selection })));
   const relatedReachedLuna = relatedRows.filter((x) => readingTexts(requestOf(x.turn)).some((s) => s.slice(0, 80) === String(x.statement).slice(0, 80)));
-  add('3b', 'Option R supply: in the recall process, a Reading reached through the RELATED door was in Luna\'s request', relatedReachedLuna.length > 0, 'observed get_my_reading_context_v5 rows (related_rank) + recall-luna.json',
-    { relatedDoorRows: relatedRows.map((x) => ({ turn: x.turn, id: x.id, selection: x.selection })), reachedLuna: relatedReachedLuna.map((x) => `${x.turn}:${x.id}`) });
+  add('3b', 'Option R supply: in the recall process, a Reading of an Option R relationship was in Luna\'s request', relatedReachedLuna.length > 0, 'observed server_personal_reply_knowledge_v1 Readings + recall-luna.json',
+    { relatedRows: relatedRows.map((x) => ({ turn: x.turn, id: x.id, selection: x.selection })), reachedLuna: relatedReachedLuna.map((x) => `${x.turn}:${x.id}`) });
   const t11Rows = readingReads.find((r) => r.turn === 'T11')?.rows ?? [];
-  add('3c', 'T11: which Readings the hybrid read supplied, by door (information)', null, 'observed get_my_reading_context_v5 rows', t11Rows.map((x: Json) => ({ id: x.id, selection: x.selection, related: x.related, meaning: x.meaning })), { info: true });
+  add('3c', 'T11: which Readings the knowledge read answered, and why (information)', null, 'observed server_personal_reply_knowledge_v1 Readings', t11Rows.map((x: Json) => ({ id: x.id, selection: x.selection, rank: x.rank })), { info: true });
   const p1Knowledge = reads.P1.topics.flatMap((t: Json) => t.readings);
   const mapRelated = optionR.map((r: Json) => ({ reading: r.hypothesis_id, db: [...r.related_hypothesis_ids].sort(), map: [...(p1Knowledge.find((k: Json) => k.id === r.hypothesis_id)?.relatedReadingIds ?? [])].sort() }));
   add('3d', 'the live map\'s topic knowledge carries each Option R relationship exactly as stored', optionR.length > 0 && mapRelated.every((m: Json) => JSON.stringify(m.db) === JSON.stringify(m.map)),

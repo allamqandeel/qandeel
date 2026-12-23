@@ -1,19 +1,18 @@
 // RECOVERY-01 Task 9 v1.1 (§13 areas 9-11) — the cross-conversation stage of the bounded paid validation: what the
-// PRODUCTION Memory read serves a later conversation of a knowledge-rich synthetic person (operator-only; never a CI step;
+// PRODUCTION knowledge read supplies a later conversation of a knowledge-rich synthetic person (operator-only; never a CI step;
 // never imported by production code). No provider, no key, no network: the loopback disposable cluster only
 // (127.0.0.1:55561, a t9p_ database), through scripts/ctkl-01/memory/postgrest-emulator.ts.
 //
 //   TS_NODE_TRANSPILE_ONLY=true node node_modules/ts-node/dist/bin.js --project apps/api/tsconfig.json \
 //        scripts/recovery-01-task-09/t9-memory-assemble.ts --template=<a migrated database> --out=<dir outside the repository>
 //
-// It creates a FRESH t9p_ database from the template, seeds the synthetic people below, reads each probe's Memory context
-// through the production MemoryRetrieverService, asserts the application facts, and writes <out>/memory-contexts.json,
-// which t9-brain.ts places on the provider request (request.memoryContext) exactly as the orchestrator does.
+// It creates a FRESH t9p_ database from the template, seeds the synthetic people below, reads each probe's knowledge
+// through the production PersonalReplyKnowledgeService (ISR-01 Stage 5, CA-S5-07), asserts the application facts, and writes <out>/memory-contexts.json,
+// which t9-brain.ts places on the provider request (request.personalReply.knowledge) through the production builder.
 //
-// WHAT IS REAL (the read): MemoryRetrieverService.retrieve -> MemoryRuntimeService -> MemoryRetrievalIndexRepository /
-//   MemoryRepository -> MemoryDataApiService (the production PostgREST client) -> personal_knowledge_sources_v2,
-//   retrieve_personal_memory_candidates_v1, the recall read and the 0229 standing read, each under the person's own role,
-//   claims and RLS -> composeMemoryContext (CORE / CURRENT / RECALLED, the ONE MEMORY budget).
+// WHAT IS REAL (the read): PersonalReplyKnowledgeService.supply -> SupabaseServiceRoleApiService (the production client) ->
+//   server_personal_reply_knowledge_v1 (0292) for the ONE person the server names -> the guaranteed rooms of the budget,
+//   about_this_person and in_play. No embedder: the search reads the message's words.
 // WHAT STANDS IN (declared): the WRITE. The Memories are seeded as fixture rows by the owner, in the shape the production
 //   capture leaves (server_create_memory_v1, an EXPLICIT_STATEMENT attribution, a retrieval profile with slot / time
 //   standing / restatements, and index terms computed by the production memoryRetrievalTerms over the content plus the
@@ -24,14 +23,12 @@ import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
-import { EMULATED_ORIGIN, PostgrestEmulator, PUBLISHABLE_KEY, userToken } from '../ctkl-01/memory/postgrest-emulator';
-import { MemoryDataApiService } from '../../apps/api/src/memory/memory-data-api.service';
-import { MemoryRepository } from '../../apps/api/src/memory/memory.repository';
-import { MemoryRetrievalIndexRepository } from '../../apps/api/src/memory/memory-retrieval-index.repository';
-import { MemoryRetrieverService } from '../../apps/api/src/memory/memory-retriever.service';
+import { EMULATED_ORIGIN, PostgrestEmulator, PUBLISHABLE_KEY, SERVICE_ROLE_KEY } from '../ctkl-01/memory/postgrest-emulator';
+import { SupabaseServiceRoleApiService } from '../../apps/api/src/conversation/supabase-service-role-api.service';
+import { MEMORY_BUDGET_TOKENS, READINGS_BUDGET_TOKENS } from '../../apps/api/src/intelligence-runtime/integrated-context-budget-contract';
+import { PersonalReplyKnowledgeService, type PersonalKnowledgeSupply } from '../../apps/api/src/memory/personal-reply-knowledge.service';
 import { memoryRetrievalTerms } from '../../apps/api/src/memory/memory-retrieval-terms';
-import { MemoryRuntimeService } from '../../apps/api/src/memory/memory-runtime.service';
-import type { ModelRouterMemoryContext } from '../../apps/api/src/model-router/model-router.types';
+import type { PersonalKnowledgeItem } from '../../apps/api/src/model-router/personal-reply-context.types';
 import { T9_MEMORY_PEOPLE, T9_MEMORY_PROBES } from './t9-memory-scenarios';
 
 type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -82,7 +79,7 @@ async function seed(emu: PostgrestEmulator): Promise<Map<string, string>> {
   return users;
 }
 
-const mentions = (items: readonly ModelRouterMemoryContext[], words: string) => items.filter((item) => item.content.includes(words));
+const mentions = (items: readonly PersonalKnowledgeItem[], words: string) => items.filter((item) => item.statement.includes(words));
 
 async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
@@ -91,29 +88,34 @@ async function main(): Promise<void> {
   emu.install();
   process.env.SUPABASE_URL = EMULATED_ORIGIN;
   process.env.SUPABASE_PUBLISHABLE_KEY = PUBLISHABLE_KEY;
+  process.env.SUPABASE_SERVICE_ROLE_KEY = SERVICE_ROLE_KEY;
   try {
     const users = await seed(emu);
-    const memoryDataApi = new MemoryDataApiService();
-    const retriever = new MemoryRetrieverService(new MemoryRuntimeService(new MemoryRepository(memoryDataApi), new MemoryRetrievalIndexRepository(memoryDataApi)));
+    const knowledge = new PersonalReplyKnowledgeService(new SupabaseServiceRoleApiService());
     const contexts: Record<string, Json> = {};
     const checks: Array<{ probe: string; name: string; ok: boolean }> = [];
     for (const probe of T9_MEMORY_PROBES) {
       const user = users.get(probe.person);
       if (!user) throw new Error(`${probe.id}: unknown person`);
       const before = emu.census.length;
-      const items = await retriever.retrieve(user, userToken(user), probe.message);
+      // Each probe opens a NEW conversation; the consent coverage answer is given (the seeded people are covered).
+      const supply: PersonalKnowledgeSupply = await knowledge.supply({ userId: user, sessionId: randomUUID(), turnText: probe.message, covered: Promise.resolve(true),
+        budgetTokens: MEMORY_BUDGET_TOKENS, understandingBudgetTokens: READINGS_BUDGET_TOKENS });
+      const { aboutThisPerson, inPlay } = supply.knowledge;
+      const items = [...aboutThisPerson, ...inPlay];
       const reads = emu.census.slice(before);
-      contexts[probe.id] = { person: probe.person, items, reads: reads.map((r) => `${r.kind}:${r.name}:${r.ok ? 'ok' : 'FAILED'}`) };
-      checks.push({ probe: probe.id, name: 'every read ran under the person\'s own role and succeeded', ok: reads.length > 0 && reads.every((r) => r.ok && r.role === 'authenticated' && r.sub === user) });
+      contexts[probe.id] = { person: probe.person, outcome: supply.outcome, knowledge: supply.knowledge, reads: reads.map((r) => `${r.kind}:${r.name}:${r.ok ? 'ok' : 'FAILED'}`) };
+      checks.push({ probe: probe.id, name: 'one knowledge read, by the server, supplied', ok: supply.outcome === 'SUPPLIED' && reads.filter((r) => r.name === 'server_personal_reply_knowledge_v1').length === 1 && reads.every((r) => r.ok && r.role === 'service_role') });
       for (const expectation of probe.served ?? []) {
-        const hit = mentions(items, expectation.words);
-        checks.push({ probe: probe.id, name: `serves «${expectation.words}»${expectation.tier ? ` as ${expectation.tier}` : ''}`, ok: hit.length > 0 && (!expectation.tier || hit.some((i) => i.tier === expectation.tier || i.standing === expectation.tier)) });
+        const among = expectation.as === 'ABOUT_THIS_PERSON' ? aboutThisPerson : expectation.as === 'IN_PLAY' ? inPlay : items;
+        const hit = mentions(among, expectation.words);
+        checks.push({ probe: probe.id, name: `supplies «${expectation.words}»${expectation.as ? ` as ${expectation.as}` : ''}`, ok: hit.length > 0 && (expectation.as !== 'ENDED' || hit.some((i) => i.state === 'ENDED')) });
       }
-      for (const words of probe.never ?? []) checks.push({ probe: probe.id, name: `never serves «${words}»`, ok: mentions(items, words).length === 0 });
+      for (const words of probe.never ?? []) checks.push({ probe: probe.id, name: `never supplies «${words}»`, ok: mentions(items, words).length === 0 });
     }
     const failed = checks.filter((c) => !c.ok);
     writeFileSync(join(OUT, 'memory-contexts.json'), JSON.stringify({
-      schema: 'T9_MEMORY_CONTEXTS_V1', database: DB, template: TEMPLATE, contexts, checks, errors: emu.errors, refusals: emu.refusals,
+      schema: 'T9_MEMORY_CONTEXTS_V2', database: DB, template: TEMPLATE, contexts, checks, errors: emu.errors, refusals: emu.refusals,
     }, null, 2));
     for (const c of checks) console.log(`[t9 memory] ${c.ok ? 'PASS' : 'FAIL'} ${c.probe}: ${c.name}`);
     console.log(`[t9 memory] ${checks.length - failed.length}/${checks.length} application checks; database ${DB}`);

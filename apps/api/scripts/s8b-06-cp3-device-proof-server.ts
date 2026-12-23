@@ -1,7 +1,7 @@
 /**
  * S8B-06 CP3 — the device proof's integrated server: the REAL S8B-05 live call (gateway, connection, call authority
  * repository, call turn repository 0190 – 0192, voice media service and track writers, the REAL call turn engine and the
- * REAL LIVE_CALL REALTIME reply service: the one Safety gate, the behavioral policy, the one context assembler) and the
+ * REAL LIVE_CALL REALTIME reply service: the one Safety gate, the one Personal reply request builder) and the
  * REAL `GET /voice/calls/truth` and the REAL Voice Notes controller (`GET /voice/capability`), over a REAL local PostgreSQL carrying migrations through
  * 0192, for a REAL phone (the CP3 proof app) reached through `adb reverse`. It is not CP2's fake gateway.
  *
@@ -66,7 +66,6 @@ import { AiProviderCallAccounting } from '../src/ai-usage/ai-provider-call-accou
 import { SupabaseAiProviderCallLedger } from '../src/ai-usage/ai-provider-call-ledger.repository';
 import { SupabaseAuthGuard } from '../src/auth/supabase-auth.guard';
 import { SupabaseAuthService } from '../src/auth/supabase-auth.service';
-import { BehavioralResponsePolicyService } from '../src/conversation/behavioral-response-policy.service';
 import { ConversationHistoricalProjectionController } from '../src/conversation/conversation-historical-projection.controller';
 import { ConversationTemporalController } from '../src/conversation/conversation-temporal.controller';
 import { LiveCallReplyService } from '../src/conversation/live-call-reply.service';
@@ -84,12 +83,8 @@ import { callAnalysisChainTimeouts } from '../src/conversation/conversation.modu
 import { ConversationSemanticEstablishmentService } from '../src/live-focus/conversation-semantic-establishment.service';
 import { ConversationSemanticRuntimeRepository } from '../src/live-focus/conversation-semantic-runtime.repository';
 import { FakeThreadContinuityProvider } from '../src/thread-lifecycle/fake-thread-continuity.provider';
-import type { HypothesisReasoningContextService } from '../src/hypothesis/hypothesis-reasoning-context.service';
-import { BoundedForegroundIntelligenceGathererService } from '../src/intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
-import { IntegratedContextBudgetAssemblerService } from '../src/intelligence-runtime/integrated-context-budget-assembler.service';
 import type { InteractionPreferencesRepository } from '../src/interaction-preferences/interaction-preferences.repository';
 import { InteractionPreferencesService } from '../src/interaction-preferences/interaction-preferences.service';
-import type { MemoryRetrieverService } from '../src/memory/memory-retriever.service';
 import { DeepSeekModelRouter } from '../src/model-router/providers/deepseek/deepseek-model-router';
 import { loadDeepSeekLiveCallConfig } from '../src/model-router/providers/deepseek/deepseek-model-router.config';
 import { correlation } from '../src/observability/shared-correlation';
@@ -130,6 +125,7 @@ import { ReplyIntentsService } from '../src/reply-intents/reply-intents.service'
 import type { ReplyIntentsView } from '../src/reply-intents/reply-intents.types';
 import { CORPUS, type Scenario } from './intel-live-01/corpus';
 import type { RealtimeRecognition } from '../src/voice/live-note/live-voice-note.service';
+import { productionPersonalReply } from './personal-reply/production-personal-reply';
 import {
   type SpeechSynthesisAdapter, type SpeechSynthesisRequest, type SpeechSynthesisResult, type SpeechSynthesisSession,
 } from '../src/voice/speech-synthesis.adapter';
@@ -678,17 +674,13 @@ async function main(): Promise<void> {
   const router = new DeepSeekModelRouter(loadDeepSeekLiveCallConfig(DEEPSEEK_ENV), { chat: { completions: { create: async () => { throw new Error('S806CP3_NO_UNARY'); } } } } as never,
     telemetry, accountedDeepSeekStreamingChatCompletions({ chat: { completions: { create: deepseek.create } } } as never, 'CONVERSATION_REPLY', accounting));
   const binding = new LiveCallConversationBinding();
-  const gatherer = new BoundedForegroundIntelligenceGathererService(
-    { retrieve: async () => [] } as unknown as MemoryRetrieverService,
-    { build: async () => ({ coverageState: 'EMPTY', candidateHypothesisCount: 0 }) } as unknown as HypothesisReasoningContextService,
-    correlation, telemetry,
-  );
+  // ISR-01 Stage 5 (CA-S5): the REAL one builder with its REAL knowledge and shared-history reads (0292 / 0293) over THIS database.
+  const personalReply = productionPersonalReply({ serviceApi: serverApi, telemetry, correlation });
   // RECOVERY-01 Task 9 (ITG-T9): the REAL capability read and reply intents ledger (0233) over THIS database, composed as
   // ReplyIntentsModule composes it: the owner's reads by the proof bearer, the writer as service_role.
   const replyIntents = new ReplyIntentsService(new ReplyIntentsRepository(ownerApi, serverApi));
-  const replyService = new LiveCallReplyService(binding, ownerApi, new SafetyResponseGateService(), new BehavioralResponsePolicyService(),
-    new InteractionPreferencesService({ read: async () => [] } as unknown as InteractionPreferencesRepository), gatherer,
-    new IntegratedContextBudgetAssemblerService(telemetry), router, null, replyIntents);
+  const replyService = new LiveCallReplyService(binding, ownerApi, new SafetyResponseGateService(),
+    new InteractionPreferencesService({ read: async () => [] } as unknown as InteractionPreferencesRepository), personalReply, router, null, replyIntents);
   replyService.onModuleInit();
   // The scripted recognizer: each end of an utterance is the next numbered synthetic line (never the person's words).
   const scenario: Scenario | null = scenarioOf(process.env.PROOF_ATTENTION_SCENARIO);

@@ -2,7 +2,7 @@
  * S8B-05 CP2 — the synthetic spoken-turn proof: a whole live call, voice in and ANDEEL's voice out, over the REAL gateway,
  * connection, call authority repository, call turn repository (0190), voice media service and track writers, the REAL call
  * turn engine (endpointer, commit, reply sink, playout truth), the REAL LIVE_CALL REALTIME reply service (the one Safety
- * gate, the behavioral policy with TM-02, the one context assembler, the call window and in-call retrieval) and the REAL
+ * gate, the one Personal reply request builder with TM-02, the call window and in-call retrieval) and the REAL
  * DeepSeek router with its accounted streaming client, all over a REAL local PostgreSQL carrying migrations through 0190.
  * The phone is synthetic: protocol v1 on a real WebSocket, real libopus packets of a generated signal, PLAYOUT as it plays.
  *
@@ -14,7 +14,8 @@
  *   - the three providers, as FAKES with the delays of contract §8.1 (S8B-01 measurements, seeded log-normal draws):
  *     Speechmatics (a scripted recognizer: FINAL per ForceEndOfUtterance), DeepSeek (the SDK's `create`, streaming chunks:
  *     first token T 690 / 903 ms, first releasable piece G 136 / 243 ms after it) and Gemini TTS (first byte S 655 / 764 ms);
- *   - Memory and the durable preferences: empty (their real services are proven elsewhere).
+ *   - the durable preferences: empty (their real service is proven elsewhere). What is known of the person and the shared
+ *     history are READ for real (0292 / 0293); a new synthetic person has none.
  * No network, no paid API, no real person, no real voice. The humans are random UUIDs and the audio is generated.
  *
  * It refuses anything but a loopback database, and it changes the database it is given (the Voice Gate rows of THAT
@@ -33,17 +34,12 @@ import { accountedDeepSeekStreamingChatCompletions } from '../src/ai-usage/accou
 import { AiProviderCallAccounting } from '../src/ai-usage/ai-provider-call-accounting';
 import { SupabaseAiProviderCallLedger } from '../src/ai-usage/ai-provider-call-ledger.repository';
 import { SupabaseAuthService } from '../src/auth/supabase-auth.service';
-import { BehavioralResponsePolicyService } from '../src/conversation/behavioral-response-policy.service';
-import { CALL_CONTEXT_POLICY, LiveCallReplyService } from '../src/conversation/live-call-reply.service';
+import { CALL_CONTEXT_POLICY, estimateCallTokens, LiveCallReplyService } from '../src/conversation/live-call-reply.service';
 import { SafetyResponseGateService } from '../src/conversation/safety-response-gate.service';
 import { DataApiError, readDataApiUpstreamIdentity, SupabaseDataApiService } from '../src/conversation/supabase-data-api.service';
 import { SupabaseServiceRoleApiService } from '../src/conversation/supabase-service-role-api.service';
-import type { HypothesisReasoningContextService } from '../src/hypothesis/hypothesis-reasoning-context.service';
-import { BoundedForegroundIntelligenceGathererService } from '../src/intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
-import { IntegratedContextBudgetAssemblerService } from '../src/intelligence-runtime/integrated-context-budget-assembler.service';
 import type { InteractionPreferencesRepository } from '../src/interaction-preferences/interaction-preferences.repository';
 import { InteractionPreferencesService } from '../src/interaction-preferences/interaction-preferences.service';
-import type { MemoryRetrieverService } from '../src/memory/memory-retriever.service';
 import { DeepSeekModelRouter } from '../src/model-router/providers/deepseek/deepseek-model-router';
 import { loadDeepSeekLiveCallConfig } from '../src/model-router/providers/deepseek/deepseek-model-router.config';
 import { correlation } from '../src/observability/shared-correlation';
@@ -67,6 +63,7 @@ import { LiveCallTurnEngine, type CallTurnObservation } from '../src/voice/call-
 import { FakeCallSynthesis, fakeCallSynthesisRoute } from '../src/voice/call-turn/testing/fake-call-synthesis';
 import { FAKE_CALL_INTERIM, FakeCallRecognizer } from '../src/voice/call-turn/testing/fake-call-recognizer';
 import type { RealtimeRecognition } from '../src/voice/live-note/live-voice-note.service';
+import { productionPersonalReply } from './personal-reply/production-personal-reply';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { Pool } = require('pg') as { Pool: new (config: { connectionString: string; max: number }) => PgPool };
@@ -515,11 +512,8 @@ async function main(): Promise<void> {
   const router = new DeepSeekModelRouter(loadDeepSeekLiveCallConfig(DEEPSEEK_ENV), { chat: { completions: { create: async () => { throw new Error('S8B05_CP2_NO_UNARY'); } } } } as never,
     telemetry, accountedDeepSeekStreamingChatCompletions({ chat: { completions: { create: deepseek.create } } } as never, 'CONVERSATION_REPLY', accounting));
   const binding = new LiveCallConversationBinding();
-  const gatherer = new BoundedForegroundIntelligenceGathererService(
-    { retrieve: async () => [] } as unknown as MemoryRetrieverService,
-    { build: async () => ({ coverageState: 'EMPTY', candidateHypothesisCount: 0 }) } as unknown as HypothesisReasoningContextService,
-    correlation, telemetry,
-  );
+  // ISR-01 Stage 5 (CA-S5): the REAL one builder with its REAL knowledge and shared-history reads (0292 / 0293) over THIS database.
+  const personalReply = productionPersonalReply({ serviceApi: serverApi, telemetry, correlation });
   // S10 (S3): the owner's context read can be taken down and brought back; every other read passes through untouched.
   const contextFault = { down: false, refused: 0 };
   const replyOwnerApi = {
@@ -531,9 +525,8 @@ async function main(): Promise<void> {
       return ownerApi.request(token, path, init);
     },
   } as unknown as SupabaseDataApiService;
-  const replyService = new LiveCallReplyService(binding, replyOwnerApi, new SafetyResponseGateService(), new BehavioralResponsePolicyService(),
-    new InteractionPreferencesService({ read: async () => [] } as unknown as InteractionPreferencesRepository), gatherer,
-    new IntegratedContextBudgetAssemblerService(telemetry), router);
+  const replyService = new LiveCallReplyService(binding, replyOwnerApi, new SafetyResponseGateService(),
+    new InteractionPreferencesService({ read: async () => [] } as unknown as InteractionPreferencesRepository), personalReply, router);
   replyService.onModuleInit();
   let recognizer = new FakeCallRecognizer([]);
   const recognition: RealtimeRecognition = { openStream: (request) => recognizer.openStream(request) };
@@ -660,9 +653,12 @@ async function main(): Promise<void> {
   const ledgerOf = (user: string) => sql(`SELECT provider, operation, feature_family, processing_path, requested_model, call_state, usage_completeness
       FROM public.ai_provider_calls WHERE user_id = $1 ORDER BY started_at`, [user]);
 
-  const policy = CALL_CONTEXT_POLICY as { maxExchanges: number };
+  // CA-S5-09: the reply's window is a token budget with no count of exchanges, and never less than the Safety gate's own read
+  // (12 / ~1 500 / 4, unchanged). A budget of 1 therefore leaves exactly that read: the comparison call's window.
+  const policy = CALL_CONTEXT_POLICY as { historyTokens: number };
+  const HISTORY_TOKENS = CALL_CONTEXT_POLICY.historyTokenChoices[0];
   try {
-    // ============================================================ call A: the approved window (D-05-08: 12 / ~1 500 / 4)
+    // ============================================================ call A: the approved window (CA-S5-09: ~1 500 estimated tokens, no count)
     const a = await runCall('A');
     const exchanges = await exchangesOf(a.call);
     const byK = new Map(exchanges.map((row) => [Number(row.k) - 1, row]));
@@ -735,7 +731,8 @@ async function main(): Promise<void> {
     }
 
     // S4 — context continuity (#28): reply N+1 receives the user's words N and the HEARD reply N (never the unheard part);
-    // nothing heard: the user's words N joined to N+1, no empty reply inserted; in-call retrieval brings turn 0 back at 14.
+    // nothing heard: the user's words N joined to N+1, no empty reply inserted; at turn 15 the window itself still holds the
+    // call's first words, two exchanges past the old count of 12 (CA-S5-09), so nothing has to be retrieved.
     {
       const body = (k: number) => a.bodies[k]!.messages;
       const heard3 = String(byK.get(3)!.heard_text);
@@ -746,11 +743,11 @@ async function main(): Promise<void> {
       const last12 = body(12).filter((m) => m.role === 'user').at(-1)?.content ?? '';
       const after11 = last12.includes(userOf(11)) && last12.includes(userOf(12));
       const outcome14 = a.observed.find((o): o is Extract<CallTurnObservation, { kind: 'REPLY_OUTCOME' }> => o.kind === 'REPLY_OUTCOME' && o.callTurnIndex === 15);
-      const retrieved = outcome14?.outcome.context?.retrieval === 'HIT' && JSON.stringify(body(14)).includes(userOf(0));
-      record('S4 context continuity: the heard part of an interrupted reply, the words of an unheard / failed exchange folded, in-call retrieval',
-        after3 && after6 && after11 && retrieved,
-        { interruptedHeardCarried: after3, nothingHeardFolded: after6, failedFolded: after11, retrievalAtCallTurn15: outcome14?.outcome.context?.retrieval,
-          retrievedCallTurn1InContext: retrieved });
+      const wholeCall = outcome14?.outcome.context?.windowExchanges === 14 && outcome14.outcome.context.retrievedExchanges === 0 && JSON.stringify(body(14)).includes(userOf(0));
+      record('S4 context continuity: the heard part of an interrupted reply, the words of an unheard / failed exchange folded, the whole call in the window',
+        after3 && after6 && after11 && wholeCall,
+        { interruptedHeardCarried: after3, nothingHeardFolded: after6, failedFolded: after11, windowAtCallTurn15: outcome14?.outcome.context?.windowExchanges,
+          callTurn1InTheWindow: wholeCall });
     }
 
     // S5 — heard = recorded (#10): the ANDEEL track holds exactly the confirmed reply packets, in order, byte for byte; the
@@ -791,17 +788,18 @@ async function main(): Promise<void> {
         { rows: ledger.length, byProviderAndState: counts, synthesisAttempts: a.synthesisRequests });
     }
 
-    // ============================================================ call B: the same call with a window of 4 (comparison only)
+    // ============================================================ call B: the same call, the window held at Safety's own read
     let b: typeof a | null = null;
     let exchangesB: typeof exchanges = [];
     if (!SINGLE_CALL) {
-      policy.maxExchanges = 4;
+      policy.historyTokens = 1;
       b = await runCall('B');
-      policy.maxExchanges = 12;
+      policy.historyTokens = HISTORY_TOKENS;
       exchangesB = await exchangesOf(b.call);
     }
 
-    // S7 — latency stages (synthetic estimate) and the D-05-08 window against a window of 4: tokens and first audio.
+    // S7 — latency stages (synthetic estimate) and the CA-S5-09 window against the Safety gate's own read of 12 exchanges:
+    // tokens and first audio; and where the window no longer reaches the call's first words, retrieval brings them back.
     {
       const played = (run: typeof a) => run.turns.filter((t) => t.plan.provider === 'OK' && t.firstAudioAt !== null && t.committedAt !== null);
       const outcome = (run: typeof a, k: number) => run.observed.find((o): o is Extract<CallTurnObservation, { kind: 'REPLY_OUTCOME' }> => o.kind === 'REPLY_OUTCOME' && o.callTurnIndex === k + 1)?.outcome;
@@ -845,17 +843,19 @@ async function main(): Promise<void> {
         const tokenIncrease = pairs.map((x) => x.tokensA - x.tokensB);
         const firstAudioDiff = pairs.map((x) => x.firstAudioA - x.firstAudioB);
         const window = {
-          policy: { maxExchanges: 12, maxEstimatedTokens: 1_500, minExchanges: 4 },
+          policy: { historyTokens: HISTORY_TOKENS, comparison: { maxExchanges: 12, maxEstimatedTokens: 1_500, minExchanges: 4 } },
           perTurn: pairs,
           estimatedTokenIncrease: { mean: mean(tokenIncrease), max: tokenIncrease.length ? Math.max(...tokenIncrease) : null },
           firstAudioDifferenceMs: { mean: mean(firstAudioDiff), p50: percentile(firstAudioDiff, 50), p95: percentile(firstAudioDiff, 95) },
           note: 'The fake DeepSeek does not model prompt prefill: the first-audio difference here is the server side only (read, fold, assembly). The provider\'s cost of the longer prompt is measured in S8B-08.',
         };
-        const windowHeld = pairs.every((x) => (x.windowA ?? 99) <= 12 && (x.windowB ?? 99) <= 4) && pairs.some((x) => (x.windowA ?? 0) > (x.windowB ?? 0));
+        const windowHeld = pairs.every((x) => (x.windowA ?? 0) >= (x.windowB ?? 99) && (x.windowB ?? 99) <= 12) && pairs.some((x) => (x.windowA ?? 0) > (x.windowB ?? 0));
+        const recalled = outcome(other, 14)?.context;
+        const retrieved = recalled?.retrieval === 'HIT' && recalled.windowExchanges <= 12 && JSON.stringify(other.bodies[14]!.messages).includes(userOf(0));
         const sameDelivery = JSON.stringify(exchangesB.map((row) => row.delivery_state)) === JSON.stringify(exchanges.map((row) => row.delivery_state));
-        record('S7 latency stages (synthetic estimate) and the call window 12 against 4: estimated tokens and first audio, the delivery unchanged',
-          totals.length >= 10 && windowHeld && sameDelivery && tokenIncrease.every((n) => n >= 0),
-          { latency, window, windowHeld, sameDeliveryInBothCalls: sameDelivery });
+        record('S7 latency stages (synthetic estimate) and the token window against 12 exchanges: estimated tokens and first audio, the delivery unchanged; what left the window is retrieved',
+          totals.length >= 10 && windowHeld && retrieved && sameDelivery && tokenIncrease.every((n) => n >= 0),
+          { latency, window, windowHeld, retrievalAtCallTurn15: recalled?.retrieval, retrievedCallTurn1InContext: retrieved, sameDeliveryInBothCalls: sameDelivery });
       }
     }
 
@@ -869,7 +869,7 @@ async function main(): Promise<void> {
       await serverApi.rpc('server_activate_call_v1', { p_user_id: p.user, p_call_id: call, p_connection_epoch: 1 });
       const first = 'رقم الحجز 9182 للفندق في إسكندرية';
       const recall = 'فاكر رقم الحجز اللي قلتلك عليه في أول المكالمة';
-      const lines = [first, ...Array.from({ length: 163 }, (_, i) => `تمام كده ${i % 2 === 0 ? 'ماشي' : 'طيب'}`), recall];
+      const lines = [first, ...Array.from({ length: 163 }, (_, i) => `تمام كده ${i % 2 === 0 ? 'ماشي' : 'طيب'}، نكمل كلامنا عن الشغل والبيت شوية`), recall];
       let last = { index: 0, turnId: '' };
       for (const [i, content] of lines.entries()) {
         const [row] = await serverApi.rpc<Array<{ outcome: string; call_turn_index: number; turn_id: string }>>('server_commit_live_call_turn_v1', {
@@ -902,11 +902,15 @@ async function main(): Promise<void> {
       });
       const sent = deepseek.bodies.slice(bodiesBefore);
       const ledger = await ledgerOf(p.user);
-      record('S9 minute 1 recalled at minute 55: 165 turns, in-call retrieval inside 80 ms, no provider call for it, the window still 12',
-        last.index === 165 && outcome.kind === 'COMPLETE' && outcome.context?.retrieval === 'HIT' && (outcome.context?.windowExchanges ?? 99) <= 12
+      // CA-S5-09: whole exchanges, newest first, to the token budget - more than the old 12, and never past the budget.
+      const windowExchanges = outcome.context?.windowExchanges ?? 0;
+      const windowTokens = lines.slice(lines.length - 1 - windowExchanges, -1).reduce((sum, line) => sum + estimateCallTokens(line), 0);
+      const oneMore = windowTokens + estimateCallTokens(lines[lines.length - 2 - windowExchanges] ?? '');
+      record('S9 minute 1 recalled at minute 55: 165 turns, in-call retrieval inside 80 ms, no provider call for it, the window full to its token budget',
+        last.index === 165 && outcome.kind === 'COMPLETE' && outcome.context?.retrieval === 'HIT' && windowExchanges > 12 && windowTokens <= HISTORY_TOKENS && oneMore > HISTORY_TOKENS
         && sent.length === 1 && JSON.stringify(sent[0]!.messages).includes(first)
         && ledger.filter((r) => r.provider === 'DEEPSEEK').length === 1 && ledger.length === 1,
-        { turns: last.index, retrieval: outcome.context?.retrieval, windowExchanges: outcome.context?.windowExchanges, retrievedExchanges: outcome.context?.retrievedExchanges,
+        { turns: last.index, retrieval: outcome.context?.retrieval, windowExchanges, windowTokens, retrievedExchanges: outcome.context?.retrievedExchanges,
           directRetrievalReadMs: readMs, directRetrievalRows: Array.isArray(direct) ? direct.length : null, providerRequests: sent.length,
           ledgerRows: ledger.map((r) => `${String(r.provider)} ${String(r.call_state)}`) });
     }
@@ -1007,7 +1011,7 @@ async function main(): Promise<void> {
     }
   } finally {
     contextFault.down = false;
-    policy.maxExchanges = 12;
+    policy.historyTokens = HISTORY_TOKENS;
     await app.close();
     await teardown(pool, humans, gatesBefore);
     await pool.end();

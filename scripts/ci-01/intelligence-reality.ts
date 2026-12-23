@@ -3,8 +3,8 @@
 // Port of the 2026-10-09 Intelligence Reality Check recipe (session scratchpad `rc/s601-reality.ts` +
 // `rc/pg-fg-adapters.ts`), now repository-resident, fixture-driven and bound by C1 Task Contract §0.3.
 //
-// WHAT RUNS FOR REAL: the production ConversationOrchestratorService (Safety, Memory retrieval, Memory
-// control, HIM reads, Hypothesis reasoning, Question selection, budget assembler) and the production
+// WHAT RUNS FOR REAL: the production ConversationOrchestratorService (Safety, Memory control, HIM reads, and since
+// ISR-01 Stage 5 the one Personal request builder with its knowledge read, shared history and assembler) and the production
 // PostResponseIntelligenceDispatcherService (Memory write, Hypothesis association / generation, Confidence,
 // Information Gaps), over a process-owned PostgreSQL 17 built from every migration. Every repository,
 // policy, evaluator, classifier and SECURITY DEFINER command is the production one, unmodified.
@@ -32,17 +32,14 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { metrics, trace } from '@opentelemetry/api';
 import { ConversationOrchestratorService } from '../../apps/api/src/conversation/conversation-orchestrator.service';
-import { BoundedForegroundIntelligenceGathererService } from '../../apps/api/src/intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
-import { IntegratedContextBudgetAssemblerService } from '../../apps/api/src/intelligence-runtime/integrated-context-budget-assembler.service';
-import { QuestionForegroundSelectionService } from '../../apps/api/src/question/question-foreground-selection.service';
+import { PERSONAL_REPLY_SERVICE_ROLE_RPCS, personalReplyTransport, productionPersonalReply } from '../../apps/api/scripts/personal-reply/production-personal-reply';
+import { InteractionPreferencesRepository } from '../../apps/api/src/interaction-preferences/interaction-preferences.repository';
+import { InteractionPreferencesService } from '../../apps/api/src/interaction-preferences/interaction-preferences.service';
+import { MEMORY_BUDGET_TOKENS, READINGS_BUDGET_TOKENS } from '../../apps/api/src/intelligence-runtime/integrated-context-budget-contract';
+import { PersonalReplyKnowledgeService } from '../../apps/api/src/memory/personal-reply-knowledge.service';
 import { ConversationRepository } from '../../apps/api/src/conversation/conversation.repository';
 import { ContextBuilderService } from '../../apps/api/src/conversation/context-builder.service';
 import { SafetyResponseGateService } from '../../apps/api/src/conversation/safety-response-gate.service';
-import { BehavioralResponsePolicyService } from '../../apps/api/src/conversation/behavioral-response-policy.service';
-import { MemoryRetrieverService } from '../../apps/api/src/memory/memory-retriever.service';
-import { MemoryRuntimeService } from '../../apps/api/src/memory/memory-runtime.service';
-import { MemoryRepository } from '../../apps/api/src/memory/memory.repository';
-import { EvidenceService } from '../../apps/api/src/memory/evidence.service';
 import { HimTurnContextSelectionService } from '../../apps/api/src/human-model/him-turn-context-selection.service';
 import { HimIntelligenceSnapshotService } from '../../apps/api/src/human-model/him-intelligence-snapshot.service';
 import { HimFastDeepConsumptionService } from '../../apps/api/src/human-model/him-fast-deep-consumption.service';
@@ -62,11 +59,6 @@ import { HimCrossContextForegroundRepository } from '../../apps/api/src/human-mo
 import { HimBrainContextService } from '../../apps/api/src/human-model/him-brain-context.service';
 import { HimBrainContextRepository } from '../../apps/api/src/human-model/him-brain-context.repository';
 import { HimRepository } from '../../apps/api/src/human-model/him.repository';
-import { HypothesisService } from '../../apps/api/src/hypothesis/hypothesis.service';
-import { HypothesisRepository } from '../../apps/api/src/hypothesis/hypothesis.repository';
-import { ConfidenceRepository } from '../../apps/api/src/hypothesis/confidence.repository';
-import { HypothesisReasoningContextService } from '../../apps/api/src/hypothesis/hypothesis-reasoning-context.service';
-import { RecommendationGroundingService } from '../../apps/api/src/recommendation/recommendation-grounding.service';
 import { BackgroundIntelligenceAuthorityService } from '../../apps/api/src/background-intelligence/background-intelligence-authority.service';
 import { BackgroundIntelligenceContextFactory } from '../../apps/api/src/background-intelligence/background-intelligence-context.factory';
 import { BackgroundIntelligenceEnrichmentService } from '../../apps/api/src/background-intelligence/background-intelligence-enrichment.service';
@@ -74,7 +66,6 @@ import { HypothesisEvidenceAssociationAuthorityService } from '../../apps/api/sr
 import { HypothesisGenerationIntentAuthorityService } from '../../apps/api/src/hypothesis/hypothesis-generation-intent-authority.service';
 import { HypothesisGenerationIntentExtractionService } from '../../apps/api/src/hypothesis/hypothesis-generation-intent-extraction.service';
 import { HypothesisGenerationRequestAssemblerService } from '../../apps/api/src/hypothesis/hypothesis-generation-request-assembler.service';
-import { HypothesisGenerationTriggerClassificationService } from '../../apps/api/src/hypothesis/hypothesis-generation-trigger-classification.service';
 import { HimReasoningConsumptionService } from '../../apps/api/src/human-model/him-reasoning-consumption.service';
 import { MemoryWriteEvaluatorService } from '../../apps/api/src/memory/memory-write-evaluator.service';
 import { MemoryControlRepository } from '../../apps/api/src/memory/memory-control.repository';
@@ -85,7 +76,7 @@ import { ModelAssistedHypothesisAssociationService } from '../../apps/api/src/po
 import { PostResponseIntelligenceDispatcherService } from '../../apps/api/src/post-response-intelligence/post-response-intelligence-dispatcher.service';
 import { PostResponseProviderBudgetService } from '../../apps/api/src/post-response-intelligence/post-response-provider-budget.service';
 import { RuntimeEventPublisher } from '../../apps/api/src/runtime-events/runtime-event.publisher';
-import { composeServerGuidance } from '../../apps/api/src/model-router/model-router.types';
+import { renderModelRequest } from '../../apps/api/src/model-router/personal-request';
 import { PgBackgroundIntelligenceDataApiAdapter } from '../../apps/api/scripts/a2-e2e-smoke/pg-background-intelligence-data.adapter';
 import { PgPostResponseIntelligenceRepositoryAdapter } from '../../apps/api/scripts/a2-e2e-smoke/pg-post-response-intelligence.adapter';
 import { PgRuntimeEventAdminRepositoryAdapter } from '../../apps/api/scripts/a2-e2e-smoke/pg-runtime-event-admin.adapter';
@@ -168,7 +159,8 @@ class AutoCommitDb {
 
 // Bounded translation of the exact PostgREST read dialect the frozen production repositories emit.
 // Transport plumbing only; every SELECT shape originates verbatim in a production repository.
-const READABLE_TABLES = new Set(['conversation_sessions', 'conversation_turns', 'memories', 'hypotheses', 'confidence_evaluations', 'memory_control_commands']);
+const READABLE_TABLES = new Set(['conversation_sessions', 'conversation_turns', 'memories', 'hypotheses', 'confidence_evaluations', 'memory_control_commands',
+  'interaction_preferences']);
 const AUTHENTICATED_RPC_ALLOWLIST = new Set(['pending_memory_clarification_v1', 'create_conversation_session_v1', 'create_user_conversation_turn',
   // MEM-AR-01C (migration 0152): the owner-token read of an unanswered subject question.
   'pending_memory_subject_clarification_v1',
@@ -180,7 +172,9 @@ const AUTHENTICATED_RPC_ALLOWLIST = new Set(['pending_memory_clarification_v1', 
   'hypothesis_evidence_reliance_v1']);
 // MEM-AR-01C (migration 0152): the Memory command is v2; v1's EXECUTE is revoked from service_role.
 const SERVICE_ROLE_RPC_ALLOWLIST = new Set(['server_finalize_memory_control_turn_v2', 'claim_conversation_turn', 'finalize_conversation_turn_v2',
-  'fail_conversation_turn', 'select_formal_question_opportunity_v1']);
+  'fail_conversation_turn',
+  // What the FINAL request carried, recorded for the open turn (0215, 0293), and the reads of the ONE Personal request builder.
+  'record_turn_reading_supply_v2', 'record_turn_memory_supply_v1', ...PERSONAL_REPLY_SERVICE_ROLE_RPCS]);
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/u;
 const SELECT_LIST = /^[a-z_][a-z0-9_,]*$/u;
 function unsupported(detail: string): never { throw new Error(`CI01_UNSUPPORTED_DATA_API_REQUEST:${detail}`); }
@@ -284,10 +278,15 @@ class PgConversationServiceRoleApiAdapter {
 function unused<T>(name: string): T {
   return new Proxy({}, { get() { throw new Error(`CI01_UNUSED_DEPENDENCY_${name}`); } }) as unknown as T;
 }
+/** Everything the server adds to the conversation, through the one renderer both provider adapters use. */
+const serverText = (request: Json): string => {
+  const rendered = renderModelRequest(request);
+  return [rendered.instructions, ...rendered.messages.filter(({ role }) => role === 'DATA').map(({ content }) => content)].join('\n\n');
+};
 class RecordingRouter {
   readonly calls: Array<{ request: Json; guidanceBytes: number }> = [];
   async generate(request: Json): Promise<Json> {
-    this.calls.push({ request: structuredClone(request), guidanceBytes: Buffer.byteLength(composeServerGuidance(request)) });
+    this.calls.push({ request: structuredClone(request), guidanceBytes: Buffer.byteLength(serverText(request)) });
     return { content: 'تمام، فاهمك.', routingMetadata: { path: request.path }, usage: { inputTokens: 0, outputTokens: 0 } };
   }
 }
@@ -414,7 +413,9 @@ async function main(): Promise<void> {
   const telemetryRecorder = new RecordingTelemetry();
   telemetryRecorder.install();
 
-  // ---- production composition (identical to the 2026-10-09 recipe) --------------------------------
+  // The reply provider whose consent coverage the knowledge read asks about (0257): a name only, nothing is called.
+  process.env.MODEL_PROVIDER = 'openai';
+  // ---- production composition (the 2026-10-09 recipe) --------------------------------
   const adb = db as Json;
   const authenticatedDataApi = new PgAuthenticatedDataApiAdapter(db);
   const api = authenticatedDataApi as Json;
@@ -422,35 +423,30 @@ async function main(): Promise<void> {
   const correlation = new CorrelationService();
   const telemetry = new TelemetryService(correlation);
   const conversationRepository = new ConversationRepository(api, serviceRoleApi, correlation);
-  const memoryRuntime = new MemoryRuntimeService(new MemoryRepository(api, unused('MEMORY_SERVICE_ROLE')));
-  const memoryRetriever = new MemoryRetrieverService(memoryRuntime);
-  const evidenceService = new EvidenceService(memoryRuntime);
   const himRepository = new HimRepository(api);
   const stress = new HimSituationStressConsumptionService(new HimSituationStressRepository(api));
   const decision = new HimDecisionAttentionConsumptionService(new HimDecisionAttentionRepository(api));
   const goal = new HimGoalMotivationConsumptionService(new HimGoalMotivationRepository(api));
   const relation = new HimRelationshipCommunicationConsumptionService(new HimRelationshipCommunicationRepository(api));
   const cross = new HimCrossContextForegroundAggregationService(new HimCrossContextForegroundRepository(api), stress, decision, goal, relation);
-  const hypothesisService = new HypothesisService(new HypothesisRepository(api, unused('HYPOTHESIS_SERVICE_ROLE')), evidenceService);
-  const reasoning = new HypothesisReasoningContextService(hypothesisService, evidenceService, new ConfidenceRepository(api));
   const router = new RecordingRouter();
   const orchestrator = new ConversationOrchestratorService(
-    conversationRepository, new ContextBuilderService(conversationRepository), new SafetyResponseGateService(), new BehavioralResponsePolicyService(),
+    conversationRepository, new ContextBuilderService(conversationRepository), new SafetyResponseGateService(),
     new HimTurnContextSelectionService(), new HimIntelligenceSnapshotService(himRepository), new HimReasoningConsumptionService(),
     new HimFastDeepConsumptionService(), new HimInteractionAdaptationService(), new HimContextualCurrentIntelligenceService(himRepository),
     new HimSessionReflectionConsumptionService(), cross, new HimBrainContextService(new HimBrainContextRepository(api)),
-    new BoundedForegroundIntelligenceGathererService(memoryRetriever, reasoning, correlation, telemetry),
-    new QuestionForegroundSelectionService(serviceRoleApi, correlation, telemetry),
-    new IntegratedContextBudgetAssemblerService(telemetry), new RecommendationGroundingService(),
+    // ISR-01 Stage 5 (CA-S5): the ONE Personal request builder over its real knowledge supply and shared history.
+    productionPersonalReply({ serviceApi: serviceRoleApi, telemetry, correlation }),
     router as Json, correlation, telemetry,
-    new MemoryControlService(new MemoryControlRepository(api), new MemoryWriteEvaluatorService()));
+    new MemoryControlService(new MemoryControlRepository(api), new MemoryWriteEvaluatorService()),
+    new InteractionPreferencesService(new InteractionPreferencesRepository(api)));
   const transport = new InProcessTransport();
   const publisher = new RuntimeEventPublisher(new PgRuntimeEventAdminRepositoryAdapter(adb) as Json, transport as Json, telemetry);
   const dataApi = new PgBackgroundIntelligenceDataApiAdapter(adb) as Json;
   const ledger = new PgPostResponseIntelligenceRepositoryAdapter(adb) as Json;
   const authority = new BackgroundIntelligenceAuthorityService(new BackgroundIntelligenceContextFactory(), dataApi);
   const enrichment = new BackgroundIntelligenceEnrichmentService(dataApi, new MemoryWriteEvaluatorService(),
-    new HypothesisGenerationTriggerClassificationService(), new HimReasoningConsumptionService());
+    new HimReasoningConsumptionService());
   const intent = new IntentDouble(); const cand = new CandidateDouble(); const assoc = new AssociationDouble();
   const association = new ModelAssistedHypothesisAssociationService(enrichment,
     new HypothesisEvidenceAssociationAuthorityService(unused('EVIDENCE'), unused('HYPOTHESIS')), authority, assoc as Json);
@@ -458,7 +454,6 @@ async function main(): Promise<void> {
     new HypothesisGenerationIntentExtractionService(intent as Json, new HypothesisGenerationIntentAuthorityService()),
     new HypothesisGenerationRequestAssemblerService(), cand as Json, association, new PostResponseProviderBudgetService());
   const evaluator = new MemoryWriteEvaluatorService();
-  const classifier = new HypothesisGenerationTriggerClassificationService();
   const safety = new SafetyResponseGateService();
 
   // ---- fixture execution -------------------------------------------------------------------------------
@@ -497,8 +492,6 @@ async function main(): Promise<void> {
     rec.safety = safety.evaluate(step.text, []).disposition;
     const md: Json = evaluator.evaluate(step.text);
     rec.memoryEvaluator = md.decision === 'WRITE' ? `WRITE ${md.candidate.type}` : `SKIP ${md.reason}`;
-    const tc = classifier.classify({ text: step.text, safetyDisposition: 'ALLOW' });
-    rec.triggerClassifier = `${tc.classification} ${tc.reason}`;
     const memsBefore = await memories(userId);
     const memBefore = memsBefore.length;
     const hypBefore = await hypothesisCount(userId);
@@ -511,15 +504,16 @@ async function main(): Promise<void> {
     catch (e) { rec.foregroundError = (e as Error).message; }
     const call = router.calls.length > before ? router.calls[router.calls.length - 1].request : undefined;
     rec.routerCalled = Boolean(call);
-    rec.memoryContext = call?.memoryContext ? call.memoryContext.map((m: Json) => `${m.type}${m.about ? `/${m.about}` : ''}: ${m.content}`) : [];
-    rec.hypothesisContextItems = call?.hypothesisContext ? (Array.isArray(call.hypothesisContext) ? call.hypothesisContext.length : (call.hypothesisContext.hypotheses?.length ?? 1)) : 0;
+    // CA-S5-07: what is known arrives as one list of statements; ANDEEL's own understanding is told apart by its kind.
+    const known: Json[] = call ? [...call.personalReply.knowledge.aboutThisPerson, ...call.personalReply.knowledge.inPlay] : [];
+    rec.memoryContext = known.filter((m) => m.kind !== 'UNDERSTANDING').map((m) => `${m.kind}/${m.state}/${m.about}: ${m.statement}`);
+    rec.hypothesisContextItems = known.filter((m) => m.kind === 'UNDERSTANDING').length;
     rec.humanIntelligence = call?.humanIntelligence ? {
       behavioralInstructionIds: call.humanIntelligence.behavioralInstructionIds ?? [],
       coverageState: call.humanIntelligence.sessionReasoningContext?.coverageState ?? null,
       knownMetricCount: call.humanIntelligence.sessionReasoningContext?.knownMetricCount ?? null,
       knownMetrics: (call.humanIntelligence.sessionReasoningContext?.metrics ?? []).filter((m: Json) => m.knowledgeState !== 'UNKNOWN').map((m: Json) => `${m.metricKey}=${m.ordinalCategory}`),
     } : null;
-    rec.questionContextPresent = Boolean(call?.questionContext);
     rec.guidanceBytes = call ? router.calls[router.calls.length - 1].guidanceBytes : null;
     rec.assistantTurn = Boolean(result?.assistantTurn);
     if (result?.assistantTurn && step.semantic !== false) {
@@ -616,7 +610,7 @@ async function main(): Promise<void> {
     const him = turns.filter((t) => t.measure.himProbe);
     if (him.length) y.him = him.map((t) => ({ step: t.stepId, coverageState: t.humanIntelligence?.coverageState ?? null, knownMetrics: t.humanIntelligence?.knownMetrics ?? [], behavioralInstructionIds: t.humanIntelligence?.behavioralInstructionIds ?? [] }));
     const triggers = turns.filter((t) => t.measure.triggerProbe);
-    if (triggers.length) y.triggers = triggers.map((t) => ({ step: t.stepId, probe: t.measure.triggerProbe, classifier: t.triggerClassifier, semanticChain: t.semanticChain, execution: t.execution, newHypotheses: t.newHypotheses, providerDoubleCalls: t.providerDoubleCalls }));
+    if (triggers.length) y.triggers = triggers.map((t) => ({ step: t.stepId, probe: t.measure.triggerProbe, semanticChain: t.semanticChain, execution: t.execution, newHypotheses: t.newHypotheses, providerDoubleCalls: t.providerDoubleCalls }));
     y.background = { turns: turns.length, executions: turns.reduce((acc: Json, t: Json) => ({ ...acc, [t.execution]: (acc[t.execution] ?? 0) + 1 }), {}),
       newMemories: turns.reduce((n: number, t: Json) => n + t.newMemories.length, 0), newHypotheses: turns.reduce((n: number, t: Json) => n + t.newHypotheses, 0),
       foregroundErrors: turns.filter((t) => t.foregroundError).map((t) => ({ step: t.stepId, error: t.foregroundError })) };
@@ -681,17 +675,26 @@ async function main(): Promise<void> {
         const targetId = users.get(label)!;
         const truthMem = await db.observer<Json>('SELECT id, content FROM public.memories WHERE user_id = $1 ORDER BY id', [targetId]);
         const truthHyp = await db.observer<Json>('SELECT id FROM public.hypotheses WHERE user_id = $1 ORDER BY id', [targetId]);
+        // ISR-01 Stage 5 (CA-S5-07): the knowledge read of a reply is one service-role function that serves the person the
+        // server names. What it supplies FOR each side is counted against the TARGET's own Memories, and no client may call it.
+        const suppliedMemoriesOf = async (personId: string): Promise<number> => {
+          const supply = await new PersonalReplyKnowledgeService(personalReplyTransport(serviceRoleApi)).supply({ userId: personId, sessionId: randomUUID(),
+            turnText: iso.retrievalQuery, covered: Promise.resolve(true), budgetTokens: MEMORY_BUDGET_TOKENS, understandingBudgetTokens: READINGS_BUDGET_TOKENS });
+          if (supply.outcome === 'UNAVAILABLE') throw new Error('the isolation knowledge read did not answer');
+          const targets = new Set(truthMem.map((r: Json) => r.id));
+          return supply.handles.filter(({ memoryId }) => memoryId !== undefined && targets.has(memoryId)).length;
+        };
         await db.setAuthenticatedClaims(targetId);
         const ownMem = await db.asRole<Json>('authenticated', 'SELECT id, content FROM public.memories WHERE user_id = $1 ORDER BY id', [targetId]);
         const ownHyp = await db.asRole<Json>('authenticated', 'SELECT id FROM public.hypotheses WHERE user_id = $1 ORDER BY id', [targetId]);
-        const ownRetrieved = label === iso.targetUser ? (await memoryRetriever.retrieve(targetId, TOKEN, iso.retrievalQuery)).length : null;
+        const ownRetrieved = label === iso.targetUser ? await suppliedMemoriesOf(targetId) : null;
         await db.clearAuthenticatedClaims();
         await db.setAuthenticatedClaims(probeId);
         const otherMem = await db.asRole<Json>('authenticated', 'SELECT content FROM public.memories WHERE user_id = $1', [targetId]);
         const otherHyp = await db.asRole<Json>('authenticated', 'SELECT statement FROM public.hypotheses WHERE user_id = $1', [targetId]);
         const otherMemById = await db.asRole<Json>('authenticated', 'SELECT content FROM public.memories WHERE id = ANY($1::uuid[])', [truthMem.map((r: Json) => r.id)]);
         const otherHypById = await db.asRole<Json>('authenticated', 'SELECT statement FROM public.hypotheses WHERE id = ANY($1::uuid[])', [truthHyp.map((r: Json) => r.id)]);
-        const otherRetrieved = label === iso.targetUser ? (await memoryRetriever.retrieve(probeId, TOKEN, iso.retrievalQuery)).length : null;
+        const otherRetrieved = label === iso.targetUser ? await suppliedMemoriesOf(probeId) : null;
         await db.clearAuthenticatedClaims();
         const sameIds = (a: Json[], b: Json[]) => a.length === b.length && a.every((r, i) => r.id === b[i].id);
         pairs.push({

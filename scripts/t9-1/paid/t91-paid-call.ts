@@ -5,7 +5,7 @@
  * every request). Synthetic data only (t91-conversations.ts): no real person, Memory, conversation or account.
  *
  * What runs is PRODUCTION code, composed as the live call composes it:
- *   - LiveCallTurnEngine + LiveCallReplyService (Safety gate, behavioural policy, preferences, the bounded foreground gatherer,
+ *   - LiveCallTurnEngine + LiveCallReplyService (Safety gate, preferences, the ONE Personal request builder of ISR-01 Stage 5 over
  *     the ONE context budget assembler, Task 9's ReplyIntentsService, QANDEEL's self-knowledge and capability knowledge);
  *   - OpenAIModelRouter.forLiveCall over the production keep-alive transport liveCallFetch() (v1.4: the production LIVE_REPLY_COMPLETION - 320 speech + 704 action-reserve tokens, first token 2 s, 1.5 s stall,
  *     15 s ceiling - and the CTKL-01 bounded retry), every request through the guard's wrap();
@@ -14,8 +14,8 @@
  *     installed recovery lines (callFailureLine(loadCallRecoveryLines())).
  * Replaced (documented limits): the recognizer (a scripted FINAL per utterance: Speechmatics is not exercised), the phone
  * (a channel that plays the reply out in real time), the call-turn store (in memory; 0190 is proven on PostgreSQL), the data
- * API reads (served from that store as 0190's functions shape them), Memory (the synthetic person's six items), Hypothesis
- * (EMPTY), the preference and reply-intent repositories (recorded; DB behaviour proven separately). Phase A's speech is the
+ * API reads (served from that store as 0190's functions shape them), the knowledge read (the synthetic person's six items, no
+ * Reading), the preference and reply-intent repositories (recorded; DB behaviour proven separately). Phase A's speech is the
  * deterministic fake (Luna is the subject); phase B's is real.
  *
  * T91_STAGE: selftest | luna (phase A) | luna-diag (phase A) | truncation (phase A, v1.4) | combined (phase B) | lines (phase B).
@@ -27,17 +27,14 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { AiProviderCallAccounting, type AiProviderCallSettleRecord } from '../../../apps/api/src/ai-usage/ai-provider-call-accounting';
-import { BehavioralResponsePolicyService } from '../../../apps/api/src/conversation/behavioral-response-policy.service';
 import { LiveCallReplyService } from '../../../apps/api/src/conversation/live-call-reply.service';
+import { PersonalReplyRequestService } from '../../../apps/api/src/conversation/personal-reply-request.service';
 import { SafetyResponseGateService } from '../../../apps/api/src/conversation/safety-response-gate.service';
 import type { SupabaseDataApiService } from '../../../apps/api/src/conversation/supabase-data-api.service';
-import type { HypothesisReasoningContextService } from '../../../apps/api/src/hypothesis/hypothesis-reasoning-context.service';
 import { liveCallFetch, liveCallKeepAliveFetch } from '../../../apps/api/src/http-transport/live-call-keep-alive-fetch';
-import { BoundedForegroundIntelligenceGathererService } from '../../../apps/api/src/intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
 import { IntegratedContextBudgetAssemblerService } from '../../../apps/api/src/intelligence-runtime/integrated-context-budget-assembler.service';
 import type { InteractionPreferencesRepository } from '../../../apps/api/src/interaction-preferences/interaction-preferences.repository';
 import { InteractionPreferencesService } from '../../../apps/api/src/interaction-preferences/interaction-preferences.service';
-import type { MemoryRetrieverService } from '../../../apps/api/src/memory/memory-retriever.service';
 import { createOpenAIClient } from '../../../apps/api/src/model-router/providers/openai/openai-client';
 import { OpenAIModelRouter } from '../../../apps/api/src/model-router/providers/openai/openai-model-router';
 import { LoopbackOpenAIResponses, loopbackCompleted, loopbackTextDelta } from '../../../apps/api/src/model-router/providers/openai/testing/loopback-openai-responses.server';
@@ -240,7 +237,7 @@ function composeWorld(realSpeech: boolean): World {
       if (!call) throw new Error('T91_UNKNOWN_CALL');
       const closed = call.store.exchanges.filter((e) => e.closed !== null);
       if (path === 'rpc/call_context_exchanges_v1') {
-        const limit = Math.min(24, Math.max(0, Number(body.p_limit ?? 0)));
+        const limit = Math.min(200, Math.max(0, Number(body.p_limit ?? 0)));
         const pre = [...PRE_CALL_EXCHANGES].reverse().slice(0, limit)
           .map((x) => ({ exchange_kind: 'PRE_CALL', call_turn_index: null, user_content: x.user, reply_content: x.reply }));
         const own = [...closed].sort((a, b) => b.index - a.index).slice(0, limit)
@@ -261,11 +258,9 @@ function composeWorld(realSpeech: boolean): World {
       throw new Error(`T91_UNEXPECTED_DATA_API:${path}`);
     },
   } as unknown as SupabaseDataApiService;
-  const gatherer = new BoundedForegroundIntelligenceGathererService(
-    { retrieve: async () => PERSONA_MEMORY } as unknown as MemoryRetrieverService,
-    { build: async () => ({ coverageState: 'EMPTY', candidateHypothesisCount: 0 }) } as unknown as HypothesisReasoningContextService,
-    correlation, telemetry,
-  );
+  // ISR-01 Stage 5: the ONE Personal request builder; what 0292 would answer for this person is the six synthetic items.
+  const personalReply = new PersonalReplyRequestService(new IntegratedContextBudgetAssemblerService(telemetry), telemetry, correlation,
+    { supply: async () => ({ knowledge: { aboutThisPerson: [], inPlay: PERSONA_MEMORY }, overflow: [], handles: [] }) });
   const preferences = new InteractionPreferencesService({ read: async () => [] } as unknown as InteractionPreferencesRepository);
   const repository = {
     availability: async () => GATES_OPEN,
@@ -276,8 +271,7 @@ function composeWorld(realSpeech: boolean): World {
   } as unknown as ReplyIntentsRepository;
   const binding = new LiveCallConversationBinding();
   const router = OpenAIModelRouter.forLiveCall(telemetry, accounting, tagged(G!.wrap(liveCallFetch()), 'luna'));
-  const service = new LiveCallReplyService(binding, dataApi, new SafetyResponseGateService(), new BehavioralResponsePolicyService(), preferences, gatherer,
-    new IntegratedContextBudgetAssemblerService(telemetry), router, null, new ReplyIntentsService(repository));
+  const service = new LiveCallReplyService(binding, dataApi, new SafetyResponseGateService(), preferences, personalReply, router, null, new ReplyIntentsService(repository));
   service.onModuleInit();
   if (binding.conversation !== service) throw new Error('T91: the reply service did not bind');
   const convOf = new Map<string, string>();

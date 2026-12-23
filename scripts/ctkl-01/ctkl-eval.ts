@@ -13,8 +13,8 @@
 //          nearest current Readings, k = READING_MEANING_DOOR_LIMIT (recall@1/5/10 above is the evidence for k; reported,
 //          never chosen; the retired READING_MEANING_MIN_SIMILARITY is refused by the embedder settings).
 //   reply  `OpenAIModelRouter.fromEnvironment` (text: generate) and `OpenAIModelRouter.forLiveCall` (stream through the
-//          incremental release guard) over 12 Golden Conversation cases (brain-eval.golden.suite.ts, production guidance
-//          via `evaluationGuidance`); then a context-size sweep (~0 / 2k / 6k tokens of synthetic memory context on one
+//          incremental release guard) over 12 Golden Conversation cases (brain-eval.golden.suite.ts, each request built by
+//          the ONE Personal builder); then a context-size sweep (~0 / 2k / 6k tokens of synthetic knowledge on one
 //          request) through the live-call stream, measuring time to the first released piece.
 //   roles  the 14 structured brain roles (brain-provider.ts BRAIN_ROLES): each role's REAL adapter class, configured by its
 //          own loader, over `createStructuredBrain` (the one OpenAI composition) with an in-memory AiProviderCallAccounting;
@@ -26,12 +26,7 @@
 // loaders and classes (the `createConfigured*` factories bind the Supabase ledger); the composition is the same
 // `createStructuredBrain` call. (3) Role timeouts default to the TOP of each role's own range (CTKL_ROLE_TIMEOUTS=max) so the
 // run measures real latency rather than the production deadline; `default` keeps production's values.
-//   e2e    the END-TO-END semantic retrieval verification, phase 2: the EXACT reply requests that phase 1
-//          (scripts/ctkl-01/ctkl-e2e-assemble.ts: the database, the real HypothesisReasoningContextService and the QIR-004
-//          assembly, k = 1 / 8 / 16) wrote to `e2e-requests.json` BESIDE the result file (a fixed path under --scratch; no
-//          new environment variable) sent to Luna through `OpenAIModelRouter.fromEnvironment(...).generate` exactly as the
-//          reply stage does, sequentially. The stage holds its OWN spend ceiling (E2E_STAGE_MAX_USD, USD 0.15): before each
-//          request, settled-in-stage + one request's worst reservation must stay within it, else the stage stops.
+//   e2e / usefulness  RETIRED by ISR-01 Stage 5 (the reply read they measured no longer exists): refused, nothing is sent.
 //   aea    the bounded REAL-LUNA check of migration 0223 (QAN-BL-INTEL-13: the personal capture acts in the person's
 //          source-event order): the EXACT PERSONAL_UNDERSTANDING_CAPTURE v3 requests that the key-free database half
 //          (scripts/ctkl-01/ctkl-aea-luna.ts --step=assemble: the real authority, capture service and repository over the
@@ -53,8 +48,8 @@ import { createReadingEmbedder, readReadingEmbeddingsSettings, MAX_READING_EMBED
 import { OpenAIModelRouter } from '../../apps/api/src/model-router/providers/openai/openai-model-router';
 import { ModelRouterProviderError, type ModelRouterRequest } from '../../apps/api/src/model-router/model-router.types';
 import { GOLDEN_CONVERSATION_SUITE } from '../../apps/api/src/brain-eval/brain-eval.golden.suite';
-import { buildEvaluationRequest, evaluationGuidance, evaluationSafetyGuidance } from '../../apps/api/src/brain-eval/brain-eval.harness';
-import { withSpokenCallReply } from '../../apps/api/src/conversation/behavioral-response-policy.service';
+import { evaluationPersonalRequest } from '../../apps/api/scripts/personal-reply/evaluation-personal-request';
+import type { PersonalKnowledgeItem } from '../../apps/api/src/model-router/personal-reply-context.types';
 import { BRAIN_ROLES, type BrainRole } from '../../apps/api/src/model-router/brain-provider';
 import { createStructuredBrain } from '../../apps/api/src/model-router/structured-brain.factory';
 import type { StructuredBrainClient } from '../../apps/api/src/model-router/structured-brain-client';
@@ -89,7 +84,6 @@ import { loadPublicSemanticInterpretationBrainConfig } from '../../apps/api/src/
 import { decodePublicSemanticAssessment, decodePublicSemanticProposal } from '../../apps/api/src/public-world/public-semantic-interpreter';
 import { BrainAttentionEvaluator, loadAttentionBrainConfig } from '../../apps/api/src/live-attention/brain-attention-evaluator';
 import { stageMemory } from './memory/ctkl-memory-stage';
-import { stageUsefulness } from './ctkl-usefulness-stage'; // usefulness: CTKL-01 Task 6 C, see that file
 
 type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -106,7 +100,8 @@ const RESULT = process.env.CTKL_RESULT ?? '';
 if (!RESULT) throw new Error('NOT RUN: CTKL_RESULT is required');
 const REVIEW = process.env.CTKL_REVIEW_PACKET ?? '';
 const STAGES = new Set((process.env.CTKL_STAGES ?? 'embed,reply,roles').split(',').map((s) => s.trim()).filter(Boolean));
-for (const s of STAGES) if (!['embed', 'reply', 'roles', 'calibrate', 'e2e', 'aea', 'usefulness', 'memory'].includes(s)) throw new Error(`NOT RUN: unknown stage ${s}`);
+for (const s of STAGES) if (s === 'e2e' || s === 'usefulness') throw new Error(`NOT RUN: stage ${s} was RETIRED by ISR-01 Stage 5`);
+for (const s of STAGES) if (!['embed', 'reply', 'roles', 'calibrate', 'aea', 'memory'].includes(s)) throw new Error(`NOT RUN: unknown stage ${s}`);
 const USER = '11111111-1111-4111-8111-111111111111';
 const log = (line: string) => console.log(`[ctkl-01 eval] ${line}`);
 
@@ -274,12 +269,10 @@ async function stageReply(review: Json[]): Promise<Json> {
   const liveRouter = OpenAIModelRouter.forLiveCall(undefined, accounting, globalThis.fetch);
   const rows: Json[] = [];
   for (const c of cases) {
-    const guidance = evaluationGuidance(c);
-    const safety = evaluationSafetyGuidance(c);
-    const textRequest = buildEvaluationRequest(c, guidance, safety);
+    // ISR-01 Stage 5: each surface's request exactly as the ONE Personal builder composes it.
+    const textRequest = await evaluationPersonalRequest(c, { surface: 'TEXT' });
     const text = await withAttempts(() => attributed(() => textRouter.generate(textRequest)));
-    // The live call's spoken reply: the call's own guidance suffix and budget (live-call-reply.service: 5 000 ms).
-    const liveRequest: ModelRouterRequest = { ...buildEvaluationRequest(c, withSpokenCallReply(guidance), safety), latencyBudgetMs: 5_000 };
+    const liveRequest = await evaluationPersonalRequest(c, { surface: 'CALL' });
     let firstPieceMs: number | null = null; let pieces = 0;
     const t0 = performance.now();
     const live = await withAttempts(() => attributed(() => liveRouter.stream!(liveRequest, {
@@ -302,19 +295,18 @@ async function stageReply(review: Json[]): Promise<Json> {
   // Context-size sweep: one Arabic FAST case, synthetic memory context padded to ~0 / ~2k / ~6k tokens (estimated at 3.5
   // characters a token; the REPORTED input tokens are what count), the live-call stream, CTKL_SWEEP_REPEATS each.
   const base = cases.find((c: Json) => c.path === 'FAST' && c.locale === 'ar') ?? cases[0];
-  const guidance = withSpokenCallReply(evaluationGuidance(base));
   const facts = ['يعمل في شركة برمجيات منذ ثلاث سنوات', 'He prefers short answers in the evening', 'يحب القهوة العربية بدون سكر', 'He is training for a 10k race',
     'أخته ستتزوج الشهر القادم', 'He lives with a cat named Zaatar', 'يتعلم الألمانية لمنحة دراسية', 'He commutes ninety minutes each way'];
   const memoryOf = (targetTokens: number) => {
-    const out: Json[] = []; let chars = 0; let i = 0;
-    while (chars / 3.5 < targetTokens) { const content = `${facts[i % facts.length]} (synthetic note ${i + 1})`; out.push({ type: 'PERSONAL_FACT', content, source: 'USER_STATED', about: 'USER' }); chars += content.length + 40; i += 1; }
+    const out: PersonalKnowledgeItem[] = []; let chars = 0; let i = 0;
+    while (chars / 3.5 < targetTokens) { const content = `${facts[i % facts.length]} (synthetic note ${i + 1})`; out.push({ h: `m${i + 1}`, statement: content, about: 'USER', said: '2026-12-01', kind: 'STATED', state: 'CURRENT' }); chars += content.length + 40; i += 1; }
     return out;
   };
   const sweep: Json[] = [];
   for (const target of [0, 2000, 6000]) {
     for (let rep = 0; rep < Number(process.env.CTKL_SWEEP_REPEATS ?? 2); rep += 1) {
       const memory = memoryOf(target);
-      const request: ModelRouterRequest = { ...buildEvaluationRequest(base, guidance, evaluationSafetyGuidance(base)), latencyBudgetMs: 5_000, ...(memory.length ? { memoryContext: memory } : {}) };
+      const request: ModelRouterRequest = await evaluationPersonalRequest(base, { surface: 'CALL', knowledge: { aboutThisPerson: [], inPlay: memory } });
       let firstPieceMs: number | null = null;
       const t0 = performance.now();
       const r = await withAttempts(() => attributed(() => liveRouter.stream!(request, { safetyGuided: false, onRelease: () => { if (firstPieceMs === null) firstPieceMs = performance.now() - t0; } })));
@@ -524,7 +516,8 @@ const ROLE_RUNS: RoleRun[] = [
 const ROLE_EFFORTS = (process.env.CTKL_ROLE_EFFORTS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 for (const e of ROLE_EFFORTS) if (!['none', 'low', 'medium', 'high'].includes(e)) throw new Error(`NOT RUN: CTKL_ROLE_EFFORTS: ${e}`);
 // Each role's PRODUCTION timeout (its loader without the run's top-of-range override), recorded beside the measured latency.
-const ROLE_LOADERS: Record<BrainRole, (env: NodeJS.ProcessEnv) => Json> = {
+// The later roles (INTERPRETATION, CONSOLIDATION, STEWARDSHIP) have their own evaluations and are not driven here.
+const ROLE_LOADERS: Partial<Record<BrainRole, (env: NodeJS.ProcessEnv) => Json>> = {
   CU_SEGMENTATION: loadCuSegmentationBrainConfig, FOCUS_RESOLUTION: loadFocusResolutionBrainConfig, THREAD_ESTABLISHMENT: loadThreadEstablishmentBrainConfig,
   THREAD_CONTINUITY: loadThreadContinuityBrainConfig, HYPOTHESIS_INTENT_EXTRACTION: loadHypothesisIntentExtractionBrainConfig,
   HYPOTHESIS_EVIDENCE_ASSOCIATION: loadHypothesisEvidenceAssociationBrainConfig, HYPOTHESIS_CANDIDATE_GENERATION: loadHypothesisCandidateGenerationBrainConfig,
@@ -533,7 +526,7 @@ const ROLE_LOADERS: Record<BrainRole, (env: NodeJS.ProcessEnv) => Json> = {
   SHARED_DISCLOSURE_JUDGE: loadSharedDisclosureJudgeBrainConfig, PUBLIC_SEMANTIC_INTERPRETATION: loadPublicSemanticInterpretationBrainConfig,
   LIVE_ATTENTION: loadAttentionBrainConfig,
 };
-const productionTimeoutMs = (role: BrainRole): number | null => { try { return (ROLE_LOADERS[role](process.env) as Json).timeoutMs ?? null; } catch { return null; } };
+const productionTimeoutMs = (role: BrainRole): number | null => { try { return (ROLE_LOADERS[role]!(process.env) as Json).timeoutMs ?? null; } catch { return null; } };
 const answerOf = (content: string | undefined): Json => { if (content === undefined) return null; try { return JSON.parse(content); } catch { return { unparsed: content.slice(0, 2000) }; } };
 
 async function stageRoles(): Promise<Json> {
@@ -626,48 +619,6 @@ async function stageCalibrate(): Promise<Json> {
     ...(missing.length ? { incomplete: `${missing.length} texts without a vector` } : {}) };
 }
 
-// ================================================================================================ stage: e2e
-// The Product Owner's ceiling for THIS stage (2026-12-05): USD 0.15 guard-settled, inside the cumulative USD 1.00 cap.
-const E2E_STAGE_MAX_USD = 0.15;
-// One request's worst reservation before the first is seen (the guard reserves body bytes x 0.125 + max_output x 0.50 per
-// 1M tokens: ~USD 0.016 for a 22 KB FAST body at 26,024 output tokens); afterwards the largest reservation seen, if larger.
-const E2E_FIRST_RESERVATION_BOUND_USD = 0.02;
-async function stageE2E(review: Json[]): Promise<Json> {
-  const requestsPath = join(dirname(RESULT), 'e2e-requests.json');
-  const raw = readFileSync(requestsPath, 'utf8');
-  const file = JSON.parse(raw);
-  if (file.schema !== 'CTKL01_E2E_REQUESTS_V1') throw new Error('e2e: the requests file is not a CTKL-01 phase-1 file');
-  const ks: number[] = file.lunaKs;
-  const textRouter = OpenAIModelRouter.fromEnvironment(undefined, accounting);
-  const rows: Json[] = [];
-  let spentUsd = 0; let worstReservation = E2E_FIRST_RESERVATION_BOUND_USD;
-  // Interleaved by turn (k = 1, 8, 16 of one turn, then the next), so a stop leaves whole turns comparable.
-  for (const turn of file.turns) {
-    for (const k of ks) {
-      const request = turn.perK[String(k)]?.request as ModelRouterRequest | null;
-      if (!request) { rows.push({ id: turn.id, k, outcome: 'NOT_SENT', failure: 'NO_REQUEST' }); continue; }
-      if (spentUsd + worstReservation > E2E_STAGE_MAX_USD) {
-        return { requestsFile: requestsPath.split(/[\\/]/u).pop(), requestsSha256: createHash('sha256').update(raw, 'utf8').digest('hex'), rows,
-          stageSettledUsd: round(spentUsd, 6), incomplete: `stage ceiling USD ${E2E_STAGE_MAX_USD}: stopped before ${turn.id} k=${k}` };
-      }
-      const r = await withAttempts(() => attributed(() => textRouter.generate(request)));
-      spentUsd += sumUsd(r.attempts);
-      worstReservation = Math.max(worstReservation, ...r.attempts.map((a) => a.reservationUsd));
-      const last = r.attempts.at(-1);
-      rows.push({ id: turn.id, k, outcome: r.error ? 'FAILED' : 'RESULT', failure: r.error ? failureOf(r.error) : null, totalMs: round(r.ms, 0), attempts: r.attempts.length,
-        usage: (r.value as Json)?.usage ?? null, providerUsage: last?.usage ?? null, providerStatus: last?.status ?? null, costUsd: round(sumUsd(r.attempts), 6),
-        reservationUsd: round(last?.reservationUsd ?? null, 6) });
-      review.push({ stage: 'e2e', id: turn.id, k, population: turn.population, reply: (r.value as Json)?.content ?? null });
-      log(`e2e ${turn.id} k=${k}: ${r.error ? `FAILED ${failureOf(r.error)}` : 'RESULT'} ${round(r.ms, 0)} ms, USD ${round(sumUsd(r.attempts), 6)} (stage ${round(spentUsd, 6)})`);
-      if (r.error && failureOf(r.error) === 'GUARD_REFUSED') return { rows, stageSettledUsd: round(spentUsd, 6), incomplete: `${turn.id} k=${k}: guard refused` };
-    }
-  }
-  const ok = rows.filter((x) => x.outcome === 'RESULT');
-  return { requestsFile: requestsPath.split(/[\\/]/u).pop(), requestsSha256: createHash('sha256').update(raw, 'utf8').digest('hex'), ks, turns: file.turns.length,
-    sent: rows.filter((x) => x.outcome !== 'NOT_SENT').length, results: ok.length, latencyMs: latency(ok.map((x) => x.totalMs)), stageSettledUsd: round(spentUsd, 6),
-    stageCeilingUsd: E2E_STAGE_MAX_USD, rows };
-}
-
 // ================================================================================================ stage: aea
 // The Product Owner's ceiling for THIS check (2026-12-05): USD 0.06 guard-settled across both phases, inside the cumulative
 // USD 1.00 cap. One capture request reserves ~USD 0.0147 (2,048 output tokens + the reasoning reserve at USD 0.50 / 1M).
@@ -732,8 +683,7 @@ async function main() {
       selfTest: { allBlocked: self.allBlocked, probes: self.results.length }, scrubbedEnvNames: guard!.run.scrubbed },
     stageCostUsd: {} as Json };
   const review: Json[] = [];
-  const stages: Array<[string, () => Promise<Json>]> = [['embed', stageEmbed], ['reply', () => stageReply(review)], ['roles', stageRoles], ['calibrate', stageCalibrate], ['e2e', () => stageE2E(review)], ['aea', stageAEA],
-    ['usefulness', () => stageUsefulness({ resultPath: RESULT, review, router: OpenAIModelRouter.fromEnvironment(undefined, accounting), run: (work) => withAttempts(() => attributed(work)), failureOf, log })],
+  const stages: Array<[string, () => Promise<Json>]> = [['embed', stageEmbed], ['reply', () => stageReply(review)], ['roles', stageRoles], ['calibrate', stageCalibrate], ['aea', stageAEA],
     ['memory', () => stageMemory({ resultPath: RESULT, mode: guard!.mode, generate: (r) => attributed(() => OpenAIModelRouter.fromEnvironment(undefined, accounting).generate(r)), withAttempts, failureOf, log })]];
   for (const [name, fn] of stages) {
     if (!STAGES.has(name)) continue;
@@ -752,7 +702,7 @@ async function main() {
   if (REVIEW) { mkdirSync(dirname(REVIEW), { recursive: true }); writeFileSync(REVIEW, JSON.stringify({ note: 'SYNTHETIC conversations only; for human review.', mode: guard!.mode, replies: review }, null, 2)); }
   const t = guard!.totals();
   log(`done: ${t.attempts} provider attempts, settled USD ${t.settledUsd.toFixed(6)} of cap ${t.capUsd}; result written`);
-  const incomplete = ['embed', 'reply', 'roles', 'calibrate', 'e2e', 'aea', 'usefulness', 'memory'].filter((s) => STAGES.has(s) && (result[s]?.incomplete || result[s]?.error));
+  const incomplete = ['embed', 'reply', 'roles', 'calibrate', 'aea', 'memory'].filter((s) => STAGES.has(s) && (result[s]?.incomplete || result[s]?.error));
   process.exitCode = incomplete.length || result.guardRefusalsDuringRun.length ? 1 : 0;
 }
 
