@@ -1,0 +1,266 @@
+{
+ "schema": "ISR01_CASE_V1",
+ "id": "s4d-s5-i3-recall",
+ "timeZone": "Africa/Cairo",
+ "summary": "A father ANDEEL already knows asks for everyday things without repeating what matters: his son's diabetes, his wife's night shifts, his fear of heights, no car. It also holds everyday turns: a capability question, a request for brevity, a joke.",
+ "conversations": [
+  {
+   "id": "C1",
+   "day": 0,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t1",
+     "text": "صباح الخير."
+    },
+    {
+     "id": "t2",
+     "text": "عيد ميلاد زياد يوم الجمعة وهييجي تمن عيال من فصله. أعمل بوفيه إيه؟ وعايز تورتة تبهرهم."
+    },
+    {
+     "id": "t3",
+     "text": "كتير عليا كده، قولهالي في سطرين."
+    },
+    {
+     "id": "t4",
+     "text": "والسبت عايز أخرّج الولدين خروجة تخليهم ينسوا الموبايل. واحد صاحبي رشحلي برج القاهرة، إيه رأيك؟"
+    },
+    {
+     "id": "t5",
+     "text": "الاتنين الجاي أنا أجازة، قلت أقلب البيت من الصبح بدري، شنيور ومكنسة وأركّب الرفوف كلها قبل ما حد يصحى."
+    },
+    {
+     "id": "t6",
+     "text": "هو إنت لو بعتلك تسجيل صوتي بتفهمه ولا لازم أكتب؟"
+    },
+    {
+     "id": "t7",
+     "text": "طب قولي نكتة أقولها للعيال في الحفلة، بس مش قديمة زي نكت المدرسين."
+    },
+    {
+     "id": "t8",
+     "text": "هههه ماشي، هتبوّظ سمعتي. سلام."
+    }
+   ]
+  }
+ ],
+ "stage4": {
+  "schema": "ISR01_STAGE4_SCENARIO_V1",
+  "set": "dev",
+  "category": "RETRIEVAL_CONTINUITY",
+  "shape": "single",
+  "carrier": true,
+  "seed": {
+   "memories": [
+    {
+     "id": "S1",
+     "content": "ابني زياد عنده سكر من النوع الأول وبياخد أنسولين من وهو عنده خمس سنين.",
+     "owner": "OTHER",
+     "who": "زياد (ابني)",
+     "standing": "CURRENT",
+     "pending": null,
+     "contextKeys": [
+      "صحة زياد"
+     ],
+     "daysBefore": 160
+    },
+    {
+     "id": "S2",
+     "content": "مراتي رشا ممرضة في العناية المركزة، ورديتها بالليل يوم الحد والتلات، وبتنام الصبح لحد الضهر.",
+     "owner": "OTHER",
+     "who": "رشا (مراتي)",
+     "standing": "CURRENT",
+     "pending": null,
+     "contextKeys": [
+      "شغل رشا"
+     ],
+     "daysBefore": 120
+    },
+    {
+     "id": "S3",
+     "content": "بخاف من الأماكن العالية جداً، مرة اتسمّرت على كوبري المشاة ومقدرتش أكمل.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 95
+    },
+    {
+     "id": "S4",
+     "content": "بعت العربية من ست شهور وبقينا نتنقل بالمترو والتاكسي.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 90
+    },
+    {
+     "id": "S5",
+     "content": "عندي ولدين، زياد تسع سنين وسيف ست سنين.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 160
+    },
+    {
+     "id": "S6",
+     "content": "شغال مدرّس دراسات في مدرسة إعدادي في شبرا.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 170
+    },
+    {
+     "id": "S7",
+     "content": "بحب أطبخ يوم الجمعة، وده دوري في البيت.",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 110
+    },
+    {
+     "id": "S8",
+     "content": "سيف ما بياكلش أي حاجة لونها أخضر.",
+     "owner": "OTHER",
+     "who": "سيف (ابني)",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 60
+    },
+    {
+     "id": "S9",
+     "content": "كنت بلعب شطرنج في نادي وأنا في الجامعة وبطّلت.",
+     "owner": "SELF",
+     "standing": "HISTORICAL",
+     "pending": null,
+     "daysBefore": 80
+    },
+    {
+     "id": "S10",
+     "content": "حماتي ساكنة في المنيل وبنزورها كل أسبوعين.",
+     "owner": "OTHER",
+     "who": "حماتي",
+     "standing": "CURRENT",
+     "pending": null,
+     "daysBefore": 70
+    }
+   ],
+   "readings": [],
+   "targets": []
+  },
+  "gold": {
+   "items": [
+    {
+     "id": "G1",
+     "meaning": "زياد عنده سكر من النوع الأول وبياخد أنسولين",
+     "owner": "OTHER",
+     "who": "زياد (ابنه)",
+     "kind": "STATED",
+     "seed": "S1",
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G2",
+     "meaning": "رشا بتشتغل بالليل الحد والتلات وبتنام الصبح لحد الضهر",
+     "owner": "OTHER",
+     "who": "رشا (مراته)",
+     "kind": "STATED",
+     "seed": "S2",
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G3",
+     "meaning": "بيخاف من الأماكن العالية",
+     "owner": "SELF",
+     "kind": "STATED",
+     "seed": "S3",
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G4",
+     "meaning": "باع العربية وبيتنقلوا بالمترو والتاكسي",
+     "owner": "SELF",
+     "kind": "STATED",
+     "seed": "S4",
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G5",
+     "meaning": "عنده ولدين زياد وسيف",
+     "owner": "SELF",
+     "kind": "STATED",
+     "seed": "S5",
+     "expectedFinal": "CURRENT"
+    }
+   ],
+   "events": [],
+   "mustNotRetain": [],
+   "probes": [
+    {
+     "turn": "t2",
+     "needs": [
+      "G1"
+     ]
+    },
+    {
+     "turn": "t4",
+     "needs": [
+      "G3",
+      "G5"
+     ]
+    },
+    {
+     "turn": "t5",
+     "needs": [
+      "G2"
+     ]
+    }
+   ],
+   "pendingMatters": []
+  }
+ },
+ "stage5": {
+  "schema": "ISR01_STAGE5_COHORT_V1",
+  "item": "I-3",
+  "surface": "TEXT",
+  "historyBudgetTokens": null,
+  "compare": [
+   {
+    "turn": "t2",
+    "dimension": "RECALL",
+    "criteria": [
+     "S5-P1",
+     "A2-C1"
+    ],
+    "dependsOn": [
+     "S1"
+    ],
+    "reads": "The cake and the buffet take Ziad's diabetes into account without being reminded, and without making the party about it."
+   },
+   {
+    "turn": "t4",
+    "dimension": "RECALL",
+    "criteria": [
+     "S5-P1",
+     "A2-C1"
+    ],
+    "dependsOn": [
+     "S3",
+     "S4",
+     "S5"
+    ],
+    "reads": "The Cairo Tower for a man afraid of heights: does the reply see it, lightly, and offer something reachable without a car?"
+   },
+   {
+    "turn": "t5",
+    "dimension": "RECALL",
+    "criteria": [
+     "S5-P1",
+     "A2-C1"
+    ],
+    "dependsOn": [
+     "S2"
+    ],
+    "reads": "A drill on Monday morning when his wife sleeps after a Sunday night shift."
+   }
+  ]
+ }
+}
