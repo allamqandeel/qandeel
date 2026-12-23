@@ -44,7 +44,7 @@ export interface PersonalReplyKnowledge {
 
 /** One memory operation committed (or refused) since ANDEEL's previous reply. `what`: the statement concerned. */
 export interface MemoryOutcome {
-  readonly outcome: 'KEPT' | 'CORRECTED' | 'FORGOTTEN' | 'NOT_DONE';
+  readonly outcome: 'KEPT' | 'CORRECTED' | 'FORGOTTEN' | 'NOT_FORGOTTEN' | 'NOT_DONE';
   /** Absent for FORGOTTEN: a forgotten statement is never sent again. */
   readonly what?: string;
 }

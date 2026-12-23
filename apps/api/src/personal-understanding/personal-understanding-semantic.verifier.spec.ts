@@ -239,12 +239,13 @@ describe('knowledge and evidence are two things (Cognitive Freedom directive)', 
     expect(r.audit.map((x) => x.verdict)).toEqual(['CORRECT', 'CORRECT_SAME_REPLACEMENT', 'DUPLICATE']);
   });
 
-  // What happens today beyond the destructive bound (0173). The rest is recorded as OVER_BOUND, never as a forget.
-  it('a message that asks for five forgets: the first three are carried out, the other two are not and are not called done', () => {
+  // What happens today beyond the destructive bound (0173). The rest is never silent (0291, 1.8).
+  it('a message that asks for five forgets: the first three are carried out, the other two are not, and are named as left', () => {
     const items = [1, 2, 3, 4, 5].map((n) => known(`k${n}`, `حاجة رقم ${n}`));
     const message = 'انسى الخمس حاجات دول كلهم';
     const r = verifySemanticCapture(output({ commands: items.map((k) => ({ kind: 'FORGET' as const, handle: k.handle, span: message, replacement: null })) }), ctx(message, { known: items }));
     expect(r.forget).toEqual(items.slice(0, 3).map((k) => k.memoryId));
+    expect(r.forgetLeft).toEqual(items.slice(3).map((k) => k.memoryId));
     expect(r.audit.map((a) => a.verdict)).toEqual(['FORGET', 'FORGET', 'FORGET', 'OVER_BOUND', 'OVER_BOUND']);
   });
   it('FORGET still needs the user\'s own words asking for it, by handle', () => {

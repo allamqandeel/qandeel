@@ -19,9 +19,9 @@ describe('the shared history read of a Personal reply', () => {
   });
 
   it('a forgotten statement never comes back, even when the answer names it', async () => {
-    const { repository } = reading({ outcomes: [{ outcome: 'FORGOTTEN', what: 'FORGOTTEN-MARK' }, { outcome: 'KEPT', what: 'a' }, { outcome: 'CORRECTED', what: 'b' }, { outcome: 'NOT_DONE', what: 'c' }] });
+    const { repository } = reading({ outcomes: [{ outcome: 'FORGOTTEN', what: 'FORGOTTEN-MARK' }, { outcome: 'KEPT', what: 'a' }, { outcome: 'CORRECTED', what: 'b' }, { outcome: 'NOT_DONE', what: 'c' }, { outcome: 'NOT_FORGOTTEN', what: 'd' }] });
     const read = await repository.read(turn);
-    expect(read.outcomes).toEqual([{ outcome: 'FORGOTTEN' }, { outcome: 'KEPT', what: 'a' }, { outcome: 'CORRECTED', what: 'b' }, { outcome: 'NOT_DONE', what: 'c' }]);
+    expect(read.outcomes).toEqual([{ outcome: 'FORGOTTEN' }, { outcome: 'KEPT', what: 'a' }, { outcome: 'CORRECTED', what: 'b' }, { outcome: 'NOT_DONE', what: 'c' }, { outcome: 'NOT_FORGOTTEN', what: 'd' }]);
     expect(JSON.stringify(read)).not.toContain('FORGOTTEN-MARK');
   });
 

@@ -6,7 +6,7 @@ import { SupabaseServiceRoleApiService } from './supabase-service-role-api.servi
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/u;
 const DIGEST = /^[0-9a-f]{64}$/u;
-const OUTCOMES: readonly MemoryOutcome['outcome'][] = ['KEPT', 'CORRECTED', 'FORGOTTEN', 'NOT_DONE'];
+const OUTCOMES: readonly MemoryOutcome['outcome'][] = ['KEPT', 'CORRECTED', 'FORGOTTEN', 'NOT_FORGOTTEN', 'NOT_DONE'];
 
 /**
  * ISR-01 Stage 5 (0293): the shared history with this person as counted facts, and what the app actually committed to

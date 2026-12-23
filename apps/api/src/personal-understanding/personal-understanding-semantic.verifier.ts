@@ -204,6 +204,8 @@ export interface SemanticCaptureResult {
   readonly reaffirmed: readonly string[];
   readonly ended: readonly string[];
   readonly forget: readonly string[];
+  /** Asked for and understood, but beyond the destructive bound (K-3): not forgotten, and never silently. */
+  readonly forgetLeft: readonly string[];
   readonly corrections: readonly VerifiedUnderstandingCorrection[];
   readonly audit: ReadonlyArray<{ readonly part: 'fact' | 'context' | 'command'; readonly index: number; readonly verdict: string }>;
 }
@@ -228,12 +230,13 @@ export function verifySemanticCapture(output: PersonalUnderstandingCaptureOutput
   // Forgets first: what the person asks to forget is decided before anything may rest on it. A forget cannot be undone,
   // so it is the one operation whose request must really be in the person's message, character for character.
   const forget: string[] = [];
+  const forgetLeft = new Set<string>();
   for (const entry of commands.filter(({ c }) => c.kind === 'FORGET' || !enumValue(c.kind, UNDERSTANDING_COMMAND_KINDS))) {
     const item = wellFormed(entry);
     if (!item) continue;
     const request = trimSpan(entry.c.span as string);
     if (request.length === 0 || !message.includes(request)) { audit.push({ part: 'command', index: entry.index, verdict: 'NOT_VERBATIM' }); continue; }
-    if (forget.length >= MAX_UNDERSTANDING_FORGETS) { audit.push({ part: 'command', index: entry.index, verdict: 'OVER_BOUND' }); continue; }
+    if (forget.length >= MAX_UNDERSTANDING_FORGETS) { forgetLeft.add(item.memoryId); audit.push({ part: 'command', index: entry.index, verdict: 'OVER_BOUND' }); continue; }
     claimed.add(item.memoryId); forget.push(item.memoryId); audit.push({ part: 'command', index: entry.index, verdict: 'FORGET' });
   }
   /** Erasure: nothing new rests on a Memory this same message asks to forget. */
@@ -334,5 +337,5 @@ export function verifySemanticCapture(output: PersonalUnderstandingCaptureOutput
   // Stay inside the DB bound for living updates together with restatements.
   const room = MAX_CAPTURE_LIVING_UPDATES - ended.length;
   const reaffirmedAll = [...new Set([...reaffirmed, ...restated.filter((id) => !claimed.has(id))])].slice(0, room);
-  return { items, restated, reaffirmed: reaffirmedAll, ended, forget, corrections, audit };
+  return { items, restated, reaffirmed: reaffirmedAll, ended, forget, forgetLeft: [...forgetLeft], corrections, audit };
 }

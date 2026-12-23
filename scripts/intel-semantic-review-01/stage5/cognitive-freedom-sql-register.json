@@ -57,6 +57,7 @@
     "cognition_private.memories_pending_review_v1": {},
     "cognition_private.capture_lineage_shape_valid_v2": {
       "e -> 'memoryIds') NOT BETWEEN 1 AND 256": "TECHNICAL: payload sanity, far above what one message or stretch carries",
+      "p_lineage -> 'forgetLeft') > 1024": "TECHNICAL: payload sanity, far above what one message or stretch carries",
       "p_lineage -> 'reviewed') > 4096": "TECHNICAL: payload sanity, far above what one message or stretch carries",
       "p_lineage -> 'sources') > 512": "TECHNICAL: payload sanity, far above what one message or stretch carries",
       "p_lineage -> 'supersedes') > 256": "TECHNICAL: payload sanity, far above what one message or stretch carries",

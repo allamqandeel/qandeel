@@ -250,6 +250,20 @@ describe('PersonalUnderstandingCaptureService (S8A-03 capture schema v3)', () =>
       expect(command.items.map((item) => item.content)).toEqual(['أنا بشتغل في بنك.']);
       expect(command.forget).toEqual([]);
       expect(command.audit).toEqual(expect.arrayContaining([{ part: 'command', index: 0, verdict: 'COMMAND_HANDLED' }]));
+      // Not silent: the database leaves out what that command itself dealt with, and the next reply is told of the rest (0291, 1.8).
+      expect(captureLineage(command).forgetLeft).toEqual([ID(8)]);
+    });
+    it('five asked for in one message: three are forgotten, the other two travel with the command as left; none left, nothing is sent', async () => {
+      const words = 'انسى الخمس حاجات دول كلهم';
+      const ask = async (n: number) => {
+        const { service, provider } = setup([], [], Array.from({ length: n }, (_, i) => known(i + 1, `حاجة رقم ${i + 1}.`)));
+        provider.setOutput({ commands: Array.from({ length: n }, (_, i) => ({ kind: 'FORGET' as const, handle: `k${i + 1}`, span: words, replacement: null })) });
+        return service.propose((await service.prepare(context, words, NOW))!, NOW);
+      };
+      const five = await ask(5);
+      expect(five.forget).toEqual([ID(1), ID(2), ID(3)]);
+      expect(captureLineage(five).forgetLeft).toEqual([ID(4), ID(5)]);
+      expect(captureLineage(await ask(3))).not.toHaveProperty('forgetLeft');
     });
     it('the same words with nothing executed (a call, or a request the foreground did not act on): no mark, and the forget is the capture\'s to do', async () => {
       const { service, provider } = setup([], [], [known(8, 'أنا ساكن في المعادي.')]);

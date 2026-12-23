@@ -122,12 +122,12 @@ async function reading(u, s, source) {
     epoch: Number((await server('SELECT read_epoch AS e FROM public.background_turn_commands_v1($1)', [source]))[0].e),
     known: (await server("SELECT memory_id AS id, content FROM public.background_known_memories_v4($1, '{}'::uuid[], '{}'::text[], 6000)", [source])),
   });
-  const land = async (epoch, list, { forget = [], correct = [], cite = [] } = {}) => {
+  const land = async (epoch, list, { forget = [], correct = [], cite = [], left = null } = {}) => {
     const none = list.map(() => null);
     return (await server(V8, [x, list.map((m) => m.id), list.map(() => 'PERSONAL_FACT'), list.map((m) => m.content), list.map(() => 0.6), none, none, list.map(() => 'CURRENT'),
       list.map(() => 'SELF'), none, none, [], [], [], [], [], [], [], forget, correct.map((k) => k.old), correct.map((k) => k.id), correct.map(() => 'PERSONAL_FACT'), correct.map((k) => k.content),
       correct.map(() => 0.6), correct.map(() => null), correct.map(() => 'CURRENT'), correct.map(() => null), correct.map(() => null), [],
-      JSON.stringify({ sources: cite.map((id) => ({ memoryId: list[0].id, turnIds: [], memoryIds: [id] })), supersedes: [], readEpoch: epoch }), 1]))[0].answer;
+      JSON.stringify({ sources: cite.map((id) => ({ memoryId: list[0].id, turnIds: [], memoryIds: [id] })), supersedes: [], readEpoch: epoch, ...(left ? { forgetLeft: left } : {}) }), 1]))[0].answer;
   };
   const end = async () => server("SELECT public.finish_post_response_intelligence_execution_v2($1, 'COMPLETED', 'COMPLETED', 'VERIFIER_0293', 1)", [x]);
   return { x, read, land, end };
@@ -187,8 +187,9 @@ async function erase() {
     assert.equal((await server('SELECT public.server_erase_account_v1($1) AS outcome', [del.id]))[0].outcome, 'ERASED', 'the account is erased');
     assert.deepEqual(await one(`SELECT (SELECT count(*) FROM ${WORDINGS} WHERE user_id = $1)::int AS wordings,
       (SELECT count(*) FROM public.memory_control_commands WHERE user_id = $1)::int AS commands, (SELECT count(*) FROM public.memories WHERE user_id = $1)::int AS memories,
-      (SELECT count(*) FROM cognition_private.asked_deletions WHERE user_id = $1)::int AS asked`, [u]),
-    { wordings: 0, commands: 0, memories: 0, asked: 0 }, 'nothing of the person remains');
+      (SELECT count(*) FROM cognition_private.asked_deletions WHERE user_id = $1)::int AS asked,
+      (SELECT count(*) FROM cognition_private.forgets_left WHERE user_id = $1)::int AS left_over`, [u]),
+    { wordings: 0, commands: 0, memories: 0, asked: 0, left_over: 0 }, 'nothing of the person remains');
     await replica(async () => {
       await q('DELETE FROM personal_data_private.account_deletions WHERE user_id = $1', [u]);
       await q('DELETE FROM auth.users WHERE id = $1', [u]);
@@ -487,6 +488,50 @@ async function mixed(report) {
   });
 }
 
+async function forgetsLeft(report) {
+  await section(report, 'M2 a forget asked for and not carried out is told to the next reply, by name, once, and only while it is still held', async () => {
+    const [u, s] = await person().then(async (id) => [id, await newSession(id)]);
+    const five = Array.from({ length: 5 }, fact);
+    await capture(u, s, await exchange(u, s, 'كلام أول'), five);
+    const other = await person();
+    const foreign = fact();
+    const theirs = await newSession(other);
+    await capture(other, theirs, await exchange(other, theirs, 'كلام'), [foreign]);
+    const asking = await exchange(u, s, 'انسى الخمس حاجات دول كلهم');
+    const r = await reading(u, s, asking);
+    const left = [five[3].id, five[4].id];
+    const epoch = (await r.read()).epoch;
+    for (const bad of [['x'], 'x', [7]]) await assert.rejects(r.land(epoch, [], { left: bad }), (e) => e.code === '22023', 'a malformed list writes nothing');
+    assert.equal(await count('SELECT count(*) FROM cognition_private.forgets_left WHERE user_id = $1', [u]), 0);
+    assert.equal(await r.land(epoch, [], { forget: five.slice(0, 3).map((m) => m.id), left: [...left, foreign.id, randomUUID()] }), 'COMPLETED');
+    await r.end();
+    assert.deepEqual((await rows('SELECT memory_id AS id FROM cognition_private.forgets_left WHERE source_turn_id = $1', [asking])).map((x) => x.id).sort(), [...left].sort(), 'the person\'s own only');
+    const told = async () => (await continuity(u, s)).outcomes;
+    const named = (list) => list.filter((o) => o.outcome === 'NOT_FORGOTTEN').map((o) => o.what).sort();
+    assert.equal((await told()).filter((o) => o.outcome === 'FORGOTTEN' && !('what' in o)).length, 3);
+    assert.deepEqual(named(await told()), [five[3].content, five[4].content].sort());
+    assert.deepEqual(named((await continuity(u, await newSession(u))).outcomes), [], 'this conversation only');
+    // Forgotten afterwards: it is not named again. A reply given: nothing is repeated.
+    const more = await reading(u, s, await turn(u, s, { content: 'وده كمان' }));
+    assert.equal(await more.land((await more.read()).epoch, [], { forget: [five[3].id] }), 'COMPLETED');
+    await more.end();
+    assert.deepEqual(named(await told()), [five[4].content]);
+    await exchange(u, s, 'تمام');
+    assert.deepEqual(named(await told()), []);
+    // What the message's own command already put to the person is not repeated as undone.
+    const [a, b] = [fact(), fact()];
+    await capture(u, s, await exchange(u, s, 'حاجتين'), [a, b]);
+    const ask = await exchange(u, s, 'انسى الاتنين');
+    assert.equal(await open(u, ask, 'FORGET', 'انسى الاتنين', [a.id]), 'OPENED');
+    const owned = await reading(u, s, ask);
+    assert.equal(await owned.land((await owned.read()).epoch, [], { left: [a.id, b.id] }), 'COMPLETED');
+    await owned.end();
+    assert.deepEqual(named(await told()), [b.content]);
+    assert.equal(await count("SELECT count(*) FROM pg_attribute WHERE attrelid = 'cognition_private.forgets_left'::regclass AND attnum > 0 AND NOT attisdropped AND format_type(atttypid, NULL) NOT IN ('uuid', 'timestamp with time zone')"), 0, 'no column can hold content');
+    await assert.rejects(server('SELECT * FROM cognition_private.forgets_left'), (e) => e.code === '42501');
+  });
+}
+
 async function liveCall(report) {
   await section(report, 'L1 a live call: asked by voice, confirmed by voice, spoken by the call', async () => {
     const u = await person();
@@ -587,6 +632,7 @@ runVerifier('0293', async (setStage) => {
   setStage('outcomes'); await outcomes(report);
   setStage('confirmation'); await confirmation(report);
   setStage('mixed'); await mixed(report);
+  setStage('forgets-left'); await forgetsLeft(report);
   setStage('live-call'); await liveCall(report);
   setStage('supply'); await supply(report);
   setStage('negative'); await negative(report);

@@ -207,7 +207,10 @@ export class PersonalUnderstandingCaptureService {
       ? { ...verified, forget: [], audit: [...verified.audit, ...verified.forget.map((_id, index) => ({ part: 'command' as const, index, verdict: 'COMMAND_HANDLED' }))] }
       : verified;
     traceCaptureDispositions([...plan.message].length, owned);
-    const command = { ...this.withinVoiceBand(owned, plan.voiceBand ?? null), ...(plan.readEpoch !== undefined ? { readEpoch: plan.readEpoch } : {}) };
+    const within = this.withinVoiceBand(owned, plan.voiceBand ?? null);
+    // Whatever the reason a requested forget is not carried out here, it is recorded, so that the next reply can say so (0291, 1.8).
+    const forgetLeft = [...result.forget.filter((id) => !within.forget.includes(id)), ...result.forgetLeft];
+    const command = { ...within, ...(forgetLeft.length > 0 ? { forgetLeft } : {}), ...(plan.readEpoch !== undefined ? { readEpoch: plan.readEpoch } : {}) };
     // 0290 (4B): what this request showed as "to review" - the command says so, and what the model left alone is released.
     const reviewed = plan.known.filter((item) => item.review === true).map((item) => item.memoryId);
     return reviewed.length > 0 ? { ...command, reviewed } : command;

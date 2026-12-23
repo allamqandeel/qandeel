@@ -105,7 +105,16 @@ BEGIN
          AND c.outcome IN ('FORGOTTEN', 'TARGET_NOT_FOUND', 'TARGET_NOT_SPECIFIED', 'TARGET_CHANGED', 'DECLINED_SENSITIVE', 'NOT_HEARD_CLEARLY')
       UNION ALL
       SELECT 'FORGOTTEN', NULL, b.created_at FROM public.background_memory_commands b
-       WHERE b.user_id = p_user_id AND b.session_id = p_session_id AND b.kind = 'FORGET' AND b.created_at > v_since)
+       WHERE b.user_id = p_user_id AND b.session_id = p_session_id AND b.kind = 'FORGET' AND b.created_at > v_since
+      UNION ALL
+      -- Asked for in a message and not carried out (0291, 1.8), while it is still held. Not what the message's own command
+      -- already put to the person.
+      SELECT 'NOT_FORGOTTEN', CASE WHEN m.id IN (SELECT cognition_private.servable_memory_ids_v1(p_user_id, ARRAY[m.id])) THEN m.content END, l.created_at
+        FROM cognition_private.forgets_left l JOIN public.conversation_turns t ON t.id = l.source_turn_id AND t.session_id = p_session_id
+        JOIN public.memories m ON m.id = l.memory_id AND m.user_id = l.user_id AND m.status <> 'DELETED'
+       WHERE l.user_id = p_user_id AND l.created_at > v_since
+         AND NOT EXISTS (SELECT 1 FROM public.memory_control_commands c WHERE c.source_turn_id = l.source_turn_id AND c.user_id = p_user_id
+                          AND (c.target_memory_id = l.memory_id OR l.memory_id = ANY (c.candidate_memory_ids))))
     SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_strip_nulls(pg_catalog.jsonb_build_object('outcome', r.outcome, 'what', r.what)) ORDER BY r.at, r.what)
       INTO v_outcomes FROM rows r;
   END IF;

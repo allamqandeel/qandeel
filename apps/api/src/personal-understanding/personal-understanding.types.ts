@@ -274,10 +274,12 @@ export interface UnderstandingCaptureLineage {
   readonly reviewed?: readonly string[];
   /** The person's consent epoch the reading began with (0291, 1.7). */
   readonly readEpoch?: number;
+  /** What the message asked to forget and this command does not carry out (0291, 1.8): the next reply is told. */
+  readonly forgetLeft?: readonly string[];
 }
 
 /** The lineage of a verified command: only of what the command still holds (a withheld item carries none). */
-export function captureLineage(command: Pick<PersonalUnderstandingCaptureCommandV3, 'items' | 'corrections' | 'reviewed' | 'readEpoch'>): UnderstandingCaptureLineage {
+export function captureLineage(command: Pick<PersonalUnderstandingCaptureCommandV3, 'items' | 'corrections' | 'reviewed' | 'readEpoch' | 'forgetLeft'>): UnderstandingCaptureLineage {
   const cited = (entry: { readonly memoryId: string; readonly sources?: UnderstandingEvidenceSources }) =>
     entry.sources && entry.sources.turnIds.length + entry.sources.memoryIds.length > 0
       ? [{ memoryId: entry.memoryId, turnIds: [...entry.sources.turnIds], memoryIds: [...entry.sources.memoryIds] }] : [];
@@ -287,6 +289,7 @@ export function captureLineage(command: Pick<PersonalUnderstandingCaptureCommand
       .map((c) => ({ memoryId: c.memoryId, targetIds: [...(c.alsoTargetMemoryIds ?? [])] })),
     ...((command.reviewed?.length ?? 0) > 0 ? { reviewed: [...(command.reviewed ?? [])] } : {}),
     ...(command.readEpoch !== undefined ? { readEpoch: command.readEpoch } : {}),
+    ...((command.forgetLeft?.length ?? 0) > 0 ? { forgetLeft: [...(command.forgetLeft ?? [])] } : {}),
   };
 }
 
@@ -306,6 +309,8 @@ export interface PersonalUnderstandingCaptureCommandV3 extends PersonalUnderstan
   readonly reviewed?: readonly string[];
   /** 0291: the consent epoch this reading began with. */
   readonly readEpoch?: number;
+  /** 0291 (1.8): the known Memories the message asked to forget that this command does not forget (identifiers). */
+  readonly forgetLeft?: readonly string[];
   /** Content-free verdict per proposal, for counters and tests only: never written, never logged. */
   readonly audit: ReadonlyArray<{ readonly part: 'fact' | 'context' | 'command'; readonly index: number; readonly verdict: string }>;
 }

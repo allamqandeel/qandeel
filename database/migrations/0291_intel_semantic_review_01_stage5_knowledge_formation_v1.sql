@@ -174,7 +174,12 @@ SELECT pg_temp.isr01_0291_edit(
 -- 1.5 The lineage's shape: 0290's text, PAYLOAD SANITY bounds.
 SELECT pg_temp.isr01_0291_edit('cognition_private.capture_lineage_shape_valid_v1(jsonb)'::regprocedure, jsonb_build_array(
   jsonb_build_object('count', 1, 'from', 'capture_lineage_shape_valid_v1(', 'to', 'capture_lineage_shape_valid_v2('),
-  jsonb_build_object('count', 1, 'from', $e$k NOT IN ('sources', 'supersedes', 'reviewed'))$e$, 'to', $e$k NOT IN ('sources', 'supersedes', 'reviewed', 'readEpoch'))
+  jsonb_build_object('count', 1, 'from', $e$k NOT IN ('sources', 'supersedes', 'reviewed'))$e$, 'to', $e$k NOT IN ('sources', 'supersedes', 'reviewed', 'readEpoch', 'forgetLeft'))
+     -- 0291 (1.8): what the message asked to forget and this command does not. PAYLOAD SANITY bound.
+     OR (p_lineage ? 'forgetLeft' AND (pg_catalog.jsonb_typeof(p_lineage -> 'forgetLeft') <> 'array'
+           OR pg_catalog.jsonb_array_length(p_lineage -> 'forgetLeft') > 1024
+           OR EXISTS (SELECT 1 FROM pg_catalog.jsonb_array_elements(p_lineage -> 'forgetLeft') r
+                       WHERE pg_catalog.jsonb_typeof(r) <> 'string' OR (r #>> '{}') !~ v_uuid)))
      -- 0291 (1.7): the person's epoch the reading began with.
      OR (p_lineage ? 'readEpoch' AND ((p_lineage ->> 'readEpoch') IS NULL OR pg_catalog.jsonb_typeof(p_lineage -> 'readEpoch') <> 'number' OR (p_lineage ->> 'readEpoch') !~ '^[1-9][0-9]{0,14}$'))$e$),
   jsonb_build_object('count', 1, 'from', $e$(p_lineage -> 'reviewed') > 40$e$, 'to', $e$(p_lineage -> 'reviewed') > 4096$e$),
@@ -194,7 +199,27 @@ SELECT pg_temp.isr01_0291_edit(
     jsonb_build_object('count', 1, 'from', E'  v_result := public.complete_post_response_personal_capture_v6(',
       'to', E'  -- 0291 (1.7): the epoch this reading began with, for this command''s own writes only.\n  PERFORM pg_catalog.set_config(''qandeel.capture_read_epoch'', coalesce(p_lineage ->> ''readEpoch'', ''''), true);\n  v_result := public.complete_post_response_personal_capture_attempts_v8('),
     jsonb_build_object('count', 1, 'from', E'  -- The provenance of what was just written, or nothing of it (a refusal here rolls the Memories back with it).\n',
-      'to', E'  PERFORM pg_catalog.set_config(''qandeel.capture_read_epoch'', '''', true);\n  -- The provenance of what was just written, or nothing of it (a refusal here rolls the Memories back with it).\n')));
+      'to', E'  PERFORM pg_catalog.set_config(''qandeel.capture_read_epoch'', '''', true);\n  -- 0291 (1.8): what the message asked to forget and this command did not. Only the person''s own, still held.\n  INSERT INTO cognition_private.forgets_left (source_turn_id, memory_id, user_id)\n  SELECT x.source_turn_id, m.id, x.user_id FROM public.post_response_intelligence_executions x\n   CROSS JOIN LATERAL pg_catalog.jsonb_array_elements_text(coalesce(p_lineage -> ''forgetLeft'', ''[]''::jsonb)) l(id)\n    JOIN public.memories m ON m.id = l.id::uuid AND m.user_id = x.user_id AND m.status <> ''DELETED''\n   WHERE x.id = p_execution_id ON CONFLICT DO NOTHING;\n  -- The provenance of what was just written, or nothing of it (a refusal here rolls the Memories back with it).\n')));
+
+-- 1.8 A FORGET THAT WAS ASKED FOR AND NOT CARRIED OUT IS NEVER SILENT. The destructive bound (K-3) and the commands the reply
+--     owns can leave part of a request undone. The capture records which Memories those are, in the transaction that carried
+--     out the rest; 0293 tells the next reply. Identifiers only; a row goes with its message, its Memory and its person.
+CREATE TABLE cognition_private.forgets_left (
+  source_turn_id uuid NOT NULL,
+  memory_id uuid NOT NULL,
+  user_id uuid NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  CONSTRAINT forgets_left_pk PRIMARY KEY (source_turn_id, memory_id),
+  CONSTRAINT forgets_left_turn_fk FOREIGN KEY (source_turn_id) REFERENCES public.conversation_turns (id) ON DELETE CASCADE,
+  CONSTRAINT forgets_left_memory_fk FOREIGN KEY (memory_id, user_id) REFERENCES public.memories (id, user_id) ON DELETE CASCADE,
+  CONSTRAINT forgets_left_user_fk FOREIGN KEY (user_id) REFERENCES public.users (id) ON DELETE CASCADE
+);
+CREATE INDEX forgets_left_user_idx ON cognition_private.forgets_left (user_id);
+CREATE INDEX forgets_left_memory_idx ON cognition_private.forgets_left (memory_id, user_id);
+ALTER TABLE cognition_private.forgets_left OWNER TO postgres;
+ALTER TABLE cognition_private.forgets_left ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON cognition_private.forgets_left FROM PUBLIC;
+INSERT INTO account_erasure_private.coverage_registry (relation, coverage) VALUES ('cognition_private.forgets_left', 'ACCOUNT_CASCADE');
 
 -- 1.7 A MESSAGE THAT ASKS TO FORGET IS STILL A SOURCE. The person asked in this message that something be forgotten; the
 --     deletion that followed moved their epoch past the message's own stamp, so the fence called the whole message out of

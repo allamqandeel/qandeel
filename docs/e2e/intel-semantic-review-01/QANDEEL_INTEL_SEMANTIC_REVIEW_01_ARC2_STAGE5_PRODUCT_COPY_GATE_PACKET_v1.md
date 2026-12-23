@@ -102,7 +102,7 @@ One of three lines, as today's channel line:
 > `<about_this_person>` is what you hold as central about this person. `<in_play>` is what bears on this conversation now. Each item gives: its handle; the statement; whom it is about (the person, or someone else, named); the date it was last said; and its kind and state.
 > Kind — STATED: the person said it, in writing. HEARD: transcribed from their voice; names, numbers and negation can be misheard. UNDERSTANDING: your own earlier reading of what they shared, resting on the items it lists; they have not said it themselves.
 > State — CURRENT; TEMPORARY, with its end when one was given; PLANNED, not known to have happened; ENDED, true before and not now; AWAITED, an outcome they were waiting for; CONTESTED, the person disagreed with this understanding.
-> `<now>` gives today's date, the local time and zone, when you last talked, how long you have known this person, the topics of this conversation, and what the app kept, corrected or forgot since your last reply.
+> `<now>` gives today's date, the local time and zone, when you last talked, how long you have known this person, the topics of this conversation, and what the app kept, corrected or forgot since your last reply. NOT_FORGOTTEN: they asked for it to be forgotten, and it is still kept.
 
 ---
 

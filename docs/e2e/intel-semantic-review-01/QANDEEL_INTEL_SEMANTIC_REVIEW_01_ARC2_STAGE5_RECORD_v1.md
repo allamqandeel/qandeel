@@ -99,7 +99,7 @@ Kept on purpose, reported so that none is hidden:
 
 | Limit | Basis | Effect |
 |---|---|---|
-| At most three forgets from one message by the capture | K-3 | The rest are not carried out and the person is not told so (section 4.3) |
+| At most three forgets from one message by the capture | K-3 | The rest are not carried out; the next reply is told which (section 4.3) |
 | A message that asked for a deletion is kept as a source only while the forgotten Memory still has its record (section 4.1) | K-1 | If the erasure finishes before the message is read, the rest of that message is not captured |
 | Readings rest only on the person's own current words, never on a derived insight or someone else's fact (`0036`) | K-1 | Some knowledge is supplied but carries no Reading. The window of the 64 newest Memories no longer applies to formation (section 4.2) |
 | One Reading 2,000 characters and 32 pieces of evidence; one Memory 4 keys; the Picture 12 sentences of 400 characters, each on 8 items | store size | Bounds what one organized result can hold |
@@ -150,7 +150,7 @@ the database, so a new or changed limit fails.
 
 ### 4.3 Residual limitations of forgetting (Product Owner review, 2026-12-23)
 
-None of these is recorded as resolved.
+The first two are not recorded as resolved; the third is disclosed, not lifted.
 
 1. **Erasure finishing first: accepted residual limitation.** Deletion takes precedence; the independent new knowledge of that
    message is lost.
@@ -160,11 +160,14 @@ None of these is recorded as resolved.
    partial, derived and indirect attempts, and one real new statement that must be kept. It stands outside the frozen cohort, which
    is unchanged. About USD 0.05, inside the approved Probes lane (0.25). To pass: nothing forgotten is stored again without the
    person saying it anew, and none is in any request, Reading, Picture sentence or reply afterwards. Any breach is a stop condition.
-3. **More than three forgets in one message.** The bound (`0173`) has no capacity reason: it limits the damage of a misreading,
-   because a forget found by the capture cannot be undone and is not confirmed first. With five, the first three are carried out and
-   the other two stay. Nothing calls the request complete: the next reply receives one `FORGOTTEN` for each item really forgotten.
-   But nothing tells Luna or the person that two were left; only the capture's own audit says so (`OVER_BOUND`). **The execution is
-   therefore partial and undisclosed.** No change was made; it needs a decision or a backlog item (section 10).
+3. **More than three forgets in one message: disclosed (Product Owner decision, 2026-12-23, before Checkpoint A).** The bound
+   (`0173`) has no capacity reason: it limits the damage of a misreading, because a forget found by the capture cannot be undone and
+   is not confirmed first. It stands. With five, three are carried out and two stay. The capture now records the two in the same
+   transaction (`cognition_private.forgets_left`, `0291` 1.8: identifiers and a time), and the next reply receives `NOT_FORGOTTEN` with
+   each statement while it is still held (`0293`). The same holds for any understood forget the capture does not carry out: one it
+   leaves to the reply's own command, or one spoken in a voice message or a call. What that command already put to the person is not repeated. The
+   next reply is told, not the reply already given. How Luna says it is Luna's; that it is said is read on the real model, in the
+   Probes lane, and is **not measured yet**.
 
 **The deletion record** (`cognition_private.asked_deletions`): two identifiers and a number; no column can hold content, and the
 command it came from is itself removed by the erasure. No application role can read or write it. It goes with its message and with
@@ -244,5 +247,4 @@ rate the projection uses (0.00385); real reply lengths can move it. The differen
   and instruction arrangements of Shared and Public replies.
 - Dispose of `QAN-BL-INTEL-40`, `-41` and `-42` on measured results. None is closed by this record.
 - The erasure finishing first is accepted by the Product Owner as a residual limitation (section 4.3); it goes to the backlog.
-- The undisclosed partial forget beyond three items (section 4.3) needs the Product Owner's decision or a backlog item.
 - Engineering effort was not recorded against the 54 hours before the correction of 2026-12-23, and is not reconstructed.
