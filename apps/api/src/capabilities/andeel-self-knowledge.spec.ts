@@ -72,13 +72,15 @@ describe('ANDEEL self-knowledge', () => {
     });
 
     // Closure (FIX-4): the original false success ("I forgot it") — a reply never claims a Memory change that did not happen.
-    it('MEMORY: only <now> shows what was saved, corrected or forgotten; the reply asks for a confirmation and the app acts', () => {
+    it('MEMORY: only <now> shows what was saved, corrected or forgotten; a forgetting is confirmed, a correction needs no confirmation', () => {
       const line = entry(renderCapabilityKnowledge(capabilityStates(closed)), 'MEMORY');
       expect(line).toContain('Say that something was saved, corrected or forgotten only when <now> shows it');
-      expect(line).toContain('ask them to confirm');
+      expect(line).toContain('when they want something forgotten and it is not yet done, ask them to confirm');
+      expect(line).toContain('What the person corrects or says has changed needs no confirmation: the app can update it from their message after your reply');
+      expect(line).not.toContain('or a specific item changed');
       expect(line).toContain('[[mem:FORGET | item: its handle or their words | said: their words]]');
       expect(line).toContain('[[mem:CORRECT | item: its handle or their words | to: the statement as it should now read | said: their words]]');
-      expect(line).toContain('The app carries it out only when they confirm and it is able to, and it tells them what actually happened');
+      expect(line).toContain('The app carries out such a line only when they confirm and it is able to, and it tells them what actually happened');
       const withheld = renderCapabilityKnowledge({ ...capabilityStates(closed), MEMORY: 'NOT_AVAILABLE' });
       expect(entry(withheld, 'MEMORY')).toBe('MEMORY: what you carry forward for this person, when they have allowed it; it is not available to them now.');
       expect(withheld).not.toContain('[[mem:');

@@ -437,6 +437,7 @@ as a side effect of another task.
 | `QAN-BL-INTEL-41` | ISR-01 Stage 5 Pre-Launch Carry-Forward: Efficient Use of the Knowledge Vault and the Conversational Benefit of Readings, the Personal Picture and Pending Matters Are Not Demonstrated | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-42` | ISR-01 Knowledge Integrity Findings Open at the Stage 4 Development Closure: Grouped-Knowledge Detail Loss, Dependent Review, Transient Knowledge, Stale Pending Matters, Context Capacity, Attribution | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-43` | ISR-01 Migration 0290 Makes Every Fenced Knowledge Write Cost More: the Widened "Barred" Definition Is Evaluated per Row (Verifier 0218's 20,000-Row Statement 118 s to 214 s Against a 300 s Limit on the Development PC) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-44` | ISR-01 Shared Disclosure Check: the Request Declares an Empty List Without Its Items When a Reply Has No Claim Span (the Shape the Provider Refused in the Personal Capture) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 
 ---
 
@@ -9158,6 +9159,11 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 2 Stage 4 development closure 
   - Readings, the Picture and pending matters are shown to form. No measurement shows a reply made better by them.
   - Provider caching: 37 % to 42 % of input tokens cached; a reply request was served from the cache on 2 to 8 of 46 turns a side (two cases).
   - Candidate D (two cases, not selected) sent 60 items against 66 by withholding a sentence whose Memories are present, did not reach B, and cost what Stage 4 costs. Its branch `intel/isr-01-arc2-stage4-candidate-d` is kept as evidence only.
+- **Kept open after Checkpoint A (Product Owner, 2026-12-23; [Stage 5 record](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE5_RECORD_v1.md) sections 13 and 14).** One scenario is not a ground for a redesign. For further measurement:
+  - excessive knowledge supplied automatically (irrelevant share 73 % B, 85 % Stage 5; 20 of 25 held items at the last turn), and the absence of any evidence on a large vault;
+  - the Personal Picture supplied on every turn whatever the message (0 of 8 judged relevant; the judge's question is itself in doubt);
+  - an understanding resting on ended knowledge that stays current until the conversation pauses;
+  - actual conversational usefulness and economic efficiency (about 8 % dearer than B on reported usage in one scenario).
 - **Rule.** The goal is better use of the intelligence that exists. The start of Stage 5 authorizes no new engine and no mandatory model request. AGENTS.md section 12 binds: no text-matching rule stands in for the model's judgement of relevance.
 - **Why deferred.** Outside Stage 4 by the Product Owner's closure: these are properties of the conversation, measured there.
 - **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` (Stage 5 — Conversational Intelligence).
@@ -9218,24 +9224,47 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 2 Stage 4 database integration
 
 ---
 
+### `QAN-BL-INTEL-44` — ISR-01 Shared Disclosure Check: the Request Declares an Empty List Without Its Items When a Reply Has No Claim Span (the Shape the Provider Refused in the Personal Capture)
+
+- **Origin.** The ISR-01 ARC 2 Stage 5 correction after Checkpoint A (2026-12-23); [Stage 5 record](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE5_RECORD_v1.md) section 14. Recorded as an obligation by the Product Owner's "Final Focused Correction & Rerun" (2026-12-23), which excludes its correction from that task. Admitted under BG-06 after the identifier was checked free.
+- **Finding.** `sharedDisclosureJudgeSchema` (`apps/api/src/shared-world/brain-shared-disclosure-judge.ts`) sends `spans` as `{ type: 'array', maxItems: 0 }`, with no `items`, when a Shared reply carries no claim span. The Personal capture built its `from` field the same way, and the provider answered HTTP 400 to every such request (8 of 8 empty starts after `d3dd6f7f`, 0 of 3 before).
+- **Not proven for this request.** No Shared reply without a claim span was sent to the real provider in this work. The shape is the same; the refusal is expected, not observed.
+- **Effect if it is refused.** The disclosure check of that reply gives no verdict. The check is a privacy protection: the correction repairs the request and never relaxes what happens when there is no verdict.
+- **Why deferred.** The Product Owner's authorization covers the Personal reply only.
+- **Anti-duplication.** `QAN-BL-INTEL-41` to `-43` were checked; none holds a Shared World request.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `HIGH`.
+- **Due point.** Before Shared Worlds are activated for real people.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** The empty list declares its items and still accepts none, a free test walks the schema for every array, and one Shared reply without a claim span is answered by the real provider, with the behaviour on a missing verdict unchanged.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 5 Checkpoint A correction (2026-12-23; local, effective from the merge of its pull request). Nothing here authorizes implementation (BG-07).
+
+---
+
 ## 7. Counts at this baseline
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 91 |
+| `DEFERRED — OWNED` | 92 |
 | `VALIDATION — OPEN` | 11 |
 | `OPEN — UNASSIGNED` | 38 |
 | `CLOSED — TOMBSTONE` | 60 |
-| **Total** | **200** |
+| **Total** | **201** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
-| `HIGH` | 91 |
+| `HIGH` | 92 |
 | `MEDIUM` | 92 |
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 2 Stage 5 Checkpoint A correction, 2026-12-23; local, effective from the merge of its
+pull request):* 201 items (200 before). Admitted under BG-06 (1): `QAN-BL-INTEL-44` (`HIGH`, `DEFERRED — OWNED`, the Shared
+disclosure request's empty list). Findings kept open under `QAN-BL-INTEL-41`. None tombstoned or re-owned; no severity changed.
+Counted mechanically from the §4 index, one row per ID: 92 / 11 / 38 / 60 by status, 2 / 92 / 92 / 15 by severity.
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 2 Stage 4 post-merge closure, 2026-12-23; PR #440 merged as `19627b06`; local,
 kept for the next integration):* 200 items, unchanged. None admitted, tombstoned or re-owned to another task; no status

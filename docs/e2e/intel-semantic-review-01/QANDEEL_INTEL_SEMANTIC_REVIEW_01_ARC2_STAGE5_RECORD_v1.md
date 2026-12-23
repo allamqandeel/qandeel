@@ -443,3 +443,20 @@ was given neither date, and none the old one. `0295` must be in the same hosted 
 | An outdated understanding supplied as current at t21 and t22 | It rested on two statements already ended (t13, t17). It is read again only by the pass after the conversation pauses | Timing of the approved design; observed, not corrected |
 | The unnecessary confirmation | The MEMORY capability text tells Luna to ask for a confirmation when the person wants "a specific item changed, and it is not yet done". At reply time nothing is ever done yet, so a plain correction always fits. Luna followed the instruction | Inherited instruction (approved copy), not a model error |
 | 16 of 22 replies end with a question (B 3, stage4-on-arc1 5) | The earlier instructions said "do not end replies with a question by habit"; the approved Stage 5 text removed that line as a script, and nothing in the new text asks for questions | Natural model decision once the line was removed. One run a side; whether it is good conversation is a judgement for the Product Owner |
+
+## 15. The confirmation instruction, and the rerun of scenario 01 (Product Owner authorization, 2026-12-23)
+
+**The instruction.** The MEMORY capability text no longer asks Luna for a confirmation whenever a change is not yet done. It says what is
+true of each operation: a correction needs no confirmation, the app can update it from the message after the reply; a forgetting does. The
+`[[mem:CORRECT]]` line stays available when Luna judges that a correction should be confirmed first. Truthful reporting (only what
+`<now>` shows), the forgetting confirmation, the copied words and the app's own execution read as before. Nothing about questions, style or
+judgement was added. This replaces, for that sentence only, the approved text in section 3.2 of the binding amendments record.
+
+> What the person corrects or says has changed needs no confirmation: the app can update it from their message after your reply. Forgetting
+> does: when they want something forgotten and it is not yet done, ask them to confirm, naming it in your own words, and end your reply with
+> one line, `[[mem:FORGET | …]]`. If you judge that a correction should be confirmed first, `[[mem:CORRECT | …]]` opens the same
+> confirmation. In both, "said" is copied exactly from their message. The app carries out such a line only when they confirm and it is able
+> to, and it tells them what actually happened.
+
+**Obligations kept.** The Shared World request with the same empty list is `QAN-BL-INTEL-44`, due before Shared Worlds are activated and
+not corrected here. The four open findings are kept for measurement under `QAN-BL-INTEL-41`.
