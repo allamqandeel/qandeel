@@ -5,7 +5,7 @@ import type { RawMemoryIntent } from '../reply-intents/reply-intent-markup';
 import type { CreateMemoryInput, MemoryRecord, MemorySubject, MemoryType } from './memory.types';
 import { MemoryControlRepository } from './memory-control.repository';
 import {
-  MEMORY_IMPORTANCE, MemoryWriteEvaluatorService, loadMachineAsrMemoryConfidence, memoryDuplicateKeys, normalizeMemoryContent,
+  MemoryWriteEvaluatorService, loadMachineAsrMemoryConfidence, memoryDuplicateKeys, normalizeMemoryContent,
   type MachineAsrMemoryConfidence,
 } from './memory-write-evaluator.service';
 import {
@@ -371,7 +371,8 @@ export class MemoryControlService {
     }
     const { content, confidence } = decision.candidate;
     const type = inherit ? fallbackType(target.type) : decision.candidate.type;
-    const importance = inherit ? MEMORY_IMPORTANCE[fallbackType(target.type)] : decision.candidate.importance;
+    // The same fact with a new value keeps the weight it had: Luna's own judgement is never replaced by a type's default.
+    const { importance } = target;
     const expiresAt = inherit ? target.expires_at ?? undefined : decision.candidate.expiresAt;
     // The target's own wording is not re-read for a subject: it keeps the target's (inherited) or the confirmed one.
     const screened: MemorySubjectScreen = inPlaceWording ? 'AMBIGUOUS' : this.subjectOf(subjectWords, now);

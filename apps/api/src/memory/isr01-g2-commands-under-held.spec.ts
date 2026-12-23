@@ -89,6 +89,11 @@ describe('ISR-01 G2 §6B: clear forget / correct commands in natural phrasing ar
     expect(interpretMemoryControl(content)).toBeNull();
   });
 
+  it('ISR-01 Stage 5: a corrected fact keeps the weight the model gave it, never its type\'s default', async () => {
+    const planned = await plan([{ ...OCTOBER, importance: 0.9 }], 'غلط، أنا مش ساكن في أكتوبر، أنا ساكن في طنطا');
+    expect(planned).toMatchObject({ kind: 'CORRECT', outcome: 'CORRECTED', newMemory: { importance: 0.9 } });
+  });
+
   it('the natural phrasing executes through the real Memory-control boundary exactly like the direct command', async () => {
     await expect(plan([OCTOBER], 'انسى إني ساكن في أكتوبر')).resolves.toMatchObject({ kind: 'FORGET', outcome: 'FORGOTTEN', targetMemoryId: OCTOBER.id });
     await expect(plan([OCTOBER], 'عايزك تنسى إني ساكن في أكتوبر')).resolves.toMatchObject({ kind: 'FORGET', outcome: 'FORGOTTEN', targetMemoryId: OCTOBER.id });

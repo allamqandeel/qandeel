@@ -688,7 +688,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       expectCleanReply(reply);
       expect(memoryOf(coffee.id)).toEqual({ ...coffee, status: 'SUPERSEDED', updated_at: expect.any(String) });
       expect(store.memories.filter((m) => m.supersedes_memory_id === coffee.id)).toEqual([
-        expect.objectContaining({ content: 'أنا مبقتش بحب القهوة.', type: 'STABLE_PREFERENCE', version: 2, status: 'ACTIVE', importance: 0.75 }),
+        expect.objectContaining({ content: 'أنا مبقتش بحب القهوة.', type: 'STABLE_PREFERENCE', version: 2, status: 'ACTIVE', importance: coffee.importance }),
       ]);
       expect(memoryOf(tea.id).status).toBe('ACTIVE');
       expect(commandShapes()).toEqual([['CORRECT', 'CORRECTED']]);

@@ -1,12 +1,12 @@
 {
  "schema": "ISR01_STAGE5_COGNITIVE_FREEDOM_REGISTER_V1",
- "stage": "IMPLEMENTATION",
+ "stage": "FINAL",
  "findings": [
   {
-   "id": "e220bd796d62",
+   "id": "8221f0048def",
    "file": "apps/api/src/capabilities/andeel-capability-catalogue.ts",
    "kind": "CUT",
-   "where": "named",
+   "where": "namedTopics",
    "text": "topics.filter((topic) => TOPIC_TEXT.test(topic)).slice(0, MAX_TOPICS_NAMED)",
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
@@ -149,28 +149,18 @@
    "where": "authoritativeExchanges",
    "text": "recentExchanges .filter(({ userTurn, assistantTurn }) => userTurn.id !== sourceTurn.id && userTurn.session_id === sourceTurn.session_id && assistantTurn.session_id === sourceTurn.session_id && userTurn.role === 'USER' && assistantTurn.role ",
    "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-1: four exchanges"
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: one read page (200 exchanges), a transport bound; the four-exchange count (R-1) is removed and the token budget decides"
   },
   {
-   "id": "f5c70d961ace",
-   "file": "apps/api/src/conversation/context-builder.service.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "RECENT_CONTEXT_EXCHANGE_LIMIT",
-   "text": "RECENT_CONTEXT_EXCHANGE_LIMIT = 4",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-1: four exchanges"
-  },
-  {
-   "id": "d040118451a1",
+   "id": "8b400c562316",
    "file": "apps/api/src/conversation/conversation-orchestrator.service.ts",
-   "kind": "MEANING_CHANGE",
-   "where": "assembled",
-   "text": "selection.path === 'DEEP' ? 'HIGH' : 'LOW'",
+   "kind": "CUT",
+   "where": "safety",
+   "text": "context.slice(-SAFETY_CONTEXT_MESSAGES)",
    "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-2: effort chosen by the route"
+   "disposition": "PROTECTION",
+   "basis": "K-6: the window the Safety gate has always read, unchanged; it does not bound what Luna receives"
   },
   {
    "id": "1eee0368b613",
@@ -193,16 +183,6 @@
    "basis": "a technical state or channel"
   },
   {
-   "id": "0fae1be545c4",
-   "file": "apps/api/src/conversation/conversation-orchestrator.service.ts",
-   "kind": "MEANING_CHANGE",
-   "where": "selfKnowledgeGuidance",
-   "text": "options.modality === 'VOICE_NOTE' ? 'VOICE_NOTE' : 'TEXT'",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "a technical state or channel"
-  },
-  {
    "id": "80d51828e419",
    "file": "apps/api/src/conversation/conversation-orchestrator.service.ts",
    "kind": "NUMERIC_LIMIT",
@@ -211,6 +191,16 @@
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "1b81595d8bd5",
+   "file": "apps/api/src/conversation/conversation-orchestrator.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "PERSONAL_REPLY_LATENCY_BUDGET_MS",
+   "text": "PERSONAL_REPLY_LATENCY_BUDGET_MS = 25_000",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a request timeout, not a target"
   },
   {
    "id": "d06c4b26993e",
@@ -233,24 +223,24 @@
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
   },
   {
-   "id": "fe29b83176c9",
-   "file": "apps/api/src/conversation/live-call-reply.service.ts",
-   "kind": "CUT",
-   "where": "retrievalAsk",
-   "text": "terms.length >= 2",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-3: the search depends on a recall word or on two terms"
-  },
-  {
-   "id": "1af90377590d",
+   "id": "085f326db238",
    "file": "apps/api/src/conversation/live-call-reply.service.ts",
    "kind": "MEANING_CHANGE",
-   "where": "textGuidance",
+   "where": "replyOnce",
    "text": "request.channel === 'TEXT' ? 'TEXT' : 'CALL'",
    "occurrence": 1,
    "disposition": "TECHNICAL",
-   "basis": "a channel"
+   "basis": "a technical state or channel"
+  },
+  {
+   "id": "f16ec8c3237c",
+   "file": "apps/api/src/conversation/live-call-reply.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "CALL_CONTEXT_POLICY",
+   "text": "historyTokens = 1_500",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the call's history budget (CA-S5-09), in tokens; the first-word probe decides between 1,500, 3,000 and 4,096"
   },
   {
    "id": "dd627cf59924",
@@ -263,44 +253,14 @@
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
   },
   {
-   "id": "96fb2e6a2190",
+   "id": "7cd150de9aa7",
    "file": "apps/api/src/conversation/live-call-reply.service.ts",
    "kind": "NUMERIC_LIMIT",
    "where": "CALL_CONTEXT_POLICY",
-   "text": "maxEstimatedTokens = 1_500",
+   "text": "readLimit = 200",
    "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-1: the call window by exchange count and its former budget (CA-S5-09)"
-  },
-  {
-   "id": "46c4dc043f5f",
-   "file": "apps/api/src/conversation/live-call-reply.service.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "CALL_CONTEXT_POLICY",
-   "text": "maxExchanges = 12",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-1: the call window by exchange count and its former budget (CA-S5-09)"
-  },
-  {
-   "id": "c6e2ce62d130",
-   "file": "apps/api/src/conversation/live-call-reply.service.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "CALL_CONTEXT_POLICY",
-   "text": "minExchanges = 4",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-1: the call window by exchange count and its former budget (CA-S5-09)"
-  },
-  {
-   "id": "188f206d3991",
-   "file": "apps/api/src/conversation/live-call-reply.service.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "CALL_CONTEXT_POLICY",
-   "text": "readLimit = 16",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-1: the call window by exchange count and its former budget (CA-S5-09)"
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: one read page, a transport bound; a token budget decides what is sent"
   },
   {
    "id": "e5346b938f64",
@@ -313,144 +273,34 @@
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
   },
   {
-   "id": "86f36b4d969d",
+   "id": "93e9f4c9942f",
    "file": "apps/api/src/conversation/live-call-reply.service.ts",
    "kind": "NUMERIC_LIMIT",
    "where": "CALL_CONTEXT_POLICY",
-   "text": "retrievalMaxExchanges = 2",
+   "text": "safetyMaxEstimatedTokens = 1_500",
    "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+   "disposition": "PROTECTION",
+   "basis": "K-6: the window the Safety gate has always read, unchanged; it does not bound what Luna receives"
   },
   {
-   "id": "a27cb319b530",
+   "id": "ace41fd11ece",
    "file": "apps/api/src/conversation/live-call-reply.service.ts",
-   "kind": "WORD_LIST",
-   "where": "CALL_RECALL_CUES",
-   "text": "['فاكر', 'قلتلك', 'زي ما قلت']",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-3: the search depends on a recall word or on two terms"
-  },
-  {
-   "id": "0e810bc7bc21",
-   "file": "apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts",
-   "kind": "CUT",
-   "where": "active",
-   "text": "HYPOTHESIS_STATUSES.slice(0, 5)",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "names the search stage that found a Reading, or the list of served statuses"
-  },
-  {
-   "id": "8d8c98caef42",
-   "file": "apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts",
-   "kind": "CUT",
-   "where": "assemble",
-   "text": "grounded.length > MAX_READING_CONTEXT_CANDIDATES",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "778758b018ab",
-   "file": "apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts",
-   "kind": "CUT",
-   "where": "assemble",
-   "text": "unified.length > MAX_UNIFIED_RETRIEVAL_LIMIT",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "9192e990c49d",
-   "file": "apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts",
-   "kind": "CUT",
-   "where": "readExactConfidence",
-   "text": "rows.length >= MAX_BULK_CONFIDENCE_ROWS",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "f36a2f8b104b",
-   "file": "apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts",
-   "kind": "CUT",
-   "where": "saturatedDoors",
-   "text": "rows.filter((row) => row[READING_RANK_COLUMNS[i]] !== null).length >= MAX_READING_CONTEXT_DOOR",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "5ee679816726",
-   "file": "apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts",
-   "kind": "CUT",
-   "where": "termsOf",
-   "text": "memoryRetrievalTerms(content).slice(0, MAX_RETRIEVAL_QUERY_TERMS)",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "4626ba99befd",
-   "file": "apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts",
-   "kind": "CUT",
-   "where": "unifiedTermsOf",
-   "text": "memoryQueryTerms(content).slice(0, MAX_RETRIEVAL_QUERY_TERMS)",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "2b8d89fb688c",
-   "file": "apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts",
-   "kind": "MEANING_CHANGE",
-   "where": "unifiedSelection",
-   "text": "stages.includes('MEANING') ? 'MEANING' : 'RECENT'",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "names the search stage that found a Reading, or the list of served statuses"
-  },
-  {
-   "id": "7fa9616c6e7a",
-   "file": "apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts",
-   "kind": "MEANING_CHANGE",
-   "where": "unifiedSelection",
-   "text": "stages.includes('STRUCTURE') ? 'TOPIC_CONTINUITY' : stages.includes('WORDS') ? 'READING_TERMS' : stages.includes('MEANING') ? 'MEANING' : 'RECENT'",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "names the search stage that found a Reading, or the list of served statuses"
-  },
-  {
-   "id": "e79f28ea3c5d",
-   "file": "apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts",
-   "kind": "MEANING_CHANGE",
-   "where": "unifiedSelection",
-   "text": "stages.includes('WORDS') ? 'READING_TERMS' : stages.includes('MEANING') ? 'MEANING' : 'RECENT'",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "names the search stage that found a Reading, or the list of served statuses"
-  },
-  {
-   "id": "c9280016e138",
-   "file": "apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts",
-   "kind": "MEANING_TABLE",
-   "where": "STAGE_DOOR",
-   "text": "{ STRUCTURE: 'TOPIC_CONTINUITY', WORDS: 'READING_TERMS', MEANING: 'MEANING', TIME: 'RECENT' }",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "names the search stage that found a Reading, or the list of served statuses"
-  },
-  {
-   "id": "26ef79dcf9de",
-   "file": "apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts",
    "kind": "NUMERIC_LIMIT",
-   "where": "MEMORY_MEANING_CANDIDATE_LIMIT",
-   "text": "MEMORY_MEANING_CANDIDATE_LIMIT = 16",
+   "where": "CALL_CONTEXT_POLICY",
+   "text": "safetyMaxExchanges = 12",
    "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+   "disposition": "PROTECTION",
+   "basis": "K-6: the window the Safety gate has always read, unchanged; it does not bound what Luna receives"
+  },
+  {
+   "id": "3cc603f19b5c",
+   "file": "apps/api/src/conversation/live-call-reply.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "CALL_CONTEXT_POLICY",
+   "text": "safetyMinExchanges = 4",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-6: the window the Safety gate has always read, unchanged; it does not bound what Luna receives"
   },
   {
    "id": "fbf2e904d546",
@@ -458,16 +308,6 @@
    "kind": "CUT",
    "where": "queryFor",
    "text": "this.memo.size >= MEMO_MAX_ENTRIES",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "c55e9cedee65",
-   "file": "apps/api/src/hypothesis/unified-retrieval.service.ts",
-   "kind": "CUT",
-   "where": "recordReplyActive",
-   "text": "suppliedIds.slice(0, MAX_UNIFIED_RETRIEVAL_LIMIT)",
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
@@ -488,6 +328,16 @@
    "kind": "CUT",
    "where": "terms",
    "text": "memoryQueryTerms(request.text).slice(0, MAX_RETRIEVAL_QUERY_TERMS)",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "18236d2dee98",
+   "file": "apps/api/src/hypothesis/unified-retrieval.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_EMBEDDING_REQUEST_BYTES",
+   "text": "MAX_EMBEDDING_REQUEST_BYTES = 250_000",
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
@@ -518,26 +368,6 @@
    "kind": "NUMERIC_LIMIT",
    "where": "MEMO_MAX_ENTRIES",
    "text": "MEMO_MAX_ENTRIES = 256",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "59f3c9ac2b02",
-   "file": "apps/api/src/intelligence-runtime/bounded-foreground-intelligence-gatherer.service.ts",
-   "kind": "CUT",
-   "where": "isCanonicalAvailableHypothesisContext",
-   "text": "hypotheses.length > MAX_READING_CONTEXT_CANDIDATES",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "8c24cd3359cd",
-   "file": "apps/api/src/intelligence-runtime/bounded-foreground-intelligence-gatherer.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "QIR_NON_HI_FOREGROUND_WAIT_BUDGET_MS",
-   "text": "QIR_NON_HI_FOREGROUND_WAIT_BUDGET_MS = 5000",
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
@@ -623,51 +453,11 @@
    "basis": "R-2 is removed for Personal replies by not using this policy; it stays for Shared and Public (A-15)"
   },
   {
-   "id": "f58e30017059",
-   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-assembler.service.ts",
-   "kind": "MEANING_GATE",
-   "where": "validateCanonicalConversation",
-   "text": "currentUserMessage.role !== 'USER'",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "message roles"
-  },
-  {
-   "id": "2272b9e4e579",
-   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-assembler.service.ts",
-   "kind": "MEANING_GATE",
-   "where": "validateCanonicalConversation",
-   "text": "historicalPrefix[index].role !== 'USER'",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "message roles"
-  },
-  {
-   "id": "cc6a9dff9424",
-   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-assembler.service.ts",
-   "kind": "MEANING_GATE",
-   "where": "validateCanonicalConversation",
-   "text": "record.role !== 'USER' && record.role !== 'ASSISTANT'",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "message roles"
-  },
-  {
-   "id": "fbfda5b387dc",
-   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-assembler.service.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "count",
-   "text": "count = 1",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "message roles"
-  },
-  {
-   "id": "d7297840656c",
+   "id": "3a2cf518d139",
    "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
    "kind": "NUMERIC_LIMIT",
-   "where": "GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES",
-   "text": "GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES = 131072",
+   "where": "EARLIER_EXCHANGES_BUDGET_TOKENS",
+   "text": "EARLIER_EXCHANGES_BUDGET_TOKENS = 2_048",
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
@@ -693,21 +483,11 @@
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
   },
   {
-   "id": "dcb33126c9f2",
+   "id": "816ea96f31bd",
    "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
    "kind": "NUMERIC_LIMIT",
    "where": "HISTORY_BUDGET_TOKENS",
-   "text": "HISTORY_BUDGET_TOKENS = 4096",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "83fd39c6eb76",
-   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "HUMAN_INTELLIGENCE_BUDGET_BYTES",
-   "text": "HUMAN_INTELLIGENCE_BUDGET_BYTES = 8192",
+   "text": "HISTORY_BUDGET_TOKENS = 8192",
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
@@ -723,81 +503,41 @@
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
   },
   {
-   "id": "50b00d5526a3",
-   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES",
-   "text": "HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES = 24576",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "0130de6565e7",
-   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS",
-   "text": "HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS = 6144",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "b9575007cca2",
-   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MANDATORY_CORE_BUDGET_BYTES",
-   "text": "MANDATORY_CORE_BUDGET_BYTES = 65536",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "4a0ffa167004",
+   "id": "e12c5ad17716",
    "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
    "kind": "NUMERIC_LIMIT",
    "where": "MANDATORY_CORE_BUDGET_TOKENS",
-   "text": "MANDATORY_CORE_BUDGET_TOKENS = 16384",
+   "text": "MANDATORY_CORE_BUDGET_TOKENS = 12288",
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
   },
   {
-   "id": "fb9054a3a021",
-   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MEMORY_BUDGET_BYTES",
-   "text": "MEMORY_BUDGET_BYTES = 8192",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "80b9a2831cf0",
+   "id": "e43d18934828",
    "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
    "kind": "NUMERIC_LIMIT",
    "where": "MEMORY_BUDGET_TOKENS",
-   "text": "MEMORY_BUDGET_TOKENS = 2048",
+   "text": "MEMORY_BUDGET_TOKENS = 4096",
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
   },
   {
-   "id": "bdc5d17df4c0",
+   "id": "c6f8eaef4eae",
    "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
    "kind": "NUMERIC_LIMIT",
-   "where": "QUESTION_BUDGET_BYTES",
-   "text": "QUESTION_BUDGET_BYTES = 8192",
+   "where": "PERSONAL_REPLY_ANSWER_TOKENS",
+   "text": "PERSONAL_REPLY_ANSWER_TOKENS = 2800",
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
   },
   {
-   "id": "36761f388714",
+   "id": "442e8b4be648",
    "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
    "kind": "NUMERIC_LIMIT",
-   "where": "QUESTION_BUDGET_TOKENS",
-   "text": "QUESTION_BUDGET_TOKENS = 2048",
+   "where": "READINGS_BUDGET_TOKENS",
+   "text": "READINGS_BUDGET_TOKENS = 6144",
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
@@ -1293,164 +1033,14 @@
    "basis": "K-10: the fixed grammar of explicit preference requests, an exact fast path; reviewed at closure on campaign counts"
   },
   {
-   "id": "48ca340625a9",
-   "file": "apps/api/src/knowledge-formation/brain-knowledge-formation.provider.ts",
-   "kind": "CUT",
-   "where": "form",
-   "text": "readings.length > MAX_FORMATION_KNOWN_READINGS",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-16: what the deeper pass sees, by count and by length"
-  },
-  {
-   "id": "d9ede7ec8370",
-   "file": "apps/api/src/knowledge-formation/brain-knowledge-formation.provider.ts",
-   "kind": "CUT",
-   "where": "splitFormation",
-   "text": "[...reading.statement].length <= MAX_FORMATION_READING_CHARS",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
-  },
-  {
-   "id": "8121290a2cc6",
-   "file": "apps/api/src/knowledge-formation/brain-knowledge-formation.provider.ts",
-   "kind": "CUT",
-   "where": "splitFormation",
-   "text": "pending.length > MAX_FORMATION_PENDING",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
-  },
-  {
-   "id": "3c051c2359dc",
-   "file": "apps/api/src/knowledge-formation/brain-knowledge-formation.provider.ts",
-   "kind": "CUT",
-   "where": "splitFormation",
-   "text": "proposed.length > MAX_FORMATION_NEW_READINGS",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
-  },
-  {
-   "id": "6244c631a0ac",
-   "file": "apps/api/src/knowledge-formation/brain-knowledge-formation.provider.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "evidence",
-   "text": "maxItems: max",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
-  },
-  {
-   "id": "4846971ab967",
-   "file": "apps/api/src/knowledge-formation/brain-knowledge-formation.provider.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "formationSchema",
-   "text": "maxItems: MAX_FORMATION_NEW_READINGS",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
-  },
-  {
-   "id": "549c1a52b945",
-   "file": "apps/api/src/knowledge-formation/brain-knowledge-formation.provider.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "formationSchema",
-   "text": "maxItems: MAX_FORMATION_PENDING",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
-  },
-  {
-   "id": "9f4b049088c9",
-   "file": "apps/api/src/knowledge-formation/brain-knowledge-formation.provider.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "formationSchema",
-   "text": "maxItems: Math.min(MAX_FORMATION_MOVES, readings.length)",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
-  },
-  {
-   "id": "fb5ec0af8b5e",
-   "file": "apps/api/src/knowledge-formation/brain-knowledge-formation.provider.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "formationSchema",
-   "text": "maxLength: MAX_FORMATION_READING_CHARS",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
-  },
-  {
-   "id": "3d06db233bf4",
-   "file": "apps/api/src/knowledge-formation/brain-knowledge-formation.provider.ts",
-   "kind": "WORD_LIST",
-   "where": "MOVE_KEYS",
-   "text": "['contradicts', 'handle', 'standing', 'supports']",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names, commit outcomes, stored status names"
-  },
-  {
-   "id": "9a7bb6dca210",
-   "file": "apps/api/src/knowledge-formation/brain-knowledge-formation.provider.ts",
-   "kind": "WORD_LIST",
-   "where": "READING_KEYS",
-   "text": "['contradicts', 'domain', 'statement', 'supports', 'type']",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names, commit outcomes, stored status names"
-  },
-  {
-   "id": "49c3abf3679d",
+   "id": "ec5e4047bb29",
    "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
    "kind": "CUT",
-   "where": "episodeMaterial",
-   "text": "formed.filter(sendable).slice(0, MAX_EPISODE_FORMED)",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-16: what the deeper pass sees, by count and by length"
-  },
-  {
-   "id": "dca93616c95e",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "CUT",
-   "where": "episodeMaterial",
-   "text": "known.filter(sendable).slice(0, MAX_EPISODE_KNOWN)",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-16: what the deeper pass sees, by count and by length"
-  },
-  {
-   "id": "e88bc130a35f",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "CUT",
-   "where": "episodeMaterial",
-   "text": "readings.filter((row) => allowedReadings.has(row.id) && row.statement.trim().length > 0 && !containsObviousSecret(row.statement)) .slice(0, MAX_FORMATION_KNOWN_READINGS)",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-16: what the deeper pass sees, by count and by length"
-  },
-  {
-   "id": "23af9b05efdb",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "CUT",
-   "where": "formOneEpisode",
-   "text": "material.formed.length < 2",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-16: what the deeper pass sees, by count and by length"
-  },
-  {
-   "id": "91bdfd2cd375",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "CUT",
-   "where": "item",
-   "text": "(keysOf.get(row.id) ?? []).slice(0, 4)",
+   "where": "handles",
+   "text": "list.length <= MAX_EPISODE_KEYED",
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
   },
   {
    "id": "3cfb3065355b",
@@ -1463,44 +1053,14 @@
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
   },
   {
-   "id": "592825f88737",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "CUT",
-   "where": "organizeEpisode",
-   "text": "answer.picture.add.slice(0, MAX_PICTURE_ADD)",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
-  },
-  {
-   "id": "18165dcd80a1",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "CUT",
-   "where": "organizeEpisode",
-   "text": "entry.keys.slice(0, MAX_KEYS_PER_ITEM)",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "76a733451fce",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "CUT",
-   "where": "organizeEpisode",
-   "text": "keys.slice(0, 48)",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
    "id": "b3e2c1da1524",
    "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
    "kind": "CUT",
    "where": "organizeEpisode",
    "text": "memoryIds.length + readingIds.length > MAX_PICTURE_RESTS",
    "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
   },
   {
    "id": "bff738130a9d",
@@ -1509,8 +1069,8 @@
    "where": "parseEpisode",
    "text": "[...reading.statement].length <= MAX_FORMATION_READING_CHARS",
    "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
   },
   {
    "id": "90bf115403ec",
@@ -1519,8 +1079,8 @@
    "where": "parseEpisode",
    "text": "contextKeys.length > MAX_EPISODE_KEYED",
    "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-16: what the deeper pass sees, by count and by length"
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
   },
   {
    "id": "73e6c6409d9e",
@@ -1539,8 +1099,8 @@
    "where": "parseEpisode",
    "text": "entry.rests.length <= MAX_PICTURE_RESTS",
    "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
   },
   {
    "id": "abea937e8e7c",
@@ -1549,18 +1109,18 @@
    "where": "parseEpisode",
    "text": "pending.length > MAX_FORMATION_PENDING",
    "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
   },
   {
-   "id": "3390bb8945b4",
+   "id": "b9cf06e5ebb8",
    "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
    "kind": "CUT",
    "where": "parseEpisode",
-   "text": "picture.add.length > MAX_PICTURE_ADD",
+   "text": "picture.add.length > MAX_PICTURE_SENTENCES",
    "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
   },
   {
    "id": "8d84f39430eb",
@@ -1569,8 +1129,8 @@
    "where": "parseEpisode",
    "text": "readingMoves.length > MAX_FORMATION_MOVES",
    "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
   },
   {
    "id": "75f724856098",
@@ -1579,8 +1139,8 @@
    "where": "parseEpisode",
    "text": "readings.length > MAX_FORMATION_NEW_READINGS",
    "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
   },
   {
    "id": "b524528389d5",
@@ -1591,16 +1151,6 @@
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "ef6bd4a25927",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "CUT",
-   "where": "sendable",
-   "text": "[...row.content].length <= MAX_ITEM_CHARS",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-16: what the deeper pass sees, by count and by length"
   },
   {
    "id": "89e2f1c281ae",
@@ -1643,6 +1193,16 @@
    "basis": "field names, commit outcomes, stored status names"
   },
   {
+   "id": "155ad637e7dc",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "item",
+   "text": "row.pending === 'OPEN' ? 'OPEN' : row.pending === null || row.pending === undefined ? null : 'CLOSED'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names, commit outcomes, stored status names"
+  },
+  {
    "id": "7d7ef1ab1889",
    "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
    "kind": "MEANING_CHANGE",
@@ -1663,54 +1223,34 @@
    "basis": "field names, commit outcomes, stored status names"
   },
   {
-   "id": "a30fac3d8d53",
+   "id": "b6a6143bb523",
    "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
    "kind": "NUMERIC_LIMIT",
-   "where": "MAX_EPISODE_FORMED",
-   "text": "MAX_EPISODE_FORMED = 12",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-16: what the deeper pass sees, by count and by length"
-  },
-  {
-   "id": "058c30b96afd",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_EPISODE_KEYED",
-   "text": "MAX_EPISODE_KEYED = 24",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-16: what the deeper pass sees, by count and by length"
-  },
-  {
-   "id": "c10fbcca8a26",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_EPISODE_KNOWN",
-   "text": "MAX_EPISODE_KNOWN = 40",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-16: what the deeper pass sees, by count and by length"
-  },
-  {
-   "id": "28516e0c3b8e",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_ITEM_CHARS",
-   "text": "MAX_ITEM_CHARS = 1_000",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-16: what the deeper pass sees, by count and by length"
-  },
-  {
-   "id": "8b5a9dcfc43a",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_KEYS_PER_ITEM",
-   "text": "MAX_KEYS_PER_ITEM = 3",
+   "where": "KNOWLEDGE_FORMATION_EPISODE_POLICY",
+   "text": "tokenBudget = 6_000",
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "a4dc0ec059ff",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_EPISODE_KEYED",
+   "text": "MAX_EPISODE_KEYED = 1_024",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "194853209bf1",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_KEYS_PER_ITEM",
+   "text": "MAX_KEYS_PER_ITEM = 4",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
   },
   {
    "id": "796d27202b4f",
@@ -1723,24 +1263,14 @@
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
   },
   {
-   "id": "2b9481240f5c",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_PICTURE_ADD",
-   "text": "MAX_PICTURE_ADD = 4",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
-  },
-  {
    "id": "64a07bd75b5e",
    "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
    "kind": "NUMERIC_LIMIT",
    "where": "MAX_PICTURE_CHARS",
    "text": "MAX_PICTURE_CHARS = 400",
    "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
   },
   {
    "id": "3da3d619d988",
@@ -1749,8 +1279,8 @@
    "where": "MAX_PICTURE_RESTS",
    "text": "MAX_PICTURE_RESTS = 8",
    "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
   },
   {
    "id": "4c63eaca4e20",
@@ -1759,18 +1289,8 @@
    "where": "MAX_PICTURE_SENTENCES",
    "text": "MAX_PICTURE_SENTENCES = 12",
    "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
-  },
-  {
-   "id": "0ccaa9ba2d7e",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "episodeSchema",
-   "text": "maxItems: MAX_EPISODE_KEYED",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-16: what the deeper pass sees, by count and by length"
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
   },
   {
    "id": "926d6eda64fa",
@@ -1779,8 +1299,8 @@
    "where": "episodeSchema",
    "text": "maxItems: MAX_FORMATION_NEW_READINGS",
    "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
   },
   {
    "id": "3eba6990f530",
@@ -1793,24 +1313,34 @@
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
   },
   {
-   "id": "0d5be0179aa9",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "episodeSchema",
-   "text": "maxItems: MAX_PICTURE_ADD",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
-  },
-  {
    "id": "c995eb2da70d",
    "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
    "kind": "NUMERIC_LIMIT",
    "where": "episodeSchema",
    "text": "maxItems: MAX_PICTURE_RESTS",
    "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
+  },
+  {
+   "id": "364800c96beb",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "episodeSchema",
+   "text": "maxItems: MAX_PICTURE_SENTENCES",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
+  },
+  {
+   "id": "73da686e8449",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "episodeSchema",
+   "text": "maxItems: Math.min(MAX_EPISODE_KEYED, cited.length)",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
   },
   {
    "id": "c0c7c16c686d",
@@ -1819,18 +1349,18 @@
    "where": "episodeSchema",
    "text": "maxItems: Math.min(MAX_FORMATION_MOVES, material.readings.length)",
    "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
   },
   {
-   "id": "91f9d8b18c39",
+   "id": "f62cff50ad08",
    "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
    "kind": "NUMERIC_LIMIT",
    "where": "episodeSchema",
-   "text": "maxItems: Math.min(MAX_FORMATION_PENDING, pendingHandles.length)",
+   "text": "maxItems: Math.min(MAX_FORMATION_PENDING, cited.length)",
    "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
   },
   {
    "id": "208cf2664c00",
@@ -1849,8 +1379,8 @@
    "where": "episodeSchema",
    "text": "maxLength: MAX_FORMATION_READING_CHARS",
    "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
   },
   {
    "id": "14c3b8297919",
@@ -1869,18 +1399,18 @@
    "where": "episodeSchema",
    "text": "maxLength: MAX_PICTURE_CHARS",
    "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
   },
   {
-   "id": "b94c16fd07ed",
+   "id": "5465541a5320",
    "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
    "kind": "NUMERIC_LIMIT",
    "where": "evidence",
-   "text": "maxItems: max",
+   "text": "maxItems: Math.min(MAX_FORMATION_READING_EVIDENCE, evidenceHandles.length)",
    "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
   },
   {
    "id": "7ea12d20fdb3",
@@ -1888,16 +1418,6 @@
    "kind": "WORD_LIST",
    "where": "parseEpisode",
    "text": "['contextKeys', 'pending', 'picture', 'readingMoves', 'readings']",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names, commit outcomes, stored status names"
-  },
-  {
-   "id": "ac65ee1771d2",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "WORD_LIST",
-   "where": "parseEpisode",
-   "text": "['contradicts', 'domain', 'statement', 'supports', 'type']",
    "occurrence": 1,
    "disposition": "TECHNICAL",
    "basis": "field names, commit outcomes, stored status names"
@@ -1913,94 +1433,64 @@
    "basis": "field names, commit outcomes, stored status names"
   },
   {
-   "id": "cd7608b7d9a3",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation.service.ts",
-   "kind": "CUT",
-   "where": "readings",
-   "text": "(await this.data.listReliableActiveHypotheses(context)) .filter((reading) => reading.origin === 'SYSTEM_GENERATED' && reading.statement.trim().length > 0) .slice(0, MAX_FORMATION_KNOWN_READINGS)",
+   "id": "92fc6ff3a86f",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "WORD_LIST",
+   "where": "parseEpisode",
+   "text": "['contradicts', 'statement', 'supports']",
    "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-16: what the deeper pass sees, by count and by length"
+   "disposition": "TECHNICAL",
+   "basis": "field names, commit outcomes, stored status names"
   },
   {
-   "id": "2b8b676a2e61",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_FORMATION_KNOWN_READINGS",
-   "text": "MAX_FORMATION_KNOWN_READINGS = 12",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-16: what the deeper pass sees, by count and by length"
-  },
-  {
-   "id": "a5b753cbad52",
+   "id": "ac84f0702928",
    "file": "apps/api/src/knowledge-formation/knowledge-formation.types.ts",
    "kind": "NUMERIC_LIMIT",
    "where": "MAX_FORMATION_MOVES",
-   "text": "MAX_FORMATION_MOVES = 4",
+   "text": "MAX_FORMATION_MOVES = 1_024",
    "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
   },
   {
-   "id": "ee85be6b19ff",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_FORMATION_MOVE_EVIDENCE",
-   "text": "MAX_FORMATION_MOVE_EVIDENCE = 4",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
-  },
-  {
-   "id": "122e2d2d4e2e",
+   "id": "07af79fa58e6",
    "file": "apps/api/src/knowledge-formation/knowledge-formation.types.ts",
    "kind": "NUMERIC_LIMIT",
    "where": "MAX_FORMATION_NEW_READINGS",
-   "text": "MAX_FORMATION_NEW_READINGS = 2",
+   "text": "MAX_FORMATION_NEW_READINGS = 64",
    "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
   },
   {
-   "id": "be95b84d42ee",
+   "id": "94373e922f4b",
    "file": "apps/api/src/knowledge-formation/knowledge-formation.types.ts",
    "kind": "NUMERIC_LIMIT",
    "where": "MAX_FORMATION_PENDING",
-   "text": "MAX_FORMATION_PENDING = 6",
+   "text": "MAX_FORMATION_PENDING = 1_024",
    "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
   },
   {
-   "id": "9c695eb243de",
+   "id": "956a70098278",
    "file": "apps/api/src/knowledge-formation/knowledge-formation.types.ts",
    "kind": "NUMERIC_LIMIT",
    "where": "MAX_FORMATION_READING_CHARS",
-   "text": "MAX_FORMATION_READING_CHARS = 600",
+   "text": "MAX_FORMATION_READING_CHARS = 2_000",
    "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
   },
   {
-   "id": "5a0d47f3b80a",
+   "id": "778e669af735",
    "file": "apps/api/src/knowledge-formation/knowledge-formation.types.ts",
    "kind": "NUMERIC_LIMIT",
    "where": "MAX_FORMATION_READING_EVIDENCE",
-   "text": "MAX_FORMATION_READING_EVIDENCE = 6",
+   "text": "MAX_FORMATION_READING_EVIDENCE = 32",
    "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
-  },
-  {
-   "id": "35fd5ccbff57",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation.verifier.ts",
-   "kind": "CUT",
-   "where": "verifyFormationWith",
-   "text": "target.length < MAX_FORMATION_PENDING",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
   },
   {
    "id": "8d61394cd785",
@@ -2011,146 +1501,6 @@
    "occurrence": 1,
    "disposition": "TECHNICAL",
    "basis": "field names, commit outcomes, stored status names"
-  },
-  {
-   "id": "09c98fddaa82",
-   "file": "apps/api/src/memory/active-knowledge-context.ts",
-   "kind": "CUT",
-   "where": "contentWords",
-   "text": "word.length >= 3",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-8: words of three letters or more decide that the Picture already says a fact"
-  },
-  {
-   "id": "28bd9de566d9",
-   "file": "apps/api/src/memory/active-knowledge-context.ts",
-   "kind": "CUT",
-   "where": "parseActiveKnowledge",
-   "text": "s.rests.length > 8",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "bf07134bef39",
-   "file": "apps/api/src/memory/active-knowledge-context.ts",
-   "kind": "CUT",
-   "where": "served",
-   "text": "entry.lastStatedAt.slice(0, 10)",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "a stored owner under its public name; a date"
-  },
-  {
-   "id": "572cc7f41eab",
-   "file": "apps/api/src/memory/active-knowledge-context.ts",
-   "kind": "CUT",
-   "where": "turn",
-   "text": "[...new Set([...direct, ...hits])].filter((id) => UUID.test(id)).slice(0, 64)",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "406ad2227f64",
-   "file": "apps/api/src/memory/active-knowledge-context.ts",
-   "kind": "CUT",
-   "where": "turn",
-   "text": "[...new Set(terms)].slice(0, 64)",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "ce767e93b4f5",
-   "file": "apps/api/src/memory/active-knowledge-context.ts",
-   "kind": "MEANING_CHANGE",
-   "where": "aboutOf",
-   "text": "subject === 'OTHER' ? 'SOMEONE_ELSE' : 'NOT_RECORDED'",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "a stored owner under its public name; a date"
-  },
-  {
-   "id": "ce37783b25f8",
-   "file": "apps/api/src/memory/active-knowledge-context.ts",
-   "kind": "MEANING_CHANGE",
-   "where": "aboutOf",
-   "text": "subject === 'SELF' ? 'USER' : subject === 'OTHER' ? 'SOMEONE_ELSE' : 'NOT_RECORDED'",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "a stored owner under its public name; a date"
-  },
-  {
-   "id": "153df323ddc4",
-   "file": "apps/api/src/memory/active-knowledge-context.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "ACTIVE_KNOWLEDGE_POLICY",
-   "text": "maxDirectHits = 16",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "75406ef68d54",
-   "file": "apps/api/src/memory/active-knowledge-context.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "ACTIVE_KNOWLEDGE_POLICY",
-   "text": "maxSessions = 512",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "1ac728c0f591",
-   "file": "apps/api/src/memory/active-knowledge-context.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "ACTIVE_KNOWLEDGE_POLICY",
-   "text": "maxWantedKeys = 16",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-12: the recency window and key cap of the active context"
-  },
-  {
-   "id": "533e0c684497",
-   "file": "apps/api/src/memory/active-knowledge-context.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "ACTIVE_KNOWLEDGE_POLICY",
-   "text": "pendingShare = 0.12",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "5042910d3f52",
-   "file": "apps/api/src/memory/active-knowledge-context.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "ACTIVE_KNOWLEDGE_POLICY",
-   "text": "pictureLimit = 0.6",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "c06e3f0da2e9",
-   "file": "apps/api/src/memory/active-knowledge-context.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "ACTIVE_KNOWLEDGE_POLICY",
-   "text": "pictureShare = 0.25",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "7f377b1b290a",
-   "file": "apps/api/src/memory/active-knowledge-context.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "ACTIVE_KNOWLEDGE_POLICY",
-   "text": "recencyTurns = 3",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-12: the recency window and key cap of the active context"
   },
   {
    "id": "cce871770fb4",
@@ -2341,6 +1691,16 @@
    "occurrence": 1,
    "disposition": "PROTECTION",
    "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "213d26b99605",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "CUT",
+   "where": "readClarificationAnswer",
+   "text": "words.length <= 8",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-3: only reads the answer to a question ANDEEL asked before a destructive act; anything it does not recognise is ordinary conversation, and no knowledge is judged by it"
   },
   {
    "id": "36f79cb3fa03",
@@ -3003,6 +2363,16 @@
    "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
   },
   {
+   "id": "3f8616a4f1e3",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "WORD_LIST",
+   "where": "CHANGING",
+   "text": "['غيرها', 'غيره', 'صلحها', 'صلحه', 'صححها', 'صححه', 'عدلها', 'عدله', 'change', 'fix']",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-3: only reads the answer to a question ANDEEL asked before a destructive act; anything it does not recognise is ordinary conversation, and no knowledge is judged by it"
+  },
+  {
    "id": "627bba362fca",
    "file": "apps/api/src/memory/memory-control.interpreter.ts",
    "kind": "WORD_LIST",
@@ -3031,6 +2401,16 @@
    "occurrence": 1,
    "disposition": "PROTECTION",
    "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "a8a39dd90996",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "WORD_LIST",
+   "where": "FORGETTING",
+   "text": "['انسي', 'امسح', 'شيل', 'انساها', 'انساه', 'انسيها', 'انسيه', 'امسحها', 'امسحه', 'امسحيها', 'امسحيه', 'شيلها', 'شيله', 'احذفها', 'احذفه', 'forget', 'delete', 'remove']",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-3: only reads the answer to a question ANDEEL asked before a destructive act; anything it does not recognise is ordinary conversation, and no knowledge is judged by it"
   },
   {
    "id": "990e6c187a7c",
@@ -3131,6 +2511,16 @@
    "occurrence": 1,
    "disposition": "PROTECTION",
    "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "825f8e689044",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "WORD_LIST",
+   "where": "YES_BESIDE",
+   "text": "[ ...ANSWER_VERBS, 'انساها', 'انساه', 'انسيها', 'انسيه', 'امسحها', 'امسحه', 'امسحيها', 'امسحيه', 'شيلها', 'شيله', 'احذفها', 'احذفه', 'غيرها', 'غيره', 'صلحها', 'صلحه', 'صححها', 'صححه', 'عدلها', 'عدله', 'خلاص', 'تمام', 'فعلا', 'لو', 'سمحت', '",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-3: only reads the answer to a question ANDEEL asked before a destructive act; anything it does not recognise is ordinary conversation, and no knowledge is judged by it"
   },
   {
    "id": "4441f635025d",
@@ -3353,26 +2743,6 @@
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
   },
   {
-   "id": "d227842ca93f",
-   "file": "apps/api/src/memory/memory-retrieval-index.repository.ts",
-   "kind": "MEANING_GATE",
-   "where": "readHistoricalMemoryIds",
-   "text": "row.ended_at !== null || row.temporal === 'PAST'",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "reads a stored state"
-  },
-  {
-   "id": "f53da3785cb6",
-   "file": "apps/api/src/memory/memory-retrieval-index.repository.ts",
-   "kind": "MEANING_GATE",
-   "where": "readPersonalKnowledgeSources",
-   "text": "!row || !text(row.id) || !(MEMORY_TYPES as readonly unknown[]).includes(row.type) || !text(row.content) || !(MEMORY_SOURCES as readonly unknown[]).includes(row.source) || typeof row.importance !== 'number' || !text(row.created_at) || !nulla",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "reads a stored state"
-  },
-  {
    "id": "9b9d85d840d2",
    "file": "apps/api/src/memory/memory-retrieval-terms.ts",
    "kind": "CUT",
@@ -3451,196 +2821,6 @@
    "occurrence": 1,
    "disposition": "TECHNICAL",
    "basis": "function words left out of the lexical index; the search by meaning runs beside it"
-  },
-  {
-   "id": "22ad9d8ff15d",
-   "file": "apps/api/src/memory/memory-retriever.service.ts",
-   "kind": "CUT",
-   "where": "selectMemories",
-   "text": "characters + length > MAX_MEMORY_CONTEXT_CHARACTERS",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "the earlier selection (four items, 2,400 characters, fixed shares): shown to be off the Personal path at merge, or removed"
-  },
-  {
-   "id": "ad951acfb9c6",
-   "file": "apps/api/src/memory/memory-retriever.service.ts",
-   "kind": "CUT",
-   "where": "selectMemories",
-   "text": "selected.length + fresh.length > MAX_SELECTED_MEMORIES",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "the earlier selection (four items, 2,400 characters, fixed shares): shown to be off the Personal path at merge, or removed"
-  },
-  {
-   "id": "caed2d1a6bb7",
-   "file": "apps/api/src/memory/memory-retriever.service.ts",
-   "kind": "CUT",
-   "where": "selectMemories",
-   "text": "selected.length >= MAX_SELECTED_MEMORIES",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "the earlier selection (four items, 2,400 characters, fixed shares): shown to be off the Personal path at merge, or removed"
-  },
-  {
-   "id": "50567e41776d",
-   "file": "apps/api/src/memory/memory-retriever.service.ts",
-   "kind": "CUT",
-   "where": "terms",
-   "text": "memoryQueryTerms(content).slice(0, MAX_RETRIEVAL_QUERY_TERMS)",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "03b1179a1b66",
-   "file": "apps/api/src/memory/memory-retriever.service.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "PERSONAL_SIGNALS",
-   "text": "/(بتاعي|شغلي|خطتي|هدفي|بحب|بفضل|صاحبي|صاحبتي)/u",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-3: the recall keyword gate"
-  },
-  {
-   "id": "057f5b445724",
-   "file": "apps/api/src/memory/memory-retriever.service.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "PERSONAL_SIGNALS",
-   "text": "/\\b(my|mine|i plan|i prefer|i told you|we discussed)\\b/u",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-3: the recall keyword gate"
-  },
-  {
-   "id": "799cbb83e10c",
-   "file": "apps/api/src/memory/memory-retriever.service.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "RECALL_CUES",
-   "text": "/اتكلمنا قبل كد[هة]/u",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-3: the recall keyword gate"
-  },
-  {
-   "id": "7989e3f580e5",
-   "file": "apps/api/src/memory/memory-retriever.service.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "RECALL_CUES",
-   "text": "/تفتكر/u",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-3: the recall keyword gate"
-  },
-  {
-   "id": "f55090386752",
-   "file": "apps/api/src/memory/memory-retriever.service.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "RECALL_CUES",
-   "text": "/فاكر/u",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-3: the recall keyword gate"
-  },
-  {
-   "id": "7169b0238272",
-   "file": "apps/api/src/memory/memory-retriever.service.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "RECALL_CUES",
-   "text": "/قلتلك قبل كد[هة]/u",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-3: the recall keyword gate"
-  },
-  {
-   "id": "0b42234e5d87",
-   "file": "apps/api/src/memory/memory-retriever.service.ts",
-   "kind": "MEANING_CHANGE",
-   "where": "aboutOf",
-   "text": "memory.subject === 'OTHER' ? 'SOMEONE_ELSE' : 'NOT_RECORDED'",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "a stored owner under its public name"
-  },
-  {
-   "id": "7dcd68196ec8",
-   "file": "apps/api/src/memory/memory-retriever.service.ts",
-   "kind": "MEANING_CHANGE",
-   "where": "aboutOf",
-   "text": "memory.subject === 'SELF' ? 'USER' : memory.subject === 'OTHER' ? 'SOMEONE_ELSE' : 'NOT_RECORDED'",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "a stored owner under its public name"
-  },
-  {
-   "id": "71028ba87fc7",
-   "file": "apps/api/src/memory/memory-retriever.service.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "CORE_BUDGET_SHARE",
-   "text": "CORE_BUDGET_SHARE = 0.4",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "the earlier selection (four items, 2,400 characters, fixed shares): shown to be off the Personal path at merge, or removed"
-  },
-  {
-   "id": "06002a924de7",
-   "file": "apps/api/src/memory/memory-retriever.service.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "CURRENT_BUDGET_SHARE",
-   "text": "CURRENT_BUDGET_SHARE = 0.2",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "the earlier selection (four items, 2,400 characters, fixed shares): shown to be off the Personal path at merge, or removed"
-  },
-  {
-   "id": "53fd28d5c1cb",
-   "file": "apps/api/src/memory/memory-retriever.service.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_MEMORY_CONTEXT_CHARACTERS",
-   "text": "MAX_MEMORY_CONTEXT_CHARACTERS = 2400",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "the earlier selection (four items, 2,400 characters, fixed shares): shown to be off the Personal path at merge, or removed"
-  },
-  {
-   "id": "0577c783d7a4",
-   "file": "apps/api/src/memory/memory-retriever.service.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_SELECTED_MEMORIES",
-   "text": "MAX_SELECTED_MEMORIES = 4",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "the earlier selection (four items, 2,400 characters, fixed shares): shown to be off the Personal path at merge, or removed"
-  },
-  {
-   "id": "e244938932d0",
-   "file": "apps/api/src/memory/memory-retriever.service.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MEANING_HITS_WAIT_MS",
-   "text": "MEANING_HITS_WAIT_MS = 2_000",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "2fe3b7e19224",
-   "file": "apps/api/src/memory/memory-retriever.service.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MEMORY_CANDIDATE_LIMIT",
-   "text": "MEMORY_CANDIDATE_LIMIT = 32",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "4bb6654ea862",
-   "file": "apps/api/src/memory/memory-retriever.service.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "SEMANTIC_CANDIDATE_LIMIT",
-   "text": "SEMANTIC_CANDIDATE_LIMIT = 12",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
   },
   {
    "id": "11cb8b8118aa",
@@ -4029,8 +3209,8 @@
    "where": "MEMORY_IMPORTANCE",
    "text": "{ INTERACTION_PREFERENCE: 0.90, GOAL: 0.85, DECISION_COMMITMENT: 0.85, STABLE_PREFERENCE: 0.75, RELATIONSHIP_CONTEXT: 0.75, PERSONAL_FACT: 0.65, TEMPORARY_STATE: 0.50, }",
    "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-7: importance by type"
+   "disposition": "TECHNICAL",
+   "basis": "the value stored when Luna has not judged the item: the reply reads every value but her own three as \"not judged\" (0291 judged_importance_v1) and a correction keeps her judgement; it ranks nothing"
   },
   {
    "id": "b499c459ac8c",
@@ -4051,6 +3231,2238 @@
    "occurrence": 1,
    "disposition": "PROTECTION",
    "basis": "K-10: the fixed forms of an explicit «افتكر …» request and of the shipped fallback writer; not used on what the capture proposes"
+  },
+  {
+   "id": "f46736455308",
+   "file": "apps/api/src/memory/personal-reply-knowledge.service.ts",
+   "kind": "CUT",
+   "where": "recordSearch",
+   "text": "readings.slice(0, 32)",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "fb1266364859",
+   "file": "apps/api/src/memory/personal-reply-knowledge.service.ts",
+   "kind": "CUT",
+   "where": "supply",
+   "text": "memoryQueryTerms(request.turnText).slice(0, MAX_RETRIEVAL_QUERY_TERMS)",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "643d51f261e4",
+   "file": "apps/api/src/memory/personal-reply-knowledge.service.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "kindOf",
+   "text": "row.source === 'MACHINE_ASR' ? 'HEARD' : row.source === 'USER_STATED' || row.source === 'USER_CONFIRMED' ? 'STATED' : 'UNDERSTANDING'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "a stored state under the name the reply is given; the unknown one is said to be unknown"
+  },
+  {
+   "id": "5afdb0efdb6e",
+   "file": "apps/api/src/memory/personal-reply-knowledge.service.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "kindOf",
+   "text": "row.source === 'USER_STATED' || row.source === 'USER_CONFIRMED' ? 'STATED' : 'UNDERSTANDING'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "a stored state under the name the reply is given; the unknown one is said to be unknown"
+  },
+  {
+   "id": "d616d54aba86",
+   "file": "apps/api/src/memory/personal-reply-knowledge.service.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "memoryItem",
+   "text": "row.subject === 'OTHER' ? 'SOMEONE_ELSE' : 'NOT_RECORDED'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "a stored state under the name the reply is given; the unknown one is said to be unknown"
+  },
+  {
+   "id": "accf75bf68f6",
+   "file": "apps/api/src/memory/personal-reply-knowledge.service.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "memoryItem",
+   "text": "row.subject === 'SELF' ? 'USER' : row.subject === 'OTHER' ? 'SOMEONE_ELSE' : 'NOT_RECORDED'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "a stored state under the name the reply is given; the unknown one is said to be unknown"
+  },
+  {
+   "id": "032150dbc782",
+   "file": "apps/api/src/memory/personal-reply-knowledge.service.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "stateOf",
+   "text": "row.temporal === 'PLANNED' ? 'PLANNED' : row.temporal === 'TEMPORARY' ? 'TEMPORARY' : 'CURRENT'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "a stored state under the name the reply is given; the unknown one is said to be unknown"
+  },
+  {
+   "id": "be9a60a24314",
+   "file": "apps/api/src/memory/personal-reply-knowledge.service.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "stateOf",
+   "text": "row.temporal === 'TEMPORARY' ? 'TEMPORARY' : 'CURRENT'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "a stored state under the name the reply is given; the unknown one is said to be unknown"
+  },
+  {
+   "id": "aedd8c55c7a7",
+   "file": "apps/api/src/memory/personal-reply-knowledge.service.ts",
+   "kind": "MEANING_GATE",
+   "where": "stateOf",
+   "text": "row.ended || row.temporal === 'PAST'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "a stored state under the name the reply is given; the unknown one is said to be unknown"
+  },
+  {
+   "id": "3115bcedc683",
+   "file": "apps/api/src/memory/personal-reply-knowledge.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "PERSONAL_REPLY_KNOWLEDGE_POLICY",
+   "text": "maxConversations = 512",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "8f5e0b76d32f",
+   "file": "apps/api/src/memory/personal-reply-knowledge.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "PERSONAL_REPLY_KNOWLEDGE_POLICY",
+   "text": "maxKeys = 16",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-12: the key and item cap of the active context; recency of use, not a topic rule"
+  },
+  {
+   "id": "3d2313c0f4d3",
+   "file": "apps/api/src/memory/personal-reply-knowledge.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "PERSONAL_REPLY_KNOWLEDGE_POLICY",
+   "text": "maxRetained = 512",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-12: the key and item cap of the active context; recency of use, not a topic rule"
+  },
+  {
+   "id": "4a3b30ac8149",
+   "file": "apps/api/src/memory/personal-reply-knowledge.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "PERSONAL_REPLY_KNOWLEDGE_POLICY",
+   "text": "maxRetainedReadings = 128",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-12: the key and item cap of the active context; recency of use, not a topic rule"
+  },
+  {
+   "id": "f37825f4acba",
+   "file": "apps/api/src/memory/personal-reply-knowledge.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "PERSONAL_REPLY_KNOWLEDGE_POLICY",
+   "text": "recencyTurns = 3",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-12: how long an item stays in play without being found again; it leaves the request, never the Vault, and any later turn can find it"
+  },
+  {
+   "id": "ce69a914f9f0",
+   "file": "apps/api/src/memory/personal-reply-knowledge.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "PERSONAL_REPLY_KNOWLEDGE_POLICY",
+   "text": "standingShare = 0.5",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "478ff1eb833b",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "CUT",
+   "where": "fact",
+   "text": "f.from.length <= MAX_CAPTURE_ENTRIES",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "5b44b456abfe",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "CUT",
+   "where": "validRequest",
+   "text": "[...item.content].length > MAX_UNDERSTANDING_MEMORY_CHARS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "c4f09c69003d",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "CUT",
+   "where": "validRequest",
+   "text": "[...memory.content].length > MAX_UNDERSTANDING_MEMORY_CHARS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "fef2addd0261",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "CUT",
+   "where": "validRequest",
+   "text": "[...request.currentUserText].length > MAX_UNDERSTANDING_MESSAGE_CHARS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "8afd26379e67",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "CUT",
+   "where": "validRequest",
+   "text": "request.memories.length > MAX_UNDERSTANDING_BACKFILL",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "76e791b209ec",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "KEYS_SCHEMA",
+   "text": "maxItems: MAX_CAPTURE_KEYS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "9149dadd85fb",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "KEYS_SCHEMA",
+   "text": "maxLength: MAX_UNDERSTANDING_KEY_LENGTH",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "65f44fa735eb",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "captureSchema",
+   "text": "maxItems: hasText ? MAX_CAPTURE_ENTRIES : 0",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "139fe4f540a9",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "captureSchema",
+   "text": "maxItems: hasText ? MAX_CAPTURE_ENTRIES : 0",
+   "occurrence": 2,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "2d3aec01035a",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "captureSchema",
+   "text": "maxItems: hasText ? request.known.length : 0",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "a0f387e19222",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "captureSchema",
+   "text": "maxItems: request.known.length",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "6e08806b7d08",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "captureSchema",
+   "text": "maxItems: request.memories.length",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "caa85c0df9e9",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "factSchema",
+   "text": "maxItems: MAX_CAPTURE_ENTRIES",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "3a43841e5e86",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "factSchema",
+   "text": "maxLength: MAX_CAPTURE_STATEMENT_CHARS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "dcf81ae0980f",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "factSchema",
+   "text": "maxLength: MAX_CAPTURE_STATEMENT_CHARS",
+   "occurrence": 2,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "b1353b726245",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "nullableText",
+   "text": "maxLength: MAX_CAPTURE_STATEMENT_CHARS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "bf5df483e80f",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "personLabel",
+   "text": "maxLength: MAX_PERSON_LABEL_CHARS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "230328ee034c",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "span",
+   "text": "maxLength: MAX_CAPTURE_STATEMENT_CHARS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "f1f4275db47b",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "WORD_LIST",
+   "where": "COMMAND_KEYS",
+   "text": "['handle', 'kind', 'replacement', 'span']",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names of the answer"
+  },
+  {
+   "id": "52accc0e0d94",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "WORD_LIST",
+   "where": "CONTEXT_KEYS",
+   "text": "['handle', 'span', 'status']",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names of the answer"
+  },
+  {
+   "id": "1fed49abf3c7",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "WORD_LIST",
+   "where": "FACT_KEYS",
+   "text": "['days', 'evidence', 'from', 'importance', 'keys', 'modality', 'owner', 'ownerBasis', 'personName', 'personRelation', 'polarity', 'slot', 'span', 'statement', 'temporal', 'type']",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names of the answer"
+  },
+  {
+   "id": "ec80a9075350",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "WORD_LIST",
+   "where": "MEMORY_KEYS",
+   "text": "['handle', 'keys', 'slot', 'temporal']",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names of the answer"
+  },
+  {
+   "id": "1f03c90f25c0",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "WORD_LIST",
+   "where": "captureSchema",
+   "text": "['commands', 'confirmedKnown', 'context', 'facts', 'memories']",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names of the answer"
+  },
+  {
+   "id": "3340c185b7fd",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "WORD_LIST",
+   "where": "captureSchema",
+   "text": "['commands', 'context', 'facts', 'memories']",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names of the answer"
+  },
+  {
+   "id": "43c6a348aff6",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "WORD_LIST",
+   "where": "parseOutput",
+   "text": "['commands', 'confirmedKnown', 'context', 'facts', 'memories']",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names of the answer"
+  },
+  {
+   "id": "0bf21d1f648d",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "WORD_LIST",
+   "where": "parseOutput",
+   "text": "['commands', 'context', 'facts', 'memories']",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names of the answer"
+  },
+  {
+   "id": "638c05b5a07d",
+   "file": "apps/api/src/personal-understanding/personal-understanding-capture-provider.config.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS",
+   "text": "DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS = 25_000",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a request timeout, not a target"
+  },
+  {
+   "id": "84b6b55b1287",
+   "file": "apps/api/src/personal-understanding/personal-understanding-capture-provider.config.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "PERSONAL_UNDERSTANDING_CAPTURE_MAX_OUTPUT_TOKENS",
+   "text": "PERSONAL_UNDERSTANDING_CAPTURE_MAX_OUTPUT_TOKENS = 4_096",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "ad7128a49e46",
+   "file": "apps/api/src/personal-understanding/personal-understanding-capture-provider.config.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "PERSONAL_UNDERSTANDING_CAPTURE_MAX_RETRIES",
+   "text": "PERSONAL_UNDERSTANDING_CAPTURE_MAX_RETRIES = 0 as const",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "ce8ab575ec9f",
+   "file": "apps/api/src/personal-understanding/personal-understanding-capture.service.ts",
+   "kind": "CUT",
+   "where": "capturableMessage",
+   "text": "[...text].length > MAX_UNDERSTANDING_MESSAGE_CHARS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "65e69c1644da",
+   "file": "apps/api/src/personal-understanding/personal-understanding-capture.service.ts",
+   "kind": "CUT",
+   "where": "sendable",
+   "text": "[...memory.content].length <= MAX_UNDERSTANDING_MEMORY_CHARS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "2763017fc348",
+   "file": "apps/api/src/personal-understanding/personal-understanding-capture.service.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "recentTurns",
+   "text": "turn.role === 'USER' ? 'USER' as const : 'QANDEEL' as const",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "a role or an owner under its public name"
+  },
+  {
+   "id": "b835a7f0709f",
+   "file": "apps/api/src/personal-understanding/personal-understanding-capture.service.ts",
+   "kind": "MEANING_GATE",
+   "where": "knownAbout",
+   "text": "item.subject === 'SELF'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "a role or an owner under its public name"
+  },
+  {
+   "id": "d26c60edd778",
+   "file": "apps/api/src/personal-understanding/personal-understanding-capture.verifier.ts",
+   "kind": "CUT",
+   "where": "boundedKeys",
+   "text": "[...key].length > MAX_UNDERSTANDING_KEY_LENGTH",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "9920e3ac40cd",
+   "file": "apps/api/src/personal-understanding/personal-understanding-capture.verifier.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "temporal",
+   "text": "memory.type === 'TEMPORARY_STATE' ? 'TEMPORARY' : 'CURRENT'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "the stored type stands in only when the model gave no reading of the time (R-5 removed)"
+  },
+  {
+   "id": "3f1af6e09f8d",
+   "file": "apps/api/src/personal-understanding/personal-understanding-capture.verifier.ts",
+   "kind": "MEANING_GATE",
+   "where": "verifyMemoryProposals",
+   "text": "temporal === 'PLANNED' || temporal === 'TEMPORARY'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "a single-valued slot is not given to something not settled yet, so it cannot contradict what is (0171); the statement itself is kept whole"
+  },
+  {
+   "id": "7ba404db79fd",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "CUT",
+   "where": "boundedKeys",
+   "text": "[...key].length > MAX_UNDERSTANDING_KEY_LENGTH",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "6b60e069d7ed",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "CUT",
+   "where": "boundedKeys",
+   "text": "keys.length > MAX_CAPTURE_KEYS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "b9ae4be8b7a1",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "CUT",
+   "where": "ended",
+   "text": "superseded.slice(0, MAX_CAPTURE_LIVING_UPDATES)",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "9abc39391161",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "CUT",
+   "where": "label",
+   "text": "[...v].length > MAX_PERSON_LABEL_CHARS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "21a11500a66b",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "CUT",
+   "where": "verifyFactV3",
+   "text": "p.from.length > MAX_CAPTURE_ENTRIES",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "c04413e4b320",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "CUT",
+   "where": "verifySemanticCapture",
+   "text": "corrections.length >= MAX_CAPTURE_ENTRIES",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "ccfc274e60d3",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "CUT",
+   "where": "verifySemanticCapture",
+   "text": "forget.length >= MAX_UNDERSTANDING_FORGETS",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-3: a destructive act stays small and in the person's own words"
+  },
+  {
+   "id": "464565698327",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "CUT",
+   "where": "verifySemanticCapture",
+   "text": "reaffirmed.length + ended.length >= MAX_CAPTURE_LIVING_UPDATES",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "d7f428fdfc84",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "asSaid",
+   "text": "/^انا(?=\\s)/u",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "spelling and closing punctuation"
+  },
+  {
+   "id": "f4ab2bff84f0",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "trimSpan",
+   "text": "/[.!؟?،,;:]+$/gu",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "spelling and closing punctuation"
+  },
+  {
+   "id": "0798f1891842",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "type",
+   "text": "p.modality === 'WISH' ? 'GOAL' : p.type ?? (temporal === 'TEMPORARY' ? 'TEMPORARY_STATE' : 'PERSONAL_FACT')",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "the stored type name of what Luna read; the statement, its kind and its time are hers"
+  },
+  {
+   "id": "409b6f176df0",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "type",
+   "text": "temporal === 'TEMPORARY' ? 'TEMPORARY_STATE' : 'PERSONAL_FACT'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "the stored type name of what Luna read; the statement, its kind and its time are hers"
+  },
+  {
+   "id": "a6407e236a9f",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "MEANING_GATE",
+   "where": "verifyFactV3",
+   "text": "p.modality !== 'STATED' && p.modality !== 'WISH'",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-2: what Luna herself read as a question, a supposition or a quotation is not stored as the person's statement; a wish is (R-3 removed)"
+  },
+  {
+   "id": "e9763b740168",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "MEANING_GATE",
+   "where": "verifyFactV3",
+   "text": "p.owner === 'OTHER' && personName === null && personRelation === null",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-2: whose fact it is must be known"
+  },
+  {
+   "id": "fe9aeba5401e",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "MEANING_TABLE",
+   "where": "UNDERSTANDING_IMPORTANCE_VALUE",
+   "text": "{ CORE: 0.9, USEFUL: 0.6, MINOR: 0.3 }",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "Luna's own three judgements written as the number the column holds"
+  },
+  {
+   "id": "e70b1a8a6944",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "CAPTURE_KNOWN_TOKEN_BUDGET",
+   "text": "CAPTURE_KNOWN_TOKEN_BUDGET = 6_000",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "a766e28affa8",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "CAPTURE_RECENT_TURNS_PAGE",
+   "text": "CAPTURE_RECENT_TURNS_PAGE = 40",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: one read page, a transport bound; a token budget decides what is sent"
+  },
+  {
+   "id": "08d49f2a6a4e",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "CAPTURE_RECENT_TURNS_TOKEN_BUDGET",
+   "text": "CAPTURE_RECENT_TURNS_TOKEN_BUDGET = 3_000",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "b8f8c0ad2742",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_CAPTURE_ENTRIES",
+   "text": "MAX_CAPTURE_ENTRIES = 256",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "fe00cc5445b6",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_CAPTURE_KEYS",
+   "text": "MAX_CAPTURE_KEYS = 256",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "045c73970051",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_CAPTURE_LIVING_UPDATES",
+   "text": "MAX_CAPTURE_LIVING_UPDATES = 1_024",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "b585c4a98951",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_CAPTURE_STATED_DAYS",
+   "text": "MAX_CAPTURE_STATED_DAYS = 36_500",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "a2ef880a5907",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_CAPTURE_STATEMENT_CHARS",
+   "text": "MAX_CAPTURE_STATEMENT_CHARS = 20_000",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "9424aacbaf5a",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_PERSON_LABEL_CHARS",
+   "text": "MAX_PERSON_LABEL_CHARS = 40",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "0a8168a79f3c",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_UNDERSTANDING_BACKFILL",
+   "text": "MAX_UNDERSTANDING_BACKFILL = 4",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "f987c2b5aa55",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_UNDERSTANDING_FORGETS",
+   "text": "MAX_UNDERSTANDING_FORGETS = 3",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-3: a destructive act stays small and in the person's own words"
+  },
+  {
+   "id": "266f1c276fdc",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_UNDERSTANDING_KEY_LENGTH",
+   "text": "MAX_UNDERSTANDING_KEY_LENGTH = 48",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "27319e7f78d2",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_UNDERSTANDING_MESSAGE_CHARS",
+   "text": "MAX_UNDERSTANDING_MESSAGE_CHARS = 20_000",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "9a26755ee267",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION_V3",
+   "text": "PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION_V3 = 3 as const",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "a format version"
+  },
+  {
+   "id": "f2cadcb67a02",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "UNDERSTANDING_IMPORTANCE_VALUE",
+   "text": "MINOR = 0.3",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "Luna's own three judgements written as the number the column holds"
+  },
+  {
+   "id": "f5e8b309d4dc",
+   "file": "apps/api/src/reply-intents/confirm-correction.ts",
+   "kind": "CUT",
+   "where": "plain",
+   "text": "[...clean].slice(0, QUOTE_MAX)",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "3f98ec0ee0c7",
+   "file": "apps/api/src/reply-intents/confirm-correction.ts",
+   "kind": "CUT",
+   "where": "quoted",
+   "text": "[...clean].slice(0, QUOTE_MAX)",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "57d287f950a0",
+   "file": "apps/api/src/reply-intents/confirm-correction.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "QUOTE_MAX",
+   "text": "QUOTE_MAX = 60",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "9829e0ef7d1e",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "CUT",
+   "where": "parsePreferenceContent",
+   "text": "[...said].length > MAX_SAID_LENGTH",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "88739f9ea13b",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "CUT",
+   "where": "stripReplyIntentMarkup",
+   "text": "preferences.length >= MAX_PREFERENCE_MARKERS",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "1e47fec940e8",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "ANY_OPENER",
+   "text": "/\\[\\[(?:act|pref|mem):/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "0c8a64dad2db",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "CLOSED_MARKER",
+   "text": "/\\[\\[(act|pref|mem):([^[\\]]{1,2400})\\]\\]/gu",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "071d3220fb05",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "CLOSED_MARKER_AT",
+   "text": "/^\\[\\[(?:act|pref|mem):[^[\\]]{1,2400}\\]\\]/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "d2a07427cbef",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "WORD_CHAR",
+   "text": "/[\\p{L}\\p{N}ً-ْٰ]/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "5d0b817d7cc0",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "shape",
+   "text": "/^\\s*(FORGET|CORRECT)\\s*\\|\\s*item\\s*:([^|]*)(?:\\|\\s*to\\s*:([^|]*))?\\|\\s*said\\s*:([\\s\\S]*)$/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "b4621bdfeeb4",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_MARKER_CONTENT",
+   "text": "MAX_MARKER_CONTENT = 2400",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "c1708d58aae2",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_PREFERENCE_MARKERS",
+   "text": "MAX_PREFERENCE_MARKERS = 4",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "4a775ca5d2b3",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_SAID_LENGTH",
+   "text": "MAX_SAID_LENGTH = 200",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "b83cf7b99e37",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "REPLY_INTENT_HOLD_LIMIT",
+   "text": "REPLY_INTENT_HOLD_LIMIT = 2420",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "b71ab2dbfaa1",
+   "file": "apps/api/src/reply-intents/reply-intents.service.ts",
+   "kind": "CUT",
+   "where": "decodeTopics",
+   "text": "t.length <= 60",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "c8ab7a144026",
+   "file": "apps/api/src/reply-intents/reply-intents.service.ts",
+   "kind": "CUT",
+   "where": "decodeTopics",
+   "text": "topics.length > 8",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "e847d0e90b53",
+   "file": "apps/api/src/reply-intents/reply-intents.service.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "settlePreferences",
+   "text": "row.outcome === 'ALREADY_SETTLED' ? 'ALREADY_SETTLED' : done",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "250195166a1a",
+   "file": "apps/api/src/reply-intents/reply-intents.ts",
+   "kind": "CUT",
+   "where": "isGroundedIn",
+   "text": "[...words].length >= 2",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "7c2c360957d3",
+   "file": "apps/api/src/reply-intents/reply-intents.ts",
+   "kind": "CUT",
+   "where": "validatePreferenceChanges",
+   "text": "[...said].length > 200",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "d8e03622fd14",
+   "file": "apps/api/src/reply-intents/reply-intents.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "normalizeForGrounding",
+   "text": "/[!-/:-@[-`{-~«»،؛؟“”…]/gu",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "a3adf1b126cf",
+   "file": "apps/api/src/reply-intents/reply-intents.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "normalizeForGrounding",
+   "text": "/[أإآٱ]/gu",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "d1e8e9159f43",
+   "file": "apps/api/src/reply-intents/reply-intents.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "normalizeForGrounding",
+   "text": "/[ً-ْٰـ]/gu",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "129d52129e3f",
+   "file": "apps/api/src/reply-intents/reply-intents.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "normalizeForGrounding",
+   "text": "/ة/gu",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "bb5ec4ae3a85",
+   "file": "apps/api/src/reply-intents/reply-intents.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "normalizeForGrounding",
+   "text": "/ى/gu",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  }
+ ],
+ "gone": [
+  {
+   "id": "e220bd796d62",
+   "file": "apps/api/src/capabilities/andeel-capability-catalogue.ts",
+   "kind": "CUT",
+   "where": "named",
+   "text": "topics.filter((topic) => TOPIC_TEXT.test(topic)).slice(0, MAX_TOPICS_NAMED)",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "f5c70d961ace",
+   "file": "apps/api/src/conversation/context-builder.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "RECENT_CONTEXT_EXCHANGE_LIMIT",
+   "text": "RECENT_CONTEXT_EXCHANGE_LIMIT = 4",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-1: four exchanges"
+  },
+  {
+   "id": "d040118451a1",
+   "file": "apps/api/src/conversation/conversation-orchestrator.service.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "assembled",
+   "text": "selection.path === 'DEEP' ? 'HIGH' : 'LOW'",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-2: effort chosen by the route"
+  },
+  {
+   "id": "0fae1be545c4",
+   "file": "apps/api/src/conversation/conversation-orchestrator.service.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "selfKnowledgeGuidance",
+   "text": "options.modality === 'VOICE_NOTE' ? 'VOICE_NOTE' : 'TEXT'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "a technical state or channel"
+  },
+  {
+   "id": "fe29b83176c9",
+   "file": "apps/api/src/conversation/live-call-reply.service.ts",
+   "kind": "CUT",
+   "where": "retrievalAsk",
+   "text": "terms.length >= 2",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-3: the search depends on a recall word or on two terms"
+  },
+  {
+   "id": "1af90377590d",
+   "file": "apps/api/src/conversation/live-call-reply.service.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "textGuidance",
+   "text": "request.channel === 'TEXT' ? 'TEXT' : 'CALL'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "a channel"
+  },
+  {
+   "id": "96fb2e6a2190",
+   "file": "apps/api/src/conversation/live-call-reply.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "CALL_CONTEXT_POLICY",
+   "text": "maxEstimatedTokens = 1_500",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-1: the call window by exchange count and its former budget (CA-S5-09)"
+  },
+  {
+   "id": "46c4dc043f5f",
+   "file": "apps/api/src/conversation/live-call-reply.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "CALL_CONTEXT_POLICY",
+   "text": "maxExchanges = 12",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-1: the call window by exchange count and its former budget (CA-S5-09)"
+  },
+  {
+   "id": "c6e2ce62d130",
+   "file": "apps/api/src/conversation/live-call-reply.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "CALL_CONTEXT_POLICY",
+   "text": "minExchanges = 4",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-1: the call window by exchange count and its former budget (CA-S5-09)"
+  },
+  {
+   "id": "188f206d3991",
+   "file": "apps/api/src/conversation/live-call-reply.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "CALL_CONTEXT_POLICY",
+   "text": "readLimit = 16",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-1: the call window by exchange count and its former budget (CA-S5-09)"
+  },
+  {
+   "id": "86f36b4d969d",
+   "file": "apps/api/src/conversation/live-call-reply.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "CALL_CONTEXT_POLICY",
+   "text": "retrievalMaxExchanges = 2",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "a27cb319b530",
+   "file": "apps/api/src/conversation/live-call-reply.service.ts",
+   "kind": "WORD_LIST",
+   "where": "CALL_RECALL_CUES",
+   "text": "['فاكر', 'قلتلك', 'زي ما قلت']",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-3: the search depends on a recall word or on two terms"
+  },
+  {
+   "id": "0e810bc7bc21",
+   "file": "apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts",
+   "kind": "CUT",
+   "where": "active",
+   "text": "HYPOTHESIS_STATUSES.slice(0, 5)",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "names the search stage that found a Reading, or the list of served statuses"
+  },
+  {
+   "id": "8d8c98caef42",
+   "file": "apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts",
+   "kind": "CUT",
+   "where": "assemble",
+   "text": "grounded.length > MAX_READING_CONTEXT_CANDIDATES",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "778758b018ab",
+   "file": "apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts",
+   "kind": "CUT",
+   "where": "assemble",
+   "text": "unified.length > MAX_UNIFIED_RETRIEVAL_LIMIT",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "9192e990c49d",
+   "file": "apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts",
+   "kind": "CUT",
+   "where": "readExactConfidence",
+   "text": "rows.length >= MAX_BULK_CONFIDENCE_ROWS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "f36a2f8b104b",
+   "file": "apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts",
+   "kind": "CUT",
+   "where": "saturatedDoors",
+   "text": "rows.filter((row) => row[READING_RANK_COLUMNS[i]] !== null).length >= MAX_READING_CONTEXT_DOOR",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "5ee679816726",
+   "file": "apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts",
+   "kind": "CUT",
+   "where": "termsOf",
+   "text": "memoryRetrievalTerms(content).slice(0, MAX_RETRIEVAL_QUERY_TERMS)",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "4626ba99befd",
+   "file": "apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts",
+   "kind": "CUT",
+   "where": "unifiedTermsOf",
+   "text": "memoryQueryTerms(content).slice(0, MAX_RETRIEVAL_QUERY_TERMS)",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "2b8d89fb688c",
+   "file": "apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "unifiedSelection",
+   "text": "stages.includes('MEANING') ? 'MEANING' : 'RECENT'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "names the search stage that found a Reading, or the list of served statuses"
+  },
+  {
+   "id": "7fa9616c6e7a",
+   "file": "apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "unifiedSelection",
+   "text": "stages.includes('STRUCTURE') ? 'TOPIC_CONTINUITY' : stages.includes('WORDS') ? 'READING_TERMS' : stages.includes('MEANING') ? 'MEANING' : 'RECENT'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "names the search stage that found a Reading, or the list of served statuses"
+  },
+  {
+   "id": "e79f28ea3c5d",
+   "file": "apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "unifiedSelection",
+   "text": "stages.includes('WORDS') ? 'READING_TERMS' : stages.includes('MEANING') ? 'MEANING' : 'RECENT'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "names the search stage that found a Reading, or the list of served statuses"
+  },
+  {
+   "id": "c9280016e138",
+   "file": "apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts",
+   "kind": "MEANING_TABLE",
+   "where": "STAGE_DOOR",
+   "text": "{ STRUCTURE: 'TOPIC_CONTINUITY', WORDS: 'READING_TERMS', MEANING: 'MEANING', TIME: 'RECENT' }",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "names the search stage that found a Reading, or the list of served statuses"
+  },
+  {
+   "id": "26ef79dcf9de",
+   "file": "apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MEMORY_MEANING_CANDIDATE_LIMIT",
+   "text": "MEMORY_MEANING_CANDIDATE_LIMIT = 16",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "c55e9cedee65",
+   "file": "apps/api/src/hypothesis/unified-retrieval.service.ts",
+   "kind": "CUT",
+   "where": "recordReplyActive",
+   "text": "suppliedIds.slice(0, MAX_UNIFIED_RETRIEVAL_LIMIT)",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "59f3c9ac2b02",
+   "file": "apps/api/src/intelligence-runtime/bounded-foreground-intelligence-gatherer.service.ts",
+   "kind": "CUT",
+   "where": "isCanonicalAvailableHypothesisContext",
+   "text": "hypotheses.length > MAX_READING_CONTEXT_CANDIDATES",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "8c24cd3359cd",
+   "file": "apps/api/src/intelligence-runtime/bounded-foreground-intelligence-gatherer.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "QIR_NON_HI_FOREGROUND_WAIT_BUDGET_MS",
+   "text": "QIR_NON_HI_FOREGROUND_WAIT_BUDGET_MS = 5000",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "f58e30017059",
+   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-assembler.service.ts",
+   "kind": "MEANING_GATE",
+   "where": "validateCanonicalConversation",
+   "text": "currentUserMessage.role !== 'USER'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "message roles"
+  },
+  {
+   "id": "2272b9e4e579",
+   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-assembler.service.ts",
+   "kind": "MEANING_GATE",
+   "where": "validateCanonicalConversation",
+   "text": "historicalPrefix[index].role !== 'USER'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "message roles"
+  },
+  {
+   "id": "cc6a9dff9424",
+   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-assembler.service.ts",
+   "kind": "MEANING_GATE",
+   "where": "validateCanonicalConversation",
+   "text": "record.role !== 'USER' && record.role !== 'ASSISTANT'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "message roles"
+  },
+  {
+   "id": "fbfda5b387dc",
+   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-assembler.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "count",
+   "text": "count = 1",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "message roles"
+  },
+  {
+   "id": "d7297840656c",
+   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES",
+   "text": "GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES = 131072",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "dcb33126c9f2",
+   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "HISTORY_BUDGET_TOKENS",
+   "text": "HISTORY_BUDGET_TOKENS = 4096",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "83fd39c6eb76",
+   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "HUMAN_INTELLIGENCE_BUDGET_BYTES",
+   "text": "HUMAN_INTELLIGENCE_BUDGET_BYTES = 8192",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "50b00d5526a3",
+   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES",
+   "text": "HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES = 24576",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "0130de6565e7",
+   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS",
+   "text": "HYPOTHESIS_RECOMMENDATION_BUDGET_TOKENS = 6144",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "b9575007cca2",
+   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MANDATORY_CORE_BUDGET_BYTES",
+   "text": "MANDATORY_CORE_BUDGET_BYTES = 65536",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "4a0ffa167004",
+   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MANDATORY_CORE_BUDGET_TOKENS",
+   "text": "MANDATORY_CORE_BUDGET_TOKENS = 16384",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "fb9054a3a021",
+   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MEMORY_BUDGET_BYTES",
+   "text": "MEMORY_BUDGET_BYTES = 8192",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "80b9a2831cf0",
+   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MEMORY_BUDGET_TOKENS",
+   "text": "MEMORY_BUDGET_TOKENS = 2048",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "bdc5d17df4c0",
+   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "QUESTION_BUDGET_BYTES",
+   "text": "QUESTION_BUDGET_BYTES = 8192",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "36761f388714",
+   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "QUESTION_BUDGET_TOKENS",
+   "text": "QUESTION_BUDGET_TOKENS = 2048",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "48ca340625a9",
+   "file": "apps/api/src/knowledge-formation/brain-knowledge-formation.provider.ts",
+   "kind": "CUT",
+   "where": "form",
+   "text": "readings.length > MAX_FORMATION_KNOWN_READINGS",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-16: what the deeper pass sees, by count and by length"
+  },
+  {
+   "id": "d9ede7ec8370",
+   "file": "apps/api/src/knowledge-formation/brain-knowledge-formation.provider.ts",
+   "kind": "CUT",
+   "where": "splitFormation",
+   "text": "[...reading.statement].length <= MAX_FORMATION_READING_CHARS",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+  },
+  {
+   "id": "8121290a2cc6",
+   "file": "apps/api/src/knowledge-formation/brain-knowledge-formation.provider.ts",
+   "kind": "CUT",
+   "where": "splitFormation",
+   "text": "pending.length > MAX_FORMATION_PENDING",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+  },
+  {
+   "id": "3c051c2359dc",
+   "file": "apps/api/src/knowledge-formation/brain-knowledge-formation.provider.ts",
+   "kind": "CUT",
+   "where": "splitFormation",
+   "text": "proposed.length > MAX_FORMATION_NEW_READINGS",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+  },
+  {
+   "id": "6244c631a0ac",
+   "file": "apps/api/src/knowledge-formation/brain-knowledge-formation.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "evidence",
+   "text": "maxItems: max",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+  },
+  {
+   "id": "4846971ab967",
+   "file": "apps/api/src/knowledge-formation/brain-knowledge-formation.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "formationSchema",
+   "text": "maxItems: MAX_FORMATION_NEW_READINGS",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+  },
+  {
+   "id": "549c1a52b945",
+   "file": "apps/api/src/knowledge-formation/brain-knowledge-formation.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "formationSchema",
+   "text": "maxItems: MAX_FORMATION_PENDING",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+  },
+  {
+   "id": "9f4b049088c9",
+   "file": "apps/api/src/knowledge-formation/brain-knowledge-formation.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "formationSchema",
+   "text": "maxItems: Math.min(MAX_FORMATION_MOVES, readings.length)",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+  },
+  {
+   "id": "fb5ec0af8b5e",
+   "file": "apps/api/src/knowledge-formation/brain-knowledge-formation.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "formationSchema",
+   "text": "maxLength: MAX_FORMATION_READING_CHARS",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+  },
+  {
+   "id": "3d06db233bf4",
+   "file": "apps/api/src/knowledge-formation/brain-knowledge-formation.provider.ts",
+   "kind": "WORD_LIST",
+   "where": "MOVE_KEYS",
+   "text": "['contradicts', 'handle', 'standing', 'supports']",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names, commit outcomes, stored status names"
+  },
+  {
+   "id": "9a7bb6dca210",
+   "file": "apps/api/src/knowledge-formation/brain-knowledge-formation.provider.ts",
+   "kind": "WORD_LIST",
+   "where": "READING_KEYS",
+   "text": "['contradicts', 'domain', 'statement', 'supports', 'type']",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names, commit outcomes, stored status names"
+  },
+  {
+   "id": "49c3abf3679d",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "CUT",
+   "where": "episodeMaterial",
+   "text": "formed.filter(sendable).slice(0, MAX_EPISODE_FORMED)",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-16: what the deeper pass sees, by count and by length"
+  },
+  {
+   "id": "dca93616c95e",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "CUT",
+   "where": "episodeMaterial",
+   "text": "known.filter(sendable).slice(0, MAX_EPISODE_KNOWN)",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-16: what the deeper pass sees, by count and by length"
+  },
+  {
+   "id": "e88bc130a35f",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "CUT",
+   "where": "episodeMaterial",
+   "text": "readings.filter((row) => allowedReadings.has(row.id) && row.statement.trim().length > 0 && !containsObviousSecret(row.statement)) .slice(0, MAX_FORMATION_KNOWN_READINGS)",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-16: what the deeper pass sees, by count and by length"
+  },
+  {
+   "id": "23af9b05efdb",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "CUT",
+   "where": "formOneEpisode",
+   "text": "material.formed.length < 2",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-16: what the deeper pass sees, by count and by length"
+  },
+  {
+   "id": "91bdfd2cd375",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "CUT",
+   "where": "item",
+   "text": "(keysOf.get(row.id) ?? []).slice(0, 4)",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "592825f88737",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "CUT",
+   "where": "organizeEpisode",
+   "text": "answer.picture.add.slice(0, MAX_PICTURE_ADD)",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+  },
+  {
+   "id": "18165dcd80a1",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "CUT",
+   "where": "organizeEpisode",
+   "text": "entry.keys.slice(0, MAX_KEYS_PER_ITEM)",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "76a733451fce",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "CUT",
+   "where": "organizeEpisode",
+   "text": "keys.slice(0, 48)",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "3390bb8945b4",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "CUT",
+   "where": "parseEpisode",
+   "text": "picture.add.length > MAX_PICTURE_ADD",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+  },
+  {
+   "id": "ef6bd4a25927",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "CUT",
+   "where": "sendable",
+   "text": "[...row.content].length <= MAX_ITEM_CHARS",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-16: what the deeper pass sees, by count and by length"
+  },
+  {
+   "id": "a30fac3d8d53",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_EPISODE_FORMED",
+   "text": "MAX_EPISODE_FORMED = 12",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-16: what the deeper pass sees, by count and by length"
+  },
+  {
+   "id": "058c30b96afd",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_EPISODE_KEYED",
+   "text": "MAX_EPISODE_KEYED = 24",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-16: what the deeper pass sees, by count and by length"
+  },
+  {
+   "id": "c10fbcca8a26",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_EPISODE_KNOWN",
+   "text": "MAX_EPISODE_KNOWN = 40",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-16: what the deeper pass sees, by count and by length"
+  },
+  {
+   "id": "28516e0c3b8e",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_ITEM_CHARS",
+   "text": "MAX_ITEM_CHARS = 1_000",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-16: what the deeper pass sees, by count and by length"
+  },
+  {
+   "id": "8b5a9dcfc43a",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_KEYS_PER_ITEM",
+   "text": "MAX_KEYS_PER_ITEM = 3",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "2b9481240f5c",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_PICTURE_ADD",
+   "text": "MAX_PICTURE_ADD = 4",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+  },
+  {
+   "id": "0ccaa9ba2d7e",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "episodeSchema",
+   "text": "maxItems: MAX_EPISODE_KEYED",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-16: what the deeper pass sees, by count and by length"
+  },
+  {
+   "id": "0d5be0179aa9",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "episodeSchema",
+   "text": "maxItems: MAX_PICTURE_ADD",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+  },
+  {
+   "id": "91f9d8b18c39",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "episodeSchema",
+   "text": "maxItems: Math.min(MAX_FORMATION_PENDING, pendingHandles.length)",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+  },
+  {
+   "id": "b94c16fd07ed",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "evidence",
+   "text": "maxItems: max",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+  },
+  {
+   "id": "ac65ee1771d2",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "WORD_LIST",
+   "where": "parseEpisode",
+   "text": "['contradicts', 'domain', 'statement', 'supports', 'type']",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names, commit outcomes, stored status names"
+  },
+  {
+   "id": "cd7608b7d9a3",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation.service.ts",
+   "kind": "CUT",
+   "where": "readings",
+   "text": "(await this.data.listReliableActiveHypotheses(context)) .filter((reading) => reading.origin === 'SYSTEM_GENERATED' && reading.statement.trim().length > 0) .slice(0, MAX_FORMATION_KNOWN_READINGS)",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-16: what the deeper pass sees, by count and by length"
+  },
+  {
+   "id": "2b8b676a2e61",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_FORMATION_KNOWN_READINGS",
+   "text": "MAX_FORMATION_KNOWN_READINGS = 12",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-16: what the deeper pass sees, by count and by length"
+  },
+  {
+   "id": "a5b753cbad52",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_FORMATION_MOVES",
+   "text": "MAX_FORMATION_MOVES = 4",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+  },
+  {
+   "id": "ee85be6b19ff",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_FORMATION_MOVE_EVIDENCE",
+   "text": "MAX_FORMATION_MOVE_EVIDENCE = 4",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+  },
+  {
+   "id": "122e2d2d4e2e",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_FORMATION_NEW_READINGS",
+   "text": "MAX_FORMATION_NEW_READINGS = 2",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+  },
+  {
+   "id": "be95b84d42ee",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_FORMATION_PENDING",
+   "text": "MAX_FORMATION_PENDING = 6",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+  },
+  {
+   "id": "9c695eb243de",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_FORMATION_READING_CHARS",
+   "text": "MAX_FORMATION_READING_CHARS = 600",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+  },
+  {
+   "id": "5a0d47f3b80a",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_FORMATION_READING_EVIDENCE",
+   "text": "MAX_FORMATION_READING_EVIDENCE = 6",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+  },
+  {
+   "id": "35fd5ccbff57",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation.verifier.ts",
+   "kind": "CUT",
+   "where": "verifyFormationWith",
+   "text": "target.length < MAX_FORMATION_PENDING",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count or length limit on what Luna may understand in one pass; the approved record does not name it"
+  },
+  {
+   "id": "09c98fddaa82",
+   "file": "apps/api/src/memory/active-knowledge-context.ts",
+   "kind": "CUT",
+   "where": "contentWords",
+   "text": "word.length >= 3",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-8: words of three letters or more decide that the Picture already says a fact"
+  },
+  {
+   "id": "28bd9de566d9",
+   "file": "apps/api/src/memory/active-knowledge-context.ts",
+   "kind": "CUT",
+   "where": "parseActiveKnowledge",
+   "text": "s.rests.length > 8",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "bf07134bef39",
+   "file": "apps/api/src/memory/active-knowledge-context.ts",
+   "kind": "CUT",
+   "where": "served",
+   "text": "entry.lastStatedAt.slice(0, 10)",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "a stored owner under its public name; a date"
+  },
+  {
+   "id": "572cc7f41eab",
+   "file": "apps/api/src/memory/active-knowledge-context.ts",
+   "kind": "CUT",
+   "where": "turn",
+   "text": "[...new Set([...direct, ...hits])].filter((id) => UUID.test(id)).slice(0, 64)",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "406ad2227f64",
+   "file": "apps/api/src/memory/active-knowledge-context.ts",
+   "kind": "CUT",
+   "where": "turn",
+   "text": "[...new Set(terms)].slice(0, 64)",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "ce767e93b4f5",
+   "file": "apps/api/src/memory/active-knowledge-context.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "aboutOf",
+   "text": "subject === 'OTHER' ? 'SOMEONE_ELSE' : 'NOT_RECORDED'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "a stored owner under its public name; a date"
+  },
+  {
+   "id": "ce37783b25f8",
+   "file": "apps/api/src/memory/active-knowledge-context.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "aboutOf",
+   "text": "subject === 'SELF' ? 'USER' : subject === 'OTHER' ? 'SOMEONE_ELSE' : 'NOT_RECORDED'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "a stored owner under its public name; a date"
+  },
+  {
+   "id": "153df323ddc4",
+   "file": "apps/api/src/memory/active-knowledge-context.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "ACTIVE_KNOWLEDGE_POLICY",
+   "text": "maxDirectHits = 16",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "75406ef68d54",
+   "file": "apps/api/src/memory/active-knowledge-context.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "ACTIVE_KNOWLEDGE_POLICY",
+   "text": "maxSessions = 512",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "1ac728c0f591",
+   "file": "apps/api/src/memory/active-knowledge-context.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "ACTIVE_KNOWLEDGE_POLICY",
+   "text": "maxWantedKeys = 16",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-12: the recency window and key cap of the active context"
+  },
+  {
+   "id": "533e0c684497",
+   "file": "apps/api/src/memory/active-knowledge-context.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "ACTIVE_KNOWLEDGE_POLICY",
+   "text": "pendingShare = 0.12",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "5042910d3f52",
+   "file": "apps/api/src/memory/active-knowledge-context.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "ACTIVE_KNOWLEDGE_POLICY",
+   "text": "pictureLimit = 0.6",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "c06e3f0da2e9",
+   "file": "apps/api/src/memory/active-knowledge-context.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "ACTIVE_KNOWLEDGE_POLICY",
+   "text": "pictureShare = 0.25",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "7f377b1b290a",
+   "file": "apps/api/src/memory/active-knowledge-context.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "ACTIVE_KNOWLEDGE_POLICY",
+   "text": "recencyTurns = 3",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-12: the recency window and key cap of the active context"
+  },
+  {
+   "id": "d227842ca93f",
+   "file": "apps/api/src/memory/memory-retrieval-index.repository.ts",
+   "kind": "MEANING_GATE",
+   "where": "readHistoricalMemoryIds",
+   "text": "row.ended_at !== null || row.temporal === 'PAST'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "reads a stored state"
+  },
+  {
+   "id": "f53da3785cb6",
+   "file": "apps/api/src/memory/memory-retrieval-index.repository.ts",
+   "kind": "MEANING_GATE",
+   "where": "readPersonalKnowledgeSources",
+   "text": "!row || !text(row.id) || !(MEMORY_TYPES as readonly unknown[]).includes(row.type) || !text(row.content) || !(MEMORY_SOURCES as readonly unknown[]).includes(row.source) || typeof row.importance !== 'number' || !text(row.created_at) || !nulla",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "reads a stored state"
+  },
+  {
+   "id": "22ad9d8ff15d",
+   "file": "apps/api/src/memory/memory-retriever.service.ts",
+   "kind": "CUT",
+   "where": "selectMemories",
+   "text": "characters + length > MAX_MEMORY_CONTEXT_CHARACTERS",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "the earlier selection (four items, 2,400 characters, fixed shares): shown to be off the Personal path at merge, or removed"
+  },
+  {
+   "id": "ad951acfb9c6",
+   "file": "apps/api/src/memory/memory-retriever.service.ts",
+   "kind": "CUT",
+   "where": "selectMemories",
+   "text": "selected.length + fresh.length > MAX_SELECTED_MEMORIES",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "the earlier selection (four items, 2,400 characters, fixed shares): shown to be off the Personal path at merge, or removed"
+  },
+  {
+   "id": "caed2d1a6bb7",
+   "file": "apps/api/src/memory/memory-retriever.service.ts",
+   "kind": "CUT",
+   "where": "selectMemories",
+   "text": "selected.length >= MAX_SELECTED_MEMORIES",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "the earlier selection (four items, 2,400 characters, fixed shares): shown to be off the Personal path at merge, or removed"
+  },
+  {
+   "id": "50567e41776d",
+   "file": "apps/api/src/memory/memory-retriever.service.ts",
+   "kind": "CUT",
+   "where": "terms",
+   "text": "memoryQueryTerms(content).slice(0, MAX_RETRIEVAL_QUERY_TERMS)",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "03b1179a1b66",
+   "file": "apps/api/src/memory/memory-retriever.service.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "PERSONAL_SIGNALS",
+   "text": "/(بتاعي|شغلي|خطتي|هدفي|بحب|بفضل|صاحبي|صاحبتي)/u",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-3: the recall keyword gate"
+  },
+  {
+   "id": "057f5b445724",
+   "file": "apps/api/src/memory/memory-retriever.service.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "PERSONAL_SIGNALS",
+   "text": "/\\b(my|mine|i plan|i prefer|i told you|we discussed)\\b/u",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-3: the recall keyword gate"
+  },
+  {
+   "id": "799cbb83e10c",
+   "file": "apps/api/src/memory/memory-retriever.service.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "RECALL_CUES",
+   "text": "/اتكلمنا قبل كد[هة]/u",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-3: the recall keyword gate"
+  },
+  {
+   "id": "7989e3f580e5",
+   "file": "apps/api/src/memory/memory-retriever.service.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "RECALL_CUES",
+   "text": "/تفتكر/u",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-3: the recall keyword gate"
+  },
+  {
+   "id": "f55090386752",
+   "file": "apps/api/src/memory/memory-retriever.service.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "RECALL_CUES",
+   "text": "/فاكر/u",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-3: the recall keyword gate"
+  },
+  {
+   "id": "7169b0238272",
+   "file": "apps/api/src/memory/memory-retriever.service.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "RECALL_CUES",
+   "text": "/قلتلك قبل كد[هة]/u",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-3: the recall keyword gate"
+  },
+  {
+   "id": "0b42234e5d87",
+   "file": "apps/api/src/memory/memory-retriever.service.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "aboutOf",
+   "text": "memory.subject === 'OTHER' ? 'SOMEONE_ELSE' : 'NOT_RECORDED'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "a stored owner under its public name"
+  },
+  {
+   "id": "7dcd68196ec8",
+   "file": "apps/api/src/memory/memory-retriever.service.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "aboutOf",
+   "text": "memory.subject === 'SELF' ? 'USER' : memory.subject === 'OTHER' ? 'SOMEONE_ELSE' : 'NOT_RECORDED'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "a stored owner under its public name"
+  },
+  {
+   "id": "71028ba87fc7",
+   "file": "apps/api/src/memory/memory-retriever.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "CORE_BUDGET_SHARE",
+   "text": "CORE_BUDGET_SHARE = 0.4",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "the earlier selection (four items, 2,400 characters, fixed shares): shown to be off the Personal path at merge, or removed"
+  },
+  {
+   "id": "06002a924de7",
+   "file": "apps/api/src/memory/memory-retriever.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "CURRENT_BUDGET_SHARE",
+   "text": "CURRENT_BUDGET_SHARE = 0.2",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "the earlier selection (four items, 2,400 characters, fixed shares): shown to be off the Personal path at merge, or removed"
+  },
+  {
+   "id": "53fd28d5c1cb",
+   "file": "apps/api/src/memory/memory-retriever.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_MEMORY_CONTEXT_CHARACTERS",
+   "text": "MAX_MEMORY_CONTEXT_CHARACTERS = 2400",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "the earlier selection (four items, 2,400 characters, fixed shares): shown to be off the Personal path at merge, or removed"
+  },
+  {
+   "id": "0577c783d7a4",
+   "file": "apps/api/src/memory/memory-retriever.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_SELECTED_MEMORIES",
+   "text": "MAX_SELECTED_MEMORIES = 4",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "the earlier selection (four items, 2,400 characters, fixed shares): shown to be off the Personal path at merge, or removed"
+  },
+  {
+   "id": "e244938932d0",
+   "file": "apps/api/src/memory/memory-retriever.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MEANING_HITS_WAIT_MS",
+   "text": "MEANING_HITS_WAIT_MS = 2_000",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "2fe3b7e19224",
+   "file": "apps/api/src/memory/memory-retriever.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MEMORY_CANDIDATE_LIMIT",
+   "text": "MEMORY_CANDIDATE_LIMIT = 32",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "4bb6654ea862",
+   "file": "apps/api/src/memory/memory-retriever.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "SEMANTIC_CANDIDATE_LIMIT",
+   "text": "SEMANTIC_CANDIDATE_LIMIT = 12",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
   },
   {
    "id": "f53fa23f0c51",
@@ -4163,36 +5575,6 @@
    "basis": "a count limit on what one message may confirm, change or rest on; the approved record does not name it"
   },
   {
-   "id": "5b44b456abfe",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "CUT",
-   "where": "validRequest",
-   "text": "[...item.content].length > MAX_UNDERSTANDING_MEMORY_CHARS",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-16: what the capture sees, by count and by length"
-  },
-  {
-   "id": "c4f09c69003d",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "CUT",
-   "where": "validRequest",
-   "text": "[...memory.content].length > MAX_UNDERSTANDING_MEMORY_CHARS",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-16: what the capture sees, by count and by length"
-  },
-  {
-   "id": "fef2addd0261",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "CUT",
-   "where": "validRequest",
-   "text": "[...request.currentUserText].length > MAX_UNDERSTANDING_MESSAGE_CHARS",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
    "id": "c3defcdf9029",
    "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
    "kind": "CUT",
@@ -4213,16 +5595,6 @@
    "basis": "R-16: what the capture sees, by count and by length"
   },
   {
-   "id": "8afd26379e67",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "CUT",
-   "where": "validRequest",
-   "text": "request.memories.length > MAX_UNDERSTANDING_BACKFILL",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
    "id": "75d675bcfb5e",
    "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
    "kind": "CUT",
@@ -4238,16 +5610,6 @@
    "kind": "NUMERIC_LIMIT",
    "where": "KEYS_SCHEMA",
    "text": "maxItems: MAX_UNDERSTANDING_KEYS",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "9149dadd85fb",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "KEYS_SCHEMA",
-   "text": "maxLength: MAX_UNDERSTANDING_KEY_LENGTH",
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
@@ -4303,26 +5665,6 @@
    "basis": "R-4: a number of facts; 280 characters"
   },
   {
-   "id": "2d3aec01035a",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "captureSchema",
-   "text": "maxItems: hasText ? request.known.length : 0",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "6e08806b7d08",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "captureSchema",
-   "text": "maxItems: request.memories.length",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
    "id": "2393a313e8eb",
    "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
    "kind": "NUMERIC_LIMIT",
@@ -4363,16 +5705,6 @@
    "basis": "R-4: a number of facts; 280 characters"
   },
   {
-   "id": "bf5df483e80f",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "personLabel",
-   "text": "maxLength: MAX_PERSON_LABEL_CHARS",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
    "id": "f26bdea4c8cd",
    "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
    "kind": "NUMERIC_LIMIT",
@@ -4381,86 +5713,6 @@
    "occurrence": 1,
    "disposition": "REMOVE",
    "basis": "R-4: a number of facts; 280 characters"
-  },
-  {
-   "id": "f1f4275db47b",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "WORD_LIST",
-   "where": "COMMAND_KEYS",
-   "text": "['handle', 'kind', 'replacement', 'span']",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names of the answer"
-  },
-  {
-   "id": "52accc0e0d94",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "WORD_LIST",
-   "where": "CONTEXT_KEYS",
-   "text": "['handle', 'span', 'status']",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names of the answer"
-  },
-  {
-   "id": "1fed49abf3c7",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "WORD_LIST",
-   "where": "FACT_KEYS",
-   "text": "['days', 'evidence', 'from', 'importance', 'keys', 'modality', 'owner', 'ownerBasis', 'personName', 'personRelation', 'polarity', 'slot', 'span', 'statement', 'temporal', 'type']",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names of the answer"
-  },
-  {
-   "id": "ec80a9075350",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "WORD_LIST",
-   "where": "MEMORY_KEYS",
-   "text": "['handle', 'keys', 'slot', 'temporal']",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names of the answer"
-  },
-  {
-   "id": "1f03c90f25c0",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "WORD_LIST",
-   "where": "captureSchema",
-   "text": "['commands', 'confirmedKnown', 'context', 'facts', 'memories']",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names of the answer"
-  },
-  {
-   "id": "3340c185b7fd",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "WORD_LIST",
-   "where": "captureSchema",
-   "text": "['commands', 'context', 'facts', 'memories']",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names of the answer"
-  },
-  {
-   "id": "43c6a348aff6",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "WORD_LIST",
-   "where": "parseOutput",
-   "text": "['commands', 'confirmedKnown', 'context', 'facts', 'memories']",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names of the answer"
-  },
-  {
-   "id": "0bf21d1f648d",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "WORD_LIST",
-   "where": "parseOutput",
-   "text": "['commands', 'context', 'facts', 'memories']",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names of the answer"
   },
   {
    "id": "f995f0e8dd8f",
@@ -4478,26 +5730,6 @@
    "kind": "NUMERIC_LIMIT",
    "where": "PERSONAL_UNDERSTANDING_CAPTURE_MAX_OUTPUT_TOKENS",
    "text": "PERSONAL_UNDERSTANDING_CAPTURE_MAX_OUTPUT_TOKENS = 2_048",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "ad7128a49e46",
-   "file": "apps/api/src/personal-understanding/personal-understanding-capture-provider.config.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "PERSONAL_UNDERSTANDING_CAPTURE_MAX_RETRIES",
-   "text": "PERSONAL_UNDERSTANDING_CAPTURE_MAX_RETRIES = 0 as const",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "ce8ab575ec9f",
-   "file": "apps/api/src/personal-understanding/personal-understanding-capture.service.ts",
-   "kind": "CUT",
-   "where": "capturableMessage",
-   "text": "[...text].length > MAX_UNDERSTANDING_MESSAGE_CHARS",
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
@@ -4533,46 +5765,6 @@
    "basis": "R-16: what the capture sees, by count and by length"
   },
   {
-   "id": "65e69c1644da",
-   "file": "apps/api/src/personal-understanding/personal-understanding-capture.service.ts",
-   "kind": "CUT",
-   "where": "sendable",
-   "text": "[...memory.content].length <= MAX_UNDERSTANDING_MEMORY_CHARS",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-16: what the capture sees, by count and by length"
-  },
-  {
-   "id": "2763017fc348",
-   "file": "apps/api/src/personal-understanding/personal-understanding-capture.service.ts",
-   "kind": "MEANING_CHANGE",
-   "where": "recentTurns",
-   "text": "turn.role === 'USER' ? 'USER' as const : 'QANDEEL' as const",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "a role or an owner under its public name"
-  },
-  {
-   "id": "b835a7f0709f",
-   "file": "apps/api/src/personal-understanding/personal-understanding-capture.service.ts",
-   "kind": "MEANING_GATE",
-   "where": "knownAbout",
-   "text": "item.subject === 'SELF'",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "a role or an owner under its public name"
-  },
-  {
-   "id": "d26c60edd778",
-   "file": "apps/api/src/personal-understanding/personal-understanding-capture.verifier.ts",
-   "kind": "CUT",
-   "where": "boundedKeys",
-   "text": "[...key].length > MAX_UNDERSTANDING_KEY_LENGTH",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
    "id": "efdaa9e8e878",
    "file": "apps/api/src/personal-understanding/personal-understanding-capture.verifier.ts",
    "kind": "CUT",
@@ -4581,6 +5773,256 @@
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "70081066e4be",
+   "file": "apps/api/src/personal-understanding/personal-understanding-capture.verifier.ts",
+   "kind": "MEANING_GATE",
+   "where": "verifyMemoryProposals",
+   "text": "memory.type !== 'TEMPORARY_STATE' && temporal === 'TEMPORARY'",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-5: the time of a stored item follows its type"
+  },
+  {
+   "id": "5dca7d1f3802",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "CUT",
+   "where": "boundedKeys",
+   "text": "keys.length > MAX_UNDERSTANDING_KEYS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "8234432295b1",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "CUT",
+   "where": "ended",
+   "text": "superseded.slice(0, MAX_UNDERSTANDING_LIVING_UPDATES)",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count limit on what one message may correct, renew or rest on; the approved record does not name it"
+  },
+  {
+   "id": "ed2a6f1d13e5",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "CUT",
+   "where": "verifyFactV3",
+   "text": "p.from.length > MAX_UNDERSTANDING_FACT_SOURCES",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count limit on what one message may correct, renew or rest on; the approved record does not name it"
+  },
+  {
+   "id": "7917476584e7",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "CUT",
+   "where": "verifySemanticCapture",
+   "text": "corrections.length >= MAX_UNDERSTANDING_CORRECTIONS",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count limit on what one message may correct, renew or rest on; the approved record does not name it"
+  },
+  {
+   "id": "25c9f9b2b815",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "CUT",
+   "where": "verifySemanticCapture",
+   "text": "items.length >= MAX_UNDERSTANDING_FACTS_V3",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-4: six facts"
+  },
+  {
+   "id": "99e656dc6c78",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "CUT",
+   "where": "verifySemanticCapture",
+   "text": "reaffirmed.length + ended.length >= MAX_UNDERSTANDING_LIVING_UPDATES",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count limit on what one message may correct, renew or rest on; the approved record does not name it"
+  },
+  {
+   "id": "e26a42b44ac2",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "temporal",
+   "text": "p.temporal === 'TEMPORARY' ? 'CURRENT' : p.temporal",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-5: temporary becomes current unless it states its days"
+  },
+  {
+   "id": "70b476cbb180",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "type",
+   "text": "p.type === 'TEMPORARY_STATE' ? 'PERSONAL_FACT' : p.type",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-5: temporary becomes current unless it states its days"
+  },
+  {
+   "id": "da963319a6ff",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "MEANING_GATE",
+   "where": "verifyFactV3",
+   "text": "p.modality !== 'STATED'",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-6: a wish is not kept"
+  },
+  {
+   "id": "e10111c64d05",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "MEANING_TABLE",
+   "where": "IMPORTANCE_RANK",
+   "text": "{ CORE: 0, USEFUL: 1, MINOR: 2 }",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-7: orders the facts so that the count can cut them"
+  },
+  {
+   "id": "0d5ab7890fd5",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "IMPORTANCE_RANK",
+   "text": "MINOR = 2",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-7: orders the facts so that the count can cut them"
+  },
+  {
+   "id": "2c506aac9c08",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_TEMPORARY_STATE_DAYS",
+   "text": "MAX_TEMPORARY_STATE_DAYS = 14",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-5: temporary only within fourteen stated days"
+  },
+  {
+   "id": "02ed120c730d",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_UNDERSTANDING_CORRECTIONS",
+   "text": "MAX_UNDERSTANDING_CORRECTIONS = 2",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count limit on what one message may correct, renew or rest on; the approved record does not name it"
+  },
+  {
+   "id": "4908ed57682c",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_UNDERSTANDING_CORRECTION_TARGETS",
+   "text": "MAX_UNDERSTANDING_CORRECTION_TARGETS = 8",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count limit on what one message may correct, renew or rest on; the approved record does not name it"
+  },
+  {
+   "id": "c3ba593b53bc",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_UNDERSTANDING_FACTS_V3",
+   "text": "MAX_UNDERSTANDING_FACTS_V3 = 6",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-4: a number of facts; 280 characters"
+  },
+  {
+   "id": "0343ae830c4d",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_UNDERSTANDING_FACT_PROPOSALS_V3",
+   "text": "MAX_UNDERSTANDING_FACT_PROPOSALS_V3 = 10",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-4: a number of facts; 280 characters"
+  },
+  {
+   "id": "fa0b85aa50bd",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_UNDERSTANDING_FACT_SOURCES",
+   "text": "MAX_UNDERSTANDING_FACT_SOURCES = 6",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count limit on what one message may correct, renew or rest on; the approved record does not name it"
+  },
+  {
+   "id": "2de37d1dea1c",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_UNDERSTANDING_KNOWN_ITEMS",
+   "text": "MAX_UNDERSTANDING_KNOWN_ITEMS = 40",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-16: what the capture sees, by count and by length"
+  },
+  {
+   "id": "8d022880c58a",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_UNDERSTANDING_LIVING_UPDATES",
+   "text": "MAX_UNDERSTANDING_LIVING_UPDATES = 20",
+   "occurrence": 1,
+   "disposition": "OPEN",
+   "basis": "a count limit on what one message may correct, renew or rest on; the approved record does not name it"
+  },
+  {
+   "id": "ef20665ec1d0",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_UNDERSTANDING_RECENT_TURNS",
+   "text": "MAX_UNDERSTANDING_RECENT_TURNS = 4",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-16: what the capture sees, by count and by length"
+  },
+  {
+   "id": "175dab1d5c07",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_UNDERSTANDING_RECENT_TURN_CHARS",
+   "text": "MAX_UNDERSTANDING_RECENT_TURN_CHARS = 600",
+   "occurrence": 1,
+   "disposition": "REMOVE",
+   "basis": "R-16: what the capture sees, by count and by length"
+  },
+  {
+   "id": "750e6865ab61",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "ANY_OPENER",
+   "text": "/\\[\\[(?:act|pref):/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "f142d318097c",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "CLOSED_MARKER",
+   "text": "/\\[\\[(act|pref):([^[\\]]{1,2400})\\]\\]/gu",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "fd76885b7111",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "CLOSED_MARKER_AT",
+   "text": "/^\\[\\[(?:act|pref):[^[\\]]{1,2400}\\]\\]/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
   },
   {
    "id": "48d57a8ca25e",
@@ -4873,26 +6315,6 @@
    "basis": "no caller at run time: only verifyMemoryProposals of this file is used (personal-understanding-capture.service.ts); the word rules serve the retired first version and its tests"
   },
   {
-   "id": "70081066e4be",
-   "file": "apps/api/src/personal-understanding/personal-understanding-capture.verifier.ts",
-   "kind": "MEANING_GATE",
-   "where": "verifyMemoryProposals",
-   "text": "memory.type !== 'TEMPORARY_STATE' && temporal === 'TEMPORARY'",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-5: the time of a stored item follows its type"
-  },
-  {
-   "id": "3f1af6e09f8d",
-   "file": "apps/api/src/personal-understanding/personal-understanding-capture.verifier.ts",
-   "kind": "MEANING_GATE",
-   "where": "verifyMemoryProposals",
-   "text": "temporal === 'PLANNED' || temporal === 'TEMPORARY'",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-5: the time of a stored item follows its type"
-  },
-  {
    "id": "7f35228ec7c6",
    "file": "apps/api/src/personal-understanding/personal-understanding-capture.verifier.ts",
    "kind": "WORD_LIST",
@@ -5083,226 +6505,6 @@
    "basis": "no caller at run time: only verifyMemoryProposals of this file is used (personal-understanding-capture.service.ts); the word rules serve the retired first version and its tests"
   },
   {
-   "id": "7ba404db79fd",
-   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
-   "kind": "CUT",
-   "where": "boundedKeys",
-   "text": "[...key].length > MAX_UNDERSTANDING_KEY_LENGTH",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "5dca7d1f3802",
-   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
-   "kind": "CUT",
-   "where": "boundedKeys",
-   "text": "keys.length > MAX_UNDERSTANDING_KEYS",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "8234432295b1",
-   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
-   "kind": "CUT",
-   "where": "ended",
-   "text": "superseded.slice(0, MAX_UNDERSTANDING_LIVING_UPDATES)",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count limit on what one message may correct, renew or rest on; the approved record does not name it"
-  },
-  {
-   "id": "9abc39391161",
-   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
-   "kind": "CUT",
-   "where": "label",
-   "text": "[...v].length > MAX_PERSON_LABEL_CHARS",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "ed2a6f1d13e5",
-   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
-   "kind": "CUT",
-   "where": "verifyFactV3",
-   "text": "p.from.length > MAX_UNDERSTANDING_FACT_SOURCES",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count limit on what one message may correct, renew or rest on; the approved record does not name it"
-  },
-  {
-   "id": "7917476584e7",
-   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
-   "kind": "CUT",
-   "where": "verifySemanticCapture",
-   "text": "corrections.length >= MAX_UNDERSTANDING_CORRECTIONS",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count limit on what one message may correct, renew or rest on; the approved record does not name it"
-  },
-  {
-   "id": "ccfc274e60d3",
-   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
-   "kind": "CUT",
-   "where": "verifySemanticCapture",
-   "text": "forget.length >= MAX_UNDERSTANDING_FORGETS",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-3: a destructive act stays small and in the person's own words"
-  },
-  {
-   "id": "25c9f9b2b815",
-   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
-   "kind": "CUT",
-   "where": "verifySemanticCapture",
-   "text": "items.length >= MAX_UNDERSTANDING_FACTS_V3",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-4: six facts"
-  },
-  {
-   "id": "99e656dc6c78",
-   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
-   "kind": "CUT",
-   "where": "verifySemanticCapture",
-   "text": "reaffirmed.length + ended.length >= MAX_UNDERSTANDING_LIVING_UPDATES",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count limit on what one message may correct, renew or rest on; the approved record does not name it"
-  },
-  {
-   "id": "d7f428fdfc84",
-   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "asSaid",
-   "text": "/^انا(?=\\s)/u",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "spelling and closing punctuation"
-  },
-  {
-   "id": "f4ab2bff84f0",
-   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "trimSpan",
-   "text": "/[.!؟?،,;:]+$/gu",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "spelling and closing punctuation"
-  },
-  {
-   "id": "e26a42b44ac2",
-   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
-   "kind": "MEANING_CHANGE",
-   "where": "temporal",
-   "text": "p.temporal === 'TEMPORARY' ? 'CURRENT' : p.temporal",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-5: temporary becomes current unless it states its days"
-  },
-  {
-   "id": "70b476cbb180",
-   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
-   "kind": "MEANING_CHANGE",
-   "where": "type",
-   "text": "p.type === 'TEMPORARY_STATE' ? 'PERSONAL_FACT' : p.type",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-5: temporary becomes current unless it states its days"
-  },
-  {
-   "id": "da963319a6ff",
-   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
-   "kind": "MEANING_GATE",
-   "where": "verifyFactV3",
-   "text": "p.modality !== 'STATED'",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-6: a wish is not kept"
-  },
-  {
-   "id": "e9763b740168",
-   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
-   "kind": "MEANING_GATE",
-   "where": "verifyFactV3",
-   "text": "p.owner === 'OTHER' && personName === null && personRelation === null",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-2: whose fact it is must be known"
-  },
-  {
-   "id": "e10111c64d05",
-   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
-   "kind": "MEANING_TABLE",
-   "where": "IMPORTANCE_RANK",
-   "text": "{ CORE: 0, USEFUL: 1, MINOR: 2 }",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-7: orders the facts so that the count can cut them"
-  },
-  {
-   "id": "0d5ab7890fd5",
-   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "IMPORTANCE_RANK",
-   "text": "MINOR = 2",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-7: orders the facts so that the count can cut them"
-  },
-  {
-   "id": "9424aacbaf5a",
-   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_PERSON_LABEL_CHARS",
-   "text": "MAX_PERSON_LABEL_CHARS = 40",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "2c506aac9c08",
-   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_TEMPORARY_STATE_DAYS",
-   "text": "MAX_TEMPORARY_STATE_DAYS = 14",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-5: temporary only within fourteen stated days"
-  },
-  {
-   "id": "0a8168a79f3c",
-   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_UNDERSTANDING_BACKFILL",
-   "text": "MAX_UNDERSTANDING_BACKFILL = 4",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "02ed120c730d",
-   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_UNDERSTANDING_CORRECTIONS",
-   "text": "MAX_UNDERSTANDING_CORRECTIONS = 2",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count limit on what one message may correct, renew or rest on; the approved record does not name it"
-  },
-  {
-   "id": "4908ed57682c",
-   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_UNDERSTANDING_CORRECTION_TARGETS",
-   "text": "MAX_UNDERSTANDING_CORRECTION_TARGETS = 8",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count limit on what one message may correct, renew or rest on; the approved record does not name it"
-  },
-  {
    "id": "e5b7b900ccfd",
    "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
    "kind": "NUMERIC_LIMIT",
@@ -5323,46 +6525,6 @@
    "basis": "the retired first version's count; no caller at run time"
   },
   {
-   "id": "c3ba593b53bc",
-   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_UNDERSTANDING_FACTS_V3",
-   "text": "MAX_UNDERSTANDING_FACTS_V3 = 6",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-4: a number of facts; 280 characters"
-  },
-  {
-   "id": "0343ae830c4d",
-   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_UNDERSTANDING_FACT_PROPOSALS_V3",
-   "text": "MAX_UNDERSTANDING_FACT_PROPOSALS_V3 = 10",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-4: a number of facts; 280 characters"
-  },
-  {
-   "id": "fa0b85aa50bd",
-   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_UNDERSTANDING_FACT_SOURCES",
-   "text": "MAX_UNDERSTANDING_FACT_SOURCES = 6",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count limit on what one message may correct, renew or rest on; the approved record does not name it"
-  },
-  {
-   "id": "f987c2b5aa55",
-   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_UNDERSTANDING_FORGETS",
-   "text": "MAX_UNDERSTANDING_FORGETS = 3",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-3: a destructive act stays small and in the person's own words"
-  },
-  {
    "id": "22ee6272f89b",
    "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
    "kind": "NUMERIC_LIMIT",
@@ -5371,66 +6533,6 @@
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "266f1c276fdc",
-   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_UNDERSTANDING_KEY_LENGTH",
-   "text": "MAX_UNDERSTANDING_KEY_LENGTH = 48",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "2de37d1dea1c",
-   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_UNDERSTANDING_KNOWN_ITEMS",
-   "text": "MAX_UNDERSTANDING_KNOWN_ITEMS = 40",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-16: what the capture sees, by count and by length"
-  },
-  {
-   "id": "8d022880c58a",
-   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_UNDERSTANDING_LIVING_UPDATES",
-   "text": "MAX_UNDERSTANDING_LIVING_UPDATES = 20",
-   "occurrence": 1,
-   "disposition": "OPEN",
-   "basis": "a count limit on what one message may correct, renew or rest on; the approved record does not name it"
-  },
-  {
-   "id": "27319e7f78d2",
-   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_UNDERSTANDING_MESSAGE_CHARS",
-   "text": "MAX_UNDERSTANDING_MESSAGE_CHARS = 20_000",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "ef20665ec1d0",
-   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_UNDERSTANDING_RECENT_TURNS",
-   "text": "MAX_UNDERSTANDING_RECENT_TURNS = 4",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-16: what the capture sees, by count and by length"
-  },
-  {
-   "id": "175dab1d5c07",
-   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_UNDERSTANDING_RECENT_TURN_CHARS",
-   "text": "MAX_UNDERSTANDING_RECENT_TURN_CHARS = 600",
-   "occurrence": 1,
-   "disposition": "REMOVE",
-   "basis": "R-16: what the capture sees, by count and by length"
   },
   {
    "id": "e7f109d1bb15",
@@ -5451,247 +6553,6 @@
    "occurrence": 1,
    "disposition": "TECHNICAL",
    "basis": "a format version"
-  },
-  {
-   "id": "9a26755ee267",
-   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION_V3",
-   "text": "PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION_V3 = 3 as const",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "a format version"
-  },
-  {
-   "id": "f5e8b309d4dc",
-   "file": "apps/api/src/reply-intents/confirm-correction.ts",
-   "kind": "CUT",
-   "where": "plain",
-   "text": "[...clean].slice(0, QUOTE_MAX)",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
-  },
-  {
-   "id": "3f98ec0ee0c7",
-   "file": "apps/api/src/reply-intents/confirm-correction.ts",
-   "kind": "CUT",
-   "where": "quoted",
-   "text": "[...clean].slice(0, QUOTE_MAX)",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
-  },
-  {
-   "id": "57d287f950a0",
-   "file": "apps/api/src/reply-intents/confirm-correction.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "QUOTE_MAX",
-   "text": "QUOTE_MAX = 60",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
-  },
-  {
-   "id": "9829e0ef7d1e",
-   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
-   "kind": "CUT",
-   "where": "parsePreferenceContent",
-   "text": "[...said].length > MAX_SAID_LENGTH",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
-  },
-  {
-   "id": "88739f9ea13b",
-   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
-   "kind": "CUT",
-   "where": "stripReplyIntentMarkup",
-   "text": "preferences.length >= MAX_PREFERENCE_MARKERS",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
-  },
-  {
-   "id": "750e6865ab61",
-   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "ANY_OPENER",
-   "text": "/\\[\\[(?:act|pref):/u",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
-  },
-  {
-   "id": "f142d318097c",
-   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "CLOSED_MARKER",
-   "text": "/\\[\\[(act|pref):([^[\\]]{1,2400})\\]\\]/gu",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
-  },
-  {
-   "id": "fd76885b7111",
-   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "CLOSED_MARKER_AT",
-   "text": "/^\\[\\[(?:act|pref):[^[\\]]{1,2400}\\]\\]/u",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
-  },
-  {
-   "id": "d2a07427cbef",
-   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "WORD_CHAR",
-   "text": "/[\\p{L}\\p{N}ً-ْٰ]/u",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
-  },
-  {
-   "id": "b4621bdfeeb4",
-   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_MARKER_CONTENT",
-   "text": "MAX_MARKER_CONTENT = 2400",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
-  },
-  {
-   "id": "c1708d58aae2",
-   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_PREFERENCE_MARKERS",
-   "text": "MAX_PREFERENCE_MARKERS = 4",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
-  },
-  {
-   "id": "4a775ca5d2b3",
-   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_SAID_LENGTH",
-   "text": "MAX_SAID_LENGTH = 200",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
-  },
-  {
-   "id": "b83cf7b99e37",
-   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "REPLY_INTENT_HOLD_LIMIT",
-   "text": "REPLY_INTENT_HOLD_LIMIT = 2420",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
-  },
-  {
-   "id": "b71ab2dbfaa1",
-   "file": "apps/api/src/reply-intents/reply-intents.service.ts",
-   "kind": "CUT",
-   "where": "decodeTopics",
-   "text": "t.length <= 60",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
-  },
-  {
-   "id": "c8ab7a144026",
-   "file": "apps/api/src/reply-intents/reply-intents.service.ts",
-   "kind": "CUT",
-   "where": "decodeTopics",
-   "text": "topics.length > 8",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
-  },
-  {
-   "id": "e847d0e90b53",
-   "file": "apps/api/src/reply-intents/reply-intents.service.ts",
-   "kind": "MEANING_CHANGE",
-   "where": "settlePreferences",
-   "text": "row.outcome === 'ALREADY_SETTLED' ? 'ALREADY_SETTLED' : done",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
-  },
-  {
-   "id": "250195166a1a",
-   "file": "apps/api/src/reply-intents/reply-intents.ts",
-   "kind": "CUT",
-   "where": "isGroundedIn",
-   "text": "[...words].length >= 2",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
-  },
-  {
-   "id": "7c2c360957d3",
-   "file": "apps/api/src/reply-intents/reply-intents.ts",
-   "kind": "CUT",
-   "where": "validatePreferenceChanges",
-   "text": "[...said].length > 200",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
-  },
-  {
-   "id": "d8e03622fd14",
-   "file": "apps/api/src/reply-intents/reply-intents.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "normalizeForGrounding",
-   "text": "/[!-/:-@[-`{-~«»،؛؟“”…]/gu",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
-  },
-  {
-   "id": "a3adf1b126cf",
-   "file": "apps/api/src/reply-intents/reply-intents.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "normalizeForGrounding",
-   "text": "/[أإآٱ]/gu",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
-  },
-  {
-   "id": "d1e8e9159f43",
-   "file": "apps/api/src/reply-intents/reply-intents.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "normalizeForGrounding",
-   "text": "/[ً-ْٰـ]/gu",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
-  },
-  {
-   "id": "129d52129e3f",
-   "file": "apps/api/src/reply-intents/reply-intents.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "normalizeForGrounding",
-   "text": "/ة/gu",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
-  },
-  {
-   "id": "bb5ec4ae3a85",
-   "file": "apps/api/src/reply-intents/reply-intents.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "normalizeForGrounding",
-   "text": "/ى/gu",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
   }
- ],
- "gone": []
+ ]
 }

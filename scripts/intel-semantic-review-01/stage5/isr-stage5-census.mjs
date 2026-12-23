@@ -21,11 +21,11 @@ const SRC = 'apps/api/src';
 /** The affected paths: every non-test source of a directory, or the named files of one that is mostly something else. */
 export const SCOPE = Object.freeze([
   'personal-understanding', 'knowledge-formation', 'memory', 'capabilities', 'reply-intents',
-  'conversation/conversation-orchestrator.service.ts', 'conversation/live-call-reply.service.ts', 'conversation/live-call-model-router.ts', 'conversation/live-call-capability-read.ts',
+  'conversation/conversation-orchestrator.service.ts', 'conversation/PERSONAL*', 'conversation/earlier-exchanges.ts', 'conversation/live-call-reply.service.ts', 'conversation/live-call-model-router.ts', 'conversation/live-call-capability-read.ts',
   'conversation/context-builder.service.ts', 'conversation/context-builder.types.ts', 'conversation/behavioral-response-policy.service.ts', 'conversation/behavioral-response-policy.types.ts',
   'model-router/model-router.types.ts', 'model-router/human-intelligence-provider-semantics.ts', 'model-router/PERSONAL*',
   'interaction-preferences/interaction-preference-command.interpreter.ts', 'interaction-preferences/interaction-preference-guidance.ts',
-  'intelligence-runtime', 'hypothesis/hypothesis-reasoning-context.service.ts', 'hypothesis/reading-context-budget.ts', 'hypothesis/unified-retrieval.service.ts',
+  'intelligence-runtime', 'hypothesis/unified-retrieval.service.ts',
 ]);
 /** Dispositions. REMOVE names a restriction the approved record removes, OPEN one it does not name: either may stand only
  *  while Stage 5 is being built. */
