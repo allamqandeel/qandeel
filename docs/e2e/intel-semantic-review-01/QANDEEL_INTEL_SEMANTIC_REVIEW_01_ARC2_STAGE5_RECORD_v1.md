@@ -1,0 +1,178 @@
+# ANDEEL — ISR-01 ARC 2 — Stage 5 — Conversational Intelligence — Implementation Record v1
+
+**Date:** 2026-12-23
+**Status:** IMPLEMENTED AND FREELY VERIFIED, LOCAL ONLY. Nothing pushed, no pull request, no hosted migration, no activation,
+no paid call. **No acceptance criterion is recorded as passed**: every quality measure needs a real model, and paid dispatch is
+not authorized.
+**Authority:** the approved contract packet filed beside this record (`…ARC2_STAGE5_*_v1.md`); the Final Approval Binding
+Amendments Record binds over the others. Execution authorized by the Product Owner on 2026-12-23.
+**Starting revision:** `dc59e248` (Stage 4 integration branch). Branch `intel/isr-01-arc2-stage5`. Migrations `0291`, `0292`,
+`0293`; next free `0294`.
+**Paid spend in Stage 5:** USD 0.00. Cumulative ISR-01 36.621779 of 43.00.
+
+---
+
+## 1. What is implemented
+
+| Area | What exists now | Where |
+|---|---|---|
+| Formation | The capture keeps what Luna understood without the removed limits; Luna's own importance is stored; the deeper pass can open pending matters and can run while a conversation goes on | `0291`; `personal-understanding/`; `knowledge-formation/` |
+| Supply | One supply for text, voice messages and calls: the standing picture, what the search by meaning found for this turn, and what is still in play. Held per conversation; every item is read again through the fences on every turn; items that belong together stay together | `0292`; `memory/personal-reply-knowledge.service.ts` |
+| Request | One builder for the three surfaces: stable parts first (instructions, the person, the conversation), then the turn's knowledge, the moment and the message | `conversation/personal-reply-request.service.ts`, `model-router/personal-request.ts` |
+| Budgets | Each part keeps its guaranteed room; unused room goes to earlier exchanges the message reaches back to, older conversation, then knowledge that already qualified | `intelligence-runtime/integrated-context-budget-assembler.service.ts` |
+| Continuity | The real result of a Memory command; the person's confirmation in their own words on all three surfaces; the time zone on each surface | `0293`; `reply-intents/`; `memory/memory-control.*` |
+| Evaluation | Request inspection, supply trace, census, comparison and blind sheet, twelve improvement scenarios | `scripts/intel-semantic-review-01/stage5/` |
+
+The superseded paths were deleted in the same change, not left beside the new one (section 5).
+
+## 2. Restriction decision record
+
+Every row of the approved removal list, and where the code stands. The full list of what remains is the register
+`scripts/intel-semantic-review-01/stage5/cognitive-freedom-register.json`: 428 findings in 69 files, each with its disposition
+and basis; a new word list, limit or change of meaning on these paths fails
+`tests/isr-01-stage5-cognitive-freedom-census-contract.test.mjs`. The census reads TypeScript, not limits inside SQL.
+
+| Rule | Was | Now | Where |
+|---|---|---|---|
+| R-1 | Four exchanges of history | A token budget over one read page of 200 | `conversation/context-builder.service.ts:11` |
+| R-2 | Fast / deep chosen by character and question-mark counts | Removed for Personal replies; one profile | `conversation/personal-reply-request.service.ts:96` |
+| R-3 | Search by meaning only after certain recall words | The search runs on every turn | `conversation/personal-reply-knowledge.adapter.ts:17` |
+| R-4 | Six facts, 280 characters | Removed; payload sanity bounds only | `0291`; `personal-understanding.types.ts` |
+| R-5 | No passing feelings; temporary only with stated days | Kept, dated, with an end only when the person said one. The model's reading of time wins over the stored type | `0291:131`; `personal-understanding-semantic.verifier.ts:176` |
+| R-6 | A wish was not kept | Kept as a wish | `personal-understanding-semantic.verifier.ts:151` |
+| R-7 | Importance from a table by type | Luna's own three judgements, stored; a correction by command keeps them | `0291`; `0292`; `memory/memory-control.service.ts` |
+| R-8 | Shared words decided that two items were redundant | Removed; only identical rows are de-duplicated | deleted |
+| R-9 | A pending matter opened only on the turn that stated it | Removed | `knowledge-formation/knowledge-formation-episode.ts` |
+| R-10 | Caveats in front of knowledge; internal fields | The meaning of each field, stated once | `conversation/personal-reply-instructions.ts:71` |
+| R-11 | Human Intelligence text for empty data | Rendered only when there is data | `personal-reply-request.service.ts:107` |
+| R-12 | Recommendation and Question blocks | Removed from Personal requests | `model-router/personal-request.ts` |
+| R-13 | Duplicated and contradictory instructions; a false Memory text | One true statement each | `personal-reply-instructions.ts:29` |
+| R-14 | One shared word activated a key; keys never left play | A key leaves after three turns without use; the Vault keeps everything | `memory/personal-reply-knowledge.service.ts:44` |
+| R-15 | Quotas: one question, how short, when to advise, when humour | Removed; measured only | `personal-reply-instructions.ts:36` |
+| R-16 | The capture saw 40 known items in a fixed order and four cut turns | Token budgets, whole turns; what the reply was given is handed over | `personal-understanding-capture.service.ts:157`; `0293` |
+| R-17 | The deeper pass ran only after a quiet period and only closed matters | Also during a conversation; it opens them too | `0291` claim v3 |
+| R-18 | "ANDEEL has already acted" inferred from the wording | Read from the committed command | `personal-understanding-capture.service.ts:160` |
+
+Also removed beyond the list: the first capture version's word rules (unused, but still in the code), and the rule that dropped
+standing knowledge beyond its share while the request had free room.
+
+## 3. What Luna receives
+
+Read from the assembled requests of all twelve scenarios (187 replies, free simulation):
+
+1. who ANDEEL is and how the person's language is followed; what each data field means; the capabilities that are available in
+   full, the unavailable ones in one line each;
+2. `about_this_person`: her own Picture sentences and what she judged central;
+3. the conversation itself, whole exchanges, newest kept first when room ends;
+4. `in_play`: what the search found for this message and what is still in use, each with its kind, whose it is, when it was
+   said and its state;
+5. `now`: the person's local time;
+6. the message.
+
+No Recommendation, Question, routing or empty block is present. Shared and Public requests are byte for byte what they were.
+
+Vault reuse, from the supply trace of the same runs. The items are real reads from the database; the understanding behind them is
+simulated, so these figures show the mechanism, not its quality.
+
+| Scenario | Items held / supplied at the last turn | Supplied items kept from the turn before, unchanged | Request tokens at the last turn |
+|---|---|---:|---:|
+| Large vault, text | 151 / 76 | 84.6 % | 9,972 |
+| Large vault, voice message | 149 / 82 | 90.6 % | 10,694 |
+| Large vault, call | 150 / 66 | 83.9 % | 9,743 |
+| Deep understanding | 32 / 16 | 94.4 % | 6,212 |
+| Recall | 17 / 11 | 95.8 % | 6,079 |
+| Correction | 20 / 11 | 79.2 % | 5,945 |
+| Long written conversation (53 turns) | 150 / 57 | 84.6 % | 16,111 |
+
+**What reuse is, and is not.** The selection is incremental: an item stays while it is in use, is read again through the fences,
+and changes only when it changed. The text of what stays is still sent in every request: 77 % to 96 % of the knowledge bytes of a
+turn were also in the turn before. Whether the provider bills them at the cached rate in the new order is the first paid probe.
+"Less transmission" (`QAN-BL-INTEL-41`, point 4) is therefore **not shown**.
+
+**Beyond the conversation's room.** In the long written case, held to a small room, the exchanges the late messages refer to had
+left the conversation and came back (t7 and t10 at t49; t3 and t5 at t51; t6 at t52; t5 at t53); t4, which t51 also depends on,
+did not.
+
+## 4. What still restricts
+
+Kept on purpose, reported so that none is hidden:
+
+| Limit | Basis | Effect |
+|---|---|---|
+| At most three forgets from one message by the capture | K-3 | The rest needs another message |
+| When a reply executed a FORGET, the capture of that same message is discarded by the deletion fence | K-1 | Another fact said in the same message is not captured |
+| Readings rest only on evidence eligible under `0036` | K-1 | Some knowledge is supplied but carries no Reading |
+| One Reading 2,000 characters and 32 pieces of evidence; one Memory 4 keys; the Picture 12 sentences of 400 characters, each on 8 items | store size | Bounds what one organized result can hold |
+| Person label 40 characters; context key 60 characters, 6 terms | store size | A longer one does not fit |
+| Items the search did not find stay out even when room is free | approved design | A miss by the search is a miss in the reply |
+| A Memory stored before Luna judged importance stands only inside the standing share, after what she judged; beyond it, it must be found | A-8 | In a large older vault most items wait to be found |
+| No similarity threshold on the search | approved design | Unrelated items can arrive (K4 noise); to be measured |
+| A single-valued slot is never given to something planned or passing | `0171` | The statement is kept; the slot stays with what is current |
+| A question, supposition or quotation, as Luna read it, is not stored as the person's fact | K-2 | — |
+| A corrected passing state has no end date | `0291` | It stays dated until something replaces it |
+| A preference changed and changed back before the capture runs is not reported to it | `0293` | The latest state is |
+| Call history 1,500 tokens | K-8, until the first-word probe | Earlier exchanges a message reaches back to are added |
+| Fixed grammar for explicit memory and preference commands, and for the shipped fallback writer | K-10 | Anything it does not match is read by Luna |
+| Unusual ways of saying yes to a confirmation | K-3 | The question stays open; nothing is changed |
+
+## 5. Retired, and tests that moved with it
+
+Deleted with their specs: the hypothesis reasoning context and Reading budget, the bounded foreground gatherer's Personal use,
+Question foreground selection, Recommendation grounding, the first Memory retriever and its index repository, the active
+context projection, the first knowledge-formation contract, and the first capture verifier. Their protections (consent,
+ownership, suppression, reliance, contest, expiry, fail-closed reads, launch after Safety) are asserted on the path that
+replaced them. `0134` and `0207` verifiers were re-anchored.
+
+Defects found and corrected while proving this:
+
+1. A refused or malformed knowledge read answered as if nothing were known. It now stops the turn before any model request; an
+   outage is still said to be an outage.
+2. Central knowledge beyond the standing share was dropped while room was free. The first correction also lent that room to
+   Memories nobody had judged, which sent almost a whole large vault (139 of 150 items); that was removed (A-8).
+3. A correction by command reset Luna's judgement of importance to a default by type.
+4. An unsettled pair of facts could be split across two blocks and read as settled.
+5. In the evaluation only: seeded conversations could have been read by the deeper pass, a hidden paid call; and the
+   long-conversation cases were held to more room than their check assumed, so they would have proved nothing.
+
+## 6. Verification (all free)
+
+| Check | Result |
+|---|---|
+| API unit suite, whole, on `70cffe00` | 9,932 pass, 1 skipped, 1 failure: a pinned read size in the call worker's spec, corrected. The 2,281 tests of the areas changed since pass on `3cb69176` |
+| Type check, API and scripts | clean |
+| Database unit tests | 1,358 pass |
+| Root contracts | 1,959 pass; the forward-safety set passed 35 of 35 on its last complete run |
+| Every database verifier the API CI runs (293), on the Stage 5 schema | 287 pass, counting re-runs alone of those hit by load, by a shared temporary name or by a missing tool on the path. `0028`, `0150`, `0152` and `0241` fail on Stage 4's own schema as well (section 8). `0130` passes three times out of three on a clean Stage 5 database; the shared template holds earlier erased accounts. `0135` cannot start npm on this Windows computer |
+| Re-anchored for Stage 5 | `0128` (one trigger, by its exact definition), `0186`, `0229` and `0249` (one declared block of `0293`, exactly once), `0279` (one function created later). `0128`, `0186`, `0249` and `0279` also pass on Stage 4's schema |
+| End-to-end programs with provider doubles and a local stand-in for Redis, on `3cb69176` | Integrated Brain hardening v2, Full Intelligence, A2 smoke, session context activation, post-response stream: pass. The event publisher recovery program needs a real Redis (the stand-in lacks one command) and was not run |
+| Twelve improvement scenarios, simulated | 187 replies; every assembled request read; no fault. The six scenarios affected by the last supply change, and the corrected long written case, were run again |
+| Improvement cohort | frozen, list digest `ac6bbdf2…`, before any paid output |
+
+## 7. Not verified, and why
+
+- Whether the replies are better, whether Readings, the Picture and pending matters help, retrieval noise, discovery and
+  evolution, first word on calls, provider reuse of the new order: all need a real model.
+- **Checkpoint A has not run.** Whatever rests on the freed capture's measured strength is implemented, not validated.
+- P / B equivalence on the integrated baseline: Stage 4 is not integrated yet.
+- The iOS and Android applications were not run; no mobile file changed.
+
+## 8. At integration with the final Stage 4 baseline
+
+1. Re-verify that B still equals the stored reference runs, and list the integration-only changes.
+2. Verifiers `0028`, `0150`, `0152` and `0241` fail on Stage 4's own schema at `dc59e248`; Stage 4 is correcting them. The functions
+   Stage 5 adds (capture v8, claim v3, complete v3) must join the lists they pin.
+3. Re-check the frozen improvement cohort (`isr-stage5-cohort.mjs verify`) before the first paid Stage 5 output.
+
+## 9. Projected paid cost
+
+USD 5.51 against 5.24 expected and the 6.00 hard cap. The simulated runs priced 187 replies at about USD 0.004 each, in line with the
+rate the projection uses (0.00385); real reply lengths can move it. The difference is the larger cohort (184 turns against about
+160) and the long conversation.
+
+## 10. For the closing change
+
+- Admit **SHARED-PUBLIC-INTELLIGENCE-COMPLETION-01** to the backlog, due before public release (binding record section 9):
+  text-count routing, the integrated authority charter, empty Human Intelligence text, and the review of the history, knowledge
+  and instruction arrangements of Shared and Public replies.
+- Dispose of `QAN-BL-INTEL-40`, `-41` and `-42` on measured results. None is closed by this record.
+- The two forget limits in section 4 need the Product Owner's disposition or a backlog item.
