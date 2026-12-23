@@ -1,0 +1,74 @@
+// ISR-01 ARC 2 / Stage 5: what the Personal reply is given beside its instructions and the conversation.
+//
+// Three blocks of DATA, each a plain statement of fact (Copy Gate packet, section 4). They say what each thing IS; they
+// never say how much to use it, how to feel about it or when to mention it - that is Luna's.
+//
+//   about_this_person  the standing picture: what Luna itself judged central, and its own Picture sentences
+//   in_play            what bears on this conversation now: Memories, Readings, Picture sentences, awaited matters
+//   now                the moment: date, time, the shared history as facts, topics, memory outcomes
+//
+// No internal version, session id, evidence count, confidence code, tier, type or slot label is part of them.
+
+/** STATED: written by the person. HEARD: transcribed from their voice. UNDERSTANDING: Luna's own earlier reading. */
+export type KnowledgeKind = 'STATED' | 'HEARD' | 'UNDERSTANDING';
+export type KnowledgeState = 'CURRENT' | 'TEMPORARY' | 'PLANNED' | 'ENDED' | 'AWAITED' | 'CONTESTED';
+
+export interface PersonalKnowledgeItem {
+  /** The handle of this item in THIS request (m1…: said by the person; u1…: Luna's understanding). Never an id. */
+  readonly h: string;
+  readonly statement: string;
+  readonly about: 'USER' | 'SOMEONE_ELSE' | 'NOT_RECORDED';
+  /** SOMEONE_ELSE only: the name and / or relation. */
+  readonly person?: string;
+  /** The day (YYYY-MM-DD) the person last said it; `formed` instead for an UNDERSTANDING. */
+  readonly said?: string;
+  readonly formed?: string;
+  readonly kind: KnowledgeKind;
+  readonly state: KnowledgeState;
+  /** TEMPORARY only, when the person gave an end. */
+  readonly until?: string;
+  /** UNDERSTANDING only: the handles of the supplied items it rests on. */
+  readonly rests?: readonly string[];
+  /** HEARD only: the person later confirmed it in writing. */
+  readonly confirmed?: true;
+  /** Another current fact on the same matter is supplied too; which of them holds is not known. */
+  readonly unsettled?: true;
+  /** UNDERSTANDING only: the person opened this one to talk about it now. */
+  readonly opened?: true;
+}
+
+export interface PersonalReplyKnowledge {
+  readonly aboutThisPerson: readonly PersonalKnowledgeItem[];
+  readonly inPlay: readonly PersonalKnowledgeItem[];
+}
+
+/** One memory operation committed (or refused) since ANDEEL's previous reply. `what`: the statement concerned. */
+export interface MemoryOutcome {
+  readonly outcome: 'KEPT' | 'CORRECTED' | 'FORGOTTEN' | 'NOT_DONE';
+  /** Absent for FORGOTTEN: a forgotten statement is never sent again. */
+  readonly what?: string;
+}
+
+export interface ReplyMoment {
+  /** YYYY-MM-DD, local. */
+  readonly today: string;
+  readonly weekday: string;
+  /** HH:MM, local. */
+  readonly time: string;
+  readonly timeZone: string;
+  /** The previous conversation's last day; absent in a first conversation. */
+  readonly lastTalkedOn?: string;
+  readonly knownSince?: string;
+  readonly conversations?: number;
+  /** Newest first. */
+  readonly topics?: readonly string[];
+  readonly sinceYourLastReply?: readonly MemoryOutcome[];
+}
+
+/** What binds a supplied handle to its record, on the server only (never serialized to the provider). */
+export interface SuppliedHandle {
+  readonly h: string;
+  readonly memoryId?: string;
+  readonly readingId?: string;
+  readonly pictureId?: string;
+}
