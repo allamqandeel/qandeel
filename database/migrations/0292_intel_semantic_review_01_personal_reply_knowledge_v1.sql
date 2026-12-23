@@ -55,7 +55,7 @@ LANGUAGE sql STABLE SET search_path = '' AS $$
   SELECT h.id FROM public.hypotheses h
    WHERE h.user_id = p_user_id AND h.id = ANY (p_ids) AND h.status IN ('CANDIDATE', 'ACTIVE', 'SUPPORTED', 'MIXED', 'WEAK', 'REOPENED')
      AND NOT EXISTS (SELECT 1 FROM cognition_private.barred_set_v1(p_user_id) b WHERE b.kind = 'READING' AND b.id = h.id)
-     AND public.hypothesis_evidence_change_core_v1(h.user_id, h.id, h.supporting_evidence_ids, h.contradicting_evidence_ids, CURRENT_TIMESTAMP) = 'NONE'
+     AND public.hypothesis_reliance_usable_v1(p_user_id, h.id)
 $$;
 
 -- The importance the model's own judgement is stored as (0291). Any other number is a constant of the row's type.
