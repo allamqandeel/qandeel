@@ -143,6 +143,21 @@ export class BackgroundIntelligenceDataApiService {
     return answer;
   }
 
+  // ISR-01 Stage 5 (0291, R-18): what the source turn EXECUTED - the kind of its own memory command row, and whether its own
+  // finalization changed the person's preferences. Committed records only; never the message's wording. A call turn executes
+  // neither, so it answers null / false.
+  async readTurnCommands(context: BackgroundIntelligenceExecutionContext): Promise<{ memoryCommand: string | null; preferenceChanged: boolean }> {
+    this.assertExecutionContext(context);
+    const rows = await this.request<Array<{ memory_command: unknown; preference_changed: unknown }>>('rpc/background_turn_commands_v1', {
+      method: 'POST', body: JSON.stringify({ p_source_turn_id: context.sourceTurnId }),
+    });
+    const row = Array.isArray(rows) && rows.length === 1 ? rows[0] : undefined;
+    if (!row || !(row.memory_command === null || typeof row.memory_command === 'string') || typeof row.preference_changed !== 'boolean') {
+      throw new Error('BACKGROUND_TURN_COMMANDS_INTEGRITY');
+    }
+    return { memoryCommand: row.memory_command, preferenceChanged: row.preference_changed };
+  }
+
   // S8A-03 CP2 (migration 0171): the bounded backfill read. The source turn names the RUNNING execution, and the
   // database answers at most four of its owner's eligible Memories whose semantic keys are not indexed yet.
   async listUnindexedMemories(context: BackgroundIntelligenceExecutionContext, limit: number): Promise<Array<{ memoryId: string; type: MemoryType; content: string }>> {
@@ -179,17 +194,21 @@ export class BackgroundIntelligenceDataApiService {
   }
 
   // S8A-03 Open Understanding (0173): the owner's live Memories the capture may ground people on, restate, end, forget or
-  // correct - at most forty, SELF and OTHER, with person labels. The source turn names the RUNNING execution.
+  // correct, SELF and OTHER, with person labels. ISR-01 Stage 5 (0291, R-16): chosen for THIS message - what is to be reviewed,
+  // the Memories the reply was given for the turn, what shares words with the conversation, then the latest - whole, within a
+  // token budget. No count, no order by kind. The source turn names the RUNNING execution.
   // S8B-03 (0186, E5): v2 adds each item's source and whether a MACHINE_ASR item was later confirmed in typed text.
-  async listKnownMemories(context: BackgroundIntelligenceExecutionContext, limit: number): Promise<Array<{ memoryId: string; type: MemoryType; content: string;
+  async listKnownMemories(context: BackgroundIntelligenceExecutionContext,
+    choice: { readonly suppliedMemoryIds: readonly string[]; readonly terms: readonly string[]; readonly tokenBudget: number }): Promise<Array<{ memoryId: string; type: MemoryType; content: string;
     subject: 'SELF' | 'OTHER' | 'UNATTRIBUTED'; personName: string | null; personRelation: string | null; temporal: string | null; ended: boolean; terms: string[];
     source: MemorySource; confirmedByTyping: boolean; originTurnId: string | null; restsOn: string[]; review: boolean }>> {
     this.assertExecutionContext(context);
-    // 0290: v2's read and order, with how the known Memories hang together (identifiers and one flag).
-    const rows = await this.request<Array<Record<string, unknown>>>('rpc/background_known_memories_v3', {
-      method: 'POST', body: JSON.stringify({ p_source_turn_id: context.sourceTurnId, p_limit: limit }),
+    // 0290: with how the known Memories hang together (identifiers and one flag).
+    const rows = await this.request<Array<Record<string, unknown>>>('rpc/background_known_memories_v4', {
+      method: 'POST', body: JSON.stringify({ p_source_turn_id: context.sourceTurnId, p_supplied_memory_ids: choice.suppliedMemoryIds.filter((id) => BACKGROUND_UUID.test(id)),
+        p_terms: choice.terms, p_token_budget: choice.tokenBudget }),
     });
-    if (!Array.isArray(rows) || rows.length > limit) throw new Error('BACKGROUND_UNDERSTANDING_KNOWN_INTEGRITY');
+    if (!Array.isArray(rows)) throw new Error('BACKGROUND_UNDERSTANDING_KNOWN_INTEGRITY');
     const nullableText = (value: unknown): value is string | null => value === null || typeof value === 'string';
     return rows.map((row) => {
       if (typeof row?.memory_id !== 'string' || !BACKGROUND_UUID.test(row.memory_id) || typeof row.type !== 'string' ||

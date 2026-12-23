@@ -479,7 +479,8 @@ async function activateStage4(emu: PostgrestEmulator, user: string): Promise<voi
 }
 /**
  * Stage 4: waits for the product's own episode pass over this conversation. The quiet period on the real clock, then the
- * worker's own ask. A conversation that formed fewer than two Memories is never offered (the product's rule): recorded.
+ * worker's own ask. A conversation with no new Memory left (none formed, or already read
+ * while it was going on, 0291) is never offered (the product's rule): recorded.
  */
 async function awaitFormationEpisode(emu: PostgrestEmulator, user: string, sessionId: string, conversation: string): Promise<Json> {
   const t0 = Date.now();
@@ -490,7 +491,7 @@ async function awaitFormationEpisode(emu: PostgrestEmulator, user: string, sessi
       ON f.execution_id = e.id AND f.effect_key = 'UNDERSTANDING_CAPTURE_PROVIDER' AND f.state = 'COMPLETED'
    WHERE e.user_id = $1 AND e.session_id = $2 ORDER BY f.completed_at DESC, e.id LIMIT 1`, [user, sessionId, quietMs]);
   if (!last) return { conversation, note: 'NO_COMPLETED_CAPTURE', waitedMs: 0 };
-  if (Number(last.formed) < 2) return { conversation, note: 'FEWER_THAN_TWO_MEMORIES', formed: Number(last.formed), waitedMs: 0 };
+  if (Number(last.formed) < 1) return { conversation, note: 'NO_NEW_MEMORY', formed: Number(last.formed), waitedMs: 0 };
   log(`${conversation}: waiting the quiet period (${Number(last.wait_ms)} ms), then the product's own episode pass`);
   await new Promise((r) => setTimeout(r, Number(last.wait_ms)));
   const dueAt = Date.now();

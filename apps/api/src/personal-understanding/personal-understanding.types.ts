@@ -144,26 +144,28 @@ export type UnderstandingRejection =
 // closed vocabulary list decides what the user meant. Migration 0173 holds the database half.
 // ---------------------------------------------------------------------------------------------------------------------
 export const PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION_V3 = 3 as const;
-/** Declared operating bounds of capture v3. */
-export const MAX_UNDERSTANDING_FACTS_V3 = 6;
-export const MAX_UNDERSTANDING_FACT_PROPOSALS_V3 = 10;
-export const MAX_UNDERSTANDING_KNOWN_ITEMS = 40;
-export const MAX_UNDERSTANDING_RECENT_TURNS = 4;
-export const MAX_UNDERSTANDING_RECENT_TURN_CHARS = 600;
+// ISR-01 Stage 5 (CA-S5-10, 0291). Nothing here limits what the model may understand: no number of facts, no length of a
+// statement, no required end of a passing state. Two kinds of number remain.
+//
+// PAYLOAD SANITY - the bounds of a well-formed answer, far above what a message can carry; the output-token budget
+// (personal-understanding-capture-provider.config.ts) is always reached first. They refuse a broken payload, nothing else.
+export const MAX_CAPTURE_ENTRIES = 256;
+export const MAX_CAPTURE_STATEMENT_CHARS = 20_000;
+export const MAX_CAPTURE_KEYS = 256;
+export const MAX_CAPTURE_LIVING_UPDATES = 1_024;
+export const MAX_CAPTURE_STATED_DAYS = 36_500;
+//
+// WORKLOAD BUDGETS - how much of what is already known, and of the conversation, one request carries (estimated tokens;
+// whole items, whole turns).
+export const CAPTURE_KNOWN_TOKEN_BUDGET = 6_000;
+export const CAPTURE_RECENT_TURNS_TOKEN_BUDGET = 3_000;
+/** The page of turns the budget above is filled from. */
+export const CAPTURE_RECENT_TURNS_PAGE = 40;
+/** The estimate 0291's estimated_item_tokens_v1 makes: a workload estimate, never a limit on a text. */
+export function estimatedItemTokens(text: string): number { return Math.floor(Buffer.byteLength(text, 'utf8') / 3) + 40; }
+
+/** A capture forgets at most three Memories (0173): a destructive act stays as it was. */
 export const MAX_UNDERSTANDING_FORGETS = 3;
-export const MAX_UNDERSTANDING_CORRECTIONS = 2;
-/**
- * The most FURTHER known items one message's corrections may replace beside each correction's own target (0290,
- * many-to-one): the records of the same mistake the same replacement replaces.
- */
-export const MAX_UNDERSTANDING_CORRECTION_TARGETS = 8;
-/**
- * The longest stated lifetime the store keeps as a self-expiring state (0173: expiry within fifteen days). A state the
- * person gave a longer time for, or none, is current knowledge that carries its time in its own words and never expires
- * by itself.
- */
-export const MAX_TEMPORARY_STATE_DAYS = 14;
-export const MAX_UNDERSTANDING_LIVING_UPDATES = 20;
 export const MAX_PERSON_LABEL_CHARS = 40;
 
 export const UNDERSTANDING_OWNERS = ['SELF', 'OTHER', 'UNCLEAR'] as const;
@@ -171,18 +173,20 @@ export const UNDERSTANDING_OWNERS = ['SELF', 'OTHER', 'UNCLEAR'] as const;
 export const UNDERSTANDING_OWNER_BASES = ['IN_SPAN', 'IN_MESSAGE', 'CONVERSATION', 'KNOWN_MEMORY', 'INFERRED'] as const;
 export const UNDERSTANDING_MODALITIES_V3 = ['STATED', 'QUESTION', 'HYPOTHETICAL', 'QUOTED', 'WISH', 'JOKE_OR_EXAGGERATION'] as const;
 export const UNDERSTANDING_IMPORTANCES = ['CORE', 'USEFUL', 'MINOR'] as const;
+/**
+ * How the model's own judgement of importance is stored in memories.importance (0291). The encoding is fixed; no category,
+ * type or slot takes part in it. A Memory written before 0291 carries the former value by type.
+ */
+export const UNDERSTANDING_IMPORTANCE_VALUE: Readonly<Record<(typeof UNDERSTANDING_IMPORTANCES)[number], number>> = Object.freeze({ CORE: 0.9, USEFUL: 0.6, MINOR: 0.3 });
 export const UNDERSTANDING_CONTEXT_STATUSES_V3 = ['REAFFIRMED', 'ENDED', 'PAUSED', 'ENDING_PLANNED'] as const;
 export const UNDERSTANDING_COMMAND_KINDS = ['FORGET', 'CORRECT'] as const;
-
-/** The most other sources one fact may cite beside the current message (earlier turns and known items). */
-export const MAX_UNDERSTANDING_FACT_SOURCES = 6;
 
 export interface UnderstandingFactProposalV3 {
   /** The knowledge as the person meant it: what the Memory holds. Luna's wording; its faithfulness is Luna's. */
   readonly statement: string;
   /** The evidence in the current message: the person's own words, verbatim. Never the Memory's content. */
   readonly span: string;
-  /** What else the statement rests on: handles of earlier turns (t1-t4) and of known items (k1-k40). */
+  /** What else the statement rests on: handles of earlier turns (t1…) and of known items (k1…). */
   readonly from: readonly string[];
   readonly owner: typeof UNDERSTANDING_OWNERS[number];
   readonly ownerBasis: typeof UNDERSTANDING_OWNER_BASES[number];
@@ -193,10 +197,11 @@ export interface UnderstandingFactProposalV3 {
   readonly polarity: typeof UNDERSTANDING_POLARITIES[number];
   readonly modality: typeof UNDERSTANDING_MODALITIES_V3[number];
   readonly temporal: UnderstandingTemporal;
-  readonly type: UnderstandingFactType;
+  /** Descriptive labels, null when none fits. They decide nothing about importance, placement or retention. */
+  readonly type: UnderstandingFactType | null;
   readonly slot: UnderstandingSlot | null;
   readonly importance: typeof UNDERSTANDING_IMPORTANCES[number];
-  /** TEMPORARY only: how many days from now the state lasts, as the person said. */
+  /** TEMPORARY only, and only when the person said it: how many days from now the state lasts. */
   readonly days: number | null;
   readonly keys: readonly string[];
 }
@@ -245,7 +250,7 @@ export interface UnderstandingRecentTurn {
   readonly turnId?: string;
 }
 
-/** The handle of the n-th recent turn (oldest first): t1-t4. */
+/** The handle of the n-th recent turn (oldest first): t1, t2, … */
 export function recentTurnHandle(index: number): string { return `t${index + 1}`; }
 
 export interface PersonalUnderstandingCaptureRequestV3 {
@@ -257,7 +262,7 @@ export interface PersonalUnderstandingCaptureRequestV3 {
     readonly temporal: string | null; readonly ended: boolean; readonly source?: string; readonly confirmedByTyping?: boolean;
     /** How the known items hang together: the same number = formed from one message / the handles it was built on / to review. */
     readonly formed?: number; readonly restsOn?: readonly string[]; readonly review?: true }>;
-  /** The product already acted on a memory or preference instruction in this message (the foreground's own commands). */
+  /** The turn EXECUTED a memory or preference command (its own durable record, never the message's wording). */
   readonly commandHandled?: true;
   /** S8B-03 (E6, M-02): a qualifying Voice Note's band; absent for a typed message (M-03) and for a backfill-only call. */
   readonly voiceBand?: 'HIGH' | 'MEDIUM';
@@ -352,7 +357,7 @@ export interface PersonalUnderstandingCaptureCommandV3 extends PersonalUnderstan
   readonly items: readonly VerifiedUnderstandingItemV3[];
   readonly forget: readonly string[];
   readonly corrections: readonly VerifiedUnderstandingCorrection[];
-  /** S8B-03 (E9): earlier MACHINE_ASR Memories this typed message explicitly confirmed (at most three). */
+  /** S8B-03 (E9): earlier MACHINE_ASR Memories this typed message explicitly confirmed. */
   readonly confirmed?: readonly string[];
   /** 0290: the known Memories this request showed the model as "to review" (identifiers). */
   readonly reviewed?: readonly string[];

@@ -70,8 +70,8 @@ describe('Open Understanding semantic verifier (capture v3)', () => {
   });
 
   // Cognitive Freedom directive §7B: no text containment decides anything. What the model gives is kept as given; a fuller
-  // statement never loses to its fragments (the model is asked not to give both), and importance alone fills the bound.
-  it('never drops a fuller statement for the fragments it contains, and keeps the most important within the bound of six', () => {
+  // statement never loses to its fragments (the model is asked not to give both). ISR-01 Stage 5 (CA-S5-10): no number of facts.
+  it('never drops a fuller statement for the fragments it contains, and keeps every fact the model gave, minor ones too', () => {
     const message = 'ساكن في سموحة وبحب التصوير، شغال محاسب، عندي عربية، بحب القهوة، بلعب بادل، بقرا روايات، بسمع مزيكا';
     const facts = [
       fact({ span: 'ساكن في سموحة وبحب التصوير', importance: 'CORE' }),
@@ -81,9 +81,11 @@ describe('Open Understanding semantic verifier (capture v3)', () => {
       fact({ span: 'بقرا روايات', importance: 'USEFUL' }), fact({ span: 'بسمع مزيكا', importance: 'MINOR' }),
     ];
     const r = verifySemanticCapture(output({ facts }), ctx(message));
-    expect(r.items.map((i) => i.content)).toEqual(['ساكن في سموحة وبحب التصوير.', 'ساكن في سموحة.', 'بحب التصوير.', 'شغال محاسب.', 'بلعب بادل.', 'بقرا روايات.']);
+    expect(r.items.map((i) => i.content)).toEqual(['ساكن في سموحة وبحب التصوير.', 'ساكن في سموحة.', 'بحب التصوير.', 'شغال محاسب.', 'عندي عربية.', 'بحب القهوة.', 'بلعب بادل.', 'بقرا روايات.', 'بسمع مزيكا.']);
     expect(r.audit.some((a) => a.verdict === 'OVERLAPPING')).toBe(false);
-    expect(r.audit.filter((a) => a.verdict === 'OVER_BOUND')).toHaveLength(3);
+    expect(r.audit.some((a) => a.verdict === 'OVER_BOUND')).toBe(false);
+    // The importance is the model's own judgement, in the one numeric column that holds it.
+    expect(r.items.map((i) => i.importance)).toEqual([0.9, 0.9, 0.9, 0.9, 0.3, 0.3, 0.6, 0.6, 0.3]);
   });
 
   it('forgets and corrects by handle only, forgets first; a correction keeps the owner and label', () => {
@@ -204,14 +206,14 @@ describe('knowledge and evidence are two things (Cognitive Freedom directive)', 
     expect(r.items.map((i) => i.content)).toEqual(['أنا مش بشرب قهوة خالص.', 'أنا مش متأكد إني هكمل في شغلي الحالي.', 'لو ما اترقيتش السنة دي هسيب الشغل.']);
   });
 
-  it('a question, a supposition, a quote, a wish, a guessed owner and a secret are still never stored', () => {
+  it('a supposition, a quote, a guessed owner and a secret are never stored; a wish is kept as a wish', () => {
     const message = 'لو كنت غني كنت سافرت، وأخويا بيقول إني كسول، ونفسي أتعلم بيانو، الباسورد بتاعي password: hunter22x';
     const r = verifySemanticCapture(output({ facts: [
       fact({ span: 'لو كنت غني كنت سافرت', modality: 'HYPOTHETICAL' }), fact({ span: 'أخويا بيقول إني كسول', modality: 'QUOTED' }),
-      fact({ span: 'نفسي أتعلم بيانو', modality: 'WISH' }), fact({ span: 'أخويا بيقول إني كسول', owner: 'UNCLEAR' }),
+      fact({ span: 'نفسي أتعلم بيانو', modality: 'WISH', slot: 'STUDY' }), fact({ span: 'أخويا بيقول إني كسول', owner: 'UNCLEAR' }),
       fact({ statement: 'الباسورد بتاعي password: hunter22x', span: 'الباسورد بتاعي' })] }), ctx(message));
-    expect(r.items).toEqual([]);
-    expect(r.audit.map((a) => a.verdict)).toEqual(['NOT_A_STATEMENT', 'NOT_A_STATEMENT', 'NOT_A_STATEMENT', 'UNCERTAIN_OWNER', 'SENSITIVE_DATA']);
+    expect(r.items).toEqual([expect.objectContaining({ content: 'نفسي أتعلم بيانو.', type: 'GOAL', slot: null })]);
+    expect(r.audit.map((a) => a.verdict)).toEqual(['NOT_A_STATEMENT', 'NOT_A_STATEMENT', 'KEPT', 'UNCERTAIN_OWNER', 'SENSITIVE_DATA']);
   });
 
   it('a natural self-correction writes the right knowledge, built with the earlier turn, in place of the mistake', () => {
@@ -311,14 +313,14 @@ describe('who a person is, is the model\'s reading (Knowledge Integrity directiv
 });
 
 describe('inherited restrictions on a statement (Knowledge Integrity directive §4)', () => {
-  it('a short statement is knowledge like any other; only an empty one, or one a Memory cannot hold, is not', () => {
+  it('a short statement and a long one are knowledge like any other, kept whole; only an empty one is not', () => {
     const r = verifySemanticCapture(output({ facts: [fact({ statement: 'نباتي', span: 'نباتي' }), fact({ statement: ' . ', span: 'نباتي' }), fact({ statement: 'س'.repeat(280), span: 'نباتي' }),
-      fact({ statement: 'ص'.repeat(279), span: 'نباتي' })] }), ctx('نباتي'));
-    expect(r.audit.map((a) => a.verdict)).toEqual(['TOO_SHORT_OR_LONG', 'TOO_SHORT_OR_LONG', 'KEPT', 'KEPT']);
-    expect(r.items.map((i) => [...i.content].length)).toEqual([6, 280]);
+      fact({ statement: 'ص'.repeat(6_000), span: 'نباتي' }), fact({ statement: 'ع'.repeat(20_000), span: 'نباتي' })] }), ctx('نباتي'));
+    expect(r.audit.map((a) => a.verdict)).toEqual(['KEPT', 'TOO_SHORT_OR_LONG', 'KEPT', 'KEPT', 'TOO_SHORT_OR_LONG']);
+    expect(r.items.map((i) => [...i.content].length)).toEqual([6, 281, 6_001]);
   });
 
-  it('a state expires by itself only when the person said how long it lasts; otherwise it is current knowledge with no expiry', () => {
+  it('a passing state is kept as one, whoever it is about; it expires by itself only when the person said how long it lasts', () => {
     const state = (over: Partial<UnderstandingFactProposalV3>) => fact({ type: 'TEMPORARY_STATE', temporal: 'TEMPORARY', ...over });
     const r = verifySemanticCapture(output({ facts: [
       state({ statement: 'عندي برد وهريح تلات أيام', days: 3 }),
@@ -326,15 +328,17 @@ describe('inherited restrictions on a statement (Knowledge Integrity directive �
       state({ statement: 'مضغوط في الشغل الفترة دي', days: null }),
       state({ statement: 'ماما تعبانة اليومين دول', days: 2, owner: 'OTHER', ownerBasis: 'IN_MESSAGE', personRelation: 'ماما' }),
       fact({ statement: 'واخد أجازة أسبوع', temporal: 'TEMPORARY', type: 'PERSONAL_FACT', days: 7, slot: 'OCCUPATION' }),
+      fact({ statement: 'متضايق النهارده', temporal: 'TEMPORARY', type: null }),
       state({ statement: 'بذاكر لامتحان بكرة', days: 0 })] }), ctx('رسالة اصطناعية'));
-    expect(r.audit.map((a) => a.verdict)).toEqual(Array(6).fill('KEPT'));
+    expect(r.audit.map((a) => a.verdict)).toEqual(Array(7).fill('KEPT'));
     expect(r.items.map((i) => [i.type, i.temporal, i.expiresAt === null ? null : Math.round((Date.parse(i.expiresAt) - NOW.getTime()) / 86_400_000), i.slot])).toEqual([
       ['TEMPORARY_STATE', 'TEMPORARY', 3, null],
-      ['PERSONAL_FACT', 'CURRENT', null, null],
-      ['PERSONAL_FACT', 'CURRENT', null, null],
-      ['PERSONAL_FACT', 'CURRENT', null, null],
-      ['TEMPORARY_STATE', 'TEMPORARY', 7, null],
-      ['PERSONAL_FACT', 'CURRENT', null, null]]);
+      ['TEMPORARY_STATE', 'TEMPORARY', 42, null],
+      ['TEMPORARY_STATE', 'TEMPORARY', null, null],
+      ['TEMPORARY_STATE', 'TEMPORARY', 2, null],
+      ['PERSONAL_FACT', 'TEMPORARY', 7, null],
+      ['TEMPORARY_STATE', 'TEMPORARY', null, null],
+      ['TEMPORARY_STATE', 'TEMPORARY', null, null]]);
   });
 
   it('an ending or a change said naturally is applied: nothing is refused because the pointer is not the message\'s own characters', () => {

@@ -156,11 +156,13 @@ export class BackgroundIntelligenceEnrichmentService {
  /** S8A-03 Living Personal Memory (0172): the owner's current-state Memories a capture may find restated or ended. */
  async listCurrentStateMemories(context:BackgroundIntelligenceExecutionContext,limit:number):Promise<Array<{memoryId:string;type:MemoryType;content:string;terms:string[]}>>{this.assert(context);return this.usableMemories(context,await this.data.listCurrentStateMemories(context,limit),row=>row.memoryId);}
  // 0290: a Memory held back only until the model has reviewed it (review) is exactly what this read must show.
- async listKnownMemories(context:BackgroundIntelligenceExecutionContext,limit:number){this.assert(context);const rows=await this.data.listKnownMemories(context,limit);const usable=new Set((await this.usableMemories(context,rows,row=>row.memoryId)).map(row=>row.memoryId));return rows.filter(row=>row.review===true||usable.has(row.memoryId));}
+ async listKnownMemories(context:BackgroundIntelligenceExecutionContext,choice:Parameters<BackgroundIntelligenceDataApiService['listKnownMemories']>[1]){this.assert(context);const rows=await this.data.listKnownMemories(context,choice);const usable=new Set((await this.usableMemories(context,rows,row=>row.memoryId)).map(row=>row.memoryId));return rows.filter(row=>row.review===true||usable.has(row.memoryId));}
  // S8B-03 (E6 / E7 / E12): the source turn's voice band (content-free), for Open Understanding and generation eligibility.
  async readTurnVoiceProvenance(context:BackgroundIntelligenceExecutionContext){this.assert(context);return this.data.readTurnVoiceProvenance(context);}
  /** INTEL-RECOVERY-01 (P9): the structural fact that the turn issued or answered a Memory command (content-free). */
  async readTurnIsMemoryCommand(context:BackgroundIntelligenceExecutionContext){this.assert(context);return this.data.readTurnIsMemoryCommand(context);}
+ /** ISR-01 Stage 5 (0291): the memory command and the preference change the turn EXECUTED (content-free, committed records). */
+ async readTurnCommands(context:BackgroundIntelligenceExecutionContext){this.assert(context);return this.data.readTurnCommands(context);}
  async listRecentTurns(context:BackgroundIntelligenceExecutionContext,limit:number){this.assert(context);return this.data.listRecentTurns(context,limit);}
  async listCaptureScreenMemories(context:BackgroundIntelligenceExecutionContext,now=new Date()):Promise<MemoryRecord[]>{this.assert(context);return this.usableMemories(context,await this.data.listActiveMemories(context,MEMORY_WRITE_DUPLICATE_LOOKUP_LIMIT,now),row=>row.id);}
 
