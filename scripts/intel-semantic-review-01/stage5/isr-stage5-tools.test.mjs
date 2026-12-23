@@ -105,7 +105,8 @@ test('an unread item, another key and a void reply stop the reading; the Product
 
 /* ---- the cohort ---- */
 const cohort = readCohort(); const of = (name) => clone(cohort.find((c) => c.theCase.id === name).theCase);
-test('the cohort passes the Stage 4 rules and its own, and is not frozen by a test', () => {
+test('the cohort passes the Stage 4 rules and its own, and is still what was frozen', () => {
+  assert.equal(verifyFreeze(CASES).ok, true);
   assert.deepEqual(cohortSummary(cohort), []); assert.deepEqual(everydayProblems(readJson(EVERYDAY_FILE)), []); assert.deepEqual(checkFiles([CASES], { partial: true }).problems, []); assert.equal(readJson(EVERYDAY_FILE).turns.length, 30);
 });
 test('a comparison turn whose source is still inside the budget, or whose ablation does not match, is refused', () => {

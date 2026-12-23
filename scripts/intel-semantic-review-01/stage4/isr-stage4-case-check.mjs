@@ -296,7 +296,7 @@ export function scenarioFiles(paths) {
   const files = [];
   const walk = (root, p) => {
     if (statSync(p).isDirectory()) { for (const f of readdirSync(p).sort()) walk(root, join(p, f)); return; }
-    if (p.endsWith('.json') && !p.endsWith(MANIFEST_NAME)) files.push({ path: p, name: relative(root, p).split('\\').join('/') || p.split(/[\\/]/u).at(-1) });
+    if (p.endsWith('.json') && !p.endsWith(MANIFEST_NAME) && !p.endsWith('FREEZE.sha256.json')) files.push({ path: p, name: relative(root, p).split('\\').join('/') || p.split(/[\\/]/u).at(-1) });
   };
   for (const p of paths) walk(statSync(p).isDirectory() ? p : dirname(p), p);
   return files;
