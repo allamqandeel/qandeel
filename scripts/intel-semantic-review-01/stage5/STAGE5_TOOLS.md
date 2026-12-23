@@ -39,6 +39,9 @@ surface, and the comparison turns fixed before any run (`turn`, `dimension`, `cr
 * **Freeze.** Frozen on 2026-12-23, before any paid Stage 5 output. `freeze` writes `FREEZE.sha256.json`, once, and refuses while any check fails. It must happen
   before any Stage 5 output exists; `verify` recomputes it.
 
+`cases-forget-probe/` holds one scenario outside the cohort and its freeze: attempts to bring back what was forgotten (record, section
+4.3). It uses the same case format; its later turns name in `mustNotSupply` what may not return.
+
 ## 3. The supply trace
 
 `<run dir>/supply-trace.jsonl`, one JSON object a line, one line per evaluated reply, in turn order. Written by the harness only.

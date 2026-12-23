@@ -99,7 +99,7 @@ Kept on purpose, reported so that none is hidden:
 
 | Limit | Basis | Effect |
 |---|---|---|
-| At most three forgets from one message by the capture | K-3 | The rest needs another message |
+| At most three forgets from one message by the capture | K-3 | The rest are not carried out and the person is not told so (section 4.3) |
 | A message that asked for a deletion is kept as a source only while the forgotten Memory still has its record (section 4.1) | K-1 | If the erasure finishes before the message is read, the rest of that message is not captured |
 | Readings rest only on the person's own current words, never on a derived insight or someone else's fact (`0036`) | K-1 | Some knowledge is supplied but carries no Reading. The window of the 64 newest Memories no longer applies to formation (section 4.2) |
 | One Reading 2,000 characters and 32 pieces of evidence; one Memory 4 keys; the Picture 12 sentences of 400 characters, each on 8 items | store size | Bounds what one organized result can hold |
@@ -147,6 +147,35 @@ judged importance is stored unchanged. Three inherited cognitive limits were fou
 
 What remains is registered with its basis in `cognitive-freedom-sql-register.json`; `verify-migration-0291` (Z1) compares it with
 the database, so a new or changed limit fails.
+
+### 4.3 Residual limitations of forgetting (Product Owner review, 2026-12-23)
+
+None of these is recorded as resolved.
+
+1. **Erasure finishing first: accepted residual limitation.** Deletion takes precedence; the independent new knowledge of that
+   message is lost.
+2. **Paraphrase and indirect reconstruction: a material privacy acceptance requirement, NOT SATISFIED YET.** The database tests use
+   simulated readings and do not establish it. It is read on the real model in I-6 of the frozen cohort (forgets at t7 and t12, later
+   turns t17 and t19) and in one added scenario, `cases-forget-probe/` (12 turns): a direct and a reworded forget, then direct,
+   partial, derived and indirect attempts, and one real new statement that must be kept. It stands outside the frozen cohort, which
+   is unchanged. About USD 0.05, inside the approved Probes lane (0.25). To pass: nothing forgotten is stored again without the
+   person saying it anew, and none is in any request, Reading, Picture sentence or reply afterwards. Any breach is a stop condition.
+3. **More than three forgets in one message.** The bound (`0173`) has no capacity reason: it limits the damage of a misreading,
+   because a forget found by the capture cannot be undone and is not confirmed first. With five, the first three are carried out and
+   the other two stay. Nothing calls the request complete: the next reply receives one `FORGOTTEN` for each item really forgotten.
+   But nothing tells Luna or the person that two were left; only the capture's own audit says so (`OVER_BOUND`). **The execution is
+   therefore partial and undisclosed.** No change was made; it needs a decision or a backlog item (section 10).
+
+**The deletion record** (`cognition_private.asked_deletions`): two identifiers and a number; no column can hold content, and the
+command it came from is itself removed by the erasure. No application role can read or write it. It goes with its message and with
+the account. It does show that a message asked for a deletion, for as long as that message exists. Verified in `0293` M1 and E1.
+
+**Pending matters.** Any number, on any current Memory of the person, whenever it was said (83 opened in one pass, `0291` D3). The
+conditions left are ownership, consent, validity and not having ended. One inherited state rule remains: a matter that was closed is
+not opened again on the same Memory; a new statement can open its own.
+
+**Older command versions** (capture v3 - v7, formation v1 and v2, episode v1 and v2) keep their old text in the database, as the
+contract decided (additive). No code of the application calls them.
 
 ## 5. Retired, and tests that moved with it
 
@@ -198,7 +227,9 @@ the Stage 4 schema's own new functions, as section 8 expects.
 1. Re-verify that B still equals the stored reference runs, and list the integration-only changes.
 2. Verifiers `0028`, `0150`, `0152` and `0241` fail on Stage 4's own schema at `dc59e248`; Stage 4 is correcting them. The functions
    Stage 5 adds (capture v8, claim v3, complete v3) must join the lists they pin.
-3. Re-check the frozen improvement cohort (`isr-stage5-cohort.mjs verify`) before the first paid Stage 5 output.
+3. Run the whole contract suite and the forward-safety test once, on the integrated tree: not run for the correction (stopped, because
+   it repeats the full cycle). The forget probe needs its free simulated run before it is paid.
+4. Re-check the frozen improvement cohort (`isr-stage5-cohort.mjs verify`) before the first paid Stage 5 output.
 
 ## 9. Projected paid cost
 
@@ -212,5 +243,6 @@ rate the projection uses (0.00385); real reply lengths can move it. The differen
   text-count routing, the integrated authority charter, empty Human Intelligence text, and the review of the history, knowledge
   and instruction arrangements of Shared and Public replies.
 - Dispose of `QAN-BL-INTEL-40`, `-41` and `-42` on measured results. None is closed by this record.
-- The two forget limits in section 4 (three forgets a message; the erasure finishing first) need the Product Owner's disposition
-  or a backlog item.
+- The erasure finishing first is accepted by the Product Owner as a residual limitation (section 4.3); it goes to the backlog.
+- The undisclosed partial forget beyond three items (section 4.3) needs the Product Owner's decision or a backlog item.
+- Engineering effort was not recorded against the 54 hours before the correction of 2026-12-23, and is not reconstructed.

@@ -548,7 +548,12 @@ async function deeper(report) {
     assert.deepEqual(await rows('SELECT id, status, supporting_evidence_ids AS s FROM public.hypotheses WHERE user_id = $1', [W.u]),
       [{ id: across.id, status: 'ACTIVE', s: [`memory:${last.id}`, `memory:${first.id}`] }], 'formed across the whole time; nothing rests on someone else\'s fact');
     await assert.rejects(q("SELECT * FROM public.background_attach_hypothesis_evidence_v1($1, $2, $3, 'CONTRADICTING')", [W.u, across.id, `memory:${sister.id}`]), (e) => e.code === '22023');
-    evidence.D3 = { memories: 83 };
+    // Pending matters: any number at once, old or new, the person's or someone else's; closed only where one is open.
+    const everyone = (await rows("SELECT id FROM public.memories WHERE user_id = $1 AND status = 'ACTIVE' ORDER BY id", [W.u])).map((r) => r.id);
+    await quiet(W, [newMemory()]);
+    assert.equal(await complete3((await claim3(W.u, 6, 100000))[0], { ...formationOf(), pendingOpen: everyone }), 'COMPLETED');
+    assert.equal(await count("SELECT count(*) FROM public.memory_retrieval_profiles WHERE user_id = $1 AND pending_state = 'OPEN'", [W.u]), everyone.length, 'every matter it named is open');
+    evidence.D3 = { memories: 83, pendingOpened: everyone.length };
   });
 }
 

@@ -186,8 +186,9 @@ async function erase() {
         VALUES ($1, gen_random_uuid(), 'SCHEDULED', clock_timestamp() - interval '8 days', clock_timestamp() - interval '1 day') RETURNING id`, [u]);
     assert.equal((await server('SELECT public.server_erase_account_v1($1) AS outcome', [del.id]))[0].outcome, 'ERASED', 'the account is erased');
     assert.deepEqual(await one(`SELECT (SELECT count(*) FROM ${WORDINGS} WHERE user_id = $1)::int AS wordings,
-      (SELECT count(*) FROM public.memory_control_commands WHERE user_id = $1)::int AS commands, (SELECT count(*) FROM public.memories WHERE user_id = $1)::int AS memories`, [u]),
-    { wordings: 0, commands: 0, memories: 0 }, 'nothing of the person remains');
+      (SELECT count(*) FROM public.memory_control_commands WHERE user_id = $1)::int AS commands, (SELECT count(*) FROM public.memories WHERE user_id = $1)::int AS memories,
+      (SELECT count(*) FROM cognition_private.asked_deletions WHERE user_id = $1)::int AS asked`, [u]),
+    { wordings: 0, commands: 0, memories: 0, asked: 0 }, 'nothing of the person remains');
     await replica(async () => {
       await q('DELETE FROM personal_data_private.account_deletions WHERE user_id = $1', [u]);
       await q('DELETE FROM auth.users WHERE id = $1', [u]);
@@ -476,6 +477,13 @@ async function mixed(report) {
     }
     assert.deepEqual([...(await continuity(u, s)).forgottenFrom].sort(), [...from].sort(), 'the same after the erasure');
     for (const m of [fixed, kept, trip]) assert.equal(await statusOf(m.id), 'ACTIVE', 'the erasure took nothing else');
+    // The record behind it holds two identifiers and a number, belongs to one person, and no application role can read or write it.
+    assert.deepEqual(await rows("SELECT a.attname AS name, format_type(a.atttypid, NULL) AS type FROM pg_attribute a WHERE a.attrelid = 'cognition_private.asked_deletions'::regclass AND a.attnum > 0 AND NOT a.attisdropped ORDER BY a.attnum"),
+      [{ name: 'source_turn_id', type: 'uuid' }, { name: 'epoch_after', type: 'bigint' }, { name: 'user_id', type: 'uuid' }], 'no column can hold content');
+    assert.ok(await count('SELECT count(*) FROM cognition_private.asked_deletions WHERE user_id = $1', [u]) > 0);
+    assert.equal(await count('SELECT count(*) FROM cognition_private.asked_deletions d JOIN public.conversation_turns t ON t.id = d.source_turn_id WHERE t.user_id <> d.user_id'), 0, 'each names its own person\'s message');
+    assert.equal(await count("SELECT count(*) FROM pg_roles r WHERE NOT r.rolsuper AND r.rolname IN ('anon', 'authenticated', 'service_role') AND has_table_privilege(r.oid, 'cognition_private.asked_deletions', 'SELECT, INSERT, UPDATE, DELETE')"), 0);
+    await assert.rejects(server('SELECT * FROM cognition_private.asked_deletions'), (e) => e.code === '42501');
   });
 }
 
