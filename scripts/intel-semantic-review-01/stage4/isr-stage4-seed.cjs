@@ -206,7 +206,13 @@ function planOf(seed) {
     return { seed: r.id, id: randomUUID(), statement: r.statement.trim(), status: r.status, supporting: r.restsOn.map((s) => bySeed.get(s).id), days };
   });
   if (seed.targets !== undefined && (!Array.isArray(seed.targets) || seed.targets.some((t) => !ids.has(t)))) refuse('seed.targets: seeded row ids');
-  if (memories.length > 60) refuse('seed.memories: at most 60 (the product looks at a person\'s 64 most recent Memories for Reading evidence)');
+  // Stage 5 (S5-L1): seed.large admits up to 200 Memories; a Reading then rests only on the 60 newest, for the same reason.
+  if (seed.large !== undefined && seed.large !== true) refuse('seed.large: true, or absent');
+  if (memories.length > (seed.large === true ? 200 : 60)) refuse(`seed.memories: at most ${seed.large === true ? 200 : 60} (the product looks at a person's 64 most recent Memories for Reading evidence)`);
+  if (seed.large === true) {
+    const newest = new Set([...memories].sort((a, b) => a.days - b.days).slice(0, 60).map((m) => m.id));
+    for (const r of readings) if (r.supporting.some((id) => !newest.has(id))) refuse(`reading ${r.seed}.restsOn: in a large seed, only the 60 newest seeded Memories`);
+  }
   const oldestFirst = (a, b) => b.days - a.days;   // Array.prototype.sort is stable: the file's order within a day
   return { memories: [...memories].sort(oldestFirst), readings: [...readings].sort(oldestFirst) };
 }
