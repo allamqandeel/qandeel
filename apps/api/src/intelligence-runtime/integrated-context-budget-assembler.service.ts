@@ -5,7 +5,7 @@ import type { PersonalKnowledgeItem, PersonalReplyKnowledge } from '../model-rou
 import { renderAboutThisPerson, renderHumanIntelligence, renderInPlay, renderModelRequest, renderMoment, renderPersonalCore } from '../model-router/personal-request';
 import { TelemetryService } from '../observability/telemetry.service';
 import {
-  GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES, GLOBAL_MODEL_INPUT_TOKEN_BUDGET, HISTORY_BUDGET_TOKENS, HUMAN_INTELLIGENCE_BUDGET_TOKENS,
+  EARLIER_EXCHANGES_BUDGET_TOKENS, GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES, GLOBAL_MODEL_INPUT_TOKEN_BUDGET, HISTORY_BUDGET_TOKENS, HUMAN_INTELLIGENCE_BUDGET_TOKENS,
   IntegratedContextBudgetInvariantError, MEMORY_BUDGET_TOKENS, MODEL_OUTPUT_RESERVE_TOKENS, READINGS_BUDGET_TOKENS,
   type IntegratedContextAssemblyInput, type IntegratedContextAssemblyResult, type IntegratedContextBudgetOutcome,
   type IntegratedContextBudgetSource, type IntegratedContextSourceDecision,
@@ -88,8 +88,10 @@ export class IntegratedContextBudgetAssemblerService {
     }
     let oldest = exchanges.length;
     let historyCost = NOTHING;
+    const reached = new Set<number>();
     const extendHistory = (limitUnits: number): void => {
       while (oldest > 0) {
+        if (reached.delete(oldest - 1)) { oldest -= 1; continue; }
         const { cost } = exchanges[oldest - 1];
         if (historyCost.units + cost.units > limitUnits || !fits(cost)) return;
         historyCost = add(historyCost, cost);
@@ -119,6 +121,21 @@ export class IntegratedContextBudgetAssemblerService {
     extendHistory(tokens(HISTORY_BUDGET_TOKENS));
     admit('aboutThisPerson', offered.aboutThisPerson, tokens(MEMORY_BUDGET_TOKENS + READINGS_BUDGET_TOKENS));
     admit('inPlay', offered.inPlay, tokens(MEMORY_BUDGET_TOKENS + READINGS_BUDGET_TOKENS));
+    // What is left goes first to the older exchanges the person's message reaches back to: a long conversation stays usable
+    // beyond its room, as an in-call retrieval already keeps it. They add to the newest exchanges and replace none.
+    if (oldest > 0 && input.earlierExchanges) {
+      const older = exchanges.slice(0, oldest).map(({ messages: [user, reply] }) => ({ user: user.content, reply: reply.content }));
+      let earlier = NOTHING;
+      for (const index of new Set(input.earlierExchanges(older))) {
+        const cost = exchanges[index]?.cost;
+        if (!cost || index >= oldest) throw new IntegratedContextBudgetInvariantError();
+        if (earlier.units + cost.units > tokens(EARLIER_EXCHANGES_BUDGET_TOKENS) || !fits(cost)) continue;
+        earlier = add(earlier, cost);
+        historyCost = add(historyCost, cost);
+        used = add(used, cost);
+        reached.add(index);
+      }
+    }
     // The one pass over what is left: the conversation first, then the knowledge that qualified but had no room.
     extendHistory(Number.POSITIVE_INFINITY);
     const waiting = (items: readonly PersonalKnowledgeItem[], held: readonly PersonalKnowledgeItem[]): PersonalKnowledgeItem[] => items.filter((item) => !held.includes(item));
@@ -138,7 +155,7 @@ export class IntegratedContextBudgetAssemblerService {
       complexity: 'LOW',
       behavioralGuidance: input.instructions,
       ...(input.safetyGuidance !== undefined ? { safetyGuidance: input.safetyGuidance } : {}),
-      context: [...exchanges.slice(oldest).flatMap((exchange) => exchange.messages), current],
+      context: [...exchanges.filter((_, index) => index >= oldest || reached.has(index)).flatMap((exchange) => exchange.messages), current],
       ...(human ? { humanIntelligence: human } : {}),
       personalReply: { instructionSet: input.instructionSet, knowledge, moment: input.moment },
       ...(input.answerTokens !== undefined ? { answerTokens: input.answerTokens } : {}),
@@ -161,7 +178,7 @@ export class IntegratedContextBudgetAssemblerService {
       source, outcome: result, offeredBytes: offeredCost.bytes, retainedBytes: retained.bytes, offeredTokens: tokensFromUnits(offeredCost.units), retainedTokens: tokensFromUnits(retained.units),
     });
     const decisions = [
-      decision('HISTORY', outcome(exchanges.length - oldest, exchanges.length), allHistory, historyCost),
+      decision('HISTORY', outcome(exchanges.length - oldest + reached.size, exchanges.length), allHistory, historyCost),
       decision('MEMORY', outcome(itemsHeld, itemsOffered), allKnowledge, memoryCost),
       decision('HUMAN_INTELLIGENCE', outcome(human ? 1 : 0, input.humanIntelligence ? 1 : 0), humanCost, human ? humanCost : NOTHING),
     ];

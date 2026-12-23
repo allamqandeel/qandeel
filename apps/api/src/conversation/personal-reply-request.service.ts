@@ -13,6 +13,7 @@ import { CorrelationService } from '../observability/correlation.service';
 import { TelemetryService } from '../observability/telemetry.service';
 import type { TurnCapabilities } from '../reply-intents/reply-intents.service';
 import { SPEECH_HINT_POLICY } from '../speech-rendering';
+import { rankEarlierExchanges } from './earlier-exchanges';
 import { resolveConversationLocale } from './conversation-turn-locale';
 import { PERSONAL_INSTRUCTION_SET, buildPersonalInstructions, type PersonalReplySurface } from './personal-reply-instructions';
 import {
@@ -96,6 +97,7 @@ export class PersonalReplyRequestService {
           instructions: input.turnInstruction === undefined ? instructions : `${instructions}\n\n${input.turnInstruction}`,
           ...(input.safety.guidance ? { safetyGuidance: input.safety.guidance } : {}),
           messages: input.messages, currentUserContent: input.currentUserContent,
+          earlierExchanges: (older) => rankEarlierExchanges(older, input.currentUserContent),
           knowledge: supplied.knowledge, knowledgeOverflow: supplied.overflow,
           moment: replyMoment({
             now, ...(turn.timeZone !== undefined ? { timeZone: turn.timeZone } : {}), topics: replyKnowledgeTopics(input.capabilities.topics, gate),

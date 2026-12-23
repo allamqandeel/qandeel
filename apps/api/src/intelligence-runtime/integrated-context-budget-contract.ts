@@ -56,6 +56,9 @@ export class IntegratedContextBudgetInvariantError extends Error {
   }
 }
 
+/** Of the capacity left over, what older exchanges the message reaches back to may use before the newest ones extend. */
+export const EARLIER_EXCHANGES_BUDGET_TOKENS = 2_048;
+
 export interface IntegratedContextAssemblyInput {
   readonly path: ProcessingPath;
   /** The instruction set's id and its text (personal-reply-instructions.ts). */
@@ -65,6 +68,11 @@ export interface IntegratedContextAssemblyInput {
   /** The conversation, whole exchanges oldest first, then the current message. */
   readonly messages: ReadonlyArray<ModelRouterContextMessage>;
   readonly currentUserContent: string;
+  /**
+   * Which of the exchanges that found no room the person's message reaches back to, best first (indexes into the list
+   * given). They use capacity left over, up to EARLIER_EXCHANGES_BUDGET_TOKENS; without it only the newest are carried.
+   */
+  readonly earlierExchanges?: (older: ReadonlyArray<{ readonly user: string; readonly reply: string }>) => readonly number[];
   readonly knowledge?: PersonalReplyKnowledge;
   /** Items that qualified for this turn beyond the guaranteed room, best first; they use only capacity left over. */
   readonly knowledgeOverflow?: readonly PersonalKnowledgeItem[];
