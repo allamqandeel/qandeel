@@ -9,13 +9,13 @@ import {
 } from '../model-router/model-router.types';
 import type { MemoryRecord, PersonalKnowledgeSource, SemanticMemoryCandidate } from './memory.types';
 import {
-  isHistoricalKnowledge,
   PERSONAL_KNOWLEDGE_SOURCE_LIMIT,
   personOf,
   projectPersonalKnowledge,
   type KnowledgeUnit,
 } from './personal-knowledge.projection';
 import { MemoryRuntimeService } from './memory-runtime.service';
+import { ActiveKnowledgeContextService, composeActiveMemoryContext, hitIds } from './active-knowledge-context';
 import { normalizeArabicComparison } from './arabic-text';
 import { lexicalMemoryTokens, MAX_RETRIEVAL_QUERY_TERMS, memoryQueryTerms, memoryRetrievalTerms } from './memory-retrieval-terms';
 
@@ -45,12 +45,35 @@ const PERSONAL_SIGNALS = [
 // what the Memory is about. It never selects a Memory on its own while the query's other words select one.
 const NON_DISTINCTIVE_STEMS = new Set(['بحب']);
 
+/**
+ * ISR-01 Stage 4 (D2): the longest the Memory read waits for the turn's meaning search (the query embedding has its own,
+ * shorter provider timeout). Past it the turn is served without meaning hits: a slow embedder never costs the reply its
+ * Memory context.
+ */
+export const MEANING_HITS_WAIT_MS = 2_000;
+
+async function boundedHits(hits: Promise<readonly string[]> | undefined): Promise<readonly string[]> {
+  if (hits === undefined) return [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      hits.catch(() => [] as readonly string[]),
+      new Promise<readonly string[]>((resolve) => { timer = setTimeout(() => resolve([]), MEANING_HITS_WAIT_MS); }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 interface Candidate { memory: MemoryRecord; hits: number; slot: string | null; unsettled: boolean }
 interface RankedMemory extends Candidate { relevance: number; score: number }
 
 @Injectable()
 export class MemoryRetrieverService {
-  constructor(private readonly runtime: MemoryRuntimeService, @Optional() private readonly cognition?: CognitionGateService) {}
+  constructor(
+    private readonly runtime: MemoryRuntimeService, @Optional() private readonly cognition?: CognitionGateService,
+    @Optional() private readonly active?: ActiveKnowledgeContextService,
+  ) {}
 
   /** ISR-01 WP1.0 (0236): the reply context's read fence - only the Memories that may be USED now (consent and marks). */
   private async usable<T>(userId: string, rows: readonly T[] | undefined, id: (row: T) => string): Promise<T[] | undefined> {
@@ -90,7 +113,17 @@ export class MemoryRetrieverService {
   // analysis produced are not supplied: the three paths' candidates pass ONE read, in place of the read filter, that keeps
   // exactly the usable Memories that are not analysis-produced (0260 over 0237's analysis_memory_chain_v1; the person's
   // explicit "remember" / "correct" Memories stay governed as today). Absent (no gate composed), unchanged.
-  async retrieve(userId: string, accessToken: string, content: string, analysedKnowledge?: Promise<boolean>): Promise<ReadonlyArray<ModelRouterMemoryContext>> {
+  //
+  // ISR-01 Stage 4 Step 3 (0289): the Active Knowledge Context. The sources and their fences are EXACTLY the ones above. Only when the organization is switched on, ACTIVE for the
+  // person and the reply's analysed knowledge is covered does the composition change (active-knowledge-context.ts); in
+  // every other case, and whenever that one read cannot establish validity, the composition below is served unchanged.
+  //
+  // ISR-01 Stage 4 (D2, PO 2026-12-22): `meaningHits` are the ids of the person's Memories the turn's ONE unified search
+  // found (words, meaning, structure; the gatherer's shared query, never a second embedding). They are used ONLY inside the
+  // Active Knowledge Context, where the database serves each one through its own fences; this read never waits for them
+  // longer than MEANING_HITS_WAIT_MS, and without them (absent, late, failed) the turn is served by words and keys alone.
+  async retrieve(userId: string, accessToken: string, content: string, analysedKnowledge?: Promise<boolean>,
+    meaningHits?: Promise<readonly string[]>): Promise<ReadonlyArray<ModelRouterMemoryContext>> {
     const recall = this.shouldRetrieve(content);
     const terms = memoryQueryTerms(content).slice(0, MAX_RETRIEVAL_QUERY_TERMS);
     const [unfencedKnowledge, unfencedRecent, unfencedSemantic] = await Promise.all([
@@ -115,6 +148,20 @@ export class MemoryRetrieverService {
     // those Memories are not served (the 0229 rule: never a Memory whose standing cannot be established).
     const covered = new Set(knowledge.map((row) => row.id));
     const uncovered = [...new Set([...recent.map((memory) => memory.id), ...semantic.map((row) => row.memory.id)])].filter((id) => !covered.has(id));
+    const organized = this.active && analysedAllowed && analysedKnowledge !== undefined
+      ? await this.active.turn(userId, hitIds(recent, semantic), terms, await boundedHits(meaningHits)) : null;
+    if (organized !== null) {
+      let standing = new Set<string>();
+      let known = true;
+      if (uncovered.length > 0) {
+        try { standing = await this.runtime.readHistoricalMemoryIds(accessToken, uncovered); } catch { known = false; }
+      }
+      // The 0229 rule holds here too: a recalled Memory whose standing cannot be established is not served.
+      const servable = (id: string) => known || covered.has(id);
+      return composeActiveMemoryContext(organized, knowledge, (exclude, historical, maxBytes) => selectMemories(content,
+        recent.filter((memory) => servable(memory.id)), semantic.filter((row) => servable(row.memory.id)),
+        { exclude, historical: new Set([...historical, ...standing]), tier: 'RECALLED', maxBytes }));
+    }
     if (uncovered.length === 0) return composeMemoryContext(content, knowledge, recent, semantic);
     let historical: Set<string>;
     try {
@@ -259,7 +306,8 @@ export function selectMemories(
     const { memory } = member;
     // CTKL-01 0229 (§9.3 amendment): the degraded read passes the living state alone (no tier), and it labels too.
     const historical = (options.tier !== undefined || options.historical !== undefined) && !member.unsettled &&
-      (options.historical?.has(memory.id) === true || isHistoricalKnowledge({ ended: false, temporal: null, content: memory.content }));
+      // History is the living state's reading alone; a past-tense word in the text no longer decides it (PO 2026-12-22, §7D).
+      options.historical?.has(memory.id) === true;
     return {
       type: memory.type, content: memory.content, source: memory.source, about: aboutOf(memory),
       // S8B-03 (E5): a MACHINE_ASR item says whether the user later confirmed it in typed text.

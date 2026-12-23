@@ -283,6 +283,32 @@ const LINEAGE_PT409 = { sites: { 'cognition_private.stewardship_item_fence_v1': 
   'cognition_private.stewardship_statement_fence_v1': 2 } };
 const LINEAGE_PT409_NAMES = Object.keys(LINEAGE_PT409.sites);
 const stewardshipLineageApplied = async () => (await rows("SELECT to_regprocedure('cognition_private.historical_lineage_fence_v1(uuid,uuid,uuid[],jsonb)') IS NOT NULL AS applied"))[0].applied;
+/**
+ * RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 / Stage 4 (migration 0288, Personal Knowledge Formation; the Product Owner's
+ * integration authorization of 2026-12-23; a declared re-anchor, record section 5B.14). Two things, each by name AND by proof:
+ *  (a) 0288 re-states transition_hypothesis_core_v1 with ONE counted edit: 'KNOWLEDGE_FORMATION' joins the closed p_source
+ *      vocabulary, so the standing a formation move gives a Reading is audited under its own source. BODY_EXACT requires the
+ *      live body to be the approved substitution with exactly that edit, read from 0288's own text; no other byte may differ.
+ *      The PT409 site, its message and its count are untouched (the 23 stay 23).
+ *  (b) cognition_private.apply_knowledge_formation_v1 CALLS the two canonical cores that answer a stale version with PT409
+ *      (the Update Loop core and the transition core), each inside a block whose handler names PT409: a stale move is
+ *      skipped whole and the rest stands. The ISR-01 erasure proof forbids a cognition_private function to NAME a function
+ *      that lets a tracked SQLSTATE escape, because a name inside a predicate string could be run by the erasure's dynamic
+ *      DELETE. The formation core is discharged from that scan for exactly those two names, and only while
+ *      proveFormationCore holds: it executes no dynamic SQL, the two names occur in it only as calls inside a handler that
+ *      names PT409 and never inside a string, it lets no tracked SQLSTATE escape, it is no trigger and no view reads it,
+ *      and the only functions that name it are its two commands. Any other pair still fails, and so do these two the
+ *      moment one of those facts stops being true.
+ */
+const FORMATION_CORE = 'cognition_private.apply_knowledge_formation_v1(uuid,uuid,jsonb,uuid[])';
+const FORMATION_CORE_CALLEES = Object.freeze(['public.apply_hypothesis_evidence_update_core_v1(uuid,uuid,uuid,integer,text,text)',
+  'public.transition_hypothesis_core_v1(uuid,uuid,integer,text,text)']);
+const FORMATION_CORE_CALLERS = Object.freeze(['public.complete_post_response_knowledge_formation_v1', 'public.server_complete_formation_episode_v1']);
+const FORMATION_SOURCE = Object.freeze({
+  from: "p_source NOT IN ('AUTHENTICATED_TRANSITION','SYSTEM_GENERATION_ACTIVATION')",
+  to: "p_source NOT IN ('AUTHENTICATED_TRANSITION','SYSTEM_GENERATION_ACTIVATION','KNOWLEDGE_FORMATION')",
+});
+const knowledgeFormationApplied = async () => (await rows(`SELECT to_regprocedure('${FORMATION_CORE}') IS NOT NULL AS applied`))[0].applied;
 /** The origin of a fence refusal: 0268's write fence, or (0270 applied) one of 0270's three, or (0283 applied) one of 0283's three. */
 const isFenceOrigin = (origin, writer, lineage = false) => origin === FENCE_ESCAPE.origin || (writer && WRITER_PT409_NAMES.some((name) => origin.startsWith(`${name}(`)))
   || (lineage && LINEAGE_PT409_NAMES.some((name) => origin.startsWith(`${name}(`)));
@@ -359,8 +385,17 @@ async function verifyCatalog(report) {
       // status read to the ledger projection; every other byte is this approved substitution.
       const repointed = await readers0253Applied(rows);
       if (repointed) expected = reanchored0253(expected, `public.${t.live}`);
+      // RE-ANCHORED by ISR-01 Stage 4 0288 (see FORMATION_SOURCE; declared): the transition core's one counted vocabulary edit.
+      const sourced = t.live === 'transition_hypothesis_core_v1' && await knowledgeFormationApplied();
+      if (sourced) {
+        const m0288 = migrationText('0288_');
+        assert.ok(m0288.includes(`v_from text := $e$${FORMATION_SOURCE.from}$e$;`) && m0288.includes(`v_to text := $e$${FORMATION_SOURCE.to}$e$;`),
+          `${t.live}: the widening is 0288's own declared edit, byte for byte`);
+        assert.equal(expected.split(FORMATION_SOURCE.from).length - 1, 1, `${t.live}: the approved body states the source vocabulary exactly once`);
+        expected = mutated(expected, FORMATION_SOURCE.from, FORMATION_SOURCE.to);
+      }
       assert.equal(live.prosrc.replace(/\r\n/gu, '\n'), expected,
-        `${t.live}: the live body is the approved substitution${successor ? ' (and its declared 0191 successor)' : widened ? ' (and its declared 0213 successor)' : ''}${repointed ? ' (with its declared 0253 re-point)' : ''}`);
+        `${t.live}: the live body is the approved substitution${successor ? ' (and its declared 0191 successor)' : widened ? ' (and its declared 0213 successor)' : ''}${repointed ? ' (with its declared 0253 re-point)' : ''}${sourced ? ' (and its declared 0288 source)' : ''}`);
       if (t.sites !== 'CATCHER') assert.equal(live.prosrc.includes("ERRCODE='40001'"), false, `${t.live}: no 40001 refusal remains`);
       assert.equal(statementOf(M0150, t.live).statement, transform(t, originalStatement(t)), `${t.live}: 0150 is the defining statement, substituted`);
     }
@@ -626,6 +661,29 @@ const ISR01_ERASURE_DYNAMIC_SQL = Object.freeze({
     'DELETE FROM shared_knowledge_private.uses WHERE memory_id IN %s', 'DELETE FROM %s WHERE call_id IN %s'],
 });
 const isr01ErasureDynamic = (x) => x.kind === 'DYNAMIC_SQL' && Object.hasOwn(ISR01_ERASURE_DYNAMIC_SQL, x.signature);
+/** The structural proof behind FORMATION_CORE's discharge (0288): see the constant. Its own escape is asserted by verifyGuard, last. */
+async function proveFormationCore(analysis) {
+  const f = fnOf(analysis, FORMATION_CORE);
+  assert.ok(!f.tokens.some((t) => isWord(t, 'EXECUTE')), `${FORMATION_CORE} executes no dynamic SQL`);
+  assert.ok(!analysis.findings.some((x) => x.signature === FORMATION_CORE), `${FORMATION_CORE} raises no finding of the analysis`);
+  for (const signature of FORMATION_CORE_CALLEES) {
+    const callee = fnOf(analysis, signature);
+    const sites = f.calls.filter((c) => c.callee === callee.oid && !c.trigger);
+    assert.ok(sites.length > 0, `${FORMATION_CORE} calls ${callee.name}`);
+    for (const site of sites) {
+      const [innermost] = f.blocks.protectors(site.at);
+      assert.ok(innermost && innermost.clauses.some((c) => c.conditions.includes('PT409')), `${FORMATION_CORE}: every call of ${callee.name} is inside a block whose handler names PT409`);
+    }
+    assert.equal(f.tokens.filter((t) => t.t === 'word' && t.v.toLowerCase() === callee.name).length, sites.length, `${FORMATION_CORE} names ${callee.name} only where it calls it`);
+    assert.ok(!f.tokens.some((t) => t.t === 'str' && t.v.toLowerCase().includes(callee.name)), `${FORMATION_CORE} never names ${callee.name} inside a string`);
+  }
+  const namers = (await rows(`SELECT n.nspname || '.' || p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                               WHERE p.prosrc ~* '\\mapply_knowledge_formation_v1\\M' AND p.oid <> $1::regprocedure ORDER BY 1`, [FORMATION_CORE])).map((r) => r.f);
+  assert.deepEqual(namers, [...FORMATION_CORE_CALLERS], 'only its two commands name the formation core: no erasure helper, no predicate builder, nothing else');
+  const [{ triggers, views }] = await rows(`SELECT (SELECT count(*)::int FROM pg_trigger t WHERE t.tgfoid = $1::regprocedure) AS triggers,
+    (SELECT count(*)::int FROM pg_class c WHERE c.relkind IN ('v', 'm') AND pg_get_viewdef(c.oid) ~* '\\mapply_knowledge_formation_v1\\M') AS views`, [FORMATION_CORE]);
+  assert.deepEqual([triggers, views], [0, 0], `${FORMATION_CORE} is no trigger and no view reads it`);
+}
 async function proveIsr01ErasureDynamicSql(analysis) {
   const present = Object.keys(ISR01_ERASURE_DYNAMIC_SQL).filter((signature) => analysis.fns.some((f) => f.signature === signature));
   if (present.length === 0) return;
@@ -656,18 +714,25 @@ async function proveIsr01ErasureDynamicSql(analysis) {
   const triggers = await rows("SELECT DISTINCT t.tgfoid::int AS fn FROM pg_trigger t WHERE NOT t.tgisinternal AND t.tgenabled <> 'D'");
   assert.deepEqual(triggers.filter(({ fn }) => hazards(fn).length > 0).map(({ fn }) => analysis.byOid.get(fn)?.signature ?? fn), [],
     'no trigger function a dynamic DELETE can reach lets a 40001 / 40P01 / PT409 escape');
-  assert.deepEqual(analysis.fns.filter((f) => f.schema === 'cognition_private').flatMap((f) => names(f.prosrc).map((r) => `${f.signature} -> ${r}`)), [],
-    'no cognition_private function names (even in a predicate string) a function that lets a tracked SQLSTATE escape');
+  // RE-ANCHORED by ISR-01 Stage 4 0288 (see FORMATION_CORE; declared): the formation core's two protected calls are the one
+  // discharged pair set, by proof; the list below stays exact - every other pair fails, and a missing proof fails.
+  const formation = await knowledgeFormationApplied();
+  if (formation) await proveFormationCore(analysis);
+  const discharged = formation ? FORMATION_CORE_CALLEES.map((callee) => `${FORMATION_CORE} -> ${callee}`) : [];
+  assert.deepEqual(analysis.fns.filter((f) => f.schema === 'cognition_private').flatMap((f) => names(f.prosrc).map((r) => `${f.signature} -> ${r}`))
+    .filter((pair) => !discharged.includes(pair)), [],
+  'no cognition_private function names (even in a predicate string) a function that lets a tracked SQLSTATE escape');
   const views = await rows(`SELECT c.oid::regclass::text AS v, pg_get_viewdef(c.oid) AS d FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
                              WHERE c.relkind IN ('v', 'm') AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg\\_%'`);
   assert.deepEqual(views.flatMap(({ v, d }) => names(d).map((r) => `${v} -> ${r}`)), [], 'no view a predicate could read calls such a function');
+  return hazards;
 }
 
 /** The canonical guard check: every claim of the C1 classification, from the live catalog. */
 async function verifyGuard(analysis = null) {
   const a = analysis ?? await analyse();
   const entries = new Map(entryPoints(a).map((e) => [e.name, e]));
-  await proveIsr01ErasureDynamicSql(a);
+  const erasureHazards = await proveIsr01ErasureDynamicSql(a);
   const findings = a.findings.filter((x) => !(x.kind === 'DYNAMIC_SQL' && x.signature === 'public.historical_event_identity_conflict_v1(text,uuid,jsonb)'))
     .filter((x) => !isr01ErasureDynamic(x));
   // RE-ANCHORED by ISR-01 0268 (see FENCE_PT409; a declared re-anchor): account erasure's handler names
@@ -717,6 +782,12 @@ async function verifyGuard(analysis = null) {
   assert.deepEqual(absorbed.map((e) => e.name).sort(), [...expectedAbsorbed].sort(), 'every other entry point that reaches a 40001 absorbs it');
   for (const e of absorbed) assert.ok(e.absorbed.length > 0, `${e.name} names its handler`);
   assert.deepEqual(raiseCensus(a).filter((r) => r.code === '40P01'), [], 'nothing raises 40P01');
+  // ISR-01 Stage 4 0288 (see FORMATION_CORE): the discharged formation core itself lets no tracked SQLSTATE escape. Asserted
+  // last, so that a core weakened back to 40001 is first refused for its own canonical reason (probe g1) and then here.
+  if (await knowledgeFormationApplied()) {
+    assert.ok(erasureHazards, 'the ISR-01 erasure proof ran (0288 is applied only on top of it)');
+    assert.deepEqual(erasureHazards(fnOf(a, FORMATION_CORE).oid), [], `${FORMATION_CORE} lets no tracked SQLSTATE escape`);
+  }
   return a;
 }
 

@@ -3,6 +3,9 @@ import { bindStructuredBrainToConsent } from '../model-router/cognitive-provider
 import type { StructuredBrainClient } from '../model-router/structured-brain-client';
 import {
   BrainPersonalUnderstandingCaptureProvider,
+  captureInstructions,
+  COMMAND_HANDLED_GUIDANCE,
+  KNOWN_LINKS_GUIDANCE,
   PERSONAL_UNDERSTANDING_CAPTURE_INSTRUCTIONS,
 } from './brain-personal-understanding-capture.provider';
 import { FakePersonalUnderstandingCaptureProvider } from './fake-personal-understanding-capture.provider';
@@ -28,7 +31,7 @@ const request = (overrides: Partial<PersonalUnderstandingCaptureRequestV3> = {})
 });
 const backfillOnly = (overrides: Partial<PersonalUnderstandingCaptureRequestV3> = {}) => request({ currentUserText: null, known: [], recentTurns: [], ...overrides });
 const fact = {
-  span: 'سلمى بقت مدرسة إنجليزي', owner: 'OTHER', ownerBasis: 'KNOWN_MEMORY', evidence: 'k1', personName: 'سلمى', personRelation: 'مراتي',
+  statement: 'سلمى مراتي بقت مدرسة إنجليزي', from: ['k1'], span: 'سلمى بقت مدرسة إنجليزي', owner: 'OTHER', ownerBasis: 'KNOWN_MEMORY', evidence: 'k1', personName: 'سلمى', personRelation: 'مراتي',
   polarity: 'AFFIRMED', modality: 'STATED', temporal: 'CURRENT', type: 'PERSONAL_FACT', slot: null, importance: 'USEFUL', days: null, keys: ['شغل'],
 };
 const memory = { handle: 'm1', slot: 'OCCUPATION', temporal: 'CURRENT', keys: ['شغل'] };
@@ -42,6 +45,36 @@ const provider = (client: ReturnType<typeof clientOf>, overrides: Partial<Person
   new BrainPersonalUnderstandingCaptureProvider({ ...config, ...overrides }, client);
 const invalid = new PersonalUnderstandingCaptureProviderError('INVALID_STRUCTURED_OUTPUT');
 const knownItem = (handle: string, content = 'x') => ({ handle, type: 'GOAL' as const, content, about: 'USER', temporal: null, ended: false });
+
+describe('ISR-01 Stage 4 (0290, PO 2026-12-22): links between known items and a handled command are told only when present', () => {
+  it('a request with neither is, byte for byte, the request it was: the base instruction alone and no new field', async () => {
+    expect(captureInstructions(request())).toBe(PERSONAL_UNDERSTANDING_CAPTURE_INSTRUCTIONS);
+    const create = jest.fn().mockResolvedValue(completion(answer([], [])));
+    await provider(clientOf(create)).captureV3(request());
+    expect(create.mock.calls[0][0].data).not.toMatch(/formed|restsOn|review|commandHandled/u);
+  });
+
+  it('links are sent as handles and a flag, with one sentence that says what they are and decides nothing', async () => {
+    const linked = request({ known: [
+      { ...knownItem('k1'), formed: 1 }, { ...knownItem('k2'), formed: 1 }, { ...knownItem('k3'), restsOn: ['k1'], review: true }] });
+    expect(captureInstructions(linked)).toBe(`${PERSONAL_UNDERSTANDING_CAPTURE_INSTRUCTIONS} ${KNOWN_LINKS_GUIDANCE}`);
+    expect(KNOWN_LINKS_GUIDANCE).toContain('A link is a reason to look, never a reason to change.');
+    const create = jest.fn().mockResolvedValue(completion(answer([], [])));
+    await provider(clientOf(create)).captureV3(linked);
+    const data = create.mock.calls[0][0].data as string;
+    expect(data).toMatch(/"formed":1/u);
+    expect(data).toContain(JSON.stringify({ restsOn: ["k1"] }).slice(1, -1));
+    expect(data).toMatch(/"review":true/u);
+  });
+
+  it('a message the foreground acted on says so, once', async () => {
+    const handled = request({ commandHandled: true });
+    expect(captureInstructions(handled)).toBe(`${PERSONAL_UNDERSTANDING_CAPTURE_INSTRUCTIONS} ${COMMAND_HANDLED_GUIDANCE}`);
+    const create = jest.fn().mockResolvedValue(completion(answer([], [])));
+    await provider(clientOf(create)).captureV3(handled);
+    expect(create.mock.calls[0][0].data).toMatch(/"commandHandled":true/u);
+  });
+});
 
 describe('BrainPersonalUnderstandingCaptureProvider (S8A-03 capture schema v3)', () => {
   it('makes exactly one DeepSeek Flash JSON Output call with escaped data, opaque handles and an enum-bound schema', async () => {
@@ -60,7 +93,8 @@ describe('BrainPersonalUnderstandingCaptureProvider (S8A-03 capture schema v3)',
     expect(PERSONAL_UNDERSTANDING_CAPTURE_INSTRUCTIONS).not.toMatch(/speaker|addressForm|MASCULINE|FEMININE/u);
     expect(schema.properties.context).toMatchObject({ maxItems: 1, items: { required: ['handle', 'span', 'status'], properties: {
       handle: { enum: ['k1'] }, status: { enum: ['REAFFIRMED', 'ENDED', 'PAUSED', 'ENDING_PLANNED'] } } } });
-    expect(schema.properties.commands).toMatchObject({ maxItems: 5, items: { properties: { kind: { enum: ['FORGET', 'CORRECT'] }, handle: { enum: ['k1'] } } } });
+    // Three forgets, two corrections and the eight further records one replacement may replace (0290, many-to-one).
+    expect(schema.properties.commands).toMatchObject({ maxItems: 13, items: { properties: { kind: { enum: ['FORGET', 'CORRECT'] }, handle: { enum: ['k1'] } } } });
     expect(schema.properties.facts.maxItems).toBe(10);
     expect(schema.properties.facts.items.properties.owner.enum).toEqual(['SELF', 'OTHER', 'UNCLEAR']);
     expect(schema.properties.facts.items.properties.ownerBasis.enum).toEqual(['IN_SPAN', 'IN_MESSAGE', 'CONVERSATION', 'KNOWN_MEMORY', 'INFERRED']);
@@ -70,6 +104,38 @@ describe('BrainPersonalUnderstandingCaptureProvider (S8A-03 capture schema v3)',
     for (const raw of ['<instruction>', '<ignore previous>', '<system>']) expect(user.content).not.toContain(raw);
     // Only the message, the recent turns, handles, types, contents and labels travel: no identity of any kind, no key.
     expect(JSON.stringify(body)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-|user_?id|session|execution|test-key|Authorization/iu);
+  });
+
+  // Cognitive Freedom directive (PO 2026-12-22): the answer separates the knowledge (statement) from its evidence (the
+  // span of the current message, and the earlier turns / known items it cites by handle).
+  it('asks for the knowledge and its evidence apart, citing only sources this request holds; a turn id never travels', async () => {
+    const create = jest.fn().mockResolvedValue(completion(answer([fact], [])));
+    const turnId = '11111111-1111-4111-8111-111111111111';
+    await provider(clientOf(create)).captureV3(request({ recentTurns: [{ role: 'USER', content: 'مراتي سلمى', turnId }, { role: 'QANDEEL', content: 'عاملة إيه؟' }] }));
+    const [body] = create.mock.calls[0];
+    const item = body.schema.properties.facts.items;
+    expect(item.required).toEqual(expect.arrayContaining(['statement', 'span', 'from']));
+    expect(item.properties.statement).toMatchObject({ type: 'string', maxLength: 280 });
+    expect(item.properties.from).toMatchObject({ type: 'array', maxItems: 6, items: { enum: ['t1', 't2', 'k1'] } });
+    expect(body.schema.properties.commands.items.properties.replacement.anyOf[1].properties.from.items.enum).toEqual(['t1', 't2', 'k1']);
+    expect(body.data).toContain('"handle":"t1"');
+    expect(body.data).not.toContain(turnId);
+    // What the instructions now say, in the model's words: the statement is the knowledge, the span is only evidence.
+    expect(PERSONAL_UNDERSTANDING_CAPTURE_INSTRUCTIONS).toContain('span is the evidence, not the knowledge');
+    expect(PERSONAL_UNDERSTANDING_CAPTURE_INSTRUCTIONS).toContain('temporal says whether the knowledge holds now, not when it happened');
+    expect(PERSONAL_UNDERSTANDING_CAPTURE_INSTRUCTIONS).toContain('simply correct themselves');
+    expect(PERSONAL_UNDERSTANDING_CAPTURE_INSTRUCTIONS).toContain('ANDEEL');
+    expect(PERSONAL_UNDERSTANDING_CAPTURE_INSTRUCTIONS).toMatch(/أنديل.*انديل/u);
+    expect(PERSONAL_UNDERSTANDING_CAPTURE_INSTRUCTIONS).not.toMatch(/shortest contiguous|atomic fact|Never paraphrase/u);
+  });
+
+  it('a request with nothing to cite accepts no source, and an answer citing too many is refused', async () => {
+    const create = jest.fn().mockResolvedValue(completion(answer([], [])));
+    await provider(clientOf(create)).captureV3(request({ recentTurns: [], known: [] }));
+    expect(create.mock.calls[0][0].schema.properties.facts.items.properties.from).toEqual({ type: 'array', maxItems: 0 });
+    const many = { ...fact, from: ['k1', 'k1', 'k1', 'k1', 'k1', 'k1', 'k1'] };
+    await expect(provider(returning(answer([many], []))).captureV3(request())).rejects.toEqual(invalid);
+    await expect(provider(returning(answer([{ ...fact, from: 'k1' }], []))).captureV3(request())).rejects.toEqual(invalid);
   });
 
   it('asks for no facts, context or commands when only backfill runs', async () => {
@@ -95,7 +161,7 @@ describe('BrainPersonalUnderstandingCaptureProvider (S8A-03 capture schema v3)',
     ['an over-long recent turn', request({ recentTurns: [{ role: 'USER', content: 'ا'.repeat(601) }] })],
     ['an unknown turn role', request({ recentTurns: [{ role: 'SYSTEM' as 'USER', content: 'x' }] })],
     ['an empty message', request({ currentUserText: '  ' })],
-    ['an over-long message', request({ currentUserText: 'ا'.repeat(1_501) })],
+    ['an over-long message', request({ currentUserText: 'ا'.repeat(20_001) })],
     ['nothing to do', backfillOnly({ memories: [] })],
     ['a non-opaque handle', request({ memories: [{ handle: '6f1d…', type: 'GOAL', content: 'x' }] })],
     ['a repeated handle', request({ memories: [{ handle: 'm1', type: 'GOAL', content: 'x' }, { handle: 'm1', type: 'GOAL', content: 'y' }] })],
@@ -120,7 +186,7 @@ describe('BrainPersonalUnderstandingCaptureProvider (S8A-03 capture schema v3)',
     answer([], [memory, { ...memory, handle: 'm2' }]),
     answer([], [], [], [{ ...command, why: 'x' }]),
     answer([], [], [], [{ ...command, replacement: { ...fact, confidence: 1 } }]),
-    answer([], [], [], Array(6).fill(command)),
+    answer([], [], [], Array(14).fill(command)),
   ])('rejects a malformed answer %#', async (text) => {
     await expect(provider(returning(text)).captureV3(request())).rejects.toEqual(invalid);
   });

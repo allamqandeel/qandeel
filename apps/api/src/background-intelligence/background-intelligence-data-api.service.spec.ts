@@ -102,13 +102,15 @@ expect((fetch as jest.Mock).mock.calls[0][0]).toBe('https://database.invalid/res
    await expect(service.listUnindexedMemories(context,4)).rejects.toThrow('BACKGROUND_UNDERSTANDING_BACKFILL_INTEGRITY');}});
  it('S8A-03 Open Understanding: reads what ANDEEL knows through the execution-scoped definer, with person labels, and fails closed on a malformed row',async()=>{const service=new BackgroundIntelligenceDataApiService(),context=await authorize(),m='20000000-0000-4000-8000-000000000001';
   // RE-ANCHORED by S8B-03 (CP1, E5): v2 of the read adds the source and the typed confirmation of each item.
-  const good={memory_id:m,type:'PERSONAL_FACT',content:'سلمى بقت مدرسة.',subject:'OTHER',person_name:'سلمى',person_relation:'مراتي',temporal:'CURRENT',ended:false,terms:['مدرس'],source:'MACHINE_ASR',confirmed_by_typing:true};
+  // RE-ANCHORED by ISR-01 Stage 4 (0290, PO 2026-12-22): v3 adds how the items hang together - identifiers and a flag only.
+  const t='30000000-0000-4000-8000-000000000001',b='20000000-0000-4000-8000-000000000002';
+  const good={origin_turn_id:t,rests_on:[b],review:true,memory_id:m,type:'PERSONAL_FACT',content:'سلمى بقت مدرسة.',subject:'OTHER',person_name:'سلمى',person_relation:'مراتي',temporal:'CURRENT',ended:false,terms:['مدرس'],source:'MACHINE_ASR',confirmed_by_typing:true};
   (fetch as jest.Mock).mockResolvedValueOnce({ok:true,status:200,json:async()=>[good]}as Response);
-  await expect(service.listKnownMemories(context,40)).resolves.toEqual([{memoryId:m,type:'PERSONAL_FACT',content:'سلمى بقت مدرسة.',subject:'OTHER',personName:'سلمى',personRelation:'مراتي',temporal:'CURRENT',ended:false,terms:['مدرس'],source:'MACHINE_ASR',confirmedByTyping:true}]);
-  const[url,init]=(fetch as jest.Mock).mock.calls[0];expect(url).toBe('https://database.invalid/rest/v1/rpc/background_known_memories_v2');
+  await expect(service.listKnownMemories(context,40)).resolves.toEqual([{memoryId:m,type:'PERSONAL_FACT',content:'سلمى بقت مدرسة.',subject:'OTHER',personName:'سلمى',personRelation:'مراتي',temporal:'CURRENT',ended:false,terms:['مدرس'],source:'MACHINE_ASR',confirmedByTyping:true,originTurnId:t,restsOn:[b],review:true}]);
+  const[url,init]=(fetch as jest.Mock).mock.calls[0];expect(url).toBe('https://database.invalid/rest/v1/rpc/background_known_memories_v3');
   // The source turn names the RUNNING execution; the owner is the database's, never the caller's.
   expect(JSON.parse((init as RequestInit).body as string)).toEqual({p_source_turn_id:context.sourceTurnId,p_limit:40});
-  for(const rows of [[{...good,memory_id:'x'}],[{...good,subject:'ME'}],[{...good,person_name:3}],[{...good,ended:'no'}],[{...good,terms:[1]}],[{...good,type:'SECRET'}],[{...good,source:'SPOKEN'}],[{...good,confirmed_by_typing:'yes'}],Array(41).fill(good),{}]){
+  for(const rows of [[{...good,memory_id:'x'}],[{...good,subject:'ME'}],[{...good,person_name:3}],[{...good,ended:'no'}],[{...good,terms:[1]}],[{...good,type:'SECRET'}],[{...good,source:'SPOKEN'}],[{...good,confirmed_by_typing:'yes'}],[{...good,origin_turn_id:'x'}],[{...good,rests_on:['x']}],[{...good,rests_on:'no'}],[{...good,review:'yes'}],Array(41).fill(good),{}]){
    (fetch as jest.Mock).mockResolvedValueOnce({ok:true,status:200,json:async()=>rows}as Response);
    await expect(service.listKnownMemories(context,40)).rejects.toThrow('BACKGROUND_UNDERSTANDING_KNOWN_INTEGRITY');}});
  it('S8A-03 Open Understanding: reads only the completed turns of the same Session BEFORE the source turn, oldest first, owner-scoped',async()=>{const service=new BackgroundIntelligenceDataApiService(),context=await authorize();
@@ -116,7 +118,8 @@ expect((fetch as jest.Mock).mock.calls[0][0]).toBe('https://database.invalid/res
   const rows=[later,{id:context.sourceTurnId,role:'USER',content:'الرسالة نفسها'},{id:'30000000-0000-4000-8000-000000000003',role:'ASSISTANT',content:'رد قنديل'},
    {id:'30000000-0000-4000-8000-000000000002',role:'USER',content:'مراتي سلمى'},{id:'30000000-0000-4000-8000-000000000001',role:'USER',content:'أقدم'}];
   (fetch as jest.Mock).mockResolvedValueOnce({ok:true,status:200,json:async()=>rows}as Response);
-  await expect(service.listRecentTurns(context,2)).resolves.toEqual([{role:'USER',content:'مراتي سلمى'},{role:'ASSISTANT',content:'رد قنديل'}]);
+  // Each turn carries its own id: what a statement that cites it refers to (the id never goes to the provider).
+  await expect(service.listRecentTurns(context,2)).resolves.toEqual([{id:'30000000-0000-4000-8000-000000000002',role:'USER',content:'مراتي سلمى'},{id:'30000000-0000-4000-8000-000000000003',role:'ASSISTANT',content:'رد قنديل'}]);
   const params=new URL((fetch as jest.Mock).mock.calls[0][0]).searchParams;
   expect([params.get('user_id'),params.get('session_id'),params.get('status')]).toEqual([`eq.${context.userId}`,`eq.${context.sessionId}`,'eq.COMPLETED']);
   // The source turn not found in the window: nothing is sent rather than a guess.

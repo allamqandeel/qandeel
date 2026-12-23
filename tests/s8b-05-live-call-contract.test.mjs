@@ -291,7 +291,9 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
   // owner): 0285 (the stewardship world read's bar) and 0286 (stewardship's consideration memory) follow 0284 (96 -> 98).
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 lane C (2026-12-21; declared, contract §7 amendment 11): exactly 0287
   // (a reconciliation may establish the topic a label-only live reading named) follows 0286 (98 -> 99).
-  assert.deepEqual(migrations.slice(-99), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 4 (2026-12-22; declared): exactly 0288 and 0289 follow 0287 (99 -> 101).
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 4, Knowledge Integrity (2026-12-22; declared): exactly 0290 follows 0289 (101 -> 102).
+  assert.deepEqual(migrations.slice(-102), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
     '0191_s8b_05_live_call_ordered_halves_v1.sql', '0192_s8b_05_live_call_barge_in_text_turn_v1.sql',
     '0193_s8b_06_session_finished_calls_read_v1.sql', '0194_intel_04_lifecycle_relation_at_binding_sp_v1.sql',
     '0195_s8b_07_replay_original_audio_source_truth_v1.sql', '0196_s8b_07_transient_media_v1.sql',
@@ -353,7 +355,14 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
       // RE-ANCHORED by lane F3 (2026-12-20; declared): exactly 0286 (stewardship's consideration memory) follows 0285.
       '0286_intel_semantic_review_01_stewardship_considerations_v1.sql',
       // RE-ANCHORED by lane C (2026-12-21; declared): exactly 0287 follows 0286.
-      '0287_intel_semantic_review_01_reconciliation_label_only_v1.sql'],
+      '0287_intel_semantic_review_01_reconciliation_label_only_v1.sql',
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 4 (2026-12-22; declared): exactly 0288 (knowledge formation)
+      // follows 0287 and exactly 0289 (knowledge organization) follows 0288.
+      '0288_intel_semantic_review_01_knowledge_formation_v1.sql',
+      '0289_intel_semantic_review_01_knowledge_organization_v1.sql',
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 4, Knowledge Integrity (2026-12-22; declared): exactly 0290
+      // (knowledge provenance) follows 0289.
+      '0290_intel_semantic_review_01_knowledge_provenance_v1.sql'],
   'CP2 adds exactly 0190 after 0189, CP3 exactly 0191 after 0190, CP4 exactly 0192 after 0191, S8B-06 CP3 R3 exactly 0193 after 0192, INTEL-04 exactly 0194 after 0193, S8B-07 CP1-A exactly 0195 after 0194, S8B-07 CP1-B exactly 0196 after 0195, COSMOS E-2 Slice B exactly 0197 after 0196');
   const scripts = JSON.parse(read('package.json')).scripts;
   assert.equal(scripts['verify:live-call-authority:integration'], 'node --env-file-if-exists=.env database/verify-migration-0189.mjs');

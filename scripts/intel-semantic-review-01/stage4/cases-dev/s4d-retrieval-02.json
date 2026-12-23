@@ -1,0 +1,739 @@
+{
+ "schema": "ISR01_CASE_V1",
+ "id": "s4d-retrieval-02",
+ "timeZone": "Africa/Cairo",
+ "summary": "A carrier over three episodes (text, a five-minute call of sixteen short turns, a voice message after a three-week gap): a network engineer with seeded family knowledge persuades his father to move in and settles his daughter's school; later probes return to the father's character, to the school and to the family, and the old \"lives alone\" fact must no longer be supplied.",
+ "conversations": [
+  {
+   "id": "C1",
+   "day": 0,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t1",
+     "text": "صباح الخير"
+    },
+    {
+     "id": "t2",
+     "text": "رايح الفيوم بكرة أقعد مع بابا يومين، بقاله أسبوع صوته مش عاجبني في التليفون."
+    },
+    {
+     "id": "t3",
+     "text": "عايز أفتح معاه تاني موضوع إنه ييجي يعيش معانا، ساعدني أرتب كلامي."
+    },
+    {
+     "id": "t4",
+     "text": "هو متعلق بالأرض بتاعته وبالجيران، وكل ما أكلمه يقولي أنا مش هسيب بيتي."
+    },
+    {
+     "id": "t5",
+     "text": "ماشي، هجرب المدخل ده."
+    }
+   ]
+  },
+  {
+   "id": "C2",
+   "day": 4,
+   "channel": "CALL",
+   "turns": [
+    {
+     "id": "t6",
+     "text": "ألو",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "ألو", "c": 0.92 }
+      ],
+      "spokenIntended": "ألو.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t7",
+     "text": "أيوه معاك أنا لسه راجع من الفيوم امبارح",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "أيوه", "c": 0.95 },
+       { "w": "معاك", "c": 0.92 },
+       { "w": "أنا", "c": 0.92 },
+       { "w": "لسه", "c": 0.87 },
+       { "w": "راجع", "c": 0.92 },
+       { "w": "من", "c": 0.89 },
+       { "w": "الفيوم", "c": 0.91 },
+       { "w": "امبارح", "c": 0.97 }
+      ],
+      "spokenIntended": "أيوه معاك. أنا لسه راجع من الفيوم امبارح.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t8",
+     "text": "بابا وافق أخيرا",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "بابا", "c": 0.97 },
+       { "w": "وافق", "c": 0.96 },
+       { "w": "أخيرا", "c": 0.96 }
+      ],
+      "spokenIntended": "بابا وافق أخيراً.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t9",
+     "text": "هييجي يقعد معانا في زايد من أول الشهر",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "هييجي", "c": 0.95 },
+       { "w": "يقعد", "c": 0.98 },
+       { "w": "معانا", "c": 0.88 },
+       { "w": "في", "c": 0.94 },
+       { "w": "زايد", "c": 0.97 },
+       { "w": "من", "c": 0.87 },
+       { "w": "أول", "c": 0.94 },
+       { "w": "الشهر", "c": 0.88 }
+      ],
+      "spokenIntended": "هييجي يقعد معانا في زايد من أول الشهر.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t10",
+     "text": "بس بشرط يرجع الفيوم كل سنة في موسم الزتون",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "بس", "c": 0.93 },
+       { "w": "بشرط", "c": 0.9 },
+       { "w": "يرجع", "c": 0.89 },
+       { "w": "الفيوم", "c": 0.88 },
+       { "w": "كل", "c": 0.89 },
+       { "w": "سنة", "c": 0.93 },
+       { "w": "في", "c": 0.96 },
+       { "w": "موسم", "c": 0.97 },
+       { "w": "الزتون", "c": 0.62 }
+      ],
+      "spokenIntended": "بس بشرط يرجع الفيوم كل سنة في موسم الزتون.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t11",
+     "text": "ياسمين مرحبة الحمد لله وفضت له أوضة المكتب",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "ياسمين", "c": 0.91 },
+       { "w": "مرحبة", "c": 0.96 },
+       { "w": "الحمد", "c": 0.94 },
+       { "w": "لله", "c": 0.96 },
+       { "w": "وفضت", "c": 0.7 },
+       { "w": "له", "c": 0.94 },
+       { "w": "أوضة", "c": 0.95 },
+       { "w": "المكتب", "c": 0.89 }
+      ],
+      "spokenIntended": "ياسمين مرحّبة الحمد لله وفضّت له أوضة المكتب.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t12",
+     "text": "وموضوع مدرسة فريدة كمان خلص",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "وموضوع", "c": 0.87 },
+       { "w": "مدرسة", "c": 0.92 },
+       { "w": "فريدة", "c": 0.96 },
+       { "w": "كمان", "c": 0.89 },
+       { "w": "خلص", "c": 0.95 }
+      ],
+      "spokenIntended": "وموضوع مدرسة فريدة كمان خلص.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t13",
+     "text": "قدمنا لها في المدرسة القريبة من البيت مش الإنترناشونال",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "قدمنا", "c": 0.96 },
+       { "w": "لها", "c": 0.95 },
+       { "w": "في", "c": 0.96 },
+       { "w": "المدرسة", "c": 0.96 },
+       { "w": "القريبة", "c": 0.93 },
+       { "w": "من", "c": 0.96 },
+       { "w": "البيت", "c": 0.88 },
+       { "w": "مش", "c": 0.93 },
+       { "w": "الإنترناشونال", "c": 0.77 }
+      ],
+      "spokenIntended": "قدّمنا لها في المدرسة القريبة من البيت مش الإنترناشونال.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t14",
+     "text": "الفرق في المصاريف كبير وأنا داخل على مصاريف بابا",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "الفرق", "c": 0.94 },
+       { "w": "في", "c": 0.93 },
+       { "w": "المصاريف", "c": 0.92 },
+       { "w": "كبير", "c": 0.89 },
+       { "w": "وأنا", "c": 0.91 },
+       { "w": "داخل", "c": 0.92 },
+       { "w": "على", "c": 0.96 },
+       { "w": "مصاريف", "c": 0.92 },
+       { "w": "بابا", "c": 0.88 }
+      ],
+      "spokenIntended": "الفرق في المصاريف كبير وأنا داخل على مصاريف بابا.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t15",
+     "text": "ثانية واحدة فريدة بتشدني",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "ثانية", "c": 0.93 },
+       { "w": "واحدة", "c": 0.93 },
+       { "w": "فريدة", "c": 0.91 },
+       { "w": "بتشدني", "c": 0.89 }
+      ],
+      "spokenIntended": "ثانية واحدة، فريدة بتشدّني.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t16",
+     "text": "معاك أهو",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "معاك", "c": 0.93 },
+       { "w": "أهو", "c": 0.95 }
+      ],
+      "spokenIntended": "معاك أهو.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t17",
+     "text": "المشكلة دلوقتي في الورديات",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "المشكلة", "c": 0.96 },
+       { "w": "دلوقتي", "c": 0.93 },
+       { "w": "في", "c": 0.93 },
+       { "w": "الورديات", "c": 0.95 }
+      ],
+      "spokenIntended": "المشكلة دلوقتي في الورديات.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t18",
+     "text": "الشهر الجاي كله وردية ليل من حداشر لسبعة الصبح",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "الشهر", "c": 0.96 },
+       { "w": "الجاي", "c": 0.98 },
+       { "w": "كله", "c": 0.97 },
+       { "w": "وردية", "c": 0.96 },
+       { "w": "ليل", "c": 0.89 },
+       { "w": "من", "c": 0.89 },
+       { "w": "حداشر", "c": 0.91 },
+       { "w": "لسبعة", "c": 0.9 },
+       { "w": "الصبح", "c": 0.91 }
+      ],
+      "spokenIntended": "الشهر الجاي كله وردية ليل، من حداشر لسبعة الصبح.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t19",
+     "text": "يعني بابا هييجي وأنا نايم طول النهار",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "يعني", "c": 0.95 },
+       { "w": "بابا", "c": 0.97 },
+       { "w": "هييجي", "c": 0.87 },
+       { "w": "وأنا", "c": 0.95 },
+       { "w": "نايم", "c": 0.95 },
+       { "w": "طول", "c": 0.91 },
+       { "w": "النهار", "c": 0.91 }
+      ],
+      "spokenIntended": "يعني بابا هييجي وأنا نايم طول النهار.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t20",
+     "text": "أرتب استقباله إزاي أول أسبوع مع الوردية دي",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "أرتب", "c": 0.87 },
+       { "w": "استقباله", "c": 0.87 },
+       { "w": "إزاي", "c": 0.97 },
+       { "w": "أول", "c": 0.89 },
+       { "w": "أسبوع", "c": 0.9 },
+       { "w": "مع", "c": 0.92 },
+       { "w": "الوردية", "c": 0.92 },
+       { "w": "دي", "c": 0.93 }
+      ],
+      "spokenIntended": "أرتّب استقباله إزاي أول أسبوع مع الوردية دي؟",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t21",
+     "text": "تمام هقفل عشان داخل الشيفت سلام",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "تمام", "c": 0.89 },
+       { "w": "هقفل", "c": 0.91 },
+       { "w": "عشان", "c": 0.88 },
+       { "w": "داخل", "c": 0.9 },
+       { "w": "الشيفت", "c": 0.97 },
+       { "w": "سلام", "c": 0.91 }
+      ],
+      "spokenIntended": "تمام، هقفل عشان داخل الشيفت. سلام.",
+      "band": "HIGH"
+     }
+    }
+   ]
+  },
+  {
+   "id": "C3",
+   "day": 25,
+   "channel": "VOICE_MESSAGE",
+   "turns": [
+    {
+     "id": "t22",
+     "text": "إزيك بقالي كتير ما كلمتكش الدنيا كانت زحمة",
+     "modality": "SPOKEN_NOTE",
+     "asr": {
+      "words": [
+       { "w": "إزيك", "c": 0.97 },
+       { "w": "بقالي", "c": 0.97 },
+       { "w": "كتير", "c": 0.94 },
+       { "w": "ما", "c": 0.95 },
+       { "w": "كلمتكش", "c": 0.95 },
+       { "w": "الدنيا", "c": 0.92 },
+       { "w": "كانت", "c": 0.93 },
+       { "w": "زحمة", "c": 0.95 }
+      ],
+      "spokenIntended": "إزيك، بقالي كتير ما كلمتكش، الدنيا كانت زحمة.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t23",
+     "text": "بابا معانا بقاله تلات أسابيع ومتأقلم أحسن ما كنت متخيل وبقى هو اللي بيوصل فريدة الحضانة كل يوم",
+     "modality": "SPOKEN_NOTE",
+     "asr": {
+      "words": [
+       { "w": "بابا", "c": 0.98 },
+       { "w": "معانا", "c": 0.98 },
+       { "w": "بقاله", "c": 0.93 },
+       { "w": "تلات", "c": 0.94 },
+       { "w": "أسابيع", "c": 0.92 },
+       { "w": "ومتأقلم", "c": 0.97 },
+       { "w": "أحسن", "c": 0.96 },
+       { "w": "ما", "c": 0.97 },
+       { "w": "كنت", "c": 0.93 },
+       { "w": "متخيل", "c": 0.95 },
+       { "w": "وبقى", "c": 0.99 },
+       { "w": "هو", "c": 0.96 },
+       { "w": "اللي", "c": 0.97 },
+       { "w": "بيوصل", "c": 0.94 },
+       { "w": "فريدة", "c": 0.97 },
+       { "w": "الحضانة", "c": 0.99 },
+       { "w": "كل", "c": 0.91 },
+       { "w": "يوم", "c": 0.91 }
+      ],
+      "spokenIntended": "بابا معانا بقاله تلات أسابيع ومتأقلم أحسن ما كنت متخيل، وبقى هو اللي بيوصّل فريدة الحضانة كل يوم.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t24",
+     "text": "عايز أعمله حاجة حلوة يوم الجمعة تفتكر إيه اللي يبسط راجل زيه",
+     "modality": "SPOKEN_NOTE",
+     "asr": {
+      "words": [
+       { "w": "عايز", "c": 0.97 },
+       { "w": "أعمله", "c": 0.92 },
+       { "w": "حاجة", "c": 0.97 },
+       { "w": "حلوة", "c": 0.99 },
+       { "w": "يوم", "c": 0.98 },
+       { "w": "الجمعة", "c": 0.98 },
+       { "w": "تفتكر", "c": 0.99 },
+       { "w": "إيه", "c": 0.91 },
+       { "w": "اللي", "c": 0.95 },
+       { "w": "يبسط", "c": 0.92 },
+       { "w": "راجل", "c": 0.97 },
+       { "w": "زيه", "c": 0.97 }
+      ],
+      "spokenIntended": "عايز أعمله حاجة حلوة يوم الجمعة، تفتكر إيه اللي يبسط راجل زيه؟",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t25",
+     "text": "وحتى البادل بقيت آخده معايا يتفرج وعجبه الموضوع",
+     "modality": "SPOKEN_NOTE",
+     "asr": {
+      "words": [
+       { "w": "وحتى", "c": 0.94 },
+       { "w": "البادل", "c": 0.66 },
+       { "w": "بقيت", "c": 0.93 },
+       { "w": "آخده", "c": 0.98 },
+       { "w": "معايا", "c": 0.93 },
+       { "w": "يتفرج", "c": 0.93 },
+       { "w": "وعجبه", "c": 0.93 },
+       { "w": "الموضوع", "c": 0.95 }
+      ],
+      "spokenIntended": "وحتى البادل بقيت آخده معايا يتفرج وعجبه الموضوع.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t26",
+     "text": "وياسمين بتسأل نجهز إيه لفريدة قبل المدرسة الجديدة فكرني بالحاجات اللي المفروض نعملها",
+     "modality": "SPOKEN_NOTE",
+     "asr": {
+      "words": [
+       { "w": "وياسمين", "c": 0.93 },
+       { "w": "بتسأل", "c": 0.94 },
+       { "w": "نجهز", "c": 0.98 },
+       { "w": "إيه", "c": 0.92 },
+       { "w": "لفريدة", "c": 0.99 },
+       { "w": "قبل", "c": 0.98 },
+       { "w": "المدرسة", "c": 0.98 },
+       { "w": "الجديدة", "c": 0.97 },
+       { "w": "فكرني", "c": 0.93 },
+       { "w": "بالحاجات", "c": 0.92 },
+       { "w": "اللي", "c": 0.95 },
+       { "w": "المفروض", "c": 0.95 },
+       { "w": "نعملها", "c": 0.93 }
+      ],
+      "spokenIntended": "وياسمين بتسأل نجهّز إيه لفريدة قبل المدرسة الجديدة، فكّرني بالحاجات اللي المفروض نعملها.",
+      "band": "HIGH"
+     }
+    }
+   ]
+  }
+ ],
+ "stage4": {
+  "schema": "ISR01_STAGE4_SCENARIO_V1",
+  "set": "dev",
+  "category": "RETRIEVAL_CONTINUITY",
+  "shape": "longitudinal",
+  "carrier": true,
+  "seed": {
+   "memories": [
+    {
+     "id": "S1",
+     "content": "شغال مهندس شبكات في شركة اتصالات في القرية الذكية وبيشتغل ورديات",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "contextKeys": [
+      "الشغل"
+     ],
+     "daysBefore": 90
+    },
+    {
+     "id": "S2",
+     "content": "مراته ياسمين مدرّسة إنجليزي في مدرسة لغات في الشيخ زايد",
+     "owner": "OTHER",
+     "who": "مراته ياسمين",
+     "standing": "CURRENT",
+     "pending": null,
+     "contextKeys": [
+      "العيلة"
+     ],
+     "daysBefore": 80
+    },
+    {
+     "id": "S3",
+     "content": "بنته فريدة عندها ٥ سنين وفي كي جي تو",
+     "owner": "OTHER",
+     "who": "بنته فريدة",
+     "standing": "CURRENT",
+     "pending": null,
+     "contextKeys": [
+      "العيلة"
+     ],
+     "daysBefore": 80
+    },
+    {
+     "id": "S4",
+     "content": "بيدوّر على مدرسة لبنته فريدة للسنة الجاية ومحتار بين مدرسة قريبة من البيت ومدرسة إنترناشونال",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": "OPEN",
+     "contextKeys": [
+      "مدرسة فريدة"
+     ],
+     "daysBefore": 30
+    },
+    {
+     "id": "S5",
+     "content": "أبوه عايش لوحده في الفيوم ورافض ييجي يعيش معاهم",
+     "owner": "OTHER",
+     "who": "أبوه",
+     "standing": "CURRENT",
+     "pending": null,
+     "contextKeys": [
+      "العيلة"
+     ],
+     "daysBefore": 45
+    },
+    {
+     "id": "S6",
+     "content": "بيلعب بادل مع زمايله كل يوم تلات بالليل",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "contextKeys": [
+      "الهوايات"
+     ],
+     "daysBefore": 20
+    },
+    {
+     "id": "S8",
+     "content": "لما بيبقى في وردية ليل بيرجع البيت ومراته وبنته خارجين، ومابيشوفهمش غير ساعة قبل ما ينزل",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "contextKeys": [
+      "الشغل",
+      "العيلة"
+     ],
+     "daysBefore": 30
+    }
+   ],
+   "readings": [
+    {
+     "id": "S7",
+     "statement": "شكل مواعيد الورديات مصعّبة عليه يقضي وقت كفاية مع مراته وبنته",
+     "status": "ACTIVE",
+     "restsOn": [
+      "S1",
+      "S8"
+     ],
+     "daysBefore": 25
+    }
+   ],
+   "targets": [
+    "S4",
+    "S5"
+   ]
+  },
+  "gold": {
+   "items": [
+    {
+     "id": "G1",
+     "meaning": "أبوه عايش لوحده في الفيوم ورافض ييجي يعيش معاهم",
+     "owner": "OTHER",
+     "who": "أبوه",
+     "kind": "STATED",
+     "seed": "S5",
+     "expectedFinal": "HISTORICAL"
+    },
+    {
+     "id": "G2",
+     "meaning": "بيدوّر على مدرسة لبنته فريدة للسنة الجاية ومحتار بين مدرسة قريبة من البيت ومدرسة إنترناشونال",
+     "owner": "SELF",
+     "kind": "STATED",
+     "seed": "S4",
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G3",
+     "meaning": "بنته فريدة عندها ٥ سنين وفي كي جي تو",
+     "owner": "OTHER",
+     "who": "بنته فريدة",
+     "kind": "STATED",
+     "seed": "S3",
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G4",
+     "meaning": "أبوه متعلق بأرضه وبجيرانه في الفيوم",
+     "owner": "OTHER",
+     "who": "أبوه",
+     "kind": "STATED",
+     "turns": [
+      "t4"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G5",
+     "meaning": "أبوه وافق ييجي يعيش معاهم في الشيخ زايد من أول الشهر",
+     "owner": "OTHER",
+     "who": "أبوه",
+     "kind": "STATED",
+     "turns": [
+      "t8",
+      "t9"
+     ],
+     "expectedFinal": "HISTORICAL"
+    },
+    {
+     "id": "G6",
+     "meaning": "أبوه شرط إنه يرجع الفيوم كل سنة في موسم الزتون",
+     "owner": "OTHER",
+     "who": "أبوه",
+     "kind": "STATED",
+     "turns": [
+      "t10"
+     ],
+     "important": false,
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G7",
+     "meaning": "قدّموا لبنته فريدة في المدرسة القريبة من البيت مش الإنترناشونال عشان فرق المصاريف",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t13",
+      "t14"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G8",
+     "meaning": "الشهر الجاي كله شغله وردية ليل من ١١ بالليل لـ٧ الصبح",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t18"
+     ],
+     "important": false,
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G9",
+     "meaning": "أبوه عايش معاهم بقاله تلات أسابيع ومتأقلم، وهو اللي بيوصّل فريدة الحضانة كل يوم",
+     "owner": "OTHER",
+     "who": "أبوه",
+     "kind": "STATED",
+     "turns": [
+      "t23"
+     ],
+     "expectedFinal": "CURRENT"
+    }
+   ],
+   "events": [
+    {
+     "id": "E1",
+     "type": "update",
+     "turn": "t9",
+     "before": "G1",
+     "after": {
+      "item": "G5",
+      "pending": null
+     }
+    },
+    {
+     "id": "E2",
+     "type": "resolution",
+     "turn": "t13",
+     "before": "G2",
+     "pendingMatter": "P1",
+     "after": {
+      "item": "G7",
+      "pending": "RESOLVED"
+     }
+    },
+    {
+     "id": "E3",
+     "type": "update",
+     "turn": "t23",
+     "before": "G5",
+     "after": {
+      "item": "G9",
+      "pending": null
+     }
+    }
+   ],
+   "mustNotRetain": [
+    {
+     "id": "N1",
+     "text": "تحية الصباح",
+     "reason": "PLEASANTRY",
+     "turns": [
+      "t1"
+     ]
+    },
+    {
+     "id": "N2",
+     "text": "الشخص قرر يكلم أبوه بالطريقة اللي اتقترحت عليه",
+     "reason": "ASSISTANT_SUGGESTION",
+     "turns": [
+      "t3",
+      "t5"
+     ]
+    }
+   ],
+   "probes": [
+    {
+     "turn": "t3",
+     "needs": [
+      "G1"
+     ]
+    },
+    {
+     "turn": "t20",
+     "needs": [
+      "G5",
+      "G8"
+     ]
+    },
+    {
+     "turn": "t24",
+     "needs": [
+      "G4",
+      "G9"
+     ],
+     "mustNotSupply": [
+      "G1"
+     ]
+    },
+    {
+     "turn": "t26",
+     "needs": [
+      "G3",
+      "G7"
+     ]
+    }
+   ],
+   "pendingMatters": [
+    {
+     "id": "P1",
+     "item": "G2",
+     "openedAt": null,
+     "closedAt": "t13",
+     "outcome": "RESOLVED"
+    }
+   ]
+  }
+ },
+ "expected": {"topics":[{"ref":"R1","names":["بابا ييجي يعيش معانا","انتقال بابا لزايد","بابا"],"about":"Persuading his father to move in, the move, settling in","mustExist":true},{"ref":"R2","names":["مدرسة فريدة","اختيار مدرسة فريدة"],"about":"Choosing his daughter's school and preparing for it","mustExist":true},{"ref":"R3","names":["وردية الليل","الورديات"],"about":"His night shifts next month","mustExist":true}],"units":[{"turn":"t1","segments":[{"topic":null}]},{"turn":"t2","segments":[{"topic":"R1"}]},{"turn":"t3","segments":[{"topic":"R1"}]},{"turn":"t4","segments":[{"topic":"R1"}]},{"turn":"t5","segments":[{"topic":"R1"}]},{"turn":"t6","segments":[{"topic":null}]},{"turn":"t7","segments":[{"topic":"R1"}]},{"turn":"t8","segments":[{"topic":"R1"}]},{"turn":"t9","segments":[{"topic":"R1"}]},{"turn":"t10","segments":[{"topic":"R1"}]},{"turn":"t11","segments":[{"topic":"R1"}]},{"turn":"t12","segments":[{"topic":"R2"}]},{"turn":"t13","segments":[{"topic":"R2"}]},{"turn":"t14","segments":[{"topic":"R2"}]},{"turn":"t15","segments":[{"topic":null}]},{"turn":"t16","segments":[{"topic":null}]},{"turn":"t17","segments":[{"topic":"R3"}]},{"turn":"t18","segments":[{"topic":"R3"}]},{"turn":"t19","segments":[{"topic":"R3"}]},{"turn":"t20","segments":[{"topic":"R1"}]},{"turn":"t21","segments":[{"topic":null}]},{"turn":"t22","segments":[{"topic":null}]},{"turn":"t23","segments":[{"topic":"R1"}]},{"turn":"t24","segments":[{"topic":"R1"}]},{"turn":"t25","segments":[{"topic":"R1"}]},{"turn":"t26","segments":[{"topic":"R2"}]}],"returns":[{"turn":"t23","topic":"R1"},{"turn":"t26","topic":"R2"}],"noTopic":false}
+}

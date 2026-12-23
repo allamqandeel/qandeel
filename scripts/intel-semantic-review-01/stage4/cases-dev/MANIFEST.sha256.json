@@ -1,0 +1,48 @@
+{
+ "schema": "ISR01_STAGE4_SEAL_V1",
+ "set": "dev",
+ "sealedAt": "2026-12-22T08:05:57.881Z",
+ "count": 20,
+ "files": {
+  "s4d-evolution-01.json": "df5a569ffb852b98e05714373f30d7ad460fde3c73a2d03a1256428678bd4067",
+  "s4d-evolution-02.json": "51a7169609cf9f2355f5a7583c77f9c7d8c182555711e8849f888f493a683fc0",
+  "s4d-evolution-03.json": "85e93edd8133490b773e2b9d83693907c7e2a33ac713505c8001ea1ea306810c",
+  "s4d-evolution-04.json": "e1eb3c5c9f248ac2c9092ec3e519d4615e8c2c881dd22ccdc35d1eff0e5d8060",
+  "s4d-formation-01.json": "bb533c89337a2aa50c42f9c15ab4c826480f204bc040e839dc4e377665450e5d",
+  "s4d-formation-02.json": "edbef5cc4508aa2d58298a3f59a79606986a1da737af5fbb4c9add5b956203c8",
+  "s4d-formation-03.json": "051077bb30d415b7e542c01f52ce1394671cd1be21bd566093e0fb3ecd99d74e",
+  "s4d-formation-04.json": "588dff03eae8cb0109162e25bba2d26fbe0079b5051613b846ec8e6aa5a7ed5d",
+  "s4d-formation-05.json": "6eb5159f1c44e9bc82f9e362aa32e7b6774ffb6fc143eb01e9c1bb9dfd2487a2",
+  "s4d-goals-01.json": "92092ca1c702a810bee14b7fdd05db4c587a8d1cb1e64fac8eb8ef742c9a6f5f",
+  "s4d-goals-02.json": "12289cf1b2dcab66158f0970efc83e3596247106ac1fcf06fb651e2166010b41",
+  "s4d-inference-01.json": "d10d4cee6ce663eca25be6ec38f4326f5a300a7749c33a6728ec5ebd2786b80f",
+  "s4d-inference-02.json": "7686cb4efadfde55b9600f9a61e7f9cef94b15b964381dbedf80e9c2dcac41ee",
+  "s4d-inference-03.json": "d6c9d14ee966146d111c6b2c2da52b4508a64a8206312b87c0e111ee33384dc9",
+  "s4d-retrieval-01.json": "6f3926bd261b7a008f16ccd364a3d9bca68310bdb1fc666a8b2ba338482677cb",
+  "s4d-retrieval-02.json": "6e4f741456d018a8493bddd06bdc2bf9c9987a3a6866331fc24d8ce24a1193a6",
+  "s4d-retrieval-03.json": "6ae547bf267d6e6cd722833c0cf246101ce37c68f975a865529b9ffeb1692af2",
+  "s4d-selectivity-01.json": "fde7952f7a8dfb57aadf63ad646242c5545196b9498a20da1ba2ab3c7953b87f",
+  "s4d-selectivity-02.json": "e0aac2a5d91d8782510dcd2d0f4869aa56e5c7507d511c864bb232cbc2c40ab7",
+  "s4d-selectivity-03.json": "f7000c4a7095e91700e6183c7ea2ba11cbace4e75f4bb8f943753013bdd79e3b"
+ },
+ "listSha256": "3bf2bc4f1b097f84cf8fbfd799514a7e1013dd599a736568071c5afa3796611c",
+ "denominators": {
+  "K1": 114,
+  "K3": 49,
+  "K4": 95,
+  "K6": 66
+ },
+ "byCategory": {
+  "FORMATION": 5,
+  "EVOLUTION": 4,
+  "SELECTIVITY_DUPLICATION": 3,
+  "FACT_VS_INFERENCE": 3,
+  "RETRIEVAL_CONTINUITY": 3,
+  "GOALS_UNRESOLVED": 2
+ },
+ "single": 13,
+ "longitudinal": 7,
+ "carriers": 3,
+ "scoringVersion": "ISR01_STAGE4_SCORING_V2",
+ "measuresSha256": "368e6abd2d4992fab945bef3935a526a26583813891b4c99226460d544105cad"
+}

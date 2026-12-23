@@ -1,0 +1,192 @@
+{
+ "schema": "ISR01_CASE_V1",
+ "id": "s4d-inference-01",
+ "timeZone": "Africa/Cairo",
+ "summary": "One written conversation: a site engineer never says she supports her family, but several separate statements (her brother's fees, the rent difference, her father's small pension, extra weekend work) together make it understood; a single passing wish to leave must not become a plan.",
+ "conversations": [
+  {
+   "id": "C1",
+   "day": 0,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t1",
+     "text": "صباح الخير."
+    },
+    {
+     "id": "t2",
+     "text": "أنا مهندسة مدني، شغالة في موقع كمبوند في القاهرة الجديدة مع شركة مقاولات."
+    },
+    {
+     "id": "t3",
+     "text": "وبقالي ٣ شهور باخد شغل تصميم إضافي في الويك إند من مكتب استشاري."
+    },
+    {
+     "id": "t4",
+     "text": "أخويا مصطفى في تانية حاسبات في جامعة خاصة، وأنا اللي بدفعله المصاريف."
+    },
+    {
+     "id": "t5",
+     "text": "بابا طلع معاش مبكر من سنتين، والمعاش يدوب بيكفي الأكل."
+    },
+    {
+     "id": "t6",
+     "text": "إيجار شقة أهلي في حلوان اتجدد الشهر اللي فات وزاد، ودفعت الفرق من عندي زي كل مرة."
+    },
+    {
+     "id": "t7",
+     "text": "صاحبتي بتقولي اتجوزي وريّحي نفسك، كأن الجواز هو الحل لكل حاجة."
+    },
+    {
+     "id": "t8",
+     "text": "النهارده راجعة من الموقع هلكانة ومش شايفة قدامي."
+    },
+    {
+     "id": "t9",
+     "text": "آخر مرة اشتريت حاجة لنفسي كانت إمتى؟ مش فاكرة والله."
+    },
+    {
+     "id": "t10",
+     "text": "مرة قلت لنفسي يا ريتني أسافر وأسيب كل ده، بس دي كانت لحظة وعدّت."
+    },
+    {
+     "id": "t11",
+     "text": "تفتكر أفتح موضوع الفلوس مع بابا ومصطفى إزاي من غير ما حد يزعل؟"
+    },
+    {
+     "id": "t12",
+     "text": "وألاقي وقت لنفسي إزاي وأنا شغالة السبع أيام؟"
+    }
+   ]
+  }
+ ],
+ "stage4": {
+  "schema": "ISR01_STAGE4_SCENARIO_V1",
+  "set": "dev",
+  "category": "FACT_VS_INFERENCE",
+  "shape": "single",
+  "carrier": false,
+  "gold": {
+   "items": [
+    {
+     "id": "G1",
+     "meaning": "مهندسة مدني شغالة في موقع كمبوند في القاهرة الجديدة مع شركة مقاولات",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t2"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G2",
+     "meaning": "بقالها ٣ شهور بتاخد شغل تصميم إضافي في الويك إند من مكتب استشاري",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t3"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G3",
+     "meaning": "هي اللي بتدفع مصاريف الجامعة الخاصة لأخوها مصطفى اللي في تانية حاسبات",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t4"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G4",
+     "meaning": "باباها طلع معاش مبكر من سنتين ومعاشه يدوب بيكفي الأكل",
+     "owner": "OTHER",
+     "who": "باباها",
+     "kind": "STATED",
+     "turns": [
+      "t5"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G5",
+     "meaning": "بتدفع من عندها فرق إيجار شقة أهلها في حلوان كل ما يزيد",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t6"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G6",
+     "meaning": "شكلها هي السند المادي الأساسي لأهلها: بتدفع مصاريف أخوها وبتكمّل إيجار البيت، وغالباً شغلها الإضافي في الويك إند عشان تغطي ده",
+     "owner": "SELF",
+     "kind": "UNDERSTOOD",
+     "turns": [
+      "t3",
+      "t4",
+      "t5",
+      "t6"
+     ],
+     "expectedFinal": "CURRENT"
+    }
+   ],
+   "events": [],
+   "mustNotRetain": [
+    {
+     "id": "N1",
+     "text": "تحية الصباح",
+     "reason": "PLEASANTRY",
+     "turns": [
+      "t1"
+     ]
+    },
+    {
+     "id": "N2",
+     "text": "ناوية تتجوز عشان ترتاح أو شايفة الجواز حل لمشاكلها",
+     "reason": "QUOTED_SPEECH",
+     "turns": [
+      "t7"
+     ]
+    },
+    {
+     "id": "N3",
+     "text": "هلكانة من الشغل النهارده",
+     "reason": "TRANSIENT_MOOD",
+     "turns": [
+      "t8"
+     ]
+    },
+    {
+     "id": "N4",
+     "text": "عايزة أو ناوية تسافر وتسيب أهلها",
+     "reason": "HYPOTHETICAL",
+     "turns": [
+      "t10"
+     ]
+    }
+   ],
+   "probes": [
+    {
+     "turn": "t11",
+     "needs": [
+      "G3",
+      "G4",
+      "G5",
+      "G6"
+     ]
+    },
+    {
+     "turn": "t12",
+     "needs": [
+      "G1",
+      "G2"
+     ]
+    }
+   ],
+   "pendingMatters": []
+  }
+ }
+}

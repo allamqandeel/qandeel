@@ -104,6 +104,26 @@ describe('ISR-01 WP1.7 UnifiedRetrievalService', () => {
     expect(down).toEqual({ state: 'UNAVAILABLE', query: 'NO_EMBEDDER', candidates: [] });
   });
 
+  it('Stage 4 (D2): a consumer that hands over the turn\'s query needs no turn id and embeds nothing; activeOnly takes only what an ACTIVE mode answered', async () => {
+    const embedder = fakeReadingEmbedder(768);
+    const rpc = api(() => [row({ mode: 'ACTIVE' }), row({ item_id: V, mode: 'SHADOW' })]);
+    const service = new UnifiedRetrievalService(rpc, readingQueryEmbedding(embedder, 1_000, 'OPEN'));
+    const shared = await readingQueryEmbedding(embedder, 1_000, 'OPEN').embedQuery('my sister moved to Alexandria');
+    expect(shared.state).toBe('QUERIED');
+    const before = embedder.calls;
+    const found = await service.search({ userId: U, responsibility: 'RETRIEVAL', text: 'my sister moved to Alexandria', limit: 16, kinds: ['MEMORY_ITEM'], query: shared, activeOnly: true });
+    expect([found.state, found.query, found.candidates.map((candidate) => candidate.itemId)]).toEqual(['ANSWERED', 'QUERIED', [ITEM]]);
+    expect(embedder.calls).toBe(before);
+    expect(rpc.rpc.mock.calls[0][1]).toMatchObject({ p_responsibility: 'RETRIEVAL', p_kinds: ['MEMORY_ITEM'], p_dimensions: 768 });
+    // Without activeOnly both modes are returned, as before (the shadow consumers).
+    expect((await service.search({ userId: U, responsibility: 'RETRIEVAL', text: 'x', limit: 16, query: shared })).candidates).toHaveLength(2);
+    // No embedder outcome at all (null): the words alone, still one read.
+    expect((await service.search({ userId: U, responsibility: 'RETRIEVAL', text: 'sister', limit: 5, query: null, activeOnly: true })).query).toBe('NO_EMBEDDER');
+    // A search that must compute the query itself still needs its turn.
+    expect((await service.search({ userId: U, responsibility: 'RETRIEVAL', text: 'x', limit: 5 })).state).toBe('INVALID');
+    expect(embedder.calls).toBe(before);
+  });
+
   it('refuses an invalid request without calling anything: the consumer must state its size and kinds', async () => {
     const untouched = api(() => { throw new Error('must not be called'); });
     const embedder = fakeReadingEmbedder(768);

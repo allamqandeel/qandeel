@@ -433,6 +433,10 @@ as a side effect of another task.
 | `QAN-BL-BRAND-02` | ANDEEL Brand Migration: Real-Model Self-Identification and the Spoken «أنديل» Are Proven Only Deterministically (No Paid Check Run) | `UNASSIGNED` | `MEDIUM` | `VALIDATION — OPEN` |
 | `QAN-BL-BRAND-03` | ANDEEL Visual Brand Identity: Logo, Icon, Launch Art and Wordmarks Still Carry the Former Identity | `ANDEEL — VISUAL BRAND IDENTITY-01` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-BRAND-04` | ANDEEL Brand Migration: the Public World Is Invoked Only by `@qandeel` (the Database Rule of `0147`); No `@andeel` | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
+| `QAN-BL-INTEL-40` | ISR-01 Stage 4 Formal Acceptance: Original Thresholds Not Met, Sealed Acceptance Not Run, Production Activation Not Authorized — Not Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-41` | ISR-01 Stage 5 Pre-Launch Carry-Forward: Efficient Use of the Knowledge Vault and the Conversational Benefit of Readings, the Personal Picture and Pending Matters Are Not Demonstrated | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-42` | ISR-01 Knowledge Integrity Findings Open at the Stage 4 Development Closure: Grouped-Knowledge Detail Loss, Dependent Review, Transient Knowledge, Stale Pending Matters, Context Capacity, Attribution | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-43` | ISR-01 Migration 0290 Makes Every Fenced Knowledge Write Cost More: the Widened "Barred" Definition Is Evaluated per Row (Verifier 0218's 20,000-Row Statement 118 s to 214 s Against a 300 s Limit on the Development PC) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
 
 ---
 
@@ -4666,6 +4670,12 @@ The status is unchanged.
   that runs the World gate reads the iPhone 17 en cell; no dedicated cycle is started for it (the Product Owner,
   2026-12-14).
 
+
+*Re-observation (`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 3, PR #439 merged as `580c84c3`, 2026-12-21):* World gate run 50901759510 on `273686af`:
+- The iPhone SE / 16e en cell failed only on X-PAN-ZOOMED. It is NOT TESTED: the measurement could not establish unambiguous node correspondence, as on main.
+- The two iPhone 17 jobs were cancelled. That is missing evidence, not a pass.
+- Accepted for integration only. Status unchanged.
+
 ### `QAN-BL-CI-05` — Test-Fixture Cleanup / CI Hygiene: the S8B-05 CP2 Spoken-Turn Proof Leaves Orphaned Ledger Usage and Rating Rows in the Shared CI Database
 
 - **Title / Finding:** the teardown of `apps/api/scripts/s8b-05-cp2-spoken-turn-synthetic-proof.ts`
@@ -7751,6 +7761,12 @@ ordering race admitted as `QAN-BL-CI-13`; `ITG-T9` was not reached there.
 
 ---
 
+
+*Re-observation (`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 3, PR #439 merged as `580c84c3`, 2026-12-21):* iOS Targeted Gate run 50901759343 on `273686af`:
+- ITG-01 … ITG-09 passed. UT-1 and UT-2 passed.
+- ITG-T9 FAILED, as on main. UT-3 FAILED ("a tap on End did not draw the call entry again"). This is supplementary touch evidence, recorded and NOT passed.
+- The Product Owner accepted these as an integration exception only. Status unchanged.
+
 ### `QAN-BL-VOICE-17` — Live Call Reversible Interruption (Protocol v4, `REPLY_RESUME`) on iOS: the Swift Engine Changes and Their Tests Were Never Compiled or Run, and Resumption Was Never Shown on an iPhone
 
 - **Origin.** `RECOVERY-01` Task 10 (`QANDEEL-REAL-EXPERIENCE-02`), its closure preparation (2026-12-10)
@@ -8642,6 +8658,15 @@ judges cost USD 0.188 and the interpretation plus consolidation USD 0.040; about
 (USD 0.634 of 0.701) is the unchanged personal-understanding capture (72 requests, USD 0.6052) and Reading path (25
 requests, USD 0.0286). The capture has no switch of its own (its only stop is `CONSOLIDATION` `HELD`).
 
+*`INTEL-SEMANTIC-REVIEW-01` ARC 2 Stage 4 development closure (2026-12-23; local):* cost evidence preserved for the AI COST
+& COMPUTE EFFICIENCY AUDIT, which the Product Owner keeps as a dedicated audit before commercial pricing (actual provider
+usage, prompt caching, context reuse, reasoning consumption, redundant provider operations, cost per useful operation,
+complete voice-call economics, provider portability and matched-workload comparison). Stage 4 measured, usage-priced, 90
+turns a side: USD 0.003645 / 0.003845 / 0.003711 a turn (before / corrected capture / Stage 4 on); 37 % to 42 % of input
+tokens cached; reasoning 171 k to 211 k tokens; USD 0.0137 / 0.0060 / 0.0063 a useful knowledge operation (the
+[Stage 4 record](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE4_RECORD_v1.md) sections 5B.10 and 5B.11). Guard reservations and confirmed provider billing are separate
+figures. A development cost per turn does not establish the commercial cost of a customer. Status unchanged.
+
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at ARC 1 Stage 2 (2026-12-17; local, effective from the merge of its pull
 request). Nothing here authorizes implementation (BG-07).
 
@@ -8704,6 +8729,11 @@ request). Nothing here authorizes implementation (BG-07).
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 2 conditional integration closure (2026-12-19; local, effective
 from the merge of its pull request). Nothing here authorizes implementation (BG-07).
 
+
+*Re-observation (PR #439 merged as `580c84c3`, 2026-12-21):* API CI run 50901759449 on `273686af` failed only at the S6-06 P04 PostgREST proof and its evidence-recording step, as main does.
+- Accepted for the Stage 3 integration only.
+- `QAN-BL-MATCH-07` stays a release blocker. Status unchanged.
+
 ### `QAN-BL-INTEL-31` — Reading Writer / Reader Mismatch: a Stored Reading Whose Statement Has Edge Whitespace Fails Every Later Reply (Found as the C-20 Long-Call Preflight Failure)
 
 - **Origin.** The E1 evaluation (2026-12-19): the free preflight of the two C-20 long calls (`ad-013`, 59 turns) failed;
@@ -8760,6 +8790,11 @@ the INTEL-31, C-20 and B-5 results on 2026-12-19. Exit criterion met.
 - **Status.** `DEFERRED — OWNED`.
 - **Exit criterion.** Each of (1)–(6) has the Product Owner's recorded verdict, PASS or FAIL; a FAIL is corrected and
   judged again. `QAN-BL-INTEL-07` cannot close before this item.
+- **ARC 2 Stage 4 development closure (2026-12-23, the Product Owner's "Final PO Closure & Integration Authorization").**
+  Stage 4 adds to what is held: the personal acceptance of Readings, the Personal Picture and pending matters on real
+  devices, and the decision to switch `READING_FORMATION` / `PICTURE` to `ACTIVE`. Both are `DEFERRED TO FIE — NOT
+  PASSED`; the engineering acceptance they rest on is `QAN-BL-INTEL-40`. The final real-device and integrated product
+  acceptance stays a pre-release obligation. Status unchanged.
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Intelligence Development Roadmap directive (2026-12-20; local, effective
 from the merge of its pull request). Nothing here authorizes implementation (BG-07).
@@ -8918,6 +8953,11 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 Stage 3 conditional engineer
   - the hold follows the call across a resume until it is released;
   - the gate detects a resume during the hold and re-runs the step once, bounded.
 
+
+*Observation (PR #439 merged as `580c84c3`, 2026-12-21):* ITG-08 PASSED once, on run 50901759343 (`273686af`: the phone stayed at seq 6 while the database reached 9, then was restored after the cut).
+- One pass does not meet the exit criterion: the hold is unchanged.
+- Status unchanged.
+
 ### `QAN-BL-INTEL-39` — ISR-01 ARC 1 Independent Acceptance (G4-E) Incomplete — Environmentally Interrupted — Not Passed
 
 - **Origin.** The ISR-01 ARC 1 independent acceptance run G4-E. The Product Owner authorized it once on `ee041621`, with a hard cap of USD 3.00 ("Stage 3 Final PO Acceptance & ARC 1 Closure Directive", 2026-12-21). The PO recorded the result as INCOMPLETE — ENVIRONMENTALLY INTERRUPTED — NOT PASSED ("Stage 3 — Efficient Final Closure", 2026-12-21).
@@ -8986,6 +9026,11 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 Stage 3 conditional engineer
   - the Product Owner authorizes completing the single G4-E attempt (the 28 unstarted and 2 interrupted AH1-A cases, and the ceiling-stopped case, on the unchanged candidate and criteria) and its result is recorded;
   - the Product Owner records another disposition.
 - **Rule.** Never PASSED by the five valid cases. No AH-B. No second attempt without the Product Owner.
+- **PO disposition** (2026-12-21, "Stage 3 — Final Merge Authorization"; [Stage 3 decisions §6.12](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_STAGE3_AUTHORIZATION_DECISIONS_v1.md)):
+  - The combined G4-E result stays NOT PASSED: 35 of 36 valid, A1-T3 not met, unmeasured objectives not established.
+  - This item is carried forward to the FIE (`QAN-BL-INTEL-32`) with its outstanding acceptance criteria unchanged (Phase C contract §10.7). The due point is now the FIE. Stage 4 implementation stays governed by its own PO authorization.
+  - AH-A is used, so the FIE needs AH-B or a holdout set the Product Owner designates.
+  - Status unchanged: `DEFERRED — OWNED`.
 
 ### `QAN-BL-BRAND-01` — ANDEEL Brand Migration: Database-Versioned Consent and Disclosure Texts Still Name «قنديل» / QANDEEL
 
@@ -9060,24 +9105,132 @@ Nothing here authorizes implementation (BG-07).
 
 ---
 
+### `QAN-BL-INTEL-40` — ISR-01 Stage 4 Formal Acceptance: Original Thresholds Not Met, Sealed Acceptance Not Run, Production Activation Not Authorized — Not Passed
+
+- **Origin.** The ISR-01 ARC 2 Stage 4 development closure: the Product Owner's "Final PO Closure & Integration Authorization" (2026-12-23); [Stage 4 record](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE4_RECORD_v1.md) section 5B.12. Admitted under BG-06 after the identifier was checked free.
+- **Finding.** Stage 4 is closed as DEVELOPMENT CLOSED — DELIVERED & MEASURED. Its formal acceptance is open: the frozen targets are unmet on every measured side, the sealed 12-scenario set was never opened, and no Stage 4 responsibility is authorized in production.
+- **Measured** (four development scenarios at `c2eb4a22`, one run a side, majority of three judging passes; before Stage 4 / corrected capture with Stage 4 off / Stage 4 on):
+  - K1 discovery 32 % / 82 % / 68 %; K2 correctness 66 % / 83 % / 70 %; K3 evolution 26 % / 78 % / 70 %; K4 retrieval 42 % / 74 % / 79 %.
+  - K5 duplicates 0 / 58, 1 / 34, 2 / 48; K6 kept noise 1 / 12, 2 / 12, 3 / 12; K4-N irrelevant supplied items 74 % / 70 % / 77 %; critical flags 1 / 2 / 1; mustNotSupply MET on every side.
+  - Stage 4 adds, outside K1–K6: pending matters 2 / 3 (0 / 3 without it), 8 Readings (7 judged, 4 correct by majority), 19 valid Picture sentences. Their effect on replies was not measured.
+- **Target.** Unchanged: K1 ≥ 90 %, K2 ≥ 95 %, K3 ≥ 95 %, K4 ≥ 90 %, K5 ≤ 5 %, K6 ≤ 10 %, K4-N ≤ 20 %, no critical violation; then the sealed set under the same targets (reserve USD 0.95, untouched).
+- **Rule.** Recorded `NOT PASSED`; never marked passed in a stage or arc record; no target is lowered or removed. The Stage 4 responsibilities stay off by default (`ISR_ACTIVE_KNOWLEDGE`, `ISR_FORMATION_EPISODE_WORKER` unset; no person `ACTIVE` for `READING_FORMATION` / `PICTURE`). The corrected shared capture is kept. No hosted activation.
+- **Why deferred.** The Product Owner concluded the stage's development: the remaining improvements are to be made where their value can be measured against the actual user experience.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `HIGH`.
+- **Due point.** Before any production activation of a Stage 4 responsibility; at the latest the Final Integrated Real Experience (`QAN-BL-INTEL-32`), before the first public release.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** The targets are met on the development set and on the sealed set with no critical violation, or the Product Owner records a re-scoped target; and the Product Owner records the activation decision.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 2 Stage 4 development closure (2026-12-23; local, effective from the merge of its pull request). Nothing here authorizes implementation (BG-07).
+
+---
+
+### `QAN-BL-INTEL-41` — ISR-01 Stage 5 Pre-Launch Carry-Forward: Efficient Use of the Knowledge Vault and the Conversational Benefit of Readings, the Personal Picture and Pending Matters Are Not Demonstrated
+
+- **Origin.** The ISR-01 ARC 2 Stage 4 development closure: the Product Owner's "Final PO Closure & Integration Authorization" (2026-12-23); [Stage 4 record](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE4_RECORD_v1.md) section 5B.12. Admitted under BG-06 after the identifier was checked free.
+- **Finding.** The Product Owner does not approve postponing these past the first public release. To be shown in Stage 5 — Conversational Intelligence, in written conversation, voice messages and live calls:
+  1. efficient use of the existing Knowledge Vault;
+  2. relevant selection of the standing personal knowledge;
+  3. meaningful knowledge groups and context reuse;
+  4. less unnecessary knowledge transmission;
+  5. the cognitive strength of configuration B preserved;
+  6. the actual conversational benefit of Readings;
+  7. the actual conversational benefit of the Personal Picture;
+  8. appropriate use of pending matters;
+  9. natural application of personal understanding in each of the three surfaces.
+- **Measured.**
+  - Irrelevant share of what is supplied on probe turns: 70 % (B) and 77 % (Stage 4 on) against a 20 % target. Most of it is standing knowledge sent on every turn.
+  - Stage 4 on sent 147 items against B's 119 with no more relevant ones (34 against 36). The Picture accounts for 23, 4 of them relevant; 13 of 19 identified sentences went out beside every Memory they rest on.
+  - Readings, the Picture and pending matters are shown to form. No measurement shows a reply made better by them.
+  - Provider caching: 37 % to 42 % of input tokens cached; a reply request was served from the cache on 2 to 8 of 46 turns a side (two cases).
+  - Candidate D (two cases, not selected) sent 60 items against 66 by withholding a sentence whose Memories are present, did not reach B, and cost what Stage 4 costs. Its branch `intel/isr-01-arc2-stage4-candidate-d` is kept as evidence only.
+- **Rule.** The goal is better use of the intelligence that exists. The start of Stage 5 authorizes no new engine and no mandatory model request. AGENTS.md section 12 binds: no text-matching rule stands in for the model's judgement of relevance.
+- **Why deferred.** Outside Stage 4 by the Product Owner's closure: these are properties of the conversation, measured there.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` (Stage 5 — Conversational Intelligence).
+- **Severity.** `HIGH`.
+- **Due point.** Stage 5; at the latest before the first public release.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** Each of the nine has a measured result on real conversation that the Product Owner accepts, with configuration B's formation results not lowered on a matched cohort.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 2 Stage 4 development closure (2026-12-23; local, effective from the merge of its pull request). Nothing here authorizes implementation (BG-07).
+
+---
+
+### `QAN-BL-INTEL-42` — ISR-01 Knowledge Integrity Findings Open at the Stage 4 Development Closure: Grouped-Knowledge Detail Loss, Dependent Review, Transient Knowledge, Stale Pending Matters, Context Capacity, Attribution
+
+- **Origin.** The ISR-01 ARC 2 Stage 4 development closure: the Product Owner's "Final PO Closure & Integration Authorization" (2026-12-23); [Stage 4 record](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE4_RECORD_v1.md) section 5B.12. Admitted under BG-06 after the identifier was checked free.
+- **Finding.** Six knowledge-integrity findings are open and none is silently dropped:
+  1. **Unaffected detail lost when grouped knowledge changes state.** An item that joins several details ends or is superseded as a whole, so a detail that is still true becomes history with it. Seen in the four-case measurement (a still-true fact merged into a row that was later retired; a detail dropped from the current row) and in three of candidate D's seven discovery misses on two cases. It is the shared capture's lifecycle, with or without Stage 4.
+  2. **Dependent-knowledge review disposition.** A dependent of a corrected or ended Memory is held, not served, until the model is next shown it; when the model leaves it, it is released as it stands. The hold was verified structurally and not measured with a real model, and a dependent the model leaves unchanged is released with no further check that it is still true.
+  3. **Selectivity and transient knowledge.** A passing mood was kept as current knowledge in three of the four scenarios; kept noise K6 is 2 / 12 with Stage 4 off and 3 / 12 with it on, against a 10 % target.
+  4. **Outdated or unresolved pending matters.** Three matters stayed OPEN after the conversation had closed them (four cases).
+  5. **Context capacity.** At most six facts a message and 280 characters a statement (the excess is counted, not stored); the capture is shown at most forty known items, ordered by review, kind and recency and not by relevance to the message; twelve formed items an episode part; twelve Picture sentences.
+  6. **Attribution and uncertainty.** Owner recorded differently from the gold twice; critical flags by majority 1 / 2 / 1 (the two with Stage 4 off are judge errors by evidence; the one with it on, a kept intention the gold marks not-to-keep, is not cleared); the uncertain-voice label path is covered by no scenario; a foreground correction of someone else's Memory stays unlabelled until the model next writes about that person; and whether the model repeats, on a message the foreground already acted on, the remember or the correction it carried was not measured with a real model (the forget is dropped deterministically; a repeated fact is refused only as an exact duplicate).
+- **Rule.** A material privacy, consent, deletion, security or knowledge-integrity defect is not deferred beyond the applicable release acceptance boundary. Corrections stay inside AGENTS.md section 12: no return to atomic fragments, no literal-span restriction, no keyword rule in place of the model's judgement.
+- **Why deferred.** Each lies in the shared capture or in a bound that Stage 4 kept; the Product Owner closed the stage with them recorded.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `HIGH`.
+- **Due point.** The applicable release acceptance boundary of the surface each one affects; at the latest the Final Integrated Real Experience (`QAN-BL-INTEL-32`).
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** Each finding is corrected and shown on a matched measurement, or carries the Product Owner's recorded disposition.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 2 Stage 4 development closure (2026-12-23; local, effective from the merge of its pull request). Nothing here authorizes implementation (BG-07).
+
+---
+
+### `QAN-BL-INTEL-43` — ISR-01 Migration 0290 Makes Every Fenced Knowledge Write Cost More: the Widened "Barred" Definition Is Evaluated per Row (Verifier 0218's 20,000-Row Statement 118 s to 214 s Against a 300 s Limit on the Development PC)
+
+- **Origin.** The ISR-01 ARC 2 Stage 4 database integration verification of pull request #440: the Product Owner's "Final Database Integration Verification & Merge Preparation" (2026-12-23); [Stage 4 record](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE4_RECORD_v1.md) section 5B.14 item 6. Admitted under BG-06 after the identifier was checked free.
+- **Finding.** Migration 0290 added two branches to the one definition of "barred", `cognition_private.barred_subjects_v1`: a Memory resting on a deleted Memory, and a Memory pending review. Every reader and every write fence follows that definition, and the row-level knowledge write fence evaluates it once per written row. Each fenced row therefore costs more, for every person, whether or not a Stage 4 responsibility is ACTIVE.
+- **Measured** (development PC, fresh databases, one session, per-function timing on; main's chain = migrations through 0287):
+  - The unchanged verifier `verify-migration-0218.mjs` writes 20,000 embedding rows in one statement under a 300 s statement limit: 118.5 s on main's chain, 214.4 s on the Stage 4 chain; at 5,000 rows 20.2 s and 34.1 s.
+  - The fence over the same 30,163 calls: 59.3 s and 143.7 s. Of the difference, `memories_pending_review_v1` 31.6 s (25,072 calls) and `memories_resting_on_barred_v1` 6.6 s (50,144 calls); the rest is the bar's own evaluation.
+  - On the Stage 4 chain the verifier passed 6 of 8 local runs and failed 2 on that statement's limit (once under other local load, once without); on main's chain 3 of 3 valid runs. Main's API CI runs the step in 110 s against about 215 s on the PC.
+  - The read the verifier bounds calls the bar nowhere and its function is byte-identical on both chains; its 20,000-Reading p95 was 0.67 to 1.68 s on main's chain and 0.78 to 4.06 s on the Stage 4 chain (4.87 s once under load), budget 5 s. The wider spread is not explained.
+- **Not a defect of authority, isolation or integrity.** No boundary is weakened; the cost falls on background writes. On main the per-row fence already grows with a person's Readings (4 ms a row at 5,000, 6 ms at 20,000); 0290 raises it (7 ms and 11 ms).
+- **Not measured.** The cost when a person has many recorded sources pending review (a Stage 4 responsibility ACTIVE); the same statement in CI at this head; any production write path at a realistic size.
+- **Why deferred.** A correction is a new migration (the bar computed once per statement instead of once per row), which the integration round does not authorize; the verifier was not changed and its limit was not raised.
+- **Anti-duplication.** `QAN-BL-INTEL-27` (the 0259 verifier's own oracle, a verifier design) and `QAN-BL-INTEL-42` (knowledge integrity findings) were checked; neither holds the cost of the write fence.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `MEDIUM`.
+- **Due point.** Before migration 0290 is applied to a hosted database: the Product Owner's recorded disposition. Before any production activation of a Stage 4 responsibility: the measurement or the correction.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** The per-row cost of the write fence is measured for a person with recorded sources pending review and for a bulk write, and either it is corrected under a separately authorized migration with the bar's equivalence proven, or the Product Owner records that the measured cost is accepted. `verify-migration-0218` passes in API CI at the integration head, the run kept.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 2 Stage 4 database integration verification (2026-12-23; local, effective from the merge of its pull request). Nothing here authorizes implementation (BG-07).
+
+---
+
 ## 7. Counts at this baseline
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 87 |
+| `DEFERRED — OWNED` | 91 |
 | `VALIDATION — OPEN` | 11 |
 | `OPEN — UNASSIGNED` | 38 |
 | `CLOSED — TOMBSTONE` | 60 |
-| **Total** | **196** |
+| **Total** | **200** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
-| `HIGH` | 88 |
-| `MEDIUM` | 91 |
+| `HIGH` | 91 |
+| `MEDIUM` | 92 |
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 2 Stage 4 database integration verification, 2026-12-23; local, effective from the
+merge of its pull request):* 200 items (199 before). Admitted under BG-06 (1): `QAN-BL-INTEL-43` (`MEDIUM`, `DEFERRED —
+OWNED`, the write fence costs more per row since migration 0290). None tombstoned or re-owned; no severity changed. Counted
+mechanically from the §4 index, one row per ID: 91 / 11 / 38 / 60 by status, 2 / 91 / 92 / 15 by severity.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 2 Stage 4 development closure, 2026-12-23; local, effective from the merge of its
+pull request):* 199 items (196 before). Admitted under BG-06 (3), each `HIGH`, `DEFERRED — OWNED`: `QAN-BL-INTEL-40` (formal
+Stage 4 acceptance not passed), `QAN-BL-INTEL-41` (Stage 5 Conversational Intelligence carry-forward), `QAN-BL-INTEL-42`
+(knowledge integrity findings). None tombstoned or re-owned; no severity changed. Counted mechanically from the §4 index,
+one row per ID: 90 / 11 / 38 / 60 by status, 2 / 91 / 91 / 15 by severity.
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 1 Stage 3 final CI disposition, 2026-12-21; local, effective from the merge of its
 pull request):* 196 items (195 before). Admitted under BG-06 (1): `QAN-BL-CI-16` (`MEDIUM`, `OPEN — UNASSIGNED`, ITG-08's

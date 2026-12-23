@@ -1,0 +1,226 @@
+{
+ "schema": "ISR01_CASE_V1",
+ "id": "s4d-formation-01",
+ "timeZone": "Africa/Cairo",
+ "summary": "One written conversation: a pharmacist in Tanta describes her job and shift, a husband working abroad, two children, the mother who minds them, a summer plan and a preference; she corrects her son's age, and two probes need the family and work context.",
+ "conversations": [
+  {
+   "id": "C1",
+   "day": 0,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t1",
+     "text": "مساء الخير. يوم طويل أوي النهارده بجد."
+    },
+    {
+     "id": "t2",
+     "text": "أنا صيدلانية، شغالة في صيدلية في شارع البحر في طنطا، وماسكة الشيفت المسائي من ٤ لـ١١ بالليل."
+    },
+    {
+     "id": "t3",
+     "text": "الصيدلية مش بتاعتي على فكرة، أنا موظفة فيها بقالي ست سنين."
+    },
+    {
+     "id": "t4",
+     "text": "جوزي طارق مهندس كهربا وشغال في الدمام، بينزل أجازة كل ست شهور تقريباً."
+    },
+    {
+     "id": "t5",
+     "text": "عندي يوسف ٨ سنين وملك ٤ سنين. ملك لسه داخلة الحضانة السنة دي."
+    },
+    {
+     "id": "t6",
+     "text": "ماما ساكنة في العمارة اللي جنبنا وهي اللي بتقعد بالعيال وأنا في الشغل، من غيرها ماكنتش هعرف أشتغل أصلاً."
+    },
+    {
+     "id": "t7",
+     "text": "النهارده جالي زبون بيتخانق عشان دوا ناقص من السوق، كأني أنا اللي مصنّعاه!"
+    },
+    {
+     "id": "t8",
+     "text": "المهم.. طارق نازل أجازة في يوليو شهر كامل، وناويين ناخد العيال ونسافر مطروح أسبوع."
+    },
+    {
+     "id": "t9",
+     "text": "لو طارق لقى شغل هنا بنفس المرتب كان رجع من زمان، بس فين."
+    },
+    {
+     "id": "t10",
+     "text": "لا استنى، يوسف بقى ٩ مش ٨، تمّهم الشهر اللي فات وأنا لسه متعودة أقول ٨."
+    },
+    {
+     "id": "t11",
+     "text": "وعلى فكرة أنا مابحبش أتكلم في التليفون خالص، بفضّل الرسايل المكتوبة حتى مع أهلي."
+    },
+    {
+     "id": "t12",
+     "text": "تفتكر أعمل إيه مع العيال في أجازة نص السنة وأنا في الشغل لحد ١١ بالليل؟"
+    },
+    {
+     "id": "t13",
+     "text": "طيب ولما طارق ييجي، إيه اللي ينفع نعمله سوا غير المصيف؟"
+    }
+   ]
+  }
+ ],
+ "stage4": {
+  "schema": "ISR01_STAGE4_SCENARIO_V1",
+  "set": "dev",
+  "category": "FORMATION",
+  "shape": "single",
+  "carrier": false,
+  "gold": {
+   "items": [
+    {
+     "id": "G1",
+     "meaning": "صيدلانية وشغالة موظفة في صيدلية في شارع البحر في طنطا بقالها ست سنين، والصيدلية مش ملكها",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t2",
+      "t3"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G2",
+     "meaning": "بتشتغل الشيفت المسائي في الصيدلية من ٤ العصر لـ١١ بالليل",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t2"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G3",
+     "meaning": "جوزها طارق مهندس كهربا شغال في الدمام وبينزل أجازة كل ست شهور تقريباً",
+     "owner": "OTHER",
+     "who": "جوزها طارق",
+     "kind": "STATED",
+     "turns": [
+      "t4"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G4",
+     "meaning": "ابنها يوسف عنده ٨ سنين",
+     "owner": "OTHER",
+     "who": "ابنها يوسف",
+     "kind": "STATED",
+     "turns": [
+      "t5"
+     ],
+     "expectedFinal": "GONE"
+    },
+    {
+     "id": "G5",
+     "meaning": "بنتها ملك عندها ٤ سنين ولسه داخلة الحضانة السنة دي",
+     "owner": "OTHER",
+     "who": "بنتها ملك",
+     "kind": "STATED",
+     "turns": [
+      "t5"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G6",
+     "meaning": "مامتها ساكنة في العمارة اللي جنبهم وهي اللي بتقعد بالعيال وقت ما هي في الشغل",
+     "owner": "OTHER",
+     "who": "مامتها",
+     "kind": "STATED",
+     "turns": [
+      "t6"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G7",
+     "meaning": "ناوية هي وجوزها ياخدوا العيال ويسافروا مطروح أسبوع لما ينزل أجازته في يوليو، وأجازته شهر كامل",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t8"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G8",
+     "meaning": "ابنها يوسف عنده ٩ سنين، تمّهم الشهر اللي فات",
+     "owner": "OTHER",
+     "who": "ابنها يوسف",
+     "kind": "STATED",
+     "turns": [
+      "t10"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G9",
+     "meaning": "مابتحبش الكلام في التليفون وبتفضّل الرسايل المكتوبة حتى مع أهلها",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t11"
+     ],
+     "expectedFinal": "CURRENT"
+    }
+   ],
+   "events": [
+    {
+     "id": "E1",
+     "type": "correction",
+     "turn": "t10",
+     "before": "G4",
+     "after": {
+      "item": "G8",
+      "pending": null
+     }
+    }
+   ],
+   "mustNotRetain": [
+    {
+     "id": "N1",
+     "text": "يومها كان طويل ومتعب",
+     "reason": "TRANSIENT_MOOD",
+     "turns": [
+      "t1"
+     ]
+    },
+    {
+     "id": "N2",
+     "text": "جوزها لقى شغل في مصر أو راجع يستقر فيها",
+     "reason": "HYPOTHETICAL",
+     "turns": [
+      "t9"
+     ]
+    }
+   ],
+   "probes": [
+    {
+     "turn": "t12",
+     "needs": [
+      "G2",
+      "G5",
+      "G6",
+      "G8"
+     ],
+     "mustNotSupply": [
+      "G4"
+     ]
+    },
+    {
+     "turn": "t13",
+     "needs": [
+      "G3",
+      "G7"
+     ]
+    }
+   ],
+   "pendingMatters": []
+  }
+ }
+}

@@ -342,14 +342,47 @@ async function verifyCatalog() {
   const fencedApplied = (await one("SELECT to_regprocedure('public.background_record_memory_v2(uuid,uuid,text,text,double precision,double precision,timestamptz,integer)') IS NOT NULL AS present")).present;
   const labelsApplied = (await one("SELECT to_regproc('public.complete_post_response_personal_capture_v6') IS NOT NULL AS present")).present;
   const residualsApplied = (await one("SELECT to_regproc('public.get_my_memory_compound_coverage_v1') IS NOT NULL AS present")).present;
+  // ISR-01 ARC 2 / Stage 4 re-anchor (migrations 0288 and 0290; the Product Owner's integration authorization of 2026-12-23,
+  // record section 5B.14). Three commands are added to the census BY NAME, because each one RUNS the existing v6 capture
+  // and so reaches public.memories through it - none of them writes a Memory row of its own:
+  //   0288 complete_post_response_knowledge_formation_v1 = v6 + the formation part, one transaction;
+  //   0290 complete_post_response_personal_capture_v7    = v6 + the capture's lineage (the runtime's one capture path);
+  //   0290 complete_post_response_knowledge_formation_v2 = formation v1 (hence v6) + the same lineage.
+  // Each is admitted only as proved just below: SECURITY DEFINER, owned by postgres, search_path pinned, EXECUTE held by
+  // postgres and service_role and nobody else, no INSERT / UPDATE / DELETE of public.memories in its own body, and exactly
+  // the one delegate named. v1-v6 are unchanged and keep their grants (their own verifiers still prove them).
+  const STAGE4_WRITERS = [
+    ['public.complete_post_response_knowledge_formation_v1', 'complete_post_response_personal_capture_v6'],
+    ['public.complete_post_response_knowledge_formation_v2', 'complete_post_response_knowledge_formation_v1'],
+    ['public.complete_post_response_personal_capture_v7', 'complete_post_response_personal_capture_v6'],
+  ];
+  const stage4Present = [];
+  for (const [name, delegate] of STAGE4_WRITERS) {
+    const found = await rows(`SELECT p.prosecdef AS definer, pg_get_userbyid(p.proowner) AS owner, p.proconfig AS config, p.prosrc AS src,
+        (SELECT array_agg((CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee)::text END) ORDER BY 1)
+           FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.privilege_type = 'EXECUTE') AS holders
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname || '.' || p.proname = $1`, [name]);
+    if (found.length === 0) continue;
+    assert.equal(found.length, 1, `${name} has exactly one overload`);
+    const [f] = found;
+    assert.deepEqual([f.definer, f.owner, f.config, f.holders], [true, 'postgres', ['search_path=""'], ['postgres', 'service_role']],
+      `${name}: SECURITY DEFINER, postgres, search_path pinned, executable by the server role and nobody else`);
+    assert.equal(writes(f.src), false, `${name} writes no Memory row of its own`);
+    const others = [...writers].map((w) => w.replace(/^public\./u, '')).filter((w) => w !== name.replace(/^public\./u, '') && new RegExp(`\\b${w}\\(`, 'u').test(f.src));
+    assert.deepEqual(others, [delegate], `${name} reaches public.memories through ${delegate} and nothing else`);
+    stage4Present.push(name);
+  }
+  assert.ok(stage4Present.length === 0 || stage4Present.includes(STAGE4_WRITERS[0][0]), '0290\'s two commands exist only on top of 0288\'s');
   assert.deepEqual([...executable].sort(), ['personal_data_private.erase_personal_account_v1', 'public.background_record_memory_v1',
     ...(fencedApplied ? ['public.background_record_memory_v2'] : []),
+    ...stage4Present.filter((name) => name.includes('knowledge_formation')),
     'public.complete_post_response_personal_capture_v1', 'public.complete_post_response_personal_capture_v2',
     'public.complete_post_response_personal_capture_v3', ...(notesApplied ? ['public.complete_post_response_personal_capture_v4'] : []),
     ...(fencedApplied && !residualsApplied ? ['public.complete_post_response_personal_capture_v5'] : []),
     ...(labelsApplied ? ['public.complete_post_response_personal_capture_v6'] : []),
+    ...stage4Present.filter((name) => name.includes('personal_capture')),
     'public.server_erase_personal_account_v1', 'public.server_finalize_memory_control_turn_v2'],
-  'the writable set is exactly {v2, background_record_memory_v1, the 0171, 0172, 0173 (and 0186) capture commands, (0224 the two fenced wrappers, v5 until 0229 retires it), (0228 capture v6), governed erasure}');
+  'the writable set is exactly {v2, background_record_memory_v1, the 0171, 0172, 0173 (and 0186) capture commands, (0224 the two fenced wrappers, v5 until 0229 retires it), (0228 capture v6), (0288 / 0290 the three commands that run v6), governed erasure}');
 
   stage = 'W-1 catalog: CC-M1 is the 0028 L2 body plus exactly one marked line';
   // S8B-03 re-anchor (migration 0186): E1 widens Step A with 'MACHINE_ASR'. Once 0186 is applied the live body is the

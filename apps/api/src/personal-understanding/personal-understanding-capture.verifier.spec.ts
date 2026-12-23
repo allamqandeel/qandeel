@@ -193,7 +193,7 @@ describe('S8A-03 CP2 Personal Understanding verifier - backfill index', () => {
     expect(rows.map((row) => [row.memoryId.slice(-1), row.slot, row.temporal])).toEqual([
       ['1', 'RESIDENCE', 'CURRENT'],
       ['2', null, 'TEMPORARY'], // a TEMPORARY_STATE is always temporary and never takes a slot
-      ['3', null, 'CURRENT'], // «كنت» without PAST: the slot is dropped rather than trusted
+      ['3', 'EMPLOYER', 'CURRENT'], // «كنت» does not overrule the model's reading: no past-tense word decides (PO 2026-12-22, §7D)
       ['4', null, 'CURRENT'], // no proposal: own words only
     ]);
     expect(rows[0].terms).toEqual(expect.arrayContaining([...memoryRetrievalTerms('المعادي'), 'home']));

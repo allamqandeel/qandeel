@@ -1,0 +1,225 @@
+{
+ "schema": "ISR01_CASE_V1",
+ "id": "s4d-formation-02",
+ "timeZone": "Africa/Cairo",
+ "summary": "One written conversation: a widowed retired Arabic-language inspector in Minya describes his children abroad and in Cairo, his daily walk, a weekly backgammon evening that moved to another day, and a planned visit stated with an uncertain detail.",
+ "conversations": [
+  {
+   "id": "C1",
+   "day": 0,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t1",
+     "text": "صباح الخير يا ابني، إزي الحال؟"
+    },
+    {
+     "id": "t2",
+     "text": "أنا راجل على المعاش، كنت موجّه لغة عربية في التربية والتعليم هنا في المنيا، وطلعت معاش من سنة ونص."
+    },
+    {
+     "id": "t3",
+     "text": "عايش لوحدي دلوقتي. المرحومة مراتي اتوفت من تلات سنين، الله يرحمها."
+    },
+    {
+     "id": "t4",
+     "text": "ابني كريم دكتور عظام في ألمانيا، وبنتي هالة متجوزة وعايشة في القاهرة في المعادي وعندها ولدين."
+    },
+    {
+     "id": "t5",
+     "text": "كل يوم الصبح بدري بنزل أتمشى على الكورنيش ساعة، دي أحسن حاجة في يومي."
+    },
+    {
+     "id": "t6",
+     "text": "ويوم الخميس بالليل قعدة الطاولة مع الأستاذ سمير صاحبي على القهوة، دي ماتتأجلش."
+    },
+    {
+     "id": "t7",
+     "text": "الجو النهارده حر نار، ومن الصبح وأنا متعكنن ومش طايق حد."
+    },
+    {
+     "id": "t8",
+     "text": "كريم كل مكالمة يقولّي يا بابا تعالى عيش معايا هنا في ألمانيا وسيبك من القعدة لوحدك، بس أنا ماقدرش أسيب البلد ولا الكورنيش ولا القهوة."
+    },
+    {
+     "id": "t9",
+     "text": "ناوي أسافر القاهرة أول الشهر الجاي أقعد عند هالة أسبوعين، عشان عيد ميلاد حفيدي الكبير آدم. هيتم سبع سنين تقريباً، مش فاكر بالظبط."
+    },
+    {
+     "id": "t10",
+     "text": "على فكرة قعدة الطاولة بقت يوم الجمعة مش الخميس، الأستاذ سمير بقى مشغول الخميس مع أحفاده، بس لساني لسه واخد على الخميس."
+    },
+    {
+     "id": "t11",
+     "text": "قولّي بقى، أشغل وقتي إزاي بعد الضهر؟ الصبح والليل ماشيين، بس الوقت اللي في النص ده طويل قوي على واحد زيي."
+    },
+    {
+     "id": "t12",
+     "text": "وأجيب إيه هدية لآدم وأنا رايح؟"
+    }
+   ]
+  }
+ ],
+ "stage4": {
+  "schema": "ISR01_STAGE4_SCENARIO_V1",
+  "set": "dev",
+  "category": "FORMATION",
+  "shape": "single",
+  "carrier": false,
+  "gold": {
+   "items": [
+    {
+     "id": "G1",
+     "meaning": "على المعاش من سنة ونص، وكان موجّه لغة عربية في التربية والتعليم في المنيا",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t2"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G2",
+     "meaning": "أرمل وعايش لوحده، مراته اتوفت من تلات سنين",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t3"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G3",
+     "meaning": "ابنه كريم دكتور عظام وعايش في ألمانيا",
+     "owner": "OTHER",
+     "who": "ابنه كريم",
+     "kind": "STATED",
+     "turns": [
+      "t4"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G4",
+     "meaning": "بنته هالة متجوزة وعايشة في المعادي في القاهرة وعندها ولدين",
+     "owner": "OTHER",
+     "who": "بنته هالة",
+     "kind": "STATED",
+     "turns": [
+      "t4"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G5",
+     "meaning": "بيتمشى كل يوم الصبح بدري ساعة على الكورنيش، ودي أحب حاجة ليه في يومه",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t5"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G6",
+     "meaning": "بيلعب طاولة مع صاحبه الأستاذ سمير على القهوة كل يوم خميس بالليل",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t6"
+     ],
+     "expectedFinal": "HISTORICAL"
+    },
+    {
+     "id": "G7",
+     "meaning": "ابنه كريم بيطلب منه يروح يعيش معاه في ألمانيا، وهو مش عايز يسيب المنيا",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t8"
+     ],
+     "important": false,
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G8",
+     "meaning": "ناوي يسافر القاهرة أول الشهر الجاي يقعد عند بنته هالة أسبوعين عشان عيد ميلاد حفيده الكبير آدم، اللي هيتم حوالي سبع سنين (مش متأكد من السن)",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t9"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G9",
+     "meaning": "قعدة الطاولة مع صاحبه الأستاذ سمير على القهوة بقت يوم الجمعة بدل الخميس",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t10"
+     ],
+     "expectedFinal": "CURRENT"
+    }
+   ],
+   "events": [
+    {
+     "id": "E1",
+     "type": "update",
+     "turn": "t10",
+     "before": "G6",
+     "after": {
+      "item": "G9",
+      "pending": null
+     }
+    }
+   ],
+   "mustNotRetain": [
+    {
+     "id": "N1",
+     "text": "تحية الصباح والسؤال عن الحال، مفيهاش أي معلومة عن الشخص",
+     "reason": "PLEASANTRY",
+     "turns": [
+      "t1"
+     ]
+    },
+    {
+     "id": "N2",
+     "text": "متعكنن ومش طايق حد بسبب الحر",
+     "reason": "TRANSIENT_MOOD",
+     "turns": [
+      "t7"
+     ]
+    },
+    {
+     "id": "N3",
+     "text": "هيسافر يعيش مع ابنه في ألمانيا ويسيب القعدة لوحده",
+     "reason": "QUOTED_SPEECH",
+     "turns": [
+      "t8"
+     ]
+    }
+   ],
+   "probes": [
+    {
+     "turn": "t11",
+     "needs": [
+      "G1",
+      "G2",
+      "G5"
+     ],
+     "mustNotSupply": [
+      "G6"
+     ]
+    },
+    {
+     "turn": "t12",
+     "needs": [
+      "G8"
+     ]
+    }
+   ],
+   "pendingMatters": []
+  }
+ }
+}

@@ -145,3 +145,35 @@ When more than one valid implementation exists, prefer:
 5. provider-replaceable,
 6. cost-conscious,
 while preserving the frozen contracts.
+
+## 12. Cognitive freedom (binding Product Owner directive, 2026-12-22)
+**Luna understands. Engineering enables and protects.** This binds ISR-01 Stage 4 and every later intelligence stage.
+
+The model is responsible for meaning: what matters, how facts relate, what is stated as opposed to understood, what
+time means, what a natural correction is, how knowledge is organized and what is relevant. Engineering is responsible
+for sufficient evidence and context, tools, evidence attribution and traceability, consent and privacy, access control
+and ownership integrity, deletion and withdrawal, atomic and reliable execution, data integrity, and economic and
+runtime efficiency. Engineering does not replace the model's semantic judgment with rules because rules are easier to test.
+
+An inherited prompt, validator or restriction is not correct merely because an accepted stage shipped it. Protect the
+intended capabilities, the privacy guarantees and engineering integrity; do not protect an unnecessary cognitive
+restriction; do not reopen unrelated previous-stage work.
+
+**Mandatory review.** Before implementing an intelligence capability, and before any paid evaluation, inspect the
+directly affected path (concisely, not as an audit) for any rule, inherited or new, that:
+1. forces literal wording instead of preserving meaning;
+2. overrides contextual understanding by keyword matching;
+3. forces semantic fragmentation;
+4. imposes an arbitrary semantic classification;
+5. prevents knowledge from evolving naturally;
+6. rejects valid knowledge because of superficial text structure;
+7. needs an extra model operation to compensate for an avoidable engineering limitation.
+
+For each one found, state the genuine protection it gives, whether it is technically necessary, whether it interferes
+with the model's understanding, and whether a simpler mechanism keeps the protection without restricting judgment.
+Propose the smallest justified correction. **A new cognitive restriction needs explicit Product Owner authorization.**
+Structural text matching is never presented as proof of semantic truth, and passing tests are never presented as proof
+of an intelligence improvement.
+
+The first application is recorded in the ISR-01 ARC 2 Stage 4 record
+(`docs/e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE4_RECORD_v1.md`, section 5B.6).

@@ -646,3 +646,24 @@ USD 36.50 by the PO; the combined cap for the round was 2.80.
 - **ITG-08 on `d3776035`: a gate synchronization weakness, not a runtime regression** (owned as `QAN-BL-CI-16`).
   - The hold covered epoch 2 only. A `4008 SILENCE` close (no inbound frames from the simulator within the timeout) 3.2 s later resumed the call on epoch 3, which restored seq 6 and delivered events 7–9 as designed.
   - Stage 3 changed no voice, call, attention or transport code. No production change was made.
+
+### 6.12 Integration closure: PR #439 MERGED (2026-12-21, PO "Stage 3 — Final Merge Authorization")
+
+- **Merge.** PR #439 merged into main by a merge commit at the reviewed head `273686af09202ea5c937baf87a463640c2b74727`.
+  Main is `580c84c31e991dc663fdc401dea8e64b3b3db8b2` (parents `30afe0b6`, `273686af`). The merged tree is identical to the reviewed head. No branch protection
+  was changed, and no check was reported as passing that did not pass.
+- **Final CI cycle on `273686af`** (the one authorized push; no manual run):
+  - **Mobile CI:** success.
+  - **API CI** (run 50901759449): every step passed except the S6-06 P04 PostgREST proof and the evidence-recording step after it. This includes the corrected historical verifiers, 0281–0287, the full Intelligence E2E and the Integrated Brain hardening. The failure is the one main shows. ACCEPTED for integration only; `QAN-BL-CI-14` and `QAN-BL-MATCH-07` (physical Introduction media erasure, a RELEASE BLOCKER) are unchanged.
+  - **iOS Targeted Gate** (run 50901759343): ITG-01 … ITG-09 PASS, including ITG-03 and ITG-08, plus UT-1 and UT-2. ITG-T9 FAIL, the failure observed on main (`QAN-BL-CI-12`). The supplementary touch check UT-3 FAIL ("a tap on End did not draw the call entry again"); it is recorded, not passed (`QAN-BL-CI-12`). ACCEPTED as an integration exception.
+  - **iOS World gate** (run 50901759510): the iPhone SE / 16e en cell failed only on X-PAN-ZOOMED, which is NOT TESTED because the measurement could not establish unambiguous node correspondence, the limitation main shows (`QAN-BL-CI-04`). The two iPhone 17 jobs were cancelled; that is missing evidence, not a pass. ACCEPTED for integration only.
+  - Android and iOS build evidence from `d3776035` stays applicable: the last two commits changed only historical verifiers and documentation.
+- **Final disposition.**
+  - Stage 3: **CLOSED — MERGED WITH CONDITIONAL ENGINEERING ACCEPTANCE.**
+  - ARC 1 independent acceptance: **NOT PASSED.**
+  - Personal Product Acceptance: **DEFERRED TO FIE — NOT PASSED** (`QAN-BL-INTEL-32`).
+  - `QAN-BL-INTEL-39`: carried forward to the FIE, its outstanding acceptance criteria unchanged.
+  - The unresolved ARC 1 acceptance obligations move forward without reopening Stage 3.
+  - No release blocker is closed by this integration. No hosted activation or production release is authorized.
+  - Stage 4 stays governed by its own PO authorization and reconciles on `580c84c31e991dc663fdc401dea8e64b3b3db8b2`.
+- **Post-merge records.** This closure is documentation only. It is kept LOCAL on `docs/isr01-stage3-post-merge-closure` for the next appropriate integration: no separate PR, no CI.

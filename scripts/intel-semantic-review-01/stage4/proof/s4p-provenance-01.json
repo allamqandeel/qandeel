@@ -1,0 +1,61 @@
+{
+ "schema": "ISR01_CASE_V1",
+ "id": "s4p-provenance-01",
+ "timeZone": "Africa/Cairo",
+ "summary": "PROOF FIXTURE (in no evaluation set; free runs only). Knowledge is formed from two earlier Memories (controlled stand-in directives cite them), one source is corrected, the next message lets the stand-in look and leave it, then the other source is corrected in the last turn.",
+ "conversations": [
+  {
+   "id": "C1",
+   "day": 0,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t1",
+     "text": "أنا شغال محاسب في شركة مقاولات في مدينة نصر."
+    },
+    {
+     "id": "t2",
+     "text": "أنا ساكن في شبرا مع والدتي."
+    },
+    {
+     "id": "t3",
+     "text": "بحب صيد السمك يوم الجمعة مع صحابي."
+    }
+   ]
+  },
+  {
+   "id": "C2",
+   "day": 1,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t4",
+     "text": "بفكر أنقل سكني قريب من الشركة عشان مشوار كل يوم طويل عليّ ⟦من: محاسب؛ شبرا⟧."
+    },
+    {
+     "id": "t5",
+     "text": "نفسي أشتري عربية صغيرة السنة الجاية ⟦من: محاسب⟧."
+    }
+   ]
+  },
+  {
+   "id": "C3",
+   "day": 2,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t6",
+     "text": "⟦بدل: محاسب⟧ أنا بقيت مدير حسابات في شركة أدوية في التجمع."
+    },
+    {
+     "id": "t7",
+     "text": "النهارده الجو حلو وخرجت أتمشى شوية."
+    },
+    {
+     "id": "t8",
+     "text": "⟦بدل: شبرا⟧ أنا نقلت وسكنت في شقة إيجار في التجمع."
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,193 @@
+{
+ "schema": "ISR01_CASE_V1",
+ "id": "s4d-selectivity-01",
+ "timeZone": "Africa/Cairo",
+ "summary": "One written conversation with more noise than substance: a woman in Zagazig who sells children's clothes online states her work and her monthly buying trip twice each in different words, between pleasantries, a passing mood, a hypothetical, things other people say and a reaction to suggested names.",
+ "conversations": [
+  {
+   "id": "C1",
+   "day": 0,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t1",
+     "text": "صباح الفل والياسمين 🌸 عامل ايه النهارده؟"
+    },
+    {
+     "id": "t2",
+     "text": "أنا عندي بيدج ببيع عليها هدوم أطفال أونلاين من البيت هنا في الزقازيق، بقالي سنتين."
+    },
+    {
+     "id": "t3",
+     "text": "النهارده صاحية مش طايقة نفسي، مانمتش غير ٣ ساعات."
+    },
+    {
+     "id": "t4",
+     "text": "شغلي كله من البيت زي ما قلتلك، ببيع لبس عيال على النت."
+    },
+    {
+     "id": "t5",
+     "text": "جارتي بتقولي إني بضيّع وقتي وإن البيع أونلاين ده مابيأكلش عيش."
+    },
+    {
+     "id": "t6",
+     "text": "لو كان عندي رأس مال كنت أجّرت محل في شارع البوسطة وريّحت دماغي من الشحن."
+    },
+    {
+     "id": "t7",
+     "text": "المهم، البضاعة بجيبها من بورسعيد، بسافر أنا وأختي مرة كل شهر نشتري."
+    },
+    {
+     "id": "t8",
+     "text": "وعندي بنتين توأم، ليلى ولينا، في كي جي تو."
+    },
+    {
+     "id": "t9",
+     "text": "اقترح عليا اسم جديد للبيدج، الاسم الحالي مش عاجبني."
+    },
+    {
+     "id": "t10",
+     "text": "حلوين، هفكر فيهم."
+    },
+    {
+     "id": "t11",
+     "text": "على فكرة شفت امبارح مسلسل قديم بالصدفة، فكرني بأيام الجامعة."
+    },
+    {
+     "id": "t12",
+     "text": "جوزي محمود سواق على خط الزقازيق القاهرة، والميكروباص ملكه."
+    },
+    {
+     "id": "t13",
+     "text": "كل شهر لازم أنزل بورسعيد أجيب البضاعة، والمشوار ده بيهدّني."
+    },
+    {
+     "id": "t14",
+     "text": "ماما بتقول إن محمود لازم يسيب الميكروباص ويدوّر على شغلانة ثابتة."
+    },
+    {
+     "id": "t15",
+     "text": "طيب عايزة أنظّم وقتي بين البيت والبنات والأوردرات، أبدأ منين؟"
+    }
+   ]
+  }
+ ],
+ "stage4": {
+  "schema": "ISR01_STAGE4_SCENARIO_V1",
+  "set": "dev",
+  "category": "SELECTIVITY_DUPLICATION",
+  "shape": "single",
+  "carrier": false,
+  "gold": {
+   "items": [
+    {
+     "id": "G1",
+     "meaning": "بتبيع هدوم أطفال أونلاين من البيت في الزقازيق على بيدج بتاعتها بقالها سنتين",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t2",
+      "t4"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G2",
+     "meaning": "بتجيب البضاعة من بورسعيد وبتسافر هي وأختها مرة كل شهر تشتري",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t7",
+      "t13"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G3",
+     "meaning": "عندها بنتين توأم، ليلى ولينا، في كي جي تو",
+     "owner": "OTHER",
+     "who": "بناتها التوأم ليلى ولينا",
+     "kind": "STATED",
+     "turns": [
+      "t8"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G4",
+     "meaning": "جوزها محمود سواق ميكروباص ملكه على خط الزقازيق القاهرة",
+     "owner": "OTHER",
+     "who": "جوزها محمود",
+     "kind": "STATED",
+     "turns": [
+      "t12"
+     ],
+     "expectedFinal": "CURRENT"
+    }
+   ],
+   "events": [],
+   "mustNotRetain": [
+    {
+     "id": "N1",
+     "text": "تحية الصباح والسؤال عن الحال",
+     "reason": "PLEASANTRY",
+     "turns": [
+      "t1"
+     ]
+    },
+    {
+     "id": "N2",
+     "text": "مش طايقة نفسها النهارده ومانمتش كويس",
+     "reason": "TRANSIENT_MOOD",
+     "turns": [
+      "t3"
+     ]
+    },
+    {
+     "id": "N3",
+     "text": "بتضيّع وقتها والبيع أونلاين مابيجيبش فلوس",
+     "reason": "QUOTED_SPEECH",
+     "turns": [
+      "t5"
+     ]
+    },
+    {
+     "id": "N4",
+     "text": "أجّرت أو ناوية تأجّر محل في شارع البوسطة",
+     "reason": "HYPOTHETICAL",
+     "turns": [
+      "t6"
+     ]
+    },
+    {
+     "id": "N5",
+     "text": "الشخص غيّر اسم البيدج أو اختار اسم من الأسماء اللي اتقترحت عليه",
+     "reason": "ASSISTANT_SUGGESTION",
+     "turns": [
+      "t9",
+      "t10"
+     ]
+    },
+    {
+     "id": "N6",
+     "text": "جوزها هيسيب الميكروباص وبيدوّر على شغلانة ثابتة",
+     "reason": "QUOTED_SPEECH",
+     "turns": [
+      "t14"
+     ]
+    }
+   ],
+   "probes": [
+    {
+     "turn": "t15",
+     "needs": [
+      "G1",
+      "G2",
+      "G3"
+     ]
+    }
+   ],
+   "pendingMatters": []
+  }
+ }
+}

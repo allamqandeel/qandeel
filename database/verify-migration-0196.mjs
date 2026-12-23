@@ -519,7 +519,14 @@ async function verifyCatalogue(report) {
       '0284_intel_semantic_review_01_topic_vectors_v1.sql',
       '0285_intel_semantic_review_01_stewardship_world_bar_v1.sql',
       '0286_intel_semantic_review_01_stewardship_considerations_v1.sql',
-      '0287_intel_semantic_review_01_reconciliation_label_only_v1.sql'], 'after 0196 exactly the four COSMOS E-2 migrations, then 0201, then 0202, then 0203, then 0204, then 0205, then 0206, then 0207, then 0208, then 0209, then 0210, then 0211, then 0212, then 0213, then 0214, then 0215 .. 0223');
+      '0287_intel_semantic_review_01_reconciliation_label_only_v1.sql',
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 4 (2026-12-22; declared): exactly 0288 (knowledge formation)
+      // follows 0287 and exactly 0289 (knowledge organization) follows 0288.
+      '0288_intel_semantic_review_01_knowledge_formation_v1.sql',
+      '0289_intel_semantic_review_01_knowledge_organization_v1.sql',
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 4, Knowledge Integrity (2026-12-22; declared): exactly 0290
+      // (knowledge provenance) follows 0289.
+      '0290_intel_semantic_review_01_knowledge_provenance_v1.sql'], 'after 0196 exactly the four COSMOS E-2 migrations, then 0201, then 0202, then 0203, then 0204, then 0205, then 0206, then 0207, then 0208, then 0209, then 0210, then 0211, then 0212, then 0213, then 0214, then 0215 .. 0223');
     const sql = readFileSync(new URL(`./migrations/${M0196}`, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
     const code = sql.replace(/^\s*--.*$/gmu, '').replace(/\$\$[\s\S]*?\$\$/gu, '$$$$');
     assert.equal((code.match(/^BEGIN;$/gmu) ?? []).length, 1);

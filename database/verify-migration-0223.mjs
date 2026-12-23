@@ -225,13 +225,30 @@ async function verifyCatalogue(report) {
     const start = M0223.indexOf('DO $$', M0223.indexOf('-- 5. DEPLOY GUARD.'));
     const end = M0223.indexOf('END$$;', start);
     assert.ok(start > 0 && end > start, 'the deploy guard of 0223');
-    await q(M0223.slice(start, end + 'END$$;'.length));
+    // RE-ANCHORED by ISR-01 Stage 4 (0290, PO "Final Cognitive Freedom & Knowledge Integrity Completion", 2026-12-22; a
+    // declared re-anchor): the read of what is known has ONE declared successor, public.background_known_memories_v3,
+    // which applies the same rule by the same call, once, and reads each item's origin turn to show which Memories came
+    // from one message. 0223's guard, exactly as written, is replayed with that one function set aside (rolled back);
+    // any other caller is still refused.
+    const SUCCESSOR = 'public.background_known_memories_v3(uuid,integer)';
+    const [{ successor }] = await rows('SELECT to_regprocedure($1) IS NOT NULL AS successor', [SUCCESSOR]);
+    if (successor) {
+      const [{ src }] = await rows('SELECT prosrc AS src FROM pg_proc WHERE oid = $1::regprocedure', [SUCCESSOR]);
+      assert.equal(src.split(READ_SOURCE_ORDER_GUARD).length - 1, 1, 'the successor read applies the rule, by the same call, once');
+      assert.equal(src.split('public.memory_source_origin_v1(').length - 1, 1, 'and reads the origin once');
+    }
+    const replayGuard = async (before = async () => undefined) => {
+      await q('SAVEPOINT guard_0223');
+      try {
+        if (successor) await q(`DROP FUNCTION ${SUCCESSOR}`);
+        await before();
+        await q(M0223.slice(start, end + 'END$$;'.length));
+      } finally { await q('ROLLBACK TO SAVEPOINT guard_0223'); }
+    };
+    await replayGuard();
     // ... and it refuses a third caller of the rule.
-    await rejected(async () => {
-      await q(`CREATE FUNCTION public.zz_verify_0223_third_caller_v1(u uuid, m uuid) RETURNS boolean LANGUAGE sql AS $f$
-        SELECT public.memory_origin_precedes_turn_v1(u, m, NULL, NULL) $f$`);
-      await q(M0223.slice(start, end + 'END$$;'.length));
-    }, ['P0001'], /exactly two callers/u);
+    await rejected(() => replayGuard(() => q(`CREATE FUNCTION public.zz_verify_0223_third_caller_v1(u uuid, m uuid) RETURNS boolean LANGUAGE sql AS $f$
+        SELECT public.memory_origin_precedes_turn_v1(u, m, NULL, NULL) $f$`)), ['P0001'], /exactly two callers/u);
     // Residue: which functions still compare a Memory's acquisition time with the source turn.
     const residue = (await rows(`SELECT p.oid::regprocedure::text AS f, has_function_privilege('service_role', p.oid, 'EXECUTE') AS service FROM pg_proc p
       JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND position($1 IN p.prosrc) > 0 ORDER BY 1`,

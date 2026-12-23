@@ -23,6 +23,10 @@ const HOLDS = {
   // episodes already run - ids and the consent epoch only (no Memory item, no Reading, no content).
   'interpretation/stewardship/stewardship.worker.ts:pending': 'settled episodes waiting for stewardship (person, conversation, episode ids; consent epoch)',
   'interpretation/stewardship/stewardship.worker.ts:ran': 'person:episode keys already run',
+  // ADDED by ISR-01 ARC 2 Stage 4 (Step 3, 0289; declared): the Active Knowledge Context keeps, per person, the NAMES
+  // of the context keys in play and the knowledge version last seen - no item, no sentence, no content. Every item it
+  // transmits is read from the database on the turn that sends it (server_active_knowledge_v1, fenced).
+  'memory/active-knowledge-context.ts:kept': 'a person\'s context key names in play and the knowledge version last seen (no item, no sentence)',
   'live-analysis/call-analysis.worker.ts:draining': 'call ids being drained',
   'live-analysis/call-analysis.worker.ts:again': 'call ids to drain again',
   'live-analysis/call-analysis.worker.ts:timers': 'timers per call',
@@ -97,7 +101,7 @@ describe('ISR-01 DEC-11 (0249): no API in-process cache keeps serving a forgotte
   // purged at once by the person's command (pause, withdraw, FORGET, deletion, account erasure) through personCachePurge;
   // each cache's purge is proved in person-cache-purge.spec.ts (K2-K4), each command's in K5-K7 and the account erasure spec.
   it("A1-P4-K0 every census entry holding something derived from the person's conversations registers with the person cache purge", () => {
-    const purged = ['conversation/live-call-capability-read.ts:kept', 'hypothesis/unified-retrieval.service.ts:memo',
+    const purged = ['conversation/live-call-capability-read.ts:kept', 'hypothesis/unified-retrieval.service.ts:memo', 'memory/active-knowledge-context.ts:kept',
       'model-router/retry-replay-brain-client.ts:answers', 'model-router/retry-replay-brain-client.ts:failures'];
     for (const entry of purged) {
       expect(Object.keys(HOLDS)).toContain(entry);

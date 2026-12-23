@@ -43,8 +43,11 @@ export const MAX_KNOWLEDGE_EMBEDDING_BATCH = 64;
 
 export interface UnifiedRetrievalRequest {
   readonly userId: string;
-  /** The turn the search serves: within it, its query vector is computed once and shared. */
-  readonly turnId: string;
+  /**
+   * The turn the search serves: within it, its query vector is computed once and shared. Required whenever the search
+   * computes the query itself; a consumer that hands over the turn's outcome (`query`, below) needs none.
+   */
+  readonly turnId?: string;
   /** The consumer's responsibility (contract §9.3): the database answers only under SHADOW / ACTIVE for it. */
   readonly responsibility: string;
   /** The turn's own words (the query). */
@@ -56,6 +59,8 @@ export interface UnifiedRetrievalRequest {
   readonly since?: Date | null;
   /** ISR-01 (0251): the turn's ONE query outcome, already computed by the consumer: used as given, nothing is embedded. */
   readonly query?: ReadingQueryOutcome | null;
+  /** ISR-01 Stage 4 (D2): a consumer that SUPPLIES what it finds takes only what the database answered under ACTIVE. */
+  readonly activeOnly?: boolean;
 }
 
 export interface UnifiedRetrievalCandidate {
@@ -142,7 +147,7 @@ export class UnifiedRetrievalService implements OnModuleDestroy {
 
   async search(request: UnifiedRetrievalRequest): Promise<UnifiedRetrievalResult> {
     const kinds = request.kinds ?? null;
-    if (!UUID.test(request.userId) || !UUID.test(request.turnId) || typeof request.responsibility !== 'string' || request.responsibility.length === 0
+    if (!UUID.test(request.userId) || (request.turnId === undefined ? request.query === undefined : !UUID.test(request.turnId)) || typeof request.responsibility !== 'string' || request.responsibility.length === 0
       || !Number.isSafeInteger(request.limit) || request.limit < 1 || request.limit > MAX_UNIFIED_RETRIEVAL_LIMIT
       || (kinds !== null && (kinds.length === 0 || kinds.some((k) => !KINDS.has(k))))
       || (request.anchorThreadId != null && !UUID.test(request.anchorThreadId))
@@ -150,7 +155,7 @@ export class UnifiedRetrievalService implements OnModuleDestroy {
       return { state: 'INVALID', query: 'NO_QUERY', candidates: [] };
     }
     const terms = memoryQueryTerms(request.text).slice(0, MAX_RETRIEVAL_QUERY_TERMS);
-    const pending = request.query !== undefined ? Promise.resolve(request.query) : this.queryFor(request.userId, request.turnId, request.text);
+    const pending = request.query !== undefined ? Promise.resolve(request.query) : this.queryFor(request.userId, request.turnId as string, request.text);
     const outcome: ReadingQueryOutcome | null = pending === null ? null : await pending;
     const query = outcome?.state === 'QUERIED' ? outcome.query : null;
     try {
@@ -168,7 +173,7 @@ export class UnifiedRetrievalService implements OnModuleDestroy {
         p_limit: request.limit,
       });
       const candidates = (Array.isArray(rows) ? rows : [])
-        .filter((r) => (r.mode === 'SHADOW' || r.mode === 'ACTIVE') && KINDS.has(r.item_kind) && UUID.test(r.item_id)
+        .filter((r) => (r.mode === 'ACTIVE' || (r.mode === 'SHADOW' && request.activeOnly !== true)) && KINDS.has(r.item_kind) && UUID.test(r.item_id)
           && (kinds === null || kinds.includes(r.item_kind as KnowledgeItemKind)) && Array.isArray(r.stages) && r.stages.every((s) => STAGES.has(s)))
         .slice(0, request.limit)
         .map((r) => ({

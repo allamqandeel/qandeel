@@ -1,7 +1,8 @@
 # ANDEEL — INTEL-SEMANTIC-REVIEW-01 — ARC 1 Stage 3 (Knowledge Stewardship) — Frozen Validation and Writer Contract (v1)
 
-**Status:** **CLOSED — CONDITIONAL ENGINEERING ACCEPTANCE** (the Product Owner's "Stage 3 Final PO Acceptance & ARC 1
-Closure Directive", 2026-12-21; [decisions §6.8](QANDEEL_INTEL_SEMANTIC_REVIEW_01_STAGE3_AUTHORIZATION_DECISIONS_v1.md)).
+**Status:** **CLOSED — MERGED WITH CONDITIONAL ENGINEERING ACCEPTANCE** (PR #439 merged as `580c84c3`, 2026-12-21, the
+Product Owner's "Stage 3 — Final Merge Authorization"; [decisions §6.12](QANDEEL_INTEL_SEMANTIC_REVIEW_01_STAGE3_AUTHORIZATION_DECISIONS_v1.md);
+accepted earlier as CONDITIONAL ENGINEERING ACCEPTANCE, decisions §6.8). ARC 1 independent acceptance: NOT PASSED.
 - Final code `ee041621`: interpretation v8, consolidation v6, stewardship v5.
 - Unmet objectives are owned as `QAN-BL-INTEL-33` … `38`, NOT PASSED.
 - Personal acceptance: DEFERRED TO FIE — NOT PASSED (`QAN-BL-INTEL-32`).

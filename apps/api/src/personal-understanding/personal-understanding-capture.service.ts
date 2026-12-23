@@ -34,6 +34,7 @@ import type { MemoryRecord, MemoryType } from '../memory/memory.types';
 import { MAX_UNDERSTANDING_MEMORY_CHARS } from './brain-personal-understanding-capture.provider';
 import { verifyMemoryProposals } from './personal-understanding-capture.verifier';
 import { verifySemanticCapture } from './personal-understanding-semantic.verifier';
+import { traceCaptureDispositions } from './capture-disposition-trace';
 import {
   MAX_UNDERSTANDING_BACKFILL,
   MAX_UNDERSTANDING_KNOWN_ITEMS,
@@ -44,7 +45,9 @@ import {
   PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION_V3,
   PersonalUnderstandingCaptureProviderError,
   type PersonalUnderstandingCaptureCommandV3,
+  type PersonalUnderstandingCaptureOutputV3,
   type PersonalUnderstandingCaptureProviderV3,
+  type PersonalUnderstandingCaptureRequestV3,
   type UnderstandingKnownItem,
   type UnderstandingRecentTurn,
   type VerifiedUnderstandingIndex,
@@ -65,23 +68,45 @@ export interface PersonalUnderstandingCapturePlan {
    * their person labels, handles k1-k40) and the completed turns just before the message. Empty without a message.
    */
   readonly known: ReadonlyArray<UnderstandingKnownItem>;
+  /** The foreground's own command paths act on this message (constraint 4): the model is told, nothing is withheld from it. */
+  readonly commandHandled?: boolean;
   readonly recentTurns: ReadonlyArray<UnderstandingRecentTurn>;
   /** S8B-03: the source turn's voice band; null for a typed turn. A LOW plan carries no message (backfill only). */
   readonly voiceBand?: 'HIGH' | 'MEDIUM' | 'LOW' | null;
 }
 
 /**
- * The deterministic pre-screen. A message is sent for proposals unless it is a Memory or Interaction Preference command
- * (those are the foreground's), carries a secret (a secret is never sent to a provider) or is out of bounds. Open
+ * The deterministic pre-screen. A message is sent for proposals unless it carries a secret (a secret is never sent to a
+ * provider) or is out of bounds. A Memory or Interaction Preference command is still the foreground's to execute, but it
+ * no longer withholds the message (PO 2026-12-22, constraint 4; see `handledAsCommand` below): the message is read and
+ * the model is told the instruction was already acted on. Open
  * Understanding (amendment §10): no first-person word list decides whether the model may read the message - the semantic
- * verifier decides what is kept, and whose it is.
+ * verifier decides what is kept, and whose it is. No minimum length either (Knowledge Integrity directive, PO 2026-12-22):
+ * a one-word answer to ANDEEL's question can carry knowledge, and whether it does is the model's reading.
  */
 export function capturableMessage(content: string): string | null {
   const text = content.normalize('NFKC').trim();
-  if (text.length < 4 || [...text].length > MAX_UNDERSTANDING_MESSAGE_CHARS) return null;
-  if (isMemoryCommand(text) || interpretInteractionPreferenceCommand(text)) return null;
+  if (text.length === 0 || [...text].length > MAX_UNDERSTANDING_MESSAGE_CHARS) return null;
   if (containsObviousSecret(text)) return null;
   return text;
+}
+
+/**
+ * Whether the foreground's own command paths act on this message (a Memory command, or a way of talking the person asked
+ * for). It no longer keeps the message from being read (PO 2026-12-22, constraint 4): a message that carries an
+ * instruction can carry knowledge beside it. The model is TOLD the instruction was already acted on, so it is not carried
+ * out twice; the foreground's execution and confirmation rules are untouched.
+ */
+export function handledAsCommand(text: string): boolean {
+  return isMemoryCommand(text) || Boolean(interpretInteractionPreferenceCommand(text));
+}
+
+/**
+ * Whether the foreground reads the message as a request to FORGET. An explicit forget and its confirmation stay the
+ * foreground's alone: the capture executes no forget of its own on such a message.
+ */
+function foregroundForgets(text: string): boolean {
+  return interpretMemoryControl(text)?.kind === 'FORGET';
 }
 
 /**
@@ -96,6 +121,26 @@ function isMemoryCommand(text: string): boolean {
   if (intent?.kind !== 'CORRECT' || intent.natural || intent.copula) return intent !== null;
   const replacement = distinctiveWords(intent.replacement);
   return [...distinctiveWords(intent.previous)].some((word) => replacement.has(word));
+}
+
+/**
+ * The known items as the request carries them, with how they hang together (0290; identifiers become handles of this
+ * request and a small number): `formed` is shared by the items formed from one message, `restsOn` names the known items
+ * an item records as a source, `review` marks one whose source changed since. Each is present only when it says something.
+ */
+function knownForRequest(known: ReadonlyArray<UnderstandingKnownItem>): PersonalUnderstandingCaptureRequestV3['known'] {
+  const handleOf = new Map(known.map((item) => [item.memoryId, item.handle]));
+  const turns = new Map<string, number>();
+  for (const item of known) if (item.originTurnId) turns.set(item.originTurnId, (turns.get(item.originTurnId) ?? 0) + 1);
+  const groups = new Map<string, number>();
+  for (const [turnId, count] of turns) if (count > 1) groups.set(turnId, groups.size + 1);
+  return known.map((item) => {
+    const formed = item.originTurnId ? groups.get(item.originTurnId) : undefined;
+    const restsOn = (item.restsOn ?? []).map((id) => handleOf.get(id)).filter((handle): handle is string => handle !== undefined);
+    return { handle: item.handle, type: item.type, content: item.content, about: knownAbout(item), temporal: item.temporal, ended: item.ended,
+      source: item.source, confirmedByTyping: item.confirmedByTyping,
+      ...(formed !== undefined ? { formed } : {}), ...(restsOn.length > 0 ? { restsOn } : {}), ...(item.review === true ? { review: true as const } : {}) };
+  });
 }
 
 function knownAbout(item: UnderstandingKnownItem): string {
@@ -130,40 +175,66 @@ export class PersonalUnderstandingCaptureService {
     const current = await this.data.listCaptureScreenMemories(context, now);
     const known = (await this.data.listKnownMemories(context, MAX_UNDERSTANDING_KNOWN_ITEMS))
       .filter(sendable).slice(0, MAX_UNDERSTANDING_KNOWN_ITEMS).map((memory, index) => ({ handle: `k${index + 1}`, ...memory }));
-    // A turn carrying a secret is never sent. ANDEEL's own turns are context only: they never ground a fact or a person.
+    // A turn carrying a secret is never sent. ANDEEL's own turns are context a statement may cite; what the person
+    // communicated, and about whom, is the model's reading (it is told never to keep ANDEEL's words as the person's).
     const recentTurns = (await this.data.listRecentTurns(context, MAX_UNDERSTANDING_RECENT_TURNS))
       .filter((turn) => !containsObviousSecret(turn.content))
       .map((turn) => ({ role: turn.role === 'USER' ? 'USER' as const : 'QANDEEL' as const,
-        content: [...turn.content].slice(0, MAX_UNDERSTANDING_RECENT_TURN_CHARS).join('') }));
-    return { message, backlog, settle, current, known, recentTurns, ...(voiceBand ? { voiceBand } : {}) };
+        content: [...turn.content].slice(0, MAX_UNDERSTANDING_RECENT_TURN_CHARS).join(''),
+        // The turn a statement may cite as evidence (same conversation, before the source turn); never sent to the provider.
+        ...(typeof (turn as { id?: unknown }).id === 'string' ? { turnId: (turn as { id: string }).id } : {}) }));
+    return { message, backlog, settle, current, known, recentTurns, ...(voiceBand ? { voiceBand } : {}),
+      ...(handledAsCommand(message) ? { commandHandled: true } : {}) };
   }
 
   async propose(plan: PersonalUnderstandingCapturePlan, now = new Date()): Promise<PersonalUnderstandingCaptureCommandV3> {
-    const empty = (index: PersonalUnderstandingCaptureCommandV3['index'], audit: PersonalUnderstandingCaptureCommandV3['audit'] = []): PersonalUnderstandingCaptureCommandV3 =>
-      ({ items: [], index, reaffirmed: [], ended: [], forget: [], corrections: [], audit });
     // CP2 R3: settling needs no model, so a plan with nothing to send makes no provider call at all.
-    if (plan.message === null && plan.backlog.length === 0) return empty([...plan.settle]);
+    if (plan.message === null && plan.backlog.length === 0) return this.unproposed(plan);
     let output;
     try {
-      output = await this.provider.captureV3({
-        schemaVersion: PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION_V3,
-        currentUserText: plan.message,
-        recentTurns: plan.message === null ? [] : [...plan.recentTurns],
-        memories: plan.backlog.map((memory) => ({ handle: memory.handle, type: memory.type, content: memory.content })),
-        known: plan.message === null ? [] : plan.known.map((item) => ({ handle: item.handle, type: item.type, content: item.content,
-          about: knownAbout(item), temporal: item.temporal, ended: item.ended, source: item.source, confirmedByTyping: item.confirmedByTyping })),
-        ...(plan.message !== null && (plan.voiceBand === 'HIGH' || plan.voiceBand === 'MEDIUM') ? { voiceBand: plan.voiceBand } : {}),
-      });
+      output = await this.provider.captureV3(this.request(plan));
     } catch (error) {
       if (isTransportInterruption(error)) throw error;
-      return empty([...plan.settle], [{ part: 'fact', index: -1, verdict: 'PROVIDER_FAILED' }]);
+      return this.unproposed(plan, true);
     }
+    return this.verified(plan, output, now);
+  }
+
+  /** The command of a plan the provider did not answer for (nothing to send, or a deterministic provider failure). */
+  unproposed(plan: PersonalUnderstandingCapturePlan, providerFailed = false): PersonalUnderstandingCaptureCommandV3 {
+    return { items: [], index: [...plan.settle], reaffirmed: [], ended: [], forget: [], corrections: [],
+      audit: providerFailed ? [{ part: 'fact', index: -1, verdict: 'PROVIDER_FAILED' }] : [] };
+  }
+
+  /** The ONE provider request of a plan (ISR-01 Stage 4: the formation call sends the same request, extended). */
+  request(plan: PersonalUnderstandingCapturePlan): PersonalUnderstandingCaptureRequestV3 {
+    return {
+      schemaVersion: PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION_V3,
+      currentUserText: plan.message,
+      recentTurns: plan.message === null ? [] : [...plan.recentTurns],
+      memories: plan.backlog.map((memory) => ({ handle: memory.handle, type: memory.type, content: memory.content })),
+      known: plan.message === null ? [] : knownForRequest(plan.known),
+      ...(plan.message !== null && (plan.voiceBand === 'HIGH' || plan.voiceBand === 'MEDIUM') ? { voiceBand: plan.voiceBand } : {}),
+      ...(plan.message !== null && plan.commandHandled ? { commandHandled: true as const } : {}),
+    };
+  }
+
+  /** The server's verification of one provider answer: the semantic verifier, then the voice band (unchanged rules). */
+  verified(plan: PersonalUnderstandingCapturePlan, output: PersonalUnderstandingCaptureOutputV3, now = new Date()): PersonalUnderstandingCaptureCommandV3 {
     const index = [...verifyMemoryProposals(output.memories, plan.backlog), ...plan.settle];
-    if (plan.message === null) return empty(index);
+    if (plan.message === null) return { items: [], index, reaffirmed: [], ended: [], forget: [], corrections: [], audit: [] };
     const result = verifySemanticCapture(output, { message: plan.message, recentTurns: plan.recentTurns, known: plan.known, current: plan.current, now });
     const verified: PersonalUnderstandingCaptureCommandV3 = { items: result.items, index, reaffirmed: result.reaffirmed, ended: result.ended, forget: result.forget,
       corrections: result.corrections, audit: result.audit, confirmed: plan.voiceBand ? [] : confirmedKnownIds(output.confirmedKnown, plan.known, result) };
-    return this.withinVoiceBand(verified, plan.voiceBand ?? null);
+    // Constraint 4: an explicit forget the foreground reads in this message is the foreground's, with its confirmation.
+    const owned = foregroundForgets(plan.message) && verified.forget.length > 0
+      ? { ...verified, forget: [], audit: [...verified.audit, ...verified.forget.map((_id, index) => ({ part: 'command' as const, index, verdict: 'COMMAND_HANDLED' }))] }
+      : verified;
+    traceCaptureDispositions([...plan.message].length, owned);
+    const command = this.withinVoiceBand(owned, plan.voiceBand ?? null);
+    // 0290 (4B): what this request showed as "to review" - the command says so, and what the model left alone is released.
+    const reviewed = plan.known.filter((item) => item.review === true).map((item) => item.memoryId);
+    return reviewed.length > 0 ? { ...command, reviewed } : command;
   }
 
   /**
@@ -203,7 +274,7 @@ export class PersonalUnderstandingCaptureService {
 }
 
 /** CTKL-01 Task 6 (PO-A1): the provider's own transport classification - never message text, never a refusal. */
-function isTransportInterruption(error: unknown): boolean {
+export function isTransportInterruption(error: unknown): boolean {
   return error instanceof PersonalUnderstandingCaptureProviderError && (error.code === 'TIMEOUT' || error.code === 'UNAVAILABLE');
 }
 

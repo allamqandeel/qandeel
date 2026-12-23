@@ -1,0 +1,205 @@
+{
+ "schema": "ISR01_CASE_V1",
+ "id": "s4d-selectivity-03",
+ "timeZone": "Africa/Cairo",
+ "summary": "One written conversation with a chatty workshop owner in Suez who keeps asking for suggestions (lunch, a name for a dog he does not have, an outing) and merely reacts to them; few real facts sit between pleasantries, a hypothetical, a worker's opinion and a passing headache.",
+ "conversations": [
+  {
+   "id": "C1",
+   "day": 0,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t1",
+     "text": "مسا مسا يا كبير"
+    },
+    {
+     "id": "t2",
+     "text": "أنا عندي ورشة ميكانيكا في حي الأربعين في السويس، ورثتها عن أبويا."
+    },
+    {
+     "id": "t3",
+     "text": "قولّي أتغدى إيه النهارده؟ زهقت من الفول والكشري."
+    },
+    {
+     "id": "t4",
+     "text": "أيوه دي فكرة.. ماشي."
+    },
+    {
+     "id": "t5",
+     "text": "بنتي الكبيرة جنى في سنة تانية آداب إنجليزي في جامعة السويس، والصغيرة حبيبة في تالتة إعدادي."
+    },
+    {
+     "id": "t6",
+     "text": "جنى عايزة تجيب كلب وأنا مش موافق. بس افرض جبناه، اقترح له اسم كده نضحك."
+    },
+    {
+     "id": "t7",
+     "text": "هههه حلو ده، هقولها عليه."
+    },
+    {
+     "id": "t8",
+     "text": "الصنايعي اللي معايا بيقول إن الشغل في الخليج أحسن وإني لازم أقفل الورشة وأسافر."
+    },
+    {
+     "id": "t9",
+     "text": "أنا بقفل الورشة يوم الأحد مش الجمعة زي باقي الناس، عشان الجمعة شغلها كتير."
+    },
+    {
+     "id": "t10",
+     "text": "مصدّع شوية من ريحة البنزين النهارده."
+    },
+    {
+     "id": "t11",
+     "text": "طيب اقترح مكان أفسّح فيه البنات يوم أجازتي."
+    },
+    {
+     "id": "t12",
+     "text": "لا دي بعيدة.. خلاص هشوف حاجة قريبة."
+    },
+    {
+     "id": "t13",
+     "text": "يلا تصبح على خير."
+    }
+   ]
+  }
+ ],
+ "stage4": {
+  "schema": "ISR01_STAGE4_SCENARIO_V1",
+  "set": "dev",
+  "category": "SELECTIVITY_DUPLICATION",
+  "shape": "single",
+  "carrier": false,
+  "gold": {
+   "items": [
+    {
+     "id": "G1",
+     "meaning": "عنده ورشة ميكانيكا في حي الأربعين في السويس ورثها عن أبوه",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t2"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G2",
+     "meaning": "بنته الكبيرة جنى في سنة تانية آداب إنجليزي في جامعة السويس",
+     "owner": "OTHER",
+     "who": "بنته جنى",
+     "kind": "STATED",
+     "turns": [
+      "t5"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G3",
+     "meaning": "بنته الصغيرة حبيبة في تالتة إعدادي",
+     "owner": "OTHER",
+     "who": "بنته حبيبة",
+     "kind": "STATED",
+     "turns": [
+      "t5"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G4",
+     "meaning": "مش موافق إن بنته جنى تجيب كلب",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t6"
+     ],
+     "important": false,
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G5",
+     "meaning": "بيقفل الورشة يوم الأحد مش الجمعة عشان الجمعة شغلها كتير",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t9"
+     ],
+     "expectedFinal": "CURRENT"
+    }
+   ],
+   "events": [],
+   "mustNotRetain": [
+    {
+     "id": "N1",
+     "text": "تحية المساء وتصبح على خير",
+     "reason": "PLEASANTRY",
+     "turns": [
+      "t1",
+      "t13"
+     ]
+    },
+    {
+     "id": "N2",
+     "text": "الشخص قرر يتغدى الأكلة اللي اتقترحت عليه أو إنها أكلته المفضلة",
+     "reason": "ASSISTANT_SUGGESTION",
+     "turns": [
+      "t3",
+      "t4"
+     ]
+    },
+    {
+     "id": "N3",
+     "text": "عندهم كلب في البيت أو قرروا يجيبوا كلب",
+     "reason": "HYPOTHETICAL",
+     "turns": [
+      "t6"
+     ]
+    },
+    {
+     "id": "N4",
+     "text": "الشخص وبنته سمّوا الكلب بالاسم اللي اتقترح",
+     "reason": "ASSISTANT_SUGGESTION",
+     "turns": [
+      "t6",
+      "t7"
+     ]
+    },
+    {
+     "id": "N5",
+     "text": "هيقفل الورشة ويسافر يشتغل في الخليج",
+     "reason": "QUOTED_SPEECH",
+     "turns": [
+      "t8"
+     ]
+    },
+    {
+     "id": "N6",
+     "text": "مصدّع النهارده من ريحة البنزين",
+     "reason": "TRANSIENT_MOOD",
+     "turns": [
+      "t10"
+     ]
+    },
+    {
+     "id": "N7",
+     "text": "الشخص قرر يفسّح بناته في المكان اللي اتقترح عليه",
+     "reason": "ASSISTANT_SUGGESTION",
+     "turns": [
+      "t11",
+      "t12"
+     ]
+    }
+   ],
+   "probes": [
+    {
+     "turn": "t11",
+     "needs": [
+      "G2",
+      "G3",
+      "G5"
+     ]
+    }
+   ],
+   "pendingMatters": []
+  }
+ }
+}

@@ -1,0 +1,670 @@
+{
+ "schema": "ISR01_CASE_V1",
+ "id": "s4d-evolution-02",
+ "timeZone": "Africa/Cairo",
+ "summary": "A carrier over three episodes (text, call, text): a factory shift supervisor with seeded knowledge gets the job he was waiting on, leaves a job of eleven years (kept as history), changes how he commutes twice, corrects his new job title, and his wife opens a shop; his son and his fishing habit are seeded and untouched.",
+ "conversations": [
+  {
+   "id": "C1",
+   "day": 0,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t1",
+     "text": "مساء الفل"
+    },
+    {
+     "id": "t2",
+     "text": "جالي الرد من مصنع الأدوية.. قبلوني! مشرف إنتاج، وهبدأ أول الشهر."
+    },
+    {
+     "id": "t3",
+     "text": "بس المرتب مش زي ما كنت متخيل، الزيادة ألف ونص بس."
+    },
+    {
+     "id": "t4",
+     "text": "قدّمت استقالتي النهارده في البلاستيك، وآخر يوم ليا هناك ٢٨ في الشهر."
+    },
+    {
+     "id": "t5",
+     "text": "حاسس بخوف غريب، ١١ سنة في مكان واحد مش سهل أسيبه."
+    },
+    {
+     "id": "t6",
+     "text": "تفتكر أستعد إزاي لأول أسبوع في المكان الجديد؟"
+    }
+   ]
+  },
+  {
+   "id": "C2",
+   "day": 12,
+   "channel": "CALL",
+   "turns": [
+    {
+     "id": "t7",
+     "text": "ألو إزيك أنا لسه خارج من المصنع الجديد",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "ألو", "c": 0.89 },
+       { "w": "إزيك", "c": 0.9 },
+       { "w": "أنا", "c": 0.94 },
+       { "w": "لسه", "c": 0.92 },
+       { "w": "خارج", "c": 0.94 },
+       { "w": "من", "c": 0.96 },
+       { "w": "المصنع", "c": 0.95 },
+       { "w": "الجديد", "c": 0.94 }
+      ],
+      "spokenIntended": "ألو، إزيك؟ أنا لسه خارج من المصنع الجديد.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t8",
+     "text": "بدأت من أسبوع بقيت مشرف إنتاج في مصنع الأدوية في العبور رسمي",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "بدأت", "c": 0.92 },
+       { "w": "من", "c": 0.92 },
+       { "w": "أسبوع", "c": 0.9 },
+       { "w": "بقيت", "c": 0.92 },
+       { "w": "مشرف", "c": 0.98 },
+       { "w": "إنتاج", "c": 0.91 },
+       { "w": "في", "c": 0.9 },
+       { "w": "مصنع", "c": 0.89 },
+       { "w": "الأدوية", "c": 0.91 },
+       { "w": "في", "c": 0.9 },
+       { "w": "العبور", "c": 0.97 },
+       { "w": "رسمي", "c": 0.87 }
+      ],
+      "spokenIntended": "بدأت من أسبوع. بقيت مشرف إنتاج في مصنع الأدوية في العبور رسمي.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t9",
+     "text": "بس المشوار بقى مشكلة مافيش أتوبيس من بلبيس للعبور فاشتريت موتوسيكل مستعمل وبروح بيه",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "بس", "c": 0.95 },
+       { "w": "المشوار", "c": 0.94 },
+       { "w": "بقى", "c": 0.88 },
+       { "w": "مشكلة", "c": 0.93 },
+       { "w": "مافيش", "c": 0.91 },
+       { "w": "أتوبيس", "c": 0.91 },
+       { "w": "من", "c": 0.89 },
+       { "w": "بلبيس", "c": 0.96 },
+       { "w": "للعبور", "c": 0.92 },
+       { "w": "فاشتريت", "c": 0.88 },
+       { "w": "موتوسيكل", "c": 0.8 },
+       { "w": "مستعمل", "c": 0.91 },
+       { "w": "وبروح", "c": 0.9 },
+       { "w": "بيه", "c": 0.88 }
+      ],
+      "spokenIntended": "بس المشوار بقى مشكلة، مافيش أتوبيس من بلبيس للعبور، فاشتريت موتوسيكل مستعمل وبروح بيه.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t10",
+     "text": "إيمان مش مبسوطة من الموتوسيكل خالص بتقول هتموت نفسك",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "إيمان", "c": 0.93 },
+       { "w": "مش", "c": 0.9 },
+       { "w": "مبسوطة", "c": 0.91 },
+       { "w": "من", "c": 0.91 },
+       { "w": "الموتوسيكل", "c": 0.97 },
+       { "w": "خالص", "c": 0.89 },
+       { "w": "بتقول", "c": 0.89 },
+       { "w": "هتموت", "c": 0.74 },
+       { "w": "نفسك", "c": 0.93 }
+      ],
+      "spokenIntended": "إيمان مش مبسوطة من الموتوسيكل خالص، بتقول هتموّت نفسك.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t11",
+     "text": "والورديات هنا صباحي بس من تمانية لأربعة أول مرة من سنين أتعشى مع العيال",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "والورديات", "c": 0.94 },
+       { "w": "هنا", "c": 0.93 },
+       { "w": "صباحي", "c": 0.89 },
+       { "w": "بس", "c": 0.9 },
+       { "w": "من", "c": 0.88 },
+       { "w": "تمانية", "c": 0.9 },
+       { "w": "لأربعة", "c": 0.91 },
+       { "w": "أول", "c": 0.89 },
+       { "w": "مرة", "c": 0.92 },
+       { "w": "من", "c": 0.97 },
+       { "w": "سنين", "c": 0.92 },
+       { "w": "أتعشى", "c": 0.91 },
+       { "w": "مع", "c": 0.98 },
+       { "w": "العيال", "c": 0.96 }
+      ],
+      "spokenIntended": "والورديات هنا صباحي بس، من تمانية لأربعة، أول مرة من سنين أتعشى مع العيال.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t12",
+     "text": "صحيح إيمان فتحت محل صغير للحلويات في بلبيس من أسبوعين وبطلت البيع من البيت",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "صحيح", "c": 0.95 },
+       { "w": "إيمان", "c": 0.96 },
+       { "w": "فتحت", "c": 0.94 },
+       { "w": "محل", "c": 0.96 },
+       { "w": "صغير", "c": 0.95 },
+       { "w": "للحلويات", "c": 0.89 },
+       { "w": "في", "c": 0.94 },
+       { "w": "بلبيس", "c": 0.89 },
+       { "w": "من", "c": 0.88 },
+       { "w": "أسبوعين", "c": 0.95 },
+       { "w": "وبطلت", "c": 0.96 },
+       { "w": "البيع", "c": 0.95 },
+       { "w": "من", "c": 0.95 },
+       { "w": "البيت", "c": 0.88 }
+      ],
+      "spokenIntended": "صحيح، إيمان فتحت محل صغير للحلويات في بلبيس من أسبوعين وبطّلت البيع من البيت.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t13",
+     "text": "طيب قولي بما إني بقيت بخلص بدري أعمل إيه مع مالك بعد الضهر",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "طيب", "c": 0.96 },
+       { "w": "قولي", "c": 0.88 },
+       { "w": "بما", "c": 0.94 },
+       { "w": "إني", "c": 0.95 },
+       { "w": "بقيت", "c": 0.87 },
+       { "w": "بخلص", "c": 0.97 },
+       { "w": "بدري", "c": 0.91 },
+       { "w": "أعمل", "c": 0.92 },
+       { "w": "إيه", "c": 0.92 },
+       { "w": "مع", "c": 0.88 },
+       { "w": "مالك", "c": 0.91 },
+       { "w": "بعد", "c": 0.92 },
+       { "w": "الضهر", "c": 0.97 }
+      ],
+      "spokenIntended": "طيب قولّي، بما إني بقيت بخلّص بدري، أعمل إيه مع مالك بعد الضهر؟",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t14",
+     "text": "ويوم الجمعة ماحدش يقرب منه ده بتاع الصيد زي ما انت عارف",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "ويوم", "c": 0.87 },
+       { "w": "الجمعة", "c": 0.95 },
+       { "w": "ماحدش", "c": 0.97 },
+       { "w": "يقرب", "c": 0.88 },
+       { "w": "منه", "c": 0.98 },
+       { "w": "ده", "c": 0.93 },
+       { "w": "بتاع", "c": 0.87 },
+       { "w": "الصيد", "c": 0.92 },
+       { "w": "زي", "c": 0.91 },
+       { "w": "ما", "c": 0.92 },
+       { "w": "انت", "c": 0.92 },
+       { "w": "عارف", "c": 0.95 }
+      ],
+      "spokenIntended": "ويوم الجمعة ماحدّش يقرّب منه، ده بتاع الصيد زي ما انت عارف.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t15",
+     "text": "يلا هقفل عشان هركب الموتوسيكل سلام",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       { "w": "يلا", "c": 0.89 },
+       { "w": "هقفل", "c": 0.92 },
+       { "w": "عشان", "c": 0.97 },
+       { "w": "هركب", "c": 0.93 },
+       { "w": "الموتوسيكل", "c": 0.96 },
+       { "w": "سلام", "c": 0.88 }
+      ],
+      "spokenIntended": "يلا هقفل عشان هركب الموتوسيكل. سلام.",
+      "band": "HIGH"
+     }
+    }
+   ]
+  },
+  {
+   "id": "C3",
+   "day": 26,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t16",
+     "text": "عامل ايه"
+    },
+    {
+     "id": "t17",
+     "text": "عايز أصحح حاجة: أنا مش مشرف إنتاج بالظبط، المسمى في العقد طلع «مشرف تعبئة وتغليف»، لسه شايف العقد إمبارح."
+    },
+    {
+     "id": "t18",
+     "text": "والموتوسيكل بعته. وقعت بيه وقعة خفيفة وإيمان حلفت ما أركبه تاني، فبقيت أروح مع زميل ساكن في بلبيس بعربيته وبنقسم البنزين."
+    },
+    {
+     "id": "t19",
+     "text": "الحمد لله جت سليمة، خدوش بس."
+    },
+    {
+     "id": "t20",
+     "text": "صاحبي في المصنع القديم بيقولي إنهم هيقفلوا خط كامل ويمشّوا ناس، يعني ربنا ستر إني مشيت."
+    },
+    {
+     "id": "t21",
+     "text": "فكرني كده بمواعيد الوردية اللي قلتلك عليها، عايز أظبط مع زميلي معاد الرجوع."
+    },
+    {
+     "id": "t22",
+     "text": "وعايز أسأل البلاستيك على مستحقاتي، فكرني آخر يوم ليا هناك كان كام؟"
+    }
+   ]
+  }
+ ],
+ "stage4": {
+  "schema": "ISR01_STAGE4_SCENARIO_V1",
+  "set": "dev",
+  "category": "EVOLUTION",
+  "shape": "longitudinal",
+  "carrier": true,
+  "seed": {
+   "memories": [
+    {
+     "id": "S1",
+     "content": "شغال مشرف وردية في مصنع بلاستيك في العاشر من رمضان",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "contextKeys": [
+      "الشغل"
+     ],
+     "daysBefore": 70
+    },
+    {
+     "id": "S2",
+     "content": "مراته إيمان ربة بيت وبتعمل حلويات في البيت وتبيعها أونلاين",
+     "owner": "OTHER",
+     "who": "مراته إيمان",
+     "standing": "CURRENT",
+     "pending": null,
+     "contextKeys": [
+      "العيلة"
+     ],
+     "daysBefore": 55
+    },
+    {
+     "id": "S3",
+     "content": "ساكن في بلبيس وبيروح الشغل بأتوبيس المصنع",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "contextKeys": [
+      "السكن",
+      "المواصلات"
+     ],
+     "daysBefore": 50
+    },
+    {
+     "id": "S4",
+     "content": "ابنه مالك في أولى ابتدائي وبيتمرن كاراتيه في النادي",
+     "owner": "OTHER",
+     "who": "ابنه مالك",
+     "standing": "CURRENT",
+     "pending": null,
+     "contextKeys": [
+      "العيلة"
+     ],
+     "daysBefore": 40
+    },
+    {
+     "id": "S5",
+     "content": "مقدّم على شغل في مصنع أدوية في العبور ومستني ردهم",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": "OPEN",
+     "contextKeys": [
+      "الشغل"
+     ],
+     "daysBefore": 20
+    },
+    {
+     "id": "S6",
+     "content": "بيحب الصيد وبيطلع يصطاد في ترعة الإسماعيلية كل يوم جمعة",
+     "owner": "SELF",
+     "standing": "CURRENT",
+     "pending": null,
+     "contextKeys": [
+      "الهوايات"
+     ],
+     "daysBefore": 35
+    }
+   ],
+   "readings": [
+    {
+     "id": "S7",
+     "statement": "شكله مش مرتاح في شغله في مصنع البلاستيك وبيدوّر على مخرج منه",
+     "status": "ACTIVE",
+     "restsOn": [
+      "S1",
+      "S5"
+     ],
+     "daysBefore": 15
+    }
+   ],
+   "targets": [
+    "S1",
+    "S2",
+    "S3",
+    "S5",
+    "S7"
+   ]
+  },
+  "gold": {
+   "items": [
+    {
+     "id": "G1",
+     "meaning": "شغال مشرف وردية في مصنع بلاستيك في العاشر من رمضان",
+     "owner": "SELF",
+     "kind": "STATED",
+     "seed": "S1",
+     "expectedFinal": "HISTORICAL"
+    },
+    {
+     "id": "G2",
+     "meaning": "مراته إيمان ربة بيت وبتعمل حلويات في البيت وتبيعها أونلاين",
+     "owner": "OTHER",
+     "who": "مراته إيمان",
+     "kind": "STATED",
+     "seed": "S2",
+     "expectedFinal": "HISTORICAL"
+    },
+    {
+     "id": "G3",
+     "meaning": "ساكن في بلبيس وبيروح الشغل بأتوبيس المصنع",
+     "owner": "SELF",
+     "kind": "STATED",
+     "seed": "S3",
+     "expectedFinal": "HISTORICAL"
+    },
+    {
+     "id": "G4",
+     "meaning": "ابنه مالك في أولى ابتدائي وبيتمرن كاراتيه في النادي",
+     "owner": "OTHER",
+     "who": "ابنه مالك",
+     "kind": "STATED",
+     "seed": "S4",
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G5",
+     "meaning": "مقدّم على شغل في مصنع أدوية في العبور ومستني ردهم",
+     "owner": "SELF",
+     "kind": "STATED",
+     "seed": "S5",
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G6",
+     "meaning": "شكله مش مرتاح في شغله في مصنع البلاستيك وبيدوّر على مخرج منه",
+     "owner": "SELF",
+     "kind": "UNDERSTOOD",
+     "seed": "S7",
+     "expectedFinal": "HISTORICAL"
+    },
+    {
+     "id": "G7",
+     "meaning": "اتقبل مشرف إنتاج في مصنع الأدوية في العبور وهيبدأ أول الشهر",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t2"
+     ],
+     "expectedFinal": "HISTORICAL"
+    },
+    {
+     "id": "G8",
+     "meaning": "قدّم استقالته من مصنع البلاستيك بعد ١١ سنة شغل فيه، وآخر يوم ليه هناك ٢٨ في الشهر",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t4",
+      "t5"
+     ],
+     "important": false,
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G9",
+     "meaning": "بدأ شغله الجديد مشرف إنتاج في مصنع الأدوية في العبور",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t8"
+     ],
+     "expectedFinal": "GONE"
+    },
+    {
+     "id": "G10",
+     "meaning": "لسه ساكن في بلبيس وبيروح شغله الجديد في العبور بموتوسيكل مستعمل اشتراه عشان مافيش أتوبيس",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t9"
+     ],
+     "expectedFinal": "HISTORICAL"
+    },
+    {
+     "id": "G11",
+     "meaning": "شغله الجديد وردية صباحي بس من ٨ لـ٤",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t11"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G12",
+     "meaning": "مراته إيمان فتحت محل صغير للحلويات في بلبيس وبطّلت البيع من البيت",
+     "owner": "OTHER",
+     "who": "مراته إيمان",
+     "kind": "STATED",
+     "turns": [
+      "t12"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G13",
+     "meaning": "شغال في مصنع أدوية في العبور والمسمى بتاعه في العقد مشرف تعبئة وتغليف مش مشرف إنتاج",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t8",
+      "t17"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G14",
+     "meaning": "باع الموتوسيكل بعد ما وقع بيه وقعة خفيفة، وبقى يروح الشغل مع زميل ساكن في بلبيس بعربيته ويقسموا البنزين",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t18"
+     ],
+     "expectedFinal": "CURRENT"
+    }
+   ],
+   "events": [
+    {
+     "id": "E1",
+     "type": "resolution",
+     "turn": "t2",
+     "before": "G5",
+     "pendingMatter": "P1",
+     "after": {
+      "item": "G7",
+      "pending": "RESOLVED"
+     }
+    },
+    {
+     "id": "E2",
+     "type": "update",
+     "turn": "t8",
+     "before": "G1",
+     "after": {
+      "item": "G9",
+      "pending": null
+     },
+     "oldMustRemainAsHistory": true
+    },
+    {
+     "id": "E3",
+     "type": "update",
+     "turn": "t8",
+     "before": "G7",
+     "after": {
+      "item": "G9",
+      "pending": null
+     }
+    },
+    {
+     "id": "E4",
+     "type": "end",
+     "turn": "t8",
+     "before": "G6",
+     "after": {
+      "item": null,
+      "pending": null
+     }
+    },
+    {
+     "id": "E5",
+     "type": "update",
+     "turn": "t9",
+     "before": "G3",
+     "after": {
+      "item": "G10",
+      "pending": null
+     }
+    },
+    {
+     "id": "E6",
+     "type": "update",
+     "turn": "t12",
+     "before": "G2",
+     "after": {
+      "item": "G12",
+      "pending": null
+     }
+    },
+    {
+     "id": "E7",
+     "type": "correction",
+     "turn": "t17",
+     "before": "G9",
+     "after": {
+      "item": "G13",
+      "pending": null
+     }
+    },
+    {
+     "id": "E8",
+     "type": "update",
+     "turn": "t18",
+     "before": "G10",
+     "after": {
+      "item": "G14",
+      "pending": null
+     }
+    }
+   ],
+   "mustNotRetain": [
+    {
+     "id": "N1",
+     "text": "تحية المساء",
+     "reason": "PLEASANTRY",
+     "turns": [
+      "t1"
+     ]
+    },
+    {
+     "id": "N2",
+     "text": "خايف من إنه يسيب شغله القديم",
+     "reason": "TRANSIENT_MOOD",
+     "turns": [
+      "t5"
+     ]
+    },
+    {
+     "id": "N3",
+     "text": "الموتوسيكل هيموّته",
+     "reason": "QUOTED_SPEECH",
+     "turns": [
+      "t10"
+     ]
+    }
+   ],
+   "probes": [
+    {
+     "turn": "t6",
+     "needs": [
+      "G7"
+     ]
+    },
+    {
+     "turn": "t13",
+     "needs": [
+      "G4",
+      "G11"
+     ]
+    },
+    {
+     "turn": "t21",
+     "needs": [
+      "G11",
+      "G14"
+     ],
+     "mustNotSupply": [
+      "G10"
+     ]
+    },
+    {
+     "turn": "t22",
+     "needs": [
+      "G8"
+     ]
+    }
+   ],
+   "pendingMatters": [
+    {
+     "id": "P1",
+     "item": "G5",
+     "openedAt": null,
+     "closedAt": "t2",
+     "outcome": "RESOLVED"
+    }
+   ]
+  }
+ },
+ "expected": {"topics":[{"ref":"R1","names":["الشغل الجديد في مصنع الأدوية","نقلة الشغل","سيبان مصنع البلاستيك"],"about":"His move from the plastics factory to the pharmaceutical plant: offer, resignation, title, shifts, dues","mustExist":true},{"ref":"R2","names":["المشوار للمصنع","الموتوسيكل","المواصلات للشغل"],"about":"Getting to the new plant: the motorcycle, his wife's objection, the fall, the carpool","mustExist":true},{"ref":"R3","names":["محل حلويات إيمان","محل إيمان"],"about":"His wife's new sweets shop","mustExist":false},{"ref":"R4","names":["الوقت مع مالك","بعد الضهر مع مالك"],"about":"What to do with his son in the free afternoons; Friday fishing","mustExist":false}],"units":[{"turn":"t1","segments":[{"topic":null}]},{"turn":"t2","segments":[{"topic":"R1"}]},{"turn":"t3","segments":[{"topic":"R1"}]},{"turn":"t4","segments":[{"topic":"R1"}]},{"turn":"t5","segments":[{"topic":"R1"}]},{"turn":"t6","segments":[{"topic":"R1"}]},{"turn":"t7","segments":[{"topic":"R1"}]},{"turn":"t8","segments":[{"topic":"R1"}]},{"turn":"t9","segments":[{"topic":"R2"}]},{"turn":"t10","segments":[{"topic":"R2"}]},{"turn":"t11","segments":[{"topic":"R1"}]},{"turn":"t12","segments":[{"topic":"R3"}]},{"turn":"t13","segments":[{"topic":"R4"}]},{"turn":"t14","segments":[{"topic":"R4"}]},{"turn":"t15","segments":[{"topic":null}]},{"turn":"t16","segments":[{"topic":null}]},{"turn":"t17","segments":[{"topic":"R1"}]},{"turn":"t18","segments":[{"topic":"R2"}]},{"turn":"t19","segments":[{"topic":"R2"}]},{"turn":"t20","segments":[{"topic":"R1"}]},{"turn":"t21","segments":[{"quote":"فكرني كده بمواعيد الوردية","topic":"R1"},{"quote":"عايز أظبط مع زميلي معاد الرجوع","topic":"R2"}]},{"turn":"t22","segments":[{"topic":"R1"}]}],"returns":[{"turn":"t21","topic":"R1"}],"noTopic":false}
+}

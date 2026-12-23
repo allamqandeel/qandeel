@@ -125,6 +125,24 @@ const MIGRATION_0222 = '0222_cross_topic_knowledge_links_01_exact_input_revalida
 // 0222's census (the analysis-context tables named as LITERALS, nothing written). Outside the two wrappers and that guard
 // it carries no Thread / Home substrate at all; the wrappers write nothing themselves (they call v2).
 const MIGRATION_0226 = '0226_cross_topic_knowledge_links_01_analysis_claim_fence_v1.sql';
+const MIGRATION_0288 = '0288_intel_semantic_review_01_knowledge_formation_v1.sql';
+/**
+ * RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 4 (0288; a declared re-anchor). 0288's formation command READS,
+ * once, the topics already established for the turns a Reading rests on, through the existing reader
+ * voice_private.call_attention_turn_threads_v1 (its optional topic association). It writes no Thread or Home row and
+ * establishes, names and asks for no topic. That one read is removed here, and it must be there exactly once: any
+ * other Thread / Home text in 0288 still fails the assertion below.
+ */
+function without0288TopicRead(text) {
+  const reads = ['SELECT DISTINCT t.thread_id', 'CROSS JOIN LATERAL voice_private.call_attention_turn_threads_v1(x.source_turn_id) t(thread_id)'];
+  let out = text;
+  for (const read of reads) {
+    assert.equal(out.split(read).length, 2, `0288 carries its one topic read exactly once: ${read}`);
+    out = out.replace(read, '');
+  }
+  return out;
+}
+
 function without0226Wrappers(text) {
   let rest = text.replace(/\r\n/gu, '\n');
   for (const name of ['server_commit_call_analysis_half_v1', 'server_commit_finalized_exchange_v1']) {
@@ -969,7 +987,9 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
             // re-creations (tests/andeel-identity-0279-migration.mjs proves the rest is renames and registry rows only, and
             // database/verify-migration-0279.mjs proves each re-creation is the body it replaces under the name map alone).
             : name === MIGRATION_0279 ? without0279Recreations(read(`database/migrations/${name}`))
-              : read(`database/migrations/${name}`);
+              // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 4 (0288, 2026-12-22; declared): see without0288TopicRead.
+              : name === MIGRATION_0288 ? without0288TopicRead(read(`database/migrations/${name}`))
+                : read(`database/migrations/${name}`);
     assert.doesNotMatch(text, /thread_id|thread_establish|home_anchor|canonical_spatial|ThreadEstablished|conversation_threads|thread_home/iu, `${name} carries no Thread / Home substrate`);
   }
   assert.ok(!existsSync(new URL('database/verify-thread-establishment.mjs', root)));
