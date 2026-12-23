@@ -14,6 +14,25 @@ import type{AutomaticRedriveOutcome,ClaimableIntelligenceEffect,ConfidenceBatchC
 import{POST_RESPONSE_FRONTIER_STATES}from'./post-response-intelligence.types';
 import{PostResponseDatabaseError,postResponseDatabaseFailureOf}from'./post-response-database-error';
 
+/** The verified command as the database takes it, field by field: the capture's own call, and (0299) one learned turn of a reflection. */
+export function captureCommandPayload(command:PersonalUnderstandingCaptureCommandV3):Record<string,unknown>{
+ const terms=[...command.items,...command.index,...command.corrections].flatMap(entry=>entry.terms.map(term=>({memoryId:entry.memoryId,term})));
+ return{
+   p_memory_ids:command.items.map(item=>item.memoryId),p_types:command.items.map(item=>item.type),p_contents:command.items.map(item=>item.content),
+   p_importances:command.items.map(item=>item.importance),p_expires_at:command.items.map(item=>item.expiresAt),p_slots:command.items.map(item=>item.slot),
+   p_temporals:command.items.map(item=>item.temporal),p_subjects:command.items.map(item=>item.subject),
+   p_person_names:command.items.map(item=>item.personName),p_person_relations:command.items.map(item=>item.personRelation),
+   p_index_memory_ids:command.index.map(entry=>entry.memoryId),p_index_slots:command.index.map(entry=>entry.slot),p_index_temporals:command.index.map(entry=>entry.temporal),
+   p_term_memory_ids:terms.map(entry=>entry.memoryId),p_terms:terms.map(entry=>entry.term),
+   p_reaffirmed_memory_ids:command.reaffirmed,p_ended_memory_ids:command.ended,p_forget_memory_ids:command.forget,
+   p_correct_memory_ids:command.corrections.map(c=>c.targetMemoryId),p_correct_new_ids:command.corrections.map(c=>c.memoryId),
+   p_correct_types:command.corrections.map(c=>c.type),p_correct_contents:command.corrections.map(c=>c.content),
+   p_correct_importances:command.corrections.map(c=>c.importance),p_correct_slots:command.corrections.map(c=>c.slot),
+   p_correct_temporals:command.corrections.map(c=>c.temporal),
+   p_correct_person_names:command.corrections.map(c=>c.personName??null),p_correct_person_relations:command.corrections.map(c=>c.personRelation??null),
+   p_confirmed_memory_ids:command.confirmed??[],p_lineage:captureLineage(command)};
+}
+
 @Injectable()
 export class PostResponseIntelligenceRepository implements PostResponseReadinessPort{
  async acquire(input:{id:string;eventId:string;userId:string;sessionId:string;sourceTurnId:string;eventVersion:'1.0'|'2.0';processingPath:'FAST'|'DEEP'|null;safetyDisposition:'ALLOW'|'GUIDED'|'BLOCK'|null}):Promise<IntelligenceExecution>{/* CTKL-01 C-16 (0224, review F2): the fenced acquire - 0022 / 0220's acquire, unchanged, that also marks the execution fenced, so only its current owner, inside a fenced command, can change it from then on. */return(await this.request<IntelligenceExecution[]>('rpc/acquire_post_response_intelligence_execution_v2',{method:'POST',body:JSON.stringify({p_id:input.id,p_event_id:input.eventId,p_user_id:input.userId,p_session_id:input.sessionId,p_source_turn_id:input.sourceTurnId,p_event_version:input.eventVersion,p_processing_path:input.processingPath,p_safety_disposition:input.safetyDisposition})}))[0];}
@@ -61,7 +80,6 @@ export class PostResponseIntelligenceRepository implements PostResponseReadiness
  async syncInformationGaps(id:string):Promise<InformationGapSyncResult>{const value=await this.request<unknown>('rpc/sync_post_response_information_gaps_v1',{method:'POST',body:JSON.stringify({p_execution_id:id})});const parsed=parseInformationGapSyncResult(value);if(!parsed)throw new Error('POST_RESPONSE_DATABASE_UNAVAILABLE');return parsed;}
  /** S8A-03 CP2 (migration 0171; v2 since S8A-03 Living Personal Memory, migration 0172; v3 since Open Understanding, migration 0173, CP2 amendment §10): the ONE atomic UNDERSTANDING_CAPTURE_PROVIDER command. Every verified Memory with its subject, profile, terms and - for someone else's fact - its person label, every backfill index row, every verified restatement / ending of an existing SELF or OTHER Memory, every verified forget and correction of an owned Memory, and the typed completion commit together or not at all; the database derives the owner, the Session and the source turn from the execution. COMPLETED means this call wrote the typed result; NO_OP means no RUNNING execution held the effect CLAIMED, so nothing was written. Anything else is a transport failure. */
  async completeUnderstandingCapture(id:string,command:PersonalUnderstandingCaptureCommandV3,attempt:number):Promise<'COMPLETED'|'NO_OP'>{
-  const terms=[...command.items,...command.index,...command.corrections].flatMap(entry=>entry.terms.map(term=>({memoryId:entry.memoryId,term})));
   // S8B-03 (0186, E6): v4 - the database reads the turn's voice source and decides source, score and the allowed operations.
   // CTKL-01 C-16 (0224): v5 = v4 run only by the attempt holding the claim.
   // CTKL-01 Task 6 D (0228, candidate): v6 = v5's fence and v4, then each correction's verified person label (D-2; NULL when the
@@ -70,20 +88,7 @@ export class PostResponseIntelligenceRepository implements PostResponseReadiness
   // ISR-01 Stage 4 (0290): the same command, and IN THE SAME TRANSACTION the provenance of what it wrote
   // (the earlier turns and known Memories each new Memory rests on) and the further records a correction replaces. A cited
   // source that is not the person's, or is no longer there, refuses the whole command: no Memory commits without it.
-  const payload={p_execution_id:id,
-   p_memory_ids:command.items.map(item=>item.memoryId),p_types:command.items.map(item=>item.type),p_contents:command.items.map(item=>item.content),
-   p_importances:command.items.map(item=>item.importance),p_expires_at:command.items.map(item=>item.expiresAt),p_slots:command.items.map(item=>item.slot),
-   p_temporals:command.items.map(item=>item.temporal),p_subjects:command.items.map(item=>item.subject),
-   p_person_names:command.items.map(item=>item.personName),p_person_relations:command.items.map(item=>item.personRelation),
-   p_index_memory_ids:command.index.map(entry=>entry.memoryId),p_index_slots:command.index.map(entry=>entry.slot),p_index_temporals:command.index.map(entry=>entry.temporal),
-   p_term_memory_ids:terms.map(entry=>entry.memoryId),p_terms:terms.map(entry=>entry.term),
-   p_reaffirmed_memory_ids:command.reaffirmed,p_ended_memory_ids:command.ended,p_forget_memory_ids:command.forget,
-   p_correct_memory_ids:command.corrections.map(c=>c.targetMemoryId),p_correct_new_ids:command.corrections.map(c=>c.memoryId),
-   p_correct_types:command.corrections.map(c=>c.type),p_correct_contents:command.corrections.map(c=>c.content),
-   p_correct_importances:command.corrections.map(c=>c.importance),p_correct_slots:command.corrections.map(c=>c.slot),
-   p_correct_temporals:command.corrections.map(c=>c.temporal),
-   p_correct_person_names:command.corrections.map(c=>c.personName??null),p_correct_person_relations:command.corrections.map(c=>c.personRelation??null),
-   p_confirmed_memory_ids:command.confirmed??[],p_lineage:captureLineage(command),p_attempt:attempt};
+  const payload={p_execution_id:id,...captureCommandPayload(command),p_attempt:attempt};
   const value=await this.request<unknown>('rpc/complete_post_response_personal_capture_v8',{method:'POST',body:JSON.stringify(payload)});
   if(value==='COMPLETED'||value==='NO_OP')return value;throw new Error('POST_RESPONSE_DATABASE_UNAVAILABLE');}
  /** CTKL-01 AEA (S3 + M3; migration 0220): asked BEFORE the ledger acquire, so a delivery that may not start yet acquires nothing and consumes no attempt. The application supplies the event's subject identities only; the database answers the source exchange's frontier (the 0072 predicate) and the earliest earlier completed turn of the same user whose execution is absent or RUNNING. Anything but exactly one well-formed row is a transport failure (fail closed: the delivery waits). */

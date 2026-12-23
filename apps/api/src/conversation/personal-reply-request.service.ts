@@ -20,6 +20,7 @@ import {
   PERSONAL_REPLY_KNOWLEDGE, REPLY_CONTINUITY,
   type PersonalKnowledgeTurn, type PersonalReplyKnowledgeSupply, type ReplyContinuityReader, type SuppliedPersonalKnowledge,
 } from './personal-reply-request.types';
+import { withSaidElsewhere } from './said-elsewhere';
 import { NO_CONTINUITY, replyMoment, type ReplyContinuity } from './reply-moment';
 
 /** How long a reply may wait for what is known: the Data API's own transport bound (QIR-003). Past it, it is left out. */
@@ -95,17 +96,20 @@ export class PersonalReplyRequestService {
           capabilities: withMemoryAvailability(input.capabilities.states, covered || hasItems(supplied)),
           pronunciationHints: SPEECH_HINT_POLICY !== 'OFF', languageInEffect: input.languageInEffect ?? null,
         });
+        const messages = withSaidElsewhere(input.messages, supplied.elsewhere ?? []);
+        const currentUserContent = supplied.elsewhere?.length ? messages[messages.length - 1]!.content : input.currentUserContent;
         const assembled = this.assembler.assemble({
           path: 'FAST', instructionSet: PERSONAL_INSTRUCTION_SET,
           instructions: input.turnInstruction === undefined ? instructions : `${instructions}\n\n${input.turnInstruction}`,
           ...(input.safety.guidance ? { safetyGuidance: input.safety.guidance } : {}),
-          messages: input.messages, currentUserContent: input.currentUserContent,
+          messages, currentUserContent,
           earlierExchanges: (older) => {
             const allowed = new Set(withoutForgotten(older, forgottenFrom(history)));
             return rankEarlierExchanges(older, input.currentUserContent).filter((index) => allowed.has(older[index]!));
           },
           knowledge: supplied.knowledge, knowledgeOverflow: supplied.overflow, ...(supplied.together ? { knowledgeTogether: supplied.together } : {}),
           ...(supplied.saidIn ? { knowledgeSaidIn: supplied.saidIn } : {}),
+          ...(supplied.placed ? { knowledgePlaced: supplied.placed, ...(supplied.placedAgain ? { knowledgePlacedAgain: supplied.placedAgain } : {}) } : {}),
           moment: replyMoment({
             now, ...(turn.timeZone !== undefined ? { timeZone: turn.timeZone } : {}), topics: replyKnowledgeTopics(input.capabilities.topics, gate),
             // What the app kept or forgot is analysed knowledge as well: told only to a covered reply.
@@ -116,9 +120,10 @@ export class PersonalReplyRequestService {
           latencyBudgetMs: input.latencyBudgetMs,
           ...(turn.role === 'LIVE_CALL' ? {} : { answerTokens: PERSONAL_REPLY_ANSWER_TOKENS }),
         });
-        const sent = assembled.request.personalReply!.knowledge;
+        const { knowledge: sent, placed = [] } = assembled.request.personalReply!;
+        supplied.carried?.(new Set(sent.inPlay.map((item) => item.h)));
         // What Luna has through the conversation counts as given: the background reading of this turn must know she knew it.
-        const handles = new Set([...[...sent.aboutThisPerson, ...sent.inPlay].map((item) => item.h), ...assembled.inConversation.keys()]);
+        const handles = new Set([...[...sent.aboutThisPerson, ...sent.inPlay, ...placed.flatMap(({ items }) => items)].map((item) => item.h), ...assembled.inConversation.keys()]);
         return { ...assembled, supplied: [...supplied.handles, ...(supplied.borrowed?.(handles) ?? [])].filter(({ h }) => handles.has(h)).map((handle) => {
           const said = assembled.inConversation.get(handle.h);
           return said === undefined ? handle : { ...handle, said };

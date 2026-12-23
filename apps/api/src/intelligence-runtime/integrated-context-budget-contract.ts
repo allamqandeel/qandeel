@@ -1,6 +1,6 @@
 import type { ModelRouterContextMessage, ModelRouterRequest, ProcessingPath } from '../model-router/model-router.types';
 import type { HumanIntelligenceProviderSemantics } from '../model-router/human-intelligence-provider-semantics.types';
-import type { PersonalKnowledgeItem, PersonalReplyKnowledge, ReplyMoment } from '../model-router/personal-reply-context.types';
+import type { PersonalKnowledgeItem, PersonalReplyKnowledge, PlacedKnowledge, ReplyMoment } from '../model-router/personal-reply-context.types';
 
 // QIR-004 Integrated Context Budget, as ISR-01 Stage 5 amends it for the Personal reply (CA-S5-07; binding amendments
 // record 5; docs/integrated-context-budget-conflict-resolution-v1.md, Amendment A4).
@@ -83,6 +83,10 @@ export interface IntegratedContextAssemblyInput {
    * carries all of them, the conversation itself is where Luna has it and the item is not sent a second time.
    */
   readonly knowledgeSaidIn?: ReadonlyMap<string, readonly string[]>;
+  /** Unified path: what earlier messages brought. Part of its exchange: it is carried, and costs, with it. */
+  readonly knowledgePlaced?: readonly PlacedKnowledge[];
+  /** Handles of `knowledgePlaced` this message brings again: offered with it when their exchange is not carried. */
+  readonly knowledgePlacedAgain?: ReadonlySet<string>;
   readonly moment: ReplyMoment;
   readonly humanIntelligence?: HumanIntelligenceProviderSemantics;
   readonly locale: 'ar' | 'en' | 'und';

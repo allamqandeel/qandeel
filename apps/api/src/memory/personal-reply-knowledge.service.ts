@@ -125,12 +125,12 @@ export interface PersonalSupplyTraceSink { record(trace: SupplyTrace): void }
 export const PERSONAL_SUPPLY_TRACE_SINK = Symbol('PERSONAL_SUPPLY_TRACE_SINK');
 
 // ------------------------------------------------------------------------------------------------- the read, shape-checked
-interface MemoryRow {
+export interface MemoryRow {
   readonly id: string; readonly v: string; readonly content: string; readonly source: string; readonly subject: string | null; readonly temporal: string | null;
   readonly ended: boolean; readonly awaited: boolean; readonly lastStatedAt: string; readonly createdAt: string; readonly expiresAt: string | null;
   readonly personName: string | null; readonly personRelation: string | null; readonly confirmed: boolean; readonly mates: readonly string[]; readonly saidIn: readonly string[] | null;
 }
-interface ReadingRow {
+export interface ReadingRow {
   readonly id: string; readonly v: string; readonly statement: string; readonly formedAt: string; readonly opened: boolean; readonly contested: boolean; readonly basisChanged: boolean; readonly rests: readonly string[];
 }
 interface PictureRow { readonly id: string; readonly sentence: string; readonly formedAt: string; readonly rests: readonly string[] }
@@ -146,39 +146,43 @@ interface KnowledgeRead {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 export class MalformedRead extends Error {}
 /** Refused (any 4xx but a timeout or a rate limit) or malformed: never softened into "no knowledge". */
-function isRefusedOrMalformed(error: unknown): boolean {
+export function isRefusedOrMalformed(error: unknown): boolean {
   return error instanceof MalformedRead
     || (error instanceof DataApiError && error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429);
 }
-const must = <T>(ok: boolean, value: T): T => { if (!ok) throw new MalformedRead(); return value; };
-const record = (value: unknown): Record<string, unknown> => must(typeof value === 'object' && value !== null && !Array.isArray(value), value as Record<string, unknown>);
-const text = (value: unknown): string => must(typeof value === 'string' && value.length > 0, value as string);
+export const must = <T>(ok: boolean, value: T): T => { if (!ok) throw new MalformedRead(); return value; };
+export const record = (value: unknown): Record<string, unknown> => must(typeof value === 'object' && value !== null && !Array.isArray(value), value as Record<string, unknown>);
+export const text = (value: unknown): string => must(typeof value === 'string' && value.length > 0, value as string);
 const optionalText = (value: unknown): string | null => must(value === null || typeof value === 'string', value as string | null);
 const flag = (value: unknown): boolean => must(typeof value === 'boolean', value as boolean);
 const id = (value: unknown): string => must(typeof value === 'string' && UUID.test(value), value as string);
-const instant = (value: unknown): string => must(typeof value === 'string' && Number.isFinite(Date.parse(value)), value as string);
-const list = <T>(value: unknown, each: (entry: unknown) => T): T[] => must(Array.isArray(value), value as unknown[]).map(each);
+export const instant = (value: unknown): string => must(typeof value === 'string' && Number.isFinite(Date.parse(value)), value as string);
+export const list = <T>(value: unknown, each: (entry: unknown) => T): T[] => must(Array.isArray(value), value as unknown[]).map(each);
+
+/** One Memory as the read serves it. */
+export function parseMemoryRow(entry: unknown): MemoryRow {
+  const m = record(entry);
+  return {
+    id: id(m.id), v: text(m.v), content: text(m.content), source: text(m.source), subject: optionalText(m.subject), temporal: optionalText(m.temporal),
+    ended: flag(m.ended), awaited: flag(m.awaited), lastStatedAt: instant(m.lastStatedAt), createdAt: instant(m.createdAt),
+    expiresAt: m.expiresAt === null ? null : instant(m.expiresAt), personName: optionalText(m.personName), personRelation: optionalText(m.personRelation),
+    confirmed: flag(m.confirmed), mates: list(m.mates, id), saidIn: m.saidIn === null ? null : list(m.saidIn, text),
+  };
+}
+export function parseReadingRow(entry: unknown, rest: (entry: unknown) => string): ReadingRow {
+  const h = record(entry);
+  return { id: id(h.id), v: text(h.v), statement: text(h.statement), formedAt: instant(h.formedAt), opened: flag(h.opened), contested: flag(h.contested), basisChanged: flag(h.basisChanged), rests: list(h.rests, rest) };
+}
 
 function parseRead(raw: unknown): KnowledgeRead | 'UNUSABLE' {
   const r = record(raw);
   if (r.state === 'UNUSABLE') return 'UNUSABLE';
   must(r.state === 'ANSWERED' && (r.search === 'HYBRID' || r.search === 'WORDS'), r);
-  const items = new Map(list(r.items, (entry): [string, MemoryRow] => {
-    const m = record(entry);
-    return [id(m.id), {
-      id: id(m.id), v: text(m.v), content: text(m.content), source: text(m.source), subject: optionalText(m.subject), temporal: optionalText(m.temporal),
-      ended: flag(m.ended), awaited: flag(m.awaited), lastStatedAt: instant(m.lastStatedAt), createdAt: instant(m.createdAt),
-      expiresAt: m.expiresAt === null ? null : instant(m.expiresAt), personName: optionalText(m.personName), personRelation: optionalText(m.personRelation),
-      confirmed: flag(m.confirmed), mates: list(m.mates, id), saidIn: m.saidIn === null ? null : list(m.saidIn, text),
-    }];
-  }));
+  const items = new Map(list(r.items, (entry): [string, MemoryRow] => { const row = parseMemoryRow(entry); return [row.id, row]; }));
   // Every Memory the read names must have come with its content: a name alone is never served.
   const known = (entry: unknown): string => { const memory = id(entry); return must(items.has(memory), memory); };
   for (const item of items.values()) item.mates.forEach(known);
-  const readings = new Map(list(r.readings, (entry): [string, ReadingRow] => {
-    const h = record(entry);
-    return [id(h.id), { id: id(h.id), v: text(h.v), statement: text(h.statement), formedAt: instant(h.formedAt), opened: flag(h.opened), contested: flag(h.contested), basisChanged: flag(h.basisChanged), rests: list(h.rests, known) }];
-  }));
+  const readings = new Map(list(r.readings, (entry): [string, ReadingRow] => { const row = parseReadingRow(entry, known); return [row.id, row]; }));
   return {
     organized: flag(r.organized), search: r.search as 'HYBRID' | 'WORDS', version: text(r.version),
     picture: list(r.picture, (entry) => { const p = record(entry); return { id: id(p.id), sentence: text(p.sentence), formedAt: instant(p.formedAt), rests: list(p.rests, id) }; }),
@@ -329,7 +333,7 @@ export class PersonalReplyKnowledgeService implements OnModuleDestroy {
     const oldest = (a: { createdAt: string; id: string }, b: { createdAt: string; id: string }) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id.localeCompare(b.id);
     const standingRows = [...standing].map((memory) => read.items.get(memory) as MemoryRow).sort(oldest);
     const standingMemories = standingRows.map((row): Admitted => {
-      const h = nextHandle(letterOf(row));
+      const h = nextHandle(memoryLetter(row));
       handleOf.set(row.id, h);
       return { item: rowItem(row, h), handle: { h, memoryId: row.id }, kind: 'MEMORY', id: row.id, v: row.v, path: 'STANDING', held: false, hitAt: turn };
     });
@@ -420,7 +424,7 @@ export class PersonalReplyKnowledgeService implements OnModuleDestroy {
         return { ...common, kind: 'READING', v: row.v, handle: { h, readingId: entry }, item: readingItem(row, h, row.rests.flatMap((memory) => handleOf.get(memory) ?? []), dayOf) };
       }
       const row = read.items.get(entry) as MemoryRow;
-      const h = nextHandle(letterOf(row));
+      const h = nextHandle(memoryLetter(row));
       handleOf.set(entry, h);
       return { ...common, kind: 'MEMORY', v: row.v, handle: { h, memoryId: entry }, item: rowItem(row, h) };
     });
@@ -456,7 +460,7 @@ export class PersonalReplyKnowledgeService implements OnModuleDestroy {
         const digests = entry.kind === 'MEMORY' ? saidOnlyIn(read.items.get(entry.id) as MemoryRow) : null;
         return digests === null ? [] : [[entry.handle.h, digests] as const];
       })),
-      together: togetherOf([...about, ...inPlay, ...overflow.flat()], (memory) => read.items.get(memory)?.mates ?? []),
+      together: togetherOf([...about, ...inPlay, ...overflow.flat()].filter((entry) => entry.kind === 'MEMORY').map((entry) => ({ id: entry.id, h: entry.handle.h })), (memory) => read.items.get(memory)?.mates ?? []),
     };
     const wasSupplied = new Map(previous);
     for (const [from, to] of replacedBy) if (wasSupplied.has(from) && !wasSupplied.has(to)) wasSupplied.set(to, '');
@@ -542,7 +546,7 @@ export class PersonalReplyKnowledgeService implements OnModuleDestroy {
 function kindOf(row: MemoryRow): KnowledgeKind {
   return row.source === 'MACHINE_ASR' ? 'HEARD' : row.source === 'USER_STATED' || row.source === 'USER_CONFIRMED' ? 'STATED' : 'UNDERSTANDING';
 }
-const letterOf = (row: MemoryRow): 'm' | 'u' => (kindOf(row) === 'UNDERSTANDING' ? 'u' : 'm');
+export const memoryLetter = (row: MemoryRow): 'm' | 'u' => (kindOf(row) === 'UNDERSTANDING' ? 'u' : 'm');
 
 function stateOf(row: MemoryRow): KnowledgeState {
   if (row.ended || row.temporal === 'PAST') return 'ENDED';
@@ -556,12 +560,12 @@ function stateOf(row: MemoryRow): KnowledgeState {
  * whom it is about, that it is a plan or has ended - is not in the message, so such an item is always sent. By recorded
  * provenance: how alike two texts are is never looked at.
  */
-function saidOnlyIn(row: MemoryRow): readonly string[] | null {
+export function saidOnlyIn(row: MemoryRow): readonly string[] | null {
   return row.saidIn !== null && row.saidIn.length > 0 && kindOf(row) === 'STATED' && row.subject === 'SELF' && stateOf(row) === 'CURRENT' && row.expiresAt === null && row.mates.length === 0
     ? row.saidIn : null;
 }
 
-function memoryItem(row: MemoryRow, h: string, dayOf: (at: string) => string): PersonalKnowledgeItem {
+export function memoryItem(row: MemoryRow, h: string, dayOf: (at: string) => string): PersonalKnowledgeItem {
   const kind = kindOf(row);
   const state = stateOf(row);
   const person = row.subject === 'OTHER' ? [row.personName, row.personRelation ? `(${row.personRelation})` : null].filter(Boolean).join(' ') : '';
@@ -576,7 +580,7 @@ function memoryItem(row: MemoryRow, h: string, dayOf: (at: string) => string): P
   };
 }
 
-function readingItem(row: ReadingRow, h: string, rests: readonly string[], dayOf: (at: string) => string): PersonalKnowledgeItem {
+export function readingItem(row: ReadingRow, h: string, rests: readonly string[], dayOf: (at: string) => string): PersonalKnowledgeItem {
   return { h, statement: row.statement, about: 'USER', formed: dayOf(row.formedAt), kind: 'UNDERSTANDING', state: row.contested ? 'CONTESTED' : 'CURRENT',
     ...(rests.length > 0 ? { rests } : {}), ...(row.basisChanged ? { basisChanged: true as const } : {}), ...(row.opened ? { opened: true as const } : {}) };
 }
@@ -586,8 +590,8 @@ function pictureItem(row: PictureRow, h: string, rests: readonly string[], dayOf
 }
 
 /** The sent handles of each unsettled slot, once per slot. */
-function togetherOf(entries: readonly Admitted[], matesOf: (memory: string) => readonly string[]): string[][] {
-  const memories = new Map(entries.filter((entry) => entry.kind === 'MEMORY').map((entry) => [entry.id, entry.handle.h] as const));
+export function togetherOf(entries: ReadonlyArray<{ readonly id: string; readonly h: string }>, matesOf: (memory: string) => readonly string[]): string[][] {
+  const memories = new Map(entries.map((entry) => [entry.id, entry.h] as const));
   const groups = new Map<string, string[]>();
   for (const memory of memories.keys()) {
     const group = [memory, ...matesOf(memory)].filter((member) => memories.has(member)).sort();
@@ -602,7 +606,7 @@ function traced(entry: Admitted, previous: ReadonlyMap<string, string>): SupplyT
 }
 
 /** The calendar day of an instant in one IANA zone: the only grain the model is given here. An unknown zone is UTC. */
-function dayIn(timeZone: string | undefined): (at: string) => string {
+export function dayIn(timeZone: string | undefined): (at: string) => string {
   const formatter = (zone: string) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' });
   let format: Intl.DateTimeFormat;
   try { format = formatter(timeZone ?? 'UTC'); } catch { format = formatter('UTC'); }
@@ -613,7 +617,7 @@ function dayIn(timeZone: string | undefined): (at: string) => string {
 }
 
 type Query = Extract<ReadingQueryOutcome, { state: 'QUERIED' }>['query'];
-async function bounded(query: PersonalKnowledgeRequest['query'], waitMs: number): Promise<Query | null> {
+export async function bounded(query: PersonalKnowledgeRequest['query'], waitMs: number): Promise<Query | null> {
   if (!query) return null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {

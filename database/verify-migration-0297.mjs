@@ -42,6 +42,11 @@ async function yes(u, s, asked, target = null) {
 }
 
 async function catalogue(report) {
+  await section(report, 'T0 every reader that gives a topic name to a model asks whether it is withheld', async () => {
+    const readers = ['consolidation_topics_v1', 'read_my_andeel_capability_availability_v1', 'server_read_call_attention_threads_v1', 'server_read_interpretation_topics_v1', 'server_read_pending_correction_v1',
+      'server_read_sensitive_inference_review_v1', 'server_read_stewardship_world_v1', 'server_read_understanding_current_v1', 'stewardship_topic_texts_v1'];
+    assert.deepEqual((await rows("SELECT p.proname AS f FROM pg_proc p WHERE p.proname = ANY ($1) AND p.prosrc LIKE '%topic_name_withheld_v1%' ORDER BY 1", [readers])).map((r) => r.f), readers);
+  });
   await section(report, 'C0 catalogue', async () => {
     for (const t of TABLES) {
       const c = await one(`SELECT relrowsecurity AS rls, pg_get_userbyid(relowner) AS o FROM pg_class WHERE oid = ('cognition_private.' || $1)::regclass`, [t]);
@@ -101,7 +106,7 @@ async function unlearned(report) {
     const next = await exchange(u, s, 'كلام جديد بعدها');
     assert.equal((await withheld(u, s)).has(next), false, 'what is said afterwards is never withheld');
     await control(async () => {
-      const def = (await one("SELECT pg_get_functiondef('cognition_private.withheld_spans_v1(uuid)'::regprocedure) AS d")).d;
+      const def = (await one("SELECT pg_get_functiondef('cognition_private.withheld_spans_but_v1(uuid,uuid)'::regprocedure) AS d")).d;
       const broken = def.replace('s.named_at IS NULL AND t.created_at <= s.confirmed_at', 's.named_at IS NULL AND false');
       assert.notEqual(broken, def);
       await q(broken);
@@ -113,7 +118,11 @@ async function unlearned(report) {
     const scope = await claim(u);
     assert.ok(scope.turns.some((t) => t.turnId === said) && scope.turns.some((t) => t.turnId === elsewhere) && scope.confirmed);
     assert.deepEqual(scope.unread, []);
-    const small = await control(async () => (await server('SELECT public.server_claim_forget_scope_v1($1, $2, 1024) AS s', [scope.scopeId, u]))[0].s);
+    assert.equal(await claim(u), null, 'one worker at a time, and a pause after a try that found nothing');
+    const small = await control(async () => {
+      await q("UPDATE cognition_private.forget_scopes SET retry_at = '-infinity' WHERE id = $1", [scope.scopeId]);
+      return (await server('SELECT public.server_claim_forget_scope_v1($1, $2, 1024) AS s', [scope.scopeId, u]))[0].s;
+    });
     assert.ok(small.turns.length > 0, 'the budget reads the newest first');
     assert.equal(await name(scope, [{ turnId: said, ...place(texts.said, 'أختي اتطلقت الشهر اللي فات') }, { turnId: again }, { turnId: elsewhere, ...place(texts.elsewhere, 'أختي عن المحامي') }, { turnId: await replyOf(said) }]), 'NAMED');
     const here = await withheld(u, s);
@@ -124,6 +133,24 @@ async function unlearned(report) {
     assert.equal((await one('SELECT content FROM public.conversation_turns WHERE id = $1', [said])).content, texts.said, 'the conversation itself is unchanged');
     assert.equal(await claim(u), null, 'nothing waits');
     assert.equal(await name(scope, []), 'NO_OP', 'named once');
+  });
+  await section(report, 'F3b the next finding is not shown what was forgotten before, and is not taken before it', async () => {
+    const { u, s, said } = state;
+    const first = await ask(u, s, 'وانسى موضوع الشغل الجديد');
+    await yes(u, s, first);
+    const second = await ask(u, s, 'وانسى حاجة كمان');
+    await yes(u, s, second);
+    const scope = await claim(u);
+    assert.equal(scope.requestTurnId, first, 'the earlier one first');
+    const shown = scope.turns.find((t) => t.turnId === said);
+    assert.equal(shown.shown, `${MARK} وأنا بدأت شغل جديد`);
+    assert.equal(scope.turns.find((t) => t.turnId === first).shown, undefined, 'its own words are there to be found');
+    assert.equal(await claim(u), null, 'the next waits for it');
+    assert.equal(await name(scope, [{ turnId: first }, { turnId: said, ...place(state.texts.said, 'بدأت شغل جديد') }]), 'NAMED');
+    const next = await claim(u);
+    assert.equal(next.requestTurnId, second);
+    assert.equal(next.turns.find((t) => t.turnId === said).shown, `${MARK} وأنا ${MARK}`);
+    assert.equal(await name(next, [{ turnId: second }]), 'NAMED');
   });
   await section(report, 'E1 the epoch refuses what began before and lets what began after learn the rest', async () => {
     const { u, s } = state;

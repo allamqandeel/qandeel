@@ -2048,6 +2048,23 @@ jobs:
       # question; the same answers as the definitions before it, on every bar reason, and a deletion committed meanwhile refuses.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 5 write fence cost (0294) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:write-fence-cost
+      # INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0297): forgetting on the unified path (off by default) - what the person confirms
+      # forgotten is withheld from every request at once, in the same conversation and before anything was learned; whole until its
+      # words are found; the finding is not shown what was forgotten before; topic names; in-flight work refused; erasure.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 5 unified forgetting (0297) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:forgetting-and-withheld-words
+      # INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0298): what one reading of an exchange on the unified path changes at once - an explicit
+      # correction or ending is stored before any reflection, waits for its message record, and is refused after a forgetting.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 5 one reading (0298) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:one-reading
+      # INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0299): one reflection on a stretch of conversation - one atomic write of knowledge, readings,
+      # contexts and the opening note; two workers, a crash, a forgetting or a correction in between; isolation; erasure.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 5 reflection (0299) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:reflection
+      # INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0300): what a reply is given on the unified path - knowledge beside the message that brought it,
+      # gone when the subject changes, corrected or forgotten; other conversations not learned yet; isolation; erasure.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 5 living supply (0300) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:living-supply
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

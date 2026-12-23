@@ -70,6 +70,8 @@ CREATE TABLE cognition_private.forget_scopes (
   -- The words were named (possibly none beyond the ones always withheld).
   named_at timestamptz,
   attempts integer NOT NULL DEFAULT 0,
+  -- Not looked for again before this: one worker at a time, and a growing pause after each try that found nothing.
+  retry_at timestamptz NOT NULL DEFAULT '-infinity',
   -- The messages the deleted Memories came from.
   origin_turn_ids uuid[] NOT NULL DEFAULT '{}',
   created_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
@@ -126,10 +128,11 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$ SELECT cognition
 CREATE FUNCTION cognition_private.withheld_mark_v1() RETURNS text LANGUAGE sql IMMUTABLE SET search_path = '' AS $$ SELECT '[removed at their request]'::text $$;
 
 -- The places of one message a model is not given: a row with a NULL span is the whole message. No row: nothing is withheld.
-CREATE FUNCTION cognition_private.withheld_spans_v1(p_turn_id uuid) RETURNS TABLE (span_start integer, span_end integer)
+-- `p_but`: the forgetting whose words are being found reads its own; what was found for the others stays withheld from it.
+CREATE FUNCTION cognition_private.withheld_spans_but_v1(p_turn_id uuid, p_but uuid) RETURNS TABLE (span_start integer, span_end integer)
 LANGUAGE sql STABLE SET search_path = '' AS $$
   WITH t AS (SELECT x.id, x.user_id, x.session_id, x.role, x.source_turn_id, x.created_at FROM public.conversation_turns x WHERE x.id = p_turn_id),
-  s AS MATERIALIZED (SELECT f.* FROM cognition_private.forget_scopes f JOIN t ON t.user_id = f.user_id WHERE f.state = 'CONFIRMED')
+  s AS MATERIALIZED (SELECT f.* FROM cognition_private.forget_scopes f JOIN t ON t.user_id = f.user_id WHERE f.state = 'CONFIRMED' AND (p_but IS NULL OR (f.id <> p_but AND f.named_at IS NOT NULL)))
   SELECT w.span_start, w.span_end FROM s JOIN cognition_private.withheld_words w ON w.scope_id = s.id WHERE w.turn_id = p_turn_id
   UNION ALL
   SELECT NULL, NULL FROM t, s
@@ -146,6 +149,8 @@ LANGUAGE sql STABLE SET search_path = '' AS $$
                OR (t.created_at >= (SELECT p.since FROM cognition_private.unified_people p WHERE p.user_id = t.user_id)
                    AND NOT EXISTS (SELECT 1 FROM cognition_private.learned_turns l WHERE l.turn_id = coalesce(t.source_turn_id, t.id)))))
 $$;
+CREATE FUNCTION cognition_private.withheld_spans_v1(p_turn_id uuid) RETURNS TABLE (span_start integer, span_end integer)
+LANGUAGE sql STABLE SET search_path = '' AS $$ SELECT w.span_start, w.span_end FROM cognition_private.withheld_spans_but_v1(p_turn_id, NULL) w $$;
 
 CREATE FUNCTION cognition_private.forgetting_confirmed_v1(p_user_id uuid) RETURNS boolean
 LANGUAGE sql STABLE SET search_path = '' AS $$
@@ -153,7 +158,7 @@ LANGUAGE sql STABLE SET search_path = '' AS $$
 $$;
 
 -- The words of a message as a model is given them: the words themselves, or the mark where something was removed.
-CREATE FUNCTION cognition_private.shown_words_v1(p_user_id uuid, p_turn_id uuid, p_content text) RETURNS text
+CREATE FUNCTION cognition_private.shown_words_but_v1(p_user_id uuid, p_turn_id uuid, p_content text, p_but uuid) RETURNS text
 LANGUAGE plpgsql STABLE SET search_path = '' AS $$
 DECLARE
   v_out text := '';
@@ -161,8 +166,8 @@ DECLARE
   r record;
 BEGIN
   IF p_content IS NULL OR NOT cognition_private.forgetting_confirmed_v1(p_user_id) THEN RETURN p_content; END IF;
-  IF EXISTS (SELECT 1 FROM cognition_private.withheld_spans_v1(p_turn_id) w WHERE w.span_start IS NULL) THEN RETURN cognition_private.withheld_mark_v1(); END IF;
-  FOR r IN SELECT w.span_start AS s, w.span_end AS e FROM cognition_private.withheld_spans_v1(p_turn_id) w ORDER BY 1, 2 LOOP
+  IF EXISTS (SELECT 1 FROM cognition_private.withheld_spans_but_v1(p_turn_id, p_but) w WHERE w.span_start IS NULL) THEN RETURN cognition_private.withheld_mark_v1(); END IF;
+  FOR r IN SELECT w.span_start AS s, w.span_end AS e FROM cognition_private.withheld_spans_but_v1(p_turn_id, p_but) w ORDER BY 1, 2 LOOP
     CONTINUE WHEN r.e <= v_at;
     IF r.s > v_at THEN v_out := v_out || substring(p_content FROM v_at + 1 FOR r.s - v_at); END IF;
     IF r.s >= v_at THEN v_out := v_out || cognition_private.withheld_mark_v1(); END IF;
@@ -171,6 +176,8 @@ BEGIN
   IF v_at = 0 THEN RETURN p_content; END IF;
   RETURN v_out || substring(p_content FROM v_at + 1);
 END$$;
+CREATE FUNCTION cognition_private.shown_words_v1(p_user_id uuid, p_turn_id uuid, p_content text) RETURNS text
+LANGUAGE sql STABLE SET search_path = '' AS $$ SELECT cognition_private.shown_words_but_v1(p_user_id, p_turn_id, p_content, NULL) $$;
 
 -- Does a committed unit hold withheld words? (Its text is one place of its message.)
 CREATE FUNCTION cognition_private.unit_withheld_v1(p_user_id uuid, p_unit_id uuid) RETURNS boolean
@@ -194,6 +201,10 @@ LANGUAGE sql STABLE SET search_path = '' AS $$
     SELECT 1 FROM cognition_private.understanding_revisions r
      WHERE r.thread_id = p_thread_id AND r.user_id = p_user_id AND r.revision_kind = 'NAME'
        AND r.committed_at > (SELECT max(f.confirmed_at) FROM cognition_private.forget_scopes f WHERE f.user_id = p_user_id AND f.state = 'CONFIRMED'))
+    AND NOT EXISTS (
+    SELECT 1 FROM public.conversation_thread_aliases a
+     WHERE a.thread_id = p_thread_id AND a.user_id = p_user_id
+       AND a.created_at > (SELECT max(f.confirmed_at) FROM cognition_private.forget_scopes f WHERE f.user_id = p_user_id AND f.state = 'CONFIRMED'))
 $$;
 
 -- The one read of a conversation's withheld words for a server that already holds its messages. Nothing withheld: no row.
@@ -317,8 +328,8 @@ END$$;
 CREATE TRIGGER suppression_marks_withhold_origin AFTER INSERT ON cognition_private.suppression_marks
   FOR EACH ROW WHEN (NEW.subject_kind = 'MEMORY') EXECUTE FUNCTION cognition_private.withhold_origin_of_deleted_memory_v1();
 
--- One forgetting whose words are not named yet, with the messages to look in, oldest first. The person's exact words: this is
--- the one reading that finds them. Newest first within the budget; what does not fit is withheld whole when the rest is named.
+-- One forgetting whose words are not named yet, with the messages to look in, oldest first. The person's exact words, but for what
+-- another forgetting already withholds (`shown`: the message as it may be given): this is the one reading that finds them. Newest first within the budget; what does not fit is withheld whole when the rest is named.
 CREATE FUNCTION public.server_claim_forget_scope_v1(p_scope_id uuid, p_user_id uuid, p_token_budget integer) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
@@ -328,11 +339,14 @@ DECLARE
 BEGIN
   IF p_token_budget IS NULL OR p_token_budget NOT BETWEEN 1024 AND 262144 THEN RAISE EXCEPTION 'COGNITION_REQUEST_INVALID' USING ERRCODE = '22023'; END IF;
   SELECT * INTO v_scope FROM cognition_private.forget_scopes f
-   WHERE f.named_at IS NULL AND f.state IN ('REQUESTED', 'CONFIRMED') AND (p_scope_id IS NULL OR f.id = p_scope_id) AND (p_user_id IS NULL OR f.user_id = p_user_id)
+   WHERE f.named_at IS NULL AND f.retry_at <= pg_catalog.clock_timestamp() AND f.state IN ('REQUESTED', 'CONFIRMED') AND (p_scope_id IS NULL OR f.id = p_scope_id) AND (p_user_id IS NULL OR f.user_id = p_user_id)
+     -- In the order they were asked: until an earlier one is named, everything of that time is withheld, also from this reading.
+     AND NOT EXISTS (SELECT 1 FROM cognition_private.forget_scopes g WHERE g.user_id = f.user_id AND g.named_at IS NULL AND g.state = 'CONFIRMED' AND g.created_at < f.created_at)
      AND (p_user_id IS NOT NULL OR p_scope_id IS NOT NULL OR f.state = 'CONFIRMED' OR f.created_at > CURRENT_TIMESTAMP - interval '1 day')
    ORDER BY f.state, f.attempts, f.created_at LIMIT 1 FOR UPDATE SKIP LOCKED;
   IF NOT FOUND THEN RETURN NULL; END IF;
-  UPDATE cognition_private.forget_scopes f SET attempts = f.attempts + 1 WHERE f.id = v_scope.id;
+  UPDATE cognition_private.forget_scopes f SET attempts = f.attempts + 1,
+         retry_at = pg_catalog.clock_timestamp() + LEAST(interval '1 hour', interval '1 minute' * pg_catalog.power(2, LEAST(f.attempts, 10))) WHERE f.id = v_scope.id;
   -- Before the confirmation: the facts the question named.
   v_origins := CASE WHEN v_scope.state = 'CONFIRMED' THEN v_scope.origin_turn_ids ELSE cognition_private.memory_origin_turns_v1(v_scope.user_id,
     (SELECT c.candidate_memory_ids FROM public.memory_control_commands c WHERE c.id = v_scope.id)) END;
@@ -351,7 +365,9 @@ BEGIN
     INTO v_turns FROM sized z;
   RETURN jsonb_build_object('scopeId', v_scope.id, 'userId', v_scope.user_id, 'sessionId', v_scope.session_id, 'requestTurnId', v_scope.request_turn_id,
     'confirmed', v_scope.state = 'CONFIRMED', 'originTurnIds', to_jsonb(v_origins),
-    'turns', (SELECT coalesce(jsonb_agg(e - 'fits' ORDER BY o), '[]'::jsonb) FROM jsonb_array_elements(v_turns) WITH ORDINALITY x(e, o) WHERE (e ->> 'fits')::boolean),
+    'turns', (SELECT coalesce(jsonb_agg(e - 'fits' || CASE WHEN w.shown = e ->> 'content' THEN '{}'::jsonb ELSE jsonb_build_object('shown', w.shown) END ORDER BY o), '[]'::jsonb)
+                FROM jsonb_array_elements(v_turns) WITH ORDINALITY x(e, o)
+                CROSS JOIN LATERAL (SELECT cognition_private.shown_words_but_v1(v_scope.user_id, (e ->> 'turnId')::uuid, e ->> 'content', v_scope.id) AS shown) w WHERE (e ->> 'fits')::boolean),
     'unread', (SELECT coalesce(jsonb_agg(e -> 'turnId'), '[]'::jsonb) FROM jsonb_array_elements(v_turns) e WHERE NOT (e ->> 'fits')::boolean));
 END$$;
 
@@ -365,7 +381,10 @@ BEGIN
   SELECT * INTO v_scope FROM cognition_private.forget_scopes f WHERE f.id = p_scope_id AND f.user_id = p_user_id FOR UPDATE;
   IF NOT FOUND OR v_scope.state = 'DECLINED' OR v_scope.named_at IS NOT NULL THEN RETURN 'NO_OP'; END IF;
   -- Confirmed meanwhile, of a fact whose messages this naming did not read: it is read again.
-  IF NOT (v_scope.origin_turn_ids <@ p_origin_turn_ids) THEN RETURN 'READ_AGAIN'; END IF;
+  IF NOT (v_scope.origin_turn_ids <@ p_origin_turn_ids) THEN
+    UPDATE cognition_private.forget_scopes f SET retry_at = '-infinity' WHERE f.id = p_scope_id;
+    RETURN 'READ_AGAIN';
+  END IF;
   IF EXISTS (SELECT 1 FROM jsonb_array_elements(p_words) w LEFT JOIN public.conversation_turns t ON t.id = (w ->> 'turnId')::uuid AND t.user_id = p_user_id
               WHERE t.id IS NULL OR ((w ->> 'start') IS NOT NULL AND ((w ->> 'start')::integer < 0 OR (w ->> 'end')::integer <= (w ->> 'start')::integer OR (w ->> 'end')::integer > char_length(t.content)))) THEN
     RAISE EXCEPTION 'COGNITION_REQUEST_INVALID' USING ERRCODE = '22023';
@@ -429,9 +448,29 @@ SELECT pg_temp.isr01_0297_edit('cognition_private.consolidation_units_v1(uuid,uu
 SELECT pg_temp.isr01_0297_edit('cognition_private.evidence_statement_readable_v1(uuid,uuid)'::regprocedure, jsonb_build_array(
   jsonb_build_object('from', 'AND cognition_private.evidence_item_refusal_v1(i.id) IS NULL',
     'to', E'AND cognition_private.evidence_item_refusal_v1(i.id) IS NULL\n       AND NOT (cognition_private.forgetting_confirmed_v1(p_user_id) AND EXISTS (SELECT 1 FROM cognition_private.evidence_references w WHERE w.item_id = i.id AND cognition_private.unit_withheld_v1(p_user_id, w.cu_id)))')));
-SELECT pg_temp.isr01_0297_edit('public.server_read_interpretation_topics_v1(uuid,uuid)'::regprocedure, jsonb_build_array(
-  jsonb_build_object('from', $f$cognition_private.sensitive_inference_excluded_v1(p_user_id, 'THREAD_NAME', t.id)$f$,
-    'to', $f$(cognition_private.sensitive_inference_excluded_v1(p_user_id, 'THREAD_NAME', t.id) OR cognition_private.topic_name_withheld_v1(p_user_id, t.id))$f$)));
+-- A topic's name, in every reader that gives it to a model: the person's own alias too, when it was given before the forgetting.
+SELECT pg_temp.isr01_0297_edit(f, jsonb_build_array(
+  jsonb_build_object('from', $f$n.name_source <> 'USER_ALIAS' AND cognition_private.sensitive_inference_excluded_v1(p_user_id, 'THREAD_NAME', t.id)$f$,
+    'to', $f$(n.name_source <> 'USER_ALIAS' AND cognition_private.sensitive_inference_excluded_v1(p_user_id, 'THREAD_NAME', t.id)) OR cognition_private.topic_name_withheld_v1(p_user_id, t.id)$f$)))
+  FROM unnest(ARRAY['public.server_read_interpretation_topics_v1(uuid,uuid)', 'cognition_private.consolidation_topics_v1(uuid)',
+                    'cognition_private.stewardship_topic_texts_v1(uuid,uuid[])', 'public.server_read_stewardship_world_v1(uuid,uuid,uuid)']::regprocedure[]) f;
+SELECT pg_temp.isr01_0297_edit('public.server_read_understanding_current_v1(uuid,uuid[])'::regprocedure, jsonb_build_array(
+  jsonb_build_object('from', 'SELECT t.id, n.name_text,', 'to', 'SELECT t.id, CASE WHEN cognition_private.topic_name_withheld_v1(p_user_id, t.id) THEN NULL ELSE n.name_text END,')));
+SELECT pg_temp.isr01_0297_edit('public.read_my_andeel_capability_availability_v1(uuid)'::regprocedure, jsonb_build_array(
+  jsonb_build_object('from', 'WHERE n.name IS NOT NULL', 'to', 'WHERE n.name IS NOT NULL AND NOT cognition_private.topic_name_withheld_v1(v_user, n.thread_id)')));
+SELECT pg_temp.isr01_0297_edit('public.server_read_call_attention_threads_v1(uuid,uuid,integer)'::regprocedure, jsonb_build_array(
+  jsonb_build_object('from', 'WHERE coalesce(al.alias, qn.name_text, gw.wording) IS NOT NULL', 'to', 'WHERE coalesce(al.alias, qn.name_text, gw.wording) IS NOT NULL AND NOT cognition_private.topic_name_withheld_v1(p_user_id, t.id)')));
+-- A name held for a question not answered yet: the question is asked without it.
+SELECT pg_temp.isr01_0297_edit('public.server_read_pending_correction_v1(uuid,uuid)'::regprocedure, jsonb_build_array(
+  jsonb_build_object('from', 'p.proposed_name, p.name_source', 'to', $f$CASE WHEN w.withheld THEN NULL ELSE p.proposed_name END, CASE WHEN w.withheld THEN NULL ELSE p.name_source END$f$),
+  jsonb_build_object('from', 'FROM cognition_private.pending_corrections p', 'to', $f$FROM cognition_private.pending_corrections p
+      CROSS JOIN LATERAL (SELECT cognition_private.forgetting_confirmed_v1(p_user_id)
+        AND (EXISTS (SELECT 1 FROM unnest(p.subject_cu_ids || p.source_cu_id) c WHERE cognition_private.unit_withheld_v1(p_user_id, c))
+             OR EXISTS (SELECT 1 FROM unnest(p.thread_ids) c WHERE cognition_private.topic_name_withheld_v1(p_user_id, c))) AS withheld) w$f$)));
+SELECT pg_temp.isr01_0297_edit('public.server_read_sensitive_inference_review_v1(uuid,text,uuid,integer)'::regprocedure, jsonb_build_array(
+  jsonb_build_object('from', 'array_agg(w.committed_text ORDER BY', 'to', 'array_agg(cognition_private.shown_unit_v1(p_user_id, w.id, w.committed_text) ORDER BY'),
+  jsonb_build_object('from', $f$AND NOT cognition_private.sensitive_inference_excluded_v1(p_user_id, 'THREAD_NAME', n.thread_id)$f$,
+    'to', $f$AND NOT cognition_private.sensitive_inference_excluded_v1(p_user_id, 'THREAD_NAME', n.thread_id) AND NOT cognition_private.topic_name_withheld_v1(p_user_id, n.thread_id)$f$)));
 
 -- What the reply is told: a confirmed forgetting of something not learned yet is a forgetting.
 SELECT pg_temp.isr01_0297_edit('public.server_reply_continuity_v1(uuid,uuid,text)'::regprocedure, jsonb_build_array(
@@ -457,7 +496,7 @@ BEGIN
   FOR r IN SELECT p.oid::regprocedure::text AS f, n.nspname AS s FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
             WHERE (n.nspname = 'cognition_private' AND p.proname IN ('unified_v1', 'withheld_mark_v1', 'withheld_spans_v1', 'forgetting_confirmed_v1', 'shown_words_v1',
                      'unit_withheld_v1', 'shown_unit_v1', 'topic_name_withheld_v1', 'memory_origin_turns_v1', 'forget_scope_of_v1', 'record_forget_scope_v1',
-                     'bind_unlearned_forget_v1', 'withhold_origin_of_deleted_memory_v1', 'begun_after_forgetting_v1'))
+                     'bind_unlearned_forget_v1', 'withhold_origin_of_deleted_memory_v1', 'begun_after_forgetting_v1', 'withheld_spans_but_v1', 'shown_words_but_v1'))
                OR (n.nspname = 'public' AND p.proname IN ('server_set_unified_v1', 'server_unified_v1', 'server_withheld_words_v1', 'server_claim_forget_scope_v1',
                      'server_name_forgotten_words_v1', 'server_read_begin_v1', 'shown_words_v1')) LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO postgres', r.f);

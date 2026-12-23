@@ -44,6 +44,9 @@ export interface PersonalReplyKnowledge {
   readonly inPlay: readonly PersonalKnowledgeItem[];
 }
 
+/** What an earlier message of the conversation brought, kept beside it. `said`: that message's words, which are how it is found. */
+export interface PlacedKnowledge { readonly said: string; readonly items: readonly PersonalKnowledgeItem[] }
+
 /** One memory operation committed (or refused) since ANDEEL's previous reply. `what`: the statement concerned. */
 export interface MemoryOutcome {
   readonly outcome: 'KEPT' | 'CORRECTED' | 'FORGOTTEN' | 'NOT_FORGOTTEN' | 'NOT_DONE';
@@ -73,6 +76,8 @@ export interface SuppliedHandle {
   readonly memoryId?: string;
   readonly readingId?: string;
   readonly pictureId?: string;
+  /** Unified path: one of Luna's contexts (0299). */
+  readonly contextId?: string;
   /**
    * Only for a Memory the request leaves to the conversation itself: the person's own message(s) it came from. Luna sees
    * those words and no handle, so they are also how she can name it. Held for this reply only, never stored.

@@ -10,6 +10,7 @@ import {
   LiveCallConversationBinding, type LiveCallConversation, type LiveCallReleasedSpeech, type LiveCallReplyOutcome, type LiveCallReplyRequest,
   type LiveCallSafetyRequest,
 } from '../voice/call-turn/live-call-conversation.port';
+import { NOW_LABEL } from './earlier-words';
 import { PersonalReplyRequestService } from './personal-reply-request.service';
 import { SAFETY_RESPONSE_GATE, type SafetyResponseGate, type SafetyResponseGateResult } from './safety-response-gate.types';
 import { SupabaseDataApiService } from './supabase-data-api.service';
@@ -128,7 +129,7 @@ export function selectCallWindow(rows: readonly ContextRow[], budgetTokens: numb
 
 /** INTEL-RECOVERY-01 (O-2): how unanswered words from before this call are set apart from what is said now. */
 export const EARLIER_UNANSWERED_LABEL = '[Earlier, before this call, left unanswered - context only, not the current request]';
-export const NOW_LABEL = '[Now]';
+export { NOW_LABEL };
 
 /**
  * Contract §3 (empty heard reply): the user's words stay in the context and an empty reply is not inserted. The model's

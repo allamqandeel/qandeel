@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { ModelRouterContextMessage, ModelRouterRequest, ProcessingPath } from '../model-router/model-router.types';
 import { inputTokenUnits, INPUT_TOKEN_ESTIMATE_SCALE, MESSAGE_OVERHEAD_TOKEN_UNITS, REQUEST_OVERHEAD_TOKEN_UNITS, tokensFromUnits } from '../model-router/input-token-estimate';
-import type { PersonalKnowledgeItem, PersonalReplyKnowledge } from '../model-router/personal-reply-context.types';
-import { renderAboutThisPerson, renderHumanIntelligence, renderInPlay, renderModelRequest, renderMoment, renderPersonalCore } from '../model-router/personal-request';
+import type { PersonalKnowledgeItem, PersonalReplyKnowledge, PlacedKnowledge } from '../model-router/personal-reply-context.types';
+import { renderAboutThisPerson, renderHumanIntelligence, renderInPlay, renderModelRequest, renderMoment, renderPersonalCore, renderPlaced } from '../model-router/personal-request';
 import { TelemetryService } from '../observability/telemetry.service';
 import {
   EARLIER_EXCHANGES_BUDGET_TOKENS, GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES, GLOBAL_MODEL_INPUT_TOKEN_BUDGET, HISTORY_BUDGET_TOKENS, HUMAN_INTELLIGENCE_BUDGET_TOKENS,
@@ -39,16 +39,32 @@ function knowledgeCost(knowledge: PersonalReplyKnowledge): Cost {
   return add(textCost(renderAboutThisPerson(knowledge.aboutThisPerson)), textCost(renderInPlay(knowledge.inPlay)));
 }
 
+/**
+ * Which exchange each placed item stands in: the newest exchange, not newer than the one after it, whose message holds its words
+ * whole (a call joins several spoken turns, a line each). One that is found nowhere has no place.
+ */
+function placesOf(placed: readonly PlacedKnowledge[], exchanges: ReadonlyArray<{ readonly messages: readonly ModelRouterContextMessage[] }>): ReadonlyMap<number, readonly PersonalKnowledgeItem[]> {
+  const at = new Map<number, readonly PersonalKnowledgeItem[]>();
+  let index = exchanges.length - 1;
+  for (const { said, items } of [...placed].reverse()) {
+    let found = index;
+    while (found >= 0 && !`\n${exchanges[found].messages[0].content}\n`.includes(`\n${said}\n`)) found -= 1;
+    if (found < 0) continue;
+    index = found;
+    at.set(found, [...items, ...(at.get(found) ?? [])]);
+  }
+  return at;
+}
+
 /** An understanding names only the supplied items it rests on; a handle the reply does not carry says nothing. */
-function withSuppliedHandlesOnly(knowledge: PersonalReplyKnowledge): PersonalReplyKnowledge {
-  const supplied = new Set([...knowledge.aboutThisPerson, ...knowledge.inPlay].map((item) => item.h));
+function handlesOnly(supplied: ReadonlySet<string>): (item: PersonalKnowledgeItem) => PersonalKnowledgeItem {
   const clean = (item: PersonalKnowledgeItem): PersonalKnowledgeItem => {
     if (!item.rests || item.rests.every((h) => supplied.has(h))) return item;
     const { rests, ...others } = item;
     const kept = rests.filter((h) => supplied.has(h));
     return kept.length > 0 ? { ...others, rests: kept } : others;
   };
-  return { aboutThisPerson: knowledge.aboutThisPerson.map(clean), inPlay: knowledge.inPlay.map(clean) };
+  return clean;
 }
 
 /**
@@ -87,6 +103,9 @@ export class IntegratedContextBudgetAssemblerService {
       const messages = [conversation[index], conversation[index + 1]];
       exchanges.push({ messages, cost: add(...messages.map((message) => messageCost(message.content))) });
     }
+    // What a message brought is part of its exchange.
+    const placedAt = placesOf(input.knowledgePlaced ?? [], exchanges);
+    for (const [index, items] of placedAt) exchanges[index].cost = add(exchanges[index].cost, messageCost(renderPlaced(items)));
     let oldest = exchanges.length;
     let historyCost = NOTHING;
     const reached = new Set<number>();
@@ -110,7 +129,9 @@ export class IntegratedContextBudgetAssemblerService {
     const overflow = input.knowledgeOverflow ?? [];
     type Placed = { readonly block: keyof PersonalReplyKnowledge; readonly item: PersonalKnowledgeItem };
     const placed = (block: keyof PersonalReplyKnowledge, items: readonly PersonalKnowledgeItem[]): Placed[] => items.map((item) => ({ block, item }));
-    const everything = [...placed('aboutThisPerson', offered.aboutThisPerson), ...placed('inPlay', offered.inPlay), ...placed('inPlay', overflow)];
+    const again = new Map<PersonalKnowledgeItem, number>();
+    for (const { items } of input.knowledgePlaced ?? []) for (const item of items) if (input.knowledgePlacedAgain?.has(item.h)) again.set(item, [...placedAt].find(([, held]) => held.includes(item))?.[0] ?? -1);
+    const everything = [...placed('aboutThisPerson', offered.aboutThisPerson), ...placed('inPlay', offered.inPlay), ...placed('inPlay', [...again.keys()]), ...placed('inPlay', overflow)];
     // Where each message of the conversation stands, by digest: read only when an item names the messages it came from.
     const saidAt = new Map<string, number[]>();
     if (input.knowledgeSaidIn?.size) conversation.slice(0, -1).forEach(({ content }, index) => {
@@ -118,6 +139,8 @@ export class IntegratedContextBudgetAssemblerService {
       saidAt.set(digest, [...(saidAt.get(digest) ?? []), Math.floor(index / 2)]);
     });
     const carried = (index: number): boolean => index < 0 || index >= oldest || reached.has(index);
+    /** Beside the message that brought it, in this request. */
+    const inItsPlace = (item: PersonalKnowledgeItem): boolean => { const index = again.get(item); return index !== undefined && index >= 0 && carried(index); };
     // Every message it came from is in the request, each with the exchange before it, which is what it answers.
     const inConversation = ({ h }: PersonalKnowledgeItem): boolean => {
       const digests = input.knowledgeSaidIn?.get(h) ?? [];
@@ -130,7 +153,7 @@ export class IntegratedContextBudgetAssemblerService {
     const admit = (candidates: readonly Placed[], limitUnits: number): void => {
       const tried = new Set<PersonalKnowledgeItem>();
       for (const first of candidates) {
-        if (held.has(first.item) || tried.has(first.item) || inConversation(first.item)) continue;
+        if (held.has(first.item) || tried.has(first.item) || inConversation(first.item) || inItsPlace(first.item)) continue;
         // Facts of one unsettled slot are carried together or not at all, wherever each was offered: one alone would read
         // as settled.
         const group = companions.get(first.item.h);
@@ -170,13 +193,22 @@ export class IntegratedContextBudgetAssemblerService {
     admit(everything, Number.POSITIVE_INFINITY);
     // The conversation may have grown past an item's messages after the item was admitted.
     const alreadyThere = everything.filter(({ item }) => inConversation(item)).map(({ item }) => item);
-    const needed = (item: PersonalKnowledgeItem): boolean => !alreadyThere.includes(item);
+    const needed = (item: PersonalKnowledgeItem): boolean => !alreadyThere.includes(item) && !inItsPlace(item);
     const beforeHandles = knowledgeCost(knowledge);
     knowledge = { aboutThisPerson: knowledge.aboutThisPerson.filter(needed), inPlay: knowledge.inPlay.filter(needed) };
     const itemsHeld = knowledge.aboutThisPerson.length + knowledge.inPlay.length + alreadyThere.length;
     const itemsOffered = offered.aboutThisPerson.length + offered.inPlay.length + overflow.length;
 
-    knowledge = withSuppliedHandlesOnly(knowledge);
+    const kept = [...exchanges.keys()].filter(carried);
+    const inPlace = kept.flatMap((index, position) => (placedAt.has(index) ? [{ at: position * 2, items: placedAt.get(index)! }] : []));
+    const clean = handlesOnly(new Set([...knowledge.aboutThisPerson, ...knowledge.inPlay, ...inPlace.flatMap(({ items }) => items)].map((item) => item.h)));
+    knowledge = { aboutThisPerson: knowledge.aboutThisPerson.map(clean), inPlay: knowledge.inPlay.map(clean) };
+    const standing = inPlace.map(({ at, items }) => ({ at, items: items.map(clean) }));
+    const placedCost = (blocks: typeof inPlace) => add(...blocks.map(({ items }) => textCost(renderPlaced(items))));
+    const [placedBefore, placedAfter] = [placedCost(inPlace), placedCost(standing)];
+    const slimmer: Cost = { units: placedAfter.units - placedBefore.units, bytes: placedAfter.bytes - placedBefore.bytes };
+    used = add(used, slimmer);
+    historyCost = add(historyCost, slimmer);
     const memoryCost = knowledgeCost(knowledge);
     used = add(used, { units: memoryCost.units - beforeHandles.units, bytes: memoryCost.bytes - beforeHandles.bytes });
 
@@ -186,9 +218,9 @@ export class IntegratedContextBudgetAssemblerService {
       complexity: 'LOW',
       behavioralGuidance: input.instructions,
       ...(input.safetyGuidance !== undefined ? { safetyGuidance: input.safetyGuidance } : {}),
-      context: [...exchanges.filter((_, index) => index >= oldest || reached.has(index)).flatMap((exchange) => exchange.messages), current],
+      context: [...kept.flatMap((index) => exchanges[index].messages), current],
       ...(human ? { humanIntelligence: human } : {}),
-      personalReply: { instructionSet: input.instructionSet, knowledge, moment: input.moment },
+      personalReply: { instructionSet: input.instructionSet, knowledge, ...(standing.length > 0 ? { placed: standing } : {}), moment: input.moment },
       ...(input.answerTokens !== undefined ? { answerTokens: input.answerTokens } : {}),
       locale: input.locale,
       modality: 'TEXT',

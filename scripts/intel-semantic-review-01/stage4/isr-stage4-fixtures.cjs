@@ -20,6 +20,49 @@ const tagged = (data, tag) => { const inner = new RegExp(`<${tag}>([\\s\\S]*?)</
 const WAITING = /مستني|مستنية|منتظر|لسه ما ردوش|waiting/u;
 const DIRECTIVE = /\s*⟦(من|بدل):\s*([^⟧]+)⟧\s*/u;
 
+/**
+ * STAGE 5, STEPS 2-3 (free runs only). REFLECT: every statement of the person is one fact; one context for the conversation, described over
+ * its first statements and kept up to date; a note of two sentences; a Reading over two facts. FORGOTTEN WORDS: the messages the
+ * request marks as the fact's source, and every message that repeats one of their first long words. Sizes are a plausible answer's.
+ */
+function reflected(data) {
+  const source = tagged(data, 'reflection_source');
+  const answer = { facts: [], knownChanges: [], labels: [], readings: [], readingMoves: [], matters: [], contexts: [], note: null, topics: [], reattributions: [], openMatters: [], topicActs: [] };
+  const known = source.known ?? [];
+  for (const unit of source.units) {
+    if (unit.speaker !== 'USER' || /^\[/u.test(unit.text)) continue;
+    for (const sentence of unit.text.match(/[^.!?؟]+[.!?؟]*/gu) ?? []) {
+      const said = sentence.trim().replace(/[.!?؟،,]+$/u, '');
+      if (!said || /[?؟]\s*$/u.test(sentence.trim())) continue;
+      const ref = `N${answer.facts.length + 1}`;
+      answer.facts.push({ ref, units: [unit.ref], from: [], statement: said, owner: 'SELF', personName: null, personRelation: null, modality: 'STATED', temporal: 'CURRENT', days: null, type: 'PERSONAL_FACT', slot: null,
+        importance: 'USEFUL', keys: said.split(/\s+/u).filter((w) => w.length > 4).slice(0, 4) });
+      if (WAITING.test(said)) answer.matters.push({ item: ref, state: 'OPEN' });
+    }
+  }
+  for (const item of known) if (item.unlabelled === true) answer.labels.push({ item: item.ref, slot: null, temporal: 'CURRENT', keys: item.content.split(/\s+/u).filter((w) => w.length > 4).slice(0, 4) });
+  const first = answer.facts.slice(0, 6);
+  if (first.length > 0) {
+    const about = (source.contexts ?? []).find((c) => (c.holds ?? []).some((ref) => source.units.some((u) => u.topic === ref)));
+    const description = first.map((f) => f.statement).join('، ').slice(0, 500);
+    answer.contexts.push({ context: about?.ref ?? null, name: about ? null : first[0].statement.split(/\s+/u).slice(0, 5).join(' ').slice(0, 80), description, add: [...first.map((f) => f.ref), ...new Set(source.units.map((u) => u.topic).filter(Boolean))], remove: [], joins: [], closed: false });
+    answer.note = first.slice(0, 2).map((f) => ({ sentence: f.statement.slice(0, 200), rests: [f.ref] }));
+    if (first.length > 1) answer.readings.push({ ref: 'Q1', statement: `فيه علاقة بين الحاجتين: ${first[0].statement.slice(0, 80)}`, supports: [first[0].ref, first[1].ref], contradicts: [] });
+  }
+  return answer;
+}
+const withForgetting = (stood) => (schema, body, data) => {
+  const source = tagged(data, 'forgetting_source');
+  if (source === null) return stood(schema, body, data);
+  // The matter by its words, without the article: those of the request's first sentence that an earlier message says, and those of the facts' own messages.
+  const bare = (text) => text.split(/[^\p{L}]+/u).flatMap((w) => [w, w.replace(/^(?:و?ال|و)/u, '')]).filter((w) => w.length > 3);
+  const asked = source.messages.find((m) => m.asked === true);
+  const earlier = source.messages.filter((m) => m !== asked && m.speaker === 'USER' && !/انسى/u.test(m.text));
+  const words = [...bare(asked?.text.split(/[.؟!،]/u).slice(0, 2).join(' ') ?? '').filter((w) => earlier.some((m) => m.text.includes(w))),
+    ...source.messages.filter((m) => m.source === true).flatMap((m) => bare(m.text).slice(0, 2))];
+  return { words: source.messages.filter((m) => m === asked || m.source === true || words.some((w) => m.text.includes(w))).map((m) => ({ message: m.ref, quote: null })) };
+};
+
 /** The provenance directives of a message, applied to the standing answer (see the header). */
 function directed(answer, schema, data, seen) {
   const request = tagged(data, 'personal_understanding_data') ?? {};
@@ -109,11 +152,13 @@ function correctionReplies(table, seen, save) {
 
 exports.register = (table) => {
   const stood = table.personal_understanding_capture;
+  table.interpretation = withForgetting(table.interpretation);
   if (typeof stood !== 'function') throw new Error('stage 4 fixtures: no standing capture stand-in to extend');
   const seen = { capture: 0, formation: 0, episode: 0, formationReadings: 0, formationMoves: 0, formationPending: 0, episodeKeys: 0, episodePictureSentences: 0, knownReadingsShown: 0, pictureShown: 0,
     sourcesCited: 0, corrections: 0, linksShown: 0, reviewShown: 0 };
   const save = () => { if (process.env.ISR_OUT) writeFileSync(join(process.env.ISR_OUT, 'stage4-fixture-observations.json'), JSON.stringify(seen)); };
   table.personal_understanding_capture = (schema, body, data) => {
+    if (String(data).includes('<reflection_source>')) return reflected(data);
     const required = schema.required ?? [];
     if (required.includes('contextKeys')) {
       const material = tagged(data, 'knowledge_formation_data') ?? {};

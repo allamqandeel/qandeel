@@ -209,6 +209,10 @@ describe('ISR-01 G2 §2: discussing ethnic origin, gender identity or a criminal
     'knowledge-formation/knowledge-formation-episode.ts',
     'knowledge-formation/knowledge-formation.verifier.ts',
     'live-attention/brain-attention-evaluator.ts',
+    // RE-ANCHORED by ISR-01 ARC 2 Stage 5 (Steps 2-3, 2026-12-23; declared): Reflect forms facts, Readings, contexts and the opening
+    // note in one answer, so its instructions carry the sentence and its validator runs the check. A knowledge-forming writer.
+    'reflection/reflection.request.ts',
+    'reflection/reflection.validator.ts',
     'thread-establishment/brain-thread-establishment.provider.ts',
     'thread-establishment/thread-understanding.ts',
   ];

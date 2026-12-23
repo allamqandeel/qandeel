@@ -1,4 +1,4 @@
-import type { PersonalKnowledgeItem, PersonalReplyKnowledge, SuppliedHandle } from '../model-router/personal-reply-context.types';
+import type { PersonalKnowledgeItem, PersonalReplyKnowledge, PlacedKnowledge, SuppliedHandle } from '../model-router/personal-reply-context.types';
 import type { ReplyContinuity } from './reply-moment';
 
 /** One turn as the knowledge supply reads it (ISR-01 Stage 5). */
@@ -16,6 +16,9 @@ export interface PersonalKnowledgeTurn {
   readonly covered?: Promise<boolean>;
 }
 
+/** One exchange of another conversation that no reflection has learned yet. `after`: this conversation's last message before it. */
+export interface SaidElsewhere { readonly user: string; readonly reply: string; readonly after: string | null }
+
 /**
  * What qualified for this turn, each item already re-validated against the live record. `overflow` qualified too but had no
  * room in the guaranteed budget; the assembler admits it only into capacity nothing else uses. `handles` never leaves the
@@ -31,6 +34,13 @@ export interface SuppliedPersonalKnowledge {
   readonly saidIn?: ReadonlyMap<string, readonly string[]>;
   /** Told which overflow items the final request carries; answers with their records. */
   readonly borrowed?: (handles: ReadonlySet<string>) => readonly SuppliedHandle[];
+  /** Unified path (0300): what earlier messages of this conversation brought, each by the words it stands beside. */
+  readonly placed?: readonly PlacedKnowledge[];
+  /** Of those, what this message brings again: given with it when the message it stood beside is not in the request. */
+  readonly placedAgain?: ReadonlySet<string>;
+  readonly elsewhere?: readonly SaidElsewhere[];
+  /** Told which items the final request carries beside THIS message. */
+  readonly carried?: (inPlay: ReadonlySet<string>) => void;
 }
 
 export const PERSONAL_REPLY_KNOWLEDGE = Symbol('PERSONAL_REPLY_KNOWLEDGE');

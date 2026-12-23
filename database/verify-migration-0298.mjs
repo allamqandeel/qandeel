@@ -107,12 +107,8 @@ async function scenarios(report) {
     assert.equal(await change(y.u, y.t, [], [y.facts[0].id]), 'DISCARDED');
   });
   await section(report, 'N1 NEGATIVE CONTROL: without the trigger the change never lands', async () => {
-    await control(async () => {
-      await q('DROP TRIGGER apply_waiting_read_updates ON public.post_response_intelligence_executions');
-      await assert.rejects(async () => {
-        const u = 'x'; assert.equal(await count("SELECT count(*) FROM pg_trigger WHERE tgname = 'apply_waiting_read_updates'"), 1, u);
-      });
-    });
+    await q('ALTER TABLE public.post_response_intelligence_executions DISABLE TRIGGER apply_waiting_read_updates');
+    try { await assert.rejects(waits(), /ACTIVE/u); } finally { await q('ALTER TABLE public.post_response_intelligence_executions ENABLE TRIGGER apply_waiting_read_updates'); }
   });
 }
 

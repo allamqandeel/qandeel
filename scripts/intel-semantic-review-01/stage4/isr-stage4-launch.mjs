@@ -70,7 +70,7 @@ const PORT = '55840';
 const log = (line) => console.log(`[isr-01 stage4 launch] ${line}`);
 const refuse = (why) => { console.error(`[isr-01 stage4 launch] NOT RUN: ${why}; nothing was sent.`); process.exit(2); };
 
-const KNOWN = ['case', 'arch', 'base', 'quiet-ms', 'template', 'out-root', 'ceiling-usd', 'judge-run', 'judge-runs', 'judge-tag', 'judge-passes', 'call', 'budget', 'mode', 'confirm-cap-usd', 'campaign', 'campaign-cap-usd'];
+const KNOWN = ['case', 'arch', 'base', 'quiet-ms', 'template', 'out-root', 'ceiling-usd', 'judge-run', 'judge-runs', 'judge-tag', 'judge-passes', 'call', 'unified', 'budget', 'mode', 'confirm-cap-usd', 'campaign', 'campaign-cap-usd'];
 const args = {};
 for (const a of process.argv.slice(2)) {
   const m = /^--([a-z0-9-]+)=(.+)$/u.exec(a);
@@ -98,6 +98,7 @@ if (!/^\d{1,2}\.\d{1,4}$/u.test(ceiling) || !(Number(ceiling) > 0 && Number(ceil
 const mode = args.mode ?? 'simulated';
 if (!['simulated', 'paid'].includes(mode)) refuse('--mode=simulated|paid');
 if (args.call !== undefined && args.call !== 'live') refuse('--call=live');
+if (args.unified !== undefined && (args.unified !== 'active' || arch !== 'stage5')) refuse('--unified=active, with --arch=stage5');
 const PAID = mode === 'paid';
 if (args.budget !== undefined && args.budget !== 'stage5') refuse('--budget=stage5');
 const STAGE5_LANE = args.budget === 'stage5';
@@ -144,7 +145,7 @@ function treeDirty() {
 }
 // The command a preflight record stands for: what is run, not when.
 const caseSha = createHash('sha256').update(readFileSync(casePath)).digest('hex');
-const command = { head, caseId: theCase.id, caseSha, kind: judgeKind ?? 'replay', arch, base, call: args.call ?? null, quietMs, template,
+const command = { head, caseId: theCase.id, caseSha, kind: judgeKind ?? 'replay', arch, base, call: args.call ?? null, unified: args.unified ?? null, quietMs, template,
   ...(judgeRuns !== undefined ? { runs: judgeRuns.length } : {}), ...(judgePasses !== undefined ? { passes: 3 } : {}) };
 // Cap feasibility, from the lanes already paid for (read only): the cap this lane needs so the guard refuses no request.
 const planKind = judgeKind !== null ? (judgeKind.startsWith('judge-v2') ? 'judge-v2' : 'judge') : label;
@@ -152,7 +153,7 @@ const lanePlan = (planKind.startsWith('stage5-') ? stage5Ceiling : requiredCeili
 log(lanePlan.feasible
   ? `lane plan [${planKind}]: projected USD ${lanePlan.projectedUsd.toFixed(4)} (${lanePlan.basis}); needs a cap of USD ${lanePlan.requiredUsd.toFixed(3)}; --ceiling-usd=${ceiling} is ${Number(ceiling) >= lanePlan.requiredUsd ? 'enough' : 'TOO SMALL'}`
   : `lane plan [${planKind}]: no clean paid lane of this kind to project from`);
-const preflightFile = join(outRoot, 'preflight', head, `${theCase.id}-${judgeKind ?? `${label}${args.call ? '-call' : ''}`}.json`);
+const preflightFile = join(outRoot, 'preflight', head, `${theCase.id}-${judgeKind ?? `${label}${args.call ? '-call' : ''}${args.unified ? '-unified' : ''}`}.json`);
 
 let spendState; let key = 'sk-simulated';
 if (!PAID) {
@@ -248,11 +249,13 @@ Object.assign(env, { READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: 'open',
   // reconciliation, stewardship and the Stage 1 unified retrieval - so baseline and candidate differ by Stage 4 alone.
   ...(base === 'arc1' ? { ISR_STAGE2: 'active', ISR_STEWARDSHIP: 'active', ISR_RETRIEVAL: 'active' } : {}),
   ...(arch !== 'legacy' ? { ISR_STAGE4: 'active', ISR_FORMATION_EPISODE_QUIET_MS: quietMs } : {}),
-  ...(arch === 'stage5' ? { ISR_STAGE5: 'active' } : {}),
+  ...(arch === 'stage5' ? { ISR_STAGE5: 'active' } : {}), ...(args.unified === 'active' ? { ISR_UNIFIED: 'active' } : {}),
   // Scenario days by controlled timestamps, for the baseline and the candidate alike (isr-stage4-clock.cjs).
   ISR_SCENARIO_DAYS: 'controlled',
   // --call=live: the scenario's CALL conversation through the product's live call runtime (isr-stage4-call.ts).
   ...(args.call === 'live' ? { ISR_CALL_CARRIER: 'live' } : {}),
+  // Simulated runs only (synthetic data): keep each request as it was assembled, to read and measure it.
+  ...(PAID || !process.env.CTKL_SIMULATED_DUMP ? {} : { CTKL_SIMULATED_DUMP: process.env.CTKL_SIMULATED_DUMP }),
   ...(checkpointTurns.length > 0 ? { ISR_STAGE4_CHECKPOINT_TURNS: checkpointTurns.join(',') } : {}) });
 const driver = [join(REPO, 'node_modules', 'ts-node', 'dist', 'bin.js'), '--project', join(REPO, 'apps', 'api', 'tsconfig.json'), join(ISR, 'isr-replay.ts')];
 const run = spawnSync(process.execPath, [...preloads, ...driver], { cwd: REPO, env, stdio: 'inherit' });

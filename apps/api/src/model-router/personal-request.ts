@@ -9,7 +9,7 @@ import { composeServerGuidance, type ModelRouterContextMessage, type ModelRouter
  *
  *   instructions   the instruction text and the capabilities, Safety's guidance and Human Intelligence when present,
  *                  then `<about_this_person>`
- *   conversation   whole exchanges, oldest first
+ *   conversation   whole exchanges, oldest first (unified path: what a message brought stands right before it, in `<in_play>`)
  *   data           ONE server item right before the person's message: `<in_play>` and `<now>`
  *   the message    the person's own words, last
  *
@@ -19,6 +19,8 @@ import { composeServerGuidance, type ModelRouterContextMessage, type ModelRouter
 export interface PersonalReplyContext {
   readonly instructionSet: string;
   readonly knowledge: PersonalReplyKnowledge;
+  /** What earlier messages brought: `at` is the index in the request's context of the message it stands right before. */
+  readonly placed?: ReadonlyArray<{ readonly at: number; readonly items: readonly PersonalKnowledgeItem[] }>;
   readonly moment: ReplyMoment;
 }
 
@@ -82,6 +84,11 @@ export function renderInPlay(items: readonly PersonalKnowledgeItem[]): string {
   return items.length === 0 ? '' : `${itemsBlock(PERSONAL_CONTAINERS.inPlay, items)}\n\n`;
 }
 
+/** The knowledge an earlier message brought, as its own data item right before that message. */
+export function renderPlaced(items: readonly PersonalKnowledgeItem[]): string {
+  return itemsBlock(PERSONAL_CONTAINERS.inPlay, items);
+}
+
 export function renderMoment(moment: ReplyMoment): string {
   return `<${PERSONAL_CONTAINERS.now}>\n${escaped(moment)}\n</${PERSONAL_CONTAINERS.now}>`;
 }
@@ -110,7 +117,10 @@ export function renderModelRequest(request: ModelRouterRequest): RenderedModelRe
   return {
     instructions: prefix.join(''), prefix,
     messages: [
-      ...request.context.slice(0, -1),
+      ...request.context.slice(0, -1).flatMap((message, index): RenderedMessage[] => {
+        const placed = personal.placed?.find(({ at }) => at === index);
+        return placed ? [{ role: 'DATA', content: renderPlaced(placed.items) }, message] : [message];
+      }),
       { role: 'DATA', content: renderInPlay(personal.knowledge.inPlay) + renderMoment(personal.moment) },
       current,
     ],

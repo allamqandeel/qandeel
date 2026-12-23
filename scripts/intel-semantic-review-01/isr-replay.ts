@@ -148,6 +148,8 @@ export interface ReplayCase { schema: 'ISR01_CASE_V1'; id: string; timeZone: str
 // STAGE 5 (ISR_STAGE5=active; the Stage 4 launcher's --arch=stage5): the same person and responsibilities as Stage 4, and the
 // evaluation's own additions around the request (stage5/isr-stage5-harness.ts).
 const STAGE5 = process.env.ISR_STAGE5 ?? '';
+const UNIFIED = process.env.ISR_UNIFIED === 'active';
+if (UNIFIED && STAGE5 !== 'active') throw new Error('ISR_UNIFIED is "active" with ISR_STAGE5=active, or absent');
 if (STAGE5 !== '' && (STAGE5 !== 'active' || STAGE4 !== 'active')) throw new Error('ISR_STAGE5 is "active" with ISR_STAGE4=active, or absent');
 const writtenCase = JSON.parse(readFileSync(CASE_FILE, 'utf8')) as ReplayCase;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -169,19 +171,22 @@ Object.assign(process.env, {
   ...(STAGE2 === 'active' ? { ISR_CONSOLIDATION_WORKER: 'on' } : {}),
   ...(STEWARDSHIP === 'active' ? { ISR_STEWARDSHIP_WORKER: 'on' } : {}),
   ...(STAGE4 === 'active' ? { ISR_FORMATION_EPISODE_WORKER: 'on', ISR_ACTIVE_KNOWLEDGE: 'on' } : {}),
+  // Stage 5, Steps 2-3: the unified path (Read, Reflect, living knowledge) for the replayed person; its worker is the application's own.
+  ...(UNIFIED ? { ISR_UNIFIED_WORKER: 'on', ISR_REFLECTION_QUIET_MS: process.env.ISR_FORMATION_EPISODE_QUIET_MS ?? '300000' } : {}),
 });
 
 // ------------------------------------------------------------------------------------------------ provider requests by role
-interface Call { n: number | null; role: string; conversation: string | null; turn: string | null; at: number; bytes: number; refusedByCeiling?: true; formation?: 'TURN' | 'EPISODE' }
+interface Call { n: number | null; role: string; conversation: string | null; turn: string | null; at: number; bytes: number; refusedByCeiling?: true; formation?: 'TURN' | 'EPISODE' | 'REFLECT' }
 /**
  * Stage 4 (PO 2026-12-22, D3): knowledge formation and the episode pass travel as the understanding request's own role (no
  * new model responsibility, no new ledger family), so the evaluation's telemetry marks them apart here, content-free, from
  * the request's own schema: the episode pass is the one that asks for the Picture; the per-turn formation the one that asks
  * for Readings. A legacy capture request carries neither and is not marked.
  */
-function formationOf(body: Json): 'TURN' | 'EPISODE' | undefined {
+function formationOf(body: Json): 'TURN' | 'EPISODE' | 'REFLECT' | undefined {
   if (body?.text?.format?.name !== 'personal_understanding_capture') return undefined;
   const properties = Object.keys(body?.text?.format?.schema?.properties ?? {});
+  if (properties.includes('knownChanges')) return 'REFLECT';
   return properties.includes('picture') ? 'EPISODE' : properties.some((name) => /reading/iu.test(name)) ? 'TURN' : undefined;
 }
 const calls: Call[] = [];
@@ -361,7 +366,7 @@ async function waitSettled(emu: PostgrestEmulator, user: string, label: string, 
     const queued = await emu.owner(`SELECT count(*)::int AS n FROM voice_private.call_analysis_queue q WHERE q.user_id = $1 AND q.queue_state IN ('PENDING', 'CLAIMED', 'RETRY_WAIT')`, [user]);
     // Stage 2: the consolidation work the analysis enqueued is part of what the turn costs and understands.
     const consolidating = STAGE2 === 'active'
-      ? await emu.owner(`SELECT count(*)::int AS n FROM cognition_private.consolidation_work w WHERE w.user_id = $1 AND w.state IN ('PENDING', 'CLAIMED')`, [user]) : [{ n: 0 }];
+      ? await emu.owner(`SELECT count(*)::int AS n FROM cognition_private.consolidation_work w WHERE w.user_id = $1 AND w.state IN ('PENDING', 'CLAIMED')${UNIFIED ? " AND w.scope_kind = 'RECONCILIATION'" : ''}`, [user]) : [{ n: 0 }];
     // PARKED (deferred with a next attempt) is counted in understanding.json, not waited for here.
     if (open.length === 0 && Number(queued[0]?.n ?? 0) === 0 && Number(consolidating[0]?.n ?? 0) === 0) return Date.now() - t0;
     if (Date.now() - t0 > ceilingMs) throw new Error(`${label}: analysis not terminal after ${ceilingMs} ms`);
@@ -511,6 +516,21 @@ async function awaitFormationEpisode(emu: PostgrestEmulator, user: string, sessi
   const passed = row?.state === 'DONE';
   if (!passed) log(`${conversation}: the episode pass did not finish within ${STAGE4_EPISODE_CEILING_MS} ms (${row?.state ?? 'never claimed'})`);
   return { conversation, formed: Number(last.formed), waitedMs: Date.now() - t0, passMs: Date.now() - dueAt, state: row?.state ?? 'NOT_CLAIMED', attempt: row?.attempt ?? null, passed };
+}
+/** Stage 5, Steps 2-3: waits until the application's own Reflect has learned everything this conversation said. */
+async function awaitReflection(emu: PostgrestEmulator, user: string, sessionId: string, conversation: string): Promise<Json> {
+  const t0 = Date.now();
+  let left = -1;
+  while (Date.now() - t0 < STAGE4_EPISODE_CEILING_MS) {
+    const [row] = await emu.owner(`SELECT (SELECT count(*) FROM cognition_private.unlearned_turns_v1($1, $2))::int AS n,
+      (SELECT count(*) FROM cognition_private.reflections r WHERE r.user_id = $1 AND (r.state = 'CLAIMED' OR (r.topics IS NOT NULL AND r.lease_until < clock_timestamp())))::int AS busy`, [user, sessionId]);
+    left = Number(row.n);
+    if (left === 0 && Number(row.busy) === 0) break;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  const [done] = await emu.owner(`SELECT count(*)::int AS n, coalesce(sum(cardinality(turn_ids)), 0)::int AS turns FROM cognition_private.reflections WHERE user_id = $1 AND session_id = $2 AND state = 'DONE'`, [user, sessionId]);
+  if (left !== 0) log(`${conversation}: ${left} message(s) were not reflected on within ${STAGE4_EPISODE_CEILING_MS} ms`);
+  return { conversation, unified: true, reflections: done.n, turns: done.turns, unlearned: left, waitedMs: Date.now() - t0, passed: left === 0 };
 }
 /**
  * What the new architecture recorded, for the scorer and the report. Content stays OUTSIDE the repository (ISR_OUT), as
@@ -686,6 +706,13 @@ async function main(): Promise<void> {
     if (mode?.mode !== 'ACTIVE') throw new Error('NOT RUN: the person could not be set ACTIVE for retrieval');
     log('retrieval: RETRIEVAL ACTIVE (the unified search answers the reply; Memories and Readings indexed by meaning)');
   }
+  if (UNIFIED && !CONTINUATION) {
+    const [set] = await c.emu.asService('SELECT public.server_set_unified_v1($1, true) AS r', [user]);
+    if (set?.r !== 'ENABLED') throw new Error('NOT RUN: the unified path could not be set for the person');
+    // The scenario's days are controlled timestamps before now: everything the run says is of this path.
+    await c.emu.owner("UPDATE cognition_private.unified_people SET since = '2020-01-01' WHERE user_id = $1", [user]);
+    log('unified path ON: one reading per exchange, Reflect, living knowledge');
+  }
   // Stage 4 carriers (either architecture): the person's earlier knowledge is seeded before the first turn, the same rows
   // for the baseline and the candidate. A refusal stops the run: a partial seed is never replayed over.
   const carrierSeed = (theCase as Json).stage4?.carrier === true ? (theCase as Json).stage4.seed : null;
@@ -693,6 +720,8 @@ async function main(): Promise<void> {
     const seeded = await (require('./stage4/isr-stage4-seed.cjs') as Json).seedCarrier(
       { owner: (sql: string, params: Json[]) => c.emu.owner(sql, params), asService: (sql: string, params: Json[]) => c.emu.asService(sql, params) }, user, carrierSeed);
     writeFileSync(join(OUT, 'seeds.json'), JSON.stringify(seeded, null, 1));
+    // What the seeded knowledge came from was learned when it was: it is not said-elsewhere, nor a stretch for the next reflection.
+    if (UNIFIED) await c.emu.owner("INSERT INTO cognition_private.learned_turns (turn_id, user_id, session_id) SELECT t.id, t.user_id, t.session_id FROM public.conversation_turns t WHERE t.user_id = $1 AND t.role = 'USER' ON CONFLICT DO NOTHING", [user]);
     log(`stage 4 carrier: ${Object.keys(seeded.rows ?? {}).length} earlier rows seeded`);
   }
   const formationEpisodes: Json[] = [];
@@ -807,7 +836,8 @@ async function main(): Promise<void> {
       episodeCloses.push(stewardship === null ? closed : { ...closed, stewardship });
       persistCalls();
     }
-    if (STAGE4 === 'active') { formationEpisodes.push(await awaitFormationEpisode(c.emu, user, session.id, conversation.id)); persistCalls(); }
+    if (UNIFIED) { formationEpisodes.push(await awaitReflection(c.emu, user, session.id, conversation.id)); persistCalls(); }
+    else if (STAGE4 === 'active') { formationEpisodes.push(await awaitFormationEpisode(c.emu, user, session.id, conversation.id)); persistCalls(); }
   }
   if (DRAIN !== '') writeFileSync(join(OUT, 'drain.json'), JSON.stringify(await drainConsolidation(c.emu), null, 1));
   const finalSettleMs = await waitSettled(c.emu, user, 'end');

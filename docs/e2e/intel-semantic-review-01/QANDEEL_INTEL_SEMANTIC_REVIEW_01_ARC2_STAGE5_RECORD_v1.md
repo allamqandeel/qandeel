@@ -8,7 +8,7 @@ condition; no further paid dispatch is authorized.
 Amendments Record binds over the others. Execution authorized by the Product Owner on 2026-12-23.
 **Starting revision:** `dc59e248` (Stage 4 integration branch). **Merged foundation since 2026-12-23:** main `19627b06`
 (section 12). Branch `intel/isr-01-arc2-stage5`. Migrations `0291`, `0292`,
-`0293`, `0294` (section 11), `0295` (section 14), `0296` (section 16); next free `0297`.
+`0293`, `0294` (section 11), `0295` (section 14), `0296` (section 16), `0297` to `0300` (section 17); next free `0301`.
 **Paid spend in Stage 5:** USD 0.095085 (Checkpoint A, stopped after one of four scenarios; section 13). Cumulative ISR-01 36.716864 of 43.00.
 
 ---
@@ -571,3 +571,34 @@ fresh database; the request inspector reports no finding. The register of limits
 **Still open for Steps 2 to 4.** The standing picture is still sent on every turn (large vault: 1,874 to 1,336 tokens, but 35 to 58 items, because shorter lines let more items fit the same room); items stay in play for
 three turns; relationships add little; two background readings overlap; a statement not yet learned when the person asks to
 forget it depends on section 4.3's handling until Reflection covers it; optional access to more knowledge is not designed.
+
+---
+
+## 17. Steps 2 and 3, "Unified Intelligence" (Product Owner authorization, 2026-12-23): local, free verification only
+
+**State.** Implemented beside the present path and off by default. A person is on it only when `server_set_unified_v1` says so AND the process
+hosts it (`ISR_UNIFIED_WORKER=on`, never in a test process). The present path is unchanged for everyone else and is not retired. No paid request,
+push, pull request, CI run, hosted migration or activation.
+
+| Part | What it does | Where |
+|---|---|---|
+| Forgetting | What the person confirms forgotten is withheld at once from every request to Luna: same conversation, before anything was learned, on both paths. Until its words are found, everything of that conversation is withheld. The words are found by Luna (one small request), never by matching | `0297`, `src/unified/forgotten-words.ts` |
+| Read | One request reads an exchange: its units, its subjects, and what it corrects or ends in stored facts. A correction is stored at once, before any reflection | `0298`, `src/interpretation/reading.ts` |
+| Reflect | One request on a stretch of conversation, after a pause or before the words leave the window: facts, changes, readings, living contexts, pending matters, the opening note, topic care. One atomic write | `0299`, `src/reflection/` |
+| Supply | The opening note, and knowledge beside the message that brought it. It leaves when the subject changes. What was said in another conversation and is not learned yet is shown where it was said | `0300`, `src/unified/living-knowledge.service.ts` |
+
+**Defects found by the assembled requests and corrected before this record.**
+- An answer that named no words was taken as "said nowhere", so a confirmed forgetting could withhold nothing. The request to forget always holds the
+  matter, so such an answer is now refused and everything stays withheld until a later try.
+- A second forgetting showed Luna the words of the first. It is now shown the message without them, and requests are taken in order.
+- A topic's name could still carry a forgotten matter to the reply, the call map and the older consolidation and stewardship requests. Nine readers now ask.
+- A guess at what is near to a message stayed beside it for the whole subject and accumulated. A guess now comes with its message only.
+- A fact found again moved to the newer message and changed what had already been sent. It stays where it first stood.
+
+**Sizes set, listed openly (workload, never meaning).** Opening note 400 estimated tokens; contexts one message may bring 400 (the first always whole); what a search
+found 4,096; the search room 300 (0296, unchanged). Reflection: a pause of 5 minutes, or 6,000 unlearned tokens (1,100 on a call); one stretch 12,000; what is known beside it 6,000 a
+part; 16,000 output tokens. No count of facts, contexts or note sentences. Finding forgotten words: 48,000 tokens; what does not fit is withheld whole.
+
+**Kept from the present path, disclosed.** Reconciliation stays with its old worker. Joining or splitting topics waits for an ended conversation. The opening note is the
+earlier Picture until the first reflection. There is no optional lookup of further knowledge. The person's own map and history still show what they said and a topic's name; forgetting
+changes what Luna is given and what is stored as knowledge, not the conversation itself.
