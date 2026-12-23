@@ -333,7 +333,9 @@ stable part unchanged within each conversation). The census has nothing unregist
 stand-in now asks for it at the two turns the case names, and the product's own binding, confirmation, forgetting and closure run.
 Both Memories were forgotten on the person's yes. In every later conversation neither was supplied, and the picture sentence that
 rested on one of them was gone. The stand-in, which keeps every sentence as knowledge, also kept the *request* to forget, whose
-words name the matter. The real model is instructed not to write that down; **whether it obeys is what the paid probe measures.**
+words name the matter. The inspector reports one `CONVERSATION_NOT_APPEND_ONLY` in this run, a limit of the tool and not a fault:
+the app answers the "yes" itself, so two exchanges pass between two requests, and the tool allows one; the messages were read and
+only grew. The open conversation keeps its own earlier messages, the forgotten words among them. The real model is instructed not to write that down; **whether it obeys is what the paid probe measures.**
 
 **Paid launcher.** It still held Stage 4's limits, so it would have refused a Stage 5 lane or counted it against the wrong
 allocation. `--budget=stage5` counts Stage 5 lanes against USD 6.00 (0.95 reserved for the sealed run) and all of ISR-01 against 43.00;
