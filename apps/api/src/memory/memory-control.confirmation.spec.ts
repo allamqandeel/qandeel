@@ -224,3 +224,12 @@ describe('a confirmed correction is the statement the person confirmed', () => {
     expect(await answer('أيوه')).toMatchObject({ kind: 'CORRECT', outcome: 'CORRECTED', targetMemoryId: OCTOBER.id, newMemory: { content: expect.stringContaining('طنطا') } });
   });
 });
+
+describe('forgetting what is not a Memory yet (0297)', () => {
+  const unlearned = (): PendingMemoryClarification => ({ commandId: COMMAND, kind: 'FORGET', candidateMemoryIds: [], clarifiedTurnContent: 'انسى اللي قلته ده' });
+  it('a yes forgets the words, a no changes nothing, anything else is ordinary conversation', async () => {
+    expect(await setup([], { pending: unlearned() }).answer('أيوه')).toMatchObject({ kind: 'FORGET', outcome: 'TARGET_NOT_FOUND', answersCommandId: COMMAND, candidateMemoryIds: [] });
+    expect(await setup([], { pending: unlearned() }).answer('لا')).toMatchObject({ outcome: 'CLARIFICATION_DECLINED', answersCommandId: COMMAND });
+    expect(await setup([], { pending: unlearned() }).answer('الشغل كان متعب')).toBeNull();
+  });
+});

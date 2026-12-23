@@ -7,6 +7,8 @@ import type {
 import { DataApiError, readDataApiUpstreamIdentity, SupabaseDataApiService } from './supabase-data-api.service';
 import { SupabaseServiceRoleApiService } from './supabase-service-role-api.service';
 import { CorrelationService } from '../observability/correlation.service';
+import { readWithheldWords, shownTurn } from '../cognition/withheld-words';
+import { forgettingAsked } from '../unified/forgetting-asked';
 import type { RuntimeRoutePair } from '../intelligence-runtime/fast-deep-routing-contract';
 import { MEMORY_CONTROL_OUTCOMES, type MemoryControlOutcome, type MemoryControlPlan } from '../memory/memory-control.types';
 import {
@@ -154,12 +156,14 @@ export class ConversationRepository {
       select: TURN_FIELDS, session_id: `eq.${sessionId}`, user_id: `eq.${userId}`, ...other,
       status: 'eq.COMPLETED', role: `eq.${role}`, order: 'created_at.desc,id.desc', limit: String(limit),
     })}`);
-    const [assistants, users] = await Promise.all([page('ASSISTANT', { source_turn_id: `not.eq.${sourceTurnId}` }), page('USER', { id: `neq.${sourceTurnId}` })]);
+    // ISR-01 Stage 5 (0297): what the person had forgotten is withheld from the history a model is given; beside the pages, no added wait.
+    const [assistants, users, withheld] = await Promise.all([page('ASSISTANT', { source_turn_id: `not.eq.${sourceTurnId}` }), page('USER', { id: `neq.${sourceTurnId}` }),
+      readWithheldWords((name, body) => this.serviceApi.rpc(name, body), userId, sessionId)]);
     const usersById = new Map(users.map((turn) => [turn.id, turn]));
 
     return assistants.flatMap((assistantTurn) => {
       const userTurn = assistantTurn.source_turn_id ? usersById.get(assistantTurn.source_turn_id) : undefined;
-      return userTurn ? [{ userTurn, assistantTurn }] : [];
+      return userTurn ? [{ userTurn: shownTurn(userTurn, withheld), assistantTurn: shownTurn(assistantTurn, withheld) }] : [];
     });
   }
 
@@ -291,6 +295,7 @@ export class ConversationRepository {
     const row = rows[0];
     if (!row) return undefined;
     if (!MEMORY_CONTROL_OUTCOMES.has(row.outcome)) throw new Error('MEMORY_CONTROL_OUTCOME_INTEGRITY');
+    if (plan.kind === 'FORGET') forgettingAsked.asked(input.userId);
     return { outcome: row.outcome, userTurn: row.user_turn, assistantTurn: row.assistant_turn };
   }
 

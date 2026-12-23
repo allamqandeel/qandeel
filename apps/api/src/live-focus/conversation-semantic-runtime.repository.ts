@@ -101,6 +101,8 @@ export interface ConversationSemanticRuntimeBoundary {
    * (DISCARD_LEGACY_WRITER_STOPPED), so the analysis completes provider-free and pays nothing.
    */
   readCognitionEvidence?(request: { userId: string; evidenceIds: readonly string[] }): Promise<string>;
+  /** ISR-01 Stage 5 (0297): the reading of these messages begins now. `withheld`: one of them holds words the person had forgotten. */
+  beginRead?(request: { userId: string; turnIds: readonly string[] }): Promise<{ readonly unified: boolean; readonly withheld: boolean }>;
 }
 
 export interface ThreadUnderstandingRecord {
@@ -325,6 +327,12 @@ export class ConversationSemanticRuntimeRepository implements ConversationSemant
       p_user_id: request.userId, p_responsibility: 'INTERPRETATION', p_evidence_ids: [...new Set(request.evidenceIds)],
     });
     return typeof outcome === 'string' ? outcome : 'UNAVAILABLE';
+  }
+
+  async beginRead(request: { userId: string; turnIds: readonly string[] }): Promise<{ readonly unified: boolean; readonly withheld: boolean }> {
+    const begun = await this.serviceApi.rpc<{ unified?: unknown; withheld?: unknown } | null>('server_read_begin_v1', { p_user_id: request.userId, p_turn_ids: [...new Set(request.turnIds)] });
+    if (typeof begun?.unified !== 'boolean' || typeof begun.withheld !== 'boolean') throw new Error('READ_BEGIN_INTEGRITY');
+    return { unified: begun.unified, withheld: begun.withheld };
   }
 
   async recordSemanticAnalysisDiagnostics(request: SemanticAnalysisDiagnosticsRecord): Promise<void> {

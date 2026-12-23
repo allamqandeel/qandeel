@@ -40,6 +40,7 @@ const LINES = {
     en: "That looks sensitive, like a password, a code or an ID number, so I don't keep it.",
   },
   alreadyCorrect: { ar: 'أتذكّرها بهذا الشكل بالفعل:', en: 'I already have it that way:' },
+  forgottenWords: { ar: 'حسنًا، نسيت ذلك ولن أعود إليه مرة أخرى.', en: "Done, I've forgotten that and won't bring it up again." },
   targetNotFound: { ar: 'لا أجد شيئًا كهذا فيما أتذكّره.', en: "I don't have anything like that in what I remember." },
   targetNotSpecified: { ar: 'ما المعلومة المقصودة تحديدًا؟', en: 'Which piece of information do you mean exactly?' },
   targetChanged: {
@@ -119,6 +120,11 @@ export function forgottenReply(language: MemoryControlLanguage, content: string)
   return language === 'ar'
     ? `حسنًا، نسيت ${quoteMemory(language, content)} ولن أعود إليه مرة أخرى.`
     : `Done, I've forgotten ${quoteMemory(language, content)} and won't bring it up again.`;
+}
+
+/** ISR-01 Stage 5 (0297): something said and not remembered yet was forgotten. */
+export function forgottenWordsReply(language: MemoryControlLanguage): string {
+  return LINES.forgottenWords[language];
 }
 
 export function disabledReply(language: MemoryControlLanguage, content: string): string {

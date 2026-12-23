@@ -177,6 +177,7 @@ class CanonicalStore {
 
   // ---- the server-authority channel (service role)
   async rpc(name: string, body: Row): Promise<unknown> {
+    if (name === 'server_withheld_words_v1') return []; // 0297: a read of the history, never a write
     this.serviceCalls.push(name);
     const source = () => this.turns.find((t) => t.id === body.p_source_turn_id && t.session_id === body.p_session_id && owns(t, String(body.p_user_id)) && t.role === 'USER');
     switch (name) {

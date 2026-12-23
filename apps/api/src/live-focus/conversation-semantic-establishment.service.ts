@@ -227,6 +227,8 @@ class DiagnosticNotes {
   shadow: ShadowEvaluation | null = null;
   /** A call half under establishment: the numbered call turn whose provisional live reading the interpretation may see. */
   callHalf: CallHalfItem | null = null;
+  /** ISR-01 Stage 5, Step 2: the person's knowledge is on the unified path - one request finds the units and reads them. */
+  unified = false;
   add(code: string): void { this.codes.push(code); }
 }
 
@@ -503,6 +505,14 @@ export class ConversationSemanticEstablishmentService {
   private async cognitionMode(userId: string, evidenceIds: readonly string[], mode: FocusEvaluationMode, notes: DiagnosticNotes): Promise<FocusEvaluationMode> {
     const read = this.repository.readCognitionEvidence?.bind(this.repository);
     if (mode === 'PROVIDER_FREE' || !read) return mode;
+    // ISR-01 Stage 5 (0297): the reading begins now (evidence said before a forgetting may be read by work begun after it), and
+    // a message holding withheld words is never read: it is kept whole, provider-free. Unanswerable: the same.
+    const begun = this.repository.beginRead ? await this.repository.beginRead({ userId, turnIds: evidenceIds }).catch(() => null) : { unified: false, withheld: false };
+    if (begun === null || begun.withheld) {
+      notes.add('COGNITION_NOT_PERMITTED');
+      return 'PROVIDER_FREE';
+    }
+    notes.unified = begun.unified;
     const outcome = await read({ userId, evidenceIds }).catch(() => 'UNAVAILABLE');
     // ISR-01 Stage 2 (WP2.1): who judges. The precheck answered for the PRESENT writer; the person's INTERPRETATION mode
     // (0235) says whether the ONE interpretation only watches (SHADOW: the present writer still writes) or judges and

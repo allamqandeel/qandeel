@@ -163,6 +163,7 @@ class CanonicalStore {
   async rpc(name: string, body: Row): Promise<unknown> {
     const source = () => this.turns.find((t) => t.id === body.p_source_turn_id && t.user_id === body.p_user_id && t.role === 'USER');
     switch (name) {
+      case 'server_withheld_words_v1': return [];
       case 'claim_conversation_turn': {
         const turn = source();
         if (!turn || turn.status !== 'RECEIVED') return [];

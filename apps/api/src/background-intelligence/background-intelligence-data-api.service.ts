@@ -1,3 +1,4 @@
+import { readWithheldWords, shownTurn, type WithheldWords } from '../cognition/withheld-words';
 import { Injectable } from '@nestjs/common';
 import { PostResponseDatabaseError, postResponseDatabaseFailureOf } from '../post-response-intelligence/post-response-database-error';
 import type { SessionStatus, TurnStatus } from '../conversation/conversation.types';
@@ -117,7 +118,13 @@ export class BackgroundIntelligenceDataApiService {
   async readCanonicalSourceTurn(context: BackgroundIntelligenceExecutionContext): Promise<BackgroundCanonicalSourceTurn | undefined> {
     this.assertExecutionContext(context);
     const query=new URLSearchParams({select:SOURCE_TURN_FIELDS,id:`eq.${context.sourceTurnId}`,session_id:`eq.${context.sessionId}`,user_id:`eq.${context.userId}`,role:'eq.USER',status:'eq.COMPLETED',limit:'1'});
-    return (await this.request<BackgroundCanonicalSourceTurn[]>(`conversation_turns?${query}`))[0];
+    const [rows,withheld]=await Promise.all([this.request<BackgroundCanonicalSourceTurn[]>(`conversation_turns?${query}`),this.readWithheld(context)]);
+    return rows[0]?shownTurn(rows[0],withheld):undefined;
+  }
+
+  /** ISR-01 Stage 5 (0297): what the person had forgotten is withheld from every message the background reads. */
+  private readWithheld(context: BackgroundIntelligenceExecutionContext): Promise<WithheldWords> {
+    return readWithheldWords((name,body)=>this.request<unknown>(`rpc/${name}`,{method:'POST',body:JSON.stringify(body)}),context.userId,context.sessionId);
   }
 
   // S8B-02 CP1 (migration 0183, D-7): the source turn's voice provenance, through the server-channel read. Content-free:
@@ -243,11 +250,11 @@ export class BackgroundIntelligenceDataApiService {
     this.assertExecutionContext(context);
     const query = new URLSearchParams({ select: 'id,role,content', session_id: `eq.${context.sessionId}`, user_id: `eq.${context.userId}`,
       status: 'eq.COMPLETED', order: 'created_at.desc,id.desc', limit: String(limit + 2) });
-    const rows = await this.request<Array<{ id: unknown; role: unknown; content: unknown }>>(`conversation_turns?${query}`);
+    const [rows, withheld] = await Promise.all([this.request<Array<{ id: unknown; role: unknown; content: unknown }>>(`conversation_turns?${query}`), this.readWithheld(context)]);
     if (!Array.isArray(rows)) throw new Error('BACKGROUND_UNDERSTANDING_TURNS_INTEGRITY');
     const at = rows.findIndex((row) => row?.id === context.sourceTurnId);
     return rows.slice(at < 0 ? rows.length : at + 1).slice(0, limit).reverse().flatMap((row) =>
-      (row.role === 'USER' || row.role === 'ASSISTANT') && typeof row.content === 'string' && typeof row.id === 'string' ? [{ id: row.id, role: row.role, content: row.content }] : []);
+      (row.role === 'USER' || row.role === 'ASSISTANT') && typeof row.content === 'string' && typeof row.id === 'string' ? [shownTurn({ id: row.id, role: row.role, content: row.content }, withheld)] : []);
   }
 
   async listActiveMemories(context: BackgroundIntelligenceExecutionContext, limit:number, now=new Date()):Promise<MemoryRecord[]> {

@@ -14,7 +14,7 @@ import {
 } from './memory-control.interpreter';
 import { distinctiveWords, resolveMemoryTarget, resolveReversalTarget, type MemoryTargetResolution } from './memory-control.resolution';
 import {
-  alreadyCorrectReply, alreadyRememberedReply, clarificationReply, correctedReply, disabledReply, forgottenReply,
+  alreadyCorrectReply, alreadyRememberedReply, clarificationReply, correctedReply, disabledReply, forgottenReply, forgottenWordsReply,
   inspectReply, notHeardClearlyReply, plainReply, rememberedReply, subjectQuestionReply, voiceCorrectionQuestion, voiceDisableQuestion,
   voiceForgetQuestion, type MemoryControlLanguage,
 } from './memory-control.copy';
@@ -278,7 +278,11 @@ export class MemoryControlService {
         // less stays ordinary conversation, so "forget about work, let's talk movies" is never a Memory question.
         const soft = intent.kind === 'FORGET' && intent.strength === 'SOFT';
         if (soft && resolution.state !== 'RESOLVED' && resolution.state !== 'AMBIGUOUS') return null;
-        if (resolution.state === 'UNSPECIFIED') return this.deictic(intent.kind, language, turn.previousUserContent, candidates);
+        if (resolution.state === 'UNSPECIFIED') {
+          const pointed = this.deictic(intent.kind, language, turn.previousUserContent, candidates);
+          // ISR-01 Stage 5 (0297): what was just said may not be a Memory yet. ANDEEL has read it: ANDEEL asks.
+          return intent.kind === 'FORGET' && pointed.outcome === 'TARGET_NOT_SPECIFIED' && await this.repository.unified(turn.userId) ? null : pointed;
+        }
         if (resolution.state === 'AMBIGUOUS' || resolution.state === 'PARTIAL') return clarification(intent.kind, language, resolution.options);
         // ISR-01 Stage 5 (PO 2026-12-23): these words match nothing remembered WORD FOR WORD. That is no proof that nothing is
         // remembered: the person may have said it another way, or said more in the same message. So the app does not answer
@@ -506,6 +510,13 @@ export class MemoryControlService {
     const owned = await this.repository.findOwned(turn.accessToken, turn.userId, pending.candidateMemoryIds);
     const byId = new Map(owned.filter((memory) => memory.user_id === turn.userId).map((memory) => [memory.id, memory]));
     const options = pending.candidateMemoryIds.map((id) => byId.get(id)).filter((memory): memory is MemoryRecord => memory !== undefined);
+    // ISR-01 Stage 5 (0297): the question may be about words not learned yet - no Memory stands behind it. A yes forgets them.
+    if (pending.kind === 'FORGET' && pending.candidateMemoryIds.length === 0) {
+      if (answer.type === 'NO') return { kind: 'FORGET', outcome: 'CLARIFICATION_DECLINED', candidateMemoryIds: [], answersCommandId: pending.commandId, reply: plainReply(language, 'CLARIFICATION_DECLINED') };
+      if (answer.type !== 'YES' && answer.type !== 'ALL') return null;
+      if (yesNamesAnotherOperation(turn.content, 'FORGET')) return null;
+      return { kind: 'FORGET', outcome: 'TARGET_NOT_FOUND', candidateMemoryIds: [], answersCommandId: pending.commandId, reply: forgottenWordsReply(language) };
+    }
     if (options.length === 0) return null;
     // 0295: the background may already have made the correction this question was about. Then nothing waits for an answer, and a
     // "no" must not be told that nothing changed: an ordinary turn, and `<now>` says what was done.
