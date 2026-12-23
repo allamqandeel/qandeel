@@ -1735,8 +1735,8 @@
   "schema": "ISR01_STAGE5_COHORT_V1",
   "item": "I-1",
   "surface": "VOICE_MESSAGE",
-  "historyBudgetTokens": 1500,
-  "whyLowerBudget": "S5-H1 on three surfaces: the full-length conversation is run once, in text; here the same matter is told in fewer turns under a lowered harness budget, so the same selection code is exercised without paying for three long conversations. 1,500 tokens is also the call window in force today.",
+  "historyBudgetTokens": 1200,
+  "whyLowerBudget": "S5-H1 on three surfaces: the full-length conversation is run once, in text; here the same matter is told in fewer turns under a lowered harness budget, so the same selection code is exercised without paying for three long conversations. 1,200 tokens and the quarter the harness leaves beside it make 1,500, the call window in force today.",
   "compare": [
    {
     "turn": "t16",

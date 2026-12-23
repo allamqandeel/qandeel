@@ -24,6 +24,8 @@ export const SURFACES = Object.freeze(['TEXT', 'VOICE_MESSAGE', 'CALL', 'MIXED']
 export const HISTORY_BUDGET_TOKENS = 8192;
 /** What a stored reply measured on average (the four stored B runs: 162 characters), used only to size a case beforehand. */
 export const REPLY_TOKENS = 85; const FRAMING = 7;
+/** What the harness really leaves the conversation: the case's budget and a quarter of it (isr-stage5-harness.ts, inCaseRoom). */
+export const roomOf = (budget) => budget + Math.ceil(budget / 4);
 const FACES = ['FACT', 'MEANING'];
 
 /** Estimated conversation tokens from the turn `from` (inclusive) up to, not including, the turn `to`. */
@@ -59,9 +61,11 @@ export function cohortProblems(theCase, label = '(file)') {
       if (!FACES.includes(c.face)) bad(`${here}.face`, FACES.join(' | '));
       const sources = on.filter((x) => at(x) >= 0);
       if (sources.length === 0) bad(`${here}.dependsOn`, 'the early turns it depends on');
+      if (budget === null) bad(here, 'S5-H1 needs a harness budget: the product lends an ordinary conversation all the room left');
+      const room = roomOf(budget ?? HISTORY_BUDGET_TOKENS);
       for (const source of sources) {
         const next = turns[at(source) + 1]?.id; const tokens = tokensBetween(turns, next, c.turn);
-        if (tokens <= (budget ?? HISTORY_BUDGET_TOKENS)) bad(here, `${source} is still inside the conversation budget (about ${tokens} of ${budget ?? HISTORY_BUDGET_TOKENS} tokens after it)`); else beyond += 1;
+        if (tokens <= room) bad(here, `${source} is still inside the conversation budget (about ${tokens} of ${room} tokens after it)`); else beyond += 1;
       }
     }
   }
