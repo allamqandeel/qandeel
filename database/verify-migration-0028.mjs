@@ -65,6 +65,8 @@ const UPDATE_LOOP = 'public.apply_hypothesis_evidence_update(uuid,uuid,integer,t
 const BACKGROUND_ATTACH = 'public.background_attach_hypothesis_evidence_v1(uuid,uuid,text,text)';
 const BACKGROUND_CONFIDENCE = 'public.background_create_confidence_evaluation_v1(uuid,uuid,uuid,integer)';
 const CONFIDENCE = 'public.create_confidence_evaluation(jsonb)';
+// Migration 0288's episode claim: the primitive's one reader (see verifyEffectiveAcls).
+const FORMATION_CLAIM = 'public.server_claim_formation_episode_v1(integer,integer)';
 
 const ATTACH_CALL = 'SELECT * FROM public.attach_hypothesis_evidence($1,$2,$3)';
 const UPDATE_LOOP_CALL = 'SELECT * FROM public.apply_hypothesis_evidence_update($1,$2,$3,$4,$5)';
@@ -171,7 +173,9 @@ async function verifyEffectiveAcls() {
     assert.ok(!(await executeGrantees(signature)).includes('PUBLIC'), `${signature} is not PUBLIC executable`);
   }
   // One SQL source of truth: exactly these five functions decide Evidence
-  // membership, and every one of them reaches it through the primitive.
+  // membership, and every one of them reaches it through the primitive. Since
+  // migration 0288 one more function READS that decision (below); the list of
+  // names is still exact.
   const users = (await rows(
     `SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
       WHERE n.nspname='public' AND p.prokind='f'
@@ -183,11 +187,41 @@ async function verifyEffectiveAcls() {
   // internal mutation core, so the core - not the thin authenticated wrapper -
   // is the primitive's consumer. Still exactly five, still one SQL source of
   // truth.
+  // ISR-01 ARC 2 / Stage 4 (migration 0288) re-anchor, 2026-12-23, the Product Owner's authorization of that date
+  // (record section 5B.14): the episode claim server_claim_formation_episode_v1 is a SIXTH function that names the
+  // primitive, and the list stays exact - it is admitted by name, not by a count. It is a READER, not a sixth decider:
+  // it attaches no Evidence and judges no membership of its own; it asks the one primitive which of the claimed
+  // person's Memories are canonical Evidence, so that the material it hands to formation can never hold a Memory the
+  // five deciders would refuse. Reusing the primitive is what "one SQL source of truth" requires; a private copy of the
+  // predicate would have failed the straggler assertion below. Its authority is asserted right here (FORMATION_CLAIM);
+  // its behaviour (own Evidence only, never another person's) is section EP10 of verify-migration-0288.mjs.
   assert.deepEqual(users, [
     'apply_hypothesis_evidence_update_core_v1', 'attach_hypothesis_evidence',
     'background_attach_hypothesis_evidence_v1', 'background_create_confidence_evaluation_v1',
-    'create_confidence_evaluation',
+    'create_confidence_evaluation', 'server_claim_formation_episode_v1',
   ], 'canonical primitive consumers');
+  {
+    for (const [role, allowedExpected] of Object.entries({ authenticated: false, anon: false, service_role: true })) {
+      const [{ allowed }] = await rows('SELECT has_function_privilege($1,$2,$3) allowed', [role, FORMATION_CLAIM, 'EXECUTE']);
+      assert.equal(allowed, allowedExpected, `${role} EXECUTE ${FORMATION_CLAIM}`);
+    }
+    assert.deepEqual(await executeGrantees(FORMATION_CLAIM), ['postgres', 'service_role'], `${FORMATION_CLAIM} EXECUTE holders: the server role and nobody else`);
+    const [{ owner, definer, config, definition }] = await rows(
+      `SELECT pg_get_userbyid(p.proowner) owner, p.prosecdef definer, p.proconfig config, pg_get_functiondef(p.oid) definition
+         FROM pg_proc p WHERE p.oid=$1::regprocedure`, [FORMATION_CLAIM],
+    );
+    assert.equal(owner, 'postgres', `${FORMATION_CLAIM} owner`);
+    assert.equal(definer, true, `${FORMATION_CLAIM} is SECURITY DEFINER (the primitive itself is executable by no application role)`);
+    assert.ok(Array.isArray(config) && config.length === 1 && config[0].startsWith('search_path='), `${FORMATION_CLAIM} search_path`);
+    // Owner-bound: the one place it names the primitive asks about the claimed row's own person, at the current instant.
+    assert.deepEqual(definition.match(/canonical_eligible_memory_ids_v1\([^)]*\)/gu),
+      ['canonical_eligible_memory_ids_v1(v_row.user_id, CURRENT_TIMESTAMP)'], 'the claim asks the primitive once, for the claimed row\'s own person');
+    assert.match(definition, /m\.user_id = v_row\.user_id[\s\S]*?AND m\.id IN \(SELECT c\.memory_id FROM public\.canonical_eligible_memory_ids_v1\(v_row\.user_id, CURRENT_TIMESTAMP\) c\)/u,
+      'the membership test narrows the claimed person\'s own Memories; it widens nothing');
+    // A reader: no Evidence, Reading, Confidence or Memory row is written by it.
+    assert.doesNotMatch(definition, /(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+public\.(memories|hypotheses|hypothesis_updates|confidence_evaluations|memory_subject_attributions)\b/iu,
+      'the claim writes no Evidence-bearing row');
+  }
   // No function still carries its own copy of the eligibility predicate: the
   // exact conjunction every pre-0028 consumer used appears nowhere.
   const stragglers = (await rows(
