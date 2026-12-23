@@ -2398,6 +2398,76 @@ describe('ISR-01 Stage 2: the unified interpretation under its activation mode',
     expect(interpretation.enqueueConsolidation).toHaveBeenCalledTimes(1);
   });
 
+  describe('ISR-01 Stage 5, Step 2: a unified person - one request finds the units and reads them', () => {
+    const OLD = '33333333-3333-4333-8333-333333333333';
+    const none = { corrected: [], ended: [] };
+    function unified(options: { finish?: boolean; updates?: unknown; person?: boolean; harness?: Partial<Harness> } = {}) {
+      const interpretation = fakeInterpretation('ACTIVE');
+      const answers = fakeInterpretation('ACTIVE');
+      const read = jest.fn(async (input: { sources: { cu: { sourceRole: 'USER' | 'ASSISTANT' } }[] }) => ({
+        by: { provider: { interpret: async () => { throw new Error('unused'); } }, providerName: 'READER', providerModel: 'reader-model', promptVersion: 'isr-01-interpretation-v9', reasoningEffort: 'medium' },
+        anchors: input.sources.map((source) => SEGMENTS[source.cu.sourceRole]),
+        finish: async (item: InterpretationContextInput) => (options.finish === false ? null : { item: await answers.interpret(item), updates: options.updates ?? none }),
+      }));
+      const applyUpdates = jest.fn(async () => 'APPLIED');
+      const b = stage2({ evidence: 'DISCARD_LEGACY_WRITER_STOPPED', interpretation: Object.assign(interpretation, { read, applyUpdates }), harness: options.harness });
+      const beginRead = jest.fn(async () => ({ unified: options.person !== false, withheld: false }));
+      (b.boundary as { beginRead?: unknown }).beginRead = beginRead;
+      return { ...b, read, applyUpdates, beginRead };
+    }
+
+    it('a written exchange: one reading, no segmentation, no second interpretation, the same units and the same writer', async () => {
+      const b = unified({ updates: { corrected: [], ended: [OLD] } });
+      await run(b);
+      const plain = stage2({ evidence: 'DISCARD_LEGACY_WRITER_STOPPED', interpretation: fakeInterpretation('ACTIVE') });
+      await run(plain);
+      expect(b.read).toHaveBeenCalledTimes(1);
+      expect(b.segmentation.requests).toHaveLength(0);
+      expect(b.interpretation!.interpret).not.toHaveBeenCalled();
+      expect(b.judges()).toEqual([0, 0, 0, 0]);
+      const [mine] = b.h.commitRequests; const [theirs] = plain.h.commitRequests;
+      for (const key of ['userUnits', 'assistantUnits', 'userFocusUnits', 'assistantFocusUnits', 'userThreadUnits', 'userLifecycleUnits', 'userLiveFocusUnits', 'assistantLiveFocusUnits', 'interpretationWriter'] as const) expect(mine[key]).toEqual(theirs[key]);
+      // What the person said is over is over now; nothing is queued for the separate consolidation.
+      expect(b.applyUpdates.mock.calls).toEqual([[USER, USER_TURN, { corrected: [], ended: [OLD] }]]);
+      expect(b.interpretation!.enqueueConsolidation).not.toHaveBeenCalled();
+      expect(b.interpretation!.recordKnowledge).toHaveBeenCalledTimes(1);
+    });
+
+    it('a call half: one reading, its call turn handed on, nothing else asked', async () => {
+      const b = unified();
+      const item = { callId: CALL, callTurnIndex: 3, half: 'USER' } as const;
+      expect((await b.service.establishCallHalf(USER, item, turn({ status: 'GENERATING', completed_at: null }))).outcome).toBe('COMMITTED');
+      expect(b.read).toHaveBeenCalledTimes(1);
+      expect((b.read.mock.calls[0][0] as unknown as InterpretationContextInput).callHalf).toEqual(item);
+      expect([b.segmentation.requests.length, b.interpretation!.interpret.mock.calls.length]).toEqual([0, 0]);
+      expect(b.applyUpdates).not.toHaveBeenCalled();
+    });
+
+    it('a forgetting confirmed while it was read: refused, read again once from the beginning, then committed', async () => {
+      const b = unified({ harness: { commit: async (request, call) => { if (call === 1) throw new CognitionKnowledgeDiscardedError(); return defaultCommit(request); } } });
+      await run(b);
+      expect([b.read.mock.calls.length, b.beginRead.mock.calls.length]).toEqual([2, 2]);
+      expect(b.h.commitRequests).toHaveLength(2);
+      expect(b.h.commitRequests[1].interpretationWriter).toBe(true);
+      const again = unified({ harness: { commit: async (request, call) => { if (call < 3) throw new CognitionKnowledgeDiscardedError(); return defaultCommit(request); } } });
+      await run(again);
+      // Refused twice: the message is kept whole, with nothing asked a third time.
+      expect(again.read).toHaveBeenCalledTimes(2);
+      expect('interpretationWriter' in again.h.commitRequests[2]).toBe(false);
+    });
+
+    it('units that did not come out as they were read are interpreted as committed; a person not on the path is read as before', async () => {
+      const b = unified({ finish: false });
+      await run(b);
+      expect([b.read.mock.calls.length, b.interpretation!.interpret.mock.calls.length]).toEqual([1, 1]);
+      const old = unified({ person: false });
+      await run(old);
+      expect(old.read).not.toHaveBeenCalled();
+      expect(old.segmentation.requests.length).toBeGreaterThan(0);
+      expect(old.interpretation!.enqueueConsolidation).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('(g) a LEGACY call half is the present path: no interpretation, the present writer', async () => {
     const interpretation = fakeInterpretation('LEGACY');
     const b = stage2({ evidence: 'PROCEED', interpretation });

@@ -17,6 +17,7 @@ import type {
   SequencePosition,
 } from '../conversational-focus/conversational-focus.types';
 import type { FocusResolutionProviderErrorCode } from '../conversational-focus/focus-resolution-provider.types';
+import type { StructuredBrainRequest } from '../model-router/structured-brain-client';
 import type { ThreadEstablishmentPath } from '../thread-establishment/thread-establishment.types';
 
 /**
@@ -328,6 +329,8 @@ export interface CorrectionAnswerProposal {
 
 export interface InterpretationProvider {
   interpret(request: InterpretationRequest): Promise<InterpretationProposal>;
+  /** ISR-01 Stage 5, Step 2: the unified reading (interpretation/reading.ts). Absent: a person on the unified path is read as before. */
+  ask?<T extends InterpretationProposal>(request: StructuredBrainRequest): Promise<T>;
 }
 
 /** The same neutral codes as the judges it replaces, so the caller's failure classes do not change. */

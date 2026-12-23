@@ -22,10 +22,15 @@ import {
 } from './interpretation-request-builder';
 import { answerOf, personAct, threadsOf, type ActAnswerRow } from '../knowledge-corrections/person-act';
 import { pendingActJson, routeCorrectionAnswer, routeTopicCorrection, separationAsks } from '../knowledge-corrections/natural-correction.router';
+import { toCodePoints } from '../conversation-unit/cu-anchor-mapper';
+import { INTERPRETATION_MAX_OUTPUT_TOKENS } from './interpretation-provider.config';
 import { decisionOfOutcome } from './interpretation-outcome';
 import { queryCosines } from './interpretation-duplicate-guard';
 import { readTopicVectorRows } from './stewardship/stewardship.repository';
 import type { InterpretationKnowledge } from './interpretation-shadow';
+import { anchorsOf, interpretationOf, numbered, readingRequest, READING_PROMPT_VERSION, type ReadingProposal, type ReadingSource } from './reading';
+import { readUpdates, type ReadUpdates } from './reading-updates';
+import type { SourceAnchor } from '../conversation-unit/cu-anchor-mapper';
 import { validateInterpretation, type ValidatedEvidenceRef, type ValidatedInterpretation } from './interpretation-validator';
 import {
   InterpretationProviderError,
@@ -104,6 +109,17 @@ export interface InterpretationContextInput {
 }
 
 interface TopicRow { thread_id: string; name_text: string | null; gist: string | null; last_alive_at: string | null; in_session: boolean; head_revision_id?: string | null }
+
+/** ISR-01 Stage 5, Step 2: the item as whole texts, in order (the person's, then the reply). */
+export interface ReadingInput extends Omit<InterpretationContextInput, 'sequence' | 'unitSpans'> {
+  readonly sources: readonly { readonly turnId: string; readonly cu: CurrentCuInput }[];
+}
+export interface ReadingItem {
+  /** Per source: the excerpts of its units ([] = it holds none), or null when they cannot be used. */
+  readonly anchors: readonly (readonly SourceAnchor[] | null)[];
+  readonly by: InterpretationBinding;
+  finish(item: InterpretationContextInput): Promise<{ readonly item: InterpretedItem; readonly updates: ReadUpdates } | null>;
+}
 
 const STAGE_FOUND_BY: Readonly<Record<string, TopicFoundBy>> = { WORDS: 'WORDS', MEANING: 'MEANING', STRUCTURE: 'STRUCTURE', TIME: 'TIME' };
 const RETRIEVAL_LIMIT = 32;
@@ -210,8 +226,13 @@ export class InterpretationRuntime {
    * establishes). The database applies consent, the bar and the activation mode. A read that does not land shows the
    * interpretation nothing earlier - never an error of the item.
    */
-  async earlier(input: { userId: string; sessionId: string; sourceTurnId: string; text: string }): Promise<InterpretationEarlierItem[]> {
+  async earlier(input: { userId: string; sessionId: string; sourceTurnId: string; text: string; supplied?: boolean }): Promise<InterpretationEarlierItem[]> {
     const memoryIds: string[] = [];
+    // Stage 5, Step 2: the facts the replies around this message were given - a person who corrects ANDEEL answers what it just said.
+    if (input.supplied === true) {
+      const ids = await this.serviceApi.rpc<string[]>('server_turn_supply_v1', { p_user_id: input.userId, p_turn_id: input.sourceTurnId }).catch(() => []);
+      if (Array.isArray(ids)) memoryIds.push(...ids);
+    }
     if (this.retrieval !== null && input.text.trim() !== '') {
       try {
         const result = await this.retrieval.search({
@@ -225,7 +246,7 @@ export class InterpretationRuntime {
     }
     try {
       const rows = await this.serviceApi.rpc<{ kind: string; item_id: string; focus_id: string | null; content: string; item_at: string | null; unit_ids: string[] | null }[]>(
-        'server_read_interpretation_earlier_v1', { p_user_id: input.userId, p_session_id: input.sessionId, p_memory_ids: memoryIds });
+        'server_read_interpretation_earlier_v1', { p_user_id: input.userId, p_session_id: input.sessionId, p_memory_ids: memoryIds.slice(0, 64) });
       return (Array.isArray(rows) ? rows : [])
         .filter((row) => (row.kind === 'OPEN_MATTER' || row.kind === 'MEMORY') && typeof row.content === 'string')
         .map((row) => ({
@@ -296,21 +317,7 @@ export class InterpretationRuntime {
    */
   async interpret(input: InterpretationContextInput): Promise<InterpretedItem> {
     const binding = (this.held ??= this.createBinding());
-    const liveSubjects = await this.liveHints(input);
-    const text = input.sequence.filter((cu) => cu.sourceRole === 'USER').map((cu) => cu.committedText).join('\n');
-    const { topics, heads, cosineByThread } = await this.worldTopics({ userId: input.userId, sessionId: input.sessionId, sourceTurnId: input.sourceTurnId, text });
-    const hearingDoubtfulCuIds = await this.doubtfullyHeard(input);
-    const pendingCorrection = await this.askedCorrection(input.userId, input.sessionId);
-    const request = buildInterpretationRequest({
-      sequence: input.sequence, priorContext: input.priorContext, focusAttentionHistory: input.focusAttentionHistory,
-      focusThreadBindings: input.focusThreadBindings, worldTopics: topics, liveSubjects, hearingDoubtfulCuIds,
-      earlier: await this.earlier({ userId: input.userId, sessionId: input.sessionId, sourceTurnId: input.sourceTurnId, text }),
-      pendingCorrection,
-      // v6 (the duplicate guard): nearness by meaning where vectors exist. No read of the pairs the person kept apart exists
-      // per item (their PERSON SPLIT / NOT_RELATED revisions are read only by the stewardship world read of an ENDED
-      // episode), so none are supplied here; the guard skips such a pair whenever they are (contract §7 amendment 6 record).
-      topicNearness: { cosineByThread },
-    });
+    const { request, heads } = await this.requestOf(input);
     const started = Date.now();
     let validated = validateInterpretation(await binding.provider.interpret(request), request);
     let reasked = false;
@@ -320,6 +327,72 @@ export class InterpretationRuntime {
     }
     if (validated.outcome === 'REJECTED') throw new InterpretationProviderError('INVALID_STRUCTURED_OUTPUT');
     return { request, validated, binding, durationMs: Date.now() - started, reasked, headRevisionIds: heads };
+  }
+
+  /**
+   * ISR-01 Stage 5, Step 2: one request that finds the units of the item and reads them (interpretation/reading.ts). Null: the
+   * composed provider has no unified reading, so the caller goes the present way. The answer's excerpts are given back to
+   * the caller, which cuts the units from the exact words; `finish` then validates the same answer against the committed
+   * units, through the unchanged validator. Null from `finish`: the units cut are not the ones the answer read (an excerpt
+   * could not be used), so they are interpreted by the ordinary request.
+   */
+  async read(input: ReadingInput): Promise<ReadingItem | null> {
+    const held = (this.held ??= this.createBinding());
+    if (held.provider.ask === undefined) return null;
+    const binding: InterpretationBinding = { ...held, promptVersion: READING_PROMPT_VERSION };
+    const whole = input.sources.map((source, index): CurrentCuInput => ({ ...source.cu, cuId: `source-${index + 1}` }));
+    const { request: context, heads } = await this.requestOf({ ...input, supplied: true, sequence: whole,
+      unitSpans: input.sources.flatMap((source, index) => (source.cu.sourceRole === 'USER'
+        ? [{ cuId: `source-${index + 1}`, turnId: source.turnId, spanStart: 0, spanEnd: toCodePoints(source.cu.committedText).length }] : [])) });
+    const sources = context.units.map((unit): ReadingSource => ({ speaker: unit.speaker, text: unit.text, hearingDoubtful: unit.hearingDoubtful }));
+    const ask = (reask: boolean) => binding.provider.ask!<ReadingProposal>(readingRequest({ context, sources, ...(reask ? { reask: true as const } : {}) }, INTERPRETATION_MAX_OUTPUT_TOKENS));
+    const started = Date.now();
+    let proposal = await ask(false);
+    let reasked = false;
+    if (!Array.isArray(proposal.units) || !numbered(proposal)) {
+      reasked = true;
+      proposal = await ask(true);
+      if (!Array.isArray(proposal.units) || !numbered(proposal)) throw new InterpretationProviderError('INVALID_STRUCTURED_OUTPUT');
+    }
+    const durationMs = Date.now() - started;
+    return {
+      by: binding,
+      anchors: sources.map((source) => anchorsOf(proposal, source.speaker, source.text)),
+      finish: async (item) => {
+        const doubtful = await this.doubtfullyHeard(item);
+        const request: InterpretationRequest = { ...context,
+          units: item.sequence.map((cu, index) => ({ ref: `U${index + 1}`, cuId: cu.cuId, speaker: cu.sourceRole, text: cu.committedText, hearingDoubtful: doubtful.has(cu.cuId) })) };
+        if (request.units.length !== proposal.units.length || request.units.some((unit, index) => unit.speaker !== proposal.units[index].speaker)) return null;
+        const validated = validateInterpretation(interpretationOf(proposal), request);
+        if (validated.outcome === 'REJECTED') return null;
+        return { item: { request, validated, binding, durationMs, reasked, headRevisionIds: heads }, updates: readUpdates(proposal, request) };
+      },
+    };
+  }
+
+  /** What the person put right or said is over in what is stored, applied at once (0298). A content-free code. */
+  async applyUpdates(userId: string, turnId: string, updates: ReadUpdates): Promise<string> {
+    return this.serviceApi.rpc<string>('server_apply_read_updates_v1', { p_user_id: userId, p_turn_id: turnId, p_updates: updates });
+  }
+
+  /** The one request of an item, and the ledger head of each topic it shows. */
+  private async requestOf(input: InterpretationContextInput & { readonly supplied?: boolean }): Promise<{ request: InterpretationRequest; heads: Map<string, string | null> }> {
+    const liveSubjects = await this.liveHints(input);
+    const text = input.sequence.filter((cu) => cu.sourceRole === 'USER').map((cu) => cu.committedText).join('\n');
+    const { topics, heads, cosineByThread } = await this.worldTopics({ userId: input.userId, sessionId: input.sessionId, sourceTurnId: input.sourceTurnId, text });
+    const hearingDoubtfulCuIds = await this.doubtfullyHeard(input);
+    const pendingCorrection = await this.askedCorrection(input.userId, input.sessionId);
+    const request = buildInterpretationRequest({
+      sequence: input.sequence, priorContext: input.priorContext, focusAttentionHistory: input.focusAttentionHistory,
+      focusThreadBindings: input.focusThreadBindings, worldTopics: topics, liveSubjects, hearingDoubtfulCuIds,
+      earlier: await this.earlier({ userId: input.userId, sessionId: input.sessionId, sourceTurnId: input.sourceTurnId, text, supplied: input.supplied }),
+      pendingCorrection,
+      // v6 (the duplicate guard): nearness by meaning where vectors exist. No read of the pairs the person kept apart exists
+      // per item (their PERSON SPLIT / NOT_RELATED revisions are read only by the stewardship world read of an ENDED
+      // episode), so none are supplied here; the guard skips such a pair whenever they are (contract §7 amendment 6 record).
+      topicNearness: { cosineByThread },
+    });
+    return { request, heads };
   }
 
   /**

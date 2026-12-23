@@ -453,6 +453,8 @@ export class PostResponseIntelligenceDispatcherService{
   if(durable){if(!validUnderstandingCaptureResult(durable))return'QUARANTINED';budget.recover('UNDERSTANDING_CAPTURE_PROVIDER');return'DONE';}
   // ISR-01 B-6.1 / B-6.2 (0258): CONSOLIDATION stopped, a capture not yet durable neither claims nor asks.
   if(stopped)return'DONE';
+  // ISR-01 Stage 5, Step 3 (0299): this person's messages are learned by the one Reflection, which finds them itself.
+  try{if(await this.cognition?.unified?.(context.userId))return'DONE';}catch{return'FAILED';}
   let plan:Awaited<ReturnType<PersonalUnderstandingCaptureService['prepare']>>;try{plan=await this.understanding.prepare(context,content);}catch{return'FAILED';}
   if(!plan)return'DONE';
   let opened:ProviderEffectOpening;if(interrupted==='UNDERSTANDING_CAPTURE_PROVIDER')opened=await this.reopenProviderEffect(execution,budget,'UNDERSTANDING_CAPTURE_PROVIDER');else if(budget.authorize('UNDERSTANDING_CAPTURE_PROVIDER')==='EXHAUSTED')opened='PROVIDER_BUDGET_EXHAUSTED';else if(!await this.ledger.claim(execution.id,'UNDERSTANDING_CAPTURE_PROVIDER',execution.attempt_count))opened='LOST';else{budget.spend('UNDERSTANDING_CAPTURE_PROVIDER');opened='OPEN';}if(opened!=='OPEN')return opened;

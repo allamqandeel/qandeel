@@ -175,6 +175,11 @@ export class CognitionGateService {
     }
   }
 
+  /** ISR-01 Stage 5, Step 3 (0297): whether the person's knowledge is written by the one Reflection. Throws when unanswerable. */
+  async unified(userId: string): Promise<boolean> {
+    return UUID.test(userId) && (await this.serverApi.rpc<unknown>('server_unified_v1', { p_user_id: userId })) === true;
+  }
+
   async mode(userId: string, responsibility: CognitiveResponsibility): Promise<ActivationMode> {
     try {
       const rows = await this.serverApi.rpc<{ mode: string }[]>('server_activation_mode_v1', { p_user_id: userId, p_responsibility: responsibility });
