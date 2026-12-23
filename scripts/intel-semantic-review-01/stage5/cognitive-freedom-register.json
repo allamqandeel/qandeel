@@ -463,6 +463,16 @@
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
   },
   {
+   "id": "205cbf5aad61",
+   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "RECENTLY_BROUGHT_EXCHANGES",
+   "text": "RECENTLY_BROUGHT_EXCHANGES = 3",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "Which of the knowledge beside earlier messages has a guaranteed room when a request is full (the same three turns an item stayed in play before). Not a limit: older knowledge stays while the conversation leaves room."
+  },
+  {
    "id": "c80222754a2f",
    "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
    "kind": "NUMERIC_LIMIT",
