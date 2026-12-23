@@ -36,7 +36,7 @@ surface, and the comparison turns fixed before any run (`turn`, `dimension`, `cr
   `PENDING` (S5-V3). The two replies form an ordinary pair of the blind sheet.
 * **Requests about Memory.** `memoryRequests` names the turns where the person asks to correct or forget. The harness confirms the
   card for these turns, and for no other.
-* **Freeze.** Not frozen yet. `freeze` writes `FREEZE.sha256.json`, once, and refuses while any check fails. It must happen
+* **Freeze.** Frozen on 2026-12-23, before any paid Stage 5 output. `freeze` writes `FREEZE.sha256.json`, once, and refuses while any check fails. It must happen
   before any Stage 5 output exists; `verify` recomputes it.
 
 ## 3. The supply trace

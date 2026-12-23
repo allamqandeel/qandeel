@@ -1,0 +1,23 @@
+{
+ "schema": "ISR01_STAGE5_FREEZE_V1",
+ "frozenAt": "2026-12-23T07:56:07.930Z",
+ "files": {
+  "s4d-s5-i1-long-call.json": "a24f2a78612d8a6eab45756ecc9ca3c9db8541383874b23a5eebdb4404c7ca95",
+  "s4d-s5-i1-long-text.json": "382d33194fc80702875ad475020962abb3477f9ac22c90edd08fc82d540529e5",
+  "s4d-s5-i1-long-voice.json": "25b3d818d0108482ebdb50034289e40afc6a5fd50cfb31166520374f7cad63b3",
+  "s4d-s5-i2-continuity.json": "1610ec7f7409ee9a6534ed33c9b84d51c86c6b4fee714ea7766886eb8bb7577c",
+  "s4d-s5-i3-recall.json": "462b43cf74f3fc318e8ff87997a31377181fe4b8d327086be29024281b6cb6af",
+  "s4d-s5-i4-relationships.json": "919eeb8c20ffc12c9f1e1116f04ff44853ee6140b41f6ba6d9129b799b215858",
+  "s4d-s5-i5-time.json": "d236bfe59422bf4a7b18bed7d1daf44c03ca4b2ab1547c3a4f79cf904d2c13f4",
+  "s4d-s5-i6-correction.json": "91485c46390ecdc0e1bb01e14739f118aecda8ac1753b58e8490805a0b0e7f82",
+  "s4d-s5-i7-deep-understanding.json": "fa1dfda7686d8ba6b98b534d9f98b6f632cb0e6f64e10de0a4fe7a69abc64b80",
+  "s4d-s5-i8-scale-call.json": "20da92fb981b49330d6d6efd6c529c8b8369a3d9d6a076c9aec25266232990da",
+  "s4d-s5-i8-scale-text.json": "759c33302377960ed895bb720b95dcea8e050d5acf3f17a99bc6c4d2386b3eb5",
+  "s4d-s5-i8-scale-voice.json": "226e297444531cb9c88f55a693f21fd97fb4db3695f449b39569290735c5c926",
+  "everyday-turns.json": "105b438a22fa9cabc47fbc77cfbb7119314b4383103966e75dcf8539940930de"
+ },
+ "listSha256": "ac6bbdf2e602dd5884a4a9947d02e3eba655f318a760a536e973c180e610d5f9",
+ "cases": 12,
+ "turns": 184,
+ "comparisonTurns": 50
+}
