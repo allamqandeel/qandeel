@@ -577,7 +577,10 @@ async function verifyCatalogue(report) {
       '0289_intel_semantic_review_01_knowledge_organization_v1.sql',
       // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 4, Knowledge Integrity (2026-12-22; declared): exactly 0290
       // (knowledge provenance) follows 0289.
-      '0290_intel_semantic_review_01_knowledge_provenance_v1.sql'],
+      '0290_intel_semantic_review_01_knowledge_provenance_v1.sql',
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 lane C (2026-12-23; declared): exactly 0292 (the Personal reply's
+      // knowledge read) is added; 0291 is lane A's and joins this list when the lanes are integrated.
+      '0292_intel_semantic_review_01_personal_reply_knowledge_v1.sql'],
         '0207 follows 0206; exactly 0208 follows 0207, 0209 follows 0208, 0210 follows 0209, 0211 follows 0210, 0212 follows 0211, 0213 follows 0212, 0214 follows 0213, and 0215 .. 0223 follow 0214, and 0224 .. 0267 follow 0223');
     } else {
       assert.equal(files.at(-1), M0207, '0207 is the last migration');
