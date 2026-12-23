@@ -2029,12 +2029,21 @@ jobs:
       # one is kept; isolation; erasure by every path.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 4 knowledge provenance (0290) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:knowledge-provenance
+      # INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0291, CA-S5-10): knowledge formation without the removed limits - what a
+      # message says is kept whole (count, length, passing states), the protections stand, an executed command by its record,
+      # what the capture sees by token budget, the deeper pass while a conversation goes on, a long statement found by any part.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 5 knowledge formation (0291) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:stage5-knowledge-formation
       # INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0292): the Personal reply's one fenced knowledge read - the standing picture
       # is what the model judged central, never a type's constant; the search answers every turn; one shared word brings no
       # context key; what a conversation holds comes back as current content or not at all (corrected, ended, expired,
       # forgotten); an uncovered provider is given nothing analysis produced; isolation; a content-free inventory.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 5 Personal reply knowledge (0292) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:personal-reply-knowledge
+      # INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0293, CA-S5-02 / 09 / 11): the reply's shared history and what the app really
+      # committed (a forgotten statement is never named), and the Memory request the person is asked to confirm, on every surface.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 5 reply continuity (0293) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:reply-continuity
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

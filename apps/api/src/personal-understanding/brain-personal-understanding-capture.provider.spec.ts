@@ -19,7 +19,7 @@ import { DEEPSEEK_FLASH_MODEL } from '../model-router/providers/deepseek/deepsee
 
 // S8A-03 Open Understanding (CP2 amendment §10): the adapter speaks capture schema v3 only.
 const config: PersonalUnderstandingCaptureBrainConfig = {
-  provider: 'DEEPSEEK', reasoningEffort: 'none', apiKey: 'test-key', model: DEEPSEEK_FLASH_MODEL, timeoutMs: 50, maxOutputTokens: 2_048, maxRetries: 0, schemaVersion: 1,
+  provider: 'DEEPSEEK', reasoningEffort: 'none', apiKey: 'test-key', model: DEEPSEEK_FLASH_MODEL, timeoutMs: 50, maxOutputTokens: 4_096, maxRetries: 0, schemaVersion: 1,
 };
 const request = (overrides: Partial<PersonalUnderstandingCaptureRequestV3> = {}): PersonalUnderstandingCaptureRequestV3 => ({
   schemaVersion: 3,
@@ -83,7 +83,7 @@ describe('BrainPersonalUnderstandingCaptureProvider (S8A-03 capture schema v3)',
     expect(create).toHaveBeenCalledTimes(1);
     const [body, options] = create.mock.calls[0];
     expect(options).toEqual({ timeout: 50, maxRetries: 0, signal: expect.any(AbortSignal) });
-    expect(body).toMatchObject({ maxTokens: 2_048 });
+    expect(body).toMatchObject({ maxTokens: 4_096 });
     const system = { content: body.instructions }; const user = { content: body.data };
     expect(system.content).toContain(PERSONAL_UNDERSTANDING_CAPTURE_INSTRUCTIONS);
     const schema = body.schema;
@@ -93,10 +93,11 @@ describe('BrainPersonalUnderstandingCaptureProvider (S8A-03 capture schema v3)',
     expect(PERSONAL_UNDERSTANDING_CAPTURE_INSTRUCTIONS).not.toMatch(/speaker|addressForm|MASCULINE|FEMININE/u);
     expect(schema.properties.context).toMatchObject({ maxItems: 1, items: { required: ['handle', 'span', 'status'], properties: {
       handle: { enum: ['k1'] }, status: { enum: ['REAFFIRMED', 'ENDED', 'PAUSED', 'ENDING_PLANNED'] } } } });
-    // Three forgets, two corrections and the eight further records one replacement may replace (0290, many-to-one).
-    expect(schema.properties.commands).toMatchObject({ maxItems: 13, items: { properties: { kind: { enum: ['FORGET', 'CORRECT'] }, handle: { enum: ['k1'] } } } });
-    expect(schema.properties.facts.maxItems).toBe(10);
+    // ISR-01 Stage 5 (CA-S5-10): payload sanity only - far above anything a message gives; no number of facts is asked for.
+    expect(schema.properties.commands).toMatchObject({ maxItems: 256, items: { properties: { kind: { enum: ['FORGET', 'CORRECT'] }, handle: { enum: ['k1'] } } } });
+    expect(schema.properties.facts.maxItems).toBe(256);
     expect(schema.properties.facts.items.properties.owner.enum).toEqual(['SELF', 'OTHER', 'UNCLEAR']);
+    expect(schema.properties.facts.items.properties.type.enum).toContain(null);
     expect(schema.properties.facts.items.properties.ownerBasis.enum).toEqual(['IN_SPAN', 'IN_MESSAGE', 'CONVERSATION', 'KNOWN_MEMORY', 'INFERRED']);
     expect(schema.properties.facts.items.properties.slot.enum).toEqual(['RESIDENCE', 'OCCUPATION', 'EMPLOYER', 'STUDY', 'MARITAL_STATUS', 'SMOKING', null]);
     expect(schema.properties.memories).toMatchObject({ maxItems: 1, items: { properties: { handle: { enum: ['m1'] } } } });
@@ -115,8 +116,8 @@ describe('BrainPersonalUnderstandingCaptureProvider (S8A-03 capture schema v3)',
     const [body] = create.mock.calls[0];
     const item = body.schema.properties.facts.items;
     expect(item.required).toEqual(expect.arrayContaining(['statement', 'span', 'from']));
-    expect(item.properties.statement).toMatchObject({ type: 'string', maxLength: 280 });
-    expect(item.properties.from).toMatchObject({ type: 'array', maxItems: 6, items: { enum: ['t1', 't2', 'k1'] } });
+    expect(item.properties.statement).toMatchObject({ type: 'string', maxLength: 20_000 });
+    expect(item.properties.from).toMatchObject({ type: 'array', maxItems: 256, items: { enum: ['t1', 't2', 'k1'] } });
     expect(body.schema.properties.commands.items.properties.replacement.anyOf[1].properties.from.items.enum).toEqual(['t1', 't2', 'k1']);
     expect(body.data).toContain('"handle":"t1"');
     expect(body.data).not.toContain(turnId);
@@ -127,13 +128,17 @@ describe('BrainPersonalUnderstandingCaptureProvider (S8A-03 capture schema v3)',
     expect(PERSONAL_UNDERSTANDING_CAPTURE_INSTRUCTIONS).toContain('ANDEEL');
     expect(PERSONAL_UNDERSTANDING_CAPTURE_INSTRUCTIONS).toMatch(/أنديل.*انديل/u);
     expect(PERSONAL_UNDERSTANDING_CAPTURE_INSTRUCTIONS).not.toMatch(/shortest contiguous|atomic fact|Never paraphrase/u);
+    // CA-S5-10: no number of facts, no length, and no kind of thing that may not be kept.
+    expect(PERSONAL_UNDERSTANDING_CAPTURE_INSTRUCTIONS).not.toMatch(/at most|no more than|up to \d|\d+ (?:facts|characters|words)|short sentence|passing feelings?/iu);
+    for (const enabling of ['yours to judge from the whole situation', 'An item is as long as its meaning needs', 'whether it lasts or passes', 'it is kept as a wish', 'change nothing about whether or how it is kept', 'your own judgement of how much this matters'])
+      expect(PERSONAL_UNDERSTANDING_CAPTURE_INSTRUCTIONS).toContain(enabling);
   });
 
   it('a request with nothing to cite accepts no source, and an answer citing too many is refused', async () => {
     const create = jest.fn().mockResolvedValue(completion(answer([], [])));
     await provider(clientOf(create)).captureV3(request({ recentTurns: [], known: [] }));
     expect(create.mock.calls[0][0].schema.properties.facts.items.properties.from).toEqual({ type: 'array', maxItems: 0 });
-    const many = { ...fact, from: ['k1', 'k1', 'k1', 'k1', 'k1', 'k1', 'k1'] };
+    const many = { ...fact, from: Array(257).fill('k1') };
     await expect(provider(returning(answer([many], []))).captureV3(request())).rejects.toEqual(invalid);
     await expect(provider(returning(answer([{ ...fact, from: 'k1' }], []))).captureV3(request())).rejects.toEqual(invalid);
   });
@@ -154,11 +159,9 @@ describe('BrainPersonalUnderstandingCaptureProvider (S8A-03 capture schema v3)',
     ['another schema version', request({ schemaVersion: 2 as 3 })],
     ['known items without a message', request({ currentUserText: null })],
     ['recent turns without a message', backfillOnly({ recentTurns: [{ role: 'USER', content: 'x' }] })],
-    ['forty-one known items', request({ known: Array.from({ length: 41 }, (_, n) => knownItem(`k${(n % 40) + 1}`)) })],
+    ['a known item twice', request({ known: [knownItem('k1'), knownItem('k1')] })],
     ['a known item with a backfill handle', request({ known: [knownItem('m2')] })],
     ['a known item with an empty content', request({ known: [knownItem('k1', ' ')] })],
-    ['five recent turns', request({ recentTurns: Array.from({ length: 5 }, () => ({ role: 'USER' as const, content: 'x' })) })],
-    ['an over-long recent turn', request({ recentTurns: [{ role: 'USER', content: 'ا'.repeat(601) }] })],
     ['an unknown turn role', request({ recentTurns: [{ role: 'SYSTEM' as 'USER', content: 'x' }] })],
     ['an empty message', request({ currentUserText: '  ' })],
     ['an over-long message', request({ currentUserText: 'ا'.repeat(20_001) })],
@@ -169,6 +172,15 @@ describe('BrainPersonalUnderstandingCaptureProvider (S8A-03 capture schema v3)',
     const create = jest.fn();
     await expect(provider(clientOf(create)).captureV3(bad)).rejects.toEqual(invalid);
     expect(create).not.toHaveBeenCalled();
+  });
+
+  it('any number of known items, recent turns and facts, each whole, is an ordinary request', async () => {
+    const long = 'ا'.repeat(3_000);
+    const create = jest.fn().mockResolvedValue(completion(answer(Array(30).fill({ ...fact, type: null, statement: long }), [])));
+    const result = await provider(clientOf(create)).captureV3(request({ known: Array.from({ length: 90 }, (_, n) => knownItem(`k${n + 1}`, long)),
+      recentTurns: Array.from({ length: 12 }, () => ({ role: 'USER' as const, content: long })) }));
+    expect(result.facts).toHaveLength(30);
+    expect((create.mock.calls[0][0].data as string).split(long)).toHaveLength(103);
   });
 
   it.each([
@@ -182,11 +194,11 @@ describe('BrainPersonalUnderstandingCaptureProvider (S8A-03 capture schema v3)',
     answer({}, []),
     answer([{ ...fact, confidence: 0.9 }], []),
     answer([{ ...fact, keys: undefined }], []),
-    answer(Array(11).fill(fact), []),
+    answer(Array(257).fill(fact), []),
     answer([], [memory, { ...memory, handle: 'm2' }]),
     answer([], [], [], [{ ...command, why: 'x' }]),
     answer([], [], [], [{ ...command, replacement: { ...fact, confidence: 1 } }]),
-    answer([], [], [], Array(14).fill(command)),
+    answer([], [], [], Array(257).fill(command)),
   ])('rejects a malformed answer %#', async (text) => {
     await expect(provider(returning(text)).captureV3(request())).rejects.toEqual(invalid);
   });
@@ -240,11 +252,11 @@ describe('PersonalUnderstandingCaptureProviderModule (S8A-03 CP2)', () => {
 
   it('loads the exact bounded defaults and refuses another provider, model or timeout', () => {
     expect(loadPersonalUnderstandingCaptureBrainConfig(QUALIFIED)).toEqual({
-      provider: 'DEEPSEEK', reasoningEffort: 'none', apiKey: 'key', model: 'deepseek-flash', timeoutMs: 15_000, maxOutputTokens: 2_048, maxRetries: 0, schemaVersion: 1,
+      provider: 'DEEPSEEK', reasoningEffort: 'none', apiKey: 'key', model: 'deepseek-flash', timeoutMs: 25_000, maxOutputTokens: 4_096, maxRetries: 0, schemaVersion: 1,
     });
     expect(() => loadPersonalUnderstandingCaptureBrainConfig({ ...QUALIFIED, PERSONAL_UNDERSTANDING_CAPTURE_PROVIDER: 'GEMINI' })).toThrow('must be DEEPSEEK');
     expect(() => loadPersonalUnderstandingCaptureBrainConfig({ ...QUALIFIED, PERSONAL_UNDERSTANDING_CAPTURE_MODEL: 'deepseek-pro' })).toThrow('must be deepseek-flash');
-    expect(() => loadPersonalUnderstandingCaptureBrainConfig({ ...QUALIFIED, PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS: '999' })).toThrow('between 1000 and 15000');
+    expect(() => loadPersonalUnderstandingCaptureBrainConfig({ ...QUALIFIED, PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS: '999' })).toThrow('between 1000 and 25000');
     expect(loadPersonalUnderstandingCaptureBrainConfig({ ...QUALIFIED, PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS: '12000' }).timeoutMs).toBe(12_000);
   });
 

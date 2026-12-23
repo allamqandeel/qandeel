@@ -73,6 +73,16 @@ export function memoryIndexTerms(content: string, keys: ReadonlyArray<string>): 
   return [...terms].slice(0, MAX_RETRIEVAL_TERMS_PER_MEMORY);
 }
 
+/**
+ * ISR-01 Stage 5 (0291): the index terms of a Memory's statement, ALL of them - a statement of any length is found by any of
+ * its words, not by its opening. (memoryIndexTerms above keeps the Readings' own bound of 64, 0214.)
+ */
+export function memoryStatementTerms(content: string, keys: ReadonlyArray<string>): string[] {
+  const terms = new Set(memoryRetrievalTerms(content));
+  for (const key of keys) for (const term of memoryRetrievalTerms(key)) terms.add(term);
+  return [...terms];
+}
+
 function stemmedTokens(value: string, stopWords: ReadonlySet<string>): Set<string> {
   return new Set(normalizeArabicComparison(value).match(/[\p{L}\p{N}]+/gu)
     ?.filter((token) => token.length > 1 && !stopWords.has(token)).map(lightArabicStem).filter((token) => token.length > 1) ?? []);

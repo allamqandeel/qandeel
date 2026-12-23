@@ -1,39 +1,37 @@
-// ISR-01 ARC 2 / Stage 4 (Deep Personal Understanding), Step 2: Personal Knowledge Formation and Evolution.
+// ISR-01 ARC 2 (Deep Personal Understanding): Personal Knowledge Formation and Evolution.
 //
-// Formation is ONE model call per person turn, in the existing durable UNDERSTANDING_CAPTURE_PROVIDER effect, for a person
-// whose READING_FORMATION is ACTIVE. It is the Open Understanding capture (its request, its semantic verifier, its atomic
-// command and every rule of theirs, unchanged) extended so the same reading also keeps the person's Readings alive and
-// marks what is awaiting an outcome. It needs no topic: nothing here reads topic discovery, establishment or attribution.
+// Stage 5 (CA-S5-10, R-9): a person turn has ONE background reading, the Open Understanding capture. What needs more than
+// one message - keeping the person's Readings alive, forming a new one, opening and closing what awaits an outcome, context
+// keys and the Personal Picture - is the DEEPER PASS (knowledge-formation-episode.ts): at a pause, or while a conversation
+// goes on once enough new knowledge has gathered. It needs no topic.
 //
-// Intelligence decides: which facts matter, whether a Reading is supported, contradicted or no longer holds, whether a new
-// understanding has formed, what is pending. Engineering protects: structure, bounds, identity (handles resolve to the
-// person's own verified ids), evidence eligibility, the canonical lifecycle edges, sensitive inference and consent.
+// Intelligence decides: whether a Reading is supported, contradicted or no longer holds, whether a new understanding has
+// formed and how many, what is pending. Engineering protects: structure, identity (handles resolve to the person's own
+// verified ids), evidence eligibility, the canonical lifecycle edges, sensitive inference and consent.
 import type { HypothesisDomain, HypothesisStatus, HypothesisType } from '../hypothesis/hypothesis.types';
-import type {
-  PersonalUnderstandingCaptureCommandV3,
-  PersonalUnderstandingCaptureOutputV3,
-  PersonalUnderstandingCaptureRequestV3,
-} from '../personal-understanding/personal-understanding.types';
 
-export const KNOWLEDGE_FORMATION_PROMPT_VERSION = 'isr-01-knowledge-formation-v1' as const;
-export const KNOWLEDGE_FORMATION_PROVIDER = Symbol('KNOWLEDGE_FORMATION_PROVIDER');
+/**
+ * PAYLOAD SANITY: the bounds of a well-formed answer (0291 refuses a larger one), far above what a stretch gives; the
+ * output-token budget is reached first. They say nothing about how much may be understood.
+ */
+export const MAX_FORMATION_NEW_READINGS = 64;
+export const MAX_FORMATION_MOVES = 1_024;
+export const MAX_FORMATION_PENDING = 1_024;
+/** The canonical store's own row bounds of a Reading (0021): its statement, and its evidence in each role. */
+export const MAX_FORMATION_READING_CHARS = 2_000;
+export const MAX_FORMATION_READING_EVIDENCE = 32;
 
-/** Bounds. The database command (0288) refuses anything larger. */
-export const MAX_FORMATION_KNOWN_READINGS = 12;
-export const MAX_FORMATION_NEW_READINGS = 2;
-export const MAX_FORMATION_MOVES = 4;
-export const MAX_FORMATION_PENDING = 6;
-export const MAX_FORMATION_READING_CHARS = 600;
-export const MAX_FORMATION_READING_EVIDENCE = 6;
-export const MAX_FORMATION_MOVE_EVIDENCE = 4;
+/** What a Reading is stored as: the store requires both labels, nothing reads them as meaning, and the model is not asked. */
+export const FORMATION_READING_TYPE: HypothesisType = 'INTERPRETIVE';
+export const FORMATION_READING_DOMAIN: HypothesisDomain = 'GENERAL';
 
-/** How the model says a known Reading stands after this message. UNCHANGED moves nothing. */
+/** How the model says a known Reading stands after this stretch. UNCHANGED moves nothing. */
 export const FORMATION_STANDINGS = ['UNCHANGED', 'STRONGER', 'MIXED', 'WEAKER', 'NO_LONGER_HOLDS'] as const;
 export type FormationStanding = (typeof FORMATION_STANDINGS)[number];
 export const FORMATION_PENDING_STATES = ['OPEN', 'RESOLVED', 'DROPPED'] as const;
 export type FormationPendingState = (typeof FORMATION_PENDING_STATES)[number];
 
-/** A Reading the person currently has, as sent to the model (handle r1-r12). The id and version never leave the server. */
+/** A Reading the person currently has, as sent to the model (handles r1, r2, …). The id and version never leave the server. */
 export interface FormationKnownReading {
   readonly handle: string;
   readonly readingId: string;
@@ -44,11 +42,9 @@ export interface FormationKnownReading {
   readonly attachedEvidenceIds: readonly string[];
 }
 
-/** What the model answers beyond the capture output. Evidence is cited by handle only: k1-k40 (known) or f1-f6 (this answer's facts). */
+/** What the model proposes, by handle only. */
 export interface FormationReadingProposal {
   readonly statement: string;
-  readonly type: HypothesisType;
-  readonly domain: HypothesisDomain;
   readonly supports: readonly string[];
   readonly contradicts: readonly string[];
 }
@@ -67,16 +63,8 @@ export interface KnowledgeFormationExtras {
   readonly readingMoves: readonly FormationMoveProposal[];
   readonly pending: readonly FormationPendingProposal[];
 }
-export interface KnowledgeFormationOutput {
-  readonly capture: PersonalUnderstandingCaptureOutputV3;
-  readonly extras: KnowledgeFormationExtras;
-}
 
-export interface KnowledgeFormationProvider {
-  form(request: PersonalUnderstandingCaptureRequestV3, readings: readonly FormationKnownReading[]): Promise<KnowledgeFormationOutput>;
-}
-
-/** The verified formation part of the command: ids only (the 0288 p_formation shape, key for key). */
+/** The verified formation part of the command: ids only (the p_formation shape, key for key). */
 export interface VerifiedFormation {
   readonly readings: ReadonlyArray<{ readonly id: string; readonly statement: string; readonly type: HypothesisType; readonly domain: HypothesisDomain;
     readonly supporting: readonly string[]; readonly contradicting: readonly string[] }>;
@@ -87,8 +75,3 @@ export interface VerifiedFormation {
   readonly pendingDropped: readonly string[];
 }
 export const EMPTY_FORMATION: VerifiedFormation = { readings: [], moves: [], pendingOpen: [], pendingResolved: [], pendingDropped: [] };
-
-export interface KnowledgeFormationCommand {
-  readonly capture: PersonalUnderstandingCaptureCommandV3;
-  readonly formation: VerifiedFormation;
-}

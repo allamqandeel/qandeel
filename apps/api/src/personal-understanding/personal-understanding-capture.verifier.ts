@@ -17,12 +17,13 @@
 // Everything here is lexical and closed: no network, no model, no randomness except the new Memory identity.
 import { randomUUID } from 'node:crypto';
 import { normalizeArabicComparison } from '../memory/arabic-text';
-import { memoryIndexTerms, memoryRetrievalTerms } from '../memory/memory-retrieval-terms';
+import { memoryIndexTerms, memoryRetrievalTerms, memoryStatementTerms } from '../memory/memory-retrieval-terms';
 import { containsObviousSecret, MEMORY_IMPORTANCE, normalizeMemoryContent, screenMemoryCapture } from '../memory/memory-write-evaluator.service';
 import type { MemoryRecord, MemoryType } from '../memory/memory.types';
 import {
   MAX_UNDERSTANDING_FACTS,
   MAX_UNDERSTANDING_KEY_LENGTH,
+  MAX_CAPTURE_KEYS,
   MAX_UNDERSTANDING_KEYS,
   MAX_UNDERSTANDING_SPAN_CHARS,
   UNDERSTANDING_CONTEXT_STATUSES,
@@ -214,8 +215,8 @@ function enumValue<T extends string>(value: unknown, values: readonly T[]): valu
   return typeof value === 'string' && (values as readonly string[]).includes(value);
 }
 
-function boundedKeys(keys: unknown): string[] | undefined {
-  if (!Array.isArray(keys) || keys.length > MAX_UNDERSTANDING_KEYS) return undefined;
+function boundedKeys(keys: unknown, max: number = MAX_UNDERSTANDING_KEYS): string[] | undefined {
+  if (!Array.isArray(keys) || keys.length > max) return undefined;
   if (keys.some((key) => typeof key !== 'string' || key.trim().length === 0 || [...key].length > MAX_UNDERSTANDING_KEY_LENGTH)) return undefined;
   return keys as string[];
 }
@@ -472,17 +473,16 @@ export function verifyMemoryProposals(
   const byHandle = new Map<string, UnderstandingMemoryProposal>();
   for (const proposal of proposals) {
     const p = proposal as Partial<Record<keyof UnderstandingMemoryProposal, unknown>>;
-    if (typeof p.handle !== 'string' || byHandle.has(p.handle) || !boundedKeys(p.keys) || !enumValue(p.temporal, UNDERSTANDING_TEMPORALS) ||
+    if (typeof p.handle !== 'string' || byHandle.has(p.handle) || !boundedKeys(p.keys, MAX_CAPTURE_KEYS) || !enumValue(p.temporal, UNDERSTANDING_TEMPORALS) ||
         !(p.slot === null || enumValue(p.slot, UNDERSTANDING_SLOTS))) continue;
     byHandle.set(p.handle, proposal);
   }
   return memories.map((memory) => {
     const proposal = byHandle.get(memory.handle);
-    let temporal: UnderstandingTemporal = memory.type === 'TEMPORARY_STATE' ? 'TEMPORARY' : proposal?.temporal ?? 'CURRENT';
-    if (memory.type !== 'TEMPORARY_STATE' && temporal === 'TEMPORARY') temporal = 'CURRENT';
+    const temporal: UnderstandingTemporal = memory.type === 'TEMPORARY_STATE' ? 'TEMPORARY' : proposal?.temporal ?? 'CURRENT';
     // The slot follows the model's own reading of the time; no past-tense word overrides it (PO 2026-12-22, §7D).
     let slot: UnderstandingSlot | null = proposal?.slot ?? null;
     if (temporal === 'PLANNED' || temporal === 'TEMPORARY') slot = null;
-    return { memoryId: memory.memoryId, slot, temporal, terms: memoryIndexTerms(memory.content, proposal?.keys ?? []) };
+    return { memoryId: memory.memoryId, slot, temporal, terms: memoryStatementTerms(memory.content, proposal?.keys ?? []) };
   });
 }
