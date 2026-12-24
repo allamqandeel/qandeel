@@ -913,4 +913,4 @@ section 22 and the branch are kept.
    later development and testing. Prepared: the [activation step](ANDEEL_INTEGRATED_INTELLIGENCE_ACTIVATION_STEP_v1.md), whose section 2 counts what the paid runs did and did not exercise.
 4. **Activation executed (2026-12-24, after closure; no Stage 5 development):** the unified architecture is the standard development configuration.
    [Capability report](ANDEEL_INTEGRATED_INTELLIGENCE_ACTIVATION_REPORT_v1.md): USD 0.108667, 248 requests, 58 messages; Stage 5 ledger 0.692416 of 6.00. Its findings are `QAN-BL-INTEL-46`.
-5. **Next:** the [Stage 6 proposal](ANDEEL_STAGE6_PROACTIVE_INTELLIGENCE_PROPOSAL_v1.md), which begins with `QAN-BL-INTEL-45`. Neither is authorized to run.
+5. **Next:** the [Stage 6 proposal](ANDEEL_STAGE6_PROACTIVE_INTELLIGENCE_PROPOSAL_v1.md), which begins with `QAN-BL-INTEL-45`. Decided the same day; its Part 6A has an [execution contract](ANDEEL_STAGE6A_INTEGRITY_RETENTION_EVOLUTION_EXECUTION_CONTRACT_v1.md) for approval. Neither is authorized to run.

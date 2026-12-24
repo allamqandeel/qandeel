@@ -9277,6 +9277,7 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 5 Checkpoint A correction (2
 - **Due point.** Mandatory before general production activation and before the first public release. Not a post-launch improvement.
 - **Activation condition clarified (2026-12-24, Product Owner, "Final PO Decision — A+ Unified Architecture Adoption", section 7).** This item blocks general production activation and public release. It does not prohibit explicitly authorized private development, evaluation, or controlled activation of the Product Owner's test account. Its severity and its resolution are unchanged. Its implementation needs a separate approved contract in an upcoming intelligence stage, and must keep cognitive freedom, knowledge integrity, retrieval quality and the measured economy.
 - **Assigned (2026-12-24, Product Owner, Final PO Merge Authorization).** The mandatory first part of Stage 6, before Proactive Intelligence. [Proposal](e2e/intel-semantic-review-01/ANDEEL_STAGE6_PROACTIVE_INTELLIGENCE_PROPOSAL_v1.md) section 2, not authorized to run.
+- **Contract (2026-12-24).** [Part 6A execution contract v1](e2e/intel-semantic-review-01/ANDEEL_STAGE6A_INTEGRITY_RETENTION_EVOLUTION_EXECUTION_CONTRACT_v1.md), WP6A.1 to 6A.5, for the Product Owner's approval. Setting aside and one path (S-2, S-3) are approved with conditions.
 - **Status.** `DEFERRED — OWNED`.
 - **Exit criterion.** On a realistic long accumulation of knowledge, not only the 12 K6 cases: what is kept stays useful as the person's life changes, meaningful knowledge and explicit requests to remember are preserved, and retrieval quality and cost are measured as the store grows. The Product Owner accepts the result.
 
@@ -9292,6 +9293,7 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 5 development closure (2026-
 - **Why deferred.** The activation authorization excluded Stage 5 development. Findings 1 and 3 are engineering rules that override Luna's judgement, which the cognitive-freedom directive reserves to the Product Owner.
 - **Anti-duplication.** `QAN-BL-INTEL-42` holds the integrity of stored knowledge in general and `QAN-BL-INTEL-45` what deserves to be kept; neither holds the person's own changes to their topics on the unified path.
 - **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`. Proposed as WP 6A.0 of Stage 6, not authorized to run.
+- **Decided (2026-12-24, Product Owner).** Finding 1: an unneeded field never refuses a valid correction. Finding 2: a clear earlier confirmation counts. Finding 3: the 24-hour window is withdrawn, with no replacement. Finding 4: ended stays ended unless Luna understands it holds again. Added: a reply never announces a change that did not succeed. [Part 6A execution contract v1](e2e/intel-semantic-review-01/ANDEEL_STAGE6A_INTEGRITY_RETENTION_EVOLUTION_EXECUTION_CONTRACT_v1.md), section 4.1, for approval.
 - **Severity.** `HIGH`.
 - **Due point.** Before general production activation and the first public release.
 - **Status.** `DEFERRED — OWNED`.

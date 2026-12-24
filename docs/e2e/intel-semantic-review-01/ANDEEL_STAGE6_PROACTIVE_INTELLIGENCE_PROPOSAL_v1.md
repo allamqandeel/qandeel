@@ -1,6 +1,6 @@
 # ANDEEL — Stage 6 — Knowledge Retention & Evolution, then Proactive Intelligence — Proposal v1.1
 
-**Date:** 2026-12-24. **Status:** PROPOSAL. It authorizes no code, migration, paid request or activation.
+**Date:** 2026-12-24. **Status:** DECIDED (section 6). It authorizes no code, migration, paid request or activation.
 **Authority:** the Product Owner's "Final PO Merge Authorization" (2026-12-24): Stage 6 begins with `QAN-BL-INTEL-45`, then Proactive Intelligence.
 **Base:** the unified architecture on `main` `515ed18e`. Next free migration: `0303`. The Integrated Intelligence Activation step is done:
 [capability report](ANDEEL_INTEGRATED_INTELLIGENCE_ACTIVATION_REPORT_v1.md). **Changed in v1.1:** section 2.0, WP 6A.0, the pending matters of section 3, and decisions S-6 and S-7.
@@ -107,3 +107,18 @@ Verification is targeted at what each part changes, with one full local pass bef
 | S-7 | Remove the 24-hour refusal of joins and splits that Luna judges herself. It was the approved Stage 3 rule, set when a separate pass judged topics | Approve. It overrides her judgement on nearly every topic she speaks of |
 
 Approval of S-1 to S-7 authorizes contract preparation only.
+
+## 6. The Product Owner's decisions (2026-12-24)
+
+| # | Decision |
+|---|---|
+| S-1, S-4, S-5, S-7 | Approved |
+| S-2 | Approved with conditions: preservation is demonstrated before anything is removed; live-call attention and reconciliation stay; the recovery references stay |
+| S-3 | Approved with conditions: setting aside must not merely move the accumulation into another growing store; real storage, retrieval and processing are measured |
+| S-6 | Approved as amended: a reply never announces a change that has not actually succeeded |
+
+**Part 6A** is governed from here by its [execution contract](ANDEEL_STAGE6A_INTEGRITY_RETENTION_EVOLUTION_EXECUTION_CONTRACT_v1.md), which replaces section 2 wherever they differ.
+
+**Direction for 6B, which needs its own contract after 6A is accepted.** Reasons to reach out are formed in Reflect. Pending matters must become dependable, but a pending matter is **not** a required condition for
+every initiative: Luna may recognize another meaningful reason. This corrects section 3, which called pending matters the base of every reason. The person's preferences and consent, timing, quiet hours, current knowledge,
+privacy-safe delivery and no repetition are preserved.
