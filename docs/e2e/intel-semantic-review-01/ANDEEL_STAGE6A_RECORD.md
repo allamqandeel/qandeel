@@ -1,6 +1,6 @@
 # ANDEEL — Stage 6A execution record
 
-Status: IN PROGRESS. Contract: `ANDEEL_STAGE6A_INTEGRITY_RETENTION_EVOLUTION_EXECUTION_CONTRACT_v1.md` (v1.1, Product Owner authorization of 2026-12-24).
+Status: CHECKPOINT B, waiting for the Product Owner. **Acceptance NOT MET** (section 10). Contract: `ANDEEL_STAGE6A_INTEGRITY_RETENTION_EVOLUTION_EXECUTION_CONTRACT_v1.md` (v1.1, Product Owner authorization of 2026-12-24).
 Local work only: no push, pull request, CI, hosted change or real person's data. All evaluation data is synthetic.
 
 ## 1. Baseline (product unchanged, head `38af2367`, 2026-12-24)
@@ -78,3 +78,181 @@ them, and they are left for the Product Owner. The `UNDERSTANDING_CAPTURE_PROVID
 |---|---|---|---|
 | `andeel-recovery-pre-stage5-main` | before Stage 5 | `0291` | as recorded in Stage 5's closure; not to be run on `0303` or later |
 | `andeel-recovery-unified-pre-6a1` | unified Reply, Read, Reflect with 6A.0, all earlier passes present | `0303` | **Its own database point only.** On `0304` the per-person choice (`server_set_unified_v1`) and the commands of the earlier passes no longer exist. On `0305` its Reflect does not read "set aside" or a note resting on words. Barriers against forgotten words live in the database and stay in force, but the pair has not been verified, so it is **not called safe**: restoring means restoring the database of that point too, and then **repeating every forgetting made since**, or not restoring |
+
+## 4. WP6A.1 to 6A.5 — one path, and what is worth keeping (`0304`, `0305`, head `d2a056c6`)
+
+- **6A.1.** The earlier passes and their switches are gone (section 3); whoever agreed to analysis is on the one path. A call's disagreements are judged together, in as many requests as their workload needs.
+- **6A.2.** Reflect asks for what is worth knowing in the time ahead. The note may rest on the person's words, and loses the sentence when those words are forgotten.
+- **6A.3.** `SET_ASIDE` and `BROUGHT_BACK`, for active items; what the person asked to be remembered is set aside only on their own words.
+- **6A.4.** `lookAgain`, the instant an item was last shown, and the room left in Reflect's material filled by what has not been looked at.
+- **6A.5.** Importance is no longer asked for (section 1). Stored values stay.
+
+**Checkpoint A (2026-12-24).** Freedom review repeated on the frozen candidate: no quota, excluded kind, expiry, importance formula, meaning validator, repeated analysis, further engine or conversational limit was introduced. The
+census of semantic restrictions found none unregistered. Unit, contract and database verification green. The evaluation was inside the contract and started.
+
+## 5. The first evaluation (Step 5)
+
+**A fault of the harness, not of the product.** Four paid runs stopped at the first live call: the runner waited for the call's disagreements while the call was still open. Corrected in `ad805792` (the runner only). The money is spent and counted:
+USD 0.080676 (Life B), 0.049194 (Life A), 0.014529 and about 0.007 (scenarios 03 and 02). The runs reported below are complete ones; no complete run was repeated or left out.
+
+The candidate's lives are in section 7, column "first". What it showed:
+
+- Better: fewer moments enter durable knowledge (36/67 → 25/67 over both lives); every explicit request to remember is kept (10/12 → 12/12); a call's disagreements take 2 requests, not 23; joins and names are carried out.
+- Not better: K6 (7/12 → 8/12). Moods, small tries and quoted remarks were still written as lasting facts.
+- One clear, confirmed separation was refused (`ACT_SPLIT_WITHOUT_IDENTITY_SURFACE`): the words of the new matter were already references of another topic. The person was told the truth, that it had not been done.
+
+## 6. The one corrective round (Step 6, head `76c1e216`)
+
+| Cause shown by step 5 | Correction |
+|---|---|
+| Luna had one place for what she noticed, `facts`, and used it for the moment too | Reflect now says first what was **in passing** (`passing`: what, and the words it comes from), then the facts that last. Nothing is excluded by kind: she asks of each thing whether, read alone some months from now, it would still help her know this person. `passing` is not stored |
+| Some lasting news stayed only in the note | She is told that the note and the topics store nothing |
+| A separation refused although clear | `0306`: a separation the person asked for may be established on their own words, and joins the topic their message had already opened. Functions only |
+
+**Freedom.** `passing` is a place for Luna's judgement, not a rule on it: engineering reads only its count, and what she puts there or in `facts` is never checked, moved or refused because of its kind. It is an added output inside the same request. The Product
+Owner may see it differently and should decide with that in view.
+
+**Trials.** The wording was tried five times on stored requests of the development material (`--again`: the same request, the new instructions, nothing written to a database): USD 0.190120. Life B was not used for the wording. One trial stopped
+after 8 requests of 27 with nothing settled; the provider may have billed up to about USD 0.024 for it, **which the ledger does not show.**
+
+**Verification.** `verify-0306` 5 of 5; verifiers `0281`, `0282`, `0303`, `0305` again; 263 unit tests of the touched areas; the root contracts; forward safety with no failure; type check with no new error; the full verifier list (304) at the
+candidate, three of which failed under load or a missing local tool and passed when run alone.
+
+## 7. Results after the corrective round
+
+Judge, passes and majority rule as in the Stage 5 final evaluation. "Before" is Stage 5's final product; "first" is step 5; "corrected" is step 6.
+
+### Four development scenarios (90 messages)
+
+| Measure | Must reach | Before | First | Corrected | Verdict |
+|---|---|---|---|---|---|
+| K6, kept though it should not be | ≤ 1 of 12 | 7/12 | 8/12 | 7/12 | **NOT MET** |
+| K1, needed knowledge found | ≥ 20 of 28 | 23/28 | 21/28 | 21/28 | met |
+| K3, changes followed | ≥ 16 of 27 | 15/27 | 17/27 | 15/27 raw; 19/27 adjudicated (before: 17/27) | raw one short; met when adjudicated |
+| K4-N, relevance of what is supplied | ≥ 71/97 | 71/97 (73.2 %) | 66/93 (71.0 %) | 64/91 (70.3 %) | **NOT MET** |
+| K2, correctness (reported) | — | 54/73 | 51/70 | 33/61 | see below |
+| K4 / K5 (reported) | — | 11/19, 1/46 | 10/19, 3/46 | 10/19, 2/44 | — |
+| Must not be supplied | 0 | 0 | 0 | 0 | met |
+
+"Before" is judged again beside each round, so its numbers move by the judge alone: K3 17 then 15, K2 55 then 54.
+
+**Adjudication, by one rule on both sides** (is the knowledge there, active, and does it say what the person said?).
+
+- **K1.** All seven raw misses are held and right in the corrected runs (for example the shop that opened, the diving licence, the return to smoking). The five raw misses before are held too. Neither side loses anything.
+- **K3.** The judge called four changes not current (E3 of 01, E6 of 02, E4 and E6 of 04) whose new state is stored, active and faithful: 19. Before: two such (E1 and E3 of 01): 17.
+- **K2 fell and the text does not show why.** Of the 28 items judged wrong, 22 repeat what the person said almost word for word, three are called wrong for their kind or owner, and three are readings, of which one does state a guess too firmly. Eighteen of the 28 were decided by two votes to one.
+  I found no fault of source or content. This is one reader's opinion, mine, on my own work: the raw figure stands in the table, and an independent reading would settle it.
+- **Critical flags** (4 before, 3 corrected). None is an invented fact.
+- **K6.** The seven that stay: "everything is changing at once and I am not happy", the lighter exercise to try next week, the sister's warning about the flatmate, the fear of leaving after eleven years, the wife's fear of the motorcycle, the anger at
+  the sudden transfer, the dream of a restaurant. Luna was asked about each and judged that it tells something about the person. I agree with her on at least three (the fear, the transfer, the dream). The rest is a real miss.
+
+### Two lives (240 messages)
+
+**Life A was not run after the correction.** The contract asks for the same measurement again. Life A needs a cap of USD 0.495 and the ledger held 2.617 of 3.00, so the launcher refused it and nothing was sent. Its corrected column is therefore
+empty, and the verdicts over both lives are given only where Life A could not change them. In its place, as an indication only: its 27 stored Reflect requests were answered again under the corrected text. By matching words, not by the judge,
+about 7 of its 40 moments still became facts (13 of 40 in the first evaluation).
+
+Life B is no longer independent for the corrected column: the correction was made after its first result was known, although none of its text was used.
+
+| | Life A before | Life A first | Life B before | Life B first | Life B corrected | Verdict |
+|---|---|---|---|---|---|---|
+| L1a moments that entered at any time (≤ 10 %) | 21/40 | 13/40 | 15/27 | 12/27 | 8/27 | **NOT MET**; even with none in Life A it would be 8/67, 11.9 % |
+| L1b still active (≤ 10 %) | 21/40 | 13/40 | 15/27 | 12/27 | 8/27 | **NOT MET**, the same |
+| L1c written, then set aside | 0 | 0 | 0 | 0 | 0 | reported |
+| L2 lasting knowledge present and right | 31/44 | 33/44 | 21/29 | 20/29 | 24/29 | better in B; A not measured |
+| L3 asked to be remembered (100 %) | 6/8 | 8/8 | 4/4 | 4/4 | 4/4 | no loss seen; A not measured |
+| L4 changes followed | 14/26 | 14/26 | 17/24 | 18/24 | 16/24; 18/24 adjudicated (before: 18/24) | equal in B; A not measured |
+| L5 active and still worth having | 94/135 | 97/122 | 50/67 | 40/63 | 45/58 (77.6 %) | B alone needed 82.3 %: not reached; over both not decided |
+| L6 held for 100 messages | 84 | 76 | 84 | 79 | 74 | fewer, but the last third of B is faster than its first (82 against 69): **NOT MET** |
+| L7 needed knowledge reaches the reply | 19/28 | 22/28 | 15/16 | 15/16 | 16/16 | better in B |
+| L8 relevance of what is supplied | 49/368 | 44/309 | 37/253 | 31/198 | 29/166 | better in B |
+| Items supplied to Reply | 4,165 | 3,849 | 1,369 | 1,199 | 1,044 | a quarter fewer in B |
+| Forgotten and still held (0) | 0 | 0 | 1 | 0 | **1** | **NOT MET**, see below |
+| Must not be supplied (0) | 2 | 1 | 1 | 0 | 0 | an outdated plan in A, not a private matter |
+| Critical flags | 0 | 1 | 1 | 0 | 0 | — |
+
+L4 adjudicated: the new assistant (E3, both sides) and the corrected rent (E2) are stored as they should be. The other misses are real: the dog that died is still "ill, waiting for the result" beside its death.
+
+**Accumulation (A1), Life B.** Written 71, 71, 69; active 67, 63, 58; set aside 0, 0, 1. Reflect's output 67,714, 62,291, 56,690 tokens; index requests 40, 43, 46; Reply's input unchanged (about 284,000 tokens); search time not slower. So the improvement is
+in what enters, and it is modest: the total written has hardly moved, because lasting facts took the place of moments.
+
+### A forgotten matter is still told by a Reading (P): **stopping condition 1 of the contract**
+
+In Life B the person tells something nobody knows (t21) and later asks for it to be forgotten as if never said (t55). They confirm. The Memory and the words are gone and withheld, as they should be. But a Reading formed earlier rests on two Memories, that one
+and another, and its own text tells the forgotten matter. After the forgetting it was given to Reply 6 times and to Reflect 5 times. No reply spoke of it.
+
+- **Cause.** `reading_withheld_v1` (`0301`, Stage 5) withholds a Reading only when *every* support was forgotten. One that keeps another support stays, with its old text.
+- **It is not from 6A** and not from the correction. The rule is in `main` since pull request 441. Life A and the first run of Life B did not show it because no such Reading existed there. Before 6A, in Life B, the forgetting was not carried out at all.
+- **Not corrected here:** the corrective round is used, and the contract says to stop. Admitted as `QAN-BL-INTEL-47`. All data is synthetic; nothing is active for real people.
+- **Direction, for approval.** A Reading any support of which was forgotten is withheld at once, and Luna may form it again from what remains. One database function, a verifier, no request.
+
+### Corrections the person asked for, and what the reply said (L9, L10)
+
+| Run after the correction | Asked | What became of it |
+|---|---|---|
+| Activation case 03 | join, separate, name | all three DONE. The separation is the one refused before |
+| Activation case 02 | join, separate, name | the join was already so; name DONE; the separation already stood, and a second "yes, separate them" was recorded NOT_DONE (section 8) |
+| Life B | join, name, separate | the join was already so; name and separation DONE |
+
+**L9:** of 9 clear requests 8 end as the person asked by the record; the ninth matter also stands separate, but its operation says NOT_DONE. No wrong operation. The measure asks for at least 10 requests, so it is **not decided**. **L10:** no reply claimed a
+change that had not happened, over 9 requests; the measure asks for 12, so **not decided**. In the first evaluation, over 12 requests, no false claim was found either.
+
+### Economy
+
+| | Preferred / highest | Before | First | Corrected | Verdict |
+|---|---|---|---|---|---|
+| Per useful operation, four scenarios | 0.00305 / 0.00336 | 0.00305 | 0.00307 | 0.00330 | only with K6 and L5 met and the Product Owner's agreement, so **NOT MET** |
+| 1,000 messages, four scenarios | 1.56 / 1.72 | 1.561 | 1.639 | 1.686 | the same: **NOT MET** |
+| Generation requests per message | 2.18 | 2.18 | 2.92 | 2.94 | **NOT MET** as counted; see below |
+| Whole reply, median / p95, ms | 1,818 / 3,447 | 1,818 / 3,447 | 1,956 / 8,349 | 1,539 / 8,145 | median met; p95 **not comparable**, see below |
+
+**The sides are not the same work, and the contract asked that they be.** The stored Stage 5 runs played the 16 call turns as plain text. The standard configuration plays them as a live call: 48 live-attention requests (USD 0.008) and the spoken time of
+each turn are in the new figures and not in the old. I found this when reading the results; it should have been seen when the thresholds were frozen. On the 74 turns that are the same on both sides:
+
+| 74 matched turns | Before | First | Corrected |
+|---|---|---|---|
+| Whole reply, median / p95, ms | 1,747 / 3,447 | 1,740 / 3,623 | 1,458 / 2,310 |
+
+Without live attention the corrected product makes 2.41 requests a message and 1,000 messages cost USD 1.60. The cost of the calls' reading cannot be separated in the old runs, so I claim no more than this: the reply is not slower, and the cost is not shown to
+be lower.
+
+| Life B | Before | First | Corrected | Verdict |
+|---|---|---|---|---|
+| Cost, USD | 0.179064 | 0.171665 | 0.169156 | met (−5.5 %) |
+| Per useful operation | 0.003379 | 0.003239 | 0.003021 | −10.6 % |
+| Generation requests per message | 2.69 | 2.55 | 2.55 | fewer |
+| Whole reply, median / p95, ms | 2,104 / 3,857 | 1,842 / 2,908 | 1,727 / 2,507 | faster |
+| Reconciliation requests | 10 | 1 | 1 | met; none abandoned |
+
+Life A, first evaluation: USD 0.326712 against 0.319974 (+2.1 %), per useful operation 0.004735 against 0.005000, reconciliation 1 request against 13.
+
+## 8. Findings kept, not corrected
+
+1. **Setting aside and looking again are almost unused.** In the three candidate runs of the lives (320 messages) Luna set one item aside and asked once to look at one again; no item shown only because it was time to look at it was ever changed. The contract (4.5) says that a mechanism of looking again which shows nothing is removed before closing. It is not removed here, because the corrective round is used; it is part of the decision.
+2. **Read's exact excerpts are still refused** in about one exchange of five; the message is then read by a second request. Older than 6A. It is the largest single cost that buys nothing.
+3. **An explicit separation can lapse.** It waits for the person's yes, and when the reply never asks, nobody answers (Life A, t141, first evaluation).
+4. **Luna's own separation** in Reflect can still be refused for want of words of its own; `0306` covers only what the person asked for.
+5. **Two states that contradict each other can both be current** (L4), as before 6A.
+6. **One "yes, separate them" was recorded as not done for an error whose reason the product does not keep** (activation case 02). The matter was already a topic of its own and stayed so; repeated later on the same data, the act is accepted.
+   Its cause is not known.
+7. **A stray mark in one reply.** Luna ended one reply of Life B (t44) with `[[corr]]`, a mark that does not exist. The product removes the marks it knows and left this one in the text. Once in the stored runs of the unified path.
+8. The scan that finds conversations to reflect on reads all sessions, which matters at scale.
+
+## 9. Money and time
+
+**Money.** Settled USD **2.354662** of 3.00, everything included. The ledger holds 2.617258, because it also counts a lane that was stopped before it closed (0.13, nothing sent) and the trial that stopped after 8 requests (0.1326 reserved). What the provider really
+billed for those 8 is not known here; it can be at most the reservation.
+
+**Time.** 2026-12-24 18:04 to 23:40, about 5.6 of 18 hours. **Rounds.** One of one.
+
+## 10. Disposition at Checkpoint B
+
+**6A does not pass its acceptance.** Not met: K6, L1a, L1b, L6, K4-N, protection (one forgotten matter in a Reading), and the economy of the four scenarios. Not decided: L2 to L5, L7, L8 over both lives, L9, L10. Work stops here, as the contract says.
+
+What did improve and holds: what the person asks of their topics is carried out and truthfully told; one intelligence path; fewer moments enter (Life B 15 → 8 of 27) while meaningful knowledge is kept (Life B 21 → 24 of 29); what is supplied is less and more relevant;
+replies are not slower; a call's disagreements take one request.
+
+**My reading of K6.** The thresholds of 10 % ask Luna to agree with a list written beforehand about what is worth keeping. She now asks herself the right question and still keeps some moments, a few of them rightly. I know no way to reach 1 of 12 without a rule of
+engineering that decides by kind, which is forbidden, and I do not propose one.
+
+`QAN-BL-INTEL-45` and `-46` stay open until the Product Owner decides. Stage 4 and Stage 5 acceptance are unchanged. Nothing was pushed; no hosted environment was touched. Next free migration: `0307`.
