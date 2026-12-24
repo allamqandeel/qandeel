@@ -154,9 +154,39 @@ function correctionReplies(table, seen, save) {
   return ['a correction the reply asks about and the capture proposes'];
 }
 
+/**
+ * STAGE 6A (free runs only): a conversation that goes on after a change of topics. A message may carry one directive that makes the stand-in read it
+ * as a model would: ⟦موضوع جديد⟧ opens another subject, ⟦رجوع⟧ goes back to the conversation's first one, ⟦ضم⟧ joins the topic being talked about into
+ * another one shown, ⟦افصل⟧ takes this conversation's last two messages out of it, ⟦مش موضوع⟧ says it is not a topic. Never a product input.
+ */
+const withTopicChanges = (stood) => (schema, body, data) => {
+  const answer = stood(schema, body, data);
+  const source = tagged(data, 'interpretation_source');
+  if (!Array.isArray(source?.sources)) return answer;
+  const at = source.sources.findIndex((x) => x.speaker === 'USER'); const said = at < 0 ? '' : String(source.sources[at].text);
+  const directive = /⟦([^⟧]+)⟧/u.exec(said)?.[1];
+  if (!directive) return answer;
+  const unit = answer.units[at]; const strands = source.strands ?? [];
+  if (directive === 'موضوع جديد') {
+    const quote = said.split(/\s+/u).slice(0, 4).join(' ');
+    unit.position = 'INITIATING'; unit.subject = { kind: 'NEW', ref: 'N1', reason: 'DIRECT_SUBJECT', quote, owner: 'STATED' };
+    answer.subjects = [{ continues: null, ref: 'N1', sameAs: null, unsureBetween: [], isTopic: true, path: 'TE-01', evidence: [unit.unit], selectionQuote: quote, name: quote, gist: said.slice(0, 200), related: [],
+      differsFrom: (source.topics ?? []).filter((t) => t.possiblySame === true).map((t) => ({ topic: t.ref, units: [unit.unit] })) }];
+    return answer;
+  }
+  if (directive === 'رجوع') { if (strands[0]) unit.subject = { kind: 'STRAND', ref: strands[0].ref, reason: 'DIRECT_SUBJECT', quote: null, owner: 'STATED' }; return answer; }
+  const topic = (strands.find((x) => x.ref === unit.subject.ref) ?? strands[strands.length - 1])?.topic ?? null;
+  const other = (source.topics ?? []).find((t) => t.ref !== topic)?.ref ?? null;
+  const own = (source.episode ?? []).filter((x) => x.speaker === 'USER').slice(-2).map((x) => x.ref);
+  const kind = { 'ضم': 'SAME_AS', 'افصل': 'SEPARATE', 'مش موضوع': 'NOT_A_TOPIC' }[directive];
+  unit.functions = ['CORRECT'];
+  answer.topicCorrection = { kind, topic, otherTopic: kind === 'SAME_AS' ? other : null, units: kind === 'SEPARATE' ? own : [], name: null, nameSource: null, certainty: 'EXPLICIT', basis: [unit.unit] };
+  return answer;
+};
+
 exports.register = (table) => {
   const stood = table.personal_understanding_capture;
-  table.interpretation = withForgetting(table.interpretation);
+  table.interpretation = withForgetting(withTopicChanges(table.interpretation));
   if (typeof stood !== 'function') throw new Error('stage 4 fixtures: no standing capture stand-in to extend');
   const seen = { capture: 0, formation: 0, episode: 0, formationReadings: 0, formationMoves: 0, formationPending: 0, episodeKeys: 0, episodePictureSentences: 0, knownReadingsShown: 0, pictureShown: 0,
     sourcesCited: 0, corrections: 0, linksShown: 0, reviewShown: 0 };

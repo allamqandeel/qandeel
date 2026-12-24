@@ -44,7 +44,7 @@ import { createPersonalReplayRuntime, runVerifier } from './replay-personal-veri
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { fixtureCall } from './live-call-0189-anchor.mjs';
 import { createSemanticWorld } from './isr-01-0253-semantic-world.mjs';
-import { EDITED_0253, LEDGER_READERS_ADDED_0253, declaredEdits0253, reverse0253 } from './isr-01-0253-anchor.mjs';
+import { EDITED_0253, LEDGER_READERS_ADDED_0253, RETURNED_0303, declaredEdits0253, returned0303, reverse0253 } from './isr-01-0253-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
@@ -381,7 +381,8 @@ async function verifyCatalogue(report) {
       const live = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d;
       const edits = declaredEdits0253(fn);
       assert.ok(edits.length > 0, `${fn}: declared edits`);
-      for (const e of edits) assert.equal(live.split(e.to).length - 1, e.count, `${fn}: carries 0253's edit ${e.count} time(s)`);
+      // RE-ANCHORED by ARC 2 Stage 6A (0303, declared): four of them read the committed relations again.
+      if (!returned0303(live, fn)) for (const e of edits) assert.equal(live.split(e.to).length - 1, e.count, `${fn}: carries 0253's edit ${e.count} time(s)`);
       reverse0253(live, fn);
       for (const mark of EARLIER_MARKS[fn] ?? []) assert.ok(live.includes(mark), `${fn}: keeps ${mark}`);
     }
@@ -391,7 +392,7 @@ async function verifyCatalogue(report) {
         AND (p.prosrc ~ 'public\\.conversation_thread_semantic_names[^_]' OR p.prosrc ~ 'FROM public\\.conversation_thread_focus_bindings '
              OR p.prosrc ~ 'JOIN public\\.conversation_thread_focus_bindings ' OR p.prosrc ~ 'FROM public\\.conversation_thread_semantic_unit_results '
              OR p.prosrc ~ 'JOIN public\\.conversation_thread_semantic_unit_results ')`, [EDITED_0253]);
-    assert.deepEqual(raw, [], 'no re-pointed reader reads a raw first name, first binding or unit result');
+    assert.deepEqual(raw.map((r) => r.f).filter((f) => !RETURNED_0303.some((fn) => fn.replace('public.', '').startsWith(f.replace('public.', '').split('(')[0]))), [], 'no re-pointed reader reads a raw first name, first binding or unit result');
     assert.ok(LEDGER_READERS_ADDED_0253.length > 0);
     assert.equal(Number((await one("SELECT count(*) n FROM pg_indexes WHERE indexname = 'isr01_semantic_unit_results_focus_idx'")).n), 1, 'the focus index');
     assert.equal(Number((await one('SELECT count(*) n FROM cognition_private.understanding_revisions')).n), 0, 'stage 1: the ledger is empty');

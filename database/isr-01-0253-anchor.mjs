@@ -43,9 +43,29 @@ export function forward0253(body, signature) {
   return out;
 }
 
+/**
+ * RE-ANCHORED by ARC 2 Stage 6A (0303 section 6, 2026-12-24; declared): the four functions that re-derive what a conversation was
+ * COMMITTED as read the committed relations again, so 0253's edits of them are gone; the runtime context also tells the topic a subject
+ * belongs to now. Everything else 0253 re-pointed stays re-pointed.
+ */
+export const RETURNED_0303 = Object.freeze([
+  'public.derive_conversation_effective_live_focus_v1(public.conversation_units)',
+  'public.derive_conversation_thread_lifecycle_transitions_v1(public.conversation_units)',
+  'public.get_conversation_thread_lifecycle_runtime_context_v1(uuid,uuid)',
+  'public.conversation_thread_cu_relation_v1(uuid,uuid)',
+]);
+/** Whether `body`, the live definition of `signature`, is one 0303 returned to the committed relations. */
+export const returned0303 = (body, signature) => RETURNED_0303.includes(signature) && !body.includes('projected_');
+const TOLD_NOW = [["\n           || CASE WHEN m.id IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('current_thread_id', m.id) END", ''],
+  ['\n    CROSS JOIN LATERAL (SELECT cognition_private.moved_topic_v1(p_user_id, p_session_id, b.thread_id) AS id) m', '']];
+
 /** `body` (a live, edited definition) with 0253's edits undone, last first: the definition as it was before 0253. */
 export function reverse0253(body, signature) {
   let out = body;
+  if (returned0303(body, signature)) {
+    if (signature.includes('runtime_context')) for (const [from, to] of TOLD_NOW) out = replaceCounted(out, from, to, 1, `${signature} 0303`);
+    return out;
+  }
   for (const e of [...declaredEdits0253(signature)].reverse()) out = replaceCounted(out, e.to, e.from, e.count, `${signature} reverse`);
   return out;
 }

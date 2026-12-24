@@ -1511,6 +1511,26 @@ async function replayIntegrity(report) {
     assert.ok((await batchStates(w.u, w.session)).every(([state]) => state === 'COMPLETE'), 'without revisions the 0253 check still answers COMPLETE');
     await reviseCommitted(w, { plainOnly: true });
     const states = await batchStates(w.u, w.session);
+    // RE-ANCHORED by ARC 2 Stage 6A (0303 section 6, declared): what a conversation was committed as is re-derived from what was
+    // committed, so the control's cause is gone at its root - without the as-committed judgment too, the batches stay COMPLETE, the
+    // context is answered, and a conversation whose subject was moved goes on.
+    if ((await tone("SELECT to_regprocedure('cognition_private.moved_topic_v1(uuid,uuid,uuid)') IS NOT NULL AS x")).x) {
+      assert.ok(states.every((pair) => pair.every((state) => state === 'COMPLETE')), `every batch stays COMPLETE (${states})`);
+      const told = async () => (await tone('SELECT session_focus_thread_bindings b FROM public.get_conversation_full_semantic_runtime_context_v1($1, $2)', [w.session, w.u])).b;
+      const before = await told();
+      assert.ok(before.length > 0 && before.every((b) => !('current_thread_id' in b)), 'no subject moved: told exactly as before');
+      const bound = before.find((b) => b.thread_id !== w.threads.manager);
+      await trevision(w, { kind: 'REATTRIBUTION', thread: w.threads.manager, focus: bound.emerging_focus_id });
+      const after = await told();
+      assert.deepEqual(after.map(({ current_thread_id: _now, ...b }) => b), before, 'the bindings are the committed ones');
+      assert.equal(after.find((b) => b.emerging_focus_id === bound.emerging_focus_id).current_thread_id, w.threads.manager, 'and the topic the subject belongs to now is told beside it');
+      const live = (await tone('SELECT live_focus_ref r FROM public.conversation_session_live_focus_before_v1($1, NULL)', [w.session])).r;
+      await tq('SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, $2, $3, $4)', [w.u, 'INTERPRETATION', 'ACTIVE', 'VERIFY_0272']);
+      await interpretedNext(w, live);
+      assert.equal(await runtimeContext(w), 'ANSWERED', 'the conversation goes on after its subject was moved');
+      assert.ok((await batchStates(w.u, w.session)).every(([state]) => state === 'COMPLETE'), 'and what follows is complete');
+      return;
+    }
     assert.ok(states.some(([state]) => state === 'PARTIAL'), `a plain re-attribution (possible since 0242) makes an earlier batch PARTIAL under the 0253 check (${states})`);
     assert.ok(states.every(([, committed]) => committed === 'COMPLETE'), 'while what the batches committed is complete');
     assert.deepEqual(await runtimeContext(w), ['55000', 'INCOMPLETE_PRIOR_SEMANTIC_HISTORY'],

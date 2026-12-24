@@ -17,6 +17,11 @@
 --   5. server_record_understanding_act_v1: no fixed number of topic changes for a conversation (D-2). `episodeActBound` is still
 --      accepted, and means nothing, so that a recovery reference of older code keeps working.
 --
+--   6. A conversation goes on being read after its topics change. What a conversation was committed as (its bindings, its topics' states,
+--      its live topic) is one closed record that is never rewritten; the four functions 0253 had made re-derive it from the topics as
+--      they are now read it as it was committed again. What a subject belongs to now is told beside it (current_thread_id), and every
+--      reader of the units still sees a topic that was joined as the one it was joined to.
+--
 -- No row of any person changes.
 
 CREATE FUNCTION pg_temp.isr01_0303_edit(p_function regprocedure, p_edits jsonb) RETURNS void LANGUAGE plpgsql AS $$
@@ -219,3 +224,59 @@ SELECT pg_temp.isr01_0303_edit('public.server_record_understanding_act_v1(uuid,j
         PERFORM cognition_private.act_refuse_v1('STEWARDSHIP_EPISODE_ACT_BOUND');
       END IF;
 $q$, 'to', '')));
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 6. A CONVERSATION GOES ON BEING READ AFTER ITS TOPICS CHANGE
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 0253 left this to whoever would write the first change ("the REATTRIBUTION writer owns that coexistence"): with the topics as they
+-- are now in the place of the ones committed, the record no longer closed (two subjects on one topic, a state of a topic nothing was
+-- bound to, a binding whose identity is another topic's), so the whole conversation was refused from the first join on.
+DO $$
+DECLARE
+  v_bindings constant text := 'cognition_private.projected_focus_bindings_v1(NULL, NULL)';
+  v_results constant text := 'cognition_private.projected_unit_results_v1(NULL, NULL)';
+  r record;
+  v_def text;
+BEGIN
+  FOR r IN SELECT * FROM (VALUES
+      ('public.get_conversation_thread_lifecycle_runtime_context_v1(uuid,uuid)'::regprocedure, 2, 0),
+      ('public.derive_conversation_effective_live_focus_v1(public.conversation_units)'::regprocedure, 1, 1),
+      ('public.derive_conversation_thread_lifecycle_transitions_v1(public.conversation_units)'::regprocedure, 2, 0),
+      ('public.conversation_thread_cu_relation_v1(uuid,uuid)'::regprocedure, 2, 0)) x(fn, bindings, results) LOOP
+    v_def := pg_catalog.replace(pg_catalog.pg_get_functiondef(r.fn), E'\r', '');
+    IF (length(v_def) - length(replace(v_def, v_bindings, ''))) / length(v_bindings) <> r.bindings
+       OR (length(v_def) - length(replace(v_def, v_results, ''))) / length(v_results) <> r.results THEN
+      RAISE EXCEPTION 'ISR01_0303 %: an anchor moved', r.fn;
+    END IF;
+    EXECUTE replace(replace(v_def, v_bindings, 'public.conversation_thread_focus_bindings'), v_results, 'public.conversation_thread_semantic_unit_results');
+  END LOOP;
+END$$;
+
+-- The topic a subject of a conversation belongs to now; NULL: it still belongs to the one it was bound to.
+CREATE FUNCTION cognition_private.moved_topic_v1(p_user_id uuid, p_session_id uuid, p_thread_id uuid) RETURNS uuid
+LANGUAGE sql STABLE SET search_path = '' AS $$
+  SELECT nullif(cognition_private.act_focus_topic_v1(p_user_id, b.emerging_focus_id), p_thread_id)
+    FROM public.conversation_thread_focus_bindings b WHERE b.session_id = p_session_id AND b.thread_id = p_thread_id AND b.user_id = p_user_id
+$$;
+ALTER FUNCTION cognition_private.moved_topic_v1(uuid,uuid,uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION cognition_private.moved_topic_v1(uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+
+-- Told only where it is another one, so that a conversation whose topics never changed is answered exactly as before.
+SELECT pg_temp.isr01_0303_edit('public.get_conversation_thread_lifecycle_runtime_context_v1(uuid,uuid)'::regprocedure, jsonb_build_array(
+  jsonb_build_object('from', $q$           'binding_kind', b.binding_kind)$q$, 'to', $q$           'binding_kind', b.binding_kind)
+           || CASE WHEN m.id IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('current_thread_id', m.id) END$q$),
+  jsonb_build_object('from', $q$    FROM public.conversation_thread_focus_bindings b
+   WHERE b.session_id = p_session_id AND b.user_id = p_user_id;$q$, 'to', $q$    FROM public.conversation_thread_focus_bindings b
+    CROSS JOIN LATERAL (SELECT cognition_private.moved_topic_v1(p_user_id, p_session_id, b.thread_id) AS id) m
+   WHERE b.session_id = p_session_id AND b.user_id = p_user_id;$q$)));
+
+-- What the person's own screen is told is being talked about: the topic as it is now, the one their world draws.
+SELECT pg_temp.isr01_0303_edit('public.get_session_live_state_v1(uuid)'::regprocedure, jsonb_build_array(
+  jsonb_build_object('from', $q$f.live_focus_kind, f.live_focus_ref, f.live_focus_sp$q$, 'to', $q$f.live_focus_kind,
+           CASE WHEN f.live_focus_kind = 'THREAD' THEN coalesce(cognition_private.moved_topic_v1(caller, c.session_id, f.live_focus_ref), f.live_focus_ref)
+                ELSE f.live_focus_ref END, f.live_focus_sp$q$)));
+SELECT pg_temp.isr01_0303_edit('public.get_live_focus_transition_events_v1(uuid,integer,integer)'::regprocedure, jsonb_build_array(
+  jsonb_build_object('from', $q$t.to_kind, t.to_ref
+$q$, 'to', $q$t.to_kind,
+           CASE WHEN t.to_kind = 'THREAD' THEN coalesce(cognition_private.moved_topic_v1(caller, t.session_id, t.to_ref), t.to_ref) ELSE t.to_ref END
+$q$)));
