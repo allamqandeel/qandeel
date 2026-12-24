@@ -9,6 +9,7 @@
 //   E1  a corrected fact that was over stays over, with its date; holdsAgain brings it back; one that replaces a fact still going on is not over
 //   R1  the reply is told what the reading of this conversation corrected
 //   D2  no fixed number of topic changes: a fourth and a fifth act of one conversation apply
+//   D3  what already stands as the person asked is not refused: a matter of its own is their decision; the rest of a request is carried out
 //   N1  NEGATIVE CONTROL: a success claimed without its act is not DONE
 //   Z1  the account erasure leaves nothing
 import assert from 'node:assert/strict';
@@ -49,6 +50,15 @@ async function topic(u, unit, name) {
   });
   return id;
 }
+/** The unit analysed: on the topic (through its strand) or, with none, on no topic. */
+const attributed = async (w, unit, thread) => replica(async () => {
+  const focus = thread === null ? null : (await one('SELECT grounding_emerging_focus_id AS f FROM public.conversation_threads WHERE id = $1', [thread])).f;
+  await q(`INSERT INTO public.conversation_thread_semantic_unit_results (cu_id, commit_batch_id, user_id, session_id, session_position, outcome, emerging_focus_id, thread_id, candidate_thread_ids, thread_layer_event_sequence)
+           SELECT u.id, u.commit_batch_id, u.user_id, u.session_id, u.session_position, $2, $3, $4, '{}', 2 FROM public.conversation_units u WHERE u.id = $1`, [unit.id, thread === null ? 'NO_THREAD_ACTION' : 'ATTEND_EXISTING', focus, thread]);
+  await q(`INSERT INTO public.conversation_reference_resolutions (cu_id, reference_index, user_id, session_id, session_position, same_sp_event_sequence, anchor_text, anchor_occurrence, span_start, span_end, state, resolved_handle_id)
+           SELECT u.id, 0, u.user_id, u.session_id, u.session_position, 1, left(u.committed_text, 3), 1, 0, 3, 'RESOLVED', gen_random_uuid() FROM public.conversation_units u WHERE u.id = $1`, [unit.id]);
+});
+const topicOf = async (unit) => (await one('SELECT thread_id AS t FROM cognition_private.projected_unit_results_v1(NULL, NULL) WHERE cu_id = $1', [unit]))?.t ?? null;
 async function world(names = ['الشغل', 'المكتب', 'السفر']) {
   const u = await unifiedPerson(); const s = await newSession(u); const topics = [];
   for (const name of names) topics.push(await topic(u, await said(u, s, `كلام عن ${name}`), name));
@@ -57,7 +67,7 @@ async function world(names = ['الشغل', 'المكتب', 'السفر']) {
 const openChange = async (u, s, unit, kind, threadIds, { id = randomUUID(), alias = null } = {}) =>
   ({ id, answer: (await server('SELECT public.server_open_topic_change_v1($1, $2, $3) AS r', [u, JSON.stringify({ id, sessionId: s, sourceCuId: unit.id, kind, threadIds }), alias]))[0].r });
 const act = async (u, body, extra = {}) => {
-  const threads = [body.threadId, body.intoThreadId].filter(Boolean);
+  const threads = [body.threadId, body.intoThreadId, body.fromThreadId, body.toThreadId].filter(Boolean);
   const basis = Object.fromEntries((await server('SELECT * FROM public.server_read_understanding_heads_v1($1, $2::uuid[])', [u, threads])).map((r) => [r.thread_id, r.head_revision_id]));
   return (await server('SELECT * FROM public.server_record_understanding_act_v1($1, $2)', [u, JSON.stringify({ author: 'PERSON', reasonCode: 'PERSON_NATURAL_CORRECTION', basis, ...body, ...extra })]))[0];
 };
@@ -177,6 +187,31 @@ async function scenarios(report) {
     assert.equal(await count("SELECT count(*) FROM pg_proc p WHERE p.proname = 'server_record_understanding_act_v1' AND p.prosrc LIKE '%EPISODE_ACT_BOUND%'"), 0);
     const w = await world(['أ', 'ب', 'ج', 'د', 'هـ', 'و']);
     for (const t of w.topics.slice(0, 5)) assert.equal((await act(w.u, { actId: randomUUID(), kind: 'MERGE', threadId: t, intoThreadId: w.topics[5] })).outcome, 'APPLIED');
+  });
+  await section(report, 'D3 what already stands as the person asked', async () => {
+    const w = await world(['تعب أمي', 'الخناقة', 'المحل']);
+    const [care, fight, shop] = w.topics; const about = async (text, topic) => { const m = await said(w.u, w.s, text); await attributed(w, m, topic); return m; };
+    const [c1, c2] = [await about('أمي تعبانة', care), await about('وسامح مش بيساعد', care)];
+    // the message that says the matter is its own was read into its own topic already
+    const own = await about('خناقتي مع سامح حاجة لوحدها', fight);
+    const x = await openChange(w.u, w.s, own, 'SEPARATE', [care]);
+    const split = { kind: 'SPLIT', fromThreadId: care, nameSource: 'PERSON', name: 'مشاكل الورث', sessionId: w.s, sourceCuId: own.id };
+    const done = await act(w.u, { ...split, actId: x.id, subjects: [{ cuId: own.id }] });
+    assert.equal(done.outcome, 'APPLIED', String(done.reason_code));
+    assert.deepEqual((await changes(w)).map((c) => c.state), ['DONE']);
+    assert.equal((await one("SELECT cognition_private.act_person_decided_v1(id) AS mine FROM cognition_private.understanding_revisions WHERE user_id = $1 AND revision_kind = 'SPLIT' AND thread_id = $2 AND related_thread_id = $3", [w.u, fight, care])).mine, true, 'their decision from now on');
+    assert.equal(await topicOf(c1.id), care, 'nothing else moved');
+    // one already apart, one not: the one that is not is carried out
+    const y = await about('وده كمان', care); const z = await openChange(w.u, w.s, y, 'SEPARATE', [care]);
+    const rest = await act(w.u, { ...split, actId: z.id, subjects: [{ cuId: own.id }, { cuId: c2.id }] }); assert.equal(rest.outcome, 'APPLIED', `the rest of it: ${rest.outcome} ${rest.reason_code}`);
+    assert.ok(![care, fight].includes(await topicOf(c2.id)));
+    // taken out of, or moved to, where it already is: said as it is, never as carried out
+    const m = await said(w.u, w.s, 'أيوه افصلهم'); await attributed(w, m, null); const n = await openChange(w.u, w.s, m, 'NOT_PART_OF', []);
+    const already = await act(w.u, { actId: n.id, kind: 'DETACH', subjects: [{ cuId: m.id }], sessionId: w.s, sourceCuId: m.id });
+    assert.deepEqual([already.outcome, already.reason_code], ['REJECTED', 'ACT_ALREADY_SO']);
+    const p = await about('ده بتاع المحل', shop); const o = await openChange(w.u, w.s, p, 'BELONGS_TO', [shop]);
+    assert.equal((await act(w.u, { actId: o.id, kind: 'MOVE', toThreadId: shop, subjects: [{ cuId: p.id }], sessionId: w.s, sourceCuId: p.id })).reason_code, 'ACT_ALREADY_SO');
+    assert.deepEqual((await changes(w)).map((c) => c.state), ['DONE', 'DONE', 'ALREADY', 'ALREADY']);
   });
   await section(report, 'N1 NEGATIVE CONTROL: a state that trusts the request instead of the act fails S2', async () => {
     const def = (await one("SELECT pg_get_functiondef(oid) AS d FROM pg_proc WHERE proname = 'topic_changes_v1'")).d;

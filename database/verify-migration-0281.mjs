@@ -368,7 +368,9 @@ async function scenarios(report) {
     const w = await world();
     const whole = await act(w.u, { kind: 'SPLIT', author: 'PERSON', fromThreadId: w.B.id, name: 'جانب', subjects: [{ cuId: w.x[2].id }, { cuId: w.x[3].id }], basis: await basisOf(w.B.id) });
     assert.deepEqual([whole.outcome, whole.reason_code], ['REJECTED', 'ACT_SPLIT_WHOLE']);
-    const foreign = await act(w.u, { kind: 'SPLIT', author: 'PERSON', fromThreadId: w.B.id, name: 'جانب', subjects: [{ cuId: w.x[0].id }], basis: await basisOf(w.B.id) });
+    // RE-ANCHORED by ARC 2 Stage 6A (0303, declared; was a unit of another topic): a unit that already has a topic of its own is the person's
+    // decision recorded, not a refusal (verify-0303 D3); one that is of no topic of theirs is refused as before.
+    const foreign = await act(w.u, { kind: 'SPLIT', author: 'PERSON', fromThreadId: w.B.id, name: 'جانب', subjects: [{ cuId: randomUUID() }], basis: await basisOf(w.B.id) });
     assert.deepEqual([foreign.outcome, foreign.reason_code], ['REJECTED', 'ACT_SUBJECT_NOT_OF_TOPIC']);
     const before = await counts(w.u);
     const r = await act(w.u, { kind: 'SPLIT', author: 'PERSON', fromThreadId: w.B.id, name: 'جانب', subjects: [{ cuId: w.x[3].id }], basis: await basisOf(w.B.id) });

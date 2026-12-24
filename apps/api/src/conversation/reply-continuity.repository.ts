@@ -9,7 +9,7 @@ const DIGEST = /^[0-9a-f]{64}$/u;
 const OUTCOMES: readonly MemoryOutcome['outcome'][] = ['KEPT', 'CORRECTED', 'FORGOTTEN', 'NOT_FORGOTTEN', 'NOT_DONE'];
 
 const CHANGES: readonly RequestedChange['kind'][] = ['SAME_AS', 'NOT_A_TOPIC', 'NOT_PART_OF', 'BELONGS_TO', 'SEPARATE', 'CALL_IT'];
-const STATES: readonly RequestedChange['state'][] = ['DONE', 'WAITING', 'NOT_DONE'];
+const STATES: readonly RequestedChange['state'][] = ['DONE', 'ALREADY', 'WAITING', 'NOT_DONE'];
 const words = (value: unknown): string[] => (Array.isArray(value) ? value.filter((word): word is string => typeof word === 'string' && word !== '') : []);
 
 /**

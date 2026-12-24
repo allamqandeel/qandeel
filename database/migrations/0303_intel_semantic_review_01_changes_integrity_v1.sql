@@ -17,6 +17,8 @@
 --   5. server_record_understanding_act_v1: no fixed number of topic changes for a conversation (D-2). `episodeActBound` is still
 --      accepted, and means nothing, so that a recovery reference of older code keeps working.
 --
+--      And what the person asks to be apart, moved or taken out of a topic when it already stands so is not refused: their word that a
+--      matter is its own is recorded as theirs, and otherwise the request is told as ALREADY so.
 --   6. A conversation goes on being read after its topics change. What a conversation was committed as (its bindings, its topics' states,
 --      its live topic) is one closed record that is never rewritten; the four functions 0253 had made re-derive it from the topics as
 --      they are now read it as it was committed again. What a subject belongs to now is told beside it (current_thread_id), and every
@@ -130,7 +132,9 @@ LANGUAGE sql STABLE SET search_path = '' AS $$
     SELECT c.id, c.asked_at, pg_catalog.jsonb_strip_nulls(pg_catalog.jsonb_build_object(
              'kind', c.kind,
              'state', CASE WHEN c.alias_outcome = 'APPLIED' OR EXISTS (SELECT 1 FROM cognition_private.understanding_act_revisions r WHERE r.act_id = c.id AND r.user_id = p_user_id) THEN 'DONE'
-                           WHEN p.state = 'PENDING' THEN 'WAITING' ELSE 'NOT_DONE' END,
+                           WHEN p.state = 'PENDING' THEN 'WAITING'
+                           WHEN EXISTS (SELECT 1 FROM cognition_private.decision_records d WHERE d.user_id = p_user_id AND d.decision_kind = 'UNDERSTANDING_ACT'
+                                           AND d.reason_code = 'ACT_ALREADY_SO' AND c.id = ANY (d.subject_ids)) THEN 'ALREADY' ELSE 'NOT_DONE' END,
              'topics', (SELECT pg_catalog.jsonb_agg(n.name_text ORDER BY t.o) FROM unnest(c.thread_ids) WITH ORDINALITY t(id, o)
                           CROSS JOIN LATERAL cognition_private.understanding_name_at_v1(p_user_id, t.id, NULL, NULL) n
                          WHERE n.name_text IS NOT NULL AND NOT cognition_private.topic_name_withheld_v1(p_user_id, t.id)),
@@ -223,7 +227,40 @@ SELECT pg_temp.isr01_0303_edit('public.server_record_understanding_act_v1(uuid,j
              >= coalesce((p_act ->> 'episodeActBound')::integer, 3) THEN
         PERFORM cognition_private.act_refuse_v1('STEWARDSHIP_EPISODE_ACT_BOUND');
       END IF;
-$q$, 'to', '')));
+$q$, 'to', ''),
+  -- What the person asked for that already stands so. The message in which they say a matter is its own is often read into its own
+  -- topic at once: refusing the separation then lost both their decision and the truth of it.
+  jsonb_build_object('from', $q$        v_focuses := ARRAY[]::uuid[];
+$q$, 'to', $q$        v_focuses := ARRAY[]::uuid[];
+        v_count := 0;
+$q$),
+  jsonb_build_object('from', $q$          -- A MOVE may also give a topic to a unit that has none ("this belongs to X"), when$q$, 'to', $q$          -- ISR-01 (0303): a subject of the person's request that already stands as they asked is no reason to refuse the rest of it.
+          IF v_author = 'PERSON' AND (CASE v_kind WHEN 'SPLIT' THEN v_rev <> v_from WHEN 'MOVE' THEN v_rev = v_to
+               ELSE v_rev IS NULL AND EXISTS (SELECT 1 FROM public.conversation_thread_semantic_unit_results u WHERE u.user_id = p_user_id AND u.cu_id = v_x.c) END) THEN
+            v_count := v_count + 1;
+            v_new := CASE WHEN v_kind = 'SPLIT' AND (v_count = 1 OR v_new = v_rev) THEN v_rev END;
+            CONTINUE;
+          END IF;
+          -- A MOVE may also give a topic to a unit that has none ("this belongs to X"), when$q$),
+  jsonb_build_object('from', $q$        IF cardinality(v_units) + cardinality(v_focuses) = 0 THEN
+$q$, 'to', $q$        IF cardinality(v_units) + cardinality(v_focuses) = 0 AND v_count > 0
+           AND (v_new IS NULL OR NOT cognition_private.thread_in_force_v1(p_user_id, v_new, NULL, NULL) OR NOT cognition_private.thread_in_force_v1(p_user_id, v_from, NULL, NULL)) THEN
+          PERFORM cognition_private.act_refuse_v1('ACT_ALREADY_SO');
+        ELSIF cardinality(v_units) + cardinality(v_focuses) = 0 AND v_count = 0 THEN
+$q$),
+  jsonb_build_object('from', $q$        IF v_kind = 'MOVE' THEN
+          IF NOT cognition_private.thread_in_force_v1(p_user_id, v_to$q$, 'to', $q$        IF v_kind = 'SPLIT' AND cardinality(v_units) + cardinality(v_focuses) = 0 THEN
+          -- The matter already has its own topic: that it is one is the person's own decision from now on, and its name when they gave one.
+          v_ids := v_ids || cognition_private.act_revision_v1(p_user_id, v_act, v_kind, v_author, v_reason, 'SPLIT', v_new, v_from, NULL, NULL, NULL,
+                     NULL, NULL, v_item, v_session, v_source, v_prompt, v_model, v_effort, false);
+          IF p_act ->> 'name' IS NOT NULL AND p_act ->> 'nameSource' IS DISTINCT FROM 'ANDEEL' THEN
+            v_ids := v_ids || cognition_private.act_revision_v1(p_user_id, v_act, v_kind, v_author, 'SPLIT_NAME', 'NAME', v_new, NULL, NULL, NULL, NULL,
+                       p_act ->> 'name', NULL, v_item, v_session, v_source, v_prompt, v_model, v_effort, false);
+          END IF;
+          v_new := NULL;
+
+        ELSIF v_kind = 'MOVE' THEN
+          IF NOT cognition_private.thread_in_force_v1(p_user_id, v_to$q$)));
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 6. A CONVERSATION GOES ON BEING READ AFTER ITS TOPICS CHANGE

@@ -57,7 +57,7 @@ export interface MemoryOutcome {
 /** One change of topics the person asked for in this conversation, as its own operation stands now (0303). */
 export interface RequestedChange {
   readonly kind: 'SAME_AS' | 'NOT_A_TOPIC' | 'NOT_PART_OF' | 'BELONGS_TO' | 'SEPARATE' | 'CALL_IT';
-  readonly state: 'DONE' | 'WAITING' | 'NOT_DONE';
+  readonly state: 'DONE' | 'ALREADY' | 'WAITING' | 'NOT_DONE';
   /** The topics it is about, by the names they have now. */
   readonly topics?: readonly string[];
   /** Their words that asked for it. */
