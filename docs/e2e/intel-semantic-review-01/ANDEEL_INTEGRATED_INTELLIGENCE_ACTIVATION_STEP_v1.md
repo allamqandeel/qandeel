@@ -1,6 +1,6 @@
 # ANDEEL — Integrated Intelligence Activation — Focused Step v1
 
-**Date:** 2026-12-24. **Status:** PREPARED, NOT EXECUTED. It waits for the Product Owner's decisions of section 6.
+**Date:** 2026-12-24. **Status:** EXECUTED on 2026-12-24; A-1 to A-4 approved. Results: [capability report](ANDEEL_INTEGRATED_INTELLIGENCE_ACTIVATION_REPORT_v1.md). The text below is the plan as it was approved.
 **Authority:** the Product Owner's "Final PO Merge Authorization" (2026-12-24). **Base:** `main` `515ed18e`, migration `0302`, no product change planned.
 **What it is:** configuration and one integration check. It is not cognitive development, and it adds no engine, role or restriction.
 **It applies phase 1 of the** [activation plan](ANDEEL_UNIFIED_ARCHITECTURE_CONTROLLED_ACTIVATION_PLAN_v1.md), which holds the exact settings, checks and recovery.

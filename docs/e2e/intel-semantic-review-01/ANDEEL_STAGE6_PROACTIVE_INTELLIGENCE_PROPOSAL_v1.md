@@ -1,8 +1,9 @@
-# ANDEEL — Stage 6 — Knowledge Retention & Evolution, then Proactive Intelligence — Proposal v1
+# ANDEEL — Stage 6 — Knowledge Retention & Evolution, then Proactive Intelligence — Proposal v1.1
 
 **Date:** 2026-12-24. **Status:** PROPOSAL. It authorizes no code, migration, paid request or activation.
 **Authority:** the Product Owner's "Final PO Merge Authorization" (2026-12-24): Stage 6 begins with `QAN-BL-INTEL-45`, then Proactive Intelligence.
-**Base:** the unified architecture on `main` `515ed18e`. Next free migration: `0303`. **Starts after** the Integrated Intelligence Activation step.
+**Base:** the unified architecture on `main` `515ed18e`. Next free migration: `0303`. The Integrated Intelligence Activation step is done:
+[capability report](ANDEEL_INTEGRATED_INTELLIGENCE_ACTIVATION_REPORT_v1.md). **Changed in v1.1:** section 2.0, WP 6A.0, the pending matters of section 3, and decisions S-6 and S-7.
 
 ## 1. Why this order
 
@@ -10,6 +11,17 @@ Proactive Intelligence speaks to the person first, from what ANDEEL remembers. I
 longer matter. What is kept must be right before ANDEEL acts on it.
 
 ## 2. Part 6A — What is worth keeping (`QAN-BL-INTEL-45`)
+
+### 2.0 What the activation step showed
+
+Luna understood the person's changes to their topics, and the code did not carry them out (`QAN-BL-INTEL-46`). Knowledge cannot evolve well on top of that, so it comes first.
+
+| Found | Proposed correction (6A.0) |
+|---|---|
+| "These two are one topic" is refused because one field that should be empty was filled | Use the topics she named and ignore the extra field. A correction that names no known topic is still refused |
+| "Yes, separate them" is refused because ANDEEL had not yet asked | A clear confirmation by the person counts whether or not the question was already put |
+| Luna may not join or split a topic touched within 24 hours, and Reflect works minutes after the conversation | Remove the 24-hour refusal for Luna's own judgement. Each change stays recorded and reversible |
+| Correcting an ended fact makes it current again | The corrected fact keeps its ended mark, unless Luna says it holds again |
 
 ### 2.1 What the code shows
 
@@ -25,6 +37,7 @@ Read from the approved candidate. The first two are likely causes, to be confirm
 
 | WP | What changes | Who decides |
 |---|---|---|
+| **6A.0 What the person asked for is done** | The four corrections of section 2.0 | Product Owner (S-6, S-7) |
 | **6A.1 One path** | Remove the older background passes the unified path replaced. A person who has not agreed to analysis keeps the conversation, without new knowledge being formed | Product Owner (S-2) |
 | **6A.2 The moment and the lasting** | For each thing it understood, Luna says whether it is lasting knowledge or belongs to the present moment. The moment stays with its conversation and its living context, and is not a lasting fact | Luna |
 | **6A.3 Letting go** | Luna may set aside stored knowledge that no longer helps to know the person. It is not deleted: it leaves what is brought automatically and returns when the person speaks of it | Luna |
@@ -64,8 +77,8 @@ Here they belong to Reflect, so no new engine is added.
 | **6B.4 The decision** | At the due moment the present state is read again: consent, the person's choice (Allow, Reduce, Off), quiet hours, ceilings, and whether it was already discussed. Luna then judges whether speaking now is right. Send, wait or drop, with a reason. This closes the gate of `QAN-BL-NOTIF-02` |
 | **6B.5 Opening turn and delivery** | ANDEEL may open a turn (`CA-09`, approved). The lock screen shows only the approved neutral line. An unanswered message is not repeated |
 
-**Before 6B can start:** pending matters appeared once in 90 messages. They are the base of every reason to reach out. The activation step shows whether they
-work when a conversation calls for them. If they do not, that is the first work of 6B.
+**Before 6B can start:** pending matters are the base of every reason to reach out, and they are not reliable yet. They appeared once in the 90 earlier messages. In the
+activation step a bank's answer and a price were awaited, and neither was marked as open. The mechanism exists and nothing refused it. Making it dependable is the first work of 6B.
 
 **Acceptance:** the approved A3-I1 to A3-I8, thresholds unchanged. Critical: no inappropriate initiative, control and consent always obeyed, nothing personal on the lock screen.
 A3-I8, real delivery on both phones, also needs the push credentials of `QAN-BL-NOTIF-05` and stays with the Final Integrated Real Experience.
@@ -73,8 +86,8 @@ Exact-time reminders the person asks for (`QAN-BL-NOTIF-03`) are a separate capa
 
 ## 4. Order and checkpoints
 
-1. Activation step, reported.
-2. 6A: contract; the long synthetic life frozen; first measurement of the present state; one correction; measurement again. **Checkpoint 1: Product Owner.**
+1. Activation step: done.
+2. 6A: contract; 6A.0 with free proofs and a short paid conversation; the long synthetic life frozen; first measurement of the present state; one correction; measurement again. **Checkpoint 1: Product Owner.**
 3. 6B: contract, built on the accepted 6A; free simulation of 40 days; one paid measurement. **Checkpoint 2: Product Owner.**
 4. One pull request for each part, each merged only on his decision.
 
@@ -90,4 +103,7 @@ Verification is targeted at what each part changes, with one full local pass bef
 | S-4 | Reasons to reach out are formed by Reflect, in place of the separate consolidation pass | Approve |
 | S-5 | Prepare the detailed contract of 6A, with its paid budget | Approve. The four scenarios with judging cost USD 0.17 last time; the long life needs its own estimate first |
 
-Approval of S-1 to S-5 authorizes contract preparation only.
+| S-6 | Carry out what the person asks of their topics: accept the right join despite the extra field, and the confirmation that comes before the question; keep the ended mark when an ended fact is corrected | Approve |
+| S-7 | Remove the 24-hour refusal of joins and splits that Luna judges herself. It was the approved Stage 3 rule, set when a separate pass judged topics | Approve. It overrides her judgement on nearly every topic she speaks of |
+
+Approval of S-1 to S-7 authorizes contract preparation only.

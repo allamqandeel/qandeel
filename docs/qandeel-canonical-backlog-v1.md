@@ -439,6 +439,7 @@ as a side effect of another task.
 | `QAN-BL-INTEL-43` | ISR-01 Migration 0290 Makes Every Fenced Knowledge Write Cost More: the Widened "Barred" Definition Is Evaluated per Row (Verifier 0218's 20,000-Row Statement 118 s to 214 s Against a 300 s Limit on the Development PC) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-44` | ISR-01 Shared Disclosure Check: the Request Declares an Empty List Without Its Items When a Reply Has No Claim Span (the Shape the Provider Refused in the Personal Capture) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-45` | ANDEEL — Intelligent Knowledge Retention & Evolution: Low-Value Information Is Kept as Durable Personal Knowledge (K6 2/12, then 5/12, Now 7/12) — Blocks General Production Activation and Public Release | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-46` | ANDEEL — What the Person Asks of Their Topics Is Understood and Not Carried Out: a Join Refused for One Extra Field, a Confirmation Refused Because It Came Before the Question, Luna's Own Joins Refused Within 24 Hours; and a Corrected Ended Fact Becomes Current Again | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 
 ---
 
@@ -9281,26 +9282,47 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 5 Checkpoint A correction (2
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 5 development closure (2026-12-24; local, effective from the merge of its pull request). Nothing here authorizes implementation (BG-07).
 
+### `QAN-BL-INTEL-46` — ANDEEL — What the Person Asks of Their Topics Is Understood and Not Carried Out: a Join Refused for One Extra Field, a Confirmation Refused Because It Came Before the Question, Luna's Own Joins Refused Within 24 Hours; and a Corrected Ended Fact Becomes Current Again
+
+- **Origin.** The Integrated Intelligence Activation step (Product Owner, 2026-12-24); [capability report](e2e/intel-semantic-review-01/ANDEEL_INTEGRATED_INTELLIGENCE_ACTIVATION_REPORT_v1.md) section 3. Admitted under BG-06 after the identifier was checked free.
+- **Finding 1.** `validateTopicCorrection` refuses `SAME_AS` as `CORRECTION_MALFORMED` when `units` is not empty, although both topics are right. 2 of 2 recorded attempts; the person is told the topics were joined.
+- **Finding 2.** A separation is recorded after the reply, so its question comes one reply later. A confirmation given in between is refused (`CORRECTION_ANSWER_NOT_ASKED`), and the correction then expires.
+- **Finding 3.** The approved Stage 3 stability window (24 hours) refuses the joins and splits Luna judges in Reflect, which works minutes after the conversation. 2 of 2 here; 46 of 52 topics touched in the four earlier paid runs were inside the window.
+- **Finding 4.** Correcting a fact that had ended writes the corrected fact without its ended mark. In the activation run it stood again as current knowledge, and a reply said an answer was still awaited after it had come.
+- **Why deferred.** The activation authorization excluded Stage 5 development. Findings 1 and 3 are engineering rules that override Luna's judgement, which the cognitive-freedom directive reserves to the Product Owner.
+- **Anti-duplication.** `QAN-BL-INTEL-42` holds the integrity of stored knowledge in general and `QAN-BL-INTEL-45` what deserves to be kept; neither holds the person's own changes to their topics on the unified path.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`. Proposed as WP 6A.0 of Stage 6, not authorized to run.
+- **Severity.** `HIGH`.
+- **Due point.** Before general production activation and the first public release.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** On the unified path, a join, a separation and a name the person plainly asks for are carried out; a correction of an ended fact keeps it ended; Luna's own joins and splits follow the Product Owner's decision on the window. Shown by free proofs and one paid conversation.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Integrated Intelligence Activation step (2026-12-24; local, effective from the merge that carries it). Nothing here authorizes implementation (BG-07).
+
 ---
 
 ## 7. Counts at this baseline
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 93 |
+| `DEFERRED — OWNED` | 94 |
 | `VALIDATION — OPEN` | 11 |
 | `OPEN — UNASSIGNED` | 38 |
 | `CLOSED — TOMBSTONE` | 60 |
-| **Total** | **202** |
+| **Total** | **203** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
-| `HIGH` | 93 |
+| `HIGH` | 94 |
 | `MEDIUM` | 92 |
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01` Integrated Intelligence Activation, 2026-12-24; local, effective from the merge that carries
+it):* 203 items (202 before). Admitted under BG-06 (1): `QAN-BL-INTEL-46` (`HIGH`, `DEFERRED — OWNED`). None tombstoned or re-owned; no
+severity changed. Counted mechanically from the §4 index, one row per ID: 94 / 11 / 38 / 60 by status, 2 / 94 / 92 / 15 by severity.
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 2 Stage 5 development closure, 2026-12-24; local, effective from the merge of its pull
 request):* 202 items (201 before). Admitted under BG-06 (1): `QAN-BL-INTEL-45` (`HIGH`, `DEFERRED — OWNED`, intelligent knowledge

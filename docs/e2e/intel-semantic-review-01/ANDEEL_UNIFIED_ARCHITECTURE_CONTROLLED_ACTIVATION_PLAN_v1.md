@@ -34,6 +34,8 @@ A real conversation of the Product Owner needs his separate decision on that ite
 | `MODEL_PROVIDER` | `openai` (the only provider the consent text names) |
 | `OPENAI_QUALIFICATION_MODE` | `SYNTHETIC_ONLY` (added 2026-12-24: without it, or with `NODE_ENV=production`, the server refuses OpenAI) |
 | `READING_EMBEDDINGS`, `READING_MEANING_DOOR` | `openai`, `open` |
+| `LIVE_CALL_PROVISIONAL_ATTENTION` | `ON` (added 2026-12-24: without it no live-call reconciliation ever opens) |
+| `ANDEEL_KNOWLEDGE_CORRECTIONS` | `on` (added 2026-12-24: without it a separation the person asks for is recorded and never confirmed) |
 | `NODE_ENV` | neither `test`, which switches the workers off, nor `production`, which refuses OpenAI |
 
 **Person** (run by the database owner, in this order; `:person` is the test account's `public.users.id`):

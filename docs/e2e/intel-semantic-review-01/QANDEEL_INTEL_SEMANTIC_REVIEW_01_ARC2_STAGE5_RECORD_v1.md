@@ -911,4 +911,6 @@ section 22 and the branch are kept.
 2. **CI on `main`** started from the merge by itself. No other cycle was started. Its result is read from the runs at `515ed18e` and is not claimed here.
 3. **No older intelligence engine is kept only because an earlier stage built it.** What Stages 1 to 5 completed must run through the unified path in
    later development and testing. Prepared: the [activation step](ANDEEL_INTEGRATED_INTELLIGENCE_ACTIVATION_STEP_v1.md), whose section 2 counts what the paid runs did and did not exercise.
-4. **Next:** the [Stage 6 proposal](ANDEEL_STAGE6_PROACTIVE_INTELLIGENCE_PROPOSAL_v1.md), which begins with `QAN-BL-INTEL-45`. Neither is authorized to run.
+4. **Activation executed (2026-12-24, after closure; no Stage 5 development):** the unified architecture is the standard development configuration.
+   [Capability report](ANDEEL_INTEGRATED_INTELLIGENCE_ACTIVATION_REPORT_v1.md): USD 0.108667, 248 requests, 58 messages; Stage 5 ledger 0.692416 of 6.00. Its findings are `QAN-BL-INTEL-46`.
+5. **Next:** the [Stage 6 proposal](ANDEEL_STAGE6_PROACTIVE_INTELLIGENCE_PROPOSAL_v1.md), which begins with `QAN-BL-INTEL-45`. Neither is authorized to run.
