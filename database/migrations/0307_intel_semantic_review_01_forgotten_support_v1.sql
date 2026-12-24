@@ -63,6 +63,7 @@ SELECT pg_temp.isr01_0307_edit('cognition_private.withheld_memories_v1(uuid)'::r
 -- ---------------------------------------------------------------------------------------------------------------------
 -- Formed from or weighed against something the person had forgotten: withheld words, a forgotten Memory (its row marked, deleted or already
 -- erased) or one that goes with it. What was taken off the Reading at the forgetting still made its words.
+-- The deletion of a whole conversation keeps its own rule (DEC-14, 0247 / 0262): a Reading with independent evidence is re-evaluated and read again.
 CREATE OR REPLACE FUNCTION cognition_private.reading_withheld_v1(p_user_id uuid, p_reading_id uuid) RETURNS boolean
 LANGUAGE sql STABLE SET search_path = '' AS $$
   WITH rests AS MATERIALIZED (
@@ -71,8 +72,9 @@ LANGUAGE sql STABLE SET search_path = '' AS $$
       UNION ALL
       SELECT pg_catalog.unnest(r.detached_supporting_evidence_ids || r.detached_contradicting_evidence_ids)
         FROM public.hypothesis_evidence_withdrawal_reevaluations r WHERE r.hypothesis_id = p_reading_id AND r.user_id = p_user_id) l)
-  SELECT EXISTS (SELECT 1 FROM rests WHERE rests.id IS NOT NULL
-                    AND NOT EXISTS (SELECT 1 FROM public.memories m WHERE m.id = rests.id AND m.user_id = p_user_id AND m.status <> 'DELETED'))
+  SELECT EXISTS (SELECT 1 FROM rests JOIN public.memories m ON m.id = rests.id AND m.user_id = p_user_id AND m.status = 'DELETED')
+      OR EXISTS (SELECT 1 FROM rests JOIN cognition_private.erasure_run_subjects s ON s.user_id = p_user_id AND s.kind = 'MEMORY' AND s.id = rests.id
+                   JOIN cognition_private.erasure_runs r ON r.id = s.run_id AND r.origin = 'OWNER_DELETION' AND r.subject_kind = 'MEMORY')
       OR EXISTS (SELECT 1 FROM rests WHERE rests.id = ANY ((SELECT cognition_private.withheld_memories_v1(p_user_id))::uuid[]))
       OR EXISTS (SELECT 1 FROM rests WHERE rests.id = ANY ((SELECT cognition_private.memory_deletion_closure_v1(p_user_id, ARRAY(
                    SELECT s.subject_id FROM cognition_private.suppression_marks s WHERE s.user_id = p_user_id AND s.subject_kind = 'MEMORY')))::uuid[]))

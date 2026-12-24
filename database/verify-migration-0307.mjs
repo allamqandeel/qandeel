@@ -80,6 +80,12 @@ async function mixed() {
   await erased(x.gone.id);
   const taken = await reading(x.u, [x.kept], [], [x.gone]);
   assert.deepEqual(await doors(x.u, [...ids, taken]), all([apart]), 'the same once the row is gone, or was taken off it');
+  // A Memory that went with the forgotten one and carries no mark of its own: its run still names it once its row is gone.
+  const lost = randomUUID();
+  const along = await reading(x.u, [{ id: lost }, x.kept]);
+  const run = (await one("SELECT id FROM cognition_private.erasure_runs WHERE user_id = $1 AND origin = 'OWNER_DELETION' AND subject_kind = 'MEMORY' AND subject_id = $2", [x.u, x.gone.id])).id;
+  await replica(() => q("INSERT INTO cognition_private.erasure_run_subjects (run_id, user_id, kind, id) VALUES ($1, $2, 'MEMORY', $3)", [run, x.u, lost]));
+  assert.deepEqual(await doors(x.u, [along, apart]), all([apart]), 'and what went with it');
   // P1
   assert.deepEqual(await one('SELECT status, version, supporting_evidence_ids AS s FROM public.hypotheses WHERE id = $1', [both]), { status: 'ACTIVE', version: 1, s: [link(x.gone), link(x.kept)] }, 'the row is as it was');
   return { ...x, both, apart };

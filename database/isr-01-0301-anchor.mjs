@@ -61,3 +61,10 @@ assert.equal(READ_FILTER_LINES_0301.length, 2, '0301 adds two lines to the read 
 /** 0307 (QAN-BL-INTEL-47): one forgotten support is enough. */
 export const forgottenSupport0307Applied = async (rows) =>
   (await rows("SELECT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'reading_withheld_v1' AND prosrc LIKE '%hypothesis_evidence_withdrawal_reevaluations%') AS yes"))[0].yes;
+
+/** Puts 0301's own rule for a Reading back, for a verifier that proves something else (inside its rolled-back scenario only). */
+export async function supplyRuleOf0301(rows) {
+  if (!(await forgottenEvidence0301Applied(rows))) return;
+  const [, rule] = TEXT_0301.match(/CREATE FUNCTION (cognition_private\.reading_withheld_v1[\s\S]*?\n\$\$;)/u);
+  await rows(`CREATE OR REPLACE FUNCTION ${rule}`);
+}
