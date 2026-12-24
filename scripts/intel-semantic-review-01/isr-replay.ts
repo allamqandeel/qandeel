@@ -239,6 +239,14 @@ function installProviderTagger(): void {
     const attempt = guard.spend().attempts[before];
     const formation = formationOf(body);
     calls.push({ n: attempt?.n ?? null, role, conversation: scope?.conversation ?? null, turn: scope?.turn ?? null, at: Date.now(), bytes: Buffer.byteLength(String(init.body ?? ''), 'utf8'), ...(formation ? { formation } : {}) });
+    // Content-free: which topic correction the reading proposed, and which of its fields it filled.
+    if (UNIFIED && role === 'INTERPRETATION') void Promise.resolve(pending).then((r: Json) => r.clone().json()).then((r: Json) => {
+      const text = r.output_text ?? (r.output ?? []).flatMap((o: Json) => o.content ?? []).map((c: Json) => c.text ?? '').join('');
+      const { topicCorrection: c, correctionAnswer: a } = JSON.parse(text);
+      if (c || a) appendFileSync(join(OUT, 'topic-corrections.jsonl'), JSON.stringify({ turn: scope?.turn ?? null, at: new Date().toISOString(),
+        correction: c ? { kind: c.kind, certainty: c.certainty, topic: c.topic !== null, otherTopic: c.otherTopic !== null, same: c.topic === c.otherTopic, units: (c.units ?? []).length, basis: (c.basis ?? []).length, name: c.name !== null } : null,
+        answer: a?.answer ?? null }) + '\n');
+    }).catch(() => undefined);
     return pending;
   }) as typeof fetch;
 }

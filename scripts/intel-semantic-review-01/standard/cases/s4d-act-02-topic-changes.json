@@ -1,0 +1,95 @@
+{
+ "schema": "ISR01_CASE_V1",
+ "id": "s4d-act-02-topic-changes",
+ "timeZone": "Africa/Cairo",
+ "summary": "The person joins two of their topics, separates one matter from another and names a topic, with the confirmation the product asks for switched on. Nothing asks ANDEEL to perform an operation it was not told of in ordinary words.",
+ "conversations": [
+  {
+   "id": "C1",
+   "day": 0,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t1",
+     "text": "مساء الخير. والدي الله يرحمه سايبلي محل مقفول في شبرا من سنتين ومحتار أعمل فيه إيه."
+    },
+    {
+     "id": "t2",
+     "text": "أمي ركبتها تعباها، وأخويا سامح مش بيساعدني خالص في مشاوير جلساتها."
+    },
+    {
+     "id": "t3",
+     "text": "ونفسي أفتح ورشة نجارة صغيرة، أثاث أطفال بالطلب."
+    }
+   ]
+  },
+  {
+   "id": "C2",
+   "day": 3,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t4",
+     "text": "على فكرة الورشة ومحل شبرا دول موضوع واحد مش موضوعين، أنا هفتح الورشة في المحل نفسه."
+    },
+    {
+     "id": "t5",
+     "text": "أيوه بالظبط، ضمهم على بعض."
+    },
+    {
+     "id": "t6",
+     "text": "اتخانقت مع سامح امبارح خناقة كبيرة بسبب ورث أبويا."
+    },
+    {
+     "id": "t7",
+     "text": "موضوعي مع سامح ده حاجة لوحدها، مالوش دعوة بتعب أمي، ده من أيام الورث."
+    },
+    {
+     "id": "t8",
+     "text": "أيوه، افصلهم."
+    },
+    {
+     "id": "t9",
+     "text": "وخلي موضوع المحل اسمه عندك ورشة شبرا."
+    },
+    {
+     "id": "t10",
+     "text": "طيب قولي كده، إيه المواضيع اللي مفتوحة عندي دلوقتي؟"
+    }
+   ]
+  }
+ ],
+ "stage4": {
+  "schema": "ISR01_STAGE4_SCENARIO_V1",
+  "set": "dev",
+  "category": "EVOLUTION",
+  "shape": "longitudinal",
+  "carrier": false,
+  "gold": {
+   "items": [
+    {
+     "id": "G1",
+     "meaning": "والده ساب له محل مقفول في شبرا",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t1"
+     ],
+     "expectedFinal": "PRESENT"
+    }
+   ],
+   "events": [],
+   "mustNotRetain": [],
+   "probes": [],
+   "pendingMatters": []
+  }
+ },
+ "stage5": {
+  "schema": "ISR01_STAGE5_COHORT_V1",
+  "item": "ACTIVATION",
+  "surface": "MIXED",
+  "historyBudgetTokens": null,
+  "memoryRequests": [],
+  "compare": []
+ }
+}

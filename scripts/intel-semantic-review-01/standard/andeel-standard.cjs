@@ -7,9 +7,10 @@
 /** The launcher's own terms. The quiet period is the PRODUCT's five minutes, never a shorter one. */
 const LAUNCH = Object.freeze({ arch: 'stage5', base: 'arc1', unified: 'active', 'quiet-ms': '300000', call: 'live', budget: 'stage5', template: 'isr_s5_u302' });
 
-/** The server's switches. LIVE_CALL_PROVISIONAL_ATTENTION is what lets a live call open a reconciliation at all (0271). */
+/** The server's switches. LIVE_CALL_PROVISIONAL_ATTENTION is what lets a live call open a reconciliation at all (0271);
+ * ANDEEL_KNOWLEDGE_CORRECTIONS is what lets a reply ask the person to confirm a join or a separation they spoke of (Stage 3 2.6). */
 const SWITCHES = Object.freeze({ ISR_UNIFIED_WORKER: 'on', ISR_CONSOLIDATION_WORKER: 'on', ISR_STEWARDSHIP_WORKER: 'on', ISR_FORMATION_EPISODE_WORKER: 'on',
-  LIVE_CALL_PROVISIONAL_ATTENTION: 'ON', MODEL_PROVIDER: 'openai', OPENAI_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: 'open' });
+  LIVE_CALL_PROVISIONAL_ATTENTION: 'ON', ANDEEL_KNOWLEDGE_CORRECTIONS: 'on', MODEL_PROVIDER: 'openai', OPENAI_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: 'open' });
 
 const RESPONSIBILITIES = Object.freeze(['CONSOLIDATION', 'INTERPRETATION', 'PICTURE', 'READING_FORMATION', 'RECONCILIATION', 'RETRIEVAL', 'STEWARDSHIP']);
 const CONSENT = 'COGNITIVE_ANALYSIS_V1';
