@@ -237,6 +237,8 @@ export interface VerifiedUnderstandingItemV3 extends VerifiedUnderstandingItem {
 }
 
 export interface VerifiedUnderstandingCorrection {
+  /** 0303: the fact was over and is so again now; otherwise a corrected fact that was over stays over. */
+  readonly holdsAgain?: true;
   readonly targetMemoryId: string;
   readonly memoryId: string;
   readonly type: UnderstandingFactType;

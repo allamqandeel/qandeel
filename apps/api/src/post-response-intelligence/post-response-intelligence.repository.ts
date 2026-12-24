@@ -14,6 +14,12 @@ import type{AutomaticRedriveOutcome,ClaimableIntelligenceEffect,ConfidenceBatchC
 import{POST_RESPONSE_FRONTIER_STATES}from'./post-response-intelligence.types';
 import{PostResponseDatabaseError,postResponseDatabaseFailureOf}from'./post-response-database-error';
 
+/** 0303: the corrected facts that are so again now; only the learned turn of a reflection has any. */
+const heldAgain=(command:PersonalUnderstandingCaptureCommandV3):Record<string,unknown>=>{
+ const again=command.corrections.filter(c=>c.holdsAgain===true).map(c=>c.targetMemoryId);
+ return again.length===0?{}:{p_correct_holds_again:again};
+};
+
 /** The verified command as the database takes it, field by field: the capture's own call, and (0299) one learned turn of a reflection. */
 export function captureCommandPayload(command:PersonalUnderstandingCaptureCommandV3):Record<string,unknown>{
  const terms=[...command.items,...command.index,...command.corrections].flatMap(entry=>entry.terms.map(term=>({memoryId:entry.memoryId,term})));
@@ -30,7 +36,7 @@ export function captureCommandPayload(command:PersonalUnderstandingCaptureComman
    p_correct_importances:command.corrections.map(c=>c.importance),p_correct_slots:command.corrections.map(c=>c.slot),
    p_correct_temporals:command.corrections.map(c=>c.temporal),
    p_correct_person_names:command.corrections.map(c=>c.personName??null),p_correct_person_relations:command.corrections.map(c=>c.personRelation??null),
-   p_confirmed_memory_ids:command.confirmed??[],p_lineage:captureLineage(command)};
+   p_confirmed_memory_ids:command.confirmed??[],p_lineage:captureLineage(command),...heldAgain(command)};
 }
 
 @Injectable()

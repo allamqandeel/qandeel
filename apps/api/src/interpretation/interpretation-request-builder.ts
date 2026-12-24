@@ -53,6 +53,8 @@ export interface InterpretationEarlierItem {
   readonly text: string;
   readonly at: string | null;
   readonly unitIds: readonly string[];
+  /** MEMORY: it is over (0303). */
+  readonly ended?: true;
 }
 
 export interface InterpretationRequestInput {
@@ -169,7 +171,7 @@ export function buildInterpretationRequest(input: InterpretationRequestInput): I
     .filter((item) => item.text.trim() !== '' && !(item.focusId !== null && threadOfFocus.has(item.focusId)))
     .map((item, index) => ({
       ref: `E${index + 1}`, kind: item.kind, itemId: item.itemId, text: item.text, at: item.at,
-      strandRef: item.focusId === null ? null : strandRef.get(item.focusId) ?? null, unitIds: item.unitIds,
+      strandRef: item.focusId === null ? null : strandRef.get(item.focusId) ?? null, unitIds: item.unitIds, ...(item.ended ? { ended: true as const } : {}),
     }));
 
   // ISR-01 Stage 3 (§2.6): the open confirmation, its topics as refs of THIS request (one not shown is omitted).

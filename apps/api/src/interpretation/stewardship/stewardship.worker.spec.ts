@@ -103,15 +103,9 @@ describe('the run: signal -> one call -> validation -> stability -> one act', ()
     expect(h.store.recordAct).not.toHaveBeenCalled();
   });
 
-  it('a topic inside the stability window is not even asked about (nothing paid)', async () => {
-    const h = harness({ worlds: [world([A, { ...B, revisedAt: RECENT }])] });
-    await expect(h.worker.run(TRIGGER)).resolves.toMatchObject({ ran: 'DONE', signals: 1, asked: 0 });
-    expect(h.createBinding).not.toHaveBeenCalled();
-  });
-
-  it('the episode\'s act bound reached: nothing is asked', async () => {
-    const h = harness({ worlds: [world([A, B], { actsThisEpisode: 3 })] });
-    await expect(h.worker.run(TRIGGER)).resolves.toMatchObject({ asked: 0 });
+  it('Stage 6A (D-2): a topic revised a moment ago, in an episode that already changed others, is still asked about', async () => {
+    const h = harness({ worlds: [world([A, { ...B, revisedAt: RECENT }], { actsThisEpisode: 3 })] });
+    await expect(h.worker.run(TRIGGER)).resolves.toMatchObject({ ran: 'DONE', signals: 1, asked: 1 });
   });
 
   it('a validator refusal (a merge on a reported word) and a stability refusal (a reversal without new evidence) write nothing', async () => {
@@ -149,13 +143,12 @@ describe('the run: signal -> one call -> validation -> stability -> one act', ()
     await expect(h.worker.run(TRIGGER)).resolves.toMatchObject({ signals: 3, asked: 2 });
   });
 
-  it('PO proof B: every act carries the configured episode bound; the writer refusing on it (another process reached it) ends the asks', async () => {
-    const C = topic(T(3), 'German lessons', 'learning German', [unit(U(3), 'German lessons')], { personNamed: true });
-    const h = harness({ worlds: [world([A, B, C])], written: [{ outcome: 'REJECTED', reasonCode: 'STEWARDSHIP_EPISODE_ACT_BOUND' }] });
-    await expect(h.worker.run(TRIGGER)).resolves.toMatchObject({ ran: 'DONE', signals: 3, asked: 1, refused: ['STEWARDSHIP_EPISODE_ACT_BOUND'] });
-    expect(h.store.recordAct).toHaveBeenCalledTimes(1);
+  it('an act names its episode and carries no limit of acts (Stage 6A, D-2)', async () => {
+    const h = harness({});
+    await h.worker.run(TRIGGER);
     const [, act] = h.store.recordAct.mock.calls[0] as unknown as [string, Record<string, unknown>];
-    expect(act).toMatchObject({ episodeId: EPISODE, episodeActBound: 3 });
+    expect(act).toMatchObject({ episodeId: EPISODE });
+    expect(act).not.toHaveProperty('episodeActBound');
   });
 });
 

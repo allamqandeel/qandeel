@@ -21,7 +21,6 @@ import { checkSensitiveInference } from '../../cognition/sensitive-inference';
 import { ownershipOf, statementOf } from '../interpretation-validator';
 import { EVIDENCE_OWNERS, MAX_INTERPRETATION_GIST_CHARS, MAX_INTERPRETATION_NAME_CHARS, type EvidenceOwner } from '../interpretation.types';
 import { groundingNomination } from './stewardship-signals';
-import { DEFAULT_STEWARDSHIP_STABILITY, type StewardshipStabilityPolicy } from './stewardship-stability';
 import {
   GROUNDING_JUDGEMENTS,
   KINDS_FOR_SIGNAL,
@@ -67,14 +66,13 @@ export function groundingJudgementOf(answer: unknown): GroundingJudgement | null
   return (GROUNDING_JUDGEMENTS as readonly unknown[]).includes(judgement) ? (judgement as GroundingJudgement) : null;
 }
 
-export function validateStewardship(answer: StewardshipAnswer, request: StewardshipRequest, signal: StewardshipSignal, world: StewardshipWorld,
-  stability: StewardshipStabilityPolicy = DEFAULT_STEWARDSHIP_STABILITY): ValidatedStewardship {
+export function validateStewardship(answer: StewardshipAnswer, request: StewardshipRequest, signal: StewardshipSignal, world: StewardshipWorld): ValidatedStewardship {
   if (!isRecord(answer) || !('act' in answer)) return { outcome: 'REJECTED', reason: 'INVALID_PROVIDER_PAYLOAD' };
   const act: unknown = answer.act;
   if (act === null) return { outcome: 'NONE' };
   if (!isRecord(act)) return { outcome: 'REJECTED', reason: 'INVALID_PROVIDER_PAYLOAD' };
   try {
-    return { outcome: 'ACT', proposal: validateAct(act, request, signal, world, groundingJudgementOf(answer), stability) };
+    return { outcome: 'ACT', proposal: validateAct(act, request, signal, world, groundingJudgementOf(answer)) };
   } catch (error) {
     if (error instanceof Refused) return { outcome: 'REFUSED', code: error.code };
     throw error;
@@ -82,7 +80,7 @@ export function validateStewardship(answer: StewardshipAnswer, request: Stewards
 }
 
 function validateAct(act: Record<string, unknown>, request: StewardshipRequest, signal: StewardshipSignal, world: StewardshipWorld,
-  judgement: GroundingJudgement | null, stability: StewardshipStabilityPolicy): StewardshipProposal {
+  judgement: GroundingJudgement | null): StewardshipProposal {
   if (!(STEWARDSHIP_PROPOSABLE_KINDS as readonly unknown[]).includes(act.kind)) throw new Refused('KIND_UNKNOWN');
   const kind = act.kind as StewardshipProposableKind;
   if (!KINDS_FOR_SIGNAL[signal.kind].includes(kind)) throw new Refused('SIGNAL_KIND_MISMATCH');
@@ -91,7 +89,7 @@ function validateAct(act: Record<string, unknown>, request: StewardshipRequest, 
     // Amendment 7: only an INCORRECTLY_ESTABLISHED judgement may carry an act, on a topic that is still nominated NOW.
     if (judgement !== 'INCORRECTLY_ESTABLISHED') throw new Refused('GROUNDING_NOT_INCORRECTLY_ESTABLISHED');
     const reviewed = world.topics.find((topic) => topic.threadId === signal.threadIds[0]);
-    if (reviewed === undefined || groundingNomination(world, reviewed, stability) !== null) throw new Refused('GROUNDING_NOT_NOMINATED');
+    if (reviewed === undefined || groundingNomination(reviewed) !== null) throw new Refused('GROUNDING_NOT_NOMINATED');
   }
 
   const topicByRef = new Map(request.topics.map((topic) => [topic.ref, topic]));

@@ -21,7 +21,6 @@ import { offerEndedEpisodes } from '../interpretation/consolidation/episode-boun
 import { brainStewardshipBinding } from '../interpretation/stewardship/stewardship-binding';
 import { loadStewardshipMaxAsks } from '../interpretation/stewardship/stewardship-provider.config';
 import { StewardshipRepository } from '../interpretation/stewardship/stewardship.repository';
-import { loadStewardshipStabilityPolicy } from '../interpretation/stewardship/stewardship-stability';
 import { stewardshipTopicVectorDeps } from '../interpretation/stewardship/stewardship-topic-vectors';
 import { StewardshipWorker, withEpisodeSettledHook } from '../interpretation/stewardship/stewardship.worker';
 
@@ -62,7 +61,6 @@ export class ConsolidationWorkerHost implements OnModuleInit, OnModuleDestroy {
           permits: this.permits,
           // Lazy: the adapter and its credential are read on the first signal asked, never here.
           createBinding: brainStewardshipBinding(process.env, productionAiProviderCallAccounting()),
-          stability: loadStewardshipStabilityPolicy(process.env),
           maxAsksPerEpisode: loadStewardshipMaxAsks(process.env),
           // F-2 (0284): topic vectors through the Reading embedder seam (READING_EMBEDDINGS; off: read only, never computed).
           topicVectors: stewardshipTopicVectorDeps(stewardshipStore, process.env, productionAiProviderCallAccounting()),

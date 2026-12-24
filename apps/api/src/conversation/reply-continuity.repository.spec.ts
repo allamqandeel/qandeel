@@ -25,8 +25,16 @@ describe('the shared history read of a Personal reply', () => {
     expect(JSON.stringify(read)).not.toContain('FORGOTTEN-MARK');
   });
 
+  it('Stage 6A: each requested change keeps its own state, topics and the words that asked for it', async () => {
+    const changes = [{ kind: 'NOT_A_TOPIC', state: 'DONE', topics: ['العربية'], asked: 'دي مش موضوع' }, { kind: 'SEPARATE', state: 'NOT_DONE', topics: [], asked: null }];
+    const read = await reading({ changes, notWorkedThrough: ['ضمهم'] }).repository.read(turn);
+    expect(read.changes).toEqual([changes[0], { kind: 'SEPARATE', state: 'NOT_DONE' }]);
+    expect(read.notWorkedThrough).toEqual(['ضمهم']);
+  });
+
   it.each([
     ['nothing', null], ['no fields', {}],
+    ['malformed changes', { changes: [null, { kind: 'SAME_AS' }, { kind: 'SAME_AS', state: 'MAYBE' }, { kind: 'DELETE', state: 'DONE' }], notWorkedThrough: [1, ''] }],
     ['malformed fields', { lastTalkedOn: 'yesterday', knownSince: 7, conversations: '14', outcomes: 'none' }],
     ['impossible counts', { conversations: -1 }], ['zero conversations', { conversations: 0 }], ['a fraction', { conversations: 1.5 }],
     ['unknown outcomes', { outcomes: [null, 3, { outcome: 'DELETED', what: 'x' }, { what: 'x' }] }],

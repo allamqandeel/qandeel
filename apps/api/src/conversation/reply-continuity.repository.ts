@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { MemoryOutcome } from '../model-router/personal-reply-context.types';
+import type { MemoryOutcome, RequestedChange } from '../model-router/personal-reply-context.types';
 import type { ReplyContinuityReader } from './personal-reply-request.types';
 import type { ReplyContinuity } from './reply-moment';
 import { SupabaseServiceRoleApiService } from './supabase-service-role-api.service';
@@ -7,6 +7,10 @@ import { SupabaseServiceRoleApiService } from './supabase-service-role-api.servi
 const DAY = /^\d{4}-\d{2}-\d{2}$/u;
 const DIGEST = /^[0-9a-f]{64}$/u;
 const OUTCOMES: readonly MemoryOutcome['outcome'][] = ['KEPT', 'CORRECTED', 'FORGOTTEN', 'NOT_FORGOTTEN', 'NOT_DONE'];
+
+const CHANGES: readonly RequestedChange['kind'][] = ['SAME_AS', 'NOT_A_TOPIC', 'NOT_PART_OF', 'BELONGS_TO', 'SEPARATE', 'CALL_IT'];
+const STATES: readonly RequestedChange['state'][] = ['DONE', 'WAITING', 'NOT_DONE'];
+const words = (value: unknown): string[] => (Array.isArray(value) ? value.filter((word): word is string => typeof word === 'string' && word !== '') : []);
 
 /**
  * ISR-01 Stage 5 (0293): the shared history with this person as counted facts, and what the app actually committed to
@@ -26,9 +30,16 @@ export class ReplyContinuityRepository implements ReplyContinuityReader {
     const knownSince = day(answer?.knownSince);
     const conversations = answer?.conversations;
     const forgottenFrom = answer?.forgottenFrom;
-    const heardUnsurely = Array.isArray(answer?.heardUnsurely) ? answer.heardUnsurely.filter((word): word is string => typeof word === 'string' && word !== '') : [];
+    const heardUnsurely = words(answer?.heardUnsurely);
+    const notWorkedThrough = words(answer?.notWorkedThrough);
+    const changes = (Array.isArray(answer?.changes) ? answer.changes as unknown[] : []).flatMap((row): RequestedChange[] => {
+      const { kind, state, topics, asked } = (row ?? {}) as Record<string, unknown>;
+      if (!CHANGES.includes(kind as RequestedChange['kind']) || !STATES.includes(state as RequestedChange['state'])) return [];
+      const named = words(topics);
+      return [{ kind: kind as RequestedChange['kind'], state: state as RequestedChange['state'], ...(named.length > 0 ? { topics: named } : {}), ...(typeof asked === 'string' && asked !== '' ? { asked } : {}) }];
+    });
     return {
-      ...(heardUnsurely.length > 0 ? { heardUnsurely } : {}),
+      ...(heardUnsurely.length > 0 ? { heardUnsurely } : {}), ...(changes.length > 0 ? { changes } : {}), ...(notWorkedThrough.length > 0 ? { notWorkedThrough } : {}),
       ...(lastTalkedOn !== undefined ? { lastTalkedOn } : {}), ...(knownSince !== undefined ? { knownSince } : {}),
       ...(typeof conversations === 'number' && Number.isSafeInteger(conversations) && conversations > 0 ? { conversations } : {}),
       outcomes: (Array.isArray(answer?.outcomes) ? answer.outcomes as unknown[] : []).flatMap((row) => {

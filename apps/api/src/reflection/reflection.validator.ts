@@ -44,7 +44,7 @@ export interface VerifiedReflection {
 const EVIDENCE_SOURCES = ['USER_STATED', 'USER_CONFIRMED', 'MACHINE_ASR'];
 const refs = (value: unknown): string[] => (Array.isArray(value) ? [...new Set(value.filter((ref): ref is string => typeof ref === 'string'))] : []);
 
-interface Draft { items: VerifiedUnderstandingItemV3[]; reaffirmed: string[]; ended: string[]; corrections: (VerifiedUnderstandingCorrection & { alsoTargetMemoryIds: string[] })[] }
+interface Draft { items: VerifiedUnderstandingItemV3[]; reaffirmed: string[]; ended: string[]; corrections: (VerifiedUnderstandingCorrection & { alsoTargetMemoryIds: string[]; holdsAgain?: true })[] }
 
 export function verifyReflection(answer: ReflectionAnswer, material: ReflectionMaterial, epoch: number, now: Date): VerifiedReflection {
   const audit: Record<string, number> = {};
@@ -122,6 +122,8 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
       const first = same.draft.corrections[same.at];
       first.alsoTargetMemoryIds.push(fact.memoryId);
       if (!fact.ended) same.draft.ended.push(fact.memoryId);
+      // One of the records it replaces was not over, or they said it is so again: neither is the right one.
+      if (!fact.ended || change.holdsAgain === true) first.holdsAgain = true;
       nowIs.set(fact.ref, first.memoryId);
       count('known:CORRECTED');
       continue;
@@ -130,7 +132,7 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
     const { kept } = outcome;
     correctedAs.set(key, { draft, at: draft.corrections.length });
     draft.corrections.push({ targetMemoryId: fact.memoryId, memoryId: kept.memoryId, type: kept.type, content: kept.content, importance: kept.importance, slot: kept.slot, temporal: kept.temporal,
-      terms: kept.terms, personName: inherits ? null : kept.personName, personRelation: inherits ? null : kept.personRelation, alsoTargetMemoryIds: [], ...(kept.sources ? { sources: kept.sources } : {}) });
+      terms: kept.terms, personName: inherits ? null : kept.personName, personRelation: inherits ? null : kept.personRelation, alsoTargetMemoryIds: [], ...(change.holdsAgain === true ? { holdsAgain: true as const } : {}), ...(kept.sources ? { sources: kept.sources } : {}) });
     nowIs.set(fact.ref, kept.memoryId);
     count('known:CORRECTED');
   }

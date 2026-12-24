@@ -6,7 +6,7 @@ import { readStewardshipWorld } from './stewardship.repository';
 import { overrulesPerson } from './stewardship-stability';
 import { validateStewardship } from './stewardship-validator';
 import { KINDS_FOR_SIGNAL, REASON_FOR_SIGNAL } from './stewardship.types';
-import { NOW, OLD, RECENT, SESSION_A, SESSION_B, T, U, topic, unit, world } from './stewardship-world.fixture';
+import { NOW, OLD, SESSION_A, SESSION_B, T, U, topic, unit, world } from './stewardship-world.fixture';
 
 // Every sentence is synthetic.
 
@@ -111,8 +111,8 @@ describe('LIKELY_DUPLICATE', () => {
       expect(likelyDuplicates(w)).toEqual([]);
     });
 
-    it.each(['PART_OF', 'CONTAINS', 'NOT_RELATED'] as const)('a pair related %s is never a candidate, however near', (relation) => {
-      const w = world([far(1, null), far(2, 0.99)], { relations: [{ threadId: T(1), relatedThreadId: T(2), relation, author: 'CONSOLIDATION' }] });
+    it.each(['PART_OF', 'CONTAINS', 'NOT_RELATED'] as const)('a pair the person related %s is never a candidate, however near', (relation) => {
+      const w = world([far(1, null), far(2, 0.99)], { relations: [{ threadId: T(1), relatedThreadId: T(2), relation, author: 'PERSON' }] });
       expect(duplicatePairEvidence(w, w.topics[0], w.topics[1])).toMatchObject({ rule: null, keptDistinct: true });
       expect(likelyDuplicates(w)).toEqual([]);
     });
@@ -136,12 +136,10 @@ describe('LIKELY_DUPLICATE', () => {
     });
   });
 
-  it.each(['PART_OF', 'CONTAINS', 'NOT_RELATED'] as const)('a pair related %s stays distinct: no signal', (relation) => {
-    expect(likelyDuplicates(world([a, b], { relations: [{ threadId: T(2), relatedThreadId: T(1), relation, author: 'CONSOLIDATION' }] }))).toEqual([]);
-  });
-
-  it('a RELATED pair may still be signalled (the contract keeps PART_OF / CONTAINS / NOT_RELATED only)', () => {
-    expect(likelyDuplicates(world([a, b], { relations: [{ threadId: T(1), relatedThreadId: T(2), relation: 'RELATED', author: 'CONSOLIDATION' }] }))).toHaveLength(1);
+  it.each(['PART_OF', 'CONTAINS', 'NOT_RELATED', 'RELATED'] as const)('a pair related %s is held apart only when the person set it (Stage 6A, D-2)', (relation) => {
+    const related = (author: 'CONSOLIDATION' | 'PERSON') => likelyDuplicates(world([a, b], { relations: [{ threadId: T(2), relatedThreadId: T(1), relation, author }] }));
+    expect(related('CONSOLIDATION')).toHaveLength(1);
+    expect(related('PERSON')).toEqual([]);
   });
 });
 
@@ -285,16 +283,13 @@ describe('GROUNDING_REVIEW (amendment 7): nominated only when nothing of the per
 
   it('a stable topic the person did not name, place, confirm or return to is nominated; ids only', () => {
     const W = world([plain()]);
-    expect(groundingNomination(W, W.topics[0])).toBeNull();
+    expect(groundingNomination(W.topics[0])).toBeNull();
     expect(kinds(W)).toEqual([[T(70)]]);
     expect(JSON.stringify(stewardshipSignals(W))).not.toContain('parking');
   });
 
   it('each nomination condition excludes it on its own, and is the one reported', () => {
     const cases: [GroundingCondition, ReturnType<typeof plain>][] = [
-      ['UNSTABLE', plain({ revisedAt: RECENT })],
-      ['UNSTABLE', plain({ establishedAt: RECENT })],
-      ['UNSTABLE', plain({ revisingEpisodeOpen: true })],
       ['PERSON_NAMED', plain({ personNamed: true })],
       ['PERSON_PLACED_UNIT', plain({}, [unit(U(72), 'this belongs here', { attributionAuthor: 'PERSON', attributionRevisedAt: OLD })])],
       ['PERSON_CONFIRMED_EVIDENCE', plain({}, [unit(U(73), 'yes, exactly that', { evidence: [{ itemId: 'i1', itemKind: 'TOPIC_GIST', subjectThreadId: T(70), owner: 'CONFIRMED' }] })])],
@@ -306,13 +301,13 @@ describe('GROUNDING_REVIEW (amendment 7): nominated only when nothing of the per
     ];
     for (const [condition, candidate] of cases) {
       const W = world([candidate]);
-      expect(groundingNomination(W, candidate)).toBe(condition);
+      expect(groundingNomination(candidate)).toBe(condition);
       expect(kinds(W)).toEqual([]);
     }
     // A CONFIRMED item about ANOTHER topic does not confirm this one; a STATED one about this one is no confirmation either.
     const other = plain({}, [unit(U(79), 'yes', { evidence: [{ itemId: 'i3', itemKind: 'TOPIC_GIST', subjectThreadId: T(71), owner: 'CONFIRMED' },
       { itemId: 'i4', itemKind: 'TOPIC_GIST', subjectThreadId: T(70), owner: 'STATED' }] })]);
-    expect(groundingNomination(world([other]), other)).toBeNull();
+    expect(groundingNomination(other)).toBeNull();
   });
 
   it('is ordered after EVERY other signal kind', () => {

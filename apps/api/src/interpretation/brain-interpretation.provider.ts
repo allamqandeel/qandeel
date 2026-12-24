@@ -96,7 +96,7 @@ export function interpretationSource(request: InterpretationRequest) {
       ...(topic.possiblySame === true ? { possiblySame: true } : {}),
     })),
     ...((request.earlier ?? []).length > 0
-      ? { earlier: (request.earlier ?? []).map((item) => ({ ref: item.ref, kind: item.kind, text: item.text, at: item.at, strand: item.strandRef })) }
+      ? { earlier: (request.earlier ?? []).map((item) => ({ ref: item.ref, kind: item.kind, text: item.text, at: item.at, strand: item.strandRef, ...(item.ended ? { ended: true } : {}) })) }
       : {}),
     strands: request.strands.map((strand) => ({ ref: strand.ref, surfaces: strand.surfaces, topic: strand.topicRef })),
     episode: request.episode.map((prior) => ({ ref: prior.ref, speaker: prior.speaker, text: prior.text, strand: prior.strandRef, understood: prior.understood })),

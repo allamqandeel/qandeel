@@ -1,6 +1,6 @@
 import { buildStewardshipRequest } from './brain-stewardship.provider';
 import { validateStewardship } from './stewardship-validator';
-import { OLD, RECENT, SESSION_B, T, U, topic, unit, world } from './stewardship-world.fixture';
+import { OLD, SESSION_B, T, U, topic, unit, world } from './stewardship-world.fixture';
 import { KINDS_FOR_SIGNAL, type StewardshipAnswer, type StewardshipSignal } from './stewardship.types';
 
 // Every sentence is synthetic.
@@ -184,7 +184,6 @@ describe('GROUNDING_REVIEW (amendment 7): RETIRE only on an INCORRECTLY_ESTABLIS
 
   it('refuses it when any nomination condition fails at the moment of the act', () => {
     const changed: [string, typeof F][] = [
-      ['revised', { ...F, revisedAt: RECENT }],
       ['named', { ...F, personNamed: true }],
       ['placed', { ...F, units: [{ ...F.units[0], attributionAuthor: 'PERSON', attributionRevisedAt: OLD }, F.units[1]] }],
       ['confirmed', { ...F, units: [{ ...F.units[0], evidence: [{ itemId: 'i', itemKind: 'TOPIC_GIST', subjectThreadId: T(60), owner: 'CONFIRMED' }] }, F.units[1]] }],

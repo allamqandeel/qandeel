@@ -21,11 +21,11 @@ describe('evaluation diagnostics (F-2)', () => {
   it('each pair gains its cosine, longitudinal continuity and the candidate rule at the current policy', () => {
     const pairs = pairDiagnostics(W);
     expect(pairs.map((p) => [p.a, p.b])).toEqual([[T(1), T(2)], [T(1), T(3)], [T(2), T(3)]]);
-    expect(pairs[0]).toMatchObject({ cosine: 0.42, longitudinal: true, sharedOrAdjacent: false, candidateRule: 'b', relatedAsDistinct: false });
+    expect(pairs[0]).toMatchObject({ cosine: 0.42, longitudinal: true, sharedOrAdjacent: false, candidateRule: 'b', personRelated: false });
     expect(pairs[1]).toMatchObject({ cosine: null, candidateRule: null });
     expect(pairs[2]).toMatchObject({ cosine: null, longitudinal: true, candidateRule: null }); // nine days apart, but no vector
     const related = pairDiagnostics(world([A, B], { relations: [{ threadId: T(1), relatedThreadId: T(2), relation: 'NOT_RELATED', author: 'PERSON' }] }));
-    expect(related[0]).toMatchObject({ relatedAsDistinct: true, candidateRule: null, cosine: 0.42 });
+    expect(related[0]).toMatchObject({ personRelated: true, candidateRule: null, cosine: 0.42 });
   });
 
   it('each topic in force gets its features, ids and numbers only', () => {
@@ -53,7 +53,6 @@ describe('evaluation diagnostics (F-2)', () => {
       { nominated: true, failing: null }, // T(2): one conversation, nothing of the person confirms it
       { nominated: true, failing: null }, // T(3): likewise (a STATED item is no confirmation)
     ]);
-    expect(topicDiagnostics(world([{ ...B, revisedAt: new Date(Date.parse(NOW) - 60_000).toISOString() }]))[0].grounding).toEqual({ nominated: false, failing: 'UNSTABLE' });
     const remembered = world([C, B, A], { considerations: [{ signal: 'GROUNDING_REVIEW', threadIds: [T(3)], heads: [null], cuIds: [], outcome: 'NONE', consideredAt: NOW }] });
     expect(topicDiagnostics(remembered)[2].grounding).toEqual({ nominated: false, failing: 'ALREADY_CONSIDERED' });
   });

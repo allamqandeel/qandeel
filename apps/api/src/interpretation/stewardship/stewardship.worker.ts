@@ -35,7 +35,7 @@ import { buildStewardshipAct, type StewardshipActJson } from './stewardship-act-
 import type { StewardshipBinding, StewardshipBindingFactory } from './stewardship-binding';
 import { DEFAULT_STEWARDSHIP_MAX_ASKS_PER_EPISODE } from './stewardship-provider.config';
 import { stewardshipSignals } from './stewardship-signals';
-import { considerationOutcome, DEFAULT_STEWARDSHIP_STABILITY, signalAskable, stabilityVerdict, topicsOf, unitsOf, type StewardshipStabilityPolicy } from './stewardship-stability';
+import { considerationOutcome, signalAskable, stabilityVerdict, topicsOf, unitsOf } from './stewardship-stability';
 import { groundingJudgementOf, validateStewardship } from './stewardship-validator';
 import type { StewardshipStore, StewardshipTrigger } from './stewardship.repository';
 import { refreshTopicVectors, type StewardshipTopicVectorDeps, type TopicVectorStats } from './stewardship-topic-vectors';
@@ -69,7 +69,6 @@ export interface StewardshipWorkerDeps {
   readonly gate: StewardshipGate;
   readonly permits: BackgroundPermitGate;
   readonly createBinding: StewardshipBindingFactory;
-  readonly stability?: StewardshipStabilityPolicy;
   readonly maxAsksPerEpisode?: number;
   readonly observe?: (result: StewardshipResult) => void;
   /**
@@ -230,12 +229,8 @@ export class StewardshipWorker {
       } catch {
         // An observer never changes the work.
       }
-      const policy = this.deps.stability ?? DEFAULT_STEWARDSHIP_STABILITY;
       const maxAsks = this.deps.maxAsksPerEpisode ?? DEFAULT_STEWARDSHIP_MAX_ASKS_PER_EPISODE;
-      // The episode's bound counts what it had already decided when this run began, and what this run decides.
-      const decidedBefore = world.actsThisEpisode;
-      let decided = 0;
-      const signals = stewardshipSignals(world, undefined, policy);
+      const signals = stewardshipSignals(world);
       signalsFound = signals.length;
       // What an act of this run already touched is not acted on again in the same run (an applied act also makes it
       // unstable in the world read again; a SHADOW verdict changes nothing, so this is what keeps a shadow run honest).
@@ -253,9 +248,7 @@ export class StewardshipWorker {
           continue;
         }
         if (signal.threadIds.some((id) => touchedTopics.has(id)) || signal.cuIds.some((id) => touchedUnits.has(id))) { decide(signal, 'NOT_ASKED_TOUCHED'); continue; }
-        const bounded: StewardshipWorld = { ...world, actsThisEpisode: decidedBefore };
-        const askable = signalAskable(bounded, signal, policy, decided);
-        if (askable === 'STEWARDSHIP_EPISODE_ACT_BOUND') { decide(signal, 'NOT_ASKABLE', askable); break; }
+        const askable = signalAskable(world, signal);
         if (askable !== null) { decide(signal, 'NOT_ASKABLE', askable); continue; }
         const request = buildStewardshipRequest(world, signal);
         // A GROUNDING_REVIEW of a topic with nothing of the person's in it could never be acted on (a retirement is grounded
@@ -299,7 +292,7 @@ export class StewardshipWorker {
           return result('FAILED');
         }
         const judgement = signal.kind === 'GROUNDING_REVIEW' ? groundingJudgementOf(answer) : undefined;
-        const validated = validateStewardship(answer, request, signal, world, policy);
+        const validated = validateStewardship(answer, request, signal, world);
         if (validated.outcome === 'REJECTED') {
           decide(signal, 'FAILED', 'STEWARDSHIP_INVALID_STRUCTURED_OUTPUT', judgement);
           await this.recordFailure(trigger, mode, 'STEWARDSHIP_INVALID_STRUCTURED_OUTPUT', binding, undefined);
@@ -308,14 +301,13 @@ export class StewardshipWorker {
         if (validated.outcome === 'NONE') { await remember(decide(signal, 'NONE', null, judgement)); continue; }
         if (validated.outcome === 'REFUSED') { refused.push(validated.code); await remember(decide(signal, 'REFUSED', validated.code, judgement)); continue; }
 
-        const verdict = stabilityVerdict(bounded, validated.proposal, policy, decided);
+        const verdict = stabilityVerdict(world, validated.proposal);
         if (verdict !== null) { refused.push(verdict); await remember(decide(signal, 'NOT_STABLE', verdict, judgement)); continue; }
         const act = buildStewardshipAct({
           proposal: validated.proposal, signal: signal.kind,
           heads: new Map(world.topics.map((topic) => [topic.threadId, topic.headRevisionId])),
           provenance: { promptVersion: binding.promptVersion, model: binding.providerModel, reasoningEffort: binding.reasoningEffort },
           episodeId: trigger.episodeId,
-          episodeActBound: policy.maxActsPerEpisode,
         });
         const written = await this.offer(trigger.userId, act);
         acts.push({ kind: act.kind, signal: signal.kind, outcome: written.outcome, reasonCode: written.reasonCode });
@@ -326,8 +318,6 @@ export class StewardshipWorker {
         if (written.outcome === 'SKIPPED_NOT_PERMITTED' || written.outcome.startsWith('DISCARDED')) return result('DISCARDED');
         if (written.outcome !== 'APPLIED' && written.outcome !== 'SHADOW_ONLY') {
           refused.push(codeOf(written.reasonCode ?? written.outcome, 'ACT_NOT_APPLIED'));
-          // The episode's bound, reached by another run of the same episode (another process): nothing more is asked.
-          if (written.reasonCode === 'STEWARDSHIP_EPISODE_ACT_BOUND') break;
           // A stale basis: the world moved under this run. It is read again and every LATER signal is judged on it; the
           // refused act itself is never retried blindly (its signal, if it still holds, comes back with a later episode).
           if (written.reasonCode === 'REVISION_BASIS_STALE') {
@@ -337,7 +327,6 @@ export class StewardshipWorker {
           }
           continue;
         }
-        decided += 1;
         for (const threadId of topicsOf(validated.proposal)) touchedTopics.add(threadId);
         for (const cuId of unitsOf(validated.proposal)) touchedUnits.add(cuId);
         if (written.outcome === 'APPLIED') {

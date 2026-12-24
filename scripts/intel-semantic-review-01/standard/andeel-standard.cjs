@@ -5,7 +5,7 @@
 'use strict';
 
 /** The launcher's own terms. The quiet period is the PRODUCT's five minutes, never a shorter one. */
-const LAUNCH = Object.freeze({ arch: 'stage5', base: 'arc1', unified: 'active', 'quiet-ms': '300000', call: 'live', budget: 'stage6a', template: 'isr_s5_u302' });
+const LAUNCH = Object.freeze({ arch: 'stage5', base: 'arc1', unified: 'active', 'quiet-ms': '300000', call: 'live', budget: 'stage6a', template: 'isr_s6_u303' });
 
 /** The server's switches. LIVE_CALL_PROVISIONAL_ATTENTION is what lets a live call open a reconciliation at all (0271);
  * ANDEEL_KNOWLEDGE_CORRECTIONS is what lets a reply ask the person to confirm a join or a separation they spoke of (Stage 3 2.6). */
@@ -14,7 +14,7 @@ const SWITCHES = Object.freeze({ ISR_UNIFIED_WORKER: 'on', ISR_CONSOLIDATION_WOR
 
 const RESPONSIBILITIES = Object.freeze(['CONSOLIDATION', 'INTERPRETATION', 'PICTURE', 'READING_FORMATION', 'RECONCILIATION', 'RETRIEVAL', 'STEWARDSHIP']);
 const CONSENT = 'COGNITIVE_ANALYSIS_V1';
-const VERSIONS = Object.freeze({ reply: 'andeel-personal-reply-v4', read: 'isr-01-interpretation-v10', reflect: 'andeel-reflection-v3' });
+const VERSIONS = Object.freeze({ reply: 'andeel-personal-reply-v5', read: 'isr-01-interpretation-v11', reflect: 'andeel-reflection-v4' });
 
 /** Every line of the configuration, with what was found. Content-free. */
 async function activationChecks({ owner, user, environment, versions, hosted, quietMs }) {

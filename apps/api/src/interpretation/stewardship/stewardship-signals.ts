@@ -34,10 +34,9 @@
 
 import { memoryRetrievalTerms } from '../../memory/memory-retrieval-terms';
 import type { EvidenceOwner } from '../interpretation.types';
-import { DEFAULT_STEWARDSHIP_STABILITY, DISTINCT_RELATIONS, topicStable, type StewardshipStabilityPolicy } from './stewardship-stability';
+import { personRelated } from './stewardship-stability';
 import type { StewardshipSignal, StewardshipTopic, StewardshipUnit, StewardshipWorld } from './stewardship.types';
 
-export { DISTINCT_RELATIONS };
 
 export const STEWARDSHIP_SIGNAL_POLICY = Object.freeze({
   /** Rule (c): Jaccard of the two topics' name + gist terms at or above which they are near. */
@@ -98,12 +97,6 @@ const termsOfUnits = (units: readonly StewardshipUnit[]): Set<string> => {
   return terms;
 };
 const intersects = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => [...a].some((term) => b.has(term));
-
-/** The two topics are related in the world in a way that keeps them distinct (either direction). */
-export function relatedAsDistinct(world: Pick<StewardshipWorld, 'relations'>, a: string, b: string): boolean {
-  return world.relations.some((relation) => DISTINCT_RELATIONS.has(relation.relation)
-    && ((relation.threadId === a && relation.relatedThreadId === b) || (relation.threadId === b && relation.relatedThreadId === a)));
-}
 
 /**
  * The person kept the two topics apart by an act of their own: a separation (SPLIT) or a reinstatement naming both (the
@@ -180,7 +173,7 @@ export function duplicatePairEvidence(world: Pick<StewardshipWorld, 'relations' 
   const same = sameName(a, b);
   const shared = sharedOrAdjacentEvidence(a, b, policy);
   const longitudinal = longitudinalContinuity(a, b, policy);
-  const keptDistinct = relatedAsDistinct(world, a.threadId, b.threadId) || personKeptApart(world, a.threadId, b.threadId);
+  const keptDistinct = personRelated(world, a.threadId, b.threadId) || personKeptApart(world, a.threadId, b.threadId);
   let rule: DuplicateCandidateRule | null = null;
   if (!keptDistinct) {
     if (similarity !== null && similarity >= policy.cosineStrong) rule = 'a';
@@ -282,20 +275,17 @@ export function unnamedTopics(world: StewardshipWorld): StewardshipSignal[] {
 }
 
 /** Amendment 7: the nomination conditions of GROUNDING_REVIEW, in the order they are checked (the first failing one is reported). */
-export const GROUNDING_CONDITIONS = Object.freeze(['UNSTABLE', 'PERSON_NAMED', 'PERSON_PLACED_UNIT', 'PERSON_CONFIRMED_EVIDENCE', 'PERSON_RETURNED'] as const);
+export const GROUNDING_CONDITIONS = Object.freeze(['PERSON_NAMED', 'PERSON_PLACED_UNIT', 'PERSON_CONFIRMED_EVIDENCE', 'PERSON_RETURNED'] as const);
 export type GroundingCondition = (typeof GROUNDING_CONDITIONS)[number];
 
 /**
  * Amendment 7: the first nomination condition the topic FAILS, or null when it is nominated for GROUNDING_REVIEW. Pure.
- *   UNSTABLE                  the stability window (§2.3) has not passed since its last revision, or that episode is open;
  *   PERSON_NAMED              the person named it;
  *   PERSON_PLACED_UNIT        it holds a unit the person placed;
  *   PERSON_CONFIRMED_EVIDENCE a unit of it carries evidence the person CONFIRMED about it (or about no topic);
  *   PERSON_RETURNED           the person spoke of it in a conversation other than the one it began in (a later return).
  */
-export function groundingNomination(world: Pick<StewardshipWorld, 'now'>, topic: StewardshipTopic,
-  stability: StewardshipStabilityPolicy = DEFAULT_STEWARDSHIP_STABILITY): GroundingCondition | null {
-  if (!topicStable(topic, Date.parse(world.now), stability)) return 'UNSTABLE';
+export function groundingNomination(topic: StewardshipTopic): GroundingCondition | null {
   if (topic.personNamed) return 'PERSON_NAMED';
   if (topic.units.some((unit) => unit.attributionAuthor === 'PERSON')) return 'PERSON_PLACED_UNIT';
   if (topic.units.some((unit) => unit.evidence.some((item) => item.owner === 'CONFIRMED'
@@ -307,9 +297,9 @@ export function groundingNomination(world: Pick<StewardshipWorld, 'now'>, topic:
   return null;
 }
 
-export function groundingReviews(world: StewardshipWorld, stability: StewardshipStabilityPolicy = DEFAULT_STEWARDSHIP_STABILITY): StewardshipSignal[] {
+export function groundingReviews(world: StewardshipWorld): StewardshipSignal[] {
   return [...world.topics].sort((a, b) => a.threadId.localeCompare(b.threadId))
-    .filter((topic) => groundingNomination(world, topic, stability) === null)
+    .filter((topic) => groundingNomination(topic) === null)
     .map((topic) => ({ kind: 'GROUNDING_REVIEW' as const, threadIds: [topic.threadId], cuIds: [] }));
 }
 
@@ -341,8 +331,7 @@ export function groundingTargets(world: StewardshipWorld, topic: StewardshipTopi
  * Every signal of the world, in the order they are asked about: duplicates first (A1-T3), then the rest, and GROUNDING_REVIEW
  * after every other (amendment 7: it never displaces them under the per-episode ask bound).
  */
-export function stewardshipSignals(world: StewardshipWorld, policy = STEWARDSHIP_SIGNAL_POLICY,
-  stability: StewardshipStabilityPolicy = DEFAULT_STEWARDSHIP_STABILITY): StewardshipSignal[] {
+export function stewardshipSignals(world: StewardshipWorld, policy = STEWARDSHIP_SIGNAL_POLICY): StewardshipSignal[] {
   return [...likelyDuplicates(world, policy), ...misattributedUnits(world), ...twoMatters(world, policy), ...thinTopics(world), ...nameDrift(world, policy),
-    ...unnamedTopics(world), ...groundingReviews(world, stability)];
+    ...unnamedTopics(world), ...groundingReviews(world)];
 }

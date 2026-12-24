@@ -16,11 +16,11 @@ import { BACKGROUND_PERMIT_GATE } from '../../live-analysis/call-analysis-worker
 import { brainStewardshipBinding } from './stewardship-binding';
 import { loadStewardshipMaxAsks } from './stewardship-provider.config';
 import { StewardshipRepository } from './stewardship.repository';
-import { alreadyConsidered, DEFAULT_STEWARDSHIP_STABILITY, loadStewardshipStabilityPolicy, type StewardshipStabilityPolicy } from './stewardship-stability';
+import { alreadyConsidered, personRelated } from './stewardship-stability';
 import type { ConsiderationStats, StewardshipActOutcome, StewardshipResult, StewardshipSignalDecision, StewardshipSignalKind, StewardshipWorld } from './stewardship.types';
 import { StewardshipWorker } from './stewardship.worker';
 import {
-  cosine, duplicatePairEvidence, groundingNomination, relatedAsDistinct, stewardshipSignals, STEWARDSHIP_SIGNAL_POLICY, type DuplicateCandidateRule,
+  cosine, duplicatePairEvidence, groundingNomination, stewardshipSignals, STEWARDSHIP_SIGNAL_POLICY, type DuplicateCandidateRule,
   type GroundingCondition,
 } from './stewardship-signals';
 import { attachTopicVectors, stewardshipTopicVectorDeps, type TopicVectorStats } from './stewardship-topic-vectors';
@@ -67,7 +67,7 @@ export interface StewardshipPairDiagnostic {
   readonly sharedOrAdjacent: boolean;
   /** Units of both topics occur in one conversation at all. */
   readonly sameConversation: boolean;
-  readonly relatedAsDistinct: boolean;
+  readonly personRelated: boolean;
   /** F-2: cosine of the two topic vectors the run computed (4 decimals); null when either is missing. */
   readonly cosine: number | null;
   /** F-2: units of the person in both, in different conversations at least longitudinalGapMs apart. */
@@ -124,7 +124,7 @@ export function pairDiagnostics(world: StewardshipWorld, policy = STEWARDSHIP_SI
       const sessionsA = new Set(a.units.map((unit) => unit.sessionId));
       pairs.push({ a: a.threadId, b: b.threadId, terms: Number(evidence.terms.toFixed(3)), sameName: evidence.sameName,
         sharedOrAdjacent: evidence.sharedOrAdjacent, sameConversation: b.units.some((unit) => sessionsA.has(unit.sessionId)),
-        relatedAsDistinct: relatedAsDistinct(world, a.threadId, b.threadId), cosine: round(evidence.cosine, 4),
+        personRelated: personRelated(world, a.threadId, b.threadId), cosine: round(evidence.cosine, 4),
         longitudinal: evidence.longitudinal, candidateRule: evidence.rule });
     }
   }
@@ -132,12 +132,11 @@ export function pairDiagnostics(world: StewardshipWorld, policy = STEWARDSHIP_SI
 }
 
 /** F-2: the per-topic features of every topic of the world. Pure. */
-export function topicDiagnostics(world: StewardshipWorld, policy = STEWARDSHIP_SIGNAL_POLICY,
-  stability: StewardshipStabilityPolicy = DEFAULT_STEWARDSHIP_STABILITY): StewardshipTopicDiagnostic[] {
+export function topicDiagnostics(world: StewardshipWorld, policy = STEWARDSHIP_SIGNAL_POLICY): StewardshipTopicDiagnostic[] {
   const now = Date.parse(world.now);
   const inForce = new Set(world.topics.map((topic) => topic.threadId));
   const named = new Map<string, Set<StewardshipSignalKind>>();
-  for (const signal of stewardshipSignals(world, policy, stability)) {
+  for (const signal of stewardshipSignals(world, policy)) {
     for (const threadId of signal.threadIds) named.set(threadId, (named.get(threadId) ?? new Set()).add(signal.kind));
   }
   return [...world.topics].sort((x, y) => x.threadId.localeCompare(y.threadId)).map((topic) => {
@@ -157,7 +156,7 @@ export function topicDiagnostics(world: StewardshipWorld, policy = STEWARDSHIP_S
         && !supporting.some((item) => item.subjectThreadId === topic.threadId);
     }).length;
     const established = Date.parse(topic.establishedAt);
-    const failing: GroundingCondition | 'ALREADY_CONSIDERED' | null = groundingNomination(world, topic, stability)
+    const failing: GroundingCondition | 'ALREADY_CONSIDERED' | null = groundingNomination(topic)
       ?? (alreadyConsidered(world, { kind: 'GROUNDING_REVIEW', threadIds: [topic.threadId], cuIds: [] }) ? 'ALREADY_CONSIDERED' : null);
     return {
       threadId: topic.threadId,
@@ -199,7 +198,6 @@ export async function runStewardshipForEvaluation(request: StewardshipEvaluation
     gate,
     permits,
     createBinding: brainStewardshipBinding(process.env, productionAiProviderCallAccounting()),
-    stability: loadStewardshipStabilityPolicy(process.env),
     maxAsksPerEpisode: loadStewardshipMaxAsks(process.env),
     topicVectors: vectorDeps,
     observeWorld: (_trigger, world) => { firstWorld ??= world; },
@@ -246,7 +244,7 @@ export async function runStewardshipForEvaluation(request: StewardshipEvaluation
     }
   }
   const pairs = judged === null ? [] : pairDiagnostics(judged);
-  const topics = judged === null ? [] : topicDiagnostics(judged, STEWARDSHIP_SIGNAL_POLICY, loadStewardshipStabilityPolicy(process.env));
+  const topics = judged === null ? [] : topicDiagnostics(judged, STEWARDSHIP_SIGNAL_POLICY);
   return { episodes: Array.isArray(episodes) ? episodes.length : 0, runs: runs as StewardshipEvaluationResult['runs'], signals, proposals, acts, refused, decisions,
     pairs, topics, topicVectors, considerations };
 }

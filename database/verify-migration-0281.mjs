@@ -765,6 +765,14 @@ async function concurrency(report) {
       const cs = await connections(6);
       const answers = await Promise.all(bodies.map((b, i) => actOn(cs[i], w.u, b)));
       const applied = answers.filter((a) => a.outcome === 'APPLIED').length;
+      // RE-ANCHORED by 0303 (declared, Stage 6A D-2): there is no fixed number of acts; the six apply, each whole.
+      const unbounded = (await admin.query("SELECT to_regclass('cognition_private.topic_changes_asked') IS NOT NULL AS yes")).rows[0].yes;
+      if (unbounded) {
+        assert.equal(applied, 6, 'every act applies: ' + JSON.stringify(answers.map((a) => a.outcome ?? a.error)));
+        assert.equal(await episodeActs(w.u, e), 6);
+        await consistent(w, 'C1 burst');
+        return;
+      }
       assert.equal(applied, 3, 'exactly the bound applies: ' + JSON.stringify(answers.map((a) => a.outcome ?? a.error)));
       assert.deepEqual(answers.filter((a) => a.outcome !== 'APPLIED').map((a) => [a.outcome, a.reason_code]),
         [['REJECTED', 'STEWARDSHIP_EPISODE_ACT_BOUND'], ['REJECTED', 'STEWARDSHIP_EPISODE_ACT_BOUND'], ['REJECTED', 'STEWARDSHIP_EPISODE_ACT_BOUND']]);

@@ -83,6 +83,8 @@ export type InterpretationRejectionCode = (typeof INTERPRETATION_REJECTION_CODES
 export const INTERPRETATION_NOTE_CODES = Object.freeze([
   'QUOTE_NOT_LOCATED', 'OWNER_FORCED_PROPOSED', 'REPLY_TO_DROPPED', 'SAME_AS_WINS', 'CONTINUES_DROPPED', 'EVIDENCE_NOT_ABOUT_SUBJECT',
   'CORRECTION_HEARD_DOUBTFULLY',
+  // Stage 6A: the correction named more than its kind needs; what it does not need is not used.
+  'CORRECTION_EXTRA_IGNORED',
   // v5 (amendment 4): a name said to be the person's that is not in their words is recorded as ANDEEL's proposal
   'CORRECTION_NAME_SOURCE_FORCED_ANDEEL',
 ] as const);
@@ -690,6 +692,17 @@ function carriesCorrection(reading: ValidatedUnitReading): boolean {
   return functions.some((fn) => fn !== 'ACKNOWLEDGE' && fn !== 'FUNCTION_UNRESOLVED');
 }
 
+/** What each kind needs (false: not used, null: may be absent). Anything more is ignored, never a reason to lose what the person asked for. */
+const CORRECTION_NEEDS: Readonly<Record<TopicCorrectionKind, { readonly topic: true | null; readonly other: boolean; readonly units: boolean | null; readonly name: boolean | null }>> = Object.freeze({
+  SAME_AS: { topic: true, other: true, units: false, name: false },
+  NOT_A_TOPIC: { topic: true, other: false, units: false, name: false },
+  NOT_PART_OF: { topic: true, other: false, units: true, name: false },
+  BELONGS_TO: { topic: null, other: true, units: true, name: false },
+  CALL_IT: { topic: true, other: false, units: false, name: true },
+  // v5 (amendment 4): the units may not be clear yet ([]): the pending separation then asks which they are.
+  SEPARATE: { topic: true, other: false, units: null, name: null },
+});
+
 function validateTopicCorrection(
   value: unknown,
   context: CorrectionContext & {
@@ -722,13 +735,16 @@ function validateTopicCorrection(
     const topic = isString(ref) ? context.topicByRef.get(ref) : undefined;
     return topic === undefined ? undefined : topic.threadId;
   };
+  const need = CORRECTION_NEEDS[kind];
+  const extra = (need.other === false && value.otherTopic !== null && value.otherTopic !== undefined) || (need.units === false && listOf(value.units).length > 0);
+  if (extra) context.note('CORRECTION', kind, 'CORRECTION_EXTRA_IGNORED');
   const threadId = topicOf(value.topic);
-  const otherThreadId = topicOf(value.otherTopic);
+  const otherThreadId = need.other ? topicOf(value.otherTopic) : null;
   if (threadId === undefined || otherThreadId === undefined) { reject('CORRECTION', kind, 'CORRECTION_TOPIC_UNKNOWN'); return null; }
   // 3. Units it moves: the person's own (of this item or of the episode).
   const subjectCuIds: string[] = [];
   let currentItemOnly = true;
-  for (const ref of listOf(value.units)) {
+  for (const ref of need.units === false ? [] : listOf(value.units)) {
     const known = isString(ref) ? context.unitByRef.get(ref) : undefined;
     const prior = isString(ref) ? context.priorByRef.get(ref) : undefined;
     const speaker = known?.unit.speaker ?? prior?.speaker;
@@ -738,19 +754,9 @@ function validateTopicCorrection(
     if (known === undefined) currentItemOnly = false;
     if (!subjectCuIds.includes(cuId)) subjectCuIds.push(cuId);
   }
-  // 4. What each kind needs, exactly.
-  const needs: Record<TopicCorrectionKind, { topic: boolean | null; other: boolean; units: boolean | null; name: boolean | null }> = {
-    SAME_AS: { topic: true, other: true, units: false, name: false },
-    NOT_A_TOPIC: { topic: true, other: false, units: false, name: false },
-    NOT_PART_OF: { topic: true, other: false, units: true, name: false },
-    BELONGS_TO: { topic: null, other: true, units: true, name: false },
-    CALL_IT: { topic: true, other: false, units: false, name: true },
-    // v5 (amendment 4): the units may not be clear yet ([]): the pending separation then asks which they are.
-    SEPARATE: { topic: true, other: false, units: null, name: null },
-  };
-  const need = needs[kind];
-  if ((need.topic !== null && (threadId !== null) !== need.topic) || (otherThreadId !== null) !== need.other
-    || (need.units !== null && (subjectCuIds.length > 0) !== need.units) || (threadId !== null && threadId === otherThreadId)) {
+  // 4. What each kind needs is there.
+  if ((need.topic === true && threadId === null) || (need.other && otherThreadId === null)
+    || (need.units === true && subjectCuIds.length === 0) || (threadId !== null && threadId === otherThreadId)) {
     reject('CORRECTION', kind, 'CORRECTION_MALFORMED');
     return null;
   }

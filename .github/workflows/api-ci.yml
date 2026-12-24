@@ -2073,6 +2073,10 @@ jobs:
       # refuses nothing on the unified path; a forgetting or a typed confirmation by voice is still refused; the previous path keeps its rules.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 5 heard words (0302) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:heard-words
+      # INTEL-SEMANTIC-REVIEW-01 Stage 6A (0303): a change of topics is carried out once and reported as its own operation stands; an answer given
+      # before the question counts; what was over stays over when it is corrected; no fixed number of changes per conversation.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 6A changes integrity (0303) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:changes-integrity
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

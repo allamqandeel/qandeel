@@ -261,7 +261,9 @@ async function scenarios(report) {
     for (const r of internals) assert.deepEqual([r.o, r.s, r.au, r.an], ['postgres', false, false, false], r.f);
     const src = (await one('SELECT prosrc s FROM pg_proc WHERE oid = $1::regprocedure', [`${ACT}(uuid,jsonb)`])).s;
     for (const m of ['STEWARDSHIP_ACT_WITHOUT_EPISODE', 'STEWARDSHIP_EPISODE_NOT_THE_PERSONS', "set_config('qandeel.stewardship_act', '', true)",
-      'ISR-01 (0282): the quiet note', 'STEWARDSHIP_EPISODE_ACT_BOUND']) assert.ok(src.includes(m), m);
+      'ISR-01 (0282): the quiet note']) assert.ok(src.includes(m), m);
+    // RE-ANCHORED by 0303 (declared, Stage 6A D-2): the fixed number of acts per episode is gone from the writer.
+    assert.equal(src.includes('STEWARDSHIP_EPISODE_ACT_BOUND'), !(await one("SELECT to_regclass('cognition_private.topic_changes_asked') IS NOT NULL AS yes")).yes);
     assert.deepEqual(await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.pronamespace = 'cognition_private'::regnamespace
       AND (has_function_privilege('service_role', p.oid, 'EXECUTE') OR has_function_privilege('authenticated', p.oid, 'EXECUTE')
            OR has_function_privilege('anon', p.oid, 'EXECUTE'))`), [], 'no application role executes a cognition_private internal');

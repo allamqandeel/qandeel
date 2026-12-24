@@ -12,7 +12,7 @@ const answer = (units: unknown[], knownUpdates: unknown[] = []): ReadingProposal
 const U1 = 'بدأت شغل جديد في الهيئة.';
 const U2 = 'وعلى فكرة أختي منى مش في السعودية، هي في الكويت.';
 
-function setup(answers: ReadingProposal[], doubtful = false) {
+function setup(answers: ReadingProposal[], doubtful = false, over: readonly string[] = []) {
   const asked: StructuredBrainRequest[] = [];
   const calls: { name: string; body: Record<string, unknown> }[] = [];
   const rpc = async (name: string, body: Record<string, unknown>) => {
@@ -20,7 +20,7 @@ function setup(answers: ReadingProposal[], doubtful = false) {
     if (name === 'server_read_interpretation_earlier_v1') return [
       { kind: 'MEMORY', item_id: 'mem-ksa', focus_id: null, content: 'أختي منى عايشة في السعودية.', item_at: null, unit_ids: null },
       { kind: 'MEMORY', item_id: 'mem-ksa-2', focus_id: null, content: 'منى أختي مسافرة السعودية.', item_at: null, unit_ids: null },
-      { kind: 'MEMORY', item_id: 'mem-job', focus_id: null, content: 'بشتغل في مكتب.', item_at: null, unit_ids: null }];
+      { kind: 'MEMORY', item_id: 'mem-job', focus_id: null, content: 'بشتغل في مكتب.', item_at: null, unit_ids: null }].map((row) => ({ ...row, ended: over.includes(row.item_id) }));
     if (name === 'server_turn_supply_v1') return ['mem-ksa'];
     if (name === 'server_preview_heard_unsurely_v1') return doubtful ? (body.p_units as { ref: string }[]).map((u) => ({ ref: u.ref, words: ['مكتب'] })) : [];
     if (name === 'server_apply_read_updates_v1') return 'APPLIED';
@@ -71,6 +71,20 @@ describe('the unified reading: one request finds the units and reads them', () =
     expect(calls.at(-1)!.body).toEqual({ p_user_id: 'user', p_turn_id: 'turn-1', p_updates: finished!.updates });
     // The facts the replies around the message were given are among what it is shown.
     expect(calls.find((c) => c.name === 'server_read_interpretation_earlier_v1')!.body.p_memory_ids).toEqual(['mem-ksa']);
+  });
+
+  it('Stage 6A: it sees which facts are over; a corrected one stays over unless they mean it is so again, or a record it replaces was not over', async () => {
+    const correct = (item: string, statement: string, holdsAgain = false) => ({ item, change: 'CORRECTED', unit: 'U2', statement, temporal: 'PAST', holdsAgain });
+    const read = async (updates: unknown[]) => {
+      const { runtime, asked } = setup([answer([unit(1, 'USER', U1), unit(2, 'USER', U2), unit(3, 'ASSISTANT', null)], updates)], false, ['mem-ksa']);
+      const finished = await (await runtime.read(input))!.finish(committed([[U1, 'USER'], [U2, 'USER'], [REPLY, 'ASSISTANT']]));
+      return { asked: JSON.stringify(asked[0]), corrected: finished!.updates.corrected.map(({ memoryId, alsoIds, holdsAgain }) => ({ memoryId, alsoIds, holdsAgain })) };
+    };
+    const over = await read([correct('E1', 'منى كانت في جدة')]);
+    expect(over.asked.match(/ended[\\"]*:true/gu)).toHaveLength(1);
+    expect(over.corrected).toEqual([{ memoryId: 'mem-ksa', alsoIds: [], holdsAgain: undefined }]);
+    expect((await read([correct('E1', 'منى في جدة', true)])).corrected[0].holdsAgain).toBe(true);
+    expect((await read([correct('E1', 'منى في جدة'), correct('E2', 'منى في جدة')])).corrected).toEqual([{ memoryId: 'mem-ksa', alsoIds: ['mem-ksa-2'], holdsAgain: true }]);
   });
 
   it('is told which words were heard uncertainly, and what the person said still takes effect', async () => {

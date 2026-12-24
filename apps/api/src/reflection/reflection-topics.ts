@@ -12,7 +12,7 @@ import type { ConsolidationStore } from '../interpretation/consolidation/consoli
 import type { ConsolidationProposal, ConsolidationRequest, ConsolidationScope } from '../interpretation/consolidation/consolidation.types';
 import { buildStewardshipRequest } from '../interpretation/stewardship/brain-stewardship.provider';
 import { buildStewardshipAct } from '../interpretation/stewardship/stewardship-act-binding';
-import { DEFAULT_STEWARDSHIP_STABILITY, stabilityVerdict } from '../interpretation/stewardship/stewardship-stability';
+import { stabilityVerdict } from '../interpretation/stewardship/stewardship-stability';
 import type { StewardshipRepository } from '../interpretation/stewardship/stewardship.repository';
 import type { StewardshipSignal } from '../interpretation/stewardship/stewardship.types';
 import { validateStewardship } from '../interpretation/stewardship/stewardship-validator';
@@ -62,7 +62,6 @@ export async function applyTopicProposal(deps: TopicDeps, work: TopicWork): Prom
   if (proposal.acts.length === 0) return { applied, refused, later: null };
   const episodeId = await deps.endedEpisode(work.userId, work.sessionId);
   const trigger = episodeId === null ? null : { userId: work.userId, sessionId: work.sessionId, episodeId, consentEpoch: work.epoch };
-  let decided = 0;
   for (let at = 0; at < proposal.acts.length; at += 1) {
     // The world as it stands now: the changes above and each act before this one have moved it.
     const world = trigger === null ? null : await deps.stewardship.readWorld(trigger);
@@ -76,13 +75,13 @@ export async function applyTopicProposal(deps: TopicDeps, work: TopicWork): Prom
     const unitRef = new Map(request.units.map((unit) => [unit.cuId, unit.ref]));
     const validated = validateStewardship({ judgement: null, act: { kind: act.act === 'JOIN' ? 'MERGE' : 'SPLIT', topic: topicRef.get(act.thread) ?? null, otherTopic: act.other === null ? null : topicRef.get(act.other) ?? null,
       units: act.cus.map((cu) => unitRef.get(cu) ?? cu), moves: [], relation: null, name: act.name, statement: act.gist, evidence: act.evidence.flatMap((entry) => { const unit = unitRef.get(entry.cu); return unit === undefined ? [] : [{ unit, owner: entry.owner }]; }) } },
-    request, signal, world, DEFAULT_STEWARDSHIP_STABILITY);
+    request, signal, world);
     if (validated.outcome !== 'ACT') { refused.push(validated.outcome === 'REFUSED' ? validated.code : 'ACT_UNUSABLE'); continue; }
-    const verdict = stabilityVerdict(world, validated.proposal, DEFAULT_STEWARDSHIP_STABILITY, decided);
+    const verdict = stabilityVerdict(world, validated.proposal);
     if (verdict !== null) { refused.push(verdict); continue; }
     const written = await deps.stewardship.recordAct(work.userId, buildStewardshipAct({ proposal: validated.proposal, signal: signal.kind, heads: new Map(world.topics.map((topic) => [topic.threadId, topic.headRevisionId])),
-      provenance: { promptVersion: REFLECTION_PROMPT_VERSION, model: deps.brain.providerModel, reasoningEffort: deps.brain.reasoningEffort }, episodeId: trigger.episodeId, episodeActBound: DEFAULT_STEWARDSHIP_STABILITY.maxActsPerEpisode }));
-    if (written.outcome === 'APPLIED') { applied += 1; decided += 1; } else refused.push(written.reasonCode ?? written.outcome);
+      provenance: { promptVersion: REFLECTION_PROMPT_VERSION, model: deps.brain.providerModel, reasoningEffort: deps.brain.reasoningEffort }, episodeId: trigger.episodeId }));
+    if (written.outcome === 'APPLIED') applied += 1; else refused.push(written.reasonCode ?? written.outcome);
   }
   return { applied, refused, later: null };
 }

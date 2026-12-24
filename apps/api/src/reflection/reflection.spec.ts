@@ -76,7 +76,7 @@ describe('ISR-01 Stage 5: what of a reflection is written', () => {
     const material = await materialOf([unit(T1, 'أختي اتخرجت', { heardUnsurely: ['أختي'] }), unit(T2, 'أختي اتخرجت')], ['MEDIUM', 'LOW']);
     expect(reflectionData(material)).toContain('"heardUnsurely":["أختي"]');
     const other = { owner: 'OTHER' as const, personName: 'سارة' };
-    const result = verify({ facts: [fact('N1', ['U1'], 'سارة اتخرجت', other), fact('N2', ['U1'], 'أنا مبسوط'), fact('N3', ['U2'], 'أنا فرحان')], knownChanges: [{ item: 'K1', change: 'ENDED', units: ['U1'], correction: null }, { item: 'K3', change: 'STILL_TRUE', units: ['U1'], correction: null }] }, material);
+    const result = verify({ facts: [fact('N1', ['U1'], 'سارة اتخرجت', other), fact('N2', ['U1'], 'أنا مبسوط'), fact('N3', ['U2'], 'أنا فرحان')], knownChanges: [{ item: 'K1', change: 'ENDED', units: ['U1'], holdsAgain: false, correction: null }, { item: 'K3', change: 'STILL_TRUE', units: ['U1'], holdsAgain: false, correction: null }] }, material);
     const command = result.learned[0].command as Record<string, unknown[]>;
     expect([result.learned[0].turnId, command.p_contents, command.p_ended_memory_ids, command.p_reaffirmed_memory_ids]).toEqual([T1, ['سارة اتخرجت.', 'أنا مبسوط.'], [K1], [K3]]);
     expect([result.learned[1].turnId, (result.learned[1].command as Record<string, unknown[]>).p_contents]).toEqual([T2, ['أنا فرحان.']]);
@@ -85,7 +85,7 @@ describe('ISR-01 Stage 5: what of a reflection is written', () => {
     const raw = { ...RAW, known: [...RAW.known, known(randomUUID(), 'أختي سارة في كلية الطب.', { subject: 'OTHER', personName: 'سارة', personRelation: 'أختي' })] };
     const material = await materialOf([unit(T1, 'سارة في صيدلة مش طب')], undefined, raw);
     const correction = fact('', ['U1'], 'سارة بتدرس صيدلة', { owner: 'OTHER' });
-    const result = verify({ knownChanges: [{ item: 'K2', change: 'CORRECTED', units: ['U1'], correction }, { item: 'K4', change: 'CORRECTED', units: ['U1'], correction }, { item: 'K1', change: 'CORRECTED', units: ['U1'], correction }],
+    const result = verify({ knownChanges: [{ item: 'K2', change: 'CORRECTED', units: ['U1'], holdsAgain: false, correction }, { item: 'K4', change: 'CORRECTED', units: ['U1'], holdsAgain: false, correction }, { item: 'K1', change: 'CORRECTED', units: ['U1'], holdsAgain: false, correction }],
       facts: [fact('N1', ['U1'], 'سارة بتدرس صيدلة', { owner: 'OTHER', personName: 'سارة' })],
       note: [{ sentence: 'أخته في صيدلة.', rests: ['K2'] }] }, material);
     const command = result.learned[0].command as Record<string, any>;
@@ -95,6 +95,17 @@ describe('ISR-01 Stage 5: what of a reflection is written', () => {
     expect(command.p_lineage.supersedes).toEqual([{ memoryId: command.p_correct_new_ids[0], targetIds: [material.known[3].memoryId] }]);
     expect(result.note).toEqual([{ sentence: 'أخته في صيدلة.', memoryIds: [command.p_correct_new_ids[0]], readingIds: [] }]);
     expect(result.audit['known:OWNER']).toBe(1);
+  });
+  it('Stage 6A: what was over stays over when it is corrected, unless they mean it is so again; beside a record that was not over, it is not', async () => {
+    const ended = (id: string, content: string) => ({ ...known(id, content), ended: true });
+    const [e1, e2, live] = [randomUUID(), randomUUID(), randomUUID()];
+    const raw = { ...RAW, known: [ended(e1, 'اشتغلت في بنك مصر سنتين.'), ended(e2, 'كنت بسكن في أسوان.'), known(live, 'كنت في أسوان زمان.')] };
+    const material = await materialOf([unit(T1, 'أنا اشتغلت هناك تلات سنين')], undefined, raw);
+    const held = (knownChanges: object[]) => (verify({ knownChanges: knownChanges as never }, material).learned[0].command as Record<string, any>).p_correct_holds_again;
+    const change = (item: string, statement: string, holdsAgain: boolean) => ({ item, change: 'CORRECTED', units: ['U1'], holdsAgain, correction: fact('', ['U1'], statement) });
+    expect(held([change('K1', 'اشتغلت في بنك مصر تلات سنين', false)])).toBeUndefined();
+    expect(held([change('K1', 'بشتغل في بنك مصر', true)])).toEqual([e1]);
+    expect(held([change('K2', 'كنت ساكن في الأقصر', false), change('K3', 'كنت ساكن في الأقصر', false)])).toEqual([e2]);
   });
   it('a fact already known is said again, never stored twice', async () => {
     const material = await materialOf([unit(T1, 'أنا ساكن في طنطا')]);
