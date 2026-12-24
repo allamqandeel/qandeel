@@ -52,6 +52,7 @@ import { createScenarioReport } from './verifier-scenarios.mjs';
 import { liveCallHalvesApplied, substitutedBody as liveCallHalfBody } from './live-call-0191-substitutions.mjs';
 import { RETIRED_V1_NAMES, V2_NAMES, exactInputRevalidationApplied } from './ctkl-01-0222-anchor.mjs';
 import { readers0253Applied, reanchored0253 } from './isr-01-0253-anchor.mjs';
+import { forgottenEvidence0301Applied, withholding } from './isr-01-0301-anchor.mjs';
 
 const rt = createRuntime(process.env.DATABASE_URL);
 const { q, rows, actAs } = rt;
@@ -401,6 +402,8 @@ async function verifyCatalog(report) {
       // status read to the ledger projection; every other byte is this approved substitution.
       const repointed = await readers0253Applied(rows);
       if (repointed) expected = reanchored0253(expected, `public.${t.live}`);
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0297 / 0301; declared): the dossier page shows a forgotten word as the mark, by exactly 0301's counted edits.
+      if (await forgottenEvidence0301Applied(rows)) expected = withholding(expected, t.live);
       // RE-ANCHORED by ISR-01 Stage 4 0288 (see FORMATION_SOURCE; declared): the transition core's one counted vocabulary edit.
       const sourced = t.live === 'transition_hypothesis_core_v1' && await knowledgeFormationApplied();
       if (sourced) {
@@ -686,6 +689,8 @@ const ISR01_ERASURE_DYNAMIC_SQL = Object.freeze({
 });
 const isr01ErasureDynamic = (x) => x.kind === 'DYNAMIC_SQL' && Object.hasOwn(ISR01_ERASURE_DYNAMIC_SQL, x.signature);
 /** The structural proof behind FORMATION_CORE's discharge (0288): see the constant. Its own escape is asserted by verifyGuard, last. */
+const REFLECTION_CALLER = 'public.server_complete_reflection_v1(uuid,integer,jsonb,jsonb,jsonb,jsonb,jsonb)';
+const bareCaller = (signature) => signature.slice(0, signature.indexOf('('));
 async function proveFormationCore(analysis) {
   const f = fnOf(analysis, FORMATION_CORE);
   assert.ok(!f.tokens.some((t) => isWord(t, 'EXECUTE')), `${FORMATION_CORE} executes no dynamic SQL`);
@@ -704,15 +709,17 @@ async function proveFormationCore(analysis) {
   const namers = (await rows(`SELECT n.nspname || '.' || p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
                                WHERE p.prosrc ~* '\\mapply_knowledge_formation_v1\\M' AND p.oid <> $1::regprocedure ORDER BY 1`, [FORMATION_CORE])).map((r) => r.f);
   const stage5 = await stage5FormationApplied();
-  if (stage5) {
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0299; declared): Reflect's completion is the fourth command, held to exactly the same posture.
+  const [{ reflects }] = await rows(`SELECT to_regprocedure('${REFLECTION_CALLER}') IS NOT NULL AS reflects`);
+  for (const caller of [...(stage5 ? [`${STAGE5_FORMATION_CALLER}(uuid,integer,jsonb,jsonb)`] : []), ...(reflects ? [REFLECTION_CALLER] : [])]) {
     const [{ definer, owner, config, holders }] = await rows(`SELECT p.prosecdef AS definer, pg_get_userbyid(p.proowner) AS owner, p.proconfig AS config,
         (SELECT array_agg((CASE WHEN x.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(x.grantee)::text END) ORDER BY 1)
            FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x WHERE x.privilege_type = 'EXECUTE') AS holders
-      FROM pg_proc p WHERE p.oid = $1::regprocedure`, [`${STAGE5_FORMATION_CALLER}(uuid,integer,jsonb,jsonb)`]);
+      FROM pg_proc p WHERE p.oid = $1::regprocedure`, [caller]);
     assert.deepEqual([definer, owner, config, holders], [true, 'postgres', ['search_path=""'], ['postgres', 'service_role']],
-      `${STAGE5_FORMATION_CALLER}: a definer of postgres, search_path pinned, executable by the server role and nobody else`);
+      `${caller}: a definer of postgres, search_path pinned, executable by the server role and nobody else`);
   }
-  assert.deepEqual(namers, [...FORMATION_CORE_CALLERS, ...(stage5 ? [STAGE5_FORMATION_CALLER] : [])], 'only its two commands (and 0291\'s third) name the formation core: no erasure helper, no predicate builder, nothing else');
+  assert.deepEqual(namers, [...FORMATION_CORE_CALLERS, ...(reflects ? [bareCaller(REFLECTION_CALLER)] : []), ...(stage5 ? [STAGE5_FORMATION_CALLER] : [])].sort(), 'only its two commands (and 0291\'s third, 0299\'s fourth) name the formation core: no erasure helper, no predicate builder, nothing else');
   const [{ triggers, views }] = await rows(`SELECT (SELECT count(*)::int FROM pg_trigger t WHERE t.tgfoid = $1::regprocedure) AS triggers,
     (SELECT count(*)::int FROM pg_class c WHERE c.relkind IN ('v', 'm') AND pg_get_viewdef(c.oid) ~* '\\mapply_knowledge_formation_v1\\M') AS views`, [FORMATION_CORE]);
   assert.deepEqual([triggers, views], [0, 0], `${FORMATION_CORE} is no trigger and no view reads it`);

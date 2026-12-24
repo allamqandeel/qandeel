@@ -234,8 +234,12 @@ async function verifyCatalogue(report) {
     // next version, ..._capture_write_v8, which is v4's text with declared substitutions: the five write checks unchanged.
     const successors = [];
     for (const [name, guard, times, origins] of [['background_known_memories_v3', READ_SOURCE_ORDER_GUARD, 1, 1], ['background_known_memories_v4', 'public.memory_origin_precedes_turn_v1(v_owner, m.id, v_source.id, v_source.created_at)', 1, 1],
-      ['complete_post_response_personal_capture_write_v8', SOURCE_ORDER_GUARD, 5, null]]) {
-      const [found] = await rows("SELECT oid::regprocedure::text AS f, prosrc AS src FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname = $1", [name]);
+      ['complete_post_response_personal_capture_write_v8', SOURCE_ORDER_GUARD, 5, null],
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0298; declared): what Read learned is written by the capture's own text, its write checks unchanged.
+      ['learn_write_v1', SOURCE_ORDER_GUARD, 5, null],
+      // (0299; declared): Reflect's material shows which message each Memory came from: it reads the origin and applies no rule.
+      ['server_reflection_material_v1', 'public.memory_origin_precedes_turn_v1(', 0, 1]]) {
+      const [found] = await rows("SELECT oid::regprocedure::text AS f, prosrc AS src FROM pg_proc WHERE pronamespace IN ('public'::regnamespace, 'cognition_private'::regnamespace) AND proname = $1", [name]);
       if (!found) continue;
       successors.push(found.f);
       assert.equal(found.src.split(guard).length - 1, times, `${name} applies the rule, by the same call`);

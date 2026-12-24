@@ -501,7 +501,15 @@ async function verifyCatalogue(report) {
       // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (QAN-BL-INTEL-43, 2026-12-23; declared): exactly 0294 follows 0293.
       '0294_intel_semantic_review_01_write_fence_cost_v1.sql',
       // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (Checkpoint A correction, 2026-12-23; declared): exactly 0295 follows 0294.
-      '0295_intel_semantic_review_01_correction_not_lost_v1.sql'], 'after 0196 exactly the four COSMOS E-2 migrations, then 0201, then 0202, then 0203, then 0204, then 0205, then 0206, then 0207, then 0208, then 0209, then 0210, then 0211, then 0212, then 0213, then 0214, then 0215 .. 0223');
+      '0295_intel_semantic_review_01_correction_not_lost_v1.sql',
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (integration preparation, 2026-12-24; declared): exactly 0296 .. 0302 follow 0295.
+      '0296_intel_semantic_review_01_lean_reply_knowledge_v1.sql',
+      '0297_intel_semantic_review_01_withheld_words_v1.sql',
+      '0298_intel_semantic_review_01_reading_updates_v1.sql',
+      '0299_intel_semantic_review_01_reflection_v1.sql',
+      '0300_intel_semantic_review_01_living_supply_v1.sql',
+      '0301_intel_semantic_review_01_forgotten_evidence_v1.sql',
+      '0302_intel_semantic_review_01_heard_words_v1.sql'], 'after 0196 exactly the four COSMOS E-2 migrations, then 0201, then 0202, then 0203, then 0204, then 0205, then 0206, then 0207, then 0208, then 0209, then 0210, then 0211, then 0212, then 0213, then 0214, then 0215 .. 0223');
     const sql = readFileSync(new URL(`./migrations/${M0195}`, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
     const code = sql.replace(/^\s*--.*$/gmu, '').replace(/\$\$[\s\S]*?\$\$/gu, '$$$$');
     assert.equal((code.match(/^BEGIN;$/gmu) ?? []).length, 1);

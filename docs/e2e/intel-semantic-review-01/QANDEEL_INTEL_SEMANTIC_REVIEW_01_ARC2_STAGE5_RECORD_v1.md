@@ -1,9 +1,9 @@
 # ANDEEL — ISR-01 ARC 2 — Stage 5 — Conversational Intelligence — Implementation Record v1
 
 **Date:** 2026-12-23
-**Status:** IMPLEMENTED AND FREELY VERIFIED, LOCAL ONLY. Nothing pushed, no pull request, no hosted migration, no activation,
-one paid scenario run (section 13). **No acceptance criterion is recorded as passed.** Checkpoint A is STOPPED on a binding stop
-condition; no further paid dispatch is authorized.
+**Status:** DEVELOPMENT CLOSED — DELIVERED & MEASURED, WITH DOCUMENTED OUTSTANDING DEFICIENCIES (Product Owner, 2026-12-24; section 21).
+Stage 4 and Stage 5 formal acceptance NOT PASSED; production activation NOT AUTHORIZED. Local only: nothing pushed, no pull request, no hosted
+migration. No further corrective round or paid evaluation is authorized.
 **Authority:** the approved contract packet filed beside this record (`…ARC2_STAGE5_*_v1.md`); the Final Approval Binding
 Amendments Record binds over the others. Execution authorized by the Product Owner on 2026-12-23.
 **Starting revision:** `dc59e248` (Stage 4 integration branch). **Merged foundation since 2026-12-23:** main `19627b06`
@@ -790,3 +790,45 @@ Paid: scenarios 0.140523, judging 0.033235 = USD 0.173758. USD 0.110252 of the 0
 
 *Not run:* the forward-safety files, the sealed set, CI, a paid forgetting run after `0302`, hosted migration and activation. *Open:* Stage 4 and Stage 5 formal acceptance, `QAN-BL-MATCH-07`, `QAN-BL-CI-14`, `-15`, `-16`, `QAN-BL-INTEL-41`, `QAN-BL-INTEL-44`. The limits of section 19.1 stand.
 *Limits:* four development scenarios, one run a side, on different days; differences of one or two items are not findings.
+
+## 21. Development closure and integration preparation (Product Owner, 2026-12-24)
+
+**Disposition: DEVELOPMENT CLOSED — DELIVERED & MEASURED, WITH DOCUMENTED OUTSTANDING DEFICIENCIES.** Stage 4 and Stage 5 formal
+acceptance remain NOT PASSED. Production activation remains NOT AUTHORIZED. The product code of this closure is the final development
+candidate `4aa9c3b6`; what follows it is documentation and database verifiers only. Closure resolves and waives nothing: sections 4, 19.1
+and 20.3 stay as written, and every release blocker stays open.
+
+### 21.1 Open finding: the default path is not `main`'s path
+
+Reply, Read and Reflect are off by default twice: the server switch `ISR_UNIFIED_WORKER` and the per-person list, which is empty. **Off does
+not mean the behaviour of `main`.** The approved Stage 5 steps before the unified path (the knowledge supply 0291 to 0296, one request
+builder, the removal of the superseded parts, section 5), Lean Reply and the fourth version of the reply instructions apply to everybody,
+with no switch. The forgetting protection (0297, 0301) also applies to everybody, by decision.
+
+- The pre-Stage 5 path (reference B) exists only in `main`'s code, `19627b06`. It is recovered by deploying that code, not by a switch.
+- That recovery was tested free: `main`'s unmodified code, with a simulated provider, ran a 22-turn scenario on the 0290 and on the 0302
+  schema with the same outcome.
+- The branch with the unified path off was paid-measured on one scenario only, before Lean Reply and before the fourth instructions; it
+  missed its cost and latency tolerances then (section 13).
+
+A merge affects nobody until a deployment. A deployment of the merged code affects everybody. The Product Owner decides how to proceed.
+
+### 21.2 Free verification
+
+- Migration forward-safety: 35 of 35 on `4aa9c3b6`.
+- Upgrade 0290 to 0302 on two databases that already held data: 344 existing tables unchanged in content, 16 new tables empty, no function
+  removed, 43 changed. The result equals a fresh 0302 schema. A forced failure inside 0291 left the schema unchanged. A dump and restore
+  kept every function definition.
+- Uncertain heard words are given only beside their own message, only for the owner, never for a withheld message, and leave with the account.
+- Database verifiers of the API CI on the final schema: 285 of 300 passed first. The other 15 were compared with `main`. Two needed
+  tools missing on this computer and passed once they were there (0133, 0135). Thirteen still described the database as it was before
+  0296 to 0302, or could not read one valid form of SQL (the retry guard's block parser). Each now states exactly the declared Stage 5
+  edit (`isr-01-0301-anchor.mjs`), and all pass. No product code or migration was changed.
+- **One rule is stricter than `main` for everybody (0301):** a Reading whose every support was forgotten is no longer given to a model,
+  even where a live topic still holds it. The person's own view is unchanged.
+
+### 21.3 Preserved for later
+
+- Knowledge retention and evolution: `QAN-BL-INTEL-45`, mandatory before activation and before public release.
+- Discovery and change over time, closing questions, K4 and its measurement limits, the remaining restrictions: `QAN-BL-INTEL-41`.
+- Independent blockers: `QAN-BL-MATCH-07`, `-CI-14`, `-CI-15`, `-CI-16`, `-INTEL-40`, `-INTEL-43`, `-INTEL-44`.

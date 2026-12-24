@@ -628,7 +628,11 @@ async function verifyStaticAuthority() {
   }
   for (const signature of [PROJECTION, EXPIRY, WALL_TIME]) strict((await definer(signature)).volatility, 's', `${signature} is STABLE: the database refuses any write from inside it`);
   strict((await definer(IDENTITY)).volatility, 'i', 'the event identity derivation is IMMUTABLE');
-  for (const signature of [GROUNDING_IDENTITY, GROUNDING_HANDLE, UNIVERSE_PRESENTATION]) strict((await definer(signature)).volatility, 'i', `${signature} is IMMUTABLE: a pure derivation`);
+  for (const signature of [GROUNDING_IDENTITY, GROUNDING_HANDLE]) strict((await definer(signature)).volatility, 'i', `${signature} is IMMUTABLE: a pure derivation`);
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0301; declared): the presentation offers no subject whose words are withheld, so it READS what is
+  // withheld now: STABLE (still no write from inside it) once 0301 is applied, IMMUTABLE before.
+  const [{ withholds }] = (await client.query("SELECT to_regprocedure('cognition_private.withheld_memories_v1(uuid)') IS NOT NULL AS withholds")).rows;
+  strict((await definer(UNIVERSE_PRESENTATION)).volatility, withholds ? 's' : 'i', `${UNIVERSE_PRESENTATION} derives, and writes nothing`);
   // R3: the causal semantic frontier is a READ of frozen append-only history -
   // the database refuses any write from inside it, and it belongs to no
   // application role at all (only the definer-owned universe builder calls it).

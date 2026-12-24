@@ -438,6 +438,7 @@ as a side effect of another task.
 | `QAN-BL-INTEL-42` | ISR-01 Knowledge Integrity Findings Open at the Stage 4 Development Closure: Grouped-Knowledge Detail Loss, Dependent Review, Transient Knowledge, Stale Pending Matters, Context Capacity, Attribution | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-43` | ISR-01 Migration 0290 Makes Every Fenced Knowledge Write Cost More: the Widened "Barred" Definition Is Evaluated per Row (Verifier 0218's 20,000-Row Statement 118 s to 214 s Against a 300 s Limit on the Development PC) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-44` | ISR-01 Shared Disclosure Check: the Request Declares an Empty List Without Its Items When a Reply Has No Claim Span (the Shape the Provider Refused in the Personal Capture) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-45` | ANDEEL — Intelligent Knowledge Retention & Evolution: Low-Value Information Is Kept as Durable Personal Knowledge (K6 2/12, then 5/12, Now 7/12) — Blocks Activation and Public Release | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 
 ---
 
@@ -9169,6 +9170,7 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 2 Stage 4 development closure 
 - **Final evaluation stopped at Gate A (2026-12-24; record section 18).** Open defect, `HIGH`, before any activation of either path: `get_conversation_focus_runtime_context_v1` gives a Read the exact words that ground a subject (`exact_surface`) without withholding what the person confirmed forgotten. To close it: withhold them, review every other function that gives stored quotes to a model, and compare later requests with every stretch of the forgotten messages. The measurements named above remain owed.
 - **Correction and completed evaluation (2026-12-24; record section 19).** The defect above is corrected by migration `0301` (local) and Gate A passed on its one repeat. The nine measurements now exist on four development scenarios; knowledge is materially below configuration B (K1 16/28 against 24/28, K3 14/27 against 21/27), so the exit criterion is NOT met. Open, `HIGH`, before any activation of the unified path: (1) a voice message with any doubtfully heard word forms no knowledge and a correction in it is lost without asking the person; (2) an earlier state left current after the person reported its change; (3) statements that lose what they refer to; (4) longer replies that end in a question 58 times in 90, against 17. No correction is authorized.
 - **Final focused correction (2026-12-24; record section 20).** Of the four points above: (1) corrected, Luna judges what a doubtfully heard message supports; (2) and (3) improved, not closed (one contradicted state still current at the end; a few statements still lack a detail); (4) replies shortened to 174 characters on average, still ending in a question 57 times in 90. New: passing moods and quoted remarks are kept more often (K6 7/12 against 2/12). K1 20/28 and K3 16/27 stay below configuration B, so the exit criterion is NOT met and this item stays open. No further development is authorized.
+- **Development closure (2026-12-24, Product Owner; local, effective from the merge of its pull request).** Stage 5 development is closed as delivered and measured, with documented outstanding deficiencies. That is not a resolution of this item and not a waiver. Still owed here: discovery over a long conversation and how things change over time (K1 20 of 28, K3 16 of 27); closing questions (57 of 90 replies); the formal K4 score (10 of 19) and the limits of its measurement; the cognitive restrictions still in the code; the protection limits of record section 20. One integration finding is open for the Product Owner: with the unified path off, the merged code is not the pre-Stage 5 reply path (record section 21).
 - **Rule.** The goal is better use of the intelligence that exists. The start of Stage 5 authorizes no new engine and no mandatory model request. AGENTS.md section 12 binds: no text-matching rule stands in for the model's judgement of relevance.
 - **Why deferred.** Outside Stage 4 by the Product Owner's closure: these are properties of the conversation, measured there.
 - **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` (Stage 5 — Conversational Intelligence).
@@ -9247,24 +9249,54 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 5 Checkpoint A correction (2
 
 ---
 
+### `QAN-BL-INTEL-45` — ANDEEL — Intelligent Knowledge Retention & Evolution: Low-Value Information Is Kept as Durable Personal Knowledge (K6 2/12, then 5/12, Now 7/12) — Blocks Activation and Public Release
+
+- **Origin.** The Product Owner's "Final PO Development Closure & Integration Preparation" (2026-12-24), section 2; [Stage 5 record](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE5_RECORD_v1.md) sections 20 and 21. Admitted under BG-06 after the identifier was checked free.
+- **Finding.** The unified path keeps passing moods, quoted remarks and other low-value information as personal knowledge more often than the path before it, and more often after each round.
+- **Measured (K6, what was kept though it should not be; four development scenarios, one run a side).** Pre-Stage 5: 2/12. Initial unified architecture (`38cdbc49`): 5/12. Final candidate (`fe0a7b03`): 7/12. Judged again beside the final candidate, the same pre-Stage 5 runs gave 3/12.
+- **To address.**
+  1. excessive retention of low-value information;
+  2. the difference between understanding a moment in the conversation and durable personal knowledge;
+  3. whether existing knowledge stays useful as the person's life evolves;
+  4. long-term accumulation of memory;
+  5. the effect on retrieval quality and on cost;
+  6. preservation of meaningful personal knowledge and of what the person explicitly asks to be remembered.
+- **Rule.** Cognitive freedom binds: Luna determines what is meaningful and useful; engineering gives the information, the mechanisms and the protections. No fixed memory quota, no blanket exclusion of a category, no rigid expiry, no importance defined by engineering.
+- **Why deferred.** The Product Owner closed Stage 5 development and excluded this work from it.
+- **Anti-duplication.** `QAN-BL-INTEL-41` holds how knowledge is used in conversation, `QAN-BL-INTEL-42` the integrity of stored knowledge; neither holds what deserves to be kept over time.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`. Whether it is Stage 6 or Stage 7 is decided in the Product Owner's review of their scope.
+- **Severity.** `HIGH`.
+- **Due point.** Mandatory before activation of the unified path and before the first public release. Not a post-launch improvement.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** On a realistic long accumulation of knowledge, not only the 12 K6 cases: what is kept stays useful as the person's life changes, meaningful knowledge and explicit requests to remember are preserved, and retrieval quality and cost are measured as the store grows. The Product Owner accepts the result.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 5 development closure (2026-12-24; local, effective from the merge of its pull request). Nothing here authorizes implementation (BG-07).
+
+---
+
 ## 7. Counts at this baseline
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 92 |
+| `DEFERRED — OWNED` | 93 |
 | `VALIDATION — OPEN` | 11 |
 | `OPEN — UNASSIGNED` | 38 |
 | `CLOSED — TOMBSTONE` | 60 |
-| **Total** | **201** |
+| **Total** | **202** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
-| `HIGH` | 92 |
+| `HIGH` | 93 |
 | `MEDIUM` | 92 |
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 2 Stage 5 development closure, 2026-12-24; local, effective from the merge of its pull
+request):* 202 items (201 before). Admitted under BG-06 (1): `QAN-BL-INTEL-45` (`HIGH`, `DEFERRED — OWNED`, intelligent knowledge
+retention and evolution; mandatory before activation and public release). `QAN-BL-INTEL-40`, `-41`, `-43`, `-44` stay open. None tombstoned
+or re-owned; no severity changed. Counted mechanically from the §4 index, one row per ID: 93 / 11 / 38 / 60 by status, 2 / 93 / 92 / 15 by severity.
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 2 Stage 5 Checkpoint A correction, 2026-12-23; local, effective from the merge of its
 pull request):* 201 items (200 before). Admitted under BG-06 (1): `QAN-BL-INTEL-44` (`HIGH`, `DEFERRED — OWNED`, the Shared

@@ -5,6 +5,7 @@
 // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0294, QAN-BL-INTEL-43, 2026-12-23; declared): 0294's counted edits of the
 // derived Readings (the barred set read once) are undone before the body is compared.
 import { before0294 } from './isr-01-0294-anchor.mjs';
+import { before0301 } from './isr-01-0301-anchor.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0279, declared): historical migration text is read under the live identity
@@ -92,7 +93,7 @@ export const WORK_PAUSED_WEAKENING_0259 = Object.freeze([declaredEdits0259('publ
  */
 const TEXT_0291 = readFileSync(new URL('./migrations/0291_intel_semantic_review_01_stage5_knowledge_formation_v1.sql', import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
 export function before0291(live, signature) {
-  const body = before0294(live);   // RE-ANCHORED (0294, declared): its edits of the derived Readings are undone first
+  const body = before0294(before0301(live));   // RE-ANCHORED (0294 and 0301, declared): their edits are undone first
   if (!body.includes('ISR-01 (0291)')) return body;
   const head = TEXT_0291.indexOf(`SELECT pg_temp.isr01_0291_edit('${signature.slice(0, signature.indexOf('(') + 1)}`);
   assert.ok(head >= 0, `${signature}: 0291 declares its edits`);
