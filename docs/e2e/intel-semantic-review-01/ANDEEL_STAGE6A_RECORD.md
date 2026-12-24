@@ -1,6 +1,6 @@
 # ANDEEL — Stage 6A execution record
 
-Status: CHECKPOINT B, waiting for the Product Owner. **Acceptance NOT MET** (section 10). Contract: `ANDEEL_STAGE6A_INTEGRITY_RETENTION_EVOLUTION_EXECUTION_CONTRACT_v1.md` (v1.1, Product Owner authorization of 2026-12-24).
+Status: development completed, delivered and measured. **Formal acceptance NOT MET** (section 10). Engineering acceptance: waiting for the Product Owner's final decision (section 11). Contract: `ANDEEL_STAGE6A_INTEGRITY_RETENTION_EVOLUTION_EXECUTION_CONTRACT_v1.md` (v1.1, Product Owner authorization of 2026-12-24).
 Local work only: no push, pull request, CI, hosted change or real person's data. All evaluation data is synthetic.
 
 ## 1. Baseline (product unchanged, head `38af2367`, 2026-12-24)
@@ -84,7 +84,7 @@ them, and they are left for the Product Owner. The `UNDERSTANDING_CAPTURE_PROVID
 - **6A.1.** The earlier passes and their switches are gone (section 3); whoever agreed to analysis is on the one path. A call's disagreements are judged together, in as many requests as their workload needs.
 - **6A.2.** Reflect asks for what is worth knowing in the time ahead. The note may rest on the person's words, and loses the sentence when those words are forgotten.
 - **6A.3.** `SET_ASIDE` and `BROUGHT_BACK`, for active items; what the person asked to be remembered is set aside only on their own words.
-- **6A.4.** `lookAgain`, the instant an item was last shown, and the room left in Reflect's material filled by what has not been looked at.
+- **6A.4 (retired in the closure, `0307`, section 11).** `lookAgain`, the instant an item was last shown, and the room left in Reflect's material filled by what has not been looked at.
 - **6A.5.** Importance is no longer asked for (section 1). Stored values stay.
 
 **Checkpoint A (2026-12-24).** Freedom review repeated on the frozen candidate: no quota, excluded kind, expiry, importance formula, meaning validator, repeated analysis, further engine or conversational limit was introduced. The
@@ -252,7 +252,26 @@ billed for those 8 is not known here; it can be at most the reservation.
 What did improve and holds: what the person asks of their topics is carried out and truthfully told; one intelligence path; fewer moments enter (Life B 15 → 8 of 27) while meaningful knowledge is kept (Life B 21 → 24 of 29); what is supplied is less and more relevant;
 replies are not slower; a call's disagreements take one request.
 
-**My reading of K6.** The thresholds of 10 % ask Luna to agree with a list written beforehand about what is worth keeping. She now asks herself the right question and still keeps some moments, a few of them rightly. I know no way to reach 1 of 12 without a rule of
-engineering that decides by kind, which is forbidden, and I do not propose one.
+**My reading of K6.** The thresholds of 10 % ask Luna to agree with a list written beforehand about what is worth keeping. She now asks herself the right question and still keeps some moments, a few of them rightly. That is a result of these attempts
+only. **It does not establish that better retention is impossible without engineering restrictions** (Product Owner, 2026-12-24); I found no such way here, and no restriction is proposed.
 
-`QAN-BL-INTEL-45` and `-46` stay open until the Product Owner decides. Stage 4 and Stage 5 acceptance are unchanged. Nothing was pushed; no hosted environment was touched. Next free migration: `0307`.
+`QAN-BL-INTEL-45` and `-46` stay open. Stage 4 and Stage 5 acceptance are unchanged. Nothing was pushed; no hosted environment was touched.
+
+## 11. Closure after Checkpoint B (2026-12-25, head `31e154fd`)
+
+The Product Owner accepted the results and limits above as reported, authorized one protection correction and the removal of looking again, and authorized no paid request, no further cognitive round and no restriction.
+
+**Forgetting (`0307`, `QAN-BL-INTEL-47`).** `reading_withheld_v1` now withholds a Reading as soon as one thing it was formed from or weighed against was forgotten: marked, going with a marked one, withheld, deleted, already erased, or already taken off the
+Reading. The erased case explains Life B: once the row is gone the link counted as ordinary (`personal_evidence_standing_v1` answers `OTHER`), so the reply's other check let it through. `withheld_memories_v1` had the same "every" rule: a Memory made from a
+message forgotten in full is now withheld unless the person said it again in a message that stays, and so is a Memory written from a withheld one. A message forgotten in part decides nothing about its Memories, as before. The contexts, the opening note and the
+earlier picture ask the same question for the Readings they name. Descriptions, the note and earlier versions were already removed at the forgetting (`0299`), and the name and the description of a topic already gave way to one withheld unit (`0297`).
+The person's own screens, the map and Replay read as before.
+
+**A rule kept.** The deletion of a whole conversation follows DEC-14 (`0247`, `0262`): a Reading with independent evidence is barred while the erasure runs, then re-evaluated and read again. The first version of `0307` (`257c0c53`) withheld it for good;
+`verify-migration-0262` failed on it, and the rule was put back. An erased support counts as forgotten when its run began from a Memory the person had forgotten.
+
+**Looking again, retired.** `look_again_at`, `shown_at`, `lookAgain`, `lookedAgain`, the order that gave old items the room left, and the two verifier scenarios are gone; the order is the one before `0305`. Setting aside, bringing back and what was asked for stay.
+
+**Verification (free).** The table and how it was run are in the closure proposal, section 7.
+
+**Open findings.** [Continuation record](ANDEEL_INTELLIGENCE_CONTINUATION_RECORD_v1.md). **Decision asked.** [Closure proposal](ANDEEL_STAGE6A_CLOSURE_PROPOSAL_v1.md). Nothing was spent.
