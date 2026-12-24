@@ -99,7 +99,7 @@ async function scenarios(report) {
   await section(report, 'P1 agreeing is the path', async () => {
     const u = await unifiedPerson();
     assert.deepEqual([await modesOf(u), (await server('SELECT public.server_unified_v1($1) AS r', [u]))[0].r], [ACTIVE, true]);
-    assert.equal(await count("SELECT count(*) FROM cognition_private.activation_mode_events WHERE user_id = $1 AND actor = 'CONSENT'", [u]), 7);
+    assert.equal(await count("SELECT count(*) FROM cognition_private.activation_mode_events WHERE user_id = $1 AND actor = 'CONSENT'", [u]), ACTIVE.length);
     const s = await newSession(u); await only(u); await said(u, s, 'كلام', 600);
     assert.equal((await reflect())?.userId, u, 'and what they say is learned');
     const stranger = randomUUID(); await q('INSERT INTO auth.users(id) VALUES ($1)', [stranger]);
