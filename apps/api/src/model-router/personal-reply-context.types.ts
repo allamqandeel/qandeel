@@ -33,6 +33,8 @@ export interface PersonalKnowledgeItem {
   readonly confirmed?: true;
   /** Another current fact on the same matter is supplied too; which of them holds is not known. */
   readonly unsettled?: true;
+  /** Set aside earlier as not worth bringing up by itself (0305); here because what was said found it. */
+  readonly setAside?: true;
   /** UNDERSTANDING only: something it rests on has ended since it was formed. Told, never acted on. */
   readonly basisChanged?: true;
   /** UNDERSTANDING only: the person opened this one to talk about it now. */

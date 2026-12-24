@@ -37,7 +37,6 @@ import {
   type CognitiveOutcome,
   type EvidenceOwner,
   type InterpretationRequest,
-  type KnowledgeSignal,
   type PendingCorrectionAsk,
   type TopicFoundBy,
 } from './interpretation.types';
@@ -54,13 +53,6 @@ export interface InterpretedItem {
   readonly reasked: boolean;
   /** The ledger head of each topic shown, as read with the topics (0242: a revision must be based on the head). */
   readonly headRevisionIds: ReadonlyMap<string, string | null>;
-}
-
-export interface ConsolidationTrigger {
-  readonly scopeKind: 'TOPIC' | 'ITEM';
-  readonly scopeId: string;
-  readonly trigger: 'SIGNAL' | 'OWED';
-  readonly signals: readonly KnowledgeSignal[];
 }
 
 export interface InterpretationRpc {
@@ -627,43 +619,6 @@ export class InterpretationRuntime {
     if (!CODE.test(input.reasonCode)) return;
     await this.gate.recordFailure(input.userId, { responsibility: 'INTERPRETATION', mode: 'ACTIVE', decisionKind: 'INTERPRETATION', reasonCode: input.reasonCode,
       subjectIds: [input.sourceTurnId], sessionId: input.sessionId }, cause).catch(() => undefined);
-  }
-
-  /**
-   * WP2.2: the deterministic trigger. Only a signal (or owed work) enqueues consolidation, for the affected scope only;
-   * the database merges a second trigger of an open scope and decides by the person's CONSOLIDATION mode (LEGACY: nothing).
-   * Never fails the analysis: work that cannot be enqueued is offered again by the backstop.
-   */
-  async enqueueConsolidation(userId: string, sessionId: string, triggers: readonly ConsolidationTrigger[]): Promise<void> {
-    for (const trigger of triggers) {
-      await this.serviceApi.rpc<unknown>('server_enqueue_consolidation_v1', {
-        p_user_id: userId, p_work: { scopeKind: trigger.scopeKind, scopeId: trigger.scopeId, sessionId, trigger: trigger.trigger, signals: [...trigger.signals] },
-      }).catch(() => undefined);
-    }
-    await this.serviceApi.rpc<unknown>('server_consolidation_backstop_v1', { p_user_id: userId, p_session_id: sessionId }).catch(() => undefined);    await this.enqueueClosedEpisodes(userId, sessionId);
-  }
-
-  /**
-   * WP2.2 (episode consolidation): every CLOSED episode of the conversation (0240: a call, or a run of messages ended by
-   * silence) is offered once for review - what the episode as a whole makes clear that its items alone did not. The
-   * database derives the episodes by its own rule, answers only under the person's CONSOLIDATION mode, and makes the
-   * offer idempotent (a closed episode already offered is not offered again; one that grew is). Never fails the analysis.
-   */
-  private async enqueueClosedEpisodes(userId: string, sessionId: string): Promise<void> {
-    try {
-      const rows = await this.serviceApi.rpc<{ first_turn_id: string | null; last_turn_id: string | null; is_open: boolean; user_turn_count: number }[]>(
-        'server_read_conversation_episodes_v1', { p_user_id: userId, p_session_id: sessionId });
-      for (const episode of Array.isArray(rows) ? rows : []) {
-        if (episode.is_open || episode.first_turn_id === null || episode.last_turn_id === null || !(episode.user_turn_count > 0)) continue;
-        await this.serviceApi.rpc<unknown>('server_enqueue_consolidation_v1', {
-          p_user_id: userId,
-          p_work: { scopeKind: 'EPISODE', scopeId: episode.first_turn_id, sessionId, trigger: 'EPISODE_BOUNDARY', signals: [],
-            firstTurnId: episode.first_turn_id, lastTurnId: episode.last_turn_id },
-        }).catch(() => undefined);
-      }
-    } catch {
-      // No episodes answered (LEGACY / HELD / not permitted / unavailable): nothing is offered.
-    }
   }
 }
 

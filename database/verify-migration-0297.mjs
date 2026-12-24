@@ -56,25 +56,22 @@ async function catalogue(report) {
     }
     assert.equal(await count(`SELECT count(*) FROM pg_roles r CROSS JOIN pg_proc p WHERE r.rolname IN ('anon', 'authenticated', 'service_role')
       AND p.pronamespace = 'cognition_private'::regnamespace AND has_function_privilege(r.rolname, p.oid, 'EXECUTE')`), 0, 'no application role executes an internal');
-    assert.equal(await count(`SELECT count(*) FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN ('server_set_unified_v1', 'server_unified_v1', 'server_withheld_words_v1',
+    assert.equal(await count(`SELECT count(*) FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN ('server_unified_v1', 'server_withheld_words_v1',
       'server_claim_forget_scope_v1', 'server_name_forgotten_words_v1', 'server_read_begin_v1') AND p.prosecdef AND has_function_privilege('service_role', p.oid, 'EXECUTE')
-      AND NOT has_function_privilege('authenticated', p.oid, 'EXECUTE') AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')`), 6);
+      AND NOT has_function_privilege('authenticated', p.oid, 'EXECUTE') AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')`), 5);
   });
 }
 
 async function theSwitch(report) {
-  await section(report, 'S1 the switch is off by default and changes nobody else', async () => {
+  await section(report, 'S1 a person who agreed before 0304 is not on the path', async () => {
     const u = await person();
     assert.equal((await server('SELECT public.server_unified_v1($1) AS r', [u]))[0].r, false);
-    assert.equal((await server('SELECT public.server_set_unified_v1($1, true) AS r', [u]))[0].r, 'PREREQUISITES_NOT_ACTIVE');
     const s = await newSession(u);
     const t = await exchange(u, s, 'كلام لم يُحفظ');
     assert.equal(await open(u, t, 'FORGET', 'كلام لم يُحفظ', []), 'NOT_FOUND', 'the previous path as it was');
     assert.equal((await withheld(u, s)).size, 0);
     assert.deepEqual(await begin(u, [t]), { unified: false, withheld: false });
     assert.equal(await count('SELECT count(*) FROM cognition_private.forget_scopes WHERE user_id = $1', [u]) + await count('SELECT count(*) FROM cognition_private.read_starts WHERE user_id = $1', [u]), 0);
-    await activate(u);
-    assert.equal((await server('SELECT public.server_set_unified_v1($1, true) AS r', [u]))[0].r, 'ENABLED');
   });
 }
 
@@ -218,8 +215,6 @@ async function stored(report) {
     await name(scope, []);
     const listed = async () => { const w = await withheld(u, s); return [w.get(origin), w.has(rest), w.get(direct)]; };
     assert.deepEqual(await listed(), [MARK, false, MARK]);
-    assert.equal((await server('SELECT public.server_set_unified_v1($1, false) AS r', [u]))[0].r, 'DISABLED');
-    assert.deepEqual(await listed(), [MARK, false, MARK], 'switched back: still withheld');
     const n = fact();
     const t = await exchange(u, s, 'حاجة من القائمة');
     await capture(u, s, t, [n]);

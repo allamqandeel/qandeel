@@ -228,15 +228,8 @@ async function catalogueCheck() {
 const APP_ROOTS = ['apps/api/src', 'apps/mobile/src', 'apps/mobile/app'];
 const APP_ALLOWED = ['apps/api/src/conversation/conversation-episode.repository.ts', 'apps/api/src/conversation/conversation-episode.repository.spec.ts',
   'apps/api/src/conversation/conversation.module.ts',
-  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (WP2.2, 2026-12-18; a declared re-anchor; was: the repository,
-  // its spec and its module only - "no consumer before WP2.2"). WP2.2 is the episodes' first consumer: the interpretation
-  // runtime reads the conversation's CLOSED episodes only to OFFER each one, once, for consolidation (0271's idempotent
-  // enqueue). It forms, names, ends and splits no topic from an episode, and the catalogue half of S1 is unchanged.
-  'apps/api/src/interpretation/interpretation-runtime.ts', 'apps/api/src/interpretation/interpretation-runtime.spec.ts',
-  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 focused completion (D-4, 2026-12-18; a declared re-anchor): the same
-  // offer, made by the consolidation worker's own scan for a conversation that ended without another message. It reads the
-  // CLOSED episodes through the same reader only to offer each one, once; it forms, names, ends and splits no topic.
-  'apps/api/src/interpretation/consolidation/episode-boundary-offer.ts', 'apps/api/src/interpretation/consolidation/episode-boundary-offer.spec.ts',
+  // RE-ANCHORED by Stage 6A (0304; declared): the offers of a closed episode for a separate consolidation are gone (interpretation-runtime,
+  // episode-boundary-offer).
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (Reflect; declared): the unified worker asks the same reader whether the conversation's last
   // episode has closed, to offer that stretch for reflection. It forms, names, ends and splits no topic.
   'apps/api/src/unified/unified-worker.host.ts'];

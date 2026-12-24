@@ -2077,6 +2077,14 @@ jobs:
       # before the question counts; what was over stays over when it is corrected; no fixed number of changes per conversation.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 6A changes integrity (0303) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:changes-integrity
+      # INTEL-SEMANTIC-REVIEW-01 Stage 6A (0304): a person's agreement starts the one path for them and nothing else does; the retired passes'
+      # commands and pending work are gone, every stored row stays; the disagreements of one call are claimed, answered and settled together.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 6A one path (0304) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:one-path
+      # INTEL-SEMANTIC-REVIEW-01 Stage 6A (0305): an item set aside stays the person's, visible and findable; the next reflections look first at what is
+      # due and at what was not looked at for longest; what was asked for stays marked through corrections; a note may rest on the person's words.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 6A lasting knowledge (0305) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:lasting-knowledge
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

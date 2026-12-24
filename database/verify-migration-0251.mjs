@@ -35,6 +35,7 @@
 //   N6  NEGATIVE CONTROL: the consumer without its owner check answers on another person's conversation
 //   N7  NEGATIVE CONTROL: the search without its read bar lets the consumer return a deleted Reading
 //   A1  the account erasure removes the leases and the vectors with the account
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import process from 'node:process';

@@ -45,6 +45,7 @@
 //   N9  NEGATIVE CONTROL: the append-only guard without the admission - the conversation's deletion command fails
 //   N10 NEGATIVE CONTROL: without the Replay analysis fence - the deleted conversation's analysis is written
 //   E1  the account erasure removes every row of the persons; the gates are closed again; nothing remains
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';

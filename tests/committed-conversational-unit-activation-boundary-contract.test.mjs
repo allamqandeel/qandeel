@@ -132,7 +132,8 @@ test('the substrate is reachable ONLY through the named T-03A2 boundary', () => 
   // consolidation it follows - its brain adapter reuses the pure anchor helper / excerpt bound and the type / interface
   // modules, its validator and repository the frozen TYPE authorities - and every write goes through 0281's act writer. The
   // files are named exactly and fall under every assertion below that the Stage 2 files do.
-  const ISR01_STAGE3_REFERENCERS = ['brain-stewardship.provider.ts'];
+  // RE-ANCHORED by Stage 6A (2026-12-24; declared): the separate stewardship pass was retired (0304).
+  const ISR01_STAGE3_REFERENCERS = [];
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 Steps 2 and 3 (the Product Owner's implementation authorization, 2026-12-23; declared): the one reading and the
   // finding of forgotten words place a quote with the frozen anchor arithmetic (cu-anchor-mapper) and its size bounds; they commit nothing.
   const ISR01_STAGE5_REFERENCERS = ['forgotten-words.ts', 'interpretation-runtime.ts', 'reading.ts'];

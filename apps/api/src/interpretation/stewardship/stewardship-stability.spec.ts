@@ -1,8 +1,6 @@
-import {
-  alreadyConsidered, considerationOutcome, reverses, signalAskable, stabilityVerdict,
-} from './stewardship-stability';
+import { reverses, stabilityVerdict } from './stewardship-stability';
 import { NOW, OLD, RECENT, T, U, topic, unit, world } from './stewardship-world.fixture';
-import { STEWARDSHIP_SIGNAL_KINDS, type StewardshipConsideration, type StewardshipEvidenceRef, type StewardshipProposal, type StewardshipSignal } from './stewardship.types';
+import type { StewardshipEvidenceRef, StewardshipProposal } from './stewardship.types';
 
 const said = (cuId: string, committedAt = OLD, owner: StewardshipEvidenceRef['owner'] = 'STATED'): StewardshipEvidenceRef => ({ cuId, speaker: 'USER', owner, sessionId: 's', committedAt });
 const A = topic(T(1), 'a', null, [unit(U(1), 'one'), unit(U(2), 'two')]);
@@ -15,7 +13,6 @@ describe('Stage 6A (D-2): no fixed limit stands between a judged change and the 
     const recent = { ...A, revisedAt: RECENT, revisingEpisodeOpen: true, units: [{ ...A.units[0], attributionRevisedAt: RECENT, attributionEpisodeOpen: true }, A.units[1]] };
     expect(stabilityVerdict(world([recent, { ...B, establishedAt: RECENT }]), MERGE)).toBeNull();
     expect(stabilityVerdict(world([recent, B]), MOVE)).toBeNull();
-    expect(signalAskable(world([recent, B]), { kind: 'LIKELY_DUPLICATE', threadIds: [T(1), T(2)], cuIds: [] })).toBeNull();
   });
 
   it('nothing counts how many changes a conversation has already made', () => {
@@ -25,7 +22,6 @@ describe('Stage 6A (D-2): no fixed limit stands between a judged change and the 
   it.each(['PART_OF', 'CONTAINS', 'NOT_RELATED'] as const)('topics ANDEEL once classified %s may be found to be one', (relation) => {
     const w = world([A, B], { relations: [{ threadId: T(2), relatedThreadId: T(1), relation, author: 'CONSOLIDATION' }] });
     expect(stabilityVerdict(w, MERGE)).toBeNull();
-    expect(signalAskable(w, { kind: 'LIKELY_DUPLICATE', threadIds: [T(1), T(2)], cuIds: [] })).toBeNull();
   });
 
   it('what stays: a topic not in force, a unit of another topic', () => {
@@ -71,7 +67,6 @@ describe('5. never against a PERSON revision in force', () => {
     expect(stabilityVerdict(world([placed, B]), MOVE)).toBe('STEWARDSHIP_OVERRULES_PERSON');
     expect(stabilityVerdict(world([placed, B]), MERGE)).toBe('STEWARDSHIP_OVERRULES_PERSON');
     expect(stabilityVerdict(world([placed, B]), { kind: 'RETIRE', threadId: T(1), moves: [], evidence: [said(U(2))] })).toBe('STEWARDSHIP_OVERRULES_PERSON');
-    expect(signalAskable(world([placed, B]), { kind: 'MISATTRIBUTED_UNIT', threadIds: [T(1)], cuIds: [U(1)] })).toBe('STEWARDSHIP_OVERRULES_PERSON');
   });
 
   it('a topic the person reinstated is not merged; one the person named is not renamed; their relation is not changed', () => {
@@ -80,81 +75,10 @@ describe('5. never against a PERSON revision in force', () => {
     const w = world([A, B], { relations: [{ threadId: T(1), relatedThreadId: T(2), relation: 'RELATED', author: 'PERSON' }] });
     expect(stabilityVerdict(w, { kind: 'RELATE', threadId: T(1), relatedThreadId: T(2), relation: 'PART_OF', evidence: [said(U(1))] })).toBe('STEWARDSHIP_OVERRULES_PERSON');
     expect(stabilityVerdict(w, MERGE)).toBe('STEWARDSHIP_OVERRULES_PERSON');
-    expect(signalAskable(w, { kind: 'LIKELY_DUPLICATE', threadIds: [T(1), T(2)], cuIds: [] })).toBe('STEWARDSHIP_OVERRULES_PERSON');
   });
 
   it('what the person merged or retired is not reinstated', () => {
     const w = world([B], { acts: [{ actId: 'p', author: 'PERSON', kind: 'MERGE', committedAt: OLD, threadIds: [T(1), T(2)], cuIds: [] }] });
     expect(stabilityVerdict(w, { kind: 'REINSTATE', threadId: T(1), evidence: [said(U(1), NOW)] })).toBe('STEWARDSHIP_OVERRULES_PERSON');
-  });
-});
-
-describe('7. the consideration memory (amendment 7, 0286)', () => {
-  // One signal of EVERY kind, on topics at heads h1 / h2 / h3.
-  const X = topic(T(41), 'x', null, [unit(U(41), 'one'), unit(U(42), 'two')], { headRevisionId: 'h1' });
-  const Y = topic(T(42), 'y', null, [unit(U(43), 'three')], { headRevisionId: 'h2' });
-  const Z = topic(T(43), 'z', null, [unit(U(44), 'four')], { headRevisionId: null });
-  const SIGNALS: StewardshipSignal[] = [
-    { kind: 'LIKELY_DUPLICATE', threadIds: [T(41), T(42)], cuIds: [] },
-    { kind: 'THIN_TOPIC', threadIds: [T(42)], cuIds: [] },
-    { kind: 'NAME_DRIFT', threadIds: [T(41)], cuIds: [] },
-    { kind: 'TWO_MATTERS', threadIds: [T(41)], cuIds: [U(42), U(41)] },
-    { kind: 'MISATTRIBUTED_UNIT', threadIds: [T(41), T(42), T(43)], cuIds: [U(41)] },
-    { kind: 'UNNAMED_TOPIC', threadIds: [T(43)], cuIds: [] },
-    { kind: 'GROUNDING_REVIEW', threadIds: [T(42)], cuIds: [] },
-  ];
-  const heads = (ids: readonly string[]) => ids.map((id) => [X, Y, Z].find((t) => t.threadId === id)?.headRevisionId ?? null);
-  const record = (signal: StewardshipSignal, over: Partial<StewardshipConsideration> = {}): StewardshipConsideration => ({
-    signal: signal.kind, threadIds: signal.threadIds, heads: heads(signal.threadIds), cuIds: [...signal.cuIds].sort(), outcome: 'NONE', consideredAt: NOW, ...over,
-  });
-
-  it('every kind: a record at the same heads is a hit (STEWARDSHIP_ALREADY_CONSIDERED); no record is a miss', () => {
-    expect(SIGNALS.map((s) => s.kind).sort()).toEqual([...STEWARDSHIP_SIGNAL_KINDS].sort());
-    for (const signal of SIGNALS) {
-      const remembered = world([X, Y, Z], { considerations: [record(signal)] });
-      expect(alreadyConsidered(remembered, signal)).toBe(true);
-      expect(signalAskable(remembered, signal)).toBe('STEWARDSHIP_ALREADY_CONSIDERED');
-      // Subjects are sets: the order of a pair, or of the pointed units, does not make it another signal.
-      expect(alreadyConsidered(remembered, { ...signal, threadIds: [...signal.threadIds].reverse(), cuIds: [...signal.cuIds].reverse() })).toBe(true);
-      const forgotten = world([X, Y, Z], { considerations: [] });
-      expect(alreadyConsidered(forgotten, signal)).toBe(false);
-      expect(signalAskable(forgotten, signal)).toBeNull();
-      expect(signalAskable(world([X, Y, Z]), signal)).toBeNull(); // no memory read at all
-    }
-  });
-
-  it('every kind: a new head of ANY of its topics re-opens it; another kind or other subjects are not the same signal', () => {
-    for (const signal of SIGNALS) {
-      for (const threadId of signal.threadIds) {
-        const revised = [X, Y, Z].map((t) => (t.threadId === threadId ? { ...t, headRevisionId: 'h-new' } : t));
-        const W = world(revised, { considerations: [record(signal)] });
-        expect(alreadyConsidered(W, signal)).toBe(false);
-        expect(signalAskable(W, signal)).toBeNull();
-      }
-      const otherKind = SIGNALS.find((s) => s.kind !== signal.kind) as StewardshipSignal;
-      expect(alreadyConsidered(world([X, Y, Z], { considerations: [record(signal, { signal: otherKind.kind })] }), signal)).toBe(false);
-      expect(alreadyConsidered(world([X, Y, Z], { considerations: [record(signal, { cuIds: [U(99)] })] }), signal)).toBe(false);
-    }
-    // A topic the world no longer holds matches nothing.
-    expect(alreadyConsidered(world([X, Z], { considerations: [record(SIGNALS[0])] }), SIGNALS[0])).toBe(false);
-  });
-
-  it('what an answered signal is remembered as', () => {
-    expect(considerationOutcome({ outcome: 'NONE', code: null })).toBe('NONE');
-    expect(considerationOutcome({ outcome: 'REFUSED', code: 'GROUNDING_NOT_INCORRECTLY_ESTABLISHED' })).toBe('GROUNDING_NOT_INCORRECTLY_ESTABLISHED');
-    expect(considerationOutcome({ outcome: 'NOT_STABLE', code: 'STEWARDSHIP_OVERRULES_PERSON' })).toBe('STEWARDSHIP_OVERRULES_PERSON');
-    expect(considerationOutcome({ outcome: 'ACT', code: 'MERGE:SHADOW_ONLY' }, { outcome: 'SHADOW_ONLY', reasonCode: null })).toBe('SHADOW_ONLY');
-    expect(considerationOutcome({ outcome: 'ACT', code: 'x' }, { outcome: 'REJECTED', reasonCode: 'ACT_OVERRULES_PERSON' })).toBe('ACT_OVERRULES_PERSON');
-    expect(considerationOutcome({ outcome: 'ACT', code: 'x' }, { outcome: 'REJECTED', reasonCode: null })).toBe('ACT_REJECTED');
-    // Never: time- or run-dependent refusals, an applied act, a stop, what was not asked, a failure.
-    for (const code of ['STEWARDSHIP_TOPIC_NOT_IN_FORCE', 'STEWARDSHIP_REVERSAL_WITHOUT_NEW_EVIDENCE']) {
-      expect(considerationOutcome({ outcome: 'NOT_STABLE', code })).toBeNull();
-    }
-    for (const written of [{ outcome: 'APPLIED', reasonCode: null }, { outcome: 'REJECTED', reasonCode: 'REVISION_BASIS_STALE' },
-      { outcome: 'HELD_OWED', reasonCode: null }, { outcome: 'NOT_ACTIVE', reasonCode: null },
-      { outcome: 'DISCARDED_CONSENT_CHANGED', reasonCode: null }, { outcome: 'SKIPPED_NOT_PERMITTED', reasonCode: 'DISCARD_NOT_PERMITTED' }]) {
-      expect(considerationOutcome({ outcome: 'ACT', code: 'x' }, written)).toBeNull();
-    }
-    for (const outcome of ['NOT_ASKED_LIMIT', 'NOT_ASKED_TOUCHED', 'NOT_ASKABLE', 'NO_UNITS', 'FAILED']) expect(considerationOutcome({ outcome, code: 'X_Y_Z' })).toBeNull();
   });
 });

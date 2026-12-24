@@ -27,6 +27,7 @@
 //   W1  the call's page: 200 rows a kind
 //   N1  NEGATIVE CONTROL: an opener without the grounding opens a question on words nobody said (P1 fails)
 //   E1  the account erasure leaves no wording, command or Memory of the people
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import process from 'node:process';

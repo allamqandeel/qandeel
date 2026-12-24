@@ -140,12 +140,10 @@ import { PAID_SEMANTIC_ATTEMPTS, PROVIDER_FREE_AFTER, diagnosticCodes, semanticF
 // what the three judges above answer - through their own three provider interfaces, so every frozen validator, reducer
 // and the atomic commit keep their guarantees.
 import { interpretationJudges } from '../interpretation/interpretation-judges';
-import { cognitiveOutcomeOf, isOwed } from '../interpretation/interpretation-outcome';
+import { cognitiveOutcomeOf } from '../interpretation/interpretation-outcome';
 import { loadInterpretationBrainConfig } from '../interpretation/interpretation-provider.config';
 import type { InterpretationContextInput, InterpretationRuntime, InterpretedItem } from '../interpretation/interpretation-runtime';
 import { compareWithLegacy, interpretationKnowledge, type LegacyUnitDecision } from '../interpretation/interpretation-shadow';
-import type { ValidatedSignalSubject } from '../interpretation/interpretation-validator';
-import { consolidationTriggers } from '../interpretation/interpretation-signals';
 import { InterpretationProviderError } from '../interpretation/interpretation.types';
 
 /** The prepared, provider-independent segmentation of one half of the exchange. */
@@ -647,8 +645,7 @@ export class ConversationSemanticEstablishmentService {
   /**
    * ISR-01 Stage 2 (WP2.5, CA-07): an item of an ACTIVE person completed provider-free - its units are kept whole and
    * uncertain because the paid-attempt bound was reached (or its place in the order was lost). That is not "understood
-   * nothing": the outcome is FAILED_OWED and the item is offered to consolidation, which may still understand it from its
-   * own words within its own bounded attempts. Never an endless retry; never fails the completion it follows.
+   * nothing": the outcome is FAILED_OWED, and the reflection on the stretch reads the item's own words like any other's. Never an endless retry; never fails the completion it follows.
    */
   private async recordOwedInterpretation(userId: string, turn: ConversationTurn): Promise<void> {
     const interpretation = this.wiring.interpretation;
@@ -656,7 +653,6 @@ export class ConversationSemanticEstablishmentService {
     try {
       if ((await interpretation.mode(userId)) !== 'ACTIVE') return;
       await interpretation.recordOutcome({ userId, sessionId: turn.session_id, sourceTurnId: turn.id, mode: 'ACTIVE', outcome: 'FAILED_OWED' });
-      await interpretation.enqueueConsolidation(userId, turn.session_id, [{ scopeKind: 'ITEM', scopeId: turn.id, trigger: 'OWED', signals: [] }]);
     } catch {
       // The completion stands; the owed record is offered again by the unsettled-analysis reader's next pass.
     }
@@ -1273,18 +1269,6 @@ export class ConversationSemanticEstablishmentService {
       const changed = written.applied > 0 || unitThreads.some((unit) => unit.threadId !== null);
       const outcome = cognitiveOutcomeOf({ validated: item.validated, failed: false, changed, heldCodes: [...evaluated.heldCodes, ...written.refused] });
       await interpretation.recordOutcome({ userId, sessionId, sourceTurnId: evaluated.sourceTurnId, mode: 'ACTIVE', outcome, item });
-      // The Thread a signal's subject is after the commit: the Thread of a unit of this item that points at it.
-      const subjectThread = (subject: ValidatedSignalSubject): string | null => {
-        if (subject.kind === 'TOPIC') return subject.threadId;
-        const reading = item.validated.units.find((unit) => (subject.kind === 'NEW' ? unit.subject.kind === 'NEW' && unit.subject.subjectRef === subject.subjectRef
-          : unit.subject.kind === 'STRAND' && unit.subject.focusCandidateId === subject.focusCandidateId) && (threadOfUnit.get(unit.cuId) ?? null) !== null);
-        return reading === undefined ? null : threadOfUnit.get(reading.cuId) ?? null;
-      };
-      // Stage 5, Step 3: a unified person's knowledge is reflected on in one operation, which finds what was read by itself.
-      if (!notes.unified) await interpretation.enqueueConsolidation(userId, sessionId, [
-        ...consolidationTriggers(item.validated, subjectThread).map((trigger) => ({ ...trigger, trigger: 'SIGNAL' as const })),
-        ...(isOwed(outcome) ? [{ scopeKind: 'ITEM' as const, scopeId: evaluated.sourceTurnId, trigger: 'OWED' as const, signals: [] }] : []),
-      ]);
     } catch {
       notes.add('INTERPRETATION_AFTER_COMMIT_NOT_RECORDED');
     }

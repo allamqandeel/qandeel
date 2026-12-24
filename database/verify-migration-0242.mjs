@@ -39,6 +39,7 @@
 //   N5  NEGATIVE CONTROL: an as-of name that ignores the rename's Session bound is caught by the A1-H1 equality
 //   N6  NEGATIVE CONTROL: the writer without its mode check writes for a LEGACY person
 //   E1  the account erasure removes the ledger and its bounds with the account; nothing remains
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
@@ -335,7 +336,11 @@ async function catalogue(report) {
       // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 6A (0303; declared): what became of a change of topics the person asked for is told to the
       // Reply with the topics' current names (internal). It re-points no present reader.
       ...((await rows("SELECT to_regprocedure('cognition_private.topic_changes_v1(uuid,uuid)') IS NOT NULL AS ok"))[0].ok
-        ? ['cognition_private.topic_changes_v1(uuid,uuid)'] : [])].sort(),
+        ? ['cognition_private.topic_changes_v1(uuid,uuid)'] : []),
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 6A (0304; declared): the settlement of a call's disagreements, as 0275's own settlement does,
+      // re-bases a stale one on the revisions it now rests on (service_role only). It re-points no present reader.
+      ...((await rows("SELECT to_regprocedure('public.server_settle_call_reconciliations_v1(uuid,uuid,jsonb)') IS NOT NULL AS ok"))[0].ok
+        ? ['server_settle_call_reconciliations_v1(uuid,uuid,jsonb)'] : [])].sort(),
     'no present reader (Replay resolver, moment read, world, reply) is re-pointed in this slice (until 0253, by its declared list)');
     const modeReaders = (await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.prosrc ~ 'server_activation_mode_v1|activation_modes'
         AND p.prosrc ~ 'understanding' ORDER BY 1`)).map((r) => r.f);

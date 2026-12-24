@@ -6,7 +6,6 @@ import type { HimSnapshotSourceRow } from '../human-model/him-intelligence-snaps
 import type { HimBrainContextSourceRow } from '../human-model/him-brain-context.types';
 import type { MemoryRecord, MemorySource, MemoryStatus, MemoryType } from '../memory/memory.types';
 import { MEMORY_SUBJECT_EMBED, MEMORY_TYPED_CONFIRMATION_EMBED, withMemorySubject } from '../memory/memory-subject';
-import { MEMORY_TYPES, MEMORY_SOURCES } from '../memory/memory.types';
 import type { HypothesisRecord, HypothesisType, HypothesisDomain, EvidenceRole } from '../hypothesis/hypothesis.types';
 import type { HypothesisMutationResult, HypothesisUpdateRequest } from '../hypothesis/hypothesis-update.types';
 import type { ConfidenceEvaluationRecord } from '../hypothesis/confidence.types';
@@ -148,113 +147,6 @@ export class BackgroundIntelligenceDataApiService {
     });
     if (typeof answer !== 'boolean') throw new Error('BACKGROUND_MEMORY_COMMAND_READ_INTEGRITY');
     return answer;
-  }
-
-  // ISR-01 Stage 5 (0291, R-18): what the source turn EXECUTED - the kind of its own memory command row, and whether its own
-  // finalization changed the person's preferences. Committed records only; never the message's wording. A call turn executes
-  // neither, so it answers null / false.
-  async readTurnCommands(context: BackgroundIntelligenceExecutionContext): Promise<{ memoryCommand: string | null; preferenceChanged: boolean; readEpoch: number }> {
-    this.assertExecutionContext(context);
-    const rows = await this.request<Array<{ memory_command: unknown; preference_changed: unknown; read_epoch: unknown }>>('rpc/background_turn_commands_v1', {
-      method: 'POST', body: JSON.stringify({ p_source_turn_id: context.sourceTurnId }),
-    });
-    const row = Array.isArray(rows) && rows.length === 1 ? rows[0] : undefined;
-    if (!row || !(row.memory_command === null || typeof row.memory_command === 'string') || typeof row.preference_changed !== 'boolean'
-      || typeof row.read_epoch !== 'number' || !Number.isSafeInteger(row.read_epoch) || row.read_epoch < 1) {
-      throw new Error('BACKGROUND_TURN_COMMANDS_INTEGRITY');
-    }
-    return { memoryCommand: row.memory_command, preferenceChanged: row.preference_changed, readEpoch: row.read_epoch };
-  }
-
-  // ISR-01 Stage 5 (0293): the Memories this turn's reply was given. Identifiers only; the known read decides what may be shown.
-  async readTurnMemorySupply(context: BackgroundIntelligenceExecutionContext): Promise<string[]> {
-    this.assertExecutionContext(context);
-    const ids = await this.request<unknown>('rpc/background_turn_memory_supply_v1', { method: 'POST', body: JSON.stringify({ p_source_turn_id: context.sourceTurnId }) });
-    if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string' && BACKGROUND_UUID.test(id))) throw new Error('BACKGROUND_TURN_MEMORY_SUPPLY_INTEGRITY');
-    return ids;
-  }
-
-  // S8A-03 CP2 (migration 0171): the bounded backfill read. The source turn names the RUNNING execution, and the
-  // database answers at most four of its owner's eligible Memories whose semantic keys are not indexed yet.
-  async listUnindexedMemories(context: BackgroundIntelligenceExecutionContext, limit: number): Promise<Array<{ memoryId: string; type: MemoryType; content: string }>> {
-    this.assertExecutionContext(context);
-    const rows = await this.request<Array<{ memory_id: unknown; type: unknown; content: unknown }>>('rpc/background_unindexed_memories_v1', {
-      method: 'POST', body: JSON.stringify({ p_source_turn_id: context.sourceTurnId, p_limit: limit }),
-    });
-    if (!Array.isArray(rows) || rows.length > limit) throw new Error('BACKGROUND_UNDERSTANDING_BACKFILL_INTEGRITY');
-    return rows.map((row) => {
-      if (typeof row?.memory_id !== 'string' || !BACKGROUND_UUID.test(row.memory_id) || typeof row.type !== 'string' ||
-          !(MEMORY_TYPES as readonly string[]).includes(row.type) || typeof row.content !== 'string') {
-        throw new Error('BACKGROUND_UNDERSTANDING_BACKFILL_INTEGRITY');
-      }
-      return { memoryId: row.memory_id, type: row.type as MemoryType, content: row.content };
-    });
-  }
-
-  // S8A-03 Living Personal Memory (migration 0172): the bounded current-state read. The source turn names the RUNNING
-  // execution, and the database answers at most ten of its owner's own current-state Memories, with their index terms.
-  async listCurrentStateMemories(context: BackgroundIntelligenceExecutionContext, limit: number): Promise<Array<{ memoryId: string; type: MemoryType; content: string; terms: string[] }>> {
-    this.assertExecutionContext(context);
-    const rows = await this.request<Array<{ memory_id: unknown; type: unknown; content: unknown; terms: unknown }>>('rpc/background_current_state_memories_v1', {
-      method: 'POST', body: JSON.stringify({ p_source_turn_id: context.sourceTurnId, p_limit: limit }),
-    });
-    if (!Array.isArray(rows) || rows.length > limit) throw new Error('BACKGROUND_UNDERSTANDING_STATE_INTEGRITY');
-    return rows.map((row) => {
-      if (typeof row?.memory_id !== 'string' || !BACKGROUND_UUID.test(row.memory_id) || typeof row.type !== 'string' ||
-          !(MEMORY_TYPES as readonly string[]).includes(row.type) || typeof row.content !== 'string' ||
-          !Array.isArray(row.terms) || !row.terms.every((term) => typeof term === 'string')) {
-        throw new Error('BACKGROUND_UNDERSTANDING_STATE_INTEGRITY');
-      }
-      return { memoryId: row.memory_id, type: row.type as MemoryType, content: row.content, terms: row.terms as string[] };
-    });
-  }
-
-  // S8A-03 Open Understanding (0173): the owner's live Memories the capture may ground people on, restate, end, forget or
-  // correct, SELF and OTHER, with person labels. ISR-01 Stage 5 (0291, R-16): chosen for THIS message - what is to be reviewed,
-  // the Memories the reply was given for the turn, what shares words with the conversation, then the latest - whole, within a
-  // token budget. No count, no order by kind. The source turn names the RUNNING execution.
-  // S8B-03 (0186, E5): v2 adds each item's source and whether a MACHINE_ASR item was later confirmed in typed text.
-  async listKnownMemories(context: BackgroundIntelligenceExecutionContext,
-    choice: { readonly suppliedMemoryIds: readonly string[]; readonly terms: readonly string[]; readonly tokenBudget: number }): Promise<Array<{ memoryId: string; type: MemoryType; content: string;
-    subject: 'SELF' | 'OTHER' | 'UNATTRIBUTED'; personName: string | null; personRelation: string | null; temporal: string | null; ended: boolean; terms: string[];
-    source: MemorySource; confirmedByTyping: boolean; originTurnId: string | null; restsOn: string[]; review: boolean }>> {
-    this.assertExecutionContext(context);
-    // 0290: with how the known Memories hang together (identifiers and one flag).
-    const rows = await this.request<Array<Record<string, unknown>>>('rpc/background_known_memories_v4', {
-      method: 'POST', body: JSON.stringify({ p_source_turn_id: context.sourceTurnId, p_supplied_memory_ids: choice.suppliedMemoryIds.filter((id) => BACKGROUND_UUID.test(id)),
-        p_terms: choice.terms, p_token_budget: choice.tokenBudget }),
-    });
-    if (!Array.isArray(rows)) throw new Error('BACKGROUND_UNDERSTANDING_KNOWN_INTEGRITY');
-    const nullableText = (value: unknown): value is string | null => value === null || typeof value === 'string';
-    return rows.map((row) => {
-      if (typeof row?.memory_id !== 'string' || !BACKGROUND_UUID.test(row.memory_id) || typeof row.type !== 'string' ||
-          !(MEMORY_TYPES as readonly string[]).includes(row.type) || typeof row.content !== 'string' ||
-          !(row.subject === 'SELF' || row.subject === 'OTHER' || row.subject === 'UNATTRIBUTED') || !nullableText(row.person_name) ||
-          !nullableText(row.person_relation) || !nullableText(row.temporal) || typeof row.ended !== 'boolean' ||
-          !Array.isArray(row.terms) || !row.terms.every((term) => typeof term === 'string') ||
-          typeof row.source !== 'string' || !(MEMORY_SOURCES as readonly string[]).includes(row.source) || typeof row.confirmed_by_typing !== 'boolean' ||
-          !(row.origin_turn_id === null || (typeof row.origin_turn_id === 'string' && BACKGROUND_UUID.test(row.origin_turn_id))) ||
-          !Array.isArray(row.rests_on) || !row.rests_on.every((id) => typeof id === 'string' && BACKGROUND_UUID.test(id)) || typeof row.review !== 'boolean') {
-        throw new Error('BACKGROUND_UNDERSTANDING_KNOWN_INTEGRITY');
-      }
-      return { memoryId: row.memory_id, type: row.type as MemoryType, content: row.content, subject: row.subject, personName: row.person_name,
-        personRelation: row.person_relation, temporal: row.temporal, ended: row.ended, terms: row.terms as string[],
-        source: row.source as MemorySource, confirmedByTyping: row.confirmed_by_typing,
-        originTurnId: row.origin_turn_id as string | null, restsOn: row.rests_on as string[], review: row.review };
-    });
-  }
-
-  // S8A-03 Open Understanding: the completed turns of the same Session just before the source turn (oldest first), so the capture
-  // can understand a short answer or a person named a moment ago. Owner, Session and source come from the execution.
-  async listRecentTurns(context: BackgroundIntelligenceExecutionContext, limit: number): Promise<Array<{ id: string; role: 'USER' | 'ASSISTANT'; content: string }>> {
-    this.assertExecutionContext(context);
-    const query = new URLSearchParams({ select: 'id,role,content', session_id: `eq.${context.sessionId}`, user_id: `eq.${context.userId}`,
-      status: 'eq.COMPLETED', order: 'created_at.desc,id.desc', limit: String(limit + 2) });
-    const [rows, withheld] = await Promise.all([this.request<Array<{ id: unknown; role: unknown; content: unknown }>>(`conversation_turns?${query}`), this.readWithheld(context)]);
-    if (!Array.isArray(rows)) throw new Error('BACKGROUND_UNDERSTANDING_TURNS_INTEGRITY');
-    const at = rows.findIndex((row) => row?.id === context.sourceTurnId);
-    return rows.slice(at < 0 ? rows.length : at + 1).slice(0, limit).reverse().flatMap((row) =>
-      (row.role === 'USER' || row.role === 'ASSISTANT') && typeof row.content === 'string' && typeof row.id === 'string' ? [shownTurn({ id: row.id, role: row.role, content: row.content }, withheld)] : []);
   }
 
   async listActiveMemories(context: BackgroundIntelligenceExecutionContext, limit:number, now=new Date()):Promise<MemoryRecord[]> {

@@ -28,6 +28,7 @@
 //   I1  isolation: no id, key or term of another person is ever answered
 //   T1  the inventory: ids and codes only; every withheld row with its reason
 //   E1  the account erasure leaves nothing of this run
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';

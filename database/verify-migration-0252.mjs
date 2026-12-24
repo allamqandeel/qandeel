@@ -41,6 +41,7 @@
 //   N4  NEGATIVE CONTROL: the prune without its exemption - unsettled owed work older than 90 days is deleted
 //   N5  NEGATIVE CONTROL: the hearing reader without the DEC-08 exclusion - the paused unit's hearing is supplied
 //   E1  the account erasure removes every row of the persons; the policy is back at its default; nothing remains
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';

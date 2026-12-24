@@ -35,6 +35,7 @@
 //       lease free - the locked item decides, not the head read before the lease
 //   N3  NEGATIVE CONTROL: 0221's claim re-installed (committed for the two connections, restored byte-identically after)
 //       claims the same not-yet-due item a second time (R1 fails)
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';

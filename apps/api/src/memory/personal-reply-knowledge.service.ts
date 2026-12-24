@@ -127,7 +127,7 @@ export const PERSONAL_SUPPLY_TRACE_SINK = Symbol('PERSONAL_SUPPLY_TRACE_SINK');
 // ------------------------------------------------------------------------------------------------- the read, shape-checked
 export interface MemoryRow {
   readonly id: string; readonly v: string; readonly content: string; readonly source: string; readonly subject: string | null; readonly temporal: string | null;
-  readonly ended: boolean; readonly awaited: boolean; readonly lastStatedAt: string; readonly createdAt: string; readonly expiresAt: string | null;
+  readonly ended: boolean; readonly setAside: boolean; readonly awaited: boolean; readonly lastStatedAt: string; readonly createdAt: string; readonly expiresAt: string | null;
   readonly personName: string | null; readonly personRelation: string | null; readonly confirmed: boolean; readonly mates: readonly string[]; readonly saidIn: readonly string[] | null;
 }
 export interface ReadingRow {
@@ -164,7 +164,7 @@ export function parseMemoryRow(entry: unknown): MemoryRow {
   const m = record(entry);
   return {
     id: id(m.id), v: text(m.v), content: text(m.content), source: text(m.source), subject: optionalText(m.subject), temporal: optionalText(m.temporal),
-    ended: flag(m.ended), awaited: flag(m.awaited), lastStatedAt: instant(m.lastStatedAt), createdAt: instant(m.createdAt),
+    ended: flag(m.ended), setAside: flag(m.setAside), awaited: flag(m.awaited), lastStatedAt: instant(m.lastStatedAt), createdAt: instant(m.createdAt),
     expiresAt: m.expiresAt === null ? null : instant(m.expiresAt), personName: optionalText(m.personName), personRelation: optionalText(m.personRelation),
     confirmed: flag(m.confirmed), mates: list(m.mates, id), saidIn: m.saidIn === null ? null : list(m.saidIn, text),
   };
@@ -577,6 +577,7 @@ export function memoryItem(row: MemoryRow, h: string, dayOf: (at: string) => str
     ...(state === 'TEMPORARY' && row.expiresAt !== null ? { until: dayOf(row.expiresAt) } : {}),
     ...(kind === 'HEARD' && row.confirmed ? { confirmed: true as const } : {}),
     ...(row.mates.length > 0 ? { unsettled: true as const } : {}),
+    ...(row.setAside ? { setAside: true as const } : {}),
   };
 }
 

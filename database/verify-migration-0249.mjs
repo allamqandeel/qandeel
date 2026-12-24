@@ -43,6 +43,7 @@
 //       only on the forgotten Memory is still supplied
 //   N6  NEGATIVE CONTROL (DEC-12 scope): a tombstone after the install instant is never the operator's
 //   E1  the account erasure removes everything; nothing remains
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';

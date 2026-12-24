@@ -8,7 +8,7 @@ const SESSION = 'cccccccc-cccc-5ccc-8ccc-ccccccccccc1';
 const PERSON: StewardshipEvidenceRef = { cuId: U(1), speaker: 'USER', owner: 'CONFIRMED', sessionId: SESSION, committedAt: OLD };
 const ANDEEL: StewardshipEvidenceRef = { cuId: U(2), speaker: 'ASSISTANT', owner: 'PROPOSED', sessionId: SESSION, committedAt: OLD };
 const HEADS = new Map<string, string | null>([[T(1), 'rev-1'], [T(2), null], [T(3), 'rev-3']]);
-const PROVENANCE = { promptVersion: 'isr-01-stewardship-v2', model: 'gpt-6-luna', reasoningEffort: 'medium' };
+const PROVENANCE = { promptVersion: 'andeel-reflection-v4', model: 'gpt-6-luna', reasoningEffort: 'medium' };
 const build = (proposal: StewardshipProposal, signal: StewardshipActInput['signal'] = 'LIKELY_DUPLICATE') =>
   buildStewardshipAct({ proposal, signal, heads: HEADS, provenance: PROVENANCE, actId: ACT_ID, itemId: ITEM_ID });
 const KEY = /^[A-Z][A-Z0-9_]{2,63}$/u;
@@ -17,10 +17,10 @@ const ALLOWED = new Set(['actId', 'kind', 'author', 'reasonCode', 'basis', 'thre
   'subjects', 'moves', 'evidence', 'sessionId', 'sourceCuId', 'promptVersion', 'model', 'reasoningEffort', 'episodeId', 'episodeActBound']);
 
 const COMMON = {
-  actId: ACT_ID, author: 'STEWARDSHIP', promptVersion: 'isr-01-stewardship-v2', model: 'gpt-6-luna', reasoningEffort: 'medium',
+  actId: ACT_ID, author: 'STEWARDSHIP', promptVersion: 'andeel-reflection-v4', model: 'gpt-6-luna', reasoningEffort: 'medium',
 };
 const item = (itemClass: 'IDENTITY' | 'KNOWLEDGE', itemKind: string, subjectId: string, references: unknown[]) => ({
-  itemId: ITEM_ID, responsibility: 'STEWARDSHIP', itemClass, itemKind, subjectId, sessionId: SESSION, sourceCuId: U(1), promptVersion: 'isr-01-stewardship-v2', references,
+  itemId: ITEM_ID, responsibility: 'STEWARDSHIP', itemClass, itemKind, subjectId, sessionId: SESSION, sourceCuId: U(1), promptVersion: 'andeel-reflection-v4', references,
 });
 
 const EVERY_KIND: StewardshipProposal[] = [
@@ -45,8 +45,8 @@ describe('one validated answer -> one act for server_record_understanding_act_v1
   });
 
   it('RETIRE: moves as {cuId, toThreadId | null}, the basis the retired topic; the KNOWLEDGE item keeps ANDEEL\'s reference as PROPOSED', () => {
-    expect(build({ kind: 'RETIRE', threadId: T(1), moves: [{ cuId: U(1), toThreadId: T(3) }, { cuId: U(2), toThreadId: null }], evidence: [PERSON, ANDEEL] }, 'THIN_TOPIC')).toEqual({
-      ...COMMON, kind: 'RETIRE', reasonCode: 'STEWARDSHIP_THIN_TOPIC', basis: { [T(1)]: 'rev-1' },
+    expect(build({ kind: 'RETIRE', threadId: T(1), moves: [{ cuId: U(1), toThreadId: T(3) }, { cuId: U(2), toThreadId: null }], evidence: [PERSON, ANDEEL] })).toEqual({
+      ...COMMON, kind: 'RETIRE', reasonCode: 'STEWARDSHIP_LIKELY_DUPLICATE', basis: { [T(1)]: 'rev-1' },
       threadId: T(1), moves: [{ cuId: U(1), toThreadId: T(3) }, { cuId: U(2), toThreadId: null }],
       evidence: { item: item('KNOWLEDGE', 'TOPIC_RETIREMENT', T(1), [{ cuId: U(1), owner: 'STATED' }, { cuId: U(2), owner: 'PROPOSED' }]), statement: null },
     });
@@ -61,20 +61,20 @@ describe('one validated answer -> one act for server_record_understanding_act_v1
   });
 
   it('MOVE / DETACH: subjects (and the destination); MOVE\'s basis is its destination, DETACH\'s is empty', () => {
-    expect(build({ kind: 'MOVE', cuIds: [U(1)], fromThreadId: T(1), toThreadId: T(3), evidence: [PERSON] }, 'MISATTRIBUTED_UNIT')).toEqual({
-      ...COMMON, kind: 'MOVE', reasonCode: 'STEWARDSHIP_MISATTRIBUTED_UNIT', basis: { [T(3)]: 'rev-3' }, subjects: [{ cuId: U(1) }], toThreadId: T(3),
+    expect(build({ kind: 'MOVE', cuIds: [U(1)], fromThreadId: T(1), toThreadId: T(3), evidence: [PERSON] })).toEqual({
+      ...COMMON, kind: 'MOVE', reasonCode: 'STEWARDSHIP_LIKELY_DUPLICATE', basis: { [T(3)]: 'rev-3' }, subjects: [{ cuId: U(1) }], toThreadId: T(3),
       evidence: { item: item('KNOWLEDGE', 'UNIT_ATTRIBUTION', T(1), [{ cuId: U(1), owner: 'STATED' }]), statement: null },
     });
-    expect(build({ kind: 'DETACH', cuIds: [U(1)], fromThreadId: T(1), evidence: [PERSON] }, 'MISATTRIBUTED_UNIT')).toEqual({
-      ...COMMON, kind: 'DETACH', reasonCode: 'STEWARDSHIP_MISATTRIBUTED_UNIT', basis: {}, subjects: [{ cuId: U(1) }],
+    expect(build({ kind: 'DETACH', cuIds: [U(1)], fromThreadId: T(1), evidence: [PERSON] })).toEqual({
+      ...COMMON, kind: 'DETACH', reasonCode: 'STEWARDSHIP_LIKELY_DUPLICATE', basis: {}, subjects: [{ cuId: U(1) }],
       evidence: { item: item('KNOWLEDGE', 'UNIT_DETACHMENT', T(1), [{ cuId: U(1), owner: 'STATED' }]), statement: null },
     });
   });
 
   it('RENAME / REDESCRIBE / RELATE / REINSTATE', () => {
-    expect(build({ kind: 'RENAME', threadId: T(1), name: 'new', evidence: [PERSON] }, 'NAME_DRIFT'))
+    expect(build({ kind: 'RENAME', threadId: T(1), name: 'new', evidence: [PERSON] }))
       .toMatchObject({ kind: 'RENAME', threadId: T(1), name: 'new', basis: { [T(1)]: 'rev-1' }, evidence: { statement: null, item: { itemKind: 'TOPIC_NAME' } } });
-    const redescribe = build({ kind: 'REDESCRIBE', threadId: T(1), statement: 'Gist.', evidence: [PERSON] }, 'NAME_DRIFT');
+    const redescribe = build({ kind: 'REDESCRIBE', threadId: T(1), statement: 'Gist.', evidence: [PERSON] });
     expect(redescribe).toMatchObject({ kind: 'REDESCRIBE', threadId: T(1), basis: { [T(1)]: 'rev-1' }, evidence: { statement: 'Gist.', item: { itemKind: 'TOPIC_GIST' } } });
     expect(build({ kind: 'RELATE', threadId: T(2), relatedThreadId: T(1), relation: 'PART_OF', evidence: [PERSON] }))
       .toMatchObject({ kind: 'RELATE', threadId: T(2), relatedThreadId: T(1), relation: 'PART_OF', basis: { [T(2)]: null } });
@@ -99,8 +99,8 @@ describe('one validated answer -> one act for server_record_understanding_act_v1
   });
 
   it('ids are random when not given', () => {
-    const a = buildStewardshipAct({ proposal: EVERY_KIND[6], signal: 'NAME_DRIFT', heads: HEADS, provenance: PROVENANCE });
-    const b = buildStewardshipAct({ proposal: EVERY_KIND[6], signal: 'NAME_DRIFT', heads: HEADS, provenance: PROVENANCE });
+    const a = buildStewardshipAct({ proposal: EVERY_KIND[6], signal: 'LIKELY_DUPLICATE', heads: HEADS, provenance: PROVENANCE });
+    const b = buildStewardshipAct({ proposal: EVERY_KIND[6], signal: 'LIKELY_DUPLICATE', heads: HEADS, provenance: PROVENANCE });
     expect(a.actId).not.toBe(b.actId);
     expect(a.evidence.item.itemId).not.toBe(a.actId);
   });

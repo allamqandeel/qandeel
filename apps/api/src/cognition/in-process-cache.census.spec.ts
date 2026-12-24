@@ -21,8 +21,6 @@ const HOLDS = {
   'hypothesis/unified-retrieval.service.ts:memo': 'a turn\'s query vector (no candidate, no item)',
   // RE-ANCHORED by ISR-01 ARC 1 Stage 3 (WP3.1, 2026-12-20; declared): the stewardship worker's queue and its record of the
   // episodes already run - ids and the consent epoch only (no Memory item, no Reading, no content).
-  'interpretation/stewardship/stewardship.worker.ts:pending': 'settled episodes waiting for stewardship (person, conversation, episode ids; consent epoch)',
-  'interpretation/stewardship/stewardship.worker.ts:ran': 'person:episode keys already run',
   // ADDED by ISR-01 ARC 2 Stage 5 (0292; declared): what is in play for a conversation between its turns - key names, item
   // ids, versions and turn numbers. Every item sent is read as current content by that turn's one fenced read.
   'memory/personal-reply-knowledge.service.ts:kept': 'a conversation\'s context key names in play, item ids, versions and turn numbers (no item, no sentence)',

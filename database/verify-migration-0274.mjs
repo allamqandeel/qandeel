@@ -20,6 +20,7 @@
 //       never named)
 //   N2  NEGATIVE CONTROL: the mode gate removed - a LEGACY person is answered
 //   L1  the request is validated (a NULL id, more than 256 ids, a NULL array); anon and a signed-in person cannot call it
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';

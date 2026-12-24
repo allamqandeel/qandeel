@@ -1,13 +1,12 @@
 import { DECISION_OUTCOMES } from '../cognition/cognition.types';
 import { ANALYSIS_OUTCOME_DECISION_KIND, analysisOutcomeDecision, cognitiveOutcomeOf, decisionOfOutcome, isOwed } from './interpretation-outcome';
 import { compareWithLegacy, interpretationKnowledge } from './interpretation-shadow';
-import { consolidationTriggers, owedItemTrigger } from './interpretation-signals';
 import { COGNITIVE_OUTCOMES, type InterpretationProposal, type InterpretationRequest, type SubjectReadingProposal, type UnitReadingProposal } from './interpretation.types';
 import { validateInterpretation, type ValidatedInterpretation } from './interpretation-validator';
 
 // Every sentence here is synthetic. This file covers what happens AFTER the chain's commit: the cognitive outcome
 // (interpretation-outcome), the shadow comparison and the post-commit knowledge (interpretation-shadow), and the
-// deterministic consolidation trigger (interpretation-signals).
+// knowledge written after the commit.
 
 const T_GARDEN = 'aaaaaaaa-aaaa-5aaa-8aaa-aaaaaaaaaaa1';
 const T_TRIP = 'aaaaaaaa-aaaa-5aaa-8aaa-aaaaaaaaaaa2';
@@ -157,40 +156,5 @@ describe('interpretationKnowledge (ACTIVE, after the commit)', () => {
     expect(interpretationKnowledge(updated, REQUEST, committed({}))).toEqual([
       { kind: 'NAME', threadId: T_GARDEN, text: 'جنينة النعناع', evidenceRefs: [{ cuId: 'cu-2', speaker: 'USER', owner: 'STATED' }] },
     ]);
-  });
-});
-
-describe('consolidationTriggers (FIX-01)', () => {
-  const withSignals = (signals: InterpretationProposal['signals']) => validate({ ...PROPOSAL, signals });
-  const threadOf = (subject: { kind: string; subjectRef?: string }): string | null => (subject.kind === 'NEW' && subject.subjectRef === 'N1' ? T_NEW : null);
-
-  it('runs nothing when there is no signal', () => {
-    expect(consolidationTriggers(GOOD, threadOf)).toEqual([]);
-    expect(consolidationTriggers(REJECTED, threadOf)).toEqual([]);
-  });
-
-  it('enqueues ONE trigger per affected topic, each signal once, in a deterministic order', () => {
-    const triggers = consolidationTriggers(withSignals([
-      { kind: 'STATED_FACT', unit: 'U2', subject: 'T1' },
-      { kind: 'SUBJECT_CLEAR', unit: 'U1', subject: 'N1' },
-      { kind: 'TIME_ANCHORED', unit: 'U1', subject: null },
-      { kind: 'SUBJECT_CLEAR', unit: 'U2', subject: 'T1' },
-      { kind: 'STATED_FACT', unit: 'U2', subject: null },
-    ]), threadOf);
-    expect(triggers).toEqual([
-      { scopeKind: 'TOPIC', scopeId: T_GARDEN, signals: ['SUBJECT_CLEAR', 'STATED_FACT'] },
-      { scopeKind: 'TOPIC', scopeId: T_NEW, signals: ['SUBJECT_CLEAR', 'TIME_ANCHORED'] },
-    ]);
-  });
-
-  it('a signal about no topic has no scope and enqueues nothing', () => {
-    expect(consolidationTriggers(withSignals([{ kind: 'BEARS_ON_READING', unit: 'U3', subject: null }, { kind: 'STRAND_RESOLVED', unit: 'U3', subject: 'S1' }]), threadOf)).toEqual([]);
-    // The same strand signal once the commit bound the strand to a Thread.
-    expect(consolidationTriggers(withSignals([{ kind: 'STRAND_RESOLVED', unit: 'U3', subject: 'S1' }]), (subject) => (subject.kind === 'STRAND' ? T_TRIP : null)))
-      .toEqual([{ scopeKind: 'TOPIC', scopeId: T_TRIP, signals: ['STRAND_RESOLVED'] }]);
-  });
-
-  it('scopes an owed item to the item itself', () => {
-    expect(owedItemTrigger('turn-7')).toEqual({ scopeKind: 'ITEM', scopeId: 'turn-7', signals: [] });
   });
 });

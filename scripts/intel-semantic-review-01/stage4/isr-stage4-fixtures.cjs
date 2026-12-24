@@ -36,7 +36,7 @@ function reflected(data) {
       if (!said || /[?؟]\s*$/u.test(sentence.trim())) continue;
       const ref = `N${answer.facts.length + 1}`;
       answer.facts.push({ ref, units: [unit.ref], from: [], statement: said, owner: 'SELF', personName: null, personRelation: null, modality: 'STATED', temporal: 'CURRENT', days: null, type: 'PERSONAL_FACT', slot: null,
-        importance: 'USEFUL', keys: said.split(/\s+/u).filter((w) => w.length > 4).slice(0, 4) });
+        keys: said.split(/\s+/u).filter((w) => w.length > 4).slice(0, 4) });
       if (WAITING.test(said)) answer.matters.push({ item: ref, state: 'OPEN' });
     }
   }

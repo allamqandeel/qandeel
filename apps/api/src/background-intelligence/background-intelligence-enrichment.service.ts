@@ -16,7 +16,7 @@ import { HimReasoningConsumptionService } from '../human-model/him-reasoning-con
 import { projectHimHypothesisGenerationContext, type HimHypothesisGenerationContext } from '../hypothesis/him-hypothesis-generation-context';
 import { EVIDENCE_CANDIDATE_LIMIT, MAX_ELIGIBLE_EVIDENCE, projectEligibleEvidence } from '../memory/evidence.service';
 import { MEMORY_WRITE_DUPLICATE_LOOKUP_LIMIT, MemoryWriteEvaluatorService, loadMachineAsrMemoryConfidence, machineAsrMemoryCandidate, screenMemoryCapture } from '../memory/memory-write-evaluator.service';
-import type { MemoryRecord, MemoryType, MemoryWriteResult } from '../memory/memory.types';
+import type { MemoryWriteResult } from '../memory/memory.types';
 import { interpretMemoryControl } from '../memory/memory-control.interpreter';
 import { interpretInteractionPreferenceCommand } from '../interaction-preferences/interaction-preference-command.interpreter';
 import type { EvidenceItem } from '../memory/evidence.types';
@@ -149,23 +149,10 @@ export class BackgroundIntelligenceEnrichmentService {
   return{decision:'WRITE',type:decision.candidate.type,memoryId:recorded.memoryId,evidenceId:`memory:${recorded.memoryId}`};
  }
 
- // S8A-03 CP2: the two reads of the background Personal Understanding capture, through this facade (the raw data API
- // stays private to this module): the bounded backlog of Memories whose semantic keys are not indexed yet, and the
- // current Memories its duplicate / reversal screen reads (the same bound the deterministic writer reads).
- async listUnindexedMemories(context:BackgroundIntelligenceExecutionContext,limit:number):Promise<Array<{memoryId:string;type:MemoryType;content:string}>>{this.assert(context);return this.data.listUnindexedMemories(context,limit);}
- /** S8A-03 Living Personal Memory (0172): the owner's current-state Memories a capture may find restated or ended. */
- async listCurrentStateMemories(context:BackgroundIntelligenceExecutionContext,limit:number):Promise<Array<{memoryId:string;type:MemoryType;content:string;terms:string[]}>>{this.assert(context);return this.usableMemories(context,await this.data.listCurrentStateMemories(context,limit),row=>row.memoryId);}
- // 0290: a Memory held back only until the model has reviewed it (review) is exactly what this read must show.
- async listKnownMemories(context:BackgroundIntelligenceExecutionContext,choice:Parameters<BackgroundIntelligenceDataApiService['listKnownMemories']>[1]){this.assert(context);const rows=await this.data.listKnownMemories(context,choice);const usable=new Set((await this.usableMemories(context,rows,row=>row.memoryId)).map(row=>row.memoryId));return rows.filter(row=>row.review===true||usable.has(row.memoryId));}
  // S8B-03 (E6 / E7 / E12): the source turn's voice band (content-free), for Open Understanding and generation eligibility.
  async readTurnVoiceProvenance(context:BackgroundIntelligenceExecutionContext){this.assert(context);return this.data.readTurnVoiceProvenance(context);}
  /** INTEL-RECOVERY-01 (P9): the structural fact that the turn issued or answered a Memory command (content-free). */
  async readTurnIsMemoryCommand(context:BackgroundIntelligenceExecutionContext){this.assert(context);return this.data.readTurnIsMemoryCommand(context);}
- /** ISR-01 Stage 5 (0291): the memory command and the preference change the turn EXECUTED (content-free, committed records). */
- async readTurnCommands(context:BackgroundIntelligenceExecutionContext){this.assert(context);return this.data.readTurnCommands(context);}
- async readTurnMemorySupply(context:BackgroundIntelligenceExecutionContext){this.assert(context);return this.data.readTurnMemorySupply(context);}
- async listRecentTurns(context:BackgroundIntelligenceExecutionContext,limit:number){this.assert(context);return this.data.listRecentTurns(context,limit);}
- async listCaptureScreenMemories(context:BackgroundIntelligenceExecutionContext,now=new Date()):Promise<MemoryRecord[]>{this.assert(context);return this.usableMemories(context,await this.data.listActiveMemories(context,MEMORY_WRITE_DUPLICATE_LOOKUP_LIMIT,now),row=>row.id);}
 
  async listEligibleEvidence(context:BackgroundIntelligenceExecutionContext,now=new Date()):Promise<ReadonlyArray<EvidenceItem>>{this.assert(context);return projectEligibleEvidence(context.userId,await this.usableMemories(context,await this.data.listActiveMemories(context,EVIDENCE_CANDIDATE_LIMIT,now),row=>row.id),now).slice(0,MAX_ELIGIBLE_EVIDENCE);}
 

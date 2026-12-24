@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { memoryRetrievalTerms } from '../memory/memory-retrieval-terms';
-import { capturableMessage } from '../personal-understanding/personal-understanding-capture.service';
 import { interpretMemoryControl } from '../memory/memory-control.interpreter';
 import { REPOSITORY_ROOT } from './brain-eval.paths';
 
@@ -47,25 +46,9 @@ describe('S8A-03 CP3 memory acceptance harness', () => {
     expect(turns.filter((turn: { graded?: boolean }) => turn.graded)).toHaveLength(10);
   });
 
-  it('the preregistered deterministic facts still hold: the pre-screen and the question terms (PREREGISTRATION §3)', () => {
-    const notSent = suite.cases.flatMap((testCase: { id: string; turns: Array<{ text: string; session: string }> }) =>
-      testCase.turns.flatMap((turn, index) => (capturableMessage(turn.text) === null ? [`${testCase.id}/${index + 1}`] : [])));
-    // Re-anchored 2026-10-24 (S8A-03 Open Understanding, CP2 amendment §10): PREREGISTRATION §3 recorded C03/2 as not sent
-    // because the first-person word gate refused the question «بتعلّم لغة إيه حاليًا؟». The Product Owner removed that gate;
-    // the question is now read and refused by the semantic verifier (a QUESTION is never a fact). The two Memory commands
-    // stay the foreground's. The CP3 run, its preregistration and its FAIL are unchanged history.
-    //
-    // Re-anchored 2026-12-23 (ISR-01 Stage 4, PO "Final Targeted CI Correction & Integration"; the behaviour is the
-    // Cognitive Freedom correction of 2026-12-22, constraint 4, Stage 4 record section 5B.9): until then this line read
-    // `expect(notSent).toEqual(['C10/2', 'C11/2'])`, because the pre-screen withheld a whole message once the foreground
-    // read it as a Memory command. A message that carries a command can carry knowledge beside it, so the capture now
-    // reads those two as well and no turn of the set is withheld. What the old line protected is asserted where it now
-    // lives: the same two turns, and only they, are the foreground's commands, and once executed the capture is told so
-    // (`commandHandled`), which is what keeps it from carrying the instruction out a second time. C10/2 is the FORGET:
-    // the capture's own forget on it is dropped (personal-understanding-capture.service.spec, "constraint 4"). The CP3
-    // run of 2026-10-23, its 14 cases and their hash, its preregistration and its FAIL are unchanged history; this pins
-    // the runtime the cases meet today, not the run.
-    expect(notSent).toEqual([]);
+  it('the preregistered deterministic facts still hold: the foreground commands and the question terms (PREREGISTRATION §3)', () => {
+    // Stage 6A (2026-12-24; declared): the per-message capture whose pre-screen this also pinned is retired; the CP3 run, its cases, their
+    // hash and its FAIL are unchanged history.
     const foregroundCommands = suite.cases.flatMap((testCase: { id: string; turns: Array<{ text: string }> }) =>
       testCase.turns.flatMap((turn, index) => (interpretMemoryControl(turn.text) !== null ? [`${testCase.id}/${index + 1}`] : [])));
     // C05/1 is a negation the foreground's interpreter reads as a correction with nothing to correct (CP3 D-2): it executes

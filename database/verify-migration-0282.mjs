@@ -42,6 +42,7 @@
 //   X2  a STEWARDSHIP / OPERATOR MERGE, SPLIT, RETIREMENT, REINSTATEMENT act writes exactly one note (the act writer calls
 //       cognition_private.record_understanding_note_v1 with its principal revision); a PERSON act, a RENAME, MOVE, DETACH none.
 //       N1 proves the note writer itself.
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';

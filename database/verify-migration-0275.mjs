@@ -25,6 +25,7 @@
 //       computed independently (a call turn, a voice note); a written unit is not doubtful; a recording gone is not
 //   N1..N4 NEGATIVE CONTROLS
 //   E1  the account erasure removes every row of the persons
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import process from 'node:process';
@@ -564,7 +565,10 @@ async function staleItems(report) {
     assert.equal(got?.scope_id, d.it.id);
     // N2 NEGATIVE CONTROL: the stale rule still reading the detection's instant refuses the re-based item for ever.
     await control(async () => {
-      await rewrite(DECIDE, '> COALESCE(v_item.rebased_at, v_item.detected_at)', '> v_item.detected_at', DEFAULT_BOUND + 1);
+      // RE-ANCHORED by Stage 6A (0304; declared): the basis is also the instant the worker read the world (the disagreements of a call are decided together).
+      const basis = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [DECIDE])).d.includes('GREATEST(v_item.read_at, ')
+        ? 'GREATEST(v_item.read_at, v_item.rebased_at, v_item.detected_at)' : 'COALESCE(v_item.rebased_at, v_item.detected_at)';
+      await rewrite(DECIDE, `> ${basis}`, '> v_item.detected_at', DEFAULT_BOUND + 1);
       assert.deepEqual(await decideItem(u, d.it.id, got.token, decisionOf(await move())), ['STALE', 'STALE'], 'weakened: re-basing changed nothing');
     });
     // As declared: the same decision, made on the current world, is applied.

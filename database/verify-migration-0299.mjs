@@ -258,9 +258,6 @@ async function scenarios(report) {
     };
     assert.deepEqual([await offered(old), await offered(u)], [true, false]);
     assert.equal(await count("SELECT count(*) FROM pg_proc WHERE proname = 'server_claim_formation_episode_v3' AND prosrc LIKE '%NOT cognition_private.unified_v1(e.user_id)%'"), 1);
-    await server('SELECT public.server_set_unified_v1($1, false)', [u]);
-    assert.equal(await offered(u), true, 'switched back: the previous passes again');
-    assert.equal(await claim({ quiet: 1000 }), null);
     await q('DELETE FROM cognition_private.consolidation_work WHERE user_id = ANY ($1)', [[old, u]]);
   });
   await section(report, 'R9 a withdrawal of consent', async () => {

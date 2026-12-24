@@ -7,10 +7,10 @@
 import type { CognitionWorkPermit } from '../cognition/cognition.types';
 import type { FocusTopicRelationKind } from '../conversational-focus/conversational-focus.types';
 import { buildConsolidationRequest } from '../interpretation/consolidation/brain-consolidation.provider';
-import { ConsolidationWorker } from '../interpretation/consolidation/consolidation.worker';
+import { applyTopicChanges } from '../interpretation/consolidation/topic-changes.writer';
 import type { ConsolidationStore } from '../interpretation/consolidation/consolidation.repository';
-import type { ConsolidationProposal, ConsolidationRequest, ConsolidationScope } from '../interpretation/consolidation/consolidation.types';
-import { buildStewardshipRequest } from '../interpretation/stewardship/brain-stewardship.provider';
+import type { ConsolidationProposal, ConsolidationScope } from '../interpretation/consolidation/consolidation.types';
+import { buildStewardshipRequest } from '../interpretation/stewardship/stewardship-request';
 import { buildStewardshipAct } from '../interpretation/stewardship/stewardship-act-binding';
 import { stabilityVerdict } from '../interpretation/stewardship/stewardship-stability';
 import type { StewardshipRepository } from '../interpretation/stewardship/stewardship.repository';
@@ -21,7 +21,7 @@ import type { TopicProposal } from './reflection.validator';
 
 export interface TopicWork { readonly reflectionId: string; readonly userId: string; readonly sessionId: string; readonly epoch: number; readonly proposal: TopicProposal; readonly units: unknown; readonly topics: unknown }
 export interface TopicDeps {
-  readonly store: ConsolidationStore;
+  readonly store: Pick<ConsolidationStore, 'readHeads' | 'recordGroundedRevision' | 'recordOpenMatter' | 'establishTopic'>;
   readonly stewardship: Pick<StewardshipRepository, 'readWorld' | 'recordAct'>;
   readonly gate: { begin(userId: string): Promise<CognitionWorkPermit> };
   /** The person's newest conversation episode that has ended in this conversation, or null while it goes on. */
@@ -31,7 +31,6 @@ export interface TopicDeps {
 export interface TopicOutcome { readonly applied: number; readonly refused: readonly string[]; readonly later: TopicProposal | null }
 
 const NOTHING = { topics: [], reattributions: [], openMatters: [] } as const;
-const ALWAYS = { acquire: async () => ({ release: async () => undefined }) as never };
 const text = (value: unknown): string | null => (typeof value === 'string' && value.length > 0 ? value : null);
 
 export async function applyTopicProposal(deps: TopicDeps, work: TopicWork): Promise<TopicOutcome> {
@@ -39,29 +38,24 @@ export async function applyTopicProposal(deps: TopicDeps, work: TopicWork): Prom
   const refused: string[] = [];
   let applied = 0;
   if (proposal.topics.length + proposal.reattributions.length + proposal.openMatters.length > 0) {
-    const topics = (Array.isArray(work.topics) ? work.topics as Record<string, unknown>[] : []).flatMap((topic) => { const threadId = text(topic.threadId);
-      return threadId === null ? [] : [{ threadId, name: text(topic.name), gist: text(topic.gist), headRevisionId: text(topic.headRevisionId) }]; });
-    const scope: ConsolidationScope = { scopeKind: 'EPISODE', topic: null, related: [], live: null, reconciliation: null, others: topics,
+    const consent = await deps.gate.begin(work.userId);
+    if (!consent.permitted || consent.epoch !== work.epoch) return { applied, refused: ['TOPICS_NOT_JUDGED'], later: null };
+    const scope: ConsolidationScope = {
+      topics: (Array.isArray(work.topics) ? work.topics as Record<string, unknown>[] : []).flatMap((topic) => { const threadId = text(topic.threadId);
+        return threadId === null ? [] : [{ threadId, name: text(topic.name), gist: text(topic.gist), headRevisionId: text(topic.headRevisionId) }]; }),
       units: reflectionUnits(work.units, 'U').filter((unit) => !unit.withheld)
         .map((unit) => ({ cuId: unit.cuId, speaker: unit.speaker, text: unit.text, sessionId: work.sessionId, threadId: unit.threadId, turnId: unit.turnId, hearingDoubtful: false })) };
-    // The consolidation's own worker, over this scope and this answer: every check, write and order is its own.
-    let offered = false;
-    const store: ConsolidationStore = Object.assign(Object.create(deps.store) as ConsolidationStore, {
-      claim: async () => { if (offered) return null; offered = true;
-        return { workId: work.reflectionId, userId: work.userId, sessionId: work.sessionId, scopeKind: 'EPISODE', scopeId: work.reflectionId, trigger: 'EPISODE_BOUNDARY', signals: [], attempts: 1, consentEpoch: work.epoch, mode: 'ACTIVE' }; },
-      readScope: async () => scope,
-      settle: async (_work: unknown, _token: unknown, outcome: string) => outcome,
-    });
-    const result = await new ConsolidationWorker({ store, gate: deps.gate, permits: ALWAYS as never, createBinding: () => ({ ...deps.brain, promptVersion: REFLECTION_PROMPT_VERSION,
-      provider: { consolidate: async (request: ConsolidationRequest) => asConsolidation(proposal, request) } }) }).processOne();
-    applied += result?.applied ?? 0;
-    refused.push(...(result?.refused ?? []));
-    if (result?.settled === 'RETRY') return { applied, refused, later: proposal };
-    if (result === null || result.settled !== 'DONE') return { applied, refused: [...refused, 'TOPICS_NOT_JUDGED'], later: null };
+    const request = buildConsolidationRequest(scope);
+    const result = await applyTopicChanges(deps, work, scope, request, asConsolidation(proposal, request),
+      { promptVersion: REFLECTION_PROMPT_VERSION, model: deps.brain.providerModel, reasoningEffort: deps.brain.reasoningEffort });
+    applied += result.applied;
+    refused.push(...result.refused);
+    if (result.settled === 'RETRY') return { applied, refused, later: proposal };
+    if (result.settled !== 'DONE') return { applied, refused: [...refused, 'TOPICS_NOT_JUDGED'], later: null };
   }
   if (proposal.acts.length === 0) return { applied, refused, later: null };
   const episodeId = await deps.endedEpisode(work.userId, work.sessionId);
-  const trigger = episodeId === null ? null : { userId: work.userId, sessionId: work.sessionId, episodeId, consentEpoch: work.epoch };
+  const trigger = episodeId === null ? null : { userId: work.userId, sessionId: work.sessionId, episodeId };
   for (let at = 0; at < proposal.acts.length; at += 1) {
     // The world as it stands now: the changes above and each act before this one have moved it.
     const world = trigger === null ? null : await deps.stewardship.readWorld(trigger);
@@ -73,8 +67,8 @@ export async function applyTopicProposal(deps: TopicDeps, work: TopicWork): Prom
     const request = buildStewardshipRequest(world, signal);
     const topicRef = new Map(request.topics.map((topic) => [topic.threadId, topic.ref]));
     const unitRef = new Map(request.units.map((unit) => [unit.cuId, unit.ref]));
-    const validated = validateStewardship({ judgement: null, act: { kind: act.act === 'JOIN' ? 'MERGE' : 'SPLIT', topic: topicRef.get(act.thread) ?? null, otherTopic: act.other === null ? null : topicRef.get(act.other) ?? null,
-      units: act.cus.map((cu) => unitRef.get(cu) ?? cu), moves: [], relation: null, name: act.name, statement: act.gist, evidence: act.evidence.flatMap((entry) => { const unit = unitRef.get(entry.cu); return unit === undefined ? [] : [{ unit, owner: entry.owner }]; }) } },
+    const validated = validateStewardship({ act: { kind: act.act === 'JOIN' ? 'MERGE' : 'SPLIT', topic: topicRef.get(act.thread) ?? null, otherTopic: act.other === null ? null : topicRef.get(act.other) ?? null,
+      units: act.cus.map((cu) => unitRef.get(cu) ?? cu), name: act.name, statement: act.gist, evidence: act.evidence.flatMap((entry) => { const unit = unitRef.get(entry.cu); return unit === undefined ? [] : [{ unit, owner: entry.owner }]; }) } },
     request, signal, world);
     if (validated.outcome !== 'ACT') { refused.push(validated.outcome === 'REFUSED' ? validated.code : 'ACT_UNUSABLE'); continue; }
     const verdict = stabilityVerdict(world, validated.proposal);

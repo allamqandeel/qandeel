@@ -54,7 +54,7 @@ import { withRetryReplay } from '../model-router/retry-replay-brain-client';
 import { ConversationSemanticEstablishmentService, interpretationWorstCaseMs } from '../live-focus/conversation-semantic-establishment.service';
 import { DatabaseBackgroundPermitGate, UNGATED_BACKGROUND_PERMITS, type BackgroundPermitGate } from '../live-analysis/background-permits';
 import { BACKGROUND_PERMIT_GATE, CALL_ANALYSIS_CLAIM_BOUND_MS, CallAnalysisWorkerHost, callAnalysisWorkerEnabled } from '../live-analysis/call-analysis-worker.host';
-import { ConsolidationWorkerHost } from '../live-analysis/consolidation-worker.host';
+import { ReconciliationWorkerHost } from '../live-analysis/reconciliation-worker.host';
 import { LivingKnowledgeService } from '../unified/living-knowledge.service';
 import { UnifiedWorkerHost } from '../unified/unified-worker.host';
 import { CALL_ANALYSIS_POLICY, callAnalysisClaimBoundMs, configuredLayerTimeoutMs, type CallAnalysisChainTimeouts } from '../live-analysis/call-analysis.worker';
@@ -270,11 +270,10 @@ export function callAnalysisChainTimeouts(environment: NodeJS.ProcessEnv = proce
     // CTKL-01 T6-B R3: its claim bound, derived from the chain's configured timeouts.
     { provide: CALL_ANALYSIS_CLAIM_BOUND_MS, useFactory: (): number => callAnalysisClaimBoundMs(CALL_ANALYSIS_POLICY.permitWaitMs, callAnalysisChainTimeouts()) },
     CallAnalysisWorkerHost,
-    // ISR-01 Stage 2 (WP2.2 / WP2.3): the scoped consolidation worker. INERT unless ISR_CONSOLIDATION_WORKER=on (and never in
-    // a test process); its binding is lazy, so nothing is read or asked until a row of a SHADOW / ACTIVE person is claimed.
-    ConsolidationWorkerHost,
-    // ISR-01 Stage 5: finding the words of a forgetting, for everybody (0301); and Reflect, INERT unless ISR_UNIFIED_WORKER=on, and
-    // for everybody whose unified path is not on.
+    // ISR-01 Stage 6A (0304): what a call was heard as against what it was read as, judged together when the call was read. Its binding
+    // is lazy, so nothing is read or asked until a call is claimed.
+    ReconciliationWorkerHost,
+    // ISR-01 Stage 5 / 6A: Reflect, for everyone who agreed; and finding the words of a forgetting, for everybody (0301).
     UnifiedWorkerHost,
     LivingKnowledgeService,
     // INTEL-LIVE-01 CP1: the call's provisional attention lane - OFF unless LIVE_CALL_PROVISIONAL_ATTENTION is ON; a test

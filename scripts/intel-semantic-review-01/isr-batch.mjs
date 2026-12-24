@@ -1,4 +1,7 @@
 // INTEL-SEMANTIC-REVIEW-01 — operator batch runner: every case of one or more folders, in parallel LANES (operator-only).
+// STAGE 6A (0304, 2026-12-24): this checkout has ONE path. What this tool starts or compares that is not on it (the per-message capture,
+// consolidation, stewardship, the LEGACY and per-responsibility modes) no longer exists here. Its stored runs stay readable; to run it
+// again as it was, check out the tag andeel-recovery-unified-pre-6a1. Today's paid and free runs: stage4/isr-stage4-launch.mjs.
 //
 //   node scripts/intel-semantic-review-01/isr-batch.mjs --paid --confirm-cap-usd=37.00 --label=<b0-ad> --cases=<dir>[,<dir>]
 //        --lanes=<n> --lane-cap-usd=<x> --case-ceiling-usd=<x> --template=<isr_tpl_b0> --out-root=<abs> [--only=<id,id>]

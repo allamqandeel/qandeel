@@ -1,11 +1,11 @@
-import { StewardshipRepository, readConsiderationRows, readStewardshipWorld } from './stewardship.repository';
+import { StewardshipRepository, readStewardshipWorld } from './stewardship.repository';
 import { EPISODE, NOW, OLD, SESSION_A, T, U } from './stewardship-world.fixture';
 import type { StewardshipActJson } from './stewardship-act-binding';
 
 // Synthetic payloads only. No database is reached: the RPC is a jest function.
 
 const USER = 'dddddddd-dddd-5ddd-8ddd-ddddddddddd1';
-const TRIGGER = { userId: USER, sessionId: SESSION_A, episodeId: EPISODE, consentEpoch: 1 };
+const TRIGGER = { userId: USER, sessionId: SESSION_A, episodeId: EPISODE };
 const RAW = {
   now: NOW,
   episode: { episodeId: EPISODE, sessionId: SESSION_A, endedAt: NOW },
@@ -63,31 +63,5 @@ describe('StewardshipRepository', () => {
     expect(rpc).toHaveBeenCalledWith('server_record_understanding_act_v1', { p_user_id: USER, p_act: act });
     rpc.mockResolvedValueOnce([{ outcome: 'applied?' }]);
     await expect(repository.recordAct(USER, act)).resolves.toEqual({ outcome: 'UNREADABLE', reasonCode: null });
-  });
-});
-
-describe('the consideration memory (0286)', () => {
-  it('reads its rows defensively (a malformed row is not remembered; an answer that is no list is null) and writes one answered signal', async () => {
-    expect(readConsiderationRows({ rows: [] })).toBeNull();
-    expect(readConsiderationRows([
-      { signal_kind: 'GROUNDING_REVIEW', thread_ids: [T(1)], head_revision_ids: [null], cu_ids: [], outcome: 'NONE', considered_at: NOW },
-      { signal_kind: 'LIKELY_DUPLICATE', thread_ids: [T(1), T(2)], head_revision_ids: ['h1', 'h2'], cu_ids: [U(1)], outcome: 'SHADOW_ONLY', considered_at: NOW },
-      { signal_kind: 'SOMETHING', thread_ids: [T(1)], head_revision_ids: ['h'], cu_ids: [], outcome: 'NONE', considered_at: NOW },
-      { signal_kind: 'THIN_TOPIC', thread_ids: [T(1)], head_revision_ids: ['h', 'x'], cu_ids: [], outcome: 'NONE', considered_at: NOW },
-      { signal_kind: 'THIN_TOPIC', thread_ids: [T(1)], head_revision_ids: [7], cu_ids: [], outcome: 'NONE', considered_at: NOW },
-      { signal_kind: 'THIN_TOPIC', thread_ids: [T(1)], head_revision_ids: ['h'], cu_ids: [], outcome: 'no code', considered_at: NOW },
-    ])).toEqual([
-      { signal: 'GROUNDING_REVIEW', threadIds: [T(1)], heads: [null], cuIds: [], outcome: 'NONE', consideredAt: NOW },
-      { signal: 'LIKELY_DUPLICATE', threadIds: [T(1), T(2)], heads: ['h1', 'h2'], cuIds: [U(1)], outcome: 'SHADOW_ONLY', consideredAt: NOW },
-    ]);
-    const rpc = jest.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([{ outcome: 'RECORDED' }]).mockResolvedValueOnce([{ outcome: 'not a code' }]);
-    const repository = new StewardshipRepository({ rpc });
-    await expect(repository.readConsiderations(USER, [T(1)])).resolves.toEqual([]);
-    expect(rpc).toHaveBeenLastCalledWith('server_read_stewardship_considerations_v1', { p_user_id: USER, p_thread_ids: [T(1)] });
-    const write = { userId: USER, epoch: 3, episodeId: EPISODE, signal: 'GROUNDING_REVIEW' as const, threadIds: [T(1)], heads: [null], cuIds: [], outcome: 'NONE' };
-    await expect(repository.recordConsideration(write)).resolves.toBe('RECORDED');
-    expect(rpc).toHaveBeenLastCalledWith('server_record_stewardship_consideration_v1', { p_user_id: USER, p_epoch: 3, p_episode_id: EPISODE,
-      p_signal_kind: 'GROUNDING_REVIEW', p_thread_ids: [T(1)], p_head_revision_ids: [null], p_cu_ids: [], p_outcome: 'NONE' });
-    await expect(repository.recordConsideration(write)).resolves.toBe('UNREADABLE');
   });
 });

@@ -46,7 +46,6 @@ import { DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS } from '../hypothesi
 import { DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS } from '../hypothesis/hypothesis-intent-extraction-provider.config';
 import { HypothesisIntentExtractionProviderError } from '../hypothesis/hypothesis-intent-extraction-provider.types';
 import { DEFAULT_HYPOTHESIS_EVIDENCE_ASSOCIATION_TIMEOUT_MS } from '../hypothesis/hypothesis-evidence-association-provider.config';
-import { DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS } from '../personal-understanding/personal-understanding-capture-provider.config';
 
 const XAUTOCLAIM_MIN_IDLE_MS = 30_000; // redis-post-response-consumer.ts reclaim()
 const STREAM_COUNT = 10; // XREADGROUP default COUNT of RedisPostResponseConsumer.read()
@@ -63,7 +62,7 @@ const INTENT_EVIDENCE = `memory:${randomUUID()}`;
 const USER = randomUUID();
 const SESSION = randomUUID();
 
-type Stage = 'UNDERSTANDING' | 'ASSOCIATION' | 'INTENT' | 'CANDIDATE';
+type Stage = 'ASSOCIATION' | 'INTENT' | 'CANDIDATE';
 interface Scenario {
   /** CTKL-01 Addendum D: the analysis commit rule (0222 exact inputs by default; v1's sequence check as a COUNTERFACTUAL). */
   readonly commitRule?: CommitRule;
@@ -286,7 +285,6 @@ class FakeLedger {
       return { outcome: 'COMPLETED', disposition: 'CURRENT', freshEvidenceId: `memory:${execution.memory}` };
     }),
     completeMemory: (id: string, result: { decision: string; evidenceId?: string }, attempt: number) => this.rpc(() => result.decision === 'SKIP' ? this.complete(id, 'MEMORY_WRITE', attempt, 'NO_FRESH_EVIDENCE') : this.complete(id, 'MEMORY_WRITE', attempt, 'FRESH_EVIDENCE_CREATED', null, result.evidenceId ?? null)),
-    completeUnderstandingCapture: (id: string, _command: unknown, attempt: number) => this.write('complete_post_response_personal_capture_v8', () => this.complete(id, 'UNDERSTANDING_CAPTURE_PROVIDER', attempt, 'NO_UNDERSTANDING_RECORDED') ? 'COMPLETED' : 'NO_OP'),
     completeAssociation: (id: string, result: { code: string }, attempt: number) => this.rpc(() => this.complete(id, 'ASSOCIATION_PROVIDER', attempt, result.code)),
     completeIntent: (id: string, result: { status: string; intent?: unknown }, attempt: number) => this.rpc(() => this.complete(id, 'INTENT_PROVIDER', attempt, result.status === 'AUTHORIZED' ? 'INTENT_AUTHORIZED' : 'INTENT_NOT_AUTHORIZED', result.intent ?? null)),
     buildSubjectGroundingUniverse: (id: string) => this.rpc(() => ({ status: 'ESTABLISHED', universe: { executionId: id, frontierSp: null, entries: [] } })),
@@ -474,13 +472,7 @@ async function simulate(label: string, scenario: Scenario): Promise<Result> {
       prepare: async () => { await db(); return { status: 'PREPARED', snapshot: {} }; },
       proposeAndAuthorize: async (event: { subject_turn_id: string }) => { called('ASSOCIATION', event.subject_turn_id); try { await providerOf(latency('ASSOCIATION', event.subject_turn_id), DEFAULT_HYPOTHESIS_EVIDENCE_ASSOCIATION_TIMEOUT_MS); } catch { /* the association provider's failure is a proposal of nothing */ } return { status: 'NO_ASSOCIATION' }; },
     };
-    const understanding = {
-      prepare: async (context: { sourceTurnId: string }) => { await db(); return { turnId: context.sourceTurnId, voiceBand: 'HIGH' }; },
-      // A provider failure proposes nothing; the effect still completes (PersonalUnderstandingCaptureService.propose).
-      propose: async (plan: { turnId: string }) => { called('UNDERSTANDING', plan.turnId); try { await providerOf(latency('UNDERSTANDING', plan.turnId), DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS); } catch { /* nothing proposed */ } return { items: [], index: [], corrections: [], reaffirmed: [], ended: [], forget: [] }; },
-      withoutOtherPeople: (command: unknown) => command,
-    };
-    const dispatcher = new PostResponseIntelligenceDispatcherService(heldBy(ledger.repository, hold) as never, authority as never, enrichment as never, extraction as never, assembler as never, generator as never, association as never, new PostResponseProviderBudgetService(), undefined, understanding as never);
+    const dispatcher = new PostResponseIntelligenceDispatcherService(heldBy(ledger.repository, hold) as never, authority as never, enrichment as never, extraction as never, assembler as never, generator as never, association as never, new PostResponseProviderBudgetService());
     const dispatch = dispatcher.dispatch.bind(dispatcher);
     dispatcher.dispatch = async (raw: string) => {
       const turnId = (JSON.parse(raw) as { subject_turn_id: string }).subject_turn_id;
@@ -557,13 +549,12 @@ async function simulate(label: string, scenario: Scenario): Promise<Result> {
 const justUnder = (timeoutMs: number) => [timeoutMs - 100];
 /** Every provider stage answers 100 ms before its configured timeout: the slowest execution the configuration admits. */
 const worstCase = (candidateTimeoutMs: number): Record<Stage, readonly number[]> => ({
-  UNDERSTANDING: justUnder(DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS),
   ASSOCIATION: justUnder(DEFAULT_HYPOTHESIS_EVIDENCE_ASSOCIATION_TIMEOUT_MS),
   INTENT: justUnder(DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS),
   CANDIDATE: justUnder(candidateTimeoutMs),
 });
 /** CTKL-01 §8: GPT-6 Luna at `medium` answered the candidate role in 3 967 / 6 489 / 5 987 ms; the other stages are typical. */
-const measured: Record<Stage, readonly number[]> = { UNDERSTANDING: [3_000], ASSOCIATION: [2_000], INTENT: [2_000], CANDIDATE: [3_967, 6_489, 5_987] };
+const measured: Record<Stage, readonly number[]> = { ASSOCIATION: [2_000], INTENT: [2_000], CANDIDATE: [3_967, 6_489, 5_987] };
 const LIVE_CALL = { turns: 6, intervalMs: 3_000, horizonMs: 600_000 } as const;
 
 function expectNoLossNoOverlap(result: Result): void {
@@ -607,14 +598,15 @@ describe('CTKL-01 §8 - consecutive live turns through the real post-response co
     expect(consumerSource).not.toMatch(/session[-_ ]write[-_ ]lease|withSessionWriteLease|SESSION_WRITE_LEASE_TRANSPORT/iu);
     expect(DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS).toBe(10_000);
     // The provider stages of ONE execution run strictly in sequence; their timeouts bound its provider time.
-    const providerBound = (candidate: number) => DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS + DEFAULT_HYPOTHESIS_EVIDENCE_ASSOCIATION_TIMEOUT_MS + DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS + candidate;
+    const providerBound = (candidate: number) => DEFAULT_HYPOTHESIS_EVIDENCE_ASSOCIATION_TIMEOUT_MS + DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS + candidate;
     // ISR-01 Stage 2 (P-1, Product Owner 2026-12-18): the capture timeout is 15 s (was 8 s), so the bound is 30 s / 35 s (was
     // 23 s / 28 s) and is NO LONGER below the XAUTOCLAIM idle time on its own. What keeps a live owner's entry from being
     // reclaimed mid-execution is the F-7 heartbeat (every held entry refreshed well inside the idle time), and what keeps a
     // reclaimed execution safe is the 0224 attempt fence - not the sum of the timeouts. ISR-01 Stage 5 (CA-S5-10): the capture
-    // timeout is 25 s (a long message has much to say), so the bound is 40 s / 45 s, held by the same two mechanisms.
-    expect(providerBound(5_000)).toBe(40_000);
-    expect(providerBound(10_000)).toBe(45_000);
+    // timeout was 25 s and the bound 40 s / 45 s. RE-ANCHORED by Stage 6A (2026-12-24; declared): the capture left the turn (Reflect
+    // reads the conversation), so the bound is 15 s / 20 s, held by the same two mechanisms.
+    expect(providerBound(5_000)).toBe(15_000);
+    expect(providerBound(10_000)).toBe(20_000);
     expect(POST_RESPONSE_HEARTBEAT_MS * 2).toBeLessThan(XAUTOCLAIM_MIN_IDLE_MS);
     expect(providerBound(10_000)).toBeLessThan(SESSION_LEASE_MS);
   });
@@ -654,7 +646,7 @@ describe('CTKL-01 §8 - consecutive live turns through the real post-response co
     expect(result.reclaimedWhileInFlight).toBe(0);
   });
 
-  // CTKL-01 Addendum D (0222, replacing the AEA's write-lease test): post-response takes no session lease; its seven
+  // CTKL-01 Addendum D (0222, replacing the AEA's write-lease test): post-response takes no session lease; its six
   // clock-advancing writes interleave with the semantic establishment's items, and the establishment's commit refuses only
   // on a current_sp or identity move - so no post-response write ever causes a stale refusal or a paid re-evaluation, and
   // one user's executions still never overlap and finish in turn order - on one instance and across two. The COUNTERFACTUAL
@@ -664,9 +656,9 @@ describe('CTKL-01 §8 - consecutive live turns through the real post-response co
       for (const liveCall of [true, false]) {
         const result = await simulate(`Addendum D ${instances} instance(s), ${liveCall ? 'live call' : 'text session'}, worst case, candidate timeout 10 s`, { instances, liveCall, ...LIVE_CALL, candidateTimeoutMs: 10_000, latency: worstCase(10_000) });
         expectNoLossNoOverlap(result);
-        // Per completed execution here: housekeeping, Memory record, capture, persistence, confidence, final gap sync (the
+        // Per completed execution here: housekeeping, Memory record, persistence, confidence, final gap sync (the
         // update batch and its gap sync run only after an AUTHORIZED association; this model's association proposes nothing).
-        expect(result.analysis.clockWrites).toBe(6 * LIVE_CALL.turns);
+        expect(result.analysis.clockWrites).toBe(5 * LIVE_CALL.turns);
         expect(result.analysis.clockWritesDuringEstablishment).toBeGreaterThan(0);
         expect([result.analysis.staleFromPostResponse, result.analysis.genuineStale, result.analysis.paidReEvaluations, result.analysis.providerFreeUnits]).toEqual([0, 0, 0, 0]);
         expect(result.analysis.commits).toBe(LIVE_CALL.turns);

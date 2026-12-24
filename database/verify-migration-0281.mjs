@@ -34,6 +34,7 @@
 //       person confirmed stays refinable; nameSource only on a SPLIT, and only ANDEEL's for an act not by the person
 //   H1  A1-H1 / A1-H2: Replays opened BEFORE the acts - every position unchanged row for row, zero digest mismatches, while
 //       the current view changed (merge, split, retirement with a detachment)
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';

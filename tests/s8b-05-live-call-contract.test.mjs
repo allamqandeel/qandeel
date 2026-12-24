@@ -297,7 +297,7 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (QAN-BL-INTEL-43, 2026-12-23; declared): exactly 0294 follows 0293 (105 -> 106).
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (Checkpoint A correction, 2026-12-23; declared): exactly 0295 follows 0294 (106 -> 107).
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 Step 1 (2026-12-23; declared): exactly 0296 follows 0295 (107 -> 108).
-  assert.deepEqual(migrations.slice(-115), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
+  assert.deepEqual(migrations.slice(-117), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
     '0191_s8b_05_live_call_ordered_halves_v1.sql', '0192_s8b_05_live_call_barge_in_text_turn_v1.sql',
     '0193_s8b_06_session_finished_calls_read_v1.sql', '0194_intel_04_lifecycle_relation_at_binding_sp_v1.sql',
     '0195_s8b_07_replay_original_audio_source_truth_v1.sql', '0196_s8b_07_transient_media_v1.sql',
@@ -388,8 +388,10 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
       '0301_intel_semantic_review_01_forgotten_evidence_v1.sql',
       // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (the Product Owner's final focused correction, 2026-12-24; declared): exactly 0302 follows 0301.
       '0302_intel_semantic_review_01_heard_words_v1.sql',
-      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 6A (2026-12-24; declared): exactly 0303 follows 0302.
-      '0303_intel_semantic_review_01_changes_integrity_v1.sql'],
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 6A (2026-12-24; declared): exactly 0303 and 0304 follow 0302.
+      '0303_intel_semantic_review_01_changes_integrity_v1.sql',
+      '0304_intel_semantic_review_01_one_path_v1.sql',
+      '0305_intel_semantic_review_01_lasting_knowledge_v1.sql'],
   'CP2 adds exactly 0190 after 0189, CP3 exactly 0191 after 0190, CP4 exactly 0192 after 0191, S8B-06 CP3 R3 exactly 0193 after 0192, INTEL-04 exactly 0194 after 0193, S8B-07 CP1-A exactly 0195 after 0194, S8B-07 CP1-B exactly 0196 after 0195, COSMOS E-2 Slice B exactly 0197 after 0196');
   const scripts = JSON.parse(read('package.json')).scripts;
   assert.equal(scripts['verify:live-call-authority:integration'], 'node --env-file-if-exists=.env database/verify-migration-0189.mjs');
@@ -558,7 +560,8 @@ test('no post-response consumer reads the source exchange\'s reply content witho
   }
   const data = codeOnly(read('apps/api/src/background-intelligence/background-intelligence-data-api.service.ts'));
   assert.match(data, /const TURN_FIELDS = 'id,session_id,role,status,source_turn_id';/u, 'the completed-reply check selects no content');
-  assert.match(data, /return rows\.slice\(at < 0 \? rows\.length : at \+ 1\)\.slice\(0, limit\)/u, 'the recent turns stop before the source turn');
+  // RE-ANCHORED by Stage 6A (0304, 2026-12-24; declared): the retired per-message capture was the only reader of recent turns here.
+  assert.doesNotMatch(data, /listRecentTurns|BACKGROUND_UNDERSTANDING/u, 'the post-response boundary reads no recent turns');
   const m0190 = codeOnly(read(M0190));
   assert.match(m0190, /'deliveryState', lower\(vs\.delivery_state\)/u, 'Export My Data carries the delivery state of a call reply');
   assert.match(m0190, /CREATE FUNCTION public\.server_read_call_reply_delivery_v1\(/u);

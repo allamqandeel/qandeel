@@ -3,7 +3,6 @@ import { UnifiedRetrievalService } from '../hypothesis/unified-retrieval.service
 import { MEMORY_BUDGET_TOKENS, READINGS_BUDGET_TOKENS } from '../intelligence-runtime/integrated-context-budget-contract';
 import { PersonalReplyKnowledgeService, type PersonalKnowledgeSupply } from '../memory/personal-reply-knowledge.service';
 import { LivingKnowledgeService } from '../unified/living-knowledge.service';
-import { unifiedWorkerEnabled } from '../unified/unified-switch';
 import type { PersonalKnowledgeTurn, PersonalReplyKnowledgeSupply, SuppliedPersonalKnowledge } from './personal-reply-request.types';
 
 /**
@@ -17,8 +16,8 @@ export class PersonalReplyKnowledgeAdapter implements PersonalReplyKnowledgeSupp
 
   async supply(turn: PersonalKnowledgeTurn): Promise<SuppliedPersonalKnowledge> {
     const query = this.retrieval.queryFor(turn.userId, turn.turnId, turn.content);
-    // ISR-01 Stage 5, Steps 2-3: the unified path, for a person it is on for, in a process that hosts it.
-    if (this.living && unifiedWorkerEnabled()) {
+    // ISR-01 Stage 5, Steps 2-3: the one path, for everyone who agreed to the analysis.
+    if (this.living) {
       const supplied = await this.living.supply(turn, query);
       if (supplied !== null) return supplied;
     }

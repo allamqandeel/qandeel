@@ -185,7 +185,8 @@ test('the new writer, coordinator and context read are production-inert; the T-0
   // consolidation it follows - its brain adapter reuses the pure anchor helper / excerpt bound and the type / interface
   // modules, its validator and repository the frozen TYPE authorities - and every write goes through 0281's act writer. The
   // files are named exactly and fall under every assertion below that the Stage 2 files do.
-  const ISR01_STAGE3_REFERENCERS = ['apps/api/src/interpretation/stewardship/brain-stewardship.provider.ts', 'apps/api/src/interpretation/stewardship/stewardship-validator.ts', 'apps/api/src/interpretation/stewardship/stewardship.repository.ts', 'apps/api/src/interpretation/stewardship/stewardship.types.ts'];
+  // RE-ANCHORED by Stage 6A (2026-12-24; declared): the stewardship provider was retired with its separate pass (0304).
+  const ISR01_STAGE3_REFERENCERS = ['apps/api/src/interpretation/stewardship/stewardship.repository.ts', 'apps/api/src/interpretation/stewardship/stewardship.types.ts'];
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 Steps 2 and 3 (the Product Owner's implementation authorization, 2026-12-23; declared): the reflection names the
   // frozen vocabulary of topic relations (conversational-focus.types); it calls no evaluator, runtime or writer of the directory.
   const ISR01_STAGE5_REFERENCERS = ['apps/api/src/reflection/reflection-topics.ts', 'apps/api/src/reflection/reflection.request.ts'];

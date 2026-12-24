@@ -2,14 +2,14 @@
 //
 // The brain is the selected one, read through the ONE brain-role registry (`model-router/brain-provider.ts`, role
 // `CONSOLIDATION`); nothing here names a provider or a model. Nothing reads this at Nest bootstrap: the binding reads it
-// on the first claimed work row, so starting the API never requires a provider key.
+// on the first claimed call, so starting the API never requires a provider key.
 //
 // Consolidation is background work behind the reply and behind the live analysis: its timeout bounds a hung call, never
 // a criterion of understanding, and is tunable in configuration.
 import { loadBrainRole, type BrainRoleConfig } from '../../model-router/brain-provider';
 import { CONSOLIDATION_PROMPT_VERSION, CONSOLIDATION_SCHEMA_VERSION } from './consolidation.types';
 
-export const DEFAULT_CONSOLIDATION_TIMEOUT_MS = 30_000;
+export const DEFAULT_CONSOLIDATION_TIMEOUT_MS = 45_000; // all disagreements of a call, inside the 120 s the claim holds them
 export const CONSOLIDATION_MAX_OUTPUT_TOKENS = 8_192;
 export const CONSOLIDATION_MAX_RETRIES = 0 as const;
 

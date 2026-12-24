@@ -1,4 +1,7 @@
 // INTEL-SEMANTIC-REVIEW-01 (ISR-01) ARC 1 Stage 3 - THE W DRY-RUN TOOL (Phase C §9.5 item 2, A1-C4 / A1-C5; WP3.4).
+// STAGE 6A (0304, 2026-12-24): this checkout has ONE path. What this tool starts or compares that is not on it (the per-message capture,
+// consolidation, stewardship, the LEGACY and per-responsibility modes) no longer exists here. Its stored runs stay readable; to run it
+// again as it was, check out the tag andeel-recovery-unified-pre-6a1. Today's paid and free runs: stage4/isr-stage4-launch.mjs.
 // Operator-only; never a CI step; never imported by production code.
 //
 //   node scripts/intel-semantic-review-01/isr-w-dryrun.mjs --simulated --label=<l> --source-run=<abs run dir> --reference=<abs case dir|file>

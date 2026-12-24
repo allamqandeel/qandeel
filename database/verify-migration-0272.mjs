@@ -44,6 +44,7 @@
 //   N6  NEGATIVE CONTROL: the check judging on the current projection only (0253's) - ONE plain re-attribution makes the
 //       earlier batch PARTIAL and the runtime context of every later turn is refused
 //   E1  the account erasure removes every row of the persons, detached revisions and statements included
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import process from 'node:process';

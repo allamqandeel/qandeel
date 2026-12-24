@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
 import pg from 'pg';
+import { asBefore0304 } from './one-path-verifier-support.mjs';
 
 export const a = new pg.Client({ connectionString: process.env.DATABASE_URL });
 export const q = (sql, v = []) => a.query(sql, v);
@@ -31,7 +32,10 @@ export async function control(work) {
 export const section = (report, name, body) => report.section(name, async () => {
   try { await body(); } catch (e) { if (process.env.VERIFY_DEBUG) console.error(name, e); throw e; }
 });
-export async function person() {
+/** Someone who agreed before 0304: no responsibility is active and nothing is learned until a scenario says so. */
+export async function person() { const u = await unifiedPerson(); await asBefore0304(q, u); return u; }
+/** Someone who agreed: since 0304 that is the whole of it. */
+export async function unifiedPerson() {
   if (!textInstalled) {
     await q("SELECT * FROM cognition_private.install_consent_text_v1($1, 'نص موافقة اصطناعي للاختبار', 'synthetic test consent text')", [TEXT_VERSION]);
     textInstalled = true;
@@ -171,10 +175,4 @@ export async function activate(u) {
   for (const responsibility of UNIFIED_RESPONSIBILITIES) {
     assert.equal((await one("SELECT outcome FROM cognition_private.operator_set_activation_mode_v1($1, $2, 'ACTIVE', 'VERIFY_UNIFIED')", [u, responsibility])).outcome, 'CHANGED');
   }
-}
-export async function unifiedPerson() {
-  const u = await person();
-  await activate(u);
-  assert.equal((await server('SELECT public.server_set_unified_v1($1, true) AS r', [u]))[0].r, 'ENABLED');
-  return u;
 }

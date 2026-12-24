@@ -1,4 +1,4 @@
-// ISR-01 ARC 1 Stage 3 (WP3.1) - the stewardship worker's one port to the database.
+// ISR-01 ARC 1 Stage 3 (WP3.1) - the one port to the database of joining and separating a person's topics.
 //
 // Every function here is ONE service-role RPC; the database decides everything that matters in its own transaction: what
 // world a person's stewardship may read (the STEWARDSHIP mode, consent, the bar, suppression), and whether an act is
@@ -6,18 +6,14 @@
 // answers defensively: an answer it cannot read is "nothing" - no world, NOT applied - never a guess. Nothing here logs.
 //
 // `server_read_stewardship_world_v1` is 0281's (section 5), built from docs/e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_STAGE3_STEWARDSHIP_DB_READS_v1.md read 1 and verified by
-// database/verify-migration-0281.mjs (W1). The worker codes against `StewardshipStore`, so its specs run against a fake.
+// database/verify-migration-0281.mjs (W1).
 
 import { FOCUS_TOPIC_RELATIONS } from '../../conversational-focus/conversational-focus.types';
 import { EVIDENCE_OWNERS, type EvidenceOwner } from '../interpretation.types';
-import type { ReadingEmbeddingConfiguration } from '../../model-router/embeddings/reading-embedder';
 import type { StewardshipActJson } from './stewardship-act-binding';
-import type { TopicVectorRow, TopicVectorState, TopicVectorStore } from './stewardship-topic-vectors';
 import {
   STEWARDSHIP_ACT_KINDS,
-  STEWARDSHIP_SIGNAL_KINDS,
   type RevisionAuthor,
-  type StewardshipConsideration,
   type StewardshipActKind,
   type StewardshipActRecord,
   type StewardshipRelation,
@@ -37,38 +33,11 @@ export interface ActWriteAnswer {
   readonly reasonCode: string | null;
 }
 
-/** What starts one stewardship run: an episode whose consolidation settled. Content-free. */
+/** The world is read at the end of an episode of the conversation. Content-free. */
 export interface StewardshipTrigger {
   readonly userId: string;
   readonly sessionId: string;
   readonly episodeId: string;
-  /** The consent epoch the episode's consolidation ran under: a moved epoch discards the run. */
-  readonly consentEpoch: number;
-}
-
-/** Amendment 7 (0286): one answered signal to remember. Content-free. */
-export interface ConsiderationWrite {
-  readonly userId: string;
-  readonly epoch: number;
-  readonly episodeId: string;
-  readonly signal: StewardshipConsideration['signal'];
-  readonly threadIds: readonly string[];
-  readonly heads: readonly (string | null)[];
-  readonly cuIds: readonly string[];
-  readonly outcome: string;
-}
-
-/** What the worker needs of the database; the worker's specs give it a fake. */
-export interface StewardshipStore {
-  readWorld(trigger: StewardshipTrigger): Promise<StewardshipWorld | null>;
-  recordAct(userId: string, act: StewardshipActJson): Promise<ActWriteAnswer>;
-  /**
-   * Amendment 7 (0286): the records of the given topics at their present heads (null: unreadable or not released). Optional:
-   * a store without it gives the worker no memory (the run then asks as before 0286).
-   */
-  readConsiderations?(userId: string, threadIds: readonly string[]): Promise<StewardshipConsideration[] | null>;
-  /** Amendment 7 (0286): remember one answered signal; the writer's outcome code, or UNREADABLE. */
-  recordConsideration?(write: ConsiderationWrite): Promise<string>;
 }
 
 const CODE = /^[A-Z][A-Z0-9_]{2,63}$/u;
@@ -80,7 +49,7 @@ const instantOf = (value: unknown): string | null => { const at = text(value); r
 const member = <T extends string>(vocabulary: readonly T[], value: unknown): value is T => typeof value === 'string' && (vocabulary as readonly string[]).includes(value);
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
-export class StewardshipRepository implements StewardshipStore, TopicVectorStore {
+export class StewardshipRepository {
   constructor(private readonly serviceApi: StewardshipRpc) {}
 
   /** The world of one run, as the database released it; null when it released nothing (mode, consent) or is unreadable. */
@@ -89,43 +58,6 @@ export class StewardshipRepository implements StewardshipStore, TopicVectorStore
       p_user_id: trigger.userId, p_session_id: trigger.sessionId, p_episode_id: trigger.episodeId,
     });
     return readStewardshipWorld(world);
-  }
-
-  /** 0284's read: the current, non-stale TOPIC vector of each of the world's topics in force; null when unreadable. */
-  async readTopicVectors(userId: string, threadIds: readonly string[], configuration: ReadingEmbeddingConfiguration): Promise<TopicVectorRow[] | null> {
-    const rows = await this.serviceApi.rpc<unknown>('server_read_stewardship_topic_vectors_v1', {
-      p_user_id: userId, p_thread_ids: [...threadIds], p_embedding_model: configuration.model, p_dimensions: configuration.dimensions,
-    });
-    return readTopicVectorRows(rows, configuration.dimensions);
-  }
-
-  /** 0284's fenced writer: one topic's vector (null: reuse a stored vector of the digest). Its outcome code, or UNREADABLE. */
-  async recordTopicVector(userId: string, epoch: number, threadId: string, configuration: ReadingEmbeddingConfiguration, contentSha256: string,
-    embedding: readonly number[] | null): Promise<string> {
-    const rows = await this.serviceApi.rpc<unknown>('server_record_stewardship_topic_vector_v1', {
-      p_user_id: userId, p_epoch: epoch, p_thread_id: threadId, p_embedding_model: configuration.model, p_dimensions: configuration.dimensions,
-      p_content_sha256: contentSha256, p_embedding: embedding === null ? null : [...embedding],
-    });
-    const row = Array.isArray(rows) ? rows[0] : rows;
-    const outcome = isRecord(row) ? text(row.outcome) : null;
-    return outcome !== null && CODE.test(outcome) ? outcome : 'UNREADABLE';
-  }
-
-  /** 0286's read: what stewardship already considered about these topics at their present heads; null when unreadable. */
-  async readConsiderations(userId: string, threadIds: readonly string[]): Promise<StewardshipConsideration[] | null> {
-    const rows = await this.serviceApi.rpc<unknown>('server_read_stewardship_considerations_v1', { p_user_id: userId, p_thread_ids: [...threadIds] });
-    return readConsiderationRows(rows);
-  }
-
-  /** 0286's fenced writer: one answered signal (content-free). Its outcome code, or UNREADABLE. */
-  async recordConsideration(write: ConsiderationWrite): Promise<string> {
-    const rows = await this.serviceApi.rpc<unknown>('server_record_stewardship_consideration_v1', {
-      p_user_id: write.userId, p_epoch: write.epoch, p_episode_id: write.episodeId, p_signal_kind: write.signal,
-      p_thread_ids: [...write.threadIds], p_head_revision_ids: [...write.heads], p_cu_ids: [...write.cuIds], p_outcome: write.outcome,
-    });
-    const row = Array.isArray(rows) ? rows[0] : rows;
-    const outcome = isRecord(row) ? text(row.outcome) : null;
-    return outcome !== null && CODE.test(outcome) ? outcome : 'UNREADABLE';
   }
 
   async recordAct(userId: string, act: StewardshipActJson): Promise<ActWriteAnswer> {
@@ -137,27 +69,21 @@ export class StewardshipRepository implements StewardshipStore, TopicVectorStore
   }
 }
 
-/**
- * Defensive reader of 0286's rows: a malformed row is dropped (that signal is simply not remembered: it is asked); an answer
- * that is no list is null (unreadable: the run remembers nothing).
- */
-export function readConsiderationRows(value: unknown): StewardshipConsideration[] | null {
-  if (!Array.isArray(value)) return null;
-  return value.flatMap((row): StewardshipConsideration[] => {
-    if (!isRecord(row) || !member(STEWARDSHIP_SIGNAL_KINDS, row.signal_kind) || !Array.isArray(row.thread_ids) || !Array.isArray(row.head_revision_ids)) return [];
-    const threadIds = ids(row.thread_ids);
-    const heads = (row.head_revision_ids as unknown[]).map((head) => (head === null ? null : text(head)));
-    const outcome = text(row.outcome);
-    const consideredAt = instantOf(row.considered_at);
-    if (threadIds.length === 0 || threadIds.length !== row.thread_ids.length || heads.length !== threadIds.length
-      || heads.some((head, index) => head === null && (row.head_revision_ids as unknown[])[index] !== null)
-      || outcome === null || !CODE.test(outcome) || consideredAt === null) return [];
-    return [{ signal: row.signal_kind, threadIds, heads, cuIds: ids(row.cu_ids), outcome, consideredAt }];
-  });
-}
-
 const SHA256 = /^[0-9a-f]{64}$/u;
+type TopicVectorState = 'CURRENT' | 'STALE' | 'MISSING';
 const VECTOR_STATES: readonly TopicVectorState[] = ['CURRENT', 'STALE', 'MISSING'];
+
+/** One row of 0284's read. Ids, a digest and a vector: no text. */
+export interface TopicVectorRow {
+  readonly threadId: string;
+  /** The digest of the topic's current text (format 1); null: it has no text. */
+  readonly contentSha256: string | null;
+  readonly state: TopicVectorState;
+  /** Only when CURRENT. */
+  readonly embedding: readonly number[] | null;
+  /** A vector of that digest already exists for the person (the writer reuses it: no provider call). */
+  readonly vectorKnown: boolean;
+}
 
 /**
  * Defensive reader of 0284's rows: a row that is not well formed is dropped (its topic simply has no vector); a vector is

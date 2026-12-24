@@ -87,6 +87,9 @@ if (STANDARD) Object.assign(args, LAUNCH);
 const arch = args.arch ?? 'stage4';
 const base = args.base ?? 'legacy';
 if (!['legacy', 'stage4', 'stage5'].includes(arch) || !['legacy', 'arc1'].includes(base)) refuse('--arch=legacy|stage4|stage5 and --base=legacy|arc1');
+const JUDGING = args['judge-run'] !== undefined || args['judge-runs'] !== undefined || args['judge-life'] !== undefined;
+// One path since 0304. An earlier architecture is replayed from the recovery reference that still holds it.
+if (!JUDGING && (arch !== 'stage5' || base !== 'arc1' || args.unified !== 'active')) refuse('this product has one path (--arch=stage5 --base=arc1 --unified=active); an earlier architecture is replayed from its recovery reference');
 const quietMs = args['quiet-ms'] ?? '60000';
 if (!/^\d{5,8}$/u.test(quietMs) || Number(quietMs) < 60000 || Number(quietMs) > 86400000) refuse('--quiet-ms=<60000..86400000>');
 const template = args.template ?? 'isr_s4_run_tpl';
