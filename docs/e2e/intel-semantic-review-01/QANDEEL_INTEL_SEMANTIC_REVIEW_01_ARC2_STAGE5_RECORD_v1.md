@@ -2,8 +2,9 @@
 
 **Date:** 2026-12-23
 **Status:** DEVELOPMENT CLOSED — DELIVERED & MEASURED, WITH DOCUMENTED OUTSTANDING DEFICIENCIES (Product Owner, 2026-12-24; section 21).
-Stage 4 and Stage 5 formal acceptance NOT PASSED; production activation NOT AUTHORIZED. Local only: nothing pushed, no pull request, no hosted
-migration. No further corrective round or paid evaluation is authorized.
+**The unified architecture (Reply, Read, Reflect) is ADOPTED as ANDEEL's intelligence foundation (section 22); adoption is not acceptance.**
+Stage 4 and Stage 5 formal acceptance NOT PASSED; production activation NOT AUTHORIZED. Integration by one pull request, merged only on the
+Product Owner's explicit decision; no hosted migration. No further corrective round or paid evaluation is authorized.
 **Authority:** the approved contract packet filed beside this record (`…ARC2_STAGE5_*_v1.md`); the Final Approval Binding
 Amendments Record binds over the others. Execution authorized by the Product Owner on 2026-12-23.
 **Starting revision:** `dc59e248` (Stage 4 integration branch). **Merged foundation since 2026-12-23:** main `19627b06`
@@ -811,7 +812,7 @@ with no switch. The forgetting protection (0297, 0301) also applies to everybody
 - The branch with the unified path off was paid-measured on one scenario only, before Lean Reply and before the fourth instructions; it
   missed its cost and latency tolerances then (section 13).
 
-A merge affects nobody until a deployment. A deployment of the merged code affects everybody. The Product Owner decides how to proceed.
+A merge affects nobody until a deployment. A deployment of the merged code affects everybody. Decided in section 22.
 
 ### 21.2 Free verification
 
@@ -832,3 +833,29 @@ A merge affects nobody until a deployment. A deployment of the merged code affec
 - Knowledge retention and evolution: `QAN-BL-INTEL-45`, mandatory before activation and before public release.
 - Discovery and change over time, closing questions, K4 and its measurement limits, the remaining restrictions: `QAN-BL-INTEL-41`.
 - Independent blockers: `QAN-BL-MATCH-07`, `-CI-14`, `-CI-15`, `-CI-16`, `-INTEL-40`, `-INTEL-43`, `-INTEL-44`.
+
+## 22. The unified architecture is adopted (Product Owner, 2026-12-24)
+
+"Final PO Decision — A+ Unified Architecture Adoption & Integration Authorization". **One conversation. One living knowledge architecture.
+Three responsibilities: Reply, Read, Reflect.** It is the foundation of every later intelligence stage, Stage 6 and Stage 7 included, and of
+authorized local development and evaluation.
+
+1. **The transitional path** (this code with the unified path off) is not an approved intelligence architecture. No development, no
+   comparative evaluation and no later stage is built on it. The deleted orchestration is not rebuilt behind a switch.
+2. **The architecture before Stage 5** is kept for engineering recovery and historical comparison only, by named tags:
+
+| Tag | Commit | What it is |
+|---|---|---|
+| `andeel-recovery-pre-stage5-main` | `19627b06` | `main` before Stage 5: the recovery baseline |
+| `andeel-stage5-reference-38cdbc49` | `38cdbc49` | the first measured unified architecture |
+| `andeel-stage5-final-candidate` | `4aa9c3b6` | the approved product implementation |
+
+3. **Recovery** is a deployment of the first tag's code, not a switch. The procedure and its limits: [activation plan](ANDEEL_UNIFIED_ARCHITECTURE_CONTROLLED_ACTIVATION_PLAN_v1.md) section 6.
+   The evidence is local and simulated. It proves no hosted production rollback.
+4. **Kept achievements,** as evidence of the measured workload and not a production guarantee: provider cost 59.4 % lower, 2.18 generation
+   requests a message, about USD 1.56 per 1,000 messages.
+5. **Unchanged:** Stage 4 and Stage 5 formal acceptance NOT PASSED; sealed acceptance NOT RUN; general production activation and public
+   release NOT AUTHORIZED; every deficiency, threshold and release blocker of section 21.3 stays open.
+6. **`QAN-BL-INTEL-45`** blocks general production activation and public release, not explicitly authorized private work on the Product
+   Owner's test account.
+7. **Activation** of that account is prepared in the plan above. It is not executed, and no hosted change is authorized.
