@@ -441,6 +441,7 @@ as a side effect of another task.
 | `QAN-BL-INTEL-45` | ANDEEL — Intelligent Knowledge Retention & Evolution: Low-Value Information Is Kept as Durable Personal Knowledge (K6 2/12, then 5/12, Now 7/12) — Blocks General Production Activation and Public Release | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-46` | ANDEEL — What the Person Asks of Their Topics Is Understood and Not Carried Out: a Join Refused for One Extra Field, a Confirmation Refused Because It Came Before the Question, Luna's Own Joins Refused Within 24 Hours; and a Corrected Ended Fact Becomes Current Again | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-47` | ANDEEL — A Reading Still Tells What the Person Asked to Be Forgotten When It Also Rests on Something Else — Blocks General Production Activation and Public Release | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-48` | ANDEEL — Two Completed Intelligence Capabilities Are Off When a Setting Is Missing, and Nothing Says So (Live-Call Attention, the Person's Topic Corrections) — Before Stage 6B Implementation | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 
 ---
 
@@ -9331,26 +9332,48 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Integrated Intelligence Activation
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at Stage 6A Checkpoint B (2026-12-24; local, effective from the merge that carries it). Nothing here authorizes implementation (BG-07).
 
+### `QAN-BL-INTEL-48` — ANDEEL — Two Completed Intelligence Capabilities Are Off When a Setting Is Missing, and Nothing Says So (Live-Call Attention, the Person's Topic Corrections) — Before Stage 6B Implementation
+
+- **Origin.** Stage 6A integration preparation, 2026-12-25 ([record](e2e/intel-semantic-review-01/ANDEEL_STAGE6A_RECORD.md) section 13); made mandatory by the Product Owner's "Stage 6A — Final Integration Instructions" (2026-12-25). Admitted under BG-06 after the identifier was checked free.
+- **Finding.** `LIVE_CALL_PROVISIONAL_ATTENTION` and `ANDEEL_KNOWLEDGE_CORRECTIONS` count as off when a server does not name them. Without the first a call's disagreements are never reconciled; without the second a join or a separation the person asks for is never confirmed. Nothing reports the absence.
+- **Decided.** A completed capability never silently disappears because a variable is absent. Unnecessary switches are retired, or the approved behaviour becomes the normal default. Consent, privacy, provider qualification and necessary operational protections stay.
+- **Review of the two switches (read in the code; nothing changed).**
+  - **Topic corrections: the switch is not needed.** The database already answers `NOT_ACTIVE`, reading and writing nothing, for a person who has not agreed (`0281`, `0282`). The words were approved at the Stage 3 Copy Gate. *Direction: retire it.*
+  - **Live-call attention: "off unless named" is not needed, two protections around it are.** With the setting on and no model provider named, the server refuses to start (`MODEL_PROVIDER must be openai or deepseek`), while without the setting it starts. So on by default must neither stop such a server nor go silent: the absence is reported as a readiness fact. And the lane asks whether its writer is stopped for the person; that it never sends the live speech of someone who has not agreed is **not established** and is shown before the default changes. Its spending limit and the disabled voice gates stay. *Direction: on wherever a qualified provider is configured and the person has agreed.*
+- **Local environment.** Both are set in the Product Owner's local `.env` since 2026-12-25. That file names no model provider, and `nest start` does not read it by itself.
+- **Anti-duplication.** `QAN-BL-INTEL-46` holds what is refused although asked for; none holds a capability off by configuration.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `HIGH`.
+- **Due point.** Immediately after the merge of Stage 6A and before Stage 6B implementation begins. It travels in the next authorized integration, never in a CI cycle of its own.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** A server started with neither variable offers both capabilities to a person who has agreed and neither to one who has not, shown by free tests; a missing provider is reported and never silent; `.env.example`, the standard configuration and the static contracts that quote the old default follow.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` after Stage 6A integration preparation (2026-12-25; local, effective from the merge that carries it).
+
 ---
 
 ## 7. Counts at this baseline
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 95 |
+| `DEFERRED — OWNED` | 96 |
 | `VALIDATION — OPEN` | 11 |
 | `OPEN — UNASSIGNED` | 38 |
 | `CLOSED — TOMBSTONE` | 60 |
-| **Total** | **204** |
+| **Total** | **205** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
-| `HIGH` | 95 |
+| `HIGH` | 96 |
 | `MEDIUM` | 92 |
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01` after Stage 6A integration preparation, 2026-12-25; local, effective from the merge that carries it):* 205 items
+(204 before). Admitted under BG-06 (1): `QAN-BL-INTEL-48` (`HIGH`, `DEFERRED — OWNED`). None tombstoned or re-owned; no severity
+changed. Counted mechanically from the §4 index, one row per ID: 96 / 11 / 38 / 60 by status, 2 / 96 / 92 / 15 by severity.
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01` Stage 6A integration, 2026-12-25; local, effective from the merge that carries it):* 204 items,
 unchanged. None admitted, tombstoned or re-owned; no severity changed. `QAN-BL-INTEL-47` gains two obligations and stays open; `QAN-BL-INTEL-32`
