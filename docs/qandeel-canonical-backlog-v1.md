@@ -8807,6 +8807,7 @@ the INTEL-31, C-20 and B-5 results on 2026-12-19. Exit criterion met.
 - **Severity.** `HIGH`.
 - **Due point.** The FIE, after Stage 7 and ARC 3's engineering acceptance (proposal §2, outside the repository: `E:QANDEEL_REPORTSINTEL-SEMANTIC-REVIEW-01ANDEEL_INTEL_SEMANTIC_REVIEW_01_ROADMAP_AND_STAGE3_PROPOSAL_v1.md`).
 - **Status.** `DEFERRED — OWNED`.
+- **The final evaluation (Product Owner, 2026-12-25).** It carries the standing [development and evaluation directive](e2e/intel-semantic-review-01/ANDEEL_INTELLIGENCE_DEVELOPMENT_AND_EVALUATION_DIRECTIVE_v1.md): ANDEEL before Stage 1 (`87219b70`) against ANDEEL after Stage 7, on actual conversations, evidence over time and traces.
 - **Exit criterion.** Each of (1)–(6) has the Product Owner's recorded verdict, PASS or FAIL; a FAIL is corrected and
   judged again. `QAN-BL-INTEL-07` cannot close before this item.
 - **ARC 2 Stage 4 development closure (2026-12-23, the Product Owner's "Final PO Closure & Integration Authorization").**
@@ -9321,8 +9322,12 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Integrated Intelligence Activation
 - **Due point.** Before any real person's data is used on the unified path, and before general production activation and the first public release.
 - **Corrected locally (2026-12-25, authorized by the Product Owner at Checkpoint B; `0307`, not merged).** One forgotten thing among what a Reading was formed from or weighed against withholds it at once from Reply, Read, Reflect, retrieval by meaning and what a conversation still holds, before and after the erasure takes the row. A Memory made from a message forgotten in full, or from a withheld Memory, is withheld by the same question; the contexts, the note and the earlier picture ask it too. Shown by `verify-migration-0307` with its negative control and on a copy of the stored Life B case. [Record](e2e/intel-semantic-review-01/ANDEEL_STAGE6A_RECORD.md) section 11.
 - **Left of the exit criterion.** The person's own screens and map read as before, so a Reading that also rests on something kept can still be seen there by the person. The Product Owner's decision covers the cognitive supply; whether the person's own view should follow is theirs to decide. The deletion of a whole conversation keeps DEC-14: a Reading with independent evidence is re-evaluated and read again; whether it should follow this rule too is also theirs. No paid conversation was run.
+- **The Product Owner's decisions (2026-12-25), mandatory before release; they do not reopen Stage 6A.**
+  1. **The person's own view.** What the person explicitly asked ANDEEL to forget is no longer presented as part of its present understanding of them: person-facing knowledge, Readings and the map. Forgetting personal knowledge, deleting the original conversation, and historical Replay with its approved integrity guarantees stay three different things.
+  2. **The deletion of a whole conversation.** DEC-14 stands: meaning supported by independent surviving evidence may be kept. But an affected Reading returns to Luna only when its resulting content is demonstrably supported by the remaining authorized evidence. An old Reading whose text still carries what came from the deleted evidence is not simply restored. Today `0247` / `0262` re-evaluate its confidence and evidence and keep its text, so this is not yet met.
+- **Accepted for integration.** `0307` is accepted. The item closes only when the integrated correction and both obligations are shown to be resolved.
 - **Status.** `DEFERRED — OWNED`.
-- **Exit criterion.** After a confirmed forgetting no text derived from the forgotten Memory, alone or with others, is given to a model or shown to the person; shown by a database verifier and by one conversation with such a Reading.
+- **Exit criterion.** After a confirmed forgetting no text derived from the forgotten Memory, alone or with others, is given to a model or shown to the person, on any surface; after a conversation is deleted, no Reading returns to Luna unless its content is shown to rest on the evidence that remains; both shown by a database verifier and by one conversation with such a Reading.
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at Stage 6A Checkpoint B (2026-12-24; local, effective from the merge that carries it). Nothing here authorizes implementation (BG-07).
 
@@ -9341,11 +9346,15 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at Stage 6A Checkpoint B (2026-12-24; loc
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
-| `HIGH` | 95 ||
+| `HIGH` | 95 |
 | `MEDIUM` | 92 |
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01` Stage 6A integration, 2026-12-25; local, effective from the merge that carries it):* 204 items,
+unchanged. None admitted, tombstoned or re-owned; no severity changed. `QAN-BL-INTEL-47` gains two obligations and stays open; `QAN-BL-INTEL-32`
+records the standing directive for the final evaluation. 95 / 11 / 38 / 60 by status, 2 / 95 / 92 / 15 by severity.
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01` Stage 6A closure proposal, 2026-12-25; local, effective from the merge that carries it):* 204 items,
 unchanged. None admitted, tombstoned or re-owned; no severity changed. `QAN-BL-INTEL-43`, `-45`, `-46` and `-47` are updated in place and stay

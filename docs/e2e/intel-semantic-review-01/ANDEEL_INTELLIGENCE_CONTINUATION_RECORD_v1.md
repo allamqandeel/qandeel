@@ -27,4 +27,11 @@ Nothing here is an accepted capability, nothing here authorizes work, and no dir
 - **L9 and L10 stay undecided:** 9 requests of the 10 and 12 the measures ask for.
 - The evidence does **not** establish that better retention is impossible without engineering restrictions.
 
+- **The final candidate was not measured by a paid run.** Every figure above is Checkpoint B's (`76c1e216`), before `0307`.
+- Engineering acceptance (2026-12-25) proves none of these: that accumulation is resolved, that the evolution of knowledge is complete, that every cognitive restriction is gone, that every requested operation is carried out, or that relevance and economy meet their targets.
+
+**Protections owed before release (Product Owner, 2026-12-25; `QAN-BL-INTEL-47`).** What the person asked to be forgotten leaves their own screens and map too; and after a conversation is deleted, a Reading returns to Luna only when what it says is shown to rest on the evidence that remains.
+
+**Every later contract** carries the [development and evaluation directive](ANDEEL_INTELLIGENCE_DEVELOPMENT_AND_EVALUATION_DIRECTIVE_v1.md).
+
 **Closed out of this list.** Looking again at old items was tried, showed no use and is retired (`0307`). The aim it served, that Luna reconsiders what she knows as a life changes, stays open under findings 2 to 4.

@@ -1,5 +1,7 @@
 # ANDEEL — Stage 6A final closure proposal
 
+> **DECIDED 2026-12-25: engineering acceptance APPROVED; formal acceptance NOT MET; integration preparation authorized, merge separate.** [Record](ANDEEL_STAGE6A_RECORD.md) section 12. The text below is the proposal as it was decided on.
+
 For the Product Owner's separate decision. Under "Checkpoint B — PO Decision & Final Targeted Closure Authorization" (2026-12-24). Evidence: [Stage 6A record](ANDEEL_STAGE6A_RECORD.md), section 11.
 
 ## Proposed disposition

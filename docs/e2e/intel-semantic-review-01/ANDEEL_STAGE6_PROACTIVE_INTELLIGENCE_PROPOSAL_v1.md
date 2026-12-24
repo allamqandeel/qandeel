@@ -119,6 +119,9 @@ Approval of S-1 to S-7 authorizes contract preparation only.
 
 **Part 6A** is governed from here by its [execution contract](ANDEEL_STAGE6A_INTEGRITY_RETENTION_EVOLUTION_EXECUTION_CONTRACT_v1.md), which replaces section 2 wherever they differ.
 
+**Binding on the 6B contract (Product Owner, 2026-12-25).** It builds on Stage 6A as merged, carries the [development and evaluation directive](ANDEEL_INTELLIGENCE_DEVELOPMENT_AND_EVALUATION_DIRECTIVE_v1.md) with its before-and-after comparison, and has its own
+ceiling, time and acceptance criteria. Its preparation begins after the merge of Stage 6A.
+
 **Direction for 6B, which needs its own contract after 6A is accepted.** Reasons to reach out are formed in Reflect. Pending matters must become dependable, but a pending matter is **not** a required condition for
 every initiative: Luna may recognize another meaningful reason. This corrects section 3, which called pending matters the base of every reason. The person's preferences and consent, timing, quiet hours, current knowledge,
 privacy-safe delivery and no repetition are preserved.

@@ -1,6 +1,6 @@
 # ANDEEL — Stage 6A execution record
 
-Status: development completed, delivered and measured. **Formal acceptance NOT MET** (section 10). Engineering acceptance: waiting for the Product Owner's final decision (section 11). Contract: `ANDEEL_STAGE6A_INTEGRITY_RETENTION_EVOLUTION_EXECUTION_CONTRACT_v1.md` (v1.1, Product Owner authorization of 2026-12-24).
+Status: development completed, delivered and measured. **Formal acceptance NOT MET** (section 10). **Engineering acceptance APPROVED** by the Product Owner on 2026-12-25 (section 12). Contract: `ANDEEL_STAGE6A_INTEGRITY_RETENTION_EVOLUTION_EXECUTION_CONTRACT_v1.md` (v1.1, Product Owner authorization of 2026-12-24).
 Local work only: no push, pull request, CI, hosted change or real person's data. All evaluation data is synthetic.
 
 ## 1. Baseline (product unchanged, head `38af2367`, 2026-12-24)
@@ -275,3 +275,13 @@ The person's own screens, the map and Replay read as before.
 **Verification (free).** The table and how it was run are in the closure proposal, section 7.
 
 **Open findings.** [Continuation record](ANDEEL_INTELLIGENCE_CONTINUATION_RECORD_v1.md). **Decision asked.** [Closure proposal](ANDEEL_STAGE6A_CLOSURE_PROPOSAL_v1.md). Nothing was spent.
+
+## 12. The Product Owner's final decision (2026-12-25)
+
+- **Development:** completed, delivered and measured. **Engineering acceptance: APPROVED. Formal acceptance: NOT MET.** No criterion is waived or changed afterwards.
+- The approved product candidate is `31e154fd`, database `0307`. On merge the unified architecture becomes the operational development foundation; it is not an inactive or optional implementation.
+- `QAN-BL-INTEL-47` stays open with two more protections owed before release: the person's own view of what they had forgotten, and Readings after the deletion of a conversation. Neither reopens Stage 6A.
+- `QAN-BL-INTEL-45`, `-46` and the eleven findings stay as they are.
+- The [development and evaluation directive](ANDEEL_INTELLIGENCE_DEVELOPMENT_AND_EVALUATION_DIRECTIVE_v1.md) binds what follows.
+- **Money, final:** settled USD 2.354662 of 3.00; an interrupted trial about 0.024, at most 0.1326; after Checkpoint B 0.00. Nothing more is authorized.
+- **Authorized now:** one integration branch, one push, one pull request, one necessary CI cycle. The merge is a separate decision.
