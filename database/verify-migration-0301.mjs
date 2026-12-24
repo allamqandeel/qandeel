@@ -3,7 +3,7 @@
 //   C0  catalogue: default-deny; the server's own call reader only
 //   Q1  a strand's and a topic's grounding words are given as their unit is shown; the unrelated ones stay; the mark is cited as the mark
 //   M1  a Memory whose every message was named in full, or that is a copy of the very words named, is served nowhere; one with other words in its message, or another message, stays
-//   R1  a Reading resting only on such Memories is not given; one with another support stays
+//   R1  a Reading resting only on such Memories is not given; one with another support too since 0307; one resting on none of it stays
 //   P1  the previous path: a person who was never on the unified one has their words withheld the same way, and a message holding them is not read
 //   L1  a call's own understanding: nothing before a forgetting; after it, its instant and the subjects heard before it only
 //   N1  NEGATIVE CONTROL: the evidence reader as it was gives the forgotten words, and Q1 sees it
@@ -98,7 +98,8 @@ async function quotes(report, who, name) {
       return (await one('SELECT cognition_private.reading_withheld_v1($1, $2) AS w', [x.u, id])).w;
     };
     assert.equal(await reading([x.alone, x.told]), true, 'a Reading resting only on what was forgotten');
-    assert.equal(await reading([x.alone, x.other]), false, 'a Reading with another support stays');
+    assert.equal(await reading([x.alone, x.other]), true, 'and one with another support: since 0307 one forgotten support is enough');
+    assert.equal(await reading([x.other, x.mixed]), false, 'a Reading resting on none of it stays');
     // the person's own words are as they were
     assert.equal((await one('SELECT content FROM public.conversation_turns WHERE id = $1', [x.t1])).content, SECRET);
     const begun = (await server('SELECT public.server_read_begin_v1($1, $2::uuid[]) AS r', [x.u, [x.t1]]))[0].r;

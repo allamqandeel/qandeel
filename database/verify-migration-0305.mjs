@@ -1,12 +1,10 @@
-// Real-PostgreSQL verifier for migration 0305 (ISR-01 ARC 2 / Stage 6A, WP6A.2 - 6A.4): setting aside, looking again, what was asked for, and a
+// Real-PostgreSQL verifier for migration 0305 (ISR-01 ARC 2 / Stage 6A, WP6A.2 - 6A.4): setting aside, what was asked for, and a
 // note that may rest on words. Synthetic data only.
 //   C0  catalogue: default-deny; what is new says nothing about any item yet
 //   A1  a set-aside item is active, visible, findable and marked; it is no nearest guess, no context brings it and the note lets it go
 //   A2  the next reflection has it only when a reply of the stretch was given it; brought back, it is where it was
 //   A3  knowledge written again in the words of a set-aside item is that item, brought back, never a second one
 //   A4  forgetting reaches a set-aside item as any other
-//   L1  what the conversation touches first; then what was to be looked at again; then what was not looked at for longest
-//   L2  what is due comes once and hides nothing; an item's date moves only when a completed reflection had it
 //   K1  asked for: by command, by Luna, inherited by a correction and by many corrected into one
 //   N1  a sentence resting on the person's words alone is given; forgotten or barred words, or no words of theirs, take it away
 //   N2  a set-aside item of another person, or one that is gone, is not touched
@@ -19,7 +17,7 @@ import { runVerifier } from './public-runtime-verifier-support.mjs';
 import { a, count, erase, fact, newSession, one, q, replica, rows, section, server, statusOf, unifiedPerson } from './unified-verifier-support.mjs';
 import { claim, command, complete, context, contextsOf, material, memory, noteOf, only, said } from './reflection-verifier-support.mjs';
 
-const profile = (id) => one('SELECT set_aside_at IS NOT NULL AS aside, look_again_at, shown_at, asked_at IS NOT NULL AS asked FROM public.memory_retrieval_profiles WHERE memory_id = $1', [id]);
+const profile = (id) => one('SELECT set_aside_at IS NOT NULL AS aside, asked_at IS NOT NULL AS asked FROM public.memory_retrieval_profiles WHERE memory_id = $1', [id]);
 /** One stretch of the person's own, reflected on. */
 async function stretch(u, s, words, commandOf, rest = {}) {
   const t = await said(u, s, words, 600);
@@ -47,7 +45,7 @@ async function scenarios(report) {
   await section(report, 'C0 catalogue', async () => {
     assert.equal(await count(`SELECT count(*) FROM pg_roles r CROSS JOIN pg_proc p WHERE r.rolname IN ('anon', 'authenticated', 'service_role')
       AND p.proname IN ('apply_item_standing_v1', 'asked_successors_v1', 'asked_to_remember_v1') AND has_function_privilege(r.rolname, p.oid, 'EXECUTE')`), 0);
-    assert.equal(await count("SELECT count(*) FROM information_schema.columns WHERE table_name = 'memory_retrieval_profiles' AND column_name IN ('set_aside_at', 'look_again_at', 'shown_at', 'asked_at') AND is_nullable = 'YES' AND column_default IS NULL"), 4);
+    assert.equal(await count("SELECT count(*) FROM information_schema.columns WHERE table_name = 'memory_retrieval_profiles' AND column_name IN ('set_aside_at', 'asked_at') AND is_nullable = 'YES' AND column_default IS NULL"), 2);
     assert.equal(await count("SELECT count(*) FROM pg_roles r WHERE r.rolname IN ('anon', 'authenticated') AND has_table_privilege(r.rolname, 'public.memory_retrieval_profiles', 'UPDATE')"), 0);
   });
   await section(report, 'A1 what setting aside does and does not', async () => {
@@ -79,7 +77,7 @@ async function scenarios(report) {
     await q('INSERT INTO cognition_private.turn_memory_supplies (source_turn_id, user_id, memory_ids) VALUES ($1, $2, $3)', [t, u, [f1.id]]);
     const c = await claim();
     const m = await material(c);
-    assert.deepEqual([m.known[0].id, m.known[0].setAside, m.known[0].lookedAgain], [f1.id, true, false]);
+    assert.deepEqual([m.known[0].id, m.known[0].setAside], [f1.id, true]);
     assert.equal(await complete(c, { learned: [{ turnId: t, command: { ...command([]), p_brought_back_ids: [f1.id] } }] }), 'COMPLETED');
     assert.equal((await profile(f1.id)).aside, false);
     assert.ok((await contextsOf(u))[0].memory_ids.includes(f1.id), 'where it was');
@@ -97,24 +95,8 @@ async function scenarios(report) {
     await q('SELECT 1 FROM public.server_mark_memory_deleted_v1($1, $2)', [u, f1.id]);
     assert.equal(await statusOf(f1.id), 'DELETED');
     assert.equal((await nearest(u, ['اصطناعي'])).items.some((x) => x.id === f1.id), false);
-    await stretch(u, s, 'كلام تالت', () => ({ ...command([]), p_brought_back_ids: [f1.id], p_shown_ids: [f1.id] }));
+    await stretch(u, s, 'كلام تالت', () => ({ ...command([]), p_brought_back_ids: [f1.id] }));
     assert.equal(await statusOf(f1.id), 'DELETED');
-  });
-  await section(report, 'L1 and L2 the order of what is left, and what is due', async () => {
-    const { u, s, facts: [f1, f2, f3] } = await world();
-    await q('DELETE FROM public.memory_retrieval_terms WHERE user_id = $1', [u]);
-    await q('DELETE FROM cognition_private.living_context_links WHERE user_id = $1', [u]);
-    await q("UPDATE public.memory_retrieval_profiles SET shown_at = clock_timestamp() - CASE memory_id WHEN $1 THEN interval '1 day' WHEN $2 THEN interval '9 days' ELSE interval '5 days' END WHERE user_id = $3", [f1.id, f2.id, u]);
-    const order = async (words, more) => (await stretch(u, s, words, (m) => ({ ...command([]), ...more?.(m) }))).shown.known;
-    assert.deepEqual((await order('كلام')).map((x) => [x.id, x.lookedAgain]), [[f2.id, true], [f3.id, true], [f1.id, true]], 'the longest ago first');
-    assert.equal(await count('SELECT count(*) FROM public.memory_retrieval_profiles WHERE user_id = $1 AND shown_at > clock_timestamp() - interval \'1 hour\'', [u]), 0, 'the write says what was shown; the read moves nothing');
-    await order('كلام', () => ({ p_look_again_ids: [f1.id], p_look_again_days: ['3'] }));
-    assert.equal((await order('كلام'))[0].id, f2.id, 'not before its day');
-    await q("UPDATE public.memory_retrieval_profiles SET look_again_at = clock_timestamp() - interval '1 minute' WHERE memory_id = $1", [f1.id]);
-    assert.equal((await nearest(u, [])).items.some((x) => x.id === f1.id), (await nearest(u, [])).items.some((x) => x.id === f3.id), 'being due hides nothing and brings nothing to a reply');
-    const due = await order('كلام', (m) => ({ p_shown_ids: m.known.map((x) => x.id) }));
-    assert.equal(due[0].id, f1.id, 'its day has come');
-    assert.deepEqual([(await profile(f1.id)).look_again_at, await count("SELECT count(*) FROM public.memory_retrieval_profiles WHERE user_id = $1 AND shown_at > clock_timestamp() - interval '1 minute'", [u])], [null, 3], 'once');
   });
   await section(report, 'K1 asked for', async () => {
     const { u, s, facts: [f1, f2, f3] } = await world();
@@ -147,9 +129,9 @@ async function scenarios(report) {
   });
   await section(report, 'N2 only their own', async () => {
     const mine = await world(2); const other = await world(2); await only(mine.u);
-    await stretch(mine.u, mine.s, 'كلام', () => ({ ...command([]), p_set_aside_ids: [other.facts[0].id], p_asked_ids: [other.facts[0].id], p_shown_ids: [other.facts[0].id], p_look_again_ids: [other.facts[0].id], p_look_again_days: ['5'] }));
+    await stretch(mine.u, mine.s, 'كلام', () => ({ ...command([]), p_set_aside_ids: [other.facts[0].id], p_asked_ids: [other.facts[0].id] }));
     const p = await profile(other.facts[0].id);
-    assert.deepEqual([p.aside, p.asked, p.look_again_at, p.shown_at], [false, false, null, null]);
+    assert.deepEqual([p.aside, p.asked], [false, false]);
   });
   await section(report, 'X1 negative control', async () => {
     const { u, s, facts: [f1] } = await world();
@@ -160,7 +142,7 @@ async function scenarios(report) {
   });
   await section(report, 'Z1 erasure', async () => {
     const { u, s, facts: [f1] } = await world();
-    await stretch(u, s, 'كلام', () => ({ ...command([]), p_set_aside_ids: [f1.id], p_shown_ids: [f1.id] }));
+    await stretch(u, s, 'كلام', () => ({ ...command([]), p_set_aside_ids: [f1.id] }));
     await erase();
     assert.equal((await rows('SELECT 1 FROM public.memory_retrieval_profiles WHERE user_id = $1 UNION ALL SELECT 1 FROM cognition_private.opening_notes WHERE user_id = $1', [u])).length, 0);
   });

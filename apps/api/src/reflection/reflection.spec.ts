@@ -8,7 +8,7 @@ const USER = randomUUID();
 const SESSION = randomUUID();
 const unit = (turnId: string, text: string, more: object = {}) => ({ cuId: randomUUID(), turnId, speaker: 'USER', text, threadId: null, heardUnsurely: [], withheld: false, ...more });
 const known = (id: string, content: string, more: object = {}) => ({ id, content, type: 'PERSONAL_FACT', subject: 'SELF', personName: null, personRelation: null, temporal: 'CURRENT', ended: false, pending: null,
-  said: '2026-12-01', source: 'USER_STATED', confirmedByTyping: false, originTurnId: null, restsOn: [], review: false, unlabelled: false, asked: false, setAside: false, lookedAgain: false, ...more });
+  said: '2026-12-01', source: 'USER_STATED', confirmedByTyping: false, originTurnId: null, restsOn: [], review: false, unlabelled: false, asked: false, setAside: false, ...more });
 const claimOf = (units: object[], bands: (string | null)[] = [null, null]) => ({ turns: [{ turnId: T1, said: '2026-12-23T10:00', channel: 'TEXT', band: bands[0] }, { turnId: T2, said: '2026-12-23T10:01', channel: 'TEXT', band: bands[1] }],
   units, before: [unit(A1, 'كنا بنتكلم عن الشغل')] });
 const RAW = {
@@ -20,7 +20,7 @@ const RAW = {
 const all = async (_kind: string, ids: readonly string[]) => ids;
 const materialOf = async (units: object[], bands?: (string | null)[], raw: object = RAW): Promise<ReflectionMaterial> => (await reflectionMaterial(claimOf(units, bands), raw, all)) as ReflectionMaterial;
 const NOTHING: ReflectionAnswer = { passing: [], facts: [], knownChanges: [], labels: [], readings: [], readingMoves: [], matters: [], contexts: [], note: null, topics: [], reattributions: [], openMatters: [], topicActs: [] };
-const fact = (ref: string, units: string[], statement: string, more: object = {}) => ({ ref, units, from: [], statement, owner: 'SELF' as const, personName: null, personRelation: null, modality: 'STATED', temporal: 'CURRENT', days: null, lookAgain: null, asked: false,
+const fact = (ref: string, units: string[], statement: string, more: object = {}) => ({ ref, units, from: [], statement, owner: 'SELF' as const, personName: null, personRelation: null, modality: 'STATED', temporal: 'CURRENT', days: null, asked: false,
   type: null, slot: null, keys: [], ...more });
 const NOW = new Date('2026-12-23T12:00:00Z');
 const verify = (answer: Partial<ReflectionAnswer>, material: ReflectionMaterial) => verifyReflection({ ...NOTHING, ...answer }, material, 4, NOW);
@@ -107,28 +107,27 @@ describe('ISR-01 Stage 5: what of a reflection is written', () => {
     expect(held([change('K1', 'بشتغل في بنك مصر', true)])).toEqual([e1]);
     expect(held([change('K2', 'كنت ساكن في الأقصر', false), change('K3', 'كنت ساكن في الأقصر', false)])).toEqual([e2]);
   });
-  it('Stage 6A: sets aside and brings back what she judges so; what was asked for only on their own words; counts what looking again brought', async () => {
+  it('Stage 6A: sets aside and brings back what she judges so; what was asked for only on their own words', async () => {
     const [a1, o1, s1, g1] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
-    const raw = { ...RAW, known: [known(a1, 'عايزك تفتكر إن عندي حساسية بنسلين.', { asked: true }), known(o1, 'الشوربة كانت مالحة.', { lookedAgain: true }), known(s1, 'بيلعب شطرنج.', { setAside: true }), known(g1, 'بيحب القهوة.')] };
+    const raw = { ...RAW, known: [known(a1, 'عايزك تفتكر إن عندي حساسية بنسلين.', { asked: true }), known(o1, 'الشوربة كانت مالحة.'), known(s1, 'بيلعب شطرنج.', { setAside: true }), known(g1, 'بيحب القهوة.')] };
     const material = await materialOf([unit(T1, 'رجعت ألعب شطرنج'), unit(T2, 'تمام')], undefined, raw);
     const change = (item: string, kind: string, units: string[] = []) => ({ item, change: kind, units, holdsAgain: false, correction: null });
     expect(reflectionData(material)).toMatch(/"asked":true[\s\S]*"setAside":true/u);
     const result = verify({ knownChanges: [change('K1', 'SET_ASIDE'), change('K2', 'SET_ASIDE'), change('K2', 'SET_ASIDE'), change('K3', 'BROUGHT_BACK', ['U1']), change('K4', 'BROUGHT_BACK')] }, material);
     const [first, last] = result.learned.map((entry) => entry.command as Record<string, unknown>);
-    expect([result.learned.map((entry) => entry.turnId), first.p_brought_back_ids, last.p_set_aside_ids, last.p_shown_ids]).toEqual([[T1, T2], [s1], [o1], [a1, o1, s1, g1]]);
-    expect(result.audit).toMatchObject({ 'known:SET_ASIDE': 1, 'again:SET_ASIDE': 1, 'known:BROUGHT_BACK': 1, 'known:NOT_FROM_THE_PERSON': 1, 'known:UNKNOWN_OR_REPEATED': 2 });
+    expect([result.learned.map((entry) => entry.turnId), first.p_brought_back_ids, last.p_set_aside_ids]).toEqual([[T1, T2], [s1], [o1]]);
+    expect(result.audit).toMatchObject({ 'known:SET_ASIDE': 1, 'known:BROUGHT_BACK': 1, 'known:NOT_FROM_THE_PERSON': 1, 'known:UNKNOWN_OR_REPEATED': 2 });
     expect((verify({ knownChanges: [change('K1', 'SET_ASIDE', ['U2'])] }, material).learned[0].command as Record<string, unknown>).p_set_aside_ids).toEqual([a1]);
     // An ending and a setting aside are two answers about one item; knowledge written again in the words of a set-aside item brings it back.
     const both = verify({ knownChanges: [change('K4', 'ENDED', ['U2']), change('K4', 'SET_ASIDE')], facts: [fact('N1', ['U1'], 'بيلعب شطرنج')] }, material);
     expect([both.learned[1].command, both.learned[0].command]).toMatchObject([{ p_ended_memory_ids: [g1], p_set_aside_ids: [g1] }, { p_memory_ids: [], p_reaffirmed_memory_ids: [s1], p_brought_back_ids: [s1] }]);
   });
-  it('Stage 6A: keeps what she wants to look at again and what they asked for, on a new fact and on a corrected one', async () => {
+  it('Stage 6A: keeps what they asked for, on a new fact and on a corrected one', async () => {
     const material = await materialOf([unit(T1, 'افتكر إن ميعاد الدكتور اتأجل'), unit(T2, 'وأنا في طنطا لحد الصيف')]);
-    const result = verify({ facts: [fact('N1', ['U1'], 'ميعاد الدكتور اتأجل', { asked: true, lookAgain: 14 }), fact('N2', ['U2'], 'أنا مبسوط', { lookAgain: 0 })],
-      knownChanges: [{ item: 'K1', change: 'CORRECTED', units: ['U2'], holdsAgain: false, correction: fact('', ['U2'], 'ساكن في طنطا لحد الصيف', { lookAgain: 90 }) }] }, material);
+    const result = verify({ facts: [fact('N1', ['U1'], 'ميعاد الدكتور اتأجل', { asked: true }), fact('N2', ['U2'], 'أنا مبسوط')],
+      knownChanges: [{ item: 'K1', change: 'CORRECTED', units: ['U2'], holdsAgain: false, correction: fact('', ['U2'], 'ساكن في طنطا لحد الصيف', { asked: true }) }] }, material);
     const [first, last] = result.learned.map((entry) => entry.command as Record<string, any>);
-    expect([first.p_asked_ids, first.p_look_again_ids, first.p_look_again_days]).toEqual([first.p_memory_ids, first.p_memory_ids, [14]]);
-    expect([last.p_asked_ids, last.p_look_again_ids, last.p_look_again_days]).toEqual([undefined, last.p_correct_new_ids, [90]]);
+    expect([first.p_asked_ids, last.p_asked_ids]).toEqual([first.p_memory_ids, last.p_correct_new_ids]);
   });
   it('Stage 6A: a sentence of the note may rest on their own words alone, never on ANDEEL\'s or on withheld ones', async () => {
     const units = [unit(T1, 'مرهق جدا الأسبوع ده'), unit(T1, 'ارتاح', { speaker: 'ASSISTANT' }), unit(T2, 'سر', { withheld: true })];

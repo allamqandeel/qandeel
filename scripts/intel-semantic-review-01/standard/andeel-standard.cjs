@@ -5,7 +5,7 @@
 'use strict';
 
 /** The launcher's own terms. The quiet period is the PRODUCT's five minutes, never a shorter one. */
-const LAUNCH = Object.freeze({ arch: 'stage5', base: 'arc1', unified: 'active', 'quiet-ms': '300000', call: 'live', budget: 'stage6a', template: 'isr_s6_u306' });
+const LAUNCH = Object.freeze({ arch: 'stage5', base: 'arc1', unified: 'active', 'quiet-ms': '300000', call: 'live', budget: 'stage6a', template: 'isr_s6_u307' });
 
 /** The server's switches. LIVE_CALL_PROVISIONAL_ATTENTION is what lets a live call open a reconciliation at all (0271);
  * ANDEEL_KNOWLEDGE_CORRECTIONS is what lets a reply ask the person to confirm a join or a separation they spoke of (Stage 3 2.6). */

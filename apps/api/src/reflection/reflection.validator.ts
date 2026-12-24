@@ -91,14 +91,12 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
 
   // ---- the known items: what they are now
   /** What Luna said of the items themselves (0305), by the message it belongs to; what no message says goes with the last. */
-  const standing = new Map<string, { asked: string[]; again: { id: string; days: number }[]; aside: string[]; back: string[] }>(material.turns.map((turn) => [turn.turnId, { asked: [], again: [], aside: [], back: [] }]));
+  const standing = new Map<string, { asked: string[]; aside: string[]; back: string[] }>(material.turns.map((turn) => [turn.turnId, { asked: [], aside: [], back: [] }]));
   const lastTurn = material.turns[material.turns.length - 1]?.turnId;
   const marks = (turnId: string, memoryId: string, fact: ReflectedFact): void => {
     if (fact.asked === true) standing.get(turnId)?.asked.push(memoryId);
-    if (Number.isInteger(fact.lookAgain) && (fact.lookAgain as number) >= 1) standing.get(turnId)?.again.push({ id: memoryId, days: fact.lookAgain as number });
   };
   const placed = new Set<string>();
-  const moved = (fact: ReflectionFact, change: string): void => { count(`known:${change}`); if (fact.lookedAgain) count(`again:${change}`); };
   const nowIs = new Map<string, string>(); // K# / N# -> the Memory that says it now
   for (const fact of material.known) nowIs.set(fact.ref, fact.memoryId);
   const settled = new Set<string>();
@@ -113,7 +111,7 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
       if (aside && fact.asked && said === null) { count('known:NOT_FROM_THE_PERSON'); continue; }
       placed.add(fact.memoryId);
       standing.get(said ?? lastTurn as string)?.[aside ? 'aside' : 'back'].push(fact.memoryId);
-      moved(fact, change.change);
+      count(`known:${change.change}`);
       continue;
     }
     if (fact === undefined || settled.has(fact.memoryId)) { count('known:UNKNOWN_OR_REPEATED'); continue; }
@@ -124,7 +122,7 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
       if (turnId === null || (change.change === 'ENDED' && fact.ended)) { count('known:NOT_FROM_THE_PERSON'); continue; }
       settled.add(fact.memoryId);
       (drafts.get(turnId) as Draft)[change.change === 'ENDED' ? 'ended' : 'reaffirmed'].push(fact.memoryId);
-      moved(fact, change.change);
+      count(`known:${change.change}`);
       continue;
     }
     if (change.change !== 'CORRECTED' || change.correction === null || typeof change.correction !== 'object') { count('known:MALFORMED'); continue; }
@@ -145,7 +143,7 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
       // One of the records it replaces was not over, or they said it is so again: neither is the right one.
       if (!fact.ended || change.holdsAgain === true) first.holdsAgain = true;
       nowIs.set(fact.ref, first.memoryId);
-      moved(fact, 'CORRECTED');
+      count('known:CORRECTED');
       continue;
     }
     const draft = drafts.get(outcome.turnId) as Draft;
@@ -155,7 +153,7 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
       terms: kept.terms, personName: inherits ? null : kept.personName, personRelation: inherits ? null : kept.personRelation, alsoTargetMemoryIds: [], ...(change.holdsAgain === true ? { holdsAgain: true as const } : {}), ...(kept.sources ? { sources: kept.sources } : {}) });
     marks(outcome.turnId, kept.memoryId, proposed);
     nowIs.set(fact.ref, kept.memoryId);
-    moved(fact, 'CORRECTED');
+    count('known:CORRECTED');
   }
 
   // ---- the facts
@@ -189,23 +187,20 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
     count('fact:KEPT');
   }
 
-  // ---- the labels of what no reflection labelled yet, with the last message; and that what was to be looked at again was seen
+  // ---- the labels of what no reflection labelled yet, with the last message
   const labels = material.known.filter((fact) => fact.unlabelled);
   const index = verifyMemoryProposals(answer.labels.filter((entry) => factOf.get(entry.item)?.unlabelled === true).map((entry) => ({ handle: entry.item, slot: entry.slot, temporal: entry.temporal, keys: entry.keys }) as never),
     labels.map((fact) => ({ handle: fact.ref, memoryId: fact.memoryId, type: fact.type, content: fact.content }))).filter((entry) => !settled.has(entry.memoryId));
   const reviewed = material.known.filter((fact) => fact.review).map((fact) => fact.memoryId);
-  const shown = material.known.map((fact) => fact.memoryId);
   const learned = material.turns.flatMap((turn) => {
     const draft = drafts.get(turn.turnId) as Draft;
-    const closing = turn.turnId === lastTurn && (reviewed.length > 0 || index.length > 0 || shown.length > 0);
-    const items = standing.get(turn.turnId) as { asked: string[]; again: { id: string; days: number }[]; aside: string[]; back: string[] };
-    if (!closing && draft.items.length + draft.reaffirmed.length + draft.ended.length + draft.corrections.length + items.asked.length + items.again.length + items.aside.length + items.back.length === 0) return [];
+    const closing = turn.turnId === lastTurn && (reviewed.length > 0 || index.length > 0);
+    const items = standing.get(turn.turnId) as { asked: string[]; aside: string[]; back: string[] };
+    if (!closing && draft.items.length + draft.reaffirmed.length + draft.ended.length + draft.corrections.length + items.asked.length + items.aside.length + items.back.length === 0) return [];
     const command: PersonalUnderstandingCaptureCommandV3 = { ...draft, forget: [], confirmed: [], audit: [], readEpoch: epoch,
       index: closing ? index : [], ...(closing && reviewed.length > 0 ? { reviewed } : {}) };
     return [{ turnId: turn.turnId, command: { ...captureCommandPayload(command), ...(items.asked.length > 0 ? { p_asked_ids: items.asked } : {}),
-      ...(items.again.length > 0 ? { p_look_again_ids: items.again.map((entry) => entry.id), p_look_again_days: items.again.map((entry) => entry.days) } : {}),
-      ...(items.aside.length > 0 ? { p_set_aside_ids: items.aside } : {}), ...(items.back.length > 0 ? { p_brought_back_ids: items.back } : {}),
-      ...(turn.turnId === lastTurn && shown.length > 0 ? { p_shown_ids: shown } : {}) } }];
+      ...(items.aside.length > 0 ? { p_set_aside_ids: items.aside } : {}), ...(items.back.length > 0 ? { p_brought_back_ids: items.back } : {}) } }];
   });
 
   // ---- readings and matters, over what is known now

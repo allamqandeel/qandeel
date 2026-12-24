@@ -72,6 +72,7 @@
 // earlier single-statement oracle against the un-memoized old chain (the same counts, the same coverage line); it is kept
 // so that the two can be compared, tuple for tuple, on the same world.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
 import pg from 'pg';
@@ -158,6 +159,10 @@ async function installOld() {
       await q(body.replace(OLD_ITEM_BAR_END, `${OLD_ITEM_BAR_END}      OR (p_kind = 'TOPIC_NAME_GIST' AND cognition_private.sensitive_inference_excluded_v1(p_user_id, 'THREAD_NAME', p_item_id))\n`));
     }
   }
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 6A (0307, QAN-BL-INTEL-47; declared): this verifier proves the BAR. What is withheld from the
+  // supply beside it (one forgotten support is enough) is 0307's own rule and has its own verifier; inside these scenarios it is 0301's, as before.
+  const rule0301 = readFileSync('database/migrations/0301_intel_semantic_review_01_forgotten_evidence_v1.sql', 'utf8').match(/CREATE FUNCTION (cognition_private\.reading_withheld_v1[\s\S]*?\n\$\$;)/u);
+  if ((await one("SELECT to_regprocedure('cognition_private.reading_withheld_v1(uuid,uuid)') IS NOT NULL AS live")).live) await q(`CREATE OR REPLACE FUNCTION ${rule0301[1]}`);
   if (oracle === 'set') {
     const resting = await one(`SELECT p.provolatile v, p.pronargs n FROM pg_proc p WHERE p.oid = '${SCRATCH}.readings_resting_on_barred_memories_v1(uuid)'::regprocedure`);
     assert.deepEqual([resting.v === 'v', resting.n], [false, 1], 'the old derived Readings are not volatile and depend on the person alone: one value per person per statement');
