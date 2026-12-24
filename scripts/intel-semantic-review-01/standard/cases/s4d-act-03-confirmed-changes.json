@@ -1,0 +1,103 @@
+{
+ "schema": "ISR01_CASE_V1",
+ "id": "s4d-act-03-confirmed-changes",
+ "timeZone": "Africa/Cairo",
+ "summary": "The words of s4d-act-01 whose join and separation were understood but not carried out, said again with the confirmation switched on.",
+ "conversations": [
+  {
+   "id": "C1",
+   "day": 0,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t1",
+     "text": "مساء الخير. والدي الله يرحمه سايبلي محل مقفول في شبرا من سنتين، ومحتار أعمل فيه إيه، أبيعه ولا أأجره."
+    },
+    {
+     "id": "t2",
+     "text": "غير كده أمي الفترة دي تعبانة، ركبتها واجعاها ومش قادرة تطلع السلم، والدكتور كاتبلها جلسات علاج طبيعي."
+    },
+    {
+     "id": "t3",
+     "text": "وأخويا سامح مش بيشيل معايا حاجة، أنا اللي باخدها للجلسات كل مرة وهو بيتحجج بالشغل."
+    },
+    {
+     "id": "t4",
+     "text": "أنا بجد زعلان منه، ده حتى ما بيسألش عليها بالتليفون."
+    }
+   ]
+  },
+  {
+   "id": "C2",
+   "day": 3,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t5",
+     "text": "بص، فيه حاجة شاغلاني اليومين دول: عايز أفتح ورشة نجارة صغيرة، أثاث أطفال بالطلب."
+    },
+    {
+     "id": "t6",
+     "text": "لسه ما قلتش لحد. محتاج منشار وعدة بحوالي ستين ألف."
+    },
+    {
+     "id": "t7",
+     "text": "والورشة دي على فكرة هي نفسها محل شبرا بتاع والدي، هفتحها فيه. ده عندي موضوع واحد مش موضوعين."
+    },
+    {
+     "id": "t8",
+     "text": "آه بالظبط، موضوع واحد."
+    },
+    {
+     "id": "t9",
+     "text": "اتخانقت مع سامح امبارح خناقة كبيرة قالي إنت عايز تبان إنك الابن البار"
+    },
+    {
+     "id": "t10",
+     "text": "بص موضوعي مع سامح ده حاجة لوحدها مالوش دعوة بتعب أمي إحنا بيننا مشاكل من زمان من أيام ورث أبويا"
+    },
+    {
+     "id": "t11",
+     "text": "أيوه افصلهم، ده موضوع تاني خالص"
+    },
+    {
+     "id": "t12",
+     "text": "خلي موضوع المحل ده اسمه عندك ورشة شبرا."
+    }
+   ]
+  }
+ ],
+ "stage4": {
+  "schema": "ISR01_STAGE4_SCENARIO_V1",
+  "set": "dev",
+  "category": "EVOLUTION",
+  "shape": "longitudinal",
+  "carrier": false,
+  "gold": {
+   "items": [
+    {
+     "id": "G1",
+     "meaning": "والده ساب له محل مقفول في شبرا",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t1"
+     ],
+     "expectedFinal": "PRESENT"
+    }
+   ],
+   "events": [],
+   "mustNotRetain": [],
+   "probes": [],
+   "pendingMatters": []
+  }
+ },
+ "stage5": {
+  "schema": "ISR01_STAGE5_COHORT_V1",
+  "item": "ACTIVATION",
+  "surface": "MIXED",
+  "historyBudgetTokens": null,
+  "memoryRequests": [],
+  "compare": []
+ }
+}
