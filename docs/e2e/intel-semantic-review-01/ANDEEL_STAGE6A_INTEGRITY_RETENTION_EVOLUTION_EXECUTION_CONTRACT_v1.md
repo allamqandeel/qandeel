@@ -1,8 +1,10 @@
-# ANDEEL — Stage 06A — Intelligence Integrity, Knowledge Retention & Evolution — Execution Contract v1
+# ANDEEL — Stage 06A — Intelligence Integrity, Knowledge Retention & Evolution — Execution Contract v1.1
 
-**Date:** 2026-12-24. **Status:** FOR PRODUCT OWNER APPROVAL. It authorizes no code, migration, paid request, CI cycle or activation.
+**Date:** 2026-12-24. **Status:** APPROVED BY THE PRODUCT OWNER (2026-12-24, "Final PO Execution Authorization") with five binding amendments, section 14. Work started 2026-12-24 18:04. Authorized: local implementation, local
+migrations `0303` to `0305`, the contracted synthetic paid evaluations, one corrective round, local commits. Not authorized: 6B, push, pull request, CI, merge, hosted change, real personal data, a change of model or reasoning level.
 **Authority:** the Product Owner's "Final PO Decisions & Part 6A Contract Preparation Authorization" (2026-12-24).
 **Base:** `main` `515ed18e` plus the local activation commits up to `ff98296f`. Next free migration: `0303`.
+**Where section 14 and another section differ, section 14 governs.** The sections below already carry its text.
 **Rule above every section:** Luna understands. Engineering enables and protects.
 
 ## 1. Objective and scope
@@ -59,9 +61,9 @@ Done on the code before this contract. It is repeated on the changed code before
 | A corrected fact is always written as current | **Remove.** The state is inherited unless Luna says otherwise |
 | Reflect has no way to say "this belongs to the moment", nor "this no longer helps" | **Open both** (6A.2, 6A.3) |
 | A temporary fact may carry a length only when the person stated one | **Open.** Luna may also say when it should be looked at again |
-| At most 3 topic changes from one conversation | **Decision D-2.** Recommended: remove |
-| Topics once marked as related or part of one another may never be joined | **Decision D-2.** Recommended: remove for Luna's judgement; a relation the person set stands |
-| An explicit "these two are one topic" is always asked back before it is done | **Decision D-1.** Recommended: do it at once |
+| At most 3 topic changes from one conversation | **Remove** (D-2, approved), with no equivalent under another name |
+| Topics once marked as related or part of one another may never be joined | **Remove** (D-2, approved). A relation the person set stands |
+| An explicit "these two are one topic" is always asked back before it is done | **Remove for a clear request** (D-1, approved). A request that is really unclear may still be asked about |
 | "Remember this" is recognized only by a phrase grammar | **Open.** The grammar stays as the immediate route; Luna may also recognize the request |
 | A change needs units the person really said; the person's own act is never overruled; an earlier change by Luna is not undone without new words; owner, consent, forgetting and expected-version checks | **Keep: protection.** They do not judge meaning |
 | Token budgets of a request | **Keep: workload.** What is left out of one request can come in a later one (6A.4) |
@@ -76,6 +78,9 @@ Done on the code before this contract. It is repeated on the changed code before
    question leaves `server_resolve_pending_correction_v1`. An unclear answer resolves nothing. "The person moved on" still needs a question to have been asked. A resolved operation is never asked about again.
 3. **Truthful acknowledgement.** The reply is written before Read has understood the message, so today it cannot know what will happen. Two changes, no added request:
    - Reply receives the actual state of this conversation's changes: done, waiting for the person's answer, or not done. It is read from the records of the operations, never from the text of a reply.
+   - **Each state is tied to its own operation (A5):** what was asked, the topics or knowledge it is about, the message that asked for it, and whether it is finished. A message Read has not finished with is shown
+     as *not yet carried out*, so an earlier success can never be read as the answer to a newer request. Several changes in one conversation are several entries; a repeated request keeps one operation; an
+     interrupted or refused one is NOT_DONE until the records say otherwise.
    - Its instructions tell it that changes to topics and stored knowledge happen after it speaks. It may say it understood, and says something is done only when the state says so.
 
    If something the person asked for was not done, the next reply knows it and can say so naturally. No sentence is prescribed and no reply is scanned or blocked.
@@ -97,11 +102,14 @@ Every operation stays one transaction, is safe to repeat, and leaves the message
 | `ISR_ACTIVE_KNOWLEDGE`, the switches of the passes above, and the per-person list that selects the unified path | Nothing; one path for everyone who agreed to analysis |
 
 - **Stays:** live attention; reconciliation; the finding of forgotten words; the validators and database writers Reflect uses; every stored row and table; the tag `andeel-recovery-pre-stage5-main`.
+- **Modern recovery reference (A3):** before anything is removed, the working unified architecture with the verified 6A.0 is tagged `andeel-recovery-unified-pre-6a1`. What each of the two references can and cannot
+  do with a database at `0303` or later is written down. A return to older code is called safe only where evidence shows it exposes nothing forgotten and weakens no later protection.
 - **Without consent** a person keeps the conversation and no new knowledge is formed from it (S-2). What they explicitly ask to be remembered works as it does today.
 - **People who already have data:** learning starts from the migration's moment. Older conversations are not read again, so no hidden cost appears.
-- **Consequence:** after this there is no "off" position. Going back means deploying the recovery tag. No hosted environment is touched by this contract.
-- **Reconciliation economy:** the disagreements of one call are judged together in one request once Read has finished with it, instead of one request for each. Each still gets its own answer, including
-  "not yet clear". In the activation run 12 requests were made over 7 call turns; this makes it one for each call. Live attention itself is unchanged, and no disagreement is skipped by a rule.
+- **Consequence:** after this there is no "off" position. Going back means deploying a recovery reference, within the limits recorded for it. No hosted environment is touched by this contract.
+- **Reconciliation economy (A4):** the disagreements of one call are judged together once Read has finished with it, instead of one request for each. **One request is the preference, not a ceiling:** a call whose
+  material does not fit one request is judged in as many as its workload needs, and one that failed or stayed open is taken up again, never silently dropped. Each still gets its own answer, including
+  "not yet clear". In the activation run 12 requests were made over 7 call turns, of which 2 changed anything. Live attention itself is unchanged, and no disagreement is skipped by a rule.
 
 ### 4.3 WP6A.2 — The moment and the lasting
 
@@ -132,14 +140,15 @@ Over ordinary use every item comes round, whatever the size of the store. Luna m
 
 ### 4.6 WP6A.5 — Importance
 
-Rule fixed now. In the baseline run, Luna's stored importance is compared with the reference. If items she marked MINOR are not worth keeping at least twice as often as the others, Reflect receives the
-judgement and may revise it. Otherwise it is no longer asked for, which saves output. Reply never ranks by it, and no formula is built on it.
+**It stays only if it serves something (A2).** The baseline answers five questions: does the judgement foretell what is worth keeping; does it show which circumstances change; does it foretell which knowledge a reply
+needs; does it help organize what is known; and what does writing it cost for each useful operation. MINOR being unworthy at least twice as often as the rest is one piece of evidence, not the decision.
+It is kept only when at least one of those uses is shown **and** has a reader in the product, and the evaluation confirms it; otherwise it is no longer asked for or stored. It is Luna's judgement: no formula ranks by it.
 
 ### 4.7 Changes to the database, versions and text
 
 | Migration | Content |
 |---|---|
-| `0303` | Confirmation order; inherited ended mark; state of changes for Reply; the database side of D-1 and D-2 if approved |
+| `0303` | Confirmation order; inherited ended mark; state of changes for Reply; the database side of D-1 and D-2 |
 | `0304` | Old passes stop receiving work; the per-person selection ends; reconciliation by call. No table or person's row is removed |
 | `0305` | Set aside, look again, last looked at, asked; note sentences resting on words; the selection of known items |
 
@@ -183,13 +192,15 @@ and the activation cases reuse their valid stored runs; they are not run again f
 | # | Measure | Must reach |
 |---|---|---|
 | K6 | Kept though it should not be, four scenarios | ≤ 10 %, so at most 1 of 12 |
-| L1 | The same on the two lives: *moment* items still active at the end | ≤ 10 % |
+| L1a | *Moment* items that **entered** durable knowledge at any time, whatever became of them, two lives | ≤ 10 % |
+| L1b | *Moment* items still active at the end | ≤ 10 % |
+| L1c | *Moment* items written and later set aside | Reported; it never counts as an improvement of L1a |
 | K1 | Needed knowledge found, four scenarios | At least 20 of 28. The 90 % target stays open |
 | L2 | Lasting knowledge present and correct, two lives | Not below the baseline |
 | L3 | Explicit requests to remember | 100 %. One loss fails 6A |
 | K3, L4 | Changes followed | K3 at least 16 of 27; L4 not below the baseline |
 | L5 | Share of active Memories still worth having at the end | Baseline plus at least half the distance to 90 % |
-| L6 | Stored items, active and set aside together, per 100 messages | Fewer than the baseline, and growth in the last third of a life slower than in the first |
+| L6 | All knowledge written and still held, active and set aside together, per 100 messages | Fewer than the baseline in each life; growth in the last third of a life slower than in the first; its share worth having not below the baseline. Rows, index entries, tokens supplied and search time are reported beside it |
 | L7 | Needed older knowledge reaches the reply, including set-aside items | Not below the baseline |
 | L8 | Relevance of what is supplied, in the last third of the lives | Not below the baseline; four scenarios not below 71 of 97 |
 | L9 | Corrections the person clearly asked for are carried out | Free proofs all; paid at least 9 of 10; **no wrong operation** |
@@ -213,7 +224,7 @@ and reconciliation are shown apart and in the total.
 | Cost of a life | ≤ baseline | +10 %, same condition |
 | Generation requests per message | ≤ 2.18 | the same; no new required request |
 | Whole reply, median and 95th percentile | ≤ 1,818 and 3,447 ms | +10 % |
-| Reconciliation requests for a call | At most 1 | 2 when the call is long enough to be read in parts |
+| Reconciliation requests for a call | 1 where one is enough | What the call's workload justifies, each request accounted for; no unfinished matter left behind |
 
 **Expected effect:** fewer stored facts reduce Reflect's output, storage embeddings and later input. New fields and the state of changes add a little input. The net result is a forecast, not a promise; the runs decide.
 Accumulation is reported with its consequences: rows, index entries, tokens supplied to Reply and Reflect, and search time at the end of each life.
@@ -276,10 +287,25 @@ Not resolved, waived or hidden by 6A: `QAN-BL-MATCH-07`, `-CI-14`, `-CI-15`, `-C
 `QAN-BL-INTEL-45` and `-46` close only by meeting their criteria at Checkpoint B and by the Product Owner's decision.
 **6B** follows only after 6A is accepted, under its own contract. Its approved direction is recorded in the [Stage 6 proposal](ANDEEL_STAGE6_PROACTIVE_INTELLIGENCE_PROPOSAL_v1.md), section 6.
 
-## 13. Decisions needed with the approval
+## 13. Decisions, all approved on 2026-12-24
 
-| # | Decision | Recommendation |
+| # | Decision | As approved |
 |---|---|---|
-| **D-1** | When the person says plainly that two topics are one, or that something is not a topic, do it at once instead of asking "shall I?" first. Moving a message and naming a topic already work this way. An uncertain wish is still asked about, and every change can be undone | **Approve.** It removes the repetition you described at its source. It changes an approved Stage 3 rule. If declined, 6A.0 proceeds and keeps the question |
-| **D-2** | Remove two remaining limits on Luna's own joins and splits: at most 3 changes from one conversation, and no joining of topics once marked as related or part of one another | **Approve.** They are engineering's judgement of meaning, like the 24 hours. If declined, both stay and are recorded as open restrictions |
-| **D-3** | This contract, with a ceiling of USD 3.00 and 18 hours | **Approve** |
+| **D-1** | When the person says plainly that two topics are one, or that something is not a topic, do it at once instead of asking "shall I?" first. Moving a message and naming a topic already work this way. An uncertain wish is still asked about, and every change can be undone | **Approve.** It removes the repetition you described at its source. It changes an approved Stage 3 rule. |
+| **D-2** | Remove two remaining limits on Luna's own joins and splits: at most 3 changes from one conversation, and no joining of topics once marked as related or part of one another | **Approve.** They are engineering's judgement of meaning, like the 24 hours. |
+| **D-3** | This contract, with a ceiling of USD 3.00 and 18 hours | **Approve**, with the amendments of section 14 |
+
+## 14. Binding amendments (Product Owner, 2026-12-24)
+
+| # | Amendment | Where it is carried |
+|---|---|---|
+| **A1** | Accumulation is not solved by writing low-value knowledge and then setting it aside. What enters, what stays active, what is set aside and the total are measured apart, with their consequences. The first decision must improve; real history and meaningful knowledge are preserved | 4.3, 4.4; L1a to L1c, L6; section 7 |
+| **A2** | Importance is kept only where it is shown to serve a purpose; one ratio does not decide it | 4.6 |
+| **A3** | A named recovery reference of the unified architecture exists before any pass is retired, with its database compatibility, its limits and its protection evidence | 4.2 |
+| **A4** | One reconciliation request for a call is preferred, never a rigid ceiling; no unresolved matter is silently abandoned | 4.2; section 7 |
+| **A5** | DONE, WAITING and NOT_DONE belong to one specific operation; an earlier success never confirms another | 4.1, item 3; L10 |
+
+**With D-1:** a clear request is not asked to be repeated. Removing a topic classification never deletes what was said. **With D-2:** no equivalent limit returns under another name.
+**Economy:** the 10 % tolerance of section 7 is a conditional maximum. It needs a demonstrated material benefit and the Product Owner's acceptance; it is not an allowance.
+**Freedom review:** before implementation and again before the paid evaluation. Not to be introduced: memory quotas, blanket semantic exclusions, arbitrary expiry, importance formulas, unnecessary semantic
+validators, mandatory duplicate analysis, further cognitive engines, artificial limits on conversation.

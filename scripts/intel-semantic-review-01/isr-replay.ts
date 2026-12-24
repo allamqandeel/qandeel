@@ -102,6 +102,9 @@ const STAGE4_DUMP = require('./stage4/isr-stage4-dump.cjs') as Json;
 // CONTROLLED TIMESTAMPS (stage4/isr-stage4-clock.cjs): before a conversation that is N days later, everything the person
 // already has is moved N days into the past. Real days are never waited for. Unset: every conversation happens "today".
 const SCENARIO_DAYS = process.env.ISR_SCENARIO_DAYS ?? '';
+// Stage 6A: ISR_QUIET_CLOCK=controlled lets the product's five quiet minutes (and its later pause for topic changes) pass as the
+// scenario's days do: the person's rows move into the past, the product's policy is untouched, and its own worker finds the work due.
+const QUIET_CLOCK = process.env.ISR_QUIET_CLOCK ?? '';
 // ISR_CALL_CARRIER=live drives a scenario's CALL conversation through the product's own live call runtime
 // (stage4/isr-stage4-call.ts: what is the product's and what stands in). Unset: a call turn is delivered as before
 // (as heard speech when the case carries its recogniser words, as written otherwise).
@@ -541,17 +544,32 @@ async function awaitReflection(emu: PostgrestEmulator, user: string, sessionId: 
   // The standard configuration waits the product's five minutes, and then for the topic changes it kept for later: a scenario's
   // days must not pass over a change still waiting (it would be judged days later than the product would judge it).
   const ceilingMs = STANDARD ? 1_500_000 : STAGE4_EPISODE_CEILING_MS;
-  let left = -1;
+  let left = -1; let shifts = 0;
+  const pass = async (seconds: number) => { shifts += 1; await emu.owner(STAGE4_CLOCK.ageStatement(user, seconds, 'seconds')); };
+  if (QUIET_CLOCK === 'controlled') {
+    // Never under a reflection already running: its lease would seem to have run out.
+    for (;;) {
+      const [now] = await emu.owner(`SELECT count(*)::int AS n FROM cognition_private.reflections r WHERE r.user_id = $1 AND r.state = 'CLAIMED'`, [user]);
+      if (Number(now.n) === 0 || Date.now() - t0 > 300_000) break;
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    await pass(301);
+  }
   while (Date.now() - t0 < ceilingMs) {
     const [row] = await emu.owner(`SELECT (SELECT count(*) FROM cognition_private.unlearned_turns_v1($1, $2))::int AS n,
       (SELECT count(*) FROM cognition_private.reflections r WHERE r.user_id = $1 AND (r.state = 'CLAIMED' OR (r.topics IS NOT NULL AND ($3 OR r.lease_until < clock_timestamp()))))::int AS busy`, [user, sessionId, STANDARD]);
     left = Number(row.n);
     if (left === 0 && Number(row.busy) === 0) break;
+    if (QUIET_CLOCK === 'controlled' && left === 0 && shifts < 6) {
+      const [held] = await emu.owner(`SELECT count(*) FILTER (WHERE r.state = 'CLAIMED')::int AS claimed, count(*) FILTER (WHERE r.topics IS NOT NULL AND r.lease_until > clock_timestamp() + interval '4 minutes')::int AS later
+        FROM cognition_private.reflections r WHERE r.user_id = $1`, [user]);
+      if (Number(held.claimed) === 0 && Number(held.later) > 0) await pass(601);
+    }
     await new Promise((r) => setTimeout(r, 1000));
   }
   const [done] = await emu.owner(`SELECT count(*)::int AS n, coalesce(sum(cardinality(turn_ids)), 0)::int AS turns FROM cognition_private.reflections WHERE user_id = $1 AND session_id = $2 AND state = 'DONE'`, [user, sessionId]);
   if (left !== 0) log(`${conversation}: ${left} message(s) were not reflected on within ${ceilingMs} ms`);
-  return { conversation, unified: true, reflections: done.n, turns: done.turns, unlearned: left, waitedMs: Date.now() - t0, passed: left === 0 };
+  return { conversation, unified: true, reflections: done.n, turns: done.turns, unlearned: left, clockShifts: shifts, waitedMs: Date.now() - t0, passed: left === 0 };
 }
 /**
  * What the new architecture recorded, for the scorer and the report. Content stays OUTSIDE the repository (ISR_OUT), as

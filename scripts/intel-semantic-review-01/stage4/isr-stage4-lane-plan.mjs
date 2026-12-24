@@ -150,6 +150,15 @@ export function stage5Admission(states, { laneUsd, campaign, campaignCapUsd, cum
     nonSealedLimitUsd: STAGE5_BUDGET.nonSealedUsd, cumulativeBeforeStage4Usd: cumulativeBeforeStage4Usd + before, cumulativeCapUsd: STAGE5_BUDGET.cumulativeCapUsd });
   return { ...answer, refusal: answer.refusal?.replaceAll('Stage 4', 'Stage 5') ?? null };
 }
+/** Stage 6A's own money (Product Owner, 2026-12-24): USD 3.00, counted by itself and inside the same cumulative figure. */
+export const STAGE6A_BUDGET = Object.freeze({ capUsd: 3.00, cumulativeCapUsd: 43.00 });
+export function stage6aAdmission(states, { laneUsd, campaign, campaignCapUsd, cumulativeBeforeStage4Usd }) {
+  const paid = states.filter((s) => s.mode === 'paid');
+  const before = paid.filter((s) => s.budget !== 'stage6a').reduce((t, s) => t + stateHolds(s), 0);
+  const answer = laneAdmission(paid.filter((s) => s.budget === 'stage6a'), { laneUsd, campaign, campaignCapUsd, stage4CapUsd: STAGE6A_BUDGET.capUsd,
+    nonSealedLimitUsd: STAGE6A_BUDGET.capUsd, cumulativeBeforeStage4Usd: cumulativeBeforeStage4Usd + before, cumulativeCapUsd: STAGE6A_BUDGET.cumulativeCapUsd });
+  return { ...answer, refusal: answer.refusal?.replaceAll('Stage 4', 'Stage 6A') ?? null };
+}
 /**
  * The first Stage 5 lanes have no lane of their own kind to project from: the dearer of the two kinds they resemble (the same
  * scenario replayed with Stage 4's generators off, and on) stands in, so their cap is never planned from the cheaper one.

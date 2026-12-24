@@ -1,0 +1,24 @@
+{
+ "schema": "ANDEEL_STAGE6A_FREEZE_V1",
+ "judgement": {
+  "stage6a/lives/life-a.src.cjs": "5e4febf254086328168923df0159fc23ab007a9a1fdbad9fdb092e90a2001429",
+  "stage6a/lives/life-b.src.cjs": "c83848b12acd437d2dbbc18bec335096b43ff0a3fa521dd5bdc64a39c453a3c7",
+  "stage6a/lives/s6a-life-a.json": "48780e2402a33b9cde9bd1745a99a27086431c03a6909c97ff75b1744f9355e3",
+  "stage6a/lives/s6a-life-b.json": "a1702413a067a2c4b7a7fd9a2f989862b728209f248ac30000924edf65cf36c3",
+  "stage6a/stage6a-life.cjs": "e614fcb956885e9bba193f5ec89686274effae481fc84dfb3d1c4ecfbde9d6f3",
+  "stage6a/stage6a-observe.mjs": "de6362cec3feb644e34462976af995fc08fd89b9c55de3398caecb73e2d0a6d7",
+  "stage6a/stage6a-judge.mjs": "8c6c975a6a222e0e3511687b46c6c0b07051aa9dabb5290d9e995171a895e48f",
+  "stage6a/stage6a-score.mjs": "4c53c8fe78e6beada5b3fc48bf2a5695b2baa1497a25556e719541725c99a450",
+  "stage6a/stage6a-verdict.mjs": "9884f2a446d67b2cb7d2f9194d0d73b7e069a0292d4ab9e3968cc3c736e6b1eb",
+  "stage6a/THRESHOLDS.json": "32a7a489f171489e9ebb6c96a2f4172f9182c499b424a893c4759c149c9d11c8",
+  "stage4/isr-stage4-measures.mjs": "368e6abd2d4992fab945bef3935a526a26583813891b4c99226460d544105cad"
+ },
+ "runner": {
+  "isr-replay.ts": "fbf5b8191c86ce14cc8876285b7d664b6acb1bdb2e72db58a96f29818eea3068",
+  "stage4/isr-stage4-clock.cjs": "775e59a677a158ced5efdbd2c6c632e12173dbaf5aacd824a079948b8cb261ea",
+  "stage4/isr-stage4-dump.cjs": "7d93dc0b9ac95feebf7bf7f06f76e57818d2ea9d323902397619c902f2e90f46",
+  "stage4/isr-stage4-lane-plan.mjs": "2f1bc0fb4854adc33e02f9b142cf5549429cc4104a36098a53e31e78568fe010",
+  "stage4/isr-stage4-launch.mjs": "c7c5c5421b4d583acc05e1766825547b4381839403916233a5aa306da94823df",
+  "standard/andeel-standard.cjs": "93b4f23e4a9a1357128a9a212a4d1ceb593a21b5dfb0261e9130ca94eaa4e612"
+ }
+}
