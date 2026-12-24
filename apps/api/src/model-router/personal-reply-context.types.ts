@@ -68,6 +68,8 @@ export interface ReplyMoment {
   /** Newest first. */
   readonly topics?: readonly string[];
   readonly sinceYourLastReply?: readonly MemoryOutcome[];
+  /** The words of the message being answered that the transcription was unsure of (0302). */
+  readonly heardUnsurely?: readonly string[];
 }
 
 /** What binds a supplied handle to its record, on the server only (never serialized to the provider). */

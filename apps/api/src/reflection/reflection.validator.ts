@@ -1,7 +1,7 @@
 // ISR-01 ARC 2 / Stage 5 (contract section 3) - what engineering protects in a reflection. It judges no meaning.
 //
-// Refs are resolved to what this request really held; a fact rests on the person's own words, heard well enough for what it
-// says (the capture's own voice rules, 0186); a secret, a sensitive matter nobody stated, an unresolvable ref cost only the entry
+// Refs are resolved to what this request really held; a fact rests on the person's own words, typed or
+// heard (which words were heard uncertainly is told to Luna, who weighs them: 0302); a secret, a sensitive matter nobody stated, an unresolvable ref cost only the entry
 // that holds them. What Luna understood is otherwise stored as she gave it.
 import { randomUUID } from 'node:crypto';
 import { checkSensitiveInference } from '../cognition/sensitive-inference';
@@ -66,19 +66,17 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
   };
   const drafts = new Map<string, Draft>(material.turns.map((turn) => [turn.turnId, { items: [], reaffirmed: [], ended: [], corrections: [] }]));
 
-  /** The person's message an entry is learned from: the latest cited one heard well enough for what it says. */
-  const source = (cited: readonly string[], enough: (band: ReflectionTurn['band']) => boolean): string | null => {
-    const heard = cited.map((ref) => unitOf.get(ref)).filter((unit) => unit !== undefined && unit.speaker === 'USER' && !unit.withheld && !unit.hearingDoubtful)
-      .map((unit) => turnOf.get((unit as { turnId: string }).turnId)).filter((turn): turn is ReflectionTurn => turn !== undefined && enough(turn.band));
-    return heard.sort((a, b) => (order.get(b.turnId) as number) - (order.get(a.turnId) as number))[0]?.turnId ?? null;
+  /** The person's message an entry is learned from: the latest cited one. */
+  const source = (cited: readonly string[]): string | null => {
+    const said = cited.map((ref) => unitOf.get(ref)).filter((unit) => unit !== undefined && unit.speaker === 'USER' && !unit.withheld)
+      .map((unit) => turnOf.get((unit as { turnId: string }).turnId)).filter((turn): turn is ReflectionTurn => turn !== undefined);
+    return said.sort((a, b) => (order.get(b.turnId) as number) - (order.get(a.turnId) as number))[0]?.turnId ?? null;
   };
-  const TYPED_OR_CLEAR = (band: ReflectionTurn['band']): boolean => band === null || band === 'HIGH';
-  const HEARD = (band: ReflectionTurn['band']): boolean => band !== 'LOW';
 
   /** A fact as the capture's own verifier takes it, from the message it is learned from; its other sources are cited. */
   const verified = (fact: ReflectedFact, units: readonly string[], replacement: boolean): { turnId: string; kept: VerifiedUnderstandingItemV3 } | string => {
     if (units.some((ref) => !unitOf.has(ref) || unitOf.get(ref)?.withheld)) return 'EVIDENCE_UNKNOWN';
-    const turnId = source(units, replacement || fact.owner === 'OTHER' ? TYPED_OR_CLEAR : HEARD);
+    const turnId = source(units);
     if (turnId === null) return 'NOT_FROM_THE_PERSON';
     const from = new Set<string>();
     for (const ref of [...units, ...refs(fact.from)]) {
@@ -102,7 +100,7 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
     if (fact.subject === 'UNATTRIBUTED') { count('known:UNCERTAIN_OWNER'); continue; }
     const units = refs(change.units);
     if (change.change === 'STILL_TRUE' || change.change === 'ENDED') {
-      const turnId = source(units, change.change === 'ENDED' ? TYPED_OR_CLEAR : HEARD);
+      const turnId = source(units);
       if (turnId === null || (change.change === 'ENDED' && fact.ended)) { count('known:NOT_FROM_THE_PERSON'); continue; }
       settled.add(fact.memoryId);
       (drafts.get(turnId) as Draft)[change.change === 'ENDED' ? 'ended' : 'reaffirmed'].push(fact.memoryId);

@@ -27,6 +27,11 @@ describe('the moment of a Personal reply', () => {
     expect(Object.keys(partial).sort()).toEqual(['conversations', 'time', 'timeZone', 'today', 'weekday']);
   });
 
+  it('tells which words of the message were heard uncertainly, and nothing when all were clear', () => {
+    expect(replyMoment({ now, continuity: { outcomes: [], heardUnsurely: ['ونص'] }, topics: [] })).toMatchObject({ heardUnsurely: ['ونص'] });
+    expect(replyMoment({ now, continuity: { outcomes: [], heardUnsurely: [] }, topics: [] })).not.toHaveProperty('heardUnsurely');
+  });
+
   it('names only well-formed topics', () => {
     expect(replyMoment({ now, continuity: NO_CONTINUITY, topics: ['', 'x'.repeat(200)] })).not.toHaveProperty('topics');
   });

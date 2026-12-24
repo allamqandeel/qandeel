@@ -297,7 +297,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     // ISR-01 Stage 5: the shared builder's reads (what is known, the shared history, consent coverage, the provider disclosure).
     const personalReply = this.personalReply.open({
       userId: request.userId, accessToken: request.accessToken, sessionId: request.sessionId, turnId: request.userTurnId, content: request.content, role: 'LIVE_CALL',
-      ...(request.timeZone !== undefined ? { timeZone: request.timeZone } : {}),
+      ...(request.timeZone !== undefined ? { timeZone: request.timeZone } : {}), ...(request.heardUnsurely ? { heardUnsurely: request.heardUnsurely } : {}),
     });
 
     const [preferenceRead, retrieval, confirmed] = await Promise.all([preferencesRead.catch(() => null), retrievalPromise, confirmationPromise]);

@@ -12,6 +12,8 @@ export interface PersonalKnowledgeTurn {
   readonly content: string;
   readonly role: 'REPLY' | 'LIVE_CALL';
   readonly timeZone?: string;
+  /** A call's own words heard uncertainly, known before its hearing map is recorded; a voice note's are read with the shared history. */
+  readonly heardUnsurely?: readonly string[];
   /** The turn's one reply-knowledge answer (consent coverage); the supply filters by it. */
   readonly covered?: Promise<boolean>;
 }

@@ -1,7 +1,8 @@
 // ISR-01 ARC 2 / Stage 5, Step 2 - what a reading changes in the stored knowledge (0298 server_apply_read_updates_v1).
 //
 // ANDEEL decides that a fact was put right, or is over; this file only resolves refs to what the request really showed and
-// holds the protections the capture holds: the person's own unit, heard without doubt, says it; no secret is written.
+// holds the protections the capture holds: the person's own unit says it; no secret is written. Words
+// heard uncertainly were told to Luna, who weighed them (0302).
 import { randomUUID } from 'node:crypto';
 import { memoryStatementTerms } from '../memory/memory-retrieval-terms';
 import { containsObviousSecret, normalizeMemoryContent } from '../memory/memory-write-evaluator.service';
@@ -23,7 +24,7 @@ export function readUpdates(proposal: ReadingProposal, request: InterpretationRe
   for (const update of Array.isArray(proposal.knownUpdates) ? proposal.knownUpdates : []) {
     const memory = (request.earlier ?? []).find((item) => item.kind === 'MEMORY' && item.ref === update?.item);
     const unit = request.units.find((candidate) => candidate.ref === update?.unit);
-    if (memory === undefined || unit === undefined || unit.speaker !== 'USER' || unit.hearingDoubtful || seen.has(memory.itemId)) continue;
+    if (memory === undefined || unit === undefined || unit.speaker !== 'USER' || seen.has(memory.itemId)) continue;
     if (update.change === 'ENDED') { seen.add(memory.itemId); ended.push(memory.itemId); continue; }
     if (update.change !== 'CORRECTED' || typeof update.statement !== 'string') continue;
     const statement = asSaid(update.statement);

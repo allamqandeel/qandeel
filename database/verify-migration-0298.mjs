@@ -90,8 +90,9 @@ async function scenarios(report) {
     await record(heard.u, heard.s, heard.t);
     await replica(() => q(`INSERT INTO public.conversation_turn_voice_sources (turn_id, user_id, session_id, source_role, source_modality, transcript_origin, asr_confidence_band, recording_id, anchor_start_ms, anchor_end_ms)
       VALUES ($1, $2, $3, 'USER', 'VOICE_NOTE', 'MACHINE_ASR', 'MEDIUM', $4, 0, 1000)`, [heard.t, heard.u, heard.s, randomUUID()]));
-    assert.equal(await change(heard.u, heard.t, [], [heard.facts[0].id]), 'NO_OP');
-    assert.equal((await memory(heard.facts[0].id)).ended, false);
+    // 0302: which words were heard uncertainly is told to Luna; the band refuses nothing.
+    assert.equal(await change(heard.u, heard.t, [], [heard.facts[0].id]), 'APPLIED');
+    assert.equal((await memory(heard.facts[0].id)).ended, true);
   });
   await section(report, 'U5 refused after a forgetting or a withdrawal', async () => {
     const x = await known(2);

@@ -310,6 +310,20 @@ export class InterpretationRuntime {
   }
 
   /**
+   * ISR-01 Stage 5 (0302): the words of each of the person's sources that the transcription was unsure of, behind the same fences.
+   * They are told to Luna and refuse nothing; a read that does not land leaves the source as its words alone.
+   */
+  private async heardUnsurely(input: ReadingInput): Promise<Map<string, readonly string[]>> {
+    const units = input.sources.flatMap((source, index) => (source.cu.sourceRole === 'USER'
+      ? [{ ref: `S${index + 1}`, turnId: source.turnId, spanStart: 0, spanEnd: toCodePoints(source.cu.committedText).length }] : []));
+    if (units.length === 0) return new Map();
+    try {
+      const rows = await this.serviceApi.rpc<{ ref: string; words: string[] }[]>('server_preview_heard_unsurely_v1', { p_user_id: input.userId, p_units: units });
+      return new Map((Array.isArray(rows) ? rows : []).filter((row) => Array.isArray(row?.words)).map((row) => [row.ref, row.words] as const));
+    } catch { return new Map(); }
+  }
+
+  /**
    * The ONE interpretation of one item: one model call; an answer that is not a usable envelope earns ONE re-ask and no
    * more (CA-07: bounded; never a loop). A provider failure, or two unusable envelopes, is thrown as an
    * `InterpretationProviderError`: the caller's existing failure classes, paid-attempt bound and durable order apply
@@ -341,10 +355,8 @@ export class InterpretationRuntime {
     if (held.provider.ask === undefined) return null;
     const binding: InterpretationBinding = { ...held, promptVersion: READING_PROMPT_VERSION };
     const whole = input.sources.map((source, index): CurrentCuInput => ({ ...source.cu, cuId: `source-${index + 1}` }));
-    const { request: context, heads } = await this.requestOf({ ...input, supplied: true, sequence: whole,
-      unitSpans: input.sources.flatMap((source, index) => (source.cu.sourceRole === 'USER'
-        ? [{ cuId: `source-${index + 1}`, turnId: source.turnId, spanStart: 0, spanEnd: toCodePoints(source.cu.committedText).length }] : [])) });
-    const sources = context.units.map((unit): ReadingSource => ({ speaker: unit.speaker, text: unit.text, hearingDoubtful: unit.hearingDoubtful }));
+    const [{ request: context, heads }, unsure] = await Promise.all([this.requestOf({ ...input, supplied: true, sequence: whole, unitSpans: [] }), this.heardUnsurely(input)]);
+    const sources = context.units.map((unit, index): ReadingSource => ({ speaker: unit.speaker, text: unit.text, heardUnsurely: unsure.get(`S${index + 1}`) ?? [] }));
     const ask = (reask: boolean) => binding.provider.ask!<ReadingProposal>(readingRequest({ context, sources, ...(reask ? { reask: true as const } : {}) }, INTERPRETATION_MAX_OUTPUT_TOKENS));
     const started = Date.now();
     let proposal = await ask(false);
@@ -359,9 +371,8 @@ export class InterpretationRuntime {
       by: binding,
       anchors: sources.map((source) => anchorsOf(proposal, source.speaker, source.text)),
       finish: async (item) => {
-        const doubtful = await this.doubtfullyHeard(item);
         const request: InterpretationRequest = { ...context,
-          units: item.sequence.map((cu, index) => ({ ref: `U${index + 1}`, cuId: cu.cuId, speaker: cu.sourceRole, text: cu.committedText, hearingDoubtful: doubtful.has(cu.cuId) })) };
+          units: item.sequence.map((cu, index) => ({ ref: `U${index + 1}`, cuId: cu.cuId, speaker: cu.sourceRole, text: cu.committedText, hearingDoubtful: false })) };
         if (request.units.length !== proposal.units.length || request.units.some((unit, index) => unit.speaker !== proposal.units[index].speaker)) return null;
         const validated = validateInterpretation(interpretationOf(proposal), request);
         if (validated.outcome === 'REJECTED') return null;

@@ -43,7 +43,7 @@ export async function applyTopicProposal(deps: TopicDeps, work: TopicWork): Prom
       return threadId === null ? [] : [{ threadId, name: text(topic.name), gist: text(topic.gist), headRevisionId: text(topic.headRevisionId) }]; });
     const scope: ConsolidationScope = { scopeKind: 'EPISODE', topic: null, related: [], live: null, reconciliation: null, others: topics,
       units: reflectionUnits(work.units, 'U').filter((unit) => !unit.withheld)
-        .map((unit) => ({ cuId: unit.cuId, speaker: unit.speaker, text: unit.text, sessionId: work.sessionId, threadId: unit.threadId, turnId: unit.turnId, hearingDoubtful: unit.hearingDoubtful })) };
+        .map((unit) => ({ cuId: unit.cuId, speaker: unit.speaker, text: unit.text, sessionId: work.sessionId, threadId: unit.threadId, turnId: unit.turnId, hearingDoubtful: false })) };
     // The consolidation's own worker, over this scope and this answer: every check, write and order is its own.
     let offered = false;
     const store: ConsolidationStore = Object.assign(Object.create(deps.store) as ConsolidationStore, {

@@ -6,7 +6,7 @@ import { reflectOnce, REFLECTION_POLICY, type ReflectionDeps } from './reflectio
 const [T1, T2, A1, K1, K2, K3, R1, C1, C2, TH1, TH2] = Array.from({ length: 11 }, () => randomUUID());
 const USER = randomUUID();
 const SESSION = randomUUID();
-const unit = (turnId: string, text: string, more: object = {}) => ({ cuId: randomUUID(), turnId, speaker: 'USER', text, threadId: null, hearingDoubtful: false, withheld: false, ...more });
+const unit = (turnId: string, text: string, more: object = {}) => ({ cuId: randomUUID(), turnId, speaker: 'USER', text, threadId: null, heardUnsurely: [], withheld: false, ...more });
 const known = (id: string, content: string, more: object = {}) => ({ id, content, type: 'PERSONAL_FACT', subject: 'SELF', personName: null, personRelation: null, temporal: 'CURRENT', ended: false, pending: null,
   said: '2026-12-01', source: 'USER_STATED', confirmedByTyping: false, originTurnId: null, restsOn: [], review: false, unlabelled: false, ...more });
 const claimOf = (units: object[], bands: (string | null)[] = [null, null]) => ({ turns: [{ turnId: T1, said: '2026-12-23T10:00', channel: 'TEXT', band: bands[0] }, { turnId: T2, said: '2026-12-23T10:01', channel: 'TEXT', band: bands[1] }],
@@ -65,19 +65,21 @@ describe('ISR-01 Stage 5: what of a reflection is written', () => {
     expect(command.p_lineage.reviewed).toEqual([K3]);
     expect(command.p_lineage.readEpoch).toBe(4);
   });
-  it('writes nothing that rests on ANDEEL alone, on withheld words, on doubtful hearing or on a ref that is not there', async () => {
-    const material = await materialOf([unit(T1, 'رد أنديل', { speaker: 'ASSISTANT' }), unit(T1, 'سر', { withheld: true }), unit(T1, 'كلام مش واضح', { hearingDoubtful: true }), unit(T2, 'كلام')]);
+  it('writes nothing that rests on ANDEEL alone, on withheld words or on a ref that is not there', async () => {
+    const material = await materialOf([unit(T1, 'رد أنديل', { speaker: 'ASSISTANT' }), unit(T1, 'سر', { withheld: true }), unit(T1, 'كلام مش واضح', { withheld: true }), unit(T2, 'كلام')]);
     const result = verify({ facts: [fact('N1', ['U1'], 'حاجة'), fact('N2', ['U4', 'U2'], 'سر تاني'), fact('N3', ['U3'], 'مش مسموعة'), fact('N4', ['U4', 'U99'], 'مجهولة'), fact('N5', ['U4'], 'من عارف', { from: ['K99'] }), fact('N6', ['U4'], 'سؤال', { modality: 'QUESTION' })],
       contexts: [{ context: null, name: 'سياق', description: 'و', add: ['N1', 'N2', 'K99'], remove: [], joins: [], closed: false }] }, material);
     expect((result.learned[0].command as Record<string, unknown[]>).p_memory_ids).toEqual([]);
     expect(result.contexts).toEqual([]);
   });
-  it('keeps the voice rules: a doubtfully heard message states nothing about somebody else, ends and corrects nothing', async () => {
-    const material = await materialOf([unit(T1, 'أختي اتخرجت'), unit(T2, 'أختي اتخرجت')], ['MEDIUM', 'LOW']);
+  it('learns from what was heard as from what was written: no band refuses a fact, a person, an ending or a repetition', async () => {
+    const material = await materialOf([unit(T1, 'أختي اتخرجت', { heardUnsurely: ['أختي'] }), unit(T2, 'أختي اتخرجت')], ['MEDIUM', 'LOW']);
+    expect(reflectionData(material)).toContain('"heardUnsurely":["أختي"]');
     const other = { owner: 'OTHER' as const, personName: 'سارة' };
     const result = verify({ facts: [fact('N1', ['U1'], 'سارة اتخرجت', other), fact('N2', ['U1'], 'أنا مبسوط'), fact('N3', ['U2'], 'أنا فرحان')], knownChanges: [{ item: 'K1', change: 'ENDED', units: ['U1'], correction: null }, { item: 'K3', change: 'STILL_TRUE', units: ['U1'], correction: null }] }, material);
     const command = result.learned[0].command as Record<string, unknown[]>;
-    expect([result.learned[0].turnId, command.p_contents, command.p_ended_memory_ids, command.p_reaffirmed_memory_ids]).toEqual([T1, ['أنا مبسوط.'], [], [K3]]);
+    expect([result.learned[0].turnId, command.p_contents, command.p_ended_memory_ids, command.p_reaffirmed_memory_ids]).toEqual([T1, ['سارة اتخرجت.', 'أنا مبسوط.'], [K1], [K3]]);
+    expect([result.learned[1].turnId, (result.learned[1].command as Record<string, unknown[]>).p_contents]).toEqual([T2, ['أنا فرحان.']]);
   });
   it('corrects several records of one mistake with one fact, keeps the person, and points what is built on them at the new one', async () => {
     const raw = { ...RAW, known: [...RAW.known, known(randomUUID(), 'أختي سارة في كلية الطب.', { subject: 'OTHER', personName: 'سارة', personRelation: 'أختي' })] };

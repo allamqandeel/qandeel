@@ -38,6 +38,10 @@ describe('the shared history read of a Personal reply', () => {
     expect((await reading({ outcomes: [], forgottenFrom }).repository.read(turn)).forgottenFrom).toBeNull();
   });
 
+  it('reads the words of the message that were heard uncertainly', async () => {
+    await expect(reading({ outcomes: [], heardUnsurely: ['ونص', 7, ''] }).repository.read(turn)).resolves.toEqual({ outcomes: [], forgottenFrom: null, heardUnsurely: ['ونص'] });
+  });
+
   it('an outcome without its words is still told', async () => {
     await expect(reading({ outcomes: [{ outcome: 'KEPT', what: '' }] }).repository.read(turn)).resolves.toEqual({ outcomes: [{ outcome: 'KEPT' }], forgottenFrom: null });
   });

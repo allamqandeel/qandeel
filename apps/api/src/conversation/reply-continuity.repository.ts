@@ -26,7 +26,9 @@ export class ReplyContinuityRepository implements ReplyContinuityReader {
     const knownSince = day(answer?.knownSince);
     const conversations = answer?.conversations;
     const forgottenFrom = answer?.forgottenFrom;
+    const heardUnsurely = Array.isArray(answer?.heardUnsurely) ? answer.heardUnsurely.filter((word): word is string => typeof word === 'string' && word !== '') : [];
     return {
+      ...(heardUnsurely.length > 0 ? { heardUnsurely } : {}),
       ...(lastTalkedOn !== undefined ? { lastTalkedOn } : {}), ...(knownSince !== undefined ? { knownSince } : {}),
       ...(typeof conversations === 'number' && Number.isSafeInteger(conversations) && conversations > 0 ? { conversations } : {}),
       outcomes: (Array.isArray(answer?.outcomes) ? answer.outcomes as unknown[] : []).flatMap((row) => {

@@ -418,7 +418,9 @@ async function catalogue(report) {
       ...((await rows("SELECT to_regprocedure('public.server_read_stewardship_topic_vectors_v1(uuid,uuid[],text,integer)') IS NOT NULL AS ok"))[0].ok
         ? ['public.server_read_stewardship_topic_vectors_v1', 'public.server_record_stewardship_topic_vector_v1'] : []),
       // RE-ANCHORED by ISR-01 ARC 2 / Stage 4 (0288 / 0289; see STAGE4_ACTIVE_TESTS; declared): the two ACTIVE-only tests.
-      ...(await stage4ActiveTests())].sort(),
+      ...(await stage4ActiveTests()),
+      // RE-ANCHORED by ISR-01 ARC 2 / Stage 5 (0297; declared): the switch of the unified path refuses a person whose responsibilities are not ACTIVE.
+      ...((await rows("SELECT to_regprocedure('public.server_set_unified_v1(uuid,boolean)') IS NOT NULL AS ok"))[0].ok ? ['public.server_set_unified_v1'] : [])].sort(),
       'a mode change can change only what these functions do');
   });
 }

@@ -2069,6 +2069,10 @@ jobs:
       # quotes, topic evidence, what was made of the words; unrelated knowledge stays; the defect itself as the negative control.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 5 forgotten evidence (0301) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:forgotten-evidence
+      # INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0302): which words were heard uncertainly is told word by word, on a Voice Note and a call alike, and
+      # refuses nothing on the unified path; a forgetting or a typed confirmation by voice is still refused; the previous path keeps its rules.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 5 heard words (0302) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:heard-words
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

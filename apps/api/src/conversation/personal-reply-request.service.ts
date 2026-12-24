@@ -113,7 +113,7 @@ export class PersonalReplyRequestService {
           moment: replyMoment({
             now, ...(turn.timeZone !== undefined ? { timeZone: turn.timeZone } : {}), topics: replyKnowledgeTopics(input.capabilities.topics, gate),
             // What the app kept or forgot is analysed knowledge as well: told only to a covered reply.
-            continuity: covered ? history : { ...history, outcomes: [] },
+            continuity: { ...history, ...(turn.heardUnsurely ? { heardUnsurely: turn.heardUnsurely } : {}), ...(covered ? {} : { outcomes: [] }) },
           }),
           ...(input.humanIntelligence ? { humanIntelligence: input.humanIntelligence } : {}),
           locale: resolveConversationLocale({ currentUserContent: turn.content, preferences: input.preferences }),

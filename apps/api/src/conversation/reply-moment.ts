@@ -8,6 +8,8 @@ export interface ReplyContinuity {
   readonly knownSince?: string;
   readonly conversations?: number;
   readonly outcomes: readonly MemoryOutcome[];
+  /** The words of the message being answered that were heard uncertainly (0302). */
+  readonly heardUnsurely?: readonly string[];
   /** Digests of this conversation's messages that something since forgotten was formed from; null: unknown. Never sent to a model. */
   readonly forgottenFrom?: readonly string[] | null;
 }
@@ -22,7 +24,7 @@ export function replyMoment(input: { readonly now: Date; readonly timeZone?: str
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
     timeZone, year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   }).formatToParts(input.now).map(({ type, value }) => [type, value]));
-  const { lastTalkedOn, knownSince, conversations, outcomes } = input.continuity;
+  const { lastTalkedOn, knownSince, conversations, outcomes, heardUnsurely = [] } = input.continuity;
   const topics = namedTopics(input.topics);
   return {
     today: `${parts.year}-${parts.month}-${parts.day}`, weekday: parts.weekday, time: `${parts.hour}:${parts.minute}`, timeZone,
@@ -31,5 +33,6 @@ export function replyMoment(input: { readonly now: Date; readonly timeZone?: str
     ...(conversations !== undefined ? { conversations } : {}),
     ...(topics.length > 0 ? { topics } : {}),
     ...(outcomes.length > 0 ? { sinceYourLastReply: outcomes } : {}),
+    ...(heardUnsurely.length > 0 ? { heardUnsurely } : {}),
   };
 }

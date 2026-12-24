@@ -9,7 +9,7 @@ import {
 } from '../call/live-call-speech.port';
 import type { ListenSynthesisRoute } from '../listen/listen-synthesis.route';
 import { DEFAULT_ASR_BAND_THRESHOLDS } from '../asr-confidence/asr-confidence';
-import { buildHeardWordMap } from '../asr-confidence/heard-word-map';
+import { buildHeardWordMap, wordsHeardUnsurely } from '../asr-confidence/heard-word-map';
 import type { RecognizedWord } from '../batch-transcription-jobs.port';
 import { LIVE_VOICE_NOTE_MODEL } from '../live-note/live-voice-note.repository';
 import type { FinalizableRecognitionSession, RecognizedSpeech, SpeechRecognitionUsage, StreamingRecognitionEvent } from '../speech-recognition.adapter';
@@ -1020,7 +1020,7 @@ class CallTurnSession implements LiveCallSpeechStream {
       this.recordHearing(result!.turnId!, content, words);
       await this.settleUnanswered(result!.callTurnIndex!, result!.turnId!, content);
     } else {
-      this.answer(result!.callTurnIndex!, result!.turnId!, content);
+      this.answer(result!.callTurnIndex!, result!.turnId!, content, this.heardUnsurely(content, words));
       this.recordHearing(result!.turnId!, content, words);
     }
     return 'DONE';
@@ -1048,6 +1048,13 @@ class CallTurnSession implements LiveCallSpeechStream {
         // Bookkeeping only.
       }
     });
+  }
+
+  /** ISR-01 Stage 5 (0302): the words of the turn the recognizer was unsure of, told to the reply; none when it reports no words. */
+  private heardUnsurely(content: string, finals: readonly RecognizedSpeech[]): readonly string[] {
+    const pieces = finals.map((final) => ({ text: final.text, words: (final as RecognizedSpeech & { words?: readonly RecognizedWord[] }).words }));
+    const built = buildHeardWordMap(content, pieces, this.deps.hearingThresholdHigh);
+    return built.kind === 'MAP' ? wordsHeardUnsurely(content, built.map) : [];
   }
 
   /** D-05-07 / P4: the message typed during the call is its next turn, committed once by its clientTurnId and answered in text. */
@@ -1210,7 +1217,7 @@ class CallTurnSession implements LiveCallSpeechStream {
   }
 
   /** The REALTIME reply of one committed turn: Safety stored first, then generation released into the reply's audio. */
-  private answer(callTurnIndex: number, userTurnId: string, content: string): void {
+  private answer(callTurnIndex: number, userTurnId: string, content: string, heardUnsurely: readonly string[] = []): void {
     const conversation = this.deps.conversation();
     const channel = this.channel;
     const reply = new CallReply({
@@ -1254,7 +1261,7 @@ class CallTurnSession implements LiveCallSpeechStream {
     }
     void conversation.reply({
       userId: channel.userId, sessionId: channel.sessionId, callId: channel.callId, callTurnIndex, userTurnId, content,
-      ...(channel.timeZone !== undefined ? { timeZone: channel.timeZone } : {}),
+      ...(channel.timeZone !== undefined ? { timeZone: channel.timeZone } : {}), ...(heardUnsurely.length > 0 ? { heardUnsurely } : {}),
       accessToken: channel.accessToken(), signal: reply.signal, storeSafety,
       release: (piece, speech) => reply.release(piece, speech),
     }).then(

@@ -22,7 +22,7 @@ function setup(answers: ReadingProposal[], doubtful = false) {
       { kind: 'MEMORY', item_id: 'mem-ksa-2', focus_id: null, content: 'منى أختي مسافرة السعودية.', item_at: null, unit_ids: null },
       { kind: 'MEMORY', item_id: 'mem-job', focus_id: null, content: 'بشتغل في مكتب.', item_at: null, unit_ids: null }];
     if (name === 'server_turn_supply_v1') return ['mem-ksa'];
-    if (name === 'server_preview_unit_hearing_v1') return doubtful ? (body.p_units as { ref: string }[]).map((u) => ({ ref: u.ref, doubtful: true, source_modality: 'LIVE_CALL_SPEECH' })) : [];
+    if (name === 'server_preview_heard_unsurely_v1') return doubtful ? (body.p_units as { ref: string }[]).map((u) => ({ ref: u.ref, words: ['مكتب'] })) : [];
     if (name === 'server_apply_read_updates_v1') return 'APPLIED';
     return [];
   };
@@ -73,10 +73,14 @@ describe('the unified reading: one request finds the units and reads them', () =
     expect(calls.find((c) => c.name === 'server_read_interpretation_earlier_v1')!.body.p_memory_ids).toEqual(['mem-ksa']);
   });
 
-  it('a doubtfully heard unit changes nothing stored', async () => {
-    const { runtime } = setup([answer([unit(1, 'USER', U1), unit(2, 'USER', U2), unit(3, 'ASSISTANT', null)], [{ item: 'E3', change: 'ENDED', unit: 'U1', statement: null, temporal: null }])], true);
+  it('is told which words were heard uncertainly, and what the person said still takes effect', async () => {
+    const { runtime, asked, calls } = setup([answer([unit(1, 'USER', U1), unit(2, 'USER', U2), unit(3, 'ASSISTANT', null)], [{ item: 'E3', change: 'ENDED', unit: 'U1', statement: null, temporal: null }])], true);
     const finished = await (await runtime.read(input))!.finish(committed([[U1, 'USER'], [U2, 'USER'], [REPLY, 'ASSISTANT']]));
-    expect(finished!.updates).toEqual({ corrected: [], ended: [] });
+    expect(JSON.stringify(asked[0])).toContain('heardUnsurely');
+    expect(finished!.updates).toEqual({ corrected: [], ended: ['mem-job'] });
+    // One read of the hearing for the whole message; no unit is refused or weakened for it.
+    expect(calls.filter((c) => /hear/u.test(c.name)).map((c) => c.name)).toEqual(['server_preview_heard_unsurely_v1']);
+    expect(finished!.item.request.units.every((u) => !u.hearingDoubtful)).toBe(true);
   });
 
   it('an excerpt in another spelling is cut from the exact words; one that is not in them makes that turn one whole unit', () => {
