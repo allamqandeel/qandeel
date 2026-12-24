@@ -52,6 +52,7 @@ import { createScenarioReport } from './verifier-scenarios.mjs';
 import { liveCallHalvesApplied, substitutedBody as liveCallHalfBody } from './live-call-0191-substitutions.mjs';
 import { RETIRED_V1_NAMES, V2_NAMES, exactInputRevalidationApplied } from './ctkl-01-0222-anchor.mjs';
 import { readers0253Applied, reanchored0253 } from './isr-01-0253-anchor.mjs';
+import { forgottenEvidence0301Applied, withholding } from './isr-01-0301-anchor.mjs';
 
 const rt = createRuntime(process.env.DATABASE_URL);
 const { q, rows, actAs } = rt;
@@ -304,6 +305,22 @@ const FORMATION_CORE = 'cognition_private.apply_knowledge_formation_v1(uuid,uuid
 const FORMATION_CORE_CALLEES = Object.freeze(['public.apply_hypothesis_evidence_update_core_v1(uuid,uuid,uuid,integer,text,text)',
   'public.transition_hypothesis_core_v1(uuid,uuid,integer,text,text)']);
 const FORMATION_CORE_CALLERS = Object.freeze(['public.complete_post_response_knowledge_formation_v1', 'public.server_complete_formation_episode_v1']);
+/**
+ * RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 / Stage 5 (migration 0291; the Product Owner's baseline reconciliation
+ * authorization of 2026-12-23; a declared re-anchor, Stage 5 record section 12). Two things, each by name AND by proof:
+ *  (a) 0291 gives the Update Loop core ONE counted edit: while the formation writer is writing, evidence older than the 64
+ *      newest Memories is admitted too. BODY_EXACT requires the live body to be the approved one with exactly that edit, read
+ *      from 0291's own text. The stale-version check, its PT409 and its message are untouched.
+ *  (b) server_complete_formation_episode_v3 is the episode completion the server runs from Stage 5 on: a third command that
+ *      names the formation core. The list stays exact, and the command is admitted only as a definer of postgres that the
+ *      server role alone may execute.
+ */
+const STAGE5_FORMATION_CALLER = 'public.server_complete_formation_episode_v3';
+const stage5FormationApplied = async () => (await rows(`SELECT to_regprocedure('${STAGE5_FORMATION_CALLER}(uuid,integer,jsonb,jsonb)') IS NOT NULL AS applied`))[0].applied;
+const FORMATION_EVIDENCE = Object.freeze({
+  from: '    WHERE canonical.memory_id=candidate_memory_id\n  )\n',
+  to: '    WHERE canonical.memory_id=candidate_memory_id\n  ) AND NOT cognition_private.formation_evidence_admitted_v1(p_user_id, candidate_memory_id)  -- ISR-01 (0291, 4.1b)\n',
+});
 const FORMATION_SOURCE = Object.freeze({
   from: "p_source NOT IN ('AUTHENTICATED_TRANSITION','SYSTEM_GENERATION_ACTIVATION')",
   to: "p_source NOT IN ('AUTHENTICATED_TRANSITION','SYSTEM_GENERATION_ACTIVATION','KNOWLEDGE_FORMATION')",
@@ -385,6 +402,8 @@ async function verifyCatalog(report) {
       // status read to the ledger projection; every other byte is this approved substitution.
       const repointed = await readers0253Applied(rows);
       if (repointed) expected = reanchored0253(expected, `public.${t.live}`);
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0297 / 0301; declared): the dossier page shows a forgotten word as the mark, by exactly 0301's counted edits.
+      if (await forgottenEvidence0301Applied(rows)) expected = withholding(expected, t.live);
       // RE-ANCHORED by ISR-01 Stage 4 0288 (see FORMATION_SOURCE; declared): the transition core's one counted vocabulary edit.
       const sourced = t.live === 'transition_hypothesis_core_v1' && await knowledgeFormationApplied();
       if (sourced) {
@@ -393,6 +412,14 @@ async function verifyCatalog(report) {
           `${t.live}: the widening is 0288's own declared edit, byte for byte`);
         assert.equal(expected.split(FORMATION_SOURCE.from).length - 1, 1, `${t.live}: the approved body states the source vocabulary exactly once`);
         expected = mutated(expected, FORMATION_SOURCE.from, FORMATION_SOURCE.to);
+      }
+      // RE-ANCHORED by ISR-01 Stage 5 0291 (see FORMATION_EVIDENCE; declared): the Update Loop core's one counted evidence edit.
+      const admitted = t.live === 'apply_hypothesis_evidence_update_core_v1' && await stage5FormationApplied();
+      if (admitted) {
+        const m0291 = migrationText('0291_');
+        for (const text of [FORMATION_EVIDENCE.from, FORMATION_EVIDENCE.to]) assert.ok(m0291.includes(`${text.replaceAll('\n', '\\n')}'`), `${t.live}: the edit is 0291's own declared one`);
+        assert.equal(expected.split(FORMATION_EVIDENCE.from).length - 1, 1, `${t.live}: the approved body asks the primitive exactly once`);
+        expected = mutated(expected, FORMATION_EVIDENCE.from, FORMATION_EVIDENCE.to);
       }
       assert.equal(live.prosrc.replace(/\r\n/gu, '\n'), expected,
         `${t.live}: the live body is the approved substitution${successor ? ' (and its declared 0191 successor)' : widened ? ' (and its declared 0213 successor)' : ''}${repointed ? ' (with its declared 0253 re-point)' : ''}${sourced ? ' (and its declared 0288 source)' : ''}`);
@@ -662,6 +689,8 @@ const ISR01_ERASURE_DYNAMIC_SQL = Object.freeze({
 });
 const isr01ErasureDynamic = (x) => x.kind === 'DYNAMIC_SQL' && Object.hasOwn(ISR01_ERASURE_DYNAMIC_SQL, x.signature);
 /** The structural proof behind FORMATION_CORE's discharge (0288): see the constant. Its own escape is asserted by verifyGuard, last. */
+const REFLECTION_CALLER = 'public.server_complete_reflection_v1(uuid,integer,jsonb,jsonb,jsonb,jsonb,jsonb)';
+const bareCaller = (signature) => signature.slice(0, signature.indexOf('('));
 async function proveFormationCore(analysis) {
   const f = fnOf(analysis, FORMATION_CORE);
   assert.ok(!f.tokens.some((t) => isWord(t, 'EXECUTE')), `${FORMATION_CORE} executes no dynamic SQL`);
@@ -679,7 +708,18 @@ async function proveFormationCore(analysis) {
   }
   const namers = (await rows(`SELECT n.nspname || '.' || p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
                                WHERE p.prosrc ~* '\\mapply_knowledge_formation_v1\\M' AND p.oid <> $1::regprocedure ORDER BY 1`, [FORMATION_CORE])).map((r) => r.f);
-  assert.deepEqual(namers, [...FORMATION_CORE_CALLERS], 'only its two commands name the formation core: no erasure helper, no predicate builder, nothing else');
+  const stage5 = await stage5FormationApplied();
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0299; declared): Reflect's completion is the fourth command, held to exactly the same posture.
+  const [{ reflects }] = await rows(`SELECT to_regprocedure('${REFLECTION_CALLER}') IS NOT NULL AS reflects`);
+  for (const caller of [...(stage5 ? [`${STAGE5_FORMATION_CALLER}(uuid,integer,jsonb,jsonb)`] : []), ...(reflects ? [REFLECTION_CALLER] : [])]) {
+    const [{ definer, owner, config, holders }] = await rows(`SELECT p.prosecdef AS definer, pg_get_userbyid(p.proowner) AS owner, p.proconfig AS config,
+        (SELECT array_agg((CASE WHEN x.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(x.grantee)::text END) ORDER BY 1)
+           FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x WHERE x.privilege_type = 'EXECUTE') AS holders
+      FROM pg_proc p WHERE p.oid = $1::regprocedure`, [caller]);
+    assert.deepEqual([definer, owner, config, holders], [true, 'postgres', ['search_path=""'], ['postgres', 'service_role']],
+      `${caller}: a definer of postgres, search_path pinned, executable by the server role and nobody else`);
+  }
+  assert.deepEqual(namers, [...FORMATION_CORE_CALLERS, ...(reflects ? [bareCaller(REFLECTION_CALLER)] : []), ...(stage5 ? [STAGE5_FORMATION_CALLER] : [])].sort(), 'only its two commands (and 0291\'s third, 0299\'s fourth) name the formation core: no erasure helper, no predicate builder, nothing else');
   const [{ triggers, views }] = await rows(`SELECT (SELECT count(*)::int FROM pg_trigger t WHERE t.tgfoid = $1::regprocedure) AS triggers,
     (SELECT count(*)::int FROM pg_class c WHERE c.relkind IN ('v', 'm') AND pg_get_viewdef(c.oid) ~* '\\mapply_knowledge_formation_v1\\M') AS views`, [FORMATION_CORE]);
   assert.deepEqual([triggers, views], [0, 0], `${FORMATION_CORE} is no trigger and no view reads it`);

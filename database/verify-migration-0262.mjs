@@ -40,6 +40,9 @@
 //   NR3 NEGATIVE CONTROL: the evidence check removed - the repair resting on a deleted conversation's evidence applies
 //   NR4 NEGATIVE CONTROL: 0236's fence trigger disabled - the barred topic's revision applies
 //   NR5 NEGATIVE CONTROL: the writer's HELD rule (0258) removed - the ordinary writer applies an OPERATOR revision under HELD
+// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0294, QAN-BL-INTEL-43, 2026-12-23; declared): 0294's counted edits of the
+// derived Readings (the barred set read once) are undone before the body is compared.
+import { before0294 } from './isr-01-0294-anchor.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
@@ -250,7 +253,7 @@ async function catalogue(report) {
   await report.section('C0 catalogue: the counted edits, the one relation kept, the review table and the repair private and bounded', async () => {
     assert.deepEqual(EDITED_0262, [RESTING_0262, STEP_0262, RUN_0262], 'the declared edits are exactly these three functions');
     for (const fn of EDITED_0262) {
-      const live = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d.replace(/\r\n/gu, '\n');
+      const live = before0294((await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d.replace(/\r\n/gu, '\n'));
       for (const e of declaredEdits0262(fn)) assert.equal(live.split(e.to).length - 1, e.count, `${fn}: carries 0262's edit`);
       assert.ok(!reverse0262(live, fn).includes('0262'), `${fn}: reverses to the pre-0262 body`);
     }
@@ -355,7 +358,7 @@ async function derived(report, scenario) {
   await scenario('A5 EQUIVALENCE on 16 random worlds: live = the per-item reference; pre-0262 a subset; the delta only where barred Memories are unmarked', async () => {
     await owner();
     await q(`CREATE SCHEMA ${SCRATCH}`);
-    const live = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [RESTING_0262])).d.replace(/\r\n/gu, '\n');
+    const live = before0294((await one('SELECT pg_get_functiondef($1::regprocedure) d', [RESTING_0262])).d.replace(/\r\n/gu, '\n'));
     const pre = reverse0262(live, RESTING_0262);
     const head = 'FUNCTION cognition_private.readings_resting_on_barred_memories_v1(';
     await q(pre.replace(head, `FUNCTION ${SCRATCH}.readings_resting_on_barred_memories_v1(`));

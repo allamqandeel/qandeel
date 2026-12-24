@@ -18,6 +18,7 @@ import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import pg from 'pg';
 import { ANDEEL_0279_NAMES, formerNames } from './andeel-identity-0279.mjs';
+import { forgottenEvidence0301Applied, withoutWithholding } from './isr-01-0301-anchor.mjs';
 
 const MIGRATION = readFileSync(new URL('./migrations/0279_andeel_identity_db_rename_v1.sql', import.meta.url), 'utf8');
 const INVERSE = readFileSync(new URL('./andeel-identity/0279_inverse.sql', import.meta.url), 'utf8');
@@ -100,9 +101,17 @@ async function main() {
     }
     const byOid = new Map(before.functions.map((f) => [f.oid, f]));
     const rewritten = [];
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 Stage 5 (0293): a function created after 0279 under the current names has no former
+    // body, so the inverse leaves it as it is. Each is named here; verify-migration-0293 proves its behaviour.
+    const createdSince = new Set(['server_open_memory_confirmation_v1']);
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0297; declared): the availability read names no topic named with forgotten words. 0279's generated
+    // statements know the body before that one counted edit, so it is compared (here and in C3) with exactly that edit undone.
+    const EDITED_SINCE = 'read_my_andeel_capability_availability_v1';
+    const withheld = await forgottenEvidence0301Applied(rows);
+    const generatedFrom = (f) => (withheld && f.proname === EDITED_SINCE ? withoutWithholding(f.prosrc, EDITED_SINCE) : f.prosrc);
     for (const f of live.functions) {
       const prior = byOid.get(f.oid);
-      assert.equal(prior.prosrc, formerNames(f.prosrc), `C2 ${f.proname}: the body is the former body under the map alone`);
+      assert.equal(prior.prosrc, createdSince.has(f.proname) ? f.prosrc : formerNames(generatedFrom(f)), `C2 ${f.proname}: the body is the former body under the map alone`);
       if (prior.prosrc !== f.prosrc) rewritten.push(f.proname);
       assert.deepEqual([prior.proowner, prior.acl, prior.prosecdef, prior.config, formerNames(prior.args), formerNames(prior.result)],
         [f.proowner, f.acl, f.prosecdef, f.config, formerNames(f.args), formerNames(f.result)], `C2 ${f.proname}: owner, ACL, definer, settings, signature`);
@@ -122,7 +131,7 @@ async function main() {
     stage = 'C3 reproducible';
     await client.query(body(MIGRATION));
     const again = await catalogue();
-    assert.deepEqual(again, live, 'C3 the forward migration returns the catalogue to the state it started from');
+    assert.deepEqual(again, { ...live, functions: live.functions.map((f) => ({ ...f, prosrc: generatedFrom(f) })) }, 'C3 the forward migration returns the catalogue to the state it started from');
     console.log('0279 C3 reproducible pass');
   } finally {
     await client.query('ROLLBACK').catch(() => undefined);

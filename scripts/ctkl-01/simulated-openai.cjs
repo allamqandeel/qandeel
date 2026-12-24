@@ -156,6 +156,9 @@ const ARABIC = /[؀-ۿ]/u;
 function replyText(body) {
   const items = Array.isArray(body.input) ? body.input : [{ role: 'user', content: String(body.input ?? '') }];
   const last = [...items].reverse().find((m) => m?.role === 'user');
+  // A free fixture may answer a plain reply itself (ISR-01 Stage 5: the reply that asks to forget); null keeps the standing one.
+  const controlled = BUILDERS.plain_reply?.(body, String(last?.content ?? ''));
+  if (controlled) return controlled;
   const arabic = ARABIC.test(String(last?.content ?? ''));
   return arabic ? 'هذا رد تجريبي محاكى من بيئة الاختبار المحلية، لا يصدر عن أي نموذج. كيف كان يومك؟'
     : 'This is a simulated reply from the local test stand-in, not from any model. How did your day go?';

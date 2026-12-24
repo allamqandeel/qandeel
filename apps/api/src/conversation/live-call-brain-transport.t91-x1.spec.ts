@@ -1,14 +1,9 @@
 import { AiProviderCallAccounting, type AiProviderCallSettleRecord } from '../ai-usage/ai-provider-call-accounting';
-import { BehavioralResponsePolicyService } from './behavioral-response-policy.service';
 import { LiveCallReplyService } from './live-call-reply.service';
 import { SafetyResponseGateService } from './safety-response-gate.service';
 import type { SupabaseDataApiService } from './supabase-data-api.service';
-import type { HypothesisReasoningContextService } from '../hypothesis/hypothesis-reasoning-context.service';
-import { BoundedForegroundIntelligenceGathererService } from '../intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
-import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime/integrated-context-budget-assembler.service';
 import type { InteractionPreferencesRepository } from '../interaction-preferences/interaction-preferences.repository';
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
-import type { MemoryRetrieverService } from '../memory/memory-retriever.service';
 import { OpenAIModelRouter } from '../model-router/providers/openai/openai-model-router';
 import {
   LoopbackOpenAIResponses, loopbackCompleted, loopbackTextDelta, type LoopbackBehaviour,
@@ -23,6 +18,7 @@ import { FakeCallRecognizer, numberedCallLines } from '../voice/call-turn/testin
 import { FakeCallSynthesis, fakeCallSynthesisRoute } from '../voice/call-turn/testing/fake-call-synthesis';
 import { FakeCallTurnChannel } from '../voice/call-turn/testing/fake-call-turn-channel';
 import { InMemoryCallTurnStore } from '../voice/call-turn/testing/in-memory-call-turn-store';
+import { NOTHING_KNOWN, personalReplyRequest } from './testing/personal-reply-request.fixture';
 
 /**
  * RECOVERY-01 Task 9.1 (T91-X1 evidence review): the production live-call integration proof. It lives beside the live
@@ -107,15 +103,10 @@ class Call {
     const telemetry = new TelemetryService(correlation);
     const accounting = new AiProviderCallAccounting({ begin: async () => undefined, settle: async (record) => { this.settled.push(record); } });
     const dataApi = { request: jest.fn(async () => []) } as unknown as SupabaseDataApiService;
-    const gatherer = new BoundedForegroundIntelligenceGathererService(
-      { retrieve: jest.fn().mockResolvedValue([]) } as unknown as MemoryRetrieverService,
-      { build: jest.fn().mockResolvedValue({ coverageState: 'EMPTY', candidateHypothesisCount: 0 }) } as unknown as HypothesisReasoningContextService,
-      correlation, telemetry,
-    );
     const preferences = new InteractionPreferencesService({ read: jest.fn().mockResolvedValue([]) } as unknown as InteractionPreferencesRepository);
     const binding = new LiveCallConversationBinding();
-    const service = new LiveCallReplyService(binding, dataApi, new SafetyResponseGateService(), new BehavioralResponsePolicyService(), preferences, gatherer,
-      new IntegratedContextBudgetAssemblerService(telemetry), OpenAIModelRouter.forLiveCall(telemetry, accounting, provider.fetch));
+    const service = new LiveCallReplyService(binding, dataApi, new SafetyResponseGateService(), preferences,
+      personalReplyRequest({ telemetry, correlation, knowledge: { supply: async () => NOTHING_KNOWN } }), OpenAIModelRouter.forLiveCall(telemetry, accounting, provider.fetch));
     service.onModuleInit();
     const recognizer = new FakeCallRecognizer(numberedCallLines({ from }), { finalDelayMs: 2 });
     this.engine = new LiveCallTurnEngine(this.store, binding, recognizer, fakeCallSynthesisRoute(this.synthesis), telemetry, undefined, FAILURE_LINE);

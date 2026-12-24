@@ -134,7 +134,9 @@ export function parseBlocks(tokens) {
       stack.push({ kind: 'case' });
     } else if (isWord(tok, 'END')) {
       const next = tokens[i + 1];
-      if (next && next.t === 'word' && !next.quoted && BLOCK_ENDERS.has(next.u)) {
+      // `FOREACH x IN ARRAY CASE .. END LOOP`: this END closes the CASE expression and LOOP opens the loop (a loop's own end is `END LOOP;`).
+      const opensLoop = isWord(next, 'LOOP') && stack.at(-1)?.kind === 'case' && !isOp(tokens[i + 2], ';');
+      if (next && next.t === 'word' && !next.quoted && BLOCK_ENDERS.has(next.u) && !opensLoop) {
         if (next.u === 'CASE') assert.equal(stack.pop()?.kind, 'case', 'END CASE closes a CASE');
         contexts[i] = stack.slice();
         contexts[i + 1] = stack.slice();

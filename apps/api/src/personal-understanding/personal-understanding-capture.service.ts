@@ -26,9 +26,7 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import { TelemetryService } from '../observability/telemetry.service';
 import type { BackgroundIntelligenceExecutionContext } from '../background-intelligence/background-intelligence-authority.service';
 import { BackgroundIntelligenceEnrichmentService } from '../background-intelligence/background-intelligence-enrichment.service';
-import { interpretInteractionPreferenceCommand } from '../interaction-preferences/interaction-preference-command.interpreter';
-import { interpretMemoryControl } from '../memory/memory-control.interpreter';
-import { distinctiveWords } from '../memory/memory-control.resolution';
+import { memoryQueryTerms } from '../memory/memory-retrieval-terms';
 import { containsObviousSecret } from '../memory/memory-write-evaluator.service';
 import type { MemoryRecord, MemoryType } from '../memory/memory.types';
 import { MAX_UNDERSTANDING_MEMORY_CHARS } from './brain-personal-understanding-capture.provider';
@@ -36,11 +34,12 @@ import { verifyMemoryProposals } from './personal-understanding-capture.verifier
 import { verifySemanticCapture } from './personal-understanding-semantic.verifier';
 import { traceCaptureDispositions } from './capture-disposition-trace';
 import {
+  CAPTURE_KNOWN_TOKEN_BUDGET,
+  CAPTURE_RECENT_TURNS_PAGE,
+  CAPTURE_RECENT_TURNS_TOKEN_BUDGET,
+  estimatedItemTokens,
   MAX_UNDERSTANDING_BACKFILL,
-  MAX_UNDERSTANDING_KNOWN_ITEMS,
   MAX_UNDERSTANDING_MESSAGE_CHARS,
-  MAX_UNDERSTANDING_RECENT_TURN_CHARS,
-  MAX_UNDERSTANDING_RECENT_TURNS,
   PERSONAL_UNDERSTANDING_CAPTURE_PROVIDER,
   PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION_V3,
   PersonalUnderstandingCaptureProviderError,
@@ -65,11 +64,15 @@ export interface PersonalUnderstandingCapturePlan {
   readonly current: ReadonlyArray<Pick<MemoryRecord, 'type' | 'content'> & Partial<Pick<MemoryRecord, 'id' | 'subject'>>>;
   /**
    * Open Understanding, with a message only: what ANDEEL already knows (the owner's live SELF and OTHER Memories with
-   * their person labels, handles k1-k40) and the completed turns just before the message. Empty without a message.
+   * their person labels, handles k1, k2, …) and the completed turns just before the message. Empty without a message.
    */
   readonly known: ReadonlyArray<UnderstandingKnownItem>;
-  /** The foreground's own command paths act on this message (constraint 4): the model is told, nothing is withheld from it. */
+  /** The turn EXECUTED a memory or preference command (its committed record): the model is told, nothing is withheld from it. */
   readonly commandHandled?: boolean;
+  /** That command was a FORGET or DISABLE: the turn's forgetting is done, and the capture executes none of its own. */
+  readonly forgetHandled?: boolean;
+  /** The person's consent epoch BEFORE anything of this plan was read: the database's proof that nothing in it predates a deletion. */
+  readonly readEpoch?: number;
   readonly recentTurns: ReadonlyArray<UnderstandingRecentTurn>;
   /** S8B-03: the source turn's voice band; null for a typed turn. A LOW plan carries no message (backfill only). */
   readonly voiceBand?: 'HIGH' | 'MEDIUM' | 'LOW' | null;
@@ -78,8 +81,8 @@ export interface PersonalUnderstandingCapturePlan {
 /**
  * The deterministic pre-screen. A message is sent for proposals unless it carries a secret (a secret is never sent to a
  * provider) or is out of bounds. A Memory or Interaction Preference command is still the foreground's to execute, but it
- * no longer withholds the message (PO 2026-12-22, constraint 4; see `handledAsCommand` below): the message is read and
- * the model is told the instruction was already acted on. Open
+ * no longer withholds the message (PO 2026-12-22, constraint 4): the message is read, and when a command was really
+ * executed (0291: its committed record, never the message's wording) the model is told so. Open
  * Understanding (amendment §10): no first-person word list decides whether the model may read the message - the semantic
  * verifier decides what is kept, and whose it is. No minimum length either (Knowledge Integrity directive, PO 2026-12-22):
  * a one-word answer to ANDEEL's question can carry knowledge, and whether it does is the model's reading.
@@ -89,38 +92,6 @@ export function capturableMessage(content: string): string | null {
   if (text.length === 0 || [...text].length > MAX_UNDERSTANDING_MESSAGE_CHARS) return null;
   if (containsObviousSecret(text)) return null;
   return text;
-}
-
-/**
- * Whether the foreground's own command paths act on this message (a Memory command, or a way of talking the person asked
- * for). It no longer keeps the message from being read (PO 2026-12-22, constraint 4): a message that carries an
- * instruction can carry knowledge beside it. The model is TOLD the instruction was already acted on, so it is not carried
- * out twice; the foreground's execution and confirmation rules are untouched.
- */
-export function handledAsCommand(text: string): boolean {
-  return isMemoryCommand(text) || Boolean(interpretInteractionPreferenceCommand(text));
-}
-
-/**
- * Whether the foreground reads the message as a request to FORGET. An explicit forget and its confirmation stay the
- * foreground's alone: the capture executes no forget of its own on such a message.
- */
-function foregroundForgets(text: string): boolean {
-  return interpretMemoryControl(text)?.kind === 'FORGET';
-}
-
-/**
- * S8A-03 CP3 D-2: a negation is not always a correction. «أنا مش بدخن خالص، ومش متجوز» has the shape of one («مش X، Y»)
- * but restates nothing, and the foreground already treats a correction whose old and new words share no distinctive word
- * as ordinary talk (memory-control.service, the same test); so it is the user's natural disclosure and is read here like
- * any other message. A correction that restates its predicate («مش ساكن في أكتوبر، ساكن في طنطا»), "I'm not X, I'm Y",
- * and every other Memory command stay the foreground's, exactly as before. The interpreter itself is unchanged.
- */
-function isMemoryCommand(text: string): boolean {
-  const intent = interpretMemoryControl(text);
-  if (intent?.kind !== 'CORRECT' || intent.natural || intent.copula) return intent !== null;
-  const replacement = distinctiveWords(intent.replacement);
-  return [...distinctiveWords(intent.previous)].some((word) => replacement.has(word));
 }
 
 /**
@@ -162,6 +133,8 @@ export class PersonalUnderstandingCaptureService {
     // S8B-03 (E12): a LOW voice turn calls the provider in the existing backfill mode only - its text is never sent.
     const voiceBand = (await this.data.readTurnVoiceProvenance?.(context))?.asrConfidenceBand ?? null;
     const message = voiceBand === 'LOW' ? null : capturableMessage(currentUserContent);
+    // First of the reads the model sees, so its epoch vouches for all of them (0291, 1.7).
+    const executed = await this.data.readTurnCommands?.(context);
     const unindexed = await this.data.listUnindexedMemories(context, MAX_UNDERSTANDING_BACKFILL);
     const sendable = (memory: { readonly content: string }) =>
       memory.content.trim().length > 0 && [...memory.content].length <= MAX_UNDERSTANDING_MEMORY_CHARS && !containsObviousSecret(memory.content);
@@ -173,18 +146,21 @@ export class PersonalUnderstandingCaptureService {
     if (message === null && backlog.length === 0 && settle.length === 0) return undefined;
     if (message === null) return { message, backlog, settle, current: [], known: [], recentTurns: [], ...(voiceBand ? { voiceBand } : {}) };
     const current = await this.data.listCaptureScreenMemories(context, now);
-    const known = (await this.data.listKnownMemories(context, MAX_UNDERSTANDING_KNOWN_ITEMS))
-      .filter(sendable).slice(0, MAX_UNDERSTANDING_KNOWN_ITEMS).map((memory, index) => ({ handle: `k${index + 1}`, ...memory }));
     // A turn carrying a secret is never sent. ANDEEL's own turns are context a statement may cite; what the person
     // communicated, and about whom, is the model's reading (it is told never to keep ANDEEL's words as the person's).
-    const recentTurns = (await this.data.listRecentTurns(context, MAX_UNDERSTANDING_RECENT_TURNS))
-      .filter((turn) => !containsObviousSecret(turn.content))
-      .map((turn) => ({ role: turn.role === 'USER' ? 'USER' as const : 'QANDEEL' as const,
-        content: [...turn.content].slice(0, MAX_UNDERSTANDING_RECENT_TURN_CHARS).join(''),
+    const recentTurns = withinRecentBudget((await this.data.listRecentTurns(context, CAPTURE_RECENT_TURNS_PAGE)).filter((turn) => !containsObviousSecret(turn.content)))
+      .map((turn) => ({ role: turn.role === 'USER' ? 'USER' as const : 'QANDEEL' as const, content: turn.content,
         // The turn a statement may cite as evidence (same conversation, before the source turn); never sent to the provider.
         ...(typeof (turn as { id?: unknown }).id === 'string' ? { turnId: (turn as { id: string }).id } : {}) }));
+    // What the reply was given (0293) helps the choice; without it the message still chooses. It never fails a capture.
+    const suppliedMemoryIds = await Promise.resolve(this.data.readTurnMemorySupply?.(context)).then((ids) => ids ?? [], (): readonly string[] => []);
+    const terms = [...new Set([message, ...recentTurns.map((turn) => turn.content)].flatMap(memoryQueryTerms))];
+    const known = (await this.data.listKnownMemories(context, { suppliedMemoryIds, terms, tokenBudget: CAPTURE_KNOWN_TOKEN_BUDGET }))
+      .filter(sendable).map((memory, index) => ({ handle: `k${index + 1}`, ...memory }));
     return { message, backlog, settle, current, known, recentTurns, ...(voiceBand ? { voiceBand } : {}),
-      ...(handledAsCommand(message) ? { commandHandled: true } : {}) };
+      ...(executed && (executed.memoryCommand !== null || executed.preferenceChanged) ? { commandHandled: true } : {}),
+      ...(executed?.memoryCommand === 'FORGET' || executed?.memoryCommand === 'DISABLE' ? { forgetHandled: true } : {}),
+      ...(executed?.readEpoch !== undefined ? { readEpoch: executed.readEpoch } : {}) };
   }
 
   async propose(plan: PersonalUnderstandingCapturePlan, now = new Date()): Promise<PersonalUnderstandingCaptureCommandV3> {
@@ -206,7 +182,7 @@ export class PersonalUnderstandingCaptureService {
       audit: providerFailed ? [{ part: 'fact', index: -1, verdict: 'PROVIDER_FAILED' }] : [] };
   }
 
-  /** The ONE provider request of a plan (ISR-01 Stage 4: the formation call sends the same request, extended). */
+  /** The ONE provider request of a plan. */
   request(plan: PersonalUnderstandingCapturePlan): PersonalUnderstandingCaptureRequestV3 {
     return {
       schemaVersion: PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION_V3,
@@ -226,12 +202,15 @@ export class PersonalUnderstandingCaptureService {
     const result = verifySemanticCapture(output, { message: plan.message, recentTurns: plan.recentTurns, known: plan.known, current: plan.current, now });
     const verified: PersonalUnderstandingCaptureCommandV3 = { items: result.items, index, reaffirmed: result.reaffirmed, ended: result.ended, forget: result.forget,
       corrections: result.corrections, audit: result.audit, confirmed: plan.voiceBand ? [] : confirmedKnownIds(output.confirmedKnown, plan.known, result) };
-    // Constraint 4: an explicit forget the foreground reads in this message is the foreground's, with its confirmation.
-    const owned = foregroundForgets(plan.message) && verified.forget.length > 0
+    // A forget the turn itself executed (or is confirming with the person) is the foreground's alone.
+    const owned = plan.forgetHandled === true && verified.forget.length > 0
       ? { ...verified, forget: [], audit: [...verified.audit, ...verified.forget.map((_id, index) => ({ part: 'command' as const, index, verdict: 'COMMAND_HANDLED' }))] }
       : verified;
     traceCaptureDispositions([...plan.message].length, owned);
-    const command = this.withinVoiceBand(owned, plan.voiceBand ?? null);
+    const within = this.withinVoiceBand(owned, plan.voiceBand ?? null);
+    // Whatever the reason a requested forget is not carried out here, it is recorded, so that the next reply can say so (0291, 1.8).
+    const forgetLeft = [...result.forget.filter((id) => !within.forget.includes(id)), ...result.forgetLeft];
+    const command = { ...within, ...(forgetLeft.length > 0 ? { forgetLeft } : {}), ...(plan.readEpoch !== undefined ? { readEpoch: plan.readEpoch } : {}) };
     // 0290 (4B): what this request showed as "to review" - the command says so, and what the model left alone is released.
     const reviewed = plan.known.filter((item) => item.review === true).map((item) => item.memoryId);
     return reviewed.length > 0 ? { ...command, reviewed } : command;
@@ -285,7 +264,7 @@ function isNewEntry(command: PersonalUnderstandingCaptureCommandV3, memoryId: st
 
 /**
  * S8B-03 (E9, M-03): the known items a typed message explicitly confirmed - only earlier MACHINE_ASR items, never one this
- * command also ends, forgets or corrects, at most three. The database re-checks every condition (0186 v4).
+ * command also ends, forgets or corrects. The database re-checks every condition (0186 v4).
  */
 function confirmedKnownIds(handles: readonly string[] | undefined, known: ReadonlyArray<UnderstandingKnownItem>,
   result: { readonly ended: readonly string[]; readonly forget: readonly string[]; readonly corrections: ReadonlyArray<{ readonly targetMemoryId: string }> }): string[] {
@@ -293,5 +272,17 @@ function confirmedKnownIds(handles: readonly string[] | undefined, known: Readon
   const ids = (handles ?? []).map((handle) => known.find((item) => item.handle === handle))
     .filter((item): item is UnderstandingKnownItem => item !== undefined && item.source === 'MACHINE_ASR' && !touched.has(item.memoryId))
     .map((item) => item.memoryId);
-  return [...new Set(ids)].slice(0, 3);
+  return [...new Set(ids)];
+}
+
+/** Whole turns, the nearest to the message first, within the request's budget; the turn just before is always there. */
+function withinRecentBudget<T extends { readonly content: string }>(turns: readonly T[]): T[] {
+  const kept: T[] = [];
+  let used = 0;
+  for (const turn of [...turns].reverse()) {
+    used += estimatedItemTokens(turn.content);
+    if (kept.length > 0 && used > CAPTURE_RECENT_TURNS_TOKEN_BUDGET) break;
+    kept.unshift(turn);
+  }
+  return kept;
 }

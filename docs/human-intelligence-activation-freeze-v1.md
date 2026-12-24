@@ -398,3 +398,14 @@ the Human Intelligence science is final, does not claim provider trend
 consumption, does not claim product completion, and does not claim any
 capability listed under
 [Deferred beyond this phase](#deferred-beyond-this-phase).
+
+## Stage 5 amendment — rendered only when it says something (ISR-01 Stage 5, CA-S5-05)
+
+**Authority:** the Product Owner, 2026-12-23: [controlled amendments](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE5_CONTROLLED_AMENDMENTS_v1.md) and the
+[binding record](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE5_FINAL_APPROVAL_BINDING_AMENDMENTS_RECORD_v1.md), which binds over them.
+**Scope:** the Personal reply only (written chat, voice message, live call). Shared World and Public World are
+unchanged.
+
+Rendering only. The Human Intelligence charter and contexts are rendered when a metric value is known, a delivery
+instruction exists, or a Brain Context exists; with every metric unknown nothing is rendered. The foundation, its
+compiler, its instructions and its background consumers are unchanged.

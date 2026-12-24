@@ -502,3 +502,51 @@ describe('ISR-01 B-6.1: the production lane asks the database which present writ
     await expect(ask(null)('u1')).rejects.toThrow('LEGACY_WRITER_STOPS_UNREADABLE');
   });
 });
+
+// ISR-01 Stage 5 (0301): what the person had forgotten during the call leaves everything this lane would send again.
+describe('Stage 5: a forgetting confirmed during the call', () => {
+  function during(answer: () => Promise<{ at: string | null; subjects: string[] }>) {
+    const store = new InMemoryAttentionStore();
+    const evaluator = new FakeAttentionEvaluator();
+    const timers = new ManualTimers();
+    const permits: BackgroundPermitGate = { acquire: async () => ({ waitedMs: 0, release: async () => undefined }) };
+    const tracker = new CallAttentionTracker({ userId: 'u1', callId: 'c1', epoch: 1, evaluator, store, permits, captureClock: () => 9_000, now: () => 1_000_000, timers, withheld: answer });
+    return { tracker, evaluator };
+  }
+  const sent = (h: { evaluator: FakeAttentionEvaluator }) => JSON.stringify(h.evaluator.inputs[1]);
+
+  it('the words heard before it are not sent again; what is said after it is', async () => {
+    let at: string | null = null;
+    const h = during(async () => ({ at, subjects: [] }));
+    await h.tracker.start();
+    h.tracker.evidence('USER', 'the old restaurant', 0, 500);
+    await flush();
+    at = '2026-12-24T00:00:00.000001';
+    h.tracker.evidence('USER', 'waiting word', 600, 900);
+    await flush();
+    expect(h.evaluator.inputs).toHaveLength(2);
+    expect(sent(h)).not.toContain('restaurant');
+    h.tracker.evidence('USER', 'my new work', 1_000, 1_500);
+    await flush();
+    expect(JSON.stringify(h.evaluator.inputs[2])).toContain('my new work');
+    expect(JSON.stringify(h.evaluator.inputs[2])).not.toContain('restaurant');
+  });
+
+  it('NEGATIVE CONTROL: nothing forgotten - the earlier words are still there', async () => {
+    const h = during(async () => ({ at: null, subjects: [] }));
+    await h.tracker.start();
+    h.tracker.evidence('USER', 'the old restaurant', 0, 500);
+    await flush();
+    h.tracker.evidence('USER', 'more', 600, 900);
+    await flush();
+    expect(sent(h)).toContain('restaurant');
+  });
+
+  it('it cannot be asked: nothing is sent', async () => {
+    const h = during(async () => { throw new Error('down'); });
+    await h.tracker.start();
+    h.tracker.evidence('USER', 'the old restaurant', 0, 500);
+    await flush();
+    expect(h.evaluator.inputs).toHaveLength(0);
+  });
+});

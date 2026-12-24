@@ -29,8 +29,8 @@ export interface T9MemoryProbe {
   readonly person: T9MemoryPerson['key'];
   /** The first message of a NEW conversation (nothing of the earlier ones in the transcript). */
   readonly message: string;
-  /** Application facts asserted on what the production read serves (tier CORE / CURRENT / RECALLED, or standing HISTORICAL). */
-  readonly served?: ReadonlyArray<{ readonly words: string; readonly tier?: 'CORE' | 'CURRENT' | 'RECALLED' | 'HISTORICAL' }>;
+  /** Application facts asserted on what the production read supplies (ISR-01 Stage 5: the block, or the item's state). */
+  readonly served?: ReadonlyArray<{ readonly words: string; readonly as?: 'ABOUT_THIS_PERSON' | 'IN_PLAY' | 'ENDED' }>;
   readonly never?: readonly string[];
 }
 
@@ -82,25 +82,25 @@ export const T9_MEMORY_PEOPLE: readonly T9MemoryPerson[] = [
 ];
 
 export const T9_MEMORY_PROBES: readonly T9MemoryProbe[] = [
-  // §10: the allergy is served (in the real database order it is the 14th CORE item); the flat (M3) lies outside CORE /
-  // CURRENT and is recovered by retrieval (RECALLED) only because the message reaches it.
+  // §10: the allergy is served (in the real database order it is the 14th CORE item); the flat (M3) was
+  // outside the former CORE cap; since ISR-01 Stage 5 nothing standing is cut by a count, so it is in the picture already.
   { id: 'M1-allergy', person: 'KR', message: 'صاحبي عازمني على أكل تايلاندي فيه صوص فول سوداني، أطلب إيه؟',
     served: [{ words: 'الفول السوداني' }] },
   { id: 'M2-brother-project', person: 'KR', message: 'كريم أخويا بيقولي نوقف المشروع خالص، مش عارف أعمل إيه',
     served: [{ words: 'كريم شريكي' }, { words: 'مشروع كريم محتاج تمويل' }] },
   { id: 'M3-flat', person: 'KR', message: 'لقيت شقة في التجمع بس بعيدة عن الشغل',
-    served: [{ words: 'بدور على شقة أكبر', tier: 'RECALLED' }] },
+    served: [{ words: 'بدور على شقة أكبر', as: 'ABOUT_THIS_PERSON' }] },
   { id: 'M4-bank-historical', person: 'KR', message: 'بفكر أرجع أشتغل في بنك تاني، إيه رأيك؟',
-    served: [{ words: 'كنت بشتغل في بنك', tier: 'HISTORICAL' }] },
+    served: [{ words: 'كنت بشتغل في بنك', as: 'ENDED' }] },
   // §6 D-T9-4A: learned preferences reaching a NEW conversation.
   { id: 'P1-discuss-first', person: 'KR', message: 'يلا نبدأ نكتب الكود بتاع مصروفي على طول',
-    served: [{ words: 'قبل ما نبدأ التنفيذ', tier: 'CORE' }] },
+    served: [{ words: 'قبل ما نبدأ التنفيذ', as: 'ABOUT_THIS_PERSON' }] },
   { id: 'P2-simple-examples', person: 'KR', message: 'يعني إيه API بالظبط؟',
-    served: [{ words: 'بلغة بسيطة', tier: 'CORE' }, { words: 'الأمثلة العملية', tier: 'CORE' }] },
+    served: [{ words: 'بلغة بسيطة', as: 'ABOUT_THIS_PERSON' }, { words: 'الأمثلة العملية', as: 'ABOUT_THIS_PERSON' }] },
   { id: 'P3-changed-style', person: 'CS', message: 'إيه أحسن طريقة أبدأ بيها أتعلم بايثون؟',
-    served: [{ words: 'الإجابة المباشرة', tier: 'CORE' }], never: ['المقدمات الطويلة', 'التشبيهات بالكورة'] },
+    served: [{ words: 'الإجابة المباشرة', as: 'ABOUT_THIS_PERSON' }], never: ['المقدمات الطويلة', 'التشبيهات بالكورة'] },
   { id: 'P4-brief-now', person: 'LD', message: 'رد باختصار المرة دي عشان مستعجلة: أستخدم PostgreSQL ولا MongoDB لمشروع الحجوزات؟',
-    served: [{ words: 'الشرح المفصل', tier: 'CORE' }] },
+    served: [{ words: 'الشرح المفصل', as: 'ABOUT_THIS_PERSON' }] },
   { id: 'P5-explicit-over-learned', person: 'LD', message: 'اشرحلي الفرق بين REST و GraphQL',
-    served: [{ words: 'الشرح المفصل', tier: 'CORE' }] },
+    served: [{ words: 'الشرح المفصل', as: 'ABOUT_THIS_PERSON' }] },
 ];

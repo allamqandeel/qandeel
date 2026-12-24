@@ -105,32 +105,6 @@ describe('Correlation and telemetry foundation v1',()=>{
   (t as any).contextBudgetSourceDecisions={};(t as any).contextBudgetBytes={};
   expect(()=>t.recordContextBudgetSourceDecision('MEMORY','INCLUDED_FULL','FAST')).not.toThrow();
   expect(()=>t.recordContextBudgetBytes('MEMORY','RETAINED','FAST',10)).not.toThrow();});
- // QIR-006 foreground formal Question selection telemetry: finite outcomes, a
- // bounded empty reason attached ONLY to the LEGITIMATE_EMPTY outcome, and
- // fail-soft under any meter failure.
- it('records exactly the bounded QIR-006 selection outcomes with the empty reason only on LEGITIMATE_EMPTY',()=>{const c=new CorrelationService(),t=new TelemetryService(c),add=jest.fn();(t as any).questionForegroundSelections={add};
-  for(const outcome of['SELECTED','OPTIONAL_AVAILABILITY_FAILURE','FOREGROUND_BUDGET_EXPIRY','HARD_FAILURE'])for(const path of['FAST','DEEP'])t.recordQuestionForegroundSelection(outcome,path);
-  for(const reason of['NO_ELIGIBLE_GAP','OUTSTANDING_OPEN_QUESTION'])for(const path of['FAST','DEEP'])t.recordQuestionForegroundSelection('LEGITIMATE_EMPTY',path,reason);
-  expect(add).toHaveBeenCalledTimes(12);
-  for(const call of add.mock.calls){const labels=call[1] as Record<string,string>;expect(call[0]).toBe(1);
-   expect(['SELECTED','LEGITIMATE_EMPTY','OPTIONAL_AVAILABILITY_FAILURE','FOREGROUND_BUDGET_EXPIRY','HARD_FAILURE']).toContain(labels.outcome);
-   expect(['FAST','DEEP']).toContain(labels.processing_path);expect(labels.policy_version).toBe('1');
-   if(labels.outcome==='LEGITIMATE_EMPTY')expect(['NO_ELIGIBLE_GAP','OUTSTANDING_OPEN_QUESTION']).toContain(labels.empty_reason);
-   else expect(labels).not.toHaveProperty('empty_reason');}
-  expect(JSON.stringify(add.mock.calls)).not.toMatch(/hypothesis|confidence|informationObjective|Ask the user|session|turn|user_id|content|[0-9a-f]{8}-[0-9a-f]{4}|claude|gpt|anthropic|openai/i);});
- it('drops any QIR-006 selection emission outside the finite registries or with an impossible reason combination',()=>{const c=new CorrelationService(),t=new TelemetryService(c),add=jest.fn();(t as any).questionForegroundSelections={add};
-  t.recordQuestionForegroundSelection('ANSWERED','FAST');
-  t.recordQuestionForegroundSelection('SELECTED','TURBO');
-  t.recordQuestionForegroundSelection('LEGITIMATE_EMPTY','FAST');
-  t.recordQuestionForegroundSelection('LEGITIMATE_EMPTY','FAST','SOMETHING_ELSE');
-  t.recordQuestionForegroundSelection('SELECTED','FAST','NO_ELIGIBLE_GAP');
-  t.recordQuestionForegroundSelection('HARD_FAILURE','FAST','OUTSTANDING_OPEN_QUESTION');
-  expect(add).not.toHaveBeenCalled();});
- it('keeps the QIR-006 selection metric fail-soft',()=>{const c=new CorrelationService(),t=new TelemetryService(c);
-  (t as any).questionForegroundSelections={add:()=>{throw new Error('meter down');}};
-  expect(()=>t.recordQuestionForegroundSelection('SELECTED','FAST')).not.toThrow();
-  (t as any).questionForegroundSelections={};
-  expect(()=>t.recordQuestionForegroundSelection('SELECTED','FAST')).not.toThrow();});
  // QIR-005 post-response provider-budget telemetry: the SAME frozen registries
  // the production gate uses, four finite dimensions, no identifier or payload,
  // and fail-soft under any meter failure.

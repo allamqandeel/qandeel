@@ -55,6 +55,8 @@ const SOURCES = Object.freeze({
   orchestrator: 'apps/api/src/conversation/conversation-orchestrator.service.ts',
   // RE-ANCHORED by S8A-03 (D1): the Anthropic and OpenAI reply adapters were removed; the one DeepSeek reply adapter
   // carries the same blindness rule and the same shared composition.
+  // ISR-01 Stage 5 (CA-S5-01): what every adapter is given to send, for the World replies and the Personal reply alike.
+  personalRequest: 'apps/api/src/model-router/personal-request.ts',
   deepseekAdapter: 'apps/api/src/model-router/providers/deepseek/deepseek-model-router.ts',
   fakeRouter: 'apps/api/src/model-router/fake-model-router.ts',
   smokeRuntime: 'apps/api/scripts/verify-full-intelligence-end-to-end-runtime.ts',
@@ -361,7 +363,10 @@ function assertProviderSemanticsConsolidationContract(sources) {
 
   // 10. Provider adapters stay semantically blind and share one composer.
   for (const [name, adapter] of [['DeepSeek', exe.deepseekAdapter]]) {
-    if (!adapter.includes('composeServerGuidance(request)'))
+    // RE-PINNED by ISR-01 Stage 5 (CA-S5-01): the shared composition is reached through renderModelRequest.
+    if (!adapter.includes('renderModelRequest(request)')
+      || !exe.personalRequest.includes('if (!personal) return { instructions: composeServerGuidance(request), messages: request.context };')
+      || !exe.personalRequest.includes("return humanIntelligence ? composeServerGuidance({ behavioralGuidance: '', humanIntelligence }).slice(NO_GUIDANCE.length) : '';"))
       violated(`the ${name} adapter renders through the one shared composition`);
     for (const forbidden of [
       'humanIntelligence', 'behavioralInstructionIds', 'sessionReasoningContext', 'brainContext',
@@ -393,7 +398,7 @@ function assertProviderSemanticsConsolidationContract(sources) {
   // request-construction surface.
   const routerCallStart = exe.orchestrator.indexOf("this.engine('model_router'");
   if (routerCallStart < 0) violated('the Model Router invocation exists');
-  const requestAssemblyStart = exe.orchestrator.indexOf('this.integratedContextBudget.assemble({');
+  const requestAssemblyStart = exe.orchestrator.indexOf('await personalReply.assemble({'); // RE-ANCHORED by ISR-01 Stage 5 (CA-S5-01): the one builder
   if (requestAssemblyStart < 0 || requestAssemblyStart > routerCallStart)
     violated('the ONE normalized provider-request assembly precedes the Model Router invocation');
   const routerCall = exe.orchestrator.slice(requestAssemblyStart, exe.orchestrator.indexOf('\n', routerCallStart));
@@ -499,8 +504,8 @@ test('C2 - anti-vacuity: the real guard rejects every named regression', () => {
     }],
     ['the compiler branched on a Brain numeric value', {
       providerSemantics: shipped.providerSemantics.replace(
-        '  const sessionReasoningContext = projectSessionReasoningContext(input.himContext);',
-        "  if (input.himBrainContext?.signals.length && input.himBrainContext.signals[0].numericValue <= 2) authorized.add('CALMER_DELIVERY');\n  const sessionReasoningContext = projectSessionReasoningContext(input.himContext);",
+        '  const projected = projectSessionReasoningContext(input.himContext);',
+        "  if (input.himBrainContext?.signals.length && input.himBrainContext.signals[0].numericValue <= 2) authorized.add('CALMER_DELIVERY');\n  const projected = projectSessionReasoningContext(input.himContext);",
       ),
     }],
     ['the compiler became asynchronous', {
@@ -517,8 +522,8 @@ test('C2 - anti-vacuity: the real guard rejects every named regression', () => {
     }],
     ['a source count reached the provider semantics', {
       providerSemantics: shipped.providerSemantics.replace(
-        '  const sessionReasoningContext = projectSessionReasoningContext(input.himContext);',
-        '  const authorizedCount = authorized.size;\n  void authorizedCount;\n  const sessionReasoningContext = projectSessionReasoningContext(input.himContext);',
+        '  const projected = projectSessionReasoningContext(input.himContext);',
+        '  const authorizedCount = authorized.size;\n  void authorizedCount;\n  const projected = projectSessionReasoningContext(input.himContext);',
       ),
     }],
     ['the session contextId reached the provider projection', {
@@ -580,8 +585,8 @@ test('C2 - anti-vacuity: the real guard rejects every named regression', () => {
     }],
     ['a provider adapter rendered Human Intelligence independently', {
       deepseekAdapter: shipped.deepseekAdapter.replace(
-        '    const serverGuidance = composeServerGuidance(request);',
-        '    const serverGuidance = `${composeServerGuidance(request)}${request.humanIntelligence ? \'HI\' : \'\'}`;',
+        '    const serverGuidance = rendered.instructions;',
+        '    const serverGuidance = `${rendered.instructions}${request.humanIntelligence ? \'HI\' : \'\'}`;',
       ),
     }],
     ['the Orchestrator compiled the envelope more than once', {
@@ -598,8 +603,8 @@ test('C2 - anti-vacuity: the real guard rejects every named regression', () => {
     }],
     ['the Orchestrator gained a second foreground barrier', {
       orchestrator: shipped.orchestrator.replace(
-        '      const { memory: memoryForeground, hypothesis: hypothesisForeground } = await foregroundGatherPromise;',
-        '      await Promise.all([brainContextReadPromise.catch(() => undefined)]);\n      const { memory: memoryForeground, hypothesis: hypothesisForeground } = await foregroundGatherPromise;',
+        '      const interactionPreferences = await interactionPreferencesPromise;',
+        '      await Promise.all([brainContextReadPromise.catch(() => undefined)]);\n      const interactionPreferences = await interactionPreferencesPromise;',
       ),
     }],
     ['the Orchestrator gained a second foreground timer', {

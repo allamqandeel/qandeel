@@ -236,7 +236,10 @@ const APP_ALLOWED = ['apps/api/src/conversation/conversation-episode.repository.
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 focused completion (D-4, 2026-12-18; a declared re-anchor): the same
   // offer, made by the consolidation worker's own scan for a conversation that ended without another message. It reads the
   // CLOSED episodes through the same reader only to offer each one, once; it forms, names, ends and splits no topic.
-  'apps/api/src/interpretation/consolidation/episode-boundary-offer.ts', 'apps/api/src/interpretation/consolidation/episode-boundary-offer.spec.ts'];
+  'apps/api/src/interpretation/consolidation/episode-boundary-offer.ts', 'apps/api/src/interpretation/consolidation/episode-boundary-offer.spec.ts',
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (Reflect; declared): the unified worker asks the same reader whether the conversation's last
+  // episode has closed, to offer that stretch for reflection. It forms, names, ends and splits no topic.
+  'apps/api/src/unified/unified-worker.host.ts'];
 function walk(dir, out = []) {
   let names;
   try { names = readdirSync(dir); } catch { return out; }

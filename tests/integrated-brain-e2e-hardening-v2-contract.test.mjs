@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 
@@ -44,6 +44,15 @@ import { join } from 'node:path';
 // database diff as zero). Later, separately reviewed migrations are legal by
 // number and by name. See
 // docs/integrated-intelligence-runtime-phase-freeze-v1.md.
+//
+// RE-PINNED by ISR-01 Stage 5 (2026-12-23). The Personal reply is one request
+// from one builder: one knowledge read (CA-S5-07), one profile (CA-S5-08), no
+// Recommendation grounding (CA-S5-03) and no formal Question (CA-S5-04). Points
+// 7, 8 and 10 and the composed classes are therefore pinned on what enforces
+// the same protection now: no Question source, provider or slice exists; the
+// waits are the knowledge read's 5000 ms, the shared history's 500 ms and the
+// Human Intelligence barrier's 300 ms; the verifier drives the real builder and
+// the real supply. The statements of the normative document stay as history.
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 
@@ -61,17 +70,24 @@ const SOURCES = Object.freeze({
   capacity: CAPACITY,
   providerBudget: 'apps/api/src/post-response-intelligence/post-response-provider-budget.ts',
   budgetContract: 'apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts',
-  questionSelectionTypes: 'apps/api/src/question/question-foreground-selection.types.ts',
-  gathererTypes: 'apps/api/src/intelligence-runtime/bounded-foreground-intelligence-gatherer.types.ts',
+  personalReply: 'apps/api/src/conversation/personal-reply-request.service.ts',
+  composition: 'apps/api/scripts/personal-reply/production-personal-reply.ts',
   orchestrator: 'apps/api/src/conversation/conversation-orchestrator.service.ts',
-  questionSelectionService: 'apps/api/src/question/question-foreground-selection.service.ts',
   redisConsumer: 'apps/api/src/post-response-intelligence/redis-post-response-consumer.ts',
   // QIR-007 Addendum A: the frozen Brain Context registry and the preserved
   // QHIA-013 all-active footprint proof.
   brainContextTypes: 'apps/api/src/human-model/him-brain-context.types.ts',
   humanIntelligenceFootprintSpec: 'apps/api/src/model-router/human-intelligence-prompt-footprint.spec.ts',
 });
+const RETIRED = Object.freeze([
+  'apps/api/src/question/question-foreground-selection.service.ts',
+  'apps/api/src/intelligence-runtime/bounded-foreground-intelligence-gatherer.service.ts',
+  'apps/api/src/memory/memory-retriever.service.ts',
+  'apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts',
+  'apps/api/src/recommendation/recommendation-grounding.service.ts',
+]);
 const shipped = Object.freeze({
+  retiredPresent: Object.freeze(RETIRED.filter((path) => existsSync(new URL(path, root)))),
   ...Object.fromEntries(Object.entries(SOURCES).map(([key, path]) => [key, read(path)])),
   migrations: Object.freeze(readdirSync(new URL('database/migrations/', root)).filter((name) => name.endsWith('.sql'))),
 });
@@ -182,7 +198,7 @@ const REQUIRED_DOC_STATEMENTS = Object.freeze([
 // scenario - not merely renaming a comment - breaks this guard.
 const SCENARIO_MARKERS = Object.freeze({
   A: ["'A: ", "stage = 'A_TURN_1_LEARN'", "stage = 'A_TURN_2_ASK'", "stage = 'A_TURN_3_INFORMATION'", 'HYPOTHESIS_VERSION_ADVANCED'],
-  B: ["'B: ", "'B anti-vacuity: ", "stage = 'B_DEEP_PARITY_AND_D_AUTHORITY'"],
+  B: ["'B: ", 'B: one path for every Personal reply', 'B: one 25 s latency budget (CA-S5-08)', "stage = 'B_DEEP_PARITY_AND_D_AUTHORITY'"],
   C: ["'C1: ", "'C1b: ", "'C2: ", "'C3: ", "'C4/E3: ", "stage = 'C_FOREGROUND_FAILURE_ISOLATION'",
     // QIR-007 Addendum A extends scenario C rather than inventing a scenario I.
     "'C5: ", "'C6: ", "'C7: ", "'C8: ", "'C5 anti-vacuity: ", "'C6 anti-vacuity: ",
@@ -190,7 +206,7 @@ const SCENARIO_MARKERS = Object.freeze({
   D: ["'D: ", "'D anti-vacuity: ", "stage = 'D_GLOBAL_CONTEXT_PRESSURE'"],
   E: ["'E1: ", "'E2: ", "'E4: ", "stage = 'E1_SAFETY_BLOCK'", "stage = 'E2_SAFETY_GUIDED'"],
   F: ["'F1: ", "'F2: ", "'F3: ", "'F4: ", "stage = 'F_RECOVERY_AND_E4'", 'await consumer.reclaim()'],
-  G: ["'G1: ", "'G2: ", "'G3: ", "'G4: ", "'G5: ", "stage = 'G3_QUESTION_BUDGET_OMISSION'"],
+  G: ["'G1: ", "'G2: ", "'G3: ", "'G5: ", "'G5 anti-vacuity: ", "stage = 'G3_QUESTION_BUDGET_OMISSION'"],
   H: ["'H: ", "'H anti-vacuity: ", "stage = 'H_CENSUS_AND_PRIVACY'"],
 });
 
@@ -198,10 +214,7 @@ const SCENARIO_MARKERS = Object.freeze({
 // driving one of these has stopped proving the integrated brain.
 const REQUIRED_PRODUCTION_CLASSES = Object.freeze([
   'ConversationOrchestratorService', 'ConversationRepository', 'ContextBuilderService',
-  'SafetyResponseGateService', 'BehavioralResponsePolicyService', 'MemoryRetrieverService',
-  'MemoryRuntimeService', 'EvidenceService', 'HypothesisReasoningContextService',
-  'RecommendationGroundingService', 'BoundedForegroundIntelligenceGathererService',
-  'IntegratedContextBudgetAssemblerService', 'QuestionForegroundSelectionService',
+  'SafetyResponseGateService', 'MemoryRuntimeService', 'EvidenceService', 'IntegratedContextBudgetAssemblerService',
   'RuntimeEventPublisher', 'RedisStreamsTransport', 'RedisPostResponseConsumer',
   'PostResponseIntelligenceDispatcherService', 'BackgroundIntelligenceAuthorityService',
   'BackgroundIntelligenceEnrichmentService', 'CorrelationService', 'TelemetryService',
@@ -212,6 +225,11 @@ const REQUIRED_PRODUCTION_CLASSES = Object.freeze([
   'HimSituationStressConsumptionService', 'HimDecisionAttentionConsumptionService',
   'HimGoalMotivationConsumptionService', 'HimRelationshipCommunicationConsumptionService',
   'HimBrainContextService', 'ConversationContextActivationService', 'HimSessionContextBindingService',
+]);
+
+// CA-S5-01 / CA-S5-07: what the retired foreground classes became, composed for the verifier from the production classes.
+const REQUIRED_COMPOSITION_CLASSES = Object.freeze([
+  'PersonalReplyRequestService', 'PersonalReplyKnowledgeAdapter', 'PersonalReplyKnowledgeService', 'ReplyContinuityRepository', 'CognitionGateService',
 ]);
 
 // QIR-007 Addendum A. Each entry is a live assertion LABEL or a real
@@ -388,13 +406,16 @@ function assertIntegratedBrainHardeningContract(world) {
     violated('the hard lifecycle provider-call budget remains exactly 3');
   for (const [label, source] of [
     ['the provider registry', executable(world.providerBudget)],
-    ['the Question selection service', executable(world.questionSelectionService)],
+    ['the Personal request builder', executable(world.personalReply)],
     ['the QIR-007 harness', exeHarness],
   ]) {
     if (/QUESTION_PROVIDER/u.test(source)) violated(`no QUESTION_PROVIDER effect exists in ${label}`);
   }
-  if (/router\.generate|ModelRouter\b/u.test(executable(world.questionSelectionService)))
-    violated('the Question selection service makes no provider or LLM call of its own');
+  // CA-S5-03 / CA-S5-04 / CA-S5-07: the retired foreground sources do not exist, so no Question can be selected beside a reply;
+  // and the builder that replaced them makes no provider call of its own.
+  if (world.retiredPresent.length !== 0) violated(`a retired foreground source is back: ${world.retiredPresent.join(', ')}`);
+  if (/\.generate\(|\bModelRouter\b/u.test(executable(world.personalReply)))
+    violated('the Personal request builder makes no provider or LLM call of its own');
   // The verifier proves the registry/cap DYNAMICALLY from production constants
   // rather than restating them, so a widened cap fails the runtime gate too.
   for (const canonical of [
@@ -405,24 +426,30 @@ function assertIntegratedBrainHardeningContract(world) {
       violated(`the verifier censuses the canonical production constant ${canonical}`);
   }
 
-  // 8. The three frozen foreground ceilings, read from production.
-  if (!world.questionSelectionTypes.includes('export const QUESTION_FOREGROUND_WAIT_BUDGET_MS = 300;'))
-    violated('the QIR-006 Question foreground ceiling remains exactly 300 ms');
-  if (!world.gathererTypes.includes('export const QIR_NON_HI_FOREGROUND_WAIT_BUDGET_MS = 5000;'))
-    violated('the QIR-003 Memory+Hypothesis shared foreground ceiling remains exactly 5000 ms');
+  // 8. RE-PINNED by ISR-01 Stage 5 (CA-S5-07): the foreground waits, read from production.
+  if (!world.personalReply.includes('export const REPLY_KNOWLEDGE_WAIT_MS = 5_000;'))
+    violated('the QIR-003 ceiling on waiting for what is known remains exactly 5000 ms');
+  if (!world.personalReply.includes('export const REPLY_CONTINUITY_WAIT_MS = 500;'))
+    violated('the shared history never holds a reply longer than 500 ms');
   if (!world.orchestrator.includes('const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300;'))
     violated('the shared QHIA Human Intelligence foreground wait budget remains exactly 300 ms');
-  for (const constant of ['QUESTION_FOREGROUND_WAIT_BUDGET_MS', 'QIR_NON_HI_FOREGROUND_WAIT_BUDGET_MS']) {
-    if (!world.verifier.includes(constant))
-      violated(`the verifier asserts the frozen ceiling ${constant} from production, never a restated literal`);
+  for (const constant of ['assert.equal(REPLY_KNOWLEDGE_WAIT_MS, 5000,', 'assert.equal(REPLY_CONTINUITY_WAIT_MS, 500,']) {
+    if (!exeVerifier.includes(constant))
+      violated(`the verifier asserts the frozen ceiling from production, never a restated literal: ${constant}`);
   }
 
   // 9./10. The global ceiling and the atomic Question slice.
-  if (!world.budgetContract.includes('export const GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES = 131072;'))
+  // RE-PINNED by ISR-01 Stage 5 (CA-S5-07, QIR-004 Amendment A4): the same ceiling, declared in tokens and derived in bytes;
+  // the Question slice left with the formal Question of a Personal reply (CA-S5-04).
+  if (!world.budgetContract.includes('export const GLOBAL_MODEL_INPUT_TOKEN_BUDGET = 32768;')
+    || !world.budgetContract.includes('export const RESOURCE_BYTES_PER_BUDGET_TOKEN = 4;')
+    || !world.budgetContract.includes('export const GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES = GLOBAL_MODEL_INPUT_TOKEN_BUDGET * RESOURCE_BYTES_PER_BUDGET_TOKEN;'))
     violated('the global normalized model-input ceiling remains exactly 131072 bytes');
-  if (!world.budgetContract.includes('export const QUESTION_BUDGET_BYTES = 8192;'))
-    violated('the atomic Question slice remains exactly 8192 bytes');
-  if (!world.verifier.includes('GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES') || !world.verifier.includes('QUESTION_BUDGET_BYTES'))
+  if (/QUESTION_BUDGET/u.test(world.budgetContract))
+    violated('no formal Question slice exists for a Personal reply (CA-S5-04)');
+  if (!['GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES', 'GLOBAL_MODEL_INPUT_TOKEN_BUDGET',
+    'MANDATORY_CORE_BUDGET_TOKENS + HISTORY_BUDGET_TOKENS + MEMORY_BUDGET_TOKENS + READINGS_BUDGET_TOKENS + HUMAN_INTELLIGENCE_BUDGET_TOKENS',
+    'G3: no Question (and no Hypothesis or Recommendation) source is offered, budgeted or omitted'].every((pin) => exeVerifier.includes(pin)))
     violated('the verifier asserts the frozen context-budget ceilings from production');
 
   // 11. Substantive A-H coverage in the dynamic verifier.
@@ -437,6 +464,10 @@ function assertIntegratedBrainHardeningContract(world) {
   for (const productionClass of REQUIRED_PRODUCTION_CLASSES) {
     if (!new RegExp(`\\b${productionClass}\\b`, 'u').test(world.verifier))
       violated(`the verifier composes the real production ${productionClass}`);
+  }
+  if (!exeVerifier.includes('productionPersonalReply({ serviceApi:')) violated('the verifier sends what the one production builder builds');
+  for (const productionClass of REQUIRED_COMPOSITION_CLASSES) {
+    if (!executable(world.composition).includes(`new ${productionClass}(`)) violated(`the verifier's builder is composed of the real ${productionClass}`);
   }
   if (!world.verifier.includes('orchestrator.orchestrate('))
     violated('the verifier drives real turns through the real Conversation Orchestrator');
@@ -575,8 +606,8 @@ function assertIntegratedBrainHardeningContract(world) {
     violated('the capacity verdict compares the measured bytes against HUMAN_INTELLIGENCE_BUDGET_BYTES');
   if (!exeCapacity.includes("assert.equal(decision!.outcome, 'INCLUDED_FULL',"))
     violated('the PASS path is proven through the REAL QIR-004 assembler as INCLUDED_FULL');
-  if (!world.budgetContract.includes('export const HUMAN_INTELLIGENCE_BUDGET_BYTES = 8192;'))
-    violated('the atomic Human Intelligence slice remains exactly 8192 bytes');
+  if (!world.budgetContract.includes('export const HUMAN_INTELLIGENCE_BUDGET_TOKENS = 2048;'))
+    violated('the atomic Human Intelligence slice remains exactly 2048 tokens (8192 bytes)');
   if (!world.capacity.includes('export const EXPECTED_CURRENT_MAX_HUMAN_INTELLIGENCE_INCREMENTAL_BYTES = 7518;'))
     violated('the measured current-maximum Human Intelligence footprint remains the exact locked result');
 
@@ -715,26 +746,34 @@ test('QIR7-2 - anti-vacuity: the real guard rejects every named regression', () 
     ['the provider cap was raised', {
       providerBudget: shipped.providerBudget.replace('export const POST_RESPONSE_PROVIDER_CALL_BUDGET_V1 = 3;', 'export const POST_RESPONSE_PROVIDER_CALL_BUDGET_V1 = 4;'),
     }],
-    ['a Question provider entered the Question selection path', {
-      questionSelectionService: `${shipped.questionSelectionService}\n// drift\nconst leak = 'QUESTION_PROVIDER';\n`,
+    ['a Question provider entered the Personal request builder', {
+      personalReply: `${shipped.personalReply}\n// drift\nconst leak = 'QUESTION_PROVIDER';\n`,
     }],
-    ['the Question selection service grew a provider call', {
-      questionSelectionService: `${shipped.questionSelectionService}\n// drift\nconst leak = (router) => router.generate({});\n`,
+    ['the Personal request builder grew a provider call', {
+      personalReply: `${shipped.personalReply}\n// drift\nconst leak = (router) => router.generate({});\n`,
     }],
-    ['the Question foreground ceiling was raised', {
-      questionSelectionTypes: shipped.questionSelectionTypes.replace('export const QUESTION_FOREGROUND_WAIT_BUDGET_MS = 300;', 'export const QUESTION_FOREGROUND_WAIT_BUDGET_MS = 5000;'),
+    ['the retired Question selection came back', { retiredPresent: Object.freeze([RETIRED[0]]) }],
+    ['the wait for what is known was raised', {
+      personalReply: shipped.personalReply.replace('export const REPLY_KNOWLEDGE_WAIT_MS = 5_000;', 'export const REPLY_KNOWLEDGE_WAIT_MS = 30_000;'),
     }],
-    ['the QIR-003 shared foreground ceiling was raised', {
-      gathererTypes: shipped.gathererTypes.replace('export const QIR_NON_HI_FOREGROUND_WAIT_BUDGET_MS = 5000;', 'export const QIR_NON_HI_FOREGROUND_WAIT_BUDGET_MS = 30000;'),
+    ['the wait for the shared history was raised', {
+      personalReply: shipped.personalReply.replace('export const REPLY_CONTINUITY_WAIT_MS = 500;', 'export const REPLY_CONTINUITY_WAIT_MS = 5_000;'),
+    }],
+    ['the verifier stopped asserting the knowledge ceiling', {
+      verifier: shipped.verifier.replace('assert.equal(REPLY_KNOWLEDGE_WAIT_MS, 5000,', 'assert.ok(REPLY_KNOWLEDGE_WAIT_MS,'),
+    }],
+    ['the verifier composed a test-only builder', { verifier: shipped.verifier.replaceAll('productionPersonalReply({ serviceApi:', 'fakePersonalReply({ serviceApi:') }],
+    ['the composition replaced the real knowledge supply', {
+      composition: shipped.composition.replaceAll('new PersonalReplyKnowledgeService(', 'new FakeKnowledge('),
     }],
     ['the shared Human Intelligence wait budget was raised', {
       orchestrator: shipped.orchestrator.replace('const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300;', 'const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 5000;'),
     }],
     ['the global context ceiling moved', {
-      budgetContract: shipped.budgetContract.replace('export const GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES = 131072;', 'export const GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES = 139264;'),
+      budgetContract: shipped.budgetContract.replace("GLOBAL_MODEL_INPUT_TOKEN_BUDGET = 32768;", "GLOBAL_MODEL_INPUT_TOKEN_BUDGET = 34816;"),
     }],
-    ['the Question slice was widened', {
-      budgetContract: shipped.budgetContract.replace('export const QUESTION_BUDGET_BYTES = 8192;', 'export const QUESTION_BUDGET_BYTES = 16384;'),
+    ['a formal Question slice came back', {
+      budgetContract: shipped.budgetContract.replace("export const HUMAN_INTELLIGENCE_BUDGET_TOKENS = 2048;", "export const HUMAN_INTELLIGENCE_BUDGET_TOKENS = 2048;\nexport const QUESTION_BUDGET_TOKENS = 2048;"),
     }],
     ['the external HTTP seal was removed from the verifier', {
       verifier: shipped.verifier.replaceAll('INTEGRATED_BRAIN_E2E_HARDENING_V2_EXTERNAL_HTTP_FORBIDDEN', 'ALLOWED'),
@@ -986,8 +1025,7 @@ test('QIR7-2 - anti-vacuity: the real guard rejects every named regression', () 
       contractDoc: shipped.contractDoc.replace('The superseded synthetic figure was `7536`', 'No prior figure existed'),
     }],
     ['the Human Intelligence slice was widened to make the maximum fit', {
-      budgetContract: shipped.budgetContract.replace(
-        'export const HUMAN_INTELLIGENCE_BUDGET_BYTES = 8192;', 'export const HUMAN_INTELLIGENCE_BUDGET_BYTES = 16384;'),
+      budgetContract: shipped.budgetContract.replace("HUMAN_INTELLIGENCE_BUDGET_TOKENS = 2048;", "HUMAN_INTELLIGENCE_BUDGET_TOKENS = 4096;"),
     }],
     ['the frozen 6427 all-active footprint proof was deleted', {
       humanIntelligenceFootprintSpec: shipped.humanIntelligenceFootprintSpec.replace(
@@ -1095,7 +1133,6 @@ test('QIR7-4 - the guard is structurally independent of every mutable census gap
   const worldPaths = Object.values(SOURCES);
   for (const excluded of [
     'apps/api/src/model-router/model-profile.registry.ts',
-    'apps/api/src/memory/memory-retriever.service.ts',
     'apps/api/src/hypothesis/hypothesis-reasoning-context.types.ts',
     'apps/api/src/intelligence-runtime/fast-deep-runtime-decision-policy-v2.ts',
     'apps/api/src/post-response-intelligence/post-response-intelligence-dispatcher.service.ts',

@@ -144,6 +144,15 @@ export function buildHeardWordMap(text: string, pieces: readonly HeardPiece[], t
   };
 }
 
+/** The words of a map's own text that fell below its threshold, once each, in order (the twin of 0302's `heard_unsurely_v1`). */
+export function wordsHeardUnsurely(text: string, map: HeardWordMap): readonly string[] {
+  const points = [...text];
+  return [...new Set(map.starts.flatMap((start, index) => {
+    const confidence = map.confidences[index];
+    return typeof confidence === 'number' && confidence < map.thresholdHigh ? [points.slice(start, map.ends[index]).join('')] : [];
+  }))];
+}
+
 /** UNIT_HEARING_V1 for one unit span [spanStart, spanEnd) of the map's text - the twin of the database's rule. */
 export function summariseUnitHearing(map: HeardWordMap, spanStart: number, spanEnd: number): UnitHearingSummary {
   const doubtfulStarts: number[] = [];

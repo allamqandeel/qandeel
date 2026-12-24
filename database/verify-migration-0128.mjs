@@ -160,12 +160,22 @@ async function verifyCatalog() {
   // rows only; the command row stays immutable). 0249 creates cognition_private.bind_person_deletion_v1; verify-migration-0249
   // proves the trigger.
   const forgetBinds = (await rows("SELECT to_regprocedure('cognition_private.bind_person_deletion_v1()') IS NOT NULL AS present"))[0].present;
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 Stage 5 (0293): once 0293 is applied one more trigger stands on this table; it is
+  // read here by its exact definition and proven by verify-migration-0293.
+  const settles = (await rows("SELECT to_regprocedure('cognition_private.settle_memory_correction_wording_v1()') IS NOT NULL AS present"))[0].present;
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 Stage 5 (0297): once 0297 is applied two more stand on it, each writing cognition_private rows only (the scope
+  // of a forgetting, and the epoch of one with no stored fact); proven by verify-migration-0297.
+  const scopes = (await rows("SELECT to_regprocedure('cognition_private.record_forget_scope_v1()') IS NOT NULL AS present"))[0].present;
   assert.deepEqual(triggers.map((t) => t.tgname), [...(residuals ? ['memory_control_commands_carry_correction_label'] : []),
-    ...(forgetBinds ? ['memory_control_commands_cognition_forget_binds'] : []), 'memory_control_commands_facts_immutable']);
+    ...(forgetBinds ? ['memory_control_commands_cognition_forget_binds'] : []), ...(scopes ? ['memory_control_commands_cognition_unlearned_forget_binds'] : []),
+    'memory_control_commands_facts_immutable', ...(scopes ? ['memory_control_commands_record_forget_scope'] : []),
+    ...(settles ? ['memory_control_commands_settle_correction_wording'] : [])]);
   if (forgetBinds) {
     assert.match(triggers.find((t) => t.tgname === 'memory_control_commands_cognition_forget_binds').def,
       /^CREATE CONSTRAINT TRIGGER memory_control_commands_cognition_forget_binds AFTER INSERT ON public\.memory_control_commands DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN .*EXECUTE FUNCTION cognition_private\.bind_person_deletion_v1\(\)$/u);
   }
+  if (settles) assert.equal(triggers.find((t) => t.tgname === 'memory_control_commands_settle_correction_wording').def,
+    'CREATE TRIGGER memory_control_commands_settle_correction_wording AFTER INSERT ON public.memory_control_commands FOR EACH ROW EXECUTE FUNCTION cognition_private.settle_memory_correction_wording_v1()');
   assert.match(triggers.find((t) => t.tgname === 'memory_control_commands_facts_immutable').def, /BEFORE UPDATE ON public\.memory_control_commands FOR EACH ROW/u);
   if (residuals) {
     assert.match(triggers.find((t) => t.tgname === 'memory_control_commands_carry_correction_label').def,

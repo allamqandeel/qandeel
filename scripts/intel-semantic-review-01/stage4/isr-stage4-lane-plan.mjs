@@ -56,7 +56,7 @@ export function laneHistory(outRoot) {
   if (!existsSync(lanes)) return [];
   const history = [];
   for (const name of readdirSync(lanes)) {
-    const m = /^(\d{14})-(.+)-((?:legacy|stage4)-on-(?:legacy|arc1)(?:-call)?|judge(?:-v2(?:-[a-z0-9]{1,12})?)?)$/u.exec(name);
+    const m = /^(\d{14})-(.+)-((?:legacy|stage[45])-on-(?:legacy|arc1)(?:-call)?|judge(?:-v2(?:-[a-z0-9]{1,12})?)?)$/u.exec(name);
     const file = join(lanes, name, 'spend-state.json');
     if (!m || !existsSync(file)) continue;
     const state = JSON.parse(readFileSync(file, 'utf8'));
@@ -135,6 +135,30 @@ export function laneAdmission(states, { laneUsd, campaign, campaignCapUsd, stage
   else if (nonSealed + laneUsd > nonSealedLimitUsd + 1e-9) refusal = `the non-sealed USD ${nonSealed.toFixed(6)} + this lane ${laneUsd} would exceed USD ${nonSealedLimitUsd} (USD ${(stage4CapUsd - nonSealedLimitUsd).toFixed(2)} reserved for the sealed set)`;
   else if (cumulativeBeforeStage4Usd + total + laneUsd > cumulativeCapUsd + 1e-9) refusal = `the official cumulative would exceed USD ${cumulativeCapUsd}`;
   return { refusal, total, nonSealed, open, held };
+}
+
+/**
+ * Stage 5's own money (the Product Owner's contract approval, 2026-12-23): USD 6.00, of which 0.95 is reserved for the sealed
+ * run, inside USD 43.00 for ISR-01 as a whole. A Stage 5 lane carries `budget: 'stage5'` and is admitted against these; what
+ * Stage 4's lanes hold stays in the cumulative and never in Stage 5's own figure.
+ */
+export const STAGE5_BUDGET = Object.freeze({ capUsd: 6.00, nonSealedUsd: 5.05, cumulativeCapUsd: 43.00 });
+export function stage5Admission(states, { laneUsd, campaign, campaignCapUsd, cumulativeBeforeStage4Usd }) {
+  const paid = states.filter((s) => s.mode === 'paid');
+  const before = paid.filter((s) => s.budget !== 'stage5').reduce((t, s) => t + stateHolds(s), 0);
+  const answer = laneAdmission(paid.filter((s) => s.budget === 'stage5'), { laneUsd, campaign, campaignCapUsd, stage4CapUsd: STAGE5_BUDGET.capUsd,
+    nonSealedLimitUsd: STAGE5_BUDGET.nonSealedUsd, cumulativeBeforeStage4Usd: cumulativeBeforeStage4Usd + before, cumulativeCapUsd: STAGE5_BUDGET.cumulativeCapUsd });
+  return { ...answer, refusal: answer.refusal?.replaceAll('Stage 4', 'Stage 5') ?? null };
+}
+/**
+ * The first Stage 5 lanes have no lane of their own kind to project from: the dearer of the two kinds they resemble (the same
+ * scenario replayed with Stage 4's generators off, and on) stands in, so their cap is never planned from the cheaper one.
+ */
+export function stage5Ceiling(history, plan) {
+  const own = requiredCeiling(history, plan);
+  if (own.feasible) return own;
+  const like = ['legacy-on-arc1', 'stage4-on-arc1'].map((kind) => requiredCeiling(history, { ...plan, kind })).filter((p) => p.feasible);
+  return like.length === 0 ? own : like.reduce((a, b) => (b.requiredUsd > a.requiredUsd ? b : a));
 }
 
 // node isr-stage4-lane-plan.mjs --out-root=<abs> [--plan=<case.json>:<kind>,<case.json>:<kind>...]   (reads only)

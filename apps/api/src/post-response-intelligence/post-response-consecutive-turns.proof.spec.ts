@@ -286,7 +286,7 @@ class FakeLedger {
       return { outcome: 'COMPLETED', disposition: 'CURRENT', freshEvidenceId: `memory:${execution.memory}` };
     }),
     completeMemory: (id: string, result: { decision: string; evidenceId?: string }, attempt: number) => this.rpc(() => result.decision === 'SKIP' ? this.complete(id, 'MEMORY_WRITE', attempt, 'NO_FRESH_EVIDENCE') : this.complete(id, 'MEMORY_WRITE', attempt, 'FRESH_EVIDENCE_CREATED', null, result.evidenceId ?? null)),
-    completeUnderstandingCapture: (id: string, _command: unknown, attempt: number) => this.write('complete_post_response_personal_capture_v7', () => this.complete(id, 'UNDERSTANDING_CAPTURE_PROVIDER', attempt, 'NO_UNDERSTANDING_RECORDED') ? 'COMPLETED' : 'NO_OP'),
+    completeUnderstandingCapture: (id: string, _command: unknown, attempt: number) => this.write('complete_post_response_personal_capture_v8', () => this.complete(id, 'UNDERSTANDING_CAPTURE_PROVIDER', attempt, 'NO_UNDERSTANDING_RECORDED') ? 'COMPLETED' : 'NO_OP'),
     completeAssociation: (id: string, result: { code: string }, attempt: number) => this.rpc(() => this.complete(id, 'ASSOCIATION_PROVIDER', attempt, result.code)),
     completeIntent: (id: string, result: { status: string; intent?: unknown }, attempt: number) => this.rpc(() => this.complete(id, 'INTENT_PROVIDER', attempt, result.status === 'AUTHORIZED' ? 'INTENT_AUTHORIZED' : 'INTENT_NOT_AUTHORIZED', result.intent ?? null)),
     buildSubjectGroundingUniverse: (id: string) => this.rpc(() => ({ status: 'ESTABLISHED', universe: { executionId: id, frontierSp: null, entries: [] } })),
@@ -611,9 +611,10 @@ describe('CTKL-01 §8 - consecutive live turns through the real post-response co
     // ISR-01 Stage 2 (P-1, Product Owner 2026-12-18): the capture timeout is 15 s (was 8 s), so the bound is 30 s / 35 s (was
     // 23 s / 28 s) and is NO LONGER below the XAUTOCLAIM idle time on its own. What keeps a live owner's entry from being
     // reclaimed mid-execution is the F-7 heartbeat (every held entry refreshed well inside the idle time), and what keeps a
-    // reclaimed execution safe is the 0224 attempt fence - not the sum of the timeouts.
-    expect(providerBound(5_000)).toBe(30_000);
-    expect(providerBound(10_000)).toBe(35_000);
+    // reclaimed execution safe is the 0224 attempt fence - not the sum of the timeouts. ISR-01 Stage 5 (CA-S5-10): the capture
+    // timeout is 25 s (a long message has much to say), so the bound is 40 s / 45 s, held by the same two mechanisms.
+    expect(providerBound(5_000)).toBe(40_000);
+    expect(providerBound(10_000)).toBe(45_000);
     expect(POST_RESPONSE_HEARTBEAT_MS * 2).toBeLessThan(XAUTOCLAIM_MIN_IDLE_MS);
     expect(providerBound(10_000)).toBeLessThan(SESSION_LEASE_MS);
   });

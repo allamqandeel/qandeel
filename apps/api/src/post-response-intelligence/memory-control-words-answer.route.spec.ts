@@ -32,7 +32,6 @@ import type { MemoryDataApiService } from '../memory/memory-data-api.service';
 import type { MemoryRecord, MemorySubject, MemoryType } from '../memory/memory.types';
 import type { MemoryWriteResult } from '../memory/memory.types';
 import { normalizeArabicComparison } from '../memory/arabic-text';
-import { selectMemories } from '../memory/memory-retriever.service';
 import { BackgroundIntelligenceAuthorityService } from '../background-intelligence/background-intelligence-authority.service';
 import { BackgroundIntelligenceContextFactory } from '../background-intelligence/background-intelligence-context.factory';
 import type { BackgroundIntelligenceDataApiService, BackgroundMemoryCreateInput } from '../background-intelligence/background-intelligence-data-api.service';
@@ -147,6 +146,7 @@ class CanonicalStore {
   async rpc(name: string, body: Row): Promise<unknown> {
     const source = () => this.turns.find((t) => t.id === body.p_source_turn_id && t.user_id === body.p_user_id && t.role === 'USER');
     switch (name) {
+      case 'server_withheld_words_v1': return [];
       case 'claim_conversation_turn': {
         const turn = source();
         if (!turn || turn.status !== 'RECEIVED') return [];
@@ -282,6 +282,7 @@ function postgrest(rows: Row[], query: URLSearchParams): Row[] {
     if (['select', 'order', 'limit'].includes(key)) continue;
     if (value.startsWith('eq.')) result = result.filter((row) => String(row[key]) === value.slice(3));
     else if (value.startsWith('not.eq.')) result = result.filter((row) => String(row[key]) !== value.slice(7));
+    else if (value.startsWith('neq.')) result = result.filter((row) => String(row[key]) !== value.slice(4));
     else if (value.startsWith('in.(')) { const set = new Set(value.slice(4, -1).split(',')); result = result.filter((row) => set.has(String(row[key]))); }
     else throw new Error(`unsupported filter ${key}=${value}`);
   }
@@ -375,13 +376,12 @@ describe('MEM-AR-01B S-2a / MEM-AR-01C S-2b — R2: a clarification answered in 
     const repository = new ConversationRepository(dataApi as unknown as SupabaseDataApiService, serviceApi as unknown as SupabaseServiceRoleApiService, correlation);
     const evaluator = new MemoryWriteEvaluatorService();
     const memoryControl = new MemoryControlService(new MemoryControlRepository(dataApi as unknown as MemoryDataApiService), evaluator);
-    const telemetry = { recordRoutingDecision: jest.fn(), recordTurnOutcome: jest.fn(), recordHypothesisContext: jest.fn(), withEngine: jest.fn() };
+    const telemetry = { recordRoutingDecision: jest.fn(), recordTurnOutcome: jest.fn(), withEngine: jest.fn() };
     const orchestrator = new ConversationOrchestratorService(
-      repository, new ContextBuilderService(repository), new SafetyResponseGateService(), untouchable('BEHAVIORAL_POLICY'),
+      repository, new ContextBuilderService(repository), new SafetyResponseGateService(),
       untouchable('HIM_SELECTION'), untouchable('HIM_SNAPSHOT'), untouchable('HIM_REASONING'), untouchable('HIM_FAST_DEEP'),
       untouchable('HIM_ADAPTATION'), untouchable('HIM_CONTEXTUAL'), untouchable('HIM_REFLECTION'), untouchable('HIM_CROSS_CONTEXT'),
-      untouchable('HIM_BRAIN_CONTEXT'), untouchable('FOREGROUND_GATHER'), untouchable('QUESTION_SELECTION'),
-      untouchable('CONTEXT_BUDGET'), untouchable('RECOMMENDATION'), untouchable('MODEL_ROUTER'), correlation, telemetry as never, memoryControl,
+      untouchable('HIM_BRAIN_CONTEXT'), untouchable('PERSONAL_REPLY_REQUEST'), untouchable('MODEL_ROUTER'), correlation, telemetry as never, memoryControl,
       // IP-IMP-01: a Memory command never reads or writes the Interaction Preferences record.
       untouchable('INTERACTION_PREFERENCES'),
     );
@@ -436,9 +436,10 @@ describe('MEM-AR-01B S-2a / MEM-AR-01C S-2b — R2: a clarification answered in 
     expect(store.backgroundRecords.map((r) => r.outcome)).toEqual(['SKIPPED_COMMAND_TURN', 'SKIPPED_COMMAND_TURN']);
     expect(store.memories.filter((m) => m.status === 'ACTIVE').map((m) => m.content)).toEqual(['أنا بحب الفول.']);
 
-    // 5. Later recall cannot serve the forgotten statement: it is in no ACTIVE Memory the retriever reads.
+    // 5. Later recall cannot serve the forgotten statement: it is in no ACTIVE Memory, and only those are read (0292's
+    // servable_memory_ids_v1; the reply's supply is proven on it). RE-PINNED by ISR-01 Stage 5 (CA-S5-07).
     const active = store.memories.filter((m) => m.user_id === A && m.status === 'ACTIVE');
-    expect(selectMemories('إنت فاكر إني بحب الكشري؟', active).map((m) => m.content)).not.toContain('أنا بحب الكشري.');
+    expect(active.map((m) => m.content)).toEqual(['أنا بحب الفول.']);
 
     // 6. An unrelated ordinary statement afterwards is still captured as usual.
     const ordinary = store.ordinaryExchange(A, session, 'أنا بحب البطاطس');

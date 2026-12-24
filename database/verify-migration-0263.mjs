@@ -23,6 +23,9 @@
 //       catches it on the random worlds
 //   N2..N5 NEGATIVE CONTROLS: each reader edit reversed - the attention context offers the kept topic, the resolver resolves
 //       it, the session map names it and shows its Reading, the conversations page lists its conversation
+// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0294, QAN-BL-INTEL-43, 2026-12-23; declared): 0294's counted edits of the
+// derived Readings (the barred set read once) are undone before the body is compared.
+import { before0294 } from './isr-01-0294-anchor.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
@@ -290,7 +293,7 @@ async function rewriteBody(fn, body) {
   await q(body);
   assert.ok(!(await one('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [fn])).prosrc.includes('ISR-01 (0263'), `${fn}: the control installs the pre-0263 body`);
 }
-const pre0263 = async (fn) => reverse0263((await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d, fn);
+const pre0263 = async (fn) => reverse0263(before0294((await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d), fn);
 
 // ------------------------------------------------------------------------------------------------------------ catalogue
 async function verifyCatalogue(report) {
@@ -298,12 +301,12 @@ async function verifyCatalogue(report) {
     await owner();
     assert.deepEqual(EDITED_0263, [RESTING_0263, ATTENTION_0263, RESOLVE_TOPIC_0263, SESSION_MAP_0263, CONVERSATIONS_0263], 'the declared edits are exactly these five functions');
     for (const fn of EDITED_0263) {
-      const live = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d.replace(/\r\n/gu, '\n');
+      const live = before0294((await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d.replace(/\r\n/gu, '\n'));
       for (const e of declaredEdits0263(fn)) assert.equal(live.split(e.to).length - 1, e.count, `${fn}: carries 0263's edit`);
       assert.ok(!reverse0263(live, fn).includes('0263'), `${fn}: reverses to the pre-0263 body`);
     }
     // Earlier counted edits byte for byte (their `to` texts are carried whole by the live bodies).
-    const resting = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [RESTING_0263])).d.replace(/\r\n/gu, '\n');
+    const resting = before0294((await one('SELECT pg_get_functiondef($1::regprocedure) d', [RESTING_0263])).d.replace(/\r\n/gu, '\n'));
     for (const e of declaredEdits0262(RESTING_0263)) assert.equal(resting.split(e.to).length - 1, e.count, '0262\'s edit kept verbatim');
     for (const mark of ['THEN substr(e, 8)::uuid END', 'v_closure := v_barred || cognition_private.memory_deletion_closure_v1(p_user_id, v_barred);',
       "AND NOT cognition_private.subject_barred_v1(p_user_id, 'THREAD', b.thread_id))"]) assert.ok(resting.includes(mark), `0249 / 0259 kept: ${mark}`);

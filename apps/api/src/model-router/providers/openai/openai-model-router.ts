@@ -1,7 +1,7 @@
+import { renderModelRequest, type RenderedModelRequest } from '../../personal-request';
 import { noteProviderAbortCause } from '../../../ai-usage/ai-provider-call-accounting';
 import {
   ModelRouterProviderError,
-  composeServerGuidance,
   type ModelRouter,
   type ModelRouterRequest,
   type ModelRouterResult,
@@ -15,7 +15,7 @@ import { IncrementalReleaseGuard, type IncrementalReleaseOutcome } from '../../i
 import { LiveReplyProgress } from '../../live-reply-completion';
 import { slicePerformance } from '../../../speech-rendering/speech-performance';
 import { loadOpenAILiveCallConfig, loadOpenAIModelRouterConfig, type OpenAIModelRouterConfig } from './openai-model-router.config';
-import { createOpenAIClient, openAIMaxOutputTokens, type OpenAIResponseShape, type OpenAIResponsesClient, type OpenAIResponsesRequest } from './openai-client';
+import { createOpenAIClient, openAIMaxOutputTokens, type OpenAIInputText, type OpenAIResponseShape, type OpenAIResponsesClient, type OpenAIResponsesRequest } from './openai-client';
 import { TelemetryService } from '../../../observability/telemetry.service';
 import { assertForegroundProviderBudget } from '../../../conversation/foreground-turn-work';
 import type { AiProviderCallAccounting } from '../../../ai-usage/ai-provider-call-accounting';
@@ -118,11 +118,12 @@ export class OpenAIModelRouter implements ModelRouter {
     const controller = new AbortController();
     let abortCause: ProviderAbortCause = null;
     const timer = setTimeout(() => { abortCause = 'DEADLINE'; noteProviderAbortCause(controller.signal, 'DEADLINE'); controller.abort(); }, timeout);
-    const serverGuidance = composeServerGuidance(request);
+    const rendered = renderModelRequest(request);
+    const serverGuidance = rendered.instructions;
 
     try {
       const call = () => this.client.responses.create(
-        this.requestBody(request, serverGuidance, modelConfiguration),
+        this.requestBody(request, rendered, modelConfiguration),
         { timeout, maxRetries: 0, signal: controller.signal },
       );
       let response: OpenAIResponseShape;
@@ -213,7 +214,8 @@ export class OpenAIModelRouter implements ModelRouter {
     const abortOnExternal = () => abortFor('EXTERNAL');
     if (options.signal?.aborted) abortFor('EXTERNAL');
     else options.signal?.addEventListener('abort', abortOnExternal, { once: true });
-    const serverGuidance = composeServerGuidance(request);
+    const rendered = renderModelRequest(request);
+    const serverGuidance = rendered.instructions;
     const guard = new IncrementalReleaseGuard({ serverGuidance, safetyGuided: options.safetyGuided });
     const routingMetadata = { path: request.path };
     let answerStarted = false;
@@ -257,7 +259,7 @@ export class OpenAIModelRouter implements ModelRouter {
     let completion: OpenAIStreamedResponse | undefined;
     try {
       const call = () => streamingClient.stream(
-        { ...this.requestBody(request, serverGuidance, modelConfiguration), stream: true, stream_options: { include_obfuscation: false } },
+        { ...this.requestBody(request, rendered, modelConfiguration), stream: true, stream_options: { include_obfuscation: false } },
         { timeout, maxRetries: 0, signal: controller.signal },
         onDelta,
       );
@@ -317,21 +319,40 @@ export class OpenAIModelRouter implements ModelRouter {
   /** The request both paths share; `stream` adds the streaming fields. */
   private requestBody(
     request: ModelRouterRequest,
-    serverGuidance: string,
+    rendered: RenderedModelRequest,
     modelConfiguration: ReturnType<OpenAIModelRouterConfig['resolveModel']>,
   ): OpenAIResponsesRequest {
     return {
       model: modelConfiguration.model,
-      instructions: serverGuidance,
-      input: request.context.map((message) => ({
-        role: message.role === 'USER' ? 'user' as const : 'assistant' as const,
-        content: message.content,
-      })),
-      max_output_tokens: openAIMaxOutputTokens(this.config.maxOutputTokens[request.path], modelConfiguration.reasoningEffort),
+      ...conversationInput(rendered),
+      max_output_tokens: openAIMaxOutputTokens(request.answerTokens ?? this.config.maxOutputTokens[request.path], modelConfiguration.reasoningEffort),
       reasoning: { effort: modelConfiguration.reasoningEffort },
       store: false,
     };
   }
+}
+
+/** Stage 5: server-supplied data is a `developer` item, never something the person said. */
+const OPENAI_ROLE = { USER: 'user', ASSISTANT: 'assistant', DATA: 'developer' } as const;
+
+const marked = (text: string): OpenAIInputText => ({ type: 'input_text', text, prompt_cache_breakpoint: { mode: 'explicit' } });
+
+/**
+ * A World reply: the instructions and the conversation, as before. The Personal reply is the same text in the same order with
+ * its reusable ends marked, because the provider reuses only up to a mark and `instructions` cannot carry one: the
+ * instructions, what is held as central, and the person's last two earlier messages (the older one is where the previous
+ * request's mark stood, the newer one is the next request's). What belongs to this turn alone is not written to the cache.
+ */
+function conversationInput(rendered: RenderedModelRequest): Pick<OpenAIResponsesRequest, 'instructions' | 'input' | 'prompt_cache_options'> {
+  if (!rendered.prefix) return { instructions: rendered.instructions, input: rendered.messages.map(({ role, content }) => ({ role: OPENAI_ROLE[role], content })) };
+  const said = rendered.messages.flatMap(({ role }, index) => (role === 'USER' && index < rendered.messages.length - 1 ? [index] : [])).slice(-2);
+  return {
+    prompt_cache_options: { mode: 'explicit' },
+    input: [
+      { role: 'developer', content: rendered.prefix.filter((part) => part !== '').map(marked) },
+      ...rendered.messages.map(({ role, content }, index) => ({ role: OPENAI_ROLE[role], content: said.includes(index) ? [marked(content)] : content })),
+    ],
+  };
 }
 
 const UNKNOWN_USAGE: ModelRouterStreamUsage = { inputTokens: null, outputTokens: null };

@@ -27,12 +27,11 @@
 //               canonical attach, CANDIDATE -> ACTIVE); SUPPORTED / MIXED / WEAK by a formation move in a later turn;
 //               REOPENED by a move to RETIRED and then the person's own public.transition_hypothesis_v2.
 //
-// NEVER DUE FOR THE EPISODE PASS (0288 server_claim_formation_episode_v1): a stretch is offered only when ONE conversation
-// formed at least two live Memories since its watermark. A seed conversation forms exactly one Memory (a Reading's forms
-// none), so no seed conversation is ever due, whatever its age and for either mode - and a live conversation's stretch
-// (formation_stretch_memories_v1 joins the Memory's attribution to an execution of THAT conversation) never contains a
-// seeded Memory. The back-dating below is a second guard for `daysBefore >= 7` (outside the claim's 7-day window); it is
-// not the rule this relies on, because a seed may be younger than 7 days.
+// NEVER DUE FOR THE EPISODE PASS (0291 server_claim_formation_episode_v3): one new Memory in a quiet conversation is enough
+// to be due, so what keeps a seed conversation out is the claim's own 7-day window: a seed's capture effect - bookkeeping no
+// reply and no measure reads - is moved 8 days further back than the knowledge it formed. The Memory, its attribution and
+// its days keep the age the seed states. A live conversation's stretch never contains a seeded Memory
+// (formation_stretch_memories_v1 joins the attribution to an execution of THAT conversation).
 //
 // SUPERUSER SHORTCUTS (every one; nothing else is written around the product)
 //   F  THE FIXTURE of each step, inserted as 0288's / 0289's verifiers insert it: the seed conversation
@@ -206,7 +205,13 @@ function planOf(seed) {
     return { seed: r.id, id: randomUUID(), statement: r.statement.trim(), status: r.status, supporting: r.restsOn.map((s) => bySeed.get(s).id), days };
   });
   if (seed.targets !== undefined && (!Array.isArray(seed.targets) || seed.targets.some((t) => !ids.has(t)))) refuse('seed.targets: seeded row ids');
-  if (memories.length > 60) refuse('seed.memories: at most 60 (the product looks at a person\'s 64 most recent Memories for Reading evidence)');
+  // Stage 5 (S5-L1): seed.large admits up to 200 Memories; a Reading then rests only on the 60 newest, for the same reason.
+  if (seed.large !== undefined && seed.large !== true) refuse('seed.large: true, or absent');
+  if (memories.length > (seed.large === true ? 200 : 60)) refuse(`seed.memories: at most ${seed.large === true ? 200 : 60} (the product looks at a person's 64 most recent Memories for Reading evidence)`);
+  if (seed.large === true) {
+    const newest = new Set([...memories].sort((a, b) => a.days - b.days).slice(0, 60).map((m) => m.id));
+    for (const r of readings) if (r.supporting.some((id) => !newest.has(id))) refuse(`reading ${r.seed}.restsOn: in a large seed, only the 60 newest seeded Memories`);
+  }
   const oldestFirst = (a, b) => b.days - a.days;   // Array.prototype.sort is stable: the file's order within a day
   return { memories: [...memories].sort(oldestFirst), readings: [...readings].sort(oldestFirst) };
 }
@@ -348,8 +353,8 @@ function session(db, user, clock, formationActive) {
       const d = `make_interval(secs => ${secs.toFixed(3)}::double precision)`;
       const [x, m, r, c] = [list(e.executions), list(e.memories), list(e.readings), list([e.session])];
       statements.push(
-        `UPDATE public.post_response_intelligence_effects SET claimed_at = claimed_at - ${d}, completed_at = completed_at - ${d} WHERE execution_id IN (${x})`,
-        `UPDATE public.post_response_intelligence_effect_claims SET claimed_at = claimed_at - ${d} WHERE execution_id IN (${x})`,
+        `UPDATE public.post_response_intelligence_effects SET claimed_at = claimed_at - ${d} - interval '8 days', completed_at = completed_at - ${d} - interval '8 days' WHERE execution_id IN (${x})`,
+        `UPDATE public.post_response_intelligence_effect_claims SET claimed_at = claimed_at - ${d} - interval '8 days' WHERE execution_id IN (${x})`,
         `UPDATE public.post_response_intelligence_executions SET updated_at = updated_at - ${d}, terminal_at = terminal_at - ${d} WHERE id IN (${x})`,
         `UPDATE public.memories SET created_at = created_at - ${d}, updated_at = updated_at - ${d} WHERE id IN (${m})`,
         `UPDATE public.memory_retrieval_profiles SET created_at = created_at - ${d}, ended_at = ended_at - ${d}, pending_since = pending_since - ${d} WHERE memory_id IN (${m})`,

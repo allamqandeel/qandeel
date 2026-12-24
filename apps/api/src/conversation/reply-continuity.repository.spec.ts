@@ -1,0 +1,52 @@
+import { ReplyContinuityRepository } from './reply-continuity.repository';
+
+// ISR-01 Stage 5 (0293): the database decides what is counted (verify-migration-0293.mjs); here, what is accepted from it.
+describe('the shared history read of a Personal reply', () => {
+  const reading = (answer: unknown) => {
+    const rpc = jest.fn().mockResolvedValue(answer);
+    return { rpc, repository: new ReplyContinuityRepository({ rpc } as never) };
+  };
+  const turn = { userId: 'user-a', sessionId: 'session-a', accessToken: 'token-a' };
+
+  it('asks once, for the authenticated person and this conversation, in their zone; UTC without one; the token is not sent on', async () => {
+    const { rpc, repository } = reading({ lastTalkedOn: '2026-12-20', knownSince: '2026-10-01', conversations: 14, outcomes: [], forgottenFrom: ['a'.repeat(64)] });
+    await expect(repository.read({ ...turn, timeZone: 'Africa/Cairo' })).resolves.toEqual({ lastTalkedOn: '2026-12-20', knownSince: '2026-10-01', conversations: 14, outcomes: [], forgottenFrom: ['a'.repeat(64)] });
+    await repository.read(turn);
+    expect(rpc.mock.calls).toEqual([
+      ['server_reply_continuity_v1', { p_user_id: 'user-a', p_session_id: 'session-a', p_time_zone: 'Africa/Cairo' }],
+      ['server_reply_continuity_v1', { p_user_id: 'user-a', p_session_id: 'session-a', p_time_zone: 'UTC' }],
+    ]);
+  });
+
+  it('a forgotten statement never comes back, even when the answer names it', async () => {
+    const { repository } = reading({ outcomes: [{ outcome: 'FORGOTTEN', what: 'FORGOTTEN-MARK' }, { outcome: 'KEPT', what: 'a' }, { outcome: 'CORRECTED', what: 'b' }, { outcome: 'NOT_DONE', what: 'c' }, { outcome: 'NOT_FORGOTTEN', what: 'd' }] });
+    const read = await repository.read(turn);
+    expect(read.outcomes).toEqual([{ outcome: 'FORGOTTEN' }, { outcome: 'KEPT', what: 'a' }, { outcome: 'CORRECTED', what: 'b' }, { outcome: 'NOT_DONE', what: 'c' }, { outcome: 'NOT_FORGOTTEN', what: 'd' }]);
+    expect(JSON.stringify(read)).not.toContain('FORGOTTEN-MARK');
+  });
+
+  it.each([
+    ['nothing', null], ['no fields', {}],
+    ['malformed fields', { lastTalkedOn: 'yesterday', knownSince: 7, conversations: '14', outcomes: 'none' }],
+    ['impossible counts', { conversations: -1 }], ['zero conversations', { conversations: 0 }], ['a fraction', { conversations: 1.5 }],
+    ['unknown outcomes', { outcomes: [null, 3, { outcome: 'DELETED', what: 'x' }, { what: 'x' }] }],
+  ])('leaves out what is not well formed and defaults nothing: %s', async (_name, answer) => {
+    await expect(reading(answer).repository.read(turn)).resolves.toEqual({ outcomes: [], forgottenFrom: null });
+  });
+
+  it.each([[undefined], [null], ['none'], [['a']], [[7]], [['A'.repeat(64)]]])('messages a forgotten thing came from that are not well formed are UNKNOWN, never "none": %j', async (forgottenFrom) => {
+    expect((await reading({ outcomes: [], forgottenFrom }).repository.read(turn)).forgottenFrom).toBeNull();
+  });
+
+  it('reads the words of the message that were heard uncertainly', async () => {
+    await expect(reading({ outcomes: [], heardUnsurely: ['ونص', 7, ''] }).repository.read(turn)).resolves.toEqual({ outcomes: [], forgottenFrom: null, heardUnsurely: ['ونص'] });
+  });
+
+  it('an outcome without its words is still told', async () => {
+    await expect(reading({ outcomes: [{ outcome: 'KEPT', what: '' }] }).repository.read(turn)).resolves.toEqual({ outcomes: [{ outcome: 'KEPT' }], forgottenFrom: null });
+  });
+
+  it('a read that fails is the caller\'s to leave out: it is not answered as an empty history', async () => {
+    await expect(new ReplyContinuityRepository({ rpc: jest.fn().mockRejectedValue(new Error('down')) } as never).read(turn)).rejects.toThrow('down');
+  });
+});

@@ -412,26 +412,29 @@ test('TM-04 on VOICE_NOTE turns and spoken call replies, TM-03 only with the hin
   // RE-ANCHORED by S8B-04 CP2: the runner may also hand over the automatic voice reply (D-S2 / D-S3), nothing else.
   assert.match(runner, /\{ modality: 'VOICE_NOTE'(?:, liveReply: options\.liveReply)? \}/u);
   assert.equal((codeOnly(service).match(/modality: 'VOICE_NOTE'/gu) ?? []).length, 1);
-  // RE-ANCHORED by S8B-05 CP2 (VA-7): S8B-05 consumes TM-02 in exactly one place, the live call's REALTIME reply, as the
-  // turn's text guidance then TM-02 (no TM-01: a call reply carries no delivery line; its expression is CALM unless one
-  // is parsed). Nothing else wires it.
-  const LIVE_CALL_REPLY = 'apps/api/src/conversation/live-call-reply.service.ts';
-  for (const path of api.filter((p) => p !== POLICY && p !== LIVE_CALL_REPLY)) {
-    assert.doesNotMatch(read(path), /withSpokenCallReply|VOICE_SPOKEN_REPLY_GUIDANCE_TM_02/u, `${path} does not wire TM-02 (S8B-05)`);
+  // RE-PINNED by ISR-01 Stage 5 (CA-S5-01): the ONE Personal instruction builder wires every speech text, by surface, with the
+  // same grammar as before: a typed reply gets none; a voice note TM-04 (then TM-03 only when the hint policy is on); a
+  // spoken call reply TM-02, TM-04, TM-06, then the spoken language in effect. Nothing else wires them.
+  const INSTRUCTIONS = 'apps/api/src/conversation/personal-reply-instructions.ts';
+  const BUILDER = 'apps/api/src/conversation/personal-reply-request.service.ts';
+  for (const path of api.filter((p) => p !== POLICY && p !== INSTRUCTIONS)) {
+    assert.doesNotMatch(codeOnly(read(path)), /withSpokenCallReply|withVoiceNoteChannel|VOICE_SPOKEN_REPLY_GUIDANCE_TM_02|VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04|VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03/u, `${path} does not wire a speech text`);
   }
-  const callReply = codeOnly(read(LIVE_CALL_REPLY));
-  assert.equal((callReply.match(/withSpokenCallReply\(/gu) ?? []).length, 1);
-  // RE-ANCHORED by S8B-05 CP4 (was: TM-02 on every call reply): a turn typed during the call is answered in text (D-05-07),
-  // so it takes the turn's text guidance alone; every spoken call turn still takes TM-02, in that one place.
-  // RE-ANCHORED by RECOVERY-01 Task 10 (QRE-02, Correction Round 01, workstream A): the spoken call reply's guidance is
-  // still TM-02 then TM-04 through the ONE withSpokenCallReply, now followed by the spoken language in effect (dialect
-  // continuity, TM-05 / TM-06). A typed turn in a call is unchanged.
-  assert.match(callReply, /behavioralGuidance: request\.channel === 'TEXT' \? textGuidance : withSpokenLanguageInEffect\(withSpokenCallReply\(textGuidance\), languageInEffect\)/u);
-  assert.doesNotMatch(callReply, /withVoiceNoteChannel|VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03/u, 'the call reply adds no voice-note channel and no TM-03');
-  assert.match(codeOnly(read(POLICY)), /return `\$\{textGuidance\}\\n\\n\$\{VOICE_SPOKEN_REPLY_GUIDANCE_TM_02\}\\n\\n\$\{VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04\}\\n\\n\$\{VOICE_SELF_HEARING_GUIDANCE_TM_06\}`;/u,
-    'a spoken call reply is the text guidance, TM-02, then TM-04 (RE-ANCHORED by RECOVERY-01 Task 10: then TM-06, the approved self-hearing line)');
+  const instructions = codeOnly(read(INSTRUCTIONS));
+  const direction = instructions.slice(instructions.indexOf('function speechDirection('), instructions.indexOf('\n}', instructions.indexOf('function speechDirection(')));
+  assert.match(direction, /case 'TEXT': return \[\];/u, 'a typed reply carries no speech text');
+  assert.match(direction, /case 'VOICE_NOTE': return input\.pronunciationHints\s+\? \[VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04, VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03\]\s+: \[VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04\];/u);
+  assert.match(direction, /case 'CALL': return \[withSpokenLanguageInEffect\(\s+`\$\{VOICE_SPOKEN_REPLY_GUIDANCE_TM_02\}\\n\\n\$\{VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04\}\\n\\n\$\{VOICE_SELF_HEARING_GUIDANCE_TM_06\}`, input\.languageInEffect \?\? null\)\];/u,
+    'a spoken call reply is TM-02, TM-04, TM-06, then the spoken language in effect');
+  assert.equal((instructions.match(/speechDirection\(input\)/gu) ?? []).length, 1);
+  assert.match(codeOnly(read(BUILDER)), /pronunciationHints: SPEECH_HINT_POLICY !== 'OFF',/u, 'TM-03 only with the hint policy on');
+  // S8B-05 CP4 (D-05-07): a turn typed during the call is answered in text, with no speech text.
+  const callReply = codeOnly(read('apps/api/src/conversation/live-call-reply.service.ts'));
+  assert.match(callReply, /surface: request\.channel === 'TEXT' \? 'TEXT' : 'CALL',/u);
+  assert.equal((callReply.match(/surface: /gu) ?? []).length, 1);
   const orchestrator = codeOnly(read('apps/api/src/conversation/conversation-orchestrator.service.ts'));
-  assert.match(orchestrator, /voiceNote \? withVoiceNoteChannel\(textGuidance, \{ hints: SPEECH_HINT_POLICY !== 'OFF' \}\) : textGuidance/u);
+  assert.match(orchestrator, /const voiceNote = options\.modality === 'VOICE_NOTE';/u);
+  assert.match(orchestrator, /surface: voiceNote \? 'VOICE_NOTE' : 'TEXT',/u);
   assert.match(read('apps/api/src/speech-rendering/speech-hints.ts'), /export const SPEECH_HINT_POLICY: SpeechHintPolicy = 'OFF';/u);
   const lexicon = codeOnly(read('apps/api/src/speech-rendering/pronunciation-lexicon.ts'));
   assert.equal((lexicon.match(/enabled: false/gu) ?? []).length, 4, 'the four candidates are built');

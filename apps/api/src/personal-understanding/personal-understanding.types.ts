@@ -1,15 +1,11 @@
 // S8A-03 CP2 — Personal Understanding capture: the provider port and the verified command (migration 0171).
 //
-// The provider PROPOSES; it never decides. A fact proposal names a verbatim span of the user's current message and how
-// the model read it (whose fact, stated or not, affirmed or negated, when). The server's deterministic verifier
-// (`personal-understanding-capture.verifier.ts`) accepts a proposal only when the words themselves agree, and the
-// database command then applies every 0152 rule of the background writer. Semantic keys only make a Memory findable;
+// The model reads what the person communicated; the server (`personal-understanding-semantic.verifier.ts`) checks grounding,
+// ownership and structure, never the meaning, and the database command then applies every 0152 rule of the background writer. Semantic keys only make a Memory findable;
 // they are never shown as a fact and never decide anything.
 import type { MemoryType } from '../memory/memory.types';
 
 export const PERSONAL_UNDERSTANDING_CAPTURE_PROVIDER = Symbol('PERSONAL_UNDERSTANDING_CAPTURE_PROVIDER');
-/** S8A-03 Living Personal Memory: 2 adds the current items and the REAFFIRMED / ENDED context answer. */
-export const PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION = 2 as const;
 
 /** The slots the same-slot UNSETTLED rule reads (Founder CP2 condition 3, CP2 R1). Optional: most Memories have none. */
 export const UNDERSTANDING_SLOTS = ['RESIDENCE', 'OCCUPATION', 'EMPLOYER', 'STUDY', 'MARITAL_STATUS', 'SMOKING'] as const;
@@ -19,19 +15,13 @@ export type UnderstandingTemporal = typeof UNDERSTANDING_TEMPORALS[number];
 /** The Memory types a natural capture may keep (never an Interaction Preference, never a Derived Insight). */
 export const UNDERSTANDING_FACT_TYPES = ['PERSONAL_FACT', 'STABLE_PREFERENCE', 'GOAL', 'DECISION_COMMITMENT', 'RELATIONSHIP_CONTEXT', 'TEMPORARY_STATE'] as const;
 export type UnderstandingFactType = typeof UNDERSTANDING_FACT_TYPES[number] & MemoryType;
-export const UNDERSTANDING_SUBJECTS = ['SELF', 'OTHER', 'UNCLEAR'] as const;
 export const UNDERSTANDING_POLARITIES = ['AFFIRMED', 'NEGATED'] as const;
-export const UNDERSTANDING_MODALITIES = ['STATED', 'QUESTION', 'HYPOTHETICAL', 'QUOTED', 'WISH'] as const;
 /** S8A-03 Living Personal Memory: what the current message says about one supplied current item. */
 export const UNDERSTANDING_CONTEXT_STATUSES = ['REAFFIRMED', 'ENDED'] as const;
-export type UnderstandingContextStatus = typeof UNDERSTANDING_CONTEXT_STATUSES[number];
 
-/** At most three new Memories per turn (0171), four backfilled Memories, sixteen keys per proposal. */
-export const MAX_UNDERSTANDING_FACTS = 3;
+/** At most four backfilled Memories a turn, and one key's length. */
 export const MAX_UNDERSTANDING_BACKFILL = 4;
-export const MAX_UNDERSTANDING_KEYS = 16;
 export const MAX_UNDERSTANDING_KEY_LENGTH = 48;
-/** The longest message sent for capture; a longer one is not captured (backfill still runs). */
 /**
  * The longest message the capture reads: the product's own bound on one message (the composer's 20,000 characters, and
  * the 20,000 a voice transcript may hold). A message is never left unread, and never cut, for its length (PO "Final
@@ -39,51 +29,12 @@ export const MAX_UNDERSTANDING_KEY_LENGTH = 48;
  * reads and with nothing else - its output bound is unchanged.
  */
 export const MAX_UNDERSTANDING_MESSAGE_CHARS = 20_000;
-export const MAX_UNDERSTANDING_SPAN_CHARS = 280;
-/** S8A-03 Living Personal Memory: at most ten current items are sent, and at most ten restated / ended per turn (0172). */
-export const MAX_UNDERSTANDING_CURRENT_ITEMS = 10;
-
-export interface UnderstandingFactProposal {
-  readonly span: string;
-  readonly subject: typeof UNDERSTANDING_SUBJECTS[number];
-  readonly polarity: typeof UNDERSTANDING_POLARITIES[number];
-  readonly modality: typeof UNDERSTANDING_MODALITIES[number];
-  readonly temporal: UnderstandingTemporal;
-  readonly type: UnderstandingFactType;
-  readonly slot: UnderstandingSlot | null;
-  readonly keys: readonly string[];
-}
 
 export interface UnderstandingMemoryProposal {
   readonly handle: string;
   readonly slot: UnderstandingSlot | null;
   readonly temporal: UnderstandingTemporal;
   readonly keys: readonly string[];
-}
-
-/** S8A-03 Living Personal Memory: the model's reading of one supplied current item in the current message. */
-export interface UnderstandingContextProposal {
-  readonly handle: string;
-  readonly status: UnderstandingContextStatus;
-  readonly span: string;
-}
-
-/**
- * What the provider sees: the current message (or null when only backfill runs), opaque Memory handles for backfill,
- * and (with a message only) the user's current items under opaque handles c1-c10.
- */
-export interface PersonalUnderstandingCaptureRequest {
-  readonly schemaVersion: typeof PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION;
-  readonly currentUserText: string | null;
-  readonly memories: ReadonlyArray<{ readonly handle: string; readonly type: MemoryType; readonly content: string }>;
-  readonly current: ReadonlyArray<{ readonly handle: string; readonly type: MemoryType; readonly content: string }>;
-}
-
-/** The parsed provider answer. Structure only: nothing in it is verified yet. */
-export interface PersonalUnderstandingCaptureOutput {
-  readonly facts: readonly UnderstandingFactProposal[];
-  readonly memories: readonly UnderstandingMemoryProposal[];
-  readonly context: readonly UnderstandingContextProposal[];
 }
 
 export type PersonalUnderstandingCaptureErrorCode = 'TIMEOUT' | 'UNAVAILABLE' | 'PROVIDER_ERROR' | 'INVALID_STRUCTURED_OUTPUT'
@@ -94,10 +45,6 @@ export class PersonalUnderstandingCaptureProviderError extends Error {
     super(code);
     this.name = 'PersonalUnderstandingCaptureProviderError';
   }
-}
-
-export interface PersonalUnderstandingCaptureProvider {
-  capture(request: PersonalUnderstandingCaptureRequest): Promise<PersonalUnderstandingCaptureOutput>;
 }
 
 /** One verified new Memory: the user's own words, a canonical type, and its index. */
@@ -131,39 +78,34 @@ export interface PersonalUnderstandingCaptureCommand {
   readonly ended: readonly string[];
 }
 
-/** Why a fact proposal was not kept. Content-free: safe for counters and tests, never carries the words. */
-export type UnderstandingRejection =
-  | 'MALFORMED' | 'NOT_SELF' | 'NOT_A_STATEMENT' | 'NOT_VERBATIM' | 'TOO_SHORT_OR_LONG' | 'SENSITIVE_DATA'
-  | 'QUESTION' | 'HYPOTHETICAL' | 'QUOTED_OR_REPORTED' | 'SPECULATIVE' | 'NEGATION_MISMATCH' | 'THIRD_PARTY'
-  | 'NO_FIRST_PERSON' | 'TEMPORAL_MISMATCH' | 'TRANSIENT_EMOTION' | 'DUPLICATE' | 'REVERSAL_NEEDS_CORRECTION'
-  | 'NOT_ABOUT_ITEM' | 'NOT_AN_ENDING';
-
 // ---------------------------------------------------------------------------------------------------------------------
 // S8A-03 Open Understanding (Product Owner decision 2026-10-24, CP2 amendment §10): capture schema v3. DeepSeek
 // understands; ANDEEL verifies grounding, ownership and structure, then organizes, saves, corrects and forgets. No
 // closed vocabulary list decides what the user meant. Migration 0173 holds the database half.
 // ---------------------------------------------------------------------------------------------------------------------
 export const PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION_V3 = 3 as const;
-/** Declared operating bounds of capture v3. */
-export const MAX_UNDERSTANDING_FACTS_V3 = 6;
-export const MAX_UNDERSTANDING_FACT_PROPOSALS_V3 = 10;
-export const MAX_UNDERSTANDING_KNOWN_ITEMS = 40;
-export const MAX_UNDERSTANDING_RECENT_TURNS = 4;
-export const MAX_UNDERSTANDING_RECENT_TURN_CHARS = 600;
+// ISR-01 Stage 5 (CA-S5-10, 0291). Nothing here limits what the model may understand: no number of facts, no length of a
+// statement, no required end of a passing state. Two kinds of number remain.
+//
+// PAYLOAD SANITY - the bounds of a well-formed answer, far above what a message can carry; the output-token budget
+// (personal-understanding-capture-provider.config.ts) is always reached first. They refuse a broken payload, nothing else.
+export const MAX_CAPTURE_ENTRIES = 256;
+export const MAX_CAPTURE_STATEMENT_CHARS = 20_000;
+export const MAX_CAPTURE_KEYS = 256;
+export const MAX_CAPTURE_LIVING_UPDATES = 1_024;
+export const MAX_CAPTURE_STATED_DAYS = 36_500;
+//
+// WORKLOAD BUDGETS - how much of what is already known, and of the conversation, one request carries (estimated tokens;
+// whole items, whole turns).
+export const CAPTURE_KNOWN_TOKEN_BUDGET = 6_000;
+export const CAPTURE_RECENT_TURNS_TOKEN_BUDGET = 3_000;
+/** The page of turns the budget above is filled from. */
+export const CAPTURE_RECENT_TURNS_PAGE = 40;
+/** The estimate 0291's estimated_item_tokens_v1 makes: a workload estimate, never a limit on a text. */
+export function estimatedItemTokens(text: string): number { return Math.floor(Buffer.byteLength(text, 'utf8') / 3) + 40; }
+
+/** A capture forgets at most three Memories (0173): a destructive act stays as it was. */
 export const MAX_UNDERSTANDING_FORGETS = 3;
-export const MAX_UNDERSTANDING_CORRECTIONS = 2;
-/**
- * The most FURTHER known items one message's corrections may replace beside each correction's own target (0290,
- * many-to-one): the records of the same mistake the same replacement replaces.
- */
-export const MAX_UNDERSTANDING_CORRECTION_TARGETS = 8;
-/**
- * The longest stated lifetime the store keeps as a self-expiring state (0173: expiry within fifteen days). A state the
- * person gave a longer time for, or none, is current knowledge that carries its time in its own words and never expires
- * by itself.
- */
-export const MAX_TEMPORARY_STATE_DAYS = 14;
-export const MAX_UNDERSTANDING_LIVING_UPDATES = 20;
 export const MAX_PERSON_LABEL_CHARS = 40;
 
 export const UNDERSTANDING_OWNERS = ['SELF', 'OTHER', 'UNCLEAR'] as const;
@@ -171,18 +113,20 @@ export const UNDERSTANDING_OWNERS = ['SELF', 'OTHER', 'UNCLEAR'] as const;
 export const UNDERSTANDING_OWNER_BASES = ['IN_SPAN', 'IN_MESSAGE', 'CONVERSATION', 'KNOWN_MEMORY', 'INFERRED'] as const;
 export const UNDERSTANDING_MODALITIES_V3 = ['STATED', 'QUESTION', 'HYPOTHETICAL', 'QUOTED', 'WISH', 'JOKE_OR_EXAGGERATION'] as const;
 export const UNDERSTANDING_IMPORTANCES = ['CORE', 'USEFUL', 'MINOR'] as const;
+/**
+ * How the model's own judgement of importance is stored in memories.importance (0291). The encoding is fixed; no category,
+ * type or slot takes part in it. A Memory written before 0291 carries the former value by type.
+ */
+export const UNDERSTANDING_IMPORTANCE_VALUE: Readonly<Record<(typeof UNDERSTANDING_IMPORTANCES)[number], number>> = Object.freeze({ CORE: 0.9, USEFUL: 0.6, MINOR: 0.3 });
 export const UNDERSTANDING_CONTEXT_STATUSES_V3 = ['REAFFIRMED', 'ENDED', 'PAUSED', 'ENDING_PLANNED'] as const;
 export const UNDERSTANDING_COMMAND_KINDS = ['FORGET', 'CORRECT'] as const;
-
-/** The most other sources one fact may cite beside the current message (earlier turns and known items). */
-export const MAX_UNDERSTANDING_FACT_SOURCES = 6;
 
 export interface UnderstandingFactProposalV3 {
   /** The knowledge as the person meant it: what the Memory holds. Luna's wording; its faithfulness is Luna's. */
   readonly statement: string;
   /** The evidence in the current message: the person's own words, verbatim. Never the Memory's content. */
   readonly span: string;
-  /** What else the statement rests on: handles of earlier turns (t1-t4) and of known items (k1-k40). */
+  /** What else the statement rests on: handles of earlier turns (t1…) and of known items (k1…). */
   readonly from: readonly string[];
   readonly owner: typeof UNDERSTANDING_OWNERS[number];
   readonly ownerBasis: typeof UNDERSTANDING_OWNER_BASES[number];
@@ -193,10 +137,11 @@ export interface UnderstandingFactProposalV3 {
   readonly polarity: typeof UNDERSTANDING_POLARITIES[number];
   readonly modality: typeof UNDERSTANDING_MODALITIES_V3[number];
   readonly temporal: UnderstandingTemporal;
-  readonly type: UnderstandingFactType;
+  /** Descriptive labels, null when none fits. They decide nothing about importance, placement or retention. */
+  readonly type: UnderstandingFactType | null;
   readonly slot: UnderstandingSlot | null;
   readonly importance: typeof UNDERSTANDING_IMPORTANCES[number];
-  /** TEMPORARY only: how many days from now the state lasts, as the person said. */
+  /** TEMPORARY only, and only when the person said it: how many days from now the state lasts. */
   readonly days: number | null;
   readonly keys: readonly string[];
 }
@@ -245,7 +190,7 @@ export interface UnderstandingRecentTurn {
   readonly turnId?: string;
 }
 
-/** The handle of the n-th recent turn (oldest first): t1-t4. */
+/** The handle of the n-th recent turn (oldest first): t1, t2, … */
 export function recentTurnHandle(index: number): string { return `t${index + 1}`; }
 
 export interface PersonalUnderstandingCaptureRequestV3 {
@@ -257,7 +202,7 @@ export interface PersonalUnderstandingCaptureRequestV3 {
     readonly temporal: string | null; readonly ended: boolean; readonly source?: string; readonly confirmedByTyping?: boolean;
     /** How the known items hang together: the same number = formed from one message / the handles it was built on / to review. */
     readonly formed?: number; readonly restsOn?: readonly string[]; readonly review?: true }>;
-  /** The product already acted on a memory or preference instruction in this message (the foreground's own commands). */
+  /** The turn EXECUTED a memory or preference command (its own durable record, never the message's wording). */
   readonly commandHandled?: true;
   /** S8B-03 (E6, M-02): a qualifying Voice Note's band; absent for a typed message (M-03) and for a backfill-only call. */
   readonly voiceBand?: 'HIGH' | 'MEDIUM';
@@ -327,10 +272,14 @@ export interface UnderstandingCaptureLineage {
   readonly supersedes: ReadonlyArray<{ readonly memoryId: string; readonly targetIds: readonly string[] }>;
   /** The known Memories the request showed as "to review": what the model left as it is has been looked at. */
   readonly reviewed?: readonly string[];
+  /** The person's consent epoch the reading began with (0291, 1.7). */
+  readonly readEpoch?: number;
+  /** What the message asked to forget and this command does not carry out (0291, 1.8): the next reply is told. */
+  readonly forgetLeft?: readonly string[];
 }
 
 /** The lineage of a verified command: only of what the command still holds (a withheld item carries none). */
-export function captureLineage(command: Pick<PersonalUnderstandingCaptureCommandV3, 'items' | 'corrections' | 'reviewed'>): UnderstandingCaptureLineage {
+export function captureLineage(command: Pick<PersonalUnderstandingCaptureCommandV3, 'items' | 'corrections' | 'reviewed' | 'readEpoch' | 'forgetLeft'>): UnderstandingCaptureLineage {
   const cited = (entry: { readonly memoryId: string; readonly sources?: UnderstandingEvidenceSources }) =>
     entry.sources && entry.sources.turnIds.length + entry.sources.memoryIds.length > 0
       ? [{ memoryId: entry.memoryId, turnIds: [...entry.sources.turnIds], memoryIds: [...entry.sources.memoryIds] }] : [];
@@ -339,6 +288,8 @@ export function captureLineage(command: Pick<PersonalUnderstandingCaptureCommand
     supersedes: command.corrections.filter((c) => (c.alsoTargetMemoryIds?.length ?? 0) > 0)
       .map((c) => ({ memoryId: c.memoryId, targetIds: [...(c.alsoTargetMemoryIds ?? [])] })),
     ...((command.reviewed?.length ?? 0) > 0 ? { reviewed: [...(command.reviewed ?? [])] } : {}),
+    ...(command.readEpoch !== undefined ? { readEpoch: command.readEpoch } : {}),
+    ...((command.forgetLeft?.length ?? 0) > 0 ? { forgetLeft: [...(command.forgetLeft ?? [])] } : {}),
   };
 }
 
@@ -352,10 +303,14 @@ export interface PersonalUnderstandingCaptureCommandV3 extends PersonalUnderstan
   readonly items: readonly VerifiedUnderstandingItemV3[];
   readonly forget: readonly string[];
   readonly corrections: readonly VerifiedUnderstandingCorrection[];
-  /** S8B-03 (E9): earlier MACHINE_ASR Memories this typed message explicitly confirmed (at most three). */
+  /** S8B-03 (E9): earlier MACHINE_ASR Memories this typed message explicitly confirmed. */
   readonly confirmed?: readonly string[];
   /** 0290: the known Memories this request showed the model as "to review" (identifiers). */
   readonly reviewed?: readonly string[];
+  /** 0291: the consent epoch this reading began with. */
+  readonly readEpoch?: number;
+  /** 0291 (1.8): the known Memories the message asked to forget that this command does not forget (identifiers). */
+  readonly forgetLeft?: readonly string[];
   /** Content-free verdict per proposal, for counters and tests only: never written, never logged. */
   readonly audit: ReadonlyArray<{ readonly part: 'fact' | 'context' | 'command'; readonly index: number; readonly verdict: string }>;
 }

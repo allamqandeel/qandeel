@@ -926,7 +926,7 @@ async function controls(report) {
     assert.equal(await evidence(u, [e.userTurn]), 'DISCARD_CONSENT_CHANGED');
     await q('BEGIN');
     try {
-      await rewrite('cognition_private.evidence_fence_v1(uuid,uuid[],uuid[],jsonb,boolean)', "    ELSIF v_head.epoch <> 1 THEN\n      RETURN 'DISCARD_CONSENT_CHANGED';\n", '');
+      await rewrite('cognition_private.evidence_fence_v1(uuid,uuid[],uuid[],jsonb,boolean)', "    ELSIF v_head.epoch <> 1 AND NOT cognition_private.begun_after_forgetting_v1(p_user_id, v_id, 1, v_head.epoch) THEN\n      RETURN 'DISCARD_CONSENT_CHANGED';\n", '');
       assert.equal((await one('SELECT cognition_private.evidence_fence_v1($1, $2, $3, $4, false) o', [u, [e.userTurn], [], '[]'])).o, 'PROCEED',
         'without the epoch check the late result would be recorded');
     } finally { await q('ROLLBACK'); }

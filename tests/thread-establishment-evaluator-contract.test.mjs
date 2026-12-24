@@ -864,6 +864,10 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
     // reader edits carry those readers' existing conversation_threads joins verbatim; it writes no Thread / Home table and
     // establishes nothing.
     '0263_intel_semantic_review_01_topic_derived_bar_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0294, QAN-BL-INTEL-43, 2026-12-23; a declared re-anchor): 0294 quotes
+    // 0263's one binding test (thread_reading_bindings.thread_id) in a counted edit that looks in the barred set already read.
+    // It writes nothing, creates, alters or drops no table, names no Home, places nothing and establishes nothing.
+    '0294_intel_semantic_review_01_write_fence_cost_v1.sql',
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (0270, the interpretation writer, 2026-12-17; a declared re-anchor):
     // 0270 READS the person's own Threads for the topics the interpretation is given and names the Thread name table once,
     // as the string 0252's map keys on; its writer reaches the Thread tables only through the unchanged 0226 commits it
@@ -915,6 +919,15 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
     // only cognition_private.stewardship_considerations; it creates, alters or drops no Thread / Home table, names no Home,
     // places nothing and establishes nothing.
     '0286_intel_semantic_review_01_stewardship_considerations_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 Steps 2 and 3 (the Product Owner's implementation authorization, 2026-12-23; declared): 0297 asks whether a
+    // topic's name may still be given to a model; 0299 READS the person's own Threads for a reflection; 0300 READS the live focus's binding.
+    // They write no Thread / Home table by statement, create, alter or drop none, name no Home and establish nothing.
+    '0297_intel_semantic_review_01_withheld_words_v1.sql',
+    '0299_intel_semantic_review_01_reflection_v1.sql',
+    '0300_intel_semantic_review_01_living_supply_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (the Product Owner's targeted protection correction, 2026-12-24; declared): 0301 masks
+    // forgotten words in the READERS of topic evidence (and accepts the mark where it was shown). It writes no Thread / Home table.
+    '0301_intel_semantic_review_01_forgotten_evidence_v1.sql',
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 lane C (0287, contract §7 amendment 11, 2026-12-21; a declared
     // re-anchor): 0287 names the person's world thread identity clock (it locks it, in 0278's order, before a reconciliation
     // decision establishes a topic) and CALLS 0278's one canonical establishment. It writes no Thread / Home table by

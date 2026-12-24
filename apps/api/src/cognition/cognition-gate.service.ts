@@ -91,7 +91,7 @@ export class CognitionGateService {
    * ISR-01 ARC 1 G2 Closure (Final PO Decisions §3): may the person's ANALYSED knowledge (Readings, Memories formed by
    * analysis, retrieval results) be supplied to the REPLY provider in use (`MODEL_PROVIDER`, the one reply selection)? Only
    * when the cognitive-analysis consent in force names it - 0257's answer (`server_cognitive_provider_covered_v1`), asked
-   * once per turn by the foreground gatherer before the reply request is built. The reply itself is never refused here
+   * once per turn by the one Personal request builder before the reply request is built. The reply itself is never refused here
    * (each consent is independent); only what it may carry. FAIL-CLOSED: no answer, no analysed knowledge. Not cached.
    */
   async replyKnowledgeCovered(userId: string, environment: NodeJS.ProcessEnv = process.env): Promise<boolean> {
@@ -106,35 +106,15 @@ export class CognitionGateService {
 
   /**
    * ISR-01 G2 Closure §3: the turn's ONE reply-knowledge answer, shared by every input of that turn's reply that carries
-   * analysed knowledge (the gatherer's two sources; the conversation's topic names in the capability guidance). `answer`
+   * analysed knowledge (the one knowledge read, 0292; the conversation's topic names and what the app kept, in <now>). `answer`
    * is the single coverage read; `covered()` reads it WITHOUT waiting - true only once it has settled to yes, so a reader
-   * that builds after the gather never waits on it and an answer still pending is not covered (fail-closed).
+   * that builds after the knowledge read never waits on it and an answer still pending is not covered (fail-closed).
    */
   replyKnowledgeGate(userId: string): ReplyKnowledgeGate {
     let settledCovered = false;
     const answer = this.replyKnowledgeCovered(userId);
     void answer.then((value) => { settledCovered = value === true; });
     return { answer, covered: () => settledCovered };
-  }
-
-  /**
-   * ISR-01 G2 Closure §3 (migration 0260): the read filter of the NOT-COVERED reply - of these Memories, those that may be
-   * used now (exactly `usable`'s answer: consent and marks, so the person's explicit Memories stay governed as today) AND are
-   * not analysis-produced (0237's cognition_private.analysis_memory_chain_v1, the one definition: an explicit "remember" /
-   * "correct" command's chain is never analysis). Used in place of `usable`, never beside it. FAIL-CLOSED: nothing.
-   */
-  async usableNotAnalysed(userId: string, ids: readonly string[]): Promise<string[]> {
-    const unique = [...new Set(ids)].filter((id) => UUID.test(id));
-    if (unique.length === 0) return [];
-    if (unique.length > 2000) throw new Error('COGNITION_READ_FILTER_TOO_MANY');
-    try {
-      const rows = await this.serverApi.rpc<{ subject_id: string }[]>('server_cognition_read_filter_not_analysis_v1', { p_user_id: userId, p_memory_ids: unique });
-      const allowed = new Set((Array.isArray(rows) ? rows : []).map((r) => r.subject_id));
-      return ids.filter((id, i) => allowed.has(id) && ids.indexOf(id) === i);
-    } catch {
-      this.logger.warn('cognition read filter unavailable: nothing is supplied');
-      return [];
-    }
   }
 
   /**
@@ -166,6 +146,19 @@ export class CognitionGateService {
   }
 
   /**
+   * ISR-01 Stage 5 (0291, 1.7): a message `evidence` calls out of date only because of a deletion the person asked for IN it.
+   * Its shared capture alone may still begin; the write fence still decides. FAIL-CLOSED: unanswerable is false.
+   */
+  async askedDeletionCapture(userId: string, turnId: string): Promise<boolean> {
+    if (!UUID.test(userId) || !UUID.test(turnId)) return false;
+    try {
+      return (await this.serverApi.rpc<unknown>('server_asked_deletion_capture_v1', { p_user_id: userId, p_source_turn_id: turnId })) === true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
    * ISR-01 B-6.1 (migration 0258): the responsibilities whose PRESENT (legacy) writer is stopped for this person now - those
    * ACTIVE or HELD (0252, DEC-10: under HELD the legacy writer does not resume). A present writer asks it BEFORE any provider
    * request, so a stopped writer pays nothing; the committing transaction's fence still decides. A LEGACY person (every
@@ -180,6 +173,11 @@ export class CognitionGateService {
       this.logger.warn('legacy writer stops unavailable: no present writer begins');
       return all;
     }
+  }
+
+  /** ISR-01 Stage 5, Step 3 (0297): whether the person's knowledge is written by the one Reflection. Throws when unanswerable. */
+  async unified(userId: string): Promise<boolean> {
+    return UUID.test(userId) && (await this.serverApi.rpc<unknown>('server_unified_v1', { p_user_id: userId })) === true;
   }
 
   async mode(userId: string, responsibility: CognitiveResponsibility): Promise<ActivationMode> {

@@ -59,6 +59,8 @@ export interface CommitmentEvaluationOptions {
   readonly mode?: 'PROVIDER' | 'PROVIDER_FREE';
   /** INTEL-RECOVERY-01: told the content-free cause whenever the whole-turn unit is used instead of a segmentation. */
   readonly onWholeTurn?: (cause: string) => void;
+  /** ISR-01 Stage 5, Step 2: the prompt that found the units when it was not the segmentation's own (the unified reading). */
+  readonly promptVersion?: string;
 }
 
 export class ConversationUnitCommitmentService {
@@ -167,7 +169,7 @@ export class ConversationUnitCommitmentService {
       policyVersion: CU_COMMITMENT_POLICY_VERSION,
       segmentationProvider: this.providerName,
       segmentationModel: this.providerModel,
-      segmentationPromptVersion: CU_SEGMENTATION_PROMPT_VERSION,
+      segmentationPromptVersion: options.promptVersion ?? CU_SEGMENTATION_PROMPT_VERSION,
     };
   }
 

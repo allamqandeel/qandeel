@@ -10,6 +10,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
+import lines from '../stage5/isr-stage5-lines.cjs';
 import { mapCase } from '../isr-stage3-measures.mjs';
 import { OBSERVED_SCHEMA } from './isr-stage4-measures.mjs';
 
@@ -48,10 +49,37 @@ const briefs = existsSync(join(RUN, 'briefs.jsonl')) ? readFileSync(join(RUN, 'b
 const byContent = new Map();
 for (const m of dump.memories) { const list = byContent.get(m.content) ?? []; list.push(m); byContent.set(m.content, list); }
 const unreadable = [];
+const trace = new Map((existsSync(join(RUN, 'supply-trace.jsonl')) ? readFileSync(join(RUN, 'supply-trace.jsonl'), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)) : []).map((row) => [row.turn, row]));
+const known = new Set([...dump.memories, ...dump.readings].map((row) => row.id));
+/** ENDED is this contract's "historical"; AWAITED its open matter. An item the trace cannot name is never guessed. */
+function stage5Probe(probe, brief) {
+  const messages = (Array.isArray(brief.input) ? brief.input : []).map((m) => (typeof m.content === 'string' ? m.content : (m.content ?? []).map((c) => c.text ?? '').join('')));
+  const text = [String(brief.instructions ?? ''), ...messages].join('\n');
+  let items;
+  try { items = ['about_this_person', 'in_play'].flatMap((name) => containerItems(text, name)); } catch { items = null; }
+  const selected = trace.get(probe.turn)?.selected ?? [];
+  if (items === null || items.length !== selected.length) { unreadable.push(probe.turn); return { turn: probe.turn, supplied: [], note: 'STAGE5_CONTEXT_UNREADABLE' }; }
+  return { turn: probe.turn, supplied: items.map((item, i) => {
+    content.supplied[`${probe.turn}:${i + 1}`] = item.statement;
+    return { n: i + 1, retainedId: known.has(selected[i].id) ? selected[i].id : null, standing: item.state === 'ENDED' ? 'HISTORICAL' : null, tier: selected[i].container,
+      kind: selected[i].kind, paths: selected[i].paths, ...(item.state === 'AWAITED' ? { awaitingOutcome: true } : {}) };
+  }) };
+}
+/** The container's items; it stands on lines of its own, so a mention of its name in the instructions is not one. */
+function containerItems(text, name) {
+  const found = new RegExp(`^<${name}>\\r?\\n([\\s\\S]*?)\\r?\\n</${name}>`, 'mu').exec(text);
+  if (!found) return [];
+  const items = lines.parseItems(found[1]);
+  if (items === null) throw new Error('unreadable');
+  return items;
+}
 const probes = (scenario.stage4?.gold?.probes ?? []).map((probe) => {
   const brief = briefs.filter((b) => b.turn === probe.turn).at(-1);
   if (!brief) { unreadable.push(probe.turn); return { turn: probe.turn, supplied: [], note: 'NO_REPLY_REQUEST_RECORDED' }; }
   const text = `${String(brief.instructions ?? '')}\n${typeof brief.input === 'string' ? brief.input : JSON.stringify(brief.input ?? '')}`;
+  // Stage 5: the reply is given <about_this_person> and <in_play>, one JSON item a line or one array, every kind of knowledge
+  // in the same shape. The run's own supply trace names the stored row of each item, in the same order.
+  if (/<(?:about_this_person|in_play)>\s/u.test(text) || trace.has(probe.turn)) return stage5Probe(probe, brief);
   const found = /<user_memory_context>\s*([\s\S]*?)\s*<\/user_memory_context>/u.exec(text);
   let items = [];
   if (found) { try { items = JSON.parse(found[1]); } catch { unreadable.push(probe.turn); return { turn: probe.turn, supplied: [], note: 'MEMORY_CONTEXT_UNREADABLE' }; } }

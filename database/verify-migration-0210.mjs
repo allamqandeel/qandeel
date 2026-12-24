@@ -37,6 +37,7 @@ import { readers0253Applied, reanchored0253 } from './isr-01-0253-anchor.mjs';
 import { knowledgeIdentity0256Applied, reanchored0256 } from './isr-01-0256-anchor.mjs';
 import { reanchored0263, topicBar0263Applied } from './isr-01-0263-anchor.mjs';
 import { reanchored0266, sessionRefusal0266Applied } from './isr-01-0266-anchor.mjs';
+import { forgottenEvidence0301Applied, withholding } from './isr-01-0301-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
@@ -261,7 +262,10 @@ async function verifyCatalogue(report) {
       // 2026-12-15; a declared re-anchor): once 0266 is applied the session map refuses a deleted conversation (its SESSION
       // mark) like another person's - the body above plus exactly 0266's counted edits (isr-01-0266-anchor.mjs); a reader
       // 0266 does not edit is unchanged.
-      const derived = sessionRefusalApplied ? reanchored0266(topicBody, name) : topicBody;
+      const refusedBody = sessionRefusalApplied ? reanchored0266(topicBody, name) : topicBody;
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0297 / 0301; declared): a topic named with forgotten words is not in the call's attention context - the
+      // body above plus exactly the declared withholding edits; a reader they do not edit is unchanged.
+      const derived = (await forgottenEvidence0301Applied(rows)) ? withholding(refusedBody, name) : refusedBody;
       assert.equal(deployed[0].src, derived, `the deployed ${name} is the derived body`);
       assert.ok(deployed[0].src.includes('QANDEEL_NAME') || deployed[0].src.includes('qn.name_text'), name);
       assert.ok(deployed[0].src.includes(TAG), name);

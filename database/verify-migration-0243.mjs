@@ -544,7 +544,11 @@ async function controls(report) {
     await q('BEGIN');
     try {
       await rewrite(WRITER, "    RETURN QUERY SELECT 'DUPLICATE'::text; RETURN;\n", '    NULL;\n');
-      assert.equal(await record(u, 'MEMORY_ITEM', m, vec(0.1)), 'REPLACED', 'weakened: the duplicate would churn the vector');
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0291, 2026-12-23; declared): the writer now removes only entries that are
+      // no current part of the item, so the same weakening no longer churns the vector: the table's own uniqueness refuses it.
+      const parts = (await one("SELECT to_regprocedure('cognition_private.knowledge_text_parts_v1(text,text)') IS NOT NULL AS applied")).applied;
+      if (parts) await assert.rejects(record(u, 'MEMORY_ITEM', m, vec(0.1)), (e) => e.code === '23505', 'weakened: only the key stands between the duplicate and a second vector');
+      else assert.equal(await record(u, 'MEMORY_ITEM', m, vec(0.1)), 'REPLACED', 'weakened: the duplicate would churn the vector');
     } finally { await q('ROLLBACK'); }
     assert.equal(await record(u, 'MEMORY_ITEM', m, vec(0.1)), 'DUPLICATE');
   });

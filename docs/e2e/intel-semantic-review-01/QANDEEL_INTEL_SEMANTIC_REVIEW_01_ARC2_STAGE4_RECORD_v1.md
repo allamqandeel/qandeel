@@ -1,6 +1,6 @@
 # ANDEEL — INTEL-SEMANTIC-REVIEW-01 — ARC 2 / Stage 4 (Deep Personal Understanding) — Implementation Record (v1)
 
-**Status:** **DEVELOPMENT CLOSED — DELIVERED & MEASURED (the Product Owner's Final PO Closure & Integration Authorization, 2026-12-23; section 5B.12). Overall cognitive improvement DEMONSTRATED; shared knowledge formation improvement DEMONSTRATED; additional Stage 4 value PARTIALLY DEMONSTRATED; original acceptance thresholds NOT MET; formal Stage 4 acceptance NOT PASSED; sealed acceptance NOT RUN; production activation NOT AUTHORIZED; integration pending the PO merge decision (pull request #440; first CI cycle and the targeted integration correction: section 5B.13; second CI cycle, the database integration verification, four declared verifier re-anchors and one write-fence cost finding, `QAN-BL-INTEL-43`: section 5B.14). Selected implementation: `c2eb4a22` on this branch, the Stage 4 responsibilities off by default; candidate D measured and NOT selected (section 5B.11; its branch preserved). Stage 4 settled USD 2.774751 of 5.00; cumulative 36.621779 of 40.00. Carried forward before the first public release: `QAN-BL-INTEL-40`, `-41`, `-42`, `-32`. Final Measurement (section 5B.10): Four matched A / B / C scenarios at head `c2eb4a22`, all valid, USD 0.731934 of the 1.164 ceiling: before Stage 4 / corrected capture / Stage 4 on — discovery 32 % / 82 % / 68 %, evolution 26 % / 78 % / 70 %, retrieval 42 % / 74 % / 79 %; the gain is the capture correction; Stage 4 adds no K-measure gain over it and adds pending matters, Readings, retirement and the Picture as formed capabilities; cost per turn the same within noise; no acceptance threshold met; sealed acceptance NOT run; Stage 4 not accepted.** Before it, the Final Cognitive Freedom & Knowledge Integrity Completion (section 5B.9, local and free: seven of the ten remaining constraints corrected and three kept as resource or idempotency bounds; migration 0290 completed in place, with a review hold for what rests on corrected knowledge; an end-to-end provenance proof through the application; one sentence added to the episode instruction; a verified sequential financial plan, not approved for dispatch; nothing measured; cognitive freedom not claimed complete, section 5B.9 item 9). Before it, the Knowledge Integrity correction (section 5B.8, local and free: literal person-label rejection and the other text-structure restrictions removed from the shared capture; migration 0290, knowledge provenance, verified locally; two narrow context-assembly corrections; nothing measured since; cognitive freedom not complete, section 5B.8 item 11). Before it, the three-way A / B / C measurement (section 5B.7): **the capture correction of the Cognitive Freedom directive (section 5B.6) raised discovery 26 % to 79 % and evolution 10 % to 65 % on three cases; Stage 4's added value over it is not established; no target met; evolution-03 not measured** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
+**Status:** **DEVELOPMENT CLOSED — DELIVERED & MEASURED (the Product Owner's Final PO Closure & Integration Authorization, 2026-12-23; section 5B.12). Overall cognitive improvement DEMONSTRATED; shared knowledge formation improvement DEMONSTRATED; additional Stage 4 value PARTIALLY DEMONSTRATED; original acceptance thresholds NOT MET; formal Stage 4 acceptance NOT PASSED; sealed acceptance NOT RUN; production activation NOT AUTHORIZED; engineering integration APPROVED WITH DOCUMENTED EXCEPTION and MERGED: pull request #440 merged into main as `19627b06` at head `c6c29392` (the Product Owner's Final PO Merge Authorization, 2026-12-23; third CI cycle, merge and post-merge closure: section 5B.15; first CI cycle and the targeted integration correction: section 5B.13; second CI cycle, the database integration verification, four declared verifier re-anchors and one write-fence cost finding, `QAN-BL-INTEL-43`: section 5B.14). Selected implementation: `c2eb4a22` on this branch, the Stage 4 responsibilities off by default; candidate D measured and NOT selected (section 5B.11; its branch preserved). Stage 4 settled USD 2.774751 of 5.00; cumulative 36.621779 of 40.00. Carried forward before the first public release: `QAN-BL-INTEL-40`, `-41`, `-42`, `-32`. Final Measurement (section 5B.10): Four matched A / B / C scenarios at head `c2eb4a22`, all valid, USD 0.731934 of the 1.164 ceiling: before Stage 4 / corrected capture / Stage 4 on — discovery 32 % / 82 % / 68 %, evolution 26 % / 78 % / 70 %, retrieval 42 % / 74 % / 79 %; the gain is the capture correction; Stage 4 adds no K-measure gain over it and adds pending matters, Readings, retirement and the Picture as formed capabilities; cost per turn the same within noise; no acceptance threshold met; sealed acceptance NOT run; Stage 4 not accepted.** Before it, the Final Cognitive Freedom & Knowledge Integrity Completion (section 5B.9, local and free: seven of the ten remaining constraints corrected and three kept as resource or idempotency bounds; migration 0290 completed in place, with a review hold for what rests on corrected knowledge; an end-to-end provenance proof through the application; one sentence added to the episode instruction; a verified sequential financial plan, not approved for dispatch; nothing measured; cognitive freedom not claimed complete, section 5B.9 item 9). Before it, the Knowledge Integrity correction (section 5B.8, local and free: literal person-label rejection and the other text-structure restrictions removed from the shared capture; migration 0290, knowledge provenance, verified locally; two narrow context-assembly corrections; nothing measured since; cognitive freedom not complete, section 5B.8 item 11). Before it, the three-way A / B / C measurement (section 5B.7): **the capture correction of the Cognitive Freedom directive (section 5B.6) raised discovery 26 % to 79 % and evolution 10 % to 65 % on three cases; Stage 4's added value over it is not established; no target met; evolution-03 not measured** — paid development evaluation authorized (conditional), amendments implemented (2026-12-22, after the Product Owner's "Final Review Decisions & Paid Evaluation Authorization"). Nothing is pushed, no pull request exists, nothing is activated on a hosted environment. The development evaluation (paid, USD 5.00 Stage 4 cap) runs under section 5B; the sealed set stays closed until the development report. Every figure before section 5B comes from free local checks.
 - Branch `intel/isr-01-arc2-stage4`, local only, on main `580c84c3` + the Stage 3 post-merge closure documents (`c6a3e006`).
 - Migrations `0288` (knowledge formation), `0289` (knowledge organization) and `0290` (knowledge provenance; local, completed in place in section 5B.9). Next free number: `0291`.
 - ARC 1 is unchanged by this stage: independent acceptance NOT PASSED, personal acceptance DEFERRED TO FIE — NOT PASSED
@@ -1434,6 +1434,102 @@ during the round; the local cluster was restarted and the interrupted measuremen
 
 **10. Spend.** USD 0.00. Stage 4 settled 2.774751 of 5.00; cumulative 36.621779 of 40.00; the sealed reserve untouched.
 
+### 5B.15 PR #440: the third CI cycle, the merge and the post-merge closure (PO "Final PO Merge Authorization — Documented Engineering Exception", 2026-12-23)
+
+**1. Decision.** The Product Owner approved merging Stage 4 into `main` under a documented engineering exception, with no
+fourth CI cycle, no further Stage 4 implementation change, no corrective round, no paid evaluation and no repeated
+verification. Stage 4's final disposition:
+
+| Aspect | State |
+|---|---|
+| Development | CLOSED — DELIVERED & MEASURED |
+| Formal cognitive acceptance | NOT PASSED |
+| Sealed evaluation | NOT RUN |
+| Production activation | NOT AUTHORIZED |
+| Engineering integration | APPROVED WITH DOCUMENTED EXCEPTION |
+
+The engineering merge is not formal cognitive acceptance. The remaining Stage 4 acceptance requirements are assigned to
+the approved integrated Stage 4–5 completion contract (`QAN-BL-INTEL-40`).
+
+**2. The third CI cycle, head `c6c29392`** (started by the one push of section 5B.14; read once after it completed).
+
+| Workflow (run) | Result |
+|---|---|
+| API CI (51337441231), `verify-api` | FAILED at step 403 only, the final live-PostgREST step, at S6-06 CP1 P04 on PostgREST v12.2.9 (`P04 intro-media/9dea3b54-… is gone from the data directory`). 404 steps succeeded, 1 failed, 1 post step skipped. |
+| API CI, "API contracts that read the changed paths (VAL-01)" | SKIPPED (not executed, not passed) |
+| API CI, "Validation evidence (VAL-01)" | FAILED as a consequence of `verify-api`, as on main |
+| Mobile CI (51337441429) | plan, fast mobile contract gate and evidence succeeded; the Android and iOS build producers and boot smokes were SKIPPED by the change-aware plan (not executed, not passed) |
+| iOS World gate (51337441266) | impact plan succeeded; the gate job itself was SKIPPED (not executed, not passed) |
+| iOS Targeted Gate, live call (51337441263) | CANCELLED (no gate step ran; not passed) |
+
+Main `580c84c3` shows the same two failing API CI jobs for the same cause (run 50921953829). What the cycle adds to
+section 5B.14:
+
+- The four re-anchored verifiers pass in CI: 0028 (step 123, where the second cycle stopped), 0150, 0152 and 0241 (step
+  344). Verifiers 0288, 0289 and 0290 pass (steps 391 to 393).
+- Eight of the nine steps that could not run on the development PC executed and passed: the publisher startup recovery
+  against real Redis (164), the pinned ffmpeg install and the two media proofs (395 to 397), Redis Streams dispatch (398),
+  the A2 smoke (399), the Full Intelligence smoke (401) and the Integrated Brain hardening (402). The ninth is step 403.
+- `verify-migration-0218` passed: step 321 in 2 min 36 s, against 110 s on main. `verify-migration-0259` passed: step 362
+  in 7 min 22 s, against 4 min 20 s on main. Both are whole-step times. The first is consistent with the write-fence cost
+  of `QAN-BL-INTEL-43`; the second was not profiled and its cause is not established.
+
+No previously unknown failure appeared and nothing in the cycle indicates a safety, privacy or integrity defect.
+
+**3. The merge.** Pull request #440 was marked ready and merged with a merge commit, pinned to its reviewed head:
+
+- Merged head: `c6c293929b9c093d35b9826908044872fe654d23`.
+- Merge commit on `main`: `19627b0623e70c1fa87271cbff9e6502e450bb63` (2026-12-23 14:44:48 Z), parents `580c84c3` and
+  `c6c29392`. Its tree is identical to the head's tree: the merge changed nothing.
+- 136 files against `580c84c3`; migrations 0288, 0289 and 0290; next free number 0291.
+- No code change was needed to merge. `main` has no branch protection; none was overridden. Marking the pull request
+  ready starts no workflow. The merge itself starts main's own push workflows, as every merge does; they were not
+  requested and are not read here.
+
+**4. The documented engineering exception: what was merged without a pass.**
+
+| Not passed at the merged head | Held in |
+|---|---|
+| S6-06 CP1 P04, physical deletion of a removed introduction photo; everything after it in the live-PostgREST step | `QAN-BL-MATCH-07` (explicit release blocker, not closed, downgraded or waived), `QAN-BL-CI-14` |
+| iOS Targeted Gate, cancelled | `QAN-BL-CI-15`, `-16` |
+| iOS World gate job, mobile build producers and boot smokes: skipped by the change-aware plan | not executed; no claim made |
+| The knowledge write fence costs more per row since migration 0290 | `QAN-BL-INTEL-43` |
+| Formal Stage 4 acceptance, the sealed evaluation, the activation decision | `QAN-BL-INTEL-40`, `QAN-BL-INTEL-32` |
+
+No Matching development and no iOS development was done in this stage.
+
+**5. `QAN-BL-INTEL-43` is transferred to Stage 5.** The Stage 5 session holds a separate Product Owner authorization to
+investigate and, if necessary, correct the knowledge-write regression of migration 0290: whether the Stage 5
+implementation already resolves or reduces it; the correction of what remains; every genuine privacy, authorization and
+knowledge-integrity protection preserved; comparable before / after performance verified without weakening the existing
+test conditions. It must be resolved before migration 0290 is applied to the hosted environment. The work is not
+duplicated in Stage 4: no migration and no verifier limit was changed for it.
+
+**6. Activation boundaries.** The Stage 4 responsibilities stay off by default (`ISR_ACTIVE_KNOWLEDGE` and
+`ISR_FORMATION_EPISODE_WORKER` unset; no person `ACTIVE` for `READING_FORMATION` or `PICTURE`). The merge authorizes no
+hosted migration and no production activation. Every independent acceptance, privacy, safety, reliability and release
+blocker stands.
+
+**7. Baseline facts for Stage 5** (handed over; Stage 5 is not started, changed or duplicated from this session).
+
+- `main` is `19627b06`; the final Stage 4 branch head is `c6c29392`; the two trees are identical.
+- The Stage 5 branch (`intel/isr-01-arc2-stage5`) stands on `dc59e248`. The only change between that foundation and the
+  merged tree is the commit `c6c29392`: ten files, 375 insertions, 16 deletions, no file under `apps/`, `packages/` or
+  `database/migrations/`.
+  - Verifier scripts: `database/verify-migration-0028.mjs`, `-0150.mjs`, `-0152.mjs`, `-0241.mjs` (exact lists
+    re-anchored to Stage 4's declared extension) and `-0288.mjs` (scenario EP10).
+  - Documents: this record (section 5B.14), the three locators, the backlog (`QAN-BL-INTEL-43` admitted, 200 items).
+- A Stage 5 migration that adds a consumer of the canonical Evidence primitive, a caller of a tracked core, a Memory
+  writer or a reader of activation modes meets the same four exact lists (0028, 0150, 0152, 0241).
+- Exceptions that bear on the baseline: step 403 fails at P04 on any head; the iOS Targeted Gate is not green; 0218 and
+  0259 run slower than on `580c84c3` until `QAN-BL-INTEL-43` is resolved.
+
+**8. Closure documents.** This section, the backlog notes and the locator sentences are a documentation-only change kept
+local on `docs/isr01-stage4-post-merge-closure` (on `19627b06`) for the next suitable integration: no pull request and no
+CI cycle for them, by the Product Owner's direction.
+
+**9. Spend.** USD 0.00. Stage 4 settled 2.774751 of 5.00; cumulative 36.621779 of 40.00; the sealed reserve untouched.
+
 ## 6. Departures from the approved architecture, and risks
 
 | # | Departure or risk | Why | Needs the PO |
@@ -1540,6 +1636,13 @@ DELIVERED & MEASURED, not as `CLOSED / FROZEN`: its formal acceptance is not pas
 | `QAN-BL-INTEL-22`, `-26`, `-29` | still deferred, unchanged: Stage 4 does not activate the cognitive-analysis consent, the Data API policies or the Stage 2 responsibilities |
 | `QAN-BL-INTEL-30` | still deferred; Stage 4's cost evidence noted on the item for the AI Cost & Compute Efficiency Audit |
 | `QAN-BL-CI-15`, `-16` | still open, unassigned, unchanged: no iOS gate was run by this stage |
+
+**Reconciliation at the merge (2026-12-23; section 5B.15).** Pull request #440 merged as `19627b06` under a documented
+engineering exception. `QAN-BL-MATCH-07` stays an explicit release blocker and `QAN-BL-CI-14` stays not passed (both
+re-observed at `c6c29392`, noted on the items); `QAN-BL-CI-15` / `-16` stay open (the iOS Targeted Gate did not run);
+`QAN-BL-INTEL-40` is assigned to the integrated Stage 4–5 completion contract; `QAN-BL-INTEL-43` is transferred to
+Stage 5 and binds before migration 0290 reaches a hosted environment. No item is tombstoned, no status or severity
+changed, the backlog stays at 200 items.
 
 None is tombstoned and none is re-owned. Admitted at this closure, `DEFERRED — OWNED`, `HIGH`: `QAN-BL-INTEL-40` (formal
 Stage 4 acceptance), `QAN-BL-INTEL-41` (Stage 5 Conversational Intelligence carry-forward), `QAN-BL-INTEL-42` (knowledge

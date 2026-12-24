@@ -74,8 +74,11 @@ const detectors = {
     if (!/choice\?\.finish_reason !== 'stop'/u.test(code)) out.push('only a complete answer is a reply');
     // RE-ANCHORED by S8B-04 CP2 (2026-11-02, D-S2): \`generate\` stays one non-streamed attempt; the voice-note \`stream\` is one
     // streamed attempt with the usage chunk; neither retries.
-    if (!/requestBody\(request, serverGuidance, modelConfiguration\), stream: false \}/u.test(code) || (code.match(/maxRetries: 0, signal/gu) ?? []).length !== 2
-      || !/requestBody\(request, serverGuidance, modelConfiguration\), stream: true, stream_options: \{ include_usage: true \} \}/u.test(code)) out.push('one non-streamed attempt per turn');
+    // RE-ANCHORED by ISR-01 Stage 5 (CA-S5-01): the body is built from the one shared rendering, whose instructions are also
+    // what the output guard protects.
+    if (!/const serverGuidance = rendered\.instructions;/u.test(code)) out.push('the guard protects exactly the instructions sent');
+    if (!/requestBody\(request, rendered, modelConfiguration\), stream: false \}/u.test(code) || (code.match(/maxRetries: 0, signal/gu) ?? []).length !== 2
+      || !/requestBody\(request, rendered, modelConfiguration\), stream: true, stream_options: \{ include_usage: true \} \}/u.test(code)) out.push('one non-streamed attempt per turn');
     return out;
   },
 

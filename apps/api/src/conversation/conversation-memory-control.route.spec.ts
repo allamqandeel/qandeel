@@ -177,6 +177,7 @@ class CanonicalStore {
 
   // ---- the server-authority channel (service role)
   async rpc(name: string, body: Row): Promise<unknown> {
+    if (name === 'server_withheld_words_v1') return []; // 0297: a read of the history, never a write
     this.serviceCalls.push(name);
     const source = () => this.turns.find((t) => t.id === body.p_source_turn_id && t.session_id === body.p_session_id && owns(t, String(body.p_user_id)) && t.role === 'USER');
     switch (name) {
@@ -347,6 +348,7 @@ function postgrest(rows: Row[], query: URLSearchParams): Row[] {
     if (key === 'or') throw new Error('this path uses no or-filter');
     if (value.startsWith('eq.')) result = result.filter((row) => String(row[key]) === value.slice(3));
     else if (value.startsWith('not.eq.')) result = result.filter((row) => String(row[key]) !== value.slice(7));
+    else if (value.startsWith('neq.')) result = result.filter((row) => String(row[key]) !== value.slice(4));
     else if (value.startsWith('in.(')) { const set = new Set(value.slice(4, -1).split(',')); result = result.filter((row) => set.has(String(row[key]))); }
     else throw new Error(`unsupported filter ${key}=${value}`);
   }
@@ -402,13 +404,12 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
     const correlation = new CorrelationService();
     const repository = new ConversationRepository(dataApi as unknown as SupabaseDataApiService, serviceApi as unknown as SupabaseServiceRoleApiService, correlation);
     const memoryControl = new MemoryControlService(new MemoryControlRepository(dataApi as unknown as MemoryDataApiService), new MemoryWriteEvaluatorService());
-    const telemetry = { recordRoutingDecision: jest.fn(), recordTurnOutcome: jest.fn(), recordHypothesisContext: jest.fn(), withEngine: jest.fn() };
+    const telemetry = { recordRoutingDecision: jest.fn(), recordTurnOutcome: jest.fn(), withEngine: jest.fn() };
     const orchestrator = new ConversationOrchestratorService(
-      repository, new ContextBuilderService(repository), new SafetyResponseGateService(), untouchable('BEHAVIORAL_POLICY'),
+      repository, new ContextBuilderService(repository), new SafetyResponseGateService(),
       untouchable('HIM_SELECTION'), untouchable('HIM_SNAPSHOT'), untouchable('HIM_REASONING'), untouchable('HIM_FAST_DEEP'),
       untouchable('HIM_ADAPTATION'), untouchable('HIM_CONTEXTUAL'), untouchable('HIM_REFLECTION'), untouchable('HIM_CROSS_CONTEXT'),
-      untouchable('HIM_BRAIN_CONTEXT'), untouchable('FOREGROUND_GATHER'), untouchable('QUESTION_SELECTION'),
-      untouchable('CONTEXT_BUDGET'), untouchable('RECOMMENDATION'), untouchable('MODEL_ROUTER'), correlation, telemetry as never, memoryControl,
+      untouchable('HIM_BRAIN_CONTEXT'), untouchable('PERSONAL_REPLY_REQUEST'), untouchable('MODEL_ROUTER'), correlation, telemetry as never, memoryControl,
       // IP-IMP-01: a Memory command never reads or writes the Interaction Preferences record.
       untouchable('INTERACTION_PREFERENCES'),
     );
@@ -515,7 +516,10 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       expect(memoryOf(tea.id).status).toBe('ACTIVE');
       expect(memoryOf(othersCafe.id).status).toBe('ACTIVE');
 
-      expect((await say('انسى إني بحب كافيه النيل.')).reply).toBe('لا أجد شيئًا كهذا فيما أتذكّره.');
+      // Nothing is remembered in these words any more: the app claims nothing, the message is ANDEEL's to read and answer.
+      await expect(say('انسى إني بحب كافيه النيل.')).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(touched).toContain('PERSONAL_REPLY_REQUEST');
+      touched.length = 0;
       expect(store.memories.map((m) => m.status)).toEqual(['DELETED', 'ACTIVE', 'ACTIVE']);
     });
 
@@ -688,7 +692,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       expectCleanReply(reply);
       expect(memoryOf(coffee.id)).toEqual({ ...coffee, status: 'SUPERSEDED', updated_at: expect.any(String) });
       expect(store.memories.filter((m) => m.supersedes_memory_id === coffee.id)).toEqual([
-        expect.objectContaining({ content: 'أنا مبقتش بحب القهوة.', type: 'STABLE_PREFERENCE', version: 2, status: 'ACTIVE', importance: 0.75 }),
+        expect.objectContaining({ content: 'أنا مبقتش بحب القهوة.', type: 'STABLE_PREFERENCE', version: 2, status: 'ACTIVE', importance: coffee.importance }),
       ]);
       expect(memoryOf(tea.id).status).toBe('ACTIVE');
       expect(commandShapes()).toEqual([['CORRECT', 'CORRECTED']]);
@@ -741,7 +745,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       ]) {
         touched.length = 0;
         await expect(say(content)).rejects.toBeInstanceOf(ServiceUnavailableException);
-        expect(touched).toContain('FOREGROUND_GATHER');
+        expect(touched).toContain('PERSONAL_REPLY_REQUEST');
       }
       expect(JSON.stringify(store.memories)).toBe(before);
       expect([memoryOf(coffee.id).status, memoryOf(ful.id).status]).toEqual(['ACTIVE', 'ACTIVE']);
@@ -754,7 +758,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       const after = JSON.stringify(store.memories);
       touched.length = 0;
       await expect(say('أنا مبقتش بحب القهوة')).rejects.toBeInstanceOf(ServiceUnavailableException);
-      expect(touched).toContain('FOREGROUND_GATHER');
+      expect(touched).toContain('PERSONAL_REPLY_REQUEST');
       expect(JSON.stringify(store.memories)).toBe(after);
       expect(commandShapes()).toEqual([['CORRECT', 'CORRECTED']]);
     });
@@ -1207,7 +1211,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       await expect(say('أنا مش ساكن في أكتوبر، أنا ساكن في طنطا', sessionB, B)).rejects.toBeInstanceOf(ServiceUnavailableException);
       await expect(say("I don't live in October anymore, I live in Tanta.", sessionB, B)).rejects.toBeInstanceOf(ServiceUnavailableException);
       await expect(say('لا، مش ساكن في أكتوبر، ساكن في إسكندرية', sessionB, B)).rejects.toBeInstanceOf(ServiceUnavailableException);
-      expect(touched).toContain('FOREGROUND_GATHER');
+      expect(touched).toContain('PERSONAL_REPLY_REQUEST');
       expect(JSON.stringify(store.memories)).toBe(before);
       expect(store.commands).toEqual([]);
       expect(store.turns.filter((t) => t.role === 'ASSISTANT' && /فاكرها كده أصلًا|already have it/u.test(t.content))).toEqual([]);
@@ -1322,7 +1326,10 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
     it('one reader can never reach another reader\'s Memory', async () => {
       const mine = store.remember(A, 'أنا بحب كافيه النيل.');
       const sessionB = store.session(B);
-      expect((await say('انسى إني بحب كافيه النيل.', sessionB, B)).reply).toBe('لا أجد شيئًا كهذا فيما أتذكّره.');
+      await expect(say('انسى إني بحب كافيه النيل.', sessionB, B)).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(touched).toContain('PERSONAL_REPLY_REQUEST');
+      expect(store.commands).toHaveLength(0);
+      touched.length = 0;
       expect((await say('What do you remember about me?', sessionB, B)).reply).toBe("I don't have anything specific remembered about you yet.");
       expect(memoryOf(mine.id).status).toBe('ACTIVE');
     });
@@ -1343,7 +1350,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       ]) {
         touched.length = 0;
         await expect(say(content)).rejects.toBeInstanceOf(ServiceUnavailableException);
-        expect(touched).toContain('FOREGROUND_GATHER');
+        expect(touched).toContain('PERSONAL_REPLY_REQUEST');
       }
       expect(JSON.stringify(store.memories)).toBe(before);
       expect(store.commands).toHaveLength(0);
@@ -1358,8 +1365,21 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
     });
     it('«انسى إني بحب المكان ده» never forgets a different preference that merely shares «بحب»', async () => {
       const kushari = store.remember(A, 'أنا بحب الكشري.', 'STABLE_PREFERENCE');
-      expect((await say('انسى إني بحب المكان ده.')).reply).toBe('لا أجد شيئًا كهذا فيما أتذكّره.');
+      await expect(say('انسى إني بحب المكان ده.')).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(touched).toContain('PERSONAL_REPLY_REQUEST');
+      touched.length = 0;
       expect(memoryOf(kushari.id).status).toBe('ACTIVE');
+    });
+
+    // ISR-01 Stage 5 (PO 2026-12-23): a message that asks to forget something may say more. Where its words are not those of one
+    // Memory, the app neither deletes nor answers "not found", and records no command: the whole message is ANDEEL's to understand.
+    it.each(['انسى إني ساكن في طنطا، أنا اتنقلت القاهرة وبدأت شغل جديد', 'Forget my old job. I have started a new job in Cairo.'])('a forget that says more goes to ANDEEL whole, with no command recorded: %s', async (content) => {
+      const home = store.remember(A, 'أنا ساكن في طنطا.');
+      await expect(say(content)).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(touched).toContain('PERSONAL_REPLY_REQUEST');
+      touched.length = 0;
+      expect(memoryOf(home.id).status).toBe('ACTIVE');
+      expect(store.commands).toHaveLength(0);
     });
 
     it('pointing («هي دي») with several options asks again; «انسى التانية» answers', async () => {
@@ -1385,10 +1405,10 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
     it('ordinary conversation — and a correction that names nothing remembered — continues on the ordinary path', async () => {
       store.remember(A, 'أنا ساكن في طنطا.');
       await expect(say('أنا بحب القهوة')).rejects.toBeInstanceOf(ServiceUnavailableException);
-      expect(touched).toContain('FOREGROUND_GATHER');
+      expect(touched).toContain('PERSONAL_REPLY_REQUEST');
       touched.length = 0;
       await expect(say('أنا مش متأكد، بس ممكن نتكلم عن الشغل')).rejects.toBeInstanceOf(ServiceUnavailableException);
-      expect(touched).toContain('FOREGROUND_GATHER');
+      expect(touched).toContain('PERSONAL_REPLY_REQUEST');
       expect(store.commands).toHaveLength(0);
     });
   });

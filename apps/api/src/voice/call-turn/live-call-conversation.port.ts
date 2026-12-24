@@ -31,6 +31,8 @@ export interface LiveCallReplyRequest {
   readonly channel?: 'SPEECH' | 'TEXT';
   /** CTKL-01 (D-CTKL-05): the call's validated IANA zone (from its upgrade), or absent: the clock of the grounded context. */
   readonly timeZone?: string;
+  /** The words of the spoken turn the recognizer was unsure of (0302), when there are any. */
+  readonly heardUnsurely?: readonly string[];
   readonly accessToken: string;
   /** Aborts the generation (a newer turn closed this exchange, the call ended). */
   readonly signal: AbortSignal;

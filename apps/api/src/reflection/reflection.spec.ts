@@ -1,0 +1,182 @@
+import { randomUUID } from 'node:crypto';
+import { readReflection, reflectionData, reflectionMaterial, REFLECTION_SCHEMA, type ReflectionAnswer, type ReflectionMaterial } from './reflection.request';
+import { verifyReflection } from './reflection.validator';
+import { reflectOnce, REFLECTION_POLICY, type ReflectionDeps } from './reflection.worker';
+
+const [T1, T2, A1, K1, K2, K3, R1, C1, C2, TH1, TH2] = Array.from({ length: 11 }, () => randomUUID());
+const USER = randomUUID();
+const SESSION = randomUUID();
+const unit = (turnId: string, text: string, more: object = {}) => ({ cuId: randomUUID(), turnId, speaker: 'USER', text, threadId: null, heardUnsurely: [], withheld: false, ...more });
+const known = (id: string, content: string, more: object = {}) => ({ id, content, type: 'PERSONAL_FACT', subject: 'SELF', personName: null, personRelation: null, temporal: 'CURRENT', ended: false, pending: null,
+  said: '2026-12-01', source: 'USER_STATED', confirmedByTyping: false, originTurnId: null, restsOn: [], review: false, unlabelled: false, ...more });
+const claimOf = (units: object[], bands: (string | null)[] = [null, null]) => ({ turns: [{ turnId: T1, said: '2026-12-23T10:00', channel: 'TEXT', band: bands[0] }, { turnId: T2, said: '2026-12-23T10:01', channel: 'TEXT', band: bands[1] }],
+  units, before: [unit(A1, 'كنا بنتكلم عن الشغل')] });
+const RAW = {
+  known: [known(K1, 'أنا ساكن في طنطا.'), known(K2, 'أختي سارة بتدرس طب.', { subject: 'OTHER', personName: 'سارة', personRelation: 'أختي' }), known(K3, 'مستني رد الشركة.', { pending: 'OPEN', review: true, unlabelled: true })],
+  readings: [{ id: R1, version: 3, status: 'ACTIVE', statement: 'بيقلق من الانتظار.', evidence: [`memory:${K3}`] }],
+  contexts: [{ id: C1, name: 'الشغل', description: 'بيدور على شغل.', described: true, memoryIds: [K3], readingIds: [R1], threadIds: [TH1] }, { id: C2, name: 'البيت', description: null, described: false, memoryIds: [], readingIds: [], threadIds: [] }],
+  topics: [{ threadId: TH1, name: 'الشغل', gist: 'بيدور على شغل' }, { threadId: TH2, name: 'العيلة', gist: null }], note: ['مستني رد.'], relations: [{ threadId: TH1, relatedThreadId: TH2, relation: 'RELATED' }],
+};
+const all = async (_kind: string, ids: readonly string[]) => ids;
+const materialOf = async (units: object[], bands?: (string | null)[], raw: object = RAW): Promise<ReflectionMaterial> => (await reflectionMaterial(claimOf(units, bands), raw, all)) as ReflectionMaterial;
+const NOTHING: ReflectionAnswer = { facts: [], knownChanges: [], labels: [], readings: [], readingMoves: [], matters: [], contexts: [], note: null, topics: [], reattributions: [], openMatters: [], topicActs: [] };
+const fact = (ref: string, units: string[], statement: string, more: object = {}) => ({ ref, units, from: [], statement, owner: 'SELF' as const, personName: null, personRelation: null, modality: 'STATED', temporal: 'CURRENT', days: null,
+  type: null, slot: null, importance: 'USEFUL', keys: [], ...more });
+const NOW = new Date('2026-12-23T12:00:00Z');
+const verify = (answer: Partial<ReflectionAnswer>, material: ReflectionMaterial) => verifyReflection({ ...NOTHING, ...answer }, material, 4, NOW);
+
+describe('ISR-01 Stage 5: what a reflection is given', () => {
+  it('holds the conversation, what is known and no identity; withheld words and secrets are never sent', async () => {
+    const material = await materialOf([unit(T1, 'اتقبلت في الشغل', { threadId: TH1 }), unit(T2, 'كلام اتنسى', { withheld: true }), unit(T2, 'الباسورد بتاعي password: Zx9!kk21')]);
+    const data = reflectionData(material);
+    for (const id of [T1, T2, K1, K2, R1, C1, TH1]) expect(data).not.toContain(id);
+    expect(data).not.toContain('كلام اتنسى');
+    expect(data).not.toContain('Zx9');
+    expect(material.units.map((entry) => entry.withheld)).toEqual([false, true, true]);
+    const source = JSON.parse(/<reflection_source>([\s\S]*)<\/reflection_source>/u.exec(data)?.[1] as string) as Record<string, any>;
+    expect(source.units[0]).toEqual({ ref: 'U1', said: '2026-12-23T10:00', speaker: 'USER', text: 'اتقبلت في الشغل', topic: 'T1' });
+    expect(source.contexts).toEqual([{ ref: 'C1', name: 'الشغل', description: 'بيدور على شغل.', holds: ['K3', 'R1', 'T1'] }, { ref: 'C2', name: 'البيت', described: false }]);
+    expect(source.known[2]).toMatchObject({ ref: 'K3', open: true, review: true, unlabelled: true });
+    expect(source.relations).toEqual([{ topic: 'T1', relation: 'RELATED', other: 'T2' }]);
+    // The bounded cost of a line of the person's own: nothing repeated per unit.
+    expect(source.units[1]).toEqual({ ref: 'U2', said: '2026-12-23T10:01', speaker: 'USER', text: '[removed at their request]', topic: null });
+  });
+  it('holds only what consent allows', async () => {
+    const material = await reflectionMaterial(claimOf([unit(T1, 'أ')]), RAW, async (kind, ids) => (kind === 'MEMORY' ? ids.filter((id) => id !== K1) : []));
+    expect(material?.known.map((entry) => entry.memoryId)).toEqual([K2, K3]);
+    expect(material?.readings).toEqual([]);
+  });
+  it('reads a whole answer or none', () => {
+    expect(readReflection(JSON.stringify(NOTHING))).toEqual(NOTHING);
+    for (const broken of [undefined, '{', JSON.stringify({ ...NOTHING, facts: undefined }), JSON.stringify({ ...NOTHING, note: 'x' }), JSON.stringify({ ...NOTHING, topics: [null] })]) expect(readReflection(broken)).toBeNull();
+    expect((REFLECTION_SCHEMA as { required: string[] }).required.sort()).toEqual(Object.keys(NOTHING).sort());
+  });
+});
+
+describe('ISR-01 Stage 5: what of a reflection is written', () => {
+  it('learns each fact from the last message that says it, citing everything else it rests on', async () => {
+    const material = await materialOf([unit(T1, 'رحت الإنترفيو'), unit(T2, 'واتقبلت')]);
+    const result = verify({ facts: [fact('N1', ['U1', 'U2'], 'اتقبلت في الشغل بعد الإنترفيو', { from: ['B1', 'K3'] })] }, material);
+    expect(result.learned).toHaveLength(1);
+    expect(result.learned[0].turnId).toBe(T2);
+    const command = result.learned[0].command as Record<string, any>;
+    expect(command.p_contents).toEqual(['اتقبلت في الشغل بعد الإنترفيو.']);
+    expect(command.p_lineage.sources).toEqual([{ memoryId: command.p_memory_ids[0], turnIds: expect.arrayContaining([T1, A1]), memoryIds: [K3] }]);
+    expect(command.p_lineage.reviewed).toEqual([K3]);
+    expect(command.p_lineage.readEpoch).toBe(4);
+  });
+  it('writes nothing that rests on ANDEEL alone, on withheld words or on a ref that is not there', async () => {
+    const material = await materialOf([unit(T1, 'رد أنديل', { speaker: 'ASSISTANT' }), unit(T1, 'سر', { withheld: true }), unit(T1, 'كلام مش واضح', { withheld: true }), unit(T2, 'كلام')]);
+    const result = verify({ facts: [fact('N1', ['U1'], 'حاجة'), fact('N2', ['U4', 'U2'], 'سر تاني'), fact('N3', ['U3'], 'مش مسموعة'), fact('N4', ['U4', 'U99'], 'مجهولة'), fact('N5', ['U4'], 'من عارف', { from: ['K99'] }), fact('N6', ['U4'], 'سؤال', { modality: 'QUESTION' })],
+      contexts: [{ context: null, name: 'سياق', description: 'و', add: ['N1', 'N2', 'K99'], remove: [], joins: [], closed: false }] }, material);
+    expect((result.learned[0].command as Record<string, unknown[]>).p_memory_ids).toEqual([]);
+    expect(result.contexts).toEqual([]);
+  });
+  it('learns from what was heard as from what was written: no band refuses a fact, a person, an ending or a repetition', async () => {
+    const material = await materialOf([unit(T1, 'أختي اتخرجت', { heardUnsurely: ['أختي'] }), unit(T2, 'أختي اتخرجت')], ['MEDIUM', 'LOW']);
+    expect(reflectionData(material)).toContain('"heardUnsurely":["أختي"]');
+    const other = { owner: 'OTHER' as const, personName: 'سارة' };
+    const result = verify({ facts: [fact('N1', ['U1'], 'سارة اتخرجت', other), fact('N2', ['U1'], 'أنا مبسوط'), fact('N3', ['U2'], 'أنا فرحان')], knownChanges: [{ item: 'K1', change: 'ENDED', units: ['U1'], correction: null }, { item: 'K3', change: 'STILL_TRUE', units: ['U1'], correction: null }] }, material);
+    const command = result.learned[0].command as Record<string, unknown[]>;
+    expect([result.learned[0].turnId, command.p_contents, command.p_ended_memory_ids, command.p_reaffirmed_memory_ids]).toEqual([T1, ['سارة اتخرجت.', 'أنا مبسوط.'], [K1], [K3]]);
+    expect([result.learned[1].turnId, (result.learned[1].command as Record<string, unknown[]>).p_contents]).toEqual([T2, ['أنا فرحان.']]);
+  });
+  it('corrects several records of one mistake with one fact, keeps the person, and points what is built on them at the new one', async () => {
+    const raw = { ...RAW, known: [...RAW.known, known(randomUUID(), 'أختي سارة في كلية الطب.', { subject: 'OTHER', personName: 'سارة', personRelation: 'أختي' })] };
+    const material = await materialOf([unit(T1, 'سارة في صيدلة مش طب')], undefined, raw);
+    const correction = fact('', ['U1'], 'سارة بتدرس صيدلة', { owner: 'OTHER' });
+    const result = verify({ knownChanges: [{ item: 'K2', change: 'CORRECTED', units: ['U1'], correction }, { item: 'K4', change: 'CORRECTED', units: ['U1'], correction }, { item: 'K1', change: 'CORRECTED', units: ['U1'], correction }],
+      facts: [fact('N1', ['U1'], 'سارة بتدرس صيدلة', { owner: 'OTHER', personName: 'سارة' })],
+      note: [{ sentence: 'أخته في صيدلة.', rests: ['K2'] }] }, material);
+    const command = result.learned[0].command as Record<string, any>;
+    expect(command.p_correct_memory_ids).toEqual([K2]);
+    expect(command.p_correct_person_names).toEqual([null]);
+    expect(command.p_memory_ids).toEqual([]);
+    expect(command.p_lineage.supersedes).toEqual([{ memoryId: command.p_correct_new_ids[0], targetIds: [material.known[3].memoryId] }]);
+    expect(result.note).toEqual([{ sentence: 'أخته في صيدلة.', memoryIds: [command.p_correct_new_ids[0]], readingIds: [] }]);
+    expect(result.audit['known:OWNER']).toBe(1);
+  });
+  it('a fact already known is said again, never stored twice', async () => {
+    const material = await materialOf([unit(T1, 'أنا ساكن في طنطا')]);
+    const result = verify({ facts: [fact('N1', ['U1'], 'أنا ساكن في طنطا'), fact('N2', ['U1'], 'أنا ساكن في طنطا.')], contexts: [{ context: 'C2', name: null, description: 'بيته في طنطا.', add: ['N1'], remove: [], joins: ['C1', 'C2', 'C9'], closed: false }] }, material);
+    const command = result.learned[0].command as Record<string, unknown[]>;
+    expect([command.p_memory_ids, command.p_reaffirmed_memory_ids]).toEqual([[], [K1]]);
+    expect(result.contexts).toEqual([{ id: C2, created: false, name: null, description: 'بيته في طنطا.', closed: false, add: [{ kind: 'MEMORY', id: K1 }], remove: [], joins: [C1] }]);
+  });
+  it('a reading rests on facts about the person; new facts and readings can be pointed at by the rest', async () => {
+    const material = await materialOf([unit(T1, 'الرد اتأخر وأنا مش عارف أنام')]);
+    const result = verify({ facts: [fact('N1', ['U1'], 'مش عارف أنام من القلق'), fact('N2', ['U1'], 'سارة قلقانة', { owner: 'OTHER', personName: 'سارة' })],
+      readings: [{ ref: 'Q1', statement: 'الانتظار بيأثر على نومه.', supports: ['N1', 'K3', 'N2'], contradicts: [] }, { ref: 'Q2', statement: 'على حد تاني بس.', supports: ['N2', 'K2'], contradicts: [] }],
+      readingMoves: [{ reading: 'R1', supports: ['N1', 'K3'], contradicts: [], standing: 'STRONGER' }], matters: [{ item: 'K3', state: 'RESOLVED' }, { item: 'N1', state: 'OPEN' }],
+      contexts: [{ context: null, name: 'الانتظار', description: 'مستني ومش بينام.', add: ['Q1', 'N1', 'T1', 'Q2'], remove: [], joins: [], closed: false }],
+      note: [{ sentence: 'مش بينام كويس.', rests: ['Q1', 'N1'] }, { sentence: 'من غير أساس.', rests: ['K99', 'T1'] }] }, material);
+    const id = (result.learned[0].command as Record<string, string[]>).p_memory_ids[0];
+    expect(result.formation.readings).toEqual([expect.objectContaining({ statement: 'الانتظار بيأثر على نومه.', supporting: [id, K3] })]);
+    expect(result.formation.moves).toEqual([{ readingId: R1, expectedVersion: 3, supporting: [id], contradicting: [], standing: 'SUPPORTED' }]);
+    expect([result.formation.pendingResolved, result.formation.pendingOpen]).toEqual([[K3], [id]]);
+    const q1 = result.formation.readings[0].id;
+    expect(result.contexts[0].add).toEqual([{ kind: 'READING', id: q1 }, { kind: 'MEMORY', id }, { kind: 'THREAD', id: TH1 }]);
+    expect(result.note).toEqual([{ sentence: 'مش بينام كويس.', memoryIds: [id], readingIds: [q1] }]);
+  });
+  it('a sensitive matter nobody stated is not written into a context or the note, and a secret is written nowhere', async () => {
+    const material = await materialOf([unit(T1, 'تعبان شوية')]);
+    const result = verify({ facts: [fact('N1', ['U1'], 'password: Zx9!kk21')], contexts: [{ context: 'C1', name: null, description: 'عنده اكتئاب.', add: [], remove: [], joins: [], closed: false }], note: [{ sentence: 'مريض اكتئاب.', rests: ['K1'] }] }, material);
+    expect(result.audit['fact:SENSITIVE_DATA']).toBe(1);
+    expect([result.contexts[0].description, result.note]).toEqual([null, null]);
+  });
+  it('keeps the topic changes by identity, for their own writers', async () => {
+    const material = await materialOf([unit(T1, 'كلام', { threadId: TH1 }), unit(T2, 'سر', { withheld: true })]);
+    const [u1, u2] = material.units;
+    const evidence = [{ unit: 'U1', owner: 'STATED' }, { unit: 'U2', owner: 'STATED' }, { unit: 'B1', owner: 'STATED' }];
+    const result = verify({ topics: [{ topic: 'T1', name: null, gist: 'وصف', relations: [{ topic: 'T2', relation: 'RELATED' }], evidence }, { topic: 'T9', name: null, gist: 'x', relations: [], evidence }],
+      reattributions: [{ unit: 'U1', to: 'NONE', evidence }, { unit: 'U2', to: 'T2', evidence }], topicActs: [{ act: 'JOIN', topic: 'T1', other: 'T2', units: [], name: null, gist: null, evidence }] }, material);
+    expect(result.topics).toEqual({ topics: [{ thread: TH1, name: null, gist: 'وصف', relations: [{ thread: TH2, relation: 'RELATED' }], evidence: [{ cu: u1.cuId, owner: 'STATED' }] }],
+      reattributions: [{ cu: u1.cuId, to: null, evidence: [{ cu: u1.cuId, owner: 'STATED' }] }], openMatters: [], acts: [{ act: 'JOIN', thread: TH1, other: TH2, cus: [], name: null, gist: null, evidence: [{ cu: u1.cuId, owner: 'STATED' }] }] });
+    expect(JSON.stringify(result.topics)).not.toContain(u2.cuId);
+    expect(verify({}, material).topics).toBeNull();
+  });
+});
+
+describe('ISR-01 Stage 5: one reflection, worked to its end', () => {
+  const STRETCH = { kind: 'STRETCH', reflectionId: randomUUID(), attempt: 1, userId: USER, sessionId: SESSION, epoch: 4, ...claimOf([unit(T1, 'اتقبلت في الشغل')]) };
+  const run = (over: { claim?: unknown; answer?: string | Error; epoch?: number; permit?: boolean; complete?: string }) => {
+    const calls: { name: string; body: Record<string, unknown> }[] = [];
+    const asked = jest.fn(async () => { if (over.answer instanceof Error) throw over.answer; return { content: over.answer ?? JSON.stringify({ ...NOTHING, facts: [fact('N1', ['U1'], 'اتقبلت في الشغل')] }) }; });
+    const deps = {
+      rpc: async (name: string, body: Record<string, unknown>) => { calls.push({ name, body });
+        return name === 'server_claim_reflection_v1' ? (over.claim === undefined ? STRETCH : over.claim) : name === 'server_reflection_material_v1' ? RAW : name === 'server_complete_reflection_v1' ? over.complete ?? 'COMPLETED' : null; },
+      gate: { begin: async () => ({ permitted: true, epoch: over.epoch ?? 4 }), usable: all },
+      permits: { acquire: async () => (over.permit === false ? null : { release: async () => undefined }) },
+      client: () => ({ complete: asked }), topics: {},
+    } as unknown as ReflectionDeps;
+    return { calls, asked, result: reflectOnce(deps) };
+  };
+  it('asks once and commits everything in one call', async () => {
+    const { calls, asked, result } = run({});
+    expect(await result).toBe('LEARNED');
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(calls.map((call) => call.name)).toEqual(['server_claim_reflection_v1', 'server_reflection_material_v1', 'server_complete_reflection_v1']);
+    expect((calls[2].body.p_learned as unknown[]).length).toBe(1);
+    expect(asked.mock.calls[0]).toEqual([expect.objectContaining({ maxTokens: REFLECTION_POLICY.maxOutputTokens }), expect.objectContaining({ maxRetries: 0 })]);
+  });
+  it('without consent, or a free place, nothing is asked and the stretch is free again', async () => {
+    for (const over of [{ epoch: 5 }, { permit: false }]) {
+      const { calls, asked, result } = run(over);
+      expect(await result).toBe('NOT_NOW');
+      expect(asked).not.toHaveBeenCalled();
+      expect(calls[1].name).toBe('server_release_reflection_v1');
+    }
+  });
+  it('an answer that did not come back whole writes nothing and leaves the stretch to its lease', async () => {
+    for (const answer of ['{"facts": [', new Error('timeout')]) {
+      const { calls, result } = run({ answer });
+      expect(await result).toBe('LEFT_FOR_RETRY');
+      expect(calls.map((call) => call.name)).not.toContain('server_complete_reflection_v1');
+    }
+  });
+  it('says what the database answered', async () => {
+    expect(await run({ complete: 'DISCARDED' }).result).toBe('DISCARDED');
+    expect(await run({ complete: 'NO_OP' }).result).toBe('LOST');
+    expect(await run({ claim: null }).result).toBe('NONE');
+  });
+});

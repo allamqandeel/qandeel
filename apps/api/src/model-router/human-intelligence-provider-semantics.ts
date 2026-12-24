@@ -192,7 +192,10 @@ export function buildHumanIntelligenceProviderSemantics(
   const behavioralInstructionIds = HUMAN_INTELLIGENCE_PROVIDER_INSTRUCTION_IDS
     .filter((instructionId) => authorized.has(instructionId));
 
-  const sessionReasoningContext = projectSessionReasoningContext(input.himContext);
+  // ISR-01 Stage 5 (CA-S5-05): a session context in which nothing is known tells the reply nothing, so it is not sent - nor
+  // is the envelope, unless a behavioural instruction or a Brain Context exists.
+  const projected = projectSessionReasoningContext(input.himContext);
+  const sessionReasoningContext = projected && projected.knownMetricCount > 0 ? projected : undefined;
   const brainContext = copyBrainContext(input.himBrainContext);
 
   if (!behavioralInstructionIds.length && !sessionReasoningContext && !brainContext) return undefined;

@@ -220,12 +220,17 @@ function assertFastDeepRuntimeDecisionPolicyV2Contract(world) {
   if ([...contractCode.matchAll(/from '([^']+)'/gu)].length !== 0)
     violated('the routing contract imports nothing at all');
 
-  // 5. Decision-before-claim topology and exactly one provider call.
-  const decisions = world.orchestrator.match(/decideFastDeepRoute\(/gu) ?? [];
-  if (decisions.length !== 1) violated('the v2 decision is computed exactly once on the turn path');
-  const decisionAt = world.orchestrator.indexOf('decideFastDeepRoute(userTurn.content)');
+  // 5. RE-PINNED by ISR-01 Stage 5 (CA-S5-08): a Personal turn is no longer routed by counting characters, question marks or
+  //    clauses. The v2 policy above stays pure and frozen, but no Personal turn calls it: the route is ONE constant with an
+  //    existing legal durable pair, taken before the canonical claim, and there is still exactly one provider call.
+  if (/decideFastDeepRoute/u.test(world.orchestrator)) violated('no Personal turn is routed by the shape of its words (CA-S5-08)');
+  if (!world.policy.includes("policyVersion: RUNTIME_ROUTING_POLICY_VERSION, path: 'FAST', reason: 'RUNTIME_ROUTING_V2_FAST_DEFAULT', complexityScore: 0,"))
+    violated('the one Personal route is the existing legal FAST pair');
+  const decisions = world.orchestrator.match(/const selection = /gu) ?? [];
+  if (decisions.length !== 1) violated('the route is taken exactly once on the turn path');
+  const decisionAt = world.orchestrator.indexOf('const selection = PERSONAL_REPLY_ROUTE;');
   const claimAt = world.orchestrator.indexOf('this.repository.claimTurn');
-  if (decisionAt < 0 || claimAt < 0) violated('the orchestrator routes through the v2 policy and the canonical claim');
+  if (decisionAt < 0 || claimAt < 0) violated('the orchestrator takes the one Personal route and the canonical claim');
   if (!(decisionAt < claimAt)) violated('the decision is taken BEFORE the canonical claim');
   for (const [marker, label] of [
     ['this.contextBuilder.build', 'ContextBuilder'],
@@ -414,11 +419,17 @@ test('P2 - anti-vacuity: the real guard rejects every named regression', () => {
     }],
     ['routing moved after the canonical claim', {
       orchestrator: shipped.orchestrator
-        .replace('const selection = decideFastDeepRoute(userTurn.content);\n', '')
-        .replace('    if (!claimed) {', '    const selection = decideFastDeepRoute(userTurn.content);\n    if (!claimed) {'),
+        .replace(/const selection = PERSONAL_REPLY_ROUTE;\r?\n/u, '')
+        .replace('    if (!claimed) {', '    const selection = PERSONAL_REPLY_ROUTE;\n    if (!claimed) {'),
     }],
-    ['routing was computed twice', {
-      orchestrator: `${shipped.orchestrator}\n// drift\nconst again = (t: string) => decideFastDeepRoute(t);\n`,
+    ['a Personal turn was routed by the shape of its words again', {
+      orchestrator: shipped.orchestrator.replace("const selection = PERSONAL_REPLY_ROUTE;", "const selection = decideFastDeepRoute(userTurn.content);"),
+    }],
+    ['the route was taken twice', {
+      orchestrator: `${shipped.orchestrator}\n// drift\nconst again = () => { const selection = PERSONAL_REPLY_ROUTE; return selection; };\n`,
+    }],
+    ['the Personal route stopped being the legal FAST pair', {
+      policy: shipped.policy.replace("path: 'FAST', reason: 'RUNTIME_ROUTING_V2_FAST_DEFAULT', complexityScore: 0,", "path: 'DEEP', reason: 'RUNTIME_ROUTING_V2_DEEP_COMPOSITE', complexityScore: 0,"),
     }],
     ['the retired input-length constant came back', {
       orchestrator: `const DEEP_INPUT_LENGTH = 1000;\n${shipped.orchestrator}`,
@@ -549,17 +560,18 @@ test('P3 - forward safety: every change a later QIR task is expected to make sta
   // acquisition surface — a later reviewed revision may reshape it again, and
   // this guard must stay indifferent. (The QIR-003 guard, not this one, owns
   // the gatherer law.)
-  const gatherLaunchLine = '      const foregroundGatherPromise = this.foregroundIntelligenceGatherer.gather({';
-  assert.ok(shipped.orchestrator.includes(gatherLaunchLine), 'the bounded gather launch exists at the baseline to mutate');
+  // RE-ANCHORED by ISR-01 Stage 5 (CA-S5-01): the acquisition surface is the one Personal builder's.
+  const gatherLaunchLine = '      const personalReply = this.personalReply.open({';
+  assert.ok(shipped.orchestrator.includes(gatherLaunchLine), 'the bounded knowledge launch exists at the baseline to mutate');
   const regathered = shipped.orchestrator.replace(gatherLaunchLine,
-    '      const foregroundGatherPromise = this.foregroundIntelligenceGathererV2.gather({');
+    '      const personalReply = this.personalReplyV2.open({');
   assert.notDeepEqual(regathered, shipped.orchestrator);
   assert.doesNotThrow(() => assertFastDeepRuntimeDecisionPolicyV2Contract({ ...shipped, orchestrator: regathered }),
     'a later reviewed task may revise the bounded foreground acquisition surface');
 
   // QIR-006: a foreground Question opportunity channel appears.
-  const recommendationLine = '      const recommendationGrounding = hypothesisResult ? this.recommendationGrounding.ground(hypothesisResult) : undefined;';
-  assert.ok(shipped.orchestrator.includes(recommendationLine), 'the recommendation stage exists at the baseline to extend');
+  const recommendationLine = '      const interactionPreferences = await interactionPreferencesPromise;';
+  assert.ok(shipped.orchestrator.includes(recommendationLine), 'a foreground join exists at the baseline to extend');
   const questionChannel = shipped.orchestrator.replace(recommendationLine,
     `${recommendationLine}\n      const questionOpportunity = await this.engine('question_opportunity',selection.path,()=>this.questionOpportunityChannel.read(userId, accessToken, claimed.session_id));`);
   assert.notDeepEqual(questionChannel, shipped.orchestrator);
@@ -572,10 +584,10 @@ test('P3 - forward safety: every change a later QIR task is expected to make sta
   // assembly surface — a later reviewed revision may reshape it again, and this
   // guard must stay indifferent. (The QIR-004 guard, not this one, owns the
   // budget law.)
-  const assemblyLine = '      const assembled = this.integratedContextBudget.assemble({';
+  const assemblyLine = '      const assembled = await personalReply.assemble({';
   assert.ok(shipped.orchestrator.includes(assemblyLine), 'the final provider-request assembly exists at the baseline to mutate');
   const budgeted = shipped.orchestrator.replace(assemblyLine,
-    '      const assembled = this.integratedContextBudgetV2.assemble({');
+    '      const assembled = await personalReplyV2.assemble({');
   assert.notDeepEqual(budgeted, shipped.orchestrator);
   assert.doesNotThrow(() => assertFastDeepRuntimeDecisionPolicyV2Contract({ ...shipped, orchestrator: budgeted }),
     'a later reviewed task may revise the integrated context budget assembly surface');
@@ -583,7 +595,8 @@ test('P3 - forward safety: every change a later QIR task is expected to make sta
   // Provider latency budgets and the LOW/HIGH mapping stay QIR-002-neutral.
   // S8A-01 (Product Owner, 2026-10-21): the shipped DEEP budget is 20 s by a controlled change.
   // S8A-02 CP3 correction (Product Owner, 2026-10-22): the shipped Personal budgets are FAST 10 s and DEEP 25 s.
-  const rebudgeted = shipped.orchestrator.replace('latencyBudgetMs: selection.path === \'DEEP\' ? 25000 : 10000,', 'latencyBudgetMs: selection.path === \'DEEP\' ? 12000 : 2500,');
+  // ISR-01 Stage 5 (CA-S5-08): one Personal route, one budget, 25 s.
+  const rebudgeted = shipped.orchestrator.replace('const PERSONAL_REPLY_LATENCY_BUDGET_MS = 25_000;', 'const PERSONAL_REPLY_LATENCY_BUDGET_MS = 12_000;');
   assert.notDeepEqual(rebudgeted, shipped.orchestrator);
   assert.doesNotThrow(() => assertFastDeepRuntimeDecisionPolicyV2Contract({ ...shipped, orchestrator: rebudgeted }),
     'a later reviewed task may retune the provider latency budget');
@@ -627,7 +640,7 @@ test('P5 - the guard is structurally independent of every mutable census gap', (
   for (const excluded of [
     'apps/api/src/model-router/model-profile.registry.ts',
     'apps/api/src/model-router/model-router.types.ts',
-    'apps/api/src/memory/memory-retriever.service.ts',
+    'apps/api/src/memory/personal-reply-knowledge.service.ts',
     'apps/api/src/hypothesis/hypothesis-reasoning-context.types.ts',
     'apps/api/src/post-response-intelligence/post-response-intelligence-dispatcher.service.ts',
   ]) {

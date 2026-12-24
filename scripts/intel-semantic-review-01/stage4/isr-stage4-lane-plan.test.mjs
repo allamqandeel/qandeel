@@ -2,7 +2,7 @@
 // guard's reservations need. Free: no request, no database.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { campaignPlan, laneAdmission, laneCommitment, requiredCeiling, stateCharge, stateHolds, PROJECTION_MARGIN, UNKNOWN_USAGE_ALLOWANCE } from './isr-stage4-lane-plan.mjs';
+import { campaignPlan, laneAdmission, laneCommitment, requiredCeiling, stage5Admission, stage5Ceiling, stateCharge, stateHolds, PROJECTION_MARGIN, UNKNOWN_USAGE_ALLOWANCE } from './isr-stage4-lane-plan.mjs';
 
 const at = (second, ms, reservationUsd, actualUsd, usageSource = 'reported') => ({ endpoint: 'responses', startedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, second)).toISOString(), totalMs: ms, reservationUsd, actualUsd, usageSource });
 
@@ -110,4 +110,26 @@ test('a lane is refused when its whole cap would pass the Stage 4 cap, the non-s
   assert.equal(ask(spent, 0.3, { cumulativeBeforeStage4Usd: 37.9 }).refusal, 'the official cumulative would exceed USD 40');
   // A simulated state is never money.
   assert.equal(ask([{ mode: 'simulated', capUsd: 100, settledUsd: 50, attempts: [], closed: false }], 0.3).total, 0);
+});
+
+test('Stage 5 lanes are counted against their own allocation, and with every earlier lane inside the cumulative cap', () => {
+  const earlier = [state(5, 2.774751)];
+  const five = (capUsd, settledUsd, more = {}) => state(capUsd, settledUsd, { budget: 'stage5', ...more });
+  const ask = (states, laneUsd, more = {}) => stage5Admission(states, { laneUsd, cumulativeBeforeStage4Usd: 33.847028, ...more });
+  assert.equal(ask(earlier, 5).refusal, null);
+  assert.equal(ask(earlier, 5).total, 0, 'what Stage 4 spent is not Stage 5\'s');
+  // The sealed reserve is Stage 5's own: the last USD 0.95 of 6.00 is closed to every other lane.
+  assert.equal(ask([...earlier, five(3, 3)], 2.05).refusal, null);
+  assert.match(ask([...earlier, five(3, 3)], 2.06).refusal, /^the non-sealed USD 3\.000000 \+ this lane 2\.06 would exceed USD 5\.05 \(USD 0\.95 reserved for the sealed set\)$/u);
+  assert.match(ask([...earlier, five(5.9, 5.9, { sealed: true })], 0.2).refusal, /^Stage 5 USD 5\.900000 \+ this lane 0\.2 would exceed the Stage 5 cap 6$/u);
+  assert.equal(ask([state(9, 6)], 5, { cumulativeBeforeStage4Usd: 33.847028 }).refusal, 'the official cumulative would exceed USD 43');
+  assert.match(ask([...earlier, five(0.4, 0.3, { campaign: 'a' })], 0.4, { campaign: 'a', campaignCapUsd: 0.6 }).refusal, /^campaign a: USD 0\.300000 held/u);
+});
+
+test('the first Stage 5 lane is planned from the dearer kind it resembles, and from its own kind once one exists', () => {
+  const lane = (kind, settledUsd) => ({ kind, caseId: 'x', clean: true, turns: 10, settledUsd, maxReservationUsd: 0.02, maxOutstandingUsd: 0.04 });
+  const plan = { caseId: 'x', kind: 'stage5-on-arc1', turns: 10 };
+  assert.equal(stage5Ceiling([], plan).feasible, false);
+  assert.equal(stage5Ceiling([lane('legacy-on-arc1', 0.1), lane('stage4-on-arc1', 0.2)], plan).projectedUsd, 0.2);
+  assert.equal(stage5Ceiling([lane('legacy-on-arc1', 0.1), lane('stage4-on-arc1', 0.2), lane('stage5-on-arc1', 0.05)], plan).projectedUsd, 0.05);
 });

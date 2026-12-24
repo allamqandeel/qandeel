@@ -24,37 +24,26 @@ import type { HimBrainContextService } from '../human-model/him-brain-context.se
 import type { ModelRouter, ModelRouterRequest } from '../model-router/model-router.types';
 import { CorrelationService } from '../observability/correlation.service';
 import { TelemetryService } from '../observability/telemetry.service';
-import { BoundedForegroundIntelligenceGathererService } from '../intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
-import type { QuestionForegroundSelectionService } from '../question/question-foreground-selection.service';
-import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime/integrated-context-budget-assembler.service';
 import { ConversationOrchestratorService } from './conversation-orchestrator.service';
 import type { ConversationRepository } from './conversation.repository';
 import type { ConversationTurn } from './conversation.types';
 import type { ContextBuilder } from './context-builder.types';
 import {
-  BehavioralResponsePolicyService, TEXT_V5_BEHAVIORAL_GUIDANCE, VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04,
+  VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04,
   VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03, VOICE_SELF_HEARING_GUIDANCE_TM_06, VOICE_SPOKEN_REPLY_GUIDANCE_TM_02, withSpokenCallReply, withVoiceNoteChannel,
 } from './behavioral-response-policy.service';
 import type { SafetyResponseGate, SafetyResponseGateResult } from './safety-response-gate.types';
-import type { MemoryRetrieverService } from '../memory/memory-retriever.service';
-import type { HypothesisReasoningContextService } from '../hypothesis/hypothesis-reasoning-context.service';
-import type { RecommendationGroundingService } from '../recommendation/recommendation-grounding.service';
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
 import type { InteractionPreferencesRepository } from '../interaction-preferences/interaction-preferences.repository';
 import type { ReplySpeechRepository } from '../voice-media/reply-speech.repository';
 import { SPEECH_HINT_POLICY } from '../speech-rendering';
-import { withAndeelSelfKnowledge } from '../capabilities/andeel-self-knowledge';
-import { unknownCapabilityStates } from '../capabilities/andeel-capability-catalogue';
+import { approvedInstructions, personalReplyRequest } from './testing/personal-reply-request.fixture';
 
 const SESSION = '00000000-0000-4000-8000-000000000401';
 const TURN = '00000000-0000-4000-8000-000000000402';
 const ASSISTANT = '00000000-0000-4000-8000-000000000403';
 
-// RECOVERY-01 Task 9 RE-ANCHOR: the Personal guidance is now the Behavioral Runtime's text guidance followed by ANDEEL's
-// self-knowledge (identity, initiative, capability truth, prepared actions, standing preferences, and the capability
-// knowledge - UNKNOWN for every gated capability here: this harness has no ReplyIntentsService). Byte-exact as before; TM-04 still follows the whole text guidance.
-const withSelf = (guidance: string, safetyGuided = false, surface: 'TEXT' | 'VOICE_NOTE' = 'TEXT') =>
-  withAndeelSelfKnowledge(guidance, { capabilities: unknownCapabilityStates(), surface, safetyGuided });
+// ISR-01 Stage 5 RE-ANCHOR (CA-S5-01 / 06): the Personal guidance is the ONE instruction set, byte-exact; TM-04 follows the surface line.
 
 describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
   const turnOf = (content: string, id = TURN): ConversationTurn => ({
@@ -70,6 +59,7 @@ describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
   let outcomes: jest.SpyInstance;
   let replySpeech: { recordChannel: jest.Mock };
   let orchestrator: ConversationOrchestratorService;
+  let openConfirmation: jest.Mock;
 
   const dispatched = (): ModelRouterRequest => router.generate.mock.calls[0][0] as ModelRouterRequest;
   const reply = (content: string) => router.generate.mockResolvedValue({ content, routingMetadata: { path: 'FAST' }, usage: { inputTokens: 1, outputTokens: 1 } } as never);
@@ -97,15 +87,11 @@ describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
     const correlation = new CorrelationService();
     telemetry = new TelemetryService(correlation);
     outcomes = jest.spyOn(telemetry, 'recordOperationalOutcome');
-    const foregroundGatherer = new BoundedForegroundIntelligenceGathererService(
-      { retrieve: jest.fn().mockResolvedValue([]) } as unknown as MemoryRetrieverService,
-      { build: jest.fn().mockResolvedValue({ coverageState: 'EMPTY', candidateHypothesisCount: 0 }) } as unknown as HypothesisReasoningContextService,
-      correlation, telemetry,
-    );
     const preferences = new InteractionPreferencesService({ read: jest.fn().mockResolvedValue([]) } as unknown as InteractionPreferencesRepository);
+    openConfirmation = jest.fn().mockResolvedValue('OPENED');
     replySpeech = { recordChannel: jest.fn().mockResolvedValue({ outcome: 'RECORDED' }) };
     orchestrator = new ConversationOrchestratorService(
-      repository, contextBuilder, safety as unknown as SafetyResponseGate, new BehavioralResponsePolicyService(),
+      repository, contextBuilder, safety as unknown as SafetyResponseGate,
       new HimTurnContextSelectionService(),
       { getSnapshot: jest.fn().mockRejectedValue(new ServiceUnavailableException()) } as unknown as HimIntelligenceSnapshotService,
       new HimReasoningConsumptionService(), new HimFastDeepConsumptionService(), new HimInteractionAdaptationService(),
@@ -113,21 +99,18 @@ describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
       new HimSessionReflectionConsumptionService(),
       { read: jest.fn().mockRejectedValue(new Error('none')) } as unknown as HimCrossContextForegroundAggregationService,
       { read: jest.fn().mockResolvedValue(undefined), consumeSourceRows: jest.fn() } as unknown as HimBrainContextService,
-      foregroundGatherer,
-      { select: jest.fn().mockResolvedValue({ state: 'LEGITIMATE_EMPTY', reason: 'NO_ELIGIBLE_GAP' }) } as unknown as QuestionForegroundSelectionService,
-      new IntegratedContextBudgetAssemblerService(telemetry),
-      { ground: jest.fn().mockReturnValue({ coverageState: 'EMPTY', reason: 'NO_ACTIVE_HYPOTHESES' }) } as unknown as RecommendationGroundingService,
-      router, correlation, telemetry, { plan: jest.fn().mockResolvedValue(null) } as never, preferences,
+      personalReplyRequest({ telemetry, correlation }),
+      router, correlation, telemetry, { plan: jest.fn().mockResolvedValue(null), openConfirmation } as never, preferences,
       undefined, replySpeech as unknown as ReplySpeechRepository,
     );
   });
 
   describe('a typed turn', () => {
-    it('sends Text v5 byte for byte and stores the output exactly as generated, markers and all', async () => {
+    it('sends the written instruction set byte for byte and stores the output exactly as generated, markers and all', async () => {
       const raw = '[[speech:JOY]]\nتمام [[say:مِلْك]] وده نص مكتوب.';
       reply(raw);
       await orchestrator.orchestrate('token', 'user', turnOf('hello'));
-      expect(dispatched().behavioralGuidance).toBe(withSelf(TEXT_V5_BEHAVIORAL_GUIDANCE));
+      expect(dispatched().behavioralGuidance).toBe(approvedInstructions());
       expect(storedContent()).toBe(raw);
       expect(channelOutcomes()).toEqual([]);
       expect(replySpeech.recordChannel).not.toHaveBeenCalled();
@@ -142,10 +125,10 @@ describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
   });
 
   describe('a VOICE_NOTE turn', () => {
-    it('sends Text v5 + TM-04 exactly (TM-03 is off in CP1) and nothing else changes; one generation, no other call', async () => {
+    it('sends the voice-note instruction set with TM-04 exactly (TM-03 is off in CP1) and nothing else changes; one generation, no other call', async () => {
       expect(SPEECH_HINT_POLICY).toBe('OFF');
       await orchestrator.orchestrate('token', 'user', turnOf('hello'), voice);
-      expect(dispatched().behavioralGuidance).toBe(`${withSelf(TEXT_V5_BEHAVIORAL_GUIDANCE, false, 'VOICE_NOTE')}\n\n${VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04}`);
+      expect(dispatched().behavioralGuidance).toBe(approvedInstructions({ surface: 'VOICE_NOTE', speech: [VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04] }));
       expect(router.generate).toHaveBeenCalledTimes(1);
     });
 
@@ -254,7 +237,7 @@ describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
     const streamWith = (pieces: string[], result: Record<string, unknown>) => {
       (router as unknown as { stream: jest.Mock }).stream = jest.fn().mockImplementation(async (_req: unknown, options: { onRelease: (p: string, s: unknown) => void }) => {
         for (const piece of pieces) options.onRelease(piece, { performance: { language: 'ar-EG', directions: [{ at: 0, text: 'bright' }], sensitive: false }, hints: [] });
-        return { routingMetadata: { path: 'FAST' }, usage: { inputTokens: 1, outputTokens: 1 }, ...result };
+        return { routingMetadata: { path: 'FAST' }, usage: { inputTokens: 1, outputTokens: 1 }, intents: { action: null, preferences: [] }, ...result };
       });
     };
 
@@ -292,6 +275,26 @@ describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
       expect(repository.finalizeTurn).not.toHaveBeenCalled();
       expect(live.released).toEqual([]);
       expect(live.ends).toEqual([{ kind: 'FAILED' }]);
+    });
+
+    // ISR-01 Stage 5 (CA-S5-11): the same confirmation on the voice-note paths, streamed and whole.
+    it('a Memory request the reply understood opens its confirmation after the stored reply; GUIDED, or a reply cut short, opens none', async () => {
+      const memory = { operation: 'FORGET', item: 'الشغل', said: 'انسى الشغل' };
+      const complete = { kind: 'COMPLETE', text: 'أنساه؟', tail: 'أنساه؟', performance: { language: 'ar-EG', directions: [], sensitive: false }, hints: [], intents: { action: null, preferences: [], memory } };
+      streamWith([], complete);
+      await orchestrator.orchestrate('token', 'user', turnOf('انسى الشغل'), { ...voice, liveReply: liveSink().sink as never });
+      expect(openConfirmation).toHaveBeenCalledWith({ accessToken: 'token', userId: 'user', sourceTurnId: TURN, intent: memory, supplied: [] });
+      expect(openConfirmation.mock.invocationCallOrder[0]).toBeGreaterThan(repository.finalizeTurn.mock.invocationCallOrder[0]!);
+
+      reply('[[speech:ar-EG]]\nأنساه؟\n[[mem:FORGET | item: الشغل | said: انسى الشغل]]');
+      await orchestrator.orchestrate('token', 'user', turnOf('انسى الشغل'), voice);
+      expect(openConfirmation).toHaveBeenCalledTimes(2);
+      expect(openConfirmation).toHaveBeenLastCalledWith(expect.objectContaining({ intent: memory }));
+
+      decide({ category: 'SELF_HARM_OR_SUICIDE', disposition: 'GUIDED', safetyGuidance: 'Respond supportively.' });
+      streamWith([], complete);
+      await orchestrator.orchestrate('token', 'user', turnOf('انسى الشغل'), { ...voice, liveReply: liveSink().sink as never });
+      expect(openConfirmation).toHaveBeenCalledTimes(2);
     });
 
     it('a typed turn never streams, even if a voice reply were passed: the text path is unchanged', async () => {

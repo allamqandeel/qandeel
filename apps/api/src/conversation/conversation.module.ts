@@ -19,20 +19,19 @@ import { ConversationOrchestratorService } from './conversation-orchestrator.ser
 import { ModelRouterModule } from '../model-router/model-router.module';
 import { CONTEXT_BUILDER } from './context-builder.types';
 import { ContextBuilderService } from './context-builder.service';
-import { BehavioralResponsePolicyService } from './behavioral-response-policy.service';
-import { BEHAVIORAL_RESPONSE_POLICY } from './behavioral-response-policy.types';
+import { PersonalReplyRequestService } from './personal-reply-request.service';
+import { PERSONAL_REPLY_KNOWLEDGE, REPLY_CONTINUITY } from './personal-reply-request.types';
+import { PersonalReplyKnowledgeAdapter } from './personal-reply-knowledge.adapter';
+import { ReplyContinuityRepository } from './reply-continuity.repository';
 import { SafetyResponseGateService } from './safety-response-gate.service';
 import { SAFETY_RESPONSE_GATE } from './safety-response-gate.types';
 import { MemoryModule } from '../memory/memory.module';
 import { HimModule } from '../human-model/him.module';
 import { ObservabilityModule } from '../observability/observability.module';
 import { HypothesisModule } from '../hypothesis/hypothesis.module';
-import { RecommendationModule } from '../recommendation/recommendation.module';
 import { InteractionPreferencesModule } from '../interaction-preferences/interaction-preferences.module';
 import { ReplyIntentsModule } from '../reply-intents/reply-intents.module';
-import { BoundedForegroundIntelligenceGathererService } from '../intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
 import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime/integrated-context-budget-assembler.service';
-import { QuestionForegroundSelectionService } from '../question/question-foreground-selection.service';
 import { ConversationTemporalController } from './conversation-temporal.controller';
 import type { CuSegmentationBinding, CuSegmentationBindingFactory } from '../conversation-unit/conversation-temporal-establishment.service';
 import { TemporalDeliveryRepository } from '../conversation-unit/temporal-delivery.repository';
@@ -56,6 +55,8 @@ import { ConversationSemanticEstablishmentService, interpretationWorstCaseMs } f
 import { DatabaseBackgroundPermitGate, UNGATED_BACKGROUND_PERMITS, type BackgroundPermitGate } from '../live-analysis/background-permits';
 import { BACKGROUND_PERMIT_GATE, CALL_ANALYSIS_CLAIM_BOUND_MS, CallAnalysisWorkerHost, callAnalysisWorkerEnabled } from '../live-analysis/call-analysis-worker.host';
 import { ConsolidationWorkerHost } from '../live-analysis/consolidation-worker.host';
+import { LivingKnowledgeService } from '../unified/living-knowledge.service';
+import { UnifiedWorkerHost } from '../unified/unified-worker.host';
 import { CALL_ANALYSIS_POLICY, callAnalysisClaimBoundMs, configuredLayerTimeoutMs, type CallAnalysisChainTimeouts } from '../live-analysis/call-analysis.worker';
 import { PostResponseIntelligenceModule } from '../post-response-intelligence/post-response-intelligence.module';
 import { ConversationSemanticRuntimeRepository } from '../live-focus/conversation-semantic-runtime.repository';
@@ -121,7 +122,7 @@ export function callAnalysisChainTimeouts(environment: NodeJS.ProcessEnv = proce
 @Module({
   // CTKL-01 T6-B: PostResponseIntelligenceModule for its lane-done publisher (the live analysis worker's frontier wake).
   // RECOVERY-01 Task 9: ReplyIntentsModule for ANDEEL's capability truth and the reply intents ledger (Personal only).
-  imports: [CognitionModule, ModelRouterModule, MemoryModule, HimModule, HypothesisModule, RecommendationModule, ObservabilityModule, InteractionPreferencesModule, VoiceModule, PostResponseIntelligenceModule, ReplyIntentsModule],
+  imports: [CognitionModule, ModelRouterModule, MemoryModule, HimModule, HypothesisModule, ObservabilityModule, InteractionPreferencesModule, VoiceModule, PostResponseIntelligenceModule, ReplyIntentsModule],
   // QHIA-011A: the explicit session context activation entry is its own
   // authenticated controller. It is a separate product command surface, never
   // part of create-turn input and never reached from a normal turn.
@@ -148,24 +149,13 @@ export function callAnalysisChainTimeouts(environment: NodeJS.ProcessEnv = proce
     { provide: CONTEXT_BUILDER, useExisting: ContextBuilderService },
     SafetyResponseGateService,
     { provide: SAFETY_RESPONSE_GATE, useExisting: SafetyResponseGateService },
-    BehavioralResponsePolicyService,
-    { provide: BEHAVIORAL_RESPONSE_POLICY, useExisting: BehavioralResponsePolicyService },
-    // QIR-003: the narrow bounded Memory + Hypothesis foreground gatherer over
-    // the EXISTING MemoryRetrieverService and HypothesisReasoningContextService
-    // (exported by the already-imported MemoryModule and HypothesisModule). It
-    // introduces no new repository, no new Data API boundary and no new
-    // database authority.
-    BoundedForegroundIntelligenceGathererService,
-    // QIR-006: the narrow bounded formal Question foreground selection service
-    // over the EXISTING explicit service-role channel and telemetry - exactly
-    // one selection RPC per provider-generating ALLOW turn, no new repository,
-    // no new Data API boundary, and no provider call of any kind.
-    QuestionForegroundSelectionService,
-    // QIR-004: the ONE final normalized provider-request assembly boundary. It
-    // depends only on the already-imported ObservabilityModule telemetry and
-    // the provider-neutral guidance renderer: no new repository, no new Data
-    // API boundary, no new database authority, and no migration.
+    // ISR-01 Stage 5: the ONE builder of a Personal reply's request, for a typed turn, a voice note and a live call.
+    PersonalReplyRequestService,
     IntegratedContextBudgetAssemblerService,
+    ReplyContinuityRepository,
+    { provide: REPLY_CONTINUITY, useExisting: ReplyContinuityRepository },
+    PersonalReplyKnowledgeAdapter,
+    { provide: PERSONAL_REPLY_KNOWLEDGE, useExisting: PersonalReplyKnowledgeAdapter },
     ConversationOrchestratorService,
     // T-03A2 / T-03D: the committed-CU / Session-clock / semantic-chain
     // boundary. The classes under `conversation-unit/` and `live-focus/` carry
@@ -283,6 +273,10 @@ export function callAnalysisChainTimeouts(environment: NodeJS.ProcessEnv = proce
     // ISR-01 Stage 2 (WP2.2 / WP2.3): the scoped consolidation worker. INERT unless ISR_CONSOLIDATION_WORKER=on (and never in
     // a test process); its binding is lazy, so nothing is read or asked until a row of a SHADOW / ACTIVE person is claimed.
     ConsolidationWorkerHost,
+    // ISR-01 Stage 5: finding the words of a forgetting, for everybody (0301); and Reflect, INERT unless ISR_UNIFIED_WORKER=on, and
+    // for everybody whose unified path is not on.
+    UnifiedWorkerHost,
+    LivingKnowledgeService,
     // INTEL-LIVE-01 CP1: the call's provisional attention lane - OFF unless LIVE_CALL_PROVISIONAL_ATTENTION is ON; a test
     // process binds none. The host registers it into VoiceModule's LiveCallAttentionBinding at start.
     {

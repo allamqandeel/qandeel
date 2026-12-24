@@ -13,7 +13,7 @@ describe('ConversationRepository context history', () => {
     created_at: '2026-01-02T00:00:00.000Z', updated_at: 'now', completed_at: 'now', ...overrides,
   });
 
-  it('bounds authoritative assistants then loads their source users under the same scope', async () => {
+  it('reads authoritative assistants and users side by side under the same scope and joins them by the answered turn', async () => {
     const assistant = row({});
     const user = row({ id: 'user-a', role: 'USER', content: 'input', source_turn_id: null, created_at: '2026-01-01T00:00:00.000Z' });
     const dataApi = { request: jest.fn().mockResolvedValueOnce([assistant]).mockResolvedValueOnce([user]) } as unknown as jest.Mocked<SupabaseDataApiService>;
@@ -35,8 +35,11 @@ describe('ConversationRepository context history', () => {
     expect(assistantQuery.get('order')).toBe('created_at.desc,id.desc');
     expect(assistantQuery.get('limit')).toBe('4');
     const userQuery = new URL(`https://local/${dataApi.request.mock.calls[1][1]}`).searchParams;
-    expect(userQuery.get('id')).toBe('in.(user-a)');
+    // Stage 5: one bounded page of the caller's own USER turns, never a list of ids in a URL.
+    expect(userQuery.get('id')).toBe('neq.current-a');
     expect(userQuery.get('role')).toBe('eq.USER');
+    expect(userQuery.get('order')).toBe('created_at.desc,id.desc');
+    expect(userQuery.get('limit')).toBe('4');
   });
 
   it('drops an assistant when its authoritative source USER is unavailable', async () => {
@@ -206,6 +209,9 @@ describe('ConversationRepository write authority', () => {
     expect(serviceApi.rpc).toHaveBeenCalledWith('record_turn_reading_supply_v2', { p_source_turn_id: 'turn', p_hypothesis_ids: ['reading-a', 'reading-b'] });
     serviceApi.rpc.mockResolvedValue(false as never);
     await expect(repository.recordReadingSupply({ sourceTurnId: 'turn', hypothesisIds: ['reading-a'] })).resolves.toBe(false);
+    // ISR-01 Stage 5 (0293): the Memories, under the same law.
+    await expect(repository.recordMemorySupply({ sourceTurnId: 'turn', memoryIds: ['memory-a'] })).resolves.toBe(false);
+    expect(serviceApi.rpc).toHaveBeenLastCalledWith('record_turn_memory_supply_v1', { p_source_turn_id: 'turn', p_memory_ids: ['memory-a'] });
   });
 
   it('finalizes through the server authority channel carrying safety disposition and canonical metadata only', async () => {

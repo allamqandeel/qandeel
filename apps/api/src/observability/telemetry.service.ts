@@ -48,16 +48,6 @@ const CONTEXT_BUDGET_LEGAL_SOURCE_OUTCOMES:ReadonlyMap<string,ReadonlySet<string
 ]);
 const CONTEXT_BUDGET_POLICY_VERSION='1';
 
-// QIR-006: the finite label registries for the bounded foreground formal
-// Question selection metric. Anything outside these exact sets is DROPPED
-// rather than emitted, so cardinality is bounded by construction and no gap
-// id, hypothesis id, confidence id, missing-information code, question
-// objective, user content, database error string, or provider/model identity
-// can ever become a label.
-const QUESTION_FOREGROUND_OUTCOMES:ReadonlySet<string>=new Set(['SELECTED','LEGITIMATE_EMPTY','OPTIONAL_AVAILABILITY_FAILURE','FOREGROUND_BUDGET_EXPIRY','HARD_FAILURE']);
-const QUESTION_FOREGROUND_EMPTY_REASONS:ReadonlySet<string>=new Set(['NO_ELIGIBLE_GAP','OUTSTANDING_OPEN_QUESTION']);
-const QUESTION_FOREGROUND_POLICY_VERSION='1';
-
 // PROD-OPS-01: the finite LEGAL relation for background operational outcomes -
 // domain -> operation -> outcome. A background pass that catches a failure and
 // retries later must still be VISIBLE; these are the only combinations that can
@@ -237,7 +227,6 @@ export class TelemetryService{
  private readonly routingDecisions:Instrument=this.safe<Instrument>(()=>metrics.getMeter('andeel-api').createCounter('qandeel.routing.decisions'),{});
  private readonly foregroundIntelligenceSourceOutcomes:Instrument=this.safe<Instrument>(()=>metrics.getMeter('andeel-api').createCounter('qandeel.foreground.intelligence.source'),{});
  private readonly contextBudgetSourceDecisions:Instrument=this.safe<Instrument>(()=>metrics.getMeter('andeel-api').createCounter('qandeel.context_budget.source_decisions'),{});
- private readonly questionForegroundSelections:Instrument=this.safe<Instrument>(()=>metrics.getMeter('andeel-api').createCounter('qandeel.question.foreground_selection'),{});
  private readonly contextBudgetBytes:Instrument=this.safe<Instrument>(()=>metrics.getMeter('andeel-api').createHistogram('qandeel.context_budget.bytes',{unit:'By'}),{});
  private readonly postResponseProviderBudgetDecisions:Instrument=this.safe<Instrument>(()=>metrics.getMeter('andeel-api').createCounter('qandeel.post_response.provider_budget'),{});
  private readonly operationalOutcomes:Instrument=this.safe<Instrument>(()=>metrics.getMeter('andeel-api').createCounter('qandeel.operations.outcomes'),{});
@@ -251,12 +240,12 @@ export class TelemetryService{
  private readonly aiUsageAudioInput:Instrument=this.safe<Instrument>(()=>metrics.getMeter('andeel-api').createCounter('qandeel.ai_usage.audio_input',{unit:'ms'}),{});
  private readonly aiUsageOperationStateCounts:Instrument=this.safe<Instrument>(()=>metrics.getMeter('andeel-api').createGauge('andeel.ai_usage.operations.state_count'),{});
  private readonly aiUsageOperationOldestAges:Instrument=this.safe<Instrument>(()=>metrics.getMeter('andeel-api').createGauge('andeel.ai_usage.operations.oldest_age',{unit:'s'}),{});
- private readonly tracer:Tracer;private readonly engineDuration:Instrument;private readonly providerDuration:Instrument;private readonly providerCalls:Instrument;private readonly providerErrors:Instrument;private readonly inputTokens:Instrument;private readonly outputTokens:Instrument;private readonly turnOutcomes:Instrument;private readonly publisherOperations:Instrument;private readonly hypothesisContextOutcomes:Instrument;private readonly hypothesisEligibilityOutcomes:Instrument;private readonly hypothesisIntentExtractionOutcomes:Instrument;private readonly hypothesisGenerationRequestAssemblyOutcomes:Instrument;private readonly controlledHypothesisGenerationOutcomes:Instrument;private readonly postGenerationConfidenceOutcomes:Instrument;
+ private readonly tracer:Tracer;private readonly engineDuration:Instrument;private readonly providerDuration:Instrument;private readonly providerCalls:Instrument;private readonly providerErrors:Instrument;private readonly inputTokens:Instrument;private readonly outputTokens:Instrument;private readonly turnOutcomes:Instrument;private readonly publisherOperations:Instrument;private readonly hypothesisEligibilityOutcomes:Instrument;private readonly hypothesisIntentExtractionOutcomes:Instrument;private readonly hypothesisGenerationRequestAssemblyOutcomes:Instrument;private readonly controlledHypothesisGenerationOutcomes:Instrument;private readonly postGenerationConfidenceOutcomes:Instrument;
  constructor(private readonly correlation:CorrelationService){
   this.tracer=this.safe(()=>trace.getTracer('andeel-api'),{startActiveSpan:(_name:string,_options:unknown,callback:(span:Span)=>unknown)=>callback(this.noopSpan())}as unknown as Tracer);
   const meter=this.safe(()=>metrics.getMeter('andeel-api'),undefined);
   this.engineDuration=this.safe<Instrument|undefined>(()=>meter?.createHistogram('qandeel.engine.duration',{unit:'ms'}),undefined)??{};this.providerDuration=this.safe<Instrument|undefined>(()=>meter?.createHistogram('andeel.provider.duration',{unit:'ms'}),undefined)??{};
-  this.providerCalls=this.safe<Instrument|undefined>(()=>meter?.createCounter('andeel.provider.calls'),undefined)??{};this.providerErrors=this.safe<Instrument|undefined>(()=>meter?.createCounter('andeel.provider.errors'),undefined)??{};this.inputTokens=this.safe<Instrument|undefined>(()=>meter?.createCounter('andeel.provider.input_tokens'),undefined)??{};this.outputTokens=this.safe<Instrument|undefined>(()=>meter?.createCounter('andeel.provider.output_tokens'),undefined)??{};this.turnOutcomes=this.safe<Instrument|undefined>(()=>meter?.createCounter('qandeel.turn.outcomes'),undefined)??{};this.publisherOperations=this.safe<Instrument|undefined>(()=>meter?.createCounter('qandeel.runtime_event_publisher.operations'),undefined)??{};this.hypothesisContextOutcomes=this.safe<Instrument|undefined>(()=>meter?.createCounter('qandeel.hypothesis_context.outcomes'),undefined)??{};this.hypothesisEligibilityOutcomes=this.safe<Instrument|undefined>(()=>meter?.createCounter('andeel.hypothesis_generation_eligibility.outcomes'),undefined)??{};this.hypothesisIntentExtractionOutcomes=this.safe<Instrument|undefined>(()=>meter?.createCounter('andeel.hypothesis_intent_extraction.outcomes'),undefined)??{};this.hypothesisGenerationRequestAssemblyOutcomes=this.safe<Instrument|undefined>(()=>meter?.createCounter('andeel.hypothesis_generation_request_assembly.outcomes'),undefined)??{};this.controlledHypothesisGenerationOutcomes=this.safe<Instrument|undefined>(()=>meter?.createCounter('andeel.controlled_hypothesis_generation.outcomes'),undefined)??{};this.postGenerationConfidenceOutcomes=this.safe<Instrument|undefined>(()=>meter?.createCounter('andeel.post_generation_confidence.outcomes'),undefined)??{};
+  this.providerCalls=this.safe<Instrument|undefined>(()=>meter?.createCounter('andeel.provider.calls'),undefined)??{};this.providerErrors=this.safe<Instrument|undefined>(()=>meter?.createCounter('andeel.provider.errors'),undefined)??{};this.inputTokens=this.safe<Instrument|undefined>(()=>meter?.createCounter('andeel.provider.input_tokens'),undefined)??{};this.outputTokens=this.safe<Instrument|undefined>(()=>meter?.createCounter('andeel.provider.output_tokens'),undefined)??{};this.turnOutcomes=this.safe<Instrument|undefined>(()=>meter?.createCounter('qandeel.turn.outcomes'),undefined)??{};this.publisherOperations=this.safe<Instrument|undefined>(()=>meter?.createCounter('qandeel.runtime_event_publisher.operations'),undefined)??{};this.hypothesisEligibilityOutcomes=this.safe<Instrument|undefined>(()=>meter?.createCounter('andeel.hypothesis_generation_eligibility.outcomes'),undefined)??{};this.hypothesisIntentExtractionOutcomes=this.safe<Instrument|undefined>(()=>meter?.createCounter('andeel.hypothesis_intent_extraction.outcomes'),undefined)??{};this.hypothesisGenerationRequestAssemblyOutcomes=this.safe<Instrument|undefined>(()=>meter?.createCounter('andeel.hypothesis_generation_request_assembly.outcomes'),undefined)??{};this.controlledHypothesisGenerationOutcomes=this.safe<Instrument|undefined>(()=>meter?.createCounter('andeel.controlled_hypothesis_generation.outcomes'),undefined)??{};this.postGenerationConfidenceOutcomes=this.safe<Instrument|undefined>(()=>meter?.createCounter('andeel.post_generation_confidence.outcomes'),undefined)??{};
  }
  withEngine<T>(engine:string,path:string|undefined,work:()=>Promise<T>|T):Promise<T>{return this.scoped(()=>this.correlation.withEngine(()=>this.span('qandeel.engine',{engine,processing_path:path},work)),work);}
  withProvider<T>(provider:string,model:string,path:string,timeout:number,work:()=>Promise<T>,usage?:(value:T)=>Usage|undefined):Promise<T>{return this.scoped(()=>this.correlation.withProvider(()=>this.providerSpan(provider,model,path,timeout,work,usage)),work);}
@@ -310,20 +299,6 @@ export class TelemetryService{
   if(!isRuntimeRoutingPath(path))return;
   if(!Number.isSafeInteger(bytes)||bytes<0)return;
   this.contextBudgetBytes.record?.(bytes,{component,measurement,processing_path:path,policy_version:CONTEXT_BUDGET_POLICY_VERSION});
- });}
- // QIR-006 bounded foreground formal Question selection outcome. At most four
- // FINITE dimensions - 5 outcomes x 2 paths x 1 policy version, plus a bounded
- // empty reason attached ONLY to the LEGITIMATE_EMPTY outcome - so cardinality
- // is bounded by construction: any value outside the exact frozen registries
- // is DROPPED rather than emitted, and an empty reason supplied with any other
- // outcome drops the whole emission as an impossible combination. The whole
- // call is fail-soft and can never alter a selection outcome or the turn.
- recordQuestionForegroundSelection(outcome:string,path:string,emptyReason?:string):void{this.safeVoid(()=>{
-  if(!QUESTION_FOREGROUND_OUTCOMES.has(outcome))return;
-  if(!isRuntimeRoutingPath(path))return;
-  if(emptyReason!==undefined&&(outcome!=='LEGITIMATE_EMPTY'||!QUESTION_FOREGROUND_EMPTY_REASONS.has(emptyReason)))return;
-  if(outcome==='LEGITIMATE_EMPTY'&&emptyReason===undefined)return;
-  this.questionForegroundSelections.add?.(1,{outcome,processing_path:path,policy_version:QUESTION_FOREGROUND_POLICY_VERSION,...(emptyReason!==undefined?{empty_reason:emptyReason}:{})});
  });}
  // QIR-005 post-response provider-budget decision. Four FINITE dimensions only
  // - 3 provider-backed effects x 3 decisions x 2 paths x 1 policy version - and
@@ -422,7 +397,6 @@ export class TelemetryService{
   this.aiUsageOperationStateCounts.record?.(count,labels);
   if(hasAge)this.aiUsageOperationOldestAges.record?.(oldestAgeSeconds as number,labels);
  });}
- recordHypothesisContext(outcome:'available'|'consumed'|'empty'|'rejected'|'failed',path:string,contractVersion=1,_candidateCount?:number,_includedCount?:number):void{this.safeVoid(()=>this.hypothesisContextOutcomes.add?.(1,{outcome,processing_path:path,contract_version:String(contractVersion)}));}
  recordHypothesisGenerationEligibility(outcome:'eligible'|'not_eligible'|'ambiguous'|'safety_ineligible'|'no_evidence'|'replay_skipped'|'failed',path?:string):void{this.safeVoid(()=>this.hypothesisEligibilityOutcomes.add?.(1,{outcome,...(path?{processing_path:path}:{}),contract_version:'1'}));}
  recordHypothesisIntentExtraction(outcome:'authorized'|'authority_rejected'|'provider_unavailable'|'provider_timeout'|'invalid_provider_output'|'provider_failed'|'skipped_not_eligible'|'skipped_replay',path?:string):void{this.safeVoid(()=>this.hypothesisIntentExtractionOutcomes.add?.(1,{outcome,...(path?{processing_path:path}:{}),contract_version:'1'}));}
  recordHypothesisGenerationRequestAssembly(outcome:'ready'|'not_ready'|'invariant_rejected',path?:string):void{this.safeVoid(()=>this.hypothesisGenerationRequestAssemblyOutcomes.add?.(1,{outcome,...(path?{processing_path:path}:{}),contract_version:'1'}));}

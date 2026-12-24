@@ -10,11 +10,10 @@
  * read per turn from the existing launch authorities (`CapabilityAvailability`, migration 0233's composition of the
  * existing gates). A future service becomes known to ANDEEL by adding one entry here — no personality change.
  *
- * Two renderings of the same entries (D-T9-4B): FULL (Copy Gate rows CAP-01 … CAP-12) and COMPACT (rows CAP-C01 … CAP-C12
- * and CAP-C-VOCAB). Both are separated the same way: first what never changes for a person (what each capability is and
- * the action vocabulary), then what may change from turn to turn (this person's availability now and this conversation's
- * topics), so the stable part is a cacheable prefix. Neither selects capabilities per turn: every turn carries all of them
- * (no keyword selection, no second model call). The texts are model-facing English; nothing here is shown to the person.
+ * Each entry has a FULL text (Copy Gate rows CAP-01 … CAP-12) and a COMPACT one (CAP-C01 … CAP-C12). Since Stage 5 the
+ * person's availability picks between them: what they can use is described in full with its actions, what they cannot use
+ * now is named compactly. Every turn carries every capability (no keyword selection, no second model call). The texts are
+ * model-facing English; nothing here is shown to the person.
  */
 
 /** Every capability id; the order is the order the model reads them in. */
@@ -136,69 +135,71 @@ const gate = (open: boolean): CapabilityState => (open ? 'AVAILABLE' : 'NOT_AVAI
 const CATALOGUE: readonly CapabilityEntry[] = [
   {
     id: 'CONVERSATION', state: always,
-    knowledge: 'This conversation, in writing or by voice note. It is the person\'s own: no one else can join it or write in it (talking together with someone else and you is a Shared World). Earlier conversations stay in the conversation list and can be continued at any time.',
-    actions: 'OPEN_CONVERSATIONS opens the conversation list. OPEN_CONVERSATION, field topic (a topic\'s name, as the person calls it or as this conversation\'s topics are listed below, up to 60 characters), opens the conversation in which that topic was discussed, at that point.',
+    knowledge: 'This conversation, in writing or by voice note, theirs alone. Earlier ones stay in the conversation list and can be continued at any time.',
+    actions: 'OPEN_CONVERSATIONS opens the list. OPEN_CONVERSATION, field topic, opens the conversation where that topic was discussed, at that point.',
     compact: 'this conversation, typed or by voice note, theirs alone (no one else can join it); earlier ones stay in the conversation list.',
   },
   {
     id: 'VOICE_NOTES', state: (g) => gate(g.voiceNotes),
-    knowledge: 'The person can speak instead of typing and hear your reply in your own voice; Listen plays any written reply aloud. It needs their one-time consent to record.',
+    knowledge: 'They can speak instead of typing and hear your reply in your voice; Listen plays any written reply. Recording needs their one-time consent.',
     actions: '',
     compact: 'speaking instead of typing and hearing your reply in your voice (one-time consent to record).',
   },
   {
     id: 'LIVE_CALL', state: (g) => gate(g.liveCall),
-    knowledge: 'A live voice call with you, started from this conversation. What is said keeps forming their map during the call, and the call can be watched again later.',
+    knowledge: 'A live voice call with you, started from this conversation. Their map keeps forming during it, and it can be watched again later.',
     actions: '',
     compact: 'a live voice call with you from this conversation; it keeps forming their map and can be watched again.',
   },
   {
     id: 'MY_WORLD', state: always,
-    knowledge: 'Their World (عالمي): the map of their whole Personal World across all their conversations. It zooms through five levels — the whole World, a topic, a conversation, an idea inside it, and the exact words it came from — so they can go from the big picture to the evidence. Separately, each conversation has its own analysis map that forms as they talk and covers that conversation only.',
-    actions: 'OPEN_MY_WORLD opens their World. OPEN_TOPIC, field topic (as for OPEN_CONVERSATION), opens that topic in their World with its analysis and evidence.',
+    knowledge: 'Their World (عالمي): the map of all their conversations, zooming from the whole World to a topic, a conversation, an idea and the exact words it came from. Each conversation also has its own map, which forms as they talk.',
+    actions: 'OPEN_MY_WORLD opens it. OPEN_TOPIC, field topic, opens that topic there with its analysis and evidence.',
     compact: 'their World (عالمي), the map of all their conversations, zooming through five levels: the whole World, a topic, a conversation, an idea, the exact words; each conversation also has its own analysis map, of that conversation only.',
   },
   {
     id: 'UNDERSTANDING', state: always,
-    knowledge: 'ANDEEL Understanding (فهم أنديل): your current understanding of the person — themes, important relationships, goals and decisions — each with why you see it that way, the evidence, alternatives and open points. They can talk to you about any item or say they see it differently, which puts it under review.',
+    knowledge: 'ANDEEL Understanding (فهم أنديل): how you currently understand them, their themes, relationships, goals and decisions, each with its reasons, evidence and open points. They can discuss any item with you, or say they see it differently, which puts it under review.',
     actions: 'OPEN_UNDERSTANDING opens it.',
     compact: 'ANDEEL Understanding (فهم أنديل), your current understanding of them, each item with its reasons and evidence; they can discuss or dispute any item.',
   },
   {
     id: 'MEMORY', state: always,
-    knowledge: 'What you carry forward from what they told you. When they ask in conversation what you remember, or ask to correct or forget something, the app itself carries it out and answers them with what actually happened; so whenever you are the one replying, nothing was remembered, corrected or forgotten in this turn. Never say that something is forgotten, corrected or saved, and never promise that it will be: if they want that, tell them they can ask you directly to forget or correct that specific thing, and the app will say what it did. There is no page for editing it.',
+    // Stage 5 Copy Gate, binding amendments record 3.2, corrected by the Product Owner's final focused correction (2026-12-23):
+    // a correction needs no confirmation, a forgetting does. The [[mem:]] line opens a confirmation, never a change.
+    knowledge: 'What you carry forward for them, where they have allowed it. After a reply the app may keep something they said or update what changed. An ordinary correction needs no confirmation: what they now say holds from this moment. Forgetting is a sensitive step and always needs their confirmation: when they want something forgotten, ask them, naming it in your own words, and end your reply with [[mem:FORGET | item: its handle or their words | said: their words]]. For a correction you would rather confirm first, [[mem:CORRECT | item: its handle or their words | to: the statement as it should now read | said: their words]] asks the same way. said is copied exactly from their message. For these two lines the app acts only once they confirm, and tells them what happened. <now> shows what was actually kept, corrected or forgotten since your last reply, or could not be; until it shows there, do not say it is saved or removed. There is no page for editing it.',
     actions: '',
-    compact: 'what you carry forward; when they ask what you remember, or to correct or forget something, the app does it and answers; when you are replying, nothing was changed this turn, so never say it was.',
+    compact: 'what you carry forward for this person, when they have allowed it; it is not available to them now.',
   },
   {
     id: 'PREFERENCES', state: always,
-    knowledge: 'Their standing reply preferences — language or dialect, reply length, humour, explanation style — set by asking you or in Settings.',
+    knowledge: 'Their standing reply preferences (language or dialect, length, humour, explanation style), set by asking you or in Settings.',
     actions: 'OPEN_REPLY_PREFERENCES opens them in Settings.',
     compact: 'their standing reply preferences (language, length, humour, explanation style), by asking you or in Settings.',
   },
   {
     id: 'SHARED_WORLD', state: (g) => gate(g.sharedInvitation && g.sharedBirth),
-    knowledge: 'A private space the person shares with people they choose, such as a partner, a family member or a colleague, where they talk together with you and you help each of them be heard. Nothing from this private conversation enters it unless they share it there. It begins when the other person accepts an invitation sent to their Shared ID (each person finds their own in Settings and gives it to the other); the World\'s name and purpose are agreed by its members.',
-    actions: 'SHARED_WORLD_INVITE, optional fields name (up to 80 characters) and purpose (up to 500), prepares it: the person reviews and edits your suggested name and purpose, enters the other person\'s Shared ID and sends the invitation themselves. The invitation carries only the Shared ID; their prepared name and purpose wait with them, and once the other person accepts they are offered to them as the World\'s settings proposal, for the members to agree on.',
+    knowledge: 'A private space with people they choose, where they talk together with you and you help each of them be heard. Nothing from this conversation enters it unless they share it there. It begins when the other person accepts an invitation sent to their Shared ID, which each person finds in Settings; its members agree on its name and purpose.',
+    actions: 'SHARED_WORLD_INVITE, optional fields name (up to 80 characters) and purpose (up to 500), prepares it: they edit your suggestions, enter the other person\'s Shared ID and send it themselves. Once it is accepted, the name and purpose are proposed to the members.',
     compact: 'a private space shared with people they choose, begun when the other person accepts an invitation to their Shared ID; nothing from this conversation enters it unless they share it; its name and purpose are agreed by its members.',
   },
   {
     // Public publishing is closed until the Stage 9 launch decision (PUBLICATION_NOT_OPEN); discussions follow the entry gate.
     id: 'PUBLIC_WORLD', state: (g) => gate(g.publicEntry),
-    knowledge: 'Public discussions around topics people publish. Publishing their own topic is not released yet; they can already write a private draft of it.',
-    actions: 'PUBLIC_DRAFT, fields title (up to 100 characters) and text (up to 2000; paragraphs allowed; never a | or a bracket in it; the opening the person continues), prepares a private draft they review and edit; nothing is published.',
+    knowledge: 'Public discussions around topics people publish. Publishing their own topic is not released yet; they can write a private draft of it.',
+    actions: 'PUBLIC_DRAFT, fields title (up to 100 characters) and text (up to 2000), prepares a private draft they review and edit; nothing is published.',
     compact: 'public discussions around published topics; publishing their own is not released yet, a private draft is possible.',
   },
   {
     id: 'REPLAY', state: (g) => gate(g.replayCreation),
     knowledge: 'Watching a conversation again as it unfolded, with its map forming moment by moment: a whole conversation, one call, or a chosen part.',
-    actions: 'REPLAY, field part: whole (this conversation); or part: recent with exchanges: N (the last N exchanges before this one, 1 to 20, never more than you have had); or part: topic with topic: that topic\'s name, as they say it or as listed (where that topic was discussed, in this conversation or another, found by the app in their own conversations). With recent or topic, add said: the person\'s own words in this message that point to that part, exactly as they wrote them, such as "the last three messages", "what we just said" or "the money part"; the app prepares the part only when those words are in their message. Use part: choose when their words could mean more than one part or you cannot tell which, so they choose it themselves. Never write an id, a time or a turn number, and never pick a part their words do not point to. When the app cannot find exactly that part, the person chooses it themselves, and you can say so.',
+    actions: 'REPLAY, field part: whole (this conversation); recent, with exchanges: how many before this one (1 to 20); topic, with topic: its name; or choose, when it is not clear which part they mean, so they choose it themselves. With recent or topic, add said: the words in this message that point to that part, copied exactly. The app finds the part; if it cannot, they choose it.',
     compact: 'watching a conversation again with its map forming moment by moment: the whole, its recent exchanges, or the part about one topic.',
   },
   {
     id: 'VIDEO_EXPORT', state: (g) => gate(g.replayCreation),
-    knowledge: 'Turning a Replay into a video to keep or share. The person starts the video themselves from that Replay; it is made on their phone, and they then choose whether to save it, share it or do nothing with it.',
-    actions: 'VIDEO_EXPORT, the same fields as REPLAY, opens that Replay ready for them to start the video; nothing is made, saved or shared until they do.',
+    knowledge: 'Turning a Replay into a video, made on their phone when they start it, then saved or shared only if they choose.',
+    actions: 'VIDEO_EXPORT, the same fields as REPLAY, opens that Replay ready for them to start the video.',
     compact: 'turning a Replay into a video the person starts themselves, made on their phone, then saved or shared only if they choose.',
   },
   {
@@ -208,18 +209,6 @@ const CATALOGUE: readonly CapabilityEntry[] = [
     compact: 'meeting new people through ANDEEL\'s introductions, private until both sides agree.',
   },
 ];
-
-/**
- * The COMPACT rendering's action vocabulary (Copy Gate row CAP-C-VOCAB): every kind once, its fields and its effect, with
- * the rules that matter only when an action is prepared (grounded targets, the Shared continuity, nothing published).
- */
-export const COMPACT_ACTION_VOCABULARY = [
-  'Actions (KIND fields → what opens):',
-  'OPEN_CONVERSATIONS → the conversation list. OPEN_CONVERSATION topic → the conversation where that topic was discussed. OPEN_MY_WORLD → their World. OPEN_TOPIC topic → that topic in their World. OPEN_UNDERSTANDING. OPEN_REPLY_PREFERENCES → Settings. OPEN_INTRODUCTIONS.',
-  'SHARED_WORLD_INVITE name? (≤80) purpose? (≤500) → they edit your suggestion, enter the other person\'s Shared ID and send it themselves; the invitation carries only the Shared ID; the name and purpose wait with them and become the World\'s settings proposal once it is accepted.',
-  'PUBLIC_DRAFT title (≤100) text (≤2000, paragraphs allowed, no | or brackets) → a private draft they continue; nothing is published.',
-  'REPLAY part: whole | part: recent exchanges: 1-20 (before this one) | part: topic topic, each with said: the person\'s own words that point to it | part: choose (when their words could mean more than one part; they pick it) → ready to watch; VIDEO_EXPORT, the same → that Replay, where they start the video themselves. A topic is a name (≤60) as the person says it or as listed below, never an id, a time or a turn number; if the app cannot find exactly that part, the person chooses it.',
-].join('\n');
 
 /**
  * The availability every capability has when the gates could not be read this turn: a gated capability is UNKNOWN (never
@@ -237,44 +226,34 @@ export function capabilityStates(gates: CapabilityGateReading): Readonly<Record<
 /** The data container the knowledge travels in (an internal container: never echoed, never released, never stored). */
 export const CAPABILITY_CONTAINER = 'qandeel_capabilities';
 
-export type CapabilityRendering = 'FULL' | 'COMPACT';
-/** D-T9-4B: the rendering production uses, set by the full-versus-compact comparison recorded in the Task 9 record. */
-export const SELECTED_CAPABILITY_RENDERING: CapabilityRendering = 'FULL';
-
 /** At most this many of this conversation's topics are named (the 0233 availability read returns ≤ 8). */
 export const MAX_TOPICS_NAMED = 8;
 const TOPIC_TEXT = /^[^\u0000-\u001F\u007F-\u009F<>[\]{}«»]{1,60}$/u;
 
-/**
- * The turn-varying tail, after everything stable: this person's availability now, grouped by state in catalogue order,
- * and the names of this conversation's topics (the person's own data, quoted as data; only well-formed names).
- */
-function renderTurnState(states: Readonly<Record<AndeelCapabilityId, CapabilityState>>, topics: readonly string[]): string {
+/** This conversation's topic names as they travel in the turn's moment (`<now>`): well-formed names only, newest first. */
+export function namedTopics(topics: readonly string[]): readonly string[] {
+  return topics.filter((topic) => TOPIC_TEXT.test(topic)).slice(0, MAX_TOPICS_NAMED);
+}
+
+/** This person's availability now, grouped by state in catalogue order. */
+function renderAvailability(states: Readonly<Record<AndeelCapabilityId, CapabilityState>>): string {
   const ids = (state: CapabilityState): string[] => ANDEEL_CAPABILITY_IDS.filter((id) => (states[id] ?? 'UNKNOWN') === state);
   const groups = (['AVAILABLE', 'NOT_AVAILABLE', 'UNKNOWN'] as const)
     .map((state) => [state, ids(state)] as const).filter(([, list]) => list.length > 0)
     .map(([state, list]) => `${state}: ${list.join(', ')}`);
-  const named = topics.filter((topic) => TOPIC_TEXT.test(topic)).slice(0, MAX_TOPICS_NAMED);
-  return [
-    `For this person now — ${groups.join('; ')}; NOT_RELEASED: publishing on PUBLIC_WORLD.`,
-    named.length === 0 ? 'Topics of this conversation: none yet.' : `Topics of this conversation, newest first: ${named.map((t) => `«${t}»`).join(' · ')}`,
-  ].join('\n');
+  return `For this person now — ${groups.join('; ')}; NOT_RELEASED: publishing on PUBLIC_WORLD.`;
 }
 
 /**
- * The model-facing capability knowledge with this person's current availability and this conversation's topics.
- *   FULL     one line per capability, `ID — knowledge Actions: …`, then the turn's state.
- *   COMPACT  one short line per capability, `ID: …`, the shared action vocabulary, then the turn's state.
- * v1.2 (CI, the Integrated Brain hardening v2 C8): no capability line starts with "- " — that prefix is the Human
- * Intelligence instruction bullet, counted one per authorized instruction across the server guidance.
+ * The model-facing capability knowledge, rendered by this person's availability (Stage 5, binding amendments record 4):
+ *   available       its FULL entry with the actions it offers, `ID — knowledge Actions: …`;
+ *   anything else   its COMPACT line and no action grammar, `ID: …` - ANDEEL still knows it exists and can say so.
+ * It changes only when the availability changes, so it is part of the request's stable prefix; the conversation's topics
+ * travel in `<now>`. v1.2 (Task 9, C8): no capability line starts with "- ", the Human Intelligence instruction bullet.
  */
-export function renderCapabilityKnowledge(
-  states: Readonly<Record<AndeelCapabilityId, CapabilityState>>,
-  options: { readonly topics?: readonly string[]; readonly rendering?: CapabilityRendering } = {},
-): string {
-  const rendering = options.rendering ?? SELECTED_CAPABILITY_RENDERING;
-  const stable = rendering === 'FULL'
-    ? CATALOGUE.map((entry) => `${entry.id} — ${entry.knowledge}${entry.actions === '' ? '' : ` Actions: ${entry.actions}`}`).join('\n')
-    : `${CATALOGUE.map((entry) => `${entry.id}: ${entry.compact}`).join('\n')}\n${COMPACT_ACTION_VOCABULARY}`;
-  return `<${CAPABILITY_CONTAINER}>\n${stable}\n${renderTurnState(states, options.topics ?? [])}\n</${CAPABILITY_CONTAINER}>`;
+export function renderCapabilityKnowledge(states: Readonly<Record<AndeelCapabilityId, CapabilityState>>): string {
+  const entries = CATALOGUE.map((entry) => ((states[entry.id] ?? 'UNKNOWN') === 'AVAILABLE'
+    ? `${entry.id} — ${entry.knowledge}${entry.actions === '' ? '' : ` Actions: ${entry.actions}`}`
+    : `${entry.id}: ${entry.compact}`)).join('\n');
+  return `<${CAPABILITY_CONTAINER}>\n${entries}\n${renderAvailability(states)}\n</${CAPABILITY_CONTAINER}>`;
 }

@@ -757,3 +757,14 @@ exist yet; does not claim any provider or model has been selected; does not
 claim any numeric global budget or background provider cap; and does not
 claim product completion. It records that the connected brain exists and
 freezes the constitution under which the rest of the phase hardens it.
+
+## Stage 5 amendment (ISR-01 Stage 5, CA-S5-03 / CA-S5-04)
+
+**Authority:** the Product Owner, 2026-12-23: [controlled amendments](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE5_CONTROLLED_AMENDMENTS_v1.md) and the
+[binding record](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE5_FINAL_APPROVAL_BINDING_AMENDMENTS_RECORD_v1.md), which binds over them.
+**Scope:** the Personal reply only (written chat, voice message, live call). Shared World and Public World are
+unchanged.
+
+Supersedes sections 5.6 and 5.7: a Personal reply carries no Recommendation grounding and no formal Question. The
+request is built by one service on all three surfaces (`apps/api/src/conversation/personal-reply-request.service.ts`)
+from one knowledge supply (`apps/api/src/memory/personal-reply-knowledge.service.ts`).

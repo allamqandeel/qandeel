@@ -133,12 +133,16 @@ test('the substrate is reachable ONLY through the named T-03A2 boundary', () => 
   // modules, its validator and repository the frozen TYPE authorities - and every write goes through 0281's act writer. The
   // files are named exactly and fall under every assertion below that the Stage 2 files do.
   const ISR01_STAGE3_REFERENCERS = ['brain-stewardship.provider.ts'];
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 Steps 2 and 3 (the Product Owner's implementation authorization, 2026-12-23; declared): the one reading and the
+  // finding of forgotten words place a quote with the frozen anchor arithmetic (cu-anchor-mapper) and its size bounds; they commit nothing.
+  const ISR01_STAGE5_REFERENCERS = ['forgotten-words.ts', 'interpretation-runtime.ts', 'reading.ts'];
   const ISR01_STAGE2_REFERENCERS = ['arabic-span-locator.spec.ts', 'arabic-span-locator.ts', 'brain-consolidation.provider.ts', 'brain-interpretation.provider.ts', ...ISR01_STAGE3_REFERENCERS];
   assert.deepEqual(referencing, [
     ...ISR01_STAGE2_REFERENCERS,
     'conversation-temporal.controller.spec.ts',
     'conversation-temporal.controller.ts',
     'conversation.module.ts',
+    ...ISR01_STAGE5_REFERENCERS,
   ], 'only the authorized wiring may reach the committed-CU substrate');
   const interpretationReferencers = walk(API_SRC).filter((file) => file.url.includes('/interpretation/') && ISR01_STAGE2_REFERENCERS.includes(file.name));
   assert.equal(interpretationReferencers.length, ISR01_STAGE2_REFERENCERS.length, 'the re-anchored files are the interpretation\'s own');

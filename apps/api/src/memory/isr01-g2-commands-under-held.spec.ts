@@ -12,7 +12,7 @@ import { MemoryControlService } from './memory-control.service';
 import type { MemoryControlRepository } from './memory-control.repository';
 import { MemoryWriteEvaluatorService } from './memory-write-evaluator.service';
 import type { MemoryRecord } from './memory.types';
-import { capturableMessage, handledAsCommand } from '../personal-understanding/personal-understanding-capture.service';
+import { capturableMessage } from '../personal-understanding/personal-understanding-capture.service';
 
 const USER = 'aaaaaaaa-0000-4000-8000-000000000001';
 const OCTOBER: MemoryRecord = {
@@ -70,8 +70,8 @@ const NOT_A_COMMAND = [
 describe('ISR-01 G2 §6B: clear forget / correct commands in natural phrasing are the person\'s own commands', () => {
   it.each(DIRECT_AND_NATURAL_FORGET)('FORGET: %s', (content, target) => {
     expect(interpretMemoryControl(content)).toMatchObject({ kind: 'FORGET', target });
-    // The command path's to execute. The analysis reads the message too (PO 2026-12-22, constraint 4), told it was acted on.
-    expect(handledAsCommand(content)).toBe(true);
+    // The command path's to execute. The analysis reads the message too (PO 2026-12-22, constraint 4); that it was acted on
+    // is read from the executed command's own record (ISR-01 Stage 5, 0291), never from these words.
     expect(capturableMessage(content)).not.toBeNull();
   });
 
@@ -82,12 +82,16 @@ describe('ISR-01 G2 §6B: clear forget / correct commands in natural phrasing ar
     ["Correction: I'm not a student anymore, I'm an engineer", 'a student', "I'm an engineer"],
   ])('CORRECT: %s', (content, previous, replacement) => {
     expect(interpretMemoryControl(content)).toMatchObject({ kind: 'CORRECT', previous, replacement });
-    expect(handledAsCommand(content)).toBe(true);
     expect(capturableMessage(content)).not.toBeNull();
   });
 
   it.each(NOT_A_COMMAND)('a hedge, a question or someone else\'s words is not a command: %s', (content) => {
     expect(interpretMemoryControl(content)).toBeNull();
+  });
+
+  it('ISR-01 Stage 5: a corrected fact keeps the weight the model gave it, never its type\'s default', async () => {
+    const planned = await plan([{ ...OCTOBER, importance: 0.9 }], 'غلط، أنا مش ساكن في أكتوبر، أنا ساكن في طنطا');
+    expect(planned).toMatchObject({ kind: 'CORRECT', outcome: 'CORRECTED', newMemory: { importance: 0.9 } });
   });
 
   it('the natural phrasing executes through the real Memory-control boundary exactly like the direct command', async () => {

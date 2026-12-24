@@ -25,6 +25,12 @@ export function formationEpisodeQuietMs(environment: NodeJS.ProcessEnv = process
   return value >= 60_000 && value <= 86_400_000 ? value : KNOWLEDGE_FORMATION_EPISODE_POLICY.quietMs;
 }
 
+/** How many new Memories make a stretch due while the conversation goes on (workload). The policy's, unless configuration names 1-1000. */
+export function formationEpisodeAccumulated(environment: NodeJS.ProcessEnv = process.env): number {
+  const value = /^\d{1,4}$/u.test(environment.ISR_FORMATION_EPISODE_ACCUMULATED ?? '') ? Number(environment.ISR_FORMATION_EPISODE_ACCUMULATED) : NaN;
+  return value >= 1 && value <= 1_000 ? value : KNOWLEDGE_FORMATION_EPISODE_POLICY.accumulated;
+}
+
 @Injectable()
 export class KnowledgeFormationEpisodeHost implements OnModuleInit, OnModuleDestroy {
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -54,7 +60,7 @@ export class KnowledgeFormationEpisodeHost implements OnModuleInit, OnModuleDest
       // Lazy: the adapter and its credential are read on the first stretch read, never at bootstrap.
       read: (material) => (this.provider ??= this.compose()).read(material),
     };
-    const policy = { ...KNOWLEDGE_FORMATION_EPISODE_POLICY, quietMs: formationEpisodeQuietMs() };
+    const policy = { ...KNOWLEDGE_FORMATION_EPISODE_POLICY, quietMs: formationEpisodeQuietMs(), accumulated: formationEpisodeAccumulated() };
     for (let taken = 0; taken < policy.perAsk; taken += 1) {
       if (await formOneEpisode(deps, policy) === 'NONE') return;
     }

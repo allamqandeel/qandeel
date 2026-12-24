@@ -6,9 +6,7 @@
 //                                                                          zero cost: no key; the local stand-in answers
 //   node scripts/ctkl-01/ctkl-launch.mjs --paid --confirm-cap-usd=1.00 [--scratch=<dir>] [--stages=...]
 //                                                                          (stages: embed, reply, roles, calibrate - the
-//                                                                          768-dimension semantic calibration corpus; e2e -
-//                                                                          the phase-1 requests <dir>/e2e-requests.json,
-//                                                                          written by ctkl-e2e-assemble.ts, sent to Luna; aea -
+//                                                                          768-dimension semantic calibration corpus; aea -
 //                                                                          the 0223 capture-order check: <dir>/aea-requests.json,
 //                                                                          written by ctkl-aea-luna.ts, one phase per run)
 //                                                                          PAID, inside the USD 1.00 cap
@@ -59,7 +57,7 @@ for (const a of args) if (!known.has(a) && !/^--(?:scratch|stages|confirm-cap-us
 const scratch = opt('scratch') ?? process.env.CTKL_SCRATCH;
 if (!scratch || !isAbsolute(scratch)) refuse('--scratch=<absolute dir> (or CTKL_SCRATCH) is required');
 const stages = opt('stages') ?? process.env.CTKL_STAGES ?? 'embed,reply,roles';
-if (!/^(?:embed|reply|roles|calibrate|e2e|aea|usefulness|memory|acceptance)(?:,(?:embed|reply|roles|calibrate|e2e|aea|usefulness|memory|acceptance))*$/u.test(stages)) refuse('--stages must list embed, reply, roles, calibrate, e2e, aea, usefulness, memory and/or acceptance');
+if (!/^(?:embed|reply|roles|calibrate|aea|memory|acceptance)(?:,(?:embed|reply|roles|calibrate|aea|memory|acceptance))*$/u.test(stages)) refuse('--stages must list embed, reply, roles, calibrate, aea, memory and/or acceptance');
 // CTKL-01 Task 6 E: the acceptance stage runs alone, on a named disposable database (the driver refuses one that is not fresh).
 const acceptance = stages.split(',').includes('acceptance');
 if (acceptance && stages !== 'acceptance') refuse('--stages=acceptance must be the only stage');

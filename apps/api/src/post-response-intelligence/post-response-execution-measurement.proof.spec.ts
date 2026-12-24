@@ -1163,7 +1163,7 @@ describe('CTKL-01 AEA - execution measurement of the corrected architecture (MOD
     expect(host).toContain('if (answered === provider) worker.providerAnswered();');
     expect(worker).toMatch(/ providerAnswered\(\): void \{\s+this\.signalRecovery\(\);\s+\}/u);
     expect(worker).not.toContain("if (outcome === 'COMMITTED' && mode === 'PROVIDER') this.signalRecovery();");
-    expect([DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS, DEFAULT_HYPOTHESIS_EVIDENCE_ASSOCIATION_TIMEOUT_MS, DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS, DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS]).toEqual([15_000, 5_000, 5_000, 10_000]);
+    expect([DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS, DEFAULT_HYPOTHESIS_EVIDENCE_ASSOCIATION_TIMEOUT_MS, DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS, DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS]).toEqual([25_000, 5_000, 5_000, 10_000]);
     // Reply latency is not on the post-response path: nothing outside the post-response module imports the consumer or the
     // dispatcher, and the text request commits the outbox row before (and independently of) any background work.
     const module = readFileSync(join(__dirname, 'post-response-intelligence.module.ts'), 'utf8');

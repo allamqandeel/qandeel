@@ -17,28 +17,23 @@ import type { HimBrainContextService } from '../human-model/him-brain-context.se
 import type { ModelRouter, ModelRouterRequest } from '../model-router/model-router.types';
 import { CorrelationService } from '../observability/correlation.service';
 import { TelemetryService } from '../observability/telemetry.service';
-import { BoundedForegroundIntelligenceGathererService } from '../intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
-import type { QuestionForegroundSelectionService } from '../question/question-foreground-selection.service';
-import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime/integrated-context-budget-assembler.service';
 import { ConversationOrchestratorService } from './conversation-orchestrator.service';
 import type { ConversationRepository } from './conversation.repository';
 import type { ConversationTurn } from './conversation.types';
 import type { ContextBuilder } from './context-builder.types';
 // S8A-02 CP3 correction (Product Owner, 2026-10-22): re-anchored to Text v5 (core v3.2), with the standing-preference block
 // LEADING the guidance in its v2 wording and the GUIDED Safety humour suspension still last.
-import { BehavioralResponsePolicyService, TEXT_V5_BEHAVIORAL_GUIDANCE } from './behavioral-response-policy.service';
+import { PERSONAL_IDENTITY } from './personal-reply-instructions';
 import type { SafetyResponseGate, SafetyResponseGateResult } from './safety-response-gate.types';
-import type { MemoryRetrieverService } from '../memory/memory-retriever.service';
-import type { HypothesisReasoningContextService } from '../hypothesis/hypothesis-reasoning-context.service';
-import type { RecommendationGroundingService } from '../recommendation/recommendation-grounding.service';
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
 import type { InteractionPreferencesRepository } from '../interaction-preferences/interaction-preferences.repository';
 import { SAFETY_HUMOUR_SUSPENSION_LINE } from '../interaction-preferences/interaction-preference-guidance';
 import { capabilityStates, CAPABILITY_CONTAINER } from '../capabilities/andeel-capability-catalogue';
-import { ANDEEL_IDENTITY_GUIDANCE } from '../capabilities/andeel-self-knowledge';
 import type { ReplyIntentsService } from '../reply-intents/reply-intents.service';
 import { ProviderDisclosureGateService } from '../cognition/provider-disclosure.service';
 import { PROVIDER_NOT_COVERED } from '../model-router/cognitive-provider-binding';
+import type { SuppliedPersonalKnowledge } from './personal-reply-request.types';
+import { approvedInstructions, knownInPlay, NOTHING_KNOWN, personalReplyRequest, statedItem } from './testing/personal-reply-request.fixture';
 
 const SESSION = '00000000-0000-4000-8000-000000000201';
 const TURN = '00000000-0000-4000-8000-000000000202';
@@ -54,10 +49,11 @@ describe('RECOVERY-01 Task 9 — the orchestrator separates and records what a r
   let repository: jest.Mocked<ConversationRepository>;
   let router: jest.Mocked<ModelRouter>;
   let safety: { evaluate: jest.Mock };
-  let memoryControl: { plan: jest.Mock };
+  let memoryControl: { plan: jest.Mock; openConfirmation: jest.Mock };
+  let knowledge: SuppliedPersonalKnowledge;
+  let telemetry: TelemetryService;
   let orchestrator: ConversationOrchestratorService;
   let build: (disclosure?: ProviderDisclosureGateService) => ConversationOrchestratorService;
-  let memoryRetrieve: jest.Mock;
   let replyIntents: { capabilities: jest.Mock; record: jest.Mock };
 
   const dispatched = (): ModelRouterRequest => router.generate.mock.calls[0][0] as ModelRouterRequest;
@@ -71,6 +67,7 @@ describe('RECOVERY-01 Task 9 — the orchestrator separates and records what a r
     };
     repository = {
       claimTurn: jest.fn().mockImplementation((_s: string, _u: string, _t: string) => Promise.resolve({ ...turnOf('x'), status: 'GENERATING', processing_path: 'FAST', routing_reason: 'RUNTIME_ROUTING_V2_FAST_DEFAULT' })),
+      recordReadingSupply: jest.fn().mockResolvedValue(true), recordMemorySupply: jest.fn().mockResolvedValue(true),
       finalizeTurn: jest.fn().mockResolvedValue({ userTurn: turnOf('x'), assistantTurn: turnOf('response') }),
       finalizeInteractionPreferenceTurn: jest.fn().mockResolvedValue({ outcome: 'SAVED', userTurn: turnOf('x'), assistantTurn: turnOf('saved') }),
       finalizeMemoryControlTurn: jest.fn(),
@@ -80,22 +77,16 @@ describe('RECOVERY-01 Task 9 — the orchestrator separates and records what a r
     router = { generate: jest.fn().mockResolvedValue({ content: 'response', routingMetadata: { path: 'FAST' }, usage: { inputTokens: 1, outputTokens: 1 } }) };
     safety = { evaluate: jest.fn() };
     decide({});
-    memoryControl = { plan: jest.fn().mockResolvedValue(null) };
+    memoryControl = { plan: jest.fn().mockResolvedValue(null), openConfirmation: jest.fn().mockResolvedValue('OPENED') };
+    knowledge = NOTHING_KNOWN;
     const contextBuilder = {
       build: jest.fn().mockImplementation((_t: string, _u: string, source: { content: string }) => Promise.resolve([{ role: 'USER', content: source.content }])),
     } as unknown as ContextBuilder;
     const correlation = new CorrelationService();
-    const telemetry = new TelemetryService(correlation);
-    memoryRetrieve = jest.fn().mockResolvedValue([]);
-    const foregroundGatherer = new BoundedForegroundIntelligenceGathererService(
-      { retrieve: memoryRetrieve } as unknown as MemoryRetrieverService,
-      { build: jest.fn().mockResolvedValue({ coverageState: 'EMPTY', candidateHypothesisCount: 0 }) } as unknown as HypothesisReasoningContextService,
-      correlation, telemetry,
-    );
+    telemetry = new TelemetryService(correlation);
     const preferences = new InteractionPreferencesService({ read: preferenceRead } as unknown as InteractionPreferencesRepository);
-    const assembler = new IntegratedContextBudgetAssemblerService(telemetry);
     build = (disclosure) => new ConversationOrchestratorService(
-      repository, contextBuilder, safety as unknown as SafetyResponseGate, new BehavioralResponsePolicyService(),
+      repository, contextBuilder, safety as unknown as SafetyResponseGate,
       new HimTurnContextSelectionService(),
       // The Snapshot is legitimately unavailable here (QHIA-014A omission); Human Intelligence is not under test.
       { getSnapshot: jest.fn().mockRejectedValue(new ServiceUnavailableException()) } as unknown as HimIntelligenceSnapshotService,
@@ -104,12 +95,8 @@ describe('RECOVERY-01 Task 9 — the orchestrator separates and records what a r
       new HimSessionReflectionConsumptionService(),
       { read: jest.fn().mockRejectedValue(new Error('none')) } as unknown as HimCrossContextForegroundAggregationService,
       { read: jest.fn().mockResolvedValue(undefined), consumeSourceRows: jest.fn() } as unknown as HimBrainContextService,
-      foregroundGatherer,
-      { select: jest.fn().mockResolvedValue({ state: 'LEGITIMATE_EMPTY', reason: 'NO_ELIGIBLE_GAP' }) } as unknown as QuestionForegroundSelectionService,
-      assembler,
-      { ground: jest.fn().mockReturnValue({ coverageState: 'EMPTY', reason: 'NO_ACTIVE_HYPOTHESES' }) } as unknown as RecommendationGroundingService,
+      personalReplyRequest({ telemetry, correlation, disclosure, knowledge: { supply: async () => knowledge } }),
       router, correlation, telemetry, memoryControl as never, preferences, undefined, undefined, replyIntents as unknown as ReplyIntentsService,
-      disclosure,
     );
     orchestrator = build();
   });
@@ -121,11 +108,15 @@ describe('RECOVERY-01 Task 9 — the orchestrator separates and records what a r
     await orchestrator.orchestrate('token', 'user', turnOf('hello'));
     expect(replyIntents.capabilities).toHaveBeenCalledWith('token', SESSION);
     const guidance = dispatched().behavioralGuidance;
-    expect(guidance.startsWith(TEXT_V5_BEHAVIORAL_GUIDANCE)).toBe(true);
-    expect(guidance).toContain(ANDEEL_IDENTITY_GUIDANCE);
+    const states = capabilityStates({ sharedInvitation: true, sharedBirth: true, replayCreation: true, voiceNotes: false, liveCall: false, introductions: false, publicEntry: false });
+    expect(guidance).toBe(approvedInstructions({ capabilities: states }));
+    expect(guidance.startsWith(PERSONAL_IDENTITY)).toBe(true);
     expect(guidance).toContain(`<${CAPABILITY_CONTAINER}>`);
+    // Amendments record 4: what is available to this person is described with its actions; everything else has one compact line and no action.
     expect(guidance).toContain('For this person now — AVAILABLE: CONVERSATION, MY_WORLD, UNDERSTANDING, MEMORY, PREFERENCES, SHARED_WORLD, REPLAY, VIDEO_EXPORT; NOT_AVAILABLE: VOICE_NOTES, LIVE_CALL, PUBLIC_WORLD, INTRODUCTIONS;');
-    expect(guidance).toContain('Topics of this conversation, newest first: «مشروع التطبيق»');
+    // The topics the conversation holds are facts of the moment, never part of the stable instructions.
+    expect(guidance).not.toContain('مشروع التطبيق');
+    expect(dispatched().personalReply!.moment.topics).toEqual(['مشروع التطبيق']);
     // A reply without markers records nothing.
     expect(replyIntents.record).not.toHaveBeenCalled();
   });
@@ -194,6 +185,50 @@ describe('RECOVERY-01 Task 9 — the orchestrator separates and records what a r
 
   // ISR-01 AI-01 (0265): the Personal reply's disclosure gate - one read per turn, launched with the gather, awaited right
   // before the reply request. The database is scripted (verify-migration-0265.mjs proves its answers on PostgreSQL).
+  describe('ISR-01 Stage 5 (CA-S5-11): a Memory request the reply understood is put to the person, never carried out', () => {
+    const MARKED = 'تقصد موضوع الشغل في التصميم؟ أنساه؟\n[[mem:FORGET | item: m1 | said: انسى موضوع الشغل]]';
+    let outcomes: jest.SpyInstance;
+    beforeEach(() => { outcomes = jest.spyOn(telemetry, 'recordOperationalOutcome'); });
+    const recorded = () => outcomes.mock.calls.filter(([area]) => area === 'REPLY_INTENTS').map(([, stage, outcome]) => `${stage}/${outcome}`);
+
+    it('opens the question after the reply is stored, from the words cited and the items this reply was given; no Memory command runs', async () => {
+      knowledge = knownInPlay([statedItem('m1', 'شغله في التصميم')], [{ h: 'm1', memoryId: 'memory-a' }, { h: 'm9', memoryId: 'memory-not-sent' }]);
+      reply(MARKED);
+      await orchestrator.orchestrate('token', 'user', turnOf('انسى موضوع الشغل'));
+      expect(finalizedContent()).toBe('تقصد موضوع الشغل في التصميم؟ أنساه؟');
+      expect(memoryControl.openConfirmation).toHaveBeenCalledTimes(1);
+      expect(memoryControl.openConfirmation).toHaveBeenCalledWith({
+        accessToken: 'token', userId: 'user', sourceTurnId: TURN, intent: { operation: 'FORGET', item: 'm1', said: 'انسى موضوع الشغل' },
+        supplied: [{ h: 'm1', memoryId: 'memory-a' }],
+      });
+      expect(memoryControl.openConfirmation.mock.invocationCallOrder[0]).toBeGreaterThan(repository.finalizeTurn.mock.invocationCallOrder[0]);
+      expect(repository.finalizeMemoryControlTurn).not.toHaveBeenCalled();
+      expect(recorded()).toEqual(['separate/success', 'record/success']);
+    });
+
+    it('a Safety GUIDED turn opens none, and a reply without the line opens none', async () => {
+      decide({ category: 'SELF_HARM_OR_SUICIDE', disposition: 'GUIDED', safetyGuidance: 'Respond supportively.' });
+      reply(MARKED);
+      await orchestrator.orchestrate('token', 'user', turnOf('انسى موضوع الشغل'));
+      expect(finalizedContent()).not.toContain('[[');
+      decide({});
+      reply('تمام.');
+      await orchestrator.orchestrate('token', 'user', turnOf('انسى موضوع الشغل'));
+      expect(memoryControl.openConfirmation).not.toHaveBeenCalled();
+    });
+
+    it('one that is refused, or cannot be opened, leaves the stored reply as it is and is counted by class only', async () => {
+      reply(MARKED);
+      memoryControl.openConfirmation.mockResolvedValueOnce('NOT_THEIR_WORDS').mockRejectedValueOnce(new Error('secret words'));
+      for (let turn = 0; turn < 2; turn += 1) {
+        await expect(orchestrator.orchestrate('token', 'user', turnOf('انسى موضوع الشغل'))).resolves.toMatchObject({ assistantTurn: { content: 'response' } });
+      }
+      expect(repository.failTurn).not.toHaveBeenCalled();
+      expect(recorded()).toEqual(['separate/success', 'record/rejected', 'separate/success', 'record/transport_failure']);
+      expect(JSON.stringify(outcomes.mock.calls)).not.toContain('secret words');
+    });
+  });
+
   describe('ISR-01 AI-01: no reply request unless the REPLY disclosure in force names the selected provider', () => {
     const PERSON = '00000000-0000-4000-8000-000000000203';
     const withProvider = async <T>(provider: string, work: () => Promise<T>): Promise<T> => {

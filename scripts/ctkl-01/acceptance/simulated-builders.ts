@@ -63,6 +63,9 @@ export const ACCEPTANCE_SIMULATED_BUILDERS: Record<string, Builder> = {
   // explicit selection (TE-01, its own first words), named by them, with the unit as its gist; QANDEEL's unit has no subject.
   interpretation: (_schema, _body, data) => {
     const source = tagged(data, 'interpretation_source');
+    // ISR-01 Stage 5, Step 2: the unified reading - each source is one whole unit, read by the same stand-in rule.
+    const reading = Array.isArray(source.sources);
+    if (reading) source.units = source.sources.map((text: Json, index: number) => ({ ref: `U${index + 1}`, ...text }));
     const strands = (source.strands ?? []) as Json[];
     const latest = strands.length > 0 ? String(strands[strands.length - 1].ref) : null;
     const units: Json[] = [];
@@ -109,6 +112,8 @@ export const ACCEPTANCE_SIMULATED_BUILDERS: Record<string, Builder> = {
         differsFrom: shape === 'DIFFERS' ? marked.map((topic) => ({ topic, units: [unit.ref] })) : [] });
       signals.push({ kind: 'SUBJECT_CLEAR', unit: unit.ref, subject: 'N1' });
     }
+    if (reading) return { units: units.map((unit, index) => ({ ...unit, speaker: source.units[index].speaker, text: null, occurrence: 1 })), subjects: subjects.map((subject) => ({ continues: null, ...subject })),
+      topicUpdates: [], topicCorrection: null, correctionAnswer: null, knownUpdates: [] };
     return { units, subjects, topicUpdates: [], signals };
   },
   // ISR-01 Stage 2 (WP2.2 / WP2.3): the consolidation of one claimed scope. The simulated brain has nothing to add with

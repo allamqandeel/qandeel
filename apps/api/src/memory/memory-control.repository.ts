@@ -1,5 +1,7 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { CognitionGateService } from '../cognition/cognition-gate.service';
+import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
+import { forgettingAsked } from '../unified/forgetting-asked';
 import { MemoryDataApiService } from './memory-data-api.service';
 import { MEMORY_SUBJECT_EMBED, withMemorySubject } from './memory-subject';
 import type { MemoryRecord } from './memory.types';
@@ -17,7 +19,38 @@ export const MEMORY_CONTROL_CANDIDATE_LIMIT = 64;
 // repository, because it also finalizes the turn.
 @Injectable()
 export class MemoryControlRepository {
-  constructor(private readonly dataApi: MemoryDataApiService, @Optional() private readonly cognition?: CognitionGateService) {}
+  constructor(
+    private readonly dataApi: MemoryDataApiService,
+    @Optional() private readonly cognition?: CognitionGateService,
+    @Optional() private readonly serviceApi?: SupabaseServiceRoleApiService,
+  ) {}
+
+  /** ISR-01 Stage 5 (0293): opens the pending question after a reply that asked for a confirmation. No Memory changes. */
+  openConfirmation(input: {
+    readonly userId: string; readonly sourceTurnId: string; readonly kind: 'FORGET' | 'CORRECT'; readonly said: string;
+    readonly candidateMemoryIds: readonly string[]; readonly wording?: string;
+  }): Promise<string> {
+    if (!this.serviceApi) throw new Error('MEMORY_CONFIRMATION_UNAVAILABLE');
+    return this.serviceApi.rpc<string>('server_open_memory_confirmation_v1', {
+      p_user_id: input.userId, p_source_turn_id: input.sourceTurnId, p_kind: input.kind, p_said: input.said,
+      p_candidate_memory_ids: [...input.candidateMemoryIds], p_wording: input.wording ?? null,
+    }).then((outcome) => {
+      if (input.kind === 'FORGET' && outcome === 'OPENED') forgettingAsked.asked(input.userId);
+      return outcome;
+    });
+  }
+
+  /** ISR-01 Stage 5 (0297): whether this person's knowledge is learned by the unified path (so what they just said may not be a Memory yet). */
+  async unified(userId: string): Promise<boolean> {
+    return this.serviceApi ? (await this.serviceApi.rpc<unknown>('server_unified_v1', { p_user_id: userId })) === true : false;
+  }
+
+  /** How the correction awaiting this answer should read, when a reply opened the question (0293). */
+  async findCorrectionWording(userId: string, commandId: string): Promise<string | null> {
+    if (!this.serviceApi) return null;
+    const wording = await this.serviceApi.rpc<unknown>('server_memory_correction_wording_v1', { p_user_id: userId, p_command_id: commandId });
+    return typeof wording === 'string' && wording.trim() !== '' ? wording : null;
+  }
 
   /** ISR-01 WP1.0 (0236): the owner's own view - a deleted (suppressed) Memory is never listed or acted on; consent does not hide it. */
   private async unsuppressed(userId: string, rows: MemoryRecord[]): Promise<MemoryRecord[]> {
@@ -74,7 +107,7 @@ export class MemoryControlRepository {
     const [row] = rows;
     if (rows.length !== 1 || typeof row.command_id !== 'string' || !UUID.test(row.command_id)
       || (row.kind !== 'CORRECT' && row.kind !== 'FORGET' && row.kind !== 'DISABLE')
-      || !Array.isArray(row.candidate_memory_ids) || row.candidate_memory_ids.length < 1 || row.candidate_memory_ids.length > 3
+      || !Array.isArray(row.candidate_memory_ids) || row.candidate_memory_ids.length < (row.kind === 'FORGET' ? 0 : 1) || row.candidate_memory_ids.length > 3
       || !row.candidate_memory_ids.every((id) => typeof id === 'string' && UUID.test(id))
       || typeof row.clarified_turn_content !== 'string') {
       throw new Error('MEMORY_CONTROL_PENDING_CLARIFICATION_INTEGRITY');

@@ -1,7 +1,7 @@
 import {
   BRAND_CONTINUITY_GUIDANCE, BRAND_NAME_AR, BRAND_NAME_EN, FORMER_BRAND_NAME_AR, FORMER_BRAND_NAME_EN,
 } from './brand-identity';
-import { ANDEEL_IDENTITY_GUIDANCE } from './andeel-self-knowledge';
+import { PERSONAL_IDENTITY } from '../conversation/personal-reply-instructions';
 import { ANDEEL_WORLD_IDENTITY_GUIDANCE } from './world-identity';
 import { interpretMemoryControl } from '../memory/memory-control.interpreter';
 import {
@@ -23,10 +23,14 @@ describe('ANDEEL brand identity (canonical source)', () => {
     expect(FORMER_BRAND_NAME_AR).toBe('قنديل');
   });
 
-  it.each([
-    ['Personal (text, voice messages, live calls)', ANDEEL_IDENTITY_GUIDANCE],
-    ['Shared and Public World', ANDEEL_WORLD_IDENTITY_GUIDANCE],
-  ])('%s: the assistant is ANDEEL (أنديل), and the former name is only recognised', (_surface, guidance) => {
+  it('Personal (text, voice messages, live calls): the assistant is ANDEEL (أنديل), and the former name is only recognised', () => {
+    expect(PERSONAL_IDENTITY.startsWith('You are ANDEEL (أنديل), talking with one person')).toBe(true);
+    expect(PERSONAL_IDENTITY).not.toMatch(/you are QANDEEL|of the QANDEEL app/iu);
+    expect(PERSONAL_IDENTITY).toContain('Until 19 December 2026 your name was QANDEEL (قنديل); where that name still appears, it means you.');
+  });
+
+  it('Shared and Public World: the assistant is ANDEEL (أنديل), and the former name is only recognised', () => {
+    const guidance = ANDEEL_WORLD_IDENTITY_GUIDANCE;
     expect(guidance.startsWith('Who you are: you are ANDEEL (أنديل), the intelligence of the ANDEEL app')).toBe(true);
     expect(guidance).not.toContain('you are QANDEEL');
     expect(guidance).not.toContain('of the QANDEEL app');

@@ -204,11 +204,13 @@ describe('QHIA-012 Brain Context provider rendering under the QHIA-013 envelope'
     expect(added.split('\n').filter((line) => line.startsWith('- '))).toEqual([]);
   });
 
-  it('is rendered through the ONE shared composition both providers call', () => {
-    // S8A-03 (D1): the DeepSeek router is the only provider adapter left; it must still call the one composition.
-    const deepseek = readFileSync(`${__dirname}/providers/deepseek/deepseek-model-router.ts`, 'utf8');
-    for (const provider of [deepseek]) {
-      expect(provider).toContain('composeServerGuidance(request)');
+  it('is rendered through the ONE shared rendering both providers call', () => {
+    // ISR-01 Stage 5: both adapters call renderModelRequest, which composes every request's guidance with composeServerGuidance.
+    const read = (file: string) => readFileSync(`${__dirname}/${file}`, 'utf8');
+    expect(read('personal-request.ts')).toContain('if (!personal) return { instructions: composeServerGuidance(request), messages: request.context };');
+    for (const provider of [read('providers/deepseek/deepseek-model-router.ts'), read('providers/openai/openai-model-router.ts')]) {
+      expect(provider).toContain('renderModelRequest(request)');
+      expect(provider).not.toContain('composeServerGuidance');
       // No provider-specific Brain Context semantics exist anywhere.
       expect(provider).not.toContain('himBrainContext');
       expect(provider).not.toContain('brainContext');

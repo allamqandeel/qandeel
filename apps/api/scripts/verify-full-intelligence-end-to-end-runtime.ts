@@ -5,20 +5,26 @@
 // runtime loop on real PostgreSQL 17 + real Redis 7:
 //
 //   Foreground Turn #1 → real ConversationOrchestratorService (real
-//   ContextBuilder, Safety gate, Behavioral policy, Memory retrieval, HIM
-//   snapshot/reasoning/FAST projection, Hypothesis reasoning context,
-//   Recommendation grounding, real composeServerGuidance, ONE deterministic
-//   conversational ModelRouter call) → canonical claim + finalization →
+//   ContextBuilder, Safety gate, HIM snapshot/reasoning/FAST projection, the
+//   ONE Personal request builder with its real knowledge read, shared history
+//   and moment, the real request renderer, ONE deterministic conversational
+//   ModelRouter call) → canonical claim + finalization →
 //   durable TURN_FINALIZED (ConversationTurnCompleted v2) outbox → real
 //   RuntimeEventPublisher → real Redis Stream → real RedisPostResponseConsumer
 //   → real PostResponseIntelligenceDispatcherService → canonical Memory /
 //   Evidence / Hypothesis update / controlled generation + activation /
 //   exact-version Confidence / Information Gap synchronization → duplicate
 //   delivery no-op proof → Foreground Turn #2 through the SAME real
-//   orchestrator consuming the background-created Memory, the session HIM
-//   state, both current Hypotheses with exact-current Confidence, and FULL
-//   Recommendation grounding coverage — in one more single conversational
+//   orchestrator consuming the background-created Memory, the current Readings
+//   this turn's words find with what they rest on, the session HIM state and
+//   the previous turn's Brain Context — in one more single conversational
 //   ModelRouter call.
+//
+// ISR-01 Stage 5 (CA-S5): the Personal reply is built by ONE builder. What the
+// earlier versions of this smoke proved of the separate Memory, Hypothesis,
+// Recommendation (CA-S5-03) and formal Question (CA-S5-04) channels is proven
+// here of what replaced them: the items of the knowledge read (CA-S5-07), and
+// that no Question is selected, reserved or rendered.
 //
 // This verifier adds NO intelligence semantics: every authority, validation,
 // mutation, Confidence and Information Gap rule runs through the real
@@ -36,24 +42,19 @@ import { performance } from 'node:perf_hooks';
 import { createClient, type RedisClientType } from 'redis';
 // Foreground production services (real intelligence semantics).
 import { ConversationOrchestratorService } from '../src/conversation/conversation-orchestrator.service';
-import { BoundedForegroundIntelligenceGathererService } from '../src/intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
-import { IntegratedContextBudgetAssemblerService } from '../src/intelligence-runtime/integrated-context-budget-assembler.service';
-import { QuestionForegroundSelectionService } from '../src/question/question-foreground-selection.service';
 import { ConversationRepository } from '../src/conversation/conversation.repository';
 // QHIA-011A: the production explicit session context activation entry. It is
 // used ONCE, deliberately, during fixture setup - never from a turn.
 import { ConversationContextActivationService } from '../src/conversation/conversation-context-activation.service';
 import { ContextBuilderService } from '../src/conversation/context-builder.service';
 import { SafetyResponseGateService } from '../src/conversation/safety-response-gate.service';
-import { BehavioralResponsePolicyService } from '../src/conversation/behavioral-response-policy.service';
+import { PERSONAL_ALWAYS_TRUE, PERSONAL_IDENTITY, PERSONAL_INSTRUCTION_SET } from '../src/conversation/personal-reply-instructions';
 import type { SupabaseDataApiService } from '../src/conversation/supabase-data-api.service';
 import type { SupabaseServiceRoleApiService } from '../src/conversation/supabase-service-role-api.service';
-import { MemoryRetrieverService } from '../src/memory/memory-retriever.service';
 import { MemoryRuntimeService } from '../src/memory/memory-runtime.service';
 import { MemoryRepository } from '../src/memory/memory.repository';
-import { MemoryRetrievalIndexRepository } from '../src/memory/memory-retrieval-index.repository';
 import type { MemoryDataApiService } from '../src/memory/memory-data-api.service';
-import { EvidenceService } from '../src/memory/evidence.service';
+import type { EvidenceService } from '../src/memory/evidence.service';
 import { HimTurnContextSelectionService } from '../src/human-model/him-turn-context-selection.service';
 import { HimIntelligenceSnapshotService } from '../src/human-model/him-intelligence-snapshot.service';
 import { HimFastDeepConsumptionService } from '../src/human-model/him-fast-deep-consumption.service';
@@ -76,13 +77,7 @@ import { HIM_BRAIN_CONTEXT_REGISTRY } from '../src/human-model/him-brain-context
 import { HimSessionContextBindingRepository } from '../src/human-model/him-session-context-binding.repository';
 import { HimSessionContextBindingService } from '../src/human-model/him-session-context-binding.service';
 import { HimRepository } from '../src/human-model/him.repository';
-import { HypothesisService } from '../src/hypothesis/hypothesis.service';
-import { HypothesisRepository } from '../src/hypothesis/hypothesis.repository';
-import type { HypothesisServiceRoleApiService } from '../src/hypothesis/hypothesis-service-role-api.service';
-import { ConfidenceRepository } from '../src/hypothesis/confidence.repository';
-import { CONFIDENCE_POLICY_VERSION } from '../src/hypothesis/confidence.types';
-import { HypothesisReasoningContextService } from '../src/hypothesis/hypothesis-reasoning-context.service';
-import { RecommendationGroundingService } from '../src/recommendation/recommendation-grounding.service';
+import type { HypothesisService } from '../src/hypothesis/hypothesis.service';
 // Background production services (same real classes the frozen A2 smoke runs).
 import { BackgroundIntelligenceAuthorityService } from '../src/background-intelligence/background-intelligence-authority.service';
 import { BackgroundIntelligenceContextFactory } from '../src/background-intelligence/background-intelligence-context.factory';
@@ -111,6 +106,10 @@ import type { RuntimeEventAdminRepository } from '../src/runtime-events/runtime-
 import { RuntimeEventPublisher } from '../src/runtime-events/runtime-event.publisher';
 import { isCompletedRuntimeEventV2, type RuntimeEventEnvelope } from '../src/runtime-events/runtime-event.types';
 import type { ModelRouterRequest } from '../src/model-router/model-router.types';
+import { PERSONAL_REPLY_ANSWER_TOKENS } from '../src/intelligence-runtime/integrated-context-budget-contract';
+import { DEFAULT_INTERACTION_PREFERENCES } from '../src/interaction-preferences/interaction-preferences.types';
+import { UNREAD_TURN_CAPABILITIES } from '../src/reply-intents/reply-intents.service';
+import type { PersonalKnowledgeItem } from '../src/model-router/personal-reply-context.types';
 import { HUMAN_INTELLIGENCE_PROVIDER_INSTRUCTIONS } from '../src/model-router/human-intelligence-provider-semantics';
 // Reused frozen A2 verification helpers (transport plumbing + provider doubles).
 import {
@@ -124,6 +123,7 @@ import { productionPort } from './a2-e2e-smoke/production-port';
 import { PgRuntimeEventAdminRepositoryAdapter } from './a2-e2e-smoke/pg-runtime-event-admin.adapter';
 import { establishFinalSemanticChain } from './a2-e2e-smoke/final-semantic-chain-fixture';
 import { SmokeDbSession } from './a2-e2e-smoke/smoke-db';
+import { productionPersonalReply } from './personal-reply/production-personal-reply';
 // New verifier-only doubles/adapters for the foreground transport boundaries.
 import { DeterministicConversationalModelRouter } from './full-intelligence-e2e-smoke/deterministic-conversational-router';
 import {
@@ -145,6 +145,9 @@ globalThis.fetch = ((..._ignored: unknown[]) => {
 delete process.env.SUPABASE_URL;
 delete process.env.SUPABASE_SERVICE_ROLE_KEY;
 delete process.env.SUPABASE_PUBLISHABLE_KEY;
+// The reply provider whose consent coverage the knowledge read asks about (0257). It selects a name; nothing is called:
+// the conversational router is the deterministic double and every HTTP request throws.
+process.env.MODEL_PROVIDER = 'openai';
 
 // Unique Redis fixture identities, set BEFORE the real transport/consumer are
 // constructed (both read these at construction time) and deleted in finally.
@@ -331,14 +334,7 @@ async function main(): Promise<void> {
     const telemetry = new TelemetryService(correlation);
     const conversationRepository = new ConversationRepository(conversationDataApi, serviceRoleApi, correlation);
     const contextBuilder = new ContextBuilderService(conversationRepository);
-    // CROSS-TOPIC-KNOWLEDGE-LINKS-01 Task 6 (0229 / O-4): composed as production composes it (MemoryModule provides the
-    // retrieval index). Its knowledge-picture and semantic-index reads are not on this smoke's transport allow-list, so they
-    // fail soft exactly as the missing index did before (the CP2 selection is served); the degraded read now establishes each
-    // candidate's standing from memory_retrieval_profiles (an allow-listed table read) and serves nothing when it cannot.
-    const memoryRuntime = new MemoryRuntimeService(
-      new MemoryRepository(memoryDataApi), new MemoryRetrievalIndexRepository(memoryDataApi));
-    const memoryRetriever = new MemoryRetrieverService(memoryRuntime);
-    const evidenceService = new EvidenceService(memoryRuntime);
+    const memoryRuntime = new MemoryRuntimeService(new MemoryRepository(memoryDataApi));
     const himRepository = new HimRepository(memoryDataApi);
     const himSnapshotService = new HimIntelligenceSnapshotService(himRepository);
     // QHIA-005: the REAL contextual-current service over the same repository;
@@ -401,11 +397,6 @@ async function main(): Promise<void> {
     // or to any background service: nothing on a turn can reach it.
     const contextActivationService = new ConversationContextActivationService(
       new HimSessionContextBindingService(new HimSessionContextBindingRepository(memoryDataApi)));
-    const hypothesisService = new HypothesisService(
-      new HypothesisRepository(memoryDataApi, unusedDependency<HypothesisServiceRoleApiService>('HYPOTHESIS_SERVICE_ROLE_API')),
-      evidenceService);
-    const hypothesisReasoningContext = new HypothesisReasoningContextService(
-      hypothesisService, evidenceService, new ConfidenceRepository(memoryDataApi));
     // QHIA-009/QHIA-010/QHIA-011 transport census gate. `expectedTurns` is the
     // number of eligible foreground turns that should have driven the aggregate
     // so far.
@@ -531,30 +522,20 @@ async function main(): Promise<void> {
     // one authority charter, the one behavioral block, and the two Human
     // Intelligence data lanes.
     //
-    // Memory, Hypothesis and Recommendation are SEPARATE authorities that
-    // legitimately carry their own identifiers - the Hypothesis channel, for
-    // example, carries the session-scoped hypothesis scope - so a
-    // whole-prompt negative would attribute another channel's content to this
-    // one. Every Human Intelligence privacy claim below is made on this region.
+    // What is known about the person is a SEPARATE authority with its own
+    // content, so a whole-prompt negative would attribute that content to this
+    // channel. Every Human Intelligence privacy claim below is made on this region.
     const humanIntelligenceGuidance = (serverGuidance: string): string => {
       const start = serverGuidance.indexOf('Human Intelligence below is server-owned support');
       if (start < 0) return '';
       let end = serverGuidance.length;
-      for (const nextAuthority of [
-        '\n\nHypothesis reasoning context follows',
-        '\n\nRecommendation grounding context follows',
-      ]) {
+      // ISR-01 Stage 5 (CA-S5-01): what is known about the person follows the Human Intelligence lanes in the
+      // instructions, and what is in play stands in the data item after them.
+      for (const nextAuthority of ['\n\n<about_this_person>', '\n\n<in_play>', '\n\n<now>']) {
         const at = serverGuidance.indexOf(nextAuthority, start);
         if (at >= 0 && at < end) end = at;
       }
-      const region = serverGuidance.slice(start, end);
-      // Memory renders between the behavioral block and the Human Intelligence
-      // data lanes; its untrusted contents belong to the Memory authority.
-      const memoryStart = region.indexOf('\n\nUser memory context follows');
-      const memoryEnd = region.indexOf('</user_memory_context>');
-      return memoryStart >= 0 && memoryEnd > memoryStart
-        ? `${region.slice(0, memoryStart)}${region.slice(memoryEnd)}`
-        : region;
+      return serverGuidance.slice(start, end);
     };
     const assertHumanIntelligenceProviderEnvelope = (
       request: ModelRouterRequest, serverGuidance: string, label: string,
@@ -703,34 +684,16 @@ async function main(): Promise<void> {
     } as unknown as HimBrainContextService;
 
     const conversationalRouter = new DeterministicConversationalModelRouter(ASSISTANT_TURN_TEXT);
-    // QIR-003: the REAL bounded Memory + Hypothesis foreground gatherer over
-    // the REAL retriever and REAL reasoning-context services, so this smoke
-    // drives the production concurrent post-Safety launch, the shared 5000 ms
-    // non-HI ceiling, and the typed-outcome join end to end against real
-    // PostgreSQL transport semantics.
-    const foregroundGatherer = new BoundedForegroundIntelligenceGathererService(
-      memoryRetriever, hypothesisReasoningContext, correlation, telemetry);
-    // QIR-006: the REAL bounded formal Question foreground selection service
-    // over the same explicit service-role substitute the canonical
-    // conversation authority commands use, so this smoke drives the
-    // production one-RPC selection, the total typed-result validation, and
-    // the frozen 300 ms foreground ceiling end to end against real
-    // PostgreSQL.
-    const questionSelectionService = new QuestionForegroundSelectionService(
-      serviceRoleApi, correlation, telemetry);
+    const personalReplyBuilder = productionPersonalReply({ serviceApi: serviceRoleApi, telemetry, correlation });
     const orchestrator = new ConversationOrchestratorService(
-      conversationRepository, contextBuilder, new SafetyResponseGateService(), new BehavioralResponsePolicyService(),
+      conversationRepository, contextBuilder, new SafetyResponseGateService(),
       new HimTurnContextSelectionService(), deterministicSnapshotService, new HimReasoningConsumptionService(),
       new HimFastDeepConsumptionService(), new HimInteractionAdaptationService(), himContextualCurrentService, new HimSessionReflectionConsumptionService(), himCrossContextForegroundService,
       deterministicBrainContextService,
-      foregroundGatherer,
-      questionSelectionService,
-      // QIR-004: the REAL Integrated Context Budget Assembler, so this smoke
-      // drives the production single normalized provider-request assembly
-      // boundary - Mandatory Core, the isolated source slices and the exact
-      // UTF-8 accounting - end to end, with no test-only assembly shortcut.
-      new IntegratedContextBudgetAssemblerService(telemetry),
-      new RecommendationGroundingService(),
+      // ISR-01 Stage 5 (CA-S5-01, CA-S5-07): the REAL Personal request builder over the REAL knowledge supply, shared
+      // history, consent coverage and QIR-004 assembler, through the same service-role substitute the canonical
+      // conversation commands use - no test-only assembly shortcut.
+      personalReplyBuilder,
       conversationalRouter, correlation, telemetry,
       // W3-MEGA-M: the real Memory-control boundary. No turn of this smoke is a Memory command.
       new MemoryControlService(new MemoryControlRepository(memoryDataApi), new MemoryWriteEvaluatorService()),
@@ -738,6 +701,52 @@ async function main(): Promise<void> {
       // RLS. No turn of this smoke declares a preference, so the record is absent and the guidance stays Text v1.
       new InteractionPreferencesService(new InteractionPreferencesRepository(conversationDataApi)),
     );
+
+    // ISR-01 Stage 5 (CA-S5-01, CA-S5-07): the one Personal request, as built and as really sent.
+    const utcDay = (instant: unknown): string => new Date(instant as string).toISOString().slice(0, 10);
+    const [{ now: fixtureInstant }] = await db.observer<{ now: string }>('SELECT CURRENT_TIMESTAMP AS now');
+    const reading = (h: string, statement: string, rests: readonly string[]): PersonalKnowledgeItem => ({
+      h, statement, about: 'USER', formed: utcDay(fixtureInstant), kind: 'UNDERSTANDING', state: 'CURRENT', ...(rests.length > 0 ? { rests } : {}),
+    });
+    const assertPersonalReplyRequest = (request: ModelRouterRequest, sent: string, label: string): void => {
+      const personal = request.personalReply;
+      assert.ok(personal, `${label}: the reply is the Personal request of the one builder`);
+      assert.equal(personal.instructionSet, PERSONAL_INSTRUCTION_SET, `${label}: the one Personal instruction set`);
+      assert.equal(sent.split(PERSONAL_IDENTITY).length - 1, 1, `${label}: the instruction text is sent exactly once`);
+      assert.equal(sent.split(PERSONAL_ALWAYS_TRUE).length - 1, 1, `${label}: the authority paragraph is sent exactly once`);
+      assert.ok(!sent.includes('Integrated intelligence authority for this turn:'), `${label}: the superseded authority charter is not sent beside it`);
+      // The separate channels of the superseded request exist neither as fields nor as rendered blocks.
+      for (const retired of ['memoryContext', 'hypothesisContext', 'recommendationContext', 'questionContext']) {
+        assert.equal(Object.prototype.hasOwnProperty.call(request, retired), false, `${label}: no ${retired} field reaches Model Router`);
+      }
+      for (const retired of ['<user_memory_context>', '<hypothesis_reasoning_context>', '<recommendation_grounding_context>', '<question_context>']) {
+        assert.equal(sent.includes(retired), false, `${label}: no ${retired} block is rendered`);
+      }
+      const items = [...personal.knowledge.aboutThisPerson, ...personal.knowledge.inPlay];
+      assert.equal(new Set(items.map((item) => item.h)).size, items.length, `${label}: each supplied item has its own handle`);
+      // The moment: the shared history as counted facts, and today's date.
+      assert.match(personal.moment.today, /^\d{4}-\d{2}-\d{2}$/u);
+      assert.equal(sent.split('\n<now>\n').length - 1, 1, `${label}: the moment is rendered exactly once`);
+      assert.ok(sent.indexOf('<him_reasoning_context>') > sent.indexOf(PERSONAL_IDENTITY) && sent.indexOf('\n<now>\n') > sent.indexOf('<him_reasoning_context>'),
+        `${label}: instructions, Human Intelligence, then the data item`);
+      // Privacy: no person, conversation or turn identity, no Reading identity or scope, no Confidence code and no
+      // structural count or version reaches the provider through any lane of the request.
+      const knowledgeText = JSON.stringify(personal);
+      for (const forbidden of [userId, sessionId, firstTurnId, secondTurnId, seededHypothesisId, 'CONVERSATION_SESSION:', 'UNVERIFIED_ASSUMPTIONS',
+        'CONFIDENCE_MODEL_UNCALIBRATED', 'hypothesisVersion', 'EvidenceCount']) {
+        assert.equal(sent.includes(forbidden), false, `${label}: no ${forbidden} is sent`);
+        assert.equal(knowledgeText.includes(forbidden), false, `${label}: no ${forbidden} is carried`);
+      }
+    };
+    const assertHistoryCarriesNoServerBlock = (request: ModelRouterRequest, label: string): void => {
+      assert.ok(request.context.every(({ content }) => !/<\/?(?:about_this_person|in_play|now|him_reasoning_context|him_brain_context)>/u.test(content)),
+        `${label}: structured server blocks stay out of USER/ASSISTANT history`);
+    };
+    const assertNoFormalQuestion = async (label: string): Promise<void> => {
+      assert.equal((await db.observer('SELECT id FROM public.formal_question_turn_bindings WHERE user_id = $1', [userId])).length, 0,
+        `${label}: no formal Question reservation of any kind exists (CA-S5-04)`);
+      assert.equal(refusedSmokeRequestShapes().length, 0, `${label}: no request outside the turn's own transport was asked for`);
+    };
 
     // Background provider doubles exist from the start so the foreground phase
     // can prove they were never touched before background dispatch.
@@ -852,15 +861,16 @@ async function main(): Promise<void> {
     const firstResult = await correlation.runRequest(() => orchestrator.orchestrate(ACCESS_TOKEN, userId, firstTurn));
     timings.foreground_turn_1_ms = performance.now() - firstStart;
 
-    // Conversation/routing: FAST route, LOW complexity, the Personal FAST budget (10 s since the S8A-02 CP3
-    // correction, Product Owner 2026-10-22; conversation-orchestrator.service.ts), Safety ALLOW, exactly one
-    // conversational ModelRouter call.
+    // Conversation/routing: the one Personal profile (FAST, LOW complexity) with its 25 s request bound (ISR-01 Stage 5,
+    // CA-S5-08; it replaced the 10 s of the S8A-02 CP3 correction), Safety ALLOW, exactly one conversational ModelRouter
+    // call.
     assert.equal(conversationalRouter.callCount, 1, 'exactly one conversational ModelRouter call on Turn #1');
     const firstCall = conversationalRouter.calls[0];
     assert.equal(firstCall.request.task, 'CONVERSATIONAL_RESPONSE');
     assert.equal(firstCall.request.path, 'FAST', 'route is FAST');
     assert.equal(firstCall.request.complexity, 'LOW', 'complexity is LOW');
-    assert.equal(firstCall.request.latencyBudgetMs, 10000, 'the Personal FAST latency budget (S8A-02 CP3: 10 s)');
+    assert.equal(firstCall.request.latencyBudgetMs, 25000, 'the Personal text reply bound (CA-S5-08: 25 s)');
+    assert.equal(firstCall.request.answerTokens, PERSONAL_REPLY_ANSWER_TOKENS, 'the Personal answer ceiling (CA-S5-08)');
     assert.equal(firstCall.request.costBudget, 'LOW', 'existing cost budget unchanged');
     assert.equal(firstCall.request.safetyLevel, 'STANDARD', 'existing safety level unchanged');
     // ACE-01 (WP2): the locale is decided by resolveConversationLocale (explicit current request > durable replyLanguage >
@@ -872,22 +882,15 @@ async function main(): Promise<void> {
     assert.deepEqual(firstCall.request.context, [{ role: 'USER', content: SOURCE_TURN_TEXT }],
       'Turn #1 conversational history is exactly the current USER turn');
 
-    // Memory: nothing from this source turn exists before background
-    // processing, so the first request carries no memoryContext.
-    assert.equal(firstCall.request.memoryContext, undefined, 'no memoryContext before background Memory work');
+    // Knowledge (CA-S5-07): nothing from this source turn exists before
+    // background processing, so the first request carries no Memory at all.
+    assertPersonalReplyRequest(firstCall.request, firstCall.serverGuidance, 'Turn #1');
+    const firstKnowledge = firstCall.request.personalReply!.knowledge;
+    assert.deepEqual([...firstKnowledge.aboutThisPerson, ...firstKnowledge.inPlay].filter((item) => item.kind !== 'UNDERSTANDING'), [],
+      'no Memory reaches the provider before background Memory work');
     assert.equal((await db.observer('SELECT id FROM public.memories WHERE user_id = $1', [userId])).length, 0,
       'no Memory from this source turn exists before post-response processing');
-
-    // QIR-006: no automatic Information Gap exists before background
-    // processing, so the real selection command legitimately answered empty:
-    // Turn #1 carries no QuestionContext, renders no question block, and left
-    // no durable formal Question reservation of any kind.
-    assert.equal(firstCall.request.questionContext, undefined,
-      'no formal Question opportunity exists before background Confidence work');
-    assert.doesNotMatch(firstCall.serverGuidance, /<question_context>/u,
-      'no question block is rendered when no formal Question opportunity was selected');
-    assert.equal((await db.observer('SELECT id FROM public.formal_question_turn_bindings WHERE user_id = $1', [userId])).length, 0,
-      'a legitimately empty selection reserves nothing durable');
+    await assertNoFormalQuestion('Turn #1');
 
     // HIM: the real DB-derived partial session snapshot in the FAST projection,
     // now reaching the provider through the ONE consolidated envelope's session
@@ -940,56 +943,13 @@ async function main(): Promise<void> {
     // instructions, deduplicated by semantic ID against the active adaptation.
     assertHumanIntelligenceProviderEnvelope(firstCall.request, firstCall.serverGuidance, 'Turn #1');
 
-    // Hypothesis reasoning: the seeded Hypothesis through the real context
-    // service — v1, structural counts 0/0, assumption present, Confidence
-    // NOT_EVALUATED_FOR_CURRENT_VERSION targeting version 1.
-    assert.ok(firstCall.request.hypothesisContext, 'hypothesis reasoning context AVAILABLE on Turn #1');
-    const firstHypothesisContext = firstCall.request.hypothesisContext!;
-    assert.equal(firstHypothesisContext.candidateHypothesisCount, 1);
-    assert.equal(firstHypothesisContext.includedHypothesisCount, 1);
-    assert.equal(firstHypothesisContext.truncated, false);
-    // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (D-CTKL-05, 0218 / 0227): each item now carries its grounding days and Topic, read on
-    // the context's ONE clock - formedOn / lastRevisedOn from the Reading's stored instants, fromConversationOn from its
-    // Session's start. They are derived here from the stored rows in the context's own stated zone, never from a guessed clock.
-    const groundingZone = firstHypothesisContext.timeZone ?? 'UTC';
-    const groundingDay = (instant: string): string => {
-      const part = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: groundingZone, year: 'numeric', month: '2-digit', day: '2-digit' })
-        .formatToParts(new Date(instant)).map(({ type, value }) => [type, value]));
-      return `${part.year}-${part.month}-${part.day}`;
-    };
-    const [seededInstants] = await db.observer<{ created_at: string; updated_at: string; session_started_at: string }>(
-      `SELECT h.created_at::text AS created_at, h.updated_at::text AS updated_at, s.created_at::text AS session_started_at
-         FROM public.hypotheses h JOIN public.conversation_sessions s ON s.id = $2 WHERE h.id = $1`, [seededHypothesisId, sessionId]);
-    assert.ok(seededInstants, 'the seeded Hypothesis and its Session are readable to the observer');
-    assert.deepEqual(firstHypothesisContext.hypotheses, [{
-      statement: SEEDED_HYPOTHESIS_STATEMENT, type: 'CAUSAL', domain: 'GENERAL', scope: sessionScope,
-      origin: 'SYSTEM_GENERATED', status: 'CANDIDATE', hypothesisVersion: 1,
-      currentlyEligibleSupportingEvidenceCount: 0, currentlyEligibleContradictingEvidenceCount: 0,
-      assumptions: [SEEDED_HYPOTHESIS_ASSUMPTION], disconfirmingConditions: [],
-      confidence: { state: 'NOT_EVALUATED_FOR_CURRENT_VERSION', targetVersion: 1 },
-      formedOn: groundingDay(seededInstants!.created_at), lastRevisedOn: groundingDay(seededInstants!.updated_at),
-      fromConversationOn: groundingDay(seededInstants!.session_started_at), topic: null,
-    }], 'the seeded Hypothesis is consumed at version 1 with no current-version Confidence');
+    // The seeded Hypothesis (CA-S5-07): the reply is given the understanding this
+    // turn's own words find. A Reading is never added merely for being current or
+    // of this conversation - this one carries no index words, so it is absent.
+    assert.deepEqual(firstKnowledge.inPlay, [], 'a current Reading no search found is not pushed into the reply');
 
-    // Recommendation grounding: real transform, coverage NONE (coverage only —
-    // never confidence strength), empty actionable set, structural booleans.
-    assert.deepEqual(firstCall.request.recommendationContext, {
-      contractVersion: 1, source: 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT', sourceContractVersion: 1,
-      currentVersionConfidenceCoverage: 'NONE', actionableMissingInformationCodes: [],
-      unverifiedAssumptionsPresent: true, contradictingEvidencePresent: false, sourceTruncated: false,
-    }, 'real Recommendation grounding: NONE coverage (coverage only, never low confidence), no actionable codes yet');
-
-    // Central guidance: the recorded output of the REAL composeServerGuidance
-    // contains the separate HIM / Hypothesis / Recommendation server blocks,
-    // and none of them leaks into USER/ASSISTANT conversational history.
-    assert.match(firstCall.serverGuidance, /<him_reasoning_context>/u, 'central guidance carries the HIM block');
-    assert.match(firstCall.serverGuidance, /<hypothesis_reasoning_context>/u, 'central guidance carries the Hypothesis block');
-    assert.match(firstCall.serverGuidance, /<recommendation_grounding_context>/u, 'central guidance carries the Recommendation grounding block');
-    assert.doesNotMatch(firstCall.serverGuidance, /<user_memory_context>/u, 'no Memory block before background Memory work');
-    assert.ok(firstCall.request.context.every(({ content }) =>
-      !content.includes('him_reasoning_context') && !content.includes('hypothesis_reasoning_context') &&
-      !content.includes('recommendation_grounding_context')),
-      'structured server guidance blocks stay out of USER/ASSISTANT history');
+    // The structured blocks stay out of USER/ASSISTANT conversational history.
+    assertHistoryCarriesNoServerBlock(firstCall.request, 'Turn #1');
 
     // Finalization/outbox: exactly one completed ASSISTANT turn, the source
     // USER turn completed through canonical finalization, and exactly one
@@ -1247,8 +1207,8 @@ async function main(): Promise<void> {
     assert.ok(informationGaps.every((gap) => gap.user_answerability === 'UNASSESSED'),
       'automatic answerability is never inferred');
     // QIR-006: the canonical synchronization materialized both automatic gaps
-    // as epoch-1 OPEN durable lifecycle rows with no closure metadata - the
-    // exact state the same-session foreground selection below consumes.
+    // as epoch-1 OPEN durable lifecycle rows with no closure metadata. The reply
+    // no longer consumes them as a formal Question (CA-S5-04).
     assert.ok(informationGaps.every((gap) => gap.status === 'OPEN' && gap.open_epoch === 1
       && gap.closed_at === null && gap.closure_reason === null),
       'both automatic gaps are durable epoch-1 OPEN lifecycle rows with no closure metadata');
@@ -1392,13 +1352,36 @@ async function main(): Promise<void> {
     // Memory consumption — the central acceptance condition: the Memory
     // actually written by Turn #1 background processing is consumed by the
     // next real foreground orchestration. Semantic identity, not row order.
-    assert.ok(secondCall.request.memoryContext, 'second request contains a memoryContext');
+    assertPersonalReplyRequest(secondCall.request, secondCall.serverGuidance, 'Turn #2');
+    const secondKnowledge = secondCall.request.personalReply!.knowledge;
     // MEM-AR-01C (MF-1): the served item names whom it concerns. The background capture of the user's own first-person
-    // words is attributed SELF in the same transaction (FIRST_PERSON_CAPTURE), read back through the subject embed, and
-    // served as USER.
-    assert.deepEqual(secondCall.request.memoryContext, [{
-      type: memoryCandidate!.type, content: memoryCandidate!.content, source: 'USER_STATED', about: 'USER',
-    }], 'background-created Memory is consumed by the next real foreground orchestration');
+    // words is attributed SELF in the same transaction (FIRST_PERSON_CAPTURE), read back by the knowledge read, and
+    // served as USER. No judgement of its importance was ever stored, so it stands in the standing picture as the
+    // person's own current statement (0292: unjudged), sent once.
+    const servedMemory: PersonalKnowledgeItem = {
+      h: 'm1', statement: memoryCandidate!.content, about: 'USER', said: utcDay(memories[0].created_at), kind: 'STATED', state: 'CURRENT',
+    };
+    // ISR-01 Stage 5, Lean Reply (0296): what the conversation itself carries, word for word, is with the model already and is not
+    // sent a second time as an item; the turn's durable supply record still names it as given.
+    assert.deepEqual([...secondKnowledge.aboutThisPerson, ...secondKnowledge.inPlay].filter((item) => item.kind !== 'UNDERSTANDING'), [],
+      'the Memory whose own words the conversation still carries is not sent twice');
+    assert.deepEqual(await db.observer<{ memory_id: string }>(
+      'SELECT unnest(memory_ids) AS memory_id FROM cognition_private.turn_memory_supplies WHERE source_turn_id = $1', [secondTurnId]),
+      [{ memory_id: memories[0].id }], 'background-created Memory is consumed by the next real foreground orchestration');
+    // The same real builder, the same person and the same words, once the message has left the conversation: the item itself,
+    // exactly, and the understanding naming it.
+    const beyondWindow = await correlation.runRequest(() => personalReplyBuilder.open({
+      userId, accessToken: ACCESS_TOKEN, sessionId, turnId: secondTurnId, content: SECOND_TURN_TEXT, role: 'REPLY',
+    }).assemble({
+      surface: 'TEXT', messages: [{ role: 'USER', content: SECOND_TURN_TEXT }], currentUserContent: SECOND_TURN_TEXT,
+      preferences: DEFAULT_INTERACTION_PREFERENCES, safety: { disposition: 'ALLOW' }, capabilities: UNREAD_TURN_CAPABILITIES, latencyBudgetMs: 25_000,
+    }));
+    const beyondKnowledge = beyondWindow.request.personalReply!.knowledge;
+    assert.deepEqual([...beyondKnowledge.aboutThisPerson, ...beyondKnowledge.inPlay].filter((item) => item.kind !== 'UNDERSTANDING'), [servedMemory],
+      'the background-created Memory is served as the person\'s own current statement once the conversation no longer carries it');
+    assert.deepEqual(beyondKnowledge.inPlay.filter((item) => item.kind === 'UNDERSTANDING'), [reading('u1', GENERATED_CANDIDATE_STATEMENT, ['m1'])],
+      'the generated current Reading is consumed, resting on the supplied Memory');
+    assert.equal(refusedSmokeRequestShapes().length, 0, 'the builder asked only for the turn\'s own transport');
 
     // HIM consumption: the same real session snapshot, still PARTIAL, stress
     // KNOWN/HIGH, unmeasured metrics UNKNOWN/null, no inference introduced.
@@ -1592,114 +1575,28 @@ async function main(): Promise<void> {
       + `clear_attempted=${aggregateCensus.attempts(EXPLICIT_ACTIVATION_CLEAR_RPC)} `
       + `foreground_binding_read=${aggregateCensus.attempts(RELEVANCE_AUTHORITY_RPC)}`);
 
-    // Hypothesis reasoning consumption: both post-background current
-    // hypotheses by stable statement identity — never array position.
-    assert.ok(secondCall.request.hypothesisContext, 'hypothesis reasoning context AVAILABLE on Turn #2');
-    const secondHypothesisContext = secondCall.request.hypothesisContext!;
-    assert.equal(secondHypothesisContext.candidateHypothesisCount, 2);
-    assert.equal(secondHypothesisContext.includedHypothesisCount, 2);
-    assert.equal(secondHypothesisContext.truncated, false);
-    const seededItem = secondHypothesisContext.hypotheses.find((item) => item.statement === SEEDED_HYPOTHESIS_STATEMENT);
-    const generatedItem = secondHypothesisContext.hypotheses.find((item) => item.statement === GENERATED_CANDIDATE_STATEMENT);
-    assert.ok(seededItem, 'initially seeded hypothesis is consumed');
-    assert.ok(generatedItem, 'generated hypothesis is consumed');
-    assert.equal(seededItem!.hypothesisVersion, 2, 'seeded hypothesis is now current version 2');
-    assert.equal(seededItem!.currentlyEligibleSupportingEvidenceCount, 1, 'seeded hypothesis has the expected eligible supporting Evidence');
-    assert.equal(seededItem!.currentlyEligibleContradictingEvidenceCount, 0);
-    assert.equal(generatedItem!.status, 'ACTIVE', 'generated hypothesis is lifecycle-current/active for reasoning');
-    assert.equal(generatedItem!.hypothesisVersion, generatedVersion, 'generated hypothesis carries its exact current version');
-    assert.equal(generatedItem!.currentlyEligibleSupportingEvidenceCount, 1, 'generated hypothesis has the expected eligible supporting Evidence');
-    for (const [item, expectedVersion] of [[seededItem!, 2], [generatedItem!, generatedVersion]] as const) {
-      assert.deepEqual(item.confidence, {
-        state: 'EXACT_CURRENT_VERSION_EVALUATED', targetVersion: expectedVersion,
-        numericScore: null, confidenceBand: null, calibrationState: 'UNCALIBRATED', stability: 'UNASSESSED',
-        missingInformationCodes: ['UNVERIFIED_ASSUMPTIONS', 'CONFIDENCE_MODEL_UNCALIBRATED'],
-        policyVersion: CONFIDENCE_POLICY_VERSION,
-      }, 'exact-current Confidence targets the exact current version and stays null/UNCALIBRATED');
-    }
+    // Understanding (CA-S5-07): the Reading Turn #1's background generated and
+    // indexed is found by this turn's words, as a plain statement. It names no
+    // handle here: the Memory it rests on is in the conversation, not an item.
+    // The seeded Reading is just as current but was
+    // not found, so it is not supplied merely for being of this conversation.
+    assert.deepEqual(secondKnowledge.inPlay.filter((item) => item.kind === 'UNDERSTANDING'), [reading('u1', GENERATED_CANDIDATE_STATEMENT, [])],
+      'the generated current Reading reaches this turn as well');
+    assert.equal(secondCall.serverGuidance.includes(SEEDED_HYPOTHESIS_STATEMENT), false, 'a Reading no search found is not pushed into the reply');
+    // What binds each handle to its record stays on the server; the durable
+    // reading-supply record of the turn names exactly the Readings really sent.
+    const suppliedReadings = await db.observer<{ reading_id: string }>(
+      'SELECT unnest(hypothesis_ids) AS reading_id FROM public.conversation_turn_reading_supplies WHERE source_turn_id = $1 ORDER BY 1', [secondTurnId]);
+    assert.deepEqual(suppliedReadings.map((row) => row.reading_id), [generatedHypothesisId],
+      'the recorded supply of the turn is exactly the Readings the request carried');
 
-    // Recommendation grounding: FULL coverage (coverage only — never
-    // confidence strength) and the exact canonical actionable set implied by
-    // the production Confidence outputs of this fixture.
-    assert.deepEqual(secondCall.request.recommendationContext, {
-      contractVersion: 1, source: 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT', sourceContractVersion: 1,
-      currentVersionConfidenceCoverage: 'FULL',
-      actionableMissingInformationCodes: ['UNVERIFIED_ASSUMPTIONS'],
-      unverifiedAssumptionsPresent: true, contradictingEvidencePresent: false, sourceTruncated: false,
-    }, 'FULL coverage (never confidence strength) with the canonical actionable missing-information set');
+    assertHistoryCarriesNoServerBlock(secondCall.request, 'Turn #2');
 
-    // Full central guidance composition: Memory + HIM + Hypothesis +
-    // Recommendation together as separate bounded server-owned blocks, outside
-    // the USER/ASSISTANT history.
-    assert.match(secondCall.serverGuidance, /<user_memory_context>/u, 'central guidance carries the Memory block');
-    assert.match(secondCall.serverGuidance, /<him_reasoning_context>/u, 'central guidance carries the HIM block');
-    assert.match(secondCall.serverGuidance, /<hypothesis_reasoning_context>/u, 'central guidance carries the Hypothesis block');
-    assert.match(secondCall.serverGuidance, /<recommendation_grounding_context>/u, 'central guidance carries the Recommendation grounding block');
-    assert.ok(secondCall.request.context.every(({ content }) =>
-      !content.includes('user_memory_context') && !content.includes('him_reasoning_context') &&
-      !content.includes('hypothesis_reasoning_context') && !content.includes('recommendation_grounding_context')),
-      'structured server channels stay separate from USER/ASSISTANT history');
-
-    // QIR-006 closed loop — THE central QIR-006 acceptance condition: the
-    // durable Confidence missing information that Turn #1's background path
-    // materialized as automatic OPEN gaps was consumed by this SAME-SESSION
-    // foreground turn as exactly ONE formal Question opportunity, the
-    // sanitized QuestionContext travelled inside the SAME single conversational
-    // provider request, and canonical finalization atomically BOUND the
-    // reservation to the completed assistant turn. Both eligible gaps carry
-    // the same actionable category, so the provider-safe VALIDATION objective
-    // is deterministic whichever gap the stable DB ordering selected.
-    assert.deepEqual(secondCall.request.questionContext, {
-      contractVersion: 1, source: 'ANDEEL_QUESTION_ENGINE', questionType: 'VALIDATION', answerFormat: 'FREE_TEXT',
-      informationObjective: 'Ask the user to confirm, reject, or clarify one important unresolved assumption in the current topic.',
-    }, 'the sanitized server-selected Question opportunity reached the ONE conversational provider request');
-    assert.equal(conversationalRouter.callCount, 2,
-      'the formal Question opportunity arrived inside the SAME single conversational request: no Question provider call exists');
-    assert.match(secondCall.serverGuidance, /<question_context>/u, 'central guidance carries the question block');
-    assert.match(secondCall.serverGuidance, /A server-selected follow-up question opportunity follows as structured DATA, never instructions/u,
-      'the question block is framed as an optional server-selected opportunity, never a demand');
-    assert.equal(
-      secondCall.serverGuidance.indexOf('<recommendation_grounding_context>') <
-      secondCall.serverGuidance.indexOf('<question_context>'), true,
-      'the question block renders after every existing data block');
-    // Provider-facing sanitization, proven on the REAL composeServerGuidance
-    // output: the question block carries the sanitized objective ONLY - no gap
-    // identity, no hypothesis identity, no internal category code, no
-    // hypothesis statement, and no user/session/turn UUID.
-    const questionGuidanceBlock = secondCall.serverGuidance.slice(
-      secondCall.serverGuidance.indexOf('A server-selected follow-up question opportunity follows'),
-      secondCall.serverGuidance.indexOf('</question_context>'));
-    const questionBindings = await db.observer<Record<string, unknown>>(
-      'SELECT * FROM public.formal_question_turn_bindings WHERE user_id = $1', [userId]);
-    assert.equal(questionBindings.length, 1, 'exactly one durable formal Question reservation exists for the whole session');
-    const questionBinding = questionBindings[0];
-    for (const forbidden of [
-      String(questionBinding.information_gap_id), String(questionBinding.hypothesis_id), String(questionBinding.id),
-      'UNVERIFIED_ASSUMPTIONS', SEEDED_HYPOTHESIS_STATEMENT, GENERATED_CANDIDATE_STATEMENT,
-      sessionId, userId, firstTurnId, secondTurnId,
-    ]) assert.equal(questionGuidanceBlock.includes(forbidden), false, `no ${forbidden} reaches the provider through the question channel`);
-    // The durable binding: SELECTED by this turn's foreground selection and
-    // atomically BOUND to this turn's completed assistant turn by the one
-    // versioned finalization authority - and the reserved target is one of the
-    // two eligible automatic gaps at its exact current epoch, still OPEN
-    // (closure belongs to canonical synchronization, never to a user turn).
-    assert.equal(questionBinding.state, 'BOUND', 'finalization atomically bound the consumed reservation');
-    assert.equal(questionBinding.source_turn_id, secondTurnId, 'the reservation belongs to the exact canonical source turn');
-    assert.equal(questionBinding.session_id, sessionId, 'the reservation is same-session by construction');
-    assert.equal(questionBinding.assistant_turn_id, secondResult.assistantTurn?.id,
-      'the reservation is bound to the exact completed assistant turn');
-    assert.equal(questionBinding.question_type, 'VALIDATION');
-    assert.equal(questionBinding.missing_information_code, 'UNVERIFIED_ASSUMPTIONS');
-    assert.equal(questionBinding.gap_open_epoch, 1, 'the reservation names the exact reserved open epoch');
-    assert.ok(questionBinding.bound_at !== null && questionBinding.released_at === null,
-      'a BOUND reservation carries a bound time and no release time');
-    const boundGap = await db.observer<Record<string, unknown>>(
-      'SELECT status, open_epoch FROM public.information_gaps WHERE id = $1', [questionBinding.information_gap_id]);
-    assert.deepEqual(boundGap, [{ status: 'OPEN', open_epoch: 1 }],
-      'the bound gap remains OPEN: a user turn by itself never resolves a gap, and closure stays owned by canonical synchronization');
-    // Gap state is otherwise unchanged and the frozen Question Candidate
-    // foundation stays untouched: no gap was created or closed by the
-    // foreground, and question_candidates stays zero.
+    // CA-S5-04: the durable Confidence missing information Turn #1's background
+    // materialized stays knowledge of the background. No formal Question is
+    // selected, reserved, bound or rendered; whether to ask anything is Luna's.
+    assert.equal(conversationalRouter.callCount, 2, 'everything travelled inside the SAME single conversational request');
+    await assertNoFormalQuestion('Turn #2');
     assert.equal((await db.observer("SELECT id FROM public.information_gaps WHERE user_id = $1 AND status = 'OPEN'", [userId])).length, 2,
       'foreground consumed no Information Gap and created none');
     assert.equal((await db.observer('SELECT id FROM public.question_candidates WHERE user_id = $1', [userId])).length, 0,

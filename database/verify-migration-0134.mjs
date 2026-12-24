@@ -18,27 +18,23 @@
 //      later disagreement creates a NEW contest and never reopens the old one;
 //   4. withdrawal (rolled back): REJECTED and RETIRED resolve as INTERPRETATION_WITHDRAWN with no command identity;
 //      SUPPORTED, WEAK, ACTIVE, MIXED and REOPENED resolve nothing; a later REOPENED never mutates a resolved contest;
-//   5. the combined 10-hypothesis proof (rolled back): real rows read under the reader's RLS and handed to the REAL
-//      compiled HypothesisReasoningContextService (apps/api/dist, built earlier in the same CI job) — the focused item
-//      first before and after the disagreement, carrying both markers after it; another contest promoted ahead of
-//      ordinary items; resolving removes only userContest; closing removes only userDiscussion. CTKL-01 (0215, QIR-004
-//      Amendment A3) retired the fixed bound of eight: what is sent ends at the role's estimated-token budget and the
-//      slice's byte ceiling, measured by the REAL compiled measurement, never at a count. So all ten short items fit
-//      (more than eight); ten rich ones are cut — Latin by the byte ceiling, Arabic by the token budget — with focus and
-//      contest still first; the items are a prefix of the reader's priority order; candidate / included / truncated are
-//      exact; every item is at its current version; another reader's acts never reach the context; the same state gives
-//      the same context. Planted defects in the compiled service (priority removed, a count of eight restored, either
-//      bound dropped, truncated reported false), compiled in memory only, must each be caught;
+//   5. the combined 10-hypothesis proof (rolled back). RE-PINNED by ISR-01 Stage 5 (CA-S5-07, 2026-12-23): the compiled
+//      HypothesisReasoningContextService this section ran is retired; the reply now gets a person's understanding from ONE
+//      database read (0292), so the proof runs on that REAL function, as service_role: every item answered at its current
+//      version with exactly the reader's own acts; the opened item answered even when nothing else names it; both marks
+//      after the disagreement; resolving removes only the contest, closing removes only the opened mark; a focus left at an
+//      older version marks nothing; another reader's items are never answered, even when asked for by id; the same state
+//      gives the same answer. Planted defects in the function itself, rolled back, must each be caught. The ORDER the items
+//      take under a budget (opened, contested, the rest) is proven on the supply that spends it:
+//      apps/api/src/memory/personal-reply-knowledge.service.spec.ts, pinned by the W3-CORR-U contract;
 //   6. isolation and privileges (rolled back): another reader, anon and an unauthenticated caller;
 //   7. races on committed state across two connections, each second attempt shown to block: disagreement vs close
 //      (both orders), disagreement vs a new discussion selection (both orders), two disagreement replays, two
 //      resolutions (different and same command), resolution vs withdrawal (both orders). Fixtures are removed and the
 //      removal is checked.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
-import { createRequire, Module } from 'node:module';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -512,281 +508,128 @@ async function verifyWithdrawal() {
 }
 
 // ------------------------------------------------------------------------------------------------------------------
-// 5. The combined 10-hypothesis proof through the REAL compiled provider-context selection.
+// 5. The combined 10-hypothesis proof through the REAL knowledge read of the Personal reply (0292).
 // ------------------------------------------------------------------------------------------------------------------
-/** A compiled API module (apps/api/dist), built here when the job did not build it. */
-function compiledApiModule(relativePath) {
-  const path = join(root, 'apps/api/dist', relativePath);
-  if (!existsSync(path)) execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'build:api'], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
-  if (!existsSync(path)) throw new Error('apps/api/dist could not be built: npm run build:api');
-  return createRequire(import.meta.url)(path);
-}
-
-function compiledReasoningContext() {
-  const path = join(root, 'apps/api/dist/hypothesis/hypothesis-reasoning-context.service.js');
-  // API CI builds apps/api/dist before the database steps; the focused gate installs but does not build, so build here.
-  if (!existsSync(path)) execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'build:api'], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
-  if (!existsSync(path)) throw new Error('apps/api/dist could not be built: npm run build:api');
-  const require = createRequire(import.meta.url);
-  try { require('reflect-metadata'); } catch { /* the compiled decorators tolerate its absence */ }
-  return require(path).HypothesisReasoningContextService;
-}
-
-/**
- * A planted defect: the REAL compiled service with one edit, compiled in memory beside the original (so its relative
- * imports resolve) and never written to disk. Each edit must match exactly once, or the verification fails.
- */
-function weakenedReasoningContext(pattern, replacement) {
-  const path = join(root, 'apps/api/dist/hypothesis/hypothesis-reasoning-context.service.js');
-  const source = readFileSync(path, 'utf8');
-  const matches = source.match(new RegExp(pattern.source, `${pattern.flags.replace('g', '')}g`)) ?? [];
-  if (matches.length !== 1) throw new Error(`a planted defect matched ${matches.length} times in the compiled service: ${pattern}`);
-  const weakened = new Module(path, null);
-  weakened.filename = path;
-  weakened.paths = Module._nodeModulePaths(dirname(path));
-  weakened._compile(source.replace(pattern, () => replacement), path);
-  return weakened.exports.HypothesisReasoningContextService;
-}
-
-/**
- * CTKL-01 (0215) / QIR-004 Amendment A3: the REAL compiled measurement the service spends and the integrated assembler
- * admits — estimated tokens of the rendered package within the role's budget (never above the slice), and the slice's
- * byte resource ceiling. Nothing here is a count of items.
- */
-function compiledBudget() {
-  const measure = compiledApiModule('model-router/model-router.types.js');
-  const { INPUT_TOKEN_ESTIMATE_SCALE } = compiledApiModule('model-router/input-token-estimate.js');
-  const { DEFAULT_READING_CONTEXT_BUDGETS, readingContextLimitTokens } = compiledApiModule('hypothesis/reading-context-budget.js');
-  const { HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES } = compiledApiModule('intelligence-runtime/integrated-context-budget-contract.js');
-  const { HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION } = compiledApiModule('hypothesis/hypothesis-reasoning-context.types.js');
-  const limitTokens = readingContextLimitTokens(DEFAULT_READING_CONTEXT_BUDGETS.REPLY);
-  return {
-    limitTokens, limitUnits: limitTokens * INPUT_TOKEN_ESTIMATE_SCALE, limitBytes: HYPOTHESIS_RECOMMENDATION_BUDGET_BYTES,
-    /** The envelope at its longest for this many candidates, counted before the first item (a context with no turn). */
-    fixed: (candidates) => {
-      const longest = { contractVersion: HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION, source: 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT', coverageState: 'AVAILABLE',
-        candidateHypothesisCount: candidates, includedHypothesisCount: candidates, truncated: false, hypotheses: [] };
-      return { units: measure.hypothesisRecommendationFixedTokenUnits(longest), bytes: measure.hypothesisRecommendationFixedBytes(longest) };
-    },
-    item: (item) => ({ units: measure.hypothesisContextItemTokenUnits(item), bytes: measure.hypothesisContextItemBytes(item) }),
-  };
-}
-
-/** Ten fixture ids per set; within one transaction the repository order (updated_at DESC, id ASC) is the id order. */
+/** Ten fixture ids: ordinary items, and i / j, the two the reader acts on. */
 const KEYS = 'abcdefghij'.split('');
-const fixtureIds = (set) => Object.fromEntries(KEYS.map((key, index) => [key, `00000000-0000-4000-8000-${(set * 256 + index + 16).toString(16).padStart(12, '0')}`]));
+const FIXTURE_IDS = Object.fromEntries(KEYS.map((key, index) => [key, `00000000-0000-4000-8000-${(index + 16).toString(16).padStart(12, '0')}`]));
 
 async function verifyCombinedProviderContext() {
-  stage = 'combined: ten owned hypotheses whose repository order puts i and j last';
-  const Service = compiledReasoningContext();
-  const budget = compiledBudget();
+  stage = 'combined: ten owned hypotheses, i and j last';
   const me = await reader();
-  const ids = fixtureIds(0);
+  const ids = FIXTURE_IDS;
   const items = {};
   for (const key of KEYS) items[key] = await hypothesisAlong(me, ['ACTIVE'], { id: ids[key] });
-
-  // The reader's own data, read under their RLS exactly as the API's repositories select it.
-  const ACTIVE = ['CANDIDATE', 'ACTIVE', 'SUPPORTED', 'MIXED', 'WEAK', 'REOPENED'];
-  // INTEL-TM-01 (0151) re-anchor: the reasoning context also reads evidence reliance after the list. It is the REAL
-  // owner-scoped database read under the same RLS, projected by the REAL compiled projection; these items have no
-  // evidence links, so every one is NONE and the proof below is unchanged.
-  const { projectEvidenceReliance } = compiledApiModule('hypothesis/hypothesis-evidence-reliance.js');
-  /** The service over the reader's real rows; `only` narrows the list to one row (to render that one item alone). */
-  const serviceOf = (Class, only = null) => new Class(
-    { listActiveForUser: async (userId) => rows(`SELECT id, user_id, statement, type, domain, scope, origin, status, version, supporting_evidence_ids,
-        contradicting_evidence_ids, competing_hypothesis_ids, assumptions, disconfirming_conditions
-        FROM public.hypotheses WHERE user_id = $1 AND status = ANY($2::text[]) AND ($3::uuid IS NULL OR id = $3)
-        ORDER BY updated_at DESC, id ASC LIMIT 32`, [userId, ACTIVE, only]),
-      readEvidenceReliance: async (_token, rowsRead) => projectEvidenceReliance(rowsRead,
-        await rows('SELECT hypothesis_id, hypothesis_version, evidence_change FROM public.hypothesis_evidence_reliance_v1($1::uuid[])', [rowsRead.map(({ id }) => id)])) },
-    { listEligibleForUser: async () => [] },
-    { listExactVersionsForTargets: async () => [] },
-    {
-      readOpenDiscussionFocus: async (_token, userId) => (await rows(`SELECT hypothesis_id, hypothesis_version, to_json(opened_at) #>> '{}' AS opened_at
-        FROM public.understanding_discussion_focus WHERE user_id = $1 AND closed_at IS NULL LIMIT 1`, [userId]))[0] ?? null,
-      listUnderReview: async (_token, userId, hypothesisIds) => new Set((await rows(`SELECT hypothesis_id FROM public.understanding_contests
-        WHERE user_id = $1 AND lifecycle = 'UNDER_REVIEW' AND hypothesis_id = ANY($2::uuid[])`, [userId, hypothesisIds])).map((row) => row.hypothesis_id)),
-    },
-  );
-  const buildAs = async (userId, Class = Service, only = null) => {
-    await actAs('authenticated', userId);
-    const result = await serviceOf(Class, only).build(userId, 'token');
-    assert.equal(result.coverageState, 'AVAILABLE');
-    return result.context;
-  };
-  const build = (Class = Service) => buildAs(me, Class);
-  // Statements end with "(xxxx)." — mapped back to their key through the id suffix; the context carries no id.
-  const keyOf = (idsOfSet) => Object.fromEntries(Object.entries(idsOfSet).map(([key, id]) => [`(${id.slice(-4)}).`, key]));
-  const keysIn = (context, idsOfSet = ids) => context.hypotheses.map((h) => [keyOf(idsOfSet)[h.statement.slice(-7)], h.hypothesisVersion, h.userDiscussion ?? '-', h.userContest ?? '-']);
-  const keys = (context) => keysIn(context);
-
-  /**
-   * The Adaptive Knowledge Context contract on one built context, against the reader's priority order (`priority`: every
-   * candidate key, the reader's own acts first, then the repository order). Returns which bound ended the list.
-   *   - the included items are exactly a PREFIX of that order (focus, then contests, then ordinary — never a later item);
-   *   - candidate / included / truncated are exactly what was considered and sent;
-   *   - the rendered package, measured as the assembler measures it, is within the token budget AND the byte ceiling;
-   *   - when truncated, the next item in the order would have crossed one of the two — the budget ended the list.
-   */
-  const assertBudgeted = async (context, priority, { userId = me, idsOfSet = ids, Class = Service } = {}) => {
-    const included = keysIn(context, idsOfSet).map(([key]) => key);
-    assert.deepEqual(included, priority.slice(0, included.length), 'the included items are a prefix of the priority order');
-    assert.equal(context.candidateHypothesisCount, priority.length, 'every candidate is counted');
-    assert.equal(context.includedHypothesisCount, included.length, 'includedHypothesisCount is what was sent');
-    assert.equal(context.truncated, included.length < priority.length, 'truncated is true exactly when a candidate was left out');
-    const fixed = budget.fixed(priority.length);
-    const used = context.hypotheses.reduce((sum, item) => { const cost = budget.item(item); return { units: sum.units + cost.units, bytes: sum.bytes + cost.bytes }; }, fixed);
-    assert.ok(used.units <= budget.limitUnits, `the rendered package is within the token budget (${used.units} of ${budget.limitUnits} units)`);
-    assert.ok(used.bytes <= budget.limitBytes, `the rendered package is within the byte ceiling (${used.bytes} of ${budget.limitBytes} bytes)`);
-    if (!context.truncated) return 'NONE';
-    const next = (await buildAs(userId, Service, idsOfSet[priority[included.length]])).hypotheses[0];
-    const cost = budget.item(next);
-    const overTokens = used.units + cost.units > budget.limitUnits;
-    const overBytes = used.bytes + cost.bytes > budget.limitBytes;
-    assert.ok(overTokens || overBytes, 'the list ended only where the next item in the order would cross the budget');
-    return overTokens ? 'TOKENS' : 'BYTES';
-  };
-  /** Exact-version authority: every item names its Hypothesis's CURRENT version (read as the owner). */
-  const assertExactVersions = async (context, idsOfSet = ids) => {
-    await asOwner();
-    for (const [key, version] of keysIn(context, idsOfSet)) {
-      assert.equal(version, (await itemOf(idsOfSet[key])).version, `${key} is carried at its current version`);
-    }
-    for (const item of context.hypotheses) {
-      assert.deepEqual([item.confidence.state, item.confidence.targetVersion], ['NOT_EVALUATED_FOR_CURRENT_VERSION', item.hypothesisVersion], 'no confidence crosses versions');
-    }
-  };
-  /** A planted defect must be caught by the same assertions. */
-  const mustFail = async (defect, check) => {
-    let caught = null;
-    try { await check(); } catch (error) { caught = error; }
-    assert.ok(caught instanceof assert.AssertionError, `the planted defect "${defect}" was not detected${caught ? ` (${caught.message})` : ''}`);
-    negativeControls.push(defect);
-  };
-  const negativeControls = [];
-
-  stage = 'combined: before — i was disagreed with earlier; the reader opens j from Understanding; another reader acts on their own';
-  // Another reader's own contested and focused items: never a candidate of this reader (ownership and isolation).
   const other = await reader();
   const theirs = [await hypothesisAlong(other, ['ACTIVE']), await hypothesisAlong(other, ['ACTIVE'])];
+
+  // The read as the reply makes it: service_role, for one person. The conversation holds this reader's ten items and — as no
+  // caller ever should — the other reader's two; nothing is searched, so what is answered is decided by the read alone.
+  const readAs = async (userId) => {
+    await actAs('service_role');
+    const [{ answer }] = await rows(`SELECT public.server_personal_reply_knowledge_v1($1, true, '{}'::text[], NULL, NULL, NULL, '{}'::uuid[], $2::uuid[],
+      '{}'::text[], '{}'::text[], NULL) AS answer`, [userId, [...KEYS.map((key) => ids[key]), theirs[0].id, theirs[1].id]]);
+    await asOwner();
+    assert.equal(answer.state, 'ANSWERED');
+    return answer.readings;
+  };
+  const keyOf = Object.fromEntries(Object.entries(ids).map(([key, id]) => [id, key]));
+  const acts = (readings) => readings.map((r) => [keyOf[r.id] ?? 'NOT MINE', Number(r.v), r.opened ? 'OPENED' : '-', r.contested ? 'CONTESTED' : '-']);
+  const ordinary = (...keys) => keys.map((key) => [key, 2, '-', '-']);
+  const expectActs = async (expected, message) => {
+    const readings = await readAs(me);
+    assert.deepEqual(acts(readings), expected, message);
+    for (const row of readings) {
+      const current = await itemOf(row.id);
+      assert.deepEqual([Number(row.v), row.statement], [current.version, current.statement], `${keyOf[row.id]} is answered at its current version`);
+    }
+    return readings;
+  };
+  /** A planted defect in the REAL function, inside a savepoint: the same expectation must catch it. */
+  const planted = [];
+  const mustFail = async (defect, fn, from, to, check) => {
+    const [{ def }] = await rows('SELECT pg_get_functiondef(oid) AS def FROM pg_proc WHERE proname = $1', [fn]);
+    assert.equal(def.split(from).length, 2, `the planting anchor of "${defect}" stands exactly once`);
+    await client.query('SAVEPOINT planted_defect');
+    let caught = null;
+    try {
+      await client.query(def.replace(from, () => to));
+      await check();
+    } catch (error) { caught = error; }
+    await client.query('ROLLBACK TO SAVEPOINT planted_defect');
+    await client.query('RELEASE SAVEPOINT planted_defect');
+    assert.ok(caught instanceof assert.AssertionError, `the planted defect "${defect}" was not detected${caught ? ` (${caught.message})` : ''}`);
+    planted.push(defect);
+  };
+  const READ = 'server_personal_reply_knowledge_v1';
+
+  stage = 'combined: before — i was disagreed with earlier; the reader opens j from Understanding; another reader acts on their own';
   await actAs('authenticated', other);
   assert.equal((await record(randomUUID(), theirs[0].id, theirs[0].version)).outcome, 'RECORDED');
   assert.equal(await open(theirs[1].id, theirs[1].version), 'OPENED');
   await actAs('authenticated', me);
   assert.equal((await record(randomUUID(), items.i.id, items.i.version)).outcome, 'RECORDED');
   assert.equal(await open(items.j.id, items.j.version), 'OPENED');
-  let context = await build();
-  // More than the retired eight fit: ten short items are well inside the budget, so nothing is cut and nothing is padded.
-  const opened = ['j', 'i', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
-  assert.deepEqual(keys(context), [
-    ['j', 2, 'OPENED_FROM_UNDERSTANDING', '-'], ['i', 3, '-', 'UNDER_REVIEW'],
-    ['a', 2, '-', '-'], ['b', 2, '-', '-'], ['c', 2, '-', '-'], ['d', 2, '-', '-'], ['e', 2, '-', '-'], ['f', 2, '-', '-'],
-    ['g', 2, '-', '-'], ['h', 2, '-', '-'],
-  ]);
-  assert.equal(await assertBudgeted(context, opened), 'NONE');
-  assert.deepEqual([context.candidateHypothesisCount, context.includedHypothesisCount, context.truncated], [10, 10, false], 'all ten fit: no fixed bound of eight');
-  assert.ok(context.includedHypothesisCount > 8, 'more than eight hypotheses reach the model when they fit');
-  await assertExactVersions(context);
+  const before = [...ordinary('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'), ['i', 3, '-', 'CONTESTED'], ['j', 2, 'OPENED', '-']];
+  const first = await expectActs(before, 'all ten, each with exactly the reader’s own acts; nothing of the other reader');
+  assert.deepEqual(await readAs(me), first, 'the same state gives the same answer');
+  assert.deepEqual((await readAs(other)).map((r) => [r.id, r.opened, r.contested]).sort(),
+    [[theirs[0].id, false, true], [theirs[1].id, true, false]].sort(), 'the other reader is answered only their own two, with their own acts');
+
+  stage = 'combined: the reader opens j without the conversation holding it — an opened item is always answered';
+  await actAs('service_role');
+  const [{ alone }] = await rows(`SELECT public.server_personal_reply_knowledge_v1($1, true, '{}'::text[], NULL, NULL, NULL, '{}'::uuid[], '{}'::uuid[],
+    '{}'::text[], '{}'::text[], NULL) AS alone`, [me]);
   await asOwner();
-  const otherStatements = new Set((await rows('SELECT statement FROM public.hypotheses WHERE user_id = $1', [other])).map(({ statement }) => statement));
-  assert.equal(otherStatements.size, 2);
-  assert.ok(context.hypotheses.every(({ statement }) => !otherStatements.has(statement)), 'no other reader’s hypothesis reaches this context');
+  assert.deepEqual(acts(alone.readings), [['j', 2, 'OPENED', '-']]);
+
+  stage = 'combined: the reader disagrees with j — j moves to a new version, the focus is re-bound atomically, j stays opened';
   await actAs('authenticated', me);
-  assert.equal(Number((await rows('SELECT count(*)::int AS n FROM public.hypotheses WHERE user_id = $1', [other]))[0].n), 0, 'RLS hides the other reader’s rows');
-  // Deterministic: the same state builds the same context.
-  assert.deepEqual(await build(), context, 'the same state gives the same context');
-
-  stage = 'combined: negative controls on the fit case — weakened priority, a restored fixed count and false metadata are caught';
-  await mustFail('focus/contest priority removed (repository order only)', async () =>
-    assertBudgeted(await build(weakenedReasoningContext(/const ordered = \[[^\]]*\];/u, 'const ordered = [...reliable];')), opened));
-  await mustFail('contest priority removed (focus only)', async () =>
-    assertBudgeted(await build(weakenedReasoningContext(/const ordered = \[[^\]]*\];/u,
-      'const ordered = [...reliable.filter(({ id }) => id === discussedId), ...reliable.filter(({ id }) => id !== discussedId)];')), opened));
-  await mustFail('a fixed bound of eight restored', async () =>
-    assertBudgeted(await build(weakenedReasoningContext(/const itemUnits = /u, 'if (included.length === 8) break;\n            const itemUnits = ')), opened));
-
-  stage = 'combined: the reader disagrees with j — j moves to a new version, the focus is re-bound atomically, j stays first';
   assert.deepEqual(await record(randomUUID(), items.j.id, items.j.version), { outcome: 'RECORDED', contested_version: 2, reevaluated_version: 3 });
   items.j.version = 3;
   await asOwner();
   assert.equal((await focusOf(me)).hypothesis_version, 3, 'the focus names j’s new version');
   assert.deepEqual((await contestsOn(items.j.id)).map(({ contested_version, lifecycle }) => [contested_version, lifecycle]), [[2, 'UNDER_REVIEW']], 'j’s contest records the version disagreed with');
   assert.deepEqual((await contestsOn(items.i.id)).map(({ lifecycle }) => lifecycle), ['UNDER_REVIEW'], 'i’s contest is untouched');
-  context = await build();
-  assert.deepEqual(keys(context), [
-    ['j', 3, 'OPENED_FROM_UNDERSTANDING', 'UNDER_REVIEW'], ['i', 3, '-', 'UNDER_REVIEW'],
-    ['a', 2, '-', '-'], ['b', 2, '-', '-'], ['c', 2, '-', '-'], ['d', 2, '-', '-'], ['e', 2, '-', '-'], ['f', 2, '-', '-'],
-    ['g', 2, '-', '-'], ['h', 2, '-', '-'],
-  ]);
-  assert.equal(await assertBudgeted(context, opened), 'NONE');
-  assert.equal(context.hypotheses.filter(({ statement }) => statement.endsWith(`(${ids.j.slice(-4)}).`)).length, 1, 'the focused contested item appears once');
-  await assertExactVersions(context);
+  const both = [...ordinary('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'), ['i', 3, '-', 'CONTESTED'], ['j', 3, 'OPENED', 'CONTESTED']];
+  await expectActs(both, 'j is opened and contested at its new version, once');
 
-  stage = 'combined: resolving j removes only userContest while the discussion stays open';
+  stage = 'combined: a focus left at an older version marks nothing — it is never rebound by the read';
+  await client.query('SAVEPOINT stale_focus');
+  await client.query('UPDATE public.understanding_discussion_focus SET hypothesis_version = 2 WHERE user_id = $1', [me]);
+  const stale = [...both.slice(0, 9), ['j', 3, '-', 'CONTESTED']];
+  await expectActs(stale, 'the exact version, or not opened at all');
+  await mustFail('the focus is matched by id alone', READ, ' AND h.version = f.hypothesis_version', '', () => expectActs(stale));
+  await client.query('ROLLBACK TO SAVEPOINT stale_focus');
+  await client.query('RELEASE SAVEPOINT stale_focus');
+
+  stage = 'combined: planted defects in the read — a lost contest, a lost focus, another reader’s items — are caught';
+  await mustFail('the contest is not answered', READ, "c.hypothesis_id = h.id AND c.lifecycle = 'UNDER_REVIEW'", 'false', () => expectActs(both));
+  await mustFail('the opened item is not marked', READ, 'h.id IS NOT DISTINCT FROM v_opened', 'false', () => expectActs(both));
+  await mustFail('ownership is not checked where items are admitted', 'reply_reading_ids_v1', 'WHERE h.user_id = p_user_id AND h.id = ANY (p_ids)', 'WHERE h.id = ANY (p_ids) AND h.user_id <> p_user_id OR h.user_id = p_user_id AND h.id = ANY (p_ids)', async () => {
+    // The reliance check and the read's last step each refuse another owner again, so the owner test is lifted past the first
+    // and the admitting function is asked directly.
+    const admitted = await rows('SELECT cognition_private.reply_reading_ids_v1($1, $2::uuid[]) AS id', [me, [ids.a, theirs[0].id]]);
+    assert.deepEqual(admitted.map(({ id }) => id), [ids.a], 'only the reader’s own item is admitted');
+  });
+
+  stage = 'combined: resolving j removes only the contest while the discussion stays open';
   await actAs('authenticated', me);
   assert.deepEqual(await resolve(randomUUID(), items.j.id, 3), { outcome: 'RESOLVED', resolved_version: 3 });
-  context = await build();
-  assert.deepEqual(keys(context).slice(0, 2), [['j', 3, 'OPENED_FROM_UNDERSTANDING', '-'], ['i', 3, '-', 'UNDER_REVIEW']]);
-  assert.equal(await assertBudgeted(context, opened), 'NONE');
   await asOwner();
+  const resolved = [...both.slice(0, 9), ['j', 3, 'OPENED', '-']];
+  await expectActs(resolved);
   assert.deepEqual((await contestsOn(items.i.id)).map(({ lifecycle }) => lifecycle), ['UNDER_REVIEW'], 'resolving j leaves i under review');
+  await mustFail('a resolved contest still counts', READ, " AND c.lifecycle = 'UNDER_REVIEW'", '', () => expectActs(resolved));
 
-  stage = 'combined: closing the discussion removes only userDiscussion';
+  stage = 'combined: closing the discussion removes only the opened mark';
   await actAs('authenticated', me);
   assert.equal(await close(items.j.id), 'CLOSED');
-  context = await build();
-  assert.deepEqual(keys(context), [
-    ['i', 3, '-', 'UNDER_REVIEW'], ['a', 2, '-', '-'], ['b', 2, '-', '-'], ['c', 2, '-', '-'], ['d', 2, '-', '-'], ['e', 2, '-', '-'],
-    ['f', 2, '-', '-'], ['g', 2, '-', '-'], ['h', 2, '-', '-'], ['j', 3, '-', '-'],
-  ]);
-  assert.equal(await assertBudgeted(context, ['i', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'j']), 'NONE');
-  await assertExactVersions(context);
-
-  // The budget truncates: ten rich Readings of one reader cannot all fit. The same priority holds under the cut — the
-  // focused and the contested item, last in repository order, are sent first, and the list ends where the measurement
-  // says. Latin text reaches the slice's byte ceiling first; Arabic, by the estimator's floor, the token budget first.
-  const fillerOf = { BYTES: 'You prepare early for deadlines and plan every step of the work. ', TOKENS: 'أنت تستعد مبكرا للمواعيد النهائية وتخطط لكل خطوة من العمل. ' };
-  const sized = (filler, length) => filler.repeat(Math.ceil(length / filler.length)).slice(0, length).trimEnd();
-  const truncation = {};
-  for (const [set, bound] of [[1, 'BYTES'], [2, 'TOKENS']]) {
-    stage = `combined: the budget truncates (${bound === 'BYTES' ? 'Latin, the byte ceiling' : 'Arabic, the token budget'}) with the priority applied`;
-    await asOwner();
-    const rich = await reader();
-    const richIds = fixtureIds(set);
-    const richItems = {};
-    for (const key of KEYS) {
-      const statement = `${sized(fillerOf[bound], 1900)} (${richIds[key].slice(-4)}).`;
-      const assumptions = Array.from({ length: bound === 'BYTES' ? 4 : 1 }, (_, n) => sized(fillerOf[bound], 480 + n));
-      richItems[key] = await hypothesisAlong(rich, ['ACTIVE'], { id: richIds[key], statement, assumptions });
-    }
-    await actAs('authenticated', rich);
-    assert.equal((await record(randomUUID(), richItems.i.id, richItems.i.version)).outcome, 'RECORDED');
-    assert.equal(await open(richItems.j.id, richItems.j.version), 'OPENED');
-    const priority = ['j', 'i', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
-    const check = async (Class = Service) => assertBudgeted(await buildAs(rich, Class), priority, { userId: rich, idsOfSet: richIds, Class });
-    const richContext = await buildAs(rich);
-    assert.equal(await check(), bound, `the ${bound === 'BYTES' ? 'byte ceiling' : 'token budget'} ended the list`);
-    const sent = keysIn(richContext, richIds);
-    assert.deepEqual(sent.slice(0, 2), [['j', 2, 'OPENED_FROM_UNDERSTANDING', '-'], ['i', 3, '-', 'UNDER_REVIEW']], 'focus and contest survive the cut');
-    assert.ok(richContext.truncated && sent.length > 2 && sent.length < priority.length, 'a real cut, after the reader’s own acts and at least one ordinary item');
-    await assertExactVersions(richContext, richIds);
-    await actAs('authenticated', rich);
-    assert.deepEqual(await buildAs(rich), richContext, 'the same state gives the same truncated context');
-    truncation[bound] = sent.length;
-
-    stage = `combined: negative controls on the ${bound} truncation — weakened budget enforcement and false metadata are caught`;
-    await mustFail(`${bound}: budget enforcement removed`, () =>
-      check(weakenedReasoningContext(/if \(usedUnits \+ itemUnits > limitUnits \|\| usedBytes \+ itemBytes > limitBytes\)\s*break;/u, '')));
-    await mustFail(`${bound}: only the ${bound === 'BYTES' ? 'token budget' : 'byte ceiling'} enforced`, () =>
-      check(weakenedReasoningContext(bound === 'BYTES' ? / \|\| usedBytes \+ itemBytes > limitBytes/u : /usedUnits \+ itemUnits > limitUnits \|\| /u, '')));
-    await mustFail(`${bound}: truncated reported false`, () =>
-      check(weakenedReasoningContext(/truncated: included\.length < reliable\.length/u, 'truncated: false')));
-    await mustFail(`${bound}: contest priority removed under the cut`, () =>
-      check(weakenedReasoningContext(/const ordered = \[[^\]]*\];/u,
-        'const ordered = [...reliable.filter(({ id }) => id === discussedId), ...reliable.filter(({ id }) => id !== discussedId)];')));
-  }
   await asOwner();
-  console.log(`0134 combined context: 10 of 10 fit (more than eight); truncated at ${truncation.BYTES} of 10 by the byte ceiling (Latin) and ${truncation.TOKENS} of 10 by the token budget (Arabic); ${negativeControls.length} planted defects caught.`);
+  const closed = [...both.slice(0, 9), ['j', 3, '-', '-']];
+  await expectActs(closed);
+  await mustFail('a closed discussion still marks', READ, ' AND f.closed_at IS NULL', '', () => expectActs(closed));
+  console.log(`0134 combined knowledge read: 10 of 10 answered with the reader’s own acts at their current versions; ${planted.length} planted defects caught.`);
 }
 
 // ------------------------------------------------------------------------------------------------------------------
@@ -1017,7 +860,7 @@ async function main() {
       await client.query('ROLLBACK');
     }
     await verifyRaces();
-    console.log('Verified migration 0134 Understanding integrity: atomic focus continuity, forward-only UNDER_REVIEW → RESOLVED by explicit agreement or withdrawal only, history preserved, provider priority within the measured token and byte budget on real rows, owner-only, serial under every race.');
+    console.log('Verified migration 0134 Understanding integrity: atomic focus continuity, forward-only UNDER_REVIEW → RESOLVED by explicit agreement or withdrawal only, history preserved, the reply’s one knowledge read carries the reader’s own acts on real rows, owner-only, serial under every race.');
   } finally {
     await client.end();
   }

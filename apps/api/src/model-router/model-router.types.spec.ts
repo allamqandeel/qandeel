@@ -18,12 +18,13 @@ import type { RecommendationGroundingContext } from '../recommendation/recommend
 
 const SESSION_CONTEXT_ID = '20000000-0000-4000-8000-000000000001';
 
-const himContext = (mode: 'FAST' | 'DEEP', metricKey = 'hse.stress'): HimModelContext => {
+// ISR-01 Stage 5 (CA-S5-05): only a session context with at least one KNOWN metric reaches a reply, so the fixture has one.
+const himContext = (mode: 'FAST' | 'DEEP', metricKey = 'hse.stress', knownMetricCount = 1): HimModelContext => {
   const base = {
     contractVersion: 1 as const, source: 'HIM_REASONING_CONTEXT' as const,
     sourceSnapshotContractVersion: 1 as const, contextKind: 'CONVERSATION_SESSION' as const,
-    contextId: SESSION_CONTEXT_ID, coverageState: 'EMPTY' as const,
-    eligibleMetricCount: 1, knownMetricCount: 0, unknownMetricCount: 1,
+    contextId: SESSION_CONTEXT_ID, coverageState: 'PARTIAL' as const,
+    eligibleMetricCount: knownMetricCount + 1, knownMetricCount, unknownMetricCount: 1,
     freshnessPolicy: 'UNASSESSED' as const, confidencePolicy: 'UNASSESSED' as const,
   };
   return mode === 'FAST'
@@ -269,6 +270,16 @@ describe('composeServerGuidance one canonical Human Intelligence authority chart
 });
 
 describe('composeServerGuidance one canonical behavioral scaffolding block (QHIA-013)', () => {
+  it('ISR-01 Stage 5 (CA-S5-05): a session context in which nothing is known sends nothing, alone or beside an instruction', () => {
+    expect(buildHumanIntelligenceProviderSemantics({ himContext: himContext('FAST', 'hse.stress', 0) })).toBeUndefined();
+    const guidance = composeServerGuidance({
+      behavioralGuidance: 'behavior',
+      humanIntelligence: humanIntelligence({ himContext: himContext('FAST', 'hse.stress', 0), himInteractionAdaptation: adaptation({ responseDensity: 'COMPACT' }) }),
+    });
+    expect(guidance).toContain(COMPACT);
+    expect(guidance).not.toContain('him_reasoning_context');
+  });
+
   it('renders no behavioral block at all when no instruction is authorized', () => {
     const guidance = composeServerGuidance({
       behavioralGuidance: 'behavior', humanIntelligence: humanIntelligence({ himContext: himContext('FAST') }),
@@ -425,11 +436,13 @@ describe('composeServerGuidance Human Intelligence session reasoning DATA lane (
 });
 
 describe('composeServerGuidance provider parity (QHIA-013)', () => {
-  it('is the ONE shared composition both provider adapters call', () => {
-    // S8A-03 (D1): the DeepSeek router is the only provider adapter left; it must still call the one composition.
-    const deepseek = readFileSync(`${__dirname}/providers/deepseek/deepseek-model-router.ts`, 'utf8');
-    for (const provider of [deepseek]) {
-      expect(provider).toContain('composeServerGuidance(request)');
+  it('is the ONE shared composition behind the one rendering both provider adapters call', () => {
+    // ISR-01 Stage 5: both adapters call renderModelRequest, which composes a World's guidance with composeServerGuidance.
+    const read = (file: string) => readFileSync(`${__dirname}/${file}`, 'utf8');
+    expect(read('personal-request.ts')).toContain('if (!personal) return { instructions: composeServerGuidance(request), messages: request.context };');
+    for (const provider of [read('providers/deepseek/deepseek-model-router.ts'), read('providers/openai/openai-model-router.ts')]) {
+      expect(provider).toContain('renderModelRequest(request)');
+      expect(provider).not.toContain('composeServerGuidance');
       // No provider-specific Human Intelligence semantics exist anywhere: no
       // legacy field, no envelope field, no instruction ID, no data container.
       for (const forbidden of [

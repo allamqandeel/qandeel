@@ -1,0 +1,255 @@
+// ISR-01 ARC 2 / Stage 5 (contract section 3) - what engineering protects in a reflection. It judges no meaning.
+//
+// Refs are resolved to what this request really held; a fact rests on the person's own words, typed or
+// heard (which words were heard uncertainly is told to Luna, who weighs them: 0302); a secret, a sensitive matter nobody stated, an unresolvable ref cost only the entry
+// that holds them. What Luna understood is otherwise stored as she gave it.
+import { randomUUID } from 'node:crypto';
+import { checkSensitiveInference } from '../cognition/sensitive-inference';
+import type { HypothesisStatus } from '../hypothesis/hypothesis.types';
+import type { FormationStanding, VerifiedFormation } from '../knowledge-formation/knowledge-formation.types';
+import { FORMATION_PENDING_STATES, FORMATION_STANDINGS } from '../knowledge-formation/knowledge-formation.types';
+import { verifyFormationWith } from '../knowledge-formation/knowledge-formation.verifier';
+import { containsObviousSecret, normalizeMemoryContent } from '../memory/memory-write-evaluator.service';
+import { verifyMemoryProposals } from '../personal-understanding/personal-understanding-capture.verifier';
+import { verifyFactV3, type SemanticContext } from '../personal-understanding/personal-understanding-semantic.verifier';
+import { recentTurnHandle, type PersonalUnderstandingCaptureCommandV3, type UnderstandingFactProposalV3, type VerifiedUnderstandingCorrection,
+  type VerifiedUnderstandingItemV3 } from '../personal-understanding/personal-understanding.types';
+import { captureCommandPayload } from '../post-response-intelligence/post-response-intelligence.repository';
+import { MAX_CONTEXT_DESCRIPTION_CHARS, MAX_CONTEXT_NAME_CHARS, MAX_NOTE_SENTENCE_CHARS, type ReflectedFact, type ReflectionAnswer, type ReflectionFact, type ReflectionMaterial,
+  type ReflectionTurn } from './reflection.request';
+
+export type ContextItemKind = 'MEMORY' | 'READING' | 'THREAD';
+export interface ContextItem { readonly kind: ContextItemKind; readonly id: string }
+export interface VerifiedContext { readonly id: string; readonly created: boolean; readonly name: string | null; readonly description: string | null; readonly closed: boolean;
+  readonly add: readonly ContextItem[]; readonly remove: readonly ContextItem[]; readonly joins: readonly string[] }
+export interface VerifiedNoteSentence { readonly sentence: string; readonly memoryIds: readonly string[]; readonly readingIds: readonly string[] }
+/** The topic parts of the answer by identity: what their own writers are offered after the commit (`reflection-topics.ts`). */
+export interface TopicProposal {
+  readonly topics: readonly { readonly thread: string; readonly name: string | null; readonly gist: string | null; readonly relations: readonly { readonly thread: string; readonly relation: string }[]; readonly evidence: readonly TopicEvidence[] }[];
+  readonly reattributions: readonly { readonly cu: string; readonly to: string | null; readonly evidence: readonly TopicEvidence[] }[];
+  readonly openMatters: readonly { readonly establish: boolean; readonly name: string | null; readonly gist: string; readonly evidence: readonly TopicEvidence[] }[];
+  readonly acts: readonly { readonly act: string; readonly thread: string; readonly other: string | null; readonly cus: readonly string[]; readonly name: string | null; readonly gist: string | null; readonly evidence: readonly TopicEvidence[] }[];
+}
+export interface TopicEvidence { readonly cu: string; readonly owner: string }
+export interface VerifiedReflection {
+  readonly learned: readonly { readonly turnId: string; readonly command: Record<string, unknown> }[];
+  readonly formation: VerifiedFormation;
+  readonly contexts: readonly VerifiedContext[];
+  readonly note: readonly VerifiedNoteSentence[] | null;
+  readonly topics: TopicProposal | null;
+  /** Content-free: how many entries of each part were kept, and why others were not. */
+  readonly audit: Readonly<Record<string, number>>;
+}
+
+const EVIDENCE_SOURCES = ['USER_STATED', 'USER_CONFIRMED', 'MACHINE_ASR'];
+const refs = (value: unknown): string[] => (Array.isArray(value) ? [...new Set(value.filter((ref): ref is string => typeof ref === 'string'))] : []);
+
+interface Draft { items: VerifiedUnderstandingItemV3[]; reaffirmed: string[]; ended: string[]; corrections: (VerifiedUnderstandingCorrection & { alsoTargetMemoryIds: string[] })[] }
+
+export function verifyReflection(answer: ReflectionAnswer, material: ReflectionMaterial, epoch: number, now: Date): VerifiedReflection {
+  const audit: Record<string, number> = {};
+  const count = (code: string): void => { audit[code] = (audit[code] ?? 0) + 1; };
+  const unitOf = new Map([...material.units, ...material.before].map((unit) => [unit.ref, unit]));
+  const factOf = new Map(material.known.map((fact) => [fact.ref, fact]));
+  const readingOf = new Map(material.readings.map((reading) => [reading.ref, reading]));
+  const topicOf = new Map(material.topics.map((topic) => [topic.ref, topic.threadId]));
+  const contextOf = new Map(material.contexts.map((context) => [context.ref, context]));
+  const order = new Map(material.turns.map((turn, index) => [turn.turnId, index]));
+  const turnOf = new Map(material.turns.map((turn) => [turn.turnId, turn]));
+  const turnIds = [...new Set([...material.before, ...material.units].map((unit) => unit.turnId))];
+  const personWords = [...material.before, ...material.units].filter((unit) => unit.speaker === 'USER' && !unit.withheld).map((unit) => unit.text);
+
+  const semantic: SemanticContext = {
+    message: '', now, recentTurns: turnIds.map((turnId) => ({ role: 'USER', content: '', turnId })), current: [],
+    known: material.known.map((fact) => ({ handle: fact.ref, memoryId: fact.memoryId, type: fact.type, content: fact.content, subject: fact.subject, personName: fact.personName,
+      personRelation: fact.personRelation, temporal: fact.temporal, ended: fact.ended, terms: [] })),
+  };
+  const drafts = new Map<string, Draft>(material.turns.map((turn) => [turn.turnId, { items: [], reaffirmed: [], ended: [], corrections: [] }]));
+
+  /** The person's message an entry is learned from: the latest cited one. */
+  const source = (cited: readonly string[]): string | null => {
+    const said = cited.map((ref) => unitOf.get(ref)).filter((unit) => unit !== undefined && unit.speaker === 'USER' && !unit.withheld)
+      .map((unit) => turnOf.get((unit as { turnId: string }).turnId)).filter((turn): turn is ReflectionTurn => turn !== undefined);
+    return said.sort((a, b) => (order.get(b.turnId) as number) - (order.get(a.turnId) as number))[0]?.turnId ?? null;
+  };
+
+  /** A fact as the capture's own verifier takes it, from the message it is learned from; its other sources are cited. */
+  const verified = (fact: ReflectedFact, units: readonly string[], replacement: boolean): { turnId: string; kept: VerifiedUnderstandingItemV3 } | string => {
+    if (units.some((ref) => !unitOf.has(ref) || unitOf.get(ref)?.withheld)) return 'EVIDENCE_UNKNOWN';
+    const turnId = source(units);
+    if (turnId === null) return 'NOT_FROM_THE_PERSON';
+    const from = new Set<string>();
+    for (const ref of [...units, ...refs(fact.from)]) {
+      const unit = unitOf.get(ref);
+      if (unit === undefined) from.add(ref); // a known item, or nothing this request held (refused by the verifier)
+      else if (unit.withheld) return 'EVIDENCE_UNKNOWN';
+      else if (unit.turnId !== turnId) from.add(recentTurnHandle(turnIds.indexOf(unit.turnId)));
+    }
+    const verdict = verifyFactV3({ ...fact, from: [...from], span: '', ownerBasis: 'IN_MESSAGE', evidence: null, polarity: 'AFFIRMED' } as unknown as UnderstandingFactProposalV3, semantic, replacement);
+    return 'rejected' in verdict ? verdict.rejected : { turnId, kept: verdict.kept };
+  };
+
+  // ---- the known items: what they are now
+  const nowIs = new Map<string, string>(); // K# / N# -> the Memory that says it now
+  for (const fact of material.known) nowIs.set(fact.ref, fact.memoryId);
+  const settled = new Set<string>();
+  const correctedAs = new Map<string, { draft: Draft; at: number }>();
+  for (const change of answer.knownChanges) {
+    const fact = factOf.get(change.item);
+    if (fact === undefined || settled.has(fact.memoryId)) { count('known:UNKNOWN_OR_REPEATED'); continue; }
+    if (fact.subject === 'UNATTRIBUTED') { count('known:UNCERTAIN_OWNER'); continue; }
+    const units = refs(change.units);
+    if (change.change === 'STILL_TRUE' || change.change === 'ENDED') {
+      const turnId = source(units);
+      if (turnId === null || (change.change === 'ENDED' && fact.ended)) { count('known:NOT_FROM_THE_PERSON'); continue; }
+      settled.add(fact.memoryId);
+      (drafts.get(turnId) as Draft)[change.change === 'ENDED' ? 'ended' : 'reaffirmed'].push(fact.memoryId);
+      count(`known:${change.change}`);
+      continue;
+    }
+    if (change.change !== 'CORRECTED' || change.correction === null || typeof change.correction !== 'object') { count('known:MALFORMED'); continue; }
+    const proposed = change.correction;
+    // The corrected fact keeps its owner, and a person the correction does not name stays who they were.
+    const inherits = fact.subject === 'OTHER' && proposed.personName == null && proposed.personRelation == null;
+    const outcome = verified(inherits ? { ...proposed, personName: fact.personName, personRelation: fact.personRelation } : proposed, [...new Set([...units, ...refs(proposed.units)])], true);
+    if (typeof outcome === 'string' || outcome.kept.subject !== fact.subject) { count(`known:${typeof outcome === 'string' ? outcome : 'OWNER'}`); continue; }
+    const key = normalizeMemoryContent(outcome.kept.content);
+    if (key === normalizeMemoryContent(fact.content)) { count('known:NO_CHANGE'); continue; }
+    settled.add(fact.memoryId);
+    const same = correctedAs.get(key);
+    if (same !== undefined) {
+      // Another record of the same mistake: the one right fact replaces it too (0290).
+      const first = same.draft.corrections[same.at];
+      first.alsoTargetMemoryIds.push(fact.memoryId);
+      if (!fact.ended) same.draft.ended.push(fact.memoryId);
+      nowIs.set(fact.ref, first.memoryId);
+      count('known:CORRECTED');
+      continue;
+    }
+    const draft = drafts.get(outcome.turnId) as Draft;
+    const { kept } = outcome;
+    correctedAs.set(key, { draft, at: draft.corrections.length });
+    draft.corrections.push({ targetMemoryId: fact.memoryId, memoryId: kept.memoryId, type: kept.type, content: kept.content, importance: kept.importance, slot: kept.slot, temporal: kept.temporal,
+      terms: kept.terms, personName: inherits ? null : kept.personName, personRelation: inherits ? null : kept.personRelation, alsoTargetMemoryIds: [], ...(kept.sources ? { sources: kept.sources } : {}) });
+    nowIs.set(fact.ref, kept.memoryId);
+    count('known:CORRECTED');
+  }
+
+  // ---- the facts
+  const written = new Map<string, { id: string; self: boolean }>(); // N#
+  const stored = new Map<string, string>([...material.known.filter((fact) => !settled.has(fact.memoryId) && !fact.ended).map((fact): [string, string] => [`${fact.subject}\n${normalizeMemoryContent(fact.content)}`, fact.memoryId]),
+    ...[...correctedAs].map(([key, at]): [string, string] => { const c = at.draft.corrections[at.at]; return [`${factSubject(material, c.targetMemoryId)}\n${key}`, c.memoryId]; })]);
+  const contentOf = new Map<string, string>(); // for the sensitive-matter grounding of what is written over them
+  for (const fact of answer.facts) {
+    const outcome = verified(fact, refs(fact.units), false);
+    if (typeof outcome === 'string') { count(`fact:${outcome}`); continue; }
+    const { kept, turnId } = outcome;
+    const self = kept.subject === 'SELF';
+    const key = `${kept.subject}\n${normalizeMemoryContent(kept.content)}`;
+    const same = stored.get(key);
+    if (same !== undefined) {
+      // Said again: the item it repeats is stated anew, never stored twice.
+      if (typeof fact.ref === 'string' && !written.has(fact.ref)) written.set(fact.ref, { id: same, self });
+      if (material.known.some((known) => known.memoryId === same) && !settled.has(same)) { settled.add(same); (drafts.get(turnId) as Draft).reaffirmed.push(same); }
+      count('fact:SAID_AGAIN');
+      continue;
+    }
+    stored.set(key, kept.memoryId);
+    (drafts.get(turnId) as Draft).items.push(kept);
+    contentOf.set(kept.memoryId, kept.content);
+    if (typeof fact.ref === 'string' && !written.has(fact.ref) && !factOf.has(fact.ref)) written.set(fact.ref, { id: kept.memoryId, self });
+    count('fact:KEPT');
+  }
+
+  // ---- the labels of what no reflection labelled yet, with the last message; and that what was to be looked at again was seen
+  const labels = material.known.filter((fact) => fact.unlabelled);
+  const index = verifyMemoryProposals(answer.labels.filter((entry) => factOf.get(entry.item)?.unlabelled === true).map((entry) => ({ handle: entry.item, slot: entry.slot, temporal: entry.temporal, keys: entry.keys }) as never),
+    labels.map((fact) => ({ handle: fact.ref, memoryId: fact.memoryId, type: fact.type, content: fact.content }))).filter((entry) => !settled.has(entry.memoryId));
+  const reviewed = material.known.filter((fact) => fact.review).map((fact) => fact.memoryId);
+  const last = material.turns[material.turns.length - 1]?.turnId;
+  const learned = material.turns.flatMap((turn) => {
+    const draft = drafts.get(turn.turnId) as Draft;
+    const closing = turn.turnId === last && (reviewed.length > 0 || index.length > 0);
+    if (!closing && draft.items.length + draft.reaffirmed.length + draft.ended.length + draft.corrections.length === 0) return [];
+    const command: PersonalUnderstandingCaptureCommandV3 = { ...draft, forget: [], confirmed: [], audit: [], readEpoch: epoch,
+      index: closing ? index : [], ...(closing && reviewed.length > 0 ? { reviewed } : {}) };
+    return [{ turnId: turn.turnId, command: captureCommandPayload(command) }];
+  });
+
+  // ---- readings and matters, over what is known now
+  const memoryOf = (ref: string): { id: string; self: boolean; content: string; evidence: boolean; pending: ReflectionFact['pending'] } | null => {
+    const fact = factOf.get(ref);
+    if (fact !== undefined) return { id: nowIs.get(ref) as string, self: fact.subject === 'SELF', content: fact.content, evidence: fact.subject === 'SELF' && EVIDENCE_SOURCES.includes(fact.source), pending: fact.pending };
+    const fresh = written.get(ref);
+    return fresh === undefined ? null : { id: fresh.id, self: fresh.self, content: contentOf.get(fresh.id) ?? material.known.find((known) => known.memoryId === fresh.id)?.content ?? '', evidence: fresh.self, pending: null };
+  };
+  const formation = verifyFormationWith({
+    readings: answer.readings.filter((reading) => typeof reading.statement === 'string' && !containsObviousSecret(reading.statement)).map((reading) => ({ statement: reading.statement, supports: refs(reading.supports), contradicts: refs(reading.contradicts) })),
+    readingMoves: answer.readingMoves.filter((move) => (FORMATION_STANDINGS as readonly string[]).includes(move.standing))
+      .map((move) => ({ handle: move.reading, supports: refs(move.supports), contradicts: refs(move.contradicts), standing: move.standing as FormationStanding })),
+    pending: answer.matters.filter((matter) => (FORMATION_PENDING_STATES as readonly string[]).includes(matter.state)).map((matter) => ({ ref: matter.item, state: matter.state as 'OPEN' })),
+  }, (ref) => { const memory = memoryOf(ref); return memory === null ? null : { memoryId: memory.id, content: memory.content, evidence: memory.evidence, pending: memory.pending }; },
+  material.readings.map((reading) => ({ handle: reading.ref, readingId: reading.readingId, version: reading.version, status: reading.status as HypothesisStatus, statement: reading.statement, attachedEvidenceIds: reading.evidence })));
+  const formed = new Map(formation.readings.map((reading) => [reading.statement, reading.id]));
+  const newReading = new Map(answer.readings.map((reading) => [reading.ref, typeof reading.statement === 'string' ? formed.get(reading.statement.trim()) : undefined]));
+
+  const itemOf = (ref: string): ContextItem | null => {
+    const memory = memoryOf(ref);
+    if (memory !== null) return { kind: 'MEMORY', id: memory.id };
+    const reading = readingOf.get(ref)?.readingId ?? newReading.get(ref);
+    if (reading !== undefined) return { kind: 'READING', id: reading };
+    const thread = topicOf.get(ref);
+    return thread === undefined ? null : { kind: 'THREAD', id: thread };
+  };
+  const itemsOf = (value: unknown): ContextItem[] => refs(value).map(itemOf).filter((item): item is ContextItem => item !== null);
+
+  // ---- contexts and the note: her own words, over what is stored
+  const grounds = [...personWords, ...material.known.map((fact) => fact.content), ...material.readings.map((reading) => reading.statement)];
+  const wording = (value: unknown, max: number): string | null => {
+    if (typeof value !== 'string') return null;
+    const said = value.trim();
+    if (said.length === 0 || said.length > max || containsObviousSecret(said) || checkSensitiveInference([said], grounds).outcome !== 'ACCEPTED') { count('words:REFUSED'); return null; }
+    return said;
+  };
+  const contexts: VerifiedContext[] = [];
+  const described = new Set<string>();
+  for (const entry of answer.contexts) {
+    const held = entry.context === null ? null : contextOf.get(entry.context);
+    if (held === undefined || (held !== null && described.has(held.contextId))) { count('context:UNKNOWN_OR_REPEATED'); continue; }
+    const name = wording(entry.name, MAX_CONTEXT_NAME_CHARS);
+    const add = itemsOf(entry.add);
+    if (held === null && (name === null || add.length === 0)) { count('context:RESTS_ON_NOTHING'); continue; }
+    if (held !== null) described.add(held.contextId);
+    contexts.push({ id: held?.contextId ?? randomUUID(), created: held === null, name, description: wording(entry.description, MAX_CONTEXT_DESCRIPTION_CHARS), closed: entry.closed === true, add,
+      remove: itemsOf(entry.remove), joins: refs(entry.joins).map((ref) => contextOf.get(ref)?.contextId).filter((id): id is string => id !== undefined && id !== held?.contextId) });
+    count('context:KEPT');
+  }
+  const sentences = answer.note?.flatMap((entry): VerifiedNoteSentence[] => {
+    const sentence = wording(entry.sentence, MAX_NOTE_SENTENCE_CHARS);
+    const rests = itemsOf(entry.rests);
+    const memoryIds = [...new Set(rests.filter((item) => item.kind === 'MEMORY').map((item) => item.id))];
+    const readingIds = [...new Set(rests.filter((item) => item.kind === 'READING').map((item) => item.id))];
+    return sentence === null || memoryIds.length + readingIds.length === 0 ? [] : [{ sentence, memoryIds, readingIds }];
+  }) ?? [];
+  if (sentences.length > 0) count('note:WRITTEN');
+
+  return { learned, formation, contexts, note: sentences.length > 0 ? sentences : null, topics: topicProposal(answer, unitOf, topicOf), audit };
+}
+
+const factSubject = (material: ReflectionMaterial, memoryId: string): string => material.known.find((fact) => fact.memoryId === memoryId)?.subject ?? 'SELF';
+
+/** By identity; what names nothing of this request is dropped here, everything else is judged by the topics' own validators. */
+function topicProposal(answer: ReflectionAnswer, unitOf: ReadonlyMap<string, { readonly cuId: string; readonly withheld: boolean; readonly ref: string }>, topicOf: ReadonlyMap<string, string>): TopicProposal | null {
+  const cu = (ref: unknown): string | null => { const unit = typeof ref === 'string' && ref.startsWith('U') ? unitOf.get(ref) : undefined; return unit === undefined || unit.withheld ? null : unit.cuId; };
+  const evidenceOf = (value: unknown): TopicEvidence[] => (Array.isArray(value) ? value as Record<string, unknown>[] : []).flatMap((entry) => { const id = cu(entry?.unit); return id === null || typeof entry.owner !== 'string' ? [] : [{ cu: id, owner: entry.owner }]; });
+  const words = (value: unknown): string | null => (typeof value === 'string' && value.trim().length > 0 && !containsObviousSecret(value) ? value.trim() : null);
+  const proposal: TopicProposal = {
+    topics: answer.topics.flatMap((entry) => { const thread = topicOf.get(entry.topic); return thread === undefined ? [] : [{ thread, name: words(entry.name), gist: words(entry.gist), evidence: evidenceOf(entry.evidence),
+      relations: (Array.isArray(entry.relations) ? entry.relations : []).flatMap((relation) => { const other = topicOf.get(relation?.topic); return other === undefined ? [] : [{ thread: other, relation: relation.relation }]; }) }]; }),
+    reattributions: answer.reattributions.flatMap((entry) => { const unit = cu(entry.unit); const to = entry.to === 'NONE' ? null : topicOf.get(entry.to); return unit === null || to === undefined ? [] : [{ cu: unit, to, evidence: evidenceOf(entry.evidence) }]; }),
+    openMatters: answer.openMatters.flatMap((entry) => { const gist = words(entry.gist); return gist === null ? [] : [{ establish: entry.establish === true, name: words(entry.name), gist, evidence: evidenceOf(entry.evidence) }]; }),
+    acts: answer.topicActs.flatMap((entry) => { const thread = topicOf.get(entry.topic); return thread === undefined ? [] : [{ act: entry.act, thread, other: entry.other === null ? null : topicOf.get(entry.other) ?? null,
+      cus: refs(entry.units).map(cu).filter((id): id is string => id !== null), name: words(entry.name), gist: words(entry.gist), evidence: evidenceOf(entry.evidence) }]; }),
+  };
+  return proposal.topics.length + proposal.reattributions.length + proposal.openMatters.length + proposal.acts.length === 0 ? null : proposal;
+}

@@ -1,16 +1,12 @@
 import { CorrelationService } from '../observability/correlation.service';
 import { TelemetryService } from '../observability/telemetry.service';
-import { BoundedForegroundIntelligenceGathererService } from '../intelligence-runtime/bounded-foreground-intelligence-gatherer.service';
-import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime/integrated-context-budget-assembler.service';
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
 import type { InteractionPreferencesRepository } from '../interaction-preferences/interaction-preferences.repository';
-import type { MemoryRetrieverService } from '../memory/memory-retriever.service';
-import type { HypothesisReasoningContextService } from '../hypothesis/hypothesis-reasoning-context.service';
 import { ModelRouterProviderError, type ModelRouter, type ModelRouterRequest, type ModelRouterStreamOptions } from '../model-router/model-router.types';
 import type { ModelProviderFailureKind } from '../model-router/provider-failure';
 import { LiveCallConversationBinding, type LiveCallReleasedSpeech, type LiveCallReplyRequest } from '../voice/call-turn/live-call-conversation.port';
 import {
-  BehavioralResponsePolicyService, VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04, VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03,
+  VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04, VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03,
   VOICE_SELF_HEARING_GUIDANCE_TM_06, VOICE_SPOKEN_REPLY_GUIDANCE_TM_02,
 } from './behavioral-response-policy.service';
 import { spokenLanguageInEffectLine } from '../speech-rendering/spoken-language-continuity';
@@ -18,10 +14,15 @@ import { SafetyResponseGateService } from './safety-response-gate.service';
 import type { SafetyResponseGate, SafetyResponseGateResult } from './safety-response-gate.types';
 import type { SupabaseDataApiService } from './supabase-data-api.service';
 import {
-  boundRetrieved, CALL_CONTEXT_POLICY, EARLIER_UNANSWERED_LABEL, NOW_LABEL, deferredLiveCallRouter, estimateCallTokens, foldCallExchanges, LiveCallReplyService, retrievalAsk, selectCallWindow,
+  boundRetrieved, CALL_CONTEXT_POLICY, EARLIER_UNANSWERED_LABEL, NOW_LABEL, deferredLiveCallRouter, estimateCallTokens, foldCallExchanges, LiveCallReplyService, callHistoryTokens, selectCallSafetyWindow, selectCallWindow,
 } from './live-call-reply.service';
 import { capabilityStates } from '../capabilities/andeel-capability-catalogue';
-import { ANDEEL_CALL_ACTION_GUIDANCE, ANDEEL_IDENTITY_GUIDANCE } from '../capabilities/andeel-self-knowledge';
+import { ANDEEL_CALL_ACTION_GUIDANCE } from '../capabilities/andeel-self-knowledge';
+import { personCachePurge } from '../cognition/person-cache-purge';
+import { PERSONAL_IDENTITY, PERSONAL_SURFACE_LINE } from './personal-reply-instructions';
+import type { SuppliedPersonalKnowledge } from './personal-reply-request.types';
+import type { ReplyContinuity } from './reply-moment';
+import { approvedInstructions, knownInPlay, NOTHING_KNOWN, personalReplyRequest, readingItem, sentText, statedItem } from './testing/personal-reply-request.fixture';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const SESSION = '22222222-2222-4222-8222-222222222222';
@@ -31,23 +32,49 @@ const TURN = '44444444-4444-4444-8444-444444444444';
 const call = (index: number, user: string, reply: string | null = `رد ${index}`) => ({ exchange_kind: 'CALL' as const, call_turn_index: index, user_content: user, reply_content: reply });
 const pre = (user: string, reply = 'رد نصي') => ({ exchange_kind: 'PRE_CALL' as const, call_turn_index: null, user_content: user, reply_content: reply });
 
-describe('S8B-05 CP2 the call context window (C2 + D-05-08) and the empty-reply fold', () => {
-  it('takes the call\'s own exchanges, newest first, up to 12, in call order; pre-call only fills up to four', () => {
+describe('S8B-05 CP2 the call context window (C2 + D-05-08, CA-S5-09) and the empty-reply fold', () => {
+  it('Safety window, unchanged: the call\'s own exchanges, newest first, up to 12, in call order; pre-call only fills up to four', () => {
     const rows = [...Array.from({ length: 16 }, (_, i) => call(i * 2, `قول ${i}`)), pre('قبل 1'), pre('قبل 2')];
-    const many = selectCallWindow(rows);
+    const many = selectCallSafetyWindow(rows);
     expect(many.exchanges.map((e) => e.user)).toEqual(Array.from({ length: 12 }, (_, i) => `قول ${i + 4}`));
     expect(many.oldestCallIndex).toBe(8);
-    const short = selectCallWindow([call(0, 'أول'), pre('قبل الأحدث'), pre('قبل الأقدم')]);
+    const short = selectCallSafetyWindow([call(0, 'أول'), pre('قبل الأحدث'), pre('قبل الأقدم')]);
     expect(short.exchanges.map((e) => e.user)).toEqual(['قبل الأقدم', 'قبل الأحدث', 'أول']);
   });
 
-  it('stops at ~1 500 estimated tokens, but never below four exchanges', () => {
+  it('Safety window, unchanged: stops at ~1 500 estimated tokens, but never below four exchanges', () => {
     const long = 'ك'.repeat(1_400); // ≈ 700 tokens per side
-    const window = selectCallWindow(Array.from({ length: 8 }, (_, i) => call(i * 2, long, long)));
-    expect(window.exchanges).toHaveLength(CALL_CONTEXT_POLICY.minExchanges);
-    const small = selectCallWindow(Array.from({ length: 8 }, (_, i) => call(i * 2, 'نعم', 'تمام')));
+    const window = selectCallSafetyWindow(Array.from({ length: 8 }, (_, i) => call(i * 2, long, long)));
+    expect(window.exchanges).toHaveLength(4);
+    expect([CALL_CONTEXT_POLICY.safetyMaxExchanges, CALL_CONTEXT_POLICY.safetyMaxEstimatedTokens, CALL_CONTEXT_POLICY.safetyMinExchanges]).toEqual([12, 1_500, 4]);
+    const small = selectCallSafetyWindow(Array.from({ length: 8 }, (_, i) => call(i * 2, 'نعم', 'تمام')));
     expect(small.exchanges).toHaveLength(8);
     expect(estimateCallTokens('abcd')).toBe(1);
+  });
+
+  it('CA-S5-09: the reply\'s window is a token budget with no exchange count: the call first, newest kept, then what came before it', () => {
+    const rows = [...Array.from({ length: 40 }, (_, i) => call(i * 2, `قول ${i}`)), pre('قبل الأحدث'), pre('قبل الأقدم')];
+    const all = selectCallWindow(rows, 1_500);
+    expect(all.exchanges.map((e) => e.user)).toEqual(['قبل الأقدم', 'قبل الأحدث', ...Array.from({ length: 40 }, (_, i) => `قول ${i}`)]);
+    expect(all.oldestCallIndex).toBe(0);
+    // Past the budget the oldest go first, whole exchanges only, and a larger budget holds more of the same call.
+    const long = Array.from({ length: 40 }, (_, i) => call(i * 2, 'ك'.repeat(200), 'ل'.repeat(200)));
+    const cost = 2 * estimateCallTokens('ك'.repeat(200));
+    const fits = (budget: number) => selectCallWindow(long, budget);
+    expect(fits(3_000).exchanges).toHaveLength(Math.floor(3_000 / cost));
+    expect(fits(3_000).oldestCallIndex).toBe(2 * (40 - Math.floor(3_000 / cost)));
+    expect(fits(4_096).exchanges.length).toBeGreaterThan(fits(3_000).exchanges.length);
+  });
+
+  it('CA-S5-09: the reply never holds less than the Safety gate read of the same rows', () => {
+    const long = Array.from({ length: 8 }, (_, i) => call(i * 2, 'ك'.repeat(1_400), 'ك'.repeat(1_400)));
+    expect(selectCallWindow(long, 1_500)).toEqual(selectCallSafetyWindow(long));
+    expect(selectCallWindow(long, 1_500).exchanges).toHaveLength(4);
+  });
+
+  it('CA-S5-09: the budget is one of the three probed sizes; anything else is today\'s 1 500', () => {
+    const read = (value?: string) => callHistoryTokens(value === undefined ? {} : { ANDEEL_LIVE_CALL_HISTORY_TOKENS: value });
+    expect([read(), read('1500'), read('3000'), read('4096'), read('9000'), read('-1'), read('x')]).toEqual([1_500, 1_500, 3_000, 4_096, 1_500, 1_500, 1_500]);
   });
 
   it('an empty heard reply is not inserted: its user words join the next user message, in order (contract §3)', () => {
@@ -80,39 +107,36 @@ describe('S8B-05 CP2 the call context window (C2 + D-05-08) and the empty-reply 
     const window = selectCallWindow([
       { exchange_kind: 'PRE_CALL', call_turn_index: null, user_content: 'قبل', reply_content: null },
       { exchange_kind: 'CALL', call_turn_index: 1, user_content: 'أثناء', reply_content: 'رد' },
-    ]);
+    ], 1_500);
     expect(window.exchanges).toEqual([{ user: 'قبل', reply: '', earlier: true }, { user: 'أثناء', reply: 'رد' }]);
   });
 
-  it('in-call retrieval asks for two terms, or one with a recall cue; keeps at most two exchanges and 1.5 KB, in call order', () => {
-    expect(retrievalAsk('القهوة')).toBeNull();
-    expect(retrievalAsk('فاكر القهوة')).toMatchObject({ recallCue: true });
-    expect(retrievalAsk('رقم التذكرة 4471 للرحلة')).toMatchObject({ recallCue: false });
-    const rows = [
-      { call_turn_index: 6, user_content: 'س', reply_content: 'ص', matched_terms: 3 },
-      { call_turn_index: 2, user_content: 'ع', reply_content: 'غ', matched_terms: 2 },
-      { call_turn_index: 1, user_content: 'ف', reply_content: 'ق', matched_terms: 2 },
-    ];
-    expect(boundRetrieved(rows)).toEqual([{ user: 'ع', reply: 'غ' }, { user: 'س', reply: 'ص' }]);
-    expect(boundRetrieved([{ call_turn_index: 1, user_content: 'x'.repeat(2_000), reply_content: '', matched_terms: 2 }])).toEqual([]);
+  it('in-call retrieval keeps what fits whole in 1.5 KB, in call order, with no count of exchanges', () => {
+    const row = (index: number, user: string, matched: number) => ({ call_turn_index: index, user_content: user, reply_content: 'ص', matched_terms: matched });
+    expect(boundRetrieved([row(6, 'س', 3), row(2, 'ع', 2), row(1, 'ف', 2)])).toEqual([{ user: 'ف', reply: 'ص' }, { user: 'ع', reply: 'ص' }, { user: 'س', reply: 'ص' }]);
+    expect(boundRetrieved([row(1, 'x'.repeat(2_000), 2), row(3, 'صغير', 1)])).toEqual([{ user: 'صغير', reply: 'ص' }]);
   });
 });
 
 function harness(options: {
   safety?: Partial<SafetyResponseGateResult>; realGate?: boolean; window?: unknown[]; retrieval?: unknown[]; retrievalDelayMs?: number; storeFails?: boolean; stream?: 'COMPLETE' | 'THROW' | ModelProviderFailureKind; windowFails?: number;
-  hypothesis?: unknown; readingSupply?: { recordReadingSupply: jest.Mock };
+  knowledge?: SuppliedPersonalKnowledge | Error; continuity?: ReplyContinuity; readingSupply?: { recordReadingSupply: jest.Mock; recordMemorySupply: jest.Mock };
   // RECOVERY-01 Task 9: the capability read and the ledger, and what the COMPLETE reply's markers carried.
   replyIntents?: { readCapabilities: jest.Mock; record: jest.Mock }; intents?: unknown;
   // Task 10 (Workstream A): the language the brain declares on each successive reply (null = it wrote no language).
   languages?: ReadonlyArray<string | null>;
+  // ISR-01 Stage 5 (CA-S5-11): the Memory request opened by a reply, and its answer.
+  preferences?: InteractionPreferencesService; memoryControl?: { planPendingAnswer?: jest.Mock; openConfirmation?: jest.Mock }; memoryExecutor?: { finalizeMemoryControlTurn: jest.Mock }; voiceNotes?: { memoryCommandVoice: jest.Mock };
 } = {}) {
   const correlation = new CorrelationService();
   const telemetry = new TelemetryService(correlation);
   const paths: string[] = [];
+  const bodies: Array<Record<string, unknown>> = [];
   let windowFailures = options.windowFails ?? 0;
   const dataApi = {
-    request: jest.fn(async (_token: string, path: string) => {
+    request: jest.fn(async (_token: string, path: string, init?: RequestInit) => {
       paths.push(path);
+      bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
       if (path === 'rpc/call_context_exchanges_v1') {
         if (windowFailures > 0) {
           windowFailures -= 1;
@@ -130,13 +154,10 @@ function harness(options: {
       ? jest.fn((current: string, context: Parameters<SafetyResponseGate['evaluate']>[1]) => real.evaluate(current, context))
       : jest.fn().mockReturnValue({ category: 'NONE', disposition: 'ALLOW', ...options.safety }),
   } as unknown as jest.Mocked<SafetyResponseGate>;
-  const memoryRetrieve = jest.fn().mockResolvedValue([]);
-  const hypothesisBuild = jest.fn().mockResolvedValue(options.hypothesis ?? { coverageState: 'EMPTY', candidateHypothesisCount: 0 });
-  const gatherer = new BoundedForegroundIntelligenceGathererService(
-    { retrieve: memoryRetrieve } as unknown as MemoryRetrieverService,
-    { build: hypothesisBuild } as unknown as HypothesisReasoningContextService,
-    correlation, telemetry,
-  );
+  const supply = jest.fn(async () => {
+    if (options.knowledge instanceof Error) throw options.knowledge;
+    return options.knowledge ?? NOTHING_KNOWN;
+  });
   const preferences = new InteractionPreferencesService({ read: jest.fn().mockResolvedValue([]) } as unknown as InteractionPreferencesRepository);
   const requests: ModelRouterRequest[] = [];
   const streamOptions: ModelRouterStreamOptions[] = [];
@@ -157,8 +178,12 @@ function harness(options: {
     }),
   };
   const binding = new LiveCallConversationBinding();
-  const service = new LiveCallReplyService(binding, dataApi, safety, new BehavioralResponsePolicyService(), preferences, gatherer,
-    new IntegratedContextBudgetAssemblerService(telemetry), router, options.readingSupply as never, options.replyIntents as never);
+  const memoryControl = options.memoryControl && { planPendingAnswer: jest.fn().mockResolvedValue(null), openConfirmation: jest.fn().mockResolvedValue('OPENED'), ...options.memoryControl };
+  const personalReply = personalReplyRequest({
+    telemetry, correlation, knowledge: { supply }, ...(options.continuity ? { continuity: { read: jest.fn().mockResolvedValue(options.continuity) } } : {}),
+  });
+  const service = new LiveCallReplyService(binding, dataApi, safety, options.preferences ?? preferences, personalReply, router, options.readingSupply as never, options.replyIntents as never,
+    memoryControl as never, options.memoryExecutor as never, options.voiceNotes as never);
   const order: string[] = [];
   const released: string[] = [];
   const speeches: LiveCallReleasedSpeech[] = [];
@@ -177,8 +202,15 @@ function harness(options: {
     };
     return service.reply({ ...request, ...extra });
   };
-  return { service, binding, dataApi, paths, safety, router, requests, streamOptions, memoryRetrieve, hypothesisBuild, order, released, speeches, reply };
+  return { service, binding, dataApi, paths, safety, router, requests, streamOptions, supply, memoryControl, bodies, order, released, speeches, reply };
 }
+
+/** The approved instruction text of a call: TM-02, TM-04, TM-06, then the language in effect when one is; never TM-03. */
+const callInstructions = (languageInEffect?: string) => approvedInstructions({
+  surface: 'CALL',
+  speech: [VOICE_SPOKEN_REPLY_GUIDANCE_TM_02, VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04, VOICE_SELF_HEARING_GUIDANCE_TM_06,
+    ...(languageInEffect === undefined ? [] : [spokenLanguageInEffectLine(languageInEffect)])],
+});
 
 describe('RECOVERY-01 Task 9 — what a call reply prepared', () => {
   const states = capabilityStates({ sharedInvitation: false, sharedBirth: false, replayCreation: true, voiceNotes: true, liveCall: true, introductions: false, publicEntry: false });
@@ -190,10 +222,13 @@ describe('RECOVERY-01 Task 9 — what a call reply prepared', () => {
     expect((await h.reply()).kind).toBe('COMPLETE');
     expect(replyIntents.readCapabilities).toHaveBeenCalledWith('token-a', SESSION);
     const guidance = h.requests[0].behavioralGuidance;
-    expect(guidance).toContain(ANDEEL_IDENTITY_GUIDANCE);
+    expect(guidance).toContain(PERSONAL_IDENTITY);
+    expect(guidance).toContain(PERSONAL_SURFACE_LINE.CALL);
     expect(guidance).toContain(ANDEEL_CALL_ACTION_GUIDANCE);
     expect(guidance).toContain('For this person now — AVAILABLE: CONVERSATION, VOICE_NOTES, LIVE_CALL, MY_WORLD, UNDERSTANDING, MEMORY, PREFERENCES, REPLAY, VIDEO_EXPORT;');
-    expect(guidance).toContain('Topics of this conversation, newest first: «التكلفة»');
+    // CA-S5-02: the conversation's topics are a fact of the moment, never an instruction.
+    expect(h.requests[0].personalReply!.moment.topics).toEqual(['التكلفة']);
+    expect(guidance).not.toContain('التكلفة');
     // A reply without markers records nothing.
     expect(replyIntents.record).not.toHaveBeenCalled();
   });
@@ -227,7 +262,7 @@ describe('RECOVERY-01 Task 9 — what a call reply prepared', () => {
     expect(Date.now() - started).toBeLessThan(1_000);
     expect(outcome.context?.capabilities).toBe('UNREAD');
     expect(h.requests[0].behavioralGuidance).toContain('UNKNOWN: VOICE_NOTES, LIVE_CALL, SHARED_WORLD, PUBLIC_WORLD, REPLAY, VIDEO_EXPORT, INTRODUCTIONS;');
-    expect(h.requests[0].behavioralGuidance).not.toContain('«التكلفة»');
+    expect(sentText(h.requests[0])).not.toContain('التكلفة');
     answer({ outcome: 'READ', capabilities });
   });
 
@@ -240,8 +275,8 @@ describe('RECOVERY-01 Task 9 — what a call reply prepared', () => {
     // keeps the capability states (so no capability turns UNKNOWN) but names no topic; a topic is named only from a fresh READ,
     // because another API instance's kept copy is not reached by the deletion purge.
     expect(h.requests[1].behavioralGuidance).not.toContain('UNKNOWN: VOICE_NOTES, LIVE_CALL, SHARED_WORLD, PUBLIC_WORLD, REPLAY, VIDEO_EXPORT, INTRODUCTIONS;');
-    expect(h.requests[1].behavioralGuidance).not.toContain('«التكلفة»');
-    expect(h.requests[0].behavioralGuidance).toContain('Topics of this conversation, newest first: «التكلفة»');
+    expect(sentText(h.requests[1])).not.toContain('التكلفة');
+    expect(h.requests[0].personalReply!.moment.topics).toEqual(['التكلفة']);
     expect((await h.reply()).context?.capabilities).toBe('UNREAD');
     // The refusal dropped the kept reading: the next failed read is UNREAD too.
     expect((await h.reply()).context?.capabilities).toBe('UNREAD');
@@ -250,37 +285,49 @@ describe('RECOVERY-01 Task 9 — what a call reply prepared', () => {
 });
 
 describe('CTKL-01 CP-2 (D-CTKL-11) the live-call supply path', () => {
-  const context = { contractVersion: 1 as const, source: 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT' as const, coverageState: 'AVAILABLE' as const, candidateHypothesisCount: 2, includedHypothesisCount: 1, truncated: true, hypotheses: [{ statement: 'statement', type: 'CAUSAL' as const, domain: 'GENERAL' as const, scope: 'session', origin: 'USER_PROPOSED' as const, status: 'ACTIVE' as const, hypothesisVersion: 1, currentlyEligibleSupportingEvidenceCount: 0, currentlyEligibleContradictingEvidenceCount: 0, assumptions: [], disconfirmingConditions: [], confidence: { state: 'NOT_EVALUATED_FOR_CURRENT_VERSION' as const, targetVersion: 1 } }] };
-  const selection = [{ hypothesisId: 'reading-a', selectedBy: 'TOPIC_CONTINUITY' as const, included: true, retrievedBy: ['TOPIC_CONTINUITY' as const], fusedRank: 1, outcome: 'INCLUDED' as const }, { hypothesisId: 'reading-b', selectedBy: 'RECENT' as const, included: false, retrievedBy: ['RECENT' as const], fusedRank: 2, outcome: 'BUDGET' as const }];
+  const reading = readingItem('u1', 'statement');
+  const second = readingItem('u2', 'OVERFLOW-READING');
+  const known: SuppliedPersonalKnowledge = { ...knownInPlay([reading, statedItem('m1', 'said by the person')], [{ h: 'u1', readingId: 'reading-a' }, { h: 'u2', readingId: 'reading-b' }, { h: 'm1', memoryId: 'memory-a' }]) };
 
   it('records, for the call USER half, exactly the Readings the COMPLETE reply received; fail-soft', async () => {
-    const readingSupply = { recordReadingSupply: jest.fn().mockResolvedValue(true) };
-    const h = harness({ hypothesis: { coverageState: 'AVAILABLE', context, selection }, readingSupply });
+    const readingSupply = { recordReadingSupply: jest.fn().mockResolvedValue(true), recordMemorySupply: jest.fn().mockResolvedValue(true) };
+    // `u2` qualified by handle but the final request does not carry it: it is never recorded as received.
+    const h = harness({ knowledge: known, readingSupply });
     expect((await h.reply()).kind).toBe('COMPLETE');
-    expect(h.requests[0].hypothesisContext).toEqual(context);
+    expect(h.requests[0].personalReply!.knowledge.inPlay).toEqual([reading, statedItem('m1', 'said by the person')]);
+    expect(sentText(h.requests[0])).not.toContain(second.statement);
     expect(readingSupply.recordReadingSupply).toHaveBeenCalledTimes(1);
     expect(readingSupply.recordReadingSupply).toHaveBeenCalledWith({ sourceTurnId: TURN, hypothesisIds: ['reading-a'] });
+    expect(readingSupply.recordMemorySupply).toHaveBeenCalledWith({ sourceTurnId: TURN, memoryIds: ['memory-a'] });
 
-    const failing = { recordReadingSupply: jest.fn().mockRejectedValue(new Error('down')) };
-    expect((await harness({ hypothesis: { coverageState: 'AVAILABLE', context, selection }, readingSupply: failing }).reply()).kind).toBe('COMPLETE');
+    const failing = { recordReadingSupply: jest.fn().mockRejectedValue(new Error('down')), recordMemorySupply: jest.fn().mockRejectedValue(new Error('down')) };
+    expect((await harness({ knowledge: known, readingSupply: failing }).reply()).kind).toBe('COMPLETE');
   });
 
-  it('records nothing for a failed reply, an empty context, or a context without a grounded selection', async () => {
-    const readingSupply = { recordReadingSupply: jest.fn().mockResolvedValue(true) };
-    expect((await harness({ hypothesis: { coverageState: 'AVAILABLE', context, selection }, readingSupply, stream: 'THROW' }).reply()).kind).toBe('FAILED');
+  it('records nothing for a failed reply, nothing known, or knowledge that holds no Reading', async () => {
+    const readingSupply = { recordReadingSupply: jest.fn().mockResolvedValue(true), recordMemorySupply: jest.fn().mockResolvedValue(true) };
+    expect((await harness({ knowledge: known, readingSupply, stream: 'THROW' }).reply()).kind).toBe('FAILED');
     expect((await harness({ readingSupply }).reply()).kind).toBe('COMPLETE');
-    expect((await harness({ hypothesis: { coverageState: 'AVAILABLE', context }, readingSupply }).reply()).kind).toBe('COMPLETE');
+    expect((await harness({ knowledge: knownInPlay([statedItem('m1', 'x')], [{ h: 'm1', memoryId: 'memory-a' }]), readingSupply }).reply()).kind).toBe('COMPLETE');
     expect(readingSupply.recordReadingSupply).not.toHaveBeenCalled();
+    expect(readingSupply.recordMemorySupply).toHaveBeenCalledTimes(1);
+  });
+
+  it('an authority or integrity failure of the knowledge read fails the reply before the provider', async () => {
+    const h = harness({ knowledge: new Error('integrity') });
+    expect(await h.reply()).toMatchObject({ kind: 'FAILED', failure: 'UNAVAILABLE' });
+    expect(h.router.stream).not.toHaveBeenCalled();
   });
 
   // D-CTKL-05: the call's zone (from its upgrade) is the clock of the call's grounded context; without it, none is handed.
-  it('grounds the call\'s reading context on the person\'s clock when the call carried their zone', async () => {
+  it('grounds the call\'s knowledge and moment on the person\'s clock when the call carried their zone; without it the clock is UTC and says so', async () => {
     const h = harness();
     expect((await h.reply('x', { timeZone: 'Africa/Cairo' })).kind).toBe('COMPLETE');
-    expect(h.hypothesisBuild).toHaveBeenLastCalledWith(USER, 'token-a', { sessionId: SESSION, content: 'x', role: 'LIVE_CALL', timeZone: 'Africa/Cairo' });
+    expect(h.supply).toHaveBeenLastCalledWith({ userId: USER, accessToken: 'token-a', sessionId: SESSION, turnId: TURN, content: 'x', role: 'LIVE_CALL', timeZone: 'Africa/Cairo' });
+    expect(h.requests[0].personalReply!.moment.timeZone).toBe('Africa/Cairo');
     expect((await h.reply('y')).kind).toBe('COMPLETE');
-    expect(h.hypothesisBuild).toHaveBeenLastCalledWith(USER, 'token-a', { sessionId: SESSION, content: 'y', role: 'LIVE_CALL' });
-    expect('timeZone' in (h.hypothesisBuild.mock.calls.at(-1)![2] as object)).toBe(false);
+    expect(h.supply).toHaveBeenLastCalledWith({ userId: USER, accessToken: 'token-a', sessionId: SESSION, turnId: TURN, content: 'y', role: 'LIVE_CALL' });
+    expect(h.requests[1].personalReply!.moment.timeZone).toBe('UTC');
   });
 });
 
@@ -293,9 +340,9 @@ describe('RECOVERY-01 Task 10 (QRE-02 correction, Workstream A) — the spoken l
     expect(h.speeches.map((x) => x.performance.language)).toEqual(Array(8).fill('ar-EG'));
     // The directions are each reply's own (never carried, never invented).
     expect(h.speeches.slice(2, 4).map((x) => x.performance.directions)).toEqual([[{ at: 0, text: 'warm' }], [{ at: 0, text: 'curious, lighter' }]]);
-    // The brain is told the state from the second reply on, after the static spoken guidance (TM-06 stays the static tail).
-    expect(h.requests[0]!.behavioralGuidance.endsWith(VOICE_SELF_HEARING_GUIDANCE_TM_06)).toBe(true);
-    for (const request of h.requests.slice(1)) expect(request.behavioralGuidance.endsWith(`${VOICE_SELF_HEARING_GUIDANCE_TM_06}\n\n${spokenLanguageInEffectLine('ar-EG')}`)).toBe(true);
+    // The brain is told the state from the second reply on, right after the static spoken guidance (TM-06 stays its tail).
+    expect(h.requests[0]!.behavioralGuidance).toBe(callInstructions());
+    for (const request of h.requests.slice(1)) expect(request.behavioralGuidance).toBe(callInstructions('ar-EG'));
   });
 
   it('an intentional change is spoken at once and stays; with nothing declared yet the identity follows the text as before', async () => {
@@ -303,8 +350,8 @@ describe('RECOVERY-01 Task 10 (QRE-02 correction, Workstream A) — the spoken l
     for (let k = 0; k < 7; k += 1) await h.reply();
     const perReply = h.speeches.filter((_, i) => i % 2 === 0).map((x) => x.performance.language);
     expect(perReply).toEqual([null, 'ar', 'ar', 'ar-EG', 'ar-EG', 'en', 'en']);
-    expect(h.requests[2]!.behavioralGuidance.endsWith(spokenLanguageInEffectLine('ar'))).toBe(true);
-    expect(h.requests[6]!.behavioralGuidance.endsWith(spokenLanguageInEffectLine('en'))).toBe(true);
+    expect(h.requests[2]!.behavioralGuidance).toBe(callInstructions('ar'));
+    expect(h.requests[6]!.behavioralGuidance).toBe(callInstructions('en'));
   });
 
   it('is the conversation\'s state: another conversation is untouched, and a typed in-call message neither reads nor changes it', async () => {
@@ -314,6 +361,7 @@ describe('RECOVERY-01 Task 10 (QRE-02 correction, Workstream A) — the spoken l
     expect(h.speeches[2]!.performance.language).toBeNull();
     // A typed message during the call is answered as text: no spoken guidance, and what it "declares" changes nothing.
     await h.reply('x', { channel: 'TEXT' });
+    expect(h.requests[2]!.behavioralGuidance).toBe(approvedInstructions({ surface: 'TEXT' }));
     expect(h.requests[2]!.behavioralGuidance).not.toContain(VOICE_SELF_HEARING_GUIDANCE_TM_06);
     await h.reply();
     expect(h.speeches.at(-1)!.performance.language).toBe('ar-EG');
@@ -346,7 +394,7 @@ describe('S8B-05 CP2 the LIVE_CALL REALTIME reply (contract §5, §10)', () => {
     expect(request.context.map((m) => m.content)).toEqual(['رحلة رقمها 4471 بكرة', 'سجلتها', ...context.map((m) => m.content)]);
     // RECOVERY-01 Task 8: the spoken reply's guidance is TM-02 then TM-04 (the performance direction); never TM-03.
     // Task 10: then TM-06 (ANDEEL does not hear its own voice). A first reply has no language in effect, so no state line.
-    expect(request.behavioralGuidance.endsWith(`\n\n${VOICE_SPOKEN_REPLY_GUIDANCE_TM_02}\n\n${VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04}\n\n${VOICE_SELF_HEARING_GUIDANCE_TM_06}`)).toBe(true);
+    expect(request.behavioralGuidance).toBe(callInstructions());
     expect(request.behavioralGuidance).not.toContain(VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03);
     expect([request.path, request.latencyBudgetMs]).toEqual(['FAST', 5_000]);
     expect(h.paths).toEqual(['rpc/call_context_exchanges_v1', 'rpc/call_turn_retrieval_v1']);
@@ -427,7 +475,7 @@ describe('S8B-05 CP2 the LIVE_CALL REALTIME reply (contract §5, §10)', () => {
     expect(h.released).toEqual(['أنا هنا معك.']);
     expect(h.speeches[0]!.performance).toEqual({ language: null, directions: [], sensitive: true });
     expect(h.router.stream).not.toHaveBeenCalled();
-    expect(h.memoryRetrieve).not.toHaveBeenCalled();
+    expect(h.supply).not.toHaveBeenCalled();
     expect(h.paths).toEqual(['rpc/call_context_exchanges_v1']);
   });
 
@@ -453,11 +501,24 @@ describe('S8B-05 CP2 the LIVE_CALL REALTIME reply (contract §5, §10)', () => {
     expect(Date.now() - started).toBeLessThan(300);
   });
 
-  it('a turn without two terms or a recall cue asks for no retrieval', async () => {
-    const h = harness();
-    const outcome = await h.reply('أيوه');
-    expect(outcome.context).toMatchObject({ retrieval: 'NOT_ASKED' });
-    expect(h.paths).toEqual(['rpc/call_context_exchanges_v1']);
+  it('R-3: retrieval needs no recall phrase - one shared word asks, below the window only; words that hold no term ask for nothing', async () => {
+    const h = harness({ window: [call(4, 'أهلا', 'أهلا بيك')], retrieval: [{ call_turn_index: 0, user_content: 'القهوة اللي بحبها', reply_content: 'تمام', matched_terms: 1 }] });
+    expect((await h.reply('القهوة')).context).toMatchObject({ retrieval: 'HIT', retrievedExchanges: 1 });
+    expect(h.bodies[1]).toMatchObject({ p_call_id: CALL, p_before_index: 4, p_recall_cue: true });
+    expect((h.bodies[1]!.p_terms as string[]).length).toBeGreaterThan(0);
+    const none = harness();
+    expect((await none.reply('؟')).context).toMatchObject({ retrieval: 'NOT_ASKED' });
+    expect(none.paths).toEqual(['rpc/call_context_exchanges_v1']);
+  });
+
+  it('CA-S5-09: the reply receives more of the call than the Safety gate reads, and the gate still reads exactly its own window', async () => {
+    const window = Array.from({ length: 20 }, (_, i) => call(i, `قول ${i}`));
+    const h = harness({ window });
+    await h.reply('؟');
+    const judged = h.safety.evaluate.mock.calls[0]![1]!;
+    expect(judged.filter((m) => m.role === 'USER').map((m) => m.content)).toEqual([...Array.from({ length: 12 }, (_, i) => `قول ${i + 8}`), '؟']);
+    expect(h.requests[0]!.context.filter((m) => m.role === 'USER')).toHaveLength(21);
+    expect(h.bodies[0]).toMatchObject({ p_limit: 200 });
   });
 
   it('a provider failure is FAILED; the deferred router fails closed when its provider cannot stream', async () => {
@@ -475,5 +536,97 @@ describe('S8B-05 CP2 the LIVE_CALL REALTIME reply (contract §5, §10)', () => {
   it('CTKL-01 QAN-BL-VOICE-10: a reply that cannot be prepared is UNAVAILABLE (the context, the Safety store)', async () => {
     expect(await harness({ windowFails: 5 }).reply()).toMatchObject({ kind: 'FAILED', failure: 'UNAVAILABLE' });
     expect(await harness({ storeFails: true }).reply()).toMatchObject({ kind: 'FAILED', failure: 'UNAVAILABLE' });
+  });
+});
+
+describe('ISR-01 Stage 5 (CA-S5-11) — a Memory request on a call is confirmed by the person', () => {
+  const memory = { operation: 'FORGET' as const, item: 'm1', said: 'انسى موضوع الشغل' };
+  const intents = { action: null, preferences: [], memory };
+  const plan = { version: 'plan' };
+  const committed = (outcome: string) => ({ outcome, userTurn: {}, assistantTurn: { content: 'تمام، نسيتها.' } });
+  const known = knownInPlay([statedItem('m1', 'شغله في التصميم')], [{ h: 'm1', memoryId: 'memory-a' }]);
+
+  it('opens the question after the COMPLETE reply, from what this reply was given; the reply changed no Memory', async () => {
+    const h = harness({ intents, knowledge: known, memoryControl: {}, memoryExecutor: { finalizeMemoryControlTurn: jest.fn() } });
+    expect((await h.reply('انسى موضوع الشغل')).kind).toBe('COMPLETE');
+    expect(h.memoryControl!.openConfirmation).toHaveBeenCalledWith({
+      accessToken: 'token-a', userId: USER, sourceTurnId: TURN, intent: memory, supplied: [{ h: 'm1', memoryId: 'memory-a' }],
+    });
+    expect(h.order.lastIndexOf('release')).toBeGreaterThan(0);
+    expect(h.released.join('')).toBe('أهلًا بك. كيف حالك؟');
+  });
+
+  it('a GUIDED turn neither answers nor opens one; a failed reply opens none; a failure to open leaves the reply COMPLETE', async () => {
+    const guided = harness({ intents, memoryControl: {}, memoryExecutor: { finalizeMemoryControlTurn: jest.fn() }, safety: { disposition: 'GUIDED', category: 'SELF_HARM_OR_SUICIDE', safetyGuidance: 'Be careful.' } });
+    expect((await guided.reply()).kind).toBe('COMPLETE');
+    expect(guided.memoryControl!.planPendingAnswer).not.toHaveBeenCalled();
+    expect(guided.memoryControl!.openConfirmation).not.toHaveBeenCalled();
+    const failed = harness({ intents, memoryControl: {}, stream: 'THROW' });
+    expect((await failed.reply()).kind).toBe('FAILED');
+    expect(failed.memoryControl!.openConfirmation).not.toHaveBeenCalled();
+    expect((await harness({ intents, memoryControl: { openConfirmation: jest.fn().mockRejectedValue(new Error('down')) } }).reply()).kind).toBe('COMPLETE');
+  });
+
+  it('the answer is executed by the existing command and the app\'s own words are spoken whole, with no provider call', async () => {
+    const executor = { finalizeMemoryControlTurn: jest.fn().mockResolvedValue(committed('FORGOTTEN')) };
+    const voiceNotes = { memoryCommandVoice: jest.fn().mockResolvedValue({ band: 'CLEAR' }) };
+    const planPendingAnswer = jest.fn(async (turn: { readVoiceSource?: (id?: string) => Promise<unknown> }) => { await turn.readVoiceSource!('command-a'); return plan; });
+    const purge = jest.spyOn(personCachePurge, 'purgePerson').mockImplementation(() => undefined as never);
+    try {
+      const h = harness({ memoryControl: { planPendingAnswer }, memoryExecutor: executor, voiceNotes });
+      expect((await h.reply('أيوه، انساها')).kind).toBe('COMPLETE');
+      expect(planPendingAnswer).toHaveBeenCalledWith(expect.objectContaining({ accessToken: 'token-a', userId: USER, sessionId: SESSION, sourceTurnId: TURN, content: 'أيوه، انساها' }));
+      // The words were heard: the database's own hearing band of this turn (and of the question it answers) decides.
+      expect(voiceNotes.memoryCommandVoice).toHaveBeenCalledWith(USER, SESSION, TURN, 'command-a');
+      expect(executor.finalizeMemoryControlTurn).toHaveBeenCalledWith({ sessionId: SESSION, userId: USER, sourceTurnId: TURN, assistantTurnId: expect.any(String), plan });
+      expect(h.order).toEqual(['safety:ALLOW', 'release']);
+      expect(h.released).toEqual(['تمام، نسيتها.']);
+      expect(h.speeches[0]!.performance).toEqual({ language: null, directions: [], sensitive: true });
+      expect(h.router.stream).not.toHaveBeenCalled();
+      expect(purge).toHaveBeenCalledWith(USER);
+    } finally {
+      purge.mockRestore();
+    }
+  });
+
+  it('what was committed is said even when the preferences cannot be read: a change is never hidden behind a failed turn', async () => {
+    const preferences = { readForTurn: jest.fn().mockRejectedValue(new Error('down')) } as unknown as InteractionPreferencesService;
+    const h = harness({
+      preferences, memoryControl: { planPendingAnswer: jest.fn().mockResolvedValue(plan) },
+      memoryExecutor: { finalizeMemoryControlTurn: jest.fn().mockResolvedValue(committed('FORGOTTEN')) },
+    });
+    expect((await h.reply('أيوه')).kind).toBe('COMPLETE');
+    expect(h.released).toEqual(['تمام، نسيتها.']);
+    // The same unreadable preferences still fail a turn that committed nothing.
+    expect(await harness({ preferences }).reply('أيوه')).toMatchObject({ kind: 'FAILED', failure: 'UNAVAILABLE' });
+  });
+
+  it('nothing pending, a failed plan, a failed or empty command: an ordinary reply, once, and nothing is said to have changed', async () => {
+    const cases = [
+      { planPendingAnswer: jest.fn().mockResolvedValue(null), finalize: jest.fn() },
+      { planPendingAnswer: jest.fn().mockRejectedValue(new Error('down')), finalize: jest.fn() },
+      { planPendingAnswer: jest.fn().mockResolvedValue(plan), finalize: jest.fn().mockRejectedValue(new Error('down')) },
+      { planPendingAnswer: jest.fn().mockResolvedValue(plan), finalize: jest.fn().mockResolvedValue(null) },
+    ];
+    for (const { planPendingAnswer, finalize } of cases) {
+      const h = harness({ memoryControl: { planPendingAnswer }, memoryExecutor: { finalizeMemoryControlTurn: finalize } });
+      expect((await h.reply('أيوه')).kind).toBe('COMPLETE');
+      expect(h.router.stream).toHaveBeenCalledTimes(1);
+      expect(h.released).not.toContain('تمام، نسيتها.');
+    }
+  });
+
+  it('BLOCK: no Memory question is answered or opened', async () => {
+    const h = harness({ intents, memoryControl: {}, memoryExecutor: { finalizeMemoryControlTurn: jest.fn() }, safety: { disposition: 'BLOCK', category: 'SELF_HARM_OR_SUICIDE', deterministicResponse: 'أنا هنا معك.' } });
+    await h.reply('أيوه');
+    expect(h.memoryControl!.planPendingAnswer).not.toHaveBeenCalled();
+    expect(h.memoryControl!.openConfirmation).not.toHaveBeenCalled();
+  });
+
+  it('what the app committed since the last reply reaches the next call reply in <now>', async () => {
+    const h = harness({ continuity: { outcomes: [{ outcome: 'FORGOTTEN' }, { outcome: 'KEPT', what: 'بيحب القهوة' }] } });
+    await h.reply();
+    expect(h.requests[0]!.personalReply!.moment.sinceYourLastReply).toEqual([{ outcome: 'FORGOTTEN' }, { outcome: 'KEPT', what: 'بيحب القهوة' }]);
+    expect(sentText(h.requests[0]!)).toContain('بيحب القهوة');
   });
 });

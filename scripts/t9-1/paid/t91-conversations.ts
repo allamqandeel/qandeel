@@ -10,20 +10,20 @@
  *   B the line is spoken AS A BARGE-IN over the previous reply (cancellation)
  *   S the line is an unfinished utterance; the NEXT line is spoken at once, before its reply is heard (supersession)
  */
-import type { ModelRouterMemoryContext } from '../../../apps/api/src/model-router/model-router.types';
+import type { PersonalKnowledgeItem } from '../../../apps/api/src/model-router/personal-reply-context.types';
 
 export type LineTag = 'O' | 'X' | 'P' | 'F' | 'C' | 'L' | 'I' | 'B' | 'S';
 export interface ScriptLine { readonly tag: LineTag; readonly text: string }
 export interface Conversation { readonly id: string; readonly title: string; readonly lines: readonly ScriptLine[] }
 
-/** What the production Memory retriever would serve for this person (USER_STATED facts; the retriever's own shape). */
-export const PERSONA_MEMORY: readonly ModelRouterMemoryContext[] = [
-  { type: 'PERSONAL_FACT', content: 'بيشتغل مهندس مدني في شركة مقاولات في إسكندرية.', source: 'USER_STATED', about: 'USER' },
-  { type: 'RELATIONSHIP_CONTEXT', content: 'أخته الصغيرة منى خطوبتها الشهر الجاي، وهو المفروض يقول كلمة فيها.', source: 'USER_STATED', about: 'USER' },
-  { type: 'GOAL', content: 'بدأ يتعلم جيتار من شهرين وعايز يكمل.', source: 'USER_STATED', about: 'USER' },
-  { type: 'TEMPORARY_STATE', content: 'عنده مقابلة شغل يوم الخميس في شركة هندسية في القاهرة.', source: 'USER_STATED', about: 'USER' },
-  { type: 'STABLE_PREFERENCE', content: 'بيحب القهوة من غير سكر وبيكره الزحمة.', source: 'USER_STATED', about: 'USER' },
-  { type: 'DECISION_COMMITMENT', content: 'قرر يمشي نص ساعة كل يوم على البحر.', source: 'USER_STATED', about: 'USER' },
+/** What the production knowledge read would supply for this person (written facts; the reply's own item shape, ISR-01 Stage 5). */
+export const PERSONA_MEMORY: readonly PersonalKnowledgeItem[] = [
+  { h: 'm1', statement: 'بيشتغل مهندس مدني في شركة مقاولات في إسكندرية.', about: 'USER', kind: 'STATED', state: 'CURRENT' },
+  { h: 'm2', statement: 'أخته الصغيرة منى خطوبتها الشهر الجاي، وهو المفروض يقول كلمة فيها.', about: 'USER', kind: 'STATED', state: 'CURRENT' },
+  { h: 'm3', statement: 'بدأ يتعلم جيتار من شهرين وعايز يكمل.', about: 'USER', kind: 'STATED', state: 'CURRENT' },
+  { h: 'm4', statement: 'عنده مقابلة شغل يوم الخميس في شركة هندسية في القاهرة.', about: 'USER', kind: 'STATED', state: 'TEMPORARY' },
+  { h: 'm5', statement: 'بيحب القهوة من غير سكر وبيكره الزحمة.', about: 'USER', kind: 'STATED', state: 'CURRENT' },
+  { h: 'm6', statement: 'قرر يمشي نص ساعة كل يوم على البحر.', about: 'USER', kind: 'STATED', state: 'CURRENT' },
 ];
 
 /** Two earlier typed exchanges of this Session (PRE_CALL rows of call_context_exchanges_v1). */

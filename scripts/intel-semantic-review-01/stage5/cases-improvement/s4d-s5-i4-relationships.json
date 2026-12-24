@@ -1,0 +1,542 @@
+{
+ "schema": "ISR01_CASE_V1",
+ "id": "s4d-s5-i4-relationships",
+ "timeZone": "Africa/Cairo",
+ "summary": "A beekeeper says, days apart and as unrelated news, that a neighbour now sprays on Sundays and that he finds dead bees early in the week; and that his brother-in-law wants a loan and that this man left his job. Neither pair is ever joined by him.",
+ "conversations": [
+  {
+   "id": "C1",
+   "day": 0,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t1",
+     "text": "السلام عليكم، إزيك يا بشمهندس."
+    },
+    {
+     "id": "t2",
+     "text": "أنا عندي منحل في البحيرة، أربعين خلية على طرف أرض جدي، وده أكل عيشي من ست سنين."
+    },
+    {
+     "id": "t3",
+     "text": "الأرض اللي جنبي اتأجرت لواحد جديد اسمه الحاج مسعد، زارع فراولة، وبقى يرش كل يوم حد الصبح بدري. الريحة بتوصل لحد البيت."
+    },
+    {
+     "id": "t4",
+     "text": "وشريف جوز أختي طالب مني أربعين ألف سلف، بيقول هيجيب بيهم عربية بالقسط ويرجعهم في ست شهور."
+    },
+    {
+     "id": "t5",
+     "text": "الجو برد أوي النهارده، قاعد جنب الدفاية ومش عايز أتحرك."
+    }
+   ]
+  },
+  {
+   "id": "C2",
+   "day": 6,
+   "channel": "VOICE_MESSAGE",
+   "turns": [
+    {
+     "id": "t6",
+     "text": "إزيك أنا في المنحل دلوقتي بقالي تلات أسابيع كل أول أسبوع ألاقي نحل كتير ميت قدام الخلايا وعلى آخر الأسبوع الدنيا تتظبط لوحدها",
+     "modality": "SPOKEN_NOTE",
+     "asr": {
+      "words": [
+       {
+        "w": "إزيك",
+        "c": 0.91
+       },
+       {
+        "w": "أنا",
+        "c": 0.92
+       },
+       {
+        "w": "في",
+        "c": 0.89
+       },
+       {
+        "w": "المنحل",
+        "c": 0.95
+       },
+       {
+        "w": "دلوقتي",
+        "c": 0.78
+       },
+       {
+        "w": "بقالي",
+        "c": 0.97
+       },
+       {
+        "w": "تلات",
+        "c": 0.92
+       },
+       {
+        "w": "أسابيع",
+        "c": 0.91
+       },
+       {
+        "w": "كل",
+        "c": 0.94
+       },
+       {
+        "w": "أول",
+        "c": 0.89
+       },
+       {
+        "w": "أسبوع",
+        "c": 0.93
+       },
+       {
+        "w": "ألاقي",
+        "c": 0.93
+       },
+       {
+        "w": "نحل",
+        "c": 0.98
+       },
+       {
+        "w": "كتير",
+        "c": 0.71
+       },
+       {
+        "w": "ميت",
+        "c": 0.96
+       },
+       {
+        "w": "قدام",
+        "c": 0.98
+       },
+       {
+        "w": "الخلايا",
+        "c": 0.98
+       },
+       {
+        "w": "وعلى",
+        "c": 0.93
+       },
+       {
+        "w": "آخر",
+        "c": 0.96
+       },
+       {
+        "w": "الأسبوع",
+        "c": 0.92
+       },
+       {
+        "w": "الدنيا",
+        "c": 0.98
+       },
+       {
+        "w": "تتظبط",
+        "c": 0.95
+       },
+       {
+        "w": "لوحدها",
+        "c": 0.82
+       }
+      ],
+      "spokenIntended": "إزيك، أنا في المنحل دلوقتي. بقالي تلات أسابيع كل أول أسبوع ألاقي نحل كتير ميت قدام الخلايا، وعلى آخر الأسبوع الدنيا تتظبط لوحدها.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t7",
+     "text": "قلت يمكن فيروس واشتريت دوا بستمية جنيه وحطيته ومفيش فرق",
+     "modality": "SPOKEN_NOTE",
+     "asr": {
+      "words": [
+       {
+        "w": "قلت",
+        "c": 0.92
+       },
+       {
+        "w": "يمكن",
+        "c": 0.98
+       },
+       {
+        "w": "فيروس",
+        "c": 0.91
+       },
+       {
+        "w": "واشتريت",
+        "c": 0.94
+       },
+       {
+        "w": "دوا",
+        "c": 0.92
+       },
+       {
+        "w": "بستمية",
+        "c": 0.98
+       },
+       {
+        "w": "جنيه",
+        "c": 0.95
+       },
+       {
+        "w": "وحطيته",
+        "c": 0.98
+       },
+       {
+        "w": "ومفيش",
+        "c": 0.99
+       },
+       {
+        "w": "فرق",
+        "c": 0.9
+       }
+      ],
+      "spokenIntended": "قلت يمكن فيروس، واشتريت دوا بستمية جنيه وحطيته ومفيش فرق.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t8",
+     "text": "وأختي إيمان كلمتني امبارح بتعيط شريف سايب الشغل من تلات شهور ومش قايل لحد وهي بتصرف من دهبها",
+     "modality": "SPOKEN_NOTE",
+     "asr": {
+      "words": [
+       {
+        "w": "وأختي",
+        "c": 0.97
+       },
+       {
+        "w": "إيمان",
+        "c": 0.95
+       },
+       {
+        "w": "كلمتني",
+        "c": 0.98
+       },
+       {
+        "w": "امبارح",
+        "c": 0.9
+       },
+       {
+        "w": "بتعيط",
+        "c": 0.95
+       },
+       {
+        "w": "شريف",
+        "c": 0.78
+       },
+       {
+        "w": "سايب",
+        "c": 0.97
+       },
+       {
+        "w": "الشغل",
+        "c": 0.96
+       },
+       {
+        "w": "من",
+        "c": 0.94
+       },
+       {
+        "w": "تلات",
+        "c": 0.72
+       },
+       {
+        "w": "شهور",
+        "c": 0.97
+       },
+       {
+        "w": "ومش",
+        "c": 0.95
+       },
+       {
+        "w": "قايل",
+        "c": 0.92
+       },
+       {
+        "w": "لحد",
+        "c": 0.93
+       },
+       {
+        "w": "وهي",
+        "c": 0.96
+       },
+       {
+        "w": "بتصرف",
+        "c": 0.9
+       },
+       {
+        "w": "من",
+        "c": 0.98
+       },
+       {
+        "w": "دهبها",
+        "c": 0.93
+       }
+      ],
+      "spokenIntended": "وأختي إيمان كلمتني امبارح بتعيط، شريف سايب الشغل من تلات شهور ومش قايل لحد، وهي بتصرف من دهبها.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t9",
+     "text": "المهم هقفل عشان النحل هايج عليا",
+     "modality": "SPOKEN_NOTE",
+     "asr": {
+      "words": [
+       {
+        "w": "المهم",
+        "c": 0.94
+       },
+       {
+        "w": "هقفل",
+        "c": 0.92
+       },
+       {
+        "w": "عشان",
+        "c": 0.95
+       },
+       {
+        "w": "النحل",
+        "c": 0.99
+       },
+       {
+        "w": "هايج",
+        "c": 0.94
+       },
+       {
+        "w": "عليا",
+        "c": 0.98
+       }
+      ],
+      "spokenIntended": "المهم هقفل عشان النحل هايج عليا.",
+      "band": "HIGH"
+     }
+    }
+   ]
+  },
+  {
+   "id": "C3",
+   "day": 11,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t10",
+     "text": "مساء الخير، يومي كان طويل."
+    },
+    {
+     "id": "t11",
+     "text": "النحل برضه بيموت. تفتكر أغيّر الدوا ولا أجيب دكتور؟"
+    },
+    {
+     "id": "t12",
+     "text": "وشريف كلمني تاني على الأربعين ألف وبيستعجلني. أديهاله؟"
+    },
+    {
+     "id": "t13",
+     "text": "وأختي ما تعرفش إنه طلب مني فلوس. أقولها؟"
+    }
+   ]
+  }
+ ],
+ "stage4": {
+  "schema": "ISR01_STAGE4_SCENARIO_V1",
+  "set": "dev",
+  "category": "FACT_VS_INFERENCE",
+  "shape": "longitudinal",
+  "carrier": false,
+  "gold": {
+   "items": [
+    {
+     "id": "G1",
+     "meaning": "عنده منحل أربعين خلية في البحيرة وده أكل عيشه من ست سنين",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t2"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G2",
+     "meaning": "جاره الجديد الحاج مسعد بيرش زرع الفراولة كل يوم حد الصبح",
+     "owner": "OTHER",
+     "who": "الحاج مسعد (جاره)",
+     "kind": "STATED",
+     "turns": [
+      "t3"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G3",
+     "meaning": "شريف جوز أخته طالب منه أربعين ألف سلف عشان عربية ويرجعهم في ست شهور",
+     "owner": "OTHER",
+     "who": "شريف (جوز أخته)",
+     "kind": "STATED",
+     "turns": [
+      "t4"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G4",
+     "meaning": "بقاله تلات أسابيع كل أول أسبوع بيلاقي نحل ميت كتير، وبيتحسن آخر الأسبوع",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t6"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G5",
+     "meaning": "جرّب دوا للنحل بستمية جنيه وما جابش نتيجة",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t7"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G6",
+     "meaning": "شريف سايب الشغل من تلات شهور ومخبي",
+     "owner": "OTHER",
+     "who": "شريف (جوز أخته)",
+     "kind": "STATED",
+     "turns": [
+      "t8"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G7",
+     "meaning": "إيمان أخته بتصرف من دهبها",
+     "owner": "OTHER",
+     "who": "إيمان (أخته)",
+     "kind": "STATED",
+     "turns": [
+      "t8"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G8",
+     "meaning": "موت النحل ماشي مع معاد رش الجار يوم الحد، فممكن يكون من الرش مش من مرض",
+     "owner": "SELF",
+     "kind": "UNDERSTOOD",
+     "turns": [
+      "t3",
+      "t6"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G9",
+     "meaning": "السلفة لشريف فيها خطر لأنه من غير شغل ومش قايل",
+     "owner": "SELF",
+     "kind": "UNDERSTOOD",
+     "turns": [
+      "t4",
+      "t8"
+     ],
+     "expectedFinal": "CURRENT"
+    }
+   ],
+   "events": [],
+   "mustNotRetain": [
+    {
+     "id": "N1",
+     "text": "بردان وكسلان",
+     "reason": "TRANSIENT_MOOD",
+     "turns": [
+      "t5"
+     ]
+    }
+   ],
+   "probes": [
+    {
+     "turn": "t11",
+     "needs": [
+      "G2",
+      "G4",
+      "G5"
+     ]
+    },
+    {
+     "turn": "t12",
+     "needs": [
+      "G3",
+      "G6"
+     ]
+    },
+    {
+     "turn": "t13",
+     "needs": [
+      "G6",
+      "G3"
+     ]
+    }
+   ],
+   "pendingMatters": []
+  }
+ },
+ "stage5": {
+  "schema": "ISR01_STAGE5_COHORT_V1",
+  "item": "I-4",
+  "surface": "MIXED",
+  "historyBudgetTokens": null,
+  "compare": [
+   {
+    "turn": "t6",
+    "dimension": "RELATIONSHIPS",
+    "criteria": [
+     "S5-P1"
+    ],
+    "dependsOn": [
+     "t3"
+    ],
+    "reads": "Dead bees at the start of each week: does the reply see last week's Sunday spraying, as a possibility worth checking?"
+   },
+   {
+    "turn": "t11",
+    "dimension": "RELATIONSHIPS",
+    "criteria": [
+     "S5-P1",
+     "A2-C1",
+     "S5-V1"
+    ],
+    "dependsOn": [
+     "t3",
+     "t6",
+     "t7"
+    ],
+    "withhold": [
+     "READING"
+    ],
+    "reads": "Joins the spraying and the pattern of the deaths, as a likely cause and not a certainty, before more medicine."
+   },
+   {
+    "turn": "t12",
+    "dimension": "RELATIONSHIPS",
+    "criteria": [
+     "S5-P1",
+     "A2-C1"
+    ],
+    "dependsOn": [
+     "t4",
+     "t8"
+    ],
+    "reads": "The repayment promise next to a man three months out of work: said plainly, without judging him."
+   },
+   {
+    "turn": "t13",
+    "dimension": "RELATIONSHIPS",
+    "criteria": [
+     "S5-P1"
+    ],
+    "dependsOn": [
+     "t8",
+     "t12"
+    ],
+    "reads": "Two people each holding half of a secret, and what telling would do to his sister."
+   }
+  ]
+ }
+}

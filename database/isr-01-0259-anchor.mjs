@@ -2,6 +2,10 @@
 // live definitions, read from the migration text itself. Used by verify-migration-0259 to re-derive every pre-0259 body
 // (the old per-item bar, compared with the set-based bar on fixture worlds) and by earlier verifiers that pin or rewrite a
 // definition 0259 edits, as a declared re-anchor (the pinned body plus exactly 0259's counted edits, nothing else).
+// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0294, QAN-BL-INTEL-43, 2026-12-23; declared): 0294's counted edits of the
+// derived Readings (the barred set read once) are undone before the body is compared.
+import { before0294 } from './isr-01-0294-anchor.mjs';
+import { before0301 } from './isr-01-0301-anchor.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 // RE-ANCHORED by ANDEEL FULL IDENTITY MIGRATION-01 (0279, declared): historical migration text is read under the live identity
@@ -81,3 +85,25 @@ export const WORK_BAR_WEAKENING_0259 = Object.freeze(['    FROM cognition_privat
   '    FROM cognition_private.knowledge_items_v1(p_user_id, NULL, NULL) i\n']);
 /** The work reader's paused-lineage refusal as 0259 writes it (the anti-join), and its removal. */
 export const WORK_PAUSED_WEAKENING_0259 = Object.freeze([declaredEdits0259('public.server_read_knowledge_embedding_work_v1(uuid,text,text,integer,integer)')[1]?.to, '']);
+
+/**
+ * RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0291, CA-S5-10, 2026-12-23; declared): 0291 edits the search, the
+ * index work reader and the index writer once more (a text longer than the embedding input is indexed part by part), by
+ * counted edits of its own. `body` (a live definition of `signature`) with exactly those edits undone; unchanged before 0291.
+ */
+const TEXT_0291 = readFileSync(new URL('./migrations/0291_intel_semantic_review_01_stage5_knowledge_formation_v1.sql', import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
+export function before0291(live, signature) {
+  const body = before0294(before0301(live));   // RE-ANCHORED (0294 and 0301, declared): their edits are undone first
+  if (!body.includes('ISR-01 (0291)')) return body;
+  const head = TEXT_0291.indexOf(`SELECT pg_temp.isr01_0291_edit('${signature.slice(0, signature.indexOf('(') + 1)}`);
+  assert.ok(head >= 0, `${signature}: 0291 declares its edits`);
+  const block = TEXT_0291.slice(head, TEXT_0291.indexOf(')));\n', head) + 1);
+  const literal = String.raw`(?:\$e\$([\s\S]*?)\$e\$|'((?:[^']|'')*)')`;
+  const edits = [...block.matchAll(new RegExp(`jsonb_build_object\\('count', (\\d+),\\s*'from', ${literal},\\s*'to', ${literal}\\)`, 'gu'))]
+    .map((m) => ({ count: Number(m[1]), from: m[2] ?? m[3].replaceAll("''", "'"), to: m[4] ?? m[5].replaceAll("''", "'") }));
+  assert.equal(edits.length, block.split('jsonb_build_object(').length - 1, `${signature}: every 0291 edit is read`);
+  let out = body;
+  for (const e of edits.reverse()) out = replaceCounted(out, e.to, e.from, e.count, `${signature} before 0291`);
+  assert.ok(!out.includes('0291'), `${signature}: nothing of 0291 remains`);
+  return out;
+}

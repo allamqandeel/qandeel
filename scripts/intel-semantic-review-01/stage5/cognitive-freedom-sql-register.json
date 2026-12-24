@@ -1,0 +1,134 @@
+{
+  "about": "ISR-01 Stage 5: every numeric limit in the live SQL of the capture, formation and confirmation commands, with why it stands. verify-migration-0291 (Z1) compares it with the database.",
+  "functions": {
+    "public.complete_post_response_personal_capture_v8": {},
+    "public.complete_post_response_personal_capture_attempts_v8": {},
+    "public.complete_post_response_personal_capture_core_v8": {
+      "l.v)) NOT BETWEEN 1 AND 40": "STORE_SIZE: the person label column",
+      "part_ids) >= 2": "TECHNICAL: a compound is covered by two facts or more",
+      "used) > 512": "TECHNICAL: payload sanity, far above what one message or stretch carries"
+    },
+    "public.complete_post_response_personal_capture_write_v8": {
+      "'x'))) NOT BETWEEN 1 AND 40": "STORE_SIZE: the person label column",
+      ") > 8192": "TECHNICAL: payload sanity, far above what one message or stretch carries",
+      "0) > 8192": "TECHNICAL: payload sanity, far above what one message or stretch carries",
+      "confirmed_count > 1024": "TECHNICAL: payload sanity, far above what one message or stretch carries",
+      "correct_count > 256": "TECHNICAL: payload sanity, far above what one message or stretch carries",
+      "forget_count > 3": "PROTECTION: a destructive act is bounded (K-3)",
+      "i]) > 20000": "TECHNICAL: payload sanity, far above what one message or stretch carries",
+      "index_count > 64": "TECHNICAL: older Memories indexed beside one message; the rest are indexed beside the next",
+      "item_count > 256": "TECHNICAL: payload sanity, far above what one message or stretch carries",
+      "t.term) NOT BETWEEN 2 AND 48": "STORE_SIZE: one search term; the statement itself is kept whole"
+    },
+    "public.post_response_personal_capture_result_valid_v5": {
+      "list) > 1024": "TECHNICAL: payload sanity, far above what one message or stretch carries"
+    },
+    "public.assert_canonical_memory_shape_v1": {},
+    "public.background_known_memories_v4": {
+      "0) > 1024": "TECHNICAL: payload sanity, far above what one message or stretch carries",
+      "0) > 65536": "TECHNICAL: payload sanity, far above what one message or stretch carries",
+      "p_token_budget NOT BETWEEN 0 AND 262144": "TECHNICAL: the accepted range of a worker's setting, not a value of it"
+    },
+    "public.record_turn_memory_supply_v1": {
+      "p_memory_ids) NOT BETWEEN 1 AND 1024": "TECHNICAL: payload sanity, far above what one message or stretch carries"
+    },
+    "public.server_claim_formation_episode_v3": {
+      "LIMIT 20": "TECHNICAL: due stretches examined by one claim; the next claim takes the next",
+      "d.attempt >= 3": "TECHNICAL: attempts of one failed reading",
+      "interval '7 days'": "TECHNICAL: how long an unread stretch stays claimable",
+      "k.context_key LIMIT 30": "RESOURCE_BUDGET: existing context keys shown as vocabulary; any new key may be written",
+      "p_accumulated NOT BETWEEN 1 AND 1000": "TECHNICAL: the accepted range of a worker's setting, not a value of it",
+      "p_lease_ms NOT BETWEEN 30000 AND 600000": "TECHNICAL: the accepted range of a worker's setting, not a value of it",
+      "p_quiet_ms NOT BETWEEN 60000 AND 86400000": "TECHNICAL: the accepted range of a worker's setting, not a value of it",
+      "p_token_budget NOT BETWEEN 1024 AND 262144": "TECHNICAL: the accepted range of a worker's setting, not a value of it"
+    },
+    "public.server_complete_formation_episode_v3": {},
+    "public.server_open_memory_confirmation_v1": {
+      "p_candidate_memory_ids) > 3": "PROTECTION: one question names at most three things to choose from before anything is forgotten or changed",
+      "v_said) < 2": "PROTECTION: a question must quote the person's own words"
+    },
+    "public.apply_hypothesis_evidence_update_core_v1": {},
+    "public.background_attach_hypothesis_evidence_v1": {},
+    "public.background_create_confidence_evaluation_v1": {},
+    "public.complete_post_response_knowledge_formation_v2": {},
+    "cognition_private.apply_knowledge_formation_v1": {},
+    "cognition_private.formation_evidence_ids_v1": {},
+    "cognition_private.formation_stretch_memories_v1": {},
+    "cognition_private.memories_pending_review_v1": {},
+    "cognition_private.capture_lineage_shape_valid_v2": {
+      "e -> 'memoryIds') NOT BETWEEN 1 AND 256": "TECHNICAL: payload sanity, far above what one message or stretch carries",
+      "p_lineage -> 'forgetLeft') > 1024": "TECHNICAL: payload sanity, far above what one message or stretch carries",
+      "p_lineage -> 'reviewed') > 4096": "TECHNICAL: payload sanity, far above what one message or stretch carries",
+      "p_lineage -> 'sources') > 512": "TECHNICAL: payload sanity, far above what one message or stretch carries",
+      "p_lineage -> 'supersedes') > 256": "TECHNICAL: payload sanity, far above what one message or stretch carries",
+      "v_targets <= 1024": "TECHNICAL: payload sanity, far above what one message or stretch carries"
+    },
+    "cognition_private.knowledge_formation_shape_valid_v2": {
+      "''))) NOT BETWEEN 1 AND 2000": "STORE_SIZE: hypotheses.statement",
+      "> 5": "TECHNICAL: the exact number of fields of a JSON object",
+      "> 6": "TECHNICAL: the exact number of fields of a JSON object",
+      "k.key) > 1024": "TECHNICAL: payload sanity, far above what one message or stretch carries",
+      "m.v -> 'contradicting') > 32": "STORE_SIZE: the evidence arrays of hypotheses",
+      "m.v -> 'supporting') > 32": "STORE_SIZE: the evidence arrays of hypotheses",
+      "p_formation -> 'moves') > 1024": "TECHNICAL: payload sanity, far above what one message or stretch carries",
+      "p_formation -> 'readings') > 64": "TECHNICAL: payload sanity, far above what one message or stretch carries",
+      "r.v -> 'contradicting') > 32": "STORE_SIZE: the evidence arrays of hypotheses",
+      "r.v -> 'supporting') NOT BETWEEN 1 AND 32": "STORE_SIZE: the evidence arrays of hypotheses"
+    },
+    "cognition_private.knowledge_organization_shape_valid_v2": {
+      "') NOT BETWEEN 1 AND 60": "STORE_SIZE: a context key and its terms",
+      "'key')) NOT BETWEEN 1 AND 60": "STORE_SIZE: a context key and its terms",
+      "'sentence')) NOT BETWEEN 1 AND 400": "STORE_SIZE: the Personal Picture (twelve sentences, each resting on at most eight items)",
+      "> 3": "TECHNICAL: the exact number of fields of a JSON object",
+      "p_organization -> 'keys') > 4096": "TECHNICAL: payload sanity, far above what one message or stretch carries",
+      "p_organization -> 'pictureAdd') > 12": "STORE_SIZE: the Personal Picture (twelve sentences, each resting on at most eight items)",
+      "p_organization -> 'pictureDrop') > 12": "STORE_SIZE: the Personal Picture (twelve sentences, each resting on at most eight items)",
+      "v_item -> 'readingIds') NOT BETWEEN 1 AND 8": "STORE_SIZE: the Personal Picture (twelve sentences, each resting on at most eight items)",
+      "v_item -> 'terms') > 6": "STORE_SIZE: a context key and its terms"
+    },
+    "cognition_private.knowledge_text_parts_v1": {
+      "p_text) <= 8000": "TECHNICAL: the embedding input; a longer text is indexed in parts that cover all of it",
+      "p_text) > 8000": "TECHNICAL: the embedding input; a longer text is indexed in parts that cover all of it"
+    },
+    "cognition_private.servable_memory_ids_v1": {},
+    "cognition_private.judged_importance_v1": {},
+    "public.server_personal_reply_inventory_v1": {},
+    "public.server_reply_continuity_v1": {},
+    "public.server_unified_retrieval_v1": {
+      ") >= 2": "TECHNICAL: a spread needs two values",
+      "0) > 32": "TECHNICAL: the size of the request itself (K-8 / K-12)",
+      "p_limit NOT BETWEEN 1 AND 32": "RESOURCE_BUDGET: K-8 / K-12, candidates offered to one reply, in the order of relevance; a token budget decides, and nothing leaves the Vault",
+      "s.id LIMIT 64": "RESOURCE_BUDGET: K-8 / K-12, candidates offered to one reply, in the order of relevance; a token budget decides, and nothing leaves the Vault"
+    },
+    "public.server_read_knowledge_embedding_work_v1": {
+      "p_limit NOT BETWEEN 1 AND 64": "TECHNICAL: the accepted range of a worker's setting, not a value of it"
+    },
+    "public.server_record_knowledge_embedding_v1": {},
+    "cognition_private.apply_knowledge_organization_v1": {
+      "p_user_id) >= 12": "STORE_SIZE: twelve Picture sentences, four context keys of one Memory",
+      "v_memory) >= 4": "STORE_SIZE: twelve Picture sentences, four context keys of one Memory"
+    },
+    "public.server_personal_reply_knowledge_v1": {
+      "1 LIMIT 32": "RESOURCE_BUDGET: K-8 / K-12, candidates offered to one reply, in the order of relevance; a token budget decides, and nothing leaves the Vault",
+      "1 LIMIT 64": "RESOURCE_BUDGET: K-8 / K-12, candidates offered to one reply, in the order of relevance; a token budget decides, and nothing leaves the Vault",
+      "interval '30 minutes'": "TECHNICAL: how long an understanding the person opened stays the one being discussed",
+      "k.context_key LIMIT 16": "RESOURCE_BUDGET: K-8 / K-12, candidates offered to one reply, in the order of relevance; a token budget decides, and nothing leaves the Vault",
+      "m.id LIMIT 128": "RESOURCE_BUDGET: K-8 / K-12, candidates offered to one reply, in the order of relevance; a token budget decides, and nothing leaves the Vault",
+      "p_loaded_keys) > 64": "TECHNICAL: the size of the request itself (K-8 / K-12)",
+      "p_retained_ids) > 512": "TECHNICAL: the size of the request itself (K-8 / K-12)",
+      "p_retained_reading_ids) > 128": "TECHNICAL: the size of the request itself (K-8 / K-12)",
+      "p_terms) > 32": "TECHNICAL: the size of the request itself (K-8 / K-12)",
+      "p_wanted_keys) > 16": "TECHNICAL: the size of the request itself (K-8 / K-12)",
+      "s.depth < 32": "TECHNICAL: the length of one chain of corrections",
+      "u.o LIMIT 16": "RESOURCE_BUDGET: K-8 / K-12, candidates offered to one reply, in the order of relevance; a token budget decides, and nothing leaves the Vault"
+    },
+    "cognition_private.reply_memory_ids_v1": {},
+    "cognition_private.reply_reading_ids_v1": {},
+    "public.background_turn_memory_supply_v1": {},
+    "public.server_memory_correction_wording_v1": {},
+    "public.background_turn_commands_v1": {},
+    "cognition_private.own_forget_capture_v1": {},
+    "cognition_private.only_asked_deletions_since_v1": {},
+    "public.server_asked_deletion_capture_v1": {}
+  }
+}

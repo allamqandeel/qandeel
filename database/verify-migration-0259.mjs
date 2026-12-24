@@ -77,7 +77,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
-import { EDITED_0259, RELATIONS_0259, RESPONSIBILITIES_0259, declaredEdits0259, reverse0259 } from './isr-01-0259-anchor.mjs';
+import { EDITED_0259, RELATIONS_0259, RESPONSIBILITIES_0259, before0291, declaredEdits0259, reverse0259 } from './isr-01-0259-anchor.mjs';
 import { RESTING_0262, derivedBar0262Applied, referenceHeld0262, reverse0262 } from './isr-01-0262-anchor.mjs';
 import { referenceTopics0263, reverse0263, topicBar0263Applied } from './isr-01-0263-anchor.mjs';
 
@@ -126,7 +126,7 @@ async function installOld() {
   await q('SET LOCAL check_function_bodies = off');   // the chain refers to itself; it is complete before any call
   const names = OLD_CHAIN.map(nameOf);
   for (const fn of OLD_CHAIN) {
-    const live = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d;
+    const live = before0291((await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d, fn);
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (§6A, 2026-12-15; a declared re-anchor): once 0262 is applied the
     // derived Readings start from every barred Memory (not only the FORGET marks). The old chain undoes 0262's counted edits and
     // then 0259's, and its derived Readings are the REFERENCE: the old body plus exactly 0262's rule written out from the
@@ -730,7 +730,7 @@ async function verifyCatalogue(report) {
     assert.ok(!/Function Scan on barred_subjects_v1/u.test(probe) && /subject_id = /u.test(probe) && /\(id = /u.test(probe),
       `a single id is pushed into every branch:\n${probe}`);
     for (const fn of EXPECTED_EDITED) {
-      const live = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d;
+      const live = before0291((await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d, fn);
       const edits = declaredEdits0259(fn);
       assert.ok(edits.length > 0, `${fn}: declared edits`);
       for (const e of edits) assert.equal(live.split(e.to).length - 1, e.count, `${fn}: carries 0259's edit ${e.count} time(s)`);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
 // QIR-003 Bounded Foreground Intelligence Gatherer v1 static contract.
 //
@@ -12,6 +12,14 @@ import { readFileSync, readdirSync } from 'node:fs';
 // unavailable/expired rule, the late-settlement discard, the bounded
 // fail-soft source-outcome telemetry, the exactly-one conversational provider
 // call, and the no-migration fact of the QIR-003 baseline.
+//
+// RE-PINNED by ISR-01 Stage 5 (CA-S5-03 / CA-S5-07, 2026-12-23): the gatherer and
+// its two sources (the Memory retriever, the Hypothesis reasoning context) are
+// RETIRED; one knowledge read supplies the Personal reply. The guard proves the
+// old files do not exist, and proves every QIR-003 protection where it now
+// lives: launched after Safety, never serial, one bounded wait, typed outcomes,
+// a hard failure (a refused or malformed read) that stops the turn, late
+// results discarded, exactly one read and one provider call.
 //
 // FORWARD-SAFETY IS MANDATORY HERE. This guard must never freeze:
 //   * the current absence of a foreground Question channel (QIR-006 owns it);
@@ -37,14 +45,31 @@ const SOURCES = Object.freeze({
   docsReadme: 'docs/README.md',
   packageJson: 'package.json',
   ci: '.github/workflows/api-ci.yml',
-  gathererTypes: 'apps/api/src/intelligence-runtime/bounded-foreground-intelligence-gatherer.types.ts',
-  gathererService: 'apps/api/src/intelligence-runtime/bounded-foreground-intelligence-gatherer.service.ts',
-  gathererSpec: 'apps/api/src/intelligence-runtime/bounded-foreground-intelligence-gatherer.service.spec.ts',
   orchestrator: 'apps/api/src/conversation/conversation-orchestrator.service.ts',
   orchestratorSpec: 'apps/api/src/conversation/conversation-orchestrator.service.spec.ts',
+  // ISR-01 Stage 5 (CA-S5-01): the turn's one bounded knowledge read lives in the one Personal reply builder.
+  personalReply: 'apps/api/src/conversation/personal-reply-request.service.ts',
+  personalReplySpec: 'apps/api/src/conversation/personal-reply-request.service.spec.ts',
+  // CA-S5-07: the one supply behind that builder, and the adapter that hands it the turn.
+  knowledge: 'apps/api/src/memory/personal-reply-knowledge.service.ts',
+  knowledgeSpec: 'apps/api/src/memory/personal-reply-knowledge.service.spec.ts',
+  adapter: 'apps/api/src/conversation/personal-reply-knowledge.adapter.ts',
   telemetry: 'apps/api/src/observability/telemetry.service.ts',
 });
+// CA-S5-03 / CA-S5-07: one engine. These were replaced and must not come back beside it.
+const RETIRED = Object.freeze([
+  'apps/api/src/intelligence-runtime/bounded-foreground-intelligence-gatherer.service.ts',
+  'apps/api/src/intelligence-runtime/bounded-foreground-intelligence-gatherer.types.ts',
+  'apps/api/src/memory/memory-retriever.service.ts',
+  'apps/api/src/memory/active-knowledge-context.ts',
+  'apps/api/src/memory/personal-knowledge.projection.ts',
+  'apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts',
+  'apps/api/src/hypothesis/reading-context-budget.ts',
+  'apps/api/src/hypothesis/reading-rank-fusion.ts',
+  'apps/api/src/recommendation/recommendation-grounding.service.ts',
+]);
 const shipped = Object.freeze({
+  retiredPresent: Object.freeze(RETIRED.filter((path) => existsSync(new URL(path, root)))),
   ...Object.fromEntries(Object.entries(SOURCES).map(([key, path]) => [key, read(path)])),
   migrations: Object.freeze(readdirSync(new URL('database/migrations/', root)).filter((name) => name.endsWith('.sql'))),
 });
@@ -163,183 +188,107 @@ function assertBoundedForegroundIntelligenceGathererContract(world) {
   if (!world.docsReadme.includes('bounded-foreground-intelligence-gatherer-v1.md'))
     violated('docs/README.md links the QIR-003 normative document');
 
-  // 2. The ONE shared non-HI ceiling: declared exactly once, at exactly
-  //    5000 ms, in the gatherer types module - never in the orchestrator.
-  if (!world.gathererTypes.includes('export const QIR_NON_HI_FOREGROUND_WAIT_BUDGET_MS = 5000;'))
-    violated('the shared non-HI foreground ceiling is declared at exactly 5000 ms');
-  if (/QIR_NON_HI_FOREGROUND_WAIT_BUDGET_MS = (?!5000;)/u.test(exe.gathererTypes + exe.gathererService))
-    violated('the shared non-HI foreground ceiling is never redefined away from 5000 ms');
-  if (world.orchestrator.includes('QIR_NON_HI_FOREGROUND_WAIT_BUDGET_MS'))
-    violated('the 5000 ms ceiling stays behind the gatherer boundary: the orchestrator never touches it');
+  // 2. RE-PINNED by ISR-01 Stage 5 (CA-S5-07): the gatherer and its sources are gone, and no ceiling leaked upward.
+  if (world.retiredPresent.length !== 0) violated(`a retired foreground source is back beside the one supply: ${world.retiredPresent.join(', ')}`);
+  if (world.orchestrator.includes('REPLY_KNOWLEDGE_WAIT_MS'))
+    violated('the 5000 ms ceiling stays inside the request builder: the orchestrator never touches it');
 
-  // 3. Typed outcomes: the four states exist for both sources, degraded
-  //    outcomes carry no value, and HARD_FAILURE is telemetry-only - never an
-  //    outcome state a consumer could mistake for a typed answer.
-  for (const state of ['AVAILABLE', 'LEGITIMATE_EMPTY', 'OPTIONAL_AVAILABILITY_FAILURE', 'FOREGROUND_BUDGET_EXPIRY']) {
-    if (count(world.gathererTypes, `'${state}'`) < 2)
-      violated(`both Memory and Hypothesis outcomes carry the typed state ${state}`);
-  }
-  if (world.gathererTypes.includes("state: 'HARD_FAILURE'"))
-    violated('HARD_FAILURE is a telemetry outcome, never a typed source-outcome state');
-  if (!world.gathererTypes.includes("{ readonly state: 'OPTIONAL_AVAILABILITY_FAILURE' }"))
-    violated('the availability-failure outcome carries no value: unavailability is omission');
-  if (!world.gathererTypes.includes("{ readonly state: 'FOREGROUND_BUDGET_EXPIRY' }"))
-    violated('the budget-expiry outcome carries no value: expiry is omission');
-
-  // 4. The gatherer launches BOTH sources synchronously and never awaits:
-  //    with zero `await` in the module there is no construct that could
-  //    serialize Hypothesis behind Memory or restart a window.
-  if (/await\s/u.test(exe.gathererService))
-    violated('the gatherer is fully synchronous up to its returned promise: no await exists to serialize the sources');
-  if (count(exe.gathererService, 'this.memoryRetriever.retrieve(') !== 1)
-    violated('exactly one Memory read per gather: no retry, no fallback, no second read');
-  if (count(exe.gathererService, 'this.hypothesisReasoningContext.build(') !== 1)
-    violated('exactly one Hypothesis read per gather: no retry, no fallback, no second read');
-  for (const engine of ["'memory_retrieval'", "'hypothesis_context'"]) {
-    if (!exe.gathererService.includes(engine))
-      violated(`the pre-existing engine span ${engine} is preserved`);
-  }
-
-  // 5. ONE deadline: exactly one timer, driven by the shared constant, raced
-  //    by BOTH sources, and cleared on settlement.
-  if ((exe.gathererService.match(/setTimeout\(/gu) ?? []).length !== 1)
-    violated('exactly ONE deadline timer exists in the gatherer: no per-source and no second window');
-  if (!exe.gathererService.includes('setTimeout(resolve, QIR_NON_HI_FOREGROUND_WAIT_BUDGET_MS)'))
-    violated('the one deadline timer is driven by the shared 5000 ms constant');
-  if (!exe.gathererService.includes('clearTimeout(deadlineTimer)'))
-    violated('the deadline timer is cleared once both outcomes settle: no timer leak');
-  if (count(exe.gathererService, 'sharedDeadline,') !== 2)
-    violated('BOTH sources race the SAME shared deadline promise');
-  if (!exe.gathererService.includes('Promise.race([classified, sharedDeadline.then(() => expired)])'))
-    violated('each source races its classified settlement against the one shared deadline');
-  if (!exe.gathererService.includes('Promise.allSettled([memoryOutcome, hypothesisOutcome]).then(() => clearTimeout(deadlineTimer))'))
-    violated('handlers stay attached to both outcomes and cleanup observes both settlements');
-  if (!exe.gathererService.includes('Promise.all([memoryOutcome, hypothesisOutcome])'))
-    violated('the gather joins the two bounded outcomes: slower-of, never serial sum');
-  if (/setInterval\(|sleep\(|delay\(|AbortController|\.abort\(/u.test(exe.gathererService))
+  // 3-4. The supply behind the bounded wait: exactly ONE database read a turn - no retry, no fallback, no second read - with its
+  //      own bounds, both inside the builder's 5000 ms ceiling, so a slow source normally ends as its own typed answer.
+  if (count(exe.knowledge, "'server_personal_reply_knowledge_v1'") !== 1)
+    violated('exactly one knowledge read per turn: no retry, no fallback, no second read');
+  if (!exe.knowledge.includes('}, { timeoutMs: policy.readTimeoutMs }));')) violated('the one read carries its own bound');
+  const bound = (name) => Number((exe.knowledge.match(new RegExp(`${name}: ([\\d_]+),`, 'u'))?.[1] ?? 'NaN').replaceAll('_', ''));
+  if (!(bound('readTimeoutMs') > 0 && bound('queryWaitMs') > 0 && bound('readTimeoutMs') + bound('queryWaitMs') < 5000))
+    violated('the read bound and the wait for the query vector together stay inside the 5000 ms ceiling');
+  if (/setInterval\(|sleep\(|delay\(|AbortController|\.abort\(/u.test(exe.knowledge + exe.personalReply))
     violated('no interval, sleep, or broad cancellation architecture is introduced');
 
-  // 6. The exact optional-availability classifier, hard-fail-closed default.
-  const classifier = slice(exe.gathererService, 'function classifyForegroundSourceFailure', '\n}');
-  if (!classifier) violated('the one failure classifier exists as a bounded block');
-  if (!classifier.includes('if (error instanceof ServiceUnavailableException) return OPTIONAL_AVAILABILITY_FAILURE_OUTCOME;'))
-    violated('a canonical-transport ServiceUnavailableException is the first approved availability failure');
-  if (!classifier.includes('if (error instanceof MemoryDataApiError && isApprovedTransportAvailabilityStatus(error.status)) return OPTIONAL_AVAILABILITY_FAILURE_OUTCOME;'))
-    violated('a MemoryDataApiError degrades only through the approved status registry');
-  if (!classifier.includes('throw error;'))
-    violated('the classifier default is HARD FAIL CLOSED: everything unrecognized rethrows the original error');
-  if (!exe.gathererService.includes('return status === 408 || status === 429 || (Number.isInteger(status) && status >= 500 && status <= 599);'))
-    violated('the approved availability statuses are exactly 408, 429, and 500-599');
-  if (/\.message\.includes\(|\.message\.match\(|\.message\.indexOf\(|\.message\.startsWith\(/u.test(exe.gathererService))
-    violated('no failure is ever classified by substring-matching an error message');
-  if (exe.gathererService.includes('readMemoryDataApiUpstreamIdentity'))
-    violated('the QHIA-011A opaque upstream database identity is never read for QIR-003 classification');
-  // The ONLY legal coverage-discriminant literals in the gatherer are the two
-  // TYPE-LEVEL Extract discriminators of the outcome predicates (Fix 01).
-  // After stripping exactly those, any remaining coverage literal would be a
-  // fabricated coverage VALUE - still banned.
-  const fabricationScan = exe.gathererService
-    .replaceAll("Extract<HypothesisReasoningContextResult, { coverageState: 'AVAILABLE' }>", '')
-    .replaceAll("Extract<HypothesisReasoningContextResult, { coverageState: 'EMPTY' }>", '');
-  if (/coverageState:\s*'/u.test(fabricationScan))
-    violated('the gatherer never fabricates a coverage result: unavailable and expired stay omission');
-  if (!exe.gathererService.includes("const OPTIONAL_AVAILABILITY_FAILURE_OUTCOME = Object.freeze({ state: 'OPTIONAL_AVAILABILITY_FAILURE' as const });"))
-    violated('the availability-failure outcome is the frozen valueless singleton');
-  if (!exe.gathererService.includes("const FOREGROUND_BUDGET_EXPIRY_OUTCOME = Object.freeze({ state: 'FOREGROUND_BUDGET_EXPIRY' as const });"))
-    violated('the budget-expiry outcome is the frozen valueless singleton');
-  if (!exe.gathererService.includes('throw new BoundedForegroundIntelligenceMalformedResultError();'))
-    violated('a malformed source result fails closed by typed identity');
-  if (/export class BoundedForegroundIntelligenceMalformedResultError/u.test(world.gathererService))
-    violated('the malformed-result identity never escapes the module');
+  // 5. What the supply answers is typed: nothing found, not permitted and unavailable are never one another, and only
+  //    unavailability reaches the builder as the approved availability failure.
+  if (!world.knowledge.includes("readonly outcome: 'SUPPLIED' | 'NOT_PERMITTED' | 'UNAVAILABLE';"))
+    violated('the supply outcomes are exactly SUPPLIED | NOT_PERMITTED | UNAVAILABLE');
+  if (!exe.adapter.includes("if (supply.outcome === 'UNAVAILABLE') throw new ServiceUnavailableException('PERSONAL_KNOWLEDGE_UNAVAILABLE');"))
+    violated('an unavailable supply is an availability failure, never a fabricated empty answer');
 
-  // 6b. QIR-003 Fix 01 (QIR-003-F01): successful source values are validated
-  //     TOTALLY over runtime `unknown` before AVAILABLE can be returned -
-  //     TypeScript erasure is never trusted, "Array.isArray is enough" and
-  //     "outer/inner AVAILABLE strings are enough" can never come back.
-  if (!exe.gathererService.includes('function classifyMemoryResult(value: unknown): MemoryForegroundOutcome {'))
-    violated('the successful Memory boundary is total over unknown runtime values');
-  if (!exe.gathererService.includes('function classifyHypothesisResult(value: unknown): HypothesisForegroundOutcome {'))
-    violated('the successful Hypothesis boundary is total over unknown runtime values');
-  if (!exe.gathererService.includes('if (!isCanonicalMemoryContextList(value)) throw new BoundedForegroundIntelligenceMalformedResultError();'))
-    violated('the Memory classifier actually consults the runtime list validator before classifying');
-  if (!exe.gathererService.includes('return Array.isArray(value) && value.every((item) => isCanonicalMemoryContextItem(item));'))
-    violated('AVAILABLE Memory requires EVERY item to pass the runtime item validator: Array.isArray alone is never enough');
-  const memoryItemGuard = slice(exe.gathererService, 'function isCanonicalMemoryContextItem', '\n}');
-  if (!memoryItemGuard) violated('the Memory item validator exists as a bounded block');
+  // 6. The hard-failure class: a REFUSED read (any 4xx but 408 / 429) or a MALFORMED answer is thrown as itself, never softened
+  //    into a reply without knowledge; classified by type and status, never by message or upstream database identity.
+  const refusal = slice(exe.knowledge, 'function isRefusedOrMalformed(', '\n}');
+  if (!refusal.includes('return error instanceof MalformedRead')
+    || !refusal.includes('(error instanceof DataApiError && error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429)'))
+    violated('a refused or malformed read is exactly the hard-failure class');
+  if (/\.message|upstream/iu.test(refusal)) violated('no failure is ever classified by its message or its upstream identity');
+  const failure = slice(world.knowledge, '    } catch (error) {\n      if (isRefusedOrMalformed(error)) {', "      return this.nothing('UNAVAILABLE', request, turn);");
+  if (!/if \(isRefusedOrMalformed\(error\)\) \{[\s\S]*?throw error;\n {6}\}/u.test(failure))
+    violated('a refused or malformed read rethrows the ORIGINAL error: the turn fails closed upstream');
+
+  // 6b. QIR-003 Fix 01 (QIR-003-F01), on the one read: a successful answer is validated TOTALLY over runtime `unknown` before
+  //     anything of it is supplied - TypeScript erasure is never trusted and "it is an array" is never enough.
+  if (!exe.knowledge.includes('function parseRead(raw: unknown): KnowledgeRead | \'UNUSABLE\' {') || !exe.knowledge.includes('read = parseRead(await this.serviceApi.rpc<unknown>('))
+    violated('the successful boundary is total over unknown runtime values, and the read goes through it');
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 Steps 2 and 3 (the Product Owner's implementation authorization, 2026-12-23; declared): the two row parsers
+  // are functions of their own (the unified supply reads the same rows); every proof is still asked of the whole boundary.
+  const parser = ['function parseMemoryRow(', 'function parseReadingRow(', 'function parseRead('].map((start) => slice(exe.knowledge, start, '\n}')).join('\n');
+  for (const row of ['parseMemoryRow(entry)', 'parseReadingRow(entry, known)']) if (!parser.includes(row)) violated(`every supplied row goes through its parser: missing ${row}`);
   for (const proof of [
-    "typeof record.type === 'string'",
-    "typeof record.content === 'string'",
-    "(record.source === undefined || typeof record.source === 'string')",
+    "must(r.state === 'ANSWERED' &&", 'content: text(m.content)', 'source: text(m.source)', 'subject: optionalText(m.subject)', 'statement: text(h.statement)',
+    'opened: flag(h.opened), contested: flag(h.contested)', 'return must(items.has(memory), memory);', 'return must(readings.has(reading), reading);',
   ]) {
-    if (!memoryItemGuard.includes(proof))
-      violated(`every Memory item field is positively proven at runtime: missing ${proof}`);
+    if (!parser.includes(proof)) violated(`every supplied field is positively proven at runtime: missing ${proof}`);
   }
-  if (!exe.gathererService.includes("return record.coverageState === 'AVAILABLE' && isCanonicalAvailableHypothesisContext(record.context);"))
-    violated('an AVAILABLE Hypothesis result actually consults the canonical envelope validator');
-  const hypothesisEnvelopeGuard = slice(exe.gathererService, 'function isCanonicalAvailableHypothesisContext', '\n}');
-  if (!hypothesisEnvelopeGuard) violated('the canonical AVAILABLE Hypothesis envelope validator exists as a bounded block');
-  for (const proof of [
-    'record.contractVersion === HYPOTHESIS_REASONING_CONTEXT_CONTRACT_VERSION',
-    "record.source === 'ANDEEL_HYPOTHESIS_REASONING_CONTEXT'",
-    // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0215, 2026-12-05; the Product Owner's Corrective Execution directive,
-    // §3; a declared re-anchor): the fixed eight-item bound is retired - what reaches the model is the role's budget on
-    // the request's own slice - so the envelope's structural bound is the reading-context read's own.
-    'hypotheses.length === 0 || hypotheses.length > MAX_READING_CONTEXT_CANDIDATES',
-    "typeof record.truncated === 'boolean'",
-    'record.includedHypothesisCount === hypotheses.length',
-    'Number.isSafeInteger(candidateCount)',
-    'candidateCount >= hypotheses.length',
-    'record.truncated === (hypotheses.length < candidateCount)',
-  ]) {
-    if (!hypothesisEnvelopeGuard.includes(proof))
-      violated(`AVAILABLE Hypothesis requires the canonical envelope invariant: missing ${proof}`);
-  }
+  if (!exe.knowledge.includes('const must = <T>(ok: boolean, value: T): T => { if (!ok) throw new MalformedRead(); return value; };'))
+    violated('a malformed answer fails closed by typed identity');
 
-  // 7. Hard failures reject with the ORIGINAL error and are telemetry-visible:
-  //    HARD_FAILURE plus the pre-existing hypothesis-context classification.
-  if (!exe.gathererService.includes("this.recordSourceOutcome(source, 'HARD_FAILURE', path);"))
-    violated('a hard source failure records the HARD_FAILURE outcome');
-  if (!exe.gathererService.includes("this.telemetry.recordHypothesisContext(error instanceof HypothesisReasoningInvariantError ? 'rejected' : 'failed', input.path)"))
-    violated('a hard Hypothesis failure keeps the pre-existing rejected/failed hypothesis-context outcome');
-  if (!world.gathererService.includes('onHardFailure?.(error); } catch { /* fail-soft */ }\n        throw error;'))
-    violated('the hard-failure continuation rethrows the ORIGINAL error after fail-soft telemetry: the turn fails closed upstream');
+  // 7. A person whose consent bars use is supplied nothing, and everything held for them is dropped at once.
+  if (!/if \(read === 'UNUSABLE'\) \{\n\s+this\.purgePerson\(request\.userId\);\n\s+return this\.nothing\('NOT_PERMITTED', request, turn\);/u.test(world.knowledge))
+    violated('a barred person is supplied nothing and nothing stays held for them');
 
-  // 8. Orchestrator topology: Safety short-circuit first, then the frozen
-  //    Human Intelligence lane launch, then the gather launch, then the join -
-  //    with the launches strictly before either await.
+  // 8. RE-PINNED by ISR-01 Stage 5 (CA-S5-01/03): what QIR-003 protects on the live turn is unchanged - Safety short-circuit,
+  //    then the Human Intelligence lane and the knowledge read launched before either is awaited - but the knowledge read is
+  //    now the ONE supply of the one Personal builder (personalReply.open), used by text, voice notes and calls alike.
   const blockAt = world.orchestrator.indexOf("safety.disposition === 'BLOCK'");
   const himLaunchAt = world.orchestrator.indexOf("const himForegroundLanePromise = this.engine('him_context'");
-  const gatherLaunchAt = world.orchestrator.indexOf('const foregroundGatherPromise = this.foregroundIntelligenceGatherer.gather({');
-  const swallowAt = world.orchestrator.indexOf('foregroundGatherPromise.catch(() => undefined);');
+  const knowledgeLaunchAt = world.orchestrator.indexOf('const personalReply = this.personalReply.open({');
   const himJoinAt = world.orchestrator.indexOf('await himForegroundLanePromise');
-  const gatherJoinAt = world.orchestrator.indexOf('await foregroundGatherPromise');
-  if (blockAt < 0 || himLaunchAt < 0 || gatherLaunchAt < 0 || swallowAt < 0 || himJoinAt < 0 || gatherJoinAt < 0)
-    violated('the post-Safety launch/join topology exists: BLOCK short-circuit, two launches, swallow handler, two joins');
-  if (!(blockAt < himLaunchAt && himLaunchAt < gatherLaunchAt && gatherLaunchAt < swallowAt && swallowAt < himJoinAt && himJoinAt < gatherJoinAt))
-    violated('Safety precedes both launches, both launches precede both joins, and the swallow handler is attached before any await');
-  if ((world.orchestrator.match(/this\.foregroundIntelligenceGatherer\.gather\(/gu) ?? []).length !== 1)
-    violated('exactly one gather launch per turn: no backup gather and no second read path');
-  for (const retired of ["this.engine('memory_retrieval'", "this.engine('hypothesis_context'", 'this.memoryRetriever', 'this.hypothesisReasoningContext']) {
-    if (world.orchestrator.includes(retired))
-      violated(`the serial foreground stage is gone from the orchestrator: found ${retired}`);
+  const knowledgeJoinAt = world.orchestrator.indexOf('await personalReply.assemble({');
+  if (blockAt < 0 || himLaunchAt < 0 || knowledgeLaunchAt < 0 || himJoinAt < 0 || knowledgeJoinAt < 0)
+    violated('the post-Safety launch/join topology exists: BLOCK short-circuit, two launches, two joins');
+  if (!(blockAt < himLaunchAt && himLaunchAt < knowledgeLaunchAt && knowledgeLaunchAt < himJoinAt && himJoinAt < knowledgeJoinAt))
+    violated('Safety precedes both launches, and both launches precede both joins');
+  if ((world.orchestrator.match(/this\.personalReply\.open\(/gu) ?? []).length !== 1 || (world.personalReply.match(/source\.supply\(/gu) ?? []).length !== 1)
+    violated('exactly one knowledge read per turn: no backup read and no second read path');
+  for (const retired of ["this.engine('memory_retrieval'", "this.engine('hypothesis_context'", 'this.memoryRetriever', 'this.hypothesisReasoningContext', 'foregroundIntelligenceGatherer', 'recommendationGrounding']) {
+    if (exe.orchestrator.includes(retired) || exe.personalReply.includes(retired))
+      violated(`no serial or second foreground knowledge stage exists: found ${retired}`);
   }
+  // open() is synchronous: every read is launched before any await, and the failure handler is attached at once.
+  const open = slice(world.personalReply, '  open(turn: ', '      assemble: async (input) => {');
+  const readAt = open.indexOf('const known = this.readKnowledge({');
+  const swallowAt = open.indexOf('known.catch(() => undefined);');
+  if (readAt < 0 || !(swallowAt > readAt)) violated('the swallow handler is attached to the launched read before any await');
+  if (/\bawait\b/u.test(executable(open))) violated('the reads are launched together: nothing is awaited at launch');
 
-  // 9. Join semantics: typed outcomes drive Memory omission, legitimate-only
-  //    Hypothesis consumption, and legitimate-only Recommendation grounding.
-  if (!world.orchestrator.includes("const memoryContext = memoryForeground.state === 'AVAILABLE' ? memoryForeground.value : [];"))
-    violated('only AVAILABLE Memory reaches the provider request; every other outcome omits the field');
-  if (!world.orchestrator.includes("if (hypothesisForeground.state === 'AVAILABLE' || hypothesisForeground.state === 'LEGITIMATE_EMPTY') hypothesisResult = hypothesisForeground.value;"))
-    violated('Hypothesis is consumed only from a legitimate typed outcome');
-  if (!world.orchestrator.includes('const recommendationGrounding = hypothesisResult ? this.recommendationGrounding.ground(hypothesisResult) : undefined;'))
-    violated('Recommendation grounding runs ONLY on a legitimate Hypothesis result: never on unavailable or expired');
-  if (!world.orchestrator.includes("...(hypothesisResult?.coverageState === 'AVAILABLE' ? { hypothesisContext: hypothesisResult.context } : {}),"))
-    violated('the Hypothesis provider field exists only for an AVAILABLE legitimate result');
-  if (!world.orchestrator.includes("...(recommendationGrounding?.coverageState === 'AVAILABLE' ? { recommendationContext: recommendationGrounding.context } : {}),"))
-    violated('the Recommendation provider field exists only for an AVAILABLE grounding');
-  for (const fabricated of ["coverageState: 'EMPTY'", "coverageState:'EMPTY'"]) {
-    if (exe.orchestrator.includes(fabricated))
-      violated(`an unavailable or expired source is never fabricated into a canonical EMPTY answer: found ${fabricated}`);
-  }
+  // 9. ONE 5000 ms ceiling, bound once, and the typed outcomes: only an availability failure or expiry leaves the source
+  //    out; everything else is recorded as a hard failure and rejects with the ORIGINAL error.
+  const read = slice(world.personalReply, 'private async readKnowledge(', '\n  }');
+  if (!world.personalReply.includes('export const REPLY_KNOWLEDGE_WAIT_MS = 5_000;'))
+    violated('the knowledge read keeps the ONE 5000 ms foreground ceiling');
+  if ((exe.personalReply.match(/REPLY_KNOWLEDGE_WAIT_MS/gu) ?? []).length !== 2
+    || !read.includes("await within(read, REPLY_KNOWLEDGE_WAIT_MS, { state: 'FOREGROUND_BUDGET_EXPIRY', value: NOTHING_SUPPLIED });"))
+    violated('the ceiling is bound exactly once, around the one read, and expiry is its own outcome');
+  if (!read.includes("if (isUnavailable(error)) return { state: 'OPTIONAL_AVAILABILITY_FAILURE', value: NOTHING_SUPPLIED };\n        this.record('HARD_FAILURE');\n        throw error;"))
+    violated('a hard failure is recorded and rethrown as itself; only unavailability leaves the source out');
+  const availability = slice(exe.personalReply, 'function isUnavailable(', '\n}');
+  if (!availability.includes('if (error instanceof ServiceUnavailableException) return true;')
+    || !availability.includes('return error instanceof MemoryDataApiError && (error.status === 408 || error.status === 429 || (error.status >= 500 && error.status <= 599));')
+    || /\.message|upstream/iu.test(availability))
+    violated('unavailability is exactly the approved transport set, by type and status, hard-fail-closed by default');
+  if (!exe.personalReply.includes('.finally(() => clearTimeout(timer));') || (exe.personalReply.match(/setTimeout\(/gu) ?? []).length !== 1)
+    violated('one bounded wait helper owns the timer and always clears it');
+  if (!read.includes("(value) => ({ state: hasItems(value) ? 'AVAILABLE' : 'LEGITIMATE_EMPTY', value }),"))
+    violated('a legitimate empty answer is its own outcome, never confused with an unavailable one');
+  if (!exe.personalReply.includes("try { this.telemetry.recordForegroundIntelligenceSource('MEMORY', outcome, 'FAST'); } catch"))
+    violated('the source outcome is recorded, fail-soft');
 
   // 10. The frozen QHIA lane and the one-provider-call invariant, re-asserted
   //     exactly as the QHIA closure guards freeze them (no new ceiling).
@@ -380,37 +329,37 @@ function assertBoundedForegroundIntelligenceGathererContract(world) {
   }
   if (!world.telemetry.includes('this.foregroundIntelligenceSourceOutcomes.add?.(1,{source,outcome,processing_path:path,policy_version:FOREGROUND_INTELLIGENCE_POLICY_VERSION});'))
     violated('the metric carries exactly the four finite dimensions');
-  for (const existing of ["createCounter('qandeel.routing.decisions')", "createCounter('qandeel.hypothesis_context.outcomes')", "createCounter('qandeel.engine.duration'", 'withEngine']) {
+  for (const existing of ["createCounter('qandeel.routing.decisions')", "createCounter('qandeel.engine.duration'", 'withEngine']) {
     if (!world.telemetry.includes(existing) && !world.telemetry.includes(existing.replace('createCounter', 'createHistogram')))
       violated(`existing engine telemetry remains: missing ${existing}`);
   }
 
   // 12. The deterministic runtime proofs exist: structure without runtime
   //     proof is exactly the vacuity this contract prevents.
-  for (const proof of [
-    'jest.useFakeTimers()',
-    'QIR_NON_HI_FOREGROUND_WAIT_BUDGET_MS - 1',
-    'jest.getTimerCount()',
-    'never grants a second window',
-    'discards a late fulfillment',
-    'absorbs a late rejection after expiry',
-    'fails fast on a hard failure while the other source is still pending',
-    // QIR-003 Fix 01: the malformed-successful-value regression matrix and
-    // the anti-collusion canonical-fixture control must stay non-vacuous.
-    'fails CLOSED on a malformed successful Memory value',
-    'an array containing null',
-    'AVAILABLE with an empty hypotheses list',
-    'includedHypothesisCount does not match the list length',
-    'canonical Recommendation grounding validator genuinely accepts',
+  // RE-PINNED by ISR-01 Stage 5 (CA-S5-07): the gatherer spec's proofs, in the specs of the builder and of the supply.
+  for (const [name, spec, proofs] of [
+    ['request builder', world.personalReplySpec, [
+      'jest.useFakeTimers()', 'REPLY_KNOWLEDGE_WAIT_MS - 1', "'FOREGROUND_BUDGET_EXPIRY'", 'found and nothing known are told apart',
+      'leaves the knowledge out, is recorded as unavailable (never as nothing known), and the reply goes on',
+      "['a refusal', new MemoryDataApiError(403)], ['a broken invariant', new Error('integrity')]", 'fails the turn before any provider',
+      'a failure that settles before the join is not lost and not unhandled',
+    ]],
+    ['knowledge supply', world.knowledgeSpec, [
+      'is not an outage: it is thrown, recorded, and never softened into a reply without knowledge',
+      "['a malformed answer',", "['a refused read', refuses(403)]", "['a timeout', refuses(408)], ['a rate limit', refuses(429)], ['an outage', refuses(503)]",
+      'a named item without its content is a malformed read, never a guess', '.rejects.toBeInstanceOf(MalformedRead)',
+      'a query that is late is not waited for past its bound', 'consent: barred use supplies nothing and drops every name',
+    ]],
   ]) {
-    if (!world.gathererSpec.includes(proof))
-      violated(`the focused gatherer spec proves the bound deterministically: missing ${proof}`);
+    for (const proof of proofs) if (!spec.includes(proof)) violated(`the ${name} spec proves the bound deterministically: missing ${proof}`);
   }
   for (const proof of [
-    'QIR-003 - Bounded Foreground Intelligence Gatherer orchestration',
-    'before awaiting any of them',
-    'never an additive 5s + 5s wait',
-    'Recommendation is not grounded',
+    // RE-PINNED by ISR-01 Stage 5: the same proofs on the one knowledge read (no Recommendation: CA-S5-03).
+    'QIR-003 - what is known about the person, joined within one bounded wait',
+    'before awaiting either',
+    'never their sum',
+    'bounds the wait to ONE 5000 ms deadline, leaves the late knowledge out, and discards every late settlement',
+    'fails CLOSED on a non-approved failure',
   ]) {
     if (!world.orchestratorSpec.includes(proof))
       violated(`the orchestrator spec proves the QIR-003 turn topology: missing ${proof}`);
@@ -460,164 +409,71 @@ test('G2 - anti-vacuity: the real guard rejects every named regression', () => {
     ['the docs index lost the document link', {
       docsReadme: shipped.docsReadme.replaceAll('bounded-foreground-intelligence-gatherer-v1.md', 'missing.md'),
     }],
-    ['the shared ceiling was raised', {
-      gathererTypes: shipped.gathererTypes.replace('export const QIR_NON_HI_FOREGROUND_WAIT_BUDGET_MS = 5000;', 'export const QIR_NON_HI_FOREGROUND_WAIT_BUDGET_MS = 15000;'),
+    ['the retired gatherer came back beside the one supply', { retiredPresent: Object.freeze([RETIRED[0]]) }],
+    ['the retired Memory retriever came back beside the one supply', { retiredPresent: Object.freeze([RETIRED[2]]) }],
+    ['the ceiling leaked into the orchestrator', {
+      orchestrator: `${shipped.orchestrator}\n// drift\nexport const orchestratorCeiling = { REPLY_KNOWLEDGE_WAIT_MS: 1 };\n`,
     }],
-    ['the ceiling constant leaked into the orchestrator', {
-      orchestrator: `${shipped.orchestrator}\n// drift\nexport const orchestratorCeiling = { QIR_NON_HI_FOREGROUND_WAIT_BUDGET_MS: 1 };\n`,
+    ['the supply read the database twice', {
+      knowledge: shipped.knowledge.replace("    if (read === 'UNUSABLE') {", "    void this.serviceApi.rpc<unknown>('server_personal_reply_knowledge_v1', {});\n    if (read === 'UNUSABLE') {"),
     }],
-    ['a second deadline timer appeared in the gatherer', {
-      gathererService: shipped.gathererService.replace(
-        'void Promise.allSettled([memoryOutcome, hypothesisOutcome]).then(() => clearTimeout(deadlineTimer));',
-        'void Promise.allSettled([memoryOutcome, hypothesisOutcome]).then(() => clearTimeout(deadlineTimer));\n    setTimeout(() => undefined, 25);',
-      ),
+    ['the read lost its own bound', { knowledge: shipped.knowledge.replace('}, { timeoutMs: policy.readTimeoutMs }));', '}));') }],
+    ['the read bound outgrew the ceiling', { knowledge: shipped.knowledge.replace('readTimeoutMs: 2_500,', 'readTimeoutMs: 9_500,') }],
+    ['an unavailable supply became a fabricated empty answer', {
+      adapter: shipped.adapter.replace("if (supply.outcome === 'UNAVAILABLE') throw new ServiceUnavailableException('PERSONAL_KNOWLEDGE_UNAVAILABLE');", ''),
     }],
-    ['the deadline stopped racing one shared promise per source', {
-      gathererService: shipped.gathererService.replace(
-        'Promise.race([classified, sharedDeadline.then(() => expired)])',
-        'Promise.race([classified, new Promise((resolve) => setTimeout(() => resolve(expired), 5000))])',
-      ),
+    ['a refused read was softened into no knowledge', {
+      knowledge: shipped.knowledge.replace('        throw error;\n      }\n', '      }\n'),
     }],
-    ['the deadline timer stopped being cleared', {
-      gathererService: shipped.gathererService.replace(
-        'void Promise.allSettled([memoryOutcome, hypothesisOutcome]).then(() => clearTimeout(deadlineTimer));',
-        '',
-      ),
+    ['a refusal left the hard-failure class', {
+      knowledge: shipped.knowledge.replace('error.status !== 408 && error.status !== 429)', 'error.status !== 403 && error.status !== 408 && error.status !== 429)'),
     }],
-    ['the gatherer serialized the sources behind an await', {
-      gathererService: shipped.gathererService.replace(
-        'const hypothesisRead = this.engine(',
-        'const hypothesisRead = await this.engine(',
-      ),
-    }],
-    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 G2 Closure (decisions §3, 2026-12-15; a declared re-anchor): the one Memory
-    // read also carries the turn's reply-knowledge gate (`, ...gate`); the planted retry is the same second read (was: the
-    // read without `, ...gate`).
-    ['a Memory retry appeared', {
-      gathererService: shipped.gathererService.replace(
-        'const memoryRead = this.engine(\'memory_retrieval\', input.path, () =>\n      this.memoryRetriever.retrieve(input.userId, input.accessToken, input.content, ...gate));',
-        'const memoryRead = this.engine(\'memory_retrieval\', input.path, () =>\n      this.memoryRetriever.retrieve(input.userId, input.accessToken, input.content, ...gate).catch(() => this.memoryRetriever.retrieve(input.userId, input.accessToken, input.content, ...gate)));',
-      ),
-    }],
-    ['a fail-closed status was moved onto the approved availability set', {
-      gathererService: shipped.gathererService.replace(
-        'return status === 408 || status === 429 || (Number.isInteger(status) && status >= 500 && status <= 599);',
-        'return status === 403 || status === 408 || status === 429 || (Number.isInteger(status) && status >= 500 && status <= 599);',
-      ),
-    }],
-    ['the classifier default stopped failing closed', {
-      gathererService: shipped.gathererService.replace(
-        '  if (error instanceof MemoryDataApiError && isApprovedTransportAvailabilityStatus(error.status)) return OPTIONAL_AVAILABILITY_FAILURE_OUTCOME;\n  throw error;\n}',
-        '  return OPTIONAL_AVAILABILITY_FAILURE_OUTCOME;\n}',
-      ),
-    }],
+    ['a malformed answer left the hard-failure class', { knowledge: shipped.knowledge.replace('return error instanceof MalformedRead\n    ||', 'return false\n    ||') }],
     ['classification became an error-message substring match', {
-      gathererService: shipped.gathererService.replace(
-        'if (error instanceof ServiceUnavailableException) return OPTIONAL_AVAILABILITY_FAILURE_OUTCOME;',
-        "if (error instanceof Error && error.message.includes('unavailable')) return OPTIONAL_AVAILABILITY_FAILURE_OUTCOME;",
-      ),
+      knowledge: shipped.knowledge.replace('return error instanceof MalformedRead\n', "return error instanceof MalformedRead || String((error as Error).message).includes('refused')\n"),
     }],
-    ['the classifier started reading the opaque upstream database identity', {
-      gathererService: shipped.gathererService.replace(
-        'isApprovedTransportAvailabilityStatus(error.status)',
-        "readMemoryDataApiUpstreamIdentity(error).code === '57014'",
-      ),
+    ['a successful answer stopped being validated', {
+      knowledge: shipped.knowledge.replace('read = parseRead(await this.serviceApi.rpc<unknown>(', 'read = (await this.serviceApi.rpc<KnowledgeRead>('),
     }],
-    ['an expired Hypothesis became a fabricated EMPTY answer', {
-      gathererService: shipped.gathererService.replace(
-        "const FOREGROUND_BUDGET_EXPIRY_OUTCOME = Object.freeze({ state: 'FOREGROUND_BUDGET_EXPIRY' as const });",
-        "const FOREGROUND_BUDGET_EXPIRY_OUTCOME = Object.freeze({ state: 'LEGITIMATE_EMPTY' as const });",
-      ),
-    }],
-    ['Memory item validation regressed to Array.isArray alone (QIR-003-F01)', {
-      gathererService: shipped.gathererService.replace(
-        'return Array.isArray(value) && value.every((item) => isCanonicalMemoryContextItem(item));',
-        'return Array.isArray(value);',
-      ),
-    }],
-    ['a required Memory field proof was dropped', {
-      gathererService: shipped.gathererService.replace("    && typeof record.content === 'string'\n", ''),
-    }],
-    ['the optional Memory field proof was dropped', {
-      gathererService: shipped.gathererService.replace(
-        "    && (record.source === undefined || typeof record.source === 'string');",
-        '    ;',
-      ),
-    }],
-    ['the Hypothesis result guard bypassed the canonical envelope validator (QIR-003-F01)', {
-      gathererService: shipped.gathererService.replace(
-        "return record.coverageState === 'AVAILABLE' && isCanonicalAvailableHypothesisContext(record.context);",
-        "return record.coverageState === 'AVAILABLE' && record.context !== null && typeof record.context === 'object';",
-      ),
-    }],
-    ['the empty-hypotheses-list rejection was dropped', {
-      gathererService: shipped.gathererService.replace('hypotheses.length === 0 || ', ''),
-    }],
-    ['the included-count consistency invariant was dropped', {
-      gathererService: shipped.gathererService.replace('    && record.includedHypothesisCount === hypotheses.length\n', ''),
-    }],
-    ['the truncation consistency invariant was dropped', {
-      gathererService: shipped.gathererService.replace(
-        '    && record.truncated === (hypotheses.length < candidateCount);',
-        '    ;',
-      ),
-    }],
-    ['a hard failure stopped rethrowing the original error', {
-      gathererService: shipped.gathererService.replace(
-        "try { this.recordSourceOutcome(source, 'HARD_FAILURE', path); onHardFailure?.(error); } catch { /* fail-soft */ }\n        throw error;",
-        "try { this.recordSourceOutcome(source, 'HARD_FAILURE', path); onHardFailure?.(error); } catch { /* fail-soft */ }\n        return expired;",
-      ),
-    }],
-    ['the hard Hypothesis failure lost its pre-existing rejected/failed outcome', {
-      gathererService: shipped.gathererService.replace(
-        "(error) => this.telemetry.recordHypothesisContext(error instanceof HypothesisReasoningInvariantError ? 'rejected' : 'failed', input.path)",
-        '(error) => void error',
-      ),
-    }],
-    ['the orchestrator awaited the gather at launch (serial again)', {
-      orchestrator: shipped.orchestrator.replace(
-        'const foregroundGatherPromise = this.foregroundIntelligenceGatherer.gather({',
-        'const foregroundGatherPromise = await this.foregroundIntelligenceGatherer.gather({',
-      ),
+    ['a required field proof was dropped (QIR-003-F01)', { knowledge: shipped.knowledge.replace('content: text(m.content)', 'content: m.content as string') }],
+    ['a named item without its content was accepted', { knowledge: shipped.knowledge.replace('return must(items.has(memory), memory);', 'return memory;') }],
+    ['a malformed answer stopped failing closed', { knowledge: shipped.knowledge.replace('if (!ok) throw new MalformedRead(); return value;', 'return value;') }],
+    ['a barred person kept what was held for them', { knowledge: shipped.knowledge.replace("      this.purgePerson(request.userId);\n      return this.nothing('NOT_PERMITTED'", "      return this.nothing('NOT_PERMITTED'") }],
+    ['the builder awaited the read at launch (serial again)', {
+      personalReply: shipped.personalReply.replace("const known = this.readKnowledge({", "const known = await this.readKnowledge({"),
     }],
     ['the swallow handler was dropped: a fast hard failure could go unhandled', {
-      orchestrator: shipped.orchestrator.replace('      foregroundGatherPromise.catch(() => undefined);\n', ''),
+      personalReply: shipped.personalReply.replace("    known.catch(() => undefined);\n", ""),
     }],
     ['a serial Memory stage reappeared in the orchestrator', {
-      orchestrator: shipped.orchestrator.replace(
-        'const assembled = this.integratedContextBudget.assemble({',
-        "const memoryContextAgain = await this.engine('memory_retrieval',selection.path,()=>this.memoryRetriever.retrieve(userId, accessToken, userTurn.content));\n      void memoryContextAgain;\n      const assembled = this.integratedContextBudget.assemble({",
-      ),
+      orchestrator: shipped.orchestrator.replace("const assembled = await personalReply.assemble({", "const memoryContextAgain = await this.engine('memory_retrieval',selection.path,()=>this.memoryRetriever.retrieve(userId, accessToken, userTurn.content));\n      void memoryContextAgain;\n      const assembled = await personalReply.assemble({"),
     }],
-    ['a second gather launch appeared', {
-      orchestrator: shipped.orchestrator.replace(
-        '      foregroundGatherPromise.catch(() => undefined);',
-        '      void this.foregroundIntelligenceGatherer.gather({ userId, accessToken, content: userTurn.content, path: selection.path });\n      foregroundGatherPromise.catch(() => undefined);',
-      ),
+    ['a second knowledge read appeared', {
+      personalReply: shipped.personalReply.replace("this.engine('personal_knowledge', () => source.supply(turn))", "this.engine('personal_knowledge', () => source.supply(turn).catch(() => source.supply(turn)))"),
     }],
-    ['unavailable Memory reached the provider anyway', {
-      orchestrator: shipped.orchestrator.replace(
-        "const memoryContext = memoryForeground.state === 'AVAILABLE' ? memoryForeground.value : [];",
-        "const memoryContext = memoryForeground.state === 'AVAILABLE' ? memoryForeground.value : previousMemoryContext;",
-      ),
+    ['the knowledge ceiling was raised', {
+      personalReply: shipped.personalReply.replace("REPLY_KNOWLEDGE_WAIT_MS = 5_000;", "REPLY_KNOWLEDGE_WAIT_MS = 15_000;"),
     }],
-    ['Recommendation was grounded for an unavailable or expired Hypothesis', {
-      orchestrator: shipped.orchestrator.replace(
-        'const recommendationGrounding = hypothesisResult ? this.recommendationGrounding.ground(hypothesisResult) : undefined;',
-        "const recommendationGrounding = this.recommendationGrounding.ground(hypothesisResult ?? { coverageState: 'EMPTY', candidateHypothesisCount: 0 });",
-      ),
+    ['the knowledge read lost its ceiling', {
+      personalReply: shipped.personalReply.replace("await within(read, REPLY_KNOWLEDGE_WAIT_MS, { state: 'FOREGROUND_BUDGET_EXPIRY', value: NOTHING_SUPPLIED });", "await read;"),
+    }],
+    ['a hard failure was swallowed into nothing known', {
+      personalReply: shipped.personalReply.replace("        this.record('HARD_FAILURE');\n        throw error;", "        return { state: 'LEGITIMATE_EMPTY', value: NOTHING_SUPPLIED };"),
+    }],
+    ['a refusal was classified as unavailability', {
+      personalReply: shipped.personalReply.replace("error.status === 408 || ", "error.status === 403 || error.status === 408 || "),
+    }],
+    ['the bounded wait stopped clearing its timer', {
+      personalReply: shipped.personalReply.replace(".finally(() => clearTimeout(timer))", ""),
+    }],
+    ['a Recommendation stage came back on the Personal turn (CA-S5-03)', {
+      orchestrator: shipped.orchestrator.replace("      const assembled = await personalReply.assemble({", "      const recommendationGrounding = this.recommendationGrounding.ground(undefined);\n      const assembled = await personalReply.assemble({"),
     }],
     ['a second foreground barrier appeared in the orchestrator', {
-      orchestrator: shipped.orchestrator.replace(
-        'const { memory: memoryForeground, hypothesis: hypothesisForeground } = await foregroundGatherPromise;',
-        'const [{ memory: memoryForeground, hypothesis: hypothesisForeground }] = await Promise.all([foregroundGatherPromise]);',
-      ),
+      orchestrator: shipped.orchestrator.replace("const interactionPreferences = await interactionPreferencesPromise;", "const [interactionPreferences] = await Promise.all([interactionPreferencesPromise]);"),
     }],
     ['a third orchestrator timer appeared', {
-      orchestrator: shipped.orchestrator.replace(
-        '      foregroundGatherPromise.catch(() => undefined);',
-        '      setTimeout(() => undefined, 25);\n      foregroundGatherPromise.catch(() => undefined);',
-      ),
+      orchestrator: shipped.orchestrator.replace("      const personalReply = this.personalReply.open({", "      setTimeout(() => undefined, 25);\n      const personalReply = this.personalReply.open({"),
     }],
     ['the QHIA 300 ms budget was raised', {
       orchestrator: shipped.orchestrator.replace('const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300;', 'const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 5000;'),
@@ -637,11 +493,14 @@ test('G2 - anti-vacuity: the real guard rejects every named regression', () => {
     ['telemetry stopped validating the processing path', {
       telemetry: shipped.telemetry.replace('if(!isRuntimeRoutingPath(path))return;', 'void path;'),
     }],
-    ['the deterministic deadline proof was gutted from the gatherer spec', {
-      gathererSpec: shipped.gathererSpec.replaceAll('QIR_NON_HI_FOREGROUND_WAIT_BUDGET_MS - 1', '0'),
+    ['the deterministic deadline proof was gutted from the builder spec', {
+      personalReplySpec: shipped.personalReplySpec.replaceAll('REPLY_KNOWLEDGE_WAIT_MS - 1', '0'),
+    }],
+    ['the refused-read proof was gutted from the supply spec', {
+      knowledgeSpec: shipped.knowledgeSpec.replace('is not an outage: it is thrown, recorded, and never softened into a reply without knowledge', 'retired'),
     }],
     ['the orchestrator concurrency proof was gutted', {
-      orchestratorSpec: shipped.orchestratorSpec.replace('QIR-003 - Bounded Foreground Intelligence Gatherer orchestration', 'retired block'),
+      orchestratorSpec: shipped.orchestratorSpec.replace('QIR-003 - what is known about the person, joined within one bounded wait', 'retired block'),
     }],
     ['the static guard was deregistered from package scripts', {
       packageJson: shipped.packageJson.replace('"test:bounded-foreground-intelligence-gatherer-v1-contract":', '"test:bounded-foreground-intelligence-gatherer-v1-contract-retired":'),
@@ -668,31 +527,21 @@ test('G2 - anti-vacuity: the real guard rejects every named regression', () => {
 });
 
 test('G3 - forward safety: every change a later QIR task is expected to make stays legal', () => {
-  // QIR-004 already landed as the ONE final normalized provider-request
-  // assembly boundary; a later reviewed QIR task may reshape that surface again
-  // without touching QIR-003 law.
-  const assembleLine = '      const assembled = this.integratedContextBudget.assemble({';
-  assert.ok(shipped.orchestrator.includes(assembleLine), 'the provider-request assembly exists at the baseline to wrap');
-  const budgeted = shipped.orchestrator.replace(assembleLine,
-    '      const assembled = this.integratedContextBudgetV2.assemble({');
-  assert.notDeepEqual(budgeted, shipped.orchestrator);
-  assert.doesNotThrow(() => assertBoundedForegroundIntelligenceGathererContract({ ...shipped, orchestrator: budgeted }),
-    'QIR-004 may add a global integrated context budget');
+  // QIR-004 owns the ONE final request assembly; a later reviewed task may reshape that surface without touching QIR-003
+  // law (RE-ANCHORED by ISR-01 Stage 5: the assembly is inside the Personal builder).
+  const assembleLine = 'const assembled = this.assembler.assemble({';
+  assert.ok(shipped.personalReply.includes(assembleLine), 'the provider-request assembly exists at the baseline to wrap');
+  const budgeted = shipped.personalReply.replace(assembleLine, 'const assembled = this.assemblerV2.assemble({');
+  assert.doesNotThrow(() => assertBoundedForegroundIntelligenceGathererContract({ ...shipped, personalReply: budgeted }),
+    'QIR-004 may change the global integrated context budget');
 
-  // QIR-006: a foreground Question opportunity channel may appear.
-  const recommendationLine = 'const recommendationGrounding = hypothesisResult ? this.recommendationGrounding.ground(hypothesisResult) : undefined;';
-  assert.ok(shipped.orchestrator.includes(recommendationLine), 'the recommendation stage exists at the baseline to extend');
-  const questionChannel = shipped.orchestrator.replace(recommendationLine,
-    `${recommendationLine}\n      const questionOpportunity = await this.engine('question_opportunity',selection.path,()=>this.questionOpportunityChannel.read(userId, accessToken, claimed.session_id));`);
-  assert.notDeepEqual(questionChannel, shipped.orchestrator);
-  assert.doesNotThrow(() => assertBoundedForegroundIntelligenceGathererContract({ ...shipped, orchestrator: questionChannel }),
-    'QIR-006 may add a foreground Question opportunity channel');
-
-  // Both together: a plausible later-phase orchestrator stays legal.
-  const combined = budgeted.replace(recommendationLine,
-    `${recommendationLine}\n      const questionOpportunity = await this.engine('question_opportunity',selection.path,()=>this.questionOpportunityChannel.read(userId, accessToken, claimed.session_id));`);
-  assert.doesNotThrow(() => assertBoundedForegroundIntelligenceGathererContract({ ...shipped, orchestrator: combined }),
-    'the combined later-phase orchestrator stays legal');
+  // Another bounded foreground channel may appear in the orchestrator.
+  const joinLine = '      const interactionPreferences = await interactionPreferencesPromise;';
+  assert.ok(shipped.orchestrator.includes(joinLine), 'a join exists at the baseline to extend');
+  const channel = shipped.orchestrator.replace(joinLine,
+    `${joinLine}\n      const futureOpportunity = await this.engine('future_opportunity',selection.path,()=>this.futureOpportunityChannel.read(userId, accessToken, claimed.session_id));`);
+  assert.doesNotThrow(() => assertBoundedForegroundIntelligenceGathererContract({ ...shipped, orchestrator: channel, personalReply: budgeted }),
+    'a later reviewed foreground channel stays legal');
 
   // Future migrations: a later, separately reviewed migration stays legal -
   // by number AND by domain, including a v2 of this very task's domain.
@@ -731,7 +580,6 @@ test('G5 - the guard is structurally independent of every mutable census gap', (
   const worldPaths = Object.values(SOURCES);
   for (const excluded of [
     'apps/api/src/model-router/model-profile.registry.ts',
-    'apps/api/src/memory/memory-retriever.service.ts',
     'apps/api/src/hypothesis/hypothesis-reasoning-context.types.ts',
     'apps/api/src/post-response-intelligence/post-response-intelligence-dispatcher.service.ts',
   ]) {
@@ -741,19 +589,16 @@ test('G5 - the guard is structurally independent of every mutable census gap', (
     'the guard world never includes a provider adapter source');
 
   // The guard function itself never names a mutable-gap literal: not a vendor
-  // model identifier, not a routing threshold, and not a cap VALUE. Fix 01
-  // deliberately requires the envelope validator to reference the canonical
-  // Hypothesis-owned bound constant BY NAME (MAX_MODEL_HYPOTHESES until CTKL-01
-  // 0215 retired it; MAX_READING_CONTEXT_CANDIDATES since) - that reuse is
-  // cap-value-neutral, so what stays banned is any VALUE freeze of a cap
-  // (an `=`-assignment shape), never the canonical symbol reference.
+  // model identifier, not a routing threshold, and not a cap VALUE.
   const guardSource = assertBoundedForegroundIntelligenceGathererContract.toString();
   for (const forbidden of [
     'DEEP_INPUT_LENGTH',
     'MAX_SELECTED_MEMORIES',
     'MAX_MODEL_HYPOTHESES =',
     'MAX_HYPOTHESIS_CONTEXT_STRING_CHARS',
-    'MAX_READING_CONTEXT_CANDIDATES =',
+    'maxRetained',
+    'recencyTurns',
+    'standingShare',
     ['claude', '-'].join(''),
     ['gpt', '-'].join(''),
     ['gem', 'ini'].join(''),

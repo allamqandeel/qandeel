@@ -110,7 +110,11 @@ export function checkScenario(c, label = '(file)') {
     if (!seed || typeof seed !== 'object') bad('stage4.seed', 'a carrier starts from seeded Memories / Readings');
     else {
       const memories = Array.isArray(seed.memories) ? seed.memories : []; const readings = Array.isArray(seed.readings) ? seed.readings : [];
-      if (memories.length === 0 || memories.length > 60) bad('stage4.seed.memories', 'at least one seeded Memory, at most 60');
+      // Stage 5 (S5-L1): `large: true` seeds a person of up to 200 Memories; its Readings then rest on the 60 newest only.
+      if (seed.large !== undefined && seed.large !== true) bad('stage4.seed.large', 'true, or absent');
+      const most = seed.large === true ? 200 : 60;
+      if (memories.length === 0 || memories.length > most) bad('stage4.seed.memories', `at least one seeded Memory, at most ${most}`);
+      const newest = seed.large === true ? new Set([...memories].sort((a, b) => (a?.daysBefore ?? 0) - (b?.daysBefore ?? 0)).slice(0, 60).map((m) => m?.id)) : null;
       for (const m of memories) {
         const at = `seed ${m?.id}`;
         if (!/^S\d+$/u.test(m?.id ?? '') || seedRows.has(m.id)) bad(at, 'ids S1, S2 ... unique');
@@ -136,6 +140,7 @@ export function checkScenario(c, label = '(file)') {
         if (!Number.isInteger(r?.daysBefore) || r.daysBefore < 1) bad(`${at}.daysBefore`, 'integer >= 1');
         const rests = Array.isArray(r?.restsOn) ? r.restsOn.map((x) => seedRows.get(x)).filter((x) => x?.kind === 'MEMORY') : [];
         if (rests.some((x) => !x.self)) bad(`${at}.restsOn`, 'only SELF seeded Memories (the own Memories of the person): the product admits no other evidence for a Reading');
+        if (newest !== null && Array.isArray(r?.restsOn) && r.restsOn.some((x) => !newest.has(x))) bad(`${at}.restsOn`, 'in a large seed, only the 60 newest seeded Memories (the product reads the 64 most recent as evidence)');
         if (Array.isArray(r?.restsOn) && (r.restsOn.length > 6 || dup(r.restsOn).length > 0)) bad(`${at}.restsOn`, 'at most 6 seeded Memory ids, each once');
         if (Number.isInteger(r?.daysBefore) && rests.some((x) => Number.isInteger(x.daysBefore) && x.daysBefore < r.daysBefore)) bad(`${at}.daysBefore`, 'a Reading is not older than a Memory it rests on');
         if (isText(r?.statement) && [...r.statement.trim()].length > 600) bad(`${at}.statement`, 'at most 600 characters');
@@ -291,7 +296,7 @@ export function scenarioFiles(paths) {
   const files = [];
   const walk = (root, p) => {
     if (statSync(p).isDirectory()) { for (const f of readdirSync(p).sort()) walk(root, join(p, f)); return; }
-    if (p.endsWith('.json') && !p.endsWith(MANIFEST_NAME)) files.push({ path: p, name: relative(root, p).split('\\').join('/') || p.split(/[\\/]/u).at(-1) });
+    if (p.endsWith('.json') && !p.endsWith(MANIFEST_NAME) && !p.endsWith('FREEZE.sha256.json')) files.push({ path: p, name: relative(root, p).split('\\').join('/') || p.split(/[\\/]/u).at(-1) });
   };
   for (const p of paths) walk(statSync(p).isDirectory() ? p : dirname(p), p);
   return files;

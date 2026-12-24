@@ -20,7 +20,7 @@ import {
 } from '../conversational-focus/conversational-focus.types';
 import { SENSITIVE_INFERENCE_INSTRUCTION } from '../cognition/sensitive-inference';
 import type { BrainRoleConfig } from '../model-router/brain-provider';
-import { escapeBrainData, isBrainProviderNotCovered, isBrainTimeout, isBrainUnavailable, type StructuredBrainClient } from '../model-router/structured-brain-client';
+import { escapeBrainData, isBrainProviderNotCovered, isBrainTimeout, isBrainUnavailable, type StructuredBrainClient, type StructuredBrainRequest } from '../model-router/structured-brain-client';
 import { THREAD_ESTABLISHMENT_PATHS } from '../thread-establishment/thread-establishment.types';
 import { readInterpretationProposal } from './interpretation-proposal-reader';
 import {
@@ -52,19 +52,19 @@ export class BrainInterpretationProvider implements InterpretationProvider {
 
   async interpret(request: InterpretationRequest): Promise<InterpretationProposal> {
     if (!isValidRequest(request)) throw new InterpretationProviderError('INVALID_STRUCTURED_OUTPUT');
+    return this.ask({ instructions: INTERPRETATION_INSTRUCTIONS, schema: INTERPRETATION_SCHEMA, data: interpretationData(request), maxTokens: this.config.maxOutputTokens });
+  }
+
+  /** ISR-01 Stage 5, Step 2: any other request of this one role (the unified reading), under the same timeout and failure classes. */
+  async ask<T extends InterpretationProposal = InterpretationProposal>(request: StructuredBrainRequest): Promise<T> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.config.timeoutMs);
     try {
       const response = await this.client.complete(
-        {
-          instructions: INTERPRETATION_INSTRUCTIONS,
-          schema: INTERPRETATION_SCHEMA,
-          data: interpretationData(request),
-          maxTokens: this.config.maxOutputTokens,
-        },
+        request,
         { timeout: this.config.timeoutMs, maxRetries: 0, signal: controller.signal },
       );
-      return readInterpretationProposal(response.content);
+      return readInterpretationProposal(response.content) as T;
     } catch (error) {
       if (error instanceof InterpretationProviderError) throw error;
       // A consent refusal sent nothing - its own outcome, never a provider failure (ISR-01 G2 Closure, decisions §3).
@@ -84,7 +84,11 @@ export class BrainInterpretationProvider implements InterpretationProvider {
  * the ordering and the absence of identities are tested without a provider.
  */
 export function interpretationData(request: InterpretationRequest): string {
-  return `<interpretation_source>${escapeBrainData({
+  return `<interpretation_source>${escapeBrainData(interpretationSource(request))}</interpretation_source>`;
+}
+
+export function interpretationSource(request: InterpretationRequest) {
+  return {
     schemaVersion: request.schemaVersion,
     topics: request.topics.map((topic) => ({
       ref: topic.ref, name: topic.name, gist: topic.gist, surfaces: topic.surfaces, lastAliveAt: topic.lastAliveAt, inThisConversation: topic.inThisConversation,
@@ -105,7 +109,7 @@ export function interpretationData(request: InterpretationRequest): string {
       ...((request.pendingCorrection.asks ?? []).length > 0 ? { asks: request.pendingCorrection.asks } : {}) } } : {}),
     ...(request.reask ? { note: 'The previous answer was not one usable JSON object. Return exactly one JSON object in the given schema.' } : {}),
     units: request.units.map((unit) => ({ ref: unit.ref, speaker: unit.speaker, text: unit.text, hearingDoubtful: unit.hearingDoubtful })),
-  })}</interpretation_source>`;
+  };
 }
 
 /**

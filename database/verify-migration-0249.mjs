@@ -52,6 +52,7 @@ import { runVerifier } from './public-runtime-verifier-support.mjs';
 import { CAPTURE_CORE_V6, CAPTURE_V6, FINALIZE_CORE_V2, FINALIZE_V2, FORGET_ATOMICITY_MARK, withoutForgetAtomicityLine } from './isr-01-0249-anchors.mjs';
 import { dryRunForgetTombstones } from './isr-01-dec12-forget-tombstones.mjs';
 import { reverse0259, setBasedBar0259Applied } from './isr-01-0259-anchor.mjs';
+import { READ_FILTER_LINES_0301, forgottenEvidence0301Applied } from './isr-01-0301-anchor.mjs';
 
 const URL_ = process.env.DATABASE_URL;
 const a = new pg.Client({ connectionString: URL_ });
@@ -495,7 +496,10 @@ async function immediate(report) {
     assert.deepEqual(barredReadings, [onlyOnM], 'barred ids (the reading context, thread knowledge, the personal world, Replay analysis)');
     const rb = async (h) => (await one(`SELECT ${READING_BARRED.replace('(uuid,uuid)', '')}($1, $2) AS b`, [u, h], c)).b;
     assert.deepEqual([await rb(onlyOnM), await rb(alsoOther), await rb(bound)], [true, false, false], 'reading_barred_v1 (the write fence and item reads)');
-    assert.deepEqual(await filter('server_cognition_read_filter_v1', u, 'READING', [onlyOnM, alsoOther, bound]), [alsoOther, bound].sort(), 'the READING read filter');
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0301; declared): the bar is unchanged (above: the Reading bound to a live topic is not barred), and what
+    // is SUPPLIED to an analysis is narrower: a Reading whose every support was forgotten is not given to a model, bound or not.
+    const supplied = (await forgottenEvidence0301Applied(rows)) ? [alsoOther] : [alsoOther, bound].sort();
+    assert.deepEqual(await filter('server_cognition_read_filter_v1', u, 'READING', [onlyOnM, alsoOther, bound]), supplied, 'the READING read filter');
     assert.deepEqual(await retrievable(u, items), [other, alsoOther].sort(), 'the unified retrieval (0243 knowledge_embeddings) drops the Memory and the Reading resting on it');
     // Late results: refused.
     const late = await probeWrite(inFlight, u, 'memory_retrieval_terms', 'memory_id', m);
@@ -760,6 +764,15 @@ async function controls(report) {
       // marked line lives once, in barred_set_v1, which both primitives and the read filter read; the same weakening removes it there.
       const fence = (await setBasedBar0259Applied(rows)) ? ['cognition_private.barred_set_v1(uuid)'] : [READING_BARRED, BARRED_IDS];
       for (const fn of fence) await rewrite(fn, (d) => d.split('\n').filter((line) => !line.includes(FORGET_ATOMICITY_MARK)).join('\n'));
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0301; declared): the read filter now withholds such a Reading by a second rule of its own. With the
+      // marked line gone that rule alone still withholds it; with its lines gone too the Reading is supplied.
+      if (await forgottenEvidence0301Applied(rows)) {
+        assert.deepEqual(await read(), [], 'without the marked line 0301\'s own rule still withholds it');
+        await rewrite('public.server_cognition_read_filter_v1(uuid,text,uuid[])', (d) => READ_FILTER_LINES_0301.reduce((t, line) => {
+          assert.equal(t.split(line).length, 2, 'the live filter carries 0301\'s line once');
+          return t.split(`\n${line}`).join('');
+        }, d));
+      }
       assert.deepEqual(await read(), [onlyOnM], 'without the marked lines the derived Reading is supplied until the worker\'s cycle');
     } finally { await q('ROLLBACK'); }
   });

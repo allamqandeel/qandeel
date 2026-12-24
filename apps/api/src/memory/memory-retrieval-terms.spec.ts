@@ -1,4 +1,4 @@
-import { lexicalMemoryTokens, memoryIndexTerms, memoryQueryTerms, memoryRetrievalTerms } from './memory-retrieval-terms';
+import { memoryIndexTerms, memoryQueryTerms, memoryStatementTerms, memoryRetrievalTerms } from './memory-retrieval-terms';
 
 // CTKL-01 0229 (O-2): the lone «ل» proclitic on the QUERY side. Additive only: what the index stores, what the recent
 // ranking compares and what Memory-control resolution reads are unchanged.
@@ -24,8 +24,19 @@ describe('CTKL-01 0229 O-2: the lone «ل» proclitic in the semantic query term
     expect(memoryQueryTerms('lunch with my sister')).toEqual(memoryRetrievalTerms('lunch with my sister'));
   });
 
-  it('leaves the index side, the recent-Memory ranking tokens and the stem untouched', () => {
+  it('ISR-01 Stage 5 (0291): a statement is indexed by all of its words, not by its opening; the Readings\' own bound is unchanged', () => {
+    const words = Array.from({ length: 150 }, (_, n) => `كلمه${n}`);
+    expect(memoryStatementTerms(words.join(' '), ['مفتاح'])).toHaveLength(151);
+    expect(memoryStatementTerms(words.join(' '), [])).toEqual(expect.arrayContaining(memoryRetrievalTerms(words[149])));
+    expect(memoryIndexTerms(words.join(' '), [])).toHaveLength(64);
+  });
+
+  it('ISR-01 Stage 5 Step 1: a listed particle selects nothing in the form it is compared in', () => {
+    expect(memoryRetrievalTerms('على')).toEqual([]);
+    expect(memoryRetrievalTerms('على البحر')).toEqual(memoryRetrievalTerms('البحر'));
+  });
+
+  it('leaves the index side and the stem untouched', () => {
     expect(memoryIndexTerms('لأختي', [])).toEqual(memoryRetrievalTerms('لأختي'));
-    expect([...lexicalMemoryTokens('لأختي')]).toEqual(memoryRetrievalTerms('لأختي'));
   });
 });

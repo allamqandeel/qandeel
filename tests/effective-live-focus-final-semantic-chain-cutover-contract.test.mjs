@@ -359,7 +359,11 @@ test('THE CUTOVER: ONLY the FINAL chain is wired, the temporary T-03A2-only writ
   // stopped person's analysis asks no provider. Still a read only; still fourteen call sites.
   assert.ok(repository.includes("'server_cognition_legacy_evidence_v1'"), 'the repository calls the mode-aware 0236 / 0258 cognition evidence precheck');
   assert.doesNotMatch(repository, /'server_cognition_evidence_v1'/u, 'the repository no longer asks the precheck that ignores the modes');
-  assert.equal((repository.match(/this\.serviceApi\.rpc</gu) ?? []).length, 14, 'exactly fourteen RPC call sites');
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 Steps 2 and 3 (the Product Owner's implementation authorization, 2026-12-23; declared); was: exactly
+  // fourteen: the fifteenth call site, server_read_begin_v1 (0297), says that the reading of these messages begins and is told whether
+  // one of them holds forgotten words. It writes no unit, focus or Thread, and the two coordinators above stay the only writers of a semantic chain.
+  assert.ok(repository.includes("'server_read_begin_v1'"), 'the repository calls the 0297 beginning of a reading');
+  assert.equal((repository.match(/this\.serviceApi\.rpc</gu) ?? []).length, 15, 'exactly fifteen RPC call sites');
   assert.doesNotMatch(productionCode, /commit_conversation_units_v1|commit_finalized_exchange_conversation_units_v1|with_focus_v1|with_focus_and_thread_v1|with_focus_thread_lifecycle_v1|commit_conversation_units_with_full_semantic_chain_v1/u,
     'no legacy, predecessor or per-batch writer is ever called from the runtime');
   // The T-03A2 delivery reads: the snapshot now comes from the authenticated LF snapshot read; the LF catch-up read exists beside the committed-CU one.

@@ -22,6 +22,10 @@ const INTERNAL_CONTAINERS = [
   'shared_attribution_notes',
   // RECOVERY-01 Task 9: ANDEEL's capability knowledge with this person's availability; a reply that exposes it is withheld.
   'qandeel_capabilities',
+  // ISR-01 Stage 5: what is held about the person, what is in play, and the moment.
+  'about_this_person',
+  'in_play',
+  'now',
   'think',
 ] as const;
 const INTERNAL_CONTAINER_TAG = new RegExp(`<\\s*/?\\s*(?:${INTERNAL_CONTAINERS.join('|')})\\s*>`, 'iu');
@@ -51,7 +55,8 @@ export function serverAuthoredSentences(serverGuidance: string): string[] {
   const prose = serverGuidance
     .replace(/<shared_attribution_notes>([\s\S]*?)<\/shared_attribution_notes>/gu, (_container, body: string) =>
       `\n${body.split('\n').filter((line) => !line.startsWith('- [')).join('\n')}\n`)
-    .replace(/<([a-z_]+)>[\s\S]*?<\/\1>/gu, '\n');
+    // Only a container standing as its own block is data; an instruction may NAME one in a sentence and stays checked.
+    .replace(/(^|\n)<([a-z_]+)>\n[\s\S]*?\n<\/\2>(?=\n|$)/gu, '\n');
   return prose
     .split(/\n+|(?<=[.!?:])\s+/u)
     .map((sentence) => collapse(sentence).trim())

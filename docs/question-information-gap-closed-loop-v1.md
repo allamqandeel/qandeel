@@ -416,3 +416,15 @@ answer?" semantic classifier; long-term questionnaire strategy. The
 QuestionCandidateGenerator foundation remains foundation-only; its single
 QIR-006 compatibility change is that `generateValidated(...)` fails closed
 when the referenced Information Gap is no longer OPEN.
+
+## Stage 5 amendment — no foreground selection (ISR-01 Stage 5, CA-S5-04)
+
+**Authority:** the Product Owner, 2026-12-23: [controlled amendments](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE5_CONTROLLED_AMENDMENTS_v1.md) and the
+[binding record](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE5_FINAL_APPROVAL_BINDING_AMENDMENTS_RECORD_v1.md), which binds over them.
+**Scope:** the Personal reply only (written chat, voice message, live call). Shared World and Public World are
+unchanged.
+
+Supersedes sections 2.2, 5, 8 and 9. The foreground selection is not launched, so no question is reserved or bound by a
+new reply; Luna asks when a question is useful. Kept: the migration, its functions, past bindings and past Replay events,
+and the materialization and closure of information gaps. New conversations therefore show no formal-question event in
+Replay. "Never ask for passwords, credentials or secrets" is kept in the instruction text.

@@ -18,12 +18,13 @@
 //     relation are kept as given, never matched against the words of the evidence. When the model gives none, the label
 //     of the known Memory it cites is used; engineering never invents one. The user's own knowledge may mention other
 //     people: that is not an ownership conflict;
-//   * statement: only what the model reads as STATED is kept (never a question, a supposition, a quote, a wish or a joke);
-//   * technical bounds: the statement fits the Memory (0173: 280 characters), holds no secret, is not an exact repeat;
-//     importance decides which facts fit the declared bound. A representation the store cannot hold is brought to the
-//     nearest one that loses nothing, never refused: a state expires by itself only when the person said how long it
-//     lasts and the store's horizon holds it, otherwise it is current knowledge that carries its time in its words;
-//     someone else's fact and a plan carry no slot;
+//   * statement: what the model reads as STATED is kept, and what it reads as a WISH is kept as a wish (its wording, type
+//     GOAL). QUESTION, HYPOTHETICAL, QUOTED and JOKE_OR_EXAGGERATION are the model's own word that an item is not knowledge
+//     about this person: it is not kept;
+//   * storage (0291): a statement of any length, any number of them, holding no secret and not an exact repeat. Importance
+//     is the model's own judgement in a fixed encoding. A passing state needs no end and may be anyone's; it expires by
+//     itself only when the person said when. Type and slot are the model's labels; a slot goes only with the person's own
+//     knowledge that holds now or held before;
 //   * living state, forget and correct: only on the user's own known Memories, by opaque handle, one action per Memory;
 //     a correction's new knowledge passes the same checks and keeps the owner, and the same replacement is written once
 //     and replaces every record it corrects (0290);
@@ -31,21 +32,19 @@
 // A fuller statement never loses to a fragment, a fragment is never kept in place of a refused statement, and no text
 // containment decides anything: what belongs together is the model's representation.
 import { randomUUID } from 'node:crypto';
-import { memoryIndexTerms } from '../memory/memory-retrieval-terms';
-import { containsObviousSecret, MEMORY_IMPORTANCE, normalizeMemoryContent, screenMemoryCapture } from '../memory/memory-write-evaluator.service';
+import { memoryStatementTerms } from '../memory/memory-retrieval-terms';
+import { containsObviousSecret, normalizeMemoryContent, screenMemoryCapture } from '../memory/memory-write-evaluator.service';
 import type { MemoryRecord } from '../memory/memory.types';
 import {
+  MAX_CAPTURE_ENTRIES,
+  MAX_CAPTURE_KEYS,
+  MAX_CAPTURE_LIVING_UPDATES,
+  MAX_CAPTURE_STATED_DAYS,
+  MAX_CAPTURE_STATEMENT_CHARS,
   MAX_PERSON_LABEL_CHARS,
-  MAX_TEMPORARY_STATE_DAYS,
-  MAX_UNDERSTANDING_CORRECTION_TARGETS,
-  MAX_UNDERSTANDING_CORRECTIONS,
-  MAX_UNDERSTANDING_FACT_SOURCES,
-  MAX_UNDERSTANDING_FACTS_V3,
   MAX_UNDERSTANDING_FORGETS,
   MAX_UNDERSTANDING_KEY_LENGTH,
-  MAX_UNDERSTANDING_KEYS,
-  MAX_UNDERSTANDING_LIVING_UPDATES,
-  MAX_UNDERSTANDING_SPAN_CHARS,
+  UNDERSTANDING_IMPORTANCE_VALUE,
   UNDERSTANDING_COMMAND_KINDS,
   UNDERSTANDING_CONTEXT_STATUSES_V3,
   UNDERSTANDING_FACT_TYPES,
@@ -67,8 +66,7 @@ import {
   type VerifiedUnderstandingItemV3,
 } from './personal-understanding.types';
 
-const KNOWN_HANDLE = /^k(?:[1-9]|[1-3][0-9]|40)$/u;
-const IMPORTANCE_RANK = { CORE: 0, USEFUL: 1, MINOR: 2 } as const;
+const KNOWN_HANDLE = /^k[1-9][0-9]{0,3}$/u;
 
 function clean(value: string): string { return value.normalize('NFKC').trim().replace(/\s+/gu, ' '); }
 function trimSpan(value: string): string { return clean(value).replace(/[.!؟?،,;:]+$/gu, '').trim(); }
@@ -77,7 +75,7 @@ function enumValue<T extends string>(value: unknown, values: readonly T[]): valu
 }
 
 function boundedKeys(keys: unknown): string[] | undefined {
-  if (!Array.isArray(keys) || keys.length > MAX_UNDERSTANDING_KEYS) return undefined;
+  if (!Array.isArray(keys) || keys.length > MAX_CAPTURE_KEYS) return undefined;
   if (keys.some((key) => typeof key !== 'string' || key.trim().length === 0 || [...key].length > MAX_UNDERSTANDING_KEY_LENGTH)) return undefined;
   return keys as string[];
 }
@@ -102,7 +100,7 @@ export interface SemanticContext {
   readonly now: Date;
 }
 
-type FactVerdictV3 = { readonly kept: VerifiedUnderstandingItemV3; readonly rank: number } | { readonly rejected: UnderstandingRejectionV3 };
+type FactVerdictV3 = { readonly kept: VerifiedUnderstandingItemV3 } | { readonly rejected: UnderstandingRejectionV3 };
 
 /**
  * The other sources a statement cites: each must be a turn or a known Memory THIS request held. Existence only: what the
@@ -135,29 +133,28 @@ function citedPerson(evidence: string | null, from: readonly string[], context: 
   return people.size === 1 ? cited[0] : undefined;
 }
 
-/** Verifies ONE v3 fact proposal. A correction's replacement is never a self-expiring state (0173). */
+/** Verifies ONE v3 fact proposal. A correction's replacement may be a passing state; the command holds no expiry for it. */
 export function verifyFactV3(proposal: UnderstandingFactProposalV3, context: SemanticContext, replacement = false): FactVerdictV3 {
   const p = proposal as Partial<Record<keyof UnderstandingFactProposalV3, unknown>>;
   const keys = boundedKeys(p.keys);
   let personName = label(p.personName);
   let personRelation = label(p.personRelation);
-  if (typeof p.statement !== 'string' || !Array.isArray(p.from) || p.from.length > MAX_UNDERSTANDING_FACT_SOURCES || p.from.some((h) => typeof h !== 'string') ||
+  if (typeof p.statement !== 'string' || !Array.isArray(p.from) || p.from.length > MAX_CAPTURE_ENTRIES || p.from.some((h) => typeof h !== 'string') ||
       typeof p.span !== 'string' || !enumValue(p.owner, UNDERSTANDING_OWNERS) || !enumValue(p.ownerBasis, UNDERSTANDING_OWNER_BASES) ||
       !(p.evidence === null || typeof p.evidence === 'string') || personName === undefined || personRelation === undefined ||
       !enumValue(p.polarity, UNDERSTANDING_POLARITIES) || !enumValue(p.modality, UNDERSTANDING_MODALITIES_V3) ||
-      !enumValue(p.temporal, UNDERSTANDING_TEMPORALS) || !enumValue(p.type, UNDERSTANDING_FACT_TYPES) ||
+      !enumValue(p.temporal, UNDERSTANDING_TEMPORALS) || !(p.type === null || enumValue(p.type, UNDERSTANDING_FACT_TYPES)) ||
       !(p.slot === null || enumValue(p.slot, UNDERSTANDING_SLOTS)) || !enumValue(p.importance, UNDERSTANDING_IMPORTANCES) ||
       !(p.days === null || (typeof p.days === 'number' && Number.isInteger(p.days))) || !keys) {
     return { rejected: 'MALFORMED' };
   }
-  if (p.modality !== 'STATED') return { rejected: 'NOT_A_STATEMENT' };
+  if (p.modality !== 'STATED' && p.modality !== 'WISH') return { rejected: 'NOT_A_STATEMENT' };
   if (p.owner === 'UNCLEAR') return { rejected: 'UNCERTAIN_OWNER' };
   if (p.ownerBasis === 'INFERRED') return { rejected: 'OWNER_INFERRED' };
 
-  // The knowledge: what a Memory can hold (0173: 280 characters), never a secret. Its wording, its length and its
-  // faithfulness are the model's: a short statement is knowledge like any other, and a long one is never cut here.
+  // The knowledge, never a secret. Its wording, its length and its faithfulness are the model's: it is stored whole.
   const statement = trimSpan(p.statement);
-  if (statement.length === 0 || [...statement].length > MAX_UNDERSTANDING_SPAN_CHARS - 1) return { rejected: 'TOO_SHORT_OR_LONG' };
+  if (statement.length === 0 || [...statement].length > MAX_CAPTURE_STATEMENT_CHARS - 1) return { rejected: 'TOO_SHORT_OR_LONG' };
   if (containsObviousSecret(statement)) return { rejected: 'SENSITIVE_DATA' };
 
   // The evidence: the Memory's source turn (the current message) and every other source the statement cites, each one
@@ -175,31 +172,27 @@ export function verifyFactV3(proposal: UnderstandingFactProposalV3, context: Sem
     personRelation = person?.personRelation ?? null;
   }
 
-  // Time structure, brought to what the store holds without losing the knowledge: a state expires by itself only when it
-  // is the user's own, the person said how long it lasts, and the store's horizon holds it (0173: fifteen days).
-  // Anything else stays knowledge with no expiry - current, with its time in its own words - until the person says it ended.
-  const days = typeof p.days === 'number' ? p.days : null;
-  const temporary = !replacement && p.owner === 'SELF' && (p.temporal === 'TEMPORARY' || p.type === 'TEMPORARY_STATE') &&
-    days !== null && days >= 1 && days <= MAX_TEMPORARY_STATE_DAYS;
-  const temporal = temporary ? 'TEMPORARY' : p.temporal === 'TEMPORARY' ? 'CURRENT' : p.temporal;
-  const type = temporary ? 'TEMPORARY_STATE' : p.type === 'TEMPORARY_STATE' ? 'PERSONAL_FACT' : p.type;
+  // Time is the model's statement. A passing state is kept as TEMPORARY, the person's or someone else's, dated by the day it
+  // was said; it also expires by itself when the person said how long it lasts.
+  const temporal = p.temporal;
+  const days = typeof p.days === 'number' && p.days >= 1 && p.days <= MAX_CAPTURE_STATED_DAYS ? p.days : null;
+  const type = p.modality === 'WISH' ? 'GOAL' : p.type ?? (temporal === 'TEMPORARY' ? 'TEMPORARY_STATE' : 'PERSONAL_FACT');
 
   const content = asSaid(statement);
   return {
-    rank: IMPORTANCE_RANK[p.importance],
     kept: {
       memoryId: randomUUID(),
       type,
       content,
-      importance: MEMORY_IMPORTANCE[type],
-      expiresAt: temporary ? new Date(context.now.getTime() + (days as number) * 86_400_000).toISOString() : null,
-      // Someone else's fact, a plan and a passing state carry no slot (0173).
-      slot: p.owner === 'SELF' && temporal !== 'PLANNED' && !temporary ? p.slot : null,
+      importance: UNDERSTANDING_IMPORTANCE_VALUE[p.importance],
+      expiresAt: !replacement && temporal === 'TEMPORARY' && days !== null ? new Date(context.now.getTime() + days * 86_400_000).toISOString() : null,
+      // Someone else's fact, a wish, a plan and a passing state carry no slot: none of them says how things stand.
+      slot: p.owner === 'SELF' && p.modality === 'STATED' && temporal !== 'PLANNED' && temporal !== 'TEMPORARY' ? p.slot : null,
       temporal,
       subject: p.owner,
       personName: p.owner === 'OTHER' ? personName : null,
       personRelation: p.owner === 'OTHER' ? personRelation : null,
-      terms: memoryIndexTerms(content, keys),
+      terms: memoryStatementTerms(content, keys),
       ...(sources.turnIds.length + sources.memoryIds.length > 0 ? { sources } : {}),
     },
   };
@@ -211,6 +204,8 @@ export interface SemanticCaptureResult {
   readonly reaffirmed: readonly string[];
   readonly ended: readonly string[];
   readonly forget: readonly string[];
+  /** Asked for and understood, but beyond the destructive bound (K-3): not forgotten, and never silently. */
+  readonly forgetLeft: readonly string[];
   readonly corrections: readonly VerifiedUnderstandingCorrection[];
   readonly audit: ReadonlyArray<{ readonly part: 'fact' | 'context' | 'command'; readonly index: number; readonly verdict: string }>;
 }
@@ -235,12 +230,13 @@ export function verifySemanticCapture(output: PersonalUnderstandingCaptureOutput
   // Forgets first: what the person asks to forget is decided before anything may rest on it. A forget cannot be undone,
   // so it is the one operation whose request must really be in the person's message, character for character.
   const forget: string[] = [];
+  const forgetLeft = new Set<string>();
   for (const entry of commands.filter(({ c }) => c.kind === 'FORGET' || !enumValue(c.kind, UNDERSTANDING_COMMAND_KINDS))) {
     const item = wellFormed(entry);
     if (!item) continue;
     const request = trimSpan(entry.c.span as string);
     if (request.length === 0 || !message.includes(request)) { audit.push({ part: 'command', index: entry.index, verdict: 'NOT_VERBATIM' }); continue; }
-    if (forget.length >= MAX_UNDERSTANDING_FORGETS) { audit.push({ part: 'command', index: entry.index, verdict: 'OVER_BOUND' }); continue; }
+    if (forget.length >= MAX_UNDERSTANDING_FORGETS) { forgetLeft.add(item.memoryId); audit.push({ part: 'command', index: entry.index, verdict: 'OVER_BOUND' }); continue; }
     claimed.add(item.memoryId); forget.push(item.memoryId); audit.push({ part: 'command', index: entry.index, verdict: 'FORGET' });
   }
   /** Erasure: nothing new rests on a Memory this same message asks to forget. */
@@ -251,7 +247,6 @@ export function verifySemanticCapture(output: PersonalUnderstandingCaptureOutput
   // The knowledge each applied correction wrote, by its normalised words: the same replacement is written ONCE.
   const corrected = new Map<string, number>();
   const superseded: string[] = [];
-  let furtherTargets = 0;
   for (const { c, index } of commands.filter((entry) => entry.c.kind === 'CORRECT')) {
     const item = wellFormed({ c, index });
     if (!item) continue;
@@ -277,15 +272,13 @@ export function verifySemanticCapture(output: PersonalUnderstandingCaptureOutput
     // operation if the database does not accept the target for replacement.
     const first = corrected.get(replacementKey);
     if (first !== undefined) {
-      if (furtherTargets >= MAX_UNDERSTANDING_CORRECTION_TARGETS) { audit.push({ part: 'command', index, verdict: 'OVER_BOUND' }); continue; }
-      furtherTargets += 1;
       claimed.add(item.memoryId);
       corrections[first].alsoTargetMemoryIds.push(item.memoryId);
       if (!item.ended) superseded.push(item.memoryId);
       audit.push({ part: 'command', index, verdict: 'CORRECT_SAME_REPLACEMENT' });
       continue;
     }
-    if (corrections.length >= MAX_UNDERSTANDING_CORRECTIONS) { audit.push({ part: 'command', index, verdict: 'OVER_BOUND' }); continue; }
+    if (corrections.length >= MAX_CAPTURE_ENTRIES) { audit.push({ part: 'command', index, verdict: 'OVER_BOUND' }); continue; }
     claimed.add(item.memoryId);
     corrected.set(replacementKey, corrections.length);
     // CTKL-01 Task 6 D-2 (candidate, 0228): a replacement that names the person itself carries that label; an inherited
@@ -299,7 +292,7 @@ export function verifySemanticCapture(output: PersonalUnderstandingCaptureOutput
   }
 
   // Facts.
-  const accepted: Array<{ kept: VerifiedUnderstandingItemV3; rank: number; index: number }> = [];
+  const items: VerifiedUnderstandingItemV3[] = [];
   const restated: string[] = [];
   const seen = new Set<string>();
   facts.forEach((fact, index) => {
@@ -316,21 +309,13 @@ export function verifySemanticCapture(output: PersonalUnderstandingCaptureOutput
       return;
     }
     seen.add(key);
-    accepted.push({ ...verdict, index });
+    items.push(verdict.kept);
+    audit.push({ part: 'fact', index, verdict: 'KEPT' });
   });
-  // Importance decides what fits the declared bound (stable within a rank). The model is told the bound and joins what
-  // belongs together; a fact that still does not fit is counted (OVER_BOUND), never dropped unseen.
-  const ordered = [...accepted].sort((x, y) => x.rank - y.rank || x.index - y.index);
-  const items: VerifiedUnderstandingItemV3[] = [];
-  for (const a of ordered) {
-    if (items.length >= MAX_UNDERSTANDING_FACTS_V3) { audit.push({ part: 'fact', index: a.index, verdict: 'OVER_BOUND' }); continue; }
-    items.push(a.kept);
-    audit.push({ part: 'fact', index: a.index, verdict: 'KEPT' });
-  }
 
   // Living state. That the message speaks about the item, and what it says of it, is the model's reading.
   const reaffirmed: string[] = [];
-  const ended: string[] = superseded.slice(0, MAX_UNDERSTANDING_LIVING_UPDATES);
+  const ended: string[] = superseded.slice(0, MAX_CAPTURE_LIVING_UPDATES);
   const contextProposals = Array.isArray(output.context) ? output.context : [];
   const counts = new Map<string, number>();
   for (const c of contextProposals) { const h = (c as { handle?: unknown })?.handle; if (typeof h === 'string') counts.set(h, (counts.get(h) ?? 0) + 1); }
@@ -343,14 +328,14 @@ export function verifySemanticCapture(output: PersonalUnderstandingCaptureOutput
     if (item.subject === 'UNATTRIBUTED') { audit.push({ part: 'context', index, verdict: 'UNCERTAIN_OWNER' }); return; }
     if (c.status === 'PAUSED' || c.status === 'ENDING_PLANNED') { audit.push({ part: 'context', index, verdict: `NO_CHANGE:${c.status}` }); return; }
     if (c.status === 'ENDED' && item.ended) { audit.push({ part: 'context', index, verdict: 'NO_CHANGE:ALREADY_ENDED' }); return; }
-    if (reaffirmed.length + ended.length >= MAX_UNDERSTANDING_LIVING_UPDATES) { audit.push({ part: 'context', index, verdict: 'OVER_BOUND' }); return; }
+    if (reaffirmed.length + ended.length >= MAX_CAPTURE_LIVING_UPDATES) { audit.push({ part: 'context', index, verdict: 'OVER_BOUND' }); return; }
     claimed.add(item.memoryId);
     (c.status === 'ENDED' ? ended : reaffirmed).push(item.memoryId);
     audit.push({ part: 'context', index, verdict: c.status as string });
   });
 
   // Stay inside the DB bound for living updates together with restatements.
-  const room = MAX_UNDERSTANDING_LIVING_UPDATES - ended.length;
+  const room = MAX_CAPTURE_LIVING_UPDATES - ended.length;
   const reaffirmedAll = [...new Set([...reaffirmed, ...restated.filter((id) => !claimed.has(id))])].slice(0, room);
-  return { items, restated, reaffirmed: reaffirmedAll, ended, forget, corrections, audit };
+  return { items, restated, reaffirmed: reaffirmedAll, ended, forget, forgetLeft: [...forgetLeft], corrections, audit };
 }

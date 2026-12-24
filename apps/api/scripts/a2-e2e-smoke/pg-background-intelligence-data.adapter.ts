@@ -50,10 +50,10 @@ const HYPOTHESIS_FIELDS =
 
 /**
  * The production reads this smoke does not reproduce: the Personal Understanding capture's Memory reads (0172 / 0173 /
- * 0186 / 0223) and its recent-turn read. The A2 path (association, intent, generation, update, Confidence, gaps, HIM)
+ * 0186 / 0223), its recent-turn read and its read of what the turn executed (0291). The A2 path (association, intent, generation, update, Confidence, gaps, HIM)
  * never reaches them; if it ever does, the call refuses by name (production-port.ts).
  */
-export const A2_DATA_OUTSIDE = ['listUnindexedMemories', 'listCurrentStateMemories', 'listKnownMemories', 'listRecentTurns'] as const;
+export const A2_DATA_OUTSIDE = ['listUnindexedMemories', 'listCurrentStateMemories', 'listKnownMemories', 'listRecentTurns', 'readTurnCommands', 'readTurnMemorySupply'] as const;
 
 export class PgBackgroundIntelligenceDataApiAdapter implements A2Port<BackgroundIntelligenceDataApiService, typeof A2_DATA_OUTSIDE[number]> {
   /** HIM Runtime Consumption v1: exact background HIM read count, so the smoke can prove zero re-consumption after durable Candidate completion. */

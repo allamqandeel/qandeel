@@ -1,6 +1,6 @@
 import { FakePersonalUnderstandingCaptureProvider } from './fake-personal-understanding-capture.provider';
-import { capturableMessage, handledAsCommand, PersonalUnderstandingCaptureService } from './personal-understanding-capture.service';
-import { MAX_UNDERSTANDING_MESSAGE_CHARS } from './personal-understanding.types';
+import { capturableMessage, PersonalUnderstandingCaptureService } from './personal-understanding-capture.service';
+import { captureLineage, MAX_UNDERSTANDING_MESSAGE_CHARS } from './personal-understanding.types';
 import type { UnderstandingFactProposalV3 } from './personal-understanding.types';
 
 const NOW = new Date('2026-10-24T10:00:00.000Z');
@@ -17,10 +17,12 @@ const known = (n: number, content: string, overrides: Partial<Known> = {}): Know
 });
 
 function setup(backlog: Array<{ memoryId: string; type: never; content: string }> = [], current: Array<{ id?: string; subject?: string | null; type: string; content: string }> = [],
-  knownItems: Known[] = [], turns: Array<{ role: 'USER' | 'ASSISTANT'; content: string }> = []) {
+  knownItems: Known[] = [], turns: Array<{ role: 'USER' | 'ASSISTANT'; content: string }> = [],
+  executed: { memoryCommand: string | null; preferenceChanged: boolean; readEpoch?: number } = { memoryCommand: null, preferenceChanged: false }, supplied = jest.fn().mockResolvedValue([])) {
   const data = {
     listUnindexedMemories: jest.fn().mockResolvedValue(backlog), listCaptureScreenMemories: jest.fn().mockResolvedValue(current),
     listKnownMemories: jest.fn().mockResolvedValue(knownItems), listRecentTurns: jest.fn().mockResolvedValue(turns),
+    readTurnCommands: jest.fn().mockResolvedValue(executed), readTurnMemorySupply: supplied,
   };
   const provider = new FakePersonalUnderstandingCaptureProvider();
   return { data, provider, service: new PersonalUnderstandingCaptureService(data as never, provider) };
@@ -56,22 +58,10 @@ describe('S8A-03 capture pre-screen (Open Understanding: no first-person word li
     expect(MAX_UNDERSTANDING_MESSAGE_CHARS).toBe(20_000);
   });
 
-  // S8A-03 CP3 D-2: a negation that restates nothing is a disclosure, not a command. Every correction that restates its
-  // predicate, "I'm not X, I'm Y", a natural reversal and a forget are still the foreground's to EXECUTE - and (PO
-  // 2026-12-22, constraint 4) every one of them is read all the same, the model being told the instruction was acted on.
-  it.each([
-    ['أنا مش بدخن خالص، ومش متجوز', false],
-    ["I don't like my job, but I need the money", false],
-    ['لا، مش ساكن في أكتوبر، ساكن في طنطا', true],
-    ['أنا مبقتش ساكن في أكتوبر، أنا دلوقتي ساكن في طنطا', true],
-    ['غيرت رأيي، مش بحب الشاي، بحب القهوة', true],
-    ["I'm not a teacher, I'm a nurse", true],
-    ["I don't live in Cairo anymore, I live in Giza", true],
-    ['انسى إني مش بدخن', true],
-    ['افتكر إني مش متجوز', true],
-  ])('CP3 %s -> read, and the foreground\'s command: %s', (message, command) => {
+  // PO 2026-12-22 (constraint 4): what looks like a command is read like everything else; ISR-01 Stage 5 (R-6): whether one
+  // was executed is never read from the wording (see the executed-command tests below).
+  it.each(['أنا مش بدخن خالص، ومش متجوز', 'لا، مش ساكن في أكتوبر، ساكن في طنطا', 'انسى إني مش بدخن', 'افتكر إني مش متجوز', "I'm not a teacher, I'm a nurse"])('%s -> read', (message) => {
     expect(capturableMessage(message)).not.toBeNull();
-    expect(handledAsCommand(message)).toBe(command);
   });
 });
 
@@ -103,7 +93,8 @@ describe('PersonalUnderstandingCaptureService (S8A-03 capture schema v3)', () =>
 
   // CP2 R3: four Memories that may never reach the provider must not hold the bounded backfill window forever.
   describe('R3 - unsendable Memories never starve the backfill', () => {
-    const long = `أنا ${'ب'.repeat(1_200)} بحب القهوة.`;
+    // Longer than any Memory can be written: the one length that is not sent (0291: a long Memory is sent whole).
+    const long = `أنا ${'ب'.repeat(20_100)} بحب القهوة.`;
     const unsendable = [
       { memoryId: ID(1), type: 'PERSONAL_FACT' as never, content: long },
       { memoryId: ID(2), type: 'PERSONAL_FACT' as never, content: 'رقم الحساب 1234.' },
@@ -158,7 +149,7 @@ describe('PersonalUnderstandingCaptureService (S8A-03 capture schema v3)', () =>
       fact('في أكتوبر', { statement: 'الفرح في أكتوبر تقريبا', from: ['t3'] })] });
     const command = await service.propose(plan!, NOW);
     expect(command.items).toEqual([expect.objectContaining({ content: 'فرح دينا أختي بعد أربع شهور، في أكتوبر.', sources: { turnIds: [T(1)], memoryIds: [] } })]);
-    expect(command.audit.map((entry) => entry.verdict)).toEqual(['EVIDENCE_UNKNOWN', 'KEPT']);
+    expect(command.audit.map((entry) => entry.verdict)).toEqual(['KEPT', 'EVIDENCE_UNKNOWN']);
   });
 
   it('sends the message, the recent turns and what ANDEEL knows under opaque handles - never an identity or a secret', async () => {
@@ -169,8 +160,8 @@ describe('PersonalUnderstandingCaptureService (S8A-03 capture schema v3)', () =>
       [{ role: 'USER', content: 'سلمى بتدور على شغل' }, { role: 'ASSISTANT', content: 'ربنا يوفقها' }, { role: 'USER', content: 'الباسورد 1234' }],
     );
     const plan = await service.prepare(context, 'وبقت مدرسة إنجليزي', NOW);
-    expect(data.listKnownMemories).toHaveBeenCalledWith(context, 40);
-    expect(data.listRecentTurns).toHaveBeenCalledWith(context, 4);
+    expect(data.listKnownMemories).toHaveBeenCalledWith(context, { suppliedMemoryIds: [], terms: expect.any(Array), tokenBudget: 6_000 });
+    expect(data.listRecentTurns).toHaveBeenCalledWith(context, 40);
     await service.propose(plan!, NOW);
     expect(provider.calls).toEqual([{
       schemaVersion: 3, currentUserText: 'وبقت مدرسة إنجليزي',
@@ -216,46 +207,85 @@ describe('PersonalUnderstandingCaptureService (S8A-03 capture schema v3)', () =>
     expect(command.corrections).toEqual([expect.objectContaining({ targetMemoryId: ID(9), content: 'ليلى عندها 8.' })]);
   });
 
-  describe('PO 2026-12-22 constraint 4: a message that carries a command can carry knowledge beside it', () => {
-    it('is sent, marked as already acted on; what else it says is kept; the capture executes no forget of its own on it', async () => {
-      const { service, provider } = setup([], [], [known(8, 'أنا ساكن في المعادي.')]);
-      provider.setOutput({
-        facts: [fact('ساكن في المعادي')],
-        commands: [{ kind: 'FORGET', handle: 'k1', span: 'انسى إني ساكن في المعادي', replacement: null }],
-      });
-      const plan = await service.prepare(context, 'انسى إني ساكن في المعادي', NOW);
-      const command = await service.propose(plan!, NOW);
-      expect(provider.calls).toHaveLength(1);
-      expect(provider.calls[0]).toMatchObject({ currentUserText: 'انسى إني ساكن في المعادي', commandHandled: true });
-      // The explicit forget and its confirmation stay the foreground's alone.
-      expect(command.forget).toEqual([]);
-      expect(command.audit).toEqual(expect.arrayContaining([{ part: 'command', index: 0, verdict: 'COMMAND_HANDLED' }]));
+  describe('ISR-01 Stage 5 (R-4, R-16): what the capture sees', () => {
+    it('asks for the reply\'s own Memories first and by the words of the message and the conversation, within a token budget', async () => {
+      const supplied = jest.fn().mockResolvedValue([ID(7), ID(8)]);
+      const { service, data } = setup([], [], [], [{ role: 'USER', content: 'أختي دينا بتحضر للفرح' }], undefined, supplied);
+      await service.prepare(context, 'القاعة اتحجزت', NOW);
+      expect(supplied).toHaveBeenCalledWith(context);
+      const choice = data.listKnownMemories.mock.calls[0][1] as { suppliedMemoryIds: string[]; terms: string[]; tokenBudget: number };
+      expect([choice.suppliedMemoryIds, choice.tokenBudget]).toEqual([[ID(7), ID(8)], 6_000]);
+      expect(choice.terms.length).toBeGreaterThan(3);
     });
+    it('an unanswerable supplied-Memory reader never costs the capture', async () => {
+      const { service, data } = setup([], [], [], [], undefined, jest.fn().mockRejectedValue(new Error('down')));
+      await expect(service.prepare(context, 'القاعة اتحجزت', NOW)).resolves.toBeDefined();
+      expect(data.listKnownMemories).toHaveBeenCalledWith(context, expect.objectContaining({ suppliedMemoryIds: [] }));
+    });
+    it('a known Memory over 1,000 characters is sent whole', async () => {
+      const long = `أنا ${'حكاية '.repeat(400)}`.trim();
+      const { service, provider } = setup([], [], [known(1, long)]);
+      await service.propose((await service.prepare(context, 'فاكر الحكاية؟', NOW))!, NOW);
+      expect(provider.calls[0]!.known.map((item) => item.content)).toEqual([long]);
+    });
+    it('the turns before are whole, nearest first within the budget, and the one just before is always there', async () => {
+      const turn = (content: string) => ({ role: 'USER' as const, content });
+      const short = Array.from({ length: 12 }, (_, n) => turn(`رسالة رقم ${n}`));
+      const some = setup([], [], [], short);
+      expect((await some.service.prepare(context, 'تمام', NOW))!.recentTurns.map((t) => t.content)).toEqual(short.map((t) => t.content));
+      const huge = 'ك'.repeat(8_000);
+      const big = setup([], [], [], [turn('قديمة'), turn(huge)]);
+      expect((await big.service.prepare(context, 'تمام', NOW))!.recentTurns.map((t) => t.content)).toEqual([huge]);
+    });
+  });
 
-    // PR #440 integration correction (2026-12-23): the mixed case itself, asserted end to end in the service. The command
-    // is the foreground's; the knowledge said beside it is kept; the capture's forget of the same Memory is not executed.
-    it('a forget with knowledge beside it: the knowledge is kept, the forget stays the foreground\'s (never executed twice)', async () => {
-      const { service, provider } = setup([], [], [known(8, 'أنا ساكن في المعادي.')]);
-      const message = 'انسى إني ساكن في المعادي، وأنا بشتغل في بنك';
-      expect(handledAsCommand(message)).toBe(true);
-      provider.setOutput({
-        facts: [fact('أنا بشتغل في بنك')],
-        commands: [{ kind: 'FORGET', handle: 'k1', span: 'انسى إني ساكن في المعادي', replacement: null }],
-      });
+  describe('ISR-01 Stage 5 (R-6): commandHandled and the withheld forget come from the EXECUTED command only', () => {
+    const forgets = { kind: 'FORGET' as const, handle: 'k1', span: 'انسى إني ساكن في المعادي', replacement: null };
+    const message = 'انسى إني ساكن في المعادي، وأنا بشتغل في بنك';
+    it.each(['FORGET', 'DISABLE'])('an executed %s: marked, the knowledge beside it kept, and no forget of the capture\'s own', async (memoryCommand) => {
+      const { service, provider } = setup([], [], [known(8, 'أنا ساكن في المعادي.')], [], { memoryCommand, preferenceChanged: false });
+      provider.setOutput({ facts: [fact('أنا بشتغل في بنك')], commands: [forgets] });
       const command = await service.propose((await service.prepare(context, message, NOW))!, NOW);
       expect(provider.calls[0]).toMatchObject({ currentUserText: message, commandHandled: true });
       expect(command.items.map((item) => item.content)).toEqual(['أنا بشتغل في بنك.']);
       expect(command.forget).toEqual([]);
       expect(command.audit).toEqual(expect.arrayContaining([{ part: 'command', index: 0, verdict: 'COMMAND_HANDLED' }]));
+      // Not silent: the database leaves out what that command itself dealt with, and the next reply is told of the rest (0291, 1.8).
+      expect(captureLineage(command).forgetLeft).toEqual([ID(8)]);
     });
-
-    it('a message that is no command carries no mark, and the capture\'s own forget on it is unchanged', async () => {
-      const { service, provider } = setup([], [], [known(8, 'عليا قسط عربية.')]);
-      provider.setOutput({ commands: [{ kind: 'FORGET', handle: 'k1', span: 'موضوع القسط ده مش عايزك تفتكره', replacement: null }] });
-      const message = 'موضوع القسط ده مش عايزك تفتكره';
-      expect(handledAsCommand(message)).toBe(false);
+    it('five asked for in one message: three are forgotten, the other two travel with the command as left; none left, nothing is sent', async () => {
+      const words = 'انسى الخمس حاجات دول كلهم';
+      const ask = async (n: number) => {
+        const { service, provider } = setup([], [], Array.from({ length: n }, (_, i) => known(i + 1, `حاجة رقم ${i + 1}.`)));
+        provider.setOutput({ commands: Array.from({ length: n }, (_, i) => ({ kind: 'FORGET' as const, handle: `k${i + 1}`, span: words, replacement: null })) });
+        return service.propose((await service.prepare(context, words, NOW))!, NOW);
+      };
+      const five = await ask(5);
+      expect(five.forget).toEqual([ID(1), ID(2), ID(3)]);
+      expect(captureLineage(five).forgetLeft).toEqual([ID(4), ID(5)]);
+      expect(captureLineage(await ask(3))).not.toHaveProperty('forgetLeft');
+    });
+    it('the same words with nothing executed (a call, or a request the foreground did not act on): no mark, and the forget is the capture\'s to do', async () => {
+      const { service, provider } = setup([], [], [known(8, 'أنا ساكن في المعادي.')]);
+      provider.setOutput({ commands: [forgets] });
       const command = await service.propose((await service.prepare(context, message, NOW))!, NOW);
       expect(provider.calls[0]).not.toHaveProperty('commandHandled');
+      expect(command.forget).toEqual([ID(8)]);
+    });
+    it('the epoch is read before anything the model sees, and the command names it (0291, 1.7)', async () => {
+      const { service, provider, data } = setup([], [], [known(8, 'أنا ساكن في المعادي.')], [], { memoryCommand: 'FORGET', preferenceChanged: false, readEpoch: 4 });
+      provider.setOutput({ facts: [fact('أنا بشتغل في بنك')], commands: [] });
+      const command = await service.propose((await service.prepare(context, message, NOW))!, NOW);
+      expect(captureLineage(command).readEpoch).toBe(4);
+      const first = data.readTurnCommands.mock.invocationCallOrder[0];
+      for (const read of [data.listCaptureScreenMemories, data.listKnownMemories, data.listRecentTurns, data.listUnindexedMemories]) expect(first).toBeLessThan(read.mock.invocationCallOrder[0]);
+      expect(JSON.stringify(provider.calls[0])).not.toContain('readEpoch');
+    });
+    it.each([[{ memoryCommand: 'CORRECT', preferenceChanged: false }], [{ memoryCommand: null, preferenceChanged: true }]])('another executed command (%j) is marked, and a separate forget in the message is still done', async (executed) => {
+      const { service, provider } = setup([], [], [known(8, 'أنا ساكن في المعادي.')], [], executed);
+      provider.setOutput({ commands: [forgets] });
+      const command = await service.propose((await service.prepare(context, message, NOW))!, NOW);
+      expect(provider.calls[0]).toMatchObject({ commandHandled: true });
       expect(command.forget).toEqual([ID(8)]);
     });
   });

@@ -1,7 +1,7 @@
 // QIR-006 - the provider-safe formal Question context contract. This module is
 // deliberately a LEAF: it imports nothing, so the provider-neutral request
-// surface (model-router.types) and the Question foreground selection service
-// can both consume it without an import cycle.
+// surface (model-router.types) can consume it without an import cycle. No
+// Personal reply selects a formal Question (CA-S5-04).
 
 // The provider-safe formal question taxonomy QIR-006 v1 can select. It is the
 // server-owned image of the three actionable migration-0038 missing-information

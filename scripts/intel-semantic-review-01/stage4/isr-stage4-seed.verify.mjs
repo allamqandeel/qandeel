@@ -342,7 +342,8 @@ async function activeKnowledge(p) {
   facts['ACTIVE active knowledge pending / bundles in play by word'] = `${byWord.pending.length} / ${byWord.bundles.length}`;
 }
 
-const CLAIMS = ['SELECT * FROM public.server_claim_formation_episode_v2($1::integer, $2::integer)', 'SELECT * FROM public.server_claim_formation_episode_v1($1::integer, $2::integer)'];
+const CLAIM_V3 = 'SELECT * FROM public.server_claim_formation_episode_v3($1::integer, $2::integer, 6, 6000)';
+const CLAIMS = [CLAIM_V3, 'SELECT * FROM public.server_claim_formation_episode_v2($1::integer, $2::integer)', 'SELECT * FROM public.server_claim_formation_episode_v1($1::integer, $2::integer)'];
 async function nothingDue(seeded) {
   for (const p of seeded) {
     const { sessions } = await stateOf(p.user, p.seeds.rows, new Date().toISOString());
@@ -353,7 +354,9 @@ async function nothingDue(seeded) {
   }
   const [window] = await owner(`SELECT count(*)::int AS n FROM public.post_response_intelligence_effects f JOIN public.post_response_intelligence_executions e ON e.id = f.execution_id
      WHERE e.user_id = ANY($1::uuid[]) AND f.effect_key = 'UNDERSTANDING_CAPTURE_PROVIDER' AND f.state = 'COMPLETED' AND f.completed_at > clock_timestamp() - interval '7 days' AND f.completed_at < clock_timestamp() - interval '60 seconds'`, [seeded.map((p) => p.user)]);
-  assert.ok(window.n > 0, 'the proof is not vacuous: seeded capture effects lie INSIDE the claim window and past its quiet period');
+  assert.equal(window.n, 0, 'every seeded capture effect lies outside the claim window (0291: one new Memory is enough to be due)');
+  const [young] = await owner("SELECT count(*)::int AS n FROM public.memories WHERE user_id = ANY($1::uuid[]) AND created_at > clock_timestamp() - interval '7 days'", [seeded.map((p) => p.user)]);
+  assert.ok(young.n > 0, 'not vacuous: a seeded Memory itself is younger than the window');
   for (const claim of CLAIMS) assert.deepEqual(await asService(claim, [60000, 30000]), [], 'the episode claim finds nothing due');
   assert.equal((await owner('SELECT count(*)::int AS n FROM cognition_private.formation_episodes'))[0].n, 0, 'and it wrote no episode row');
   facts['seeded capture effects inside the 7-day claim window'] = String(window.n);

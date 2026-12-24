@@ -66,6 +66,9 @@ import type { ConversationTurn, OrchestratedTurnResult } from '../conversation/c
 import { assertForegroundProviderBudget, enterForegroundTurnWork, ForegroundTurnDeadlineExceededError, heldForegroundTurnWorkLease } from '../conversation/foreground-turn-work';
 import { ConversationUnitCommitmentService } from '../conversation-unit/conversation-unit-commitment.service';
 import type { CuSegmentationBinding, CuSegmentationBindingFactory } from '../conversation-unit/conversation-temporal-establishment.service';
+import { CuSegmentationProviderError } from '../conversation-unit/cu-segmentation-provider.types';
+import type { SourceAnchor } from '../conversation-unit/cu-anchor-mapper';
+import { changesNothing, type ReadUpdates } from '../interpretation/reading-updates';
 import { CommitmentRejectedError, type CommitConversationUnitsRequest, type CommittedConversationUnitEventRow } from '../conversation-unit/conversation-unit.types';
 import { automaticCommitBatchId, automaticCommitUnitId } from '../conversation-unit/deterministic-runtime-id';
 import { toCommittedWireEvent } from '../conversation-unit/temporal-delivery.repository';
@@ -227,6 +230,10 @@ class DiagnosticNotes {
   shadow: ShadowEvaluation | null = null;
   /** A call half under establishment: the numbered call turn whose provisional live reading the interpretation may see. */
   callHalf: CallHalfItem | null = null;
+  /** ISR-01 Stage 5, Step 2: the person's knowledge is on the unified path - one request finds the units and reads them. */
+  unified = false;
+  /** Step 2: what the unified reading of this item found changed in the stored knowledge; applied after the commit. */
+  updates: ReadUpdates | null = null;
   add(code: string): void { this.codes.push(code); }
 }
 
@@ -320,6 +327,12 @@ interface EvaluatedExchange {
   readonly lifecycleProvenance: CanonicalThreadLifecycleBatchProvenance;
   readonly liveFocusProvenance: CanonicalLiveFocusBatchProvenance;
 }
+
+/** One turn of the item under establishment. */
+interface ItemPart { readonly turn: ConversationTurn; readonly batchId: string; readonly frontier: number; readonly liveCallHalf?: CallHalf }
+
+/** The WHOLE input, byte for byte: the units, the prior context, the attention history, the bindings, the call half. */
+const digestOf = (input: InterpretationContextInput): string => createHash('sha256').update(JSON.stringify(input)).digest('hex');
 
 export class ConversationSemanticEstablishmentService {
   private segmentation: CuSegmentationBinding | undefined;
@@ -503,6 +516,14 @@ export class ConversationSemanticEstablishmentService {
   private async cognitionMode(userId: string, evidenceIds: readonly string[], mode: FocusEvaluationMode, notes: DiagnosticNotes): Promise<FocusEvaluationMode> {
     const read = this.repository.readCognitionEvidence?.bind(this.repository);
     if (mode === 'PROVIDER_FREE' || !read) return mode;
+    // ISR-01 Stage 5 (0297): the reading begins now (evidence said before a forgetting may be read by work begun after it), and
+    // a message holding withheld words is never read: it is kept whole, provider-free. Unanswerable: the same.
+    const begun = this.repository.beginRead ? await this.repository.beginRead({ userId, turnIds: evidenceIds }).catch(() => null) : { unified: false, withheld: false };
+    if (begun === null || begun.withheld) {
+      notes.add('COGNITION_NOT_PERMITTED');
+      return 'PROVIDER_FREE';
+    }
+    notes.unified = begun.unified;
     const outcome = await read({ userId, evidenceIds }).catch(() => 'UNAVAILABLE');
     // ISR-01 Stage 2 (WP2.1): who judges. The precheck answered for the PRESENT writer; the person's INTERPRETATION mode
     // (0235) says whether the ONE interpretation only watches (SHADOW: the present writer still writes) or judges and
@@ -715,14 +736,22 @@ export class ConversationSemanticEstablishmentService {
     let context = await this.repository.readRuntimeContext({ sessionId: userTurn.session_id, userId });
 
     // E. Segmentation, USER and ASSISTANT separately (may run concurrently).
-    const userHalf = this.segment(userId, userTurn, userBatchId, snapshots[0].source_frontier, { mode, notes });
-    const assistantHalf = this.segment(userId, assistantTurn, assistantBatchId, snapshots[1].source_frontier, { mode, notes });
-    userHalf.catch(() => undefined);
-    assistantHalf.catch(() => undefined);
-    const halves = await Promise.all([userHalf, assistantHalf]);
-    const segmentationProvenance = segmentationProvenanceOf(halves[0].batch, halves[1].batch);
+    // ISR-01 Stage 5, Step 2: a unified person's exchange is read once, whole (units and meaning together).
+    const parts = [
+      { turn: userTurn, batchId: userBatchId, frontier: snapshots[0].source_frontier },
+      { turn: assistantTurn, batchId: assistantBatchId, frontier: snapshots[1].source_frontier },
+    ] as const;
+    let halves = await this.readItem(userId, parts, context, mode, notes) as readonly [SegmentedHalf, SegmentedHalf] | null;
+    if (halves === null) {
+      const userHalf = this.segment(userId, userTurn, userBatchId, snapshots[0].source_frontier, { mode, notes });
+      const assistantHalf = this.segment(userId, assistantTurn, assistantBatchId, snapshots[1].source_frontier, { mode, notes });
+      userHalf.catch(() => undefined);
+      assistantHalf.catch(() => undefined);
+      halves = await Promise.all([userHalf, assistantHalf]);
+    }
 
     let retriesLeft = MAX_SEMANTIC_STALE_CONTEXT_RETRIES;
+    let rereadsLeft = notes.unified ? 1 : 0;
     let evaluationMode = mode;
     for (;;) {
       try {
@@ -749,7 +778,7 @@ export class ConversationSemanticEstablishmentService {
           assistantThreadUnits: evaluated.assistantThreadUnits,
           assistantLifecycleUnits: evaluated.assistantLifecycleUnits,
           assistantLiveFocusUnits: evaluated.assistantLiveFocusUnits,
-          ...segmentationProvenance,
+          ...segmentationProvenanceOf(halves[0].batch, halves[1].batch),
           ...evaluated.focusProvenance,
           ...evaluated.threadProvenance,
           ...evaluated.lifecycleProvenance,
@@ -778,6 +807,13 @@ export class ConversationSemanticEstablishmentService {
         // order moves on, and no provider is asked again.
         if (error instanceof CognitionKnowledgeDiscardedError) {
           if (evaluationMode === 'PROVIDER_FREE') throw new ConversationSemanticIntegrityError('INCOMPLETE_FULL_SEMANTIC_CAPTURE');
+          // Stage 5 (0297): a forgetting confirmed while this was being read refuses the reading, not the message. It is read
+          // again, once, by a reading that begins after the forgetting and is given what remains.
+          if (rereadsLeft > 0) {
+            rereadsLeft -= 1;
+            const again = await this.readAgain(userId, parts, notes);
+            if (again !== null) { halves = again.halves as unknown as readonly [SegmentedHalf, SegmentedHalf]; context = again.context; continue; }
+          }
           evaluationMode = 'PROVIDER_FREE';
           notes.use = 'LEGACY';
           notes.add('COGNITION_KNOWLEDGE_DISCARDED');
@@ -842,11 +878,16 @@ export class ConversationSemanticEstablishmentService {
     // for an empty reply), concurrently: the segmentation reads no context and the context read waits on no provider, so
     // neither waits for the other (both precede F, and the commit still checks the context's exact tokens).
     const contextRead = this.repository.readRuntimeContext({ sessionId: turn.session_id, userId });
-    const segmented = this.segment(userId, turn, batchId, snapshot.source_frontier, { liveCallHalf: item.half, mode: cognitionMode, notes });
     contextRead.catch(() => undefined);
+    // ISR-01 Stage 5, Step 2: a unified person's half is read once, whole; its reading needs the context first.
+    const parts = [{ turn, batchId, frontier: snapshot.source_frontier, liveCallHalf: item.half }] as const;
+    const read = notes.unified ? await this.readItem(userId, parts, await contextRead, cognitionMode, notes) : null;
+    const segmented = read !== null ? Promise.resolve(read[0]) : this.segment(userId, turn, batchId, snapshot.source_frontier, { liveCallHalf: item.half, mode: cognitionMode, notes });
     segmented.catch(() => undefined);
-    const [firstContext, half] = await Promise.all([contextRead, segmented]);
+    const [firstContext, firstHalf] = await Promise.all([contextRead, segmented]);
     let context = firstContext;
+    let half = firstHalf;
+    let rereadsLeft = notes.unified ? 1 : 0;
 
     let retriesLeft = MAX_SEMANTIC_STALE_CONTEXT_RETRIES;
     let evaluationMode = cognitionMode;
@@ -889,6 +930,11 @@ export class ConversationSemanticEstablishmentService {
         // ISR-01 WP1.0 (0236): as the exchange - the refused half completes provider-free at once, never retried.
         if (error instanceof CognitionKnowledgeDiscardedError) {
           if (evaluationMode === 'PROVIDER_FREE') throw new ConversationSemanticIntegrityError('INCOMPLETE_FULL_SEMANTIC_CAPTURE');
+          if (rereadsLeft > 0) {
+            rereadsLeft -= 1;
+            const again = await this.readAgain(userId, parts, notes);
+            if (again !== null) { half = again.halves[0]; context = again.context; continue; }
+          }
           evaluationMode = 'PROVIDER_FREE';
           notes.use = 'LEGACY';
           notes.add('COGNITION_KNOWLEDGE_DISCARDED');
@@ -1008,12 +1054,18 @@ export class ConversationSemanticEstablishmentService {
     turn: ConversationTurn,
     batchId: string,
     sourceFrontier: number,
-    options: { readonly liveCallHalf?: CallHalf; readonly mode?: FocusEvaluationMode; readonly notes?: DiagnosticNotes } = {},
+    options: { readonly liveCallHalf?: CallHalf; readonly mode?: FocusEvaluationMode; readonly notes?: DiagnosticNotes;
+      /** Step 2: the excerpts the unified reading found (null: unusable, the turn is one whole unit) and who read them. */
+      readonly read?: { readonly anchors: readonly SourceAnchor[] | null; readonly by: { readonly providerName: string; readonly providerModel: string; readonly promptVersion: string } } } = {},
   ): Promise<SegmentedHalf> {
-    this.segmentation ??= this.createSegmentationBinding();
-    const commitment = new ConversationUnitCommitmentService(
-      this.segmentation.provider, this.segmentation.providerName, this.segmentation.providerModel,
-    );
+    const { read } = options;
+    if (read === undefined) this.segmentation ??= this.createSegmentationBinding();
+    const commitment = read === undefined
+      ? new ConversationUnitCommitmentService(this.segmentation!.provider, this.segmentation!.providerName, this.segmentation!.providerModel)
+      : new ConversationUnitCommitmentService({ propose: async () => {
+        if (read.anchors === null) throw new CuSegmentationProviderError('INVALID_STRUCTURED_OUTPUT');
+        return { units: [...read.anchors] };
+      } }, read.by.providerName, read.by.providerModel);
     const source = {
       sessionId: turn.session_id,
       userId,
@@ -1031,10 +1083,76 @@ export class ConversationSemanticEstablishmentService {
         ...identity,
         liveCallUserTurn: options.liveCallHalf === 'USER',
         mode: options.mode,
+        ...(read === undefined ? {} : { promptVersion: read.by.promptVersion }),
         // INTEL-RECOVERY-01: a segmentation that could not be used keeps the whole turn; the cause is a code.
         onWholeTurn: (cause) => options.notes?.add(`WHOLE_TURN_${cause}`),
       });
     return { turn, batch, sourceFrontier };
+  }
+
+  /**
+   * ISR-01 Stage 5, Step 2: the ONE reading of the item. ANDEEL is given the exact words, the units are cut from its
+   * excerpts exactly as a segmentation's are, and the same answer - validated against the committed units - is the item's
+   * interpretation (`paidInterpretation`: the evaluation that follows reads the very same input and asks nothing). Null: not
+   * a unified, ACTIVE item, or nothing to read; the present path runs.
+   */
+  private async readItem(userId: string, parts: readonly ItemPart[], context: ConversationSemanticRuntimeContext, mode: FocusEvaluationMode,
+    notes: DiagnosticNotes): Promise<SegmentedHalf[] | null> {
+    const interpretation = this.wiring.interpretation;
+    if (!notes.unified || notes.use !== 'ACTIVE' || mode !== 'PROVIDER' || !interpretation || parts.some((part) => part.frontier !== 0)) return null;
+    const worded = parts.filter((part) => part.turn.content.length > 0);
+    if (worded.length === 0) return null;
+    assertForegroundProviderBudget(this.wiring.interpretationWorstCaseMs?.() ?? 0);
+    const read = await interpretation.read({
+      userId, sessionId: parts[0].turn.session_id, sourceTurnId: parts[0].turn.id, priorContext: context.priorContext,
+      focusAttentionHistory: context.focusAttentionHistory, focusThreadBindings: context.sessionFocusThreadBindings,
+      ...(notes.callHalf === null ? {} : { callHalf: notes.callHalf }),
+      sources: worded.map((part) => ({ turnId: part.turn.id, cu: { cuId: part.turn.id, sourceTurnId: part.turn.id, sourceRole: part.turn.role as 'USER' | 'ASSISTANT',
+        committedText: part.turn.content, ordinalWithinTurn: 0 } })),
+    }).catch((error: unknown) => {
+      if (error instanceof InterpretationProviderError) throw new FocusResolutionProviderError(error.code);
+      throw error;
+    });
+    if (read === null) return null;
+    const halves = await Promise.all(parts.map((part) => {
+      const index = worded.indexOf(part);
+      return this.segment(userId, part.turn, part.batchId, part.frontier, { mode, notes, liveCallHalf: part.liveCallHalf,
+        read: { anchors: index < 0 ? [] : read.anchors[index], by: read.by } });
+    }));
+    const input = this.interpretationInput(userId, parts[0].turn.session_id, halves, context, notes);
+    const finished = input.sequence.length === 0 ? null : await read.finish(input);
+    if (finished === null) notes.add('READING_UNITS_NOT_AS_READ');
+    else {
+      notes.paidInterpretation = { inputDigest: digestOf(input), item: finished.item };
+      notes.updates = finished.updates;
+    }
+    return halves;
+  }
+
+  /** The reading of the item begun again after a forgetting (0297); null when it is no longer to be read. */
+  private async readAgain(userId: string, parts: readonly ItemPart[], notes: DiagnosticNotes): Promise<{ halves: SegmentedHalf[]; context: ConversationSemanticRuntimeContext } | null> {
+    notes.use = 'LEGACY';
+    notes.updates = null;
+    notes.paidInterpretation = null;
+    if (await this.cognitionMode(userId, parts.map((part) => part.turn.id), 'PROVIDER', notes) !== 'PROVIDER') return null;
+    const context = await this.repository.readRuntimeContext({ sessionId: parts[0].turn.session_id, userId });
+    const halves = await this.readItem(userId, parts, context, 'PROVIDER', notes);
+    return halves === null ? null : { halves, context };
+  }
+
+  /** What the interpretation of these units reads, exactly. */
+  private interpretationInput(userId: string, sessionId: string, segmented: readonly SegmentedHalf[], context: ConversationSemanticRuntimeContext, notes: DiagnosticNotes): InterpretationContextInput {
+    const cus = segmented.map((half) => buildPreparedThreadCuInputs(half.turn, half.batch.units, context.priorContext));
+    const of = (role: 'USER' | 'ASSISTANT') => segmented.flatMap((half, index) => (half.turn.role === role ? cus[index] : []));
+    return {
+      userId, sessionId, sourceTurnId: segmented[0].turn.id, sequence: orderFinalizedExchange(of('USER'), of('ASSISTANT')), priorContext: context.priorContext,
+      focusAttentionHistory: context.focusAttentionHistory, focusThreadBindings: context.sessionFocusThreadBindings,
+      ...(notes.callHalf === null ? {} : { callHalf: notes.callHalf }),
+      // ISR-01 Stage 2 corrective (9.2): where each person unit lies in its turn, so the interpretation can be told
+      // which units were doubtfully heard before any of them is committed.
+      unitSpans: segmented.flatMap((half) => (half.turn.role === 'USER'
+        ? half.batch.units.map((unit) => ({ cuId: unit.unitId, turnId: half.turn.id, spanStart: unit.spanStart, spanEnd: unit.spanEnd })) : [])),
+    };
   }
 
   /**
@@ -1107,7 +1225,7 @@ export class ConversationSemanticEstablishmentService {
    */
   private async interpretOnce(input: InterpretationContextInput, notes: DiagnosticNotes): Promise<InterpretedItem> {
     // The WHOLE input, byte for byte: the units, the prior context, the attention history, the bindings, the call half.
-    const inputDigest = createHash('sha256').update(JSON.stringify(input)).digest('hex');
+    const inputDigest = digestOf(input);
     if (notes.paidInterpretation?.inputDigest === inputDigest) return notes.paidInterpretation.item;
     const item = await this.interpret(input);
     notes.paidInterpretation = { inputDigest, item };
@@ -1158,12 +1276,19 @@ export class ConversationSemanticEstablishmentService {
           : unit.subject.kind === 'STRAND' && unit.subject.focusCandidateId === subject.focusCandidateId) && (threadOfUnit.get(unit.cuId) ?? null) !== null);
         return reading === undefined ? null : threadOfUnit.get(reading.cuId) ?? null;
       };
-      await interpretation.enqueueConsolidation(userId, sessionId, [
+      // Stage 5, Step 3: a unified person's knowledge is reflected on in one operation, which finds what was read by itself.
+      if (!notes.unified) await interpretation.enqueueConsolidation(userId, sessionId, [
         ...consolidationTriggers(item.validated, subjectThread).map((trigger) => ({ ...trigger, trigger: 'SIGNAL' as const })),
         ...(isOwed(outcome) ? [{ scopeKind: 'ITEM' as const, scopeId: evaluated.sourceTurnId, trigger: 'OWED' as const, signals: [] }] : []),
       ]);
     } catch {
       notes.add('INTERPRETATION_AFTER_COMMIT_NOT_RECORDED');
+    }
+    // Stage 5, Step 2 (0298): what the person put right, or said is over, is so from now on. Its own step; a refusal costs itself
+    // only (Reflection reads the same message beside the same fact).
+    if (notes.updates !== null && !changesNothing(notes.updates)) {
+      const applied = await interpretation.applyUpdates(userId, evaluated.sourceTurnId, notes.updates).catch(() => 'NOT_RECORDED');
+      if (applied !== 'APPLIED' && applied !== 'WAITING') notes.add(`READ_UPDATES_${applied}`.slice(0, 64));
     }
     // ISR-01 Stage 3 (§2.6): the person's natural correction and their answer to an open confirmation, after everything
     // above (its own step: it never costs the outcome or the consolidation). Content-free codes only.
@@ -1229,15 +1354,7 @@ export class ConversationSemanticEstablishmentService {
     // keeps the focus judge's failure class, so the paid-attempt bound and the durable order apply unchanged (CA-07).
     notes.interpreted = null;
     notes.shadow = null;
-    const interpretationInput: InterpretationContextInput = {
-      userId, sessionId, sourceTurnId: segmented[0].turn.id, sequence, priorContext: context.priorContext,
-      focusAttentionHistory: context.focusAttentionHistory, focusThreadBindings: context.sessionFocusThreadBindings,
-      ...(notes.callHalf === null ? {} : { callHalf: notes.callHalf }),
-      // ISR-01 Stage 2 corrective (9.2): where each person unit lies in its turn, so the interpretation can be told
-      // which units were doubtfully heard before any of them is committed.
-      unitSpans: segmented.flatMap((half) => (half.turn.role === 'USER'
-        ? half.batch.units.map((unit) => ({ cuId: unit.unitId, turnId: half.turn.id, spanStart: unit.spanStart, spanEnd: unit.spanEnd })) : [])),
-    };
+    const interpretationInput = this.interpretationInput(userId, sessionId, segmented, context, notes);
     const item = mode === 'PROVIDER' && notes.use === 'ACTIVE' && sequence.length > 0 ? await this.interpretOnce(interpretationInput, notes) : null;
     const judges = item === null ? null : interpretationJudges(item.validated, item.request);
     const judgedBy = item === null ? null : { providerName: item.binding.providerName, providerModel: item.binding.providerModel };

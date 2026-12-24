@@ -117,6 +117,7 @@ const shipped = Object.freeze({
   m0220: read(`${MIGRATIONS}/${M0220}`),
   m0224: read(`${MIGRATIONS}/${M0224}`),
   m0229: read(`${MIGRATIONS}/${M0229}`),
+  m0292: read(`${MIGRATIONS}/0292_intel_semantic_review_01_personal_reply_knowledge_v1.sql`).replace(/\r\n/gu, "\n"),
   m0247: read(`${MIGRATIONS}/${M0247}`),
   otherMigrationTexts: readdirSync(join(root, MIGRATIONS)).filter((name) => name.endsWith('.sql') && name !== M0151 && name !== M0152 && name !== M0186 && name !== M0200 && name !== M0210 && name !== M0213 && name !== M0219 && name !== M0220 && name !== M0224 && name !== M0229 && name !== M0247).map((name) => read(`${MIGRATIONS}/${name}`)).join('\n'),
   api: apiSources(),
@@ -243,11 +244,15 @@ function migrationViolations(world) {
 
 function consumerViolations(world) {
   const out = [];
-  const reasoning = api(world, 'hypothesis/hypothesis-reasoning-context.service.ts');
-  if (!reasoning.includes('this.hypotheses.readEvidenceReliance(token, candidates)')) out.push('the reasoning context does not read reliance');
-  if (!reasoning.includes('const reliable = reliableOnly(candidates, reliance);')) out.push('the reasoning context does not keep only reliable items');
-  if (!reasoning.includes('const discussedId = this.discussedHypothesisId(focus, reliable);')) out.push('a withheld item can still be the discussed item');
-  if (/\.\.\.candidates\.filter\(/u.test(reasoning)) out.push('the reasoning context orders unfiltered candidates');
+  // RE-PINNED by ISR-01 Stage 5 (CA-S5-07, 2026-12-23): the reasoning context is retired. The one knowledge read (0292) answers only
+  // Readings whose reliance is NONE — found, held or opened alike — and nothing on the reply's path reads Readings another way.
+  const knowledgeRead = code(world.m0292);
+  const usable = knowledgeRead.slice(knowledgeRead.indexOf('CREATE FUNCTION cognition_private.reply_reading_ids_v1('), knowledgeRead.indexOf('$$;', knowledgeRead.indexOf('CREATE FUNCTION cognition_private.reply_reading_ids_v1(')));
+  if (!usable.includes('AND public.hypothesis_reliance_usable_v1(p_user_id, h.id)')) out.push('the knowledge read does not keep only reliable items');
+  if (!/v_readings := ARRAY\(SELECT cognition_private\.reply_reading_ids_v1\(p_user_id,\s+pg_catalog\.array_remove\(v_found_readings \|\| p_retained_reading_ids \|\| v_opened, NULL\)\)\);/u.test(knowledgeRead)) out.push('a withheld item can still be found, held or the discussed item');
+  if (!/INTO v_reading_rows FROM public\.hypotheses h WHERE h\.user_id = p_user_id AND h\.id = ANY \(v_readings\);/u.test(knowledgeRead)) out.push('the knowledge read answers items outside the reliable list');
+  if (world.api['apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts'] !== undefined) out.push('the retired reasoning context is back beside the knowledge read');
+  if (/HypothesisService|HypothesisRepository|listActiveForUser/u.test(api(world, 'memory/personal-reply-knowledge.service.ts'))) out.push('the supply reads Readings outside the knowledge read');
   const generation = api(world, 'hypothesis/hypothesis-generation.service.ts');
   if (!generation.includes('this.hypotheses.listReliableActiveForUser(userId, accessToken)') || generation.includes('listActiveForUser(')) out.push('authenticated generation sees withheld items');
   const authority = api(world, 'hypothesis/hypothesis-evidence-association-authority.service.ts');
@@ -258,7 +263,7 @@ function consumerViolations(world) {
   const association = api(world, 'post-response-intelligence/model-assisted-hypothesis-association.service.ts');
   if ((association.match(/listReliableActiveHypotheses\(/gu) ?? []).length !== 2 || association.includes('listActiveHypotheses(')) out.push('background association sees withheld items');
   const rawReaders = Object.entries(world.api).filter(([, text]) => text.includes('.listActiveForUser(')).map(([path]) => path.replace('apps/api/src/', '')).sort();
-  if (JSON.stringify(rawReaders) !== JSON.stringify(['hypothesis/hypothesis-reasoning-context.service.ts', 'hypothesis/hypothesis.service.ts', 'understanding/understanding.service.ts', 'memory/evidence.service.ts', 'memory/memory-retriever.service.ts', 'memory/memory-runtime.service.ts'].sort())) { // MEM-AR-01C: MemoryWriteService removed
+  if (JSON.stringify(rawReaders) !== JSON.stringify(['hypothesis/hypothesis.service.ts', 'understanding/understanding.service.ts', 'memory/evidence.service.ts', 'memory/memory-runtime.service.ts'].sort())) { // MEM-AR-01C: MemoryWriteService removed
     out.push(`unexpected raw active-list readers: ${rawReaders}`);
   }
   return out;
@@ -390,7 +395,9 @@ const PLANTED = [
   // MEM-AR-01C (K-2): 0152 may touch the predicates only through its two Controlled Changes.
   ['0152 uses the L1 predicate outside its Controlled Changes', 'migrationViolations', () => plant('m0152', 'CREATE FUNCTION public.memory_subject_v1(', 'SELECT public.personal_evidence_standing_v1(NULL, NULL, NULL);\nCREATE FUNCTION public.memory_subject_v1(')],
   ['0152 redefines the bind guard', 'migrationViolations', () => plant('m0152', 'COMMIT;', 'CREATE OR REPLACE FUNCTION public.guard_formal_question_binding_reliance_v1() RETURNS trigger AS $$ BEGIN RETURN NEW; END; $$ LANGUAGE plpgsql;\nCOMMIT;')],
-  ['the reasoning context stops reading reliance', 'consumerViolations', () => plant('api:hypothesis/hypothesis-reasoning-context.service.ts', 'this.hypotheses.readEvidenceReliance(token, candidates)', 'Promise.resolve(new Map())')],
+  ['the knowledge read stops asking reliance', 'consumerViolations', () => plant('m0292', '     AND public.hypothesis_reliance_usable_v1(p_user_id, h.id)\n', '')],
+  ['the opened item skips the reliance check', 'consumerViolations', () => plant('m0292', 'pg_catalog.array_remove(v_found_readings || p_retained_reading_ids || v_opened, NULL)))', 'pg_catalog.array_remove(v_found_readings || p_retained_reading_ids, NULL))) || v_opened')],
+  ['the retired reasoning context comes back', 'consumerViolations', () => ({ ...shipped, api: { ...shipped.api, 'apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts': 'export class HypothesisReasoningContextService {}' } })],
   ['generation reads the raw list', 'consumerViolations', () => plant('api:hypothesis/hypothesis-generation.service.ts', 'listReliableActiveForUser(userId, accessToken)', 'listActiveForUser(userId, accessToken)')],
   ['background association reads the raw list', 'consumerViolations', () => plant('api:post-response-intelligence/model-assisted-hypothesis-association.service.ts', 'this.enrichment.listReliableActiveHypotheses(context)', 'this.enrichment.listActiveHypotheses(context)')],
   ['a withheld statement is shown', 'understandingViolations', () => plant('api:understanding/understanding.service.ts', "summary: change === 'NONE' ? hypothesis.statement : null,", 'summary: hypothesis.statement,')],

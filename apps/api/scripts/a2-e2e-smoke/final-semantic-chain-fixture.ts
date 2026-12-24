@@ -76,7 +76,17 @@ export interface FinalizedExchangeSemantics {
   readonly userText: string;
   readonly assistantTurnId: string;
   readonly assistantText: string;
+  /**
+   * The exchange holds a Memory command: it advanced the person's evidence epoch (0236), so an interpretation of the same
+   * exchange is refused (COGNITION_KNOWLEDGE_DISCARDED) and production completes it provider-free, every outcome explicitly
+   * uncertain (FUNCTION_UNRESOLVED / UNRESOLVED_ATTENTION). The fixture commits exactly that shape.
+   */
+  readonly uncertain?: boolean;
 }
+
+const uncertainBundle = (unitId: string) => ({
+  ...bundle(unitId, 'UNMARKED', null, ['FUNCTION_UNRESOLVED']), attention: { ...NO_FOCUS, reason: 'UNRESOLVED_ATTENTION' },
+});
 
 export interface EstablishedExchange {
   readonly liveHead: number;
@@ -114,13 +124,13 @@ export async function establishFinalSemanticChain(
       exchange.sessionId, exchange.userId,
       exchange.userTurnId, randomUUID(),
       JSON.stringify([unit(exchange.userText, userUnitId)]),
-      JSON.stringify([bundle(userUnitId, 'INITIATING', null, ['INFORM_REPORT'])]),
+      JSON.stringify([exchange.uncertain ? uncertainBundle(userUnitId) : bundle(userUnitId, 'INITIATING', null, ['INFORM_REPORT'])]),
       JSON.stringify([noEstablishment(userUnitId)]),
       JSON.stringify([noThreadAction(userUnitId)]),
       JSON.stringify([noLiveFocus(userUnitId)]),
       exchange.assistantTurnId, randomUUID(),
       JSON.stringify([unit(exchange.assistantText, assistantUnitId)]),
-      JSON.stringify([bundle(assistantUnitId, 'RESPONSIVE', userUnitId, ['ACKNOWLEDGE'])]),
+      JSON.stringify([exchange.uncertain ? uncertainBundle(assistantUnitId) : bundle(assistantUnitId, 'RESPONSIVE', userUnitId, ['ACKNOWLEDGE'])]),
       JSON.stringify([noEstablishment(assistantUnitId)]),
       JSON.stringify([noThreadAction(assistantUnitId)]),
       JSON.stringify([noLiveFocus(assistantUnitId)]),

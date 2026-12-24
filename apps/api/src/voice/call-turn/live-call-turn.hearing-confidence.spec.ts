@@ -123,6 +123,13 @@ describe('ISR-01 WP1.4 — the committed call turn\'s hearing map (call STT path
     h.stream.close();
   }, 15_000);
 
+  it('the reply is told, with the turn itself, which words were heard uncertainly; nothing when all were clear or none are reported', async () => {
+    const ask = async (line: FakeCallLine) => { const h = harness([line]); await oneTurn(h); h.stream.close(); return h.requests[0]!; };
+    expect((await ask({ text: 'ببعت تلاتة ونص', words: w(['ببعت', 0.95], ['تلاتة', 0.6], ['ونص', 0.4]) } as FakeCallLine)).heardUnsurely).toEqual(['تلاتة', 'ونص']);
+    expect(await ask({ text: 'ببعت تلاتة', words: w(['ببعت', 0.95], ['تلاتة', 0.9]) } as FakeCallLine)).not.toHaveProperty('heardUnsurely');
+    expect(await ask({ text: 'ببعت تلاتة' } as FakeCallLine)).not.toHaveProperty('heardUnsurely');
+  }, 15_000);
+
   it('is scheduled after the reply has started: the conversation is asked to reply before any map exists', async () => {
     const h = harness(TWO_FINALS);
     await oneTurn(h);

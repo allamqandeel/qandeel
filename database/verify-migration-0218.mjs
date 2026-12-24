@@ -51,7 +51,7 @@ const MODEL = 'text-embedding-3-small';
 const DIMS = 768;
 const DOOR = 64;
 const RANKS = ['recent_rank', 'topic_rank', 'evidence_terms_rank', 'reading_terms_rank', 'meaning_rank', 'related_rank'];
-/** The reply's foreground wait budget for a non-HI source (apps/api/src/intelligence-runtime/bounded-foreground-intelligence-gatherer.types.ts). */
+/** The reply's foreground wait budget for a non-HI source (REPLY_KNOWLEDGE_WAIT_MS, apps/api/src/conversation/personal-reply-request.service.ts). */
 const FOREGROUND_WAIT_BUDGET_MS = 5000;
 /** pgvector accumulates cosine in float4: |error| <= ~dims x float4 epsilon (768 x 6e-8 ~ 4.6e-5). A fixture is unambiguous when its gaps exceed twice this. */
 const FLOAT4_COSINE_BOUND = 5e-5;

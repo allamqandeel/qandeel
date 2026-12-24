@@ -58,7 +58,11 @@ export interface CallAttentionTrackerDeps {
    * nothing and pays nothing. Throws when it cannot answer. Absent: never stopped here (the commit's fence still decides).
    */
   readonly legacyWriterStopped?: () => Promise<boolean>;
+  /** Stage 5 (0301): when something of this conversation was last forgotten, and the open subjects heard before it. Throws when unanswerable. */
+  readonly withheld?: () => Promise<WithheldAttention>;
 }
+
+export interface WithheldAttention { readonly at: string | null; readonly subjects: readonly string[] }
 
 /**
  * INTEL-LIVE-01 CP2: when the database's attention is told to the phone again. None of these delays an event: an event is
@@ -90,6 +94,9 @@ interface TrackLedger {
 }
 
 type Stop = 'FENCED' | 'NOT_FOUND' | 'CALL_ENDED' | 'CLOSED' | 'HANDOVER';
+
+/** What stands in the place of forgotten words (0297, `withheld_mark_v1`). */
+const WITHHELD_MARK = '[removed at their request]';
 
 const wordsOf = (text: string): string[] => text.trim().split(/\s+/u).filter((w) => w !== '');
 
@@ -144,6 +151,7 @@ export class CallAttentionTracker {
   private evalOrdinal = 0;
   private ready = false;
   private starting: Promise<void> | null = null;
+  private withheld: WithheldAttention = { at: null, subjects: [] };
   private inFlight: { readonly controller: AbortController; readonly track: AttentionTrack } | null = null;
   private writing: Promise<unknown> = Promise.resolve();
   private retry: unknown = null;
@@ -301,6 +309,34 @@ export class CallAttentionTracker {
     }
   }
 
+  /**
+   * Stage 5 (0301): what the person had forgotten during the call is not said to the provider again. When a forgetting was
+   * confirmed since the last evaluation, everything this lane keeps from before it goes: the words already evaluated, its own
+   * carried context, the waiting words, the subjects heard before it. False: it could not be asked - nothing is sent.
+   */
+  private async withholdForgotten(): Promise<boolean> {
+    if (!this.deps.withheld) return true;
+    try {
+      const now = await this.deps.withheld();
+      const since = now.at !== null && now.at !== this.withheld.at;
+      this.withheld = now;
+      if (!since) return true;
+    } catch {
+      this.deps.signal?.('attention', 'withheld_unavailable');
+      return false;
+    }
+    for (const ledger of [this.tracks.USER, this.tracks.QANDEEL]) {
+      ledger.window = [];
+      ledger.overflowed = false;
+      ledger.contextCarry = null;
+      ledger.pending = ledger.pending.map((unit) => ({ ...unit, text: WITHHELD_MARK }));
+      for (const key of [...ledger.open.keys()]) if (this.withheld.subjects.includes(`${ledger.track}:${key}`)) ledger.open.delete(key);
+    }
+    this.threads = [];
+    await this.refreshThreads();
+    return true;
+  }
+
   /** The database's position and open subjects for a track; evidence it already accounts for is dropped. */
   private adopt(track: AttentionTrack, accountedToClockMs: number, open: readonly OpenSubject[] | null): void {
     const ledger = this.tracks[track];
@@ -308,7 +344,7 @@ export class CallAttentionTracker {
     ledger.pending = ledger.pending.filter((u) => u.clockEndMs > ledger.coveredTo);
     if (open) {
       ledger.open.clear();
-      for (const subject of open) ledger.open.set(subject.subjectKey, subject);
+      for (const subject of open) if (!this.withheld.subjects.includes(`${track}:${subject.subjectKey}`)) ledger.open.set(subject.subjectKey, subject);
     }
   }
 
@@ -360,7 +396,7 @@ export class CallAttentionTracker {
     this.inFlight = { controller, track: ledger.track };
     let permit: BackgroundPermit | null = null;
     try {
-      const { units, words, subSpan } = this.span(ledger);
+      let { units, words, subSpan } = this.span(ledger);
       const from = ledger.coveredTo;
       const to = Math.max(units[units.length - 1]!.clockEndMs, from + 1);
       permit = await this.deps.permits.acquire(this.deps.userId, 'PROVISIONAL_ATTENTION', { respectCriticalWindow: true, maxWaitMs: 0 })
@@ -372,6 +408,15 @@ export class CallAttentionTracker {
         this.later(this.config.permitRetryMs);
         return;
       }
+      if (!(await this.withholdForgotten())) {
+        this.observe({ kind: 'ATTENTION_DEFERRED', track: ledger.track, reason: 'BACKOFF', at: this.now() });
+        this.later(this.config.permitRetryMs);
+        return;
+      }
+      if (this.stopped) return;
+      // The same units, with the words they have now.
+      units = ledger.pending.slice(0, units.length);
+      words = units.reduce((n, unit) => n + wordsOf(unit.text).length, 0);
       const input = this.input(ledger, units, words);
       const admitted = Math.max(this.deps.captureClock(), ...units.map((u) => u.arrivedClockMs));
       this.evalOrdinal += 1;

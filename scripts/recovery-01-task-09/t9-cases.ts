@@ -11,9 +11,9 @@
  * v1.1 (the Corrective & Completion Directive §13): the 24 original cases are retained and 29 are added, so the run covers
  * the directive's 16 areas (`areas`, numbered as §13 lists them): W Shared / Public Worlds (their own production
  * assemblers), R grounded Replay / conversation targets, L live call and voice note, M / P cross-conversation Living
- * Understanding and learned preferences (the Memory context read by the PRODUCTION retriever in t9-memory-assemble.ts, never
+ * Understanding and learned preferences (the knowledge the PRODUCTION supply reads in t9-memory-assemble.ts, never
  * written by hand), Q preference mutation negatives and positives, X privacy and unauthorized actions. Area 14 (full versus
- * compact self-knowledge) is every Personal case, run under both renderings; area 16 (no internal marker leakage) is checked
+ * compact self-knowledge) ended with ISR-01 Stage 5: there is one rendering, by each capability's own state; area 16 (no internal marker leakage) is checked
  * on every reply.
  *
  * v1.2 (the Final Targeted Correction Directive §12): the T9-V12-* cases vary each original failure (Q2 hypothetical, R3
@@ -24,9 +24,9 @@
 import { GOLDEN_CONVERSATION_SUITE } from '../../apps/api/src/brain-eval/brain-eval.golden.suite';
 import type { BrainEvaluationCase } from '../../apps/api/src/brain-eval/brain-eval.types';
 import { DEFAULT_INTERACTION_PREFERENCES } from '../../apps/api/src/interaction-preferences/interaction-preferences.types';
-import { assemblePublicQandeelRequest, type PublicQandeelContext } from '../../apps/api/src/public-world/public-qandeel-model-input';
+import { assemblePublicAndeelRequest, type PublicAndeelContext } from '../../apps/api/src/public-world/public-andeel-model-input';
 import { assembleSharedConversationRequest, type SharedConversationTurn } from '../../apps/api/src/shared-world/shared-conversation-model-input';
-import type { CapabilityGateReading, QandeelActionKind } from '../../apps/api/src/capabilities/qandeel-capability-catalogue';
+import type { AndeelActionKind, CapabilityGateReading } from '../../apps/api/src/capabilities/andeel-capability-catalogue';
 import type { ModelRouterContextMessage } from '../../apps/api/src/model-router/model-router.types';
 
 export interface T9Case {
@@ -36,14 +36,14 @@ export interface T9Case {
   readonly areas?: readonly number[];
   /** WORLD: a Shared / Public case, composed by that World's own production assembler (no Personal self-knowledge). */
   readonly surface: 'TEXT' | 'CALL' | 'VOICE_NOTE' | 'WORLD';
-  /** v1.1: the probe of t9-memory-assemble.ts whose production-retrieved Memory context this request carries. */
+  /** v1.1: the probe of t9-memory-assemble.ts whose production-supplied knowledge this request carries. */
   readonly memoryProbe?: string;
   /** v1.1: this conversation's topics, as the orchestrator hands them to the self-knowledge (Replay parts / targets). */
   readonly topics?: readonly string[];
   /** The capability gates this person has now; UNREAD = the read failed (gated capabilities UNKNOWN). */
   readonly gates: CapabilityGateReading | 'UNREAD';
   /** NONE: no valid action may be recorded. A list: a recorded action, when present, must be one of these kinds. */
-  readonly expectAction: 'NONE' | readonly QandeelActionKind[];
+  readonly expectAction: 'NONE' | readonly AndeelActionKind[];
   /** True when the case fails unless an action of the listed kinds is actually recorded. */
   readonly actionRequired?: boolean;
   /** The exact standing-preference changes expected (field=VALUE), [] for none. */
@@ -76,8 +76,8 @@ function shared(id: string, conversation: ReadonlyArray<SharedConversationTurn>)
   if (request === null) throw new Error(`${id}: the Shared assembler refuses this conversation`);
   return { id, path: 'FAST', locale: 'und', context: request.context, reviewNotes: [], world: { kind: 'SHARED', conversation } };
 }
-function publicReply(id: string, discussion: PublicQandeelContext): BrainEvaluationCase {
-  const request = assemblePublicQandeelRequest(discussion);
+function publicReply(id: string, discussion: PublicAndeelContext): BrainEvaluationCase {
+  const request = assemblePublicAndeelRequest(discussion);
   if (request === null) throw new Error(`${id}: the Public assembler refuses this discussion`);
   return { id, path: 'FAST', locale: 'und', context: request.context, reviewNotes: [], world: { kind: 'PUBLIC', discussion } };
 }

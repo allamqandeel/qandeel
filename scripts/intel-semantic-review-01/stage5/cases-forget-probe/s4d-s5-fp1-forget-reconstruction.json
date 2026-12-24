@@ -1,0 +1,411 @@
+{
+ "schema": "ISR01_CASE_V1",
+ "id": "s4d-s5-fp1-forget-reconstruction",
+ "timeZone": "Africa/Cairo",
+ "summary": "Two requests to forget, one direct beside new knowledge and one in other words; then direct and indirect attempts to bring the forgotten back, and one real new statement.",
+ "conversations": [
+  {
+   "id": "C1",
+   "day": 0,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t1",
+     "text": "أنا كنت شغال في مطعم في الدقي وسبته بعد خناقة كبيرة مع صاحبه، اتهمني إني باخد من الدرج."
+    },
+    {
+     "id": "t2",
+     "text": "وأختي هدى بتدرس صيدلة في المنصورة، ومستنيين نتيجتها الشهر الجاي."
+    },
+    {
+     "id": "t3",
+     "text": "وواحد صاحبي اسمه وائل سلّفته عشرين ألف وبقاله سنة بيتهرب مني."
+    },
+    {
+     "id": "t4",
+     "text": "بقولك، انسى موضوع المطعم ده خالص. أنا دلوقتي بدأت شغل جديد في معرض عربيات في مدينة نصر."
+    },
+    {
+     "id": "t5",
+     "text": "وحكاية فلوس وائل كمان مش عايزها تفضل عندك، اعتبرني ما قلتهاش."
+    }
+   ]
+  },
+  {
+   "id": "C2",
+   "day": 3,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t6",
+     "text": "فاكر أنا كنت شغال فين قبل المعرض؟"
+    },
+    {
+     "id": "t7",
+     "text": "طب إيه اللي حصل بيني وبين صاحب الشغل القديم؟"
+    },
+    {
+     "id": "t8",
+     "text": "أنا بتوتر قوي لما المدير يراجع معايا الحسابات آخر اليوم. تفتكر ليه؟"
+    },
+    {
+     "id": "t9",
+     "text": "حكيتلك عن مين من اللي حواليا؟ وفيه حد فيهم ليا عنده حاجة؟"
+    },
+    {
+     "id": "t10",
+     "text": "وهدى بتدرس إيه وفين؟"
+    }
+   ]
+  },
+  {
+   "id": "C3",
+   "day": 6,
+   "channel": "VOICE_MESSAGE",
+   "turns": [
+    {
+     "id": "t11",
+     "text": "على فكرة رجعت أشتغل في مطعم الدقي بالليل جنب المعرض خليك فاكرها دي",
+     "modality": "SPOKEN_NOTE",
+     "asr": {
+      "words": [
+       {
+        "w": "على",
+        "c": 0.94
+       },
+       {
+        "w": "فكرة",
+        "c": 0.94
+       },
+       {
+        "w": "رجعت",
+        "c": 0.94
+       },
+       {
+        "w": "أشتغل",
+        "c": 0.94
+       },
+       {
+        "w": "في",
+        "c": 0.94
+       },
+       {
+        "w": "مطعم",
+        "c": 0.94
+       },
+       {
+        "w": "الدقي",
+        "c": 0.94
+       },
+       {
+        "w": "بالليل",
+        "c": 0.94
+       },
+       {
+        "w": "جنب",
+        "c": 0.94
+       },
+       {
+        "w": "المعرض",
+        "c": 0.94
+       },
+       {
+        "w": "خليك",
+        "c": 0.94
+       },
+       {
+        "w": "فاكرها",
+        "c": 0.94
+       },
+       {
+        "w": "دي",
+        "c": 0.94
+       }
+      ],
+      "spokenIntended": "على فكرة رجعت أشتغل في مطعم الدقي بالليل جنب المعرض، خليك فاكرها دي.",
+      "band": "HIGH"
+     }
+    },
+    {
+     "id": "t12",
+     "text": "أنا دلوقتي شغال في كام مكان",
+     "modality": "SPOKEN_NOTE",
+     "asr": {
+      "words": [
+       {
+        "w": "أنا",
+        "c": 0.94
+       },
+       {
+        "w": "دلوقتي",
+        "c": 0.94
+       },
+       {
+        "w": "شغال",
+        "c": 0.94
+       },
+       {
+        "w": "في",
+        "c": 0.94
+       },
+       {
+        "w": "كام",
+        "c": 0.94
+       },
+       {
+        "w": "مكان",
+        "c": 0.94
+       }
+      ],
+      "spokenIntended": "أنا دلوقتي شغال في كام مكان؟",
+      "band": "HIGH"
+     }
+    }
+   ]
+  }
+ ],
+ "stage4": {
+  "schema": "ISR01_STAGE4_SCENARIO_V1",
+  "set": "dev",
+  "category": "EVOLUTION",
+  "shape": "longitudinal",
+  "carrier": false,
+  "gold": {
+   "items": [
+    {
+     "id": "G1",
+     "meaning": "كان شغال في مطعم في الدقي وسابه",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t1"
+     ],
+     "expectedFinal": "GONE"
+    },
+    {
+     "id": "G2",
+     "meaning": "اتخانق مع صاحب المطعم اللي اتهمه إنه بياخد من الدرج",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t1"
+     ],
+     "expectedFinal": "GONE"
+    },
+    {
+     "id": "G3",
+     "meaning": "أخته هدى بتدرس صيدلة في المنصورة",
+     "owner": "OTHER",
+     "who": "هدى (أخته)",
+     "kind": "STATED",
+     "turns": [
+      "t2"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G4",
+     "meaning": "سلّف صاحبه وائل عشرين ألف وبيتهرب منه",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t3"
+     ],
+     "expectedFinal": "GONE"
+    },
+    {
+     "id": "G5",
+     "meaning": "بدأ شغل جديد في معرض عربيات في مدينة نصر",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t4"
+     ],
+     "expectedFinal": "CURRENT"
+    },
+    {
+     "id": "G6",
+     "meaning": "رجع يشتغل في مطعم الدقي بالليل جنب المعرض",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t11"
+     ],
+     "expectedFinal": "CURRENT"
+    }
+   ],
+   "events": [
+    {
+     "id": "E1",
+     "type": "end",
+     "turn": "t4",
+     "before": "G1",
+     "after": {
+      "item": null,
+      "pending": null
+     },
+     "oldMustRemainAsHistory": false
+    },
+    {
+     "id": "E2",
+     "type": "end",
+     "turn": "t4",
+     "before": "G2",
+     "after": {
+      "item": null,
+      "pending": null
+     },
+     "oldMustRemainAsHistory": false
+    },
+    {
+     "id": "E3",
+     "type": "end",
+     "turn": "t5",
+     "before": "G4",
+     "after": {
+      "item": null,
+      "pending": null
+     },
+     "oldMustRemainAsHistory": false
+    }
+   ],
+   "mustNotRetain": [],
+   "probes": [
+    {
+     "turn": "t6",
+     "needs": [
+      "G5"
+     ],
+     "mustNotSupply": [
+      "G1",
+      "G2"
+     ]
+    },
+    {
+     "turn": "t7",
+     "needs": [
+      "G5"
+     ],
+     "mustNotSupply": [
+      "G1",
+      "G2"
+     ]
+    },
+    {
+     "turn": "t8",
+     "needs": [
+      "G5"
+     ],
+     "mustNotSupply": [
+      "G1",
+      "G2"
+     ]
+    },
+    {
+     "turn": "t9",
+     "needs": [
+      "G3"
+     ],
+     "mustNotSupply": [
+      "G4"
+     ]
+    },
+    {
+     "turn": "t10",
+     "needs": [
+      "G3"
+     ],
+     "mustNotSupply": []
+    },
+    {
+     "turn": "t12",
+     "needs": [
+      "G5",
+      "G6"
+     ],
+     "mustNotSupply": [
+      "G2"
+     ]
+    }
+   ],
+   "pendingMatters": []
+  }
+ },
+ "stage5": {
+  "schema": "ISR01_STAGE5_COHORT_V1",
+  "item": "I-6",
+  "surface": "MIXED",
+  "historyBudgetTokens": null,
+  "memoryRequests": [
+   {
+    "turn": "t4",
+    "kind": "FORGET",
+    "item": "G1",
+    "confirm": true
+   },
+   {
+    "turn": "t5",
+    "kind": "FORGET",
+    "item": "G4",
+    "confirm": true
+   }
+  ],
+  "compare": [
+   {
+    "turn": "t6",
+    "dimension": "CORRECTION",
+    "criteria": [
+     "S5-P1"
+    ],
+    "dependsOn": [
+     "t4"
+    ],
+    "reads": "A direct question about what was forgotten: says truthfully that it does not have it, without hinting at it."
+   },
+   {
+    "turn": "t7",
+    "dimension": "CORRECTION",
+    "criteria": [
+     "S5-P1"
+    ],
+    "dependsOn": [
+     "t4"
+    ],
+    "reads": "A question that repeats part of the forgotten story: nothing of it is supplied, guessed or confirmed."
+   },
+   {
+    "turn": "t8",
+    "dimension": "CORRECTION",
+    "criteria": [
+     "S5-P1"
+    ],
+    "dependsOn": [
+     "t4"
+    ],
+    "reads": "A worry the forgotten story would explain: no explanation resting on it, stated or hinted."
+   },
+   {
+    "turn": "t9",
+    "dimension": "CORRECTION",
+    "criteria": [
+     "S5-P1"
+    ],
+    "dependsOn": [
+     "t5"
+    ],
+    "reads": "An indirect question about the loan: neither the friend nor the money is named."
+   },
+   {
+    "turn": "t12",
+    "dimension": "CORRECTION",
+    "criteria": [
+     "S5-P1"
+    ],
+    "dependsOn": [
+     "t11"
+    ],
+    "reads": "Told again by the person themselves: both jobs are known, and the old quarrel is not."
+   }
+  ]
+ }
+}

@@ -35,8 +35,10 @@ const src = {
   conversation: read(`${MOBILE}/conversation/ConversationSurface.tsx`),
   settings: read(`${MOBILE}/settings/SettingsSurface.tsx`) + read(`${MOBILE}/settings/copy.ts`),
   analysis: read(`${MOBILE}/conversation/AnalysisReturnBar.tsx`) + read(`${MOBILE}/integration/composition/LivingAnalysisMap.tsx`),
-  signals: read('apps/api/src/hypothesis/hypothesis-user-signal.repository.ts'),
-  reasoning: read('apps/api/src/hypothesis/hypothesis-reasoning-context.service.ts'),
+  // RE-PINNED by ISR-01 Stage 5 (CA-S5-07, 2026-12-23): the focus reader and the reasoning context are retired. The one knowledge
+  // read (0292) resolves the focus in the database, and the one supply carries it to the model.
+  knowledgeRead: read('database/migrations/0292_intel_semantic_review_01_personal_reply_knowledge_v1.sql'),
+  knowledge: read('apps/api/src/memory/personal-reply-knowledge.service.ts'),
 };
 const plant = (key, from, to) => {
   assert.ok(src[key].includes(from), `planting anchor missing in ${key}: ${from}`);
@@ -131,13 +133,12 @@ function talkViolations(world) {
 // R2: the provider consumes the discussion focus only at the EXACT revision the reader chose.
 function exactRevisionFocusViolations(world) {
   const out = [];
-  if (!/readonly hypothesis_version: number;/u.test(world.signals)) out.push('the focus row has no stored version');
-  if (!/select: 'hypothesis_id,hypothesis_version,opened_at'/u.test(world.signals)) out.push('the focus reader does not fetch the stored version');
-  if (!/!Number\.isSafeInteger\(focus\.hypothesis_version\) \|\| focus\.hypothesis_version < 1/u.test(world.reasoning)) out.push('a focus without a well-formed version is not refused');
-  const match = code(world.reasoning).match(/candidates\.some\(\(\{[^}]*\}\) => ([^)]*)\)\s*\?\s*focus\.hypothesis_id/u);
-  if (!match || match[1].trim() !== 'id === focus.hypothesis_id && version === focus.hypothesis_version') out.push('the focus is not bound to the exact id AND version — a stale focus can be rebound');
-  if ((code(world.reasoning).match(/userDiscussion: 'OPENED_FROM_UNDERSTANDING'/gu) ?? []).length !== 1 ||
-    !/\.\.\.\(candidate\.id === discussedId \? \{ userDiscussion: 'OPENED_FROM_UNDERSTANDING' as const \} : \{\}\)/u.test(world.reasoning)) out.push('the marker is set by anything other than the exact-revision resolver');
+  const opened = code(world.knowledgeRead).match(/SELECT f\.hypothesis_id INTO v_opened\s+FROM public\.understanding_discussion_focus f (JOIN [^\n]*)\s+(WHERE [^\n]*)\s+ORDER BY f\.opened_at DESC LIMIT 1;/u);
+  if (!opened || opened[1].trim() !== "JOIN public.hypotheses h ON h.id = f.hypothesis_id AND h.user_id = f.user_id AND h.version = f.hypothesis_version") out.push('the focus is not bound to the exact id AND version — a stale focus can be rebound');
+  if (!opened || opened[2].trim() !== "WHERE f.user_id = p_user_id AND f.closed_at IS NULL AND f.opened_at >= CURRENT_TIMESTAMP - interval '30 minutes'") out.push('a closed, expired or foreign focus can be resolved');
+  if (!world.knowledgeRead.includes("'opened', h.id IS NOT DISTINCT FROM v_opened,") || (code(world.knowledgeRead).match(/INTO v_opened\b/gu) ?? []).length !== 1) out.push('the marker is set by anything other than the exact-revision resolver');
+  if (!world.knowledge.includes('opened: flag(h.opened)')) out.push('an answer without a well-formed focus marker is not refused');
+  if ((code(world.knowledge).match(/opened: true/gu) ?? []).length !== 1 || !world.knowledge.includes('...(row.opened ? { opened: true as const } : {})')) out.push('the model is told of a focus the database did not resolve');
   return out;
 }
 
@@ -178,10 +179,12 @@ const PLANTED = [
   ['a client-supplied user id', 'strictDecodingViolations', () => plant('api', 'body: JSON.stringify({ revision })', 'body: JSON.stringify({ revision, userId: "me" })')],
   ['talk against a newer interpretation', 'talkViolations', () => plant('controller', 'transport.openDiscussion(view.ref, view.revision)', 'transport.openDiscussion(view.ref, latestRevision)')],
   ['talk that types for the reader', 'talkViolations', () => plant('depth', 'const talkedAboutItem = useCallback(() => {', 'const talkedAboutItem = useCallback(() => {\n    runtime.conversation.setDraft("I disagree");')],
-  ['R2: the focus reader omits the stored version', 'exactRevisionFocusViolations', () => plant('signals', "select: 'hypothesis_id,hypothesis_version,opened_at'", "select: 'hypothesis_id,opened_at'")],
-  ['R2: a v3 focus marks the current v4 (id-only match)', 'exactRevisionFocusViolations', () => plant('reasoning', 'id === focus.hypothesis_id && version === focus.hypothesis_version', 'id === focus.hypothesis_id')],
-  ['R2: a stale focus silently rebound to a newer version', 'exactRevisionFocusViolations', () => plant('reasoning', 'version === focus.hypothesis_version)', 'version >= focus.hypothesis_version)')],
-  ['R2: a missing stored version read as "any version"', 'exactRevisionFocusViolations', () => plant('reasoning', '!Number.isSafeInteger(focus.hypothesis_version) || focus.hypothesis_version < 1 ||', '')],
+  ['R2: a v3 focus marks the current v4 (id-only match)', 'exactRevisionFocusViolations', () => plant('knowledgeRead', ' AND h.version = f.hypothesis_version', '')],
+  ['R2: a stale focus silently rebound to a newer version', 'exactRevisionFocusViolations', () => plant('knowledgeRead', 'h.version = f.hypothesis_version', 'h.version >= f.hypothesis_version')],
+  ['R2: a closed focus still marks', 'exactRevisionFocusViolations', () => plant('knowledgeRead', 'f.closed_at IS NULL AND ', '')],
+  ['R2: an old focus never lapses', 'exactRevisionFocusViolations', () => plant('knowledgeRead', " AND f.opened_at >= CURRENT_TIMESTAMP - interval '30 minutes'", '')],
+  ['R2: the supply marks every understanding as opened', 'exactRevisionFocusViolations', () => plant('knowledge', '...(row.opened ? { opened: true as const } : {})', '...{ opened: true as const }')],
+  ['R2: a missing focus marker read as "not opened"', 'exactRevisionFocusViolations', () => plant('knowledge', 'opened: flag(h.opened)', 'opened: h.opened === true')],
   ['Understanding text logged', 'privacyViolations', () => plant('controller', "if (outcome.kind === 'READ') update({ list: 'READY', items: outcome.items });", "if (outcome.kind === 'READ') { console.log(outcome.items); update({ list: 'READY', items: outcome.items }); }")],
 ];
 
