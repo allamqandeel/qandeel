@@ -31,6 +31,9 @@
 //        ONE scenario together: MATCH pooled over their distinct texts (one verdict per text, the same for every run),
 //        CORRECTNESS per run with each row's lifecycle; RESTATES and RELEVANCE reused from each run's V1 judgements.
 //        Writes judgements-v2.json beside each run; the V1 judgements.json is never touched.
+//   THE STANDARD (PO 2026-12-24, Integrated Intelligence Activation; standard/andeel-standard.cjs): with none of --arch, --base,
+//                   --unified, --quiet-ms, --call, --template or --budget, a replay runs the one approved configuration, and the
+//                   runner refuses the first message unless every line of it holds. Another architecture is asked for by name.
 //   --quiet-ms      the product's own episode-silence configuration for this run (60 000 ms at least; default 60 000 here,
 //                   300 000 in the product), so the episode pass is exercised by the product's own worker on the real clock
 import { spawnSync } from 'node:child_process';
@@ -38,6 +41,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { checkpointWindows } from './isr-stage4-measures.mjs';
 import { STAGE5_BUDGET, laneAdmission, laneHistory, requiredCeiling, stage5Admission, stage5Ceiling, stateCharge } from './isr-stage4-lane-plan.mjs';
@@ -77,6 +81,9 @@ for (const a of process.argv.slice(2)) {
   if (!m || !KNOWN.includes(m[1]) || m[1] in args) refuse(`unreadable, unknown or repeated option ${a.split('=')[0]}`);
   args[m[1]] = m[2];
 }
+const { LAUNCH, SWITCHES } = createRequire(import.meta.url)('../standard/andeel-standard.cjs');
+const STANDARD = args['judge-run'] === undefined && args['judge-runs'] === undefined && Object.keys(LAUNCH).every((name) => args[name] === undefined);
+if (STANDARD) Object.assign(args, LAUNCH);
 const arch = args.arch ?? 'stage4';
 const base = args.base ?? 'legacy';
 if (!['legacy', 'stage4', 'stage5'].includes(arch) || !['legacy', 'arc1'].includes(base)) refuse('--arch=legacy|stage4|stage5 and --base=legacy|arc1');
@@ -145,7 +152,7 @@ function treeDirty() {
 }
 // The command a preflight record stands for: what is run, not when.
 const caseSha = createHash('sha256').update(readFileSync(casePath)).digest('hex');
-const command = { head, caseId: theCase.id, caseSha, kind: judgeKind ?? 'replay', arch, base, call: args.call ?? null, unified: args.unified ?? null, quietMs, template,
+const command = { head, caseId: theCase.id, caseSha, kind: judgeKind ?? 'replay', arch, base, call: args.call ?? null, unified: args.unified ?? null, quietMs, template, ...(STANDARD ? { standard: true } : {}),
   ...(judgeRuns !== undefined ? { runs: judgeRuns.length } : {}), ...(judgePasses !== undefined ? { passes: 3 } : {}) };
 // Cap feasibility, from the lanes already paid for (read only): the cap this lane needs so the guard refuses no request.
 const planKind = judgeKind !== null ? (judgeKind.startsWith('judge-v2') ? 'judge-v2' : 'judge') : label;
@@ -153,7 +160,7 @@ const lanePlan = (planKind.startsWith('stage5-') ? stage5Ceiling : requiredCeili
 log(lanePlan.feasible
   ? `lane plan [${planKind}]: projected USD ${lanePlan.projectedUsd.toFixed(4)} (${lanePlan.basis}); needs a cap of USD ${lanePlan.requiredUsd.toFixed(3)}; --ceiling-usd=${ceiling} is ${Number(ceiling) >= lanePlan.requiredUsd ? 'enough' : 'TOO SMALL'}`
   : `lane plan [${planKind}]: no clean paid lane of this kind to project from`);
-const preflightFile = join(outRoot, 'preflight', head, `${theCase.id}-${judgeKind ?? `${label}${args.call ? '-call' : ''}${args.unified ? '-unified' : ''}`}.json`);
+const preflightFile = join(outRoot, 'preflight', head, `${theCase.id}-${judgeKind ?? `${label}${args.call ? '-call' : ''}${args.unified ? '-unified' : ''}${STANDARD ? '-standard' : ''}`}.json`);
 
 let spendState; let key = 'sk-simulated';
 if (!PAID) {
@@ -254,6 +261,7 @@ Object.assign(env, { READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: 'open',
   ISR_SCENARIO_DAYS: 'controlled',
   // --call=live: the scenario's CALL conversation through the product's live call runtime (isr-stage4-call.ts).
   ...(args.call === 'live' ? { ISR_CALL_CARRIER: 'live' } : {}),
+  ...(STANDARD ? { ...SWITCHES, ISR_STANDARD: 'on' } : {}),
   // Simulated runs only (synthetic data): keep each request as it was assembled, to read and measure it.
   ...(PAID || !process.env.CTKL_SIMULATED_DUMP ? {} : { CTKL_SIMULATED_DUMP: process.env.CTKL_SIMULATED_DUMP }),
   ...(checkpointTurns.length > 0 ? { ISR_STAGE4_CHECKPOINT_TURNS: checkpointTurns.join(',') } : {}) });

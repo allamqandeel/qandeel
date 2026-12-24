@@ -198,5 +198,13 @@ exports.register = (table) => {
     save();
     return { ...answer, readings, readingMoves, pending };
   };
-  return ['personal_understanding_capture (capture / formation / episode)', ...forgetReplies(table, seen, save), ...correctionReplies(table, seen, save)];
+  // The standard configuration's live call: what is heard is first read as another of the person's topics, so the settled reading
+  // disagrees and a reconciliation really opens; its request then adopts nothing (free runs only: plumbing, never quality).
+  table.live_attention = (_schema, _body, data) => {
+    const source = tagged(data, 'call_evidence'); const threads = source.threads ?? []; const heard = source.newEvidence ?? [];
+    if (source.speaker !== 'USER' || threads.length === 0 || heard.length === 0) return { developments: [], contextCarry: null };
+    const id = String(threads[threads.length - 1].id);
+    return { developments: [{ op: 'SET', subjectKey: `sim-${id.slice(0, 8)}`, label: 'synthetic', kind: 'TOPIC', confidence: 'HIGH', threadRef: id, dependsOnSeq: Number(heard[heard.length - 1].seq) }], contextCarry: null };
+  };
+  return ['live_attention', 'personal_understanding_capture (capture / formation / episode)', ...forgetReplies(table, seen, save), ...correctionReplies(table, seen, save)];
 };

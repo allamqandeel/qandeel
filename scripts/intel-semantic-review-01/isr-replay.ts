@@ -151,6 +151,12 @@ const STAGE5 = process.env.ISR_STAGE5 ?? '';
 const UNIFIED = process.env.ISR_UNIFIED === 'active';
 if (UNIFIED && STAGE5 !== 'active') throw new Error('ISR_UNIFIED is "active" with ISR_STAGE5=active, or absent');
 if (STAGE5 !== '' && (STAGE5 !== 'active' || STAGE4 !== 'active')) throw new Error('ISR_STAGE5 is "active" with ISR_STAGE4=active, or absent');
+// THE STANDARD CONFIGURATION (standard/andeel-standard.cjs; the launcher sets ISR_STANDARD=on): the APPROVED consent text on the
+// disposable database, the product's own quiet period, and every line of the configuration checked before the first message.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const STANDARD_LIB = require('./standard/andeel-standard.cjs') as Json;
+const STANDARD = process.env.ISR_STANDARD === 'on';
+if (STANDARD && !UNIFIED) throw new Error('ISR_STANDARD is "on" with ISR_UNIFIED=active, or absent');
 const writtenCase = JSON.parse(readFileSync(CASE_FILE, 'utf8')) as ReplayCase;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const theCase = (STAGE5 === 'active' ? (require('./stage5/isr-stage5-harness') as Json).withConfirmations(writtenCase) : writtenCase) as ReplayCase;
@@ -470,8 +476,10 @@ async function injectVoiceNote(emu: PostgrestEmulator, user: string, sessionId: 
 // ------------------------------------------------------------------------------------------------ Stage 2 (ACTIVE)
 /** The person under the new architecture: consent on a synthetic text, then the three responsibilities set ACTIVE by the operator. */
 async function activateStage2(emu: PostgrestEmulator, user: string): Promise<void> {
-  await emu.owner("SELECT * FROM cognition_private.install_consent_text_v1($1, 'نص موافقة اصطناعي', 'synthetic consent text')", [STAGE2_CONSENT_TEXT]).catch(() => undefined);
-  await emu.asService('SELECT * FROM public.server_grant_cognitive_consent_v1($1, gen_random_uuid(), $2)', [user, STAGE2_CONSENT_TEXT]);
+  // The standard configuration: the approved text itself, through its own governed installer (a loopback isr_ database only).
+  if (STANDARD) execFileSync(process.execPath, [join(REPO, 'database', 'install-cognitive-consent-text.mjs'), '--database-url', `postgres://postgres:postgres@127.0.0.1:${PORT}/${DB}`, '--confirm', STANDARD_LIB.CONSENT], { stdio: 'pipe' });
+  else await emu.owner("SELECT * FROM cognition_private.install_consent_text_v1($1, 'نص موافقة اصطناعي', 'synthetic consent text')", [STAGE2_CONSENT_TEXT]).catch(() => undefined);
+  await emu.asService('SELECT * FROM public.server_grant_cognitive_consent_v1($1, gen_random_uuid(), $2)', [user, STANDARD ? STANDARD_LIB.CONSENT : STAGE2_CONSENT_TEXT]);
   for (const responsibility of ['INTERPRETATION', 'CONSOLIDATION', 'RECONCILIATION', ...(STEWARDSHIP === 'active' ? ['STEWARDSHIP'] : [])]) {
     await emu.owner("SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, $2, 'ACTIVE', 'ISR_STAGE2_HARNESS')", [user, responsibility]);
   }
@@ -522,16 +530,19 @@ async function awaitFormationEpisode(emu: PostgrestEmulator, user: string, sessi
 /** Stage 5, Steps 2-3: waits until the application's own Reflect has learned everything this conversation said. */
 async function awaitReflection(emu: PostgrestEmulator, user: string, sessionId: string, conversation: string): Promise<Json> {
   const t0 = Date.now();
+  // The standard configuration waits the product's five minutes, and then for the topic changes it kept for later: a scenario's
+  // days must not pass over a change still waiting (it would be judged days later than the product would judge it).
+  const ceilingMs = STANDARD ? 1_500_000 : STAGE4_EPISODE_CEILING_MS;
   let left = -1;
-  while (Date.now() - t0 < STAGE4_EPISODE_CEILING_MS) {
+  while (Date.now() - t0 < ceilingMs) {
     const [row] = await emu.owner(`SELECT (SELECT count(*) FROM cognition_private.unlearned_turns_v1($1, $2))::int AS n,
-      (SELECT count(*) FROM cognition_private.reflections r WHERE r.user_id = $1 AND (r.state = 'CLAIMED' OR (r.topics IS NOT NULL AND r.lease_until < clock_timestamp())))::int AS busy`, [user, sessionId]);
+      (SELECT count(*) FROM cognition_private.reflections r WHERE r.user_id = $1 AND (r.state = 'CLAIMED' OR (r.topics IS NOT NULL AND ($3 OR r.lease_until < clock_timestamp()))))::int AS busy`, [user, sessionId, STANDARD]);
     left = Number(row.n);
     if (left === 0 && Number(row.busy) === 0) break;
     await new Promise((r) => setTimeout(r, 1000));
   }
   const [done] = await emu.owner(`SELECT count(*)::int AS n, coalesce(sum(cardinality(turn_ids)), 0)::int AS turns FROM cognition_private.reflections WHERE user_id = $1 AND session_id = $2 AND state = 'DONE'`, [user, sessionId]);
-  if (left !== 0) log(`${conversation}: ${left} message(s) were not reflected on within ${STAGE4_EPISODE_CEILING_MS} ms`);
+  if (left !== 0) log(`${conversation}: ${left} message(s) were not reflected on within ${ceilingMs} ms`);
   return { conversation, unified: true, reflections: done.n, turns: done.turns, unlearned: left, waitedMs: Date.now() - t0, passed: left === 0 };
 }
 /**
@@ -714,6 +725,17 @@ async function main(): Promise<void> {
     // The scenario's days are controlled timestamps before now: everything the run says is of this path.
     await c.emu.owner("UPDATE cognition_private.unified_people SET since = '2020-01-01' WHERE user_id = $1", [user]);
     log('unified path ON: one reading per exchange, Reflect, living knowledge');
+  }
+  if (STANDARD) {
+    const [{ PERSONAL_INSTRUCTION_SET }, { READING_PROMPT_VERSION }, { REFLECTION_PROMPT_VERSION }, { unifiedWorkerEnabled, reflectionQuietMs }] = await Promise.all([
+      import('../../apps/api/src/conversation/personal-reply-instructions'), import('../../apps/api/src/interpretation/reading'),
+      import('../../apps/api/src/reflection/reflection.request'), import('../../apps/api/src/unified/unified-worker.host')]);
+    const checks: Json[] = await STANDARD_LIB.activationChecks({ owner: (sql: string, params: Json[]) => c.emu.owner(sql, params), user, environment: process.env, hosted: unifiedWorkerEnabled(), quietMs: reflectionQuietMs(),
+      versions: { reply: PERSONAL_INSTRUCTION_SET, read: READING_PROMPT_VERSION, reflect: REFLECTION_PROMPT_VERSION } });
+    writeFileSync(join(OUT, 'activation.json'), JSON.stringify(checks, null, 1));
+    const failed = checks.filter((x) => !x.ok);
+    if (failed.length > 0) throw new Error(`NOT RUN: not the standard configuration - ${failed.map((x) => `${x.check}: ${JSON.stringify(x.found)}`).join('; ')}`);
+    log(`standard configuration: ${checks.length} of ${checks.length} checks hold`);
   }
   // Stage 4 carriers (either architecture): the person's earlier knowledge is seeded before the first turn, the same rows
   // for the baseline and the candidate. A refusal stops the run: a partial seed is never replayed over.
