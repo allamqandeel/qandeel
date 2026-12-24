@@ -2,7 +2,7 @@
 // Synthetic data only.
 //   C0  catalogue: default-deny; the server's own call reader only
 //   Q1  a strand's and a topic's grounding words are given as their unit is shown; the unrelated ones stay; the mark is cited as the mark
-//   M1  a Memory whose every message was named in full is served nowhere; one with other words in its message, or another message, stays
+//   M1  a Memory whose every message was named in full, or that is a copy of the very words named, is served nowhere; one with other words in its message, or another message, stays
 //   R1  a Reading resting only on such Memories is not given; one with another support stays
 //   P1  the previous path: a person who was never on the unified one has their words withheld the same way, and a message holding them is not read
 //   L1  a call's own understanding: nothing before a forgetting; after it, its instant and the subjects heard before it only
@@ -69,9 +69,10 @@ async function story(u) {
   const [alone, other, mixed, told] = [fact(), fact(), fact(), fact()];
   await capture(u, s, t1, [alone, told]);
   await capture(u, s, t2, [other]);
-  await capture(u, s, t3, [mixed]);
+  const copy = { id: randomUUID(), content: `${SECRET}.` };
+  await capture(u, s, t3, [mixed, copy]);
   const [g1, g2] = [await grounded(u, s, t1, SECRET), await grounded(u, s, t2, PLAIN)];
-  return { u, s, t1, t2, t3, alone, other, mixed, told, g1, g2 };
+  return { u, s, t1, t2, t3, alone, other, mixed, copy, told, g1, g2 };
 }
 
 async function quotes(report, who, name) {
@@ -84,7 +85,7 @@ async function quotes(report, who, name) {
     assert.equal(topics.includes(x.g1.word) || topics.includes(SECRET), false, "a topic's own evidence");
     assert.ok(topics.includes(MARK) && topics.includes(PLAIN), 'the unrelated topic is whole');
     // M1 / R1
-    assert.deepEqual(await servable(x.u, [x.alone.id, x.other.id, x.mixed.id, x.told.id]), [x.other.id, x.mixed.id].sort(), 'only what rests wholly on forgotten words is gone');
+    assert.deepEqual(await servable(x.u, [x.alone.id, x.other.id, x.mixed.id, x.copy.id, x.told.id]), [x.other.id, x.mixed.id].sort(), 'only what rests wholly on forgotten words is gone');
     const supplied = (await server("SELECT subject_id AS id FROM public.server_cognition_read_filter_v1($1, 'MEMORY', $2::uuid[])", [x.u, [x.alone.id, x.other.id, x.mixed.id]])).map((r) => r.id).sort();
     assert.deepEqual(supplied, [x.other.id, x.mixed.id].sort(), 'the one supply filter, whichever path asks');
     const own = (await server("SELECT subject_id AS id FROM public.server_cognition_suppression_filter_v1($1, 'MEMORY', $2::uuid[])", [x.u, [x.alone.id]])).map((r) => r.id);

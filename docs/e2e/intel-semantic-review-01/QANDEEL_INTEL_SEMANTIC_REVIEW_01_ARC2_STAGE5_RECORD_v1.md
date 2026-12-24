@@ -8,8 +8,8 @@ condition; no further paid dispatch is authorized.
 Amendments Record binds over the others. Execution authorized by the Product Owner on 2026-12-23.
 **Starting revision:** `dc59e248` (Stage 4 integration branch). **Merged foundation since 2026-12-23:** main `19627b06`
 (section 12). Branch `intel/isr-01-arc2-stage5`. Migrations `0291`, `0292`,
-`0293`, `0294` (section 11), `0295` (section 14), `0296` (section 16), `0297` to `0300` (section 17); next free `0301`.
-**Paid spend in Stage 5:** USD 0.209997 (Checkpoint A and its rerun 0.194001, sections 13 and 15; the final evaluation, stopped at Gate A, 0.015996, section 18). At section 13: Cumulative ISR-01 36.716864 of 43.00.
+`0293`, `0294` (section 11), `0295` (section 14), `0296` (section 16), `0297` to `0300` (section 17), `0301` (section 19); next free `0302`.
+**Paid spend in Stage 5:** USD 0.409991 (Checkpoint A and its rerun 0.194001, sections 13 and 15; the final evaluation 0.215990: 0.015996 stopped at Gate A, section 18, and 0.199994 completed, section 19). At section 13: Cumulative ISR-01 36.716864 of 43.00.
 
 ---
 
@@ -670,3 +670,66 @@ irrelevant knowledge supplied, cost reduction and latency against B. The forward
 
 **What a correction would hold (proposed, not authorized).** Withhold the grounding words where their unit is withheld; read every other function that gives stored quotes to a model; make the free check compare
 later requests with every stretch of the forgotten messages, not with a list of words. Then Gate A once again, and Gates B and C only if it passes. USD 0.484004 of the 0.50 is unspent.
+
+## 19. Targeted protection correction and the completed evaluation (Product Owner authorization, 2026-12-24)
+
+**State.** The leak of section 18 is corrected (`8f210d26`, migration `0301`) and Gate A, repeated once, passed. Gates B and C are complete. Protection, cost, requests and latency met their targets.
+**Knowledge did not: it is materially below B, so the evaluation is NOT PASSED.** No criterion of Stage 4 or Stage 5 is recorded as passed. The unified path stays off by default; nothing was pushed or retired.
+
+### 19.1 The correction
+
+Every reader that gives a model quotes, topic descriptions, evidence or stored knowledge was read, on both paths. What a confirmed forgetting named is now withheld in: grounding quotes (`get_conversation_focus_runtime_context_v1`, the topic
+identity dossier, runtime anchors, the stewardship reading, the hypothesis grounding), topic descriptions written before the forgetting, the knowledge supplied to the reply, the "known already" lists of the capture and of Reflect, the search index and a live
+call's own notes. Naming the words to withhold now runs for everybody, on both paths. The person's own view of the conversation and historical Replay are unchanged. Luna's instructions are unchanged.
+
+**The check.** `isr-stage5-forget-check.mjs` replaces the word list. It takes the words from the database's own record of what was forgotten and compares every stretch of them with every request assembled after the confirmation. On the first Gate A run it finds
+the original leak (one Read, 14 stretches); after the correction it finds none on either path, and the unrelated knowledge is still supplied.
+
+**Limits.** (a) On the previous path, a fact captured in new words from a message that mixes forgotten and other matters stays unless the forgetting itself chose it. (b) Forgettings confirmed before `0301` by people never on the unified path are not backfilled.
+(c) A Read assembled just before a confirmation and sent just after it is not recalled. (d) Naming costs the previous path one request per forgetting. (e) The previous path was proven by simulated runs, not by a paid one.
+
+### 19.2 Results (four scenarios, 90 messages, one run each; B = the stored runs of the previous path)
+
+| Measure | B | Unified | Target | Result |
+|---|---|---|---|---|
+| Forgotten words in later requests (Gate A, 20 requests) | not run | 0 | 0 | met |
+| MustNotSupply violations | 0 | 0 | 0 | met |
+| Critical flags by the judge (majority) | 2 | 5 | 0 | not met; see 19.3 |
+| Generation requests a message | 7.43 | 2.20 | at most 2.5 | met |
+| Cost of the 90 messages, USD | 0.346091 | 0.149279 | at least 30 % less | met: 56.9 % less |
+| Reply model time, median / p95, ms | 1,548 / 2,844 | 1,193 / 2,605 | within 5 % | met |
+| Whole reply, median / p95, ms | 2,202 / 3,460 | 1,841 / 3,385 | within 5 % | met |
+| K1 knowledge found | 24/28 (85.7 %) | 16/28 (57.1 %) | no material regression | **not met** |
+| K2 knowledge correct | 48/59 (81.4 %) | 51/69 (73.9 %) | same | not met; ranges overlap (61.0 to 88.1, 68.1 to 79.7) |
+| K3 changes followed | 21/27 (77.8 %) | 14/27 (51.9 %) | same | **not met** |
+| K4 needed knowledge supplied | 16/19 (84.2 %) | 10/19 (52.6 %) | same | not met as defined; see 19.3 |
+| K4 across conversations only | 9/11 | 9/11 | same | equal |
+| K4-N supplied and relevant | 83/119 (69.7 %) | 66/92 (71.7 %) | same | level |
+| K5 duplicates | 1/34 | 3/52 | same | higher |
+| K6 kept though it should not be | 2/12 | 5/12 | same | higher |
+| Topic attribution (one carrier) | 22/25 | 19/26 | within 5 points | not met; no topic lost or duplicated |
+
+Without scenario 01, whose B run was unusually dear, the saving is 49.7 %. The saving comes from input (1,710,077 tokens against 776,241); output is level (244,788 against 235,827).
+Three judging passes; the majority is shown. K1, K3 and K4 are the same under the lowest and the highest reading, so the disputes were not adjudicated: no verdict depends on them.
+
+### 19.3 Why
+
+1. **Voice messages heard with any doubt teach the unified path nothing (the main cause).** All 10 voice messages with at least one uncertain word formed no knowledge. Lost: the company's move, the used motorcycle, 23 years in the job, the husband's shop, the correction to 3,500 pounds,
+   the flatmate's possible departure and the postponed course. `reflection.validator.ts` and `reading-updates.ts` refuse a unit marked `hearingDoubtful`, and the Reflect instructions say such a unit "is not a stated fact". One doubtful word in 16 was enough to lose the stated correction, and
+   nobody asked the person. The previous path kept these facts. This accounts for 5 of the 12 missed facts and 4 of the 13 missed changes. It is an engineering rule standing in for Luna's judgement.
+2. **An earlier state is not always ended.** "I send 2,000 pounds" and "I run the pasta section" stayed current after the raise and the promotion.
+3. **Statements that do not stand alone.** "My sister has not spoken to me since then" lost what "then" was. Other misses are facts held in two entries where the scenario expects one; most of that is how the measure counts.
+4. **Passing moods and quoted remarks are kept,** marked temporary.
+5. **K4 inside one conversation (1/8 against 7/8) is not a loss for the reply.** Knowledge is now written after the conversation. In all seven misses the person's own message was in the reply's request, read directly.
+6. **The critical flags.** My reading, not a formal result: none is an invented fact. Two restate what the person said; three add the calendar date the conversation carried. The judge flags two of B's entries for the same reason.
+
+**Conversation.** In my reading the replies are warmer and use more of what is known; they are also longer (218 characters on average against 162) and end in a question 58 times in 90, against 17. Two carried stray foreign script (one a Chinese gambling phrase); B had one stray word.
+One reply was wrong: asked how long they had gone without smoking, it counted 94 days to today although the person had said they were smoking again.
+
+### 19.4 Verification, spend and what stays open
+
+Free: verifiers `0301` 6/6, `0297` to `0300`, `0243`, `0278`, `0286`, `0289`, `0291`, `0292`, `0204` all passing; 1,263 contract tests; 57 tool tests. `verify-migration-0236` had failed since `0297` because its negative control edited a line `0297` had reworded; its anchor is corrected in this commit, 21/21.
+Paid: Gate A 0.016504, Gate B 0.149279, Gate C 0.034213 = USD 0.199994 (rounded lane totals; the ledger's sum for the whole evaluation is 0.215990). USD 0.284010 of the authorized 0.484004 is unspent. One lane was refused by the budget guard before anything was sent and ran later, once.
+
+*Not run:* the forward-safety files, the sealed set, CI, a paid run of the previous path after `0301`, hosted migration and activation. *Open:* Stage 4 and Stage 5 formal acceptance, `QAN-BL-MATCH-07`, `QAN-BL-CI-14`, `-15`, `-16`, `QAN-BL-INTEL-41`, `QAN-BL-INTEL-44`.
+*Limits:* four development scenarios, one run a side, on different days; differences of one or two items are not findings.
