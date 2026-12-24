@@ -8700,6 +8700,9 @@ request). Nothing here authorizes implementation (BG-07).
   Final PO Merge Authorization (2026-12-23) PR #440 was merged as `19627b06` with this item an explicit release
   blocker: not closed, not downgraded, not waived; to be resolved and verified before public release; no Matching
   development inside Stage 4.
+- **PR #441 (2026-12-24).** Not reached in API CI run 51570851300 at `8f956ddb`: an earlier step failed. Locally, the whole proof, P04 included,
+  passed twice on the `0302` schema with PostgREST v16.6 and rclone v1.75.1 on Windows, once on a fresh database and once after the S6 proofs
+  before it. That is not the exit criterion, and the cause of the CI failure stays undiagnosed. Status unchanged: a release blocker.
 - **Why deferred.** The Product Owner accepted Stage 2 integration conditionally and directed no further CI cycle; the
   requirement is not waived. On 2026-12-20 the Product Owner accepted a conditional engineering exception for the
   integration of PR #437 and continued development only; it does not waive this item or weaken any deletion guarantee.
@@ -8731,6 +8734,8 @@ request). Nothing here authorizes implementation (BG-07).
   v12.2.9 (`QAN-BL-MATCH-07`); what follows P04 in that step, and every proof on the later PostgREST versions, not
   reached and not passed. Every `verify-api` step before 403 passed at this head. Merged as `19627b06` under the
   Product Owner's documented engineering exception; not passed.
+- **PR #441 (2026-12-24).** Not reached in API CI run 51570851300. Locally, the listed proofs that can run there passed on PostgREST v16.6
+  only (Stage 5 record section 23). The four pinned versions and the `prove-0196` proofs against S3 were not run. Status unchanged.
 - **Why deferred.** As for `QAN-BL-MATCH-07`.
 - **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
 - **Severity.** `HIGH`.
@@ -8945,6 +8950,7 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 Stage 3 conditional engineer
 - **Owner.** `UNASSIGNED`.
 - **Severity.** `MEDIUM`. The gate goes red intermittently on unrelated changes and hides real call regressions behind a known flake.
 - **Not exercised on PR #440 (2026-12-23).** The iOS Targeted Gate job was cancelled at the ISR-01 Stage 4 integration head `c6c29392` (run 51337441263): no gate step ran and nothing passed. PR #440 was merged as `19627b06` under the Product Owner's documented exception; the acceptance requirement stands.
+- **Not exercised on PR #441 (2026-12-24).** Run 51570851290: no hosted macOS runner took the job, and GitHub cancelled it after 15 minutes. No gate step ran and nothing passed.
 - **Due point.** Before the iOS Targeted Gate is required green for a merge, and at the latest before the Final Integrated Real Experience (`QAN-BL-INTEL-32`).
 - **Status.** `OPEN — UNASSIGNED`.
 - **Exit criterion.** The gate waits for an open uplink, bounded, before `/proof/speak`, or retries within a bounded window. Then `ITG-03` passes in three consecutive runs on an unchanged main.
@@ -8961,6 +8967,7 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 Stage 3 conditional engineer
 - **Owner.** `UNASSIGNED`.
 - **Severity.** `MEDIUM`.
 - **Not exercised on PR #440 (2026-12-23).** As for `QAN-BL-CI-15`: the gate job was cancelled at `c6c29392` (run 51337441263); ITG-08 did not run and is not passed.
+- **Not exercised on PR #441 (2026-12-24).** Run 51570851290: no hosted macOS runner took the job, and GitHub cancelled it after 15 minutes. No gate step ran and nothing passed.
 - **Due point.** Before the iOS Targeted Gate is required green for a merge, and at the latest before the FIE (`QAN-BL-INTEL-32`).
 - **Status.** `OPEN — UNASSIGNED`.
 - **Exit criterion.** One of the following, then ITG-08 passes in three consecutive runs on an unchanged main:

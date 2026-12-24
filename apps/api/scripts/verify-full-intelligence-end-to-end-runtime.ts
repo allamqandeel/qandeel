@@ -107,6 +107,8 @@ import { RuntimeEventPublisher } from '../src/runtime-events/runtime-event.publi
 import { isCompletedRuntimeEventV2, type RuntimeEventEnvelope } from '../src/runtime-events/runtime-event.types';
 import type { ModelRouterRequest } from '../src/model-router/model-router.types';
 import { PERSONAL_REPLY_ANSWER_TOKENS } from '../src/intelligence-runtime/integrated-context-budget-contract';
+import { DEFAULT_INTERACTION_PREFERENCES } from '../src/interaction-preferences/interaction-preferences.types';
+import { UNREAD_TURN_CAPABILITIES } from '../src/reply-intents/reply-intents.service';
 import type { PersonalKnowledgeItem } from '../src/model-router/personal-reply-context.types';
 import { HUMAN_INTELLIGENCE_PROVIDER_INSTRUCTIONS } from '../src/model-router/human-intelligence-provider-semantics';
 // Reused frozen A2 verification helpers (transport plumbing + provider doubles).
@@ -682,6 +684,7 @@ async function main(): Promise<void> {
     } as unknown as HimBrainContextService;
 
     const conversationalRouter = new DeterministicConversationalModelRouter(ASSISTANT_TURN_TEXT);
+    const personalReplyBuilder = productionPersonalReply({ serviceApi: serviceRoleApi, telemetry, correlation });
     const orchestrator = new ConversationOrchestratorService(
       conversationRepository, contextBuilder, new SafetyResponseGateService(),
       new HimTurnContextSelectionService(), deterministicSnapshotService, new HimReasoningConsumptionService(),
@@ -690,7 +693,7 @@ async function main(): Promise<void> {
       // ISR-01 Stage 5 (CA-S5-01, CA-S5-07): the REAL Personal request builder over the REAL knowledge supply, shared
       // history, consent coverage and QIR-004 assembler, through the same service-role substitute the canonical
       // conversation commands use - no test-only assembly shortcut.
-      productionPersonalReply({ serviceApi: serviceRoleApi, telemetry, correlation }),
+      personalReplyBuilder,
       conversationalRouter, correlation, telemetry,
       // W3-MEGA-M: the real Memory-control boundary. No turn of this smoke is a Memory command.
       new MemoryControlService(new MemoryControlRepository(memoryDataApi), new MemoryWriteEvaluatorService()),
@@ -1358,8 +1361,27 @@ async function main(): Promise<void> {
     const servedMemory: PersonalKnowledgeItem = {
       h: 'm1', statement: memoryCandidate!.content, about: 'USER', said: utcDay(memories[0].created_at), kind: 'STATED', state: 'CURRENT',
     };
-    assert.deepEqual([...secondKnowledge.aboutThisPerson, ...secondKnowledge.inPlay].filter((item) => item.kind !== 'UNDERSTANDING'), [servedMemory],
-      'background-created Memory is consumed by the next real foreground orchestration');
+    // ISR-01 Stage 5, Lean Reply (0296): what the conversation itself carries, word for word, is with the model already and is not
+    // sent a second time as an item; the turn's durable supply record still names it as given.
+    assert.deepEqual([...secondKnowledge.aboutThisPerson, ...secondKnowledge.inPlay].filter((item) => item.kind !== 'UNDERSTANDING'), [],
+      'the Memory whose own words the conversation still carries is not sent twice');
+    assert.deepEqual(await db.observer<{ memory_id: string }>(
+      'SELECT unnest(memory_ids) AS memory_id FROM cognition_private.turn_memory_supplies WHERE source_turn_id = $1', [secondTurnId]),
+      [{ memory_id: memories[0].id }], 'background-created Memory is consumed by the next real foreground orchestration');
+    // The same real builder, the same person and the same words, once the message has left the conversation: the item itself,
+    // exactly, and the understanding naming it.
+    const beyondWindow = await correlation.runRequest(() => personalReplyBuilder.open({
+      userId, accessToken: ACCESS_TOKEN, sessionId, turnId: secondTurnId, content: SECOND_TURN_TEXT, role: 'REPLY',
+    }).assemble({
+      surface: 'TEXT', messages: [{ role: 'USER', content: SECOND_TURN_TEXT }], currentUserContent: SECOND_TURN_TEXT,
+      preferences: DEFAULT_INTERACTION_PREFERENCES, safety: { disposition: 'ALLOW' }, capabilities: UNREAD_TURN_CAPABILITIES, latencyBudgetMs: 25_000,
+    }));
+    const beyondKnowledge = beyondWindow.request.personalReply!.knowledge;
+    assert.deepEqual([...beyondKnowledge.aboutThisPerson, ...beyondKnowledge.inPlay].filter((item) => item.kind !== 'UNDERSTANDING'), [servedMemory],
+      'the background-created Memory is served as the person\'s own current statement once the conversation no longer carries it');
+    assert.deepEqual(beyondKnowledge.inPlay.filter((item) => item.kind === 'UNDERSTANDING'), [reading('u1', GENERATED_CANDIDATE_STATEMENT, ['m1'])],
+      'the generated current Reading is consumed, resting on the supplied Memory');
+    assert.equal(refusedSmokeRequestShapes().length, 0, 'the builder asked only for the turn\'s own transport');
 
     // HIM consumption: the same real session snapshot, still PARTIAL, stress
     // KNOWN/HIGH, unmeasured metrics UNKNOWN/null, no inference introduced.
@@ -1554,11 +1576,12 @@ async function main(): Promise<void> {
       + `foreground_binding_read=${aggregateCensus.attempts(RELEVANCE_AUTHORITY_RPC)}`);
 
     // Understanding (CA-S5-07): the Reading Turn #1's background generated and
-    // indexed is found by this turn's words, as a plain statement naming the
-    // supplied Memory it rests on. The seeded Reading is just as current but was
+    // indexed is found by this turn's words, as a plain statement. It names no
+    // handle here: the Memory it rests on is in the conversation, not an item.
+    // The seeded Reading is just as current but was
     // not found, so it is not supplied merely for being of this conversation.
-    assert.deepEqual(secondKnowledge.inPlay.filter((item) => item.kind === 'UNDERSTANDING'), [reading('u1', GENERATED_CANDIDATE_STATEMENT, ['m1'])],
-      'the generated current Reading is consumed, resting on the supplied Memory');
+    assert.deepEqual(secondKnowledge.inPlay.filter((item) => item.kind === 'UNDERSTANDING'), [reading('u1', GENERATED_CANDIDATE_STATEMENT, [])],
+      'the generated current Reading reaches this turn as well');
     assert.equal(secondCall.serverGuidance.includes(SEEDED_HYPOTHESIS_STATEMENT), false, 'a Reading no search found is not pushed into the reply');
     // What binds each handle to its record stays on the server; the durable
     // reading-supply record of the turn names exactly the Readings really sent.

@@ -859,3 +859,43 @@ authorized local development and evaluation.
 6. **`QAN-BL-INTEL-45`** blocks general production activation and public release, not explicitly authorized private work on the Product
    Owner's test account.
 7. **Activation** of that account is prepared in the plan above. It is not executed, and no hosted change is authorized.
+
+## 23. The CI disposition of pull request #441 (Product Owner, 2026-12-24: "Final Targeted CI Disposition & Merge Preparation")
+
+**API CI, run 51570851300 at `8f956ddb`.** Every step up to 410 passed, the database verifiers and `0291` to `0302` included. Step 411, the Full
+Intelligence smoke, failed at `FOREGROUND_TURN_1`. The Integrated Brain and live-PostgREST steps after it were skipped.
+
+**Cause: the test programs, in two layers.** No product file changed; the product implementation stays `4aa9c3b6`.
+
+1. The proof transport's list of service-role functions did not name `server_withheld_words_v1` (`0297`), which every reply's history read calls. It is
+   now listed, and the real function runs. The refusal of anything unlisted is kept.
+2. Behind it, both programs still expected behaviour from before the authorized Lean Reply step (section 16) and the approved instruction copy:
+   - A Memory whose own words the conversation still carries is not sent a second time as an item. The programs now require that it is not
+     duplicated, that the turn's durable supply record names it, and that the item itself is served, exactly as before, where the conversation does not
+     carry it.
+   - Two sentences of the instruction copy were quoted in their old wording.
+
+   These programs last ran before that step. The local verification of section 21 did not include them.
+
+**Local result on the final schema** (real PostgreSQL 17, a Redis-compatible server, provider doubles, USD 0.00)
+
+| Proof | Result |
+|---|---|
+| Full Intelligence smoke; its transport tests | PASS; 6 of 6 |
+| Integrated Brain hardening v2 | PASS |
+| Static contracts that read these programs | 118 of 118 |
+| Type check of the application and its scripts | clean |
+| The PostgREST proofs of the skipped step, on PostgREST v16.6: `0131`, `0132`, `0149`, `0150`, `0155`, `0158` to `0163`, `0165`, `0166`, `0168`, `0185`, `0186`, `0187` | 17 of 17 |
+| CALL-ATTR-01 T-2; synthetic live call | 27 of 27; exit 0 |
+| Synthetic spoken turn, one call | 10 of 10 stages, on its third start: the first hit a 100-second limit of the local runner, the second lost its local PostgREST process |
+
+**Not executed; none of these is passed**
+
+- The four PostgREST versions CI pins (v12.2.9, v13.0.8, v14.18, v16.4). Only v16.6 was available locally.
+- The `0196` media worker, media service and first-audio isolation against S3 storage: the pinned ffmpeg 9.0.2 is not available locally. CI passed the
+  first two with the in-memory store.
+- The iOS Targeted Gate, run 51570851290: no hosted macOS runner took the job for 15 minutes ("The job was not acquired by Runner of type hosted even
+  after multiple attempts"), and GitHub cancelled it. No gate step ran.
+- "Validation evidence (VAL-01)" failed only as a consequence of the API result.
+
+**Disposition:** ENGINEERING INTEGRATION WITH DOCUMENTED EXCEPTIONS, for the Product Owner's explicit merge decision.

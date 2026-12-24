@@ -25,6 +25,8 @@ export const PERSONAL_REPLY_SERVICE_ROLE_RPCS = [
   'server_personal_reply_knowledge_v1',
   // 0293: the shared history as counted facts, and what was committed to Memory since the previous reply.
   'server_reply_continuity_v1',
+  // 0297: the words a model is given of this conversation's messages (ConversationRepository's history read); rows, not a value.
+  'server_withheld_words_v1',
   // 0235 / 0259: the search's content-free record (only while the person's retrieval is ACTIVE).
   'server_record_cognitive_decision_v1',
   // 0251 / 0241: after a failed knowledge read only.
