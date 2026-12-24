@@ -925,6 +925,9 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
     '0297_intel_semantic_review_01_withheld_words_v1.sql',
     '0299_intel_semantic_review_01_reflection_v1.sql',
     '0300_intel_semantic_review_01_living_supply_v1.sql',
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (the Product Owner's targeted protection correction, 2026-12-24; declared): 0301 masks
+    // forgotten words in the READERS of topic evidence (and accepts the mark where it was shown). It writes no Thread / Home table.
+    '0301_intel_semantic_review_01_forgotten_evidence_v1.sql',
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 lane C (0287, contract §7 amendment 11, 2026-12-21; a declared
     // re-anchor): 0287 names the person's world thread identity clock (it locks it, in 0278's order, before a reconciliation
     // decision establishes a topic) and CALLS 0278's one canonical establishment. It writes no Thread / Home table by

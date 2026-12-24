@@ -60,7 +60,11 @@ const withForgetting = (stood) => (schema, body, data) => {
   const earlier = source.messages.filter((m) => m !== asked && m.speaker === 'USER' && !/انسى/u.test(m.text));
   const words = [...bare(asked?.text.split(/[.؟!،]/u).slice(0, 2).join(' ') ?? '').filter((w) => earlier.some((m) => m.text.includes(w))),
     ...source.messages.filter((m) => m.source === true).flatMap((m) => bare(m.text).slice(0, 2))];
-  return { words: source.messages.filter((m) => m === asked || m.source === true || words.some((w) => m.text.includes(w))).map((m) => ({ message: m.ref, quote: null })) };
+  // A message of several sentences is quoted by those of the matter (the request's own first one always is); another message whole.
+  const sentences = (m) => m.text.split(/(?<=[.؟!])\s+/u);
+  const of = (m) => sentences(m).filter((s, i) => (m === asked && i === 0) || words.some((w) => s.includes(w)));
+  return { words: source.messages.filter((m) => m === asked || m.source === true || words.some((w) => m.text.includes(w)))
+    .flatMap((m) => (sentences(m).length > 1 && of(m).length > 0 ? of(m).map((quote) => ({ message: m.ref, quote })) : [{ message: m.ref, quote: null }])) };
 };
 
 /** The provenance directives of a message, applied to the standing answer (see the header). */

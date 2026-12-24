@@ -19,16 +19,16 @@ describe('forgotten words (0297)', () => {
     const before = { ...scope, turns: [{ ...scope.turns[0]!, content: 'اتطردت من الشغل وأخويا سافر', shown: '[removed at their request] وأخويا سافر' }, ...scope.turns.slice(1)] };
     expect(forgottenWordsData(before)).not.toContain('اتطردت');
     expect(forgottenPlaces(JSON.stringify({ words: [{ message: 'M1', quote: 'أخويا سافر' }, { message: 'M3', quote: null }] }), before)).toEqual([
-      { turnId: 't0' }, { turnId: 't1', start: 17, end: 27 }, { turnId: 't3' }]);
+      { turnId: 't0' }, { turnId: 't1', start: 17, end: 27 }, { turnId: 't3', start: 0, end: 7 }]);
   });
 
   it('locates every place the words stand, in code points, and withholds what was not read whole', () => {
     expect(forgottenPlaces(JSON.stringify({ words: [{ message: 'M1', quote: 'أختي اتطلقت' }, { message: 'M2', quote: null }, { message: 'M3', quote: null }] }), scope)).toEqual([
-      { turnId: 't0' }, { turnId: 't1', start: 2, end: 13 }, { turnId: 't1', start: 16, end: 27 }, { turnId: 't2' }, { turnId: 't3' }]);
+      { turnId: 't0' }, { turnId: 't1', start: 2, end: 13 }, { turnId: 't1', start: 16, end: 27 }, { turnId: 't2', start: 0, end: 2 }, { turnId: 't3', start: 0, end: 7 }]);
   });
 
   it('withholds the whole message when the quote is not word for word in it', () => {
-    expect(forgottenPlaces(JSON.stringify({ words: [{ message: 'M1', quote: 'اختي اطلقت' }, { message: 'M3', quote: null }] }), scope)).toEqual([{ turnId: 't0' }, { turnId: 't1' }, { turnId: 't3' }]);
+    expect(forgottenPlaces(JSON.stringify({ words: [{ message: 'M1', quote: 'اختي اطلقت' }, { message: 'M3', quote: null }] }), scope)).toEqual([{ turnId: 't0' }, { turnId: 't1' }, { turnId: 't3', start: 0, end: 7 }]);
   });
 
   // The request always holds the matter: "said nowhere" would report a forgetting that withheld nothing.
@@ -48,7 +48,7 @@ describe('forgotten words (0297)', () => {
     const answer = '{"words":[{"message":"M3","quote":null}]}';
     const rpc = jest.fn(async (name: string) => (name === 'server_claim_forget_scope_v1' ? scope : 'READ_AGAIN'));
     expect(await findForgottenWords({ rpc, client: client(answer) })).toBe('FAILED');
-    expect(rpc).toHaveBeenLastCalledWith('server_name_forgotten_words_v1', { p_scope_id: 's', p_user_id: 'u', p_origin_turn_ids: ['t1'], p_words: [{ turnId: 't0', start: null, end: null }, { turnId: 't3', start: null, end: null }] });
+    expect(rpc).toHaveBeenLastCalledWith('server_name_forgotten_words_v1', { p_scope_id: 's', p_user_id: 'u', p_origin_turn_ids: ['t1'], p_words: [{ turnId: 't0', start: null, end: null }, { turnId: 't3', start: 0, end: 7 }] });
     expect(await findForgottenWords({ rpc: async () => null, client: client(answer) })).toBe('NONE');
   });
 

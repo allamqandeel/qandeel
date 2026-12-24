@@ -16,13 +16,14 @@ import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { productionAiProviderCallAccounting } from '../ai-usage/production-ai-provider-call-accounting';
 import type { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
 import { readLegacyWriterStops } from '../cognition/cognition-gate.service';
+import { readWithheldCallAttention } from '../cognition/withheld-words';
 import type { BackgroundPermitGate } from '../live-analysis/background-permits';
 import { createStructuredBrain } from '../model-router/structured-brain.factory';
 import {
   LiveCallAttentionBinding, type LiveCallAttention, type LiveCallAttentionChannel, type LiveCallAttentionSession,
 } from '../voice/call-turn/live-call-attention.port';
 import { CallAttentionRepository, type CallAttentionStore, type SettledDueHalf } from './call-attention.repository';
-import { CallAttentionTracker } from './call-attention.tracker';
+import { CallAttentionTracker, type WithheldAttention } from './call-attention.tracker';
 import { BrainAttentionEvaluator, loadAttentionBrainConfig } from './brain-attention-evaluator';
 import type { AttentionEvaluator, AttentionObservation, ProvisionalAttentionConfig } from './provisional-attention.types';
 
@@ -48,6 +49,8 @@ export interface LiveAttentionParts {
   readonly signal?: (op: string, outcome: string) => void;
   /** ISR-01 B-6.1 (0258): is the person's present attention writer (RECONCILIATION) stopped now? Throws when unanswerable. */
   readonly legacyWriterStopped?: (userId: string) => Promise<boolean>;
+  /** Stage 5 (0301): what of the call was forgotten since it was heard. */
+  readonly withheld?: (userId: string, callId: string) => Promise<WithheldAttention>;
 }
 
 /**
@@ -64,6 +67,7 @@ export function liveCallAttentionOf(parts: LiveAttentionParts): LiveCallAttentio
         observe: parts.observe ? (o) => parts.observe!(channel.callId, o) : undefined, signal: parts.signal,
         disclose: channel.discloseAttention ? (d) => channel.discloseAttention!(d) : undefined,
         legacyWriterStopped: parts.legacyWriterStopped ? () => parts.legacyWriterStopped!(channel.userId) : undefined,
+        withheld: parts.withheld ? () => parts.withheld!(channel.userId, channel.callId) : undefined,
       });
       const here = byCall.get(channel.callId) ?? new Set<CallAttentionTracker>();
       here.add(tracker);
@@ -154,6 +158,7 @@ export function productionLiveCallAttention(
     evaluator, store: new CallAttentionRepository(serviceApi), permits,
     config: { emergencyCallSpendUsd: readEmergencyCallSpendUsd(environment) },
     legacyWriterStopped: legacyAttentionWriterStopped(serviceApi),
+    withheld: (userId, callId) => readWithheldCallAttention((name, body) => serviceApi.rpc(name, body), userId, callId),
   });
 }
 

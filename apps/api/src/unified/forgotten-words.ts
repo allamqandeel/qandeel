@@ -71,6 +71,8 @@ export function forgottenPlaces(answer: string, scope: ForgetScope): readonly Wi
         found.push({ turnId: turn.turnId, start, end: start + codePointLength(quote) });
       }
     }
+    // The whole message belongs to it: said so, its words are named from end to end. A quote that is not there names nothing: withheld whole.
+    if (word.quote === null) found.push({ turnId: turn.turnId, start: 0, end: codePointLength(turn.content) });
     places.push(...(found.length > 0 ? found : [{ turnId: turn.turnId }]));
   }
   // The request itself holds the matter: an answer without it did not find what was asked, and is never taken for "said nowhere".

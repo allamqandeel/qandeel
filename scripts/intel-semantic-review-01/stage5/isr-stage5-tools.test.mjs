@@ -145,3 +145,17 @@ test('the projection keeps the approved lanes, stops the conversation at its bud
   assert.equal(project({ cohort: cohort.map((c) => c.theCase), development: [], rate: 0.05 }).fits, false);
   const long = of('s4d-s5-i1-long-text'); assert.ok(historyTokens(long, 1500) < historyTokens(long));
 });
+
+test('forget check: a forgotten stretch in a later request is a leak; what is the person\'s elsewhere, came before, or is being named is not', async () => {
+  const { leaksOf } = await import('./isr-stage5-forget-check.mjs');
+  const matters = [{ scope: 's1', at: 100, namedAt: 200, passages: ['worked at the old harbour restaurant'], derived: ['Harbour quarrel'] }];
+  const shown = ['she worked at the pharmacy'];
+  const of = (at, text, naming = false) => leaksOf({ matters, shown, requests: [{ at, name: 'r', text, naming }] }).length;
+  assert.equal(of(150, 'quote: the old harbour restaurant'), 1);
+  assert.equal(of(150, 'topic Harbour quarrel'), 1, 'a name made of it');
+  assert.equal(of(150, 'harbour'), 1, 'one word of it said nowhere else');
+  assert.equal(of(90, 'quote: the old harbour restaurant'), 0, 'before the confirmation');
+  assert.equal(of(150, 'she worked at the pharmacy'), 0, 'their own words elsewhere');
+  assert.equal(of(150, 'the old harbour restaurant', true), 0, 'the one request that finds the words');
+  assert.equal(of(250, 'the old harbour restaurant', true), 1, 'found already');
+});

@@ -1,9 +1,10 @@
 // ISR-01 ARC 2 / Stage 5, Steps 2 and 3: hosts what a person on the unified path has instead of the separate background passes -
 // REFLECT (reflection/), and finding the words of a matter they asked to forget (forgotten-words.ts).
 //
-// INERT BY DEFAULT, as its neighbours are: it runs only where it is switched ON (`ISR_UNIFIED_WORKER=on`), never in a test
-// process. Even switched on it does nothing for anybody whose unified path is not on (0297, `server_set_unified_v1`): the
-// database's claims offer nothing for them. Several instances may host it at once.
+// REFLECT is INERT BY DEFAULT, as its neighbours are: only where it is switched ON (`ISR_UNIFIED_WORKER=on`), and even then
+// for nobody whose unified path is not on (0297, `server_set_unified_v1`). FINDING FORGOTTEN WORDS is protection, not the new
+// path: it runs in every process but a test one, for everybody (0301) - until the words are found, everything they could be in is
+// withheld. Several instances may host both at once.
 import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { productionAiProviderCallAccounting } from '../ai-usage/production-ai-provider-call-accounting';
 import { CognitionGateService } from '../cognition/cognition-gate.service';
@@ -53,11 +54,11 @@ export class UnifiedWorkerHost implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
-    if (!unifiedWorkerEnabled()) return;
+    if (process.env.NODE_ENV === 'test') return;
     this.unlisten = forgettingAsked.listen(() => { void this.forget(); });
     this.timer = setInterval(() => {
       void this.forget();
-      this.running ??= this.reflect().finally(() => { this.running = null; });
+      if (unifiedWorkerEnabled()) this.running ??= this.reflect().finally(() => { this.running = null; });
     }, REFLECTION_POLICY.intervalMs);
     this.timer.unref?.();
   }

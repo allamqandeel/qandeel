@@ -21,3 +21,13 @@ export function shownTurn<T extends { readonly id: string; readonly content: str
   const words = withheld.get(turn.id);
   return words === undefined ? turn : { ...turn, content: words };
 }
+
+/**
+ * Stage 5 (0301): when something of this call's conversation was last forgotten, and the subjects of its running understanding
+ * that were heard before it. Throws when it cannot be answered: the caller then sends nothing.
+ */
+export async function readWithheldCallAttention(rpc: (name: string, body: Record<string, unknown>) => Promise<unknown>, userId: string, callId: string): Promise<{ at: string | null; subjects: string[] }> {
+  const read = await rpc('server_call_attention_withheld_v1', { p_user_id: userId, p_call_id: callId }) as { at?: unknown; subjects?: unknown } | null;
+  if (!read || (read.at !== null && typeof read.at !== 'string') || !Array.isArray(read.subjects) || !read.subjects.every((s) => typeof s === 'string')) throw new Error('WITHHELD_ATTENTION_INTEGRITY');
+  return { at: read.at as string | null, subjects: read.subjects as string[] };
+}

@@ -273,8 +273,8 @@ export function callAnalysisChainTimeouts(environment: NodeJS.ProcessEnv = proce
     // ISR-01 Stage 2 (WP2.2 / WP2.3): the scoped consolidation worker. INERT unless ISR_CONSOLIDATION_WORKER=on (and never in
     // a test process); its binding is lazy, so nothing is read or asked until a row of a SHADOW / ACTIVE person is claimed.
     ConsolidationWorkerHost,
-    // ISR-01 Stage 5, Steps 2-3: Reflect, and finding the words of a forgetting. INERT unless ISR_UNIFIED_WORKER=on, and for
-    // everybody whose unified path is not on.
+    // ISR-01 Stage 5: finding the words of a forgetting, for everybody (0301); and Reflect, INERT unless ISR_UNIFIED_WORKER=on, and
+    // for everybody whose unified path is not on.
     UnifiedWorkerHost,
     LivingKnowledgeService,
     // INTEL-LIVE-01 CP1: the call's provisional attention lane - OFF unless LIVE_CALL_PROVISIONAL_ATTENTION is ON; a test
