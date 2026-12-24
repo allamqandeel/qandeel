@@ -391,7 +391,8 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
       // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 6A (2026-12-24; declared): exactly 0303 and 0304 follow 0302.
       '0303_intel_semantic_review_01_changes_integrity_v1.sql',
       '0304_intel_semantic_review_01_one_path_v1.sql',
-      '0305_intel_semantic_review_01_lasting_knowledge_v1.sql'],
+      '0305_intel_semantic_review_01_lasting_knowledge_v1.sql',
+      '0306_intel_semantic_review_01_matter_of_its_own_v1.sql'],
   'CP2 adds exactly 0190 after 0189, CP3 exactly 0191 after 0190, CP4 exactly 0192 after 0191, S8B-06 CP3 R3 exactly 0193 after 0192, INTEL-04 exactly 0194 after 0193, S8B-07 CP1-A exactly 0195 after 0194, S8B-07 CP1-B exactly 0196 after 0195, COSMOS E-2 Slice B exactly 0197 after 0196');
   const scripts = JSON.parse(read('package.json')).scripts;
   assert.equal(scripts['verify:live-call-authority:integration'], 'node --env-file-if-exists=.env database/verify-migration-0189.mjs');

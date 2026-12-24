@@ -2085,6 +2085,10 @@ jobs:
       # due and at what was not looked at for longest; what was asked for stays marked through corrections; a note may rest on the person's words.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 6A lasting knowledge (0305) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:lasting-knowledge
+      # INTEL-SEMANTIC-REVIEW-01 Stage 6A (0306): a matter the person said is its own joins the topic their message opened for it, or is known by their
+      # request when all it holds already tells another topic; no second topic of one matter, and no other topic is ever taken for it.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 6A matter of its own (0306) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:matter-of-its-own
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

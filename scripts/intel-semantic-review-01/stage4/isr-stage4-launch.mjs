@@ -74,7 +74,7 @@ const PORT = '55840';
 const log = (line) => console.log(`[isr-01 stage4 launch] ${line}`);
 const refuse = (why) => { console.error(`[isr-01 stage4 launch] NOT RUN: ${why}; nothing was sent.`); process.exit(2); };
 
-const KNOWN = ['case', 'arch', 'base', 'quiet-ms', 'template', 'out-root', 'ceiling-usd', 'judge-run', 'judge-runs', 'judge-tag', 'judge-passes', 'call', 'unified', 'quiet', 'judge-life', 'budget', 'mode', 'confirm-cap-usd', 'campaign', 'campaign-cap-usd'];
+const KNOWN = ['case', 'arch', 'base', 'quiet-ms', 'template', 'out-root', 'ceiling-usd', 'judge-run', 'judge-runs', 'judge-tag', 'judge-passes', 'call', 'unified', 'quiet', 'judge-life', 'again', 'budget', 'mode', 'confirm-cap-usd', 'campaign', 'campaign-cap-usd'];
 const args = {};
 for (const a of process.argv.slice(2)) {
   const m = /^--([a-z0-9-]+)=(.+)$/u.exec(a);
@@ -82,12 +82,12 @@ for (const a of process.argv.slice(2)) {
   args[m[1]] = m[2];
 }
 const { LAUNCH, SWITCHES } = createRequire(import.meta.url)('../standard/andeel-standard.cjs');
-const STANDARD = args['judge-run'] === undefined && args['judge-runs'] === undefined && args['judge-life'] === undefined && Object.keys(LAUNCH).every((name) => args[name] === undefined);
+const STANDARD = args['judge-run'] === undefined && args['judge-runs'] === undefined && args['judge-life'] === undefined && args.again === undefined && Object.keys(LAUNCH).every((name) => args[name] === undefined);
 if (STANDARD) Object.assign(args, LAUNCH);
 const arch = args.arch ?? 'stage4';
 const base = args.base ?? 'legacy';
 if (!['legacy', 'stage4', 'stage5'].includes(arch) || !['legacy', 'arc1'].includes(base)) refuse('--arch=legacy|stage4|stage5 and --base=legacy|arc1');
-const JUDGING = args['judge-run'] !== undefined || args['judge-runs'] !== undefined || args['judge-life'] !== undefined;
+const JUDGING = args['judge-run'] !== undefined || args['judge-runs'] !== undefined || args['judge-life'] !== undefined || args.again !== undefined;
 // One path since 0304. An earlier architecture is replayed from the recovery reference that still holds it.
 if (!JUDGING && (arch !== 'stage5' || base !== 'arc1' || args.unified !== 'active')) refuse('this product has one path (--arch=stage5 --base=arc1 --unified=active); an earlier architecture is replayed from its recovery reference');
 const quietMs = args['quiet-ms'] ?? '60000';
@@ -148,7 +148,7 @@ if (judgeTag !== undefined && (judgeRuns === undefined || !/^[a-z0-9]{1,12}$/u.t
 // --judge-passes=3: the pooled V2 judging asks MATCH and CORRECTNESS three times and records what two passes agree on.
 const judgePasses = args['judge-passes'];
 if (judgePasses !== undefined && (judgeRuns === undefined || judgeTag === undefined || judgePasses !== '3')) refuse('--judge-passes=3 goes with --judge-runs and its own --judge-tag');
-const judgeKind = judgeRuns !== undefined ? `judge-v2${judgeTag ? `-${judgeTag}` : ''}` : judgeRun !== undefined ? 'judge' : judgeLife !== undefined ? 'judge-life' : null;
+const judgeKind = judgeRuns !== undefined ? `judge-v2${judgeTag ? `-${judgeTag}` : ''}` : judgeRun !== undefined ? 'judge' : judgeLife !== undefined ? 'judge-life' : args.again !== undefined ? 'again' : null;
 const out = join(outRoot, 'runs', mode, label, `${stamp}-${theCase.id}`);
 const head = spawnSync('git', ['-C', REPO, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
 /** Anything in the working tree that is not in the committed head: a changed tracked file or a new file not ignored. */
@@ -184,7 +184,7 @@ if (!PAID) {
   const isr01Now = isr01LedgerUsd();
   const drift = Math.max(0, isr01Now - ISR01_LEDGER_SNAPSHOT_USD);
   const lane = Number(ceiling);
-  if (!lanePlan.feasible && judgeKind !== 'judge-life') refuse('no clean paid lane of this kind exists to show the cap is enough');
+  if (!lanePlan.feasible && !['judge-life', 'again'].includes(judgeKind)) refuse('no clean paid lane of this kind exists to show the cap is enough');
   if (lanePlan.feasible && lane < lanePlan.requiredUsd) refuse(`--ceiling-usd=${ceiling} is below the USD ${lanePlan.requiredUsd.toFixed(3)} this lane needs to finish with no request refused (projected cost, requests settled at their reservation, outstanding reservations)`);
   // ONE admission rule, counted on every paid Stage 4 lane state on disk (an open lane at its whole cap, a closed one at its charge).
   const states = statesUnder(join(outRoot, 'spend', 'paid')).map((q) => JSON.parse(readFileSync(q, 'utf8')));
@@ -240,6 +240,17 @@ if (judgeLife !== undefined) {
   const judged = spawnSync(process.execPath, [...preloads, join(ISR, 'stage6a', 'stage6a-judge.mjs')], { cwd: REPO, env, stdio: 'inherit' });
   log(`${mode.toUpperCase()} life judge exited ${judged.status ?? 1}`);
   finish(judged.status ?? 1, judged.status === 0);
+}
+if (args.again !== undefined) {
+  // Stage 6A: stored reflection requests of development runs, answered once more by this head (stage6a-again.ts).
+  const runs = args.again.split(',');
+  if (runs.some((run) => !isAbsolute(run) || !inside(run, join(outRoot, 'runs', 'paid')) || !existsSync(join(run, 'analysis-requests.jsonl')) || /s6a-life-b/u.test(run))) refuse('--again=<paid development run directories>');
+  const env = Object.fromEntries(KEEP.filter((n) => process.env[n] !== undefined).map((n) => [n, process.env[n]]));
+  mkdirSync(join(outRoot, 'again'), { recursive: true });
+  Object.assign(env, { NODE_ENV: 'development', ...guardEnv, CTKL_RUN_LABEL: `isr01-s6a-again-${mode}-${stamp}`, S6A_AGAIN_RUNS: JSON.stringify(runs), S6A_AGAIN_OUT: join(outRoot, 'again', `${stamp}-${mode}.json`) });
+  const asked = spawnSync(process.execPath, [...preloads, join(REPO, 'node_modules', 'ts-node', 'dist', 'bin.js'), '--transpile-only', '--project', join(REPO, 'apps', 'api', 'tsconfig.json'), join(ISR, 'stage6a', 'stage6a-again.ts')], { cwd: REPO, env, stdio: 'inherit' });
+  log(`${mode.toUpperCase()} again exited ${asked.status ?? 1}; ${env.S6A_AGAIN_OUT}`);
+  finish(asked.status ?? 1, asked.status === 0);
 }
 if (judgeRuns !== undefined) {
   if (judgeRuns.length < 2 || judgeRuns.length > 6 || new Set(judgeRuns.map((r) => resolve(r).toLowerCase())).size !== judgeRuns.length) refuse('--judge-runs=<2 to 6 distinct run directories>');

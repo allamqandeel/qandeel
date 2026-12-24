@@ -19,7 +19,7 @@ const RAW = {
 };
 const all = async (_kind: string, ids: readonly string[]) => ids;
 const materialOf = async (units: object[], bands?: (string | null)[], raw: object = RAW): Promise<ReflectionMaterial> => (await reflectionMaterial(claimOf(units, bands), raw, all)) as ReflectionMaterial;
-const NOTHING: ReflectionAnswer = { facts: [], knownChanges: [], labels: [], readings: [], readingMoves: [], matters: [], contexts: [], note: null, topics: [], reattributions: [], openMatters: [], topicActs: [] };
+const NOTHING: ReflectionAnswer = { passing: [], facts: [], knownChanges: [], labels: [], readings: [], readingMoves: [], matters: [], contexts: [], note: null, topics: [], reattributions: [], openMatters: [], topicActs: [] };
 const fact = (ref: string, units: string[], statement: string, more: object = {}) => ({ ref, units, from: [], statement, owner: 'SELF' as const, personName: null, personRelation: null, modality: 'STATED', temporal: 'CURRENT', days: null, lookAgain: null, asked: false,
   type: null, slot: null, keys: [], ...more });
 const NOW = new Date('2026-12-23T12:00:00Z');

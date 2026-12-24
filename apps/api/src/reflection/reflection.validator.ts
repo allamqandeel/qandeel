@@ -163,6 +163,7 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
   const stored = new Map<string, string>([...material.known.filter((fact) => !settled.has(fact.memoryId) && !fact.ended).map((fact): [string, string] => [`${fact.subject}\n${normalizeMemoryContent(fact.content)}`, fact.memoryId]),
     ...[...correctedAs].map(([key, at]): [string, string] => { const c = at.draft.corrections[at.at]; return [`${factSubject(material, c.targetMemoryId)}\n${key}`, c.memoryId]; })]);
   const contentOf = new Map<string, string>(); // for the sensitive-matter grounding of what is written over them
+  for (const _ of answer.passing) count('passing');
   for (const fact of answer.facts) {
     const outcome = verified(fact, refs(fact.units), false);
     if (typeof outcome === 'string') { count(`fact:${outcome}`); continue; }

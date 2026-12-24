@@ -27,7 +27,7 @@ const DIRECTIVE = /\s*⟦(من|بدل):\s*([^⟧]+)⟧\s*/u;
  */
 function reflected(data) {
   const source = tagged(data, 'reflection_source');
-  const answer = { facts: [], knownChanges: [], labels: [], readings: [], readingMoves: [], matters: [], contexts: [], note: null, topics: [], reattributions: [], openMatters: [], topicActs: [] };
+  const answer = { passing: [], facts: [], knownChanges: [], labels: [], readings: [], readingMoves: [], matters: [], contexts: [], note: null, topics: [], reattributions: [], openMatters: [], topicActs: [] };
   const known = source.known ?? [];
   for (const unit of source.units) {
     if (unit.speaker !== 'USER' || /^\[/u.test(unit.text)) continue;
