@@ -116,12 +116,12 @@ export const ACCEPTANCE_SIMULATED_BUILDERS: Record<string, Builder> = {
       topicUpdates: [], topicCorrection: null, correctionAnswer: null, knownUpdates: [] };
     return { units, subjects, topicUpdates: [], signals };
   },
-  // ISR-01 Stage 2 (WP2.2 / WP2.3): the consolidation of one claimed scope. The simulated brain has nothing to add with
+  // ISR-01 Stage 6A (0304): the disagreements of one call, each with its own decision. The simulated brain has nothing to add with
   // hindsight: a schema-valid NO-CHANGE answer (no topic entry, no reattribution; a reconciliation is left STILL_OPEN, the
   // one verdict that changes nothing and decides nothing).
   consolidation: (_schema, _body, data) => {
-    const source = tagged(data, 'consolidation_source');
-    return { verdict: source.scope === 'RECONCILIATION' ? 'STILL_OPEN' : null, topics: [], reattributions: [] };
+    const source = tagged(data, 'reconciliation_source');
+    return { decisions: (source.disagreements ?? []).map((entry: Json) => ({ disagreement: entry.ref, verdict: 'STILL_OPEN', settledWith: null, topics: [], reattributions: [], openMatters: [] })) };
   },
   // A "why ... ?" message is a reflective intent over every eligible evidence item; anything else is not.
   hypothesis_intent_extraction: (_schema, _body, data) => {

@@ -278,7 +278,7 @@ async function standing(report) {
     await replica(() => q('UPDATE public.memory_retrieval_profiles SET restated_count = 3 WHERE memory_id = $1', [said.id]));
     assert.deepEqual((await read(w.u)).unjudged, [said.id, goal.id], 'the person\'s own emphasis first, whatever the type');
     const item = itemOf(k, core);
-    assert.deepEqual(Object.keys(item).sort(), ['awaited', 'confirmed', 'content', 'createdAt', 'ended', 'expiresAt', 'id', 'lastStatedAt', 'mates', 'personName', 'personRelation', 'saidIn', 'source', 'subject', 'temporal', 'v']);
+    assert.deepEqual(Object.keys(item).filter((key) => key !== 'setAside').sort() /* 0305 (declared) says beside it whether it is set aside */, ['awaited', 'confirmed', 'content', 'createdAt', 'ended', 'expiresAt', 'id', 'lastStatedAt', 'mates', 'personName', 'personRelation', 'saidIn', 'source', 'subject', 'temporal', 'v']);
     assert.deepEqual([item.content, item.subject, item.temporal, item.ended], [core.content, 'SELF', 'CURRENT', false]);
   });
 }

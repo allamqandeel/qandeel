@@ -343,7 +343,9 @@ async function waitSettled(emu: PostgrestEmulator, user: string, label: string, 
     const queued = await emu.owner(`SELECT count(*)::int AS n FROM voice_private.call_analysis_queue q WHERE q.user_id = $1 AND q.queue_state IN ('PENDING', 'CLAIMED', 'RETRY_WAIT')`, [user]);
     // Stage 2: the consolidation work the analysis enqueued is part of what the turn costs and understands.
     const consolidating = STAGE2 === 'active'
-      ? await emu.owner(`SELECT count(*)::int AS n FROM cognition_private.consolidation_work w WHERE w.user_id = $1 AND w.state IN ('PENDING', 'CLAIMED')${UNIFIED ? " AND w.scope_kind = 'RECONCILIATION'" : ''}`, [user]) : [{ n: 0 }];
+      ? await emu.owner(`SELECT count(*)::int AS n FROM cognition_private.consolidation_work w WHERE w.user_id = $1 AND w.state IN ('PENDING', 'CLAIMED')${UNIFIED ? ` AND w.scope_kind = 'RECONCILIATION' AND EXISTS (SELECT 1 FROM cognition_private.reconciliation_items i
+          JOIN voice_private.calls k ON k.id = i.call_id WHERE i.id = w.scope_id AND k.state = 'ENDED')` : ''}`, [user]) : [{ n: 0 }];
+    // Stage 6A (0304): a call's disagreements are settled together once it has ended, so an open call does not wait for them.
     // PARKED (deferred with a next attempt) is counted in understanding.json, not waited for here.
     if (open.length === 0 && Number(queued[0]?.n ?? 0) === 0 && Number(consolidating[0]?.n ?? 0) === 0) return Date.now() - t0;
     if (Date.now() - t0 > ceilingMs) throw new Error(`${label}: analysis not terminal after ${ceilingMs} ms`);
