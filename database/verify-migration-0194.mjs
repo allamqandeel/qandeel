@@ -687,7 +687,9 @@ async function verifyStatic() {
       '0299_intel_semantic_review_01_reflection_v1.sql',
       '0300_intel_semantic_review_01_living_supply_v1.sql',
       '0301_intel_semantic_review_01_forgotten_evidence_v1.sql',
-      '0302_intel_semantic_review_01_heard_words_v1.sql'], 'after 0196 exactly the four COSMOS E-2 migrations, then 0201, then 0202, then 0203, then 0204, then 0205, then 0206, then 0207, then 0208, then 0209, then 0210, then 0211, then 0212, then 0213, then 0214, then 0215 .. 0223'));
+      '0302_intel_semantic_review_01_heard_words_v1.sql',
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 6A (2026-12-24; declared): exactly 0303 follows 0302.
+      '0303_intel_semantic_review_01_changes_integrity_v1.sql'], 'after 0196 exactly the four COSMOS E-2 migrations, then 0201, then 0202, then 0203, then 0204, then 0205, then 0206, then 0207, then 0208, then 0209, then 0210, then 0211, then 0212, then 0213, then 0214, then 0215 .. 0223'));
   const m0194 = readFileSync(`database/migrations/${M0194}`, 'utf8');
   const executable = m0194.replace(/^\s*--.*$/gmu, '');
   ok(!/GRANT /u.test(executable), '0194 grants nothing');

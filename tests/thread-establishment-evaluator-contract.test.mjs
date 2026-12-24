@@ -924,6 +924,8 @@ test('T-03B2a itself shipped no migration, no Thread row, no service_role grant 
     // They write no Thread / Home table by statement, create, alter or drop none, name no Home and establish nothing.
     '0297_intel_semantic_review_01_withheld_words_v1.sql',
     '0299_intel_semantic_review_01_reflection_v1.sql',
+    // RE-ANCHORED by Stage 6A (2026-12-24; declared): 0303 READS the person's own Threads to refuse a change of topics that are not theirs.
+    '0303_intel_semantic_review_01_changes_integrity_v1.sql',
     '0300_intel_semantic_review_01_living_supply_v1.sql',
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (the Product Owner's targeted protection correction, 2026-12-24; declared): 0301 masks
     // forgotten words in the READERS of topic evidence (and accepts the mark where it was shown). It writes no Thread / Home table.

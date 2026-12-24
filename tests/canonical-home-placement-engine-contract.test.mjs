@@ -989,6 +989,8 @@ test('no Thread id allocation, no Home durable allocation, no lifecycle / LF, no
     // reflection is shown of the topics, and the topics a context names).
     // They write no Thread / Home table by statement, create, alter or drop none, name no Home and establish nothing.
     '0299_intel_semantic_review_01_reflection_v1.sql',
+    // RE-ANCHORED by Stage 6A (2026-12-24; declared): 0303 READS the person's own Threads to refuse a change of topics that are not theirs.
+    '0303_intel_semantic_review_01_changes_integrity_v1.sql',
   ];
   for (const name of ISR01_THREAD_NAMING_MIGRATIONS) {
     assert.ok(migrations.includes(name), `${name} exists`);

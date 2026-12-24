@@ -331,7 +331,11 @@ async function catalogue(report) {
       // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0297; declared): whether a topic's current name was made of forgotten words is asked of the
       // ledger's own name reader (a yes or no; internal). It re-points no present reader.
       ...((await rows("SELECT to_regprocedure('cognition_private.topic_name_withheld_v1(uuid,uuid)') IS NOT NULL AS ok"))[0].ok
-        ? ['cognition_private.topic_name_withheld_v1(uuid,uuid)'] : [])].sort(),
+        ? ['cognition_private.topic_name_withheld_v1(uuid,uuid)'] : []),
+      // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 6A (0303; declared): what became of a change of topics the person asked for is told to the
+      // Reply with the topics' current names (internal). It re-points no present reader.
+      ...((await rows("SELECT to_regprocedure('cognition_private.topic_changes_v1(uuid,uuid)') IS NOT NULL AS ok"))[0].ok
+        ? ['cognition_private.topic_changes_v1(uuid,uuid)'] : [])].sort(),
     'no present reader (Replay resolver, moment read, world, reply) is re-pointed in this slice (until 0253, by its declared list)');
     const modeReaders = (await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.prosrc ~ 'server_activation_mode_v1|activation_modes'
         AND p.prosrc ~ 'understanding' ORDER BY 1`)).map((r) => r.f);
