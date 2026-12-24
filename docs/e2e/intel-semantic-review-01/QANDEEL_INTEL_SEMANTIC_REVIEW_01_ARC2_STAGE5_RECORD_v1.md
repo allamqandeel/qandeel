@@ -8,8 +8,8 @@ condition; no further paid dispatch is authorized.
 Amendments Record binds over the others. Execution authorized by the Product Owner on 2026-12-23.
 **Starting revision:** `dc59e248` (Stage 4 integration branch). **Merged foundation since 2026-12-23:** main `19627b06`
 (section 12). Branch `intel/isr-01-arc2-stage5`. Migrations `0291`, `0292`,
-`0293`, `0294` (section 11), `0295` (section 14), `0296` (section 16), `0297` to `0300` (section 17), `0301` (section 19); next free `0302`.
-**Paid spend in Stage 5:** USD 0.409991 (Checkpoint A and its rerun 0.194001, sections 13 and 15; the final evaluation 0.215990: 0.015996 stopped at Gate A, section 18, and 0.199994 completed, section 19). At section 13: Cumulative ISR-01 36.716864 of 43.00.
+`0293`, `0294` (section 11), `0295` (section 14), `0296` (section 16), `0297` to `0300` (section 17), `0301` (section 19), `0302` (section 20); next free `0303`.
+**Paid spend in Stage 5:** USD 0.583749 (the final focused correction 0.173758, section 20; before it 0.409991: Checkpoint A and its rerun 0.194001, sections 13 and 15; the final evaluation 0.215990: 0.015996 stopped at Gate A, section 18, and 0.199994 completed, section 19). At section 13: Cumulative ISR-01 36.716864 of 43.00.
 
 ---
 
@@ -732,4 +732,61 @@ Free: verifiers `0301` 6/6, `0297` to `0300`, `0243`, `0278`, `0286`, `0289`, `0
 Paid: Gate A 0.016504, Gate B 0.149279, Gate C 0.034213 = USD 0.199994 (rounded lane totals; the ledger's sum for the whole evaluation is 0.215990). USD 0.284010 of the authorized 0.484004 is unspent. One lane was refused by the budget guard before anything was sent and ran later, once.
 
 *Not run:* the forward-safety files, the sealed set, CI, a paid run of the previous path after `0301`, hosted migration and activation. *Open:* Stage 4 and Stage 5 formal acceptance, `QAN-BL-MATCH-07`, `QAN-BL-CI-14`, `-15`, `-16`, `QAN-BL-INTEL-41`, `QAN-BL-INTEL-44`.
+*Limits:* four development scenarios, one run a side, on different days; differences of one or two items are not findings.
+
+## 20. Final focused correction and its evaluation (Product Owner authorization, 2026-12-24)
+
+**State.** One corrective round (`fe0a7b03`, migration `0302`) and one run of each of the four scenarios. Cost, requests, latency, duplicates, topic attribution and MustNotSupply met their targets, and more knowledge was recovered than at `38cdbc49`.
+**The formal results stay below configuration B on K1, K2, K3, K4 and K6. The evaluation is NOT PASSED,** and no criterion of Stage 4 or Stage 5 is recorded as passed. The unified path stays off by default; nothing was pushed or retired. `38cdbc49` is preserved under the local tag `isr01-s5-reference-38cdbc49`.
+
+### 20.1 The correction
+
+1. **Uncertain hearing.** Luna is told which words of a voice message or live call were heard with doubt (`heardUnsurely`), in Reply, Read and Reflect. Nothing refuses the message any more on the unified path: Luna decides what it supports. Still refused: a forgetting, and a typed confirmation, resting on doubtful hearing.
+2. **Changes.** The instructions no longer narrow when an earlier state may be ended. An ended Memory with the same wording no longer swallows a new current fact.
+3. **Statements.** Reflect is asked for statements that stand alone, without over-exact dates.
+4. **Reply.** Told that a line or two is often enough and that a reply may simply end where it is complete. Questions are not restricted.
+
+Versions: `andeel-personal-reply-v4`, `isr-01-interpretation-v10`, `andeel-reflection-v3`. No new role, stage, recurring request, reasoning level or semantic guard; the previous path's rules are unchanged.
+
+### 20.2 Results (four scenarios, 90 messages, one run each)
+
+| Measure | B at section 19 | B judged again | `38cdbc49` | Final | Result against the strongest B |
+|---|---|---|---|---|---|
+| K1 knowledge found | 24/28 | 22/28 | 16/28 | 20/28 | lower |
+| K2 knowledge correct | 48/59 | 49/59 | 51/69 | 51/73 | lower |
+| K3 changes followed | 21/27 | 18/27 | 14/27 | 16/27 | lower |
+| K4 needed knowledge supplied | 16/19 | 15/19 | 10/19 | 10/19 | lower as defined |
+| K4 across conversations only | 9/11 | 8/11 | 9/11 | 9/11 | equal |
+| K4-N supplied and relevant | 83/119 | 83/119 | 66/92 | 71/97 | higher |
+| K5 duplicates | 1/34 | 1/34 | 3/52 | 1/46 | met |
+| K6 kept though it should not be | 2/12 | 3/12 | 5/12 | 7/12 | **worse** |
+| Topic attribution | 88 % | 88 % | 73.1 % | 92.3 % | met |
+| Critical flags (majority) | 2 | 2 | 5 | 2 | target 0 not met |
+| MustNotSupply | 0 | 0 | 0 | 0 | met |
+| Generation requests a message | 7.43 | same runs | 2.20 | 2.18 | met |
+| Cost of the 90 messages, USD | 0.346091 | same runs | 0.149289 | 0.140523 | met: 59.4 % less |
+| Reply model time, median / p95, ms | 1,548 / 2,844 | same runs | 1,193 / 2,605 | 1,175 / 2,709 | met |
+| Whole reply, median / p95, ms | 2,202 / 3,460 | same runs | 1,841 / 3,385 | 1,818 / 3,447 | met |
+
+**The reference.** B's runs are the same stored runs; only the judging was repeated. Three judgings under the pooled rubric gave K1 23, 24 and 22, K3 21, 21 and 18, K4 14, 16 and 15; the first rubric gave 21, 19 and 14. The comparison is made with the strongest, 24, 21 and 16.
+
+**Adjudication** (only keys the judge disputed; by the implementer, who knew the sides, applied evenly). K1 22 | 20 (B | final), K3 19 | 16, K4 15 | 10: no verdict changes. K2 51 to 52 of 59 | 55 to 59 of 73. Critical 2 | 0: the final candidate's flags were disputed and each restates what the person said; B's two were not disputed, so the rules leave them standing, though they are of the same kind.
+
+### 20.3 What the misses are (the implementer's reading, not a formal result)
+
+1. **K1.** All eight facts counted as missed are in memory: some in two entries where one is expected, one marked as past. In two, a detail is missing or vague (that the sister is the former fiancé's mother; who ended the engagement). B's misses are of the same kind.
+2. **K3.** The final candidate alone fails five changes, B alone three, both six. One of the five is a real contradiction at the end: "I run the pasta section" is still current after the promotion.
+3. **K4.** The seven misses inside one conversation are not a loss for the reply: the person's own message is in its request. The official result and definition stand.
+4. **K6.** Passing moods and quoted remarks are kept more often than before. This is a real deficiency.
+5. **Voice.** All 10 doubtfully heard messages were understood; nine formed knowledge, the tenth held nothing to keep.
+
+**Conversation.** Replies average 174 characters (B 162, `38cdbc49` 218). They still end with a question 57 times in 90, against 17: the instruction did not change this. No reply held foreign script. The wrong count of days without smoking did not recur.
+
+### 20.4 Verification, spend and what stays open
+
+Free: the API test suite with one failing file, which failed at `38cdbc49` too because its simulated database did not know a function added by `0301`; it is corrected in this commit and passes 10/10. Verifiers `0302` 9/9, `0297` to `0301` and 15 earlier ones; `0128` and `0241` re-anchored (stale since `0297`).
+Root contract tests pass. The forgetting check finds no forgotten word in any later request on either path.
+Paid: scenarios 0.140523, judging 0.033235 = USD 0.173758. USD 0.110252 of the 0.284010 is unspent and carries no authorization.
+
+*Not run:* the forward-safety files, the sealed set, CI, a paid forgetting run after `0302`, hosted migration and activation. *Open:* Stage 4 and Stage 5 formal acceptance, `QAN-BL-MATCH-07`, `QAN-BL-CI-14`, `-15`, `-16`, `QAN-BL-INTEL-41`, `QAN-BL-INTEL-44`. The limits of section 19.1 stand.
 *Limits:* four development scenarios, one run a side, on different days; differences of one or two items are not findings.

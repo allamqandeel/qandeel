@@ -176,6 +176,11 @@ function attentionStore() {
       expect(body).toEqual({ p_user_id: expect.any(String) });
       return [] as T;
     }
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0301; declared): the lane asks what of its own understanding is withheld; nothing was forgotten here.
+    if (name === 'server_call_attention_withheld_v1') {
+      expect(body).toEqual({ p_user_id: expect.any(String), p_call_id: expect.any(String) });
+      return { at: null, subjects: [] } as T;
+    }
     if (name === 'server_record_call_attention_evaluation_v1') {
       records.push({ user: String(body.p_user_id), call: String(body.p_call_id), epoch: Number(body.p_connection_epoch), outcome: String(body.p_outcome), promptTokens: (body.p_prompt_tokens as number | null) ?? null });
       return [{ outcome: 'RECORDED', accounted_to_clock_ms: body.p_covers_to_clock_ms, first_event_seq: null, last_event_seq: null }] as T;
