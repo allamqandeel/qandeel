@@ -285,3 +285,29 @@ The person's own screens, the map and Replay read as before.
 - The [development and evaluation directive](ANDEEL_INTELLIGENCE_DEVELOPMENT_AND_EVALUATION_DIRECTIVE_v1.md) binds what follows.
 - **Money, final:** settled USD 2.354662 of 3.00; an interrupted trial about 0.024, at most 0.1326; after Checkpoint B 0.00. Nothing more is authorized.
 - **Authorized now:** one integration branch, one push, one pull request, one necessary CI cycle. The merge is a separate decision.
+
+## 13. Integration preparation (2026-12-25)
+
+**Reconciliation.** `main` had not moved since the work began (`515ed18e`), so the branch `intel/isr-01-arc2-stage6a` is `main` plus this work, with no conflict. It carries the post-merge documents of Stage 5, the activation step and Stage 6A.
+Product files are those of `31e154fd`. After it only documents changed, and one line of `verify-migration-0304`: a static check refuses a written count, so the seven responsibilities are now counted from their own list.
+
+**The standard configuration is the unified path.** Read in the code, not only in the settings: `0304` removed the function that turned it on or off for a person, `unified_v1` asks only whether the person has agreed, and the earlier passes are not in the code. The runner refuses to begin unless its 19 checks hold.
+
+**Two settings remain off when a server does not name them**, although the capabilities behind them are complete: `LIVE_CALL_PROVISIONAL_ATTENTION` (without it a call's disagreements are never reconciled) and `ANDEEL_KNOWLEDGE_CORRECTIONS` (without it a join or separation the person asks for is never confirmed).
+`.env.example` and the standard configuration set both. A developer's own older `.env` may not, and nothing then says so. They were approved as off by default for the hosted service, before this decision. They were not changed here, because the approved candidate is preserved: the Product Owner decides.
+
+**Local verification of the integration head, free**
+
+| Check | Result |
+|---|---|
+| All 307 migrations on an empty database | applied; the schema equals the verified one but for the times of installation |
+| Whole API test suite | 9,670 passed, 1 skipped |
+| Database static contracts | 1,358 of 1,358, after the line above |
+| Root contracts | 137 files of 137 |
+| Migration forward-safety | 35 of 35 |
+| Types | no error |
+| End-to-end programs with stand-in providers, the two missed before pull request 441 among them | 13 of 13 (the live-analysis proof stopped at a 7-minute limit of the local runner, then passed whole in 10) |
+| Proofs through a live PostgREST v16.6, a full synthetic call among them | 18 of 18 |
+| Database verifiers | reused from section 11; `0304` again after its line changed |
+
+**Only CI can show:** the four pinned PostgREST versions, the Replay media proofs with the pinned ffmpeg, and the iOS gate if it runs.
