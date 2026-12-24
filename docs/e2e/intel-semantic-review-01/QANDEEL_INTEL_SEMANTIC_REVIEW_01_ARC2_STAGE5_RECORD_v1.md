@@ -3,8 +3,8 @@
 **Date:** 2026-12-23
 **Status:** DEVELOPMENT CLOSED — DELIVERED & MEASURED, WITH DOCUMENTED OUTSTANDING DEFICIENCIES (Product Owner, 2026-12-24; section 21).
 **The unified architecture (Reply, Read, Reflect) is ADOPTED as ANDEEL's intelligence foundation (section 22); adoption is not acceptance.**
-Stage 4 and Stage 5 formal acceptance NOT PASSED; production activation NOT AUTHORIZED. Integration by one pull request, merged only on the
-Product Owner's explicit decision; no hosted migration. No further corrective round or paid evaluation is authorized.
+Stage 4 and Stage 5 formal acceptance NOT PASSED; production activation NOT AUTHORIZED. **MERGED into `main` as `515ed18e`
+(pull request #441, 2026-12-24; ENGINEERING INTEGRATION WITH DOCUMENTED EXCEPTIONS; section 24). STAGE 5 IS CLOSED.** No hosted migration. No further corrective round or paid evaluation is authorized.
 **Authority:** the approved contract packet filed beside this record (`…ARC2_STAGE5_*_v1.md`); the Final Approval Binding
 Amendments Record binds over the others. Execution authorized by the Product Owner on 2026-12-23.
 **Starting revision:** `dc59e248` (Stage 4 integration branch). **Merged foundation since 2026-12-23:** main `19627b06`
@@ -899,3 +899,16 @@ Intelligence smoke, failed at `FOREGROUND_TURN_1`. The Integrated Brain and live
 - "Validation evidence (VAL-01)" failed only as a consequence of the API result.
 
 **Disposition:** ENGINEERING INTEGRATION WITH DOCUMENTED EXCEPTIONS, for the Product Owner's explicit merge decision.
+
+## 24. Merge and closure (Product Owner, 2026-12-24: "Final PO Merge Authorization")
+
+**Stage 5 is CLOSED.** Pull request #441 was merged at the approved head `3be959c9` as `515ed18eaf53bac1c02abdd3b5b52af9e9d22ee4`, under
+ENGINEERING INTEGRATION WITH DOCUMENTED EXCEPTIONS. The merged tree is identical to the approved head's (`3c257356`). The three recovery tags of
+section 22 and the branch are kept.
+
+1. **The exceptions are accepted, not closed, downgraded or waived:** `QAN-BL-MATCH-07`, `-CI-14`, `-CI-15`, `-CI-16`, the `0196` media proofs over S3
+   storage, and the head itself, which no CI had confirmed. Formal Stage 4 and Stage 5 acceptance stay NOT PASSED.
+2. **CI on `main`** started from the merge by itself. No other cycle was started. Its result is read from the runs at `515ed18e` and is not claimed here.
+3. **No older intelligence engine is kept only because an earlier stage built it.** What Stages 1 to 5 completed must run through the unified path in
+   later development and testing. Prepared: the [activation step](ANDEEL_INTEGRATED_INTELLIGENCE_ACTIVATION_STEP_v1.md), whose section 2 counts what the paid runs did and did not exercise.
+4. **Next:** the [Stage 6 proposal](ANDEEL_STAGE6_PROACTIVE_INTELLIGENCE_PROPOSAL_v1.md), which begins with `QAN-BL-INTEL-45`. Neither is authorized to run.

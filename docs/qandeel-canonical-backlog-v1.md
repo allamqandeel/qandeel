@@ -9275,6 +9275,7 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 5 Checkpoint A correction (2
 - **Severity.** `HIGH`.
 - **Due point.** Mandatory before general production activation and before the first public release. Not a post-launch improvement.
 - **Activation condition clarified (2026-12-24, Product Owner, "Final PO Decision — A+ Unified Architecture Adoption", section 7).** This item blocks general production activation and public release. It does not prohibit explicitly authorized private development, evaluation, or controlled activation of the Product Owner's test account. Its severity and its resolution are unchanged. Its implementation needs a separate approved contract in an upcoming intelligence stage, and must keep cognitive freedom, knowledge integrity, retrieval quality and the measured economy.
+- **Assigned (2026-12-24, Product Owner, Final PO Merge Authorization).** The mandatory first part of Stage 6, before Proactive Intelligence. [Proposal](e2e/intel-semantic-review-01/ANDEEL_STAGE6_PROACTIVE_INTELLIGENCE_PROPOSAL_v1.md) section 2, not authorized to run.
 - **Status.** `DEFERRED — OWNED`.
 - **Exit criterion.** On a realistic long accumulation of knowledge, not only the 12 K6 cases: what is kept stays useful as the person's life changes, meaningful knowledge and explicit requests to remember are preserved, and retrieval quality and cost are measured as the store grows. The Product Owner accepts the result.
 
