@@ -96,7 +96,6 @@ const FILES = {
   intentAdapter: 'apps/api/src/hypothesis/brain-hypothesis-intent-extraction.provider.ts',
   associationAdapter: 'apps/api/src/hypothesis/brain-hypothesis-evidence-association.provider.ts',
   candidateAdapter: 'apps/api/src/hypothesis/brain-hypothesis-candidate.generator.ts',
-  understandingAdapter: 'apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts',
   cuConfig: 'apps/api/src/conversation-unit/cu-segmentation-provider.config.ts',
   focusConfig: 'apps/api/src/conversational-focus/focus-resolution-provider.config.ts',
   threadConfig: 'apps/api/src/thread-establishment/thread-establishment-provider.config.ts',
@@ -117,7 +116,6 @@ const FILES = {
   intentModule: 'apps/api/src/hypothesis/hypothesis-intent-extraction-provider.module.ts',
   associationModule: 'apps/api/src/hypothesis/hypothesis-evidence-association-provider.module.ts',
   candidateModule: 'apps/api/src/hypothesis/hypothesis-candidate-generator-provider.module.ts',
-  understandingModule: 'apps/api/src/personal-understanding/personal-understanding-capture-provider.module.ts',
   // S8A-04 CP1 (Product Owner D3, 2026-10-24): the Shared semantic reading, its config, its one composition and its pass.
   sharedReadingAdapter: 'apps/api/src/shared-world/brain-shared-semantic-interpreter.ts',
   sharedReadingConfig: 'apps/api/src/shared-world/shared-semantic-interpreter-provider.config.ts',
@@ -153,10 +151,6 @@ const FILES = {
   consolidationAdapter: 'apps/api/src/interpretation/consolidation/brain-consolidation.provider.ts',
   consolidationConfig: 'apps/api/src/interpretation/consolidation/consolidation-provider.config.ts',
   consolidationBinding: 'apps/api/src/interpretation/consolidation/consolidation-binding.ts',
-  // ISR-01 ARC 1 Stage 3 (WP3.1, 2026-12-20): knowledge stewardship - its adapter, configuration and ONE lazy composition.
-  stewardshipAdapter: 'apps/api/src/interpretation/stewardship/brain-stewardship.provider.ts',
-  stewardshipConfig: 'apps/api/src/interpretation/stewardship/stewardship-provider.config.ts',
-  stewardshipBinding: 'apps/api/src/interpretation/stewardship/stewardship-binding.ts',
   // CALL-ATTR-01 (2026-11-27): the call analysis worker, whose claimed items reach the semantic bindings' providers.
   callAnalysisWorker: 'apps/api/src/live-analysis/call-analysis.worker.ts',
   migration0175: 'database/migrations/0175_s8a_04_shared_social_memory_v1.sql',
@@ -202,7 +196,8 @@ const PROVIDER_CALL = { DEEPSEEK: 'chat.completions.create(', OPENAI: 'responses
 /**
  * RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (WP2.1 / WP2.2, 2026-12-17; a declared re-anchor; was: fourteen):
  * sixteen - the unified interpretation and the scoped consolidation joined the census (the last two entries).
- * ISR-01 ARC 1 Stage 3 (WP3.1, 2026-12-20): seventeen - knowledge stewardship joined (the last entry).
+ * ISR-01 ARC 1 Stage 3 (WP3.1, 2026-12-20): seventeen - knowledge stewardship joined.
+ * Stage 6A (0304, 2026-12-24; declared): fifteen - the per-message capture and stewardship were retired; Reflect does their work.
  * The sixteen structured adapters: each one's brain role (the ONE role table), its ledger family, the ONE composition that
  * builds it through the structured-brain factory, and the accounting that composition passes (the production accounting,
  * or the accounting it is HANDED where a synthetic harness shares the composition).
@@ -226,7 +221,6 @@ const ADAPTER_CENSUS = [
   // family, same accounting and SYNTHETIC_ONLY gate.
   // S8B-03 CP1 (2026-10-31, E5 / E6): re-pinned for the approved M-02 (a voice message, by band) and M-03 (a typed message)
   // texts and the source on the known items; same call, family, accounting and gate.
-  { key: 'understandingAdapter', role: 'PERSONAL_UNDERSTANDING_CAPTURE', family: 'PERSONAL_UNDERSTANDING_CAPTURE', composition: 'understandingModule', frozen: '361944c15d1715f31975dff7b53eb2de70a77702' /* RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (Step 1, 2026-12-23; a declared re-anchor of the PO-authorized Checkpoint A correction, commit b1dbab7b, whose pin had not moved with it); before it by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (CA-S5-10, 2026-12-23; a declared re-anchor): the capture's instructions are rewritten as enabling text and its schema and parser keep payload-sanity bounds only (no number of facts, no statement length); transport, client, accounting purpose, one call per capture and zero retries unchanged; the deadline (25 s) and the output budget (4,096) are its configuration's (was f3a90c61). Before it, RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 4 (the Final Cognitive Freedom & Knowledge Integrity Completion, 2026-12-22; a declared re-anchor): the request body may carry, per known item, when it was formed, what it rests on and that it is held for review, and two guidance paragraphs appended ONLY when such an item or a foreground-handled command is present (a request with neither is byte-identical to before); transport, client, accounting purpose, one call per capture, the timeout and the output budget unchanged (was 02ffc3bc, the Knowledge Integrity re-anchor). Before it, RE-ANCHORED by the Knowledge Integrity directive (2026-12-22; a declared re-anchor): the capture's PROMPT and SCHEMA change on the Product Owner's order - who a person is, is the model's reading (no literal label), the model is told the six-fact and 280-character bounds, a state expires by itself only when the person gave its end, a correction carries the complete corrected knowledge, and one replacement may replace several records (the commands bound); transport, client, accounting purpose, one call per capture, the timeout and the output budget unchanged (was 3316fc9a, the Cognitive Freedom re-anchor of 2240309a) */ },
   // S8A-04 CP1 (2026-10-24, Product Owner D3 / D4): the Shared semantic reading under its own family (migration 0174), through
   // the same shared client, JSON Output envelope, accounting boundary and SYNTHETIC_ONLY gate. Re-pinned 2026-10-24 for the
   // one §5.2 sentence the Product Owner approved at the CP1 Copy Gate (amendment §9.1); nothing else in the file changed.
@@ -256,8 +250,6 @@ const ADAPTER_CENSUS = [
   // boundary and SYNTHETIC_ONLY gate, zero SDK retries. Not frozen: Stage 2 is still under review.
   { key: 'interpretationAdapter', role: 'INTERPRETATION', family: 'INTERPRETATION', composition: 'interpretationBinding', handed: true },
   { key: 'consolidationAdapter', role: 'CONSOLIDATION', family: 'CONSOLIDATION', composition: 'consolidationBinding', handed: true },
-  // ISR-01 Stage 3: STEWARDSHIP is accounted under the CONSOLIDATION family until 0281 widens the 0270 CHECK.
-  { key: 'stewardshipAdapter', role: 'STEWARDSHIP', family: 'CONSOLIDATION', composition: 'stewardshipBinding', handed: true },
 ];
 // Kept wide on purpose: a reintroduced Anthropic Messages or Gemini transport, or a third SDK client, is still a census
 // entry that does not exist, so the census test fails on it.
@@ -268,7 +260,7 @@ const ADAPTERS = ADAPTER_CENSUS.map((entry) => entry.key);
 const ROLE_CONFIGS = ['cuConfig', 'focusConfig', 'threadConfig', 'continuityConfig', 'intentConfig', 'associationConfig', 'candidateConfig', 'understandingConfig', 'sharedReadingConfig',
   'sharedMemoryConfig', 'publicSemanticConfig',
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 2 (WP2.1 / WP2.2, 2026-12-17; a declared re-anchor; was: eleven).
-  'interpretationConfig', 'consolidationConfig', 'stewardshipConfig'];
+  'interpretationConfig', 'consolidationConfig'];
 const CONFIGS = ['routerConfig', 'openaiRouterConfig', ...ROLE_CONFIGS];
 /** A provider other than the two selectable ones, its credential, its SDK or its endpoint. */
 const FOREIGN_PROVIDER = /ANTHROPIC_API_KEY|GOOGLE_AI_API_KEY|GEMINI_API_KEY|@anthropic-ai\/|@google\/(?:genai|generative-ai)|api\.anthropic\.com|generativelanguage\.googleapis\.com|\bnew Anthropic\(|ClaudeModelRouter|GeminiModelRouter|accountedAnthropicMessagesClient|accountedGeminiTransport/u;
@@ -697,7 +689,7 @@ function attributionViolations(world) {
 // ---------------------------------------------------------------------------------------------------------------
 const AI_PATH_KEYS = ['clients', 'production', 'deepseekRouter', 'deepseekClient', 'deepseekBrain', 'openaiRouter', 'openaiClient', 'registry', 'brainProvider', 'brainSeam', 'brainFactory',
   'replyFactory', 'liveCallRouter', 'routerModule', 'healthProbe', 'conversationModule', 'focusBinding', 'threadBinding', 'continuityBinding', 'intentModule', 'associationModule',
-  'candidateModule', 'understandingModule', 'sharedReadingModule', 'sharedMemoryModule', 'sharedJudgeModule', 'publicSemanticModule', 'publicReplyModule', 'attentionModule', ...ADAPTERS, ...CONFIGS,
+  'candidateModule', 'sharedReadingModule', 'sharedMemoryModule', 'sharedJudgeModule', 'publicSemanticModule', 'publicReplyModule', 'attentionModule', ...ADAPTERS, ...CONFIGS,
   // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214, 2026-12-05): the Reading embedding paths.
   'readingEmbedder', 'openaiReadingEmbedder', 'readingIndexWorker', 'readingQueryEmbedding'];
 

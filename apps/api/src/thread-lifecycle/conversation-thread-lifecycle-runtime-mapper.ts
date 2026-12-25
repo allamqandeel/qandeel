@@ -95,7 +95,10 @@ export function mapConversationThreadLifecycleRuntimeContext(
   const bindingByThread = new Map<string, SessionThreadFocusBinding>();
   let lastBoundSp = 0;
   for (const entry of row.session_focus_thread_bindings) {
-    if (!isRecord(entry) || !hasExactKeys(entry, ['binding_id', 'thread_id', 'emerging_focus_id', 'bound_cu_id', 'bound_sp', 'binding_kind'])) return invalid();
+    if (!isRecord(entry)) return invalid();
+    const { current_thread_id: currentThreadId, ...bound } = entry;
+    if (!hasExactKeys(bound, ['binding_id', 'thread_id', 'emerging_focus_id', 'bound_cu_id', 'bound_sp', 'binding_kind'])) return invalid();
+    if ('current_thread_id' in entry && (!isUuid(currentThreadId) || currentThreadId === entry.thread_id)) return invalid();
     if (!isUuid(entry.binding_id) || !isUuid(entry.thread_id) || !isUuid(entry.emerging_focus_id) || !isUuid(entry.bound_cu_id) || !isSp(entry.bound_sp)) return invalid();
     if (!isMember(THREAD_FOCUS_BINDING_KINDS, entry.binding_kind)) return invalid();
     const bindingKind: ThreadFocusBindingKind = entry.binding_kind;
@@ -116,6 +119,7 @@ export function mapConversationThreadLifecycleRuntimeContext(
       boundCuId: entry.bound_cu_id,
       boundSp: entry.bound_sp,
       bindingKind,
+      ...(isUuid(currentThreadId) ? { currentThreadId } : {}),
     };
     bindings.push(binding);
     bindingByThread.set(binding.threadId, binding);

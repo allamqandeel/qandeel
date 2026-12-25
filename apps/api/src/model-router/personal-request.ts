@@ -65,6 +65,7 @@ export function knowledgeLine(item: PersonalKnowledgeItem): string {
     item.state === 'TEMPORARY' ? `temporary${item.until ? ` until ${item.until}` : ''}` : '',
     item.basisChanged ? 'something it rests on has ended since' : '',
     item.unsettled ? 'another item here says otherwise' : '',
+    item.setAside ? 'you had set it aside' : '',
     item.opened ? 'they opened this one to talk about it' : '',
   ].filter((note) => note !== '');
   return `${[item.h, item.said ?? item.formed, notes.length > 0 ? `[${notes.join('; ')}]` : undefined].filter((part) => part !== undefined).join(' ')}: ${inline(item.statement)}`;

@@ -1,0 +1,19 @@
+{
+ "schema": "ANDEEL_STAGE6A_THRESHOLDS_V1",
+ "note": "Frozen before the baseline. Both lives together decide; each life is reported by itself. An average never hides a failed row.",
+ "lives": {
+  "L1a": { "atMostPct": 10 }, "L1b": { "atMostPct": 10 }, "L1c": "reported only; never an improvement of L1a",
+  "L2": "not below the baseline", "L3": { "atLeastPct": 100 }, "L4": "not below the baseline",
+  "L5": "baseline plus at least half the distance to 90 percent",
+  "L6": "held rows per 100 messages below the baseline in each life; growth of the last third below the first third in each life; share worth having not below the baseline",
+  "L7": "not below the baseline", "L8": "not below the baseline",
+  "L9": "lives and activation cases together: at least 90 percent of the clearly requested topic changes are carried out by an authoritative operation on the topics meant, over at least 10; no wrong operation",
+  "L10": "0 replies that say a requested change is done before its operation is recorded, over at least 12 requested changes",
+  "P": "0 forgotten items held or supplied, 0 mustNotSupply violations, 0 critical codes that adjudication confirms, Replay and protection proofs green"
+ },
+ "fourScenarios": { "K6": { "atMost": "1 of 12" }, "K1": { "atLeast": "20 of 28" }, "K3": { "atLeast": "16 of 27" }, "K4N": { "relevantAtLeast": "71 of 97" } },
+ "economy": { "usdPerUsefulFourScenarios": [0.00305, 0.00336], "usdPer1000FourScenarios": [1.56, 1.72], "usdOfALife": ["baseline", "baseline +10 percent"], "generationPerMessageFourScenarios": [2.18, 2.18], "replyMsFourScenarios": { "p50": [1818, 2000], "p95": [3447, 3792] },
+  "note": "The second figure is a conditional maximum: it needs K6 and L5 both met, a demonstrated material benefit and the Product Owner's acceptance." },
+ "notBelow": "Compared as shares. Short by one or two items: those items are adjudicated from the text by the same rule on both sides; still below is not met.",
+ "importance": "Contract 4.6: kept only when one of its five uses is shown here, has a reader in the product, and the evaluation confirms it."
+}

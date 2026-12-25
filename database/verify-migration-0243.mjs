@@ -33,6 +33,7 @@
 //   N6  NEGATIVE CONTROL: the cut weakened to admit TIME supplies a candidate with no relevance evidence
 //   N7  NEGATIVE CONTROL: pgvector's L2 operator in place of the cosine operator breaks the computed cosine order
 //   A1  the account erasure removes every vector with the account; nothing remains
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import process from 'node:process';

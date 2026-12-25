@@ -22,6 +22,7 @@
 //       account's deletion cascades; nothing remains (the residue check counts none)
 //   G1  DEFAULT-DENY: anon / authenticated cannot call either function nor read the index; service_role cannot read the index
 //       directly, only through the read
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import process from 'node:process';

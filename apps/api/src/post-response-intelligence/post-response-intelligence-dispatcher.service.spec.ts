@@ -18,7 +18,6 @@ import { PostResponseDatabaseError } from './post-response-database-error';
 import { noteCognitionDiscardIdentity } from '../cognition/cognition-discard';
 import { HypothesisCandidateGeneratorError } from '../hypothesis/hypothesis-candidate-generator-provider.types';
 import { HypothesisEvidenceAssociationProviderError } from '../hypothesis/hypothesis-evidence-association-provider.types';
-import { PersonalUnderstandingCaptureProviderError } from '../personal-understanding/personal-understanding.types';
 import { HypothesisIntentExtractionProviderError } from '../hypothesis/hypothesis-intent-extraction-provider.types';
 // CTKL-01 C-16 (review F1): the REAL throws. A lost Data API round trip is a typed UNAVAILABLE; a provider's transient
 // failure is its typed TIMEOUT / UNAVAILABLE; its deterministic failure is INVALID_STRUCTURED_OUTPUT / PROVIDER_ERROR.
@@ -41,10 +40,10 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
  // enrichment boundary returns for the fresh generation path.
  const himContext=()=>({contractVersion:1 as const,source:'HIM_STRUCTURED_STATE' as const,contextKind:'CONVERSATION_SESSION' as const,metrics:[{metricKey:'hse.stress' as const,knowledgeState:'KNOWN' as const,ordinalCategory:'HIGH' as const},{metricKey:'hse.energy' as const,knowledgeState:'UNKNOWN' as const,ordinalCategory:null},{metricKey:'hse.attention' as const,knowledgeState:'UNKNOWN' as const,ordinalCategory:null}]});
  const emptyHimContext=()=>({...himContext(),metrics:himContext().metrics.map(metric=>({...metric,knowledgeState:'UNKNOWN' as const,ordinalCategory:null}))});
- const setup=(overrides:{effects?:unknown[];state?:string;confidence?:unknown;telemetry?:TelemetryService;understanding?:unknown}={})=>{const rows:unknown[]=[...(overrides.effects??[])];const durableConfidence='confidence'in overrides?overrides.confidence:noConfidenceTargets();const ledger={acquire:jest.fn().mockResolvedValue({id:id.execution,event_id:id.event,user_id:id.user,session_id:id.session,source_turn_id:id.turn,event_version:'2.0',processing_path:'FAST',safety_disposition:'ALLOW',state:overrides.state??'RUNNING',attempt_count:1}),effects:jest.fn().mockImplementation(async()=>[...rows]),claim:jest.fn().mockResolvedValue(true),completeMemory:jest.fn().mockResolvedValue(true),completeIntent:jest.fn().mockResolvedValue(true),completeAssociation:jest.fn().mockResolvedValue(true),buildSubjectGroundingUniverse:jest.fn().mockResolvedValue({status:'ESTABLISHED',universe:{executionId:id.execution,frontierSp:null,entries:[]}}),completeCandidateProvider:jest.fn().mockResolvedValue(true),persistHypothesisGeneration:jest.fn().mockResolvedValue(true),executeHypothesisUpdateBatch:jest.fn().mockResolvedValue(true),executeConfidenceBatch:jest.fn().mockImplementation(async()=>{if(durableConfidence!==null)rows.push(durableConfidence);return'COMPLETED';}),completeHimBrainContextMaterialization:jest.fn().mockResolvedValue('COMPLETED'),syncInformationGaps:jest.fn().mockResolvedValue({status:'NO_INFORMATION_GAPS',gaps:[]}),finish:jest.fn().mockResolvedValue(true),completeUnderstandingCapture:jest.fn().mockResolvedValue('COMPLETED'),reclaim:jest.fn().mockResolvedValue('RECLAIMED'),recoverMemoryWrite:jest.fn().mockResolvedValue({outcome:'RECLAIMED'}),
+ const setup=(overrides:{effects?:unknown[];state?:string;confidence?:unknown;telemetry?:TelemetryService;cognition?:unknown}={})=>{const rows:unknown[]=[...(overrides.effects??[])];const durableConfidence='confidence'in overrides?overrides.confidence:noConfidenceTargets();const ledger={acquire:jest.fn().mockResolvedValue({id:id.execution,event_id:id.event,user_id:id.user,session_id:id.session,source_turn_id:id.turn,event_version:'2.0',processing_path:'FAST',safety_disposition:'ALLOW',state:overrides.state??'RUNNING',attempt_count:1}),effects:jest.fn().mockImplementation(async()=>[...rows]),claim:jest.fn().mockResolvedValue(true),completeMemory:jest.fn().mockResolvedValue(true),completeIntent:jest.fn().mockResolvedValue(true),completeAssociation:jest.fn().mockResolvedValue(true),buildSubjectGroundingUniverse:jest.fn().mockResolvedValue({status:'ESTABLISHED',universe:{executionId:id.execution,frontierSp:null,entries:[]}}),completeCandidateProvider:jest.fn().mockResolvedValue(true),persistHypothesisGeneration:jest.fn().mockResolvedValue(true),executeHypothesisUpdateBatch:jest.fn().mockResolvedValue(true),executeConfidenceBatch:jest.fn().mockImplementation(async()=>{if(durableConfidence!==null)rows.push(durableConfidence);return'COMPLETED';}),completeHimBrainContextMaterialization:jest.fn().mockResolvedValue('COMPLETED'),syncInformationGaps:jest.fn().mockResolvedValue({status:'NO_INFORMATION_GAPS',gaps:[]}),finish:jest.fn().mockResolvedValue(true),completeUnderstandingCapture:jest.fn().mockResolvedValue('COMPLETED'),reclaim:jest.fn().mockResolvedValue('RECLAIMED'),recoverMemoryWrite:jest.fn().mockResolvedValue({outcome:'RECLAIMED'}),
   // Task 6 OC (0230): the database's automatic re-drive, modelled faithfully on the in-memory ledger - an effect CLAIMED by an
   // earlier attempt with its recovery used is re-driven (the used recovery cleared) below the 0022 ceiling; otherwise not.
-  redriveRecoveryAutomatically:jest.fn().mockImplementation(async(_execution:string,effect:string,attempt:number)=>{if(attempt>=5)return'DELIVERY_CEILING';const row=rows.find(candidate=>(candidate as {effect_key?:string}).effect_key===effect) as {state?:string;claim_attempt?:number;recovered_from_attempt?:number|null;recovery_disposition?:string|null}|undefined;if(!row||row.state!=='CLAIMED'||row.recovered_from_attempt==null||(row.claim_attempt??0)>=attempt)return'NOT_EXHAUSTED';row.recovered_from_attempt=null;row.recovery_disposition=null;return'REDRIVEN';})}as unknown as jest.Mocked<PostResponseIntelligenceRepository>;const ownership={findSession:jest.fn().mockResolvedValue({id:id.session,status:'ACTIVE',channel:'TEXT'}),findSourceTurn:jest.fn().mockResolvedValue({id:id.turn,session_id:id.session,role:'USER',status:'COMPLETED',source_turn_id:null}),findCompletedAssistant:jest.fn().mockResolvedValue({id:'assistant',session_id:id.session,role:'ASSISTANT',status:'COMPLETED',source_turn_id:id.turn})}as unknown as BackgroundIntelligenceDataApiService;const authority=new BackgroundIntelligenceAuthorityService(new BackgroundIntelligenceContextFactory(),ownership);const enrichment={readCanonicalSourceTurn:jest.fn().mockResolvedValue({id:id.turn,session_id:id.session,role:'USER',status:'COMPLETED',source_turn_id:null,content:'Why do I repeat this pattern?',processing_path:'FAST',routing_reason:'FAST_DEFAULT'}),readHimBrainContextMaterialization:jest.fn().mockResolvedValue({code:'NO_HIM_BRAIN_CONTEXT'}),evaluateAndWriteMemory:jest.fn().mockResolvedValue({decision:'SKIP',reason:'NO_SUPPORTED_EXPLICIT_PATTERN'}),evaluateGenerationEligibility:jest.fn().mockResolvedValue({eligibility:{status:'NOT_ELIGIBLE',reason:'NO_TRIGGER'}}),readHimHypothesisGenerationContext:jest.fn().mockResolvedValue(himContext()),generateHypothesisCandidatePlan:jest.fn(),evaluateHypothesisConfidence:jest.fn(),applyAuthorizedHypothesisUpdate:jest.fn()}as unknown as jest.Mocked<BackgroundIntelligenceEnrichmentService>;const extraction={extract:jest.fn()}as unknown as jest.Mocked<HypothesisGenerationIntentExtractionService>;const assembler={assemble:jest.fn()}as unknown as jest.Mocked<HypothesisGenerationRequestAssemblerService>;const generator={generate:jest.fn()}as BoundHypothesisCandidateGenerator;const association={prepare:jest.fn(),proposeAndAuthorize:jest.fn()}as unknown as jest.Mocked<ModelAssistedHypothesisAssociationService>;const budgetTelemetry={recordPostResponseProviderBudget:jest.fn()}as unknown as jest.Mocked<TelemetryService>;const providerBudget=new PostResponseProviderBudgetService(budgetTelemetry);return{ledger,enrichment,association,extraction,assembler,budgetTelemetry,providerBudget,service:new PostResponseIntelligenceDispatcherService(ledger,authority,enrichment,extraction,assembler,generator,association,providerBudget,overrides.telemetry,overrides.understanding as never,(overrides as {cognition?:unknown}).cognition as never)};};
+  redriveRecoveryAutomatically:jest.fn().mockImplementation(async(_execution:string,effect:string,attempt:number)=>{if(attempt>=5)return'DELIVERY_CEILING';const row=rows.find(candidate=>(candidate as {effect_key?:string}).effect_key===effect) as {state?:string;claim_attempt?:number;recovered_from_attempt?:number|null;recovery_disposition?:string|null}|undefined;if(!row||row.state!=='CLAIMED'||row.recovered_from_attempt==null||(row.claim_attempt??0)>=attempt)return'NOT_EXHAUSTED';row.recovered_from_attempt=null;row.recovery_disposition=null;return'REDRIVEN';})}as unknown as jest.Mocked<PostResponseIntelligenceRepository>;const ownership={findSession:jest.fn().mockResolvedValue({id:id.session,status:'ACTIVE',channel:'TEXT'}),findSourceTurn:jest.fn().mockResolvedValue({id:id.turn,session_id:id.session,role:'USER',status:'COMPLETED',source_turn_id:null}),findCompletedAssistant:jest.fn().mockResolvedValue({id:'assistant',session_id:id.session,role:'ASSISTANT',status:'COMPLETED',source_turn_id:id.turn})}as unknown as BackgroundIntelligenceDataApiService;const authority=new BackgroundIntelligenceAuthorityService(new BackgroundIntelligenceContextFactory(),ownership);const enrichment={readCanonicalSourceTurn:jest.fn().mockResolvedValue({id:id.turn,session_id:id.session,role:'USER',status:'COMPLETED',source_turn_id:null,content:'Why do I repeat this pattern?',processing_path:'FAST',routing_reason:'FAST_DEFAULT'}),readHimBrainContextMaterialization:jest.fn().mockResolvedValue({code:'NO_HIM_BRAIN_CONTEXT'}),evaluateAndWriteMemory:jest.fn().mockResolvedValue({decision:'SKIP',reason:'NO_SUPPORTED_EXPLICIT_PATTERN'}),evaluateGenerationEligibility:jest.fn().mockResolvedValue({eligibility:{status:'NOT_ELIGIBLE',reason:'NO_TRIGGER'}}),readHimHypothesisGenerationContext:jest.fn().mockResolvedValue(himContext()),generateHypothesisCandidatePlan:jest.fn(),evaluateHypothesisConfidence:jest.fn(),applyAuthorizedHypothesisUpdate:jest.fn()}as unknown as jest.Mocked<BackgroundIntelligenceEnrichmentService>;const extraction={extract:jest.fn()}as unknown as jest.Mocked<HypothesisGenerationIntentExtractionService>;const assembler={assemble:jest.fn()}as unknown as jest.Mocked<HypothesisGenerationRequestAssemblerService>;const generator={generate:jest.fn()}as BoundHypothesisCandidateGenerator;const association={prepare:jest.fn(),proposeAndAuthorize:jest.fn()}as unknown as jest.Mocked<ModelAssistedHypothesisAssociationService>;const budgetTelemetry={recordPostResponseProviderBudget:jest.fn()}as unknown as jest.Mocked<TelemetryService>;const providerBudget=new PostResponseProviderBudgetService(budgetTelemetry);return{ledger,enrichment,association,extraction,assembler,budgetTelemetry,providerBudget,service:new PostResponseIntelligenceDispatcherService(ledger,authority,enrichment,extraction,assembler,generator,association,providerBudget,overrides.telemetry,(overrides as {cognition?:unknown}).cognition as never)};};
  const intent=()=>({problem:{text:'Why do I repeat this pattern?',source:'CURRENT_USER_TURN' as const,sourceTurnId:id.turn},domain:'GENERAL' as const,scope:{kind:'CONVERSATION_SESSION' as const,sessionId:id.session,serialized:`CONVERSATION_SESSION:${id.session}`},evidenceIds:[`memory:${id.evidence}`]});
  const eligible=()=>({eligibility:{status:'ELIGIBLE',reason:'TRIGGER_AND_EVIDENCE_AVAILABLE'},triggerClassification:{status:'TRIGGERED',reason:'RECURRING_PATTERN'},eligibleEvidence:[{evidenceId:`memory:${id.evidence}`,originatingMemoryId:id.evidence}]});
  const eligibleRun=(s:ReturnType<typeof setup>)=>{s.enrichment.evaluateGenerationEligibility.mockResolvedValue(eligible() as never);s.assembler.assemble.mockReturnValue({status:'READY',request:{problem:intent().problem.text,domain:'GENERAL',scope:intent().scope.serialized,evidenceIds:intent().evidenceIds}} as never);s.enrichment.generateHypothesisCandidatePlan.mockResolvedValue({code:'NO_ACCEPTED_CANDIDATES'} as never);return s;};
@@ -85,62 +84,28 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
  describe('ISR-01 B-6.1: the present writers stopped by the modes of the person ask no provider',()=>{
   const gate=(stopped:readonly string[])=>({begin:jest.fn().mockResolvedValue({permitted:true,consentState:'GRANTED_CURRENT',epoch:4}),usable:jest.fn().mockResolvedValue([id.session]),evidence:jest.fn().mockResolvedValue('PROCEED'),legacyWriterStops:jest.fn().mockResolvedValue(new Set(stopped)),mode:jest.fn().mockResolvedValue('HELD')});
   const running={id:id.execution,event_id:id.event,user_id:id.user,session_id:id.session,source_turn_id:id.turn,event_version:'2.0',processing_path:'FAST',safety_disposition:'ALLOW',state:'RUNNING',attempt_count:1} as const;
-  const run=async(stopped:readonly string[])=>{const cognition=gate(stopped);const understanding={prepare:jest.fn().mockResolvedValue(null),propose:jest.fn()};const s=setup({cognition,understanding} as never);s.ledger.acquire.mockResolvedValueOnce(running);await expect(s.service.dispatch(JSON.stringify(event('2.0','ALLOW')))).resolves.toBe(true);expect(cognition.legacyWriterStops).toHaveBeenCalledWith(id.user);return{s,understanding};};
-  it('CONSOLIDATION stopped: no Memory write and no capture (no claim, no provider); Reading formation, still LEGACY, goes on',async()=>{const{s,understanding}=await run(['CONSOLIDATION']);expect(s.enrichment.evaluateAndWriteMemory).not.toHaveBeenCalled();expect(understanding.prepare).not.toHaveBeenCalled();expect(understanding.propose).not.toHaveBeenCalled();expect(s.ledger.completeMemory).toHaveBeenCalledWith(id.execution,{decision:'SKIP',reason:'LEGACY_WRITER_STOPPED'},1);expect(s.enrichment.evaluateGenerationEligibility).toHaveBeenCalled();});
+  const run=async(stopped:readonly string[])=>{const cognition=gate(stopped);const s=setup({cognition} as never);s.ledger.acquire.mockResolvedValueOnce(running);await expect(s.service.dispatch(JSON.stringify(event('2.0','ALLOW')))).resolves.toBe(true);expect(cognition.legacyWriterStops).toHaveBeenCalledWith(id.user);return{s};};
+  it('CONSOLIDATION stopped: no Memory write; Reading formation, still LEGACY, goes on',async()=>{const{s}=await run(['CONSOLIDATION']);expect(s.enrichment.evaluateAndWriteMemory).not.toHaveBeenCalled();expect(s.ledger.completeMemory).toHaveBeenCalledWith(id.execution,{decision:'SKIP',reason:'LEGACY_WRITER_STOPPED'},1);expect(s.enrichment.evaluateGenerationEligibility).toHaveBeenCalled();});
   it('READING_FORMATION stopped: the execution ends SKIPPED / NOT_ELIGIBLE / LEGACY_WRITER_STOPPED before Association, eligibility and every provider',async()=>{const{s}=await run(['READING_FORMATION']);expect(s.enrichment.evaluateAndWriteMemory).toHaveBeenCalled();expect(s.association.prepare).not.toHaveBeenCalled();expect(s.enrichment.evaluateGenerationEligibility).not.toHaveBeenCalled();expect(s.extraction.extract).not.toHaveBeenCalled();expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'SKIPPED','NOT_ELIGIBLE','LEGACY_WRITER_STOPPED',1);});
-  it('an unanswerable gate stops every present writer (fail-closed): nothing written, no provider asked',async()=>{const{s,understanding}=await run(['INTERPRETATION','RECONCILIATION','CONSOLIDATION','READING_FORMATION']);expect(s.enrichment.evaluateAndWriteMemory).not.toHaveBeenCalled();expect(understanding.prepare).not.toHaveBeenCalled();expect(s.association.prepare).not.toHaveBeenCalled();expect(s.extraction.extract).not.toHaveBeenCalled();expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'SKIPPED','NOT_ELIGIBLE','LEGACY_WRITER_STOPPED',1);});
-  it('NEGATIVE CONTROL: nothing stopped (LEGACY) - the Memory writer and the capture run exactly as before',async()=>{const{s,understanding}=await run([]);expect(s.enrichment.evaluateAndWriteMemory).toHaveBeenCalledTimes(1);expect(understanding.prepare).toHaveBeenCalledTimes(1);expect(s.enrichment.evaluateGenerationEligibility).toHaveBeenCalled();expect(s.ledger.finish).not.toHaveBeenCalledWith(id.execution,'SKIPPED','NOT_ELIGIBLE','LEGACY_WRITER_STOPPED',1);});
+  it('an unanswerable gate stops every present writer (fail-closed): nothing written, no provider asked',async()=>{const{s}=await run(['INTERPRETATION','RECONCILIATION','CONSOLIDATION','READING_FORMATION']);expect(s.enrichment.evaluateAndWriteMemory).not.toHaveBeenCalled();expect(s.association.prepare).not.toHaveBeenCalled();expect(s.extraction.extract).not.toHaveBeenCalled();expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'SKIPPED','NOT_ELIGIBLE','LEGACY_WRITER_STOPPED',1);});
+  it('NEGATIVE CONTROL: nothing stopped (LEGACY) - the Memory writer runs exactly as before',async()=>{const{s}=await run([]);expect(s.enrichment.evaluateAndWriteMemory).toHaveBeenCalledTimes(1);expect(s.enrichment.evaluateGenerationEligibility).toHaveBeenCalled();expect(s.ledger.finish).not.toHaveBeenCalledWith(id.execution,'SKIPPED','NOT_ELIGIBLE','LEGACY_WRITER_STOPPED',1);});
  });
- // ISR-01 Stage 5 (CA-S5-10, R-9; 0291): a person turn has ONE background reading, the plain capture, whoever writes Readings.
- // READING_FORMATION ACTIVE only rests the legacy hypothesis chain and the explicit-statement Memory writer; Readings are the
- // deeper pass's, outside the turn.
- describe('ISR-01 Stage 5: one capture per turn; READING_FORMATION ACTIVE never changes the turn\'s request',()=>{
+ // Stage 6A (0304): the turn has no reading of its own here - Reflect reads the conversation. READING_FORMATION ACTIVE rests the pattern
+ // Memory writer and the legacy Reading chain, and a message whose evidence is refused is not read by anything in this process.
+ describe('Stage 6A: nothing here reads the message for knowledge',()=>{
   const running={id:id.execution,event_id:id.event,user_id:id.user,session_id:id.session,source_turn_id:id.turn,event_version:'2.0',processing_path:'FAST',safety_disposition:'ALLOW',state:'RUNNING',attempt_count:1} as const;
-  const gate=(stopped:readonly string[],mode:string)=>({begin:jest.fn().mockResolvedValue({permitted:true,consentState:'GRANTED_CURRENT',epoch:4}),usable:jest.fn().mockResolvedValue([id.session]),evidence:jest.fn().mockResolvedValue('PROCEED'),legacyWriterStops:jest.fn().mockResolvedValue(new Set(stopped)),mode:jest.fn().mockResolvedValue(mode)});
-  const capture={items:[],index:[],reaffirmed:[],ended:[],forget:[],corrections:[],audit:[]};
-  const plan={message:'m',backlog:[],settle:[],current:[],known:[],recentTurns:[]};
-  const run=async(stopped:readonly string[],mode:string,noOp=false)=>{const cognition=gate(stopped,mode);const understanding={prepare:jest.fn().mockResolvedValue(plan),propose:jest.fn().mockResolvedValue(capture)};const s=setup({cognition,understanding} as never);s.ledger.acquire.mockResolvedValueOnce(running);if(noOp)s.ledger.completeUnderstandingCapture.mockResolvedValueOnce('NO_OP');await expect(s.service.dispatch(JSON.stringify(event('2.0','ALLOW')))).resolves.toBe(true);return{s,understanding};};
-  // 0291 (1.7): the message that asked for a deletion is still read for the rest of what it says - by the shared capture alone.
-  const forgetting=async(over:{evidence?:string;asked?:boolean;stopped?:string[];complete?:()=>Promise<unknown>;plan?:object}={})=>{
-   const asked=jest.fn().mockResolvedValue(over.asked??true);const cognition={...gate(over.stopped??[],'LEGACY'),evidence:jest.fn().mockResolvedValue(over.evidence??'DISCARD_CONSENT_CHANGED'),askedDeletionCapture:asked};
-   const understanding={prepare:jest.fn().mockResolvedValue({...plan,forgetHandled:true,...over.plan}),propose:jest.fn().mockResolvedValue(capture)};const s=setup({cognition,understanding} as never);s.ledger.acquire.mockResolvedValueOnce(running);
-   if(over.complete)s.ledger.completeUnderstandingCapture.mockImplementationOnce(over.complete as never);const acked=await s.service.dispatch(JSON.stringify(event('2.0','ALLOW')));return{s,understanding,asked,acked};};
-  it('a message whose own forget was executed: the capture runs, no other writer or provider begins, the end is not a discard',async()=>{
-   const{s,understanding,asked,acked}=await forgetting();
-   expect(acked).toBe(true);expect(asked).toHaveBeenCalledWith(id.user,id.turn);expect(understanding.propose).toHaveBeenCalledTimes(1);expect(s.ledger.completeUnderstandingCapture).toHaveBeenCalledTimes(1);
-   expect(s.enrichment.evaluateAndWriteMemory).not.toHaveBeenCalled();expect(s.extraction.extract).not.toHaveBeenCalled();
-   expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'SKIPPED','NOT_ELIGIBLE','LEGACY_WRITER_STOPPED',1);
-  });
-  it.each([[{asked:false}],[{evidence:'DISCARD_NOT_PERMITTED'}],[{evidence:'DISCARD_SUPPRESSED'}],[{evidence:'UNAVAILABLE'}]])('anything else keeps the whole refusal: %j',async(over)=>{
-   const{s,understanding}=await forgetting(over);
-   expect(understanding.prepare).not.toHaveBeenCalled();expect(s.enrichment.evaluateAndWriteMemory).not.toHaveBeenCalled();
-   expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'SKIPPED','NOT_ELIGIBLE','ELIGIBILITY_CONSENT_NOT_PERMITTED',1);
-  });
-  it('a deletion confirmed while its message was being read: what was read is discarded and the message is read again; another message\'s deletion is not',async()=>{
-   const refused=async()=>{noteCognitionDiscardIdentity('PT409','COGNITION_KNOWLEDGE_DISCARDED');throw new PostResponseDatabaseError('post-response write refused','REFUSED');};
-   const own=await forgetting({evidence:'PROCEED',stopped:['READING_FORMATION'],complete:refused});
-   expect(own.acked).toBe(false);expect(own.s.ledger.finish).not.toHaveBeenCalled();
-   const other=await forgetting({evidence:'PROCEED',stopped:['READING_FORMATION'],complete:refused,plan:{forgetHandled:false}});
-   expect(other.acked).toBe(true);expect(other.s.ledger.finish).toHaveBeenCalledWith(id.execution,'SKIPPED','NOT_ELIGIBLE','COGNITION_KNOWLEDGE_DISCARDED',1);
-  });
-  it('READING_FORMATION ACTIVE: the plain capture, once, committed by the one capture command; the pattern Memory writer rests and the legacy Reading chain stays stopped',async()=>{
-   const{s,understanding}=await run(['READING_FORMATION'],'ACTIVE');
-   expect(understanding.prepare).toHaveBeenCalledTimes(1);expect(understanding.propose).toHaveBeenCalledTimes(1);
-   expect(s.enrichment.evaluateAndWriteMemory).not.toHaveBeenCalled();
-   expect(s.ledger.claim).toHaveBeenCalledWith(id.execution,'UNDERSTANDING_CAPTURE_PROVIDER',1);
-   expect(s.ledger.completeUnderstandingCapture.mock.calls).toEqual([[id.execution,capture,1]]);
-   expect(s.association.prepare).not.toHaveBeenCalled();expect(s.extraction.extract).not.toHaveBeenCalled();
+  const run=async(stopped:readonly string[],mode:string,evidence='PROCEED')=>{const cognition={begin:jest.fn().mockResolvedValue({permitted:true,consentState:'GRANTED_CURRENT',epoch:4}),usable:jest.fn().mockResolvedValue([id.session]),evidence:jest.fn().mockResolvedValue(evidence),legacyWriterStops:jest.fn().mockResolvedValue(new Set(stopped)),mode:jest.fn().mockResolvedValue(mode)};const s=setup({cognition} as never);s.ledger.acquire.mockResolvedValueOnce(running);await expect(s.service.dispatch(JSON.stringify(event('2.0','ALLOW')))).resolves.toBe(true);return s;};
+  it('READING_FORMATION ACTIVE: no provider is asked, the pattern Memory writer rests and the chain stays stopped',async()=>{
+   const s=await run(['READING_FORMATION'],'ACTIVE');
+   expect(s.enrichment.evaluateAndWriteMemory).not.toHaveBeenCalled();expect(s.association.prepare).not.toHaveBeenCalled();expect(s.extraction.extract).not.toHaveBeenCalled();
+   expect((s.ledger.claim as jest.Mock).mock.calls.map(call=>call[1])).not.toContain('UNDERSTANDING_CAPTURE_PROVIDER');
    expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'SKIPPED','NOT_ELIGIBLE','LEGACY_WRITER_STOPPED',1);});
-  it.each([[[],'LEGACY'],[['READING_FORMATION'],'HELD']] as const)('stopped %j, mode %s: the same capture, and the present Memory writer as before',async(stopped,mode)=>{
-   const{s,understanding}=await run(stopped,mode);
-   expect(understanding.propose).toHaveBeenCalledTimes(1);expect(s.enrichment.evaluateAndWriteMemory).toHaveBeenCalledTimes(1);
-   expect(s.ledger.completeUnderstandingCapture.mock.calls).toEqual([[id.execution,capture,1]]);});
-  it('Memory capture held (CONSOLIDATION stopped): no capture, no provider',async()=>{
-   const{understanding}=await run(['CONSOLIDATION','READING_FORMATION'],'ACTIVE');
-   expect(understanding.prepare).not.toHaveBeenCalled();expect(understanding.propose).not.toHaveBeenCalled();});
-  it('a lost claim (the command answers NO_OP) acknowledges without completing',async()=>{
-   const{s}=await run(['READING_FORMATION'],'ACTIVE',true);expect(s.ledger.finish).not.toHaveBeenCalled();});
+  it.each(['DISCARD_NOT_PERMITTED','DISCARD_SUPPRESSED','DISCARD_CONSENT_CHANGED','UNAVAILABLE'])('evidence %s: the whole refusal, no writer and no provider',async evidence=>{
+   const s=await run([],'LEGACY',evidence);
+   expect(s.enrichment.evaluateAndWriteMemory).not.toHaveBeenCalled();
+   expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'SKIPPED','NOT_ELIGIBLE','ELIGIBILITY_CONSENT_NOT_PERMITTED',1);});
  });
+
  it.each(['GUIDED','BLOCK']as const)('skips %s before enrichment',async safety=>{const s=setup();s.ledger.acquire.mockResolvedValueOnce({id:id.execution,event_id:id.event,user_id:id.user,session_id:id.session,source_turn_id:id.turn,event_version:'2.0',processing_path:'FAST',safety_disposition:safety,state:'RUNNING',attempt_count:1});await s.service.dispatch(JSON.stringify(event('2.0',safety)));expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'SKIPPED','SAFETY_SKIPPED','SAFETY',1);expect(s.enrichment.evaluateAndWriteMemory).not.toHaveBeenCalled();});
  // RE-ANCHORED by CTKL-01 C-16 (0224): a CLAIMED effect an EARLIER attempt holds is recovered once (see the C-16 block); a
  // claim this attempt cannot have been interrupted on (no earlier holder: the fixture's attempt 1 holds nothing older) stays
@@ -1039,121 +1004,6 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
     for(const secret of forbidden) expect(JSON.stringify(call)).not.toContain(secret);
    }});
 
-  // S8A-03 CP2 (QIR-005 v2): the background Personal Understanding capture is the fourth provider effect. It runs after
-  // the deterministic MEMORY_WRITE and before Association, under the same durable claim / recovery / budget rules.
-  const capturePlan={message:'أنا ساكن في المعادي',backlog:[],current:[]};
-  const captureCommand={items:[],index:[]};
-  const withCapture=(plan:unknown=capturePlan,effects:unknown[]=[])=>{
-   const understanding={prepare:jest.fn().mockResolvedValue(plan),propose:jest.fn().mockResolvedValue(captureCommand)};
-   return{...setup({understanding,effects,confidence:singleTargetConfidence()}),understanding};};
-  const recordedCapture=(overrides:Record<string,unknown>={})=>({effect_key:'UNDERSTANDING_CAPTURE_PROVIDER',state:'COMPLETED',result_code:'UNDERSTANDING_RECORDED',result_reference:null,result_payload:{memoryIds:[id.evidence],indexedMemoryIds:[]},...overrides});
-
-  it('S8A-03 v2 - the maximal execution spends exactly four slots: capture, then the three v1 effects, never a fifth',async()=>{
-   const s=withCapture();maximalRun(s);
-   await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);
-   expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'COMPLETED','COMPLETED','DONE',1);
-   expect(decisionsFor(s,'AUTHORIZED')).toEqual(['UNDERSTANDING_CAPTURE_PROVIDER','ASSOCIATION_PROVIDER','INTENT_PROVIDER','CANDIDATE_PROVIDER']);
-   expect(decisionsFor(s,'AUTHORIZED')).toHaveLength(POST_RESPONSE_PROVIDER_CALL_BUDGET_V2);
-   expect(decisionsFor(s,'EXHAUSTED')).toEqual([]);
-   for(const effect of POST_RESPONSE_PROVIDER_EFFECTS_V2) expect(claimsFor(s,effect)).toBe(1);
-   expect(s.understanding.propose).toHaveBeenCalledTimes(1);
-   expect(s.ledger.completeUnderstandingCapture).toHaveBeenCalledWith(id.execution,captureCommand,1);
-   const order=(mock:jest.Mock)=>mock.mock.invocationCallOrder[0];
-   // After the unchanged deterministic MEMORY_WRITE (its fresh Evidence still drives Association), before Association.
-   expect(order(s.enrichment.evaluateAndWriteMemory as jest.Mock)).toBeLessThan(order(s.understanding.prepare));
-   expect(order(s.understanding.prepare)).toBeLessThan(order(s.understanding.propose));
-   expect(order(s.ledger.completeUnderstandingCapture as jest.Mock)).toBeLessThan(order(s.association.prepare as jest.Mock));
-   expect(s.understanding.prepare).toHaveBeenCalledWith(expect.objectContaining({userId:id.user}),'Why do I repeat this pattern?');});
-
-  it('S8A-03 v2 - nothing to capture means no claim, no slot and no provider call',async()=>{
-   const s=withCapture(null);maximalRun(s);
-   await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);
-   expect(claimsFor(s,'UNDERSTANDING_CAPTURE_PROVIDER')).toBe(0);
-   expect(s.understanding.propose).not.toHaveBeenCalled();
-   expect(decisionsFor(s,'AUTHORIZED')).toEqual(['ASSOCIATION_PROVIDER','INTENT_PROVIDER','CANDIDATE_PROVIDER']);});
-
-  it('S8A-03 v2 - a read failure before the claim leaves the execution retryable and claims nothing',async()=>{
-   const s=withCapture();s.understanding.prepare.mockRejectedValueOnce(new Error('read failed'));
-   await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(false);
-   expect(claimsFor(s,'UNDERSTANDING_CAPTURE_PROVIDER')).toBe(0);
-   expect(s.association.prepare).not.toHaveBeenCalled();
-   expect(s.ledger.finish).not.toHaveBeenCalled();});
-
-  it('S8A-03 v2 - a lost claim or a lost completion stops without a provider replay or a later stage',async()=>{
-   const lostClaim=withCapture();lostClaim.ledger.claim.mockImplementation(async(_execution,key)=>key!=='UNDERSTANDING_CAPTURE_PROVIDER');
-   await expect(lostClaim.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);
-   expect(lostClaim.understanding.propose).not.toHaveBeenCalled();
-   expect(lostClaim.association.prepare).not.toHaveBeenCalled();
-   const lostCompletion=withCapture();lostCompletion.ledger.completeUnderstandingCapture.mockResolvedValueOnce('NO_OP');
-   await expect(lostCompletion.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);
-   expect(lostCompletion.understanding.propose).toHaveBeenCalledTimes(1);
-   expect(lostCompletion.association.prepare).not.toHaveBeenCalled();
-   expect(lostCompletion.ledger.finish).not.toHaveBeenCalled();});
-
-  // RE-ANCHORED by CTKL-01 C-16: the interrupted capture is left CLAIMED for the next delivery's one bounded recovery.
-  it('S8A-03 v2 - a failure after the claim leaves the capture for the bounded recovery; the slot stays spent',async()=>{
-   const s=withCapture();s.ledger.completeUnderstandingCapture.mockRejectedValueOnce(lostRoundTrip());
-   await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(false);
-   expect(s.ledger.finish).not.toHaveBeenCalled();
-   expect(decisionsFor(s,'AUTHORIZED')).toEqual(['UNDERSTANDING_CAPTURE_PROVIDER']);
-   expect(s.association.prepare).not.toHaveBeenCalled();});
-
-  it('S8A-03 v2 - redelivery recovers a valid durable capture result without a second call or claim',async()=>{
-   // S8A-03 Living Personal Memory (0172): the payload may also name the existing Memories restated or ended.
-   for(const durable of[recordedCapture(),recordedCapture({result_code:'NO_UNDERSTANDING_RECORDED',result_payload:null}),
-    recordedCapture({result_payload:{memoryIds:[],indexedMemoryIds:[],updatedMemoryIds:[id.evidence]}}),
-    // S8A-03 Open Understanding (0173): the payload may also name the Memories forgotten or replaced by a correction.
-    recordedCapture({result_payload:{memoryIds:[],indexedMemoryIds:[],updatedMemoryIds:[],retiredMemoryIds:[id.evidence]}}),
-    // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0223): a proposed operation that did not apply is counted, content-free.
-    recordedCapture({result_payload:{memoryIds:[],indexedMemoryIds:[],updatedMemoryIds:[],retiredMemoryIds:[id.evidence],skippedOperations:2}}),
-    recordedCapture({result_code:'NO_UNDERSTANDING_RECORDED',result_payload:{skippedOperations:25}})]){
-    const s=withCapture(capturePlan,[memoryWriteEffect(),durable]);maximalRun(s);
-    await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);
-    expect(s.understanding.prepare).not.toHaveBeenCalled();
-    expect(s.understanding.propose).not.toHaveBeenCalled();
-    expect(claimsFor(s,'UNDERSTANDING_CAPTURE_PROVIDER')).toBe(0);
-    expect(decisionsFor(s,'RECOVERED')).toContain('UNDERSTANDING_CAPTURE_PROVIDER');
-    expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'COMPLETED','COMPLETED','DONE',1);}});
-
-  it.each([
-   // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0223): the skipped count is a positive integer, only beside the v3 lists or alone (0291: payload sanity bounds).
-   {result_code:'NO_UNDERSTANDING_RECORDED',result_payload:{skippedOperations:0}},
-   {result_code:'NO_UNDERSTANDING_RECORDED',result_payload:{skippedOperations:10_000}},
-   {result_code:'NO_UNDERSTANDING_RECORDED',result_payload:{skippedOperations:1.5}},
-   {result_code:'NO_UNDERSTANDING_RECORDED',result_payload:{skippedOperations:'1'}},
-   {result_code:'NO_UNDERSTANDING_RECORDED',result_payload:{skippedOperations:1,memoryIds:[]}},
-   {result_code:'NO_UNDERSTANDING_RECORDED',result_payload:[]},
-   {result_code:'UNDERSTANDING_RECORDED',result_payload:{skippedOperations:1}},
-   {result_code:'UNDERSTANDING_RECORDED',result_payload:{memoryIds:[id.evidence],indexedMemoryIds:[],skippedOperations:1}},
-   {result_code:'UNDERSTANDING_RECORDED',result_payload:{memoryIds:[],indexedMemoryIds:[],updatedMemoryIds:[],retiredMemoryIds:[],skippedOperations:1}},
-   {result_code:'UNDERSTANDING_RECORDED',result_payload:{memoryIds:[],indexedMemoryIds:[],updatedMemoryIds:[],retiredMemoryIds:[id.evidence],skippedOperations:0}},
-   {result_code:'UNDERSTANDING_RECORDED',result_payload:{memoryIds:[],indexedMemoryIds:[]}},
-   {result_code:'UNDERSTANDING_RECORDED',result_payload:{memoryIds:['not-a-uuid'],indexedMemoryIds:[]}},
-   {result_code:'UNDERSTANDING_RECORDED',result_payload:{memoryIds:[id.evidence],indexedMemoryIds:[],content:'x'}},
-   {result_code:'UNDERSTANDING_RECORDED',result_payload:{memoryIds:[],indexedMemoryIds:[],updatedMemoryIds:[]}},
-   {result_code:'UNDERSTANDING_RECORDED',result_payload:{memoryIds:[],indexedMemoryIds:[],updatedMemoryIds:['not-a-uuid']}},
-   {result_code:'UNDERSTANDING_RECORDED',result_payload:{memoryIds:[],indexedMemoryIds:[],updatedMemoryIds:Array.from({length:14},(_,n)=>id.evidence.slice(0,-2)+String(n).padStart(2,'0'))}},
-   {result_code:'UNDERSTANDING_RECORDED',result_payload:{memoryIds:[],indexedMemoryIds:[],updatedMemoryIds:[],retiredMemoryIds:[]}},
-   {result_code:'UNDERSTANDING_RECORDED',result_payload:{memoryIds:[],indexedMemoryIds:[],updatedMemoryIds:[],retiredMemoryIds:['not-a-uuid']}},
-   {result_code:'UNDERSTANDING_RECORDED',result_payload:{memoryIds:[],indexedMemoryIds:[],updatedMemoryIds:[],retiredMemoryIds:Array.from({length:1_025},(_,n)=>id.evidence.slice(0,-4)+String(n).padStart(4,'0'))}},
-   {result_code:'UNDERSTANDING_RECORDED',result_payload:{memoryIds:Array.from({length:1_025},(_,n)=>id.evidence.slice(0,-4)+String(n).padStart(4,'0')),indexedMemoryIds:[],updatedMemoryIds:[],retiredMemoryIds:[]}},
-   {result_code:'NO_UNDERSTANDING_RECORDED',result_payload:{memoryIds:[id.evidence],indexedMemoryIds:[]}},
-   {result_code:'UNDERSTANDING_RECORDED',result_reference:`memory:${id.evidence}`},
-   {result_code:null,result_payload:null},
-  ])('S8A-03 v2 - quarantines an invalid durable capture result without a provider replay: %o',async overrides=>{
-   const s=withCapture(capturePlan,[memoryWriteEffect(),recordedCapture(overrides)]);
-   await s.service.dispatch(JSON.stringify(event()));
-   expect(s.understanding.propose).not.toHaveBeenCalled();
-   expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'QUARANTINED','INDETERMINATE_EFFECT','UNDERSTANDING_CAPTURE_PROVIDER',1);});
-
-  // RE-ANCHORED by CTKL-01 C-16: a claim no earlier attempt holds (the fixture's attempt 1) is the integrity quarantine.
-  it('S8A-03 v2 - a claimed capture on redelivery is indeterminate and quarantined before any work',async()=>{
-   const s=withCapture(capturePlan,[{effect_key:'UNDERSTANDING_CAPTURE_PROVIDER',state:'CLAIMED',result_code:null,result_reference:null,result_payload:null}]);
-   await s.service.dispatch(JSON.stringify(event()));
-   expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'QUARANTINED','INDETERMINATE_EFFECT','EFFECT_RECOVERY',1);
-   expect(s.understanding.prepare).not.toHaveBeenCalled();
-   expect(s.understanding.propose).not.toHaveBeenCalled();});
-
   // ------------------------------------------------------------------------------------------------------------------------
   // CTKL-01 C-16 (QAN-BL-INTEL-13, migration 0224): the fenced, bounded recovery of an interrupted effect. FAKE providers.
   // The delivery is the execution's attempt N (its fence epoch); an effect attempt N-1 left CLAIMED is recovered ONCE.
@@ -1161,14 +1011,14 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
   const interruptedBy=(effect:string,claimAttempt:number,recoveredFrom:number|null=null)=>({effect_key:effect,state:'CLAIMED',result_code:null,result_reference:null,result_payload:null,claim_attempt:claimAttempt,recovered_from_attempt:recoveredFrom,recovery_disposition:recoveredFrom===null?null:'RECLAIMED'});
   const before={ASSOCIATION_PROVIDER:()=>[memoryWriteEffect()],INTENT_PROVIDER:()=>[memoryWriteEffect(),associationEffect(),updateBatchEffect()],
    CANDIDATE_PROVIDER:()=>[memoryWriteEffect(),associationEffect(),updateBatchEffect(),intentEffect()]};
-  const callsOf=(s:ReturnType<typeof setup>&{understanding?:{propose:jest.Mock}})=>({...providerCalls(s),capture:s.understanding?.propose.mock.calls.length??0});
-  const providerKey={ASSOCIATION_PROVIDER:'association',INTENT_PROVIDER:'intent',CANDIDATE_PROVIDER:'candidate',UNDERSTANDING_CAPTURE_PROVIDER:'capture'} as const;
+  const callsOf=(s:ReturnType<typeof setup>)=>providerCalls(s);
+  const providerKey={ASSOCIATION_PROVIDER:'association',INTENT_PROVIDER:'intent',CANDIDATE_PROVIDER:'candidate'} as const;
   const arrangeInterrupted=(effect:keyof typeof providerKey,attempt:number,recoveredFrom:number|null=null)=>{
    const claimed=interruptedBy(effect,attempt-1,recoveredFrom);
-   const s=effect==='UNDERSTANDING_CAPTURE_PROVIDER'?withCapture(capturePlan,[memoryWriteEffect(),claimed]):setup({effects:[...before[effect](),claimed],confidence:singleTargetConfidence()});
-   return asAttempt(maximalRun(s),attempt) as ReturnType<typeof withCapture>;};
+   const s=setup({effects:[...before[effect](),claimed],confidence:singleTargetConfidence()});
+   return asAttempt(maximalRun(s),attempt) as ReturnType<typeof setup>;};
 
-  it.each(['UNDERSTANDING_CAPTURE_PROVIDER','ASSOCIATION_PROVIDER','INTENT_PROVIDER','CANDIDATE_PROVIDER'] as const)('C-16 - an interrupted %s is re-run exactly once through the recovery slot and the execution completes, without a new user message',async effect=>{
+  it.each(['ASSOCIATION_PROVIDER','INTENT_PROVIDER','CANDIDATE_PROVIDER'] as const)('C-16 - an interrupted %s is re-run exactly once through the recovery slot and the execution completes, without a new user message',async effect=>{
    const s=arrangeInterrupted(effect,2);
    await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);
    // ONE bounded extra provider request for the interrupted effect; zero for the durable ones before it.
@@ -1182,13 +1032,13 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
    expect(s.ledger.finish).toHaveBeenCalledTimes(1);
    expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'COMPLETED','COMPLETED','DONE',2);
    // Every command this delivery issued carried ITS attempt (the fence epoch).
-   for(const mock of [s.ledger.claim,s.ledger.completeAssociation,s.ledger.completeIntent,s.ledger.completeCandidateProvider,s.ledger.persistHypothesisGeneration,s.ledger.executeConfidenceBatch,s.ledger.completeUnderstandingCapture])
+   for(const mock of [s.ledger.claim,s.ledger.completeAssociation,s.ledger.completeIntent,s.ledger.completeCandidateProvider,s.ledger.persistHypothesisGeneration,s.ledger.executeConfidenceBatch])
     for(const call of (mock as jest.Mock).mock.calls)expect(call[call.length-1]).toBe(2);});
 
   // Task 6 OC (0230) supersedes "there is no third request": an exhausted effect is RE-DRIVEN automatically by the current
   // owner's delivery - the database clears the used recovery under the fence - and recovered ONCE more through the same
   // re-claim and the same QIR-005 recovery slot, reconstructed from the re-read durable ledger.
-  it.each(['UNDERSTANDING_CAPTURE_PROVIDER','ASSOCIATION_PROVIDER','INTENT_PROVIDER','CANDIDATE_PROVIDER'] as const)('Task 6 OC - a recovered %s interrupted AGAIN is re-driven automatically: exactly one more request, and the execution completes',async effect=>{
+  it.each(['ASSOCIATION_PROVIDER','INTENT_PROVIDER','CANDIDATE_PROVIDER'] as const)('Task 6 OC - a recovered %s interrupted AGAIN is re-driven automatically: exactly one more request, and the execution completes',async effect=>{
    const s=arrangeInterrupted(effect,3,1);
    await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);
    expect(s.ledger.redriveRecoveryAutomatically).toHaveBeenCalledTimes(1);
@@ -1218,24 +1068,22 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
    expect(providerCalls(s).intent).toBe(0);
    expect(s.ledger.finish).not.toHaveBeenCalled();});
 
-  const interruptDuringRecovery=(s:ReturnType<typeof withCapture>,effect:keyof typeof providerKey)=>{
-   if(effect==='UNDERSTANDING_CAPTURE_PROVIDER')s.ledger.completeUnderstandingCapture.mockRejectedValue(lostRoundTrip());
-   else if(effect==='ASSOCIATION_PROVIDER')s.association.proposeAndAuthorize.mockRejectedValue(new HypothesisEvidenceAssociationProviderError('UNAVAILABLE'));
+  const interruptDuringRecovery=(s:ReturnType<typeof setup>,effect:keyof typeof providerKey)=>{
+   if(effect==='ASSOCIATION_PROVIDER')s.association.proposeAndAuthorize.mockRejectedValue(new HypothesisEvidenceAssociationProviderError('UNAVAILABLE'));
    else if(effect==='INTENT_PROVIDER')s.extraction.extract.mockRejectedValue(lostRoundTrip());
    else s.enrichment.generateHypothesisCandidatePlan.mockRejectedValue(new HypothesisCandidateGeneratorError('UNAVAILABLE'));};
   // Task 6 OC (0230): an interruption DURING the recovery is left recoverable (non-ACK, the existing delivery cadence) - the
   // next delivery re-drives it automatically. Only where that next delivery would be 0022's last (attempt 5) does it end now.
-  it.each(['UNDERSTANDING_CAPTURE_PROVIDER','ASSOCIATION_PROVIDER','INTENT_PROVIDER','CANDIDATE_PROVIDER'] as const)('Task 6 OC - an interruption DURING the recovery of %s is left for the next delivery (one extra call, nothing finished)',async effect=>{
+  it.each(['ASSOCIATION_PROVIDER','INTENT_PROVIDER','CANDIDATE_PROVIDER'] as const)('Task 6 OC - an interruption DURING the recovery of %s is left for the next delivery (one extra call, nothing finished)',async effect=>{
    const s=arrangeInterrupted(effect,2);interruptDuringRecovery(s,effect);
    await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(false);
    expect(callsOf(s)[providerKey[effect]]).toBe(1);
    expect(s.ledger.redriveRecoveryAutomatically).not.toHaveBeenCalled();
    expect(s.ledger.finish).not.toHaveBeenCalled();});
 
-  it.each(['UNDERSTANDING_CAPTURE_PROVIDER','ASSOCIATION_PROVIDER','INTENT_PROVIDER','CANDIDATE_PROVIDER'] as const)('C-16 / Task 6 OC - an interruption DURING the recovery of %s at attempt 4 ends the execution durably at once: no delivery below the ceiling remains',async effect=>{
+  it.each(['ASSOCIATION_PROVIDER','INTENT_PROVIDER','CANDIDATE_PROVIDER'] as const)('C-16 / Task 6 OC - an interruption DURING the recovery of %s at attempt 4 ends the execution durably at once: no delivery below the ceiling remains',async effect=>{
    const s=arrangeInterrupted(effect,4);
-   if(effect==='UNDERSTANDING_CAPTURE_PROVIDER')s.ledger.completeUnderstandingCapture.mockRejectedValue(lostRoundTrip());
-   else if(effect==='ASSOCIATION_PROVIDER')s.association.proposeAndAuthorize.mockRejectedValue(new HypothesisEvidenceAssociationProviderError('UNAVAILABLE'));
+   if(effect==='ASSOCIATION_PROVIDER')s.association.proposeAndAuthorize.mockRejectedValue(new HypothesisEvidenceAssociationProviderError('UNAVAILABLE'));
    else if(effect==='INTENT_PROVIDER')s.extraction.extract.mockRejectedValue(lostRoundTrip());
    else s.enrichment.generateHypothesisCandidatePlan.mockRejectedValue(new HypothesisCandidateGeneratorError('UNAVAILABLE'));
    await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);
@@ -1246,17 +1094,15 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
   // INVALID_STRUCTURED_OUTPUT / PROVIDER_ERROR, a database refusal, an untyped error - quarantines at once at the effect's
   // own stage, ACKs, and makes NO second request: nothing is left CLAIMED for a later delivery to re-run.
   type Deterministic='INVALID_STRUCTURED_OUTPUT'|'PROVIDER_ERROR';
-  const failDeterministically=(s:ReturnType<typeof withCapture>,effect:'ASSOCIATION_PROVIDER'|'CANDIDATE_PROVIDER'|'UNDERSTANDING_CAPTURE_PROVIDER',code:Deterministic)=>{
+  const failDeterministically=(s:ReturnType<typeof setup>,effect:'ASSOCIATION_PROVIDER'|'CANDIDATE_PROVIDER',code:Deterministic)=>{
    if(effect==='ASSOCIATION_PROVIDER')s.association.proposeAndAuthorize.mockRejectedValue(new HypothesisEvidenceAssociationProviderError(code));
-   else if(effect==='CANDIDATE_PROVIDER')s.enrichment.generateHypothesisCandidatePlan.mockRejectedValue(new HypothesisCandidateGeneratorError(code));
-   else s.understanding.propose.mockRejectedValue(new PersonalUnderstandingCaptureProviderError(code));};
-  const arrangeFresh=(effect:'ASSOCIATION_PROVIDER'|'CANDIDATE_PROVIDER'|'UNDERSTANDING_CAPTURE_PROVIDER')=>
-   maximalRun(effect==='UNDERSTANDING_CAPTURE_PROVIDER'?withCapture(capturePlan,[memoryWriteEffect()]):setup({effects:before[effect](),confidence:singleTargetConfidence()})) as ReturnType<typeof withCapture>;
+   else s.enrichment.generateHypothesisCandidatePlan.mockRejectedValue(new HypothesisCandidateGeneratorError(code));};
+  const arrangeFresh=(effect:'ASSOCIATION_PROVIDER'|'CANDIDATE_PROVIDER')=>
+   maximalRun(setup({effects:before[effect](),confidence:singleTargetConfidence()})) as ReturnType<typeof setup>;
   for(const recovering of [false,true]){
    it.each([
     ['ASSOCIATION_PROVIDER','INVALID_STRUCTURED_OUTPUT'],['ASSOCIATION_PROVIDER','PROVIDER_ERROR'],
     ['CANDIDATE_PROVIDER','INVALID_STRUCTURED_OUTPUT'],['CANDIDATE_PROVIDER','PROVIDER_ERROR'],
-    ['UNDERSTANDING_CAPTURE_PROVIDER','INVALID_STRUCTURED_OUTPUT'],['UNDERSTANDING_CAPTURE_PROVIDER','PROVIDER_ERROR'],
    ] as const)(`C-16 F1 - ${recovering?'a recovering':'a first'} %s that fails with its typed %s quarantines at once at the effect stage: ACK, one request, nothing left to recover`,async(effect,code)=>{
     const s=recovering?arrangeInterrupted(effect,2):arrangeFresh(effect);
     failDeterministically(s,effect,code);
@@ -1265,13 +1111,11 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
     expect(s.ledger.finish).toHaveBeenCalledTimes(1);
     expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'QUARANTINED','INDETERMINATE_EFFECT',effect,recovering?2:1);});
   }
-  it.each(['HYPOTHESIS_PERSISTENCE','UNDERSTANDING_CAPTURE_PROVIDER'] as const)('C-16 F1 - a database REFUSAL inside %s is deterministic: it quarantines at once and is never re-run',async effect=>{
-   const s=effect==='HYPOTHESIS_PERSISTENCE'?eligibleRun(setup({effects:[memorySkipEffect(),intentEffect(),candidateEffect()]})):arrangeFresh('UNDERSTANDING_CAPTURE_PROVIDER');
-   if(effect==='HYPOTHESIS_PERSISTENCE')s.ledger.persistHypothesisGeneration.mockRejectedValue(refusedRoundTrip());
-   else s.ledger.completeUnderstandingCapture.mockRejectedValue(refusedRoundTrip());
+  it('C-16 F1 - a database REFUSAL inside HYPOTHESIS_PERSISTENCE is deterministic: it quarantines at once and is never re-run',async()=>{
+   const s=eligibleRun(setup({effects:[memorySkipEffect(),intentEffect(),candidateEffect()]}));s.ledger.persistHypothesisGeneration.mockRejectedValue(refusedRoundTrip());
    await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);
-   expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'QUARANTINED','INDETERMINATE_EFFECT',effect,1);});
-  // CTKL-01 Task 6 (PO-A1, 2026-12-06): the Intent extraction and the Personal Understanding capture now SURFACE a typed
+   expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'QUARANTINED','INDETERMINATE_EFFECT','HYPOTHESIS_PERSISTENCE',1);});
+  // CTKL-01 Task 6 (PO-A1, 2026-12-06): the Intent extraction now SURFACES a typed
   // transport failure (TIMEOUT / UNAVAILABLE) instead of settling it (NOT_AUTHORIZED / NO_UNDERSTANDING_RECORDED). The
   // dispatcher reads it as a genuine interruption: non-ACK, nothing durable written, the claim left for the bounded recovery.
   it.each(['TIMEOUT','UNAVAILABLE'] as const)('Task 6 PO-A1 - a first Intent request that fails with its typed %s is an interruption: non-ACK, no NOT_AUTHORIZED settled',async code=>{
@@ -1280,57 +1124,6 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
    expect(s.extraction.extract).toHaveBeenCalledTimes(1);
    expect(s.ledger.completeIntent).not.toHaveBeenCalled();
    expect(s.ledger.finish).not.toHaveBeenCalled();});
-  it.each(['TIMEOUT','UNAVAILABLE'] as const)('Task 6 PO-A1 - a first capture request that fails with its typed %s is an interruption: non-ACK, nothing completed',async code=>{
-   const s=arrangeFresh('UNDERSTANDING_CAPTURE_PROVIDER');s.understanding.propose.mockRejectedValue(new PersonalUnderstandingCaptureProviderError(code));
-   await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(false);
-   expect(s.understanding.propose).toHaveBeenCalledTimes(1);
-   expect(s.ledger.completeUnderstandingCapture).not.toHaveBeenCalled();
-   expect(s.ledger.finish).not.toHaveBeenCalled();});
-  // ISR-01 Stage 2 (P-1, Product Owner 2026-12-18, corrected): a capture that keeps failing transiently is recovered AUTOMATICALLY
-  // and BOUNDED by the existing 0224 / 0230 machinery - never by a person. The database half (claim, the one re-claim, the
-  // automatic re-drive) is modelled faithfully on one in-memory ledger that lives across the deliveries of ONE execution.
-  const captureLifecycle=(telemetry?:TelemetryService)=>{
-   const base=withCapture(capturePlan,[memoryWriteEffect()]);const s=maximalRun(telemetry?{...setup({understanding:base.understanding,effects:[memoryWriteEffect()],confidence:singleTargetConfidence(),telemetry}),understanding:base.understanding}:base) as ReturnType<typeof withCapture>;
-   type Row={effect_key:string;state:string;result_code:null;result_reference:null;result_payload:null;claim_attempt:number;recovered_from_attempt:number|null;recovery_disposition:string|null};
-   const rows:unknown[]=[memoryWriteEffect()];const capture=()=>rows.find(row=>(row as Row).effect_key==='UNDERSTANDING_CAPTURE_PROVIDER') as Row|undefined;
-   (s.ledger.effects as jest.Mock).mockImplementation(async()=>rows.map(row=>({...(row as object)})));
-   (s.ledger.claim as jest.Mock).mockImplementation(async(_execution:string,effect:string,attempt:number)=>{if(effect!=='UNDERSTANDING_CAPTURE_PROVIDER')return true;if(capture())return false;rows.push({effect_key:effect,state:'CLAIMED',result_code:null,result_reference:null,result_payload:null,claim_attempt:attempt,recovered_from_attempt:null,recovery_disposition:null});return true;});
-   (s.ledger.reclaim as jest.Mock).mockImplementation(async(_execution:string,_effect:string,attempt:number)=>{const row=capture();if(!row||row.state!=='CLAIMED'||row.claim_attempt>=attempt)return'NO_OP';if(row.recovered_from_attempt!==null)return'RECOVERY_EXHAUSTED';row.recovered_from_attempt=row.claim_attempt;row.claim_attempt=attempt;row.recovery_disposition='RECLAIMED';return'RECLAIMED';});
-   (s.ledger.redriveRecoveryAutomatically as jest.Mock).mockImplementation(async(_execution:string,_effect:string,attempt:number)=>{if(attempt>=5)return'DELIVERY_CEILING';const row=capture();if(!row||row.state!=='CLAIMED'||row.recovered_from_attempt===null||row.claim_attempt>=attempt)return'NOT_EXHAUSTED';row.recovered_from_attempt=null;row.recovery_disposition=null;return'REDRIVEN';});
-   (s.ledger.executeConfidenceBatch as jest.Mock).mockImplementation(async()=>{rows.push(singleTargetConfidence());return'COMPLETED';});
-   const deliver=(attempt:number)=>asAttempt(s,attempt).service.dispatch(JSON.stringify(event()));
-   return{s,deliver,capture};};
-  it.each(['TIMEOUT','UNAVAILABLE'] as const)('P-1 - a capture that fails with %s at EVERY delivery is re-sent automatically three times and no more: four requests, then the durable visible quarantine',async code=>{
-   const telemetry={recordOperationalOutcome:jest.fn()} as unknown as TelemetryService;
-   const{s,deliver,capture}=captureLifecycle(telemetry);s.understanding.propose.mockRejectedValue(new PersonalUnderstandingCaptureProviderError(code));
-   // Attempts 1 - 3 are NOT acknowledged and finish nothing: the consumer re-delivers each after its fixed retry delay.
-   for(const attempt of [1,2,3]){await expect(deliver(attempt)).resolves.toBe(false);expect(s.understanding.propose).toHaveBeenCalledTimes(attempt);expect(s.ledger.finish).not.toHaveBeenCalled();}
-   // Attempt 4 is the last delivery below 0022's ceiling: its interruption ends the execution, acknowledged, durably.
-   await expect(deliver(4)).resolves.toBe(true);
-   expect(s.understanding.propose).toHaveBeenCalledTimes(4);
-   expect(s.ledger.completeUnderstandingCapture).not.toHaveBeenCalled();
-   // No person and no operator command: the one recovery (attempt 2), then the database's automatic re-drive at 3 and at 4.
-   expect((s.ledger.reclaim as jest.Mock).mock.calls.map(call=>call[2])).toEqual([2,3,4]);
-   expect((s.ledger.redriveRecoveryAutomatically as jest.Mock).mock.calls).toEqual([[id.execution,'UNDERSTANDING_CAPTURE_PROVIDER',3],[id.execution,'UNDERSTANDING_CAPTURE_PROVIDER',4]]);
-   expect(s.ledger.finish).toHaveBeenCalledTimes(1);
-   expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'QUARANTINED','INDETERMINATE_EFFECT','UNDERSTANDING_CAPTURE_PROVIDER_RECOVERY_EXHAUSTED',4);
-   // Nothing silent: the effect is still CLAIMED (the operator override of 0224 can reopen it) and the end is counted.
-   expect(capture()).toMatchObject({state:'CLAIMED',claim_attempt:4,recovered_from_attempt:3});
-   expect((telemetry.recordOperationalOutcome as jest.Mock).mock.calls.filter(([domain])=>domain==='POST_RESPONSE_EFFECT_RECOVERY').map(call=>call[2])).toEqual(['reclaimed','redriven','reclaimed','redriven','reclaimed','exhausted']);
-   // Nothing after the capture ran on behalf of an execution that never got past it.
-   expect(providerCalls(s)).toEqual({association:0,intent:0,candidate:0});
-   // Not a retry storm: every re-delivery waits the consumer's fixed delay (no backoff growth: first = max = 30 s).
-   expect(POST_RESPONSE_RETRY_POLICY).toEqual({firstBackoffMs:30_000,maxBackoffMs:30_000});});
-  it.each([2,3,4] as const)('P-1 - a capture that timed out before and answers at delivery %i is recorded then: the execution completes with no human step',async answeredAt=>{
-   const{s,deliver}=captureLifecycle();s.understanding.propose.mockRejectedValue(new PersonalUnderstandingCaptureProviderError('TIMEOUT'));
-   for(let attempt=1;attempt<answeredAt;attempt++)await expect(deliver(attempt)).resolves.toBe(false);
-   s.understanding.propose.mockResolvedValue(captureCommand);
-   await expect(deliver(answeredAt)).resolves.toBe(true);
-   expect(s.understanding.propose).toHaveBeenCalledTimes(answeredAt);
-   expect(s.ledger.completeUnderstandingCapture).toHaveBeenCalledTimes(1);
-   expect((s.ledger.completeUnderstandingCapture as jest.Mock).mock.calls[0][2]).toBe(answeredAt);
-   expect(s.ledger.finish).toHaveBeenCalledTimes(1);
-   expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'COMPLETED','COMPLETED','DONE',answeredAt);});
   it.each(['INVALID_STRUCTURED_OUTPUT','PROVIDER_ERROR'] as const)('Task 6 PO-A1 - a typed deterministic Intent failure %s that reaches the dispatcher is never an interruption: quarantined at once',async code=>{
    const s=eligibleRun(setup());s.extraction.extract.mockRejectedValue(new HypothesisIntentExtractionProviderError(code));
    await expect(s.service.dispatch(JSON.stringify(event()))).resolves.toBe(true);
@@ -1467,14 +1260,6 @@ describe('PostResponseIntelligenceDispatcherService',()=>{
    expect(s.ledger.reclaim).toHaveBeenCalledWith(id.execution,'INTENT_PROVIDER',2);
    expect(providerCalls(s).intent).toBe(1);});
 
-  it('S8A-03 v2 - an exhausted budget is a terminal budget outcome, never a fifth call',async()=>{
-   const s=withCapture();
-   jest.spyOn(s.providerBudget,'open').mockImplementation(()=>new PostResponseProviderBudget(
-    new Set(POST_RESPONSE_PROVIDER_EFFECTS_V2),(effect,decision)=>s.budgetTelemetry.recordPostResponseProviderBudget(effect,decision,'FAST')));
-   await s.service.dispatch(JSON.stringify(event()));
-   expect(s.understanding.propose).not.toHaveBeenCalled();
-   expect(claimsFor(s,'UNDERSTANDING_CAPTURE_PROVIDER')).toBe(0);
-   expect(s.ledger.finish).toHaveBeenCalledWith(id.execution,'QUARANTINED',POST_RESPONSE_PROVIDER_BUDGET_EXHAUSTED_OUTCOME,POST_RESPONSE_PROVIDER_BUDGET_EXHAUSTED_STAGE,1);});
 
  });
 

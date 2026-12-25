@@ -36,7 +36,7 @@ async function reply(content: string, rows: readonly Row[], preferences: Interac
     state: 'ANSWERED', organized: true, search: 'WORDS', version: 'v1', picture: [], core: rows.filter(({ core }) => core).map(({ id }) => id), unjudged: [],
     found: rows.filter(({ core }) => !core).map(({ id }) => id), nearest: [], retained: [], replaced: [], readings: [], foundReadings: [], keys: [], bundles: [],
     items: rows.map(({ id, content: statement }) => ({
-      id, v: '1', content: statement, source: 'USER_STATED', subject: 'SELF', temporal: 'CURRENT', ended: false, awaited: false, lastStatedAt: '2026-06-01T00:00:00Z',
+      id, v: '1', content: statement, source: 'USER_STATED', subject: 'SELF', temporal: 'CURRENT', ended: false, setAside: false, awaited: false, lastStatedAt: '2026-06-01T00:00:00Z',
       createdAt: '2026-06-01T00:00:00Z', expiresAt: null, personName: null, personRelation: null, confirmed: false, mates: [], saidIn: null,
     })),
   }));

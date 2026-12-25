@@ -2134,7 +2134,6 @@ describe('ISR-01 Stage 2: the unified interpretation under its activation mode',
       recordOutcome: jest.fn(async (_input: unknown) => undefined),
       recordShadow: jest.fn(async (_input: unknown) => undefined),
       recordFailure: jest.fn(async (_input: unknown, _cause?: unknown) => undefined),
-      enqueueConsolidation: jest.fn(async (_userId: string, _sessionId: string, _triggers: readonly unknown[]) => undefined),
     };
   }
   function stage2(options: { evidence?: string; interpretation?: ReturnType<typeof fakeInterpretation>; writer?: boolean; permits?: BackgroundPermitGate; harness?: Partial<Harness>; wiring?: SemanticEstablishmentWiring } = {}) {
@@ -2184,7 +2183,7 @@ describe('ISR-01 Stage 2: the unified interpretation under its activation mode',
       expect('interpretationWriter' in b.h.commitRequests[0]).toBe(false);
       expect(b.judges()).toEqual(expectedJudges);
       expect(b.understood.every((request) => !('interpretationWriter' in request))).toBe(true);
-      for (const call of ['interpret', 'recordKnowledge', 'recordOutcome', 'recordShadow', 'recordFailure', 'enqueueConsolidation'] as const) {
+      for (const call of ['interpret', 'recordKnowledge', 'recordOutcome', 'recordShadow', 'recordFailure'] as const) {
         expect(b.interpretation?.[call] ?? jest.fn()).not.toHaveBeenCalled();
       }
     }
@@ -2210,7 +2209,7 @@ describe('ISR-01 Stage 2: the unified interpretation under its activation mode',
     expect(shadow.reasonCode).toBe('AGREE_3_OF_4_NEW_1_VS_2_REJ_0');
     expect(shadow.item).toBeDefined();
     // SHADOW writes no knowledge, no outcome, no work.
-    for (const call of ['recordKnowledge', 'recordOutcome', 'recordFailure', 'enqueueConsolidation'] as const) expect(interpretation[call]).not.toHaveBeenCalled();
+    for (const call of ['recordKnowledge', 'recordOutcome', 'recordFailure'] as const) expect(interpretation[call]).not.toHaveBeenCalled();
   });
 
   it('(b) a shadow provider failure, or no background capacity, is a recorded code and never fails the establishment', async () => {
@@ -2280,21 +2279,16 @@ describe('ISR-01 Stage 2: the unified interpretation under its activation mode',
     expect(knowledge.sourceCuIdOf(T_AHMED)).toBe(U1_ID);
     expect(interpretation.recordOutcome).toHaveBeenCalledTimes(1);
     expect(interpretation.recordOutcome.mock.calls[0]).toEqual([expect.objectContaining({ userId: USER, sessionId: SESSION, sourceTurnId: USER_TURN, mode: 'ACTIVE', outcome: 'KNOWLEDGE_CHANGED' })]);
-    expect(interpretation.enqueueConsolidation.mock.calls).toEqual([[USER, SESSION, [{ scopeKind: 'TOPIC', scopeId: T_AHMED, signals: ['SUBJECT_CLEAR'], trigger: 'SIGNAL' }]]]);
     expect(interpretation.recordShadow).not.toHaveBeenCalled();
     expect(interpretation.recordFailure).not.toHaveBeenCalled();
   });
 
-  it('(c) ACTIVE: a knowledge write the database refused is a noted code and an owed item; the committed analysis stands', async () => {
+  it('(c) ACTIVE: a knowledge write the database refused is a noted code; the committed analysis stands', async () => {
     const interpretation = fakeInterpretation('ACTIVE');
     interpretation.recordKnowledge.mockResolvedValue({ applied: 0, refused: ['REVISION_BASIS_STALE'] });
     const b = stage2({ evidence: 'DISCARD_LEGACY_WRITER_STOPPED', interpretation });
     await run(b);
     expect(interpretation.recordOutcome.mock.calls[0]).toEqual([expect.objectContaining({ outcome: 'PARTLY_UNDERSTOOD' })]);
-    expect(interpretation.enqueueConsolidation.mock.calls[0][2]).toEqual([
-      { scopeKind: 'TOPIC', scopeId: T_AHMED, signals: ['SUBJECT_CLEAR'], trigger: 'SIGNAL' },
-      { scopeKind: 'ITEM', scopeId: USER_TURN, trigger: 'OWED', signals: [] },
-    ]);
     expect(b.diagnostics.flatMap((entry) => entry.codes)).toContain('INTERPRETATION_REVISION_BASIS_STALE');
 
     const throwing = fakeInterpretation('ACTIVE');
@@ -2316,7 +2310,7 @@ describe('ISR-01 Stage 2: the unified interpretation under its activation mode',
       expect('interpretationWriter' in commit).toBe(false);
       expect([...commit.userFocusUnits, ...commit.assistantFocusUnits].map((unit) => unit.attention.kind)).toEqual(['NO_INDEPENDENT_FOCUS', 'NO_INDEPENDENT_FOCUS']);
       expect(b.diagnostics[0].codes).toEqual(expect.arrayContaining(['COGNITION_NOT_PERMITTED', 'WHOLE_TURN_PROVIDER_FREE']));
-      for (const call of ['interpret', 'recordKnowledge', 'recordOutcome', 'recordShadow', 'recordFailure', 'enqueueConsolidation'] as const) expect(interpretation[call]).not.toHaveBeenCalled();
+      for (const call of ['interpret', 'recordKnowledge', 'recordOutcome', 'recordShadow', 'recordFailure'] as const) expect(interpretation[call]).not.toHaveBeenCalled();
     });
 
   it('(d) ACTIVE without an interpretation writer in this process is not ACTIVE: provider-free, as before', async () => {
@@ -2349,7 +2343,7 @@ describe('ISR-01 Stage 2: the unified interpretation under its activation mode',
     expect(interpretation.recordFailure).not.toHaveBeenCalled();
   });
 
-  it('(f) an explicit provider-free completion for an ACTIVE person is FAILED_OWED and offers the item to consolidation', async () => {
+  it('(f) an explicit provider-free completion for an ACTIVE person is FAILED_OWED', async () => {
     const interpretation = fakeInterpretation('ACTIVE');
     const b = stage2({ evidence: 'DISCARD_LEGACY_WRITER_STOPPED', interpretation });
     await run(b, { mode: 'PROVIDER_FREE' });
@@ -2357,7 +2351,6 @@ describe('ISR-01 Stage 2: the unified interpretation under its activation mode',
     expect(interpretation.interpret).not.toHaveBeenCalled();
     expect('interpretationWriter' in b.h.commitRequests[0]).toBe(false);
     expect(interpretation.recordOutcome.mock.calls).toEqual([[{ userId: USER, sessionId: SESSION, sourceTurnId: USER_TURN, mode: 'ACTIVE', outcome: 'FAILED_OWED' }]]);
-    expect(interpretation.enqueueConsolidation.mock.calls).toEqual([[USER, SESSION, [{ scopeKind: 'ITEM', scopeId: USER_TURN, trigger: 'OWED', signals: [] }]]]);
     expect(b.diagnostics[0].codes).toContain('PROVIDER_FREE_COMPLETION');
   });
 
@@ -2366,7 +2359,6 @@ describe('ISR-01 Stage 2: the unified interpretation under its activation mode',
     await run(stage2({ evidence: 'PROCEED', interpretation }), { mode: 'PROVIDER_FREE' });
     await settle();
     expect(interpretation.recordOutcome).not.toHaveBeenCalled();
-    expect(interpretation.enqueueConsolidation).not.toHaveBeenCalled();
     expect(interpretation.recordShadow).not.toHaveBeenCalled();
   });
 
@@ -2395,7 +2387,6 @@ describe('ISR-01 Stage 2: the unified interpretation under its activation mode',
     expect(b.halfCommits[0].lifecycleUnits.map((unit) => unit.outcome)).toEqual(['ESTABLISH_NEW', 'NO_THREAD_ACTION']);
     expect(interpretation.recordKnowledge).toHaveBeenCalledTimes(1);
     expect(interpretation.recordOutcome).toHaveBeenCalledTimes(1);
-    expect(interpretation.enqueueConsolidation).toHaveBeenCalledTimes(1);
   });
 
   describe('ISR-01 Stage 5, Step 2: a unified person - one request finds the units and reads them', () => {
@@ -2427,9 +2418,8 @@ describe('ISR-01 Stage 2: the unified interpretation under its activation mode',
       expect(b.judges()).toEqual([0, 0, 0, 0]);
       const [mine] = b.h.commitRequests; const [theirs] = plain.h.commitRequests;
       for (const key of ['userUnits', 'assistantUnits', 'userFocusUnits', 'assistantFocusUnits', 'userThreadUnits', 'userLifecycleUnits', 'userLiveFocusUnits', 'assistantLiveFocusUnits', 'interpretationWriter'] as const) expect(mine[key]).toEqual(theirs[key]);
-      // What the person said is over is over now; nothing is queued for the separate consolidation.
+      // What the person said is over is over now.
       expect(b.applyUpdates.mock.calls).toEqual([[USER, USER_TURN, { corrected: [], ended: [OLD] }]]);
-      expect(b.interpretation!.enqueueConsolidation).not.toHaveBeenCalled();
       expect(b.interpretation!.recordKnowledge).toHaveBeenCalledTimes(1);
     });
 
@@ -2464,7 +2454,6 @@ describe('ISR-01 Stage 2: the unified interpretation under its activation mode',
       await run(old);
       expect(old.read).not.toHaveBeenCalled();
       expect(old.segmentation.requests.length).toBeGreaterThan(0);
-      expect(old.interpretation!.enqueueConsolidation).toHaveBeenCalledTimes(1);
     });
   });
 

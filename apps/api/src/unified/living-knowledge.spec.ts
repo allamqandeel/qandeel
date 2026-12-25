@@ -12,7 +12,7 @@ import { composeLivingKnowledge, LivingKnowledgeService, parseLivingRead, type L
 const USER = randomUUID();
 const TURN = randomUUID();
 const ids = Array.from({ length: 400 }, () => randomUUID());
-const row = (n: number, content: string, more: object = {}) => ({ id: ids[n], v: `v${n}`, content, source: 'USER_STATED', subject: 'SELF', temporal: 'CURRENT', ended: false, awaited: false,
+const row = (n: number, content: string, more: object = {}) => ({ id: ids[n], v: `v${n}`, content, source: 'USER_STATED', subject: 'SELF', temporal: 'CURRENT', ended: false, setAside: false, awaited: false,
   lastStatedAt: '2026-12-01T10:00:00Z', createdAt: '2026-12-01T10:00:00Z', expiresAt: null, personName: null, personRelation: null, confirmed: false, mates: [], saidIn: null, ...more });
 const reading = (n: number, statement: string, more: object = {}) => ({ id: ids[n], v: '1', statement, formedAt: '2026-12-02T10:00:00Z', opened: false, contested: false, basisChanged: false, rests: [], ...more });
 const context = (n: number, name: string, description: string, wanted = true) => ({ id: ids[n], v: 'x', name, description, updatedAt: '2026-12-03T10:00:00Z', wanted });
@@ -129,23 +129,12 @@ describe('ISR-01 Stage 5: what was said in another conversation and is not learn
   });
 });
 
-describe('ISR-01 Stage 5: the switch and its failures', () => {
+describe('ISR-01 Stage 5: the one path and its failures', () => {
   const old = { supply: jest.fn(async () => ({ outcome: 'SUPPLIED', knowledge: { aboutThisPerson: [], inPlay: [] }, overflow: [], handles: [], together: [], saidIn: new Map() })), borrow: () => [] };
   const turn = { userId: USER, accessToken: 't', sessionId: 's', turnId: TURN, content: 'كلام', role: 'REPLY' as const, covered: Promise.resolve(true) };
-  const before = { ...process.env };
-  afterEach(() => { process.env = { ...before }; jest.clearAllMocks(); });
+  afterEach(() => { jest.clearAllMocks(); });
   const adapter = (living: object) => new PersonalReplyKnowledgeAdapter(old as never, { queryFor: () => null } as never, living as never);
-  it('a process that does not host the unified path never asks for it', async () => {
-    const living = { supply: jest.fn() };
-    await adapter(living).supply(turn);
-    process.env.ISR_UNIFIED_WORKER = 'on'; // still a test process
-    await adapter(living).supply(turn);
-    expect(living.supply).not.toHaveBeenCalled();
-    expect(old.supply).toHaveBeenCalledTimes(2);
-  });
-  it('a hosted process falls back to the present path for a person it is not on for, with one search vector', async () => {
-    process.env.NODE_ENV = 'production';
-    process.env.ISR_UNIFIED_WORKER = 'on';
+  it('the living knowledge answers first; the present path answers only a person it is not on for, with one search vector', async () => {
     await adapter({ supply: async () => null }).supply(turn);
     expect(old.supply).toHaveBeenCalledTimes(1);
     const result = { knowledge: { aboutThisPerson: [], inPlay: [] }, overflow: [], handles: [] };

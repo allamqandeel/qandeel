@@ -2073,6 +2073,25 @@ jobs:
       # refuses nothing on the unified path; a forgetting or a typed confirmation by voice is still refused; the previous path keeps its rules.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 5 heard words (0302) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:heard-words
+      # INTEL-SEMANTIC-REVIEW-01 Stage 6A (0303): a change of topics is carried out once and reported as its own operation stands; an answer given
+      # before the question counts; what was over stays over when it is corrected; no fixed number of changes per conversation.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 6A changes integrity (0303) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:changes-integrity
+      # INTEL-SEMANTIC-REVIEW-01 Stage 6A (0304): a person's agreement starts the one path for them and nothing else does; the retired passes'
+      # commands and pending work are gone, every stored row stays; the disagreements of one call are claimed, answered and settled together.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 6A one path (0304) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:one-path
+      # INTEL-SEMANTIC-REVIEW-01 Stage 6A (0305): an item set aside stays the person's, visible and findable; what was asked for stays marked through corrections; a note may rest on the person's words.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 6A lasting knowledge (0305) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:lasting-knowledge
+      # INTEL-SEMANTIC-REVIEW-01 Stage 6A (0306): a matter the person said is its own joins the topic their message opened for it, or is known by their
+      # request when all it holds already tells another topic; no second topic of one matter, and no other topic is ever taken for it.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 6A matter of its own (0306) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:matter-of-its-own
+      # INTEL-SEMANTIC-REVIEW-01 Stage 6A closure (0307, QAN-BL-INTEL-47): a Reading or a Memory resting on ANYTHING the person had forgotten reaches
+      # neither Reply, nor Read, nor Reflect, nor retrieval, before and after the erasure; what rests on none of it stays; looking again is retired.
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 6A forgotten support (0307) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:forgotten-support
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

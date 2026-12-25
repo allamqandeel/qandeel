@@ -37,6 +37,7 @@
 //   N4  NEGATIVE CONTROL: the read fence without its completeness rule - the statement of a re-evaluated item is readable
 //   N5  NEGATIVE CONTROL: the prune without 0270's clause - unsettled analysis older than 90 days is deleted
 //   E1  the account erasure removes every statement, item and decision record of the persons
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';

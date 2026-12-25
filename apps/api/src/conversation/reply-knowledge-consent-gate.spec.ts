@@ -35,7 +35,7 @@ const READING_TEXT = 'READING-MARK the person links tiredness to the design work
 /** The one knowledge read as 0292 answers it: a provider the consent does not name receives no Reading and no Memory formed by analysis. */
 const knowledgeRead = (covered: boolean) => {
   const item = (id: string, content: string) => ({
-    id, v: '1', content, source: 'USER_STATED', subject: 'SELF', temporal: 'CURRENT', ended: false, awaited: false, lastStatedAt: '2026-12-01T00:00:00.000Z',
+    id, v: '1', content, source: 'USER_STATED', subject: 'SELF', temporal: 'CURRENT', ended: false, setAside: false, awaited: false, lastStatedAt: '2026-12-01T00:00:00.000Z',
     createdAt: '2026-12-01T00:00:00.000Z', expiresAt: null, personName: null, personRelation: null, confirmed: false, mates: [], saidIn: null,
   });
   const memories = covered ? [EXPLICIT, ANALYSED] : [EXPLICIT];

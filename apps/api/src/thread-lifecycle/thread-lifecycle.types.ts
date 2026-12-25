@@ -86,6 +86,12 @@ export interface SessionThreadFocusBinding {
   readonly boundCuId: string;
   readonly boundSp: number;
   readonly bindingKind: ThreadFocusBindingKind;
+  /**
+   * ISR-01 Stage 6A (0303): the topic the focus belongs to NOW, when its topic was joined, moved or taken apart since it was
+   * bound. The chain (lifecycle, live focus) goes on from `threadId`, what the conversation was committed as; what ANDEEL
+   * reads, and what is learned, is about this one.
+   */
+  readonly currentThreadId?: string;
 }
 
 /** One Session-local lifecycle transition already durable BEFORE the current evaluation. */

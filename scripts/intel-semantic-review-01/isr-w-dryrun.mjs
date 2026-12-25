@@ -1,4 +1,7 @@
 // INTEL-SEMANTIC-REVIEW-01 (ISR-01) ARC 1 Stage 3 - THE W DRY-RUN TOOL (Phase C §9.5 item 2, A1-C4 / A1-C5; WP3.4).
+// STAGE 6A (0304, 2026-12-24): this checkout has ONE path. What this tool starts or compares that is not on it (the per-message capture,
+// consolidation, stewardship, the LEGACY and per-responsibility modes) no longer exists here. Its stored runs stay readable; to run it
+// again as it was, check out the tag andeel-recovery-unified-pre-6a1. Today's paid and free runs: stage4/isr-stage4-launch.mjs.
 // Operator-only; never a CI step; never imported by production code.
 //
 //   node scripts/intel-semantic-review-01/isr-w-dryrun.mjs --simulated --label=<l> --source-run=<abs run dir> --reference=<abs case dir|file>
@@ -287,13 +290,13 @@ try {
       const hit = decisions.find((d) => d.signal === 'LIKELY_DUPLICATE' && d.threadIds.filter((t) => ts.includes(t)).length >= 2);
       const own = pairs.filter((p) => ts.includes(p.a) && ts.includes(p.b));
       return { topics: ts.length, signalled: hit !== undefined, outcome: hit ? `${hit.outcome}${hit.code ? `:${hit.code}` : ''}` : null,
-        pairs: own.map((p) => ({ terms: p.terms, sameName: p.sameName, sharedOrAdjacent: p.sharedOrAdjacent, sameConversation: p.sameConversation, relatedAsDistinct: p.relatedAsDistinct,
+        pairs: own.map((p) => ({ terms: p.terms, sameName: p.sameName, sharedOrAdjacent: p.sharedOrAdjacent, sameConversation: p.sameConversation, relatedAsDistinct: p.personRelated ?? p.relatedAsDistinct,
           cosine: p.cosine ?? null, longitudinal: p.longitudinal ?? null, candidateRule: p.candidateRule ?? null })) };
     });
     // The pairs of topics that map to DIFFERENT reference topics (true distinct pairs), the same ingredients: what a looser
     // candidate rule would also put to the model.
     report.measures.distinctPairs = pairs.filter((p) => mapped(p) && !inGroup(p) && before.state.mapCreated.get(p.a) !== before.state.mapCreated.get(p.b))
-      .map((p) => ({ terms: p.terms, sameName: p.sameName, sharedOrAdjacent: p.sharedOrAdjacent, sameConversation: p.sameConversation, relatedAsDistinct: p.relatedAsDistinct,
+      .map((p) => ({ terms: p.terms, sameName: p.sameName, sharedOrAdjacent: p.sharedOrAdjacent, sameConversation: p.sameConversation, relatedAsDistinct: p.personRelated ?? p.relatedAsDistinct,
           cosine: p.cosine ?? null, longitudinal: p.longitudinal ?? null, candidateRule: p.candidateRule ?? null }));
   }
   // F-2: the per-topic features of every topic in force BEFORE the run, split by whether it maps to a reference topic: a FALSE

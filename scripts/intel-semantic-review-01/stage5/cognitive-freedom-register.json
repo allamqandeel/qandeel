@@ -463,16 +463,6 @@
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
   },
   {
-   "id": "205cbf5aad61",
-   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "RECENTLY_BROUGHT_EXCHANGES",
-   "text": "RECENTLY_BROUGHT_EXCHANGES = 3",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "Which of the knowledge beside earlier messages has a guaranteed room when a request is full (the same three turns an item stayed in play before). Not a limit: older knowledge stays while the conversation leaves room."
-  },
-  {
    "id": "c80222754a2f",
    "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
    "kind": "NUMERIC_LIMIT",
@@ -551,6 +541,16 @@
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "205cbf5aad61",
+   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "RECENTLY_BROUGHT_EXCHANGES",
+   "text": "RECENTLY_BROUGHT_EXCHANGES = 3",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "Which of the knowledge beside earlier messages has a guaranteed room when a request is full (the same three turns an item stayed in play before). Not a limit: older knowledge stays while the conversation leaves room."
   },
   {
    "id": "ed8ec709bcff",
@@ -1041,446 +1041,6 @@
    "occurrence": 1,
    "disposition": "PROTECTION",
    "basis": "K-10: the fixed grammar of explicit preference requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "ec5e4047bb29",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "CUT",
-   "where": "handles",
-   "text": "list.length <= MAX_EPISODE_KEYED",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "3cfb3065355b",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "CUT",
-   "where": "organizeEpisode",
-   "text": "[...key].length > MAX_KEY_CHARS",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "b3e2c1da1524",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "CUT",
-   "where": "organizeEpisode",
-   "text": "memoryIds.length + readingIds.length > MAX_PICTURE_RESTS",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
-  },
-  {
-   "id": "bff738130a9d",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "CUT",
-   "where": "parseEpisode",
-   "text": "[...reading.statement].length <= MAX_FORMATION_READING_CHARS",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
-  },
-  {
-   "id": "90bf115403ec",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "CUT",
-   "where": "parseEpisode",
-   "text": "contextKeys.length > MAX_EPISODE_KEYED",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "73e6c6409d9e",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "CUT",
-   "where": "parseEpisode",
-   "text": "entry.keys.length <= MAX_KEYS_PER_ITEM",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "fe62397cac6e",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "CUT",
-   "where": "parseEpisode",
-   "text": "entry.rests.length <= MAX_PICTURE_RESTS",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
-  },
-  {
-   "id": "abea937e8e7c",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "CUT",
-   "where": "parseEpisode",
-   "text": "pending.length > MAX_FORMATION_PENDING",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "b9cf06e5ebb8",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "CUT",
-   "where": "parseEpisode",
-   "text": "picture.add.length > MAX_PICTURE_SENTENCES",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
-  },
-  {
-   "id": "8d84f39430eb",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "CUT",
-   "where": "parseEpisode",
-   "text": "readingMoves.length > MAX_FORMATION_MOVES",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "75f724856098",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "CUT",
-   "where": "parseEpisode",
-   "text": "readings.length > MAX_FORMATION_NEW_READINGS",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "b524528389d5",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "CUT",
-   "where": "picture",
-   "text": "(Array.isArray(organized.picture) ? organized.picture : []) .filter((row): row is { id: string; sentence: string } => typeof (row as { id?: unknown })?.id === 'string' && UUID.test((row as { id: string }).id) && plain((row as { sentence?: u",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "89e2f1c281ae",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "CUT",
-   "where": "terms",
-   "text": "memoryQueryTerms(key).slice(0, 6)",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "3f5abf7d81aa",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "CUT",
-   "where": "vocabulary",
-   "text": "(Array.isArray(organized.vocabulary) ? organized.vocabulary : []).filter((key): key is string => plain(key, MAX_KEY_CHARS)).slice(0, 30)",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "95bd51216a38",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "MEANING_CHANGE",
-   "where": "commit",
-   "text": "answer === 'COMPLETED' ? 'COMPLETED' : answer === 'NO_OP' ? 'NO_OP' : 'FAILED'",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names, commit outcomes, stored status names"
-  },
-  {
-   "id": "737d76ea9293",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "MEANING_CHANGE",
-   "where": "commit",
-   "text": "answer === 'NO_OP' ? 'NO_OP' : 'FAILED'",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names, commit outcomes, stored status names"
-  },
-  {
-   "id": "155ad637e7dc",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "MEANING_CHANGE",
-   "where": "item",
-   "text": "row.pending === 'OPEN' ? 'OPEN' : row.pending === null || row.pending === undefined ? null : 'CLOSED'",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names, commit outcomes, stored status names"
-  },
-  {
-   "id": "7d7ef1ab1889",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "MEANING_CHANGE",
-   "where": "item",
-   "text": "row.subject === 'OTHER' ? 'SOMEONE_ELSE' : 'USER'",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names, commit outcomes, stored status names"
-  },
-  {
-   "id": "d80784b695af",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "MEANING_CHANGE",
-   "where": "settled",
-   "text": "answer === 'NO_OP' ? 'LOST' : 'LEFT_FOR_RETRY'",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names, commit outcomes, stored status names"
-  },
-  {
-   "id": "b6a6143bb523",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "KNOWLEDGE_FORMATION_EPISODE_POLICY",
-   "text": "tokenBudget = 6_000",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "a4dc0ec059ff",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_EPISODE_KEYED",
-   "text": "MAX_EPISODE_KEYED = 1_024",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "194853209bf1",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_KEYS_PER_ITEM",
-   "text": "MAX_KEYS_PER_ITEM = 4",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
-  },
-  {
-   "id": "796d27202b4f",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_KEY_CHARS",
-   "text": "MAX_KEY_CHARS = 60",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "64a07bd75b5e",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_PICTURE_CHARS",
-   "text": "MAX_PICTURE_CHARS = 400",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
-  },
-  {
-   "id": "3da3d619d988",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_PICTURE_RESTS",
-   "text": "MAX_PICTURE_RESTS = 8",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
-  },
-  {
-   "id": "4c63eaca4e20",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_PICTURE_SENTENCES",
-   "text": "MAX_PICTURE_SENTENCES = 12",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
-  },
-  {
-   "id": "926d6eda64fa",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "episodeSchema",
-   "text": "maxItems: MAX_FORMATION_NEW_READINGS",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "3eba6990f530",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "episodeSchema",
-   "text": "maxItems: MAX_KEYS_PER_ITEM",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "c995eb2da70d",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "episodeSchema",
-   "text": "maxItems: MAX_PICTURE_RESTS",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
-  },
-  {
-   "id": "364800c96beb",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "episodeSchema",
-   "text": "maxItems: MAX_PICTURE_SENTENCES",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
-  },
-  {
-   "id": "73da686e8449",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "episodeSchema",
-   "text": "maxItems: Math.min(MAX_EPISODE_KEYED, cited.length)",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "c0c7c16c686d",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "episodeSchema",
-   "text": "maxItems: Math.min(MAX_FORMATION_MOVES, material.readings.length)",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "f62cff50ad08",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "episodeSchema",
-   "text": "maxItems: Math.min(MAX_FORMATION_PENDING, cited.length)",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "208cf2664c00",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "episodeSchema",
-   "text": "maxItems: material.picture.length",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names, commit outcomes, stored status names"
-  },
-  {
-   "id": "d6b6c2984485",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "episodeSchema",
-   "text": "maxLength: MAX_FORMATION_READING_CHARS",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
-  },
-  {
-   "id": "14c3b8297919",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "episodeSchema",
-   "text": "maxLength: MAX_KEY_CHARS",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "a1b0189e7504",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "episodeSchema",
-   "text": "maxLength: MAX_PICTURE_CHARS",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
-  },
-  {
-   "id": "5465541a5320",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "evidence",
-   "text": "maxItems: Math.min(MAX_FORMATION_READING_EVIDENCE, evidenceHandles.length)",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
-  },
-  {
-   "id": "7ea12d20fdb3",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "WORD_LIST",
-   "where": "parseEpisode",
-   "text": "['contextKeys', 'pending', 'picture', 'readingMoves', 'readings']",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names, commit outcomes, stored status names"
-  },
-  {
-   "id": "66c53e45ad62",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "WORD_LIST",
-   "where": "parseEpisode",
-   "text": "['contradicts', 'handle', 'standing', 'supports']",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names, commit outcomes, stored status names"
-  },
-  {
-   "id": "92fc6ff3a86f",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
-   "kind": "WORD_LIST",
-   "where": "parseEpisode",
-   "text": "['contradicts', 'statement', 'supports']",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names, commit outcomes, stored status names"
-  },
-  {
-   "id": "ac84f0702928",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_FORMATION_MOVES",
-   "text": "MAX_FORMATION_MOVES = 1_024",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "07af79fa58e6",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_FORMATION_NEW_READINGS",
-   "text": "MAX_FORMATION_NEW_READINGS = 64",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "94373e922f4b",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_FORMATION_PENDING",
-   "text": "MAX_FORMATION_PENDING = 1_024",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
   },
   {
    "id": "956a70098278",
@@ -3403,266 +2963,6 @@
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
   },
   {
-   "id": "478ff1eb833b",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "CUT",
-   "where": "fact",
-   "text": "f.from.length <= MAX_CAPTURE_ENTRIES",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "5b44b456abfe",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "CUT",
-   "where": "validRequest",
-   "text": "[...item.content].length > MAX_UNDERSTANDING_MEMORY_CHARS",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "c4f09c69003d",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "CUT",
-   "where": "validRequest",
-   "text": "[...memory.content].length > MAX_UNDERSTANDING_MEMORY_CHARS",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "fef2addd0261",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "CUT",
-   "where": "validRequest",
-   "text": "[...request.currentUserText].length > MAX_UNDERSTANDING_MESSAGE_CHARS",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "8afd26379e67",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "CUT",
-   "where": "validRequest",
-   "text": "request.memories.length > MAX_UNDERSTANDING_BACKFILL",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "76e791b209ec",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "KEYS_SCHEMA",
-   "text": "maxItems: MAX_CAPTURE_KEYS",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "9149dadd85fb",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "KEYS_SCHEMA",
-   "text": "maxLength: MAX_UNDERSTANDING_KEY_LENGTH",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "65f44fa735eb",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "captureSchema",
-   "text": "maxItems: hasText ? MAX_CAPTURE_ENTRIES : 0",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "139fe4f540a9",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "captureSchema",
-   "text": "maxItems: hasText ? MAX_CAPTURE_ENTRIES : 0",
-   "occurrence": 2,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "2d3aec01035a",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "captureSchema",
-   "text": "maxItems: hasText ? request.known.length : 0",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "a0f387e19222",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "captureSchema",
-   "text": "maxItems: request.known.length",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "6e08806b7d08",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "captureSchema",
-   "text": "maxItems: request.memories.length",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "caa85c0df9e9",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "factSchema",
-   "text": "maxItems: MAX_CAPTURE_ENTRIES",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "3a43841e5e86",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "factSchema",
-   "text": "maxLength: MAX_CAPTURE_STATEMENT_CHARS",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "dcf81ae0980f",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "factSchema",
-   "text": "maxLength: MAX_CAPTURE_STATEMENT_CHARS",
-   "occurrence": 2,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "b1353b726245",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "nullableText",
-   "text": "maxLength: MAX_CAPTURE_STATEMENT_CHARS",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "bf5df483e80f",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "personLabel",
-   "text": "maxLength: MAX_PERSON_LABEL_CHARS",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "230328ee034c",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "span",
-   "text": "maxLength: MAX_CAPTURE_STATEMENT_CHARS",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "f1f4275db47b",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "WORD_LIST",
-   "where": "COMMAND_KEYS",
-   "text": "['handle', 'kind', 'replacement', 'span']",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names of the answer"
-  },
-  {
-   "id": "52accc0e0d94",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "WORD_LIST",
-   "where": "CONTEXT_KEYS",
-   "text": "['handle', 'span', 'status']",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names of the answer"
-  },
-  {
-   "id": "1fed49abf3c7",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "WORD_LIST",
-   "where": "FACT_KEYS",
-   "text": "['days', 'evidence', 'from', 'importance', 'keys', 'modality', 'owner', 'ownerBasis', 'personName', 'personRelation', 'polarity', 'slot', 'span', 'statement', 'temporal', 'type']",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names of the answer"
-  },
-  {
-   "id": "ec80a9075350",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "WORD_LIST",
-   "where": "MEMORY_KEYS",
-   "text": "['handle', 'keys', 'slot', 'temporal']",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names of the answer"
-  },
-  {
-   "id": "1f03c90f25c0",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "WORD_LIST",
-   "where": "captureSchema",
-   "text": "['commands', 'confirmedKnown', 'context', 'facts', 'memories']",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names of the answer"
-  },
-  {
-   "id": "3340c185b7fd",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "WORD_LIST",
-   "where": "captureSchema",
-   "text": "['commands', 'context', 'facts', 'memories']",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names of the answer"
-  },
-  {
-   "id": "43c6a348aff6",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "WORD_LIST",
-   "where": "parseOutput",
-   "text": "['commands', 'confirmedKnown', 'context', 'facts', 'memories']",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names of the answer"
-  },
-  {
-   "id": "0bf21d1f648d",
-   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
-   "kind": "WORD_LIST",
-   "where": "parseOutput",
-   "text": "['commands', 'context', 'facts', 'memories']",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "field names of the answer"
-  },
-  {
    "id": "638c05b5a07d",
    "file": "apps/api/src/personal-understanding/personal-understanding-capture-provider.config.ts",
    "kind": "NUMERIC_LIMIT",
@@ -3691,46 +2991,6 @@
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "ce8ab575ec9f",
-   "file": "apps/api/src/personal-understanding/personal-understanding-capture.service.ts",
-   "kind": "CUT",
-   "where": "capturableMessage",
-   "text": "[...text].length > MAX_UNDERSTANDING_MESSAGE_CHARS",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "65e69c1644da",
-   "file": "apps/api/src/personal-understanding/personal-understanding-capture.service.ts",
-   "kind": "CUT",
-   "where": "sendable",
-   "text": "[...memory.content].length <= MAX_UNDERSTANDING_MEMORY_CHARS",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "2763017fc348",
-   "file": "apps/api/src/personal-understanding/personal-understanding-capture.service.ts",
-   "kind": "MEANING_CHANGE",
-   "where": "recentTurns",
-   "text": "turn.role === 'USER' ? 'USER' as const : 'QANDEEL' as const",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "a role or an owner under its public name"
-  },
-  {
-   "id": "b835a7f0709f",
-   "file": "apps/api/src/personal-understanding/personal-understanding-capture.service.ts",
-   "kind": "MEANING_GATE",
-   "where": "knownAbout",
-   "text": "item.subject === 'SELF'",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "a role or an owner under its public name"
   },
   {
    "id": "d26c60edd778",
@@ -3783,16 +3043,6 @@
    "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
   },
   {
-   "id": "b9ae4be8b7a1",
-   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
-   "kind": "CUT",
-   "where": "ended",
-   "text": "superseded.slice(0, MAX_CAPTURE_LIVING_UPDATES)",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
    "id": "9abc39391161",
    "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
    "kind": "CUT",
@@ -3808,36 +3058,6 @@
    "kind": "CUT",
    "where": "verifyFactV3",
    "text": "p.from.length > MAX_CAPTURE_ENTRIES",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "c04413e4b320",
-   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
-   "kind": "CUT",
-   "where": "verifySemanticCapture",
-   "text": "corrections.length >= MAX_CAPTURE_ENTRIES",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "ccfc274e60d3",
-   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
-   "kind": "CUT",
-   "where": "verifySemanticCapture",
-   "text": "forget.length >= MAX_UNDERSTANDING_FORGETS",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-3: a destructive act stays small and in the person's own words"
-  },
-  {
-   "id": "464565698327",
-   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
-   "kind": "CUT",
-   "where": "verifySemanticCapture",
-   "text": "reaffirmed.length + ended.length >= MAX_CAPTURE_LIVING_UPDATES",
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
    "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
@@ -3903,44 +3123,14 @@
    "basis": "K-2: whose fact it is must be known"
   },
   {
-   "id": "fe9aeba5401e",
+   "id": "77143c268bf2",
    "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
-   "kind": "MEANING_TABLE",
-   "where": "UNDERSTANDING_IMPORTANCE_VALUE",
-   "text": "{ CORE: 0.9, USEFUL: 0.6, MINOR: 0.3 }",
+   "kind": "NUMERIC_LIMIT",
+   "where": "LEARNED_MEMORY_IMPORTANCE",
+   "text": "LEARNED_MEMORY_IMPORTANCE = 0.6",
    "occurrence": 1,
    "disposition": "TECHNICAL",
-   "basis": "Luna's own three judgements written as the number the column holds"
-  },
-  {
-   "id": "e70b1a8a6944",
-   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "CAPTURE_KNOWN_TOKEN_BUDGET",
-   "text": "CAPTURE_KNOWN_TOKEN_BUDGET = 6_000",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "a766e28affa8",
-   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "CAPTURE_RECENT_TURNS_PAGE",
-   "text": "CAPTURE_RECENT_TURNS_PAGE = 40",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: one read page, a transport bound; a token budget decides what is sent"
-  },
-  {
-   "id": "08d49f2a6a4e",
-   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "CAPTURE_RECENT_TURNS_TOKEN_BUDGET",
-   "text": "CAPTURE_RECENT_TURNS_TOKEN_BUDGET = 3_000",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+   "basis": "the one value memories.importance holds now that no judgement of importance is asked for (Stage 6A, WP6A.5); nothing ranks or filters by it"
   },
   {
    "id": "b8f8c0ad2742",
@@ -3958,16 +3148,6 @@
    "kind": "NUMERIC_LIMIT",
    "where": "MAX_CAPTURE_KEYS",
    "text": "MAX_CAPTURE_KEYS = 256",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
-  },
-  {
-   "id": "045c73970051",
-   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_CAPTURE_LIVING_UPDATES",
-   "text": "MAX_CAPTURE_LIVING_UPDATES = 1_024",
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
    "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
@@ -4003,26 +3183,6 @@
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
   },
   {
-   "id": "0a8168a79f3c",
-   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_UNDERSTANDING_BACKFILL",
-   "text": "MAX_UNDERSTANDING_BACKFILL = 4",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "f987c2b5aa55",
-   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_UNDERSTANDING_FORGETS",
-   "text": "MAX_UNDERSTANDING_FORGETS = 3",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-3: a destructive act stays small and in the person's own words"
-  },
-  {
    "id": "266f1c276fdc",
    "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
    "kind": "NUMERIC_LIMIT",
@@ -4031,36 +3191,6 @@
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "27319e7f78d2",
-   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "MAX_UNDERSTANDING_MESSAGE_CHARS",
-   "text": "MAX_UNDERSTANDING_MESSAGE_CHARS = 20_000",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
-   "id": "9a26755ee267",
-   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION_V3",
-   "text": "PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION_V3 = 3 as const",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "a format version"
-  },
-  {
-   "id": "f2cadcb67a02",
-   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "UNDERSTANDING_IMPORTANCE_VALUE",
-   "text": "MINOR = 0.3",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "Luna's own three judgements written as the number the column holds"
   },
   {
    "id": "f5e8b309d4dc",
@@ -6573,6 +5703,886 @@
    "occurrence": 1,
    "disposition": "TECHNICAL",
    "basis": "a format version"
+  },
+  {
+   "id": "ec5e4047bb29",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "CUT",
+   "where": "handles",
+   "text": "list.length <= MAX_EPISODE_KEYED",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "3cfb3065355b",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "CUT",
+   "where": "organizeEpisode",
+   "text": "[...key].length > MAX_KEY_CHARS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "b3e2c1da1524",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "CUT",
+   "where": "organizeEpisode",
+   "text": "memoryIds.length + readingIds.length > MAX_PICTURE_RESTS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
+  },
+  {
+   "id": "bff738130a9d",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "CUT",
+   "where": "parseEpisode",
+   "text": "[...reading.statement].length <= MAX_FORMATION_READING_CHARS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
+  },
+  {
+   "id": "90bf115403ec",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "CUT",
+   "where": "parseEpisode",
+   "text": "contextKeys.length > MAX_EPISODE_KEYED",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "73e6c6409d9e",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "CUT",
+   "where": "parseEpisode",
+   "text": "entry.keys.length <= MAX_KEYS_PER_ITEM",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "fe62397cac6e",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "CUT",
+   "where": "parseEpisode",
+   "text": "entry.rests.length <= MAX_PICTURE_RESTS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
+  },
+  {
+   "id": "abea937e8e7c",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "CUT",
+   "where": "parseEpisode",
+   "text": "pending.length > MAX_FORMATION_PENDING",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "b9cf06e5ebb8",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "CUT",
+   "where": "parseEpisode",
+   "text": "picture.add.length > MAX_PICTURE_SENTENCES",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
+  },
+  {
+   "id": "8d84f39430eb",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "CUT",
+   "where": "parseEpisode",
+   "text": "readingMoves.length > MAX_FORMATION_MOVES",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "75f724856098",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "CUT",
+   "where": "parseEpisode",
+   "text": "readings.length > MAX_FORMATION_NEW_READINGS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "b524528389d5",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "CUT",
+   "where": "picture",
+   "text": "(Array.isArray(organized.picture) ? organized.picture : []) .filter((row): row is { id: string; sentence: string } => typeof (row as { id?: unknown })?.id === 'string' && UUID.test((row as { id: string }).id) && plain((row as { sentence?: u",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "89e2f1c281ae",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "CUT",
+   "where": "terms",
+   "text": "memoryQueryTerms(key).slice(0, 6)",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "3f5abf7d81aa",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "CUT",
+   "where": "vocabulary",
+   "text": "(Array.isArray(organized.vocabulary) ? organized.vocabulary : []).filter((key): key is string => plain(key, MAX_KEY_CHARS)).slice(0, 30)",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "95bd51216a38",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "commit",
+   "text": "answer === 'COMPLETED' ? 'COMPLETED' : answer === 'NO_OP' ? 'NO_OP' : 'FAILED'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names, commit outcomes, stored status names"
+  },
+  {
+   "id": "737d76ea9293",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "commit",
+   "text": "answer === 'NO_OP' ? 'NO_OP' : 'FAILED'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names, commit outcomes, stored status names"
+  },
+  {
+   "id": "155ad637e7dc",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "item",
+   "text": "row.pending === 'OPEN' ? 'OPEN' : row.pending === null || row.pending === undefined ? null : 'CLOSED'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names, commit outcomes, stored status names"
+  },
+  {
+   "id": "7d7ef1ab1889",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "item",
+   "text": "row.subject === 'OTHER' ? 'SOMEONE_ELSE' : 'USER'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names, commit outcomes, stored status names"
+  },
+  {
+   "id": "d80784b695af",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "settled",
+   "text": "answer === 'NO_OP' ? 'LOST' : 'LEFT_FOR_RETRY'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names, commit outcomes, stored status names"
+  },
+  {
+   "id": "b6a6143bb523",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "KNOWLEDGE_FORMATION_EPISODE_POLICY",
+   "text": "tokenBudget = 6_000",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "a4dc0ec059ff",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_EPISODE_KEYED",
+   "text": "MAX_EPISODE_KEYED = 1_024",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "194853209bf1",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_KEYS_PER_ITEM",
+   "text": "MAX_KEYS_PER_ITEM = 4",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
+  },
+  {
+   "id": "796d27202b4f",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_KEY_CHARS",
+   "text": "MAX_KEY_CHARS = 60",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "64a07bd75b5e",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_PICTURE_CHARS",
+   "text": "MAX_PICTURE_CHARS = 400",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
+  },
+  {
+   "id": "3da3d619d988",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_PICTURE_RESTS",
+   "text": "MAX_PICTURE_RESTS = 8",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
+  },
+  {
+   "id": "4c63eaca4e20",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_PICTURE_SENTENCES",
+   "text": "MAX_PICTURE_SENTENCES = 12",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
+  },
+  {
+   "id": "926d6eda64fa",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "episodeSchema",
+   "text": "maxItems: MAX_FORMATION_NEW_READINGS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "3eba6990f530",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "episodeSchema",
+   "text": "maxItems: MAX_KEYS_PER_ITEM",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "c995eb2da70d",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "episodeSchema",
+   "text": "maxItems: MAX_PICTURE_RESTS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
+  },
+  {
+   "id": "364800c96beb",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "episodeSchema",
+   "text": "maxItems: MAX_PICTURE_SENTENCES",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
+  },
+  {
+   "id": "73da686e8449",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "episodeSchema",
+   "text": "maxItems: Math.min(MAX_EPISODE_KEYED, cited.length)",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "c0c7c16c686d",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "episodeSchema",
+   "text": "maxItems: Math.min(MAX_FORMATION_MOVES, material.readings.length)",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "f62cff50ad08",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "episodeSchema",
+   "text": "maxItems: Math.min(MAX_FORMATION_PENDING, cited.length)",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "208cf2664c00",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "episodeSchema",
+   "text": "maxItems: material.picture.length",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names, commit outcomes, stored status names"
+  },
+  {
+   "id": "d6b6c2984485",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "episodeSchema",
+   "text": "maxLength: MAX_FORMATION_READING_CHARS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
+  },
+  {
+   "id": "14c3b8297919",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "episodeSchema",
+   "text": "maxLength: MAX_KEY_CHARS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "a1b0189e7504",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "episodeSchema",
+   "text": "maxLength: MAX_PICTURE_CHARS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
+  },
+  {
+   "id": "5465541a5320",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "evidence",
+   "text": "maxItems: Math.min(MAX_FORMATION_READING_EVIDENCE, evidenceHandles.length)",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
+  },
+  {
+   "id": "7ea12d20fdb3",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "WORD_LIST",
+   "where": "parseEpisode",
+   "text": "['contextKeys', 'pending', 'picture', 'readingMoves', 'readings']",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names, commit outcomes, stored status names"
+  },
+  {
+   "id": "66c53e45ad62",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "WORD_LIST",
+   "where": "parseEpisode",
+   "text": "['contradicts', 'handle', 'standing', 'supports']",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names, commit outcomes, stored status names"
+  },
+  {
+   "id": "92fc6ff3a86f",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation-episode.ts",
+   "kind": "WORD_LIST",
+   "where": "parseEpisode",
+   "text": "['contradicts', 'statement', 'supports']",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names, commit outcomes, stored status names"
+  },
+  {
+   "id": "ac84f0702928",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_FORMATION_MOVES",
+   "text": "MAX_FORMATION_MOVES = 1_024",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "07af79fa58e6",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_FORMATION_NEW_READINGS",
+   "text": "MAX_FORMATION_NEW_READINGS = 64",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "94373e922f4b",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_FORMATION_PENDING",
+   "text": "MAX_FORMATION_PENDING = 1_024",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "478ff1eb833b",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "CUT",
+   "where": "fact",
+   "text": "f.from.length <= MAX_CAPTURE_ENTRIES",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "5b44b456abfe",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "CUT",
+   "where": "validRequest",
+   "text": "[...item.content].length > MAX_UNDERSTANDING_MEMORY_CHARS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "c4f09c69003d",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "CUT",
+   "where": "validRequest",
+   "text": "[...memory.content].length > MAX_UNDERSTANDING_MEMORY_CHARS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "fef2addd0261",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "CUT",
+   "where": "validRequest",
+   "text": "[...request.currentUserText].length > MAX_UNDERSTANDING_MESSAGE_CHARS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "8afd26379e67",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "CUT",
+   "where": "validRequest",
+   "text": "request.memories.length > MAX_UNDERSTANDING_BACKFILL",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "76e791b209ec",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "KEYS_SCHEMA",
+   "text": "maxItems: MAX_CAPTURE_KEYS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "9149dadd85fb",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "KEYS_SCHEMA",
+   "text": "maxLength: MAX_UNDERSTANDING_KEY_LENGTH",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "65f44fa735eb",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "captureSchema",
+   "text": "maxItems: hasText ? MAX_CAPTURE_ENTRIES : 0",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "139fe4f540a9",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "captureSchema",
+   "text": "maxItems: hasText ? MAX_CAPTURE_ENTRIES : 0",
+   "occurrence": 2,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "2d3aec01035a",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "captureSchema",
+   "text": "maxItems: hasText ? request.known.length : 0",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "a0f387e19222",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "captureSchema",
+   "text": "maxItems: request.known.length",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "6e08806b7d08",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "captureSchema",
+   "text": "maxItems: request.memories.length",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "caa85c0df9e9",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "factSchema",
+   "text": "maxItems: MAX_CAPTURE_ENTRIES",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "3a43841e5e86",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "factSchema",
+   "text": "maxLength: MAX_CAPTURE_STATEMENT_CHARS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "dcf81ae0980f",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "factSchema",
+   "text": "maxLength: MAX_CAPTURE_STATEMENT_CHARS",
+   "occurrence": 2,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "b1353b726245",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "nullableText",
+   "text": "maxLength: MAX_CAPTURE_STATEMENT_CHARS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "bf5df483e80f",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "personLabel",
+   "text": "maxLength: MAX_PERSON_LABEL_CHARS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "230328ee034c",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "span",
+   "text": "maxLength: MAX_CAPTURE_STATEMENT_CHARS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "f1f4275db47b",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "WORD_LIST",
+   "where": "COMMAND_KEYS",
+   "text": "['handle', 'kind', 'replacement', 'span']",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names of the answer"
+  },
+  {
+   "id": "52accc0e0d94",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "WORD_LIST",
+   "where": "CONTEXT_KEYS",
+   "text": "['handle', 'span', 'status']",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names of the answer"
+  },
+  {
+   "id": "1fed49abf3c7",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "WORD_LIST",
+   "where": "FACT_KEYS",
+   "text": "['days', 'evidence', 'from', 'importance', 'keys', 'modality', 'owner', 'ownerBasis', 'personName', 'personRelation', 'polarity', 'slot', 'span', 'statement', 'temporal', 'type']",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names of the answer"
+  },
+  {
+   "id": "ec80a9075350",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "WORD_LIST",
+   "where": "MEMORY_KEYS",
+   "text": "['handle', 'keys', 'slot', 'temporal']",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names of the answer"
+  },
+  {
+   "id": "1f03c90f25c0",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "WORD_LIST",
+   "where": "captureSchema",
+   "text": "['commands', 'confirmedKnown', 'context', 'facts', 'memories']",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names of the answer"
+  },
+  {
+   "id": "3340c185b7fd",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "WORD_LIST",
+   "where": "captureSchema",
+   "text": "['commands', 'context', 'facts', 'memories']",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names of the answer"
+  },
+  {
+   "id": "43c6a348aff6",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "WORD_LIST",
+   "where": "parseOutput",
+   "text": "['commands', 'confirmedKnown', 'context', 'facts', 'memories']",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names of the answer"
+  },
+  {
+   "id": "0bf21d1f648d",
+   "file": "apps/api/src/personal-understanding/brain-personal-understanding-capture.provider.ts",
+   "kind": "WORD_LIST",
+   "where": "parseOutput",
+   "text": "['commands', 'context', 'facts', 'memories']",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "field names of the answer"
+  },
+  {
+   "id": "ce8ab575ec9f",
+   "file": "apps/api/src/personal-understanding/personal-understanding-capture.service.ts",
+   "kind": "CUT",
+   "where": "capturableMessage",
+   "text": "[...text].length > MAX_UNDERSTANDING_MESSAGE_CHARS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "65e69c1644da",
+   "file": "apps/api/src/personal-understanding/personal-understanding-capture.service.ts",
+   "kind": "CUT",
+   "where": "sendable",
+   "text": "[...memory.content].length <= MAX_UNDERSTANDING_MEMORY_CHARS",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "2763017fc348",
+   "file": "apps/api/src/personal-understanding/personal-understanding-capture.service.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "recentTurns",
+   "text": "turn.role === 'USER' ? 'USER' as const : 'QANDEEL' as const",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "a role or an owner under its public name"
+  },
+  {
+   "id": "b835a7f0709f",
+   "file": "apps/api/src/personal-understanding/personal-understanding-capture.service.ts",
+   "kind": "MEANING_GATE",
+   "where": "knownAbout",
+   "text": "item.subject === 'SELF'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "a role or an owner under its public name"
+  },
+  {
+   "id": "b9ae4be8b7a1",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "CUT",
+   "where": "ended",
+   "text": "superseded.slice(0, MAX_CAPTURE_LIVING_UPDATES)",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "c04413e4b320",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "CUT",
+   "where": "verifySemanticCapture",
+   "text": "corrections.length >= MAX_CAPTURE_ENTRIES",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "ccfc274e60d3",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "CUT",
+   "where": "verifySemanticCapture",
+   "text": "forget.length >= MAX_UNDERSTANDING_FORGETS",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-3: a destructive act stays small and in the person's own words"
+  },
+  {
+   "id": "464565698327",
+   "file": "apps/api/src/personal-understanding/personal-understanding-semantic.verifier.ts",
+   "kind": "CUT",
+   "where": "verifySemanticCapture",
+   "text": "reaffirmed.length + ended.length >= MAX_CAPTURE_LIVING_UPDATES",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "fe9aeba5401e",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "MEANING_TABLE",
+   "where": "UNDERSTANDING_IMPORTANCE_VALUE",
+   "text": "{ CORE: 0.9, USEFUL: 0.6, MINOR: 0.3 }",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "Luna's own three judgements written as the number the column holds"
+  },
+  {
+   "id": "e70b1a8a6944",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "CAPTURE_KNOWN_TOKEN_BUDGET",
+   "text": "CAPTURE_KNOWN_TOKEN_BUDGET = 6_000",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "a766e28affa8",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "CAPTURE_RECENT_TURNS_PAGE",
+   "text": "CAPTURE_RECENT_TURNS_PAGE = 40",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: one read page, a transport bound; a token budget decides what is sent"
+  },
+  {
+   "id": "08d49f2a6a4e",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "CAPTURE_RECENT_TURNS_TOKEN_BUDGET",
+   "text": "CAPTURE_RECENT_TURNS_TOKEN_BUDGET = 3_000",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "045c73970051",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_CAPTURE_LIVING_UPDATES",
+   "text": "MAX_CAPTURE_LIVING_UPDATES = 1_024",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: payload sanity, far above what a message can carry; the output-token budget is always reached first"
+  },
+  {
+   "id": "0a8168a79f3c",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_UNDERSTANDING_BACKFILL",
+   "text": "MAX_UNDERSTANDING_BACKFILL = 4",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "f987c2b5aa55",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_UNDERSTANDING_FORGETS",
+   "text": "MAX_UNDERSTANDING_FORGETS = 3",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-3: a destructive act stays small and in the person's own words"
+  },
+  {
+   "id": "27319e7f78d2",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "MAX_UNDERSTANDING_MESSAGE_CHARS",
+   "text": "MAX_UNDERSTANDING_MESSAGE_CHARS = 20_000",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "9a26755ee267",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION_V3",
+   "text": "PERSONAL_UNDERSTANDING_CAPTURE_SCHEMA_VERSION_V3 = 3 as const",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "a format version"
+  },
+  {
+   "id": "f2cadcb67a02",
+   "file": "apps/api/src/personal-understanding/personal-understanding.types.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "UNDERSTANDING_IMPORTANCE_VALUE",
+   "text": "MINOR = 0.3",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "Luna's own three judgements written as the number the column holds"
   }
  ]
 }

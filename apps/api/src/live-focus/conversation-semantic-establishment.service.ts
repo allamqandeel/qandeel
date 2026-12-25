@@ -140,12 +140,10 @@ import { PAID_SEMANTIC_ATTEMPTS, PROVIDER_FREE_AFTER, diagnosticCodes, semanticF
 // what the three judges above answer - through their own three provider interfaces, so every frozen validator, reducer
 // and the atomic commit keep their guarantees.
 import { interpretationJudges } from '../interpretation/interpretation-judges';
-import { cognitiveOutcomeOf, isOwed } from '../interpretation/interpretation-outcome';
+import { cognitiveOutcomeOf } from '../interpretation/interpretation-outcome';
 import { loadInterpretationBrainConfig } from '../interpretation/interpretation-provider.config';
 import type { InterpretationContextInput, InterpretationRuntime, InterpretedItem } from '../interpretation/interpretation-runtime';
 import { compareWithLegacy, interpretationKnowledge, type LegacyUnitDecision } from '../interpretation/interpretation-shadow';
-import type { ValidatedSignalSubject } from '../interpretation/interpretation-validator';
-import { consolidationTriggers } from '../interpretation/interpretation-signals';
 import { InterpretationProviderError } from '../interpretation/interpretation.types';
 
 /** The prepared, provider-independent segmentation of one half of the exchange. */
@@ -236,6 +234,10 @@ class DiagnosticNotes {
   updates: ReadUpdates | null = null;
   add(code: string): void { this.codes.push(code); }
 }
+
+/** Stage 6A (0303): each focus of the conversation with the topic it belongs to now (what a reading is shown), not the one it was bound to. */
+const currentTopics = (context: ConversationSemanticRuntimeContext) =>
+  context.sessionFocusThreadBindings.map((binding) => ({ emergingFocusId: binding.emergingFocusId, threadId: binding.currentThreadId ?? binding.threadId }));
 
 export type InterpretationUse = 'LEGACY' | 'SHADOW' | 'ACTIVE';
 
@@ -643,8 +645,7 @@ export class ConversationSemanticEstablishmentService {
   /**
    * ISR-01 Stage 2 (WP2.5, CA-07): an item of an ACTIVE person completed provider-free - its units are kept whole and
    * uncertain because the paid-attempt bound was reached (or its place in the order was lost). That is not "understood
-   * nothing": the outcome is FAILED_OWED and the item is offered to consolidation, which may still understand it from its
-   * own words within its own bounded attempts. Never an endless retry; never fails the completion it follows.
+   * nothing": the outcome is FAILED_OWED, and the reflection on the stretch reads the item's own words like any other's. Never an endless retry; never fails the completion it follows.
    */
   private async recordOwedInterpretation(userId: string, turn: ConversationTurn): Promise<void> {
     const interpretation = this.wiring.interpretation;
@@ -652,7 +653,6 @@ export class ConversationSemanticEstablishmentService {
     try {
       if ((await interpretation.mode(userId)) !== 'ACTIVE') return;
       await interpretation.recordOutcome({ userId, sessionId: turn.session_id, sourceTurnId: turn.id, mode: 'ACTIVE', outcome: 'FAILED_OWED' });
-      await interpretation.enqueueConsolidation(userId, turn.session_id, [{ scopeKind: 'ITEM', scopeId: turn.id, trigger: 'OWED', signals: [] }]);
     } catch {
       // The completion stands; the owed record is offered again by the unsettled-analysis reader's next pass.
     }
@@ -1105,7 +1105,7 @@ export class ConversationSemanticEstablishmentService {
     assertForegroundProviderBudget(this.wiring.interpretationWorstCaseMs?.() ?? 0);
     const read = await interpretation.read({
       userId, sessionId: parts[0].turn.session_id, sourceTurnId: parts[0].turn.id, priorContext: context.priorContext,
-      focusAttentionHistory: context.focusAttentionHistory, focusThreadBindings: context.sessionFocusThreadBindings,
+      focusAttentionHistory: context.focusAttentionHistory, focusThreadBindings: currentTopics(context),
       ...(notes.callHalf === null ? {} : { callHalf: notes.callHalf }),
       sources: worded.map((part) => ({ turnId: part.turn.id, cu: { cuId: part.turn.id, sourceTurnId: part.turn.id, sourceRole: part.turn.role as 'USER' | 'ASSISTANT',
         committedText: part.turn.content, ordinalWithinTurn: 0 } })),
@@ -1146,7 +1146,7 @@ export class ConversationSemanticEstablishmentService {
     const of = (role: 'USER' | 'ASSISTANT') => segmented.flatMap((half, index) => (half.turn.role === role ? cus[index] : []));
     return {
       userId, sessionId, sourceTurnId: segmented[0].turn.id, sequence: orderFinalizedExchange(of('USER'), of('ASSISTANT')), priorContext: context.priorContext,
-      focusAttentionHistory: context.focusAttentionHistory, focusThreadBindings: context.sessionFocusThreadBindings,
+      focusAttentionHistory: context.focusAttentionHistory, focusThreadBindings: currentTopics(context),
       ...(notes.callHalf === null ? {} : { callHalf: notes.callHalf }),
       // ISR-01 Stage 2 corrective (9.2): where each person unit lies in its turn, so the interpretation can be told
       // which units were doubtfully heard before any of them is committed.
@@ -1166,7 +1166,7 @@ export class ConversationSemanticEstablishmentService {
     if (!read) return prior;
     const candidates = new Set(prior.focusCandidates.map((focus) => focus.focusCandidateId));
     const focusByThread = new Map<string, string>();
-    for (const binding of context.sessionFocusThreadBindings) {
+    for (const binding of currentTopics(context)) {
       if (candidates.has(binding.emergingFocusId)) focusByThread.set(binding.threadId, binding.emergingFocusId);
     }
     if (focusByThread.size < 2) return prior;
@@ -1269,18 +1269,6 @@ export class ConversationSemanticEstablishmentService {
       const changed = written.applied > 0 || unitThreads.some((unit) => unit.threadId !== null);
       const outcome = cognitiveOutcomeOf({ validated: item.validated, failed: false, changed, heldCodes: [...evaluated.heldCodes, ...written.refused] });
       await interpretation.recordOutcome({ userId, sessionId, sourceTurnId: evaluated.sourceTurnId, mode: 'ACTIVE', outcome, item });
-      // The Thread a signal's subject is after the commit: the Thread of a unit of this item that points at it.
-      const subjectThread = (subject: ValidatedSignalSubject): string | null => {
-        if (subject.kind === 'TOPIC') return subject.threadId;
-        const reading = item.validated.units.find((unit) => (subject.kind === 'NEW' ? unit.subject.kind === 'NEW' && unit.subject.subjectRef === subject.subjectRef
-          : unit.subject.kind === 'STRAND' && unit.subject.focusCandidateId === subject.focusCandidateId) && (threadOfUnit.get(unit.cuId) ?? null) !== null);
-        return reading === undefined ? null : threadOfUnit.get(reading.cuId) ?? null;
-      };
-      // Stage 5, Step 3: a unified person's knowledge is reflected on in one operation, which finds what was read by itself.
-      if (!notes.unified) await interpretation.enqueueConsolidation(userId, sessionId, [
-        ...consolidationTriggers(item.validated, subjectThread).map((trigger) => ({ ...trigger, trigger: 'SIGNAL' as const })),
-        ...(isOwed(outcome) ? [{ scopeKind: 'ITEM' as const, scopeId: evaluated.sourceTurnId, trigger: 'OWED' as const, signals: [] }] : []),
-      ]);
     } catch {
       notes.add('INTERPRETATION_AFTER_COMMIT_NOT_RECORDED');
     }
@@ -1424,6 +1412,9 @@ export class ConversationSemanticEstablishmentService {
     // FINAL Thread-layer transitions BEFORE that CU's LF is reduced, so a
     // departure can only be as stable as the lifecycle of the same Moment says.
     const threadStates = sessionThreadStates(context);
+    // Stage 6A (0303): the chain goes on from what was committed; what is learned is about the topic a subject belongs to now.
+    const movedTo = new Map(context.sessionFocusThreadBindings.flatMap((binding) => (binding.currentThreadId ? [[binding.threadId, binding.currentThreadId] as const] : [])));
+    const topicNow = (threadId: string | null | undefined) => (threadId ? movedTo.get(threadId) ?? threadId : null);
     let liveFocus: EffectiveLiveFocus = context.currentLiveFocus;
     for (const [index, cu] of sequence.entries()) {
       const bundle = canonicalFocus.units[index];
@@ -1443,10 +1434,10 @@ export class ConversationSemanticEstablishmentService {
       // D1: what this unit's focus judgement made clear about how known topics relate, resolved to their Threads now that
       // this unit's own bindings exist. A focus that never became a Thread has no relation to record.
       for (const statement of focusResults[index].topicRelations ?? []) {
-        const threadOf = (focusId: string) => focusThreadBindings.get(canonicalFocus.emergingFocusIds.get(focusId) ?? focusId);
+        const threadOf = (focusId: string) => topicNow(focusThreadBindings.get(canonicalFocus.emergingFocusIds.get(focusId) ?? focusId));
         const threadId = threadOf(statement.focusCandidateId);
         const relatedThreadId = threadOf(statement.relatedFocusCandidateId);
-        if (threadId === undefined || relatedThreadId === undefined || threadId === relatedThreadId) {
+        if (threadId === null || relatedThreadId === null || threadId === relatedThreadId) {
           notes.add('TOPIC_RELATION_UNBOUND');
           continue;
         }
@@ -1473,7 +1464,7 @@ export class ConversationSemanticEstablishmentService {
     const unitThreads: LegacyUnitDecision[] = sequence.map((cu, index) => {
       const decision = decisions[index];
       const focusId = canonicalFocus.units[index].attention.emerging_focus_id ?? null;
-      return { cuId: cu.cuId, threadId: decision.threadId ?? (focusId === null ? null : focusThreadBindings.get(focusId) ?? null), established: decision.outcome === 'ESTABLISH_NEW' };
+      return { cuId: cu.cuId, threadId: topicNow(decision.threadId ?? (focusId === null ? null : focusThreadBindings.get(focusId))), established: decision.outcome === 'ESTABLISH_NEW' };
     });
     // Stage 2 targeted correction: an establishment the interpretation read that the chain was never offered is NOTED with
     // its content-free reason, and what the validator refused by its closed code, so a lost subject is always traceable to

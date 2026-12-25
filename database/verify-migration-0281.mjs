@@ -34,6 +34,7 @@
 //       person confirmed stays refinable; nameSource only on a SPLIT, and only ANDEEL's for an act not by the person
 //   H1  A1-H1 / A1-H2: Replays opened BEFORE the acts - every position unchanged row for row, zero digest mismatches, while
 //       the current view changed (merge, split, retirement with a detachment)
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
@@ -368,7 +369,9 @@ async function scenarios(report) {
     const w = await world();
     const whole = await act(w.u, { kind: 'SPLIT', author: 'PERSON', fromThreadId: w.B.id, name: 'جانب', subjects: [{ cuId: w.x[2].id }, { cuId: w.x[3].id }], basis: await basisOf(w.B.id) });
     assert.deepEqual([whole.outcome, whole.reason_code], ['REJECTED', 'ACT_SPLIT_WHOLE']);
-    const foreign = await act(w.u, { kind: 'SPLIT', author: 'PERSON', fromThreadId: w.B.id, name: 'جانب', subjects: [{ cuId: w.x[0].id }], basis: await basisOf(w.B.id) });
+    // RE-ANCHORED by ARC 2 Stage 6A (0303, declared; was a unit of another topic): a unit that already has a topic of its own is the person's
+    // decision recorded, not a refusal (verify-0303 D3); one that is of no topic of theirs is refused as before.
+    const foreign = await act(w.u, { kind: 'SPLIT', author: 'PERSON', fromThreadId: w.B.id, name: 'جانب', subjects: [{ cuId: randomUUID() }], basis: await basisOf(w.B.id) });
     assert.deepEqual([foreign.outcome, foreign.reason_code], ['REJECTED', 'ACT_SUBJECT_NOT_OF_TOPIC']);
     const before = await counts(w.u);
     const r = await act(w.u, { kind: 'SPLIT', author: 'PERSON', fromThreadId: w.B.id, name: 'جانب', subjects: [{ cuId: w.x[3].id }], basis: await basisOf(w.B.id) });
@@ -765,6 +768,14 @@ async function concurrency(report) {
       const cs = await connections(6);
       const answers = await Promise.all(bodies.map((b, i) => actOn(cs[i], w.u, b)));
       const applied = answers.filter((a) => a.outcome === 'APPLIED').length;
+      // RE-ANCHORED by 0303 (declared, Stage 6A D-2): there is no fixed number of acts; the six apply, each whole.
+      const unbounded = (await admin.query("SELECT to_regclass('cognition_private.topic_changes_asked') IS NOT NULL AS yes")).rows[0].yes;
+      if (unbounded) {
+        assert.equal(applied, 6, 'every act applies: ' + JSON.stringify(answers.map((a) => a.outcome ?? a.error)));
+        assert.equal(await episodeActs(w.u, e), 6);
+        await consistent(w, 'C1 burst');
+        return;
+      }
       assert.equal(applied, 3, 'exactly the bound applies: ' + JSON.stringify(answers.map((a) => a.outcome ?? a.error)));
       assert.deepEqual(answers.filter((a) => a.outcome !== 'APPLIED').map((a) => [a.outcome, a.reason_code]),
         [['REJECTED', 'STEWARDSHIP_EPISODE_ACT_BOUND'], ['REJECTED', 'STEWARDSHIP_EPISODE_ACT_BOUND'], ['REJECTED', 'STEWARDSHIP_EPISODE_ACT_BOUND']]);

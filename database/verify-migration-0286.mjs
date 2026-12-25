@@ -25,6 +25,7 @@
 //   N1  IN-PLACE NEGATIVE CONTROLS (inside the rolled-back transaction, nothing persists): with the read's head filter
 //       removed, a record at a superseded head IS returned (R1 would fail); with the erasure predicate disabled, a deleted
 //       topic's record survives its run and the residue check reports it (E1 would fail)
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';

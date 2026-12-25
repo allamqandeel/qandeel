@@ -4,6 +4,7 @@
 // pure evaluation of a preflight's artefacts and the pure admission of a paid command. Nothing here asks a provider, opens
 // a database or reads a case; isr-preflight.mjs, isr-batch.mjs, isr-launch.mjs, isr-replay.ts, isr-score.mjs, isr-judge.mjs
 // and isr-cost-by-responsibility.mjs read it, and isr-preflight.test.mjs tests it without a provider or a network.
+// STAGE 6A (0304): both profiles describe the application before the one path; they read and check the stored runs of that time.
 //
 // THE TWO PROFILES
 //   integrated   the whole post-response composition, as the product runs it. The ONLY profile an acceptance may rest on.

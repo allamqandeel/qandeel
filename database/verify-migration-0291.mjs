@@ -10,6 +10,7 @@
 //   C0 catalogue   F1 what a message says is kept whole   F2 the protections stand   F3 an executed command, and only that
 //   F4 what the exception of 1.7 refuses   F5 a covered compound   Z1 the SQL limits (cognitive-freedom-sql-register.json)
 //   K1 what the capture sees   D1 - D3 the deeper pass   I1 full-meaning indexing   E1 account erasure
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';

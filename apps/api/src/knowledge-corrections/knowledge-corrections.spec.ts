@@ -190,7 +190,7 @@ const correction = (rest: Partial<ValidatedTopicCorrection>): ValidatedTopicCorr
 describe('ISR-01 Stage 3 natural correction - the routing table (§2.6 items 2-4)', () => {
   it('routes each kind as the contract says', () => {
     expect(routeTopicCorrection(S, undefined)).toEqual({ route: 'NONE', reason: 'NO_CORRECTION' });
-    expect(routeTopicCorrection(S, correction({ kind: 'CALL_IT', otherThreadId: null, name: 'الجنينة' }))).toEqual({ route: 'ALIAS', threadId: T1, alias: 'الجنينة' });
+    expect(routeTopicCorrection(S, correction({ kind: 'CALL_IT', otherThreadId: null, name: 'الجنينة' }))).toMatchObject({ route: 'ALIAS', threadId: T1, alias: 'الجنينة', sourceCuId: CU });
     expect(routeTopicCorrection(S, correction({ kind: 'CALL_IT', otherThreadId: null, name: 'الجنينة', certainty: 'TENTATIVE' }))).toEqual({ route: 'NONE', reason: 'TENTATIVE_ALIAS' });
     const belongs = routeTopicCorrection(S, correction({ kind: 'BELONGS_TO', threadId: null, subjectCuIds: [CU] }));
     expect(belongs).toMatchObject({ route: 'APPLY', act: { kind: 'MOVE', subjects: [{ cuId: CU }], toThreadId: T2 }, sourceCuId: CU });
@@ -199,9 +199,11 @@ describe('ISR-01 Stage 3 natural correction - the routing table (§2.6 items 2-4
     // Not of the current unit, or tentative: confirmed first.
     expect(routeTopicCorrection(S, correction({ kind: 'NOT_PART_OF', otherThreadId: null, subjectCuIds: [CU], currentItemOnly: false }))).toMatchObject({ route: 'PENDING', kind: 'NOT_PART_OF' });
     expect(routeTopicCorrection(S, correction({ kind: 'BELONGS_TO', threadId: null, subjectCuIds: [CU], certainty: 'TENTATIVE' }))).toMatchObject({ route: 'PENDING', kind: 'BELONGS_TO', certainty: 'TENTATIVE' });
-    // Consequential: always confirmed first, even when explicit.
-    expect(routeTopicCorrection(S, correction({}))).toMatchObject({ route: 'PENDING', kind: 'SAME_AS', act: { kind: 'MERGE', threadId: T1, intoThreadId: T2 } });
-    expect(routeTopicCorrection(S, correction({ kind: 'NOT_A_TOPIC', otherThreadId: null }))).toMatchObject({ route: 'PENDING', act: { kind: 'RETIRE', threadId: T1 } });
+    // Stage 6A (D-1): plainly said is carried out, not asked again; only what is not clear is asked.
+    expect(routeTopicCorrection(S, correction({}))).toMatchObject({ route: 'APPLY', act: { kind: 'MERGE', threadId: T1, intoThreadId: T2 } });
+    expect(routeTopicCorrection(S, correction({ kind: 'NOT_A_TOPIC', otherThreadId: null }))).toMatchObject({ route: 'APPLY', act: { kind: 'RETIRE', threadId: T1 } });
+    expect(routeTopicCorrection(S, correction({ certainty: 'TENTATIVE' }))).toMatchObject({ route: 'PENDING', kind: 'SAME_AS', act: { kind: 'MERGE', threadId: T1, intoThreadId: T2 } });
+    expect(routeTopicCorrection(S, correction({ kind: 'NOT_A_TOPIC', otherThreadId: null, certainty: 'TENTATIVE' }))).toMatchObject({ route: 'PENDING', act: { kind: 'RETIRE', threadId: T1 } });
     expect(routeTopicCorrection(S, correction({ kind: 'SEPARATE', otherThreadId: null, subjectCuIds: [CU] }))).toMatchObject({ route: 'PENDING', act: { kind: 'SPLIT', fromThreadId: T1 } });
   });
 
@@ -248,17 +250,22 @@ describe('ISR-01 Stage 3 natural correction - the runtime routes one item after 
   });
 
   it('PENDING: proposed content-free at the person\'s unit; the open question is answered (or goes unanswered: IGNORE)', async () => {
-    const { r, rpc } = runtime((name) => (name === 'server_propose_pending_correction_v1' ? [{ outcome: 'PROPOSED', reason_code: null, pending_id: C }] : [{ outcome: 'EXPIRED', state: 'EXPIRED', reason_code: 'PERSON_MOVED_ON' }]));
-    const codes = await r.routeCorrection({ userId: U, sessionId: S, item: item({ topicCorrection: correction({}) }, C) });
+    const { r, rpc } = runtime((name) => (name === 'server_propose_pending_correction_v1' ? [{ outcome: 'PROPOSED', reason_code: null, pending_id: C }]
+      : name === 'server_open_topic_change_v1' ? 'OPENED' : [{ outcome: 'EXPIRED', state: 'EXPIRED', reason_code: 'PERSON_MOVED_ON' }]) as never);
+    const c = correction({ certainty: 'TENTATIVE' });
+    const codes = await r.routeCorrection({ userId: U, sessionId: S, item: item({ topicCorrection: c }, C) });
     expect(codes).toEqual(['CORRECTION_ANSWER_EXPIRED', 'CORRECTION_PENDING_PROPOSED']);
     expect(rpc.rpc).toHaveBeenNthCalledWith(1, 'server_resolve_pending_correction_v1', { p_user_id: U, p_pending_id: C, p_resolution: 'IGNORE', p_resolving_cu_id: CU, p_completion: null });
-    expect(rpc.rpc).toHaveBeenNthCalledWith(2, 'server_propose_pending_correction_v1', { p_user_id: U, p_proposal: {
-      pendingId: correctionId(S, correction({}), 'PENDING'), sessionId: S, sourceCuId: CU, correctionKind: 'SAME_AS', certainty: 'EXPLICIT',
+    // on record under its own id before it is carried out (0303)
+    expect(rpc.rpc).toHaveBeenNthCalledWith(2, 'server_open_topic_change_v1', { p_user_id: U, p_alias: null, p_change: { id: correctionId(S, c, 'PENDING'), sessionId: S, sourceCuId: CU, kind: 'SAME_AS', threadIds: [T1, T2] } });
+    expect(rpc.rpc).toHaveBeenNthCalledWith(3, 'server_propose_pending_correction_v1', { p_user_id: U, p_proposal: {
+      pendingId: correctionId(S, c, 'PENDING'), sessionId: S, sourceCuId: CU, correctionKind: 'SAME_AS', certainty: 'TENTATIVE',
       act: { kind: 'MERGE', threadId: T1, intoThreadId: T2 } } });
   });
 
   it('APPLY: the person\'s act at once, anchored in the Session at their unit, the basis read now', async () => {
-    const { r, rpc } = runtime(writer());
+    const write = writer();
+    const { r, rpc } = runtime(((name: string, body: never) => (name === 'server_open_topic_change_v1' ? 'OPENED' : write(name, body))) as never);
     const c = correction({ kind: 'BELONGS_TO', threadId: null, subjectCuIds: [CU] });
     await expect(r.routeCorrection({ userId: U, sessionId: S, item: item({ topicCorrection: c }) })).resolves.toEqual(['CORRECTION_APPLY_APPLIED']);
     expect(rpc.rpc).toHaveBeenLastCalledWith('server_record_understanding_act_v1', { p_user_id: U, p_act: {
@@ -267,12 +274,13 @@ describe('ISR-01 Stage 3 natural correction - the runtime routes one item after 
   });
 
   it('ALIAS: CALL_IT is the person\'s alias; a confirmed answer; a failure is a code, never a thrown analysis', async () => {
-    const { r, rpc } = runtime((name) => (name === 'server_set_person_thread_alias_v1' ? [{ outcome: 'APPLIED', thread_id: T1 }] : [{ outcome: 'CONFIRMED', state: 'CONFIRMED', reason_code: 'APPLIED' }]));
+    const { r, rpc } = runtime((name) => (name === 'server_open_topic_change_v1' ? 'APPLIED' as never : [{ outcome: 'CONFIRMED', state: 'CONFIRMED', reason_code: 'APPLIED' }]));
     await expect(r.routeCorrection({ userId: U, sessionId: S, item: item({ topicCorrection: correction({ kind: 'CALL_IT', otherThreadId: null, name: 'الجنينة' }),
       correctionAnswer: { pendingId: C, answer: 'CONFIRMS', cuId: CU } }, C) })).resolves.toEqual(['CORRECTION_ANSWER_CONFIRMED', 'CORRECTION_ALIAS_APPLIED']);
-    expect(rpc.rpc).toHaveBeenLastCalledWith('server_set_person_thread_alias_v1', { p_user_id: U, p_thread_id: T1, p_alias: 'الجنينة' });
+    expect(rpc.rpc).toHaveBeenLastCalledWith('server_open_topic_change_v1', { p_user_id: U, p_alias: 'الجنينة',
+      p_change: { id: expect.any(String), sessionId: S, sourceCuId: CU, kind: 'CALL_IT', threadIds: [T1] } });
     const down = runtime(() => { throw new Error('down'); }).r;
-    await expect(down.routeCorrection({ userId: U, sessionId: S, item: item({ topicCorrection: correction({}) }) })).resolves.toEqual(['CORRECTION_NOT_RECORDED']);
+    await expect(down.routeCorrection({ userId: U, sessionId: S, item: item({ topicCorrection: correction({}) }) })).resolves.toEqual(['CORRECTION_NOT_RECORDED', 'CORRECTION_NOT_RECORDED']);
   });
 });
 
@@ -307,7 +315,7 @@ describe('ISR-01 Stage 3 amendment 4 - natural separation (GAP-B1): routing, com
 
   it('the runtime proposes the held name and resolves with the completion', async () => {
     const rpc = api((name) => (name === 'server_propose_pending_correction_v1' ? [{ outcome: 'PROPOSED', reason_code: null, pending_id: C }]
-      : [{ outcome: 'CONFIRMED', state: 'CONFIRMED', reason_code: 'APPLIED' }]));
+      : name === 'server_open_topic_change_v1' ? 'OPENED' as never : [{ outcome: 'CONFIRMED', state: 'CONFIRMED', reason_code: 'APPLIED' }]));
     const r = new InterpretationRuntime(rpc as never, { mode: jest.fn(), recordDecision: jest.fn(), recordFailure: jest.fn() } as never, null, (() => { throw new Error('no provider'); }) as never, 0);
     const c = separate({ name: 'شغل البيت', nameSource: 'ANDEEL' });
     const item = {
@@ -318,7 +326,7 @@ describe('ISR-01 Stage 3 amendment 4 - natural separation (GAP-B1): routing, com
     await expect(r.routeCorrection({ userId: U, sessionId: S, item })).resolves.toEqual(['CORRECTION_ANSWER_CONFIRMED', 'CORRECTION_PENDING_PROPOSED']);
     expect(rpc.rpc).toHaveBeenNthCalledWith(1, 'server_resolve_pending_correction_v1', { p_user_id: U, p_pending_id: C, p_resolution: 'CONFIRM', p_resolving_cu_id: CU,
       p_completion: { name: 'شغل البيت' } });
-    expect(rpc.rpc).toHaveBeenNthCalledWith(2, 'server_propose_pending_correction_v1', { p_user_id: U, p_proposal: {
+    expect(rpc.rpc).toHaveBeenNthCalledWith(3, 'server_propose_pending_correction_v1', { p_user_id: U, p_proposal: {
       pendingId: correctionId(S, c, 'PENDING'), sessionId: S, sourceCuId: CU, correctionKind: 'SEPARATE', certainty: 'EXPLICIT',
       act: { kind: 'SPLIT', fromThreadId: T1, subjects: [{ cuId: CU }] }, proposedName: 'شغل البيت', nameSource: 'ANDEEL' } });
   });

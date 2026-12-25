@@ -30,6 +30,12 @@ describe('the moment of a Personal reply', () => {
   it('tells which words of the message were heard uncertainly, and nothing when all were clear', () => {
     expect(replyMoment({ now, continuity: { outcomes: [], heardUnsurely: ['ونص'] }, topics: [] })).toMatchObject({ heardUnsurely: ['ونص'] });
     expect(replyMoment({ now, continuity: { outcomes: [], heardUnsurely: [] }, topics: [] })).not.toHaveProperty('heardUnsurely');
+    // Stage 6A (0303): each requested change as its own operation stands, and the messages not worked through; nothing when none.
+    const changes = [{ kind: 'SAME_AS' as const, state: 'WAITING' as const, topics: ['أ', 'ب'], asked: 'ده هو ده' }];
+    expect(replyMoment({ now, continuity: { outcomes: [], changes, notWorkedThrough: ['شيلها'] }, topics: [] })).toMatchObject({ changes, notWorkedThrough: ['شيلها'] });
+    const none = replyMoment({ now, continuity: { outcomes: [], changes: [], notWorkedThrough: [] }, topics: [] });
+    expect(none).not.toHaveProperty('changes');
+    expect(none).not.toHaveProperty('notWorkedThrough');
   });
 
   it('names only well-formed topics', () => {

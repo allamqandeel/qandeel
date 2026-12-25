@@ -42,7 +42,6 @@ import { DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS } from '../hypothesi
 import { DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS } from '../hypothesis/hypothesis-intent-extraction-provider.config';
 import { HypothesisIntentExtractionProviderError } from '../hypothesis/hypothesis-intent-extraction-provider.types';
 import { DEFAULT_HYPOTHESIS_EVIDENCE_ASSOCIATION_TIMEOUT_MS } from '../hypothesis/hypothesis-evidence-association-provider.config';
-import { DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS } from '../personal-understanding/personal-understanding-capture-provider.config';
 
 const XAUTOCLAIM_MIN_IDLE_MS = 30_000;
 const STREAM_COUNT = 10;
@@ -54,16 +53,16 @@ const WORKER_RETRY_MS = 2_000; // the worker's retry after a counted provider fa
 const PUBLISHER_DELAY_MS = 500; // runtime-event.publisher.ts polls the outbox every 1 000 ms: mean 500 ms (MODELLED)
 let DB_MS = 50; // MODELLED cost of one PostgREST round trip; reported at 20 and 50 ms
 
-type Stage = 'UNDERSTANDING' | 'ASSOCIATION' | 'INTENT' | 'CANDIDATE';
+type Stage = 'ASSOCIATION' | 'INTENT' | 'CANDIDATE';
 type Profile = Record<Stage, readonly number[]>;
 /** MEASURED (synthetic) GPT-6 Luna latencies, record §17.8 / the §8 sweep: low / high ends of each band (ms). */
-const MEASURED_LOW: Profile = { UNDERSTANDING: [1_600], ASSOCIATION: [700], INTENT: [1_000], CANDIDATE: [3_100] };
-const MEASURED_HIGH: Profile = { UNDERSTANDING: [3_100], ASSOCIATION: [800], INTENT: [1_000], CANDIDATE: [6_500] };
+const MEASURED_LOW: Profile = { ASSOCIATION: [700], INTENT: [1_000], CANDIDATE: [3_100] };
+const MEASURED_HIGH: Profile = { ASSOCIATION: [800], INTENT: [1_000], CANDIDATE: [6_500] };
 /** A turn-by-turn cycle across the measured bands (used for conversations). */
-const MEASURED_CYCLE: Profile = { UNDERSTANDING: [1_600, 2_350, 3_100], ASSOCIATION: [700, 750, 800], INTENT: [1_000], CANDIDATE: [3_100, 4_800, 6_500, 3_967, 6_489, 5_987] };
+const MEASURED_CYCLE: Profile = { ASSOCIATION: [700, 750, 800], INTENT: [1_000], CANDIDATE: [3_100, 4_800, 6_500, 3_967, 6_489, 5_987] };
 /** The profile of post-response-consecutive-turns.proof (5c253d3b) that produced the reported 71 s: understanding,
  * association and intent were TYPICAL guesses (3 / 2 / 2 s), only the candidate values were measured. */
-const PRIOR_PROOF_PROFILE: Profile = { UNDERSTANDING: [3_000], ASSOCIATION: [2_000], INTENT: [2_000], CANDIDATE: [3_967, 6_489, 5_987] };
+const PRIOR_PROOF_PROFILE: Profile = { ASSOCIATION: [2_000], INTENT: [2_000], CANDIDATE: [3_967, 6_489, 5_987] };
 /** Live semantic establishment per exchange, MEASURED per-call latencies (segmentation, focus, thread, continuity), one call
  * per layer, sequential (conversation-semantic-establishment.service.ts runEstablishment) + 6 DB round trips (MODELLED). */
 const CU_LOW = 1_000 + 1_500 + 1_000 + 1_000;
@@ -190,7 +189,7 @@ class FakeLedger {
     execution.effects.set(key, { effect_key: key, state: 'COMPLETED', result_code: code, result_reference: null, result_payload: null } as never);
     return true;
   }
-  private static readonly CLAIM_STAGE: Record<string, string> = { MEMORY_WRITE: '06 memory write', UNDERSTANDING_CAPTURE_PROVIDER: '07 understanding capture', ASSOCIATION_PROVIDER: '08 association', INTENT_PROVIDER: '10 intent', CANDIDATE_PROVIDER: '12 candidate generation', HYPOTHESIS_PERSISTENCE: '13 persistence' };
+  private static readonly CLAIM_STAGE: Record<string, string> = { MEMORY_WRITE: '06 memory write', ASSOCIATION_PROVIDER: '08 association', INTENT_PROVIDER: '10 intent', CANDIDATE_PROVIDER: '12 candidate generation', HYPOTHESIS_PERSISTENCE: '13 persistence' };
   readonly repository = {
     acquire: (input: { id: string; sourceTurnId: string; userId: string; sessionId: string; eventId: string; processingPath: 'FAST' | 'DEEP' | null; safetyDisposition: string | null }) => this.rpc('01 acquire + effects', () => {
       let execution = this.byTurn.get(input.sourceTurnId);
@@ -208,7 +207,6 @@ class FakeLedger {
       if (ok) this.byId.get(id)!.memoryAt = Date.now(); return ok;
     }),
     // CTKL-01 Addendum D: the five clock-advancing repository writes are plain RPCs that advance the Same-SP sequence.
-    completeUnderstandingCapture: (id: string) => this.write('07 understanding capture', id, () => this.complete(id, 'UNDERSTANDING_CAPTURE_PROVIDER', 'NO_UNDERSTANDING_RECORDED') ? 'COMPLETED' : 'NO_OP'),
     completeAssociation: (id: string, result: { code: string }) => this.rpc('08 association', () => this.complete(id, 'ASSOCIATION_PROVIDER', result.code)),
     completeIntent: (id: string, result: { status: string; intent?: unknown }) => this.rpc('10 intent', () => this.complete(id, 'INTENT_PROVIDER', result.status === 'AUTHORIZED' ? 'INTENT_AUTHORIZED' : 'INTENT_NOT_AUTHORIZED', result.intent ?? null)),
     buildSubjectGroundingUniverse: (id: string) => this.rpc('11 HIM read + grounding universe', () => frontier.established(this.byId.get(id)!.turnId)
@@ -307,7 +305,6 @@ const envelopeOf = (turn: { turnId: string; userId: string; sessionId: string })
  *   readCanonicalSourceTurn         1;  reevaluateWithdrawnHypothesisEvidence 1
  *   brain context                   background_read_him_brain_context_source_v1 1 (+ ledger completion 1)
  *   evaluateAndWriteMemory (WRITE)  readTurnVoiceProvenance + listActiveMemories + recordMemory   (3)
- *   understanding.prepare           voice + listUnindexedMemories + listActiveMemories + listKnownMemories + listRecentTurns (5)
  *   association.prepare             Promise.all(listEligibleEvidence, listReliableActiveHypotheses[list+reliance], listSessionContextReadingIds) 4 RT, depth 2
  *   association.proposeAndAuthorize provider, then authorize reread (3), then the same Promise.all (4 RT, depth 2)
  *   eligibility                     readTurnIsMemoryCommand 1 + listEligibleEvidence 1 + readTurnVoiceProvenance 1
@@ -351,13 +348,8 @@ function buildDispatcher(acct: Accounting, ledger: FakeLedger, profileOf: (turnI
       return { status: 'NO_ASSOCIATION' };
     },
   };
-  const understanding = {
-    prepare: async (context: { sourceTurnId: string }) => { await acct.db('07 understanding capture', 5); return { turnId: context.sourceTurnId, voiceBand: 'HIGH' }; },
-    propose: async (plan: { turnId: string }) => { await acct.provider('07 understanding capture', latency('UNDERSTANDING', plan.turnId), DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS); return { items: [], index: [], corrections: [], reaffirmed: [], ended: [], forget: [] }; },
-    withoutOtherPeople: (command: unknown) => command,
-  };
   const generator = { generate: async () => [] };
-  return new PostResponseIntelligenceDispatcherService(ledger.repository as never, authority as never, enrichment as never, extraction as never, assembler as never, generator as never, association as never, new PostResponseProviderBudgetService(), undefined, understanding as never);
+  return new PostResponseIntelligenceDispatcherService(ledger.repository as never, authority as never, enrichment as never, extraction as never, assembler as never, generator as never, association as never, new PostResponseProviderBudgetService());
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -608,7 +600,7 @@ describe('CTKL-01 - analysis backlog investigation (measurement proof, no produc
     // A text turn's semantic establishment runs AFTER the orchestrated turn (whose finalization committed the outbox event).
     // D-CTKL-05 passes the person's zone as a spread of options (empty without one); the call order is the pinned fact.
     expect(conversation).toContain('return this.establishSemanticChain(userId, await this.orchestrator.orchestrate(accessToken, userId, turn, ...options));');
-    expect([DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS, DEFAULT_HYPOTHESIS_EVIDENCE_ASSOCIATION_TIMEOUT_MS, DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS, DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS]).toEqual([25_000, 5_000, 5_000, 10_000]);
+    expect([DEFAULT_HYPOTHESIS_EVIDENCE_ASSOCIATION_TIMEOUT_MS, DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS, DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS]).toEqual([5_000, 5_000, 10_000]);
   });
 
   it('1. one post-response execution, stage by stage (measured provider latencies, modelled DB cost), and its dependency-bound critical path', async () => {
@@ -635,7 +627,7 @@ describe('CTKL-01 - analysis backlog investigation (measurement proof, no produc
       // could at best overlap (a) eligibility+intent with association, (b) brain context, housekeeping and the HIM/grounding
       // reads with the provider chain. Persistence, confidence and the gap sync stay last.
       const head = ms('00 gate (permit)') + ms('01 acquire + effects') + ms('02 authority + canonical reread');
-      const chain = ms('06 memory write') + ms('07 understanding capture') + Math.max(ms('08 association'), ms('09b eligibility') + ms('10 intent')) + ms('12 candidate generation') + ms('13 persistence') + ms('14 confidence + gap sync + finish');
+      const chain = ms('06 memory write') + Math.max(ms('08 association'), ms('09b eligibility') + ms('10 intent')) + ms('12 candidate generation') + ms('13 persistence') + ms('14 confidence + gap sync + finish');
       const sideBranches = Math.max(ms('03 withdrawn-evidence housekeeping'), ms('05 brain context'), ms('11 HIM read + grounding universe'));
       const criticalPath = head + Math.max(chain, sideBranches);
       rows[`${name} @ DB ${dbMs} ms`] = {
@@ -660,7 +652,7 @@ describe('CTKL-01 - analysis backlog investigation (measurement proof, no produc
       out[name] = { ...r.bySession.A, deferredByGate: r.deferredByGate, lagsSec: r.turns.map(t => sec(t.lagMs)) };
     }
     report('six-fast-turns', out);
-    expect((out['prior profile, frontier always established (the 71 s case)'] as { maxLagMs: number }).maxLagMs).toBeGreaterThan(65_000);
+    expect((out['prior profile, frontier always established (the 71 s case)'] as { maxLagMs: number }).maxLagMs).toBeGreaterThan(50_000); // RE-ANCHORED by Stage 6A (2026-12-24; declared; was 65 s): the per-message capture left the turn
   });
 
   it('3. serialization scope: does an unrelated user B wait behind user A (one instance, production consumer) - and with the test-local lanes model', async () => {

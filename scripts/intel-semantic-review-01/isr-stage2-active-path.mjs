@@ -1,4 +1,7 @@
 // INTEL-SEMANTIC-REVIEW-01 - the FREE end-to-end Stage 2 ACTIVE path (ISR-01 ARC 1 Stage 2 corrective, 9.8).
+// STAGE 6A (0304, 2026-12-24): this checkout has ONE path. What this tool starts or compares that is not on it (the per-message capture,
+// consolidation, stewardship, the LEGACY and per-responsibility modes) no longer exists here. Its stored runs stay readable; to run it
+// again as it was, check out the tag andeel-recovery-unified-pre-6a1. Today's paid and free runs: stage4/isr-stage4-launch.mjs.
 //
 //   node scripts/intel-semantic-review-01/isr-stage2-active-path.mjs [--template=isr_tpl_s2] [--db-port=55640] [--out=<report.json>]
 //

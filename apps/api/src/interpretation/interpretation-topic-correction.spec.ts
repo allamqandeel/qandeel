@@ -115,15 +115,13 @@ describe('ISR-01 Stage 3 natural correction - the validator (§2.6 item 1)', () 
     expect(rejected(valid(envelope({ topicCorrection: { ...sameAs, topic: T_GARDEN } })))).toEqual(['CORRECTION_TOPIC_UNKNOWN']);
   });
 
-  it('each kind carries exactly what it needs', () => {
+  it('each kind needs what it needs', () => {
     const malformed = [
       { ...sameAs, otherTopic: null },
       { ...sameAs, otherTopic: 'T1' },
-      { ...sameAs, units: ['U2'] },
       { kind: 'NOT_A_TOPIC', topic: null, otherTopic: null, units: [], name: null, certainty: 'EXPLICIT', basis: ['U1'] },
       { kind: 'NOT_PART_OF', topic: 'T1', otherTopic: null, units: [], name: null, certainty: 'EXPLICIT', basis: ['U1'] },
       { kind: 'BELONGS_TO', topic: null, otherTopic: null, units: ['U2'], name: null, certainty: 'EXPLICIT', basis: ['U2'] },
-      { kind: 'SEPARATE', topic: 'T1', otherTopic: 'T2', units: ['U2'], name: null, certainty: 'EXPLICIT', basis: ['U2'] },
       { kind: 'DETACH', topic: 'T1', otherTopic: null, units: ['U2'], name: null, certainty: 'EXPLICIT', basis: ['U2'] },
       { ...sameAs, certainty: 'SURE' },
       { ...sameAs, basis: [] },
@@ -131,6 +129,23 @@ describe('ISR-01 Stage 3 natural correction - the validator (§2.6 item 1)', () 
     for (const topicCorrection of malformed) {
       expect(rejected(valid(envelope({ topicCorrection: topicCorrection as never })))).toEqual(['CORRECTION_MALFORMED']);
     }
+  });
+
+  it('Stage 6A (INTEL-46): what the kind does not need is ignored, never a reason to lose what the person asked for', () => {
+    const extra: [object, object][] = [
+      [{ ...sameAs, units: ['U2'] }, { kind: 'SAME_AS', subjectCuIds: [] }],
+      [{ ...sameAs, units: ['U99'] }, { kind: 'SAME_AS', subjectCuIds: [] }],
+      [{ kind: 'NOT_A_TOPIC', topic: 'T1', otherTopic: 'T2', units: ['U1', 'U2'], name: null, certainty: 'EXPLICIT', basis: ['U1'] }, { kind: 'NOT_A_TOPIC', threadId: T_GARDEN, otherThreadId: null, subjectCuIds: [] }],
+      [{ kind: 'NOT_A_TOPIC', topic: 'T1', otherTopic: 'T99', units: [], name: null, certainty: 'EXPLICIT', basis: ['U1'] }, { kind: 'NOT_A_TOPIC', threadId: T_GARDEN, otherThreadId: null }],
+      [{ kind: 'SEPARATE', topic: 'T1', otherTopic: 'T2', units: ['U2'], name: null, certainty: 'EXPLICIT', basis: ['U2'] }, { kind: 'SEPARATE', otherThreadId: null, subjectCuIds: ['cu-u2'] }],
+    ];
+    for (const [topicCorrection, read] of extra) {
+      const result = valid(envelope({ topicCorrection: topicCorrection as never }));
+      expect(rejected(result)).toEqual([]);
+      expect(result.topicCorrection).toMatchObject(read);
+      expect(result.notes.map((n) => n.code)).toContain('CORRECTION_EXTRA_IGNORED');
+    }
+    expect(valid(envelope({ topicCorrection: sameAs as never })).notes.map((n) => n.code)).not.toContain('CORRECTION_EXTRA_IGNORED');
   });
 
   it('CALL_IT needs a usable name; BELONGS_TO of an earlier unit is not "the current unit"', () => {
@@ -270,7 +285,6 @@ describe('ISR-01 Stage 3 amendment 4 - natural separation (GAP-B1): the v5 SEPAR
 
   it('NEGATIVE: units not the person\'s are still refused with the whole correction (no distinction rests on ANDEEL\'s words)', () => {
     expect(rejected(valid(envelope({ topicCorrection: separate({ units: ['U3'], name: 'x', nameSource: 'ANDEEL' }) }, readings()), SEP))).toEqual(['CORRECTION_NOT_THE_PERSONS']);
-    expect(rejected(valid(envelope({ topicCorrection: separate({ otherTopic: 'T2' }) }, readings()), SEP))).toEqual(['CORRECTION_MALFORMED']);
   });
 
   describe('the answer to an open separation', () => {

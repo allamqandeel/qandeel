@@ -50,6 +50,7 @@
 //   E1  erasure: a FORGET's run (every sentence formed before it, the forgotten Memory's keys; residue reported and
 //       removed by another pass; a sentence formed after the request stays); a consent erasure (no sentence, no key;
 //       residue reported and removed); the account erasure (nothing in either table)
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';

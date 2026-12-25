@@ -42,6 +42,7 @@
 //   X2  a STEWARDSHIP / OPERATOR MERGE, SPLIT, RETIREMENT, REINSTATEMENT act writes exactly one note (the act writer calls
 //       cognition_private.record_understanding_note_v1 with its principal revision); a PERSON act, a RENAME, MOVE, DETACH none.
 //       N1 proves the note writer itself.
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
@@ -383,11 +384,14 @@ async function main() {
       const w = await world();
       const p = sameAs(w);
       assert.equal((await propose(w.u, p)).outcome, 'PROPOSED');
-      assert.equal((await resolve(w.u, p.pendingId, 'DECLINE', w.ub.id)).outcome, 'NOT_ASKED', 'not asked yet: no answer');
+      // RE-ANCHORED by 0303 (declared): yes or no counts from any message after the proposing one, asked or not (its own scenario, A1, proves
+      // it); here only that going on about something else still answers nothing that was never asked.
+      const early = (await one("SELECT to_regclass('cognition_private.topic_changes_asked') IS NOT NULL AS yes")).yes ? 'IGNORE' : 'DECLINE';
+      assert.equal((await resolve(w.u, p.pendingId, early, w.ub.id)).outcome, 'NOT_ASKED', 'not asked yet: no answer');
       const [uc] = await units(w.u, w.s, ['USER']);
       assert.equal(await ask(w.u, p.pendingId, uc.turn), 'ASKED', 'the reply to uc asked');
       assert.equal(await ask(w.u, p.pendingId, uc.turn), 'ALREADY_ASKED');
-      assert.equal((await resolve(w.u, p.pendingId, 'DECLINE', uc.id)).outcome, 'NOT_ASKED', 'the unit the asking reply answered is no answer');
+      assert.equal((await resolve(w.u, p.pendingId, early, uc.id)).outcome, 'NOT_ASKED', 'the unit the asking reply answered is no answer');
       assert.equal((await resolve(w.u, p.pendingId, 'DECLINE', w.qa.id)).outcome, 'NOT_FOUND', 'ANDEEL\'s unit is no answer');
       const [ud] = await units(w.u, w.s, ['USER']);
       assert.deepEqual(await resolve(w.u, p.pendingId, 'DECLINE', ud.id), { outcome: 'DECLINED', state: 'DECLINED', reason_code: 'PERSON_DECLINED' });

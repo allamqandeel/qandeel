@@ -33,6 +33,8 @@ export interface PersonalKnowledgeItem {
   readonly confirmed?: true;
   /** Another current fact on the same matter is supplied too; which of them holds is not known. */
   readonly unsettled?: true;
+  /** Set aside earlier as not worth bringing up by itself (0305); here because what was said found it. */
+  readonly setAside?: true;
   /** UNDERSTANDING only: something it rests on has ended since it was formed. Told, never acted on. */
   readonly basisChanged?: true;
   /** UNDERSTANDING only: the person opened this one to talk about it now. */
@@ -54,6 +56,16 @@ export interface MemoryOutcome {
   readonly what?: string;
 }
 
+/** One change of topics the person asked for in this conversation, as its own operation stands now (0303). */
+export interface RequestedChange {
+  readonly kind: 'SAME_AS' | 'NOT_A_TOPIC' | 'NOT_PART_OF' | 'BELONGS_TO' | 'SEPARATE' | 'CALL_IT';
+  readonly state: 'DONE' | 'ALREADY' | 'WAITING' | 'NOT_DONE';
+  /** The topics it is about, by the names they have now. */
+  readonly topics?: readonly string[];
+  /** Their words that asked for it. */
+  readonly asked?: string;
+}
+
 export interface ReplyMoment {
   /** YYYY-MM-DD, local. */
   readonly today: string;
@@ -68,6 +80,9 @@ export interface ReplyMoment {
   /** Newest first. */
   readonly topics?: readonly string[];
   readonly sinceYourLastReply?: readonly MemoryOutcome[];
+  readonly changes?: readonly RequestedChange[];
+  /** Earlier messages of this conversation whose changes are not worked through yet. */
+  readonly notWorkedThrough?: readonly string[];
   /** The words of the message being answered that the transcription was unsure of (0302). */
   readonly heardUnsurely?: readonly string[];
 }

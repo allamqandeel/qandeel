@@ -18,6 +18,10 @@ The database enforces part of this. It answers `PREREQUISITES_NOT_ACTIVE` unless
 **With any of the three missing, the person is on the transitional path, which is not an approved configuration.** A session that fails
 section 5 is stopped, not continued.
 
+**Real personal conversations are not covered (corrected 2026-12-24).** The code allows OpenAI for synthetic content only until `QAN-BL-AI-01` is closed.
+A real conversation of the Product Owner needs his separate decision on that item. Phase 2 cannot start before it. The first application of phase 1 is the
+[Integrated Intelligence Activation step](ANDEEL_INTEGRATED_INTELLIGENCE_ACTIVATION_STEP_v1.md).
+
 ## 2. Exact settings
 
 **Server** (the values of the measured runs; keys live only in the server's own secret store):
@@ -28,8 +32,11 @@ section 5 is stopped, not continued.
 | `ISR_CONSOLIDATION_WORKER`, `ISR_STEWARDSHIP_WORKER`, `ISR_FORMATION_EPISODE_WORKER` | `on` |
 | `ISR_REFLECTION_QUIET_MS`, `ISR_FORMATION_EPISODE_QUIET_MS` | unset (five minutes) |
 | `MODEL_PROVIDER` | `openai` (the only provider the consent text names) |
+| `OPENAI_QUALIFICATION_MODE` | `SYNTHETIC_ONLY` (added 2026-12-24: without it, or with `NODE_ENV=production`, the server refuses OpenAI) |
 | `READING_EMBEDDINGS`, `READING_MEANING_DOOR` | `openai`, `open` |
-| `NODE_ENV` | anything but `test`, which switches the workers off |
+| `LIVE_CALL_PROVISIONAL_ATTENTION` | `ON` (added 2026-12-24: without it no live-call reconciliation ever opens) |
+| `ANDEEL_KNOWLEDGE_CORRECTIONS` | `on` (added 2026-12-24: without it a separation the person asks for is recorded and never confirmed) |
+| `NODE_ENV` | neither `test`, which switches the workers off, nor `production`, which refuses OpenAI |
 
 **Person** (run by the database owner, in this order; `:person` is the test account's `public.users.id`):
 

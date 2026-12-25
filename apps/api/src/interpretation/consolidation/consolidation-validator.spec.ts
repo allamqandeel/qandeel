@@ -9,21 +9,16 @@ const T_TRAVEL = 'aaaaaaaa-aaaa-5aaa-8aaa-aaaaaaaaaaa2';
 const T_WORK = 'aaaaaaaa-aaaa-5aaa-8aaa-aaaaaaaaaaa3';
 const SESSION = 'cccccccc-cccc-5ccc-8ccc-ccccccccccc1';
 const SCOPE: ConsolidationScope = {
-  scopeKind: 'TOPIC',
-  topic: { threadId: T_GERMAN, name: 'الألماني', gist: 'بيتعلم ألماني.' },
   units: [
     { cuId: 'cu-1', speaker: 'USER', text: 'بذاكر ألماني كل يوم ساعة عشان الامتحان في مارس', sessionId: SESSION, threadId: T_GERMAN, turnId: null, hearingDoubtful: false },
     { cuId: 'cu-2', speaker: 'ASSISTANT', text: 'يعني الامتحان ده شرط السفر؟', sessionId: SESSION, threadId: T_GERMAN, turnId: null, hearingDoubtful: false },
     { cuId: 'cu-3', speaker: 'USER', text: 'my manager moved the deadline again', sessionId: SESSION, threadId: T_GERMAN, turnId: null, hearingDoubtful: false },
     { cuId: 'cu-4', speaker: 'USER', text: 'يمكن أأجل السفر شوية', sessionId: SESSION, threadId: T_GERMAN, turnId: null, hearingDoubtful: false },
   ],
-  related: [{ threadId: T_TRAVEL, name: 'السفر لألمانيا', relation: 'PART_OF' }],
-  others: [{ threadId: T_TRAVEL, name: 'السفر لألمانيا', gist: null }, { threadId: T_WORK, name: 'work', gist: null }],
-  live: null,
-  reconciliation: null,
+  topics: [{ threadId: T_GERMAN, name: 'الألماني', gist: 'بيتعلم ألماني.' }, { threadId: T_TRAVEL, name: 'السفر لألمانيا', gist: null }, { threadId: T_WORK, name: 'work', gist: null }],
 };
-const REQUEST = buildConsolidationRequest({ scopeKind: 'TOPIC', trigger: 'SIGNAL', signals: [] }, SCOPE);
-const RECONCILIATION: ConsolidationRequest = { ...REQUEST, scopeKind: 'RECONCILIATION', live: { label: 'الشغل', kind: null, confidence: null, topicRef: 'T3' } };
+const REQUEST = buildConsolidationRequest(SCOPE);
+const RECONCILIATION: ConsolidationRequest = { ...REQUEST, reconciling: true };
 const STATED_1 = [{ unit: 'U1', owner: 'STATED' }] as const;
 const proposal = (over: Partial<Record<keyof ConsolidationProposal, unknown>>): ConsolidationProposal =>
   ({ verdict: null, topics: [], reattributions: [], ...over } as ConsolidationProposal);
@@ -97,8 +92,8 @@ describe('validateConsolidation: topic entries', () => {
     expect(result.proposalsTotal).toBe(8);
   });
 
-  it('restating the current name, gist or known relation proposes nothing', () => {
-    const result = valid(validateConsolidation(proposal({ topics: [{ topic: 'T1', name: 'الألماني', gist: 'بيتعلم ألماني.', relations: [{ topic: 'T2', relation: 'PART_OF' }], evidence: STATED_1 }] }), REQUEST));
+  it('restating the current name or gist proposes nothing', () => {
+    const result = valid(validateConsolidation(proposal({ topics: [{ topic: 'T1', name: 'الألماني', gist: 'بيتعلم ألماني.', relations: [], evidence: STATED_1 }] }), REQUEST));
     expect(result).toMatchObject({ revisions: [], rejections: [], proposalsTotal: 0 });
   });
 
@@ -232,7 +227,7 @@ describe('validateConsolidation: hearing (0275) - the interpretation\'s ownershi
   });
 
   it('a reconciliation whose only change rests on doubtful hearing is left open', () => {
-    const request: ConsolidationRequest = { ...heard('U3'), scopeKind: 'RECONCILIATION', live: { label: 'الشغل', kind: null, confidence: null, topicRef: 'T3' } };
+    const request: ConsolidationRequest = { ...heard('U3'), reconciling: true };
     const result = valid(validateConsolidation(proposal({ verdict: 'LIVE_ADOPTED', reattributions: [{ unit: 'U3', to: 'T3', evidence: [{ unit: 'U3', owner: 'STATED' }] }] }), request));
     expect(result).toMatchObject({ verdict: 'STILL_OPEN', revisions: [] });
     expect(result.rejections.map((rejection) => rejection.code)).toEqual(['RESTS_ON_UNCERTAIN_HEARING', 'VERDICT_WITHOUT_REVISIONS']);
@@ -240,13 +235,13 @@ describe('validateConsolidation: hearing (0275) - the interpretation\'s ownershi
 });
 
 describe('validateConsolidation: open matters (Stage 2 semantic completion, P-5)', () => {
-  const OPEN_SCOPE: ConsolidationScope = { ...SCOPE, scopeKind: 'EPISODE', topic: null, related: [], units: [
+  const OPEN_SCOPE: ConsolidationScope = { ...SCOPE, units: [
     { cuId: 'cu-1', speaker: 'USER', text: 'بفكر أفتح ورشة نجارة السنة الجاية', sessionId: SESSION, threadId: null, turnId: null, hearingDoubtful: false },
     { cuId: 'cu-2', speaker: 'ASSISTANT', text: 'ممكن تبدأ بمعرض صغير', sessionId: SESSION, threadId: null, turnId: null, hearingDoubtful: false },
     { cuId: 'cu-3', speaker: 'USER', text: 'my manager moved the deadline again', sessionId: SESSION, threadId: T_WORK, turnId: null, hearingDoubtful: false },
     { cuId: 'cu-4', speaker: 'USER', text: 'أختي هتتجوز في الصيف', sessionId: SESSION, threadId: null, turnId: null, hearingDoubtful: true },
   ] };
-  const OPEN_REQUEST = buildConsolidationRequest({ scopeKind: 'EPISODE', trigger: 'EPISODE_BOUNDARY', signals: [] }, OPEN_SCOPE);
+  const OPEN_REQUEST = buildConsolidationRequest(OPEN_SCOPE);
   const matter = (gist: unknown, ...refs: string[]) => ({ gist, evidence: refs.map((unit) => ({ unit, owner: 'STATED' })) });
 
   it('keeps ONE sufficient statement of the person as an open matter: meaning, not a count of units', () => {
@@ -268,12 +263,12 @@ describe('validateConsolidation: open matters (Stage 2 semantic completion, P-5)
     const moved = validateConsolidation(proposal({ reattributions: [{ unit: 'U1', to: 'T2', evidence: [{ unit: 'U1', owner: 'STATED' }] }], openMatters: [matter('ورشة.', 'U1')] }), OPEN_REQUEST);
     expect(valid(moved).openMatters).toEqual([]);
     expect(codes(moved)).toEqual(['OPEN_MATTER_OF_A_TOPIC']);
-    const reconciled = validateConsolidation(proposal({ verdict: 'DURABLE_STANDS', openMatters: [matter('ورشة.', 'U1')] }), { ...OPEN_REQUEST, scopeKind: 'RECONCILIATION' });
+    const reconciled = validateConsolidation(proposal({ verdict: 'DURABLE_STANDS', openMatters: [matter('ورشة.', 'U1')] }), { ...OPEN_REQUEST, reconciling: true });
     expect(valid(reconciled).openMatters).toEqual([]);
   });
 
   describe('a reconciliation of a live reading named without a topic (0287, Modified Option B)', () => {
-    const LABEL_ONLY: ConsolidationRequest = { ...OPEN_REQUEST, scopeKind: 'RECONCILIATION', live: { label: 'ورشة النجارة', kind: 'PLAN', confidence: 'HIGH', topicRef: null } };
+    const LABEL_ONLY: ConsolidationRequest = { ...OPEN_REQUEST, reconciling: true };
     const founded = (gist: string, ...refs: string[]) => ({ ...matter(gist, ...refs), establish: true, name: 'ورشة النجارة' });
 
     it('LIVE_ADOPTED may rest on a topic it establishes alone: the establishment is the change that survived', () => {
@@ -296,7 +291,7 @@ describe('validateConsolidation: open matters (Stage 2 semantic completion, P-5)
     it('records no open matter, no unnamed topic, and nothing under a verdict that changes nothing', () => {
       const kept = validateConsolidation(proposal({ verdict: 'LIVE_ADOPTED', openMatters: [matter('ورشة.', 'U1'), { ...founded('ورشة.', 'U1'), name: '' }] }), LABEL_ONLY);
       expect(valid(kept)).toMatchObject({ verdict: 'STILL_OPEN', openMatters: [] });
-      expect(codes(kept)).toEqual(['OPEN_MATTER_NOT_ESTABLISHED', 'NAME_UNUSABLE', 'VERDICT_WITHOUT_REVISIONS']);
+      expect(codes(kept)).toEqual(['NAME_UNUSABLE', 'OPEN_MATTER_DUPLICATE', 'VERDICT_WITHOUT_REVISIONS']);
       for (const verdict of ['DURABLE_STANDS', 'STILL_OPEN'] as const) {
         expect(valid(validateConsolidation(proposal({ verdict, openMatters: [founded('ورشة.', 'U1')] }), LABEL_ONLY))).toMatchObject({ verdict, openMatters: [], revisions: [] });
       }

@@ -20,9 +20,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const MAX_DAYS = 400;
 
 /** One statement (a DO block: one transaction). Refuses anything but a UUID and a whole number of days. */
-function ageStatement(user, days) {
+function ageStatement(user, days, unit = 'days') {
   if (typeof user !== 'string' || !UUID.test(user)) throw new Error('isr-stage4-clock: unreadable person');
-  if (!Number.isInteger(days) || days < 1 || days > MAX_DAYS) throw new Error(`isr-stage4-clock: days must be a whole number 1..${MAX_DAYS}`);
+  if (!Number.isInteger(days) || days < 1 || (unit === 'days' && days > MAX_DAYS)) throw new Error(`isr-stage4-clock: days must be a whole number 1..${MAX_DAYS}`);
+  if (!['days', 'seconds'].includes(unit) || (unit === 'seconds' && days > 3600)) throw new Error('isr-stage4-clock: days, or at most an hour of seconds');
   return `DO $age$
 DECLARE
   r record;
@@ -32,8 +33,8 @@ BEGIN
   FOR r IN
     SELECT c.table_schema AS s, c.table_name AS n,
            bool_or(c.column_name = 'user_id') AS by_user, bool_or(c.column_name = 'execution_id') AS by_execution,
-           string_agg(CASE WHEN c.data_type = 'date' THEN format('%I = %I - ${days}', c.column_name, c.column_name)
-                           ELSE format('%I = %I - interval ''${days} days''', c.column_name, c.column_name) END, ', ')
+           string_agg(CASE WHEN c.data_type = 'date' THEN format('%I = %I - ${unit === 'days' ? days : 0}', c.column_name, c.column_name)
+                           ELSE format('%I = %I - interval ''${days} ${unit}''', c.column_name, c.column_name) END, ', ')
              FILTER (WHERE c.data_type IN ('timestamp with time zone', 'timestamp without time zone', 'date')
                        AND c.is_generated = 'NEVER' AND c.is_updatable = 'YES') AS sets
       FROM information_schema.columns c

@@ -1,5 +1,9 @@
 # INTEL-SEMANTIC-REVIEW-01 harness (operator-only; never a CI step)
 
+**The standard (Product Owner, 2026-12-24): the unified Reply, Read and Reflect.** `node scripts/intel-semantic-review-01/stage4/isr-stage4-launch.mjs --case=<abs case.json>`, with no architecture named, runs it: `standard/andeel-standard.cjs` states it once, and the runner refuses the first message unless every line of it holds (`activation.json` in the run). `standard/andeel-standard-report.mjs --run=<dir>` counts what each capability did. An older architecture runs only when it is asked for by name, to compare or to diagnose.
+
+**Stage 6A (0304, 2026-12-24): there is one path.** `isr-launch.mjs`, `isr-batch.mjs`, `isr-stage2-active-path.mjs`, `isr-w-dryrun.mjs` and the capture's scripts under `scripts/ctkl-01` and `scripts/s8a-03` start passes that no longer exist in this checkout. Their stored runs stay readable; to run one again as it was, check out the tag `andeel-recovery-unified-pre-6a1`.
+
 Each script documents itself in its header. Stage 2 additions:
 
 - `node scripts/intel-semantic-review-01/isr-stage2-active-path.mjs [--template=isr_tpl_s2] [--db-port=55640]` - the FREE end-to-end Stage 2 ACTIVE path through the real Nest application (simulated provider, controlled fixtures under `fixtures/`, case `cases/stage2-active-path.json`): an ACTIVE person, a LEGACY control, two provider-failure runs and a simulated call; asserts what the databases hold and writes `report.json` under `runs\simulated\stage2-active-path\<stamp>`. Zero cost, no network.

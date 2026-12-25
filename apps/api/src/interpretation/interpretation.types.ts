@@ -173,6 +173,8 @@ export interface InterpretationEarlier {
   readonly strandRef: string | null;
   /** OPEN_MATTER: the units it rests on (server side only). */
   readonly unitIds: readonly string[];
+  /** MEMORY: it is over; how things were. */
+  readonly ended?: true;
 }
 
 export interface InterpretationLiveSubject {

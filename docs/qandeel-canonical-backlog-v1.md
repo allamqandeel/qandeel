@@ -439,6 +439,8 @@ as a side effect of another task.
 | `QAN-BL-INTEL-43` | ISR-01 Migration 0290 Makes Every Fenced Knowledge Write Cost More: the Widened "Barred" Definition Is Evaluated per Row (Verifier 0218's 20,000-Row Statement 118 s to 214 s Against a 300 s Limit on the Development PC) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-44` | ISR-01 Shared Disclosure Check: the Request Declares an Empty List Without Its Items When a Reply Has No Claim Span (the Shape the Provider Refused in the Personal Capture) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-45` | ANDEEL — Intelligent Knowledge Retention & Evolution: Low-Value Information Is Kept as Durable Personal Knowledge (K6 2/12, then 5/12, Now 7/12) — Blocks General Production Activation and Public Release | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-46` | ANDEEL — What the Person Asks of Their Topics Is Understood and Not Carried Out: a Join Refused for One Extra Field, a Confirmation Refused Because It Came Before the Question, Luna's Own Joins Refused Within 24 Hours; and a Corrected Ended Fact Becomes Current Again | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-47` | ANDEEL — A Reading Still Tells What the Person Asked to Be Forgotten When It Also Rests on Something Else — Blocks General Production Activation and Public Release | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 
 ---
 
@@ -8805,6 +8807,7 @@ the INTEL-31, C-20 and B-5 results on 2026-12-19. Exit criterion met.
 - **Severity.** `HIGH`.
 - **Due point.** The FIE, after Stage 7 and ARC 3's engineering acceptance (proposal §2, outside the repository: `E:QANDEEL_REPORTSINTEL-SEMANTIC-REVIEW-01ANDEEL_INTEL_SEMANTIC_REVIEW_01_ROADMAP_AND_STAGE3_PROPOSAL_v1.md`).
 - **Status.** `DEFERRED — OWNED`.
+- **The final evaluation (Product Owner, 2026-12-25).** It carries the standing [development and evaluation directive](e2e/intel-semantic-review-01/ANDEEL_INTELLIGENCE_DEVELOPMENT_AND_EVALUATION_DIRECTIVE_v1.md): ANDEEL before Stage 1 (`87219b70`) against ANDEEL after Stage 7, on actual conversations, evidence over time and traces.
 - **Exit criterion.** Each of (1)–(6) has the Product Owner's recorded verdict, PASS or FAIL; a FAIL is corrected and
   judged again. `QAN-BL-INTEL-07` cannot close before this item.
 - **ARC 2 Stage 4 development closure (2026-12-23, the Product Owner's "Final PO Closure & Integration Authorization").**
@@ -9231,6 +9234,7 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 2 Stage 4 development closure 
 - **Transferred to Stage 5 (the Product Owner's Final PO Merge Authorization, 2026-12-23).** PR #440 was merged as `19627b06` with this item open. The ISR-01 Stage 5 session holds a separate Product Owner authorization to investigate and, if necessary, correct the regression. The obligation: determine whether the Stage 5 implementation already resolves or reduces it; correct the remaining inefficiency where necessary; preserve every genuine privacy, authorization and knowledge-integrity protection; verify comparable before / after performance without weakening the existing test conditions. The work is not duplicated inside Stage 4.
 - **Corrected locally in Stage 5 (2026-12-23; [Stage 5 record](e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_ARC2_STAGE5_RECORD_v1.md) section 11).** Stage 5 had inherited the cost. Migration `0294` reads the barred set once per question and changes no rule: 1.29 to 1.35 ms a fenced row at 20,000 Readings, against 1.51 to 1.69 before 0290. With 200 sources held for review 14 to 15 ms, down from 30 to 34. `verify-migration-0218` passes unchanged. The whole 20,000-row statement does not show the gain, because its foreign key check varies more. **Remaining:** `0218` and `0294` pass in API CI at the integrated head; `0294` reaches the hosted environment in the same release as `0290`.
 - **Due point.** Resolved before migration 0290 is applied to the hosted environment (the Product Owner's disposition, 2026-12-23), and before any production activation of a Stage 4 responsibility.
+- **Added at Stage 6A Checkpoint B (2026-12-24, Product Owner), the cost of reading.** Read's exact excerpts are refused in about one exchange in five and the message is read by a second request; `server_claim_reflection_v1` reads every session to find what to reflect on, not measured at size. [Continuation record](e2e/intel-semantic-review-01/ANDEEL_INTELLIGENCE_CONTINUATION_RECORD_v1.md), findings 5 and 10. To close, both are measured and corrected, or accepted by the Product Owner.
 - **Status.** `DEFERRED — OWNED`.
 - **Exit criterion.** The per-row cost of the write fence is measured for a person with recorded sources pending review and for a bulk write, and either it is corrected under a separately authorized migration with the bar's equivalence proven, or the Product Owner records that the measured cost is accepted. `verify-migration-0218` passes in API CI at the integration head, the run kept (that sentence alone is met: run 51337441231, step 321; the item stays open).
 
@@ -9275,10 +9279,57 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 5 Checkpoint A correction (2
 - **Severity.** `HIGH`.
 - **Due point.** Mandatory before general production activation and before the first public release. Not a post-launch improvement.
 - **Activation condition clarified (2026-12-24, Product Owner, "Final PO Decision — A+ Unified Architecture Adoption", section 7).** This item blocks general production activation and public release. It does not prohibit explicitly authorized private development, evaluation, or controlled activation of the Product Owner's test account. Its severity and its resolution are unchanged. Its implementation needs a separate approved contract in an upcoming intelligence stage, and must keep cognitive freedom, knowledge integrity, retrieval quality and the measured economy.
+- **Assigned (2026-12-24, Product Owner, Final PO Merge Authorization).** The mandatory first part of Stage 6, before Proactive Intelligence. [Proposal](e2e/intel-semantic-review-01/ANDEEL_STAGE6_PROACTIVE_INTELLIGENCE_PROPOSAL_v1.md) section 2, not authorized to run.
+- **Contract (2026-12-24).** [Part 6A execution contract v1](e2e/intel-semantic-review-01/ANDEEL_STAGE6A_INTEGRITY_RETENTION_EVOLUTION_EXECUTION_CONTRACT_v1.md), WP6A.1 to 6A.5, approved the same day with five binding amendments (its section 14); execution is local and in progress. Setting aside and one path (S-2, S-3) are approved with conditions.
+- **Result at Checkpoint B (2026-12-24, local).** Acceptance NOT MET: K6 7/12; in Life B the moments that enter fell from 15 to 8 of 27 while lasting knowledge rose from 21 to 24 of 29. [Record](e2e/intel-semantic-review-01/ANDEEL_STAGE6A_RECORD.md) sections 7 and 10. Open until the Product Owner decides.
+- **Kept open by the Product Owner at Checkpoint B (2026-12-24).** Outstanding and held here: excessive retention of low-value knowledge; long-term accumulation; insufficient demonstrated use of the ways knowledge evolves; contradictory knowledge current at the same time; the remaining deficiencies of retrieval relevance and economy. Life A was not measured after the corrective round, the judge is not fully reliable, and the call workloads of Stage 5 and 6A are not matched. The evidence does not establish that better retention is impossible without engineering restrictions. Looking again at old items (`0305`) showed no use and is retired by `0307`. [Continuation record](e2e/intel-semantic-review-01/ANDEEL_INTELLIGENCE_CONTINUATION_RECORD_v1.md), findings 1 to 4 and 11.
 - **Status.** `DEFERRED — OWNED`.
 - **Exit criterion.** On a realistic long accumulation of knowledge, not only the 12 K6 cases: what is kept stays useful as the person's life changes, meaningful knowledge and explicit requests to remember are preserved, and retrieval quality and cost are measured as the store grows. The Product Owner accepts the result.
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 5 development closure (2026-12-24; local, effective from the merge of its pull request). Nothing here authorizes implementation (BG-07).
+
+### `QAN-BL-INTEL-46` — ANDEEL — What the Person Asks of Their Topics Is Understood and Not Carried Out: a Join Refused for One Extra Field, a Confirmation Refused Because It Came Before the Question, Luna's Own Joins Refused Within 24 Hours; and a Corrected Ended Fact Becomes Current Again
+
+- **Origin.** The Integrated Intelligence Activation step (Product Owner, 2026-12-24); [capability report](e2e/intel-semantic-review-01/ANDEEL_INTEGRATED_INTELLIGENCE_ACTIVATION_REPORT_v1.md) section 3. Admitted under BG-06 after the identifier was checked free.
+- **Finding 1.** `validateTopicCorrection` refuses `SAME_AS` as `CORRECTION_MALFORMED` when `units` is not empty, although both topics are right. 2 of 2 recorded attempts; the person is told the topics were joined.
+- **Finding 2.** A separation is recorded after the reply, so its question comes one reply later. A confirmation given in between is refused (`CORRECTION_ANSWER_NOT_ASKED`), and the correction then expires.
+- **Finding 3.** The approved Stage 3 stability window (24 hours) refuses the joins and splits Luna judges in Reflect, which works minutes after the conversation. 2 of 2 here; 46 of 52 topics touched in the four earlier paid runs were inside the window.
+- **Finding 4.** Correcting a fact that had ended writes the corrected fact without its ended mark. In the activation run it stood again as current knowledge, and a reply said an answer was still awaited after it had come.
+- **Why deferred.** The activation authorization excluded Stage 5 development. Findings 1 and 3 are engineering rules that override Luna's judgement, which the cognitive-freedom directive reserves to the Product Owner.
+- **Anti-duplication.** `QAN-BL-INTEL-42` holds the integrity of stored knowledge in general and `QAN-BL-INTEL-45` what deserves to be kept; neither holds the person's own changes to their topics on the unified path.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`. Proposed as WP 6A.0 of Stage 6, not authorized to run.
+- **Decided (2026-12-24, Product Owner).** Finding 1: an unneeded field never refuses a valid correction. Finding 2: a clear earlier confirmation counts. Finding 3: the 24-hour window is withdrawn, with no replacement. Finding 4: ended stays ended unless Luna understands it holds again. Added: a reply never announces a change that did not succeed. [Part 6A execution contract v1](e2e/intel-semantic-review-01/ANDEEL_STAGE6A_INTEGRITY_RETENTION_EVOLUTION_EXECUTION_CONTRACT_v1.md), section 4.1, for approval.
+- **Severity.** `HIGH`.
+- **Due point.** Before general production activation and the first public release.
+- **Kept open by the Product Owner at Checkpoint B (2026-12-24).** Outstanding and held here: a change waiting for the person's yes can lapse without being asked; Luna's own separation of a topic can still be refused; one `NOT_DONE` of unknown cause; an internal mark that does not exist (`[[corr]]`) reached the text of one reply. [Continuation record](e2e/intel-semantic-review-01/ANDEEL_INTELLIGENCE_CONTINUATION_RECORD_v1.md), findings 6 to 9.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** On the unified path, a join, a separation and a name the person plainly asks for are carried out; a correction of an ended fact keeps it ended; Luna's own joins and splits follow the Product Owner's decision on the window. Shown by free proofs and one paid conversation.
+
+- **Result at Checkpoint B (2026-12-24, local, head `76c1e216`).** Findings 1 to 4 corrected (`0303`, `0306`) and shown by free proofs and paid conversations; no false claim. Left: one operation recorded as not done for an unknown error, and an explicit separation that can lapse unanswered. [Record](e2e/intel-semantic-review-01/ANDEEL_STAGE6A_RECORD.md) sections 2, 7 and 8. Open until the Product Owner decides.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Integrated Intelligence Activation step (2026-12-24; local, effective from the merge that carries it). Nothing here authorizes implementation (BG-07).
+
+### `QAN-BL-INTEL-47` — ANDEEL — A Reading Still Tells What the Person Asked to Be Forgotten When It Also Rests on Something Else — Blocks General Production Activation and Public Release
+
+- **Origin.** Stage 6A paid evaluation, Life B (synthetic), 2026-12-24; [Stage 6A record](e2e/intel-semantic-review-01/ANDEEL_STAGE6A_RECORD.md) section 7. Admitted under BG-06 after the identifier was checked free.
+- **Finding.** The person's forgetting removes the Memory and withholds the words. A Reading formed earlier from that Memory and another one stays, and its own text tells the forgotten matter. It was given to Reply 6 times and to Reflect 5 times afterwards. No reply spoke of it.
+- **Cause.** `cognition_private.reading_withheld_v1` (`0301`) withholds a Reading only when every support was forgotten. In `main` since pull request 441.
+- **Proposed direction, not authorized.** Withhold a Reading as soon as any support was forgotten; Luna may form it again from what remains. Check by the same question every other text derived from several sources (contexts, the note, topic names and descriptions).
+- **Why deferred.** Found after the one corrective round of Stage 6A was used; its contract stops the work and returns it to the Product Owner.
+- **Anti-duplication.** `QAN-BL-INTEL-42` holds the integrity of stored knowledge in general; no item holds forgetting in text derived from several sources.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `HIGH`.
+- **Due point.** Before any real person's data is used on the unified path, and before general production activation and the first public release.
+- **Corrected locally (2026-12-25, authorized by the Product Owner at Checkpoint B; `0307`, not merged).** One forgotten thing among what a Reading was formed from or weighed against withholds it at once from Reply, Read, Reflect, retrieval by meaning and what a conversation still holds, before and after the erasure takes the row. A Memory made from a message forgotten in full, or from a withheld Memory, is withheld by the same question; the contexts, the note and the earlier picture ask it too. Shown by `verify-migration-0307` with its negative control and on a copy of the stored Life B case. [Record](e2e/intel-semantic-review-01/ANDEEL_STAGE6A_RECORD.md) section 11.
+- **Left of the exit criterion.** The person's own screens and map read as before, so a Reading that also rests on something kept can still be seen there by the person. The Product Owner's decision covers the cognitive supply; whether the person's own view should follow is theirs to decide. The deletion of a whole conversation keeps DEC-14: a Reading with independent evidence is re-evaluated and read again; whether it should follow this rule too is also theirs. No paid conversation was run.
+- **The Product Owner's decisions (2026-12-25), mandatory before release; they do not reopen Stage 6A.**
+  1. **The person's own view.** What the person explicitly asked ANDEEL to forget is no longer presented as part of its present understanding of them: person-facing knowledge, Readings and the map. Forgetting personal knowledge, deleting the original conversation, and historical Replay with its approved integrity guarantees stay three different things.
+  2. **The deletion of a whole conversation.** DEC-14 stands: meaning supported by independent surviving evidence may be kept. But an affected Reading returns to Luna only when its resulting content is demonstrably supported by the remaining authorized evidence. An old Reading whose text still carries what came from the deleted evidence is not simply restored. Today `0247` / `0262` re-evaluate its confidence and evidence and keep its text, so this is not yet met.
+- **Accepted for integration.** `0307` is accepted. The item closes only when the integrated correction and both obligations are shown to be resolved.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** After a confirmed forgetting no text derived from the forgotten Memory, alone or with others, is given to a model or shown to the person, on any surface; after a conversation is deleted, no Reading returns to Luna unless its content is shown to rest on the evidence that remains; both shown by a database verifier and by one conversation with such a Reading.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at Stage 6A Checkpoint B (2026-12-24; local, effective from the merge that carries it). Nothing here authorizes implementation (BG-07).
 
 ---
 
@@ -9286,20 +9337,36 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 5 development closure (2026-
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 93 |
+| `DEFERRED — OWNED` | 95 |
 | `VALIDATION — OPEN` | 11 |
 | `OPEN — UNASSIGNED` | 38 |
 | `CLOSED — TOMBSTONE` | 60 |
-| **Total** | **202** |
+| **Total** | **204** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
-| `HIGH` | 93 |
+| `HIGH` | 95 |
 | `MEDIUM` | 92 |
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01` Stage 6A integration, 2026-12-25; local, effective from the merge that carries it):* 204 items,
+unchanged. None admitted, tombstoned or re-owned; no severity changed. `QAN-BL-INTEL-47` gains two obligations and stays open; `QAN-BL-INTEL-32`
+records the standing directive for the final evaluation. 95 / 11 / 38 / 60 by status, 2 / 95 / 92 / 15 by severity.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01` Stage 6A closure proposal, 2026-12-25; local, effective from the merge that carries it):* 204 items,
+unchanged. None admitted, tombstoned or re-owned; no severity changed. `QAN-BL-INTEL-43`, `-45`, `-46` and `-47` are updated in place and stay
+open. 95 / 11 / 38 / 60 by status, 2 / 95 / 92 / 15 by severity.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01` Stage 6A Checkpoint B, 2026-12-24; local, effective from the merge that carries it):* 204 items
+(203 before). Admitted under BG-06 (1): `QAN-BL-INTEL-47` (`HIGH`, `DEFERRED — OWNED`). None tombstoned or re-owned; no severity
+changed. Counted mechanically from the §4 index, one row per ID: 95 / 11 / 38 / 60 by status, 2 / 95 / 92 / 15 by severity.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01` Integrated Intelligence Activation, 2026-12-24; local, effective from the merge that carries
+it):* 203 items (202 before). Admitted under BG-06 (1): `QAN-BL-INTEL-46` (`HIGH`, `DEFERRED — OWNED`). None tombstoned or re-owned; no
+severity changed. Counted mechanically from the §4 index, one row per ID: 94 / 11 / 38 / 60 by status, 2 / 94 / 92 / 15 by severity.
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01` ARC 2 Stage 5 development closure, 2026-12-24; local, effective from the merge of its pull
 request):* 202 items (201 before). Admitted under BG-06 (1): `QAN-BL-INTEL-45` (`HIGH`, `DEFERRED — OWNED`, intelligent knowledge

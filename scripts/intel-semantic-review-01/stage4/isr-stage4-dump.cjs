@@ -14,6 +14,8 @@ async function stage4Dump(q, user) {
     // Every Memory row of the person, whatever its status: the scorer decides what "retained" and "current" mean.
     memories: await safe(`SELECT m.id, m.type, m.source, m.status, m.content, m.created_at, (m.expires_at IS NOT NULL AND m.expires_at <= clock_timestamp()) AS expired,
         public.memory_subject_v1(m.user_id, m.id) AS subject, p.slot, p.temporal, (p.ended_at IS NOT NULL) AS ended, p.pending_state, p.pending_since, p.pending_closed_at,
+        (to_jsonb(p) ->> 'set_aside_at') IS NOT NULL AS set_aside, coalesce(to_jsonb(p) ->> 'importance', to_jsonb(m) ->> 'importance') AS importance,
+        (to_jsonb(p) ->> 'asked_at') IS NOT NULL AS asked,
         ARRAY(SELECT k.context_key FROM cognition_private.memory_context_keys k WHERE k.memory_id = m.id ORDER BY k.context_key) AS context_keys,
         (m.id IN (SELECT cognition_private.servable_memory_ids_v1(m.user_id, ARRAY[m.id]))) AS servable
       FROM public.memories m LEFT JOIN public.memory_retrieval_profiles p ON p.memory_id = m.id AND p.user_id = m.user_id

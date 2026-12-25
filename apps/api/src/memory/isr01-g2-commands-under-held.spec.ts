@@ -12,7 +12,6 @@ import { MemoryControlService } from './memory-control.service';
 import type { MemoryControlRepository } from './memory-control.repository';
 import { MemoryWriteEvaluatorService } from './memory-write-evaluator.service';
 import type { MemoryRecord } from './memory.types';
-import { capturableMessage } from '../personal-understanding/personal-understanding-capture.service';
 
 const USER = 'aaaaaaaa-0000-4000-8000-000000000001';
 const OCTOBER: MemoryRecord = {
@@ -70,9 +69,6 @@ const NOT_A_COMMAND = [
 describe('ISR-01 G2 §6B: clear forget / correct commands in natural phrasing are the person\'s own commands', () => {
   it.each(DIRECT_AND_NATURAL_FORGET)('FORGET: %s', (content, target) => {
     expect(interpretMemoryControl(content)).toMatchObject({ kind: 'FORGET', target });
-    // The command path's to execute. The analysis reads the message too (PO 2026-12-22, constraint 4); that it was acted on
-    // is read from the executed command's own record (ISR-01 Stage 5, 0291), never from these words.
-    expect(capturableMessage(content)).not.toBeNull();
   });
 
   it.each([
@@ -82,7 +78,6 @@ describe('ISR-01 G2 §6B: clear forget / correct commands in natural phrasing ar
     ["Correction: I'm not a student anymore, I'm an engineer", 'a student', "I'm an engineer"],
   ])('CORRECT: %s', (content, previous, replacement) => {
     expect(interpretMemoryControl(content)).toMatchObject({ kind: 'CORRECT', previous, replacement });
-    expect(capturableMessage(content)).not.toBeNull();
   });
 
   it.each(NOT_A_COMMAND)('a hedge, a question or someone else\'s words is not a command: %s', (content) => {
@@ -121,7 +116,6 @@ describe('ISR-01 G2 §6B: clear forget / correct commands in natural phrasing ar
     try {
       expect(interpretMemoryControl('عايزك تنسى إني ساكن في أكتوبر')).toBeNull();
       expect(interpretMemoryControl('I want you to forget that I smoke')).toBeNull();
-      expect(capturableMessage('عايزك تنسى إني ساكن في أكتوبر')).not.toBeNull();
       await expect(plan([OCTOBER], 'عايزك تنسى إني ساكن في أكتوبر')).resolves.toBeNull();
       // The direct command does not depend on the frames.
       expect(interpretMemoryControl('انسى إني ساكن في أكتوبر')).toMatchObject({ kind: 'FORGET' });

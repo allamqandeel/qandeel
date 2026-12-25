@@ -15,7 +15,7 @@ import {
 const USER = '00000000-0000-4000-8000-0000000000aa';
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 type Args = Record<string, unknown>;
-interface Memory { content: string; saidIn?: string[]; v?: string; core?: boolean; unjudged?: boolean; ended?: boolean; awaited?: boolean; temporal?: string; source?: string; subject?: string; expiresAt?: string | null;
+interface Memory { content: string; saidIn?: string[]; v?: string; core?: boolean; unjudged?: boolean; ended?: boolean; setAside?: boolean; awaited?: boolean; temporal?: string; source?: string; subject?: string; expiresAt?: string | null;
   at?: string; said?: string; confirmed?: boolean; mates?: number[]; name?: string; relation?: string; keys?: string[] }
 interface Reading { statement: string; basisChanged?: boolean; v?: string; rests?: number[]; opened?: boolean; contested?: boolean }
 
@@ -61,7 +61,7 @@ class World {
       readings: readings.map((n) => { const r = this.readings.get(n) as Reading; return { id: id(n), v: r.v ?? '1', statement: r.statement, formedAt: '2026-12-02T10:00:00Z', opened: r.opened === true, contested: r.contested === true, basisChanged: r.basisChanged === true, rests: (r.rests ?? []).filter(has).map(id) }; }),
       foundReadings: this.foundReadings.filter((n) => this.readings.has(n)).map(id), keys: keys.map((key) => ({ key, hit: this.hits.includes(key) })), bundles,
       items: [...named].map((n) => { const m = this.memories.get(n) as Memory; return {
-        id: id(n), v: m.v ?? '1', content: m.content, source: m.source ?? 'USER_STATED', subject: m.subject ?? 'SELF', temporal: m.temporal ?? 'CURRENT', ended: m.ended === true, awaited: m.awaited === true,
+        id: id(n), v: m.v ?? '1', content: m.content, source: m.source ?? 'USER_STATED', subject: m.subject ?? 'SELF', temporal: m.temporal ?? 'CURRENT', setAside: m.setAside ?? false, ended: m.ended === true, awaited: m.awaited === true,
         lastStatedAt: m.said ?? '2026-12-10T22:30:00Z', createdAt: m.at ?? `2026-11-${String((n % 28) + 1).padStart(2, '0')}T10:00:00Z`, expiresAt: m.expiresAt ?? null, personName: m.name ?? null, personRelation: m.relation ?? null,
         confirmed: m.confirmed === true, mates: (m.mates ?? []).map(id), saidIn: m.saidIn ?? null }; }),
     };

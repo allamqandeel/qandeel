@@ -35,6 +35,7 @@
 //   C1  consent erasure: no recorded source remains; a row is residue of the run and the erasure removes it
 //   I1  isolation: nothing of another person is ever written, replaced or barred (L2, L3 and D1 each carry the control)
 //   E1  the account erasure leaves no row
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';

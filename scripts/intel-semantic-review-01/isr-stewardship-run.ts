@@ -28,6 +28,7 @@ import { join, resolve } from 'node:path';
 import { PostgrestEmulator } from '../ctkl-01/memory/postgrest-emulator';
 import { InProcessStream } from '../ctkl-01/acceptance/in-process-stream';
 
+if (process.env.ISR_ALLOW_RETIRED !== 'never') throw new Error('NOT RUN: this measures the separate passes 0304 retired; run it from their recovery reference (andeel-recovery-unified-pre-6a1)');
 type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const DB = process.env.ISR_DB ?? '';
 const OUT = process.env.ISR_OUT ?? '';

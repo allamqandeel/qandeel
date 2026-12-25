@@ -32,6 +32,7 @@
 //   N2  NEGATIVE CONTROL: the evidence fence without its epoch check - the late result is let through
 //   N3  NEGATIVE CONTROL: get_my_reading_context_v5 without the Reading bar - the barred Reading is supplied
 //   E1  the account erasure removes every stamp with the account; the synthetic consent text is removed; nothing remains
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import process from 'node:process';

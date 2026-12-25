@@ -28,6 +28,7 @@
 //   I1  isolation: no id, key or term of another person is ever answered
 //   T1  the inventory: ids and codes only; every withheld row with its reason
 //   E1  the account erasure leaves nothing of this run
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
@@ -277,7 +278,7 @@ async function standing(report) {
     await replica(() => q('UPDATE public.memory_retrieval_profiles SET restated_count = 3 WHERE memory_id = $1', [said.id]));
     assert.deepEqual((await read(w.u)).unjudged, [said.id, goal.id], 'the person\'s own emphasis first, whatever the type');
     const item = itemOf(k, core);
-    assert.deepEqual(Object.keys(item).sort(), ['awaited', 'confirmed', 'content', 'createdAt', 'ended', 'expiresAt', 'id', 'lastStatedAt', 'mates', 'personName', 'personRelation', 'saidIn', 'source', 'subject', 'temporal', 'v']);
+    assert.deepEqual(Object.keys(item).filter((key) => key !== 'setAside').sort() /* 0305 (declared) says beside it whether it is set aside */, ['awaited', 'confirmed', 'content', 'createdAt', 'ended', 'expiresAt', 'id', 'lastStatedAt', 'mates', 'personName', 'personRelation', 'saidIn', 'source', 'subject', 'temporal', 'v']);
     assert.deepEqual([item.content, item.subject, item.temporal, item.ended], [core.content, 'SELF', 'CURRENT', false]);
   });
 }

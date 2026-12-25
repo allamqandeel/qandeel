@@ -103,11 +103,13 @@ const NON_PROVIDER_EFFECTS = Object.freeze([
 ]);
 // The ONE provider transport call site per provider-backed effect, which must
 // sit AFTER that effect's slot was spent by a successful durable claim.
+// RE-ANCHORED by Stage 6A (2026-12-24; declared): the registry and the cap stay at the reviewed v2 (the durable rows of finished
+// executions carry the fourth effect), but NOTHING issues the capture any more: Reflect reads the conversation (0304).
+const RETIRED_EFFECT = 'UNDERSTANDING_CAPTURE_PROVIDER';
 const PROVIDER_TRANSPORTS = Object.freeze({
   ASSOCIATION_PROVIDER: 'this.association.proposeAndAuthorize(',
   INTENT_PROVIDER: 'this.extraction.extract(',
   CANDIDATE_PROVIDER: 'this.enrichment.generateHypothesisCandidatePlan(',
-  UNDERSTANDING_CAPTURE_PROVIDER: 'this.understanding.propose(',
 });
 // The frozen zero-retry constant of each canonical v1 provider boundary. Only
 // the retry constant is read from these modules: no model, vendor, timeout or
@@ -378,7 +380,8 @@ function assertPostResponseProviderBudgetContract(world) {
   // 7. THE CENTRAL LAW. Every fresh provider-backed effect passes the gate
   //    BEFORE its durable claim, spends its slot ONLY after the claim
   //    succeeded, and issues its single provider transport only after that.
-  for (const effect of PROVIDER_EFFECTS) {
+  if (exe.dispatcher.includes(`'${RETIRED_EFFECT}'`)) violated('the retired capture is issued by nothing');
+  for (const effect of Object.keys(PROVIDER_TRANSPORTS)) {
     const authorize = `budget.authorize('${effect}')==='EXHAUSTED'`;
     // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 C-16 (migration 0224, the fenced effect recovery; declared): every
     // durable claim carries the owner's attempt (the fence epoch). The law itself is unchanged.
@@ -431,7 +434,6 @@ function assertPostResponseProviderBudgetContract(world) {
   const dispatchBody = slice(exe.dispatcher, ' async dispatch(raw:string,options?:PostResponseDispatchOptions)', ' private async materializeHimBrainContext(');
   if (dispatchBody.length === 0) violated('the dispatch composition body is identifiable');
   const stageOrder = [
-    ['Understanding capture provider', 'const understanding=await this.captureUnderstanding(execution,effects,completed,budget,'],
     ['Association provider', 'this.completeAssociation(execution,budget,'],
     ['Intent provider', "budget.authorize('INTENT_PROVIDER')"],
     ['Candidate provider', "budget.authorize('CANDIDATE_PROVIDER')"],
@@ -463,7 +465,7 @@ function assertPostResponseProviderBudgetContract(world) {
     violated('the provider-budget exhaustion outcome is one centralized frozen literal');
   if (!exe.dispatcher.includes("return this.terminal(execution,'QUARANTINED',POST_RESPONSE_PROVIDER_BUDGET_EXHAUSTED_OUTCOME,POST_RESPONSE_PROVIDER_BUDGET_EXHAUSTED_STAGE);"))
     violated('provider-budget exhaustion is a TERMINAL QUARANTINE carrying the centralized frozen identity');
-  if (count(exe.dispatcher, 'this.providerBudgetExhausted(execution)') < PROVIDER_EFFECTS.length - 1)
+  if (count(exe.dispatcher, 'this.providerBudgetExhausted(execution)') < Object.keys(PROVIDER_TRANSPORTS).length - 1)
     violated('every fresh provider gate routes exhaustion through the one terminal helper');
   if (count(exe.dispatcher, "'PROVIDER_BUDGET'") !== 0)
     violated('the exhaustion stage literal is never inlined outside the frozen contract module');
@@ -624,9 +626,8 @@ test('B2 - anti-vacuity: the real guard rejects every named regression', () => {
     ['the QIR-005 v2 amendment record lost its cap', {
       v2Amendment: shipped.v2Amendment.replaceAll('POST_RESPONSE_PROVIDER_CALL_BUDGET_V2 = 4', 'POST_RESPONSE_PROVIDER_CALL_BUDGET_V2 = 5'),
     }],
-    ['the capture stage moved after Association', {
-      dispatcher: shipped.dispatcher.replace('const understanding=await this.captureUnderstanding(execution,effects,completed,budget,', 'const understanding=await this.later(execution,effects,completed,budget,')
-        .replace("let association:Exclude<AssociationRecovery,{status:'INDETERMINATE'}>|undefined;", "let association:Exclude<AssociationRecovery,{status:'INDETERMINATE'}>|undefined;const late=await this.captureUnderstanding(execution,effects,completed,budget,context,turn.content);"),
+    ['the retired capture came back', {
+      dispatcher: `${shipped.dispatcher}\nbudget.authorize('UNDERSTANDING_CAPTURE_PROVIDER');`,
     }],
     ['the hard cap became environment-configurable', {
       budgetContract: shipped.budgetContract.replace('export const POST_RESPONSE_PROVIDER_CALL_BUDGET_V2 = 4;',
@@ -723,7 +724,7 @@ test('B2 - anti-vacuity: the real guard rejects every named regression', () => {
     ['the narrow abstraction started performing the durable claim itself', {
       budgetService: `${shipped.budgetService}\n// drift\nexport class Drift { constructor(private readonly ledger: unknown) {} }\n`,
     }],
-    ...PROVIDER_EFFECTS.flatMap((effect) => [
+    ...Object.keys(PROVIDER_TRANSPORTS).flatMap((effect) => [
       [`the centralized budget gate was removed for ${effect}`, {
         dispatcher: shipped.dispatcher.replace(`budget.authorize('${effect}')==='EXHAUSTED'`, 'false'),
       }],

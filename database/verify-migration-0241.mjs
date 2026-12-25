@@ -45,6 +45,7 @@
 //   N5  NEGATIVE CONTROL (the drills' own checks): a rollback that also drops knowledge formed after activation, or writes
 //       anything but the mode, is detected by the drill's digest and its write census
 //   E1  the account erasure removes every row of the drill persons; the policy is back at its default; nothing remains
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import process from 'node:process';
@@ -420,7 +421,10 @@ async function catalogue(report) {
       // RE-ANCHORED by ISR-01 ARC 2 / Stage 4 (0288 / 0289; see STAGE4_ACTIVE_TESTS; declared): the two ACTIVE-only tests.
       ...(await stage4ActiveTests()),
       // RE-ANCHORED by ISR-01 ARC 2 / Stage 5 (0297; declared): the switch of the unified path refuses a person whose responsibilities are not ACTIVE.
-      ...((await rows("SELECT to_regprocedure('public.server_set_unified_v1(uuid,boolean)') IS NOT NULL AS ok"))[0].ok ? ['public.server_set_unified_v1'] : [])].sort(),
+      ...((await rows("SELECT to_regprocedure('public.server_set_unified_v1(uuid,boolean)') IS NOT NULL AS ok"))[0].ok ? ['public.server_set_unified_v1'] : []),
+      // RE-ANCHORED by ISR-01 ARC 2 / Stage 6A (0304; declared): agreeing switches the responsibilities on, and the disagreements of a call are claimed together.
+      ...((await rows("SELECT to_regprocedure('cognition_private.start_learning_v1(uuid)') IS NOT NULL AS ok"))[0].ok
+        ? ['cognition_private.start_learning_v1', 'public.server_claim_call_reconciliations_v1'] : [])].sort(),
       'a mode change can change only what these functions do');
   });
 }

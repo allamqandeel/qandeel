@@ -102,6 +102,9 @@ const STAGE4_DUMP = require('./stage4/isr-stage4-dump.cjs') as Json;
 // CONTROLLED TIMESTAMPS (stage4/isr-stage4-clock.cjs): before a conversation that is N days later, everything the person
 // already has is moved N days into the past. Real days are never waited for. Unset: every conversation happens "today".
 const SCENARIO_DAYS = process.env.ISR_SCENARIO_DAYS ?? '';
+// Stage 6A: ISR_QUIET_CLOCK=controlled lets the product's five quiet minutes (and its later pause for topic changes) pass as the
+// scenario's days do: the person's rows move into the past, the product's policy is untouched, and its own worker finds the work due.
+const QUIET_CLOCK = process.env.ISR_QUIET_CLOCK ?? '';
 // ISR_CALL_CARRIER=live drives a scenario's CALL conversation through the product's own live call runtime
 // (stage4/isr-stage4-call.ts: what is the product's and what stands in). Unset: a call turn is delivered as before
 // (as heard speech when the case carries its recogniser words, as written otherwise).
@@ -151,6 +154,15 @@ const STAGE5 = process.env.ISR_STAGE5 ?? '';
 const UNIFIED = process.env.ISR_UNIFIED === 'active';
 if (UNIFIED && STAGE5 !== 'active') throw new Error('ISR_UNIFIED is "active" with ISR_STAGE5=active, or absent');
 if (STAGE5 !== '' && (STAGE5 !== 'active' || STAGE4 !== 'active')) throw new Error('ISR_STAGE5 is "active" with ISR_STAGE4=active, or absent');
+// THE STANDARD CONFIGURATION (standard/andeel-standard.cjs; the launcher sets ISR_STANDARD=on): the APPROVED consent text on the
+// disposable database, the product's own quiet period, and every line of the configuration checked before the first message.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const STANDARD_LIB = require('./standard/andeel-standard.cjs') as Json;
+const STANDARD = process.env.ISR_STANDARD === 'on';
+// STAGE 6A (0304): agreeing starts the ONE path; there is no other architecture and no switch. A run of an earlier one is made from the
+// recovery reference that still holds it (docs/e2e/intel-semantic-review-01, `andeel-recovery-unified-pre-6a1` / `andeel-recovery-pre-stage5-main`).
+if (!UNIFIED || STAGE2 !== 'active' || STEWARDSHIP !== 'active' || PROFILE !== 'integrated' || DRAIN !== '') throw new Error('NOT RUN: this product has one path (0304); an earlier architecture is run from its recovery reference');
+if (STANDARD && !UNIFIED) throw new Error('ISR_STANDARD is "on" with ISR_UNIFIED=active, or absent');
 const writtenCase = JSON.parse(readFileSync(CASE_FILE, 'utf8')) as ReplayCase;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const theCase = (STAGE5 === 'active' ? (require('./stage5/isr-stage5-harness') as Json).withConfirmations(writtenCase) : writtenCase) as ReplayCase;
@@ -167,12 +179,7 @@ Object.assign(process.env, {
   REDIS_URL: 'redis://in-process-stand-in.invalid', RUNTIME_EVENT_POLL_MS: '250',
   AI_USAGE_OPERATIONS_DISABLED: 'true', PRIVACY_MAINTENANCE_DISABLED: 'true', INTRODUCTIONS_FORWARD_DISPATCH_DISABLED: 'true',
   INTRODUCTION_MEDIA_ERASURE_DISABLED: 'true', VOICE_REPLY_SPEECH_SWEEP_DISABLED: 'true', PUSH_DISPATCH_DISABLED: 'true',
-  // Stage 2: the consolidation worker is hosted by the application itself (ConsolidationWorkerHost), switched by its own switch.
-  ...(STAGE2 === 'active' ? { ISR_CONSOLIDATION_WORKER: 'on' } : {}),
-  ...(STEWARDSHIP === 'active' ? { ISR_STEWARDSHIP_WORKER: 'on' } : {}),
-  ...(STAGE4 === 'active' ? { ISR_FORMATION_EPISODE_WORKER: 'on', ISR_ACTIVE_KNOWLEDGE: 'on' } : {}),
-  // Stage 5, Steps 2-3: the unified path (Read, Reflect, living knowledge) for the replayed person; its worker is the application's own.
-  ...(UNIFIED ? { ISR_UNIFIED_WORKER: 'on', ISR_REFLECTION_QUIET_MS: process.env.ISR_FORMATION_EPISODE_QUIET_MS ?? '300000' } : {}),
+  ISR_REFLECTION_QUIET_MS: process.env.ISR_FORMATION_EPISODE_QUIET_MS ?? '300000',
 });
 
 // ------------------------------------------------------------------------------------------------ provider requests by role
@@ -233,6 +240,14 @@ function installProviderTagger(): void {
     const attempt = guard.spend().attempts[before];
     const formation = formationOf(body);
     calls.push({ n: attempt?.n ?? null, role, conversation: scope?.conversation ?? null, turn: scope?.turn ?? null, at: Date.now(), bytes: Buffer.byteLength(String(init.body ?? ''), 'utf8'), ...(formation ? { formation } : {}) });
+    // Content-free: which topic correction the reading proposed, and which of its fields it filled.
+    if (UNIFIED && role === 'INTERPRETATION') void Promise.resolve(pending).then((r: Json) => r.clone().json()).then((r: Json) => {
+      const text = r.output_text ?? (r.output ?? []).flatMap((o: Json) => o.content ?? []).map((c: Json) => c.text ?? '').join('');
+      const { topicCorrection: c, correctionAnswer: a } = JSON.parse(text);
+      if (c || a) appendFileSync(join(OUT, 'topic-corrections.jsonl'), JSON.stringify({ turn: scope?.turn ?? null, at: new Date().toISOString(),
+        correction: c ? { kind: c.kind, certainty: c.certainty, topic: c.topic !== null, otherTopic: c.otherTopic !== null, same: c.topic === c.otherTopic, units: (c.units ?? []).length, basis: (c.basis ?? []).length, name: c.name !== null } : null,
+        answer: a?.answer ?? null }) + '\n');
+    }).catch(() => undefined);
     return pending;
   }) as typeof fetch;
 }
@@ -244,17 +259,6 @@ function persistCalls(): Json[] {
 }
 
 // ------------------------------------------------------------------------------------------------ the composition
-// ISR-01 Stage 3: what the application's OWN stewardship worker did. A run that finds no signal writes nothing to the
-// ledger, so without this record a replay could not tell "stewardship ran and had nothing to do" from "it never ran". The
-// harness attaches an observer to the worker that ConsolidationWorkerHost composed (the dependency the worker already
-// declares, `observe`) and records each run content-free: ids, outcome, counts and reason codes. Nothing is called from here:
-// the worker drains its own queue on its own timer; the harness only waits for it to be idle.
-const stewardshipRuns: Json[] = [];
-let stewardshipWorker: Json = null;
-const STEWARDSHIP_IDLE_CEILING_MS = 180_000;
-const stewardshipRecord = (r: Json): Json => ({ episodeId: r.episodeId ?? null, ran: r.ran, signals: r.signals ?? 0, asked: r.asked ?? 0,
-  acts: (r.acts ?? []).map((a: Json) => ({ kind: a.kind ?? null, outcome: a.outcome ?? null, reasonCode: a.reasonCode ?? null })), refused: r.refused ?? [],
-  at: new Date().toISOString() });
 // ISR-01 Stage 3 (contract §3.4 / §7 amendment 6, the creation-time duplicate guard, prompt v6): what each interpretation
 // was shown as possibly the same subject and what became of an establishment beside it. The harness wraps the composed
 // runtime's own interpret() (its answer is returned untouched) and records each item content-free: counts and closed codes.
@@ -297,19 +301,7 @@ const guardSummary = (): Json => {
   };
 };
 
-/** Waits until the application's stewardship worker holds nothing queued and is not draining (bounded; recorded, never hidden). */
-async function stewardshipIdle(label: string): Promise<Json> {
-  if (stewardshipWorker === null) return null;
-  const t0 = Date.now();
-  const before = stewardshipRuns.length;
-  const busy = () => stewardshipWorker.queued > 0 || stewardshipWorker.draining !== null;
-  while (busy() && Date.now() - t0 < STEWARDSHIP_IDLE_CEILING_MS) await new Promise((r) => setTimeout(r, 500));
-  const idle = !busy();
-  if (!idle) log(`${label}: the stewardship worker was still busy after ${STEWARDSHIP_IDLE_CEILING_MS} ms`);
-  return { waitedMs: Date.now() - t0, idle, runs: stewardshipRuns.slice(before) };
-}
-
-async function compose(): Promise<{ app: Json; emu: PostgrestEmulator; conversations: Json; notes: Json; captureComposed: boolean; interpretation: Json }> {
+async function compose(): Promise<{ app: Json; emu: PostgrestEmulator; conversations: Json; notes: Json; interpretation: Json }> {
   installProviderTagger();
   if (guard.mode === 'simulated') {
     const { registerAcceptanceSimulatedBuilders } = await import('../ctkl-01/acceptance/simulated-builders');
@@ -331,32 +323,15 @@ async function compose(): Promise<{ app: Json; emu: PostgrestEmulator; conversat
   let builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(RedisStreamsTransport).useValue(stream)
     .overrideProvider(RedisPostResponseConsumer).useValue(stream);
-  // topic-only: the capture service is NOT composed. The dispatcher's own @Optional branch then answers DONE for the capture
-  // stage (no claim, no provider request), exactly as it does when CONSOLIDATION's present writer is stopped.
-  const { PersonalUnderstandingCaptureService } = await import('../../apps/api/src/personal-understanding/personal-understanding-capture.service');
-  if (PROFILE === 'topic-only') builder = builder.overrideProvider(PersonalUnderstandingCaptureService).useValue(null);
   if (CALL_CARRIER === 'live') builder = await (await import('./stage4/isr-stage4-call')).overrideCallProviders(builder);
   const ref = await builder.compile();
   const app = ref.createNestApplication({ logger: ['error', 'warn'] });
   await app.init();
   const { VoiceNotesService } = await import('../../apps/api/src/voice-media/voice-notes.service');
-  const { PostResponseIntelligenceDispatcherService } = await import('../../apps/api/src/post-response-intelligence/post-response-intelligence-dispatcher.service');
   const { InterpretationRuntime } = await import('../../apps/api/src/interpretation/interpretation-runtime');
-  // What the composition REALLY holds (read from the dispatcher the application built, not from the profile's name).
-  const dispatcher: Json = app.get(PostResponseIntelligenceDispatcherService, { strict: false });
-  const captureComposed = dispatcher.understanding !== undefined && dispatcher.understanding !== null;
-  if (captureComposed !== (PROFILE !== 'topic-only')) throw new Error(`NOT RUN: the capture service is ${captureComposed ? '' : 'not '}composed under profile ${PROFILE}`);
-  if (STEWARDSHIP === 'active') {
-    const { ConsolidationWorkerHost } = await import('../../apps/api/src/live-analysis/consolidation-worker.host');
-    stewardshipWorker = (app.get(ConsolidationWorkerHost, { strict: false }) as Json)?.stewardship ?? null;
-    if (stewardshipWorker === null || typeof stewardshipWorker.enqueue !== 'function') throw new Error('NOT RUN: STEWARDSHIP is ACTIVE but the application composed no stewardship worker');
-    const deps: Json = stewardshipWorker.deps;
-    const prior = deps.observe;
-    deps.observe = (r: Json) => { stewardshipRuns.push(stewardshipRecord(r)); prior?.(r); };
-  }
   const interpretation = app.get(InterpretationRuntime, { strict: false });
   if (STAGE2 === 'active') observeGuard(interpretation);
-  return { app, emu, conversations: app.get(ConversationService), notes: app.get(VoiceNotesService), captureComposed, interpretation };
+  return { app, emu, conversations: app.get(ConversationService), notes: app.get(VoiceNotesService), interpretation };
 }
 
 async function waitSettled(emu: PostgrestEmulator, user: string, label: string, ceilingMs = 900_000): Promise<number> {
@@ -368,7 +343,9 @@ async function waitSettled(emu: PostgrestEmulator, user: string, label: string, 
     const queued = await emu.owner(`SELECT count(*)::int AS n FROM voice_private.call_analysis_queue q WHERE q.user_id = $1 AND q.queue_state IN ('PENDING', 'CLAIMED', 'RETRY_WAIT')`, [user]);
     // Stage 2: the consolidation work the analysis enqueued is part of what the turn costs and understands.
     const consolidating = STAGE2 === 'active'
-      ? await emu.owner(`SELECT count(*)::int AS n FROM cognition_private.consolidation_work w WHERE w.user_id = $1 AND w.state IN ('PENDING', 'CLAIMED')${UNIFIED ? " AND w.scope_kind = 'RECONCILIATION'" : ''}`, [user]) : [{ n: 0 }];
+      ? await emu.owner(`SELECT count(*)::int AS n FROM cognition_private.consolidation_work w WHERE w.user_id = $1 AND w.state IN ('PENDING', 'CLAIMED')${UNIFIED ? ` AND w.scope_kind = 'RECONCILIATION' AND EXISTS (SELECT 1 FROM cognition_private.reconciliation_items i
+          JOIN voice_private.calls k ON k.id = i.call_id WHERE i.id = w.scope_id AND k.state = 'ENDED')` : ''}`, [user]) : [{ n: 0 }];
+    // Stage 6A (0304): a call's disagreements are settled together once it has ended, so an open call does not wait for them.
     // PARKED (deferred with a next attempt) is counted in understanding.json, not waited for here.
     if (open.length === 0 && Number(queued[0]?.n ?? 0) === 0 && Number(consolidating[0]?.n ?? 0) === 0) return Date.now() - t0;
     if (Date.now() - t0 > ceilingMs) throw new Error(`${label}: analysis not terminal after ${ceilingMs} ms`);
@@ -470,69 +447,46 @@ async function injectVoiceNote(emu: PostgrestEmulator, user: string, sessionId: 
 // ------------------------------------------------------------------------------------------------ Stage 2 (ACTIVE)
 /** The person under the new architecture: consent on a synthetic text, then the three responsibilities set ACTIVE by the operator. */
 async function activateStage2(emu: PostgrestEmulator, user: string): Promise<void> {
-  await emu.owner("SELECT * FROM cognition_private.install_consent_text_v1($1, 'نص موافقة اصطناعي', 'synthetic consent text')", [STAGE2_CONSENT_TEXT]).catch(() => undefined);
-  await emu.asService('SELECT * FROM public.server_grant_cognitive_consent_v1($1, gen_random_uuid(), $2)', [user, STAGE2_CONSENT_TEXT]);
-  for (const responsibility of ['INTERPRETATION', 'CONSOLIDATION', 'RECONCILIATION', ...(STEWARDSHIP === 'active' ? ['STEWARDSHIP'] : [])]) {
-    await emu.owner("SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, $2, 'ACTIVE', 'ISR_STAGE2_HARNESS')", [user, responsibility]);
-  }
-  // topic-only: the present Reading writer is stopped by the application's own stop (0258), before any of its providers.
-  if (PROFILE === 'topic-only') await emu.owner("SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, 'READING_FORMATION', 'HELD', 'ISR_TOPIC_ONLY_PROFILE')", [user]);
+  // The standard configuration: the approved text itself, through its own governed installer (a loopback isr_ database only).
+  if (STANDARD) execFileSync(process.execPath, [join(REPO, 'database', 'install-cognitive-consent-text.mjs'), '--database-url', `postgres://postgres:postgres@127.0.0.1:${PORT}/${DB}`, '--confirm', STANDARD_LIB.CONSENT], { stdio: 'pipe' });
+  else await emu.owner("SELECT * FROM cognition_private.install_consent_text_v1($1, 'نص موافقة اصطناعي', 'synthetic consent text')", [STAGE2_CONSENT_TEXT]).catch(() => undefined);
+  await emu.asService('SELECT * FROM public.server_grant_cognitive_consent_v1($1, gen_random_uuid(), $2)', [user, STANDARD ? STANDARD_LIB.CONSENT : STAGE2_CONSENT_TEXT]);
   const modes = await emu.owner("SELECT responsibility, mode FROM cognition_private.activation_modes WHERE user_id = $1 AND mode <> 'LEGACY' ORDER BY responsibility", [user]);
-  const want = JSON.stringify(Object.entries(PROFILE_LIB.expectedModes({ architecture: 'STAGE2_ACTIVE', profile: PROFILE, ...(STEWARDSHIP === 'active' ? { stewardship: 'ACTIVE' } : {}) })).sort());
-  if (JSON.stringify(modes.map((m: Json) => [m.responsibility, m.mode]).sort()) !== want) throw new Error('NOT RUN: the person could not be set to the responsibility modes of this architecture and profile');
-}
-/** Stage 4: consent (when Stage 2 has not granted it), then READING_FORMATION and PICTURE set ACTIVE by the operator. */
-async function activateStage4(emu: PostgrestEmulator, user: string): Promise<void> {
-  if (STAGE2 !== 'active') {
-    await emu.owner("SELECT * FROM cognition_private.install_consent_text_v1($1, 'نص موافقة اصطناعي', 'synthetic consent text')", [STAGE2_CONSENT_TEXT]).catch(() => undefined);
-    await emu.asService('SELECT * FROM public.server_grant_cognitive_consent_v1($1, gen_random_uuid(), $2)', [user, STAGE2_CONSENT_TEXT]);
-  }
-  for (const responsibility of ['READING_FORMATION', 'PICTURE']) await emu.owner("SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, $2, 'ACTIVE', 'ISR_STAGE4_HARNESS')", [user, responsibility]);
-  const [held] = await emu.owner("SELECT cognition_private.formation_active_v1($1) AS formation, cognition_private.organization_active_v1($1) AS organization", [user]);
-  if (held.formation !== true || held.organization !== true) throw new Error('NOT RUN: the person could not be set ACTIVE for knowledge formation and organization');
-}
-/**
- * Stage 4: waits for the product's own episode pass over this conversation. The quiet period on the real clock, then the
- * worker's own ask. A conversation with no new Memory left (none formed, or already read
- * while it was going on, 0291) is never offered (the product's rule): recorded.
- */
-async function awaitFormationEpisode(emu: PostgrestEmulator, user: string, sessionId: string, conversation: string): Promise<Json> {
-  const t0 = Date.now();
-  const quietMs = Number(process.env.ISR_FORMATION_EPISODE_QUIET_MS ?? 300_000);
-  const [last] = await emu.owner(`SELECT e.id, f.completed_at, greatest(0, ceil(extract(epoch FROM (f.completed_at + $3 * interval '1 millisecond' - clock_timestamp())) * 1000))::int AS wait_ms,
-      cardinality(cognition_private.formation_stretch_memories_v1($1, $2, f.completed_at))::int AS formed
-    FROM public.post_response_intelligence_executions e JOIN public.post_response_intelligence_effects f
-      ON f.execution_id = e.id AND f.effect_key = 'UNDERSTANDING_CAPTURE_PROVIDER' AND f.state = 'COMPLETED'
-   WHERE e.user_id = $1 AND e.session_id = $2 ORDER BY f.completed_at DESC, e.id LIMIT 1`, [user, sessionId, quietMs]);
-  if (!last) return { conversation, note: 'NO_COMPLETED_CAPTURE', waitedMs: 0 };
-  if (Number(last.formed) < 1) return { conversation, note: 'NO_NEW_MEMORY', formed: Number(last.formed), waitedMs: 0 };
-  log(`${conversation}: waiting the quiet period (${Number(last.wait_ms)} ms), then the product's own episode pass`);
-  await new Promise((r) => setTimeout(r, Number(last.wait_ms)));
-  const dueAt = Date.now();
-  let row: Json = null;
-  while (Date.now() - dueAt < STAGE4_EPISODE_CEILING_MS) {
-    [row] = await emu.owner('SELECT state, attempt FROM cognition_private.formation_episodes WHERE session_id = $1 AND through_execution_id = $2', [sessionId, last.id]);
-    if (row && row.state !== 'CLAIMED') break;
-    await new Promise((r) => setTimeout(r, 1000));
-  }
-  const passed = row?.state === 'DONE';
-  if (!passed) log(`${conversation}: the episode pass did not finish within ${STAGE4_EPISODE_CEILING_MS} ms (${row?.state ?? 'never claimed'})`);
-  return { conversation, formed: Number(last.formed), waitedMs: Date.now() - t0, passMs: Date.now() - dueAt, state: row?.state ?? 'NOT_CLAIMED', attempt: row?.attempt ?? null, passed };
+  // The agreement alone started it (0304): nothing is set by an operator.
+  if (JSON.stringify(modes) !== JSON.stringify([...STANDARD_LIB.RESPONSIBILITIES].map((responsibility: string) => ({ responsibility, mode: 'ACTIVE' })))) throw new Error(`NOT RUN: agreeing did not start the one path (${JSON.stringify(modes)})`);
 }
 /** Stage 5, Steps 2-3: waits until the application's own Reflect has learned everything this conversation said. */
 async function awaitReflection(emu: PostgrestEmulator, user: string, sessionId: string, conversation: string): Promise<Json> {
   const t0 = Date.now();
-  let left = -1;
-  while (Date.now() - t0 < STAGE4_EPISODE_CEILING_MS) {
+  // The standard configuration waits the product's five minutes, and then for the topic changes it kept for later: a scenario's
+  // days must not pass over a change still waiting (it would be judged days later than the product would judge it).
+  const ceilingMs = STANDARD ? 1_500_000 : STAGE4_EPISODE_CEILING_MS;
+  let left = -1; let shifts = 0;
+  const pass = async (seconds: number) => { shifts += 1; await emu.owner(STAGE4_CLOCK.ageStatement(user, seconds, 'seconds')); };
+  if (QUIET_CLOCK === 'controlled') {
+    // Never under a reflection already running: its lease would seem to have run out.
+    for (;;) {
+      const [now] = await emu.owner(`SELECT count(*)::int AS n FROM cognition_private.reflections r WHERE r.user_id = $1 AND r.state = 'CLAIMED'`, [user]);
+      if (Number(now.n) === 0 || Date.now() - t0 > 300_000) break;
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    await pass(301);
+  }
+  while (Date.now() - t0 < ceilingMs) {
     const [row] = await emu.owner(`SELECT (SELECT count(*) FROM cognition_private.unlearned_turns_v1($1, $2))::int AS n,
-      (SELECT count(*) FROM cognition_private.reflections r WHERE r.user_id = $1 AND (r.state = 'CLAIMED' OR (r.topics IS NOT NULL AND r.lease_until < clock_timestamp())))::int AS busy`, [user, sessionId]);
+      (SELECT count(*) FROM cognition_private.reflections r WHERE r.user_id = $1 AND (r.state = 'CLAIMED' OR (r.topics IS NOT NULL AND ($3 OR r.lease_until < clock_timestamp()))))::int AS busy`, [user, sessionId, STANDARD]);
     left = Number(row.n);
     if (left === 0 && Number(row.busy) === 0) break;
+    if (QUIET_CLOCK === 'controlled' && left === 0 && shifts < 6) {
+      const [held] = await emu.owner(`SELECT count(*) FILTER (WHERE r.state = 'CLAIMED')::int AS claimed, count(*) FILTER (WHERE r.topics IS NOT NULL AND r.lease_until > clock_timestamp() + interval '4 minutes')::int AS later
+        FROM cognition_private.reflections r WHERE r.user_id = $1`, [user]);
+      if (Number(held.claimed) === 0 && Number(held.later) > 0) await pass(601);
+    }
     await new Promise((r) => setTimeout(r, 1000));
   }
   const [done] = await emu.owner(`SELECT count(*)::int AS n, coalesce(sum(cardinality(turn_ids)), 0)::int AS turns FROM cognition_private.reflections WHERE user_id = $1 AND session_id = $2 AND state = 'DONE'`, [user, sessionId]);
-  if (left !== 0) log(`${conversation}: ${left} message(s) were not reflected on within ${STAGE4_EPISODE_CEILING_MS} ms`);
-  return { conversation, unified: true, reflections: done.n, turns: done.turns, unlearned: left, waitedMs: Date.now() - t0, passed: left === 0 };
+  if (left !== 0) log(`${conversation}: ${left} message(s) were not reflected on within ${ceilingMs} ms`);
+  return { conversation, unified: true, reflections: done.n, turns: done.turns, unlearned: left, clockShifts: shifts, waitedMs: Date.now() - t0, passed: left === 0 };
 }
 /**
  * What the new architecture recorded, for the scorer and the report. Content stays OUTSIDE the repository (ISR_OUT), as
@@ -697,23 +651,21 @@ async function main(): Promise<void> {
     ...(EPISODE_CLOSE ? { episodeClose: EPISODE_CLOSE, episodeSilenceMs: EPISODE_SILENCE_MS } : {}), ...(CONTINUATION ? { continuation: true } : {}) }, null, 1));
   const user = CONTINUATION?.user ?? randomUUID();
   if (!CONTINUATION) await c.emu.owner('INSERT INTO auth.users(id) VALUES ($1)', [user]);
-  if (STAGE2 === 'active' && DRAIN === '' && !CONTINUATION) { await activateStage2(c.emu, user); log('stage 2: INTERPRETATION + CONSOLIDATION + RECONCILIATION ACTIVE; consolidation worker ON'); }
-  if (STAGE4 === 'active' && !CONTINUATION) { await activateStage4(c.emu, user); log('stage 4: READING_FORMATION + PICTURE ACTIVE; formation episode worker and Active Knowledge read ON'); }
-  // Stage 4 evaluation (PO 2026-12-22): the Stage 1 unified retrieval ACTIVE for the person, in the baseline and the candidate
-  // alike (the launcher sets it for every run on the ARC 1 base), so the one difference between the two stays Stage 4. It is
-  // what indexes the person's Memories by meaning and lets the unified search answer the reply (0243 / 0251 / 0259).
-  if (process.env.ISR_RETRIEVAL === 'active' && !CONTINUATION) {
-    await c.emu.owner("SELECT * FROM cognition_private.operator_set_activation_mode_v1($1, 'RETRIEVAL', 'ACTIVE', 'ISR_STAGE4_HARNESS')", [user]);
-    const [mode] = await c.emu.owner("SELECT cognition_private.knowledge_mode_active_v1($1, 'RETRIEVAL') AS mode", [user]);
-    if (mode?.mode !== 'ACTIVE') throw new Error('NOT RUN: the person could not be set ACTIVE for retrieval');
-    log('retrieval: RETRIEVAL ACTIVE (the unified search answers the reply; Memories and Readings indexed by meaning)');
-  }
-  if (UNIFIED && !CONTINUATION) {
-    const [set] = await c.emu.asService('SELECT public.server_set_unified_v1($1, true) AS r', [user]);
-    if (set?.r !== 'ENABLED') throw new Error('NOT RUN: the unified path could not be set for the person');
+  if (STAGE2 === 'active' && DRAIN === '' && !CONTINUATION) { await activateStage2(c.emu, user); log('agreed: the one path has started'); }
+  if (!CONTINUATION) {
     // The scenario's days are controlled timestamps before now: everything the run says is of this path.
     await c.emu.owner("UPDATE cognition_private.unified_people SET since = '2020-01-01' WHERE user_id = $1", [user]);
-    log('unified path ON: one reading per exchange, Reflect, living knowledge');
+  }
+  if (STANDARD) {
+    const [{ PERSONAL_INSTRUCTION_SET }, { READING_PROMPT_VERSION }, { REFLECTION_PROMPT_VERSION }, { reflectionQuietMs, UnifiedWorkerHost }] = await Promise.all([
+      import('../../apps/api/src/conversation/personal-reply-instructions'), import('../../apps/api/src/interpretation/reading'),
+      import('../../apps/api/src/reflection/reflection.request'), import('../../apps/api/src/unified/unified-worker.host')]);
+    const checks: Json[] = await STANDARD_LIB.activationChecks({ owner: (sql: string, params: Json[]) => c.emu.owner(sql, params), user, environment: process.env, hosted: ((c.app.get(UnifiedWorkerHost, { strict: false }) as Json)?.timer ?? null) !== null, quietMs: reflectionQuietMs(),
+      versions: { reply: PERSONAL_INSTRUCTION_SET, read: READING_PROMPT_VERSION, reflect: REFLECTION_PROMPT_VERSION } });
+    writeFileSync(join(OUT, 'activation.json'), JSON.stringify(checks, null, 1));
+    const failed = checks.filter((x) => !x.ok);
+    if (failed.length > 0) throw new Error(`NOT RUN: not the standard configuration - ${failed.map((x) => `${x.check}: ${JSON.stringify(x.found)}`).join('; ')}`);
+    log(`standard configuration: ${checks.length} of ${checks.length} checks hold`);
   }
   // Stage 4 carriers (either architecture): the person's earlier knowledge is seeded before the first turn, the same rows
   // for the baseline and the candidate. A refusal stops the run: a partial seed is never replayed over.
@@ -834,16 +786,13 @@ async function main(): Promise<void> {
     }
     if (silence !== null) {
       const closed: Json = await closeEpisodes(c, user, session.id, conversation.id, silence.silenceMs);
-      const stewardship = await stewardshipIdle(`${conversation.id}/stewardship`);
-      episodeCloses.push(stewardship === null ? closed : { ...closed, stewardship });
+      episodeCloses.push(closed);
       persistCalls();
     }
     if (UNIFIED) { formationEpisodes.push(await awaitReflection(c.emu, user, session.id, conversation.id)); persistCalls(); }
-    else if (STAGE4 === 'active') { formationEpisodes.push(await awaitFormationEpisode(c.emu, user, session.id, conversation.id)); persistCalls(); }
   }
   if (DRAIN !== '') writeFileSync(join(OUT, 'drain.json'), JSON.stringify(await drainConsolidation(c.emu), null, 1));
   const finalSettleMs = await waitSettled(c.emu, user, 'end');
-  const finalStewardship = await stewardshipIdle('end/stewardship');
   await stage5?.finish();
   writeFileSync(join(OUT, 'replies.json'), JSON.stringify(replies, null, 1));
   writeFileSync(join(OUT, 'knowledge-reads.json'), JSON.stringify(knowledgeReads, null, 1));
@@ -891,17 +840,11 @@ async function main(): Promise<void> {
   for (const b of guard!.run.blocked.slice(selfTestBlocked)) blocked[b] = (blocked[b] ?? 0) + 1;
   writeFileSync(join(OUT, 'summary.json'), JSON.stringify({ caseId: theCase.id, mode: guard!.mode, architecture: STAGE2 === 'active' ? 'STAGE2_ACTIVE' : 'LEGACY',
     profile: STAMP.profile, acceptanceGrade: STAMP.acceptanceGrade, disabled: STAMP.disabled, limitations: STAMP.limitations,
-    ...(STEWARDSHIP === 'active' ? { stewardship: { mode: 'ACTIVE', workerSwitch: process.env.ISR_STEWARDSHIP_WORKER ?? 'off',
-      workerComposed: stewardshipWorker !== null, observed: stewardshipRuns.length,
-      byOutcome: stewardshipRuns.reduce((m: Json, r: Json) => ({ ...m, [r.ran]: (m[r.ran] ?? 0) + 1 }), {}),
-      signals: stewardshipRuns.reduce((n: number, r: Json) => n + r.signals, 0), asked: stewardshipRuns.reduce((n: number, r: Json) => n + r.asked, 0),
-      acts: stewardshipRuns.flatMap((r: Json) => r.acts), endIdle: finalStewardship?.idle ?? null, runs: stewardshipRuns } } : {}),
     ...(STAGE2 === 'active' ? { duplicateGuard: guardSummary() } : {}),
-    profileEnforcement: { captureComposed: c.captureComposed, violations },
+    profileEnforcement: { violations },
     scenarioDays: { how: SCENARIO_DAYS === 'controlled' ? 'CONTROLLED_TIMESTAMPS' : 'NOT_REPRESENTED', shifts: dayShifts },
     callCarrier: { how: CALL_CARRIER === 'live' ? 'LIVE_CALL_RUNTIME' : 'AS_TURNS', calls: liveCalls },
-    consolidationWorker: { switch: process.env.ISR_CONSOLIDATION_WORKER ?? 'off' },
-    ...(STAGE4 === 'active' ? { stage4: { mode: 'ACTIVE', episodeWorkerSwitch: process.env.ISR_FORMATION_EPISODE_WORKER ?? 'off', activeKnowledgeSwitch: process.env.ISR_ACTIVE_KNOWLEDGE ?? 'off',
+    ...(STAGE4 === 'active' ? { stage4: { mode: 'ACTIVE',
       quietMs: Number(process.env.ISR_FORMATION_EPISODE_QUIET_MS ?? 300_000), episodes: formationEpisodes } } : {}),
     guard: { mode: guard!.mode, capUsd: guard!.capUsd, ceilingUsd: CEILING_USD, selfTestAllBlocked: self.allBlocked === true, blocked },
     ...(silence !== null ? { episodeClose: { how: 'REAL_SILENCE_THEN_PRODUCT_SCAN', ...silence, silenceSetByHarness: EPISODE_SILENCE_MS !== null, conversations: episodeCloses } } : {}),

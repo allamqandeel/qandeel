@@ -14,9 +14,6 @@ import type { HypothesisDomain, HypothesisStatus, HypothesisType } from '../hypo
  * PAYLOAD SANITY: the bounds of a well-formed answer (0291 refuses a larger one), far above what a stretch gives; the
  * output-token budget is reached first. They say nothing about how much may be understood.
  */
-export const MAX_FORMATION_NEW_READINGS = 64;
-export const MAX_FORMATION_MOVES = 1_024;
-export const MAX_FORMATION_PENDING = 1_024;
 /** The canonical store's own row bounds of a Reading (0021): its statement, and its evidence in each role. */
 export const MAX_FORMATION_READING_CHARS = 2_000;
 export const MAX_FORMATION_READING_EVIDENCE = 32;
@@ -74,4 +71,3 @@ export interface VerifiedFormation {
   readonly pendingResolved: readonly string[];
   readonly pendingDropped: readonly string[];
 }
-export const EMPTY_FORMATION: VerifiedFormation = { readings: [], moves: [], pendingOpen: [], pendingResolved: [], pendingDropped: [] };

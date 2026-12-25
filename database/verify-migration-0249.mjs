@@ -43,6 +43,7 @@
 //       only on the forgotten Memory is still supplied
 //   N6  NEGATIVE CONTROL (DEC-12 scope): a tombstone after the install instant is never the operator's
 //   E1  the account erasure removes everything; nothing remains
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
@@ -52,7 +53,7 @@ import { runVerifier } from './public-runtime-verifier-support.mjs';
 import { CAPTURE_CORE_V6, CAPTURE_V6, FINALIZE_CORE_V2, FINALIZE_V2, FORGET_ATOMICITY_MARK, withoutForgetAtomicityLine } from './isr-01-0249-anchors.mjs';
 import { dryRunForgetTombstones } from './isr-01-dec12-forget-tombstones.mjs';
 import { reverse0259, setBasedBar0259Applied } from './isr-01-0259-anchor.mjs';
-import { READ_FILTER_LINES_0301, forgottenEvidence0301Applied } from './isr-01-0301-anchor.mjs';
+import { READ_FILTER_LINES_0301, forgottenEvidence0301Applied, forgottenSupport0307Applied } from './isr-01-0301-anchor.mjs';
 
 const URL_ = process.env.DATABASE_URL;
 const a = new pg.Client({ connectionString: URL_ });
@@ -498,9 +499,11 @@ async function immediate(report) {
     assert.deepEqual([await rb(onlyOnM), await rb(alsoOther), await rb(bound)], [true, false, false], 'reading_barred_v1 (the write fence and item reads)');
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0301; declared): the bar is unchanged (above: the Reading bound to a live topic is not barred), and what
     // is SUPPLIED to an analysis is narrower: a Reading whose every support was forgotten is not given to a model, bound or not.
-    const supplied = (await forgottenEvidence0301Applied(rows)) ? [alsoOther] : [alsoOther, bound].sort();
+    // RE-ANCHORED by Stage 6A (0307, QAN-BL-INTEL-47; declared): and one forgotten support is enough, so the one with another support is not given either. The bar stays.
+    const withheld = await forgottenSupport0307Applied(rows);
+    const supplied = withheld ? [] : (await forgottenEvidence0301Applied(rows)) ? [alsoOther] : [alsoOther, bound].sort();
     assert.deepEqual(await filter('server_cognition_read_filter_v1', u, 'READING', [onlyOnM, alsoOther, bound]), supplied, 'the READING read filter');
-    assert.deepEqual(await retrievable(u, items), [other, alsoOther].sort(), 'the unified retrieval (0243 knowledge_embeddings) drops the Memory and the Reading resting on it');
+    assert.deepEqual(await retrievable(u, items), (withheld ? [other] : [other, alsoOther]).sort(), 'the unified retrieval (0243 knowledge_embeddings) drops the Memory and the Reading resting on it');
     // Late results: refused.
     const late = await probeWrite(inFlight, u, 'memory_retrieval_terms', 'memory_id', m);
     assert.deepEqual([late.refused, late.code, late.detail], [true, 'PT409', 'DISCARD_CONSENT_CHANGED'], 'the in-flight analysis of an earlier turn is refused (its epoch)');
@@ -836,7 +839,10 @@ async function historical(report) {
       'exactly the BIND tombstones, each under its deletion row\'s id');
     assert.deepEqual(await marksOf(v), [], 'another person\'s Memory is never bound by a crossed record');
     // Immediately: the derived Reading resting only on it is barred; the still-supported one is not.
-    assert.deepEqual(await filter('server_cognition_read_filter_v1', u, 'READING', [onlyOnForgotten, stillSupported]), [stillSupported]);
+    // RE-ANCHORED by Stage 6A (0307, QAN-BL-INTEL-47; declared): the still-supported one is not barred, and it is not supplied either.
+    const stillGiven = (await forgottenSupport0307Applied(rows)) ? [] : [stillSupported];
+    assert.deepEqual(await filter('server_cognition_suppression_filter_v1', u, 'READING', [onlyOnForgotten, stillSupported]), [stillSupported]);
+    assert.deepEqual(await filter('server_cognition_read_filter_v1', u, 'READING', [onlyOnForgotten, stillSupported]), stillGiven);
     // The worker erases each through 0237's gate.
     for (const target of [forgotten, capturedForgotten]) assert.equal(await workerErases((await runOf(u, 'MEMORY', target)).id), 'ERASED');
     assert.deepEqual([await has('public.memories', forgotten), await has('public.memories', capturedForgotten), await has('public.hypotheses', onlyOnForgotten)],

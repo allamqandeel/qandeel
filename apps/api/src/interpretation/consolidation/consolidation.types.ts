@@ -1,32 +1,21 @@
-// ISR-01 Stage 2 (WP2.2 / WP2.3, package D) - the vocabulary of scoped consolidation and of reconciliation.
+// ISR-01 (WP2.2 / WP2.3; one path since Stage 6A, WP6A.1) - the vocabulary of changes of topics made after the fact.
 //
-// FIX-01 step 2: a signal (or owed work, a backstop, an episode boundary, a live / durable disagreement) enqueues ONE work
-// row for the affected scope only (0271). The worker claims one row, reads that scope's content from the database - bar,
-// consent and suppression already applied there - asks the CONSOLIDATION role ONCE, and offers each proposal to the
-// database's own writers. Nothing here is a criterion of understanding: the bounds are the database's (attempts, lease,
-// backstop), and what counts as support is the ownership rule the interpretation is held to (CA-06).
+// Two things propose such changes, in this one shape: a REFLECTION (reflection/reflection-topics.ts), and the RECONCILIATION of what a call
+// heard live with what it was read as afterwards. Both pass the same validator and the database's own writers. Nothing here is a criterion
+// of understanding: what counts as support is the ownership rule the interpretation is held to (CA-06).
 //
-// The model is shown refs only (U#, T#); every identity stays on the server.
+// The model is shown refs only (U#, T#, D#); every identity stays on the server.
 
 import type { FocusTopicRelationKind } from '../../conversational-focus/conversational-focus.types';
 import type { FocusResolutionProviderErrorCode } from '../../conversational-focus/focus-resolution-provider.types';
-import type { CognitiveOutcome, EvidenceOwner, KnowledgeSignal } from '../interpretation.types';
+import type { EvidenceOwner } from '../interpretation.types';
 
-export const CONSOLIDATION_SCHEMA_VERSION = 1 as const;
+export const CONSOLIDATION_SCHEMA_VERSION = 2 as const;
 /**
- * v2 (0275): the units carry `hearingDoubtful`; a reconsidered reconciliation carries its later units. v5 (0287, Modified
- * Option B): a reconciliation may establish the topic a live reading named without a reference, through `openMatters`.
- * v6 (Stage 3 candidate B, "Maximum Cognitive Freedom"): objective and options only; the conservative defaults ("only when
- * the units make it clear", "[] is the normal answer", "leave it out rather than guessing") are removed, and the person's
- * later words (a correction included) are named as what decides a reconciliation. Schema and validator unchanged.
+ * v6 (Stage 3 candidate B, "Maximum Cognitive Freedom"): the objective and the options, without conservative defaults.
+ * v7 (Stage 6A, A4): the disagreements of a call are judged together, each with its own decision; only the reconciliation asks.
  */
-export const CONSOLIDATION_PROMPT_VERSION = 'isr-01-consolidation-v6';
-
-export const CONSOLIDATION_SCOPE_KINDS = Object.freeze(['TOPIC', 'ITEM', 'EPISODE', 'RECONCILIATION'] as const);
-export type ConsolidationScopeKind = (typeof CONSOLIDATION_SCOPE_KINDS)[number];
-
-export const CONSOLIDATION_TRIGGERS = Object.freeze(['SIGNAL', 'BACKSTOP', 'OWED', 'EPISODE_BOUNDARY', 'DISAGREEMENT'] as const);
-export type ConsolidationTriggerKind = (typeof CONSOLIDATION_TRIGGERS)[number];
+export const CONSOLIDATION_PROMPT_VERSION = 'isr-01-consolidation-v7';
 
 /** FIX-03 / CA-05: what a reconciliation of a live reading against the durable one may conclude. */
 export const RECONCILIATION_VERDICTS = Object.freeze(['DURABLE_STANDS', 'LIVE_ADOPTED', 'BOTH_REFINED', 'STILL_OPEN'] as const);
@@ -37,20 +26,6 @@ export const REVISING_VERDICTS: readonly ReconciliationVerdict[] = Object.freeze
 export const CONSOLIDATION_SETTLE_OUTCOMES = Object.freeze(['DONE', 'RETRY', 'FAILED', 'DISCARDED'] as const);
 export type ConsolidationSettleOutcome = (typeof CONSOLIDATION_SETTLE_OUTCOMES)[number];
 
-/** One claimed work row (0271 `server_claim_consolidation_work_v1`). Content-free. */
-export interface ConsolidationWork {
-  readonly workId: string;
-  readonly userId: string;
-  readonly sessionId: string | null;
-  readonly scopeKind: ConsolidationScopeKind;
-  readonly scopeId: string;
-  readonly trigger: ConsolidationTriggerKind;
-  readonly signals: readonly KnowledgeSignal[];
-  readonly attempts: number;
-  readonly consentEpoch: number;
-  readonly mode: 'SHADOW' | 'ACTIVE';
-}
-
 // ------------------------------------------------------------------------------------------------ the scope as read
 
 /** One committed unit of the scope, with the topic it is CURRENTLY attributed to (null: none). */
@@ -60,7 +35,7 @@ export interface ScopeUnit {
   readonly text: string;
   readonly sessionId: string;
   readonly threadId: string | null;
-  /** The turn the unit was cut from (0275); null when the read did not say. */
+  /** The turn the unit was cut from; null when the read did not say. */
   readonly turnId: string | null;
   /**
    * The unit's COMMITTED hearing is doubtful (0275: rule UNIT_HEARING_V1 of the committed summary, behind its read fence).
@@ -77,7 +52,7 @@ export interface ScopeTopic {
   readonly headRevisionId?: string | null;
 }
 
-/** RECONCILIATION: the provisional live reading that disagreed with the durable one. A hint, never a fact. */
+/** The provisional live reading that disagreed with the durable one. A hint, never a fact. */
 export interface ScopeLiveReading {
   readonly label: string;
   readonly kind: string | null;
@@ -85,24 +60,18 @@ export interface ScopeLiveReading {
   readonly threadId: string | null;
 }
 
-/** The content one consolidation judges on, exactly as the database released it (0271 `server_read_consolidation_scope_v1`). */
+/** What the changes are judged on: the units, and the person's current topics. */
 export interface ConsolidationScope {
-  readonly scopeKind: ConsolidationScopeKind;
-  /** TOPIC: the topic under consolidation. Other scopes: null. */
-  readonly topic: ScopeTopic | null;
   readonly units: readonly ScopeUnit[];
-  /** TOPIC: how the topic is currently understood to relate to others. */
-  readonly related: readonly { readonly threadId: string; readonly name: string | null; readonly relation: string }[];
-  /** The person's other current topics. */
-  readonly others: readonly ScopeTopic[];
-  /** RECONCILIATION: the reconciliation item's id (= the work's scope id) and the live reading. */
+  readonly topics: readonly ScopeTopic[];
+}
+
+/** One disagreement of a call as it was claimed and read (0304): its own work row, its turn, and what was heard live. */
+export interface CallDisagreement {
+  readonly workId: string;
+  readonly itemId: string;
+  readonly turnId: string | null;
   readonly live: ScopeLiveReading | null;
-  /**
-   * RECONCILIATION (0275): the disputed turn, and how many times the item has been offered again on new evidence (0: the
-   * first judgement). A reconsidered item's units are the disputed turn's and, after them, what was said since. Other
-   * scopes: null.
-   */
-  readonly reconciliation: { readonly turnId: string | null; readonly reconsiderations: number } | null;
 }
 
 // ------------------------------------------------------------------------------------------------ request / proposal
@@ -117,8 +86,6 @@ export interface ConsolidationRequestUnit {
   readonly topicRef: string | null;
   /** As `InterpretationUnit.hearingDoubtful`: doubtfully heard words may say where talk belongs, never state a fact. */
   readonly hearingDoubtful: boolean;
-  /** A reconsidered reconciliation only: the unit is not of the disputed turn - it is the evidence that came since. */
-  readonly later: boolean;
 }
 
 export interface ConsolidationRequestTopic {
@@ -126,21 +93,24 @@ export interface ConsolidationRequestTopic {
   readonly threadId: string;
   readonly name: string | null;
   readonly gist: string | null;
-  /** The topic this work row is about (TOPIC scope). */
-  readonly focus: boolean;
 }
 
 export interface ConsolidationRequest {
   readonly schemaVersion: typeof CONSOLIDATION_SCHEMA_VERSION;
-  readonly scopeKind: ConsolidationScopeKind;
-  readonly trigger: ConsolidationTriggerKind;
-  readonly signals: readonly KnowledgeSignal[];
+  /** A decision on a disagreement: it carries a verdict, and establishes a topic or records none. */
+  readonly reconciling: boolean;
   readonly topics: readonly ConsolidationRequestTopic[];
-  readonly related: readonly { readonly topicRef: string; readonly relation: string }[];
   readonly units: readonly ConsolidationRequestUnit[];
-  readonly live: { readonly label: string; readonly kind: string | null; readonly confidence: string | null; readonly topicRef: string | null } | null;
-  /** RECONCILIATION: how many times this disagreement has been offered again on new evidence (0275); 0 otherwise. */
-  readonly reconsideration: number;
+}
+
+/** What the reconciliation of a call is asked: the shared material, and each disagreement by its own ref. */
+export interface ReconciliationRequest extends ConsolidationRequest {
+  readonly disagreements: readonly {
+    readonly ref: string;
+    /** The U# of the disputed message. */
+    readonly units: readonly string[];
+    readonly live: { readonly label: string; readonly kind: string | null; readonly confidence: string | null; readonly topicRef: string | null } | null;
+  }[];
 }
 
 /** UNTRUSTED model output. Every field is checked by `validateConsolidation`, proposal by proposal. */
@@ -177,8 +147,15 @@ export interface ConsolidationProposal {
   readonly reattributions: readonly ReattributionProposal[];
 }
 
+/** One disagreement's decision; `settledWith` names the decision that already makes its change. */
+export interface DisagreementProposal extends ConsolidationProposal {
+  readonly disagreement: string;
+  readonly settledWith: string | null;
+}
+
 export interface ConsolidationProvider {
-  consolidate(request: ConsolidationRequest): Promise<ConsolidationProposal>;
+  /** Every disagreement of the request, each with its own decision. Untrusted: one may be missing. */
+  reconcile(request: ReconciliationRequest): Promise<readonly DisagreementProposal[]>;
 }
 
 /** The same content-free failure vocabulary as every structured adapter. */
@@ -188,15 +165,4 @@ export class ConsolidationProviderError extends Error {
     super(code);
     this.name = 'ConsolidationProviderError';
   }
-}
-
-/** What one processed work row came to. Content-free. */
-export interface ConsolidationResult {
-  readonly workId: string;
-  /** What the row came to: the settlement asked for, or the database's own word where it says more (the attempt bound). */
-  readonly settled: ConsolidationSettleOutcome | 'NOT_HOLDER' | 'FAILED_OWED';
-  readonly cognitiveOutcome: CognitiveOutcome | null;
-  readonly applied: number;
-  /** The content-free codes of the proposals the validator or the database refused (each cost only itself). */
-  readonly refused: readonly string[];
 }

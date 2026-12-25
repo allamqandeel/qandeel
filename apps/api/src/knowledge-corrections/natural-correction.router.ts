@@ -6,8 +6,9 @@
 //   CALL_IT, TENTATIVE                                       -> NONE     an alias text cannot wait content-free (GAP, reported)
 //   BELONGS_TO, EXPLICIT, only units of the current item     -> APPLY    MOVE  (PERSON, anchored in the Session)
 //   NOT_PART_OF, EXPLICIT, only units of the current item    -> APPLY    DETACH (0272's detached re-attribution, amendment 1)
-//   SAME_AS                                                  -> PENDING  MERGE  {threadId, intoThreadId}
-//   NOT_A_TOPIC                                              -> PENDING  RETIRE {threadId}
+//   SAME_AS, EXPLICIT                                        -> APPLY    MERGE  {threadId, intoThreadId}   (Stage 6A, D-1: plainly said is
+//   NOT_A_TOPIC, EXPLICIT                                    -> APPLY    RETIRE {threadId}                  carried out, not asked again)
+//   SAME_AS / NOT_A_TOPIC, TENTATIVE                         -> PENDING  the same acts
 //   SEPARATE                                                 -> PENDING  SPLIT  {fromThreadId, subjects?} + its grounded name
 //                                                               (amendment 4: held beside the act, never in it; no subjects when
 //                                                               the units are not yet clear)
@@ -27,7 +28,7 @@ export type PendingCorrectionKind = 'SAME_AS' | 'NOT_A_TOPIC' | 'NOT_PART_OF' | 
 
 export type CorrectionRoute =
   | { readonly route: 'NONE'; readonly reason: 'NO_CORRECTION' | 'TENTATIVE_ALIAS' }
-  | { readonly route: 'ALIAS'; readonly threadId: string; readonly alias: string }
+  | { readonly route: 'ALIAS'; readonly changeId: string; readonly threadId: string; readonly alias: string; readonly sourceCuId: string }
   | { readonly route: 'APPLY'; readonly actId: string; readonly act: PersonCorrection; readonly sourceCuId: string }
   | { readonly route: 'PENDING'; readonly pendingId: string; readonly kind: PendingCorrectionKind; readonly certainty: 'EXPLICIT' | 'TENTATIVE';
       readonly act: PersonCorrection; readonly sourceCuId: string;
@@ -73,11 +74,13 @@ export function routeTopicCorrection(sessionId: string, correction: ValidatedTop
   const sourceCuId = correction.basisCuIds[0];
   if (correction.kind === 'CALL_IT') {
     if (correction.certainty !== 'EXPLICIT') return { route: 'NONE', reason: 'TENTATIVE_ALIAS' };
-    return correction.threadId && correction.name ? { route: 'ALIAS', threadId: correction.threadId, alias: correction.name } : { route: 'NONE', reason: 'NO_CORRECTION' };
+    return correction.threadId && correction.name && sourceCuId !== undefined
+      ? { route: 'ALIAS', changeId: correctionId(sessionId, correction, 'ACT'), threadId: correction.threadId, alias: correction.name, sourceCuId } : { route: 'NONE', reason: 'NO_CORRECTION' };
   }
   const act = actOf(correction);
   if (act === null || sourceCuId === undefined) return { route: 'NONE', reason: 'NO_CORRECTION' };
-  if (correction.certainty === 'EXPLICIT' && correction.currentItemOnly && (correction.kind === 'BELONGS_TO' || correction.kind === 'NOT_PART_OF')) {
+  if (correction.certainty === 'EXPLICIT' && (correction.kind === 'SAME_AS' || correction.kind === 'NOT_A_TOPIC'
+    || (correction.currentItemOnly && (correction.kind === 'BELONGS_TO' || correction.kind === 'NOT_PART_OF')))) {
     return { route: 'APPLY', actId: correctionId(sessionId, correction, 'ACT'), act, sourceCuId };
   }
   const proposedName = correction.kind === 'SEPARATE' && correction.name !== null && correction.nameSource !== null && correction.subjectCuIds.length > 0
@@ -113,8 +116,8 @@ export function pendingActJson(act: PersonCorrection): Record<string, unknown> {
 
 /**
  * The person's answer to the open confirmation: CONFIRMS / DECLINES as understood, otherwise - the person's next unit went
- * on about something else - IGNORE (the question expires). The database accepts an answer only from a unit of a turn
- * after the asking reply, so the item the question was asked in never answers it.
+ * on about something else - IGNORE (the question expires). The database accepts yes or no from any message after the one that
+ * proposed the change (0303), and IGNORE only once the question was asked.
  */
 export function routeCorrectionAnswer(pendingId: string | null, answer: ValidatedCorrectionAnswer | undefined, firstPersonCuId: string | null):
   { readonly pendingId: string; readonly resolution: 'CONFIRM' | 'DECLINE' | 'IGNORE'; readonly cuId: string; readonly completion: CorrectionCompletion | null } | null {

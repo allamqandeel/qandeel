@@ -27,8 +27,6 @@ export const CONSOLIDATION_REJECTION_CODES = Object.freeze([
   'RELATION_DROPPED', 'REATTRIBUTION_MALFORMED', 'REATTRIBUTION_UNIT_UNKNOWN', 'REATTRIBUTION_TARGET_UNKNOWN', 'REATTRIBUTION_DUPLICATE',
   'EVIDENCE_UNKNOWN', 'WITHOUT_EVIDENCE', 'RESTS_ON_QANDEEL_ONLY', 'RESTS_ON_UNOWNED_EVIDENCE', 'RESTS_ON_UNCERTAIN_HEARING', 'EVIDENCE_NOT_OF_TOPIC',
   'VERDICT_INVALID', 'VERDICT_WITHOUT_REVISIONS', 'OPEN_MATTER_MALFORMED', 'OPEN_MATTER_OF_A_TOPIC', 'OPEN_MATTER_DUPLICATE',
-  // 0287: a reconciliation keeps a matter only as a topic it establishes; one it would merely keep open is not its to record.
-  'OPEN_MATTER_NOT_ESTABLISHED',
 ] as const);
 export type ConsolidationRejectionCode = (typeof CONSOLIDATION_REJECTION_CODES)[number];
 
@@ -64,7 +62,7 @@ export interface ValidatedOpenMatter {
 export type ValidatedConsolidation =
   | {
       readonly outcome: 'VALID';
-      /** RECONCILIATION scope: the verdict that stands after validation; null for every other scope. */
+      /** A reconciliation: the verdict that stands after validation; otherwise null. */
       readonly verdict: ReconciliationVerdict | null;
       /** In write order: reattributions first, then each topic's name, gist and relations. */
       readonly revisions: readonly ConsolidationRevision[];
@@ -183,8 +181,6 @@ export function validateConsolidation(proposal: ConsolidationProposal, request: 
         continue;
       }
       relatedSeen.add(related.ref);
-      // The relation as it is already understood (shown for the topic under consolidation) proposes nothing.
-      if (topic.focus && request.related.some((known) => known.topicRef === related.ref && known.relation === relation.relation)) { proposalsTotal -= 1; continue; }
       statements.push({ kind: 'RELATION', threadId: topic.threadId, relatedThreadId: related.threadId, relation: relation.relation as FocusTopicRelationKind, evidenceRefs });
     }
   }
@@ -195,13 +191,11 @@ export function validateConsolidation(proposal: ConsolidationProposal, request: 
   const openMatters: ValidatedOpenMatter[] = [];
   const told = new Set<string>();
   // 0287 (Modified Option B): a RECONCILIATION may establish the topic a live reading named without a reference - the same
-  // judgement, evidence rule and canonical establishment as consolidation's (0278). A matter it would only keep open is
-  // refused there: the decision records topics, never open matters.
-  const reconciling = request.scopeKind === 'RECONCILIATION';
+  // judgement, evidence rule and canonical establishment as consolidation's (0278): the decision records topics, never open matters.
+  const reconciling = request.reconciling;
   for (const entry of !Array.isArray(proposal.openMatters) ? [] : (proposal.openMatters as readonly unknown[])) {
     proposalsTotal += 1;
     if (!isRecord(entry)) { reject('OPEN_MATTER', '?', 'OPEN_MATTER_MALFORMED'); continue; }
-    if (reconciling && entry.establish !== true) { reject('OPEN_MATTER', '?', 'OPEN_MATTER_NOT_ESTABLISHED'); continue; }
     const cited = evidenceOf(entry.evidence);
     if (typeof cited === 'string') { reject('OPEN_MATTER', '?', cited); continue; }
     const evidence = cited.filter((item) => item.unit.speaker === 'USER');
@@ -216,9 +210,9 @@ export function validateConsolidation(proposal: ConsolidationProposal, request: 
     if (checkSensitiveInference([gist], personWords).outcome === 'REJECTED') { reject('OPEN_MATTER', ref, 'GIST_SENSITIVE_NOT_STATED'); continue; }
     for (const item of evidence) told.add(item.unit.ref);
     // D-2: a topic needs a usable name that states nothing sensitive the person did not; without one the matter stays open.
-    const named = entry.establish === true ? statementOf(entry.name, MAX_INTERPRETATION_NAME_CHARS) : null;
+    const named = entry.establish === true || reconciling ? statementOf(entry.name, MAX_INTERPRETATION_NAME_CHARS) : null;
     const establish = named !== null && checkSensitiveInference([named], personWords).outcome !== 'REJECTED' ? { name: named } : null;
-    if (entry.establish === true && establish === null) reject('OPEN_MATTER', ref, 'NAME_UNUSABLE');
+    if ((entry.establish === true || reconciling) && establish === null) reject('OPEN_MATTER', ref, 'NAME_UNUSABLE');
     if (reconciling && establish === null) continue;
     openMatters.push({ gist, evidenceRefs: publicRefs(evidence), establish });
   }
@@ -226,7 +220,7 @@ export function validateConsolidation(proposal: ConsolidationProposal, request: 
   let revisions: ConsolidationRevision[] = [...reattributions, ...statements];
   let established: readonly ValidatedOpenMatter[] = openMatters;
   let verdict: ReconciliationVerdict | null = null;
-  if (request.scopeKind === 'RECONCILIATION') {
+  if (reconciling) {
     proposalsTotal += 1;
     if (!(RECONCILIATION_VERDICTS as readonly unknown[]).includes(proposal.verdict)) {
       reject('VERDICT', '?', 'VERDICT_INVALID');

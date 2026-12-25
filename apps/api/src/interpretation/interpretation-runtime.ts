@@ -37,7 +37,6 @@ import {
   type CognitiveOutcome,
   type EvidenceOwner,
   type InterpretationRequest,
-  type KnowledgeSignal,
   type PendingCorrectionAsk,
   type TopicFoundBy,
 } from './interpretation.types';
@@ -54,13 +53,6 @@ export interface InterpretedItem {
   readonly reasked: boolean;
   /** The ledger head of each topic shown, as read with the topics (0242: a revision must be based on the head). */
   readonly headRevisionIds: ReadonlyMap<string, string | null>;
-}
-
-export interface ConsolidationTrigger {
-  readonly scopeKind: 'TOPIC' | 'ITEM';
-  readonly scopeId: string;
-  readonly trigger: 'SIGNAL' | 'OWED';
-  readonly signals: readonly KnowledgeSignal[];
 }
 
 export interface InterpretationRpc {
@@ -245,13 +237,13 @@ export class InterpretationRuntime {
       }
     }
     try {
-      const rows = await this.serviceApi.rpc<{ kind: string; item_id: string; focus_id: string | null; content: string; item_at: string | null; unit_ids: string[] | null }[]>(
+      const rows = await this.serviceApi.rpc<{ kind: string; item_id: string; focus_id: string | null; content: string; item_at: string | null; unit_ids: string[] | null; ended?: boolean }[]>(
         'server_read_interpretation_earlier_v1', { p_user_id: input.userId, p_session_id: input.sessionId, p_memory_ids: memoryIds.slice(0, 64) });
       return (Array.isArray(rows) ? rows : [])
         .filter((row) => (row.kind === 'OPEN_MATTER' || row.kind === 'MEMORY') && typeof row.content === 'string')
         .map((row) => ({
           kind: row.kind as 'OPEN_MATTER' | 'MEMORY', itemId: row.item_id, focusId: row.focus_id ?? null, text: row.content,
-          at: row.item_at ?? null, unitIds: Array.isArray(row.unit_ids) ? row.unit_ids : [],
+          at: row.item_at ?? null, unitIds: Array.isArray(row.unit_ids) ? row.unit_ids : [], ...(row.ended === true ? { ended: true as const } : {}),
         }));
     } catch {
       return [];
@@ -392,7 +384,7 @@ export class InterpretationRuntime {
     const text = input.sequence.filter((cu) => cu.sourceRole === 'USER').map((cu) => cu.committedText).join('\n');
     const { topics, heads, cosineByThread } = await this.worldTopics({ userId: input.userId, sessionId: input.sessionId, sourceTurnId: input.sourceTurnId, text });
     const hearingDoubtfulCuIds = await this.doubtfullyHeard(input);
-    const pendingCorrection = await this.askedCorrection(input.userId, input.sessionId);
+    const pendingCorrection = await this.openCorrection(input.userId, input.sessionId);
     const request = buildInterpretationRequest({
       sequence: input.sequence, priorContext: input.priorContext, focusAttentionHistory: input.focusAttentionHistory,
       focusThreadBindings: input.focusThreadBindings, worldTopics: topics, liveSubjects, hearingDoubtfulCuIds,
@@ -407,16 +399,16 @@ export class InterpretationRuntime {
   }
 
   /**
-   * ISR-01 Stage 3 (§2.6): the confirmation ANDEEL asked in this conversation, still open - shown to the interpretation so
-   * the person's next unit can answer it. Only an ASKED one (an unasked one is not yet a question). One read; a read that
+   * ISR-01 Stage 3 (§2.6): the change of topics still waiting for the person's yes or no in this conversation - shown to the
+   * interpretation so that their words can settle it, whether or not ANDEEL has asked yet (Stage 6A). One read; a read that
    * does not land (or a LEGACY STEWARDSHIP person: the database answers nothing) shows none.
    */
-  private async askedCorrection(userId: string, sessionId: string): Promise<{ pendingId: string; kind: 'SAME_AS' | 'NOT_A_TOPIC' | 'NOT_PART_OF' | 'BELONGS_TO' | 'SEPARATE'; threadIds: string[];
+  private async openCorrection(userId: string, sessionId: string): Promise<{ pendingId: string; kind: 'SAME_AS' | 'NOT_A_TOPIC' | 'NOT_PART_OF' | 'BELONGS_TO' | 'SEPARATE'; threadIds: string[];
     asks?: PendingCorrectionAsk[] } | null> {
     try {
       const row = first(await this.serviceApi.rpc<{ pending_id: string; correction_kind: string; thread_ids: string[] | null; asked: boolean;
         subject_cu_ids?: string[] | null; proposed_name?: string | null }[]>('server_read_pending_correction_v1', { p_user_id: userId, p_session_id: sessionId }));
-      if (row === undefined || row.asked !== true || !PENDING_KINDS.includes(row.correction_kind as never)) return null;
+      if (row === undefined || !PENDING_KINDS.includes(row.correction_kind as never)) return null;
       return { pendingId: row.pending_id, kind: row.correction_kind as 'SAME_AS', threadIds: Array.isArray(row.thread_ids) ? row.thread_ids : [],
         ...(row.correction_kind === 'SEPARATE' ? { asks: separationAsks(row) } : {}) };
     } catch {
@@ -458,11 +450,22 @@ export class InterpretationRuntime {
       if (route.reason === 'TENTATIVE_ALIAS') codes.push('CORRECTION_TENTATIVE_ALIAS_DROPPED');
       return codes;
     }
+    // Stage 6A (0303): the change is on record under its own id, with the words that asked for it, before it is carried out; what
+    // became of it is read from the act, the confirmation or the alias, so the next reply knows it and an interrupted one is not done.
+    const opened = async (id: string, kind: string, threadIds: readonly string[], sourceCuId: string, alias: string | null): Promise<string> => {
+      try {
+        return String(await this.serviceApi.rpc<string>('server_open_topic_change_v1', { p_user_id: input.userId, p_alias: alias, p_change: { id, sessionId: input.sessionId, sourceCuId, kind, threadIds } }));
+      } catch {
+        codes.push('CORRECTION_NOT_RECORDED');
+        return 'UNAVAILABLE';
+      }
+    };
+    const kind = validated.topicCorrection?.kind ?? '';
     if (route.route === 'ALIAS') {
-      const aliased = await step('server_set_person_thread_alias_v1', { p_user_id: input.userId, p_thread_id: route.threadId, p_alias: route.alias });
-      if (aliased && typeof aliased.outcome === 'string') codes.push(`CORRECTION_ALIAS_${aliased.outcome}`);
+      codes.push(`CORRECTION_ALIAS_${await opened(route.changeId, kind, [route.threadId], route.sourceCuId, route.alias)}`);
       return codes;
     }
+    await opened(route.route === 'PENDING' ? route.pendingId : route.actId, kind, threadsOf(route.act), route.sourceCuId, null);
     if (route.route === 'PENDING') {
       const proposed = await step('server_propose_pending_correction_v1', { p_user_id: input.userId, p_proposal: {
         pendingId: route.pendingId, sessionId: input.sessionId, sourceCuId: route.sourceCuId, correctionKind: route.kind, certainty: route.certainty,
@@ -616,43 +619,6 @@ export class InterpretationRuntime {
     if (!CODE.test(input.reasonCode)) return;
     await this.gate.recordFailure(input.userId, { responsibility: 'INTERPRETATION', mode: 'ACTIVE', decisionKind: 'INTERPRETATION', reasonCode: input.reasonCode,
       subjectIds: [input.sourceTurnId], sessionId: input.sessionId }, cause).catch(() => undefined);
-  }
-
-  /**
-   * WP2.2: the deterministic trigger. Only a signal (or owed work) enqueues consolidation, for the affected scope only;
-   * the database merges a second trigger of an open scope and decides by the person's CONSOLIDATION mode (LEGACY: nothing).
-   * Never fails the analysis: work that cannot be enqueued is offered again by the backstop.
-   */
-  async enqueueConsolidation(userId: string, sessionId: string, triggers: readonly ConsolidationTrigger[]): Promise<void> {
-    for (const trigger of triggers) {
-      await this.serviceApi.rpc<unknown>('server_enqueue_consolidation_v1', {
-        p_user_id: userId, p_work: { scopeKind: trigger.scopeKind, scopeId: trigger.scopeId, sessionId, trigger: trigger.trigger, signals: [...trigger.signals] },
-      }).catch(() => undefined);
-    }
-    await this.serviceApi.rpc<unknown>('server_consolidation_backstop_v1', { p_user_id: userId, p_session_id: sessionId }).catch(() => undefined);    await this.enqueueClosedEpisodes(userId, sessionId);
-  }
-
-  /**
-   * WP2.2 (episode consolidation): every CLOSED episode of the conversation (0240: a call, or a run of messages ended by
-   * silence) is offered once for review - what the episode as a whole makes clear that its items alone did not. The
-   * database derives the episodes by its own rule, answers only under the person's CONSOLIDATION mode, and makes the
-   * offer idempotent (a closed episode already offered is not offered again; one that grew is). Never fails the analysis.
-   */
-  private async enqueueClosedEpisodes(userId: string, sessionId: string): Promise<void> {
-    try {
-      const rows = await this.serviceApi.rpc<{ first_turn_id: string | null; last_turn_id: string | null; is_open: boolean; user_turn_count: number }[]>(
-        'server_read_conversation_episodes_v1', { p_user_id: userId, p_session_id: sessionId });
-      for (const episode of Array.isArray(rows) ? rows : []) {
-        if (episode.is_open || episode.first_turn_id === null || episode.last_turn_id === null || !(episode.user_turn_count > 0)) continue;
-        await this.serviceApi.rpc<unknown>('server_enqueue_consolidation_v1', {
-          p_user_id: userId,
-          p_work: { scopeKind: 'EPISODE', scopeId: episode.first_turn_id, sessionId, trigger: 'EPISODE_BOUNDARY', signals: [],
-            firstTurnId: episode.first_turn_id, lastTurnId: episode.last_turn_id },
-        }).catch(() => undefined);
-      }
-    } catch {
-      // No episodes answered (LEGACY / HELD / not permitted / unavailable): nothing is offered.
-    }
   }
 }
 

@@ -108,6 +108,14 @@ describe('the strict B3 runtime context mapper (cases 49-58)', () => {
     invalidContext({ session_focus_thread_bindings: [binding({ extra: true })] }, 'INVALID_THREAD_LIFECYCLE_CONTEXT');
   });
 
+  it('a subject whose topic was joined or moved: the binding stays the committed one, and the topic it belongs to now is told beside it (0303)', () => {
+    const mapped = mapConversationThreadLifecycleRuntimeContext(row({ session_focus_thread_bindings: [{ ...binding(), current_thread_id: THREAD2 }] }), { sessionId: SESSION, userId: USER });
+    expect(mapped.sessionFocusThreadBindings[0]).toMatchObject({ threadId: THREAD, currentThreadId: THREAD2 });
+    expect('currentThreadId' in mapConversationThreadLifecycleRuntimeContext(row(), { sessionId: SESSION, userId: USER }).sessionFocusThreadBindings[0]).toBe(false);
+    invalidContext({ session_focus_thread_bindings: [{ ...binding(), current_thread_id: THREAD }] }, 'INVALID_THREAD_LIFECYCLE_CONTEXT');
+    invalidContext({ session_focus_thread_bindings: [{ ...binding(), current_thread_id: null }] }, 'INVALID_THREAD_LIFECYCLE_CONTEXT');
+  });
+
   it('54. the ESTABLISHMENT bindings are exactly the B2b3 establishment truth of the Session', () => {
     invalidContext({ session_focus_thread_bindings: [] }, 'LIFECYCLE_CONTEXT_NOT_CLOSED');
     invalidContext({ session_focus_thread_bindings: [binding({ binding_kind: 'SESSION_CONTINUITY' })] }, 'LIFECYCLE_CONTEXT_NOT_CLOSED');

@@ -35,6 +35,7 @@
 //       first topic is refused PT409 STALE_THREAD_IDENTITY_CONTEXT by the live coordinator, nothing written; re-read, it commits
 //   O1  THE LOCK ORDER: the identity clock, the world authority, the naming lock, then every check; no other writer takes
 //       the naming lock (or a revision writer) together with the clock or the authority, nor the authority before the clock
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';

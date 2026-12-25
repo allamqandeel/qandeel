@@ -14,7 +14,7 @@
 // Pure and deterministic: no I/O, no clock, no randomness. Ids out, never text. Its four nearness signals, each a yes / no:
 //   CONVERSATION  the topic is one of THIS conversation's (a topic established minutes ago has no vector yet);
 //   WORDS         the item's words and the topic's name, gist and surfaces share a comparison term (the ONE Arabic
-//                 comparison normaliser, light stem and stop list of the Memory index, as stewardship-signals.ts reads them);
+//                 comparison normaliser, light stem and stop list of the Memory index, stewardship/topic-nearness.ts);
 //   MEANING       the unified retrieval found the topic by meaning for the item's own words (its own relevance cut);
 //   VECTOR        the item's query vector (the turn's QUERY_EMBEDDING, already computed for the retrieval) and the topic's
 //                 vector (0284: name + gist) are at least `cosineNear` apart in cosine.
@@ -22,7 +22,7 @@
 // terms, the cosine, when last alive, and the request's own order (its refs), and the first `candidates` are marked. A
 // topic the person kept apart from one already marked (their own separation or reinstatement, or their NOT_RELATED) is
 // skipped: the guard never shows two topics the person separated as possibly one subject.
-import { comparisonTerms, cosine } from './stewardship/stewardship-signals';
+import { comparisonTerms, cosine } from './stewardship/topic-nearness';
 import type { InterpretationTopic } from './interpretation.types';
 
 export const DUPLICATE_GUARD_POLICY: DuplicateGuardPolicy = Object.freeze({

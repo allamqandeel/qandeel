@@ -1,4 +1,4 @@
-// ISR-01 Stage 2 (WP2.2 / WP2.3, package D) - the consolidation worker's one port to the database.
+// ISR-01 Stage 2 (WP2.2 / WP2.3, package D) - the one port to the database of the changes of topics made after the fact.
 //
 // Every function here is ONE service-role RPC; the database decides everything that matters in its own transaction: who
 // may be claimed (mode, consent, epoch), how many attempts a row has (never an endless loop), what content a scope may
@@ -6,20 +6,8 @@
 // This file only shapes requests and reads answers defensively: an answer it cannot read is "nothing" - no claim, no
 // scope, NOT applied - never a guess. Nothing here logs.
 
-import type { CognitiveOutcome, EvidenceOwner, KnowledgeSignal } from '../interpretation.types';
-import { KNOWLEDGE_SIGNALS } from '../interpretation.types';
-import {
-  CONSOLIDATION_SCOPE_KINDS,
-  CONSOLIDATION_TRIGGERS,
-  type ConsolidationScope,
-  type ConsolidationScopeKind,
-  type ConsolidationSettleOutcome,
-  type ConsolidationTriggerKind,
-  type ConsolidationWork,
-  type ReconciliationVerdict,
-  type ScopeTopic,
-  type ScopeUnit,
-} from './consolidation.types';
+import type { CognitiveOutcome, EvidenceOwner } from '../interpretation.types';
+import type { CallDisagreement, ConsolidationScope, ConsolidationSettleOutcome, ReconciliationVerdict, ScopeTopic, ScopeUnit } from './consolidation.types';
 
 export interface ConsolidationRpc {
   rpc<T>(name: string, body: Record<string, unknown>): Promise<T>;
@@ -95,7 +83,19 @@ export interface ReconciliationDecision {
    * applied inside the same all-or-none transaction, after the revisions. Absent or empty: none.
    */
   readonly establish?: readonly { readonly item: EvidenceItemWrite; readonly statement: string; readonly writes: readonly TopicFoundingWrite[] }[];
+  /** 0304: another disagreement of the same claim whose decision already made this change; it then carries none of its own. */
+  readonly settledWith?: string;
 }
+
+/** The disagreements of one call this worker holds (0304). Content-free. */
+export interface CallReconciliation {
+  readonly userId: string;
+  readonly sessionId: string;
+  readonly callId: string;
+  readonly epoch: number;
+  readonly items: readonly { readonly workId: string; readonly itemId: string }[];
+}
+export interface CallReconciliationSettlement { readonly workId: string; readonly outcome: ConsolidationSettleOutcome; readonly cognitiveOutcome: CognitiveOutcome | null }
 
 /** One line of the reconciliation backlog (0275 `server_reconciliation_backlog_v1`). Content-free. */
 export interface ReconciliationBacklogRow {
@@ -107,8 +107,9 @@ export interface ReconciliationBacklogRow {
 
 /** What the worker needs of the database; the worker's specs give it a fake. */
 export interface ConsolidationStore {
-  claim(claimToken: string): Promise<ConsolidationWork | null>;
-  readScope(work: ConsolidationWork, claimToken: string): Promise<ConsolidationScope | null>;
+  claimCall(claimToken: string): Promise<CallReconciliation | null>;
+  readCall(work: CallReconciliation, claimToken: string): Promise<{ readonly scope: ConsolidationScope; readonly disagreements: readonly CallDisagreement[] } | null>;
+  settleCall(userId: string, claimToken: string, outcomes: readonly CallReconciliationSettlement[]): Promise<void>;
   readHeads(userId: string, sessionId: string | null): Promise<Map<string, string | null>>;
   recordGroundedRevision(userId: string, write: GroundedRevisionWrite): Promise<WriteAnswer>;
   decideReconciliation(userId: string, itemId: string, claimToken: string, decision: ReconciliationDecision): Promise<WriteAnswer>;
@@ -116,7 +117,6 @@ export interface ConsolidationStore {
   recordOpenMatter(userId: string, item: EvidenceItemWrite, statement: string): Promise<WriteAnswer>;
   /** D-2 / D-3 (0278): the topic of a discovered matter, its first name, gist and units, all or none, with no conversation anchor. */
   establishTopic(userId: string, item: EvidenceItemWrite, statement: string, writes: readonly TopicFoundingWrite[]): Promise<WriteAnswer>;
-  settle(work: ConsolidationWork, claimToken: string, outcome: ConsolidationSettleOutcome, cognitiveOutcome: CognitiveOutcome | null): Promise<string>;
 }
 
 const CODE = /^[A-Z][A-Z0-9_]{2,63}$/u;
@@ -132,71 +132,48 @@ const answerOf = (rows: unknown): WriteAnswer => {
   const reason = text(row?.reason_code);
   return { outcome: outcome !== null && CODE.test(outcome) ? outcome : 'UNREADABLE', reasonCode: reason !== null && CODE.test(reason) ? reason : null };
 };
-const member = <T extends string>(vocabulary: readonly T[], value: unknown): value is T => typeof value === 'string' && (vocabulary as readonly string[]).includes(value);
+const list = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : []);
 
 export class ConsolidationRepository implements ConsolidationStore {
   constructor(private readonly serviceApi: ConsolidationRpc) {}
 
-  /** ONE row, the oldest that may run now, or null. The database counts the attempt and bounds it. */
-  async claim(claimToken: string): Promise<ConsolidationWork | null> {
-    const row = first(await this.serviceApi.rpc<unknown>('server_claim_consolidation_work_v1', { p_claim_token: claimToken }));
-    if (row === undefined) return null;
-    const workId = text(row.work_id);
-    const userId = text(row.user_id);
-    const scopeId = text(row.scope_id);
-    const attempts = Number(row.attempts);
-    const consentEpoch = Number(row.consent_epoch);
-    if (workId === null || userId === null || scopeId === null || !member(CONSOLIDATION_SCOPE_KINDS, row.scope_kind) || !member(CONSOLIDATION_TRIGGERS, row.trigger)
-      || !Number.isSafeInteger(attempts) || !Number.isSafeInteger(consentEpoch) || (row.mode !== 'SHADOW' && row.mode !== 'ACTIVE')) return null;
-    const signals = (Array.isArray(row.signals) ? row.signals : []).filter((signal): signal is KnowledgeSignal => member(KNOWLEDGE_SIGNALS, signal));
-    return {
-      workId, userId, sessionId: text(row.session_id), scopeKind: row.scope_kind as ConsolidationScopeKind, scopeId,
-      trigger: row.trigger as ConsolidationTriggerKind, signals, attempts, consentEpoch, mode: row.mode,
-    };
+  /** Every waiting disagreement of ONE call that has been read, the oldest call first, or null. The database counts and bounds each. */
+  async claimCall(claimToken: string): Promise<CallReconciliation | null> {
+    const claimed = await this.serviceApi.rpc<unknown>('server_claim_call_reconciliations_v1', { p_claim_token: claimToken });
+    if (!isRecord(claimed)) return null;
+    const [userId, sessionId, callId, epoch] = [text(claimed.userId), text(claimed.sessionId), text(claimed.callId), Number(claimed.epoch)];
+    const items = list(claimed.items).flatMap((item) => { const [workId, itemId] = isRecord(item) ? [text(item.workId), text(item.itemId)] : [null, null]; return workId === null || itemId === null ? [] : [{ workId, itemId }]; });
+    return userId === null || sessionId === null || callId === null || !Number.isSafeInteger(epoch) || items.length === 0 ? null : { userId, sessionId, callId, epoch, items };
   }
 
-  /** The content the consolidation judges on, as the database released it; null when this worker no longer holds the row. */
-  async readScope(work: ConsolidationWork, claimToken: string): Promise<ConsolidationScope | null> {
-    const scope = await this.serviceApi.rpc<unknown>('server_read_consolidation_scope_v1', { p_user_id: work.userId, p_work_id: work.workId, p_claim_token: claimToken });
-    if (!isRecord(scope)) return null;
-    const topicOf = (value: unknown): ScopeTopic | null => {
-      if (!isRecord(value)) return null;
-      const threadId = text(value.threadId);
-      if (threadId === null) return null;
-      return { threadId, name: text(value.name), gist: text(value.gist), ...('headRevisionId' in value ? { headRevisionId: text(value.headRevisionId) } : {}) };
-    };
-    const topic = topicOf(scope.topic);
-    const units: ScopeUnit[] = [];
-    for (const value of Array.isArray(scope.units) ? scope.units : []) {
-      if (!isRecord(value)) continue;
-      const cuId = text(value.cuId);
-      const unitText = text(value.text);
-      const sessionId = text(value.sessionId) ?? work.sessionId;
-      if (cuId === null || unitText === null || sessionId === null || (value.speaker !== 'USER' && value.speaker !== 'ASSISTANT')) continue;
-      // A TOPIC scope's units are, by the read's own definition, the units currently attributed to that topic.
-      units.push({ cuId, speaker: value.speaker, text: unitText, sessionId, threadId: text(value.threadId) ?? (work.scopeKind === 'TOPIC' ? topic?.threadId ?? null : null),
-        // 0275: only the database's own explicit `true` makes a unit doubtful; ANDEEL's words are never "heard".
-        turnId: text(value.turnId), hearingDoubtful: value.speaker === 'USER' && value.hearingDoubtful === true });
-    }
-    const live = isRecord(scope.live) && text(scope.live.label) !== null
-      ? { label: scope.live.label as string, kind: text(scope.live.kind), confidence: scope.live.confidence === null || scope.live.confidence === undefined ? null : String(scope.live.confidence),
-          threadId: text(scope.live.threadRef) }
-      : null;
-    return {
-      scopeKind: work.scopeKind,
-      topic,
-      units,
-      related: (Array.isArray(scope.related) ? scope.related : []).flatMap((value) => {
-        const threadId = isRecord(value) ? text(value.threadId) : null;
-        const relation = isRecord(value) ? text(value.relation) : null;
-        return threadId === null || relation === null || !isRecord(value) ? [] : [{ threadId, name: text(value.name), relation }];
-      }),
-      others: (Array.isArray(scope.others) ? scope.others : []).flatMap((value) => { const other = topicOf(value); return other === null ? [] : [other]; }),
-      live,
-      reconciliation: work.scopeKind === 'RECONCILIATION' && isRecord(scope.item)
-        ? { turnId: text(scope.item.turnId), reconsiderations: Number.isSafeInteger(scope.reconsiderations) && (scope.reconsiderations as number) > 0 ? (scope.reconsiderations as number) : 0 }
-        : null,
-    };
+  /** What they are judged on, as the database released it, read once for all of them; null when this worker no longer holds them. */
+  async readCall(work: CallReconciliation, claimToken: string): Promise<{ readonly scope: ConsolidationScope; readonly disagreements: readonly CallDisagreement[] } | null> {
+    const read = await this.serviceApi.rpc<unknown>('server_read_call_reconciliations_v1', { p_user_id: work.userId, p_claim_token: claimToken });
+    if (!isRecord(read)) return null;
+    const units: ScopeUnit[] = list(read.units).flatMap((value) => {
+      if (!isRecord(value)) return [];
+      const [cuId, words] = [text(value.cuId), text(value.text)];
+      if (cuId === null || words === null || (value.speaker !== 'USER' && value.speaker !== 'ASSISTANT')) return [];
+      // 0275: only the database's own explicit `true` makes a unit doubtful; ANDEEL's words are never "heard".
+      return [{ cuId, speaker: value.speaker, text: words, sessionId: text(value.sessionId) ?? work.sessionId, threadId: text(value.threadId), turnId: text(value.turnId),
+        hearingDoubtful: value.speaker === 'USER' && value.hearingDoubtful === true }];
+    });
+    const topics: ScopeTopic[] = list(read.others).flatMap((value) => {
+      const threadId = isRecord(value) ? text(value.threadId) : null;
+      return threadId === null || !isRecord(value) ? [] : [{ threadId, name: text(value.name), gist: text(value.gist), ...('headRevisionId' in value ? { headRevisionId: text(value.headRevisionId) } : {}) }];
+    });
+    const read1 = new Map(list(read.items).flatMap((value) => (isRecord(value) && text(value.itemId) !== null ? [[value.itemId as string, value] as const] : [])));
+    return { scope: { units, topics }, disagreements: work.items.flatMap(({ workId, itemId }) => {
+      const value = read1.get(itemId);
+      if (value === undefined) return [];
+      const live = isRecord(value.live) && text(value.live.label) !== null ? value.live : null;
+      return [{ workId, itemId, turnId: text(value.turnId), live: live === null ? null : { label: live.label as string, kind: text(live.kind),
+        confidence: live.confidence === null || live.confidence === undefined ? null : String(live.confidence), threadId: text(live.threadRef) } }];
+    }) };
+  }
+
+  async settleCall(userId: string, claimToken: string, outcomes: readonly CallReconciliationSettlement[]): Promise<void> {
+    await this.serviceApi.rpc<unknown>('server_settle_call_reconciliations_v1', { p_user_id: userId, p_claim_token: claimToken, p_outcomes: outcomes.map(({ workId, outcome, cognitiveOutcome }) => ({ workId, outcome, cognitiveOutcome })) });
   }
 
   /**
@@ -235,7 +212,7 @@ export class ConsolidationRepository implements ConsolidationStore {
   async decideReconciliation(userId: string, itemId: string, claimToken: string, decision: ReconciliationDecision): Promise<WriteAnswer> {
     return answerOf(await this.serviceApi.rpc<unknown>('server_decide_reconciliation_v1', {
       p_user_id: userId, p_item_id: itemId, p_claim_token: claimToken,
-      p_decision: { verdict: decision.verdict, reasonCode: decision.reasonCode,
+      p_decision: { verdict: decision.verdict, reasonCode: decision.reasonCode, ...(decision.settledWith === undefined ? {} : { settledWith: decision.settledWith }),
         // 0272: each element is {item, statement, revision} - written with the decision, all or none.
         revisions: decision.revisions.map((write) => ({ item: itemPayload(write.item), statement: write.statement, revision: write.revision })),
         // 0287: each element is what `establishTopic` sends; the topic is derived in the database (no subjectId anywhere).
@@ -246,11 +223,6 @@ export class ConsolidationRepository implements ConsolidationStore {
     }));
   }
 
-  /**
-   * 0275: the person's reconciliation items by state and reason - what is waiting for evidence (STILL_OPEN), what is in
-   * the queue (OPEN) and what ended, including the two ends the reconsideration gives (SUPERSEDED, UNRESOLVED). Content-
-   * free counts: nothing ends unseen. An answer that cannot be read is no rows.
-   */
   async establishTopic(userId: string, item: EvidenceItemWrite, statement: string, writes: readonly TopicFoundingWrite[]): Promise<WriteAnswer> {
     return answerOf(await this.serviceApi.rpc<unknown>('server_establish_consolidated_topic_v1', {
       p_user_id: userId, p_item: foundingPayload(item), p_statement: statement,
@@ -270,6 +242,11 @@ export class ConsolidationRepository implements ConsolidationStore {
     }
   }
 
+  /**
+   * 0275: the person's reconciliation items by state and reason - what is waiting for evidence (STILL_OPEN), what is in
+   * the queue (OPEN) and what ended, including the two ends the reconsideration gives (SUPERSEDED, UNRESOLVED). Content-
+   * free counts: nothing ends unseen. An answer that cannot be read is no rows.
+   */
   async reconciliationBacklog(userId: string): Promise<ReconciliationBacklogRow[]> {
     const rows = await this.serviceApi.rpc<unknown>('server_reconciliation_backlog_v1', { p_user_id: userId });
     return (Array.isArray(rows) ? rows : []).flatMap((row) => {
@@ -281,13 +258,6 @@ export class ConsolidationRepository implements ConsolidationStore {
       if (state === null || !CODE.test(state) || !Number.isSafeInteger(items) || items < 0 || !Number.isSafeInteger(reconsiderations) || reconsiderations < 0) return [];
       return [{ state, reasonCode: reason !== null && CODE.test(reason) ? reason : null, items, reconsiderations }];
     });
-  }
-
-  async settle(work: ConsolidationWork, claimToken: string, outcome: ConsolidationSettleOutcome, cognitiveOutcome: CognitiveOutcome | null): Promise<string> {
-    const settled = await this.serviceApi.rpc<unknown>('server_settle_consolidation_work_v1', {
-      p_user_id: work.userId, p_work_id: work.workId, p_claim_token: claimToken, p_outcome: outcome, p_cognitive_outcome: cognitiveOutcome,
-    });
-    return typeof settled === 'string' && CODE.test(settled) ? settled : 'UNREADABLE';
   }
 }
 

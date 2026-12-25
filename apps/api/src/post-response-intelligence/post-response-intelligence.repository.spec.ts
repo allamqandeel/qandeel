@@ -1,5 +1,5 @@
 import { PostResponseDatabaseError } from './post-response-database-error';
-import { PostResponseIntelligenceRepository } from './post-response-intelligence.repository';
+import { captureCommandPayload, PostResponseIntelligenceRepository } from './post-response-intelligence.repository';
 
 // Focused transport contract for the migration-0038 Information Gap sync
 // boundary: exactly one narrow service-role RPC carrying only the execution
@@ -97,21 +97,8 @@ describe('PostResponseIntelligenceRepository.syncInformationGaps', () => {
 
 // S8A-03 CP2: the ONE atomic capture command (v1 0171, v2 0172; v3 0173 since Open Understanding, CP2 amendment §10).
 // Parallel arrays only (no jsonb argument on a Memory writer); the database derives the owner from the execution.
-describe('PostResponseIntelligenceRepository.completeUnderstandingCapture', () => {
-  const executionId = '10000000-0000-4000-8000-000000000005';
-  const originalFetch = globalThis.fetch;
-  const saved = { url: process.env.SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY };
-  beforeEach(() => { process.env.SUPABASE_URL = 'https://database.example.test/'; process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-role-test-key'; });
-  afterEach(() => {
-    globalThis.fetch = originalFetch;
-    if (saved.url === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = saved.url;
-    if (saved.key === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY; else process.env.SUPABASE_SERVICE_ROLE_KEY = saved.key;
-  });
-  const respond = (body: unknown, ok = true) => {
-    const mock = jest.fn().mockResolvedValue({ ok, status: ok ? 200 : 500, json: async () => body });
-    globalThis.fetch = mock as unknown as typeof fetch;
-    return mock;
-  };
+// Stage 6A (0304): the per-message capture was retired; the same payload is what Reflect hands its one command (0299).
+describe('captureCommandPayload', () => {
   const command = {
     items: [{ memoryId: 'a1', type: 'PERSONAL_FACT' as const, content: 'أنا ساكن في المعادي.', importance: 0.65, expiresAt: null, slot: 'RESIDENCE' as const,
       temporal: 'CURRENT' as const, subject: 'SELF' as const, personName: null, personRelation: null, terms: ['ساكن', 'معاد'] },
@@ -128,21 +115,10 @@ describe('PostResponseIntelligenceRepository.completeUnderstandingCapture', () =
     audit: [{ part: 'fact' as const, index: 0, verdict: 'KEPT' }],
   };
 
-  it('sends one service-role RPC with aligned parallel arrays, person labels, forget / correct and the flattened terms', async () => {
-    const fetchMock = respond('COMPLETED');
-    await expect(new PostResponseIntelligenceRepository().completeUnderstandingCapture(executionId, command, 3)).resolves.toBe('COMPLETED');
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0];
-    // RE-ANCHORED by S8B-03 (CP1, E6): the v4 command (v3 is its wrapper), with the typed confirmations (none here).
-    // RE-ANCHORED by CTKL-01 C-16 (0224): v5 = v4 run only by the attempt holding the claim (p_attempt).
-    // RE-ANCHORED by CTKL-01 Task 6 D (0228, candidate): v6 = the fenced v4 plus each correction's verified person label
-    // (NULL when the correction named nobody) and the coverage of the turn's compound Memory.
-    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 4, Knowledge Integrity (0290; declared): v7 = v6 and, in the same
-    // transaction, the provenance of what it wrote and the further records a correction replaces (p_lineage).
-    // RE-ANCHORED by ARC 2 Stage 5 (0291; declared): v8 = the same command with no number of facts and no length but payload sanity.
-    expect(url).toBe('https://database.example.test/rest/v1/rpc/complete_post_response_personal_capture_v8');
-    expect(JSON.parse(init.body)).toEqual({
-      p_execution_id: executionId, p_memory_ids: ['a1', 'a2'], p_types: ['PERSONAL_FACT', 'PERSONAL_FACT'],
+  it('aligned parallel arrays, person labels, forget / correct and the flattened terms', () => {
+    const payload = captureCommandPayload(command);
+    expect(payload).toEqual({
+      p_memory_ids: ['a1', 'a2'], p_types: ['PERSONAL_FACT', 'PERSONAL_FACT'],
       p_contents: ['أنا ساكن في المعادي.', 'سلمى بقت مدرسة إنجليزي.'], p_importances: [0.65, 0.65], p_expires_at: [null, null],
       p_slots: ['RESIDENCE', null], p_temporals: ['CURRENT', 'CURRENT'], p_subjects: ['SELF', 'OTHER'],
       p_person_names: [null, 'سلمى'], p_person_relations: [null, 'مراتي'], p_index_memory_ids: ['b2'],
@@ -151,33 +127,20 @@ describe('PostResponseIntelligenceRepository.completeUnderstandingCapture', () =
       p_correct_memory_ids: ['f6', 'h8'], p_correct_new_ids: ['g7', 'i9'], p_correct_types: ['PERSONAL_FACT', 'PERSONAL_FACT'],
       p_correct_contents: ['ليلى عندها 8 سنين.', 'أنا ساكن في طنطا.'], p_correct_importances: [0.65, 0.65], p_correct_slots: [null, 'RESIDENCE'],
       p_correct_temporals: ['CURRENT', 'CURRENT'], p_correct_person_names: ['ليلى', null], p_correct_person_relations: ['بنتي', null],
-      p_confirmed_memory_ids: [], p_lineage: { sources: [], supersedes: [] }, p_attempt: 3,
+      p_confirmed_memory_ids: [], p_lineage: { sources: [], supersedes: [] },
     });
     // No identity the database derives itself, no address form (not adopted), and the content-free audit never leaves the API.
-    expect(JSON.parse(init.body)).not.toHaveProperty('p_user_id');
-    expect(init.body).not.toMatch(/address|audit|KEPT/u);
+    expect(payload).not.toHaveProperty('p_user_id');
+    expect(JSON.stringify(payload)).not.toMatch(/address|audit|KEPT/u);
   });
 
-  it('sends the provenance and the many-to-one targets in the SAME command, ids only; there is no formation part', async () => {
+  it('sends the provenance and the many-to-one targets in the SAME command, ids only', () => {
     const sourced = { ...command,
       items: [{ ...command.items[0], sources: { turnIds: ['t-1'], memoryIds: ['k-1'] } }, command.items[1]],
       corrections: [{ ...command.corrections[0], alsoTargetMemoryIds: ['x1', 'x2'], sources: { turnIds: [], memoryIds: ['f6'] } }, command.corrections[1]] };
     const lineage = { sources: [{ memoryId: 'a1', turnIds: ['t-1'], memoryIds: ['k-1'] }, { memoryId: 'g7', turnIds: [], memoryIds: ['f6'] }],
       supersedes: [{ memoryId: 'g7', targetIds: ['x1', 'x2'] }] };
-    const fetchMock = respond('COMPLETED');
-    await expect(new PostResponseIntelligenceRepository().completeUnderstandingCapture(executionId, sourced, 1)).resolves.toBe('COMPLETED');
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[0][0]).toBe('https://database.example.test/rest/v1/rpc/complete_post_response_personal_capture_v8');
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body).p_lineage).toEqual(lineage);
-  });
-
-  it('maps NO_OP and fails closed on any other answer or transport failure', async () => {
-    respond('NO_OP');
-    await expect(new PostResponseIntelligenceRepository().completeUnderstandingCapture(executionId, command, 3)).resolves.toBe('NO_OP');
-    for (const [body, ok] of [[true, true], [null, true], ['COMPLETED', false]] as const) {
-      respond(body, ok);
-      await expect(new PostResponseIntelligenceRepository().completeUnderstandingCapture(executionId, command, 3)).rejects.toThrow('POST_RESPONSE_DATABASE_UNAVAILABLE');
-    }
+    expect(captureCommandPayload(sourced).p_lineage).toEqual(lineage);
   });
 });
 
@@ -298,7 +261,8 @@ describe('post-response takes no session lease: the seven clock-advancing writes
     // the Information Gap synchronization keeps QIR-006's stable v1 entry point (idempotent, deliberately unfenced).
     // RE-ANCHORED by CTKL-01 Task 6 D (0228, candidate): the capture is v6 (v5's fence, then the labels and the coverage).
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 4, Knowledge Integrity (0290; declared): the capture is v7 (v6, then its lineage).
-    for (const rpc of ['complete_post_response_personal_capture_v8', 'execute_post_response_confidence_batch_v2', 'execute_post_response_hypothesis_update_batch_v2',
+    // RE-ANCHORED by Stage 6A (0304, 2026-12-24; declared): the per-message capture is retired; Reflect writes through its own command.
+    for (const rpc of ['execute_post_response_confidence_batch_v2', 'execute_post_response_hypothesis_update_batch_v2',
       'persist_post_response_hypothesis_generation_v2', 'sync_post_response_information_gaps_v1']) {
       expect(source('post-response-intelligence.repository.ts')).toMatch(new RegExp(`\\(\\s*'(?:rpc/)?${rpc}'`, 'u'));
     }

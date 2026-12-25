@@ -32,7 +32,7 @@ export async function said(u, s, content, seconds = 600, { unread = false, reply
   return user;
 }
 /** Only this person is reflected on (the scenarios share one database). */
-export const only = async (...people) => { await q('UPDATE cognition_private.unified_people SET enabled = user_id = ANY ($1)', [people]); };
+export const only = async (...people) => { await q("UPDATE cognition_private.unified_people SET since = 'infinity' WHERE NOT user_id = ANY ($1)", [people]); };
 export const claim = async ({ quiet = 300_000, lease = 30_000, budget = 12_000, text = 6_000, onCall = 1_100, topics = false } = {}) => {
   for (;;) {
     const c = (await server('SELECT public.server_claim_reflection_v1($1, $2, $3, $4, $5) AS c', [quiet, lease, budget, text, onCall]))[0].c;

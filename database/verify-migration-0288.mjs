@@ -46,6 +46,7 @@
 //       the primitive's own answer for the claimed person less what the stretch formed; a live Memory the primitive
 //       refuses is absent; no Memory, Reading or conversation of another person appears
 //   E1  the account erasure removes everything (the formation_episodes rows included); nothing remains
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';

@@ -79,6 +79,7 @@ import { runVerifier } from './public-runtime-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { EDITED_0259, RELATIONS_0259, RESPONSIBILITIES_0259, before0291, declaredEdits0259, reverse0259 } from './isr-01-0259-anchor.mjs';
 import { RESTING_0262, derivedBar0262Applied, referenceHeld0262, reverse0262 } from './isr-01-0262-anchor.mjs';
+import { supplyRuleOf0301 } from './isr-01-0301-anchor.mjs';
 import { referenceTopics0263, reverse0263, topicBar0263Applied } from './isr-01-0263-anchor.mjs';
 
 const LABEL = '0259';
@@ -158,6 +159,9 @@ async function installOld() {
       await q(body.replace(OLD_ITEM_BAR_END, `${OLD_ITEM_BAR_END}      OR (p_kind = 'TOPIC_NAME_GIST' AND cognition_private.sensitive_inference_excluded_v1(p_user_id, 'THREAD_NAME', p_item_id))\n`));
     }
   }
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 6A (0307, QAN-BL-INTEL-47; declared): this verifier proves the BAR. What is withheld from the
+  // supply beside it (one forgotten support is enough) is 0307's own rule and has its own verifier; inside these scenarios it is 0301's, as before.
+  await supplyRuleOf0301(rows);
   if (oracle === 'set') {
     const resting = await one(`SELECT p.provolatile v, p.pronargs n FROM pg_proc p WHERE p.oid = '${SCRATCH}.readings_resting_on_barred_memories_v1(uuid)'::regprocedure`);
     assert.deepEqual([resting.v === 'v', resting.n], [false, 1], 'the old derived Readings are not volatile and depend on the person alone: one value per person per statement');

@@ -31,6 +31,7 @@
 //       silent for LEGACY / HELD / a pause; a deleted topic's reference is withheld
 //   N1..N7 NEGATIVE CONTROLS (each protection removed in a rolled-back transaction, the leak observed)
 //   E1  the account erasure removes every work row, item and cognition row of the persons
+import './before-one-path.mjs'; // 0304 (declared): a person as they stood before the one path began with the agreement
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';

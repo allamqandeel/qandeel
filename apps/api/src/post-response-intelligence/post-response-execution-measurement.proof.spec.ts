@@ -38,7 +38,6 @@ import { DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS } from '../hypothesi
 import { DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS } from '../hypothesis/hypothesis-intent-extraction-provider.config';
 import { HypothesisIntentExtractionProviderError } from '../hypothesis/hypothesis-intent-extraction-provider.types';
 import { DEFAULT_HYPOTHESIS_EVIDENCE_ASSOCIATION_TIMEOUT_MS } from '../hypothesis/hypothesis-evidence-association-provider.config';
-import { DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS } from '../personal-understanding/personal-understanding-capture-provider.config';
 
 const XAUTOCLAIM_MIN_IDLE_MS = 30_000;
 const RECLAIM_COUNT = 1;
@@ -601,7 +600,6 @@ async function simulate(scenario: Scenario): Promise<SimResult> {
       execution.effects.set(key, { effect_key: key, state: 'CLAIMED', result_code: null, result_reference: null, result_payload: null } as never); return true;
     }),
     completeMemory: (id: string, result: { decision: string; evidenceId?: string }) => rpc(turnOfExecution(id), 'completeMemory', () => result.decision === 'SKIP' ? complete(id, 'MEMORY_WRITE', 'NO_FRESH_EVIDENCE') : complete(id, 'MEMORY_WRITE', 'FRESH_EVIDENCE_CREATED', null, result.evidenceId ?? null)),
-    completeUnderstandingCapture: (id: string) => rpc(turnOfExecution(id), 'completeUnderstandingCapture', () => { const turn = turnOfExecution(id)!; const ok = complete(id, 'UNDERSTANDING_CAPTURE_PROVIDER', 'NO_UNDERSTANDING_RECORDED'); if (ok) { clockWrite(turn); wrote(turn, 'capture_v4'); } return ok ? 'COMPLETED' : 'NO_OP'; }),
     completeAssociation: (id: string, result: { code: string; commands?: unknown }) => rpc(turnOfExecution(id), 'completeAssociation', () => complete(id, 'ASSOCIATION_PROVIDER', result.code, result.code === 'AUTHORIZED_COMMANDS' ? result.commands : null)),
     completeIntent: (id: string, result: { status: string; intent?: unknown }) => rpc(turnOfExecution(id), 'completeIntent', () => complete(id, 'INTENT_PROVIDER', result.status === 'AUTHORIZED' ? 'INTENT_AUTHORIZED' : 'INTENT_NOT_AUTHORIZED', result.intent ?? null)),
     buildSubjectGroundingUniverse: (id: string) => rpc(turnOfExecution(id), 'buildSubjectGroundingUniverse', () => turnOfExecution(id)!.est === 'DONE'
@@ -715,12 +713,7 @@ async function simulate(scenario: Scenario): Promise<SimResult> {
           : { status: 'NO_ASSOCIATION' };
       },
     };
-    const understanding = {
-      prepare: async (context: { sourceTurnId: string }) => { const turn = turnOf(context); await db(5); return turn.plan.cls === 'ACK' ? null : { turnId: context.sourceTurnId, voiceBand: 'HIGH' }; },
-      propose: async (plan: { turnId: string }) => { const turn = byId.get(plan.turnId)!; await provider(turn, 'UNDERSTANDING', turn.plan.lat.U, DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS); return { items: [], index: [], corrections: [], reaffirmed: [], ended: [], forget: [] }; },
-      withoutOtherPeople: (command: unknown) => command,
-    };
-    const dispatcher = new PostResponseIntelligenceDispatcherService(heldBy(repository, hold) as never, authority as never, enrichment as never, extraction as never, assembler as never, generator as never, association as never, new PostResponseProviderBudgetService(), undefined, understanding as never);
+    const dispatcher = new PostResponseIntelligenceDispatcherService(heldBy(repository, hold) as never, authority as never, enrichment as never, extraction as never, assembler as never, generator as never, association as never, new PostResponseProviderBudgetService());
     const dispatch = dispatcher.dispatch.bind(dispatcher);
     dispatcher.dispatch = async (raw: string, options?: Parameters<typeof dispatch>[1]) => {
       const event = JSON.parse(raw) as { subject_turn_id: string; subject_user_id: string };
@@ -1109,12 +1102,13 @@ const B_PINNED_VERDICTS: Record<string, string> = {
   '4 users / 1 instance(s) / K=4': 'aggregate GROWING / interference none / text fair / live fair',
   '4 users / 2 instance(s) / K=4': 'aggregate GROWING / interference none / text fair / live fair',
   '4 users / 3 instance(s) / K=4': 'aggregate GROWING / interference none / text fair / live fair',
-  '8 users / 1 instance(s) / K=4': 'aggregate GROWING / interference GROWING / text INFLATED / live INFLATED',
+  // RE-ANCHORED by Stage 6A (2026-12-24; declared; was: interference GROWING, and 16 / 3 INFLATED): the per-message capture left the turn.
+  '8 users / 1 instance(s) / K=4': 'aggregate GROWING / interference none / text INFLATED / live INFLATED',
   '8 users / 2 instance(s) / K=4': 'aggregate GROWING / interference none / text fair / live fair',
   '8 users / 3 instance(s) / K=4': 'aggregate GROWING / interference none / text fair / live fair',
   '16 users / 1 instance(s) / K=4': 'aggregate GROWING / interference GROWING / text INFLATED / live INFLATED',
   '16 users / 2 instance(s) / K=4': 'aggregate GROWING / interference GROWING / text INFLATED / live INFLATED',
-  '16 users / 3 instance(s) / K=4': 'aggregate GROWING / interference GROWING / text INFLATED / live INFLATED',
+  '16 users / 3 instance(s) / K=4': 'aggregate GROWING / interference none / text fair / live fair',
   '4 users / 1 instance(s) / K=8': 'aggregate GROWING / interference none / text fair / live fair',
   '4 users / 2 instance(s) / K=8': 'aggregate GROWING / interference none / text fair / live fair',
   '8 users / 3 instance(s) / K=8': 'aggregate GROWING / interference none / text fair / live fair',
@@ -1163,7 +1157,7 @@ describe('CTKL-01 AEA - execution measurement of the corrected architecture (MOD
     expect(host).toContain('if (answered === provider) worker.providerAnswered();');
     expect(worker).toMatch(/ providerAnswered\(\): void \{\s+this\.signalRecovery\(\);\s+\}/u);
     expect(worker).not.toContain("if (outcome === 'COMMITTED' && mode === 'PROVIDER') this.signalRecovery();");
-    expect([DEFAULT_PERSONAL_UNDERSTANDING_CAPTURE_TIMEOUT_MS, DEFAULT_HYPOTHESIS_EVIDENCE_ASSOCIATION_TIMEOUT_MS, DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS, DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS]).toEqual([25_000, 5_000, 5_000, 10_000]);
+    expect([DEFAULT_HYPOTHESIS_EVIDENCE_ASSOCIATION_TIMEOUT_MS, DEFAULT_HYPOTHESIS_INTENT_EXTRACTION_TIMEOUT_MS, DEFAULT_HYPOTHESIS_CANDIDATE_GENERATION_TIMEOUT_MS]).toEqual([5_000, 5_000, 10_000]);
     // Reply latency is not on the post-response path: nothing outside the post-response module imports the consumer or the
     // dispatcher, and the text request commits the outbox row before (and independently of) any background work.
     const module = readFileSync(join(__dirname, 'post-response-intelligence.module.ts'), 'utf8');
@@ -1502,9 +1496,14 @@ describe('CTKL-01 AEA - execution measurement of the corrected architecture (MOD
     // Near and over capacity no value is fair: the share only moves the inflation between text and live users (a small share
     // favours text through releases), so the residual there is CAPACITY (offered load per slot), answered by K or instances.
     const fair = (x: { textInflMax: number; liveInflMax: number }) => x.textInflMax <= 14 && x.liveInflMax <= 14;
+    const fairValues: Record<string, string[]> = {};
     for (const key of ['16 users / 3 instance(s) / K=4', '8 users / 1 instance(s) / K=4']) {
-      for (const [v, x] of Object.entries(out[key])) expect([key, v, fair(x as { textInflMax: number; liveInflMax: number })]).toEqual([key, v, false]);
+      fairValues[key] = Object.entries(out[key]).filter(([, x]) => fair(x as { textInflMax: number; liveInflMax: number })).map(([v]) => v);
     }
+    // RE-ANCHORED by Stage 6A (2026-12-24; declared): without the per-message capture (the longest provider stage) 16 users on 3 instances
+    // are inside capacity for every value but a hold of 16 with a wide share; 8 users on ONE instance stay over it, whatever the value.
+    expect(fairValues['8 users / 1 instance(s) / K=4']).toEqual([]);
+    for (const h of [32, 64, 128]) for (const sh of shares) expect(fairValues['16 users / 3 instance(s) / K=4']).toContain(`hold ${h} / share ${sh}`);
   }, 1_800_000);
 
   it('DEFECT 1 (one instance, K = 4; was: hold 2 x K shared across users): 4 users mixed - a text user must not wait more than one execution (14 s) longer than when alone', async () => {

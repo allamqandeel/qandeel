@@ -1,10 +1,7 @@
-// ISR-01 ARC 2 / Stage 5, Steps 2 and 3: hosts what a person on the unified path has instead of the separate background passes -
-// REFLECT (reflection/), and finding the words of a matter they asked to forget (forgotten-words.ts).
-//
-// REFLECT is INERT BY DEFAULT, as its neighbours are: only where it is switched ON (`ISR_UNIFIED_WORKER=on`), and even then
-// for nobody whose unified path is not on (0297, `server_set_unified_v1`). FINDING FORGOTTEN WORDS is protection, not the new
-// path: it runs in every process but a test one, for everybody (0301) - until the words are found, everything they could be in is
-// withheld. Several instances may host both at once.
+// ISR-01 ARC 2 / Stage 5, Steps 2 and 3; the one path since Stage 6A (0304): hosts REFLECT (reflection/), which forms the knowledge of
+// everyone who agreed, and finding the words of a matter they asked to forget (forgotten-words.ts), which protects everybody (0301):
+// until the words are found, everything they could be in is withheld. It runs in every process but a test one. Several instances may
+// host both at once.
 import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { productionAiProviderCallAccounting } from '../ai-usage/production-ai-provider-call-accounting';
 import { CognitionGateService } from '../cognition/cognition-gate.service';
@@ -20,10 +17,7 @@ import { createStructuredBrain } from '../model-router/structured-brain.factory'
 import { loadPersonalUnderstandingCaptureBrainConfig } from '../personal-understanding/personal-understanding-capture-provider.config';
 import { reflectOnce, REFLECTION_POLICY, type ReflectionDeps, type ReflectionResult } from '../reflection/reflection.worker';
 import { forgettingAsked } from './forgetting-asked';
-import { unifiedWorkerEnabled } from './unified-switch';
 import { findForgottenWords } from './forgotten-words';
-
-export { unifiedWorkerEnabled };
 
 /** The silence after which a conversation is reflected on: the policy's five minutes unless configuration names 1 s to 1 day. */
 export function reflectionQuietMs(environment: NodeJS.ProcessEnv = process.env): number {
@@ -58,7 +52,7 @@ export class UnifiedWorkerHost implements OnModuleInit, OnModuleDestroy {
     this.unlisten = forgettingAsked.listen(() => { void this.forget(); });
     this.timer = setInterval(() => {
       void this.forget();
-      if (unifiedWorkerEnabled()) this.running ??= this.reflect().finally(() => { this.running = null; });
+      this.running ??= this.reflect().finally(() => { this.running = null; });
     }, REFLECTION_POLICY.intervalMs);
     this.timer.unref?.();
   }
