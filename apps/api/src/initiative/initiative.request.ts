@@ -45,7 +45,9 @@ export async function initiativeRequest(raw: unknown, usable: (kind: 'MEMORY' | 
   if (raw === null || typeof raw !== 'object') return null;
   const read = raw as Row;
   const intention = (read.intention ?? {}) as Row;
-  if (typeof read.now !== 'string' || !safe(intention.about)) return null;
+  // Her words for it go at any forgetting of theirs (0308); what it rests on, which still stands, then speaks for it.
+  const wordsGone = intention.about === null;
+  if (typeof read.now !== 'string' || (!wordsGone && !safe(intention.about))) return null;
   const [items, readings] = [list(read.items).filter((row) => text(row.id) !== null && safe(row.content)), list(read.readings).filter((row) => text(row.id) !== null && safe(row.statement))];
   const [memories, understood] = await Promise.all([usable('MEMORY', items.map((row) => row.id as string)), usable('READING', readings.map((row) => row.id as string))]);
   if (items.some((row) => row.rests === true && !memories.includes(row.id as string))) return null;
@@ -65,7 +67,7 @@ export async function initiativeRequest(raw: unknown, usable: (kind: 'MEMORY' | 
     ...some('readings', readings.filter((row) => understood.includes(row.id as string)).map((row) => ({ standing: row.status, statement: row.statement }))),
     ...some('words', list(read.words).filter((row) => safe(row.text)).map((row) => ({ said: row.said, text: row.text }))),
     ...some('restsOn', known.filter((row) => row.rests).map((row) => row.item)),
-    intention: { about: intention.about, meantOn: intention.meantOn, from: intention.from, until: intention.until },
+    intention: { ...(wordsGone ? { about: null, aboutIt: 'Your own words for it are not kept any more; restsOn, readings and words are what it came from.' } : { about: intention.about }), meantOn: intention.meantOn, from: intention.from, until: intention.until },
     ...(read.less === true ? { theirWish: 'They asked that you begin conversations with them less often.' } : {}),
     now: `${weekdayOf(read.now)} ${read.now}`,
   })}</moment_source>`;

@@ -23,7 +23,7 @@ export interface InitiativeDeps {
   /** Content-free: the result, and which protection or change it met. */
   readonly observe?: (result: InitiativeResult, why: string | null) => void;
 }
-interface Claim { readonly initiativeId: string; readonly attempt: number; readonly userId: string; readonly about: string }
+interface Claim { readonly initiativeId: string; readonly attempt: number; readonly userId: string; /** Null once her words for it went (0308). */ readonly about: string | null }
 
 /** One claim, worked to its end. Never throws. */
 export async function initiativeOnce(deps: InitiativeDeps, policy: InitiativePolicy = INITIATIVE_POLICY): Promise<InitiativeResult> {
@@ -50,7 +50,7 @@ export async function initiativeOnce(deps: InitiativeDeps, policy: InitiativePol
     const permit = consent.permitted ? await deps.permits.acquire(held.userId, 'TEXT_SEMANTIC_ANALYSIS', { respectCriticalWindow: true, maxWaitMs: 0 }) : null;
     if (permit === null) return await leave('NOT_NOW');
     try {
-      const raw = await deps.rpc<unknown>('server_initiative_material_v1', { ...by, p_terms: memoryQueryTerms(held.about), p_token_budget: policy.knownTokens });
+      const raw = await deps.rpc<unknown>('server_initiative_material_v1', { ...by, p_terms: memoryQueryTerms(held.about ?? ''), p_token_budget: policy.knownTokens });
       const request = await initiativeRequest(raw, (kind, ids) => deps.gate.usable(held.userId, kind, ids));
       if (request === null) return await leave('NOT_NOW');
       asked = true;

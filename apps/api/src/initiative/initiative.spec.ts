@@ -43,6 +43,13 @@ describe('Stage 6B: the moment', () => {
     expect(parse(request.data).theirWish).toBe('They asked that you begin conversations with them less often.');
     expect(request.instructions).toContain('English');
   });
+  it('once her words for it went (any forgetting takes them all), what it still rests on speaks for it', async () => {
+    const read = parse((await initiativeRequest({ ...MATERIAL, intention: { ...MATERIAL.intention, about: null } }, all))!.data);
+    expect(read.intention).toMatchObject({ about: null, aboutIt: expect.stringContaining('restsOn'), from: '2026-12-24T18:00' });
+    expect(read.restsOn).toHaveLength(2);
+    expect(parse((await initiativeRequest(MATERIAL, all))!.data).intention).not.toHaveProperty('aboutIt');
+    expect(await initiativeRequest({ ...MATERIAL, intention: { ...MATERIAL.intention, about: 'password: Zx9!kk21' } }, all)).toBeNull();
+  });
   it('asks nothing when something it rests on may not be used; what is only near is simply left out', async () => {
     expect(await initiativeRequest(MATERIAL, async (kind, ids) => (kind === 'MEMORY' ? ids.filter((id) => id !== 'm2') : ids))).toBeNull();
     expect(parse((await initiativeRequest(MATERIAL, async (kind, ids) => (kind === 'MEMORY' ? ids.filter((id) => id !== 'm3') : ids)))!.data)).not.toHaveProperty('alsoKnown');
@@ -61,7 +68,7 @@ describe('Stage 6B: the moment', () => {
   });
 });
 
-function world(over: { permitted?: boolean; permit?: boolean; answer?: string | Error; outcome?: object; commitFails?: number; material?: unknown } = {}) {
+function world(over: { permitted?: boolean; permit?: boolean; answer?: string | Error; outcome?: object; commitFails?: number; material?: unknown; about?: string | null } = {}) {
   const calls: [string, Record<string, unknown>][] = [];
   const sent: StructuredBrainRequest[] = [];
   const seen: [string, string | null][] = [];
@@ -70,7 +77,7 @@ function world(over: { permitted?: boolean; permit?: boolean; answer?: string | 
   const deps = {
     rpc: async (name: string, body: Record<string, unknown>) => {
       calls.push([name, body]);
-      if (name === 'server_claim_initiative_v1') return { initiativeId: 'i1', attempt: 2, userId: USER, about: 'اسأله عن المقابلة' };
+      if (name === 'server_claim_initiative_v1') return { initiativeId: 'i1', attempt: 2, userId: USER, about: 'about' in over ? over.about : 'اسأله عن المقابلة' };
       if (name === 'server_initiative_material_v1') return 'material' in over ? over.material : MATERIAL;
       if (name === 'server_complete_initiative_v1') { if (fails > 0) { fails -= 1; throw new Error('lost'); } return over.outcome ?? { outcome: 'SPOKEN' }; }
       return true;
@@ -92,6 +99,11 @@ describe('Stage 6B: the worker', () => {
     expect(w.calls[2][1]).toEqual({ p_initiative_id: 'i1', p_attempt: 2, p_verdict: { act: 'SPEAK', text: 'إيه الأخبار؟' } });
     expect(w.sent).toHaveLength(1);
     expect(w.released).toHaveBeenCalledTimes(1);
+  });
+  it('an intention whose words went is looked at like any other', async () => {
+    const w = world({ about: null, material: { ...MATERIAL, intention: { ...MATERIAL.intention, about: null } } });
+    expect(await initiativeOnce(w.deps, POLICY)).toBe('SPOKEN');
+    expect(w.calls[1][1]).toMatchObject({ p_terms: [] });
   });
   it('without consent, room, or what it rests on, nothing is asked and no look is counted', async () => {
     for (const over of [{ permitted: false }, { permit: false }, { material: null }]) {
