@@ -1,7 +1,7 @@
-# ANDEEL — Stage 06B — Proactive Intelligence — Execution Contract v1
+# ANDEEL — Stage 06B — Proactive Intelligence — Execution Contract v1.1
 
-**Date:** 2026-12-25. **Status:** PREPARED FOR THE PRODUCT OWNER'S REVIEW. It authorizes nothing: no code, migration, paid request, push, pull request, CI cycle or hosted change.
-**Authority:** the Product Owner's "Stage 06B — Proactive Intelligence — Contract Preparation Authorization" (2026-12-25).
+**Date:** 2026-12-25. **Status:** **APPROVED** by the Product Owner on 2026-12-25 with all twelve decisions of section 15 and the six binding amendments of **section 16, which governs wherever another section still reads differently**. Execution is authorized locally, inside section 16.7.
+**Authority:** the Product Owner's "Stage 06B — Contract Preparation Authorization" and "Stage 06B — Final PO Contract Approval & Execution Authorization" (both 2026-12-25).
 **Base:** `main` `d424ec51` (Stage 6A merged, pull request 442). Next free migration: `0308`.
 **Rule above every section:** Luna understands. Engineering enables and protects.
 **Carried directives:** [development and evaluation](ANDEEL_INTELLIGENCE_DEVELOPMENT_AND_EVALUATION_DIRECTIVE_v1.md); the cognitive freedom directive of 2026-12-22.
@@ -77,17 +77,17 @@ Success is not measured by messages sent, opened or answered.
 
 ### 3.2 Forming: what Reflect is asked
 
-Proposed wording, for Luna only:
+Wording, for Luna only (amended by CA-S6B-01):
 
-> "comeBack: is there anything here you would want to come back to them about yourself, before they next speak to you? Most conversations leave nothing, and then it is empty. What decides is whether it would be good for
+> "comeBack: is there anything you would want to come to them about yourself, before they next speak to you? It may come from this conversation or from anything you know of them, their life and what you two have. Leave it empty when there is nothing. What decides is whether it would be good for
 > them, from you, and at that time; you know them, so you judge. about: what it is and why it matters to them, in your own words, for you alone. rests: the K#, N#, R#, C# or U# it comes from. from and until: the first
 > and the last moment at which it would still be right, in their own days and hours. waiting (I1, I2, ...) is what you already meant to come back to: keep it by saying nothing, change it, or let it go when it was talked
 > about, was settled, or no longer feels right."
 
-- **Where it comes from.** From what she has just understood, so it may rest on a fact, a reading, a context or only on words of the conversation. No pending-matter record, kind or topic is needed.
+- **Where it comes from.** From anything she understands of the person: this conversation, what is known from before, their circumstances, interests, and the relationship. It rests on something real, named in `rests`; whether that is a good enough reason is hers alone. No earlier event, promise, pending-matter record, kind or topic is needed.
 - **Time.** `from` and `until` are instants computed from her local day and hour; a date alone is accepted and means that day. A matter whose date is unknown is hers to judge ("in a few days"); she may move it later.
   Engineering checks only that the two are readable, in order, and not past.
-- **Nothing more is analysed.** The same stretch, the same request, the same material plus what is waiting.
+- **Nothing more is analysed.** The same stretch, the same request, the same material plus the waiting intentions that concern it (3.10).
 
 ### 3.3 Between forming and the moment
 
@@ -95,7 +95,7 @@ Proposed wording, for Luna only:
   intention and settles it. Nothing is sent while words of the person are still to be learned.
 - **Something it rests on is corrected or ended.** The intention is not cancelled by a rule: a corrected detail may leave the reason standing. It cannot be spoken before Luna has seen the change, in Reflect or at the
   moment itself.
-- **Something it rests on is forgotten, or consent ends.** It is withdrawn and its words are erased in the same transaction. No judgement is asked for.
+- **Any one thing it rests on is forgotten, deleted, withheld or no longer permitted, or consent ends.** It is withdrawn and its words are erased in the same transaction, although other sources remain (CA-S6B-03). Luna may form it again, herself, from what is left.
 
 ### 3.4 The moment: the one added request
 
@@ -117,8 +117,7 @@ Proposed wording:
 | Send by rule when nothing changed | Whether a change matters is meaning, and engineering must not judge it |
 | Ask a model regularly whether to contact | Forbidden, and it buys nothing |
 
-**It is bounded by nature.** It happens only at a moment Luna chose, at most once for each arrival of that moment, and only after every protection passed. `WAIT` sets a later moment; after three waits the intention returns
-to Reflect, which decides when the person next speaks. That is an operational bound on spending on one intention, not a limit on her judgement; it is in the audit.
+**It is bounded by nature.** It happens only at a moment Luna chose, and only after every protection passed. `WAIT` sets a later moment, as often as she judges right. The spending boundary that replaces "three waits" is in 16.4: it can delay a look, never end an intention.
 
 ### 3.5 The opening in the conversation (CA-09)
 
@@ -164,6 +163,11 @@ The consent text is a promise already made, so the starting value "Allow" is not
 - **The answer is a recorded choice** (one instant beside the existing control: when the person chose). Choosing Allow or Less in the existing settings page is the same permission.
 - **Without it nothing is spoken and no request at the moment is made.** Reflect is not asked for intentions either, so nothing private is prepared for a purpose the person has not permitted.
 - **It changes no memory or understanding.** The consent text itself stays word for word.
+
+### 3.10 Which waiting intentions Reflect sees (CA-S6B-06)
+
+Not all of them, every time. The database hands over a waiting intention when this conversation concerns it: it rests on something this request already carries (the same knowledge, its replacement, a context, or this conversation), or its time passed without its being said since Luna last looked.
+The others stay as they are, cost nothing, and are looked at in full at their own moment, so none depends on being shown to survive. Ended ones are never carried. There is no number of intentions allowed and no ranking.
 
 ## 4. Scope and exclusions
 
@@ -225,7 +229,7 @@ a change of model for existing roles or of their reasoning level; real delivery 
 | At most one proactive interruption in 24 hours, three in seven days; 48 hours on a matter left unanswered. Counted on openings, since the present count sees only deliveries to a phone and carries no matter for Personal items | Approved protection of the person from interruption (P3 §14) | **Kept as approved.** It overrides Luna: she may judge that a second matter in one day is right. It then waits, it is not lost. Decision 4 |
 | Nothing is spoken before the person's newest words are learned, or while they are talking | Execution protection | Necessary; prevents speaking on stale knowledge |
 | One opening per intention; nothing after `until` | Execution protection | `until` is her own |
-| Three waits, then back to Reflect | Spending bound | Reported; if it ever overrides a real judgement in the evaluation it is removed |
+| At most four paid looks for one person in 24 hours (16.4) | Temporary spending boundary | Delays a look, ends nothing; every delay is counted and reported; reviewed if it ever held back a real judgement |
 | Readable dates in order; no internal mark in the text; a message no longer than an ordinary reply may be | Form | Necessary |
 
 ### 6.2 What is deliberately not built
@@ -246,9 +250,9 @@ The five kinds of contact in the authorization (follow-up, time-sensitive, conti
 | Permission | No recorded choice, no intention, no request, no opening | Verifier; a new person and one who only changed another setting |
 | Control | Off ends delivery at once and no moment is asked for. **Off never changes memory or understanding** (approved D35); what was waiting is ended, not saved for later | Verifier and unit tests |
 | Forgetting | The triggers that erase derived words cover intentions and undelivered openings; a claimed one is fenced out | Forget before, during and after |
-| Deleting a conversation | Intentions resting only on it are withdrawn; the rest are looked at by Luna with what remains | Verifier |
+| Deleting a conversation | Every intention that rests on it, even in part, is withdrawn; Luna may form one again from what remains | Verifier |
 | Account erasure | The table is in the coverage registry | Existing erasure proof, extended |
-| Current evidence | What it rests on is read as it stands at the moment, with its lineage | State cases |
+| Current evidence | What it rests on is read as it stands at the moment, with its lineage, and compared again when the opening is committed (16.5) | State cases; a change during the request |
 | Quiet hours | The person's own zone; checked before the request, so no money is spent on a message that cannot go; and again by Push | Clock tests, including a change of zone and of summer time |
 | Once only | A lease and a fence number; one opening per intention by a database rule; the intention's id is Activity's key | Two workers at once; stopped before, during and after the commit |
 | Recovery | An expired lease is taken again. A request whose answer was lost may be asked again once; the message can still be stored only once. Publishing is retried without repeating the opening | Fault injection |
@@ -404,4 +408,38 @@ ran in about 30 minutes. At the timebox the work stops with what it has.
 | 11 | USD 2.50 ceiling, 14-hour timebox, one corrective round | Approve |
 | 12 | `INTEL-48` as the first step, integrated together with 6B | Approve |
 
-Approval of this contract authorizes steps 1 to 6 locally: local code, local migrations `0308` and `0309`, the synthetic paid runs inside the ceiling, and local commits. Push, pull request, CI, merge, hosted change, activation and Stage 7 each need their own authorization.
+All twelve were approved on 2026-12-25, subject to section 16.
+
+## 16. The Product Owner's binding amendments (2026-12-25)
+
+### 16.1 CA-S6B-01 — Freedom of initiative
+Initiative is not follow-up. An intention may come from accumulated understanding of the person, their circumstances, interests, relationship and earlier knowledge, with no event, promise, pending matter, topic or recent conversation behind it. It must rest on evidence; engineering checks that the evidence exists and is permitted, never what it means or
+whether it is worth it. No wording shown to Luna tells her how often a reason occurs. Silence is legitimate and is never a target. Life C holds opportunities of this kind too.
+
+### 16.2 CA-S6B-02 — Replay integrity
+Settled **first**, straight after 6B.0, and before any paid evaluation. To be shown: full and partial Replay; the right speaker; order in time and in the conversation; existing written, voice and call records unchanged; analysis and map continuity; deletion and ownership. No invented human message, no rewritten history. If Replay's approved contract would
+have to change, the work returns to the Product Owner before it is implemented.
+
+### 16.3 CA-S6B-03 — Protection of a derived intention
+One source lost withdraws the whole intention at once, wherever its content then is: waiting, claimed, in a request in flight, in its description and reason, in an opening generated and not yet committed, in the context or cached supply of a conversation, in a pending Activity item or notification, and after recovery from an interruption. Each place has its own proof. Luna may form it
+again from what is still permitted. Unaffected knowledge is untouched. `QAN-BL-INTEL-47` stays open.
+
+### 16.4 CA-S6B-04 — Economic bounds that restrict nothing cognitive
+"Three waits" is withdrawn. In its place one temporary, purely financial boundary: **at most four paid looks for one person in any 24 hours** (about USD 0.006). It is not about any matter or its worth. A look it holds back stays due and is taken when the window opens. An intention whose `until` passes while engineering held it (this boundary, quiet hours, a ceiling, an outage) is not
+dropped in silence: it is recorded as passed unsaid with what held it, and shown once to Luna in the next Reflect, who may form it again. Every hold is counted and reported. If the boundary ever stops a meaningful initiative it is reviewed. The approved protections from interruption stay, with their measured effects.
+
+### 16.5 CA-S6B-05 — Current knowledge at the moment of commitment
+The claim takes a mark of everything the decision depends on: the person's newest message, a call in progress, what the intention rests on, the person's current knowledge, forgetting, consent and its epoch, the recorded permission and control, quiet hours and time zone. The commit takes the same mark again under a lock. If it differs, nothing is stored or delivered: a protection ends or
+holds the intention, and a change of understanding sends it back to Luna with the present context. Proved for each change during the request: a new message; knowledge corrected or ended; the matter resolved; consent or permission changed; a conversation or call begun; evidence withheld; quiet hours, zone or controls changed.
+
+### 16.6 CA-S6B-06 — Bounded and reusable context
+As in 3.10. Measured: tokens, requests, storage and retrieval added, and how they grow with a long history.
+
+### 16.7 Limits, checkpoints, authority
+- **Money and time, `QAN-BL-INTEL-48` included:** expected USD 1.40, 2.20 with the correction, **hard ceiling 2.50**; expected 8.5 hours, **hard timebox 14**; at most **one** cognitive corrective round. Paid requests carry synthetic data only. No change of provider, model or existing reasoning level.
+- **Order (replaces section 12's):** 6B.0; the Replay question; material frozen; 6B.1 to 6B.4; free verification; Checkpoint A; every paid run, "before" included; Checkpoint B.
+- **Checkpoint A** requires: 6B.0 done and verified; Replay compatibility established; cognitive freedom preserved; every protection and free check passed; candidate and evaluation reference frozen; budgets respected. If all hold, the paid evaluation proceeds.
+- **Checkpoint B** returns measured results and the final candidate for a separate decision.
+- **6B.0** must show actual behaviour at run time, not settings. If the protection of people who have not agreed cannot be demonstrated, the work stops with the blocker.
+- **Authorized:** local implementation, local migrations, the free verification and paid evaluation of this contract, local commits and documents, one corrective round. **Not authorized:** push, pull request, merge, CI, hosted migration or activation, real personal data, Stage 7, reopening 6A, new cognitive restrictions, further engines or model requests.
+- Judgement, execution and evaluation reliability are reported apart. More messages are not an improvement by themselves.

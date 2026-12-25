@@ -4666,6 +4666,8 @@ The status is unchanged.
     runs' screenshots finds the same six cores moved by the same `0, −44` as main's PASS. The pan is not at fault; the
     case's identity rule now has fewer node cores to stand on in a crowded synthetic Thread. Neither the bounds nor the
     case changed.
+- **Progress note (Stage 6A after its merge, `main` `d424ec51`, 2026-12-25; no field changed).** iOS World run 51749593846: iPhone 17 ar and en passed. The small-device cell (job 159979371268) failed on one case only, X-PAN-ZOOMED NOT TESTED (too few
+  recognisable node cores in the frame to measure): inconclusive. The iOS Targeted run 51749593801 was never given a macOS machine and did not execute.
 - **Progress note (`RECOVERY-01` Task 11, after its merge, 2026-12-14; no field changed; [record §7](e2e/QANDEEL_RECOVERY_01_TASK_11_IOS_REAL_EXPERIENCE_IMPLEMENTATION_RECORD_v1.md).7 – §7.10).**
   The Product Owner APPROVED EX-T11-03 (a) – (d); Task 11 merged via pull request #434 as `87219b70`. On head `4855c0ca`
   (run 49271506640): iPhone 17 ar S-EXPANDED and S-CONV-ENTRY FAIL after a Maestro timeout (`exit 124`; both PASS on
@@ -8706,6 +8708,8 @@ request). Nothing here authorizes implementation (BG-07).
 - **PR #441 (2026-12-24).** Not reached in API CI run 51570851300 at `8f956ddb`: an earlier step failed. Locally, the whole proof, P04 included,
   passed twice on the `0302` schema with PostgREST v16.6 and rclone v1.75.1 on Windows, once on a fresh database and once after the S6 proofs
   before it. That is not the exit criterion, and the cause of the CI failure stays undiagnosed. Status unchanged: a release blocker.
+- **Re-observed on `main` `d424ec51` (2026-12-25), API CI run 51749593827, step 418, v12.2.9.** The identical failure (`P04 intro-media/c4b2e21b-… is gone from the data directory`, `true !== false`). rclone's log shows the LIST of `intro-media/`
+  after the removal and no DELETE OBJECT for the key, the signature of PR #437. Undiagnosed; not classified as environmental, there being no evidence for it. Status unchanged: a release blocker.
 - **Why deferred.** The Product Owner accepted Stage 2 integration conditionally and directed no further CI cycle; the
   requirement is not waived. On 2026-12-20 the Product Owner accepted a conditional engineering exception for the
   integration of PR #437 and continued development only; it does not waive this item or weaken any deletion guarantee.
@@ -8739,6 +8743,7 @@ request). Nothing here authorizes implementation (BG-07).
   Product Owner's documented engineering exception; not passed.
 - **PR #441 (2026-12-24).** Not reached in API CI run 51570851300. Locally, the listed proofs that can run there passed on PostgREST v16.6
   only (Stage 5 record section 23). The four pinned versions and the `prove-0196` proofs against S3 were not run. Status unchanged.
+- **Re-observed on `main` `d424ec51` (2026-12-25), API CI run 51749593827, step 418.** The same nine proofs passed on v12.2.9 before P04; the same list after it, and every proof on v13.0.8, v14.18 and v16.4, was not reached and not passed. Status unchanged.
 - **Why deferred.** As for `QAN-BL-MATCH-07`.
 - **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
 - **Severity.** `HIGH`.
