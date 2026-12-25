@@ -307,10 +307,13 @@ BEGIN
                        FROM (SELECT y.*, sum(cognition_private.estimated_item_tokens_v1(y.words)) OVER (ORDER BY y.created_at DESC, y.id DESC) AS running FROM (
                                SELECT t.id, t.role, t.created_at, t.role = 'ASSISTANT' AND t.source_turn_id IS NULL AS opening, public.shown_words_v1(t.id, t.content) AS words FROM public.conversation_turns t
                                 WHERE t.user_id = v_row.user_id AND t.role IN ('USER', 'ASSISTANT') AND t.content <> '' AND t.status <> 'CANCELLED' AND NOT cognition_private.subject_barred_v1(v_row.user_id, 'SESSION', t.session_id)
+                                  AND NOT EXISTS (SELECT 1 FROM cognition_private.initiatives o WHERE o.turn_id = t.id AND o.user_id = t.user_id AND o.activity = 'WITHDRAWN')
                                 ORDER BY t.created_at DESC, t.id DESC LIMIT 40) y) x WHERE x.running <= p_token_budget),
+    -- Not one whose conversation they deleted, nor one that rested on what they took back (0308 marks it): from that moment, not from the erasure.
     'lastOpening', (SELECT jsonb_build_object('said', to_char(t.created_at AT TIME ZONE v_zone, 'YYYY-MM-DD"T"HH24:MI'), 'text', public.shown_words_v1(t.id, t.content),
                        'answered', EXISTS (SELECT 1 FROM public.conversation_turns a WHERE a.user_id = v_row.user_id AND a.role = 'USER' AND a.status <> 'CANCELLED' AND a.created_at > t.created_at))
-                      FROM cognition_private.initiatives o JOIN public.conversation_turns t ON t.id = o.turn_id WHERE o.user_id = v_row.user_id AND o.state = 'SPOKEN' ORDER BY o.ended_at DESC LIMIT 1));
+                      FROM cognition_private.initiatives o JOIN public.conversation_turns t ON t.id = o.turn_id WHERE o.user_id = v_row.user_id AND o.state = 'SPOKEN'
+                       AND o.activity IS DISTINCT FROM 'WITHDRAWN' AND NOT cognition_private.subject_barred_v1(v_row.user_id, 'SESSION', t.session_id) ORDER BY o.ended_at DESC LIMIT 1));
 END$$;
 
 -- Luna's verdict: {act: 'SPEAK', text} | {act: 'WAIT', from, until} | {act: 'LET_GO'}. It counts only for the world it was given in.

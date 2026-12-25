@@ -11,6 +11,9 @@
 //   L1  held to its end: it lapses with what held it, and Reflect sees it once
 //   R1  the readers: Reply, Read, Reflect, a call, the way there; and none of them takes it for the person's words
 //   R2  deletion of the conversation, forgetting, the export, the account
+//   R3  a deletion counts for every later look from the moment it is asked, before anything is erased: no earlier opening brings its words back,
+//       a look begun before it stores nothing, a lost worker is given it without them; what stands apart from it stays, and can carry a new intention
+//       (negative control: the reader as it was gives the deleted words)
 //   N1  NEGATIVE CONTROLS: without the mark a stale opening is stored; without the hold it is asked at night
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -20,7 +23,7 @@ import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
 import { a, call, capture, continuity, control, count, erase, exchange, fact, newSession, one, q, replica, rows, section, server, turn, withdraw } from './unified-verifier-support.mjs';
 import { claim, only, said } from './reflection-verifier-support.mjs';
-import { asOwner, choose, forget, get, reading, reflect, settings, state, whole, world, zone, ZONE } from './initiative-verifier-support.mjs';
+import { asOwner, choose, forget, get, reading, reflect, settings, state, want, whole, world, zone, ZONE } from './initiative-verifier-support.mjs';
 
 /** Everything they said is learned, and was said a while ago. */
 async function rested(u, hours = 30) {
@@ -260,6 +263,56 @@ async function scenarios(report) {
     await server('SELECT public.server_name_forgotten_words_v1($1, $2, $3::uuid[], $4::jsonb) AS r', [scope.scopeId, x.u, scope.originTurnIds, JSON.stringify([{ turnId: asked, start: null, end: null }, { turnId: done.turnId, start: 0, end: SPEAK.text.length }])]);
     assert.equal(await count("SELECT count(*) FROM cognition_private.openings_between_v1($1, NULL, NULL) o WHERE o.words LIKE '%المطعم%'", [x.s]), 0);
     assert.deepEqual((await one('SELECT activity FROM cognition_private.initiatives WHERE id = $1', [done.id])).activity !== null, true);
+  });
+  const removeConversation = async (u, s) => assert.equal((await server("SELECT outcome FROM public.server_delete_my_cognitive_subject_v1($1, $2, 'SESSION', $3)", [u, randomUUID(), s]))[0].outcome, 'DELETED');
+  await section(report, 'R3 a deletion counts at once for what comes after', async () => {
+    const SECRET = 'لما قلتي بكره نفسي كنتِ تقصدي إيه؟';
+    /** Their last conversation, with an opening in it that says their words again; and something else that is due. */
+    const quoted = async () => {
+      const x = await ready(); const night = await newSession(x.u); await exchange(x.u, night, 'بكره نفسي'); await rested(x.u, 26);
+      const first = await due(x, { memory: [x.m2.id] }); const c = await look(); assert.equal(c.initiativeId, first);
+      const r = await answer(c, { act: 'SPEAK', text: SECRET }); assert.deepEqual([r.outcome, r.sessionId], ['SPOKEN', night]);
+      await replica(() => q("UPDATE cognition_private.initiatives SET ended_at = ended_at - interval '3 days' WHERE id = $1", [first])); await rested(x.u, 72);
+      return { ...x, night, first, second: await due(x) };
+    };
+    const x = await quoted();
+    let c = await look(); assert.equal(c.initiativeId, x.second);
+    assert.equal((await see(c)).lastOpening.text, SECRET, 'while it is theirs to keep, she knows what she said last');
+    await removeConversation(x.u, x.night);
+    assert.equal(await count('SELECT count(*) FROM public.conversation_turns WHERE session_id = $1 AND content = $2', [x.night, SECRET]), 1, 'nothing is erased yet');
+    // The look that began before it: what is written is not said, and she is asked again with what is so now.
+    const stale = await answer(c, SPEAK); assert.equal(stale.outcome, 'CHANGED'); assert.match(stale.why, /FORGETTING/u); assert.equal((await openings(x.u)).length, 1);
+    const without = async (m, what) => { assert.equal(m.lastOpening, null, what); assert.equal(/بكره نفسي/u.test(JSON.stringify(m)), false, what); };
+    c = await look(); assert.equal(c.initiativeId, x.second); let m = await see(c); await without(m, 'no word of it is given');
+    assert.deepEqual(m.items.filter((i) => i.rests).map((i) => i.id), [x.m1.id]); assert.equal(m.conversation.length > 0, true, 'their other conversations stay');
+    // A worker lost here: the next one is given the same.
+    await q("UPDATE cognition_private.initiatives SET lease_until = clock_timestamp() - interval '1 second', next_at = clock_timestamp() WHERE id = $1", [x.second]);
+    c = await look(); assert.equal(c.initiativeId, x.second); m = await see(c); await without(m, 'nor after a lost worker');
+    // NEGATIVE CONTROL: the reader as it was.
+    await control(async () => {
+      const was = (await one("SELECT pg_get_functiondef('public.server_initiative_material_v1(uuid,integer,text[],integer)'::regprocedure) AS d")).d;
+      const guard = "AND o.activity IS DISTINCT FROM 'WITHDRAWN' AND NOT cognition_private.subject_barred_v1(v_row.user_id, 'SESSION', t.session_id)"; assert.equal(was.split(guard).length, 2);
+      await q(was.replace(guard, () => ''));
+      const old = (await q('SELECT public.server_initiative_material_v1($1, $2, $3::text[], 3000) AS r', [c.initiativeId, c.attempt, []])).rows[0].r;
+      await assert.rejects(() => without(old, 'defective'), assert.AssertionError); assert.equal(old.lastOpening.text, SECRET, 'the defect gives the deleted words');
+    });
+    assert.equal((await answer(c, SPEAK)).outcome, 'SPOKEN', 'and what stands apart from it is said'); assert.notEqual((await openings(x.u)).find((t) => t.content === SPEAK.text).session_id, x.night);
+
+    // An opening that stands in ANOTHER conversation and rested on what was said in the deleted one.
+    const y = await ready(); const night = await newSession(y.u); const u1 = await said(y.u, night, 'بكره نفسي', 900); await exchange(y.u, y.s, 'كلام في محادثة تانية'); await rested(y.u, 26);
+    const unit = (await one('SELECT id FROM public.conversation_units WHERE source_turn_id = $1', [u1])).id;
+    const first = await due(y, { memory: [], unit: [unit] }); c = await look(); assert.equal(c.initiativeId, first);
+    const r = await answer(c, { act: 'SPEAK', text: SECRET }); assert.deepEqual([r.outcome, r.sessionId], ['SPOKEN', y.s]);
+    await replica(() => q("UPDATE cognition_private.initiatives SET ended_at = ended_at - interval '3 days' WHERE id = $1", [first])); await rested(y.u, 72);
+    const second = await due(y, { memory: [y.m2.id] }); const lost = await due(y, { memory: [y.m2.id], unit: [unit] });
+    await removeConversation(y.u, night);
+    assert.deepEqual(await state(lost), ['WITHDRAWN', 'SOURCE_LOST', null]); assert.equal((await notices(y.u))[0].withdrawn_at !== null, true, 'its notice is taken back');
+    c = await look(); assert.equal(c.initiativeId, second); m = await see(c); await without(m, 'not from the conversation it was said in either');
+    assert.equal(m.conversation.some((w) => w.text === 'كلام في محادثة تانية'), true, 'the rest of that conversation stays');
+    assert.equal((await answer(c, { act: 'LET_GO' })).outcome, 'LET_GO');
+    // Nothing stands between her and a new intention from what is still theirs to use.
+    let again; const made = await reflect(y, async () => { again = await want({ memoryIds: [y.m2.id] }); return { form: [again] }; });
+    assert.equal(made.m.comeBack !== null, true); assert.deepEqual([(await get(again.id)).state, (await get(again.id)).memory_ids], ['WAITING', [y.m2.id]]);
   });
   await section(report, 'N1 negative controls', async () => {
     const x = await ready(); const id = await due(x); const c = await look();
