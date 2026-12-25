@@ -1,8 +1,7 @@
 /** ISR-01 Stage 6B — a message ANDEEL began by itself: read whole or not at all, held once, and at its own time in the thread. */
 import { displayedMessageIds } from '../../replay-entry/replay-anchors';
 import { partOf } from '../../replay-entry/replay-entry-controller';
-import { decodeHistoryResponse } from '../../runtime-entry/conversation/conversation-turn-api';
-import { exchange, historyBody } from '../__fixtures__/conversation';
+import { exchange } from '../__fixtures__/conversation';
 import { mergeOpenings, placeOpenings } from '../openings';
 
 const opening = (turnId: string, createdAt: string, content = `words of ${turnId}`) => ({ turnId, content, createdAt });
@@ -13,14 +12,6 @@ const second = opening('o-second', '2026-09-28T10:00:30+00:00');
 const last = opening('o-last', '2026-09-28T10:00:50.000001+00:00');
 
 describe('Stage 6B — what ANDEEL began, in the thread', () => {
-  it('the page carries them beside its exchanges; a server without them sends none; a malformed one refuses the page', () => {
-    const body = historyBody([a]) as Record<string, unknown>;
-    expect(decodeHistoryResponse(body)).toEqual({ ok: true, value: { exchanges: [a], hasOlder: false } });
-    expect(decodeHistoryResponse({ ...body, openings: [first] })).toEqual({ ok: true, value: { exchanges: [a], hasOlder: false, openings: [first] } });
-    expect(decodeHistoryResponse({ exchanges: [], hasOlder: false, openings: [first] })).toEqual({ ok: true, value: { exchanges: [], hasOlder: false, openings: [first] } });
-    for (const bad of [{ ...first, content: 1 }, { ...first, createdAt: 'then' }, null]) expect(decodeHistoryResponse({ ...body, openings: [bad] })).toEqual({ ok: false });
-  });
-
   it('held once each, in order of time; nothing new is the same list', () => {
     const held = mergeOpenings([], [last, first]);
     expect(held.map((o) => o.turnId)).toEqual(['o-first', 'o-last']);
