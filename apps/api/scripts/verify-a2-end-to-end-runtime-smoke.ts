@@ -59,8 +59,8 @@ import {
   DeterministicIntentExtractionProvider,
 } from './a2-e2e-smoke/deterministic-providers';
 import { establishFinalSemanticChain } from './a2-e2e-smoke/final-semantic-chain-fixture';
-import { A2_DATA_OUTSIDE, PgBackgroundIntelligenceDataApiAdapter } from './a2-e2e-smoke/pg-background-intelligence-data.adapter';
-import { A2_LEDGER_OUTSIDE, PgPostResponseIntelligenceRepositoryAdapter } from './a2-e2e-smoke/pg-post-response-intelligence.adapter';
+import { PgBackgroundIntelligenceDataApiAdapter } from './a2-e2e-smoke/pg-background-intelligence-data.adapter';
+import { PgPostResponseIntelligenceRepositoryAdapter } from './a2-e2e-smoke/pg-post-response-intelligence.adapter';
 import { productionPort } from './a2-e2e-smoke/production-port';
 import { PgRuntimeEventAdminRepositoryAdapter } from './a2-e2e-smoke/pg-runtime-event-admin.adapter';
 import { SmokeDbSession } from './a2-e2e-smoke/smoke-db';
@@ -328,9 +328,9 @@ async function main(): Promise<void> {
     stage = 'REDIS_READ';
     // -----------------------------------------------------------------------
     const pgDataAdapter = new PgBackgroundIntelligenceDataApiAdapter(db);
-    const dataApi = productionPort<BackgroundIntelligenceDataApiService>()(pgDataAdapter, A2_DATA_OUTSIDE);
+    const dataApi = productionPort<BackgroundIntelligenceDataApiService>()(pgDataAdapter, []);
     const pgLedgerAdapter = new PgPostResponseIntelligenceRepositoryAdapter(db);
-    const ledger = productionPort<PostResponseIntelligenceRepository>()(pgLedgerAdapter, A2_LEDGER_OUTSIDE);
+    const ledger = productionPort<PostResponseIntelligenceRepository>()(pgLedgerAdapter, []);
     const authority = new BackgroundIntelligenceAuthorityService(new BackgroundIntelligenceContextFactory(), dataApi);
     const enrichment = new BackgroundIntelligenceEnrichmentService(
       dataApi, new MemoryWriteEvaluatorService(),

@@ -36,10 +36,8 @@ import type { PostResponseReadiness } from '../../src/post-response-intelligence
 import type { A2Port } from './production-port';
 import type { SmokeDbSession } from './smoke-db';
 
-/** The production command this smoke does not reproduce: the Personal Understanding capture (0186 / 0223), never on the A2 path. */
-export const A2_LEDGER_OUTSIDE = ['completeUnderstandingCapture'] as const;
-
-export class PgPostResponseIntelligenceRepositoryAdapter implements A2Port<PostResponseIntelligenceRepository, typeof A2_LEDGER_OUTSIDE[number]> {
+/** Every public command of the production class is reproduced; nothing is named as outside the A2 path (production-port.ts). */
+export class PgPostResponseIntelligenceRepositoryAdapter implements A2Port<PostResponseIntelligenceRepository> {
   /** Transport-only observability: how many times the canonical migration-0038 sync command was invoked. */
   informationGapSyncCount = 0;
   /** Transport-only observability: how many times the managed migration-0061 Brain Context completion command was invoked. */
