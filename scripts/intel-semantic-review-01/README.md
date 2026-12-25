@@ -168,7 +168,7 @@ it):
 - the durable establishment: the application's `ConversationSemanticEstablishmentService` (segmentation, the unified
   interpretation with its retrieval), its `DatabaseBackgroundPermitGate` and claim bound, in a `CallAnalysisWorker` composed
   as `call-analysis-worker.host.ts` composes it (the application's own host is off, `LIVE_CALL_ANALYSIS_WORKER=off`);
-- the live attention lane: the application's `LIVE_CALL_ATTENTION` (`LIVE_CALL_PROVISIONAL_ATTENTION=ON`) and its settlement;
+- the live attention lane: the application's `LIVE_CALL_ATTENTION` and its settlement;
 - consolidation and reconciliation: a `ConsolidationWorker` composed as its host composes it (`brainConsolidationBinding`),
   drained on the sampler's tick.
 

@@ -2,7 +2,7 @@
  * ISR-01 Stage 3 (contract §2.5) — the person's corrections of their topics, on the PEEK of a topic of «all my topics now»,
  * and the quiet notes of what ANDEEL changed on its own, in the same mode's rail. Drawn exactly as the PEEK's other acts
  * (the sheet's chips; the integration layer defines no colour): NO redesign. Hidden unless the server says the person's
- * corrections exist (the flag ANDEEL_KNOWLEDGE_CORRECTIONS and STEWARDSHIP's mode: the notes route answers `active`).
+ * corrections exist (STEWARDSHIP's mode: the notes route answers `active`).
  *
  *   «ده مش موضوع»     → a confirmation in place → not-a-topic (RETIRE); the topic leaves the world, «تراجع» stays in the rail
  *   «هو نفس موضوع تاني» → the person's other topics as chips → a confirmation in place → merge into the chosen one

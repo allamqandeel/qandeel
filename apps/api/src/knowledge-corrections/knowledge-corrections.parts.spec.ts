@@ -12,14 +12,12 @@ const C = '33333333-3333-4333-8333-333333333333';
 const CU1 = '44444444-4444-4444-8444-444444444441';
 const CU2 = '44444444-4444-4444-8444-444444444442';
 const H1 = '55555555-5555-4555-8555-555555555551';
-const ON = { ANDEEL_KNOWLEDGE_CORRECTIONS: 'on' };
 
 type Impl = (name: string, body: Record<string, unknown>) => unknown;
-function service(impl: Impl, mode = 'ACTIVE', environment: NodeJS.ProcessEnv = ON) {
+function service(impl: Impl, mode = 'ACTIVE') {
   const rpc = { rpc: jest.fn(async (name: string, body: Record<string, unknown>) => impl(name, body)) };
   const gate = { mode: jest.fn(async () => mode) };
   const s = new KnowledgeCorrectionsService(rpc as never, gate as never);
-  s.environment = environment;
   return { s, rpc, gate };
 }
 const errorOf = async (work: Promise<unknown>) => work.then(() => null, (e: unknown) => e);
@@ -52,11 +50,7 @@ describe('ISR-01 Stage 3 amendment 4 - the topic parts read', () => {
     expect(rpc.rpc.mock.calls.map(([, body]) => body.p_user_id)).toEqual([OTHER, U]);
   });
 
-  it('OFF (the flag): 404, nothing read; LEGACY: 409 NOT_ACTIVE, nothing read; the database down: 503', async () => {
-    const off = service(database, 'ACTIVE', {});
-    expect(await errorOf(off.s.parts(U, T1))).toBeInstanceOf(NotFoundException);
-    expect(off.rpc.rpc).not.toHaveBeenCalled();
-    expect(off.gate.mode).not.toHaveBeenCalled();
+  it('LEGACY: 409 NOT_ACTIVE, nothing read; the database down: 503', async () => {
     const legacy = service(database, 'LEGACY');
     const refused = await errorOf(legacy.s.parts(U, T1));
     expect(refused).toBeInstanceOf(ConflictException);

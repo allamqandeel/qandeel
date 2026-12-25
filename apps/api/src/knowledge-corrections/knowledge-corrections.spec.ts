@@ -6,7 +6,6 @@ import type { ValidatedTopicCorrection } from '../interpretation/interpretation-
 import { confirmCorrectionGuidance, SEPARATION_QUESTION_COPY, separationQuestionExample } from '../reply-intents/confirm-correction';
 import { CorrectionConfirmationService } from './correction-confirmation.service';
 import { KnowledgeCorrectionsController } from './knowledge-corrections.controller';
-import { knowledgeCorrectionsEnabled } from './knowledge-corrections.flag';
 import { CORRECTION_REQUESTS, KnowledgeCorrectionsService } from './knowledge-corrections.service';
 import { correctionId, pendingActJson, routeCorrectionAnswer, routeTopicCorrection, separationAsks } from './natural-correction.router';
 import { answerOf } from './person-act';
@@ -20,16 +19,14 @@ const C = '33333333-3333-4333-8333-333333333333';
 const CU = '44444444-4444-4444-8444-444444444441';
 const H1 = '55555555-5555-4555-8555-555555555551';
 const S = '66666666-6666-4666-8666-666666666666';
-const ON = { ANDEEL_KNOWLEDGE_CORRECTIONS: 'on' };
 
 type Impl = (name: string, body: Record<string, unknown>) => unknown;
 const api = (impl: Impl) => ({ rpc: jest.fn(async (name: string, body: Record<string, unknown>) => impl(name, body)) });
 const gate = (mode = 'ACTIVE') => ({ mode: jest.fn(async () => mode) });
-function service(impl: Impl, mode = 'ACTIVE', environment: NodeJS.ProcessEnv = ON) {
+function service(impl: Impl, mode = 'ACTIVE') {
   const rpc = api(impl);
   const g = gate(mode);
   const s = new KnowledgeCorrectionsService(rpc as never, g as never);
-  s.environment = environment;
   return { s, rpc, g };
 }
 /** The act writer's world: both topics are the person's, the writer answers `answer`. */
@@ -41,25 +38,6 @@ const writer = (answer: Record<string, unknown> = { outcome: 'APPLIED', reason_c
   throw new Error(`unexpected ${name}`);
 };
 const errorOf = async (work: Promise<unknown>) => work.then(() => null, (e: unknown) => e);
-
-describe('ISR-01 Stage 3 knowledge corrections - the flag (D-S3-5)', () => {
-  it('is off unless the environment says on / true', () => {
-    expect(knowledgeCorrectionsEnabled({})).toBe(false);
-    expect(knowledgeCorrectionsEnabled({ ANDEEL_KNOWLEDGE_CORRECTIONS: 'off' })).toBe(false);
-    expect(knowledgeCorrectionsEnabled({ ANDEEL_KNOWLEDGE_CORRECTIONS: '1' })).toBe(false);
-    expect(knowledgeCorrectionsEnabled({ ANDEEL_KNOWLEDGE_CORRECTIONS: ' ON ' })).toBe(true);
-    expect(knowledgeCorrectionsEnabled({ ANDEEL_KNOWLEDGE_CORRECTIONS: 'true' })).toBe(true);
-  });
-
-  it('off: every route is 404 and nothing is read or written', async () => {
-    const { s, rpc, g } = service(writer(), 'ACTIVE', {});
-    expect(await errorOf(s.correct(U, T1, CORRECTION_REQUESTS.merge(T1), { commandId: C, intoThreadId: T2 }))).toBeInstanceOf(NotFoundException);
-    expect(await errorOf(s.notes(U))).toBeInstanceOf(NotFoundException);
-    expect(await errorOf(s.seeNote(U, C))).toBeInstanceOf(NotFoundException);
-    expect(rpc.rpc).not.toHaveBeenCalled();
-    expect(g.mode).not.toHaveBeenCalled();
-  });
-});
 
 describe('ISR-01 Stage 3 knowledge corrections - the routes (§2.5)', () => {
   it('are guarded, take no user id, and are exactly the contract\'s', () => {
@@ -357,12 +335,10 @@ describe('ISR-01 Stage 3 amendment 4 - natural separation (GAP-B1): routing, com
       ? [{ pending_id: C, correction_kind: 'SEPARATE', thread_ids: [T1], asked: false, subject_cu_ids: [CU], proposed_name: 'شغل البيت', name_source: 'ANDEEL' }]
       : [{ thread_id: T1, name_text: 'البيت' }]));
     const on = new CorrectionConfirmationService(rpc as never);
-    on.environment = ON;
     expect((await on.prepare(U, S))?.guidance).toContain('هل «شغل البيت» أمر مستقل، وليس جزءًا من «البيت»؟');
     const unclear = new CorrectionConfirmationService(api((name) => (name === 'server_read_pending_correction_v1'
       ? [{ pending_id: C, correction_kind: 'SEPARATE', thread_ids: [T1], asked: false, subject_cu_ids: [], proposed_name: null, name_source: null }]
       : [{ thread_id: T1, name_text: 'البيت' }])) as never);
-    unclear.environment = ON;
     expect((await unclear.prepare(U, S))?.guidance).toContain('أي جزء تحديدًا');
   });
 });
@@ -376,25 +352,19 @@ describe('ISR-01 Stage 3 reply intent CONFIRM_CORRECTION (§2.6 item 4)', () => 
     expect(confirmCorrectionGuidance({ kind: 'NOT_A_TOPIC', topicNames: ['a<b>"c'] })).toContain('"a b c"');
   });
 
-  it('off: no read and nothing to ask; on: only an open, not yet asked correction; marks it asked at the turn', async () => {
-    const off = new CorrectionConfirmationService(api(() => { throw new Error('no call'); }) as never);
-    off.environment = {};
-    await expect(off.prepare(U, S)).resolves.toBeNull();
+  it('only an open, not yet asked correction; marks it asked at the turn', async () => {
     const asked = new CorrectionConfirmationService(api(() => [{ pending_id: C, correction_kind: 'SAME_AS', thread_ids: [T1, T2], asked: true }]) as never);
-    asked.environment = ON;
     await expect(asked.prepare(U, S)).resolves.toBeNull();
     const rpc = api((name) => (name === 'server_read_pending_correction_v1'
       ? [{ pending_id: C, correction_kind: 'SAME_AS', thread_ids: [T1, T2], asked: false }]
       : name === 'server_read_understanding_current_v1' ? [{ thread_id: T2, name_text: 'البيت' }, { thread_id: T1, name_text: 'الجنينة' }] : [{ outcome: 'ASKED' }]));
     const on = new CorrectionConfirmationService(rpc as never);
-    on.environment = ON;
     const prepared = await on.prepare(U, S);
     expect(prepared?.pendingId).toBe(C);
     expect(prepared?.guidance).toContain('"الجنينة" and "البيت"');
     await on.markAsked(U, C, CU);
     expect(rpc.rpc).toHaveBeenLastCalledWith('server_mark_pending_correction_asked_v1', { p_user_id: U, p_pending_id: C, p_turn_id: CU });
     const failing = new CorrectionConfirmationService(api(() => { throw new Error('down'); }) as never);
-    failing.environment = ON;
     await expect(failing.prepare(U, S)).resolves.toBeNull();
     await expect(failing.markAsked(U, C, CU)).resolves.toBeUndefined();
   });

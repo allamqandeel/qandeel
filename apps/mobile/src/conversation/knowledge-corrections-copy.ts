@@ -1,8 +1,8 @@
 /**
  * APPROVED — Product Copy Gate v2 (ISR-01 Stage 3, D-S3-6): the PO's "Stage 3 Final PO Acceptance & ARC 1 Closure Directive"
  * (2026-12-21) approves all rows in both languages, with rows 3, 9, 21 and 23 amended in Arabic. The gate record is
- * docs/e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_STAGE3_COPY_GATE_v1.md. Still shown only behind the
- * server flag ANDEEL_KNOWLEDGE_CORRECTIONS (off by default): no hosted activation is authorized.
+ * docs/e2e/intel-semantic-review-01/QANDEEL_INTEL_SEMANTIC_REVIEW_01_STAGE3_COPY_GATE_v1.md. Shown to a
+ * person who agreed to analysis (the server answers `active`; INTEL-48: no server switch).
  *
  * ISR-01 Stage 3 (contract §2.5) — the words of the person's corrections of their topics and of the quiet notes, in ONE
  * place. Arabic is authoritative and written first. Plain and honest: what will happen, that it can be undone, and - when

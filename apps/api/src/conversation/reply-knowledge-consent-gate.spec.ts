@@ -58,13 +58,14 @@ function realSupply(rpc: jest.Mock) {
 }
 
 /** The database, scripted: the cognitive consent in force names OPENAI only (the transition's answer, 0257). */
-type Disclosure = 'AGREED' | 'NOT_AGREED' | 'PENDING' | 'DOWN';
+type Disclosure = 'AGREED' | 'NOT_AGREED' | 'PENDING' | 'LATE' | 'DOWN';
 function database(options: { coverage?: 'ANSWERS' | 'DOWN'; disclosure?: Disclosure; knowledge?: 'ANSWERS' | 'DOWN' | 'REFUSED' } = {}) {
   const calls: string[] = [];
   const rpc = jest.fn(async (name: string, body: Record<string, unknown>) => {
     calls.push(name);
     // ISR-01 AI-01 (0265): the REPLY disclosure's answer, scripted.
     if (name === 'server_provider_disclosure_covered_v1') {
+      if (options.disclosure === 'LATE') return new Promise((resolve) => { setTimeout(() => resolve(true), 60); });
       if (options.disclosure === 'PENDING') return new Promise(() => undefined);
       if (options.disclosure === 'DOWN') throw new Error('database unavailable');
       return options.disclosure === 'AGREED';
@@ -294,12 +295,18 @@ describe('ISR-01 AI-01: the live call sends no reply request unless the REPLY di
     expect(h.db.count('server_provider_disclosure_covered_v1')).toBe(1);
   });
 
-  it('fail-closed without a new await: a pending read or no answer refuses as a technical UNAVAILABLE; no request is sent', async () => {
+  it('fail-closed: a read that never answers, or no answer, refuses as a technical UNAVAILABLE; no request is sent', async () => {
     for (const disclosure of ['PENDING', 'DOWN'] as const) {
       const h = harness({ provider: 'openai', disclosure });
       expect(await h.reply()).toMatchObject({ kind: 'FAILED', failure: 'UNAVAILABLE' });
       expect(h.requests).toEqual([]);
     }
+  });
+
+  it('QAN-BL-INTEL-48: an answer that arrives after the reply is ready is waited for, and the turn is answered', async () => {
+    const h = harness({ provider: 'openai', disclosure: 'LATE' });
+    expect((await h.reply()).kind).toBe('COMPLETE');
+    expect(h.requests).toHaveLength(1);
   });
 
   it('NEGATIVE CONTROL: with the gate not composed, the reply of the same not-agreed person is sent', async () => {

@@ -74,7 +74,7 @@ const PORT = '55840';
 const log = (line) => console.log(`[isr-01 stage4 launch] ${line}`);
 const refuse = (why) => { console.error(`[isr-01 stage4 launch] NOT RUN: ${why}; nothing was sent.`); process.exit(2); };
 
-const KNOWN = ['case', 'arch', 'base', 'quiet-ms', 'template', 'out-root', 'ceiling-usd', 'judge-run', 'judge-runs', 'judge-tag', 'judge-passes', 'call', 'unified', 'quiet', 'judge-life', 'again', 'budget', 'mode', 'confirm-cap-usd', 'campaign', 'campaign-cap-usd'];
+const KNOWN = ['case', 'arch', 'base', 'quiet-ms', 'template', 'out-root', 'ceiling-usd', 'judge-run', 'judge-runs', 'judge-tag', 'judge-passes', 'call', 'unified', 'quiet', 'judge-life', 'again', 'budget', 'mode', 'permission', 'confirm-cap-usd', 'campaign', 'campaign-cap-usd'];
 const args = {};
 for (const a of process.argv.slice(2)) {
   const m = /^--([a-z0-9-]+)=(.+)$/u.exec(a);
@@ -110,6 +110,7 @@ if (!['simulated', 'paid'].includes(mode)) refuse('--mode=simulated|paid');
 if (args.call !== undefined && args.call !== 'live') refuse('--call=live');
 if (args.unified !== undefined && (args.unified !== 'active' || arch !== 'stage5')) refuse('--unified=active, with --arch=stage5');
 const PAID = mode === 'paid';
+if (args.permission !== undefined && (PAID || !['none', 'paused', 'withdrawn', 'withdraw-in-call'].includes(args.permission))) refuse('--permission=none|paused|withdrawn|withdraw-in-call, free runs only');
 if (args.budget !== undefined && !['stage5', 'stage6a'].includes(args.budget)) refuse('--budget=stage5|stage6a');
 if (args.quiet !== undefined && args.quiet !== 'controlled') refuse('--quiet=controlled');
 const STAGE5_LANE = args.budget === 'stage5';
@@ -289,6 +290,7 @@ Object.assign(env, { READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: 'open',
   // --call=live: the scenario's CALL conversation through the product's live call runtime (isr-stage4-call.ts).
   ...(args.call === 'live' ? { ISR_CALL_CARRIER: 'live' } : {}),
   ...(STANDARD ? { ...SWITCHES, ISR_STANDARD: 'on' } : {}),
+  ...(args.permission !== undefined ? { ISR_PERMISSION: args.permission } : {}),
   // Simulated runs only (synthetic data): keep each request as it was assembled, to read and measure it.
   ...(PAID || !process.env.CTKL_SIMULATED_DUMP ? {} : { CTKL_SIMULATED_DUMP: process.env.CTKL_SIMULATED_DUMP }),
   ...(checkpointTurns.length > 0 ? { ISR_STAGE4_CHECKPOINT_TURNS: checkpointTurns.join(',') } : {}) });

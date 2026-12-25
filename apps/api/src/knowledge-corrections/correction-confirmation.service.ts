@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
 import { confirmCorrectionGuidance, type ConfirmableCorrectionKind } from '../reply-intents/confirm-correction';
-import { knowledgeCorrectionsEnabled } from './knowledge-corrections.flag';
 import { separationAsks } from './natural-correction.router';
 
 const KINDS: readonly ConfirmableCorrectionKind[] = ['SAME_AS', 'NOT_A_TOPIC', 'NOT_PART_OF', 'BELONGS_TO', 'SEPARATE'];
@@ -11,18 +10,14 @@ interface PendingRow { pending_id: string; correction_kind: string; thread_ids: 
 /**
  * ISR-01 Stage 3 (contract §2.6 item 4) - the reply's side of a pending correction: the guidance of reply intent
  * CONFIRM_CORRECTION for the one open, not yet asked correction of this conversation, and the mark that it was asked
- * (the person's answer then comes from a LATER turn). Behind the same server flag as the corrections (off: no read, and
- * the reply's guidance is byte for byte what it was). FAIL-SOFT: an unreadable answer asks nothing; it never fails a turn.
+ * (the person's answer then comes from a LATER turn). The database answers nothing for a person who has not agreed (INTEL-48:
+ * no server switch). FAIL-SOFT: an unreadable answer asks nothing; it never fails a turn.
  */
 @Injectable()
 export class CorrectionConfirmationService {
-  /** The environment the flag is read from (a test replaces it). */
-  environment: NodeJS.ProcessEnv = process.env;
-
   constructor(private readonly serverApi: SupabaseServiceRoleApiService) {}
 
   async prepare(userId: string, sessionId: string): Promise<{ pendingId: string; guidance: string } | null> {
-    if (!knowledgeCorrectionsEnabled(this.environment)) return null;
     try {
       const rows = await this.serverApi.rpc<PendingRow[]>('server_read_pending_correction_v1', { p_user_id: userId, p_session_id: sessionId });
       const row = Array.isArray(rows) ? rows[0] : undefined;

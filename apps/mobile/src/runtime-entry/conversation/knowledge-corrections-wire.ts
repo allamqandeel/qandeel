@@ -1,6 +1,6 @@
 /**
- * ISR-01 Stage 3 (contract §2.5) — the person's corrections of their topics, on the wire (server flag
- * ANDEEL_KNOWLEDGE_CORRECTIONS; off, every route is 404 and the app shows no act):
+ * ISR-01 Stage 3 (contract §2.5) — the person's corrections of their topics, on the wire (INTEL-48:
+ * no server switch; for a person who has not agreed `active` is false and the app shows no act):
  *
  *   GET  /understanding/corrections/notes                        → {active, notes}
  *   POST /understanding/corrections/notes/:noteId/seen

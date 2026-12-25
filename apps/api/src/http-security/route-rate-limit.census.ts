@@ -99,7 +99,7 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   'POST /understanding/deletions/topics/:topicId': 'AUTHENTICATED',
   'POST /understanding/deletions/readings/:readingId': 'AUTHENTICATED',
   'POST /understanding/deletions/conversations/:conversationId': 'AUTHENTICATED',
-  // ISR-01 Stage 3 (WP3.2, contract §2.5): the person's corrections of their topics and the quiet notes (behind ANDEEL_KNOWLEDGE_CORRECTIONS).
+  // ISR-01 Stage 3 (WP3.2, contract §2.5): the person's corrections of their topics and the quiet notes (INTEL-48: no switch).
   'POST /understanding/corrections/topics/:threadId/merge': 'AUTHENTICATED',
   'POST /understanding/corrections/topics/:threadId/split': 'AUTHENTICATED',
   'POST /understanding/corrections/topics/:threadId/not-a-topic': 'AUTHENTICATED',
