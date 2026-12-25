@@ -249,6 +249,15 @@ describe('ISR-01 Stage 6B: what she means to come back to', () => {
     for (const id of [I1, I2, K3, C1]) expect(withIt.data).not.toContain(id);
     expect(reflectionRequest(await materialOf(units(), undefined, asked({ less: true }))).data).toContain('less often');
   });
+  it('a new one always says when; with something waiting, one is named by its number, and null there is what stands', async () => {
+    type Part = Record<string, unknown> & { properties: Record<string, object>; anyOf: { properties: Record<string, object> }[] };
+    const entryOf = async (more: object) => (reflectionRequest(await materialOf(units(), undefined, asked(more))).schema as { properties: { comeBack: { items: Part } } }).properties.comeBack.items;
+    const none = await entryOf({ waiting: [] });
+    expect(none.properties).toMatchObject({ intention: { type: 'null' }, from: { type: 'string' }, until: { type: 'string' } });
+    const [fresh, held] = (await entryOf({})).anyOf;
+    expect(fresh).toEqual(none);
+    expect(held.properties).toMatchObject({ intention: { pattern: '^I[0-9]{1,4}$' }, until: { anyOf: [{ type: 'string' }, { type: 'null' }] } });
+  });
   it('says nothing to her of how often a reason occurs, of kinds, or of when silence is better (CA-S6B-01)', async () => {
     const { instructions } = reflectionRequest(await materialOf(units(), undefined, asked()));
     const part = /comeBack: is there.*?letGo is true to let it go\./u.exec(instructions)?.[0] ?? '';

@@ -260,16 +260,20 @@ const SCHEMA_PARTS: Record<string, object> = {
   topicActs: many(object({ act: choice(TOPIC_ACTS), topic: REF, other: nullable(REF), units: REFS, name: nullable(words(MAX_INTERPRETATION_NAME_CHARS)), gist: nullable(words(MAX_INTERPRETATION_GIST_CHARS)), evidence: EVIDENCE })),
 };
 const { topics: TOPICS_PART, reattributions, openMatters, topicActs, ...SCHEMA_BEFORE } = SCHEMA_PARTS;
-/** A new one says when, because nothing held says it already; in one she already has, null is what stands (the first paid trial: seven of eight new ones had no whole time). */
-const COME_BACK_PART = many({ anyOf: [
-  object({ intention: { type: 'null' }, about: words(MAX_COME_BACK_CHARS), rests: REFS, from: words(16), until: words(16), letGo: { type: 'boolean' } }),
-  object({ intention: REF, about: nullable(words(MAX_COME_BACK_CHARS)), rests: REFS, from: nullable(words(16)), until: nullable(words(16)), letGo: { type: 'boolean' } }),
-] });
+/**
+ * A new one says when, because nothing held says it already; in one she already has, null is what stands. With nothing waiting there is only the
+ * first shape, and a held one is named by its number alone (paid trials: new ones without a time, or with words where the number stands).
+ */
+const COME_BACK_NEW = object({ intention: { type: 'null' }, about: words(MAX_COME_BACK_CHARS), rests: REFS, from: words(16), until: words(16), letGo: { type: 'boolean' } });
+const COME_BACK_HELD = object({ intention: { type: 'string', pattern: '^I[0-9]{1,4}$' }, about: nullable(words(MAX_COME_BACK_CHARS)), rests: REFS, from: nullable(words(16)), until: nullable(words(16)), letGo: { type: 'boolean' } });
 export const REFLECTION_SCHEMA: object = Object.freeze(object(SCHEMA_PARTS));
-export const REFLECTION_SCHEMA_COME_BACK: object = Object.freeze(object({ ...SCHEMA_BEFORE, comeBack: COME_BACK_PART, topics: TOPICS_PART, reattributions, openMatters, topicActs }));
+const withComeBack = (entry: object): object => Object.freeze(object({ ...SCHEMA_BEFORE, comeBack: many(entry), topics: TOPICS_PART, reattributions, openMatters, topicActs }));
+/** Nothing waiting. */
+export const REFLECTION_SCHEMA_COME_BACK: object = withComeBack(COME_BACK_NEW);
+const REFLECTION_SCHEMA_COME_BACK_HELD: object = withComeBack({ anyOf: [COME_BACK_NEW, COME_BACK_HELD] });
 /** The one request, whole: what is asked goes with what is given. */
 export const reflectionRequest = (material: ReflectionMaterial): { readonly instructions: string; readonly schema: object; readonly data: string } => ({
-  instructions: material.comeBack === null ? REFLECTION_INSTRUCTIONS : REFLECTION_INSTRUCTIONS_COME_BACK, schema: material.comeBack === null ? REFLECTION_SCHEMA : REFLECTION_SCHEMA_COME_BACK, data: reflectionData(material) });
+  instructions: material.comeBack === null ? REFLECTION_INSTRUCTIONS : REFLECTION_INSTRUCTIONS_COME_BACK, schema: material.comeBack === null ? REFLECTION_SCHEMA : material.comeBack.waiting.length === 0 ? REFLECTION_SCHEMA_COME_BACK : REFLECTION_SCHEMA_COME_BACK_HELD, data: reflectionData(material) });
 
 export interface ReflectedFact { readonly ref?: string; readonly units: readonly string[]; readonly from: readonly string[]; readonly statement: string; readonly owner: 'SELF' | 'OTHER' | 'UNCLEAR';
   readonly personName: string | null; readonly personRelation: string | null; readonly modality: string; readonly temporal: string; readonly days: number | null; readonly asked: boolean; readonly type: string | null;
