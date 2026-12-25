@@ -43,6 +43,18 @@ const exactKeys = (value: Record<string, unknown>, keys: readonly string[]) => {
 const expectedVersionOf = (value: unknown): number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 2_147_483_647 ? value : invalid();
 
+/** One stored row as the preferences it declares; a malformed one throws. */
+export function interactionPreferencesOf(value: unknown): InteractionPreferences {
+  const row = record(value);
+  if (!isPreferenceValue('REPLY_LENGTH', row.reply_length) || !isPreferenceValue('REPLY_LANGUAGE', row.reply_language)
+    || !isPreferenceValue('HUMOUR', row.humour) || !isPreferenceValue('EXPLANATION_STYLE', row.explanation_style)) {
+    throw new Error('INTERACTION_PREFERENCES_INTEGRITY');
+  }
+  return Object.freeze({
+    replyLength: row.reply_length, replyLanguage: row.reply_language, humour: row.humour, explanationStyle: row.explanation_style,
+  }) as InteractionPreferences;
+}
+
 /**
  * IP-IMP-01 — the canonical Interaction Preferences authority (migration 0153), as the API sees it.
  *
@@ -135,19 +147,9 @@ export class InteractionPreferencesService {
     const rows = await this.repository.read(accessToken, userId);
     if (!Array.isArray(rows) || rows.length > 1) throw new Error('INTERACTION_PREFERENCES_INTEGRITY');
     if (rows.length === 0) return { preferences: DEFAULT_INTERACTION_PREFERENCES, version: 0 };
-    const row = record(rows[0]);
-    const version = row.version;
-    if (!isPreferenceValue('REPLY_LENGTH', row.reply_length) || !isPreferenceValue('REPLY_LANGUAGE', row.reply_language)
-      || !isPreferenceValue('HUMOUR', row.humour) || !isPreferenceValue('EXPLANATION_STYLE', row.explanation_style)
-      || typeof version !== 'number' || !Number.isSafeInteger(version) || version < 0) {
-      throw new Error('INTERACTION_PREFERENCES_INTEGRITY');
-    }
-    return {
-      preferences: Object.freeze({
-        replyLength: row.reply_length, replyLanguage: row.reply_language, humour: row.humour, explanationStyle: row.explanation_style,
-      }) as InteractionPreferences,
-      version,
-    };
+    const version = record(rows[0]).version;
+    if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 0) throw new Error('INTERACTION_PREFERENCES_INTEGRITY');
+    return { preferences: interactionPreferencesOf(rows[0]), version };
   }
 
   // A refusal the caller may see stays as it is (400). Everything else - an upstream failure, a malformed answer -

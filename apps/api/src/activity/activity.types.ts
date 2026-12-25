@@ -70,6 +70,8 @@ export type ProactiveChoice = 'ALLOW' | 'REDUCE' | 'OFF';
 /** The user's notification preferences, as the API and the decision layer read them. */
 export interface ActivityPreferences {
   readonly proactive: ProactiveChoice;
+  /** ISR-01 Stage 6B: they chose it themselves; until then ANDEEL begins nothing. */
+  readonly proactiveChosen: boolean;
   readonly sharedAlerts: boolean;
   readonly publicInteractions: boolean;
   readonly publicDiscovery: boolean;
@@ -82,7 +84,7 @@ export interface ActivityPreferences {
 
 /** P3 §12–§13 frozen defaults (Quiet Hours ON 23:00 → 08:00; Public Discovery OFF). */
 export const DEFAULT_PREFERENCES: ActivityPreferences = Object.freeze({
-  proactive: 'ALLOW', sharedAlerts: true, publicInteractions: true, publicDiscovery: false, introductionsAlerts: true,
+  proactive: 'ALLOW', proactiveChosen: false, sharedAlerts: true, publicInteractions: true, publicDiscovery: false, introductionsAlerts: true,
   accountUpdates: true, quietHours: Object.freeze({ enabled: true, start: 23 * 60, end: 8 * 60 }), snoozeUntil: null,
   lock: LOCK_DEFAULTS,
 });
@@ -184,11 +186,13 @@ export type PublicEntryTarget = { readonly kind: 'DISCUSSION'; readonly experien
 export type IntroductionsEntryTarget = { readonly kind: 'WORLD'; readonly worldId: string } | { readonly kind: 'PROPOSAL'; readonly proposalId: string };
 
 export type ActivityOpenView =
-  | { readonly outcome: 'ENTER'; readonly destination: { readonly kind: 'PERSONAL_CONVERSATION' | 'QANDEEL_UNDERSTANDING' } | { readonly kind: 'GENERAL_SETTINGS'; readonly section: SettingsSection } | { readonly kind: 'SHARED_WORLD'; readonly worldId: string } | { readonly kind: 'PUBLIC_WORLD'; readonly target: PublicEntryTarget } | { readonly kind: 'INTRODUCTIONS'; readonly target: IntroductionsEntryTarget } }
+  | { readonly outcome: 'ENTER'; readonly destination: { readonly kind: 'PERSONAL_CONVERSATION'; /** The conversation ANDEEL began (0309). */ readonly sessionId?: string } | { readonly kind: 'QANDEEL_UNDERSTANDING' } | { readonly kind: 'GENERAL_SETTINGS'; readonly section: SettingsSection } | { readonly kind: 'SHARED_WORLD'; readonly worldId: string } | { readonly kind: 'PUBLIC_WORLD'; readonly target: PublicEntryTarget } | { readonly kind: 'INTRODUCTIONS'; readonly target: IntroductionsEntryTarget } }
   | { readonly outcome: 'STALE' | 'UNAVAILABLE' | 'NO_ENTRY'; readonly fallback: { readonly kind: 'PERSONAL_CONVERSATION' } | { readonly kind: 'GENERAL_SETTINGS'; readonly section: SettingsSection } | null };
 
 export interface ActivityPreferencesView {
   readonly proactive: ProactiveChoice;
+  /** False: nothing is shown as chosen, and the one question may be asked. */
+  readonly proactiveChosen: boolean;
   readonly shared: { readonly alerts: boolean };
   readonly public: { readonly interactions: boolean; readonly discovery: boolean };
   /** D26 / P3 §12.2: drawn only once the capability is legitimately entered. */

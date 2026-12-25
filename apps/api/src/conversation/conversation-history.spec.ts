@@ -47,7 +47,7 @@ describe('ConversationService.listTurns — the authoritative conversation-so-fa
     repository = {
       findSession: jest.fn().mockResolvedValue(session),
       findTurn: jest.fn(),
-      findUserTurnsPage: jest.fn().mockResolvedValue([]),
+      findUserTurnsPage: jest.fn().mockResolvedValue([]), findOpenings: jest.fn().mockResolvedValue([]),
       findCompletedAssistantsForSources: jest.fn().mockResolvedValue([]),
       createTurn: jest.fn(), claimTurn: jest.fn(), finalizeTurn: jest.fn(), failTurn: jest.fn(),
       recoverExpiredGeneratingTurn: jest.fn(), cancelTurn: jest.fn(), findTurnByIdempotencyKey: jest.fn(),

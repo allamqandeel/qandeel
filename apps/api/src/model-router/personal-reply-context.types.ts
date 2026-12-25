@@ -66,6 +66,7 @@ export interface RequestedChange {
   readonly asked?: string;
 }
 
+export interface SpokenFirst { readonly at: string; readonly words?: string }
 export interface ReplyMoment {
   /** YYYY-MM-DD, local. */
   readonly today: string;
@@ -79,6 +80,8 @@ export interface ReplyMoment {
   readonly conversations?: number;
   /** Newest first. */
   readonly topics?: readonly string[];
+  /** What ANDEEL said first, on its own, since their last message (Stage 6B). */
+  readonly youBegan?: readonly SpokenFirst[];
   readonly sinceYourLastReply?: readonly MemoryOutcome[];
   readonly changes?: readonly RequestedChange[];
   /** Earlier messages of this conversation whose changes are not worked through yet. */

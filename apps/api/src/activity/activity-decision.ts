@@ -15,9 +15,12 @@ import {
  *     not), whether that surface is the event's origin, whether a Live Call is known, and at most one strip at a time.
  */
 
-/** I-08N-01 §4 — the Proactive Gate. No runtime exists on `main`; its absence is a typed answer, never a guess. */
-export type ProactiveGateVerdict = 'ABSENT';
-export const PROACTIVE_GATE: ProactiveGateVerdict = 'ABSENT';
+/**
+ * I-08N-01 §4 — the Proactive Gate's verdict; its absence is a typed answer, never a guess. ISR-01 Stage 6B (0309): PASSED for every PROACTIVE
+ * item, because the only way one comes to exist is the commit of a message Luna chose to say, under every protection of that commit.
+ */
+export type ProactiveGateVerdict = 'ABSENT' | 'PASSED';
+export const PROACTIVE_GATE: ProactiveGateVerdict = 'PASSED';
 
 
 export type Silence = 'MUTED_CONTEXT' | 'CATEGORY_OFF' | 'INTRODUCTIONS_NOT_ENTERED' | 'DISCOVERY_NOT_OPTED_IN' | 'PROACTIVE_OFF';
@@ -124,8 +127,7 @@ export function interruptionVerdict(item: ActivityItemRow, input: InterruptionIn
   if (item.interruption_settled_at !== null) return 'SETTLED';
   const silence = silenceOf(item, prefs, mutes, input.introductionsEntered === true);
   if (silence !== null) return silence;
-  // Task Contract §7: Allow and Reduce both need the real Proactive Gate's verdict. It does not exist, so proactive
-  // interruption fails closed — no score, class rule or threshold stands in for it. The item stays in Activity.
+  // Task Contract §7: Allow and Reduce both need the Proactive Gate's own verdict; without it, proactive interruption fails closed.
   if (item.kind === 'PROACTIVE' && (input.gate ?? PROACTIVE_GATE) === 'ABSENT') return 'PROACTIVE_GATE_ABSENT';
   if (item.interruption_class >= 4) return 'AMBIENT';
   if (item.kind === 'PUBLIC_DISCOVERY') return 'DISCOVERY_NO_STRIP';

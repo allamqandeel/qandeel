@@ -128,7 +128,9 @@ describe('A3-02 dispatch decision — every intent revalidated against CURRENT t
     expect(decideDispatch(claim({ preferences: prefsRow({ account_updates: false }) }), NOW)).toEqual({ kind: 'SUPPRESS', reason: 'category_off' });
     expect(decideDispatch(claim({ device: { ...claim().device, osPermission: 'DENIED' } }), NOW)).toEqual({ kind: 'SUPPRESS', reason: 'os_permission' });
     expect(decideDispatch(claim({}, { category: 'QANDEEL', kind: 'PROACTIVE', context_kind: 'PERSONAL', entry_destination: 'PERSONAL_CONVERSATION', entry_ref: null, speaker: 'QANDEEL' }), NOW))
-      .toEqual({ kind: 'SUPPRESS', reason: 'proactive_gate_absent' });
+      .toMatchObject({ kind: 'SEND', level: 'L1' }); // RE-ANCHORED by ISR-01 Stage 6B (0309): an item exists only by the gate's verdict.
+    expect(decideDispatch(claim({ preferences: prefsRow({ proactive: 'OFF' }) }, { category: 'QANDEEL', kind: 'PROACTIVE', context_kind: 'PERSONAL', entry_destination: 'PERSONAL_CONVERSATION', entry_ref: null, speaker: 'QANDEEL' }), NOW))
+      .toEqual({ kind: 'SUPPRESS', reason: 'proactive_off' });
     expect(decideDispatch(claim({}, { category: 'INTRODUCTIONS', kind: 'INTRODUCTION', context_kind: 'INTRODUCTIONS', entry_destination: 'INTRODUCTIONS', entry_ref: 'x' }), NOW))
       .toEqual({ kind: 'SUPPRESS', reason: 'introductions_not_entered' });
     expect(decideDispatch(claim({}, { interruption_class: 4 }), NOW)).toEqual({ kind: 'SUPPRESS', reason: 'ambient' });

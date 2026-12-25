@@ -24,6 +24,8 @@ export interface ActivityPreferencesRow {
   readonly quiet_hours_start: number;
   readonly quiet_hours_end: number;
   readonly snooze_until: string | null;
+  /** 0308: when they chose whether ANDEEL may begin; null: not chosen yet. The database keeps it; saving the page never sends it. */
+  readonly proactive_chosen_at?: string | null;
   readonly lock_andeel: string;
   readonly lock_shared: string;
   readonly lock_public: string;
@@ -127,6 +129,15 @@ export class ActivityRepository {
         p_lock_security: row.lock_security,
       }),
     });
+  }
+
+  chooseProactive(token: string, choice: string): Promise<unknown> {
+    return this.dataApi.request<unknown>(token, 'rpc/set_own_proactive_choice_v1', { method: 'POST', body: JSON.stringify({ p_choice: choice }) });
+  }
+
+  /** ISR-01 Stage 6B (0309): where the message this item tells of stands; null when it can no longer be opened. */
+  openingSession(token: string, itemId: string): Promise<string | null> {
+    return this.dataApi.request<string | null>(token, 'rpc/own_opening_session_v1', { method: 'POST', body: JSON.stringify({ p_item_id: itemId }) });
   }
 
   setSnooze(token: string, until: string | null): Promise<unknown> {

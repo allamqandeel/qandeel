@@ -1,5 +1,5 @@
 import {
-  CEILINGS, budgetVerdict, chooseOne, disclosureLevel, inQuietHours, interruptionVerdict, isCallSafe, localMinute, markOf,
+  CEILINGS, PROACTIVE_GATE, budgetVerdict, chooseOne, disclosureLevel, inQuietHours, interruptionVerdict, isCallSafe, localMinute, markOf,
   platformVerdict, silenceOf, type DeliveryEvidence, type PlatformInput,
 } from './activity-decision';
 import { DEFAULT_PREFERENCES, LOCK_DEFAULTS, type ActivityItemRow, type ActivityPreferences } from './activity.types';
@@ -95,11 +95,17 @@ describe('A3-01 attention decision — Proactive ANDEEL Allow / Reduce / Off (P3
     expect(markOf(proactive, prefs({ proactive: 'OFF' }), new Set(), NOW)).toBe(false);
   });
 
-  it('Allow and Reduce fail closed while no Proactive Gate exists: no score, class rule or threshold stands in for it', () => {
-    expect(verdict(proactive, prefs({ ...quietOff, proactive: 'ALLOW' }))).toBe('PROACTIVE_GATE_ABSENT');
-    expect(verdict(proactive, prefs({ ...quietOff, proactive: 'REDUCE' }))).toBe('PROACTIVE_GATE_ABSENT');
-    // Even a Class 2 Timely proactive candidate: Reduce is not "Class 2 only".
-    expect(verdict({ ...proactive, interruption_class: 2 }, prefs({ ...quietOff, proactive: 'REDUCE' }))).toBe('PROACTIVE_GATE_ABSENT');
+  // RE-ANCHORED by ISR-01 Stage 6B (0309): the gate now has a verdict. Without one it still fails closed; with it, every other rule holds.
+  it('Allow and Reduce need the Proactive Gate\'s own verdict: no score, class rule or threshold stands in for it', () => {
+    const at = (choice: 'ALLOW' | 'REDUCE', gate: 'ABSENT' | 'PASSED', interruption_class = proactive.interruption_class) =>
+      interruptionVerdict({ ...proactive, interruption_class }, { prefs: prefs({ ...quietOff, proactive: choice }), mutes: new Set(), now: NOW, timeZone: 'Africa/Cairo', gate });
+    for (const choice of ['ALLOW', 'REDUCE'] as const) {
+      expect(at(choice, 'ABSENT')).toBe('PROACTIVE_GATE_ABSENT');
+      expect(at(choice, 'ABSENT', 2)).toBe('PROACTIVE_GATE_ABSENT');
+      expect(at(choice, 'PASSED', 2)).toBe('ELIGIBLE');
+    }
+    expect(PROACTIVE_GATE).toBe('PASSED');
+    expect(verdict({ ...proactive, interruption_class: 2 }, prefs({ ...quietOff, proactive: 'OFF' }))).toBe('PROACTIVE_OFF');
     // Allow still lets the item carry its attention mark in Activity.
     expect(markOf(proactive, prefs({ proactive: 'ALLOW' }), new Set(), NOW)).toBe(true);
   });

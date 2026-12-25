@@ -378,14 +378,24 @@ export class InterpretationRuntime {
     return this.serviceApi.rpc<string>('server_apply_read_updates_v1', { p_user_id: userId, p_turn_id: turnId, p_updates: updates });
   }
 
+  /** What ANDEEL began with right before the item (0309). A read that does not land shows none, never an error of the item. */
+  private async begunWith(input: { readonly userId: string; readonly sourceTurnId: string }): Promise<string[]> {
+    try {
+      const words = await this.serviceApi.rpc<unknown>('server_openings_before_v1', { p_user_id: input.userId, p_turn_id: input.sourceTurnId });
+      return Array.isArray(words) ? words.filter((word): word is string => typeof word === 'string' && word !== '') : [];
+    } catch {
+      return [];
+    }
+  }
+
   /** The one request of an item, and the ledger head of each topic it shows. */
   private async requestOf(input: InterpretationContextInput & { readonly supplied?: boolean }): Promise<{ request: InterpretationRequest; heads: Map<string, string | null> }> {
     const liveSubjects = await this.liveHints(input);
     const text = input.sequence.filter((cu) => cu.sourceRole === 'USER').map((cu) => cu.committedText).join('\n');
     const { topics, heads, cosineByThread } = await this.worldTopics({ userId: input.userId, sessionId: input.sessionId, sourceTurnId: input.sourceTurnId, text });
     const hearingDoubtfulCuIds = await this.doubtfullyHeard(input);
-    const pendingCorrection = await this.openCorrection(input.userId, input.sessionId);
-    const request = buildInterpretationRequest({
+    const [pendingCorrection, begunWith] = await Promise.all([this.openCorrection(input.userId, input.sessionId), this.begunWith(input)]);
+    const request = buildInterpretationRequest({ ...(begunWith.length > 0 ? { begunWith } : {}),
       sequence: input.sequence, priorContext: input.priorContext, focusAttentionHistory: input.focusAttentionHistory,
       focusThreadBindings: input.focusThreadBindings, worldTopics: topics, liveSubjects, hearingDoubtfulCuIds,
       earlier: await this.earlier({ userId: input.userId, sessionId: input.sessionId, sourceTurnId: input.sourceTurnId, text, supplied: input.supplied }),

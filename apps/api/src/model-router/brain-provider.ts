@@ -83,6 +83,8 @@ export const BRAIN_ROLES = {
   // ISR-01 ARC 1 Stage 3 (WP3.1, contract §4): knowledge stewardship - one act or none per deterministic signal over the
   // person's topics in force, offered to the one act writer. It forms knowledge about the person: cognitive analysis.
   STEWARDSHIP: { purpose: 'knowledge stewardship', reasoningEffort: 'medium', consent: 'COGNITIVE_ANALYSIS' },
+  // ISR-01 ARC 2 Stage 6B (contract 3.4): Luna looks again at what she meant to come back to them about, from what is known of them.
+  INITIATIVE: { purpose: 'the moment of an initiative', reasoningEffort: 'medium', consent: 'COGNITIVE_ANALYSIS' },
 } as const satisfies Record<string, { purpose: string; reasoningEffort: OpenAIReasoningEffort; consent: BrainRoleConsent }>;
 export type BrainRole = keyof typeof BRAIN_ROLES;
 

@@ -205,4 +205,6 @@ export interface ConversationHistoryPage {
    * for the newest page), so every finished call is on exactly one page, a call that left no turn included.
    */
   calls?: ConversationHistoryFinishedCall[];
+  /** ISR-01 Stage 6B (0309): messages ANDEEL began, oldest first; present only when the page's window (the calls' own) holds one. */
+  openings?: { turnId: string; content: string; createdAt: string }[];
 }

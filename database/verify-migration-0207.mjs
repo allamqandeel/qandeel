@@ -601,7 +601,8 @@ async function verifyCatalogue(report) {
       '0304_intel_semantic_review_01_one_path_v1.sql',
       '0305_intel_semantic_review_01_lasting_knowledge_v1.sql',
       '0306_intel_semantic_review_01_matter_of_its_own_v1.sql',
-      '0307_intel_semantic_review_01_forgotten_support_v1.sql'],
+      '0307_intel_semantic_review_01_forgotten_support_v1.sql',
+      '0308_intel_semantic_review_01_initiatives_v1.sql', '0309_intel_semantic_review_01_opening_message_v1.sql'],
         '0207 follows 0206; exactly 0208 follows 0207, 0209 follows 0208, 0210 follows 0209, 0211 follows 0210, 0212 follows 0211, 0213 follows 0212, 0214 follows 0213, and 0215 .. 0223 follow 0214, and 0224 .. 0267 follow 0223');
     } else {
       assert.equal(files.at(-1), M0207, '0207 is the last migration');

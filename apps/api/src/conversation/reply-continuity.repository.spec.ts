@@ -13,6 +13,8 @@ describe('the shared history read of a Personal reply', () => {
     await expect(repository.read({ ...turn, timeZone: 'Africa/Cairo' })).resolves.toEqual({ lastTalkedOn: '2026-12-20', knownSince: '2026-10-01', conversations: 14, outcomes: [], forgottenFrom: ['a'.repeat(64)] });
     await repository.read(turn);
     expect(rpc.mock.calls).toEqual([
+      // Stage 6B (0308): their clock, once for as long as it stays the same, beside the read and never before the reply.
+      ['server_note_time_zone_v1', { p_user_id: 'user-a', p_time_zone: 'Africa/Cairo' }],
       ['server_reply_continuity_v1', { p_user_id: 'user-a', p_session_id: 'session-a', p_time_zone: 'Africa/Cairo' }],
       ['server_reply_continuity_v1', { p_user_id: 'user-a', p_session_id: 'session-a', p_time_zone: 'UTC' }],
     ]);
@@ -44,6 +46,18 @@ describe('the shared history read of a Personal reply', () => {
 
   it.each([[undefined], [null], ['none'], [['a']], [[7]], [['A'.repeat(64)]]])('messages a forgotten thing came from that are not well formed are UNKNOWN, never "none": %j', async (forgottenFrom) => {
     expect((await reading({ outcomes: [], forgottenFrom }).repository.read(turn)).forgottenFrom).toBeNull();
+  });
+
+  it('Stage 6B: records the clock once while it stays the same, again when it changes or was not recorded; the read never fails with it', async () => {
+    const rpc = jest.fn().mockImplementation(async (name: string) => { if (name === 'server_note_time_zone_v1' && rpc.mock.calls.length < 2) throw new Error('down'); return { outcomes: [] }; });
+    const repository = new ReplyContinuityRepository({ rpc } as never);
+    for (const timeZone of ['Africa/Cairo', 'Africa/Cairo', 'Africa/Cairo', 'Asia/Dubai', undefined]) await expect(repository.read({ ...turn, timeZone })).resolves.toMatchObject({ outcomes: [] });
+    expect(rpc.mock.calls.filter(([name]) => name === 'server_note_time_zone_v1').map(([, body]) => body.p_time_zone)).toEqual(['Africa/Cairo', 'Africa/Cairo', 'Asia/Dubai']);
+  });
+
+  it('Stage 6B: what ANDEEL began, when, and its words only when the read gives them', async () => {
+    const opened = [{ at: '2026-12-24T18:00', words: 'عامل إيه؟' }, { at: '2026-12-24T19:00' }, { at: 'yesterday' }, null];
+    await expect(reading({ outcomes: [], opened }).repository.read(turn)).resolves.toEqual({ outcomes: [], forgottenFrom: null, opened: opened.slice(0, 2) });
   });
 
   it('reads the words of the message that were heard uncertainly', async () => {

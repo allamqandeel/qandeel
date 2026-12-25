@@ -66,6 +66,8 @@ export interface InterpretationRequestInput {
   readonly worldTopics: readonly InterpretationWorldTopic[];
   readonly liveSubjects?: readonly InterpretationLiveHint[];
   readonly earlier?: readonly InterpretationEarlierItem[];
+  /** What ANDEEL began with right before the item (0309). */
+  readonly begunWith?: readonly string[];
   /** Units of the item whose hearing is known to be uncertain (CA-04). */
   readonly hearingDoubtfulCuIds?: ReadonlySet<string>;
   /** ISR-01 Stage 3 (§2.6): the open confirmation of this conversation, when one was asked. Absent: nothing is shown. */
@@ -182,7 +184,8 @@ export function buildInterpretationRequest(input: InterpretationRequestInput): I
     ...((pending.asks ?? []).length > 0 ? { asks: pending.asks } : {}),
   };
 
-  return { schemaVersion: INTERPRETATION_SCHEMA_VERSION, units, episode, strands, topics, liveSubjects, earlier, ...(pendingCorrection ? { pendingCorrection } : {}) };
+  return { schemaVersion: INTERPRETATION_SCHEMA_VERSION, units, episode, strands, topics, liveSubjects, earlier, ...(pendingCorrection ? { pendingCorrection } : {}),
+    ...((input.begunWith ?? []).length > 0 ? { begunWith: input.begunWith } : {}) };
 }
 
 function unique<T>(values: readonly T[]): T[] {
