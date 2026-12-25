@@ -69,7 +69,24 @@ function teachIntl() {
   Taught.prototype = Real.prototype; Taught.supportedLocalesOf = Real.supportedLocalesOf.bind(Real); Taught.stage6b = true;
   Intl.DateTimeFormat = Taught;
 }
-/** Written days (YYYY-MM-DD) in `text`, `days` earlier. */
-const earlier = (text, days) => text.replace(/\b(\d{4})-(\d{2})-(\d{2})(?!\d)/gu, (whole, y, m, d) => { const at = Date.UTC(Number(y), Number(m) - 1, Number(d)); return Number.isNaN(at) ? whole : new Date(at - days * 86_400_000).toISOString().slice(0, 10); });
+const MONTHS = [['يناير', 'January'], ['فبراير', 'February'], ['مارس', 'March'], ['أبريل', 'ابريل', 'إبريل', 'April'], ['مايو', 'May'], ['يونيو', 'يونيه', 'June'], ['يوليو', 'يوليه', 'July'], ['أغسطس', 'اغسطس', 'August'],
+  ['سبتمبر', 'September'], ['أكتوبر', 'اكتوبر', 'October'], ['نوفمبر', 'November'], ['ديسمبر', 'December']];
+const DAY_IN_WORDS = new RegExp(`(?<![0-9٠-٩])([0-9]{1,2}|[٠-٩]{1,2})(\\s+)(${MONTHS.flat().join('|')})(?![\\p{L}])(?:(\\s+)([0-9]{4}|[٠-٩]{4})(?![0-9٠-٩]))?`, 'gu');
+const digits = (text) => Number(text.replace(/[٠-٩]/gu, (d) => String(d.charCodeAt(0) - 0x660)));
+const like = (n, sample) => (/[٠-٩]/u.test(sample) ? String(n).replace(/\d/gu, (d) => String.fromCharCode(0x660 + Number(d))) : String(n));
+/** The days written in `text` ('2026-12-31', '٣١ ديسمبر ٢٠٢٦', '31 December'), `days` earlier; a day more than a year from `today` (a birth, a memory) is no day of this life and stays. */
+function earlier(text, days, today = Date.now()) {
+  const near = (at) => Math.abs(at - today) <= 366 * 86_400_000;
+  const iso = text.replace(/\b(\d{4})-(\d{2})-(\d{2})(?!\d)/gu, (whole, y, m, d) => { const at = Date.UTC(Number(y), Number(m) - 1, Number(d)); return Number.isNaN(at) || !near(at) ? whole : new Date(at - days * 86_400_000).toISOString().slice(0, 10); });
+  return iso.replace(DAY_IN_WORDS, (whole, d, gap, name, gap2, y) => {
+    const month = MONTHS.findIndex((names) => names.includes(name)); const day = digits(d);
+    const thisYear = new Date(today).getUTCFullYear();
+    // Without a year it is the nearest such day.
+    const at = y !== undefined ? Date.UTC(digits(y), month, day) : [thisYear - 1, thisYear, thisYear + 1].map((year) => Date.UTC(year, month, day)).sort((a, b) => Math.abs(a - today) - Math.abs(b - today))[0];
+    if (new Date(at).getUTCDate() !== day || !near(at)) return whole;
+    const then = new Date(at - days * 86_400_000); const names = MONTHS[then.getUTCMonth()];
+    return `${like(then.getUTCDate(), d)}${gap}${/[A-Za-z]/u.test(name) ? names.at(-1) : names[0]}${y === undefined ? '' : `${gap2}${like(then.getUTCFullYear(), y)}`}`;
+  });
+}
 
 module.exports = { teachIntl, earlier, zoneOf, offsetOf, offsetFor, passStatement, WEEK };

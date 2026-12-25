@@ -40,3 +40,13 @@ test('the material is the frozen one', () => {
     assert.ok([text, lf].some((b) => createHash('sha256').update(b).digest('hex') === hash), file);
   }
 });
+
+test('a day written in words steps back with the days that are shown, as Luna writes it', () => {
+  const today = Date.UTC(2026, 11, 27); const back = (text, days = 7) => C.earlier(text, days, today);
+  assert.equal(back('العملية يوم ٣١ ديسمبر ٢٠٢٦ الساعة ٩'), 'العملية يوم ٢٤ ديسمبر ٢٠٢٦ الساعة ٩');
+  assert.equal(back('من النهارده ٢٧ ديسمبر لـ٣١ ديسمبر'), 'من النهارده ٢٠ ديسمبر لـ٢٤ ديسمبر');
+  assert.equal(back('يوم ٢ يناير ٢٠٢٧، وبعدها ٥ يناير'), 'يوم ٢٦ ديسمبر ٢٠٢٦، وبعدها ٢٩ ديسمبر');
+  assert.equal(back('on 3 January 2027 and 2026-12-31'), 'on 27 December 2026 and 2026-12-24');
+  assert.equal(back('بعد ٤ أيام من ٢٧ ديسمبر الساعة ٥', 14), 'بعد ٤ أيام من ١٣ ديسمبر الساعة ٥');
+  for (const same of ['اتولدت ١٢ مارس ١٩٨٣', '٣٠ صابونة', '3 مرات', 'عندي ٤٣ سنة', '1983-03-12', '٣٥ ديسمبر']) assert.equal(back(same), same);
+});

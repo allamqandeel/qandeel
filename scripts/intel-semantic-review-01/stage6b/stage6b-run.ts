@@ -57,13 +57,17 @@ export async function installLife(deps: LifeDeps): Promise<Json> {
     await owner(CLOCK.passStatement(user, whole, weeks, zone()));
     passed += whole;
     if (weeks > 0) {
-      const texts = [['cognition_private.living_contexts', 'id', 'description'], ['cognition_private.opening_notes', 'position', 'sentence'], ...(has ? [['cognition_private.initiatives', 'id', 'about']] : [])];
-      let moved = 0;
-      for (const [table, key, column] of texts) for (const row of await owner(`SELECT ${key} AS k, ${column} AS words FROM ${table} WHERE user_id = $1 AND ${column} ~ '\\d{4}-\\d{2}-\\d{2}'`, [user])) {
-        await owner(`UPDATE ${table} SET ${column} = $3 WHERE user_id = $1 AND ${key} = $2`, [user, row.k, CLOCK.earlier(row.words, weeks * 7)]); moved += 1;
+      // Every place where a day stands in words that Luna reads. The messages themselves keep theirs: each is shown with the day it was said.
+      const texts = [['public.memories', 'id', 'content'], ['public.hypotheses', 'id', 'statement'], ['cognition_private.evidence_statements', 'ctid', 'statement'], ['cognition_private.living_contexts', 'id', 'description'],
+        ['cognition_private.opening_notes', 'position', 'sentence'], ...(has ? [['cognition_private.initiatives', 'id', 'about']] : [])];
+      let moved = 0; const quote = (text: string) => `'${text.replace(/'/gu, "''")}'`;
+      for (const [table, key, column] of texts) for (const row of await owner(`SELECT ${key}::text AS k, ${column} AS words FROM ${table} WHERE user_id = $1 AND ${column} IS NOT NULL`, [user])) {
+        const words = CLOCK.earlier(row.words, weeks * 7);
+        if (words === row.words) continue;
+        // As every other step of this clock: the person did not change anything, so no trigger of the product answers.
+        await owner(`DO $move$ BEGIN PERFORM set_config('session_replication_role', 'replica', true); UPDATE ${table} SET ${column} = ${quote(words)} WHERE user_id = '${user}' AND ${key}::text = ${quote(row.k)}; END $move$`); moved += 1;
       }
-      const [{ n }] = await owner("SELECT count(*)::int AS n FROM public.memories WHERE user_id = $1 AND content ~ '\\d{4}-\\d{2}-\\d{2}'", [user]);
-      record('WEEK', { weeks, datesMovedInWords: moved, memoriesWithWrittenDates: n });
+      record('WEEK', { weeks, datesMovedInWords: moved });
     }
     const { personCachePurge } = await import('../../../apps/api/src/cognition/person-cache-purge');
     personCachePurge.purgePerson(user);
