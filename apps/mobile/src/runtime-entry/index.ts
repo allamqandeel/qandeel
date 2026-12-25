@@ -98,6 +98,7 @@ export type {
   ConversationFinishedCallView,
   ConversationHistoryOutcome,
   ConversationHistoryPageView,
+  ConversationOpeningView,
   ConversationReplyState,
   ConversationReplyView,
   ConversationSubmitOutcome,

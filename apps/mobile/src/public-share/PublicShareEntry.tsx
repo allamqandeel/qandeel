@@ -14,13 +14,13 @@ import { Control, readerDirection, typeStyle, usePalette, type ConversationSelec
 import type { ChromeLanguage } from '../orientation-chrome';
 import { publicComposeCopy } from '../public-compose/copy';
 import { isSourceReadiness, publicSourceCopy } from '../public-compose/source-copy';
-import type { ConversationExchangeView } from '../runtime-entry';
+import type { ConversationExchangeView, ConversationOpeningView } from '../runtime-entry';
 import { displayedMessageIds, type PublicShareController, type PublicShareState } from './public-share-controller';
 
 const BUSY_OPACITY = 0.6;
 
 interface ConversationReading {
-  getState(): { readonly exchanges: readonly ConversationExchangeView[] };
+  getState(): { readonly exchanges: readonly ConversationExchangeView[]; readonly openings?: readonly ConversationOpeningView[] };
   subscribe(listener: () => void): () => void;
 }
 
@@ -125,11 +125,12 @@ export function usePublicShareSelection(
   const closed = useMemo(() => ({ getState: () => null, subscribe: () => () => undefined }), []);
   const state = useSyncExternalStore(controller?.subscribe ?? closed.subscribe, controller?.getState ?? closed.getState);
   const exchanges = useSyncExternalStore(conversation.subscribe, () => conversation.getState().exchanges);
+  const openings = useSyncExternalStore(conversation.subscribe, () => conversation.getState().openings);
   const copy = publicSourceCopy(language);
   return useMemo(() => {
     if (controller === null || state === null || !state.selecting) return null;
     const proof = typeof state.proof === 'object' ? state.proof : null;
-    const displayed = displayedMessageIds(exchanges);
+    const displayed = displayedMessageIds(exchanges, openings);
     const marks = new Map<string, ConversationSelectionMark>();
     const chosen = (i: number) => i >= 0 && i < displayed.length && proof !== null && proof.blocks.has(displayed[i]) && state.chosen.has(displayed[i]);
     displayed.forEach((id, i) => {
@@ -144,5 +145,5 @@ export function usePublicShareSelection(
       onToggle: (id: string) => controller.toggle(id),
       bar: <PublicShareBar controller={controller} state={state} language={language} insets={insets} />,
     });
-  }, [controller, copy, exchanges, insets, language, state]);
+  }, [controller, copy, exchanges, openings, insets, language, state]);
 }

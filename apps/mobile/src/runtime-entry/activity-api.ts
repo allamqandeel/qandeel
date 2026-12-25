@@ -70,7 +70,8 @@ export interface ActivityAttentionSnapshot extends ActivityIndicators {
 }
 
 export type DirectEntryDestination =
-  | { readonly kind: 'PERSONAL_CONVERSATION' }
+  /** ISR-01 Stage 6B: `sessionId` when this is the conversation ANDEEL began (absent: the Personal conversation as it stands). */
+  | { readonly kind: 'PERSONAL_CONVERSATION'; readonly sessionId?: string }
   | { readonly kind: 'QANDEEL_UNDERSTANDING' }
   | { readonly kind: 'GENERAL_SETTINGS'; readonly section: SettingsSection }
   /** S4-04: the exact Shared World, already re-authorized at open; the device opens it through the Shared entry authority. */
@@ -100,6 +101,8 @@ export type ActivityOpenOutcome =
 
 export interface ActivityPreferences {
   readonly proactive: ProactiveChoice;
+  /** ISR-01 Stage 6B: whether the person has chosen. Until then `proactive` is only a starting value, and ANDEEL begins nothing. */
+  readonly proactiveChosen: boolean;
   readonly shared: { readonly alerts: boolean };
   readonly public: { readonly interactions: boolean; readonly discovery: boolean };
   readonly introductions: { readonly available: boolean; readonly alerts: boolean };
@@ -110,7 +113,7 @@ export interface ActivityPreferences {
 }
 
 /** What may be written: everything but Snooze (its own act) and the server-owned availability. */
-export type ActivityPreferencesInput = Omit<ActivityPreferences, 'snoozeUntil' | 'introductions'> & { readonly introductions: { readonly alerts: boolean } };
+export type ActivityPreferencesInput = Omit<ActivityPreferences, 'snoozeUntil' | 'introductions' | 'proactiveChosen'> & { readonly introductions: { readonly alerts: boolean } };
 
 export type ActivityPage = { readonly kind: 'READ'; readonly items: readonly ActivityItem[]; readonly before: string | null } | { readonly kind: 'UNAVAILABLE' };
 export type ActivityAttentionOutcome = { readonly kind: 'READ'; readonly snapshot: ActivityAttentionSnapshot } | { readonly kind: 'UNAVAILABLE' };
@@ -202,6 +205,9 @@ export function decodeAttention(body: unknown): ActivityAttentionSnapshot | null
 function decodeDestination(value: unknown): DirectEntryDestination | null | undefined {
   if (value === null) return null;
   if (!isRecord(value)) return undefined;
+  if (value.kind === 'PERSONAL_CONVERSATION' && hasExactly(value, ['kind', 'sessionId'])) {
+    return typeof value.sessionId === 'string' && UUID.test(value.sessionId) ? { kind: 'PERSONAL_CONVERSATION', sessionId: value.sessionId } : undefined;
+  }
   if (value.kind === 'PERSONAL_CONVERSATION' || value.kind === 'QANDEEL_UNDERSTANDING') return hasExactly(value, ['kind']) ? { kind: value.kind } : undefined;
   if (value.kind === 'SHARED_WORLD' && hasExactly(value, ['kind', 'worldId']) && typeof value.worldId === 'string' && UUID.test(value.worldId)) {
     return { kind: 'SHARED_WORLD', worldId: value.worldId };
@@ -240,7 +246,7 @@ export function decodeOpen(body: unknown): ActivityOpenOutcome {
 }
 
 export function decodePreferences(body: unknown): ActivityPreferences | null {
-  if (!isRecord(body) || !hasExactly(body, ['proactive', 'shared', 'public', 'introductions', 'account', 'quietHours', 'snoozeUntil', 'lockScreen'])) return null;
+  if (!isRecord(body) || !isBool(body.proactiveChosen) || !hasExactly(body, ['proactive', 'proactiveChosen', 'shared', 'public', 'introductions', 'account', 'quietHours', 'snoozeUntil', 'lockScreen'])) return null;
   const { proactive, shared, account, quietHours, snoozeUntil, lockScreen, introductions } = body;
   const pub = body.public;
   if (proactive !== 'ALLOW' && proactive !== 'REDUCE' && proactive !== 'OFF') return null;
@@ -253,7 +259,7 @@ export function decodePreferences(body: unknown): ActivityPreferences | null {
   if (snoozeUntil !== null && (typeof snoozeUntil !== 'string' || !INSTANT.test(snoozeUntil))) return null;
   if (!isRecord(lockScreen) || !hasExactly(lockScreen, [...LOCK_SUBJECTS]) || !LOCK_SUBJECTS.every((s) => DISCLOSURE_LEVELS.includes(lockScreen[s] as DisclosureLevel))) return null;
   return {
-    proactive, shared: { alerts: shared.alerts }, public: { interactions: pub.interactions, discovery: pub.discovery },
+    proactive, proactiveChosen: body.proactiveChosen, shared: { alerts: shared.alerts }, public: { interactions: pub.interactions, discovery: pub.discovery },
     introductions: { available: introductions.available, alerts: introductions.alerts }, account: { updates: account.updates },
     quietHours: { enabled: quietHours.enabled, start: quietHours.start, end: quietHours.end }, snoozeUntil,
     lockScreen: lockScreen as Record<LockSubject, DisclosureLevel>,
@@ -313,6 +319,11 @@ export class ActivityApiClient {
 
   async savePreferences(input: ActivityPreferencesInput): Promise<ActivityPreferencesOutcome> {
     return this.preferencesFrom(await this.request('PUT', '/activity/preferences', input));
+  }
+
+  /** ISR-01 Stage 6B: whether ANDEEL may begin a conversation, recorded as the person's own choice. */
+  async chooseProactive(choice: ProactiveChoice): Promise<ActivityPreferencesOutcome> {
+    return this.preferencesFrom(await this.request('PUT', '/activity/proactive', { choice }));
   }
 
   /** `minutes` from the server's clock, or `null` to end Snooze. */

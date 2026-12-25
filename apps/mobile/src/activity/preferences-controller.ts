@@ -6,12 +6,13 @@
  * server did not confirm leaves the last confirmed state in place and says so once. Snooze is its own act, measured on
  * the server's clock. Nothing here can turn critical security off: no such preference exists (D36).
  */
-import type { ActivityPreferences, ActivityPreferencesInput, ActivityPreferencesOutcome } from '../runtime-entry';
+import type { ActivityPreferences, ActivityPreferencesInput, ActivityPreferencesOutcome, ProactiveChoice } from '../runtime-entry';
 
 export interface PreferencesTransport {
   readPreferences(): Promise<ActivityPreferencesOutcome>;
   savePreferences(input: ActivityPreferencesInput): Promise<ActivityPreferencesOutcome>;
   setSnooze(minutes: number | null): Promise<ActivityPreferencesOutcome>;
+  chooseProactive(choice: ProactiveChoice): Promise<ActivityPreferencesOutcome>;
 }
 
 export interface PreferencesState {
@@ -29,6 +30,8 @@ export interface ActivityPreferencesController {
   /** Apply one change to the confirmed preferences and save the whole set. */
   change(apply: (current: ActivityPreferencesInput) => ActivityPreferencesInput): Promise<boolean>;
   snooze(minutes: number | null): Promise<boolean>;
+  /** ISR-01 Stage 6B: whether ANDEEL may begin a conversation - the one question's answer, or the settings page's. */
+  choose(choice: ProactiveChoice): Promise<boolean>;
   retire(): void;
 }
 
@@ -85,6 +88,7 @@ export function createActivityPreferencesController(options: { readonly transpor
       return act(() => options.transport.savePreferences(apply(toInput(current))));
     },
     snooze: (minutes) => act(() => options.transport.setSnooze(minutes)),
+    choose: (choice) => act(() => options.transport.chooseProactive(choice)),
     retire() {
       retired = true;
       listeners.clear();

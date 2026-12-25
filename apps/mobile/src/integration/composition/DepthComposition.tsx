@@ -76,7 +76,7 @@
  *     never silently returns to the Personal world.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { BackHandler, StyleSheet, View } from 'react-native';
+import { BackHandler, useWindowDimensions, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -88,7 +88,7 @@ import {
   DEPTH_CROSSFADE_MS,
   DEPTH_CROSSFADE_REDUCED_MOTION_MS,
   useReduceMotion,
-  ConversationCatalogSurface, ConversationsEntry, type ConversationSwitchOutcome,
+  ConversationCatalogSurface, ConversationsEntry, type ConversationSwitchOutcome, OpeningRow, placeOpenings, THREAD_GUTTER,
 } from '../../conversation';
 import { orderThreadRows, useVoiceNoteSurface, VoiceNoteSettingsSection } from '../../voice-note';
 import { saveExportVoices } from '../../settings/export-file';
@@ -97,7 +97,7 @@ import { AnalysisAppearanceScope, AppearanceStatusBar } from '../../appearance';
 import { SettingsSurface } from '../../settings';
 import { CognitiveConsentScreen, consentScreenPlaceAllows, UnderstandingDiscussionStrip, UnderstandingEntry, UnderstandingSurface, type UnderstandingShareResult } from '../../understanding';
 import { IntroductionsEntry, IntroductionsSurface, ProposalsSurface } from '../../introductions';
-import { ActivityEntry, ActivitySurface, AttentionStrip, CallSafeStrip, type ProductSurface } from '../../activity';
+import { ActivityEntry, ActivitySurface, AttentionStrip, CallSafeStrip, ProactiveQuestion, type ProductSurface } from '../../activity';
 import { CallLine, useCallSurface, type CallRecordCompanion } from '../../call';
 import { CallRecordListening, createReplayAudioSurface, useVoicePassageSelection } from '../../original-audio';
 import { PermissionEducationSheet } from '../../push';
@@ -206,6 +206,11 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
   useEffect(() => {
     cognitiveConsent.refresh();
   }, [cognitiveConsent]);
+  const agreed = useSyncExternalStore(cognitiveConsent.subscribe, () => cognitiveConsent.getState().view?.state === 'GRANTED_CURRENT');
+  const activityPreferences = runtime.activityPreferences;
+  useEffect(() => {
+    if (agreed && onSignOut !== undefined) activityPreferences.start();
+  }, [agreed, activityPreferences, onSignOut]);
   const reduceMotion = useReduceMotion();
   const incoming = useSharedValue(1);
   const incomingStyle = useAnimatedStyle(() => ({ opacity: incoming.get() }));
@@ -420,6 +425,8 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
   // S6-07 — the one Introduction World a Direct Entry opens in the Shared area (a new value for every entry).
   const [introductionEntry, setIntroductionEntry] = useState<{ readonly worldId: string; readonly n: number } | null>(null);
   const introductionEntries = useRef(0);
+  // ISR-01 Stage 6B: every landing on what ANDEEL began here takes the thread to its newest words.
+  const [openingLandings, setOpeningLandings] = useState(0);
   // A revalidated Direct Entry, executed only into a Product surface that exists (D38–D43).
   const enter = useCallback((destination: DirectEntryDestination) => {
     // A Direct Entry leaves the Replay passage first: the surface it opens is never beneath it.
@@ -476,7 +483,16 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
     if (destination.kind === 'PERSONAL_CONVERSATION') {
       setSettingsShown(false);
       setUnderstandingShown(false);
+      setConversationsShown(false);
       cross('CONVERSATION');
+      // ISR-01 Stage 6B: the conversation ANDEEL began. This one: its newest words are read and shown. Another: the ONE switch.
+      if (destination.sessionId !== undefined) {
+        if (destination.sessionId.toLowerCase() !== runtime.bundle.sessionId.toLowerCase()) void onSwitchConversation?.({ kind: 'OPEN', sessionId: destination.sessionId });
+        else {
+          runtime.conversation.ensureHistory();
+          setOpeningLandings((n) => n + 1);
+        }
+      }
     } else if (destination.kind === 'QANDEEL_UNDERSTANDING') {
       setSettingsShown(false);
       cross('CONVERSATION');
@@ -487,7 +503,7 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
       setSettingsPage(destination.section === 'NOTIFICATIONS' ? 'NOTIFICATIONS' : undefined);
       setSettingsShown(true);
     }
-  }, [cross, replayPlayer, runtime.sharedWorld, runtime.publicWorld]);
+  }, [cross, replayPlayer, runtime.sharedWorld, runtime.publicWorld, runtime.bundle.sessionId, runtime.conversation, onSwitchConversation]);
 
   // The surface truth the attention law reads: the composition's own state, never a second navigation state.
   // S7-04: the Replay passage is an Analysis surface for the attention law (no ordinary attention over it).
@@ -749,7 +765,7 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
   const replaying = replaySelection !== null;
   // S8B-03 — Voice Notes, in the Personal world's conversation only. Leaving the conversation screen in any way (the
   // depth, a destination, another world, a selection mode) stops a capture and keeps it as a draft (C-17).
-  const { exchanges, calls } = useSyncExternalStore(runtime.conversation.subscribe, runtime.conversation.getState);
+  const { exchanges, calls, openings } = useSyncExternalStore(runtime.conversation.subscribe, runtime.conversation.getState);
   const voiceSlots = useVoiceNoteSurface(onSignOut === undefined ? null : runtime.voiceNotes, locale.language,
     surface === 'CONVERSATION' && !replaying && !sharing, exchanges);
   // S8B-06 CP3 — the live call, in the Personal world only. The owner is the generation's, above this composition:
@@ -803,7 +819,18 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
   // Task 11: a settled Voice Note that is not a turn stands at its own time in the thread, as a finished call's record
   // does; where both follow the same exchange (or precede the first), they are in the order they happened.
   const callTrailer = callSlots.exchangeTrailer;
-  const notePlacedRows = voiceSlots.placedRows;
+  const notesPlaced = voiceSlots.placedRows;
+  // ISR-01 Stage 6B: a message ANDEEL began stands among them, at its own time.
+  const { width: windowWidth } = useWindowDimensions();
+  const threadWidth = Math.max(0, windowWidth - conversationInsets.left - conversationInsets.right - THREAD_GUTTER * 2);
+  const placedOpenings = useMemo(() => placeOpenings(exchanges, openings), [exchanges, openings]);
+  const notePlacedRows = useCallback((exchange: Parameters<typeof notesPlaced>[0]): ReturnType<typeof notesPlaced> => {
+    const notes = notesPlaced(exchange);
+    const own = exchange === null ? placedOpenings.head : placedOpenings.after.get(exchange.userTurn.id) ?? [];
+    return own.length === 0 ? notes : [...notes, ...own.map((opening) => ({
+      at: Date.parse(opening.createdAt), row: <OpeningRow key={opening.turnId} opening={opening} language={locale.language} contentWidth={threadWidth} gap={OPENING_ROW_GAP} />,
+    }))].sort((a, b) => a.at - b.at);
+  }, [notesPlaced, placedOpenings, locale.language, threadWidth]);
   const exchangeTrailer = useCallback(
     (exchange: Parameters<typeof callTrailer>[0]) => orderThreadRows(callTrailer(exchange), notePlacedRows(exchange), calls),
     [callTrailer, notePlacedRows, calls],
@@ -885,7 +912,7 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
         composerEnd={composerEnd}
         composerOverride={voiceSlots.composerOverride}
         threadTail={threadTail}
-        followSignal={voiceSlots.followSignal}
+        followSignal={openingLandings === 0 ? voiceSlots.followSignal : `${voiceSlots.followSignal ?? ''}#${openingLandings}`}
         threadHead={threadHead}
         utteranceBody={voiceSlots.utteranceBody}
         replyCompanion={replyCompanion}
@@ -1110,6 +1137,11 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
         {consentScreenPlaceAllows({ depth, signedIn: onSignOut !== undefined, educationShown: education, replayOpen: playerOpen, callLive, understandingShown }) ? (
           <CognitiveConsentScreen controller={runtime.cognitiveConsent} language={locale.language} insets={edges} />
         ) : null}
+        {/* ISR-01 Stage 6B — whether ANDEEL may begin a conversation: asked once, after the consent, in the conversation itself. */}
+        {agreed && surface === 'CONVERSATION' && !replaying && !sharing &&
+          consentScreenPlaceAllows({ depth, signedIn: onSignOut !== undefined, educationShown: education, replayOpen: playerOpen, callLive, understandingShown }) ? (
+          <ProactiveQuestion controller={runtime.activityPreferences} language={locale.language} insets={edges} onAllowed={() => push.offer('PROACTIVE_ALLOW')} />
+        ) : null}
       </View>
     </FirstUseGate>
   );
@@ -1117,6 +1149,8 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
 
 /** The non-Analysis upper chrome's height under the safe area (G1.1 / G3.2 proof geometry): where the strip attaches. */
 const CHROME_MIN_HEIGHT = 48;
+/** Stage 6B: the space above a message ANDEEL began, inside the gap a row's trailer already has. */
+const OPENING_ROW_GAP = 8;
 const noSubscribe = () => () => undefined;
 
 const styles = StyleSheet.create({

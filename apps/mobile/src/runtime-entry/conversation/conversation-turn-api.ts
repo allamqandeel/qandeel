@@ -159,12 +159,21 @@ export interface ConversationFinishedCallView {
 
 export type ConversationCallRecordingStatus = 'PREPARING' | 'AVAILABLE' | 'UNAVAILABLE';
 
+/** ISR-01 Stage 6B: a message ANDEEL began by itself. It answers nothing, so it is no exchange: it stands at its own time in the thread. */
+export interface ConversationOpeningView {
+  readonly turnId: string;
+  readonly content: string;
+  readonly createdAt: string;
+}
+
 export interface ConversationHistoryPageView {
   /** Oldest to newest. */
   readonly exchanges: readonly ConversationExchangeView[];
   readonly hasOlder: boolean;
   /** S8B-06 CP3 R3: the finished calls of this page's window, oldest to newest by their end (absent: none). */
   readonly calls?: readonly ConversationFinishedCallView[];
+  /** ISR-01 Stage 6B: what ANDEEL began in this page's window, oldest to newest (absent: none). */
+  readonly openings?: readonly ConversationOpeningView[];
 }
 
 export interface ConversationTurnSubmission {
@@ -346,7 +355,17 @@ export function decodeHistoryResponse(body: unknown): Decoded<ConversationHistor
     exchanges.push(exchange);
   }
   // S8B-06 CP3 R3: the page's finished calls ride beside its exchanges, additively (a server without them sends none).
-  if (body.calls === undefined) return { ok: true, value: { exchanges, hasOlder: body.hasOlder } };
+  // ISR-01 Stage 6B: what ANDEEL began rides the same way.
+  const openings: ConversationOpeningView[] = [];
+  if (body.openings !== undefined) {
+    if (!Array.isArray(body.openings)) return { ok: false };
+    for (const entry of body.openings) {
+      if (!isRecord(entry) || !isText(entry.turnId) || !isText(entry.content) || !isText(entry.createdAt) || !Number.isFinite(Date.parse(entry.createdAt))) return { ok: false };
+      openings.push({ turnId: entry.turnId, content: entry.content, createdAt: entry.createdAt });
+    }
+  }
+  const page = { exchanges, hasOlder: body.hasOlder, ...(openings.length === 0 ? {} : { openings }) };
+  if (body.calls === undefined) return { ok: true, value: page };
   if (!Array.isArray(body.calls)) return { ok: false };
   const calls: ConversationFinishedCallView[] = [];
   for (const entry of body.calls) {
@@ -354,7 +373,7 @@ export function decodeHistoryResponse(body: unknown): Decoded<ConversationHistor
     if (!call.ok) return { ok: false };
     calls.push(call.value);
   }
-  return { ok: true, value: { exchanges, hasOlder: body.hasOlder, calls } };
+  return { ok: true, value: { ...page, calls } };
 }
 
 const ACTION_KINDS: ReadonlySet<unknown> = new Set(CONVERSATION_REPLY_ACTION_KINDS);

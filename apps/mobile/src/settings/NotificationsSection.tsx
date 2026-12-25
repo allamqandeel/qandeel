@@ -293,7 +293,7 @@ export function NotificationsSettings({ controller, language, palette, push, sha
     void controller.change(apply).then(() => setOpen(null));
   };
   const choose = (proactive: ProactiveChoice) => {
-    save((c) => ({ ...c, proactive }));
+    void controller.choose(proactive).then(() => setOpen(null));
     // P3 §11: choosing Allow is a legitimate moment for the education — only if the OS has not been asked yet.
     if (proactive === 'ALLOW') push?.offer('PROACTIVE_ALLOW');
   };
@@ -318,8 +318,8 @@ export function NotificationsSettings({ controller, language, palette, push, sha
       <Help text={words.proactiveHelp} palette={palette} writing={writing} />
       <View accessibilityRole="radiogroup" accessibilityLabel={words.proactive} accessibilityLanguage={language}>
         {(['ALLOW', 'REDUCE', 'OFF'] as const).map((option) => (
-          <Choice key={option} label={words.proactiveOptions[option]} help={p.proactive === option ? words.proactiveOptionHelp[option] : null}
-            selected={p.proactive === option} onChoose={() => choose(option)} palette={palette} language={language} testID={`andeel-proactive-${option.toLowerCase()}`} />
+          <Choice key={option} label={words.proactiveOptions[option]} help={p.proactiveChosen && p.proactive === option ? words.proactiveOptionHelp[option] : null}
+            selected={p.proactiveChosen && p.proactive === option} onChoose={() => choose(option)} palette={palette} language={language} testID={`andeel-proactive-${option.toLowerCase()}`} />
         ))}
       </View>
 
