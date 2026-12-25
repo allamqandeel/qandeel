@@ -275,6 +275,7 @@ The other two lives stand on an earlier draft of the database and were not asked
 - A fact that holds the matter together with something else is deleted whole when she names it.
 - Earlier conversations beyond the request's size are not shown to her.
 - While the matter is being found, the person's own list may still show the fact. Models do not receive it.
+- A false "forgotten" recorded before `0310` is not repaired backwards. Only synthetic lives hold one.
 - The request is larger: about 32,000 to 35,000 characters in the two lives, against under 1,000. It is made only when something is to be forgotten.
 
 ### 5.6 Cognitive freedom
@@ -286,3 +287,24 @@ No keyword, fixed phrase, category, classifier, score or conversational limit wa
 - **Day and hour, and the operational limits:** `QAN-BL-INTEL-50`, with the measured evidence.
 - **Unfavourable and inconclusive findings** stay in force: 11 openings covering 9 of 12 clear opportunities in the complete Life C run; the reference window (I3) not met; the protection failure, corrected locally; the faulty earlier clock; Life C no longer independent; ordinary-knowledge non-regression (C1) not established; the economy and latency measures.
 - **Comparisons owed:** 6A and 6B before and after, Stage 6 as a whole, Stage 7, and the whole program from `87219b70` to the end of Stage 7 ([directive](ANDEEL_INTELLIGENCE_DEVELOPMENT_AND_EVALUATION_DIRECTIVE_v1.md)). Their material and traces are kept.
+
+### 5.8 Integration readiness, run once (2026-12-25)
+
+| Check | Result |
+|---|---|
+| API tests | 9,705 pass, 1 skipped |
+| Root contracts | 1,994 pass |
+| Mobile tests | 4,914 pass, 3 skipped |
+| Database static contracts | 1,358 pass after one correction |
+| Type checks (API, scripts, mobile) | Clean |
+| Every database verifier of the API CI | 301 of 308 at first; the seven were corrected or explained below and pass |
+| Upgrade of a database holding a whole life | A forced failure of `0308`, `0309` or `0310` leaves nothing; the life is identical; a second run is refused |
+| Historical Replay | `0209` (R15) and the Replay verifiers pass; `0310` touches no Replay object |
+
+**A defect of Stage 6B found by this run and corrected.** `0308` edits the function that saves the activity settings. A comment at the end of its edit swallowed the next assignment, so a change of **shared alerts** was not saved for a person who already had settings. `0308` was never integrated or hosted; it is corrected in place. A permanent test in the 0308 verifier fails on the former text and passes now.
+
+**The other six.** `0133` needs `psql` on the path of the development PC. `0150`, `0194`, `0195`, `0196` and `0207` hold declared lists that did not yet know `0308` to `0310`. `0279` compared the edited settings function with its former text; that comparison found the defect.
+
+**One weak test corrected.** 0309 D1 called a deletion function that does not exist and fell back to a direct change of the row. It now uses the real deletion command.
+
+After the correction of `0308`, the verifiers that use the activity settings, the seven above, 0308, 0309 and 0310, the static contracts that read migrations and the upgrade were run again. The remaining verifiers, the API and the mobile tests were not. Not run: a device, the real model, CI.

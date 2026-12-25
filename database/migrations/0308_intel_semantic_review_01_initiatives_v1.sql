@@ -149,7 +149,7 @@ SELECT pg_temp.isr01_0308_edit('activity_private.set_own_activity_preferences_v1
   jsonb_build_object('from', $e$      p_lock_security, CURRENT_TIMESTAMP)$e$, 'to', $e$      p_lock_security, CASE WHEN p_proactive <> 'ALLOW' THEN CURRENT_TIMESTAMP END, CURRENT_TIMESTAMP)$e$),
   jsonb_build_object('from', $e$ON CONFLICT (user_id) DO UPDATE SET proactive = EXCLUDED.proactive,$e$, 'to',
     $e$ON CONFLICT (user_id) DO UPDATE SET proactive = EXCLUDED.proactive,
-      proactive_chosen_at = CASE WHEN p.proactive IS DISTINCT FROM EXCLUDED.proactive THEN CURRENT_TIMESTAMP ELSE p.proactive_chosen_at END, -- ISR-01 (0308)$e$)));
+      proactive_chosen_at = CASE WHEN p.proactive IS DISTINCT FROM EXCLUDED.proactive THEN CURRENT_TIMESTAMP ELSE p.proactive_chosen_at END, /* ISR-01 (0308) */$e$)));
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 3. WHAT AN INTENTION RESTS ON, AND ITS END

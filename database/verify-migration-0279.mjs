@@ -108,7 +108,16 @@ async function main() {
     // statements know the body before that one counted edit, so it is compared (here and in C3) with exactly that edit undone.
     const EDITED_SINCE = 'read_my_andeel_capability_availability_v1';
     const withheld = await forgottenEvidence0301Applied(rows);
-    const generatedFrom = (f) => (withheld && f.proname === EDITED_SINCE ? withoutWithholding(f.prosrc, EDITED_SINCE) : f.prosrc);
+    // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 Stage 6B (0308; declared): the settings page records when the choice was made. Exactly its three edits are undone.
+    const CHOICE_0308 = [['lock_security, proactive_chosen_at, updated_at)', 'lock_security, updated_at)'],
+      ["p_lock_security, CASE WHEN p_proactive <> 'ALLOW' THEN CURRENT_TIMESTAMP END, CURRENT_TIMESTAMP)", 'p_lock_security, CURRENT_TIMESTAMP)'],
+      ['\n      proactive_chosen_at = CASE WHEN p.proactive IS DISTINCT FROM EXCLUDED.proactive THEN CURRENT_TIMESTAMP ELSE p.proactive_chosen_at END, /* ISR-01 (0308) */', '']];
+    const withoutChoice = (body) => CHOICE_0308.reduce((text, [edited, former]) => {
+      assert.equal(text.split(edited).length, 2, '0308 made this edit exactly once');
+      return text.replace(edited, () => former);
+    }, body);
+    const generatedFrom = (f) => (withheld && f.proname === EDITED_SINCE ? withoutWithholding(f.prosrc, EDITED_SINCE)
+      : f.proname === 'set_own_activity_preferences_v1' && f.prosrc.includes('proactive_chosen_at') ? withoutChoice(f.prosrc) : f.prosrc);
     for (const f of live.functions) {
       const prior = byOid.get(f.oid);
       assert.equal(prior.prosrc, createdSince.has(f.proname) ? f.prosrc : formerNames(generatedFrom(f)), `C2 ${f.proname}: the body is the former body under the map alone`);

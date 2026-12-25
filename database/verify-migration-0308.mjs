@@ -80,6 +80,8 @@ async function scenarios(report) {
     const at = (await one('SELECT proactive_chosen_at AS at FROM public.activity_preferences WHERE user_id = $1', [x.u])).at;
     await settings(x.u, 'REDUCE', true);
     assert.deepEqual((await one('SELECT proactive_chosen_at AS at FROM public.activity_preferences WHERE user_id = $1', [x.u])).at, at, 'saved again unchanged: the same choice');
+    // The page saves every setting at once: what follows the choice in the statement is kept too (an edit of 0308 once swallowed shared_alerts).
+    for (const shared of [false, true]) { await settings(x.u, 'REDUCE', shared); assert.equal((await one('SELECT shared_alerts AS v FROM public.activity_preferences WHERE user_id = $1', [x.u])).v, shared, 'the setting they changed is saved'); }
     const y = await world({ z: null });
     assert.equal((await reflect(y, null)).m.comeBack, null, 'nobody whose clock is unknown');
     const z = await world({ choice: 'OFF' });

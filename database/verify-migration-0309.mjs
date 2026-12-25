@@ -157,7 +157,7 @@ async function scenarios(report) {
     const changes = {
       'a new message': [async (x) => { await turn(x.u, x.s, { content: 'بالمناسبة', status: 'RECEIVED' }); }, 'HELD:TALKING'],
       'a call begun': [async (x) => { await call(x.u, x.s); }, 'HELD:TALKING'],
-      'knowledge corrected': [async (x) => { await capture(x.u, x.s, x.t2, [], [{ old: x.m1.id, ...fact() }]).catch(async () => { await replica(() => q("UPDATE public.memories SET status = 'SUPERSEDED' WHERE id = $1", [x.m1.id])); }); }, /^CHANGED:.*RESTS_ON/],
+      'knowledge corrected': [async (x) => { await replica(() => q("UPDATE public.memories SET status = 'SUPERSEDED' WHERE id = $1", [x.m1.id])); }, /^CHANGED:.*RESTS_ON/],
       'knowledge ended': [async (x) => { await q("UPDATE public.memory_retrieval_profiles SET ended_at = now(), temporal = 'PAST', ended_execution_id = (SELECT id FROM public.post_response_intelligence_executions WHERE user_id = $2 LIMIT 1) WHERE memory_id = $1", [x.m1.id, x.u]); }, /^CHANGED:.*RESTS_ON/],
       'something else learned': [async (x) => { await replica(() => q("INSERT INTO public.memories (id, user_id, scope, type, content, source, confidence, importance, status, version) SELECT gen_random_uuid(), user_id, scope, type, 'حقيقة تانية', source, confidence, importance, status, 1 FROM public.memories WHERE id = $1", [x.m1.id])); }, 'CHANGED:KNOWLEDGE'],
       'the intention itself changed': [async (x, id) => { await q("UPDATE cognition_private.initiatives SET about = 'سبب تاني' WHERE id = $1", [id]); }, 'CHANGED:INTENTION'],
@@ -167,7 +167,7 @@ async function scenarios(report) {
       'quiet hours': [(x) => quietNow(x.u), 'HELD:QUIET_HOURS'],
       paused: [(x) => asOwner(x.u, "SELECT * FROM public.set_own_activity_snooze_v1(clock_timestamp() + interval '3 hours')"), 'HELD:PAUSED'],
       'another zone': [(x) => zone(x.u, 'Asia/Tokyo'), /^(GONE|CHANGED:.*CLOCK)/],
-      'its evidence deleted': [async (x) => { await asOwner(x.u, 'SELECT * FROM public.delete_own_memory_v1($1)', [x.m1.id]).catch(() => replica(() => q("UPDATE public.memories SET status = 'DELETED' WHERE id = $1", [x.m1.id]))); }, 'GONE'],
+      'its evidence deleted': [async (x) => { await server("SELECT * FROM public.server_suppress_cognitive_subjects_v1($1, gen_random_uuid(), 'MEMORY', $2::uuid[])", [x.u, [x.m1.id]]); }, 'GONE'],
       'its evidence withheld': [async (x) => { await forget(x.u, x.s, x.m1.id, [whole(x.t1, 'المطعم القديم وصاحبه')]); }, 'GONE'],
     };
     for (const [name, [change, expected]] of Object.entries(changes)) {
