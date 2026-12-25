@@ -2100,6 +2100,10 @@ jobs:
       # nothing stored or delivered if anything it depended on changed meanwhile, one opening and one notice whatever stops, and every reader told whose words they are.
       - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 6B opening message (0309) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:opening-message
+      # INTEL-SEMANTIC-REVIEW-01 (0310, QAN-BL-INTEL-49): a confirmed forgetting reaches what is stored - whatever the question pointed at, the fact is
+      # deleted and barred with the yes, held back until it is found, and nothing else is lost; the reading as it was given before fails (N1).
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 forgotten knowledge (0310) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:forgotten-knowledge
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

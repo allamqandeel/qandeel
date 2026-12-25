@@ -510,7 +510,8 @@ export class MemoryControlService {
     const owned = await this.repository.findOwned(turn.accessToken, turn.userId, pending.candidateMemoryIds);
     const byId = new Map(owned.filter((memory) => memory.user_id === turn.userId).map((memory) => [memory.id, memory]));
     const options = pending.candidateMemoryIds.map((id) => byId.get(id)).filter((memory): memory is MemoryRecord => memory !== undefined);
-    // ISR-01 Stage 5 (0297): the question may be about words not learned yet - no Memory stands behind it. A yes forgets them.
+    // ISR-01 Stage 5 (0297): no Memory stands behind the question. That is no proof that none is stored (QAN-BL-INTEL-49): the reading
+    // that finds the matter by meaning also finds the stored facts that are it, and the yes deletes them; until then all is held back (0310).
     if (pending.kind === 'FORGET' && pending.candidateMemoryIds.length === 0) {
       if (answer.type === 'NO') return { kind: 'FORGET', outcome: 'CLARIFICATION_DECLINED', candidateMemoryIds: [], answersCommandId: pending.commandId, reply: plainReply(language, 'CLARIFICATION_DECLINED') };
       if (answer.type !== 'YES' && answer.type !== 'ALL') return null;

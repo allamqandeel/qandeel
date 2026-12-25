@@ -1,8 +1,8 @@
-import { findForgottenWords, forgottenPlaces, forgottenWordsData, type ForgetScope } from './forgotten-words';
+import { findForgottenWords, forgottenFacts, forgottenPlaces, forgottenWordsData, type ForgetScope } from './forgotten-words';
 import { shownTurn, readWithheldWords } from '../cognition/withheld-words';
 
 const scope: ForgetScope = {
-  scopeId: 's', userId: 'u', requestTurnId: 't3', originTurnIds: ['t1'], unread: ['t0'],
+  scopeId: 's', userId: 'u', requestTurnId: 't3', originTurnIds: ['t1'], unread: ['t0'], facts: [{ memoryId: 'm1', content: 'أخته انفصلت' }, { memoryId: 'm2', content: 'أخوه سافر' }],
   turns: [{ turnId: 't1', role: 'USER', content: '😀 أختي اتطلقت، وأختي اتطلقت فعلاً' }, { turnId: 't2', role: 'ASSISTANT', content: 'رد' }, { turnId: 't3', role: 'USER', content: 'انسى ده' }],
 };
 const client = (content: string | Error) => () => ({ timeoutMs: 1000, maxOutputTokens: 100, client: { complete: async () => { if (content instanceof Error) throw content; return { content }; } } as never });
@@ -22,6 +22,15 @@ describe('forgotten words (0297)', () => {
       { turnId: 't0' }, { turnId: 't1', start: 17, end: 27 }, { turnId: 't3', start: 0, end: 7 }]);
   });
 
+  // QAN-BL-INTEL-49: she was asked about a matter that was stored, and never shown that it was.
+  it('shows what is stored beside what was said, and takes the facts she names - by meaning, not by their words', () => {
+    expect(forgottenWordsData(scope)).toContain('"facts":[{"ref":"F1","text":"أخته انفصلت"},{"ref":"F2","text":"أخوه سافر"}]');
+    expect(forgottenWordsData(scope)).not.toContain('m1');
+    expect(forgottenFacts('{"facts":["F1","F1"]}', scope)).toEqual(['m1']);
+    expect(forgottenFacts('{"facts":[]}', scope)).toEqual([]);
+    for (const answer of ['not json', '{}', '{"facts":["F3"]}', '{"facts":["M1"]}', '{"facts":[1]}']) expect(forgottenFacts(answer, scope)).toBeNull();
+  });
+
   it('locates every place the words stand, in code points, and withholds what was not read whole', () => {
     expect(forgottenPlaces(JSON.stringify({ words: [{ message: 'M1', quote: 'أختي اتطلقت' }, { message: 'M2', quote: null }, { message: 'M3', quote: null }] }), scope)).toEqual([
       { turnId: 't0' }, { turnId: 't1', start: 2, end: 13 }, { turnId: 't1', start: 16, end: 27 }, { turnId: 't2', start: 0, end: 2 }, { turnId: 't3', start: 0, end: 7 }]);
@@ -37,7 +46,7 @@ describe('forgotten words (0297)', () => {
   });
 
   it('records nothing when the provider fails or the answer is unusable, so everything stays withheld', async () => {
-    for (const answer of [new Error('down'), '{}']) {
+    for (const answer of [new Error('down'), '{}', '{"words":[{"message":"M3","quote":null}]}', '{"words":[{"message":"M3","quote":null}],"facts":["F9"]}']) {
       const rpc = jest.fn(async (name: string) => (name === 'server_claim_forget_scope_v1' ? scope : 'NAMED'));
       expect(await findForgottenWords({ rpc, client: client(answer) })).toBe('FAILED');
       expect(rpc).toHaveBeenCalledTimes(1);
@@ -45,10 +54,10 @@ describe('forgotten words (0297)', () => {
   });
 
   it('records the places, and reads again when the confirmation named another fact', async () => {
-    const answer = '{"words":[{"message":"M3","quote":null}]}';
+    const answer = '{"words":[{"message":"M3","quote":null}],"facts":["F1"]}';
     const rpc = jest.fn(async (name: string) => (name === 'server_claim_forget_scope_v1' ? scope : 'READ_AGAIN'));
     expect(await findForgottenWords({ rpc, client: client(answer) })).toBe('FAILED');
-    expect(rpc).toHaveBeenLastCalledWith('server_name_forgotten_words_v1', { p_scope_id: 's', p_user_id: 'u', p_origin_turn_ids: ['t1'], p_words: [{ turnId: 't0', start: null, end: null }, { turnId: 't3', start: 0, end: 7 }] });
+    expect(rpc).toHaveBeenLastCalledWith('server_name_forgotten_words_v1', { p_scope_id: 's', p_user_id: 'u', p_origin_turn_ids: ['t1'], p_words: [{ turnId: 't0', start: null, end: null }, { turnId: 't3', start: 0, end: 7 }], p_memory_ids: ['m1'] });
     expect(await findForgottenWords({ rpc: async () => null, client: client(answer) })).toBe('NONE');
   });
 
