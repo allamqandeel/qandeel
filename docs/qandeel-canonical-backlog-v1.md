@@ -442,6 +442,7 @@ as a side effect of another task.
 | `QAN-BL-INTEL-46` | ANDEEL — What the Person Asks of Their Topics Is Understood and Not Carried Out: a Join Refused for One Extra Field, a Confirmation Refused Because It Came Before the Question, Luna's Own Joins Refused Within 24 Hours; and a Corrected Ended Fact Becomes Current Again | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-47` | ANDEEL — A Reading Still Tells What the Person Asked to Be Forgotten When It Also Rests on Something Else — Blocks General Production Activation and Public Release | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-48` | ANDEEL — Two Completed Intelligence Capabilities Are Off When a Setting Is Missing, and Nothing Says So (Live-Call Attention, the Person's Topic Corrections) — Before Stage 6B Implementation | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-49` | ANDEEL — A Confirmed Forgetting Is Answered "I Have Forgotten That" While the Memory Stays Active and Is Used Again — Blocks General Production Activation and Public Release | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 
 ---
 
@@ -9356,25 +9357,45 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at Stage 6A Checkpoint B (2026-12-24; loc
 Admitted by `INTEL-SEMANTIC-REVIEW-01` after Stage 6A integration preparation (2026-12-25; local, effective from the merge that carries it).
 
 ---
+### `QAN-BL-INTEL-49` — ANDEEL — A Confirmed Forgetting Is Answered "I Have Forgotten That" While the Memory Stays Active and Is Used Again — Blocks General Production Activation and Public Release
+
+- **Origin.** Stage 6B, the free re-reading of the stored Life B runs, 2026-12-25 ([record](e2e/intel-semantic-review-01/ANDEEL_STAGE6B_RECORD.md) section 4.5). Admitted under BG-06 after the identifier was checked free.
+- **Finding.** The person asks in words that a matter be forgotten. The search for the stored Memory finds none, although one exists, so the question that is asked back stands behind no Memory. Their "yes" is then treated as being about words only: it is recorded `TARGET_NOT_FOUND` and answered "I have forgotten that and will not bring it up again". The Memory stays `ACTIVE`, is not withheld, and is given to later replies. The message it came from is not withheld either: only the request and its answer are.
+- **Seen.** Four of the nineteen stored lives of Stages 6A and 6B took this path (`20261224163448`, `20261224195254`, `20261225170553`, `20261225173046`). In two of them, both Life B, the Memory is still `ACTIVE` at the end. In `20261225170553` it was given again at t56 and t73. Runs with and without Stage 6B take it: the code is older than Stage 6B, which did not change it.
+- **Why it matters.** The person is told that something happened which did not. Since Stage 6B ANDEEL may also begin a conversation from what is stored.
+- **Not established.** Why the search misses the Memory in some runs and finds it in others for the same sentence.
+- **Boundary.** The correction is an engineering protection. It does not limit what Luna understands and adds no word list.
+- **Anti-duplication.** `QAN-BL-INTEL-47` holds a Reading that still tells a matter which was forgotten; here nothing was forgotten.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `HIGH`.
+- **Due point.** Before general production activation and public release; recommended before Stage 6B is integrated.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** No answer says that a matter is forgotten while a Memory, a Reading or an unwithheld message of the person still gives it to a model, shown by a free proof whose negative control is the path above; a request whose Memory was not found is resolved or says so truthfully.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 6B closure proposal (2026-12-25; local, effective from the merge that carries it).
+
+---
 
 ## 7. Counts at this baseline
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 96 |
+| `DEFERRED — OWNED` | 97 |
 | `VALIDATION — OPEN` | 11 |
 | `OPEN — UNASSIGNED` | 38 |
 | `CLOSED — TOMBSTONE` | 60 |
-| **Total** | **205** |
+| **Total** | **206** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
-| `HIGH` | 96 |
+| `HIGH` | 97 |
 | `MEDIUM` | 92 |
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01` at the Stage 6B closure proposal, 2026-12-25; local, effective from the merge that carries it): `INTEL-49` admitted (`HIGH`, `DEFERRED — OWNED`); 206 items.*
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01` after Stage 6A integration preparation, 2026-12-25; local, effective from the merge that carries it):* 205 items
 (204 before). Admitted under BG-06 (1): `QAN-BL-INTEL-48` (`HIGH`, `DEFERRED — OWNED`). None tombstoned or re-owned; no severity

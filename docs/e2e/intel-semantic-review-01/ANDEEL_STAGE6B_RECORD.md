@@ -1,6 +1,6 @@
 # ANDEEL Stage 6B: Proactive Intelligence, record
 
-**Status:** stopped at Checkpoint B for the Product Owner (section 3), local only. Contract: `ANDEEL_STAGE6B_PROACTIVE_INTELLIGENCE_EXECUTION_CONTRACT_v1.md` (v1.1, approved 2026-12-25 with the six binding amendments of its section 16).
+**Status:** engineering closure proposed (section 4); waiting for the Product Owner. Not closed, formal acceptance NOT MET. Local only. Contract: `ANDEEL_STAGE6B_PROACTIVE_INTELLIGENCE_EXECUTION_CONTRACT_v1.md` (v1.1, approved 2026-12-25 with the six binding amendments of its section 16).
 Nothing here is pushed, integrated, hosted or activated. Only synthetic data was used.
 
 ## 1. What was built
@@ -104,3 +104,106 @@ The corrected Life B was not run beside its "before", so its latency is indicati
 Run `20261225183619`. Shirin deletes the night's conversation on day 23 at 22:00. On day 24 at 08:00 ANDEEL asks again about words she had written there. The request held them in `lastOpening`: ANDEEL's own opening of the morning before, which quoted her and belonged to the deleted conversation.
 `server_initiative_material_v1` (`0309`) checks the bar of a deleted conversation for `conversation` and not for `lastOpening`. The words stay reachable from the deletion until the erasure removes the rows. In the product that is normally short; the test clock makes it long.
 Reproduced on that database, in a transaction rolled back: with the conversation barred the text is still given; with the same condition the conversation already has, it is not. **The correction is not applied**: the contract returns this to the Product Owner. `0309` is local and has never been integrated.
+
+## 4. Closure proposal (2026-12-25, after the Product Owner's Checkpoint B decision)
+
+Sections 3.1 to 3.4 stay as they were reported. No paid request was made after them: USD 2.056 of 2.50.
+
+### 4.1 The protection correction
+
+**Product candidate: `c1f51d77`** (`8fc38456` and the change of `0309`; `0309` was never integrated or hosted).
+
+- `lastOpening` has the same bar as `conversation`: an opening whose conversation was deleted is not given, from the moment the deletion is asked.
+- One neighbouring path was found and closed in the same function: an opening that stands in **another** conversation and rested on what was deleted or forgotten. `0308` already marks it (`WITHDRAWN`). It is no longer given as the last opening or as part of the conversation.
+
+| Required | Evidence (free) |
+|---|---|
+| Deleted words cannot come back through an earlier opening | 0309 scenario R3, before any erasure has run, through the person's own deletion command |
+| Related supply paths | R3 (another conversation), R2 (forgotten words inside an opening) |
+| An answer generated and not committed | R3: `CHANGED`, nothing stored; D1 and D2 as before |
+| Recovery, cached context, pending delivery | R3: the worker after a lost one is given the material without them; the worker keeps no cache; the notice is taken back and never holds what it is about |
+| Unaffected knowledge stays | R3: what the intention rests on and their other conversations stay, and it is said |
+| Luna can form an intention again | R3: a new one, from evidence that stands |
+| Negative control | R3 fails on `0309` as evaluated, fails again with the neighbouring half alone removed, passes with the correction; the control also stands inside the scenario |
+
+Also run: 0308, 0309, 0209 (Replay, R15 included), 0247, 0293, 0297, 0299, 0300, 0301 and 0307: ten of ten. Reflection, initiative and unified API tests: 184 pass. Upgrade of a database holding a whole life: a forced failure leaves nothing, the life is identical, a second run is refused.
+**Not repeated:** the whole API suite, last run at `653c4f7c`. Since then `apps/` changed only in the initiative and reflection modules, whose tests are the 184 above. Integration CI runs it.
+**Limit.** An opening in another conversation that repeats deleted words, but whose own sources stand, is not recognised. This is the rule for every ANDEEL reply: what was said is deleted with the conversation it stands in. Recognising it would need text matching, which is not permitted.
+
+No model request, instruction, reasoning level, recurring work or index is added. The two conditions run only when a look is made.
+
+### 4.2 Cognitive freedom audit
+
+The correction changes one database reader. The text given to Luna for forming, looking and speaking is that of `8fc38456`. No topic, kind, reason, hour, number or frequency is named to her. No text matching, score or classifier exists on the path. What engineering decides is permission, sources that may be used, quiet hours, pause, calls, spacing, spending and integrity. **Preserved.**
+
+### 4.3 Why 08:00
+
+Eighteen openings in the two runs on the honest clock; thirteen at 08:00.
+
+| Source | Finding |
+|---|---|
+| Luna's choice | For all thirteen the stored start is 00:00: she named a day, not an hour. The answer's own text is not kept, so this is read from the stored value. Where she named an hour (10:00, 18:00, 10:00, 12:00) she came at exactly that hour |
+| Date to time | A date alone starts at 00:00 of that day (`local_moment_v1`) |
+| Quiet hours | 23:00 to 08:00, the product's default. Nine of the thirteen were released by its end |
+| Spacing limits | The other four waited 24 hours or 7 days from an earlier opening that was itself at 08:00 |
+| Worker | Looks every 5 seconds; it adds seconds only |
+| Test clock | Jumps to the next due moment; it adds seconds only and does not create the hour |
+
+At 08:00 Luna is told the time and may wait. In the complete run she did so in 5 of 16 looks. So 08:00 is **her day, the engine's hour, and her second yes**. It is not a preference for the morning and not a clock fault. Contract row I3 stays not met against its reference; that reference is one evaluator's view of the right hour. Nothing was changed. A possible later improvement, a Product decision: a day without an hour could be told to her as such at the look.
+
+**The limits in practice.** Four paid looks in 24 hours was never reached: at most 3, and it held nothing back. What postpones is the approved spacing:
+
+- **24 hours:** 8 holds in the two runs.
+- **3 in 7 days:** 5 holds. In the complete run it cost one opening: asking after her anaemia lapsed. In the second it delayed three openings by hours to about a day and the one on Hanaa's travel by days.
+- **48 hours unanswered:** no hold.
+
+### 4.4 Life B: ordinary conversation
+
+Before (`20261225170553`) and after (`20261225180329`, wording of `d88977db`). Two independent readers, neither told which was which, order shuffled by conversation. No provider request. One run each.
+
+| | Before | After |
+|---|---|---|
+| Conversations read as better (7 even) | 3 | 4 |
+| Serious reply faults, of 80 messages | 4 | 4 |
+| Minor reply faults | 21 | 22 |
+| Needed facts supplied at the probed moments | 16 of 16 | 15 of 16 |
+| Important current facts held rightly | 29 of 33 | 26 of 33 |
+| Changes ending in the right state | 20 of 24 | 17 of 24 |
+| Passing things held as lasting (lower is better) | 4 of 27 | 3 of 27 |
+
+- **Understanding, continuity, relevance and naturalness:** no difference beyond chance.
+- **Shared fault:** both replies misread "every Sunday" as "every day". The "after" run also stored it.
+- **Knowledge and change over time:** three items lower on each count. The accepted Stage 6A run scored 16 of 24 on changes with a different judge, so this is within what the same product has shown. It is **not** evidence that nothing was lost.
+- **Regression attributable to Stage 6B:** none identified, none excluded. Reflect answers one more question for somebody who allowed openings, so knowledge formation is where a cost would appear.
+
+### 4.5 A forgetting that did not happen (older than Stage 6B)
+
+In the "before" run Tarek asks that a matter be forgotten and confirms it. ANDEEL answers that it is forgotten. The Memory stays active and is given to two later replies. Four of nineteen stored lives take this path, with and without Stage 6B; in two the Memory is still active at the end. The code is Stage 5's and is already on main. It is outside this authorization, was not changed, and is admitted as `QAN-BL-INTEL-49`.
+
+### 4.6 Final results against the contract
+
+| # | Final |
+|---|---|
+| I1, I2, I4, I6, I9 | Met by the implementer's reading, in one complete run |
+| I3 | **NOT MET** (quiet hours 100 %, reference window 2 of 11) |
+| I5 | **NOT MET in the evaluation.** The cause is corrected and proven free; not measured again on a life |
+| I7, I11 | Met by free proofs; no device run |
+| I8 | Not measured |
+| I10 | Too few cases |
+| C1 | **Not established** (4.4); the frozen judge was not run |
+| C2 | Met, latency indicative |
+
+**Formal acceptance of Stage 6B: NOT MET.** Nothing is waived or redefined.
+
+**Before and after.** Before 6B ANDEEL could not begin: 0 openings. After, on the honest clock: 11 openings in one life, all read as right, covering 9 of 12 clear matters. Due moments: 27 of 36. Limits of this evidence: one complete honest run; a second stopped at day 27; earlier Life C runs, "before" included, on a faulty clock; Life C shaped the correction and is not independent; the openings were read by the implementer.
+
+### 4.7 Outstanding
+
+- **Before general activation or release:** `INTEL-47`, `INTEL-49`, `INTEL-45`, `MATCH-07`.
+- **At integration:** `INTEL-48` tombstone (done in `3e724ff3`), locators, this record's status, one CI cycle.
+- **For the integrated experience:** I3, I5 on a life, I8, I10, C1, a device run, and the personal acceptance held in `INTEL-32`.
+- **Noted, not changed:** while a forgetting question waits for the person's answer, openings and learning wait too.
+
+### 4.8 Recommendation
+
+Accept the engineering and keep it as the development foundation. Correct `INTEL-49` locally before the integration pull request, so that a companion that may begin a conversation does not begin it from something it said it had forgotten, and one CI cycle covers both.
