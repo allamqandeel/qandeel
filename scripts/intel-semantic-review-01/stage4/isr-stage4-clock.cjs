@@ -33,9 +33,10 @@ BEGIN
   FOR r IN
     SELECT c.table_schema AS s, c.table_name AS n,
            bool_or(c.column_name = 'user_id') AS by_user, bool_or(c.column_name = 'execution_id') AS by_execution,
-           string_agg(CASE WHEN c.data_type = 'date' THEN format('%I = %I - ${unit === 'days' ? days : 0}', c.column_name, c.column_name)
+           string_agg(CASE WHEN c.udt_name = '_timestamptz' THEN format('%I = ARRAY(SELECT x - interval ''${days} ${unit}'' FROM unnest(%I) WITH ORDINALITY u(x, o) ORDER BY o)', c.column_name, c.column_name)
+                           WHEN c.data_type = 'date' THEN format('%I = %I - ${unit === 'days' ? days : 0}', c.column_name, c.column_name)
                            ELSE format('%I = %I - interval ''${days} ${unit}''', c.column_name, c.column_name) END, ', ')
-             FILTER (WHERE c.data_type IN ('timestamp with time zone', 'timestamp without time zone', 'date')
+             FILTER (WHERE (c.data_type IN ('timestamp with time zone', 'timestamp without time zone', 'date') OR c.udt_name = '_timestamptz')
                        AND c.is_generated = 'NEVER' AND c.is_updatable = 'YES') AS sets
       FROM information_schema.columns c
       JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name AND t.table_type = 'BASE TABLE'

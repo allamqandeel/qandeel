@@ -2,7 +2,7 @@
  * ISR-01 Stage 6B (contract 3.9) — the one question: may ANDEEL begin a conversation?
  *
  * Asked by the app, never by ANDEEL, once: after the person agreed to the analysis and while no choice of theirs is
- * recorded. Both answers are recorded choices ("Not now" is Off) and both stay changeable in Notifications & Activity.
+ * recorded. Both answers are recorded choices (the second is Off) and both stay changeable in Notifications & Activity.
  * The two acts look alike and nothing is pre-selected; a gesture (Android's Back, the scrim) is no answer. An answer the
  * server did not confirm leaves the question where it is and says so.
  */

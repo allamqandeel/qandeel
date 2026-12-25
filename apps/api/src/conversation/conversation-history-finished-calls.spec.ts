@@ -97,13 +97,13 @@ describe('ConversationService.listTurns — the finished calls of the Session (S
   });
 
   it('Stage 6B: what ANDEEL began is on exactly one page, as a message of its own, never as a reply; absent where there is none', async () => {
-    const opening = { ...turn(), id: 'opening-1', role: 'ASSISTANT', status: 'COMPLETED', content: 'عامل إيه؟', source_turn_id: null, idempotency_key: 'initiative:i1', created_at: '2026-11-04T12:00:00.000Z' };
+    const opening = turn({ id: 'opening-1', role: 'ASSISTANT', content: 'عامل إيه؟', idempotency_key: 'initiative:i1', created_at: '2026-11-04T12:00:00.000Z' });
     repository.findOpenings.mockResolvedValue([opening]);
-    const page = await service.listTurns(USER, TOKEN, SESSION, {});
+    const page = await service.listTurns(USER_ID, TOKEN, SESSION_ID, {});
     expect(page).toMatchObject({ exchanges: [], openings: [{ turnId: 'opening-1', content: 'عامل إيه؟', createdAt: '2026-11-04T12:00:00.000Z' }] });
-    expect(repository.findOpenings).toHaveBeenCalledWith(TOKEN, SESSION, USER, null, null);
+    expect(repository.findOpenings).toHaveBeenCalledWith(TOKEN, SESSION_ID, USER_ID, null, null);
     repository.findOpenings.mockResolvedValue([]);
-    expect('openings' in (await service.listTurns(USER, TOKEN, SESSION, {}))).toBe(false);
+    expect('openings' in (await service.listTurns(USER_ID, TOKEN, SESSION_ID, {}))).toBe(false);
   });
 
   it('a page with no finished call carries no calls field: the page an older phone reads is the same as before', async () => {

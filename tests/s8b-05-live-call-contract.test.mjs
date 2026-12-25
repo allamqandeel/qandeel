@@ -297,7 +297,9 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (QAN-BL-INTEL-43, 2026-12-23; declared): exactly 0294 follows 0293 (105 -> 106).
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (Checkpoint A correction, 2026-12-23; declared): exactly 0295 follows 0294 (106 -> 107).
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 Step 1 (2026-12-23; declared): exactly 0296 follows 0295 (107 -> 108).
-  assert.deepEqual(migrations.slice(-119), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 6B (2026-12-25; declared): exactly 0308 (what Luna means to come back about) and
+  // 0309 (the opening message) follow 0307; the window grows by those two names (119 -> 121).
+  assert.deepEqual(migrations.slice(-121), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
     '0191_s8b_05_live_call_ordered_halves_v1.sql', '0192_s8b_05_live_call_barge_in_text_turn_v1.sql',
     '0193_s8b_06_session_finished_calls_read_v1.sql', '0194_intel_04_lifecycle_relation_at_binding_sp_v1.sql',
     '0195_s8b_07_replay_original_audio_source_truth_v1.sql', '0196_s8b_07_transient_media_v1.sql',

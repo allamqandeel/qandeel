@@ -66,7 +66,7 @@ const instructionsWith = (comeBack: boolean): string => [
 ].join(' ');
 /** Word for word what it was before Stage 6B for whoever has not chosen to let ANDEEL begin. */
 export const REFLECTION_INSTRUCTIONS = instructionsWith(false);
-const REFLECTION_INSTRUCTIONS_COME_BACK = instructionsWith(true);
+export const REFLECTION_INSTRUCTIONS_COME_BACK = instructionsWith(true);
 
 // ------------------------------------------------------------------------------------------------ material
 
@@ -262,7 +262,7 @@ const SCHEMA_PARTS: Record<string, object> = {
 const { topics: TOPICS_PART, reattributions, openMatters, topicActs, ...SCHEMA_BEFORE } = SCHEMA_PARTS;
 const COME_BACK_PART = many(object({ intention: nullable(REF), about: nullable(words(MAX_COME_BACK_CHARS)), rests: REFS, from: nullable(words(16)), until: nullable(words(16)), letGo: { type: 'boolean' } }));
 export const REFLECTION_SCHEMA: object = Object.freeze(object(SCHEMA_PARTS));
-const REFLECTION_SCHEMA_COME_BACK: object = Object.freeze(object({ ...SCHEMA_BEFORE, comeBack: COME_BACK_PART, topics: TOPICS_PART, reattributions, openMatters, topicActs }));
+export const REFLECTION_SCHEMA_COME_BACK: object = Object.freeze(object({ ...SCHEMA_BEFORE, comeBack: COME_BACK_PART, topics: TOPICS_PART, reattributions, openMatters, topicActs }));
 /** The one request, whole: what is asked goes with what is given. */
 export const reflectionRequest = (material: ReflectionMaterial): { readonly instructions: string; readonly schema: object; readonly data: string } => ({
   instructions: material.comeBack === null ? REFLECTION_INSTRUCTIONS : REFLECTION_INSTRUCTIONS_COME_BACK, schema: material.comeBack === null ? REFLECTION_SCHEMA : REFLECTION_SCHEMA_COME_BACK, data: reflectionData(material) });

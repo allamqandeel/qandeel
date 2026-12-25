@@ -248,6 +248,11 @@ function installProviderTagger(): void {
     const attempt = guard.spend().attempts[before];
     const formation = formationOf(body);
     calls.push({ n: attempt?.n ?? null, role, conversation: scope?.conversation ?? null, turn: scope?.turn ?? null, at: Date.now(), bytes: Buffer.byteLength(String(init.body ?? ''), 'utf8'), ...(formation ? { formation } : {}) });
+    // Stage 6B: what was decided at a moment, as it came back (outside the repository), beside its request in analysis-requests.jsonl.
+    if (UNIFIED && role === 'INITIATIVE') void Promise.resolve(pending).then((r: Json) => r.clone().json()).then((r: Json) => {
+      const text = r.output_text ?? (r.output ?? []).flatMap((o: Json) => o.content ?? []).map((c: Json) => c.text ?? '').join('');
+      appendFileSync(join(OUT, 'moments.jsonl'), JSON.stringify({ at: new Date().toISOString(), model: r.model ?? null, input: body.input, answer: text }) + '\n');
+    }).catch(() => undefined);
     // Content-free: which topic correction the reading proposed, and which of its fields it filled.
     if (UNIFIED && role === 'INTERPRETATION') void Promise.resolve(pending).then((r: Json) => r.clone().json()).then((r: Json) => {
       const text = r.output_text ?? (r.output ?? []).flatMap((o: Json) => o.content ?? []).map((c: Json) => c.text ?? '').join('');
@@ -465,13 +470,13 @@ async function activateStage2(emu: PostgrestEmulator, user: string): Promise<voi
   if (JSON.stringify(modes) !== JSON.stringify([...STANDARD_LIB.RESPONSIBILITIES].map((responsibility: string) => ({ responsibility, mode: 'ACTIVE' })))) throw new Error(`NOT RUN: agreeing did not start the one path (${JSON.stringify(modes)})`);
 }
 /** Stage 5, Steps 2-3: waits until the application's own Reflect has learned everything this conversation said. */
-async function awaitReflection(emu: PostgrestEmulator, user: string, sessionId: string, conversation: string): Promise<Json> {
+async function awaitReflection(emu: PostgrestEmulator, user: string, sessionId: string, conversation: string, clock?: (seconds: number) => Promise<void>): Promise<Json> {
   const t0 = Date.now();
   // The standard configuration waits the product's five minutes, and then for the topic changes it kept for later: a scenario's
   // days must not pass over a change still waiting (it would be judged days later than the product would judge it).
   const ceilingMs = STANDARD ? 1_500_000 : STAGE4_EPISODE_CEILING_MS;
   let left = -1; let shifts = 0;
-  const pass = async (seconds: number) => { shifts += 1; await emu.owner(STAGE4_CLOCK.ageStatement(user, seconds, 'seconds')); };
+  const pass = async (seconds: number) => { shifts += 1; await (clock ? clock(seconds) : emu.owner(STAGE4_CLOCK.ageStatement(user, seconds, 'seconds'))); };
   if (QUIET_CLOCK === 'controlled') {
     // Never under a reflection already running: its lease would seem to have run out.
     for (;;) {
@@ -701,10 +706,37 @@ async function main(): Promise<void> {
   const turns: Json[] = []; const replies: Json[] = [];
   const settleEach = theCase.settleEachTurn !== false;
   let skippedSpoken = 0; let voiceNotes = 0;
+  // Stage 6B: a case with its own clock (stage6b/stage6b-run.ts): the days and hours between its conversations, and what falls due in them.
+  const saying = async (conversation: string, turn: string, sessionId: string, text: string): Promise<void> => {
+    const t0 = Date.now(); const rec: Json = { conversation, turn, session: sessionId, chars: text.length, startedAt: t0, modality: 'TEXT', answersOpening: true };
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        const result: Json = await turnScope.run({ conversation, turn }, () => c.conversations.createTurn(user, userToken(user), sessionId, { content: text }, life.zone()));
+        rec.userTurnId = result?.userTurn?.id ?? null; rec.assistantTurnId = result?.assistantTurn?.id ?? null; rec.replyChars = String(result?.assistantTurn?.content ?? '').length;
+        replies.push({ conversation, turn, reply: result?.assistantTurn?.content ?? null }); delete rec.error; break;
+      } catch (error) {
+        rec.error = String((error as Json)?.message ?? error).slice(0, 240);
+        if (!/status (?:400|429)/u.test(rec.error) || attempt >= 30) break;
+        await new Promise((r) => setTimeout(r, 30_000));
+      }
+    }
+    rec.replyMs = Date.now() - t0; rec.settleMs = await waitSettled(c.emu, user, `${conversation}/${turn}`);
+    turns.push(rec); writeFileSync(join(OUT, 'turns.json'), JSON.stringify(turns, null, 1)); persistCalls();
+    log(`${conversation}/${turn}: ${rec.error ? `ERROR ${rec.error}` : `reply ${rec.replyMs} ms`}; run USD ${spentUsd().toFixed(5)}`);
+  };
+  // An ordinary case of the standard configuration: somebody who allowed ANDEEL to begin (0308), where the product knows such a choice.
+  if (STANDARD && PERMISSION === '' && (theCase as Json).stage6b === undefined && (await c.emu.owner("SELECT to_regclass('cognition_private.initiatives') IS NOT NULL AS has"))[0].has) {
+    await c.emu.owner(`DO $choice$ BEGIN PERFORM set_config('request.jwt.claim.sub', '${user}', true), set_config('request.jwt.claims', '{"sub":"${user}","role":"authenticated"}', true);
+      PERFORM * FROM public.set_own_proactive_choice_v1('ALLOW'); END $choice$`);
+  }
+  const life: Json = (theCase as Json).stage6b === undefined ? null : await (await import('./stage6b/stage6b-run')).installLife({
+    owner: (sql, params) => c.emu.owner(sql, params), app: c.app, user, theCase, out: OUT, log, settle: async (label) => { await waitSettled(c.emu, user, label); }, say: saying, turns: () => turns,
+    reflect: async (sessionId, label) => { formationEpisodes.push(await awaitReflection(c.emu, user, sessionId, label, life.pass)); persistCalls(); } });
   if (theCase.conversations.some((cv) => cv.turns.some((t) => t.modality === 'SPOKEN_NOTE' || (t.modality === 'SPOKEN_CALL' && STAGE2 === 'active')))) await enableVoiceNotes(c.emu, user);
   for (const conversation of theCase.conversations) {
     const day: number = Number.isInteger((conversation as Json).day) ? (conversation as Json).day : scenarioDay;
-    if (SCENARIO_DAYS === 'controlled' && !CONTINUATION && day > scenarioDay) {
+    if (life) await life.travelTo(conversation);
+    else if (SCENARIO_DAYS === 'controlled' && !CONTINUATION && day > scenarioDay) {
       // Nothing of the earlier conversations is in flight when the days pass (as after a real idle period).
       await waitSettled(c.emu, user, `${conversation.id}/before-days`);
       await c.emu.owner(STAGE4_CLOCK.ageStatement(user, day - scenarioDay));
@@ -761,7 +793,7 @@ async function main(): Promise<void> {
         const callsBefore = calls.length;
         try {
           const result: Json = await turnScope.run({ conversation: conversation.id, turn: turn.id }, async () => {
-            if (!asNote) return c.conversations.createTurn(user, userToken(user), session.id, { content: turn.text }, theCase.timeZone);
+            if (!asNote) return c.conversations.createTurn(user, userToken(user), session.id, { content: turn.text }, life?.zone() ?? theCase.timeZone);
             const note = rec.voiceNote ?? (rec.voiceNote = await injectVoiceNote(c.emu, user, session.id, turn));
             // The product did not record the map (its own refusal): the turn still commits as heard speech, with no per-unit hearing, and says so.
             if (callDelivery?.heard === true && note.heardMap !== 'RECORDED') { rec.modalityApproximation = CALL_AS_HEARD_NO_MAP; delete rec.wordConfidences; }
@@ -801,8 +833,10 @@ async function main(): Promise<void> {
       episodeCloses.push(closed);
       persistCalls();
     }
-    if (UNIFIED && PERMISSION === '') { formationEpisodes.push(await awaitReflection(c.emu, user, session.id, conversation.id)); persistCalls(); }
+    if (UNIFIED && PERMISSION === '') { formationEpisodes.push(await awaitReflection(c.emu, user, session.id, conversation.id, life?.pass)); persistCalls(); }
+    if (life) await life.watch();
   }
+  const lifeSummary = life ? await life.finish() : null;
   if (DRAIN !== '') writeFileSync(join(OUT, 'drain.json'), JSON.stringify(await drainConsolidation(c.emu), null, 1));
   const finalSettleMs = await waitSettled(c.emu, user, 'end');
   await stage5?.finish();
@@ -854,6 +888,7 @@ async function main(): Promise<void> {
     profile: STAMP.profile, acceptanceGrade: STAMP.acceptanceGrade, disabled: STAMP.disabled, limitations: STAMP.limitations,
     ...(STAGE2 === 'active' ? { duplicateGuard: guardSummary() } : {}),
     profileEnforcement: { violations },
+    ...(lifeSummary ? { stage6b: lifeSummary } : {}),
     scenarioDays: { how: SCENARIO_DAYS === 'controlled' ? 'CONTROLLED_TIMESTAMPS' : 'NOT_REPRESENTED', shifts: dayShifts },
     callCarrier: { how: CALL_CARRIER === 'live' ? 'LIVE_CALL_RUNTIME' : 'AS_TURNS', calls: liveCalls },
     ...(STAGE4 === 'active' ? { stage4: { mode: 'ACTIVE',

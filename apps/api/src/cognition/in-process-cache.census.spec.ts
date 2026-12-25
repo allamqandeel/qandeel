@@ -16,6 +16,7 @@ import { join, relative } from 'node:path';
 const HOLDS = {
   'cognition/person-cache-purge.ts:purgers': 'the purge functions the caches below registered (code; ISR-01 A1-P4)',
   'conversation/live-call-capability-read.ts:kept': 'a call\'s capability flags',
+  'conversation/reply-continuity.repository.ts:zones': 'the clock zone last noted for a person (no content; Stage 6B)',
   'human-model/him-calculation.registry.ts:models': 'registered calculation models (code)',
   'human-model/him-definition.registry.ts:definitions': 'registered metric definitions (code)',
   'hypothesis/unified-retrieval.service.ts:memo': 'a turn\'s query vector (no candidate, no item)',
@@ -99,7 +100,7 @@ describe('ISR-01 DEC-11 (0249): no API in-process cache keeps serving a forgotte
   // purged at once by the person's command (pause, withdraw, FORGET, deletion, account erasure) through personCachePurge;
   // each cache's purge is proved in person-cache-purge.spec.ts (K2-K4), each command's in K5-K7 and the account erasure spec.
   it("A1-P4-K0 every census entry holding something derived from the person's conversations registers with the person cache purge", () => {
-    const purged = ['conversation/live-call-capability-read.ts:kept', 'hypothesis/unified-retrieval.service.ts:memo',
+    const purged = ['conversation/live-call-capability-read.ts:kept', 'conversation/reply-continuity.repository.ts:zones', 'hypothesis/unified-retrieval.service.ts:memo',
       'memory/personal-reply-knowledge.service.ts:kept', 'model-router/retry-replay-brain-client.ts:answers', 'model-router/retry-replay-brain-client.ts:failures'];
     for (const entry of purged) {
       expect(Object.keys(HOLDS)).toContain(entry);

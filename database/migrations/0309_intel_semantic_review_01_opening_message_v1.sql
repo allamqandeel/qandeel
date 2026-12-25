@@ -216,7 +216,7 @@ BEGIN
   PERFORM cognition_private.lapse_initiatives_v1(NULL);
   FOR v_id, v_person IN
     SELECT i.id, i.user_id FROM cognition_private.initiatives i
-     WHERE i.state IN ('WAITING', 'CLAIMED') AND i.next_at <= pg_catalog.clock_timestamp() AND (i.state = 'WAITING' OR i.lease_until <= pg_catalog.clock_timestamp())
+     WHERE i.state IN ('WAITING', 'CLAIMED') AND i.next_at <= CURRENT_TIMESTAMP AND (i.state = 'WAITING' OR i.lease_until <= CURRENT_TIMESTAMP) -- one moment for the whole search, so that the index finds what is due
      ORDER BY i.next_at, i.id LIMIT 50
   LOOP
     -- One person at a time, across every instance; whoever is worked on now is met at the next ask.

@@ -4,6 +4,7 @@ import type {
   ConversationExchange, ConversationSession, ConversationSessionCatalogEntry, ConversationSessionTitle,
   ConversationThreadAlias, ConversationThreadKnowledge, ConversationTurn,
 } from './conversation.types';
+import { isOpening } from './conversation.types';
 import { DataApiError, readDataApiUpstreamIdentity, SupabaseDataApiService } from './supabase-data-api.service';
 import { SupabaseServiceRoleApiService } from './supabase-service-role-api.service';
 import { CorrelationService } from '../observability/correlation.service';
@@ -22,8 +23,6 @@ const THREAD_ALIAS_ATTEMPTS = 3;
 const THREAD_ALIAS_RETRY_DELAY_MS = 50;
 const TURN_FIELDS ='id,session_id,role,status,content,processing_path,routing_reason,source_turn_id,idempotency_key,created_at,updated_at,completed_at';
 
-/** ISR-01 (0309): a message ANDEEL began. It answers none, and is told apart from any other by the intention it came from. */
-const isOpening = (turn: ConversationTurn): boolean => turn.source_turn_id === null && (turn.idempotency_key ?? '').startsWith('initiative:');
 
 @Injectable()
 export class ConversationRepository {

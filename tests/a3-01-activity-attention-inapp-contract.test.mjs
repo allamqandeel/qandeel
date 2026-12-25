@@ -210,7 +210,9 @@ test('8 — HIM / HSE attention is not the Activity store', () => {
 
 test('9 — "Reduce" is no score, class rule or threshold; the absent Proactive Gate fails closed', () => {
   const decision = code(`${API}/activity-decision.ts`);
-  assert.match(decision, /export const PROACTIVE_GATE: ProactiveGateVerdict = 'ABSENT';/u);
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 6B (contract 3.6 and decision 4, 2026-12-25; declared): the Gate now exists - a
+  // PROACTIVE item can only come from the protected commit of 0309 - and its absence, stated by a caller, still fails closed.
+  assert.match(decision, /export const PROACTIVE_GATE: ProactiveGateVerdict = 'PASSED';/u);
   assert.match(decision, /if \(item\.kind === 'PROACTIVE' && \(input\.gate \?\? PROACTIVE_GATE\) === 'ABSENT'\) return 'PROACTIVE_GATE_ABSENT';/u);
   assert.doesNotMatch(decision, /score|weight|threshold|REDUCE'[^;]*interruption_class/iu, 'no number stands in for the Gate');
   assert.doesNotMatch(read(MIGRATION).replace(/--.*$/gmu, ''), /score|weight|threshold|importance|urgency/iu, 'no invented importance model');
@@ -236,7 +238,10 @@ test('10 — copy authority: APPROVED / CANON byte-equal to the pinned registry;
     }
   }
   const fixtures = registry.rows.filter((row) => row.st === 'FIXTURE_ONLY' || row.st === 'AUDIT_OWNED').flatMap((row) => [row.ar, row.en]).filter((text) => text && text !== '—' && text.length > 6);
-  const production = [...sourcesUnder(ACTIVITY), `${MOBILE}/settings/NotificationsSection.tsx`].map(read).join('\n');
+  // Stage 6B (contract 3.9, decision 5, 2026-12-25; declared): the one question's words are the Product Owner's, byte-exact, and stand apart.
+  const QUESTION = "allow: 'أسمح', notNow: 'ليس الآن' }),\n  en: Object.freeze({ question: 'May ANDEEL start a conversation with you when there is a reason worth it? You can change this at any time in settings.', allow: 'Allow', notNow: 'Not now' })";
+  assert.ok(copy.includes(QUESTION) && copy.includes('هل تسمح لأنديل أن يبدأ الحديث معك عندما يكون لديه سبب يستحق؟ يمكنك تغيير ذلك متى شئت من الإعدادات.'), 'the approved question');
+  const production = [...sourcesUnder(ACTIVITY), `${MOBILE}/settings/NotificationsSection.tsx`].map(read).join('\n').replace(QUESTION, '');
   for (const text of fixtures) assert.equal(production.includes(text), false, `FIXTURE / AUDIT_OWNED text is not Product copy: ${text}`);
   assert.match(copy, /export const ACTIVITY_COPY_GATE = Object\.freeze\(\{\n {2}status: 'APPROVED BY THE PRODUCT OWNER — A3-01 PRODUCT COPY GATE' as CopyGateStatus,/u, 'the one Copy Gate is APPROVED');
   assert.doesNotMatch(copy, /PROPOSED — AWAITING/u, 'no stale Copy Gate status remains');

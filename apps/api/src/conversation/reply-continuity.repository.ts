@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, type OnModuleDestroy } from '@nestjs/common';
+import { personCachePurge } from '../cognition/person-cache-purge';
 import type { MemoryOutcome, RequestedChange, SpokenFirst } from '../model-router/personal-reply-context.types';
 import type { ReplyContinuityReader } from './personal-reply-request.types';
 import type { ReplyContinuity } from './reply-moment';
@@ -21,10 +22,16 @@ const words = (value: unknown): string[] => (Array.isArray(value) ? value.filter
  * that is not well formed is left out; a forgotten statement never comes back, so FORGOTTEN names nothing.
  */
 @Injectable()
-export class ReplyContinuityRepository implements ReplyContinuityReader {
+export class ReplyContinuityRepository implements ReplyContinuityReader, OnModuleDestroy {
   private readonly zones = new Map<string, string>();
+  /** After a withdrawal or a deletion the record may be gone, and must be made again with their next message. */
+  private readonly unregisterPurge = personCachePurge.register((userId) => { this.zones.delete(userId); });
 
   constructor(private readonly serviceApi: SupabaseServiceRoleApiService) {}
+
+  onModuleDestroy(): void {
+    this.unregisterPurge();
+  }
 
   /** ISR-01 (0308): the clock the person lives by, with their message. Beside the reply, which never waits for it. */
   private noteTimeZone(userId: string, timeZone: string | undefined): void {

@@ -125,6 +125,7 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   'POST /activity/strip': 'AUTHENTICATED',
   'GET /activity/preferences': 'AUTHENTICATED',
   'PUT /activity/preferences': 'AUTHENTICATED',
+  'PUT /activity/proactive': 'AUTHENTICATED',
   'PUT /activity/snooze': 'AUTHENTICATED',
   'PUT /activity/mutes': 'AUTHENTICATED',
 

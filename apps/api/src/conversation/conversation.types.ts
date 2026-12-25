@@ -208,3 +208,6 @@ export interface ConversationHistoryPage {
   /** ISR-01 Stage 6B (0309): messages ANDEEL began, oldest first; present only when the page's window (the calls' own) holds one. */
   openings?: { turnId: string; content: string; createdAt: string }[];
 }
+
+/** ISR-01 Stage 6B (0309): a completed message ANDEEL began with; it answers no turn and carries its intention's key. */
+export const isOpening = (turn: ConversationTurn): boolean => turn.source_turn_id === null && (turn.idempotency_key ?? '').startsWith('initiative:');

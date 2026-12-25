@@ -329,8 +329,8 @@ LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE v_n integer;
 BEGIN
   SELECT count(cognition_private.end_initiative_v1(x.id, 'LAPSED', coalesce(x.held_by, 'NOT_LOOKED_AT'))) INTO v_n
-    FROM (SELECT i.id, i.held_by FROM cognition_private.initiatives i WHERE (p_user_id IS NULL OR i.user_id = p_user_id) AND i.until_at <= pg_catalog.clock_timestamp()
-            AND (i.state = 'WAITING' OR (i.state = 'CLAIMED' AND i.lease_until <= pg_catalog.clock_timestamp())) AND i.next_at <= i.until_at + interval '1 day'
+    FROM (SELECT i.id, i.held_by FROM cognition_private.initiatives i WHERE (p_user_id IS NULL OR i.user_id = p_user_id) AND i.until_at <= CURRENT_TIMESTAMP AND i.next_at <= CURRENT_TIMESTAMP -- never later than its last moment: found by the same index
+            AND (i.state = 'WAITING' OR (i.state = 'CLAIMED' AND i.lease_until <= CURRENT_TIMESTAMP))
            ORDER BY i.until_at LIMIT 200 FOR UPDATE SKIP LOCKED) x;
   RETURN v_n;
 END$$;
