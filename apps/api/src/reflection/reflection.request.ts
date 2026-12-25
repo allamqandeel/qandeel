@@ -30,7 +30,7 @@ export const TOPIC_ACTS = Object.freeze(['JOIN', 'SPLIT'] as const);
  * Stage 6B (contract 3.2, CA-S6B-01): asked only of someone who chose to let ANDEEL begin (3.9). Whether anything is worth it is hers alone:
  * no event, kind, reason or frequency is named to her, and nothing here calls silence better or worse.
  */
-const COME_BACK_INSTRUCTION = 'comeBack: is there anything you would want to come to them about yourself, before they next speak to you? It may come from this conversation or from anything you know of them, their life and what you two have. Leave it empty when there is nothing. What decides is whether it would be good for them, from you, and at that time; you know them, so you judge. about: what it is and why it matters to them, in your own words, for you alone. rests: the K#, N#, R#, C# or U# it comes from. from and until: the first and the last moment at which it would still be right, in their own days and hours (YYYY-MM-DDTHH:MM, or a date alone for that day; now in comeBack is their present day and hour). waiting (I1, I2, ...) is what you already meant to come back to: keep it by saying nothing, change it, or let it go when it was talked about, was settled, or no longer feels right; one marked passed went by without your having been able to say it. In an entry, intention is its I#, or null for a new one; what you leave null in a changed one stands; letGo is true to let it go.';
+const COME_BACK_INSTRUCTION = 'comeBack: is there anything you would want to come to them about yourself, before they next speak to you? It may come from this conversation or from anything you know of them, their life and what you two have. Leave it empty when there is nothing. What decides is whether it would be good for them, from you, and at that time; you know them, so you judge. about: what it is and why it matters to them, in your own words, for you alone. rests: the K#, N#, R#, C# or U# it comes from. from and until: the first and the last moment at which it would still be right, in their own days and hours (YYYY-MM-DDTHH:MM, or a date alone for that day; now in comeBack is their present day and hour); a new one has both, as near or as wide as you feel it. waiting (I1, I2, ...) is what you already meant to come back to: keep it by saying nothing, change it, or let it go when it was talked about, was settled, or no longer feels right; one marked passed went by without your having been able to say it. In an entry, intention is its I#, or null for a new one; what you leave null in a changed one stands; letGo is true to let it go.';
 
 const instructionsWith = (comeBack: boolean): string => [
   // who, what
@@ -260,7 +260,11 @@ const SCHEMA_PARTS: Record<string, object> = {
   topicActs: many(object({ act: choice(TOPIC_ACTS), topic: REF, other: nullable(REF), units: REFS, name: nullable(words(MAX_INTERPRETATION_NAME_CHARS)), gist: nullable(words(MAX_INTERPRETATION_GIST_CHARS)), evidence: EVIDENCE })),
 };
 const { topics: TOPICS_PART, reattributions, openMatters, topicActs, ...SCHEMA_BEFORE } = SCHEMA_PARTS;
-const COME_BACK_PART = many(object({ intention: nullable(REF), about: nullable(words(MAX_COME_BACK_CHARS)), rests: REFS, from: nullable(words(16)), until: nullable(words(16)), letGo: { type: 'boolean' } }));
+/** A new one says when, because nothing held says it already; in one she already has, null is what stands (the first paid trial: seven of eight new ones had no whole time). */
+const COME_BACK_PART = many({ anyOf: [
+  object({ intention: { type: 'null' }, about: words(MAX_COME_BACK_CHARS), rests: REFS, from: words(16), until: words(16), letGo: { type: 'boolean' } }),
+  object({ intention: REF, about: nullable(words(MAX_COME_BACK_CHARS)), rests: REFS, from: nullable(words(16)), until: nullable(words(16)), letGo: { type: 'boolean' } }),
+] });
 export const REFLECTION_SCHEMA: object = Object.freeze(object(SCHEMA_PARTS));
 export const REFLECTION_SCHEMA_COME_BACK: object = Object.freeze(object({ ...SCHEMA_BEFORE, comeBack: COME_BACK_PART, topics: TOPICS_PART, reattributions, openMatters, topicActs }));
 /** The one request, whole: what is asked goes with what is given. */
