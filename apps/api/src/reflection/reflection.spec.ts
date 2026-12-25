@@ -242,7 +242,7 @@ describe('ISR-01 Stage 6B: what she means to come back to', () => {
     expect(without.data).not.toContain('comeBack');
     expect((without.schema as { required: string[] }).required).not.toContain('comeBack');
     expect((withIt.schema as { required: string[] }).required).toContain('comeBack');
-    expect(withIt.instructions.replace(/comeBack: is there.*?letGo is true to let it go\. /u, '')).toBe(without.instructions);
+    expect(withIt.instructions.replace(/comeBack: you can go to them.*?letGo is true to let it go\. /u, '')).toBe(without.instructions);
     const source = JSON.parse(/<reflection_source>([\s\S]*)<\/reflection_source>/u.exec(withIt.data)?.[1] as string) as Record<string, any>;
     expect(source.comeBack).toEqual({ now: 'Wednesday 2026-12-23T14:00', waiting: [{ ref: 'I1', about: 'عايز أسأله عن الشركة', from: '2026-12-25T19:00', until: '2026-12-26T21:00', rests: ['K3', 'C1'] },
       { ref: 'I2', about: 'عايز أسأله عن الشركة', from: '2026-12-20T10:00', until: '2026-12-21T10:00', passed: true, rests: ['K3', 'C1'] }] });
@@ -260,7 +260,7 @@ describe('ISR-01 Stage 6B: what she means to come back to', () => {
   });
   it('says nothing to her of how often a reason occurs, of kinds, or of when silence is better (CA-S6B-01)', async () => {
     const { instructions } = reflectionRequest(await materialOf(units(), undefined, asked()));
-    const part = /comeBack: is there.*?letGo is true to let it go\./u.exec(instructions)?.[0] ?? '';
+    const part = /comeBack: you can go to them.*?letGo is true to let it go\./u.exec(instructions)?.[0] ?? '';
     expect(part).toContain('It may come from this conversation or from anything you know of them');
     expect(part).not.toMatch(/most conversations|usually|rarely|often|seldom|only when|important|urgent|prefer/iu);
   });
