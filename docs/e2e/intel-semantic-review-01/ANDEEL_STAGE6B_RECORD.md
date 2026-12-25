@@ -1,6 +1,6 @@
 # ANDEEL Stage 6B: Proactive Intelligence, record
 
-**Status:** engineering closure proposed (section 4); waiting for the Product Owner. Not closed, formal acceptance NOT MET. Local only. Contract: `ANDEEL_STAGE6B_PROACTIVE_INTELLIGENCE_EXECUTION_CONTRACT_v1.md` (v1.1, approved 2026-12-25 with the six binding amendments of its section 16).
+**Status:** development COMPLETED, delivered and measured. Engineering acceptance APPROVED (Product Owner, 2026-12-25). Formal acceptance NOT MET. Integration pending; production activation NOT AUTHORIZED. The approved disposition and the `INTEL-49` correction are in section 5. Local only. Contract: `ANDEEL_STAGE6B_PROACTIVE_INTELLIGENCE_EXECUTION_CONTRACT_v1.md` (v1.1, approved 2026-12-25 with the six binding amendments of its section 16).
 Nothing here is pushed, integrated, hosted or activated. Only synthetic data was used.
 
 ## 1. What was built
@@ -207,3 +207,82 @@ In the "before" run Tarek asks that a matter be forgotten and confirms it. ANDEE
 ### 4.8 Recommendation
 
 Accept the engineering and keep it as the development foundation. Correct `INTEL-49` locally before the integration pull request, so that a companion that may begin a conversation does not begin it from something it said it had forgotten, and one CI cycle covers both.
+
+## 5. Final disposition and the INTEL-49 correction (Product Owner, 2026-12-25)
+
+Sections 3 and 4 stay as they were reported.
+
+### 5.1 Disposition
+
+| | |
+|---|---|
+| Development | COMPLETED: delivered and measured |
+| Engineering acceptance | APPROVED (candidate `c1f51d77`) |
+| Formal acceptance | **NOT MET**; no criterion is waived, redefined or changed afterwards |
+| Integration | Pending: one later pull request and one CI cycle, by a separate decision |
+| Production activation | NOT AUTHORIZED |
+
+Once integrated, this architecture is the operational development foundation of Stage 7. It is not an optional or disabled path. Each person's consent, permission and communication controls stay binding. Provider spend of Stage 6B: USD 2.056 of 2.50, final. The correction below cost nothing.
+
+### 5.2 INTEL-49: what failed
+
+Luna understood the request in all four stored lives and asked about the right matter. The failure is in execution, in three steps:
+
+1. The confirmation was opened with no stored Memory behind it. An empty list was treated as "nothing is stored".
+2. The request that finds the forgotten words by meaning received the asking conversation and what had not been learned yet. It received neither the stored facts nor the older conversation the matter came from. It could not find what it was never shown.
+3. The "yes" was recorded as `TARGET_NOT_FOUND` and answered as forgotten. Nothing else was deleted or withheld.
+
+| Life | What was stored | What stayed |
+|---|---|---|
+| `20261224163448`, `20261225170553` (Life B) | The Memory, supplied to the asking reply, and a Reading that told it again | Both, and the older message |
+| `20261224195254` (Life B), `20261225173046` (Life C) | No Memory of the matter | The older message |
+
+**Inferred, not proven:** in the first two, Luna's mark most likely named the Reading, for which no Memory is offered to the question. The text of the mark is not stored.
+
+### 5.3 The correction (`0310` and `forgotten-words.ts`)
+
+- **She is shown what is stored.** The existing request also receives the stored facts and the earlier conversations, as far as its existing size allows. She names the facts, by meaning. No request is added.
+- **What she names is forgotten.** On the "yes", the named facts, their source messages and what was derived from them go through the existing deletion and withholding, in one transaction. If a part fails, nothing is recorded and nothing is told.
+- **Until it is found, nothing is given.** If the "yes" comes before the matter is found, everything stored before it is withheld from every model. The hold ends when the matter is found; then only the matter is gone. An answer that cannot be used keeps the hold and is tried again.
+- **Unchanged:** how a request is recognised, when a question is asked, and the approved words of the answer.
+
+### 5.4 Evidence (free)
+
+| Required | Evidence |
+|---|---|
+| Actually forgotten, and at once | 0310 K1, K2, K3, K5 |
+| No false success | K8: a failed deletion records nothing and says nothing; the retry of the same turn completes it |
+| Reply, Read, Reflect, retrieval, initiative, cached context | K1 to K3 ask each door; 0307, 0308 and 0309 again |
+| Interrupted, retried, refused | K4 |
+| Unaffected knowledge stays; corrected knowledge is judged by its present text | K1, K2, K6 |
+| Consent, budget, ownership | K7; account erasure Z1 |
+| Negative controls | N1 (the request as it was given before) and N2 (without the hold): the matter comes back in both |
+
+**Two stored lives asked again on copies,** with Luna's answer simulated:
+
+| | Before | After |
+|---|---|---|
+| `20261225170553`: the Memory, the Reading, messages still telling it | 1, 1, 3 | 0, 0, 0 |
+| The same: other facts lost, of 53 | 0 | 0 |
+| `20261225173046`: messages still telling it | 1 | 0 |
+| The same: facts and Readings lost | 0 | 0 |
+
+The other two lives stand on an earlier draft of the database and were not asked again; their two shapes are the two above.
+
+### 5.5 Limits
+
+- **The real model was not asked.** The wording of the finding request changed, no spend is authorized, and Luna's answer was simulated. If she names nothing where something is stored, that fact stays. This is held under `QAN-BL-INTEL-47`, whose exit already needs a real conversation.
+- A fact that holds the matter together with something else is deleted whole when she names it.
+- Earlier conversations beyond the request's size are not shown to her.
+- While the matter is being found, the person's own list may still show the fact. Models do not receive it.
+- The request is larger: about 32,000 to 35,000 characters in the two lives, against under 1,000. It is made only when something is to be forgotten.
+
+### 5.6 Cognitive freedom
+
+No keyword, fixed phrase, category, classifier, score or conversational limit was added. Luna decides by meaning what the matter is; the database carries it out. The wording of Reply, Read, Reflect and the moment is unchanged.
+
+### 5.7 Kept for later, not changed
+
+- **Day and hour, and the operational limits:** `QAN-BL-INTEL-50`, with the measured evidence.
+- **Unfavourable and inconclusive findings** stay in force: 11 openings covering 9 of 12 clear opportunities in the complete Life C run; the reference window (I3) not met; the protection failure, corrected locally; the faulty earlier clock; Life C no longer independent; ordinary-knowledge non-regression (C1) not established; the economy and latency measures.
+- **Comparisons owed:** 6A and 6B before and after, Stage 6 as a whole, Stage 7, and the whole program from `87219b70` to the end of Stage 7 ([directive](ANDEEL_INTELLIGENCE_DEVELOPMENT_AND_EVALUATION_DIRECTIVE_v1.md)). Their material and traces are kept.

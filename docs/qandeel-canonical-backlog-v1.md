@@ -441,8 +441,9 @@ as a side effect of another task.
 | `QAN-BL-INTEL-45` | ANDEEL — Intelligent Knowledge Retention & Evolution: Low-Value Information Is Kept as Durable Personal Knowledge (K6 2/12, then 5/12, Now 7/12) — Blocks General Production Activation and Public Release | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-46` | ANDEEL — What the Person Asks of Their Topics Is Understood and Not Carried Out: a Join Refused for One Extra Field, a Confirmation Refused Because It Came Before the Question, Luna's Own Joins Refused Within 24 Hours; and a Corrected Ended Fact Becomes Current Again | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-47` | ANDEEL — A Reading Still Tells What the Person Asked to Be Forgotten When It Also Rests on Something Else — Blocks General Production Activation and Public Release | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
-| `QAN-BL-INTEL-48` | ANDEEL — Two Completed Intelligence Capabilities Are Off When a Setting Is Missing, and Nothing Says So (Live-Call Attention, the Person's Topic Corrections) — Before Stage 6B Implementation | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
-| `QAN-BL-INTEL-49` | ANDEEL — A Confirmed Forgetting Is Answered "I Have Forgotten That" While the Memory Stays Active and Is Used Again — Blocks General Production Activation and Public Release | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-48` | ANDEEL — Two Completed Intelligence Capabilities Are Off When a Setting Is Missing, and Nothing Says So (Live-Call Attention, the Person's Topic Corrections) — Before Stage 6B Implementation | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `CLOSED — TOMBSTONE` |
+| `QAN-BL-INTEL-49` | ANDEEL — A Confirmed Forgetting Is Answered "I Have Forgotten That" While the Memory Stays Active and Is Used Again — Blocks General Production Activation and Public Release | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `CLOSED — TOMBSTONE` |
+| `QAN-BL-INTEL-50` | ANDEEL — Proactive Intelligence: Luna Is Not Told Whether She Chose a Day or an Hour, and the Operational Limits Stay Reviewable From Real Experience | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
 
 ---
 
@@ -9332,6 +9333,7 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Integrated Intelligence Activation
 - **The Product Owner's decisions (2026-12-25), mandatory before release; they do not reopen Stage 6A.**
   1. **The person's own view.** What the person explicitly asked ANDEEL to forget is no longer presented as part of its present understanding of them: person-facing knowledge, Readings and the map. Forgetting personal knowledge, deleting the original conversation, and historical Replay with its approved integrity guarantees stay three different things.
   2. **The deletion of a whole conversation.** DEC-14 stands: meaning supported by independent surviving evidence may be kept. But an affected Reading returns to Luna only when its resulting content is demonstrably supported by the remaining authorized evidence. An old Reading whose text still carries what came from the deleted evidence is not simply restored. Today `0247` / `0262` re-evaluate its confidence and evidence and keep its text, so this is not yet met.
+- **Added from `QAN-BL-INTEL-49` (2026-12-25).** The one conversation of the exit criterion also shows, with the real model, that the finding request as extended by `0310` names the stored fact and the older message.
 - **Accepted for integration.** `0307` is accepted. The item closes only when the integrated correction and both obligations are shown to be resolved.
 - **Status.** `DEFERRED — OWNED`.
 - **Exit criterion.** After a confirmed forgetting no text derived from the forgotten Memory, alone or with others, is given to a model or shown to the person, on any surface; after a conversation is deleted, no Reading returns to Luna unless its content is shown to rest on the evidence that remains; both shown by a database verifier and by one conversation with such a Reading.
@@ -9351,28 +9353,64 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at Stage 6A Checkpoint B (2026-12-24; loc
 - **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
 - **Severity.** `HIGH`.
 - **Due point.** Immediately after the merge of Stage 6A and before Stage 6B implementation begins. It travels in the next authorized integration, never in a CI cycle of its own.
-- **Status.** `DEFERRED — OWNED`.
+- **Status.** `CLOSED — TOMBSTONE` (was `DEFERRED — OWNED`).
 - **Exit criterion.** A server started with neither variable offers both capabilities to a person who has agreed and neither to one who has not, shown by free tests; a missing provider is reported and never silent; `.env.example`, the standard configuration and the static contracts that quote the old default follow.
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` after Stage 6A integration preparation (2026-12-25; local, effective from the merge that carries it).
 
----
+*Stage 6B (2026-12-25; local, effective from the merge that carries it):* the exit criterion is met by commit `3e724ff3`. Both
+switches are retired. In a run of the real application with a simulated provider (text, voice note, three-turn call), a person who
+never agreed, paused or withdrew caused no analysis request, and 6 of 6 turns were answered. A server without a model provider says
+so at start-up and is not ready. `.env.example`, the standard configuration and the static contracts follow.
+
+
 ### `QAN-BL-INTEL-49` — ANDEEL — A Confirmed Forgetting Is Answered "I Have Forgotten That" While the Memory Stays Active and Is Used Again — Blocks General Production Activation and Public Release
 
 - **Origin.** Stage 6B, the free re-reading of the stored Life B runs, 2026-12-25 ([record](e2e/intel-semantic-review-01/ANDEEL_STAGE6B_RECORD.md) section 4.5). Admitted under BG-06 after the identifier was checked free.
 - **Finding.** The person asks in words that a matter be forgotten. The search for the stored Memory finds none, although one exists, so the question that is asked back stands behind no Memory. Their "yes" is then treated as being about words only: it is recorded `TARGET_NOT_FOUND` and answered "I have forgotten that and will not bring it up again". The Memory stays `ACTIVE`, is not withheld, and is given to later replies. The message it came from is not withheld either: only the request and its answer are.
 - **Seen.** Four of the nineteen stored lives of Stages 6A and 6B took this path (`20261224163448`, `20261224195254`, `20261225170553`, `20261225173046`). In two of them, both Life B, the Memory is still `ACTIVE` at the end. In `20261225170553` it was given again at t56 and t73. Runs with and without Stage 6B take it: the code is older than Stage 6B, which did not change it.
 - **Why it matters.** The person is told that something happened which did not. Since Stage 6B ANDEEL may also begin a conversation from what is stored.
-- **Not established.** Why the search misses the Memory in some runs and finds it in others for the same sentence.
+- **Cause (established 2026-12-25).** Luna understood the request in all four. The question was opened with no Memory behind it, that was treated as "nothing is stored", and the request that finds the words by meaning was given neither the stored facts nor the older conversation. [Record](e2e/intel-semantic-review-01/ANDEEL_STAGE6B_RECORD.md) section 5.2.
 - **Boundary.** The correction is an engineering protection. It does not limit what Luna understands and adds no word list.
 - **Anti-duplication.** `QAN-BL-INTEL-47` holds a Reading that still tells a matter which was forgotten; here nothing was forgotten.
 - **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
 - **Severity.** `HIGH`.
 - **Due point.** Before general production activation and public release; recommended before Stage 6B is integrated.
-- **Status.** `DEFERRED — OWNED`.
+- **Status.** `CLOSED — TOMBSTONE` (was `DEFERRED — OWNED`).
 - **Exit criterion.** No answer says that a matter is forgotten while a Memory, a Reading or an unwithheld message of the person still gives it to a model, shown by a free proof whose negative control is the path above; a request whose Memory was not found is resolved or says so truthfully.
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 6B closure proposal (2026-12-25; local, effective from the merge that carries it).
+
+*Stage 6B (2026-12-25, authorized by the Product Owner; local, effective from the merge that carries it):* corrected by `0310` and
+`apps/api/src/unified/forgotten-words.ts`. The request is given the stored facts and earlier conversations; what Luna names is deleted
+and withheld with the "yes", in one transaction; until it is found, everything stored before the "yes" is withheld from every model.
+Free evidence: `verify-migration-0310` 12 of 12, its negative controls N1 and N2 being the path above, and two of the stored lives
+asked again on copies with a simulated answer. **Not shown:** the real model's answer to the longer request (no spend authorized). That
+one conversation is added to the exit of `QAN-BL-INTEL-47`.
+
+### `QAN-BL-INTEL-50` — ANDEEL — Proactive Intelligence: Luna Is Not Told Whether She Chose a Day or an Hour, and the Operational Limits Stay Reviewable From Real Experience
+
+- **Origin.** The Product Owner's final Stage 6B decision (2026-12-25), section 5: record, do not modify; [Stage 6B record](e2e/intel-semantic-review-01/ANDEEL_STAGE6B_RECORD.md) sections 4.3 and 5.7. Admitted under BG-06 after the identifier was checked free.
+- **Finding 1, day and hour.** When Luna names a day without an hour, 00:00 is stored. Quiet hours end at 08:00, so she is asked then, and nothing tells her that the hour is not hers. Thirteen of eighteen openings on the honest clock were at 08:00; where she named an hour she came at that hour. *Improvement:* keep the distinction between a chosen day and a chosen hour, and give it to her when the intention is supplied for reconsideration.
+- **Finding 2, the limits as measured (two runs on the honest clock).**
+
+  | Limit | What it did |
+  |---|---|
+  | Four paid looks a day | Never reached (at most 3) |
+  | 24 hours between openings | 8 holds |
+  | Three openings in 7 days | 5 holds; one meaningful initiative lapsed |
+  | 48 hours after an unanswered opening | No hold |
+
+- **Rule.** These limits are operational boundaries, reviewable from real experience. They are not permanent cognitive principles. No fixed hour, topic, quota or importance formula replaces Luna's judgement.
+- **Why deferred.** The Product Owner excluded timing, spacing, prompt and behaviour changes from the Stage 6B closure.
+- **Anti-duplication.** `QAN-BL-INTEL-32` holds the personal acceptance; no item holds the timing of openings.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `MEDIUM`.
+- **Due point.** The contract of the next intelligence stage that touches openings, and no later than the Final Integrated Real Experience.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** Luna is told whether she chose the hour, shown by a free test. The four limits are kept or changed by a Product Owner decision that rests on real experience.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 6B engineering acceptance (2026-12-25; local, effective from the merge that carries it). Nothing here authorizes implementation (BG-07).
 
 ---
 
@@ -9380,20 +9418,22 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 6B closure proposal (2026-12
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 97 |
+| `DEFERRED — OWNED` | 96 |
 | `VALIDATION — OPEN` | 11 |
 | `OPEN — UNASSIGNED` | 38 |
-| `CLOSED — TOMBSTONE` | 60 |
-| **Total** | **206** |
+| `CLOSED — TOMBSTONE` | 62 |
+| **Total** | **207** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
 | `HIGH` | 97 |
-| `MEDIUM` | 92 |
+| `MEDIUM` | 93 |
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01` at the Stage 6B engineering acceptance, 2026-12-25; local, effective from the merge that carries it): 207 items (206 before). `INTEL-48` and `INTEL-49` tombstoned (BG-08); `INTEL-50` admitted (`MEDIUM`, `DEFERRED — OWNED`). `INTEL-45`, `INTEL-47`, `MATCH-07` and the independent release blockers stay open.*
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01` at the Stage 6B closure proposal, 2026-12-25; local, effective from the merge that carries it): `INTEL-49` admitted (`HIGH`, `DEFERRED — OWNED`); 206 items.*
 
