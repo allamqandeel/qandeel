@@ -33,6 +33,9 @@
 //   R14  a Replay left at preview before 0209 is made into a video: the engine's own finalization completes its exact
 //        current version when the video is prepared, under the gate, with its evidence; nothing is recreated and the
 //        retired commands stay retired (final decision 3)
+//   R15  Stage 6B (CA-S6B-02): a message ANDEEL began, with no human message before it. This Replay carries it as it stands:
+//        the whole conversation and every part; the right speaker; its own instant, beside written messages and a call;
+//        analysis HELD or ABSENT, none claimed; a Replay opened earlier unmoved; video; another person sees nothing; erasure
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -730,6 +733,70 @@ async function verifyBehaviour(report) {
     const [refused] = await rt.call(A, VIDEO.PREPARE, [randomUUID(), closed.replay_id, closed.replay_version_id, 'DOWNLOAD']);
     assert.equal(refused.outcome, 'NOT_AVAILABLE_NOW', 'the closed gate');
     assert.deepEqual(await state(closed), { lifecycle: 'PREVIEW_READY', finalized: 0, versions: 1, evidence: 0 }, 'left exactly as it was');
+  });
+
+  await scenario('R15 a message ANDEEL began: whole and in part, its speaker, its place, no analysis claimed, nothing earlier moved, video, isolation, erasure', async () => {
+    const A = await human();
+    const s = await newSession(A);
+    const u1 = await turn(A, s, { role: 'USER', content: 'written', units: 2 });
+    await turn(A, s, { role: 'ASSISTANT', source: u1, content: 'answered', units: 1 }); // SP 3 = the open Live Head
+    const c = await callRecording(A, s, { USER: [[0, 3000]], QANDEEL: [[3000, 6000]] });
+    await turn(A, s, { role: 'USER', voice: { recording: c.recording, a: 0, b: 3000 }, call: { id: c.call, index: 0 } });
+    await turn(A, s, { role: 'ASSISTANT', voice: { recording: c.recording, a: 3000, b: 6000 }, call: { id: c.call, index: 0 } });
+    await rt.setGate();
+    await owner();
+    await rows(`SELECT * FROM voice_private.set_voice_launch_capability_v1('REPLAY_AUDIO_DISTRIBUTION', 'ENABLED', 'SATISFIED', 'verify-0209', 'real-PostgreSQL proof')`);
+    const earlier = await open(A, s);
+    const earlierMoments = await moments2(A, earlier);
+    assert.deepEqual([earlier.outcome, earlierMoments.length], ['OPENED', 4]);
+
+    const began = await turn(A, s, { role: 'ASSISTANT', content: 'ANDEEL began this' }); // no source: nobody wrote before it
+    const u2 = await turn(A, s, { role: 'USER', content: 'my answer to it', units: 1 });
+    const a2 = await turn(A, s, { role: 'ASSISTANT', source: u2, content: 'and it went on' });
+    const unanswered = await turn(A, s, { role: 'ASSISTANT', content: 'began, never answered' });
+
+    assert.deepEqual(await moments2(A, earlier), earlierMoments, 'a Replay opened before is exactly what it was');
+    assert.equal((await versionOf(A, earlier)).viewing_state, 'VIEWABLE');
+    const whole = await open(A, s);
+    assert.deepEqual([whole.outcome, whole.moment_count, whole.coverage_class], ['OPENED', 8, 'FULL_SOURCE']);
+    const m = await moments2(A, whole);
+    assert.deepEqual(m.slice(0, 4).map((x) => [x.source_role, x.original_medium, x.source_text]),
+      earlierMoments.map((x) => [x.source_role, x.original_medium, x.source_text]), 'written messages and the call keep their words, voice and order');
+    assert.deepEqual(m.slice(4).map((x) => [x.source_role, x.original_medium, x.source_text]), [
+      ['ASSISTANT', 'ORIGINAL_TEXT', 'ANDEEL began this'], ['USER', 'ORIGINAL_TEXT', 'my answer to it'],
+      ['ASSISTANT', 'ORIGINAL_TEXT', 'and it went on'], ['ASSISTANT', 'ORIGINAL_TEXT', 'began, never answered']], 'its own speaker, at its own instant; no human message is invented');
+    assert.deepEqual([m[4], m[7]].map((x) => [x.analysis_state, x.tc]), [['HELD', null], ['HELD', null]], 'it claims no analysis of its own');
+    assert.equal((await analysisOf(A, whole, 5)).outcome, 'AVAILABLE', 'the map at its moment is what was understood by then');
+    for (const [first, last, words] of [
+      [began, u2, ['ANDEEL began this', 'my answer to it']], [began, began, ['ANDEEL began this']],
+      [u2, a2, ['my answer to it', 'and it went on']], [unanswered, unanswered, ['began, never answered']]]) {
+      const part = await open(A, s, { first, last });
+      assert.deepEqual([part.outcome, part.coverage_class], ['OPENED', 'SELECTED_EXCERPT']);
+      assert.deepEqual((await moments2(A, part)).map((x) => x.source_text), words, 'exactly the turns chosen');
+    }
+    const callOnly = await open(A, s, { call: c.call });
+    assert.equal(callOnly.moment_count, 2, 'the call holds its own turns, never the message begun after it');
+    const [hint] = await rt.call(A, VIDEO.READ, [whole.replay_id, whole.replay_version_id]);
+    assert.equal(hint.create_available, true, 'it can be made into a video');
+    assert.equal((await rt.call(A, VIDEO.PREPARE, [randomUUID(), whole.replay_id, whole.replay_version_id, 'DOWNLOAD']))[0].outcome, 'PREPARED');
+    const B = await human();
+    assert.equal((await open(B, s, { first: began, last: began })).outcome, 'UNAVAILABLE', 'another person opens nothing');
+    assert.deepEqual(await moments2(B, whole), [], 'and reads nothing');
+
+    const alone = await newSession(A);
+    await turn(A, alone, { role: 'ASSISTANT', content: 'a conversation it began' });
+    const first = await open(A, alone);
+    assert.deepEqual([first.outcome, first.moment_count, (await points(first))[0].state], ['OPENED', 1, 'ABSENT'], 'a conversation that holds nothing else opens, honestly without analysis');
+
+    await owner();
+    const [{ id }] = await rows(`INSERT INTO personal_data_private.account_deletions (user_id, command_id, status, requested_at, final_at)
+       VALUES ($1, gen_random_uuid(), 'SCHEDULED', clock_timestamp() - interval '8 days', clock_timestamp() - interval '1 day') RETURNING id`, [A]);
+    await asRole('service_role');
+    const [{ outcome }] = await rows('SELECT public.server_erase_account_v1($1) AS outcome', [id]);
+    await owner();
+    assert.equal(outcome, 'ERASED');
+    assert.equal((await rows('SELECT count(*)::int AS n FROM public.conversation_turns WHERE user_id = $1', [A]))[0].n, 0, 'the messages it began are erased with the rest');
+    assert.ok(Object.values(await footprint(A)).every((n) => n === 0));
   });
 
   await scenario('R11 account erasure removes a source-first Replay with nothing left', async () => {
