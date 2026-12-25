@@ -145,7 +145,7 @@ import {
   DeterministicCandidateGenerator,
   DeterministicIntentExtractionProvider,
 } from './a2-e2e-smoke/deterministic-providers';
-import { A2_DATA_OUTSIDE, PgBackgroundIntelligenceDataApiAdapter } from './a2-e2e-smoke/pg-background-intelligence-data.adapter';
+import { PgBackgroundIntelligenceDataApiAdapter } from './a2-e2e-smoke/pg-background-intelligence-data.adapter';
 import { PgPostResponseIntelligenceRepositoryAdapter } from './a2-e2e-smoke/pg-post-response-intelligence.adapter';
 import { productionPort } from './a2-e2e-smoke/production-port';
 import { PgRuntimeEventAdminRepositoryAdapter } from './a2-e2e-smoke/pg-runtime-event-admin.adapter';
@@ -502,7 +502,7 @@ async function main(): Promise<void> {
     // fault injector so a LOST TRANSPORT (never a fabricated durable state) can
     // reproduce the exact canonical crash windows scenario F needs.
     const pgDataAdapter = new PgBackgroundIntelligenceDataApiAdapter(db);
-    const dataApi = productionPort<BackgroundIntelligenceDataApiService>()(pgDataAdapter, A2_DATA_OUTSIDE);
+    const dataApi = productionPort<BackgroundIntelligenceDataApiService>()(pgDataAdapter, []);
     const pgLedgerAdapter = new PgPostResponseIntelligenceRepositoryAdapter(db);
     const { ledger, faults: ledgerFaults } = createHardeningPostResponseLedger(pgLedgerAdapter);
     const authority = new BackgroundIntelligenceAuthorityService(new BackgroundIntelligenceContextFactory(), dataApi);
