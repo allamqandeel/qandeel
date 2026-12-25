@@ -258,12 +258,13 @@ describe('ISR-01 Stage 6B: what she means to come back to', () => {
   it('keeps what she forms from anything she knows, and refuses only what cannot be read, is over or rests on nothing', async () => {
     const material = await materialOf(units(), undefined, asked());
     const { comeBack, audit } = verify({ comeBack: [entry(), entry({ rests: ['K2'] }), entry({ rests: ['R1', 'C1'] }), entry({ from: 'بكرة' }), entry({ from: '2026-12-25T19:00', until: '2026-12-24' }),
-      entry({ from: '2026-12-20', until: '2026-12-22' }), entry({ rests: ['K99'] }), entry({ rests: ['U2'] }), entry({ about: null }), entry({ about: 'password: Zx9!kk21' }), entry({ intention: 'I9' })] }, material);
+      entry({ from: '2026-12-20', until: '2026-12-22' }), entry({ rests: ['K99'] }), entry({ rests: ['U2'] }), entry({ about: null }), entry({ about: 'password: Zx9!kk21' }), entry({ intention: 'I9', from: null }), entry({ intention: 'I9', letGo: true }), entry({ intention: 'أبارك' })] }, material);
     expect(comeBack?.form.map(({ id, ...rest }) => rest)).toEqual([
       { about: 'أبارك له', from: '2026-12-24T18:00', until: '2026-12-25', memoryIds: [], readingIds: [], contextIds: [], unitIds: [material.units[0].cuId] },
       { about: 'أبارك له', from: '2026-12-24T18:00', until: '2026-12-25', memoryIds: [K2], readingIds: [], contextIds: [], unitIds: [] },
-      { about: 'أبارك له', from: '2026-12-24T18:00', until: '2026-12-25', memoryIds: [], readingIds: [R1], contextIds: [C1], unitIds: [] }]);
-    expect(audit).toMatchObject({ 'comeBack:FORMED': 3, 'comeBack:MOMENT': 3, 'comeBack:RESTS_ON_NOTHING': 2, 'comeBack:WORDLESS': 2, 'comeBack:UNKNOWN_OR_REPEATED': 1 });
+      { about: 'أبارك له', from: '2026-12-24T18:00', until: '2026-12-25', memoryIds: [], readingIds: [R1], contextIds: [C1], unitIds: [] },
+      { about: 'أبارك له', from: '2026-12-24T18:00', until: '2026-12-25', memoryIds: [], readingIds: [], contextIds: [], unitIds: [material.units[0].cuId] }]);
+    expect(audit).toMatchObject({ 'comeBack:FORMED': 4, 'comeBack:MOMENT': 3, 'comeBack:RESTS_ON_NOTHING': 2, 'comeBack:WORDLESS': 2, 'comeBack:UNKNOWN_OR_REPEATED': 2 });
   });
   it('changes, moves, lets go; silence keeps; what went by is seen once and may be meant anew', async () => {
     const material = await materialOf(units(), undefined, asked());

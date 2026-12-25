@@ -281,7 +281,9 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
     const letGo: string[] = [];
     const touched = new Set<string>();
     for (const entry of answer.comeBack ?? []) {
-      const held = entry.intention === null ? null : waiting.get(entry.intention);
+      // A name that is none of those shown, on an entry that says everything, is a new one (seen in a paid trial: words where the I# stands).
+      const named = entry.intention === null ? null : waiting.get(entry.intention);
+      const held = named === undefined && entry.letGo !== true && entry.about !== null && entry.from !== null && entry.until !== null ? null : named;
       if (held === undefined || (held !== null && touched.has(held.id))) { count('comeBack:UNKNOWN_OR_REPEATED'); continue; }
       if (held !== null) touched.add(held.id);
       if (held !== null && entry.letGo === true) { if (!held.passed) letGo.push(held.id); count('comeBack:LET_GO'); continue; }
