@@ -9519,7 +9519,9 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` Stage 7, Checkpoint 3 (2026-12-26; local,
 
 *Progress (2026-12-26; local; status unchanged; [Stage 7 record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) 15.7):* the rule is `CORRECT_AR` and its siblings, kept by Stage 5 (K-10) for review on counts. Counted now over 51 stored conversations: it acted three times, all wrong, and served no real correction. Recommended: remove the correction and reversal patterns with nothing in their place; the two-match forgetting is separate. Removal then approved by the Product Owner on one condition: correction must stay available without cognitive-analysis consent.
 
-*Stopped at that condition (2026-12-26; no code changed; free test on a copy of the Stage 6 database):* without that consent no reading records a correction, and the reply's instruction says an ordinary correction needs no confirmation; someone who withdrew is given neither the fact nor the question. The question path works in the database once opened. Awaits the Product Owner's choice; status unchanged.
+*Stopped at that condition (2026-12-26; no code changed; free test on a copy of the Stage 6 database):* without that consent no reading records a correction, and the reply's instruction says an ordinary correction needs no confirmation; someone who withdrew is given neither the fact nor the question. The question path works in the database once opened. Status unchanged.
+
+*Product Owner decision (2026-12-26):* modified option A approved in principle: remove the patterns for everyone, keep correction available in every permission state through the existing question, on a branch from Stage 6. The exact instruction needs copy approval first. Free test: the question and its yes correct the fact in all five states and change no permission. Found: the app's own memory replies, which quote stored facts, enter the history sent to the model after a withdrawal (read in the code). After this item, a free Stage 7 effectiveness review is approved as direction; no refinement is authorized.
 
 ---
 
