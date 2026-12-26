@@ -1,0 +1,25 @@
+{
+ "schema": "ANDEEL_STAGE7_CHECK30_FROZEN_V1",
+ "frozenOn": "2026-12-26",
+ "by": "cases and their ground truth by a separate model that opened only the form and its checker (it had the repository's agent notes, a one-line memory index and an excerpt of the Stage 7 decision in its context); criteria by the implementer before reading the cases",
+ "versions": {
+  "candidate": "09f534a7",
+  "reference": "cb750d61"
+ },
+ "cases": {
+  "kept": "outside the repository until the results are out: E:/isr01-s7-author/check30",
+  "json": "3a97d779723cb519f8849e3be711e3540d71bf28d8167077d548cf55157acee3",
+  "a": "c3485a71846ba50989bd7c2496b822f65087974d1e809e435b16c85ddfb6f28e",
+  "b": "6b1027b1a5f710ee8e5885fda275902d5c283308498935260b04e22cff266d24",
+  "c": "dd1c0b712491ffd9a331cfb0fd9e2bad1d4c2fffc0624ce4eee6d823f85dd3a4"
+ },
+ "files": {
+  "CHECK30-FORMAT.md": "b6cb3ccce9600f98b06e84ec5cad74d2d28e8f6f2156fa3be5ce0dae1f51b4ac",
+  "CHECK30-CRITERIA.md": "44bf139be1ccdd50ca6a3b1de7ad05b2d779c2d40c6fc32809c57f2f6d5b4c7a",
+  "check30-form.cjs": "7d46fa28c9f8b5dbd2ae0bd47b571492842654a82feadd0b04b7c202dd8e51e1",
+  "check30-judge.mjs": "863e9b4eca900a7c180b08288b42b3e011cb7897d78d454c2463fc7684ec8303"
+ },
+ "lifeE": {
+  "sealed": true
+ }
+}

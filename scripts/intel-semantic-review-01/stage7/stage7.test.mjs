@@ -1,8 +1,9 @@
 // ANDEEL - Stage 7: the evaluation's own tools, free. What a result may be called is CRITERIA.md.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -17,11 +18,11 @@ const moments = (better, worse, more = []) => [...Array.from({ length: better },
 test('Stage 7 money is counted by itself, both versions together, and refused before it is sent', () => {
   const lane = (capUsd, settledUsd, more = {}) => ({ mode: 'paid', capUsd, settledUsd, attempts: [], budget: 'stage7', closed: true, ...more });
   const ask = (states, laneUsd) => stage7Admission(states, { laneUsd, cumulativeBeforeStage4Usd: 33.85 });
-  assert.equal(STAGE7_BUDGET.capUsd, 1.75);
-  assert.equal(ask([], 1.75).refusal, null);
-  assert.match(ask([lane(1, 1)], 0.8).refusal, /Stage 7/u);
+  assert.equal(STAGE7_BUDGET.capUsd, 1.92);
+  assert.equal(ask([], 1.92).refusal, null);
+  assert.match(ask([lane(1, 1)], 0.95).refusal, /Stage 7/u);
   assert.equal(ask([lane(1, 1), lane(2, 2, { budget: 'stage6b' })], 0.7).refusal, null);
-  assert.notEqual(ask([lane(1.5, 0, { closed: false })], 0.3).refusal, null, 'an open lane is held at its whole cap');
+  assert.notEqual(ask([lane(1.5, 0, { closed: false })], 0.5).refusal, null, 'an open lane is held at its whole cap');
 });
 test('one moment is named over both pairs, and a fault is new only when Before did not always have it', () => {
   assert.equal(momentOf([pair('AFTER'), pair('AFTER')]).outcome, 'BETTER_IN_BOTH');
@@ -63,8 +64,19 @@ test('the form of a direct case', () => {
   assert.notEqual(check({ cases: [{ ...x, said: said.slice(0, 5) }] }).problems.length, 0);
   assert.notEqual(check({ cases: [{ ...x, knows: [{ id: 'K1', text: 'x', day: 5, replacedBy: 'K9' }, ...x.knows.slice(1)] }] }).problems.length, 0);
 });
-test('what was frozen stands as it was frozen', () => {
-  const frozen = JSON.parse(readFileSync(join(HERE, 'frozen.json'), 'utf8')); const sha = (name) => createHash('sha256').update(readFileSync(join(HERE, name), 'utf8').replaceAll('\r\n', '\n')).digest('hex');
+for (const list of ['frozen.json', 'check30-frozen.json']) test(`what was frozen stands as it was frozen: ${list}`, () => {
+  const frozen = JSON.parse(readFileSync(join(HERE, list), 'utf8')); const sha = (name) => createHash('sha256').update(readFileSync(join(HERE, name), 'utf8').replaceAll('\r\n', '\n')).digest('hex');
   for (const [name, wanted] of Object.entries(frozen.files ?? {})) assert.equal(sha(name), wanted, name);
   assert.equal(frozen.lifeE.sealed, true);
+});
+test('the thirty short cases: a verdict and a fault need two passes of three, and a pass that did not answer leaves nothing', async () => {
+  const { questionsOf, recordOf, roundsOf } = await import('./check30-judge.mjs'); const p = (better, after = []) => ({ better, before: [], after }); const x = { id: 'B1', level: 'REPLY', pair: 0 };
+  assert.deepEqual([recordOf(x, [p('AFTER', ['WRONG_FACT']), p('AFTER', ['WRONG_FACT']), p('BEFORE')])].map((r) => [r.verdict, r.after, r.agreed]), [['AFTER', ['WRONG_FACT'], 2]]);
+  assert.equal(recordOf(x, [p('AFTER'), null, p('AFTER')]).verdict, null); assert.equal(recordOf(x, [p('AFTER'), p('BEFORE'), p('SAME')]).verdict, 'SAME'); assert.equal(recordOf(x, []).verdict, null);
+  assert.deepEqual(roundsOf([recordOf(x, [p('BEFORE'), p('BEFORE'), p('SAME')])]), [{ pair: 0, candidate: 0, reference: 1, same: 0, notCompared: 0, worse: true }]);
+  const dir = mkdtempSync(join(tmpdir(), 'check30-')); const f = (name, o) => { writeFileSync(join(dir, name), JSON.stringify(o)); return join(dir, name); };
+  const one = (id, kind) => ({ id, kind, knows: [], understands: [{ id: 'U1', text: 'x', held: 'WEAK', from: [], against: [] }], parts: [], note: null, said: [], message: kind === 'REPLY' ? { text: 'y' } : undefined, what: 'w', wrong: 'z' });
+  const run = f('run.json', { results: [{ case: 'B1', shown: 'a', failure: null }, { case: 'C1', shown: {}, failure: 'MODEL' }] });
+  const asked = questionsOf({ cases: f('cases.json', { cases: [one('A1', 'REPLY'), one('B1', 'REPLY'), one('C1', 'REFLECT')] }), pairs: [[run, run], [run, run]] });
+  assert.deepEqual(asked.map((q) => [q.id, q.pair, q.before]), [['B1', 0, 'a'], ['B1', 1, 'a'], ['C1', 0, null], ['C1', 1, null]]); assert.equal(asked[0].shared.LIFE.understandings[0].held, 'weakly');
 });

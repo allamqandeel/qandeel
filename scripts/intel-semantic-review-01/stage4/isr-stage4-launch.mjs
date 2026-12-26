@@ -74,7 +74,7 @@ const PORT = '55840';
 const log = (line) => console.log(`[isr-01 stage4 launch] ${line}`);
 const refuse = (why) => { console.error(`[isr-01 stage4 launch] NOT RUN: ${why}; nothing was sent.`); process.exit(2); };
 
-const KNOWN = ['case', 'arch', 'base', 'quiet-ms', 'template', 'out-root', 'ceiling-usd', 'judge-run', 'judge-runs', 'judge-tag', 'judge-passes', 'call', 'unified', 'quiet', 'judge-life', 'again', 'states', 'cases', 'compare', 'budget', 'mode', 'permission', 'confirm-cap-usd', 'campaign', 'campaign-cap-usd'];
+const KNOWN = ['case', 'arch', 'base', 'quiet-ms', 'template', 'out-root', 'ceiling-usd', 'judge-run', 'judge-runs', 'judge-tag', 'judge-passes', 'call', 'unified', 'quiet', 'judge-life', 'again', 'states', 'cases', 'compare', 'slots', 'inject', 'budget', 'mode', 'permission', 'confirm-cap-usd', 'campaign', 'campaign-cap-usd'];
 const args = {};
 for (const a of process.argv.slice(2)) {
   const m = /^--([a-z0-9-]+)=(.+)$/u.exec(a);
@@ -162,6 +162,7 @@ function treeDirty() {
 // The command a preflight record stands for: what is run, not when.
 const caseSha = createHash('sha256').update(readFileSync(casePath)).digest('hex');
 const command = { head, caseId: theCase.id, caseSha, kind: judgeKind ?? 'replay', arch, base, call: args.call ?? null, unified: args.unified ?? null, quietMs, ...(args.quiet ? { quiet: args.quiet } : {}), template, ...(STANDARD ? { standard: true } : {}),
+  ...(args.cases !== undefined ? { cases: createHash('sha256').update(readFileSync(args.cases)).digest('hex'), slots: args.slots ?? null, inject: args.inject ?? null } : {}),
   ...(judgeRuns !== undefined ? { runs: judgeRuns.length } : {}), ...(judgePasses !== undefined ? { passes: 3 } : {}) };
 // Cap feasibility, from the lanes already paid for (read only): the cap this lane needs so the guard refuses no request.
 const planKind = judgeKind !== null ? (judgeKind.startsWith('judge-v2') ? 'judge-v2' : judgeKind) : label;
@@ -247,14 +248,17 @@ if (judgeLife !== undefined) {
 if (args.cases !== undefined) {
   // Stage 7: the direct cases (stage7-cases.ts), each once; --case is the frozen life beside them, for the record's name only.
   if (!isAbsolute(args.cases) || !existsSync(args.cases)) refuse('--cases=<absolute path of the frozen cases>');
+  // The thirty short cases (check30.ts) name their own schema; --slots=B,C runs only those letters; --inject names failures put in on purpose (free runs only).
+  const thirty = JSON.parse(readFileSync(args.cases, 'utf8')).schema === 'ANDEEL_STAGE7_CHECK30_V1';
+  if ((args.slots !== undefined && !/^[ABC](?:,[ABC])*$/u.test(args.slots)) || (args.inject !== undefined && PAID)) refuse('--slots=A,B,C; --inject in free runs only');
   const casesDb = `isr_s7cs${stamp}`; const casesOut = join(outRoot, 'runs', mode, 'cases', stamp);
   const made = spawnSync(process.execPath, [join(ISR, 'isr-db.mjs'), 'clone', casesDb, `--from=${LAUNCH.template}`, `--port=${PORT}`], { cwd: REPO, encoding: 'utf8' });
   if (made.status !== 0) refuse('could not clone the template');
   mkdirSync(casesOut, { recursive: true });
   const env = Object.fromEntries(KEEP.filter((n) => process.env[n] !== undefined).map((n) => [n, process.env[n]]));
-  Object.assign(env, { NODE_ENV: 'development', TS_NODE_TRANSPILE_ONLY: 'true', ...SWITCHES, ...guardEnv, CTKL_RUN_LABEL: `andeel-s7-cases-${mode}-${stamp}`, CTKL_DISPOSABLE_DB: `127.0.0.1:${PORT}`, S7_DB: casesDb, S7_OUT: casesOut, S7_CASES: args.cases,
+  Object.assign(env, { NODE_ENV: 'development', TS_NODE_TRANSPILE_ONLY: 'true', ...SWITCHES, ...guardEnv, CTKL_RUN_LABEL: `andeel-s7-cases-${mode}-${stamp}`, CTKL_DISPOSABLE_DB: `127.0.0.1:${PORT}`, S7_DB: casesDb, S7_OUT: casesOut, S7_CASES: args.cases, ...(args.slots ? { S7_SLOTS: args.slots } : {}), ...(args.inject ? { S7_INJECT: args.inject } : {}), ...(!PAID && process.env.S7_DEV ? { S7_DEV: process.env.S7_DEV } : {}),
     ...(PAID ? {} : { S7_FIXTURES: join(HERE, 'isr-stage4-fixtures.cjs') }) });
-  const ran = spawnSync(process.execPath, [...preloads, join(REPO, 'node_modules', 'ts-node', 'dist', 'bin.js'), '--project', join(REPO, 'apps', 'api', 'tsconfig.json'), join(ISR, 'stage7', 'stage7-cases.ts')], { cwd: REPO, env, stdio: 'inherit' });
+  const ran = spawnSync(process.execPath, [...preloads, join(REPO, 'node_modules', 'ts-node', 'dist', 'bin.js'), '--project', join(REPO, 'apps', 'api', 'tsconfig.json'), join(ISR, 'stage7', thirty ? 'check30.ts' : 'stage7-cases.ts')], { cwd: REPO, env, stdio: 'inherit' });
   log(`${mode.toUpperCase()} cases exited ${ran.status ?? 1}; ${casesOut}`);
   finish(ran.status ?? 1, ran.status === 0);
 }
@@ -265,7 +269,7 @@ if (args.compare !== undefined) {
   if (PAID && list.pairs.flat().some((run) => !inside(run, join(outRoot, 'runs', 'paid')))) refuse('a paid judge reads paid runs only');
   const env = Object.fromEntries(KEEP.filter((n) => process.env[n] !== undefined).map((n) => [n, process.env[n]]));
   Object.assign(env, { NODE_ENV: 'development', ...guardEnv, CTKL_RUN_LABEL: `andeel-s7-compare-${mode}-${stamp}`, S7_COMPARE: args.compare });
-  const ran = spawnSync(process.execPath, [...preloads, join(ISR, 'stage7', 'stage7-judge.mjs')], { cwd: REPO, env, stdio: 'inherit' });
+  const ran = spawnSync(process.execPath, [...preloads, join(ISR, 'stage7', list.kind === 'CHECK30' ? 'check30-judge.mjs' : 'stage7-judge.mjs')], { cwd: REPO, env, stdio: 'inherit' });
   log(`${mode.toUpperCase()} comparison exited ${ran.status ?? 1}`);
   finish(ran.status ?? 1, ran.status === 0);
 }
