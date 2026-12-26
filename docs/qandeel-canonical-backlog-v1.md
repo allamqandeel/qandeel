@@ -446,6 +446,7 @@ as a side effect of another task.
 | `QAN-BL-INTEL-49` | ANDEEL — A Confirmed Forgetting Is Answered "I Have Forgotten That" While the Memory Stays Active and Is Used Again — Blocks General Production Activation and Public Release | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-INTEL-50` | ANDEEL — Proactive Intelligence: Luna Is Not Told Whether She Chose a Day or an Hour, and the Operational Limits Stay Reviewable From Real Experience | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-51` | ANDEEL — A Very Large Vault: the Reply's Read Nears Its Time Limit at 15,000 Items, and a Reflection Finds Four of Six Long Stories and Is Sent the Name of Every Open Part of the Person's Life | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-52` | ANDEEL — An Ordinary Sentence Is Taken as a Memory Correction by a Fixed Text Rule, and a True Memory Is Overwritten; a Confirmed "Forget It" With Two Matches Is Left Unfinished | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 
 ---
 
@@ -9500,26 +9501,44 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 6B engineering acceptance (2
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` Stage 7 (2026-12-26; local, effective from the merge that carries it). Nothing here authorizes implementation (BG-07).
 
+### `QAN-BL-INTEL-52` — ANDEEL — An Ordinary Sentence Is Taken as a Memory Correction by a Fixed Text Rule, and a True Memory Is Overwritten; a Confirmed "Forget It" With Two Matches Is Left Unfinished
+
+- **Origin.** The paid evaluation of Stage 7 (2026-12-26), [Stage 7 record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) 14.7. Admitted under BG-06 after the identifier was checked free.
+- **Finding 1.** The command grammar (`memory-control.interpreter.ts`) reads "not X. Y" as an explicit correction. On the day of a burial the synthetic person said that he wanted nothing, he had only wanted to say it to someone who would not cry. In three of four runs this became a correction: twice an unrelated true fact was replaced by those words and he was told so; once he was given a numbered menu. Confirmed on the function alone, also with a second ordinary sentence.
+- **Finding 2.** In one of four runs a request to forget matched two facts. After the person confirmed, ANDEEL asked for a number; the person moved on and both facts stayed active. ANDEEL did not claim they were forgotten.
+- **Versions.** Finding 1 occurred on `f061b96b` and on Stage 7, finding 2 on `f061b96b`; the code is the same on both. Not caused by Stage 7.
+- **Why it matters.** A true memory is lost without the person asking, in a vulnerable moment; a text rule stands where Luna's understanding should.
+- **Anti-duplication.** `QAN-BL-INTEL-49` (closed) held a forgetting reported as done when it was not; `QAN-BL-INTEL-46` holds requests about topics. Neither holds an ordinary sentence taken for a command.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `HIGH`.
+- **Due point.** Before general production activation and public release.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** An ordinary sentence of this shape changes no memory and is answered as conversation, a real correction still works, and a confirmed request to forget that matches several facts ends either in forgetting what the person meant or in an open question that is not lost.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` Stage 7, Checkpoint 3 (2026-12-26; local, effective from the merge that carries it). Nothing here authorizes implementation (BG-07).
+
 ---
 
 ## 7. Counts at this baseline
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 97 |
+| `DEFERRED — OWNED` | 98 |
 | `VALIDATION — OPEN` | 11 |
 | `OPEN — UNASSIGNED` | 39 |
 | `CLOSED — TOMBSTONE` | 62 |
-| **Total** | **209** |
+| **Total** | **210** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
-| `HIGH` | 97 |
+| `HIGH` | 98 |
 | `MEDIUM` | 95 |
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01` Stage 7, Checkpoint 3, 2026-12-26; local, effective from the merge that carries it): 210 items (209 before). `INTEL-52` admitted (`HIGH`, `DEFERRED — OWNED`). None tombstoned or re-owned.*
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01` Stage 7, 2026-12-26; local, effective from the merge that carries it): 209 items (207 before). `INTEL-51` admitted (`MEDIUM`, `DEFERRED — OWNED`) and `CI-17` (`MEDIUM`, `OPEN — UNASSIGNED`). None tombstoned or re-owned. `INTEL-45`, `-47`, `-50`, `MATCH-07` and every other release blocker stay open.*
 

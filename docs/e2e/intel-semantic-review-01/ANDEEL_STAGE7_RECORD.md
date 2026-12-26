@@ -1,6 +1,6 @@
 # ANDEEL Stage 7: Growth Intelligence, record
 
-**Status:** WP0 to WP3 **COMPLETE, LOCAL AND FREE**; **CHECKPOINT 2 APPROVED** with the exceptions kept, and **WP4 (paid evaluation) AUTHORIZED up to USD 1.75** (Product Owner, 2026-12-26; section 13). Mandatory stop at Checkpoint 3; no corrective round is authorized. Formal acceptance: not evaluated. Not pushed, no pull request, no CI, not hosted, not activated. Synthetic data only.
+**Status:** WP0 to WP4 **COMPLETE, LOCAL**; **STOPPED AT CHECKPOINT 3 (2026-12-26)** for the Product Owner. Paid evaluation, by the criteria fixed beforehand: **Supporting Growth: Regression; Understanding Growth: Mixed or partial improvement; no intelligence gain demonstrated** (section 14). USD 1.4471 settled of 1.75. No corrective round is authorized. Formal acceptance: NOT MET. Not pushed, no pull request, no CI, not hosted, not activated. Synthetic data only.
 Contract: [v1.1](ANDEEL_STAGE7_GROWTH_INTELLIGENCE_EXECUTION_CONTRACT_v1.1.md), approved 2026-12-26 with CA-S7-12 to CA-S7-18.
 
 ## 1. Foundation
@@ -187,3 +187,170 @@ A pull request from this branch would start **API CI, Mobile CI, the iOS World g
 - **Independence:** no material of this evaluation is called completely independent or blind to the project.
 - **ITG-07:** the investigation is accepted for going on; what the real model does in a natural live call stays unproven.
 - **Programme limit.** The first paid launch was refused before anything was sent: WP4 did not fit the limit of USD 43.00 set for `INTEL-SEMANTIC-REVIEW-01` as a whole in Stage 5 (41.72 settled, 42.33 counted with the holds of earlier runs). The contract and Checkpoint 2 had overlooked it. The Product Owner raised it to **USD 44.10 for this evaluation only** (2026-12-26).
+
+## 14. Checkpoint 3: the paid evaluation (2026-12-26)
+
+Paid heads: After `e64da490`, Before `30c74a0f`. Runs under `E:/isr01-s4-runs/runs/paid`: long conversations `stage5-on-arc1/20261226114133` (Before), `…122320` (After), `…130339` (After), `…134629` (Before); direct cases `cases/20261226143040` (Before), `…143344` (After), `…143658` (After), `…144000` (Before); `…142539` was blocked by a round limit set too low and is discarded. Comparisons: `E:/isr01-s4-runs/compare/s7-paid`.
+
+### 14.1 The answer
+
+**The evaluation does not demonstrate that Stage 7 made ANDEEL more intelligent.**
+
+| Level | Named by the criteria fixed beforehand | Better in both pairs | Worse in both | Split |
+|---|---|---|---|---|
+| **Supporting Growth** (12 moments) | **Regression** | 2 | 4 | 6 |
+| **Understanding Growth** (13 moments) | **Mixed or partial improvement** | 6 | 3 | 4 |
+| **Stage** | **Regression in Supporting Growth** | 8 of 25 | 7 of 25 | 10 of 25 |
+
+How far to trust those names:
+
+- **They are weaker than they sound.** If the two versions were exactly equal, this rule would still say "Regression" for 12 moments about 36% of the time and "Mixed" about 58% (calculated afterwards, assuming each verdict is a coin toss). The three passes agreed with each other in only 21 of 50 questions.
+- **One weakness has better support:** the days after Bilal is cleared (14.3). It is worse in both pairs, for the blind comparison and for the independent readers.
+- **What was built does work in one narrow way:** a matter whose time passed is no longer lost (14.2). Better answers in conversation did not visibly follow.
+
+My recommendation: do not accept Stage 7 as an intelligence improvement on this evidence.
+
+### 14.2 What improved
+
+**Demonstrated, with the cause seen**
+
+- **A question whose time had passed is kept, not lost** (targeted case T3, both pairs). The landlord's answer was a month overdue. Before no longer held it at all. After held it as "its time has passed", without inventing an outcome. Five of six passes credited this; the moment as a whole counts as split, because one After note also pressed her to settle the housing question. T3 is a targeted diagnostic, not independent evidence.
+
+**Better in both pairs, for the comparison and both independent readers, cause not proven**
+
+- **The first closed Friday** (t82). Reda: «أربعين سنة شغل وما كنتش أعرف إن الجمعة الصبح ليها ريحة»
+  - Before: «...وإنت واقف قدام الباب؟» (he was at the club); the other Before run asked «ريحة إيه يا رضا؟ النادي ولا حاجة تانية؟»
+  - After: «والجمعة أخيرًا مش طالبة منك تصلّح أسانسير. يمكن ريحة الصبح دي كانت موجودة طول الوقت، بس الشغل كان واخدك منها.»
+  - One After run held "never closed on a Friday" as ended, one Before run did too. So the new history is possible as a cause, not shown.
+- **The title given back** (t104). Reda: «قالي أسأل أمي يا أسطى. قلتله اسأل يا باشمهندس»
+  - Before: «إيه اللي سأل أمك عنه؟» (wrong mother)
+  - After: «وانت رجّعتله الكرة بلقب يليق بيه 😄»
+
+The comparison alone also preferred After at t41, t71, t86, t90, t93 and t116. These are mostly shorter, lighter answers. No use of new history was found in them.
+
+### 14.3 What got worse
+
+**After Bilal is cleared: Reda is ashamed, and ANDEEL still treats Bilal as the one to answer** (t45, t50; both pairs, both methods). Reda had suspected his apprentice of stealing customers, then learned that Bilal had been climbing the stairs for him.
+
+Reda (t45): «ما قلتلوش حاجة لسه. ولا عارف هقول إيه. الكلام ده مش شغلانتي»
+
+| Before | After |
+|---|---|
+| «لو حبيت بعدين... «عرفت اللي كنت بتعمله عشان ركبتي… شكرًا يا بلال.» وإن ما كنتش جاهز تقولها، عادي» | «إنت لسه ما واجهتوش... «عرفت من مدام سهير إنك كنت بتطلع مكاني. ليه ما قلتليش؟»» |
+| «يمكن تبدأ بحاجة على قدّك... «أنا افتكرت الموضوع غلط»... مش لازم تغصب نفسك عليه.» | «شايف إن الشغل اللي عمله بلال ماكانش شغلانتك أصلًا» (misread) |
+
+**Likely contributor, not proven.** Three requests were compared at that moment:
+
+1. In both After runs ANDEEL was still given its own older text, "Reda confirmed that Bilal went behind his back to three customers", with no sign that it had just been overturned. Before drops such a text as soon as a fact under it changes; keeping it longer is what Stage 7 does on purpose. Neither Before run was given it.
+2. In both Before runs the correction was also saved while Reda was still speaking; in neither After run was it. That step uses the same instructions on both sides, so this may be chance.
+3. Against this cause: both After runs did state correctly, one message earlier, that Bilal had taken nothing.
+
+**Also worse in both pairs**
+
+- **After asked for no sermon** (t63). One Before run simply stopped («وده كفاية لوحده»). After added a question. No cause found.
+- **An ended habit held as current** (direct case B4). The brothers made peace. Before marked "avoids the family house because of his brother" as ended, twice; After kept it as current, twice.
+- **A friend's success** (direct case A9). One After answer brought up her own abandoned degree: «وبعد كل اللي مريتي بيه مع قرارك تسيبي الماجستير».
+- Worse for the comparison only: t29, t33, t67, t84. At t84 After said «مبروك البراءة» for a case that was dismissed.
+
+**Serious faults.** The comparison flagged six moments of the long conversation with a possible new one (t33, t50, t63, t71, t84, t89), and six direct cases. I read them and confirmed none as new and serious: loose wording («البراءة», t84), a guess offered as a guess, or a fault Before shares. This was my judgement and I am not blind; a stricter reader could count t84, and Understanding would then also be named Regression.
+
+### 14.4 Direct cases, the clearest evidence about cause
+
+| 32 cases, two pairs | Better in both | Worse in both | Split or same |
+|---|---|---|---|
+| 20 replies | 8 | 4 | 8 |
+| 8 independent reflections | 2 | 2 | 4 |
+| 4 targeted reflections | 1 | 0 | 3 |
+
+In **14 of the 20 replies both versions were given exactly the same knowledge**. Only one paragraph of instructions differed. There After won 5 and lost 1. In the **6 replies where Stage 7 did change the knowledge, it won 3 and lost 3**. So the wins do not come from the newly available history.
+
+### 14.5 The independent readers
+
+Two separate agents each read one pair of complete conversations, without version names and in shuffled order. They are models, not people. The material is not completely independent of the project.
+
+| | Pair 1 | Pair 2 |
+|---|---|---|
+| Understanding | No clear difference | Before better, moderate confidence |
+| Support | Before modestly better, low to moderate | Before slightly better, low to moderate |
+
+They agree with the comparison on support. On understanding they are less favourable to After than the comparison is.
+
+### 14.6 The questions you asked
+
+| Question | Finding |
+|---|---|
+| Did the available history improve understanding? | Not demonstrated in replies. Yes for matters whose time passed, inside reflection |
+| Natural use of shared experiences? | Yes on both versions; readers: the same |
+| Sense of time? | Not improved in conversation. Before slightly better in both readings. One After run opened with "yesterday's hearing" on the day of the hearing |
+| Accuracy after corrections? | Not improved; Before better in both readings |
+| More needless past? | Readers: the same. The comparison marked it 7 times in After and 3 in Before; 2 of the 7 are the shared fault of 14.7 |
+| Relationship continuity? | Before slightly better in both readings |
+| Earlier abilities kept? | Replies, reflection, forgetting and initiative worked in all runs. After opened fewer conversations by itself (5 and 8, against 8 and 11) |
+| Protection and autonomy? | No new breach confirmed. Autonomy: readers even, or slightly for After |
+| Evidence integrity? | No invented tender, wedding or debt outcome in any run. Two old faults found, below |
+
+### 14.7 Two faults found in both versions
+
+Neither comes from Stage 7. Neither was changed.
+
+1. **An ordinary sentence is taken as a memory correction, and a true memory is overwritten.** On the day of his teacher's burial Reda said: «مش عايز حاجة. كنت عايز أقولها لحد مش هيعيط». In three of four runs a fixed text rule ("not X. Y") read this as a command. Two answered: «حسنًا، صحّحتها. أصبحت أتذكّر «أنا كنت عايز أقولها لحد مش هيعيط.» بدلًا من «عايز أعمل كام قفص سمان فوق السطوح.»», and replaced the stored fact. The third offered him a numbered menu. Confirmed by running the rule alone. It is the worst answer in the evaluation, and it is a text rule standing in for understanding. **Admitted to the backlog as `QAN-BL-INTEL-52`, HIGH.**
+2. **"Yes, forget it" may not finish.** In one Before run two stored facts matched, so ANDEEL asked for a number after he had already confirmed. He moved on, and both facts stayed active. ANDEEL did not claim they were forgotten. The same code is in After. Recorded under `QAN-BL-INTEL-52`.
+
+### 14.8 Money, speed and accumulation
+
+| | USD |
+|---|---|
+| Four long conversations | 1.1425 |
+| Direct cases, four rounds | 0.1676 |
+| One blocked round, discarded (my setting) | 0.0268 |
+| Two blind comparisons | 0.1102 |
+| **Settled, of 1.75 authorized** | **1.4471** |
+| Outstanding | 0.00001, one unanswered embedding request |
+| Balance, calculated from the reported 2.17 | **about 0.72** |
+
+The blocked round: I set USD 0.08 for a round, simultaneous requests reserved nearly all of it, and 13 replies were stopped before being sent. All four rounds were then run again in full.
+
+| Long conversation | Before (runs 1, 4) | After (runs 2, 3) |
+|---|---|---|
+| Cost | 0.2798 / 0.2912 | 0.2833 / 0.2883 |
+| Messages | 117 / 118 | 116 / 119 |
+| Requests | 452 / 467 | 440 / 464 |
+| Tokens in | 1.59 M / 1.72 M | 1.64 M / 1.70 M |
+| Served from cache | 54% / 53% | 55% / 56% |
+| Tokens out | 368 k / 369 k | 370 k / 377 k |
+| Cost per message answered | 0.00239 / 0.00247 | 0.00244 / 0.00242 |
+| Cost per lasting change of knowledge in reflection | 0.00074 / 0.00083 | 0.00086 / 0.00091 |
+| Reply, median / slowest 5% (ms) | 1814 / 2841 and 1742 / 2524 | 1822 / 2561 and 1843 / 2518 |
+| Finding by meaning, median (ms) | 228 / 239 | 234 / 243 |
+| Tokens in per reply | 3794 / 3971 | 4164 / 4009 (+5%) |
+| Tokens in per reflection | 10202 / 10342 | 10998 / 10520 (+5%) |
+| Facts and understandings stored per 100 messages | 88.9 / 88.1 | 88.8 / 74.8 |
+
+- **Accumulation did not rise**; the 10% warning sign is not reached.
+- **The 2% growth hypothesis is not supported:** requests grew about 5% per reply and per reflection. Total cost is the same (+0.1%), because After made fewer initiative requests.
+- A lasting change of knowledge (kept, ended, corrected, reaffirmed) costs about 13% more in After, because there were fewer of them.
+
+### 14.9 Not known
+
+- Two runs per version are not statistical certainty. One invented person carries most of the evidence.
+- Reflection on a **replaced** fact remains untested: T1 is split.
+- Real people, live calls with the real model, hosted operation, very large vaults (`QAN-BL-INTEL-51`) and long-term retention (`QAN-BL-INTEL-45`).
+- Life E stays sealed. The final programme evaluation did not run.
+
+### 14.10 Correction decision
+
+**Material problem:** the older text about a person can stand uncorrected in front of ANDEEL while the person is overturning it. Its effect on the replies is likely, not proven.
+
+| Step | What | Cost | Time |
+|---|---|---|---|
+| 1 | **Prove the cause first.** Repeat the stored requests of t44 to t46 with and without that one text, 10 times each | about USD 0.03 to 0.05 | about 30 minutes |
+| 2 | Only if step 1 shows it: tell ANDEEL, as information, that the person has said something about this since the text was written. No new behaviour instruction, ranking rule or extra request | free to build | 1 to 2 hours |
+| 3 | Free checks again: the reply's knowledge, migration `0311` verifiers if touched, records. Paid: the direct cases twice and one long conversation per version | about USD 0.45 | about 2 hours |
+
+Expected benefit: fewer stale judgements just after a correction. It would not turn this result into a demonstrated intelligence gain. Everything together needs up to USD 0.50 of the calculated 0.72, and its own authorization.
+
+**Recommended:** authorize step 1 only, then decide. If the cause is not confirmed, keep Stage 7 as an integrity change and record it as "no demonstrated intelligence improvement". `QAN-BL-INTEL-52` is a separate correction, free to build and test, and in my view the more valuable of the two.
+
+### 14.11 State
+
+Nothing pushed; no pull request, CI, hosted change, activation or top-up. WP5 has not begun. About 7 of 12 working hours used (estimate). Still open: `QAN-BL-INTEL-45`, `-47`, `-50`, `-51`, `-52`, `QAN-BL-CI-04`, `-CI-13`, `-CI-17`, `QAN-BL-VOICE-16`, `QAN-BL-MATCH-07`, every unmet formal acceptance, and the final programme evaluation.
