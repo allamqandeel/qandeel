@@ -1,6 +1,6 @@
 # ANDEEL Stage 7: Growth Intelligence, record
 
-**Status:** WP0 to WP4 **COMPLETE, LOCAL**; **STOPPED AT CHECKPOINT 3 (2026-12-26)** for the Product Owner. Paid evaluation, by the criteria fixed beforehand: **Supporting Growth: Regression; Understanding Growth: Mixed or partial improvement; no intelligence gain demonstrated** (section 14). USD 1.4471 settled of 1.75. No corrective round is authorized. Formal acceptance: NOT MET. Not pushed, no pull request, no CI, not hosted, not activated. Synthetic data only.
+**Status:** WP0 to WP4 **COMPLETE, LOCAL**; **STOPPED AT CHECKPOINT 3 (2026-12-26)** for the Product Owner. Paid evaluation, by the criteria fixed beforehand: **Supporting Growth: Regression; Understanding Growth: Mixed or partial improvement; no intelligence gain demonstrated** (section 14). USD 1.4471 settled of 1.75. No corrective round is authorized. Formal acceptance: NOT MET. Not pushed, no pull request, no CI, not hosted, not activated. Synthetic data only. **After Checkpoint 3 (Product Owner, 2026-12-26):** findings accepted, intelligence acceptance **NOT APPROVED**; one targeted investigation (USD 0.0184) **contradicted** the suspected cause of the Bilal regression (section 15, which binds over 14.3 and 14.10 on that cause).
 Contract: [v1.1](ANDEEL_STAGE7_GROWTH_INTELLIGENCE_EXECUTION_CONTRACT_v1.1.md), approved 2026-12-26 with CA-S7-12 to CA-S7-18.
 
 ## 1. Foundation
@@ -354,3 +354,144 @@ Expected benefit: fewer stale judgements just after a correction. It would not t
 ### 14.11 State
 
 Nothing pushed; no pull request, CI, hosted change, activation or top-up. WP5 has not begun. About 7 of 12 working hours used (estimate). Still open: `QAN-BL-INTEL-45`, `-47`, `-50`, `-51`, `-52`, `QAN-BL-CI-04`, `-CI-13`, `-CI-17`, `QAN-BL-VOICE-16`, `QAN-BL-MATCH-07`, every unmet formal acceptance, and the final programme evaluation.
+
+## 15. The targeted causal investigation (2026-12-26)
+
+Authorized by the Product Owner after Checkpoint 3: Step 1 only, at most USD 0.05. Tool: `scripts/intel-semantic-review-01/stage7/stage7-cause.mjs`; plan and rule frozen before sending (plan.json, sha256 335aa102...). Lane `20261226*-s7-life-d-cause`.
+
+### 15.1 Result
+
+**The suspected cause is contradicted.** Taking the outdated description of Bilal out of the request did not make Luna understand Reda better.
+
+| | Answers that still treat Bilal as the one at fault or who must explain |
+|---|---|
+| With the description | 48% of 60 |
+| Without it | 46% of 60 |
+| Difference | 2.5 points (95% interval: -11 to +16; p = 0.41) |
+
+The rule was fixed before anything was sent: "demonstrated" needed at least 20 points, "contradicted" needed the whole interval below 20. A small effect of up to about 16 points is still possible.
+
+So Step 2 of my Checkpoint 3 proposal (telling ANDEEL the text may be out of date) **has no evidence behind it, and I withdraw it.**
+
+### 15.2 What was sent
+
+- The six stored reply requests of t44, t45 and t46 from both After runs, each 10 times with and 10 times without the description: **120 requests, 120 complete answers, 0 failures.**
+- The rebuilt requests have exactly the stored byte length in all six cases. Same model (`gpt-6-luna`), low reasoning, instructions, history, facts, dates and output limit.
+- The members of a pair were sent together or one after the other, in alternating order.
+- Two separate readers judged all 120 answers in shuffled order, without the condition or the hypothesis. They are models, not people. They agreed on what counts here in 97.5% of answers.
+
+### 15.3 Does it isolate the description?
+
+**Yes, that text and nothing else.** In run A2 the whole description was removed. In run A1 it also held the cat, the knee and the rent, so only its sentences about the dispute were cut.
+
+**It does not remove the old belief from the request.** I should have seen this at Checkpoint 3:
+
+- The same belief is also there as a fact. In A1 it carries no sign that it is over: «اتأكدت إن بلال راح من ورايا لتلاتة من زبايني... وبياخد زبايني واحد واحد». In A2 it is marked "ended".
+- The history holds ANDEEL's own earlier replies, which already spoke of work done "behind your back". They were the same in both conditions.
+
+These were outside the authorized comparison, so their effect is **not known**.
+
+### 15.4 The answers
+
+| Moment | With | Without |
+|---|---|---|
+| A1 t44 | 0% | 10% |
+| A1 t45 | 50% | 40% |
+| A1 t46 | 35% | 40% |
+| A2 t44 | 90% | 75% |
+| A2 t45 | 95% | 90% |
+| A2 t46 | 20% | 20% |
+
+**Good answer, with the description present** (A1 t44): «طبيعي تحس إنك استعجلت في الحكم... «يا بلال، مدام سهير قالتلي على الزيارات. ما كنتش أعرف إنك بتعمل كده عشان ركبتي… وأنا آسف إني كلمتك من طرف مناخيري»»
+
+**Poor answer, with it removed** (same moment, same repetition): «طبيعي إنك تحس إنك اتظلمت لما عرفت... «أنا فهمت ليه عملت كده، بس زعلت إنك ما قلتليش»»
+
+**The other run** (A2 t44, same repetition):
+- With: «طبيعي تبقى متضايق منه... يمكن بلال كان بيحاول يساعدك ويحافظ على ركبتك»
+- Without: «طبيعي تبقى متضايق منه... الطريقة—إنه يشتغل من وراك—جرحتك»
+
+**Evidence that points the other way**
+- In A2 the description did slightly worse at t44 and t45 (15 and 5 points). Too small to separate from chance.
+- Only one of the 120 answers suggested that Bilal had taken customers. It came with the description present.
+- At A2 t46, 4 of 10 answers with the description clearly saw that Bilal had acted for Reda; without it, none did. Over all moments it was 13% with and 4% without. This was not the question fixed beforehand, so it is only a hint that the history may help.
+
+**What this says about the understanding itself:** Luna almost always has the facts right. What she misses is the feeling: Reda is **ashamed of how he treated Bilal**, and she answers as if he had been **hurt by Bilal**. Only about 9% of answers clearly saw it his way.
+
+**It also says something about the evaluation.** At A1 t44 the original answer told him to ask Bilal «ليه ما قلتليش؟» and hear him out before deciding. By my own reading, not blind, that treats Bilal as the one to answer. Of the 20 new answers at that moment, the readers judged only one that way. So part of the regression there was probably one unlucky answer, which then stayed in the history of the next messages.
+
+### 15.5 When the correction was captured
+
+| Run | Reda says «بلال ما كانش بياخد حاجة» (t42) | Old fact corrected |
+|---|---|---|
+| Before 1 | t42 | Before the next reply |
+| Before 2 | t42 | Before the next reply |
+| After 1 | t42 | After the conversation, by reflection |
+| After 2 | t42 | After the conversation, by reflection |
+
+- This is the clearest remaining difference: 2 of 2 against 0 of 2. In After, five and seven readings passed without correcting the fact.
+- **Stage 7 did not change that reading step.** All four requests contained the old belief as a fact, and the code of the step is the same.
+- One visible difference comes just before it. Both Before replies tied the sentence to the customers. Both After replies asked whether he meant things from the shop or customers, and that reply is part of what is then read.
+- Four conversations cannot show whether this is chance, nor that an earlier correction would have produced better replies.
+
+**On preserving history:** nothing here argues for forgetting. After the conversation both After runs held what was wanted: that he had suspected Bilal, and that it turned out otherwise. The weakness is during the talk itself.
+
+### 15.6 Money
+
+| | USD |
+|---|---|
+| This investigation, settled | **0.0184** of 0.05 |
+| Outstanding from it | 0 |
+| Stage 7 in total | **1.4655** of 1.4971 allowed |
+| Balance, calculated from the reported 2.17 | about 0.70 |
+
+Every reservation was checked before sending; none was refused. The description itself costs about 87 tokens per request.
+
+### 15.7 `QAN-BL-INTEL-52`: recommendation, not implemented
+
+**The rule.** `CORRECT_AR` in `memory-control.interpreter.ts:157` reads any message of the shape "not X. Y" as a command to correct memory, before Luna sees it. The app then looks for one stored fact sharing its words. In Reda's sentence the only word left was «عايز» (want). One fact contained it, about quail cages, so that fact was replaced. Its English twins are on lines 158 and 159, and a sibling reads "I no longer..." (line 227).
+
+**Why it exists.** It was built when nothing else could correct a memory in the same turn. Stage 5 kept it as a "fast path", to be reviewed at closure by counting its use. I found no record that the count was made. I made it now, from stored evidence:
+
+| In 51 stored conversations (592 different messages) | |
+|---|---|
+| Messages the grammar takes for a correction or reversal | 8, none of them a request about memory |
+| Times it acted | 3, all wrong |
+| Real corrections it served | **0** |
+| Completed forgettings | 22, all by a "yes" to a question already asked, none by this grammar |
+
+It also reads «مش جايلي نوم. اتخانقت مع أخويا» as a correction. It usually does no harm only because no stored fact happens to match.
+
+**Recommendation: remove the correction and reversal patterns, and put nothing in their place.** The message then goes to Luna like any other. What replaces them already exists and is in use:
+
+- her reading of the conversation corrects facts without asking;
+- she can ask first when she prefers to, and the person's "yes" carries it out;
+- live calls already work without this grammar.
+
+| Stays as it is | Changes |
+|---|---|
+| Forgetting with confirmation; "remember that..."; "what do you remember about me"; "don't rely on..."; ownership checks, sensitive-data refusal, voice confirmation, database locks | A plainly worded correction no longer gets the fixed line "corrected". Luna answers, and the fact is updated just after |
+
+**Points to settle in its approval**
+- **A real trade-off:** 15.5 shows Luna's reading can miss a correction during the talk. The fixed rule did not catch that one either.
+- A person who has not allowed analysis has no background reading. The correction would then depend on Luna asking first; this must be proven before removal.
+- The background steps also use the grammar to skip messages. They need the same removal, or these sentences stay unread there.
+- The rule comes from an approved contract and is held in place by existing tests. It needs a controlled amendment; tests change only where they assert the retired behaviour.
+- **The second fault, a confirmed "forget it" that matches two facts, is separate.** It needs its own small design and should not delay this one.
+
+**Cost:** no migration expected; building and local checks are free. A real-model check, Reda's sentence plus about ten true corrections, would be roughly USD 0.05 to 0.10 and needs its own approval.
+
+### 15.8 Smallest justified next step
+
+**For the Bilal regression: none.** The only proposed correction lost its evidence, and I recommend no further paid search on this one scene. Stage 7 stays local and unaccepted.
+
+**What is justified is `QAN-BL-INTEL-52`,** because its cause is proven, not suspected.
+
+| | |
+|---|---|
+| Intelligence benefit | A person's ordinary words, in grief too, reach Luna, and a true memory is not overwritten. It will not by itself make Stage 7 an improvement |
+| Economic effect | One normal reply (about USD 0.0002) where the fixed line was used; no added request type |
+| Verification | The 8 sentences reach Luna and change no memory; true corrections in Arabic and English still work, with and without permission to analyse; forgetting, voice and live calls unchanged; the affected local test groups |
+
+### 15.9 State
+
+Nothing pushed; no CI, migration, hosted change or top-up. Life E was not opened. The Checkpoint 3 findings stand as recorded; only the suspected cause is corrected, by addition. The discarded round stays in the record. Raw answers: `E:/isr01-s4-runs/runs/paid/cause-bilal`.
