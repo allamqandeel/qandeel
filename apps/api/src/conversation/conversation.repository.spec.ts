@@ -30,7 +30,8 @@ describe('ConversationRepository context history', () => {
       expect(query.get('status')).toBe('eq.COMPLETED');
     }
     const assistantQuery = new URL(`https://local/${dataApi.request.mock.calls[0][1]}`).searchParams;
-    expect(assistantQuery.get('source_turn_id')).toBe('not.eq.current-a');
+    // Stage 6B: those ANDEEL began (they answer none) are in the same page; one that answered the current message finds no pair.
+    expect(assistantQuery.has('source_turn_id')).toBe(false);
     expect(assistantQuery.get('role')).toBe('eq.ASSISTANT');
     expect(assistantQuery.get('order')).toBe('created_at.desc,id.desc');
     expect(assistantQuery.get('limit')).toBe('4');
@@ -40,6 +41,18 @@ describe('ConversationRepository context history', () => {
     expect(userQuery.get('role')).toBe('eq.USER');
     expect(userQuery.get('order')).toBe('created_at.desc,id.desc');
     expect(userQuery.get('limit')).toBe('4');
+  });
+
+  it('Stage 6B: what ANDEEL began follows its last reply before it, in order; with none before it, it is not made one; withheld words stay withheld', async () => {
+    const at = (day: number) => `2026-01-0${day}T00:00:00.000Z`;
+    const opening = (id: string, day: number, content: string) => row({ id, source_turn_id: null, idempotency_key: `initiative:${id}`, content, created_at: at(day) });
+    const assistants = [row({ id: 'a2', source_turn_id: 'u2', content: 'second', created_at: at(6) }), opening('o3', 5, 'later'), opening('o2', 4, 'earlier'),
+      row({ id: 'a1', source_turn_id: 'u1', content: 'first', created_at: at(3) }), opening('o1', 1, 'before everything'), row({ id: 'x', source_turn_id: null, content: 'of no intention', created_at: at(4) }), row({ id: 'a0', source_turn_id: 'current-a', created_at: at(1) })];
+    const users = [row({ id: 'u2', role: 'USER', source_turn_id: null, created_at: at(6) }), row({ id: 'u1', role: 'USER', source_turn_id: null, created_at: at(2) })];
+    const dataApi = { request: jest.fn().mockResolvedValueOnce(assistants).mockResolvedValueOnce(users) } as unknown as jest.Mocked<SupabaseDataApiService>;
+    const exchanges = await new ConversationRepository(dataApi, serviceApiMock(), new CorrelationService()).findRecentAuthoritativeExchanges('t', 'session-a', 'owner-a', 'current-a', 9);
+    expect(exchanges.map((e) => [e.userTurn.id, e.assistantTurn.content])).toEqual([['u2', 'second'], ['u1', 'first\n\nearlier\n\nlater']]);
+    expect(dataApi.request).toHaveBeenCalledTimes(2);
   });
 
   it('drops an assistant when its authoritative source USER is unavailable', async () => {

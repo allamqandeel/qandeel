@@ -689,7 +689,9 @@ const ISR01_ERASURE_DYNAMIC_SQL = Object.freeze({
 });
 const isr01ErasureDynamic = (x) => x.kind === 'DYNAMIC_SQL' && Object.hasOwn(ISR01_ERASURE_DYNAMIC_SQL, x.signature);
 /** The structural proof behind FORMATION_CORE's discharge (0288): see the constant. Its own escape is asserted by verifyGuard, last. */
-const REFLECTION_CALLER = 'public.server_complete_reflection_v1(uuid,integer,jsonb,jsonb,jsonb,jsonb,jsonb)';
+// RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 Stage 6B (0308; declared): the same command took one argument more. Whichever stands is held to the same posture.
+let REFLECTION_CALLER = 'public.server_complete_reflection_v1(uuid,integer,jsonb,jsonb,jsonb,jsonb,jsonb)';
+const REFLECTION_CALLER_0308 = 'public.server_complete_reflection_v1(uuid,integer,jsonb,jsonb,jsonb,jsonb,jsonb,jsonb)';
 const bareCaller = (signature) => signature.slice(0, signature.indexOf('('));
 async function proveFormationCore(analysis) {
   const f = fnOf(analysis, FORMATION_CORE);
@@ -710,6 +712,7 @@ async function proveFormationCore(analysis) {
                                WHERE p.prosrc ~* '\\mapply_knowledge_formation_v1\\M' AND p.oid <> $1::regprocedure ORDER BY 1`, [FORMATION_CORE])).map((r) => r.f);
   const stage5 = await stage5FormationApplied();
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0299; declared): Reflect's completion is the fourth command, held to exactly the same posture.
+  if ((await rows(`SELECT to_regprocedure('${REFLECTION_CALLER_0308}') IS NOT NULL AS ok`))[0].ok) REFLECTION_CALLER = REFLECTION_CALLER_0308;
   const [{ reflects }] = await rows(`SELECT to_regprocedure('${REFLECTION_CALLER}') IS NOT NULL AS reflects`);
   for (const caller of [...(stage5 ? [`${STAGE5_FORMATION_CALLER}(uuid,integer,jsonb,jsonb)`] : []), ...(reflects ? [REFLECTION_CALLER] : [])]) {
     const [{ definer, owner, config, holders }] = await rows(`SELECT p.prosecdef AS definer, pg_get_userbyid(p.proowner) AS owner, p.proconfig AS config,

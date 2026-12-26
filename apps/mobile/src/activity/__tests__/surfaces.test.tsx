@@ -275,6 +275,7 @@ describe.each<ChromeLanguage>(['ar', 'en'])('Notifications & Activity — %s', (
   function prefs(initial: ActivityPreferences, save: (input: unknown) => ActivityPreferences | null = () => initial) {
     const sent: unknown[] = [];
     const snoozes: (number | null)[] = [];
+    const chosen: string[] = [];
     let current = initial;
     const controller = createActivityPreferencesController({
       transport: {
@@ -291,10 +292,16 @@ describe.each<ChromeLanguage>(['ar', 'en'])('Notifications & Activity — %s', (
           current = { ...current, snoozeUntil: minutes === null ? null : new Date(Date.now() + minutes * 60_000).toISOString() };
           return { kind: 'READ', preferences: current };
         },
+        // ISR-01 Stage 6B: the choice is its own act, never the whole set.
+        chooseProactive: async (choice) => {
+          chosen.push(choice);
+          current = { ...current, proactive: choice, proactiveChosen: true };
+          return { kind: 'READ', preferences: current };
+        },
       },
       isCurrent: () => true,
     });
-    return { controller, sent, snoozes };
+    return { controller, sent, snoozes, chosen };
   }
   async function page(controller: ReturnType<typeof prefs>['controller']) {
     const view = await render(
@@ -325,17 +332,31 @@ describe.each<ChromeLanguage>(['ar', 'en'])('Notifications & Activity — %s', (
 
   it('a change sends the WHOLE set; the server answer is what is shown; a refused save keeps the confirmed state and says so', async () => {
     let refuse = false;
-    const { controller, sent } = prefs(PREFERENCES, (input) => (refuse ? null : { ...PREFERENCES, ...(input as object), snoozeUntil: null, introductions: PREFERENCES.introductions }));
+    const { controller, sent, chosen } = prefs(PREFERENCES, (input) => (refuse ? null : { ...PREFERENCES, ...(input as object), snoozeUntil: null, introductions: PREFERENCES.introductions }));
     const view = await page(controller);
     await fireEvent.press(view.getByTestId('andeel-proactive-reduce'));
     await flush();
-    expect(sent[0]).toMatchObject({ proactive: 'REDUCE', quietHours: PREFERENCES.quietHours, lockScreen: PREFERENCES.lockScreen });
+    // RE-ANCHORED by ISR-01 Stage 6B: whether ANDEEL may begin is a recorded choice of its own; every other change is the whole set.
+    expect([chosen, sent]).toEqual([['REDUCE'], []]);
     expect(view.getByTestId('andeel-proactive-reduce').props.accessibilityState).toMatchObject({ checked: true });
+    await fireEvent.press(view.getByTestId('andeel-notifications-public-discovery'));
+    await flush();
+    expect(sent[0]).toMatchObject({ public: { interactions: true, discovery: true }, quietHours: PREFERENCES.quietHours, lockScreen: PREFERENCES.lockScreen });
     refuse = true;
     await fireEvent.press(view.getByTestId('andeel-notifications-shared'));
     await flush();
     expect(view.getByTestId('andeel-notifications-shared').props.accessibilityState).toMatchObject({ checked: true });
     expect(view.getByTestId('andeel-notifications-failed').props.children).toBe(ACTIVITY_COPY_GATE.rows.saveFailed[language]);
+  });
+
+  it('Stage 6B: until the person has chosen, none of the three is shown as their choice', async () => {
+    const { controller, chosen } = prefs({ ...PREFERENCES, proactiveChosen: false });
+    const view = await page(controller);
+    for (const option of ['allow', 'reduce', 'off']) expect(view.getByTestId(`andeel-proactive-${option}`).props.accessibilityState).toMatchObject({ checked: false });
+    await fireEvent.press(view.getByTestId('andeel-proactive-allow'));
+    await flush();
+    expect(chosen).toEqual(['ALLOW']);
+    expect(view.getByTestId('andeel-proactive-allow').props.accessibilityState).toMatchObject({ checked: true });
   });
 
   it('Quiet Hours edit on a 30-minute grid; a zero-length window is refused before sending', async () => {

@@ -273,7 +273,8 @@ export class ConversationOrchestratorService {
           if (memoryControl.outcome === 'NOT_HEARD_CLEARLY') this.telemetry.recordOperationalOutcome('VOICE_MEMORY_COMMAND_NOT_HEARD', 'memory_command', 'not_heard');
           // ISR-01 A1-P4 (§4.6 step 6): the FORGET and its suppression committed together (0249); this process's caches of the
           // person are purged at once, before the turn is answered.
-          if (finalized.outcome === 'FORGOTTEN') personCachePurge.purgePerson(userId);
+          // (0310: also a yes to a question no stored fact stood behind; from here on what may be the matter is held.)
+          if (finalized.outcome === 'FORGOTTEN' || (memoryControl.kind === 'FORGET' && finalized.outcome === 'TARGET_NOT_FOUND')) personCachePurge.purgePerson(userId);
           this.telemetry.recordTurnOutcome('completed',selection.path);
           this.speakWhole(options.liveReply, finalized.assistantTurn);
           return { userTurn: finalized.userTurn, assistantTurn: finalized.assistantTurn };

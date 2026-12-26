@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { ReplyDisclosureAnswer, ReplyDisclosureGate } from '../model-router/provider-disclosure-binding';
 import { Inject, Injectable, Optional, type OnModuleInit } from '@nestjs/common';
 import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
@@ -193,6 +194,16 @@ export function boundRetrieved(rows: readonly RetrievalRow[]): Exchange[] {
  *
  * Its words never leave the request it builds: nothing here logs content, and the outcome carries only counts and times.
  */
+/** How long a call reply waits for a disclosure answer that is still in flight; then nothing is sent (fail-closed). */
+const DISCLOSURE_WAIT_MS = 1_000;
+async function settledDisclosure(gate: ReplyDisclosureGate): Promise<ReplyDisclosureAnswer | 'PENDING'> {
+  const now = gate.now();
+  if (now !== 'PENDING') return now;
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<'PENDING'>((resolve) => { timer = setTimeout(() => resolve('PENDING'), DISCLOSURE_WAIT_MS); });
+  try { return await Promise.race([gate.answer, late]); } finally { clearTimeout(timer); }
+}
+
 @Injectable()
 export class LiveCallReplyService implements LiveCallConversation, OnModuleInit {
   constructor(
@@ -339,9 +350,12 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     };
     if (request.signal.aborted) return { kind: 'FAILED', failure: 'INTERRUPTED', stages, context };
     // ISR-01 AI-01 (0265): no reply request is sent unless the REPLY disclosure in force names the selected provider - read
-    // without a new await (d2's pattern): not covered, PROVIDER_NOT_COVERED (its own class, never a technical failure; the
-    // call's existing recovery line, no new words); no answer yet or none at all, a technical UNAVAILABLE (fail-closed).
-    const disclosure = personalReply.disclosure === undefined ? 'COVERED' : personalReply.disclosure.now();
+    // without a wait once it is there: not covered, PROVIDER_NOT_COVERED (its own class, never a technical failure; the
+    // call's existing recovery line, no new words); no answer at all, a technical UNAVAILABLE (fail-closed). QAN-BL-INTEL-48:
+    // an answer still in flight is waited for, briefly. A person without analysis has no knowledge to read, so their reply is
+    // ready before it, and the turn used to go unanswered for that alone.
+    const disclosure = personalReply.disclosure === undefined ? 'COVERED' : await settledDisclosure(personalReply.disclosure);
+    if (request.signal.aborted) return { kind: 'FAILED', failure: 'INTERRUPTED', stages, context };
     if (disclosure === 'NOT_COVERED') return { kind: 'FAILED', failure: 'PROVIDER_NOT_COVERED', stages, context };
     if (disclosure !== 'COVERED') return { kind: 'FAILED', failure: 'UNAVAILABLE', stages, context };
 
@@ -405,7 +419,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       const done = await this.memoryExecutor.finalizeMemoryControlTurn({
         sessionId: request.sessionId, userId: request.userId, sourceTurnId: request.userTurnId, assistantTurnId: randomUUID(), plan,
       });
-      if (done?.outcome === 'FORGOTTEN') personCachePurge.purgePerson(request.userId);
+      if (done?.outcome === 'FORGOTTEN' || (plan.kind === 'FORGET' && done?.outcome === 'TARGET_NOT_FOUND')) personCachePurge.purgePerson(request.userId);
       return done?.assistantTurn.content ?? null;
     } catch {
       return null;

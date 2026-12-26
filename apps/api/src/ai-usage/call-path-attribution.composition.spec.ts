@@ -147,7 +147,6 @@ beforeEach(() => {
   process.env.DEEPSEEK_API_KEY = 'call-attr-01-test-key';
   process.env.DEEPSEEK_QUALIFICATION_MODE = 'SYNTHETIC_ONLY';
   process.env.MODEL_PROVIDER = 'deepseek';
-  process.env.LIVE_CALL_PROVISIONAL_ATTENTION = 'ON';
   delete process.env.EMERGENCY_CALL_SPEND_USD;
   network = new Network();
   network.install();
@@ -172,6 +171,8 @@ function attentionStore() {
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-6.1, 0258, 2026-12-15; a declared re-anchor):
     // the lane now asks, through the cognition gate's one reader, whether the person's present attention writer is stopped
     // (RECONCILIATION ACTIVE or HELD). A LEGACY person has no stopped writer: the answer is empty.
+    // INTEL-48 (2026-12-25): and whether this person's words may be analysed now. These people agreed.
+    if (name === 'server_cognition_begin_v1') return [{ permitted: true, consent_state: 'GRANTED_CURRENT', epoch: 1 }] as T;
     if (name === 'server_legacy_writer_stops_v1') {
       expect(body).toEqual({ p_user_id: expect.any(String) });
       return [] as T;

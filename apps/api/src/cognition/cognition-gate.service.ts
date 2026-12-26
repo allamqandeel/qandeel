@@ -260,6 +260,14 @@ export async function readLegacyWriterStops(serviceApi: Pick<SupabaseServiceRole
   return new Set(rows.map((r) => r.responsibility));
 }
 
+/** INTEL-48: may this person's words be analysed at this instant (0235's one answer)? Throws when unanswerable: the caller decides what that means. */
+export async function readAnalysisPermitted(serviceApi: Pick<SupabaseServiceRoleApiService, 'rpc'>, userId: string): Promise<boolean> {
+  const rows = await serviceApi.rpc<{ permitted: boolean }[]>('server_cognition_begin_v1', { p_user_id: userId });
+  const permitted = Array.isArray(rows) ? rows[0]?.permitted : undefined;
+  if (typeof permitted !== 'boolean') throw new Error('ANALYSIS_PERMISSION_UNREADABLE');
+  return permitted;
+}
+
 export const EVIDENCE_OUTCOMES = ['PROCEED', 'DISCARD_NOT_PERMITTED', 'DISCARD_CONSENT_CHANGED', 'DISCARD_SUPPRESSED', 'UNAVAILABLE'] as const;
 export type EvidenceOutcome = (typeof EVIDENCE_OUTCOMES)[number];
 

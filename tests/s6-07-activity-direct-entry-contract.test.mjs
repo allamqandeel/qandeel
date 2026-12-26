@@ -109,7 +109,8 @@ function apiViolations(w) {
   }
   if (!/silenceOf\(item, prefs, mutes, input\.introductionsEntered === true\)/u.test(decision)) out.push('the interruption verdict reads the capability truth');
   const service = code(w.service);
-  if ((service.match(/this\.enteredOf\(token\)/gu) ?? []).length !== 5 || !/introductions: \{ available: entered, alerts: prefs\.introductionsAlerts \}/u.test(service)
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 6B (2026-12-25; declared): the recorded choice to be written to answers with the same view (5 -> 6).
+  if ((service.match(/this\.enteredOf\(token\)/gu) ?? []).length !== 6 || !/introductions: \{ available: entered, alerts: prefs\.introductionsAlerts \}/u.test(service)
       || !/if \(typeof answer !== 'boolean'\) throw new Error\('ACTIVITY_CAPABILITY_MALFORMED'\);/u.test(service)) {
     out.push('feed, attention and preferences read the caller\'s own capability truth, strictly');
   }

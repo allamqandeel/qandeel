@@ -12,7 +12,7 @@
  * stored on the device and nothing is logged. Nothing here publishes: the draft is private, and opening it is the
  * composition's.
  */
-import type { CommittedEventsResult, ConversationExchangeView, TemporalHeadResult } from '../runtime-entry';
+import type { CommittedEventsResult, ConversationExchangeView, ConversationOpeningView, TemporalHeadResult } from '../runtime-entry';
 import type { PublicComposeCreateResult, PublicComposeSourceChoice } from '../public-compose';
 import { displayedMessageIds, proveAnchors, type AnchorProof } from '../replay-entry/replay-anchors';
 import { MAX_TEMPORAL_EVENT_PAGE } from '../temporal';
@@ -24,7 +24,7 @@ export interface PublicShareTransport {
 }
 
 export interface PublicShareConversation {
-  getState(): { readonly exchanges: readonly ConversationExchangeView[] };
+  getState(): { readonly exchanges: readonly ConversationExchangeView[]; readonly openings?: readonly ConversationOpeningView[] };
   subscribe(listener: () => void): () => void;
 }
 
@@ -126,7 +126,8 @@ export function createPublicShareController({ sessionId, transport, conversation
     return null;
   }
 
-  const replies = () => new Set(conversation.getState().exchanges.flatMap((exchange) => (exchange.reply === null ? [] : [lower(exchange.reply.id)])));
+  const replies = () => new Set([...conversation.getState().exchanges.flatMap((exchange) => (exchange.reply === null ? [] : [lower(exchange.reply.id)])),
+    ...(conversation.getState().openings ?? []).map((opening) => lower(opening.turnId))]);
 
   return {
     getState: () => state,

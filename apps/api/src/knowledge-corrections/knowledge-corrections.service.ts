@@ -2,7 +2,6 @@ import { BadRequestException, ConflictException, HttpException, Injectable, Logg
 import { CognitionGateService } from '../cognition/cognition-gate.service';
 import { personCachePurge } from '../cognition/person-cache-purge';
 import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
-import { knowledgeCorrectionsEnabled } from './knowledge-corrections.flag';
 import { answerOf, personAct, threadsOf, type ActAnswerRow, type CorrectionAnswer, type CorrectionMove, type CorrectionSubject, type PersonCorrection } from './person-act';
 
 export { answerOf, personAct, threadsOf };
@@ -48,24 +47,15 @@ export interface TopicPart {
  *
  * DEFAULT-DENY: the person is the authenticated caller, never the request; a topic that is not the caller's (or unknown)
  * is 404 before anything is written, and a unit that is not theirs is the same 404. IDEMPOTENT: the client's commandId is
- * the act id; a repeat answers as recorded. OFF (the server flag): every route is 404. Nothing about a topic is logged.
+ * the act id; a repeat answers as recorded. A person who has not agreed: NOT_ACTIVE, nothing read or written (INTEL-48: no server switch). Nothing about a topic is logged.
  */
 @Injectable()
 export class KnowledgeCorrectionsService {
   private readonly logger = new Logger('KnowledgeCorrections');
 
-  /** The environment the flag is read from on every request (a test replaces it). */
-  environment: NodeJS.ProcessEnv = process.env;
-
   constructor(private readonly serverApi: SupabaseServiceRoleApiService, private readonly gate: CognitionGateService) {}
 
-  /** Whether the actions exist at all (the flag) - the routes are 404 otherwise. */
-  private requireOn(): void {
-    if (!knowledgeCorrectionsEnabled(this.environment)) throw notFound();
-  }
-
   async correct(userId: string, threadIdParam: string | null, request: (body: Record<string, unknown>) => PersonCorrection, body: unknown): Promise<CorrectionAnswer> {
-    this.requireOn();
     if (threadIdParam !== null && !UUID.test(threadIdParam)) throw notFound();
     const { commandId, rest } = commandOf(body);
     const correction = request(rest);
@@ -100,7 +90,6 @@ export class KnowledgeCorrectionsService {
 
   /** The quiet notes: what ANDEEL (or support) changed on its own, newest first, with the topics' present names. */
   async notes(userId: string): Promise<{ active: boolean; notes: CorrectionNote[] }> {
-    this.requireOn();
     if ((await this.gate.mode(userId, 'STEWARDSHIP')) === 'LEGACY') return { active: false, notes: [] };
     try {
       const rows = await this.serverApi.rpc<{ note_id: string; note_kind: CorrectionNote['kind']; thread_id: string; related_thread_id: string | null;
@@ -132,7 +121,6 @@ export class KnowledgeCorrectionsService {
    * answer, no existence oracle). OFF: 404. LEGACY: 409 NOT_ACTIVE, nothing read. Nothing about a part is logged.
    */
   async parts(userId: string, threadId: string): Promise<{ parts: TopicPart[] }> {
-    this.requireOn();
     if (!UUID.test(threadId)) throw notFound();
     if ((await this.gate.mode(userId, 'STEWARDSHIP')) === 'LEGACY') throw new ConflictException({ outcome: 'NOT_ACTIVE' });
     let rows: unknown;
@@ -150,7 +138,6 @@ export class KnowledgeCorrectionsService {
   }
 
   async seeNote(userId: string, noteId: string): Promise<{ outcome: 'SEEN' | 'ALREADY_SEEN' }> {
-    this.requireOn();
     if (!UUID.test(noteId)) throw notFound();
     let outcome: string | undefined;
     try {

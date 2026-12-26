@@ -1,5 +1,5 @@
 // ISR-01 ARC 2 / Stage 5, Steps 2 and 3; the one path since Stage 6A (0304): hosts REFLECT (reflection/), which forms the knowledge of
-// everyone who agreed, and finding the words of a matter they asked to forget (forgotten-words.ts), which protects everybody (0301):
+// everyone who agreed, the moment of what Luna meant to come back to them about (initiative/, 0309), and finding the words of a matter they asked to forget (forgotten-words.ts), which protects everybody (0301):
 // until the words are found, everything they could be in is withheld. It runs in every process but a test one. Several instances may
 // host both at once.
 import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
@@ -12,10 +12,13 @@ import { loadInterpretationBrainConfig } from '../interpretation/interpretation-
 import { StewardshipRepository } from '../interpretation/stewardship/stewardship.repository';
 import { BACKGROUND_PERMIT_GATE } from '../live-analysis/call-analysis-worker.host';
 import type { BackgroundPermitGate } from '../live-analysis/background-permits';
+import { loadBrainRole } from '../model-router/brain-provider';
 import type { StructuredBrainClient } from '../model-router/structured-brain-client';
 import { createStructuredBrain } from '../model-router/structured-brain.factory';
 import { loadPersonalUnderstandingCaptureBrainConfig } from '../personal-understanding/personal-understanding-capture-provider.config';
+import { INITIATIVE_POLICY, initiativeOnce, type InitiativeResult } from '../initiative/initiative.worker';
 import { reflectOnce, REFLECTION_POLICY, type ReflectionDeps, type ReflectionResult } from '../reflection/reflection.worker';
+import { personCachePurge } from '../cognition/person-cache-purge';
 import { forgettingAsked } from './forgetting-asked';
 import { findForgottenWords } from './forgotten-words';
 
@@ -32,13 +35,16 @@ const DATABASE_TIMEOUT_MS = 20_000;
 export class UnifiedWorkerHost implements OnModuleInit, OnModuleDestroy {
   private timer: ReturnType<typeof setInterval> | null = null;
   private running: Promise<void> | null = null;
+  private initiating: Promise<void> | null = null;
   private forgetting: Promise<void> | null = null;
   private again = false;
   private unlisten: (() => void) | null = null;
   private reflecting: StructuredBrainClient | undefined;
+  private moment: StructuredBrainClient | undefined;
   private naming: { client: StructuredBrainClient; timeoutMs: number; maxOutputTokens: number } | undefined;
   /** Content-free: what the last reflections came to (an operator's proof reads it; nothing in the product does). */
   observe: ((result: ReflectionResult, audit: Readonly<Record<string, number>>) => void) | undefined;
+  observeInitiative: ((result: InitiativeResult, why: string | null) => void) | undefined;
 
   constructor(
     private readonly serviceApi: SupabaseServiceRoleApiService,
@@ -53,6 +59,7 @@ export class UnifiedWorkerHost implements OnModuleInit, OnModuleDestroy {
     this.timer = setInterval(() => {
       void this.forget();
       this.running ??= this.reflect().finally(() => { this.running = null; });
+      this.initiating ??= this.initiate().finally(() => { this.initiating = null; });
     }, REFLECTION_POLICY.intervalMs);
     this.timer.unref?.();
   }
@@ -61,7 +68,7 @@ export class UnifiedWorkerHost implements OnModuleInit, OnModuleDestroy {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     this.unlisten?.();
-    await Promise.all([this.running, this.forgetting]);
+    await Promise.all([this.running, this.initiating, this.forgetting]);
   }
 
   /** Finds the words of every request that waits. A request asked for while this runs is found by the round after it. */
@@ -71,7 +78,8 @@ export class UnifiedWorkerHost implements OnModuleInit, OnModuleDestroy {
       while (this.again) {
         this.again = false;
         for (let round = 0; round < REFLECTION_POLICY.perAsk; round += 1) {
-          if (await findForgottenWords({ rpc: (name, body) => this.serviceApi.rpc(name, body), client: () => (this.naming ??= this.composeNaming()) }) !== 'NAMED') break;
+          const done = await findForgottenWords({ rpc: (name, body) => this.serviceApi.rpc(name, body), client: () => (this.naming ??= this.composeNaming()), purge: (userId) => { personCachePurge.purgePerson(userId); } });
+          if (done === 'NONE' || done === 'FAILED') break;
         }
       }
     })().catch(() => undefined).finally(() => { this.forgetting = null; });
@@ -83,6 +91,19 @@ export class UnifiedWorkerHost implements OnModuleInit, OnModuleDestroy {
     const policy = { ...REFLECTION_POLICY, quietMs: reflectionQuietMs() };
     for (let taken = 0; taken < policy.perAsk; taken += 1) {
       const result = await reflectOnce(this.deps(), policy);
+      if (result === 'NONE' || result === 'NOT_NOW') return;
+    }
+  }
+
+  /** Stage 6B: what Luna meant to come back to somebody about, when its moment has come. One at a time. Never throws. */
+  async initiate(): Promise<void> {
+    for (let taken = 0; taken < INITIATIVE_POLICY.perAsk; taken += 1) {
+      const result = await initiativeOnce({
+        rpc: (name, body) => this.serviceApi.rpc(name, body, { timeoutMs: DATABASE_TIMEOUT_MS }), gate: this.gate, permits: this.permits,
+        client: () => (this.moment ??= createStructuredBrain('INITIATIVE', { ...loadBrainRole(process.env, 'INITIATIVE'), timeoutMs: INITIATIVE_POLICY.timeoutMs, maxOutputTokens: INITIATIVE_POLICY.maxOutputTokens },
+          'PERSONAL_UNDERSTANDING_CAPTURE', productionAiProviderCallAccounting())),
+        observe: (outcome, why) => this.observeInitiative?.(outcome, why),
+      });
       if (result === 'NONE' || result === 'NOT_NOW') return;
     }
   }

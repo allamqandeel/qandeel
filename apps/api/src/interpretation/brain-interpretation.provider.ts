@@ -99,6 +99,8 @@ export function interpretationSource(request: InterpretationRequest) {
       ? { earlier: (request.earlier ?? []).map((item) => ({ ref: item.ref, kind: item.kind, text: item.text, at: item.at, strand: item.strandRef, ...(item.ended ? { ended: true } : {}) })) }
       : {}),
     strands: request.strands.map((strand) => ({ ref: strand.ref, surfaces: strand.surfaces, topic: strand.topicRef })),
+    // ISR-01 Stage 6B (0309): only where ANDEEL began it; otherwise the envelope is byte-identical.
+    ...((request.begunWith ?? []).length > 0 ? { begunWith: { note: 'What ANDEEL said first, on its own, just before these units. It is context for them, and has no ref.', words: request.begunWith } } : {}),
     episode: request.episode.map((prior) => ({ ref: prior.ref, speaker: prior.speaker, text: prior.text, strand: prior.strandRef, understood: prior.understood })),
     ...(request.liveSubjects.length > 0
       ? { liveSubjects: request.liveSubjects.map((live) => ({ ref: live.ref, label: live.label, topic: live.topicRef, provisional: true })) }

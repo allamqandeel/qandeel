@@ -20,7 +20,7 @@ describe('the Personal reply instructions', () => {
   const only = (state: CapabilityState) => Object.fromEntries(ANDEEL_CAPABILITY_IDS.map((id) => [id, state])) as Readonly<Record<typeof ANDEEL_CAPABILITY_IDS[number], CapabilityState>>;
 
   it('is the Stage 5 instruction set', () => {
-    expect(PERSONAL_INSTRUCTION_SET).toBe('andeel-personal-reply-v5');
+    expect(PERSONAL_INSTRUCTION_SET).toBe('andeel-personal-reply-v6');
   });
 
   it('three surfaces: the same text but for the surface line, the speech grammar and, on a call, where prepared actions appear', () => {

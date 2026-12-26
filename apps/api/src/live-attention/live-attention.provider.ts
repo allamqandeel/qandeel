@@ -1,6 +1,7 @@
 // INTEL-LIVE-01 CP1 — the provisional attention lane's ONE composition, and its registration into the call turn engine.
 //
-// OFF unless LIVE_CALL_PROVISIONAL_ATTENTION is exactly ON (the ON / OFF switch the A4 gate measures). ON, the evaluator is
+// INTEL-48 (2026-12-25): no switch. The lane is there wherever a brain is configured; a server without one starts, runs its calls
+// without the lane and says so at start (conversation.module.ts). It evaluates nobody whose cognitive analysis is not permitted now. The evaluator is
 // the selected brain behind its SYNTHETIC_ONLY qualification gate, through ONE accounted client
 // (AI-COST-01 `createStructuredBrain('LIVE_ATTENTION', …, 'LIVE_ATTENTION_EVALUATION', accounting)`), the writer is 0204's, and the permits are 0191's shared
 // background permits (PROVISIONAL_ATTENTION, no wait, L2 respected). EMERGENCY_CALL_SPEND_USD (A2 §1) is unset by default:
@@ -15,7 +16,7 @@ import { Inject, Injectable, Optional, type OnModuleInit } from '@nestjs/common'
 import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { productionAiProviderCallAccounting } from '../ai-usage/production-ai-provider-call-accounting';
 import type { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
-import { readLegacyWriterStops } from '../cognition/cognition-gate.service';
+import { readAnalysisPermitted, readLegacyWriterStops } from '../cognition/cognition-gate.service';
 import { readWithheldCallAttention } from '../cognition/withheld-words';
 import type { BackgroundPermitGate } from '../live-analysis/background-permits';
 import { createStructuredBrain } from '../model-router/structured-brain.factory';
@@ -27,7 +28,6 @@ import { CallAttentionTracker, type WithheldAttention } from './call-attention.t
 import { BrainAttentionEvaluator, loadAttentionBrainConfig } from './brain-attention-evaluator';
 import type { AttentionEvaluator, AttentionObservation, ProvisionalAttentionConfig } from './provisional-attention.types';
 
-export const LIVE_CALL_PROVISIONAL_ATTENTION_ENV = 'LIVE_CALL_PROVISIONAL_ATTENTION';
 export const EMERGENCY_CALL_SPEND_USD_ENV = 'EMERGENCY_CALL_SPEND_USD';
 export const LIVE_CALL_ATTENTION = Symbol('LIVE_CALL_ATTENTION');
 
@@ -47,7 +47,7 @@ export interface LiveAttentionParts {
   readonly config?: Partial<ProvisionalAttentionConfig>;
   readonly observe?: (callId: string, observation: AttentionObservation) => void;
   readonly signal?: (op: string, outcome: string) => void;
-  /** ISR-01 B-6.1 (0258): is the person's present attention writer (RECONCILIATION) stopped now? Throws when unanswerable. */
+  /** Is this person's speech not to be analysed now: analysis not permitted (INTEL-48), or the writer stopped (0258)? Throws when unanswerable. */
   readonly legacyWriterStopped?: (userId: string) => Promise<boolean>;
   /** Stage 5 (0301): what of the call was forgotten since it was heard. */
   readonly withheld?: (userId: string, callId: string) => Promise<WithheldAttention>;
@@ -137,26 +137,38 @@ export function signallingAttentionSettlement(
 }
 
 /**
- * ISR-01 B-6.1 / B-6.3 (migration 0258): the person's present attention writer is stopped while RECONCILIATION is ACTIVE or
- * HELD (0252's map; DEC-10). One content-free read (codes only). Throws when the database cannot answer.
+ * The person's present attention writer is stopped (0258's map; DEC-10), or their cognitive analysis is not permitted now: never
+ * agreed, paused, withdrawn (INTEL-48; the provider binding alone lets a paused person through). Two content-free reads (codes
+ * only). Throws when the database cannot answer.
  */
 export function legacyAttentionWriterStopped(serviceApi: Pick<SupabaseServiceRoleApiService, 'rpc'>): (userId: string) => Promise<boolean> {
   // The cognition gate's one reader of the stopped present writers: the lane itself calls nothing outside 0204.
-  return async (userId) => (await readLegacyWriterStops(serviceApi, userId)).has('RECONCILIATION');
+  return async (userId) => {
+    const [permitted, stops] = await Promise.all([readAnalysisPermitted(serviceApi, userId), readLegacyWriterStops(serviceApi, userId)]);
+    return !permitted || stops.has('RECONCILIATION');
+  };
 }
 
-/** The production lane, or null when it is OFF. */
+/** The production lane, or null when no brain is configured for it (told by `unavailable`, never silent, never a server that cannot start). */
 export function productionLiveCallAttention(
   environment: NodeJS.ProcessEnv,
   serviceApi: Pick<SupabaseServiceRoleApiService, 'rpc'>,
   permits: BackgroundPermitGate,
+  unavailable: (reason: string) => void = () => undefined,
 ): LiveCallAttention | null {
-  if (environment[LIVE_CALL_PROVISIONAL_ATTENTION_ENV]?.trim() !== 'ON') return null;
-  const config = loadAttentionBrainConfig(environment);
-  const evaluator = new BrainAttentionEvaluator(config, createStructuredBrain('LIVE_ATTENTION', config, 'LIVE_ATTENTION_EVALUATION', productionAiProviderCallAccounting()));
+  const emergencyCallSpendUsd = readEmergencyCallSpendUsd(environment);
+  let evaluator: AttentionEvaluator;
+  try {
+    const config = loadAttentionBrainConfig(environment);
+    evaluator = new BrainAttentionEvaluator(config, createStructuredBrain('LIVE_ATTENTION', config, 'LIVE_ATTENTION_EVALUATION', productionAiProviderCallAccounting()));
+  } catch (error) {
+    // The configuration loaders' messages name settings, never their values.
+    unavailable(error instanceof Error ? error.message : 'unreadable configuration');
+    return null;
+  }
   return liveCallAttentionOf({
     evaluator, store: new CallAttentionRepository(serviceApi), permits,
-    config: { emergencyCallSpendUsd: readEmergencyCallSpendUsd(environment) },
+    config: { emergencyCallSpendUsd },
     legacyWriterStopped: legacyAttentionWriterStopped(serviceApi),
     withheld: (userId, callId) => readWithheldCallAttention((name, body) => serviceApi.rpc(name, body), userId, callId),
   });

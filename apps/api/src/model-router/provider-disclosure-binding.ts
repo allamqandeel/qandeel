@@ -185,7 +185,7 @@ export type ReplyDisclosureAnswer = 'COVERED' | 'NOT_COVERED' | 'UNAVAILABLE';
 export interface ReplyDisclosureGate {
   /** The single read; it never rejects. */
   readonly answer: Promise<ReplyDisclosureAnswer>;
-  /** WITHOUT waiting: the settled answer, or PENDING (the call path refuses a pending answer: fail-closed). */
+  /** WITHOUT waiting: the settled answer, or PENDING (the call path waits briefly for a pending one, then refuses: fail-closed). */
   now(): ReplyDisclosureAnswer | 'PENDING';
   /** Waits for the answer (already in flight) and throws the classified refusal unless COVERED. */
   require(): Promise<void>;

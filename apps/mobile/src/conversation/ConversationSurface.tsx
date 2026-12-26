@@ -55,7 +55,8 @@ import {
 
 import { ANDEEL_INITIALS, SPEAKER_BADGE_GAP, SpeakerBadge, speakerInitials } from '../attribution';
 import type { ChromeLanguage } from '../orientation-chrome';
-import type { ConversationExchangeView } from '../runtime-entry';
+import type { ConversationExchangeView, ConversationOpeningView } from '../runtime-entry';
+import { placeOpenings } from './openings';
 import { directedParagraphs, oppositeSide, readerDirection, readerSide, withDirectionMark, type PhysicalSide } from './bidi';
 import type { ConversationController } from './conversation-controller';
 import { MAX_PENDING_SUBMISSIONS, MAX_SUBMISSION_LENGTH } from './conversation-controller';
@@ -222,7 +223,7 @@ const PERSONAL_ROW_HEIGHT = 44;
  * thread keeps its room and no entry is lost. Font scaling is untouched (W1A-01).
  */
 const PERSONAL_ROW_MAX_SHARE = 0.3;
-const THREAD_GUTTER = 24;
+export const THREAD_GUTTER = 24;
 const SLAB_END_INSET = 40;
 const REPLY_END_INSET = 48;
 
@@ -470,7 +471,46 @@ function ProvisionalRow({ id, content, hint, copy, palette, language, contentWid
   );
 }
 
-function ExchangeRow({ exchange, copy, palette, language, contentWidth, selection, utteranceBody, replyCompanion, exchangeTrailer, readerName }: {
+const NO_OPENINGS: readonly ConversationOpeningView[] = Object.freeze([]);
+
+/** ISR-01 Stage 6B: a message ANDEEL began by itself: its words as a reply's words are drawn, standing alone. */
+export function OpeningRow({ opening, language, contentWidth, gap = 0 }: {
+  readonly opening: ConversationOpeningView; readonly language: ChromeLanguage; readonly contentWidth: number; readonly gap?: number;
+}) {
+  const palette = usePalette();
+  const theirs = oppositeSide(readerSide(language));
+  return (
+    <View
+      testID={`andeel-reply-${opening.turnId}`}
+      accessible
+      accessibilityLabel={conversationCopy(language).replyTurnName(opening.content)}
+      style={{ alignSelf: alignSelfFor(theirs), marginTop: gap, maxWidth: Math.max(0, contentWidth - REPLY_END_INSET), flexDirection: rowFrom(theirs), columnGap: SPEAKER_BADGE_GAP }}
+    >
+      <Attributed who="QANDEEL" readerName={null} testID={`andeel-speaker-${opening.turnId}`}>
+        <Paragraphs text={opening.content} fallback={readerDirection(language)} palette={palette} role="body" />
+      </Attributed>
+    </View>
+  );
+}
+
+/** The openings of one place, where this surface draws them itself: while messages are chosen, and in a thread with no exchange yet. */
+function OpeningRows({ openings, selection, copy, palette, language, contentWidth }: {
+  readonly openings: readonly ConversationOpeningView[]; readonly selection: ConversationSelection | null; readonly copy: ConversationCopy;
+  readonly palette: ConversationPalette; readonly language: ChromeLanguage; readonly contentWidth: number;
+}) {
+  return (
+    <>
+      {openings.map((opening) => (selection === null ? <OpeningRow key={opening.turnId} opening={opening} language={language} contentWidth={contentWidth} gap={UTTERANCE_GAP} /> : (
+        <Selectable key={opening.turnId} id={opening.turnId} label={copy.replyTurnName(opening.content)} gap={UTTERANCE_GAP} side={oppositeSide(readerSide(language))} selection={selection} palette={palette} language={language}>
+          <OpeningRow opening={opening} language={language} contentWidth={contentWidth} />
+        </Selectable>
+      )))}
+    </>
+  );
+}
+
+function ExchangeRow({ exchange, copy, palette, language, contentWidth, selection, utteranceBody, replyCompanion, exchangeTrailer, readerName, openings }: {
+  readonly openings: readonly ConversationOpeningView[];
   readonly exchange: ConversationExchangeView;
   readonly readerName: string | null;
   readonly copy: ConversationCopy;
@@ -486,7 +526,12 @@ function ExchangeRow({ exchange, copy, palette, language, contentWidth, selectio
   const theirs = oppositeSide(mine);
   const fallback = readerDirection(language);
   if (selection !== null) {
-    return <SelectingExchangeRow exchange={exchange} copy={copy} palette={palette} language={language} contentWidth={contentWidth} selection={selection} readerName={readerName} />;
+    return (
+      <View>
+        <SelectingExchangeRow exchange={exchange} copy={copy} palette={palette} language={language} contentWidth={contentWidth} selection={selection} readerName={readerName} />
+        <OpeningRows openings={openings} selection={selection} copy={copy} palette={palette} language={language} contentWidth={contentWidth} />
+      </View>
+    );
   }
   // A body the composition draws carries its own controls and draws its own UTTERANCE slab (the Voice Note's slab has
   // P4-C3 §1's own width and insets), so the place it sits in is then neither one assistive element nor a surface.
@@ -650,7 +695,8 @@ export function ConversationSurface({
   const fallback = readerDirection(language);
   const contentWidth = Math.max(0, width - insets.left - insets.right - THREAD_GUTTER * 2);
   // The rows re-render when the mode or the handed body changes; both are held by reference.
-  const rowInputs = useMemo(() => ({ selection, utteranceBody, replyCompanion, exchangeTrailer, readerName }), [selection, utteranceBody, replyCompanion, exchangeTrailer, readerName]);
+  const placed = useMemo(() => placeOpenings(state.exchanges, state.openings), [state.exchanges, state.openings]);
+  const rowInputs = useMemo(() => ({ selection, utteranceBody, replyCompanion, exchangeTrailer, readerName, placed }), [selection, utteranceBody, replyCompanion, exchangeTrailer, readerName, placed]);
 
   useEffect(() => {
     controller.ensureHistory();
@@ -665,6 +711,7 @@ export function ConversationSurface({
     const phase = state.submission === null ? null : `${state.submission.key}:${state.submission.phase}`;
     const failed = new Set(state.exchanges.filter((e) => e.replyState === 'FAILED' || replyWithoutWords(e)).map((e) => e.userTurn.id));
     const replies = new Set(state.exchanges.filter((e) => e.reply !== null && !replyWithoutWords(e)).map((e) => e.reply!.id));
+    for (const opening of state.openings) replies.add(opening.turnId);
     if (seen === null) {
       // The first read is the conversation-so-far, not news: nothing is announced for it.
       announced.current = { submission: phase, refused: state.refused, failed, replies, history: state.history };
@@ -681,6 +728,9 @@ export function ConversationSurface({
       if ((exchange.replyState === 'FAILED' || replyWithoutWords(exchange)) && !seen.failed.has(exchange.userTurn.id) && seen.history === 'READY') {
         AccessibilityInfo.announceForAccessibility(copy.replyFailed);
       }
+    }
+    for (const opening of state.openings) {
+      if (!seen.replies.has(opening.turnId) && seen.history === 'READY') AccessibilityInfo.announceForAccessibility(copy.replyTurnName(opening.content));
     }
     if (state.history === 'UNAVAILABLE' && seen.history !== 'UNAVAILABLE') {
       AccessibilityInfo.announceForAccessibility(copy.historyUnavailable);
@@ -1060,13 +1110,18 @@ export function ConversationSurface({
         testID="andeel-conversation-thread"
         data={state.exchanges}
         keyExtractor={(exchange) => exchange.userTurn.id}
-        renderItem={({ item }) => <ExchangeRow exchange={item} copy={copy} palette={palette} language={language} contentWidth={contentWidth} selection={rowInputs.selection} utteranceBody={rowInputs.utteranceBody} replyCompanion={rowInputs.replyCompanion} exchangeTrailer={rowInputs.exchangeTrailer} readerName={rowInputs.readerName} />}
+        renderItem={({ item }) => <ExchangeRow exchange={item} openings={rowInputs.placed.after.get(item.userTurn.id) ?? NO_OPENINGS} copy={copy} palette={palette} language={language} contentWidth={contentWidth} selection={rowInputs.selection} utteranceBody={rowInputs.utteranceBody} replyCompanion={rowInputs.replyCompanion} exchangeTrailer={rowInputs.exchangeTrailer} readerName={rowInputs.readerName} />}
         extraData={rowInputs}
         // RECOVERY-01 Task 11: every loaded row is drawn on opening, so the end of the list is the newest turn and not an
         // estimate past the first ten rows (the list opened in the middle on the iPhone).
         initialNumToRender={Math.max(10, state.exchanges.length)}
         ListHeaderComponent={state.exchanges.length > 0 ? (
-          threadHead === null || selection !== null ? historyFailure : (
+          selection !== null ? (
+            <View>
+              {historyFailure}
+              <OpeningRows openings={placed.head} selection={selection} copy={copy} palette={palette} language={language} contentWidth={contentWidth} />
+            </View>
+          ) : threadHead === null ? historyFailure : (
             <View>
               {historyFailure}
               <View testID="andeel-conversation-head">{threadHead}</View>
@@ -1075,7 +1130,10 @@ export function ConversationSurface({
         ) : null}
         // An empty list is either a history that could not be read, or — once READ — a genuinely empty
         // Conversation, which is where the W1B-01 opening belongs.
-        ListEmptyComponent={state.history === 'READY' ? (opening ?? null) : historyFailure}
+        // (Stage 6B: unless ANDEEL began it: then its words are the thread.)
+        ListEmptyComponent={state.history !== 'READY' ? historyFailure : placed.head.length === 0 ? (opening ?? null) : (
+          <OpeningRows openings={placed.head} selection={selection} copy={copy} palette={palette} language={language} contentWidth={contentWidth} />
+        )}
         ListFooterComponent={footer}
         onScroll={onScroll}
         onScrollBeginDrag={onScrollBeginDrag}

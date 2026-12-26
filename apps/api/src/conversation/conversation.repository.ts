@@ -4,6 +4,7 @@ import type {
   ConversationExchange, ConversationSession, ConversationSessionCatalogEntry, ConversationSessionTitle,
   ConversationThreadAlias, ConversationThreadKnowledge, ConversationTurn,
 } from './conversation.types';
+import { isOpening } from './conversation.types';
 import { DataApiError, readDataApiUpstreamIdentity, SupabaseDataApiService } from './supabase-data-api.service';
 import { SupabaseServiceRoleApiService } from './supabase-service-role-api.service';
 import { CorrelationService } from '../observability/correlation.service';
@@ -21,6 +22,7 @@ const THREAD_ALIAS_GAVE_WAY = '55P03';
 const THREAD_ALIAS_ATTEMPTS = 3;
 const THREAD_ALIAS_RETRY_DELAY_MS = 50;
 const TURN_FIELDS ='id,session_id,role,status,content,processing_path,routing_reason,source_turn_id,idempotency_key,created_at,updated_at,completed_at';
+
 
 @Injectable()
 export class ConversationRepository {
@@ -156,15 +158,35 @@ export class ConversationRepository {
       select: TURN_FIELDS, session_id: `eq.${sessionId}`, user_id: `eq.${userId}`, ...other,
       status: 'eq.COMPLETED', role: `eq.${role}`, order: 'created_at.desc,id.desc', limit: String(limit),
     })}`);
+    // Every completed message of ANDEEL, those it began among them: one that answered the message in hand has no pair in the other page.
     // ISR-01 Stage 5 (0297): what the person had forgotten is withheld from the history a model is given; beside the pages, no added wait.
-    const [assistants, users, withheld] = await Promise.all([page('ASSISTANT', { source_turn_id: `not.eq.${sourceTurnId}` }), page('USER', { id: `neq.${sourceTurnId}` }),
+    const [assistants, users, withheld] = await Promise.all([page('ASSISTANT', {}), page('USER', { id: `neq.${sourceTurnId}` }),
       readWithheldWords((name, body) => this.serviceApi.rpc(name, body), userId, sessionId)]);
     const usersById = new Map(users.map((turn) => [turn.id, turn]));
 
-    return assistants.flatMap((assistantTurn) => {
+    const exchanges = assistants.flatMap((assistantTurn) => {
       const userTurn = assistantTurn.source_turn_id ? usersById.get(assistantTurn.source_turn_id) : undefined;
       return userTurn ? [{ userTurn: shownTurn(userTurn, withheld), assistantTurn: shownTurn(assistantTurn, withheld) }] : [];
     });
+    // ISR-01 (0309): what ANDEEL began with follows its last reply before it, oldest first. With none before it, `<now>` tells its words.
+    for (const opening of assistants.filter(isOpening).reverse()) {
+      const at = exchanges.findIndex(({ assistantTurn }) => assistantTurn.created_at < opening.created_at);
+      if (at < 0) continue;
+      const { assistantTurn } = exchanges[at];
+      exchanges[at] = { ...exchanges[at], assistantTurn: { ...assistantTurn, content: `${assistantTurn.content}\n\n${shownTurn(opening, withheld).content}` } };
+    }
+    return exchanges;
+  }
+
+  /** ISR-01 (0309): what ANDEEL began with in one page's window, oldest first (the person's own view, under their token). */
+  async findOpenings(accessToken: string, sessionId: string, userId: string, from: string | null, before: string | null): Promise<ConversationTurn[]> {
+    const query = new URLSearchParams({
+      select: TURN_FIELDS, session_id: `eq.${sessionId}`, user_id: `eq.${userId}`, role: 'eq.ASSISTANT', status: 'eq.COMPLETED', source_turn_id: 'is.null',
+      order: 'created_at.asc,id.asc', limit: '1000',
+    });
+    if (from !== null) query.append('created_at', `gte.${from}`);
+    if (before !== null) query.append('created_at', `lt.${before}`);
+    return (await this.dataApi.request<ConversationTurn[]>(accessToken, `conversation_turns?${query}`)).filter(isOpening);
   }
 
   /**

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { readReflection, reflectionData, reflectionMaterial, REFLECTION_SCHEMA, type ReflectionAnswer, type ReflectionMaterial } from './reflection.request';
+import { readReflection, reflectionData, reflectionMaterial, reflectionRequest, REFLECTION_SCHEMA, type ReflectionAnswer, type ReflectionMaterial } from './reflection.request';
 import { verifyReflection } from './reflection.validator';
 import { reflectOnce, REFLECTION_POLICY, type ReflectionDeps } from './reflection.worker';
 
@@ -45,6 +45,14 @@ describe('ISR-01 Stage 5: what a reflection is given', () => {
     const material = await reflectionMaterial(claimOf([unit(T1, 'أ')]), RAW, async (kind, ids) => (kind === 'MEMORY' ? ids.filter((id) => id !== K1) : []));
     expect(material?.known.map((entry) => entry.memoryId)).toEqual([K2, K3]);
     expect(material?.readings).toEqual([]);
+  });
+  it('Stage 6B: what ANDEEL began stands right before the message that followed it, and nothing can rest on it', async () => {
+    const claimed = { ...claimOf([unit(T1, 'أ'), unit(T2, 'الحمد لله قفلناه')]), openings: [{ beforeTurnId: T2, text: 'إيه أخبار المطعم؟', said: '2026-12-23T09:00' }, { beforeTurnId: 'x', text: 'of no message here', said: '' }] };
+    const material = await reflectionMaterial(claimed, RAW, all) as ReflectionMaterial;
+    const units = (JSON.parse(/<reflection_source>([\s\S]*)<\/reflection_source>/u.exec(reflectionData(material))?.[1] as string) as { units: { ref: string; speaker: string; text: string }[] }).units;
+    expect(units.map((entry) => [entry.ref, entry.speaker])).toEqual([['U1', 'USER'], ['O1', 'ASSISTANT'], ['U2', 'USER']]);
+    expect(units[1].text).toBe('إيه أخبار المطعم؟');
+    expect(JSON.stringify(verify({ facts: [fact('F1', ['O1'], 'المطعم شغال')] }, material).learned)).not.toContain('المطعم شغال');
   });
   it('reads a whole answer or none', () => {
     expect(readReflection(JSON.stringify(NOTHING))).toEqual(NOTHING);
@@ -217,5 +225,69 @@ describe('ISR-01 Stage 5: one reflection, worked to its end', () => {
     expect(await run({ complete: 'DISCARDED' }).result).toBe('DISCARDED');
     expect(await run({ complete: 'NO_OP' }).result).toBe('LOST');
     expect(await run({ claim: null }).result).toBe('NONE');
+  });
+});
+
+describe('ISR-01 Stage 6B: what she means to come back to', () => {
+  const [I1, I2] = [randomUUID(), randomUUID()];
+  const waiting = (id: string, more: object = {}) => ({ id, about: 'عايز أسأله عن الشركة', from: '2026-12-25T19:00', until: '2026-12-26T21:00', passed: false, memoryIds: [K3], readingIds: [], contextIds: [C1], ...more });
+  const asked = (more: object = {}) => ({ ...RAW, comeBack: { now: '2026-12-23T14:00', less: false, waiting: [waiting(I1), waiting(I2, { passed: true, from: '2026-12-20T10:00', until: '2026-12-21T10:00' })], ...more } });
+  const entry = (more: object = {}) => ({ intention: null, about: 'أبارك له', rests: ['U1'], from: '2026-12-24T18:00', until: '2026-12-25', letGo: false, ...more });
+  const units = () => [unit(T1, 'هاروح بكرة'), unit(T1, 'رد', { speaker: 'ASSISTANT' })];
+
+  it('is asked only of someone who chose it, on their own clock; to everybody else the request is word for word what it was', async () => {
+    const without = reflectionRequest(await materialOf(units()));
+    const withIt = reflectionRequest(await materialOf(units(), undefined, asked()));
+    expect(without.instructions).not.toContain('comeBack');
+    expect(without.data).not.toContain('comeBack');
+    expect((without.schema as { required: string[] }).required).not.toContain('comeBack');
+    expect((withIt.schema as { required: string[] }).required).toContain('comeBack');
+    expect(withIt.instructions.replace(/comeBack: you can go to them.*?letGo is true to let it go\. /u, '')).toBe(without.instructions);
+    const source = JSON.parse(/<reflection_source>([\s\S]*)<\/reflection_source>/u.exec(withIt.data)?.[1] as string) as Record<string, any>;
+    expect(source.comeBack).toEqual({ now: 'Wednesday 2026-12-23T14:00', waiting: [{ ref: 'I1', about: 'عايز أسأله عن الشركة', from: '2026-12-25T19:00', until: '2026-12-26T21:00', rests: ['K3', 'C1'] },
+      { ref: 'I2', about: 'عايز أسأله عن الشركة', from: '2026-12-20T10:00', until: '2026-12-21T10:00', passed: true, rests: ['K3', 'C1'] }] });
+    for (const id of [I1, I2, K3, C1]) expect(withIt.data).not.toContain(id);
+    expect(reflectionRequest(await materialOf(units(), undefined, asked({ less: true }))).data).toContain('less often');
+  });
+  it('a new one always says when; with something waiting, one is named by its number, and null there is what stands', async () => {
+    type Part = Record<string, unknown> & { properties: Record<string, object>; anyOf: { properties: Record<string, object> }[] };
+    const entryOf = async (more: object) => (reflectionRequest(await materialOf(units(), undefined, asked(more))).schema as { properties: { comeBack: { items: Part } } }).properties.comeBack.items;
+    const none = await entryOf({ waiting: [] });
+    expect(none.properties).toMatchObject({ intention: { type: 'null' }, from: { type: 'string' }, until: { type: 'string' } });
+    const [fresh, held] = (await entryOf({})).anyOf;
+    expect(fresh).toEqual(none);
+    expect(held.properties).toMatchObject({ intention: { pattern: '^I[0-9]{1,4}$' }, until: { anyOf: [{ type: 'string' }, { type: 'null' }] } });
+  });
+  it('says nothing to her of how often a reason occurs, of kinds, or of when silence is better (CA-S6B-01)', async () => {
+    const { instructions } = reflectionRequest(await materialOf(units(), undefined, asked()));
+    const part = /comeBack: you can go to them.*?letGo is true to let it go\./u.exec(instructions)?.[0] ?? '';
+    expect(part).toContain('It may come from this conversation or from anything you know of them');
+    expect(part).not.toMatch(/most conversations|usually|rarely|often|seldom|only when|important|urgent|prefer/iu);
+  });
+  it('keeps what she forms from anything she knows, and refuses only what cannot be read, is over or rests on nothing', async () => {
+    const material = await materialOf(units(), undefined, asked());
+    const { comeBack, audit } = verify({ comeBack: [entry(), entry({ rests: ['K2'] }), entry({ rests: ['R1', 'C1'] }), entry({ from: 'بكرة' }), entry({ from: '2026-12-25T19:00', until: '2026-12-24' }),
+      entry({ from: '2026-12-20', until: '2026-12-22' }), entry({ rests: ['K99'] }), entry({ rests: ['U2'] }), entry({ about: null }), entry({ about: 'password: Zx9!kk21' }), entry({ intention: 'I9', from: null }), entry({ intention: 'I9', letGo: true }), entry({ intention: 'أبارك' })] }, material);
+    expect(comeBack?.form.map(({ id, ...rest }) => rest)).toEqual([
+      { about: 'أبارك له', from: '2026-12-24T18:00', until: '2026-12-25', memoryIds: [], readingIds: [], contextIds: [], unitIds: [material.units[0].cuId] },
+      { about: 'أبارك له', from: '2026-12-24T18:00', until: '2026-12-25', memoryIds: [K2], readingIds: [], contextIds: [], unitIds: [] },
+      { about: 'أبارك له', from: '2026-12-24T18:00', until: '2026-12-25', memoryIds: [], readingIds: [R1], contextIds: [C1], unitIds: [] },
+      { about: 'أبارك له', from: '2026-12-24T18:00', until: '2026-12-25', memoryIds: [], readingIds: [], contextIds: [], unitIds: [material.units[0].cuId] }]);
+    expect(audit).toMatchObject({ 'comeBack:FORMED': 4, 'comeBack:MOMENT': 3, 'comeBack:RESTS_ON_NOTHING': 2, 'comeBack:WORDLESS': 2, 'comeBack:UNKNOWN_OR_REPEATED': 2 });
+  });
+  it('changes, moves, lets go; silence keeps; what went by is seen once and may be meant anew', async () => {
+    const material = await materialOf(units(), undefined, asked());
+    const moved = verify({ comeBack: [entry({ intention: 'I1', about: null, rests: [], from: '2026-12-25T20:00', until: null }), entry({ intention: 'I2', about: null, rests: [], from: '2026-12-24', until: '2026-12-24' })] }, material).comeBack;
+    expect(moved?.change).toEqual([{ id: I1, about: null, from: '2026-12-25T20:00', until: null, memoryIds: [], readingIds: [], contextIds: [], unitIds: [] }]);
+    expect(moved?.form).toMatchObject([{ about: 'عايز أسأله عن الشركة', from: '2026-12-24', memoryIds: [K3] }]);
+    expect(moved?.form[0].id).not.toBe(I2);
+    expect(moved?.seen).toEqual([I2]);
+    expect(verify({ comeBack: [entry({ intention: 'I1', letGo: true })] }, material).comeBack).toEqual({ form: [], change: [], letGo: [I1], seen: [I2] });
+    expect(verify({ comeBack: [] }, material).comeBack).toEqual({ form: [], change: [], letGo: [], seen: [I2] });
+    expect(verify({ comeBack: [entry()] }, await materialOf(units())).comeBack).toBeNull();
+  });
+  it('an answer without the part that was asked for is not whole', () => {
+    expect(readReflection(JSON.stringify(NOTHING), true)).toBeNull();
+    expect(readReflection(JSON.stringify({ ...NOTHING, comeBack: [] }), true)).not.toBeNull();
   });
 });

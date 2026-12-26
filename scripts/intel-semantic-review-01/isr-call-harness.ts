@@ -654,7 +654,7 @@ async function composeReal(guard: GuardApi): Promise<RealApp> {
   const { POST_RESPONSE_REDIS_CONSUMER } = await import(`${api}/post-response-intelligence/post-response-intelligence.types`);
   let laneDone: Json = null;
   try { laneDone = app.get(POST_RESPONSE_REDIS_CONSUMER, { strict: false }); } catch { laneDone = null; }
-  if (!attention) throw new Error('NOT RUN: the application composed no live attention lane (LIVE_CALL_PROVISIONAL_ATTENTION)');
+  if (!attention) throw new Error('NOT RUN: the application composed no live attention lane');
   if ((semantic as Json).wiring?.interpretation !== interpretation) throw new Error('NOT RUN: the establishment does not carry the application\'s interpretation runtime');
   const facts = { semantic: 'APPLICATION_COMPOSED', interpretationRetrieval: (interpretation as Json).retrieval !== null && (interpretation as Json).retrieval !== undefined,
     attention: 'APPLICATION_COMPOSED', consolidationBinding: 'BRAIN_CONSOLIDATION_BINDING', permits: 'APPLICATION_COMPOSED', permitsKind: (permits as Json)?.constructor?.name ?? null,
@@ -681,13 +681,13 @@ async function main(): Promise<void> {
     if (!self.allBlocked) throw new Error('NOT RUN: the guard self-test let a forbidden destination through');
     SELF_TEST.blocked = guard.run.blocked.length; SELF_TEST.allBlocked = self.allBlocked === true;
     installProviderTagger(guard);
-    // The application's switches, as isr-replay.ts sets them; the attention lane ON; both application-hosted workers OFF (the
+    // The application's switches, as isr-replay.ts sets them; both application-hosted workers OFF (the
     // harness composes each worker as its host does, so exactly one of each runs).
     Object.assign(process.env, {
       REDIS_URL: 'redis://in-process-stand-in.invalid', RUNTIME_EVENT_POLL_MS: '250', READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: process.env.READING_MEANING_DOOR ?? 'open',
       AI_USAGE_OPERATIONS_DISABLED: 'true', PRIVACY_MAINTENANCE_DISABLED: 'true', INTRODUCTIONS_FORWARD_DISPATCH_DISABLED: 'true',
       INTRODUCTION_MEDIA_ERASURE_DISABLED: 'true', VOICE_REPLY_SPEECH_SWEEP_DISABLED: 'true', PUSH_DISPATCH_DISABLED: 'true',
-      LIVE_CALL_PROVISIONAL_ATTENTION: 'ON', LIVE_CALL_ANALYSIS_WORKER: 'off',
+      LIVE_CALL_ANALYSIS_WORKER: 'off',
     });
     delete process.env.ISR_CONSOLIDATION_WORKER; delete process.env.ISR_STEWARDSHIP_WORKER;
   }

@@ -341,7 +341,6 @@ async function main(): Promise<void> {
   process.env.OPENAI_QUALIFICATION_MODE = 'SYNTHETIC_ONLY';
   process.env.DEEPSEEK_API_KEY = 'call-attr-01-synthetic-key';
   process.env.DEEPSEEK_QUALIFICATION_MODE = 'SYNTHETIC_ONLY';
-  process.env.LIVE_CALL_PROVISIONAL_ATTENTION = 'ON';
   delete process.env.EMERGENCY_CALL_SPEND_USD;
   if (process.env.NODE_ENV === 'production') throw new Error('CALL_ATTR_01_PROOF_REFUSED: NODE_ENV=production');
   const provider = new ProviderTransport();

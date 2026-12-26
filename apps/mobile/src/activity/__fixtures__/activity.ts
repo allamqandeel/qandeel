@@ -31,7 +31,7 @@ export function snapshot(interruptions: readonly InterruptionCandidate[] = [], p
 }
 
 export const PREFERENCES: ActivityPreferences = Object.freeze<ActivityPreferences>({
-  proactive: 'ALLOW', shared: { alerts: true }, public: { interactions: true, discovery: false },
+  proactive: 'ALLOW', proactiveChosen: true, shared: { alerts: true }, public: { interactions: true, discovery: false },
   introductions: { available: false, alerts: true }, account: { updates: true },
   quietHours: { enabled: true, start: '23:00', end: '08:00' }, snoozeUntil: null,
   lockScreen: { QANDEEL: 'L1', SHARED: 'L2', PUBLIC: 'L2', DISCOVERY: 'L1', INTRODUCTIONS: 'L0', REMINDERS: 'L2', ACCOUNT: 'L2', SECURITY: 'L2' },

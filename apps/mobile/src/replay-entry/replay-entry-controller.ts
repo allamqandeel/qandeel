@@ -44,7 +44,7 @@
  */
 import type {
   CommittedEventsResult,
-  ConversationExchangeView,
+  ConversationExchangeView, ConversationOpeningView,
   ReplayCapabilityResult,
   ReplayCoverageView,
   ReplayOpenResult,
@@ -65,7 +65,7 @@ export interface ReplayEntryTransport {
 
 /** The read-only view of the conversation this owner needs (the W1A-01 controller satisfies it). */
 export interface ReplayConversationSource {
-  getState(): { readonly exchanges: readonly ConversationExchangeView[] };
+  getState(): { readonly exchanges: readonly ConversationExchangeView[]; readonly openings?: readonly ConversationOpeningView[] };
   subscribe(listener: () => void): () => void;
 }
 
@@ -234,8 +234,8 @@ const lower = (id: string) => id.toLowerCase();
  * order (the ends in either order) - never extended to ANDEEL's answer and never shortened (REPLAY-RECOVERY-01; the
  * Product Owner's architectural clarification, 2026-12-01, principle 5). Pure.
  */
-export function partOf(exchanges: readonly ConversationExchangeView[], firstId: string, lastId: string): ReplayPartView | null {
-  const displayed = displayedMessageIds(exchanges);
+export function partOf(exchanges: readonly ConversationExchangeView[], firstId: string, lastId: string, openings: readonly ConversationOpeningView[] = []): ReplayPartView | null {
+  const displayed = displayedMessageIds(exchanges, openings);
   const a = displayed.indexOf(lower(firstId));
   const b = displayed.indexOf(lower(lastId));
   if (a < 0 || b < 0) return null;
@@ -267,8 +267,9 @@ export function createReplayEntryController(options: ReplayEntryControllerOption
 
   const live = () => !retired && isCurrent();
   const exchanges = () => conversation.getState().exchanges;
+  const openings = () => conversation.getState().openings ?? [];
   /** The newest message displayed. The conversation moves on when it changes; an older page loading does not move it. */
-  const newestMessage = (): string | null => displayedMessageIds(exchanges()).at(-1) ?? null;
+  const newestMessage = (): string | null => displayedMessageIds(exchanges(), openings()).at(-1) ?? null;
   let seenNewest = newestMessage();
 
   function update(patch: Partial<ReplayEntryState>): void {
@@ -278,7 +279,7 @@ export function createReplayEntryController(options: ReplayEntryControllerOption
 
   /** Re-derive the part from its ends and what is displayed now. Never moves an end. */
   function resolved(selection: Omit<ReplaySelectionState, 'range'> & { readonly range?: ReplayPartView | null }): ReplaySelectionState {
-    const range = selection.firstId !== null && selection.lastId !== null ? partOf(exchanges(), selection.firstId, selection.lastId) : null;
+    const range = selection.firstId !== null && selection.lastId !== null ? partOf(exchanges(), selection.firstId, selection.lastId, openings()) : null;
     return Object.freeze({ ...selection, range });
   }
 
@@ -289,7 +290,7 @@ export function createReplayEntryController(options: ReplayEntryControllerOption
   // ------------------------------------------------------------------------------------------------ the hint
   /** The entry is drawn once the conversation shows a message; nothing about its analysis is waited for. */
   function availability(): ReplayEntryStatus {
-    return exchanges().length > 0 ? 'AVAILABLE' : 'RESERVED';
+    return exchanges().length + openings().length > 0 ? 'AVAILABLE' : 'RESERVED';
   }
 
   function cancelHintRetry(): void {
@@ -504,7 +505,7 @@ export function createReplayEntryController(options: ReplayEntryControllerOption
       const selection = state.selection;
       if (!live() || selection === null || selection.command?.phase === 'OPENING') return;
       const id = lower(messageId);
-      if (!displayedMessageIds(exchanges()).includes(id)) return;
+      if (!displayedMessageIds(exchanges(), openings()).includes(id)) return;
       const { firstId, lastId } = selection;
       const next = firstId === null || firstId !== lastId ? { firstId: id, lastId: id } : { firstId, lastId: id };
       setSelection(resolved({ ...selection, ...next, problem: null, command: null }));

@@ -41,6 +41,10 @@ const LINES = {
   },
   alreadyCorrect: { ar: 'أتذكّرها بهذا الشكل بالفعل:', en: 'I already have it that way:' },
   forgottenWords: { ar: 'حسنًا، نسيت ذلك ولن أعود إليه مرة أخرى.', en: "Done, I've forgotten that and won't bring it up again." },
+  // ISR-01 (QAN-BL-INTEL-49, option A+): approved by the Product Owner, 2026-12-26 (exact Arabic). Said when the forgetting is not
+  // finished yet, and when everything was read and nothing kept was the matter. "Forgotten" is said only when it is done.
+  forgettingUnderWay: { ar: 'فهمت طلبك، لكن عملية النسيان لم تكتمل بعد.', en: "I understood your request, but the forgetting isn't complete yet." },
+  forgettingNotFound: { ar: 'لم أتمكن من تحديد ما تقصده ضمن ما أتذكّره. يمكنك توضيحه لأبحث عنه من جديد.', en: "I couldn't identify what you mean in what I remember. You can clarify it, and I'll look again." },
   targetNotFound: { ar: 'لا أجد شيئًا كهذا فيما أتذكّره.', en: "I don't have anything like that in what I remember." },
   targetNotSpecified: { ar: 'ما المعلومة المقصودة تحديدًا؟', en: 'Which piece of information do you mean exactly?' },
   targetChanged: {
@@ -122,9 +126,16 @@ export function forgottenReply(language: MemoryControlLanguage, content: string)
     : `Done, I've forgotten ${quoteMemory(language, content)} and won't bring it up again.`;
 }
 
-/** ISR-01 Stage 5 (0297): something said and not remembered yet was forgotten. */
-export function forgottenWordsReply(language: MemoryControlLanguage): string {
-  return LINES.forgottenWords[language];
+/** How a forgetting stands (0310, server_forgetting_state_v1). */
+export type ForgettingState = 'FOUND' | 'NOT_FOUND' | 'UNFINISHED';
+
+export function forgettingUnderWayReply(language: MemoryControlLanguage): string {
+  return LINES.forgettingUnderWay[language];
+}
+
+/** ISR-01 Stage 5 (0297; 0310): the answer to that yes says what was done - forgotten only once it is. */
+export function forgottenWordsReply(language: MemoryControlLanguage, state: ForgettingState): string {
+  return (state === 'FOUND' ? LINES.forgottenWords : state === 'NOT_FOUND' ? LINES.forgettingNotFound : LINES.forgettingUnderWay)[language];
 }
 
 export function disabledReply(language: MemoryControlLanguage, content: string): string {

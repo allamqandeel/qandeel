@@ -477,6 +477,10 @@ async function commands(report, scenario) {
     // back, so the commit point is reached by firing the deferred triggers now.
     await q('SET CONSTRAINTS ALL IMMEDIATE');
     assert.equal(await count("SELECT count(*) FROM cognition_private.suppression_marks WHERE user_id = $1 AND subject_kind = 'MEMORY' AND subject_id = $2", [u, m1]), 1, 'bound at once');
+    // RE-ANCHORED by 0310 (QAN-BL-INTEL-49; declared): until what is stored was read for the matter, what was known before the forgetting is held;
+    // what is said after it is not. This scenario is one transaction, so one instant: the forgetting is put just before what follows it.
+    assert.deepEqual(await server("SELECT subject_id FROM public.server_cognition_read_filter_v1($1, 'MEMORY', $2)", [u, [m1, m2]]), [], 'held until it was read');
+    await q("UPDATE cognition_private.forget_scopes SET confirmed_at = now() - interval '1 millisecond' WHERE user_id = $1", [u]);
     const fresh = randomUUID();
     const corrected = await server(V2, [s, u, await turn(), randomUUID(), 'CORRECT', 'CORRECTED', m2, fresh, 'PERSONAL_FACT', 'ملاحظة مصححة اصطناعية', 0.98, 0.65, null, [],
       null, null, null, 'reply:CORRECTED', 'reply:TARGET_CHANGED', 'reply:EXISTING', randomUUID(), null, null]);

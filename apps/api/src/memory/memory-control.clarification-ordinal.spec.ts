@@ -35,6 +35,7 @@ function setup(remaining: MemoryRecord[], kind: PendingMemoryClarification['kind
     commandId: COMMAND, kind, candidateMemoryIds: ASKED.map(({ id }) => id), clarifiedTurnContent: 'انسى إني بحب كافيه',
   };
   const repository = {
+    unified: jest.fn().mockResolvedValue(false),
     listControllable: jest.fn().mockResolvedValue(remaining),
     findOwned: jest.fn().mockImplementation(async (_t: string, _u: string, ids: readonly string[]) => remaining.filter((row) => ids.includes(row.id))),
     findCompoundCoverage: jest.fn().mockResolvedValue(new Map()),

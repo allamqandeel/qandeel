@@ -20,7 +20,8 @@
  */
 import type { ConversationalUnitsCommittedWireEvent } from '@andeel/runtime';
 
-import type { ConversationExchangeView } from '../runtime-entry';
+import { placeOpenings } from '../conversation/openings';
+import type { ConversationExchangeView, ConversationOpeningView } from '../runtime-entry';
 
 /** One whole message's committed positions. */
 export interface MessageBlock {
@@ -70,12 +71,17 @@ export interface MessageSelectionMark {
 
 const lower = (id: string) => id.toLowerCase();
 
-/** The displayed messages, in display order: each exchange's own words, then ANDEEL's reply when it exists. */
-export function displayedMessageIds(exchanges: readonly ConversationExchangeView[]): string[] {
-  const ids: string[] = [];
+/**
+ * The displayed messages, in display order: each exchange's own words, then ANDEEL's reply when it exists. ISR-01 Stage 6B: a
+ * message ANDEEL began by itself is one too, at its own place.
+ */
+export function displayedMessageIds(exchanges: readonly ConversationExchangeView[], openings: readonly ConversationOpeningView[] = []): string[] {
+  const placed = placeOpenings(exchanges, openings);
+  const ids: string[] = placed.head.map((opening) => lower(opening.turnId));
   for (const exchange of exchanges) {
     ids.push(lower(exchange.userTurn.id));
     if (exchange.reply !== null) ids.push(lower(exchange.reply.id));
+    for (const opening of placed.after.get(exchange.userTurn.id) ?? []) ids.push(lower(opening.turnId));
   }
   return ids;
 }

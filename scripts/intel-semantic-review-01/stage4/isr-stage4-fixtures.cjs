@@ -27,7 +27,7 @@ const DIRECTIVE = /\s*⟦(من|بدل):\s*([^⟧]+)⟧\s*/u;
  */
 function reflected(data) {
   const source = tagged(data, 'reflection_source');
-  const answer = { passing: [], facts: [], knownChanges: [], labels: [], readings: [], readingMoves: [], matters: [], contexts: [], note: null, topics: [], reattributions: [], openMatters: [], topicActs: [] };
+  const answer = { ...(source.comeBack ? { comeBack: [] } : {}), passing: [], facts: [], knownChanges: [], labels: [], readings: [], readingMoves: [], matters: [], contexts: [], note: null, topics: [], reattributions: [], openMatters: [], topicActs: [] };
   const known = source.known ?? [];
   for (const unit of source.units) {
     if (unit.speaker !== 'USER' || /^\[/u.test(unit.text)) continue;
@@ -47,6 +47,13 @@ function reflected(data) {
     const description = first.map((f) => f.statement).join('، ').slice(0, 500);
     answer.contexts.push({ context: about?.ref ?? null, name: about ? null : first[0].statement.split(/\s+/u).slice(0, 5).join(' ').slice(0, 80), description, add: [...first.map((f) => f.ref), ...new Set(source.units.map((u) => u.topic).filter(Boolean))], remove: [], joins: [], closed: false });
     answer.note = first.slice(0, 2).map((f) => ({ sentence: f.statement.slice(0, 200), rests: [f.ref] }));
+    // Stage 6B: something to come back to, tomorrow from ten until the evening after; what waits is let go when it is met a second time.
+    if (source.comeBack) {
+      const day = (n) => new Date(Date.parse(`${String(source.comeBack.now).match(/\d{4}-\d{2}-\d{2}/u)[0]}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+      const waiting = source.comeBack.waiting ?? [];
+      answer.comeBack = waiting.length > 1 ? [{ intention: waiting[0].ref, about: null, rests: [], from: null, until: null, letGo: true }]
+        : [{ intention: null, about: `come back about: ${first[0].statement.slice(0, 80)}`, rests: [first[0].ref], from: `${day(1)}T10:00`, until: `${day(2)}T20:00`, letGo: false }];
+    }
     if (first.length > 1) answer.readings.push({ ref: 'Q1', statement: `فيه علاقة بين الحاجتين: ${first[0].statement.slice(0, 80)}`, supports: [first[0].ref, first[1].ref], contradicts: [] });
   }
   return answer;
@@ -184,7 +191,17 @@ const withTopicChanges = (stood) => (schema, body, data) => {
   return answer;
 };
 
+/** Stage 6B (free runs only): speaks, speaks, waits a day, lets go, and again. */
+let moments = 0;
+const atMoment = (_schema, _body, data) => {
+  const source = tagged(data, 'moment_source'); moments += 1;
+  if (source.lastOpening && moments % 4 === 0) return { act: 'LET_GO', text: null, from: null, until: null };
+  if (moments % 4 === 3) { const next = new Date(Date.parse(`${String(source.now).match(/\d{4}-\d{2}-\d{2}/u)[0]}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10); return { act: 'WAIT', text: null, from: `${next}T11:00`, until: `${next}T21:00` }; }
+  return { act: 'SPEAK', text: 'كنت بفكر فيك، عامل إيه؟', from: null, until: null };
+};
+
 exports.register = (table) => {
+  table.initiative = atMoment;
   const stood = table.personal_understanding_capture;
   table.interpretation = withForgetting(withTopicChanges(table.interpretation));
   if (typeof stood !== 'function') throw new Error('stage 4 fixtures: no standing capture stand-in to extend');

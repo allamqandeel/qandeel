@@ -459,6 +459,35 @@ describe('ISR-01 B-6.1: the provisional attention lane of a stopped present writ
     expect(h.evaluator.inputs).toHaveLength(1);
   });
 
+  it('INTEL-48: a pause or a withdrawal during a turn stops the very next request, before any committed turn', async () => {
+    let stopped = false;
+    const h = stoppable(async () => stopped);
+    await h.tracker.start();
+    h.tracker.evidence('USER', 'قبل', 400, 800);
+    await flush();
+    expect(h.evaluator.inputs).toHaveLength(1);
+    stopped = true;
+    h.tracker.evidence('USER', 'بعد', 900, 1_300);
+    await flush();
+    expect(h.evaluator.inputs).toHaveLength(1);
+    expect(h.tracker.snapshot().stopped).toBe('FENCED');
+  });
+
+  it('INTEL-48: when the permission cannot be read nothing is sent, and the words wait', async () => {
+    let readable = true;
+    const h = stoppable(async () => { if (!readable) throw new Error('down'); return false; });
+    await h.tracker.start();
+    readable = false;
+    h.tracker.evidence('USER', 'نعم', 400, 800);
+    await flush();
+    expect(h.evaluator.inputs).toHaveLength(0);
+    expect(h.tracker.snapshot()).toMatchObject({ stopped: null, tracks: { USER: { pending: 1 } } });
+    readable = true;
+    h.timers.fire();
+    await flush();
+    expect(h.evaluator.inputs).toHaveLength(1);
+  });
+
   it('held during the call: the next committed turn stops the lane; later evidence is never evaluated', async () => {
     let stopped = false;
     const h = stoppable(async () => stopped);
@@ -495,7 +524,7 @@ describe('ISR-01 B-6.1: the provisional attention lane of a stopped present writ
 describe('ISR-01 B-6.1: the production lane asks the database which present writers are stopped', () => {
   it('stopped only while RECONCILIATION is among them; an unreadable answer throws (the lane retries at its start)', async () => {
     const { legacyAttentionWriterStopped } = await import('./live-attention.provider');
-    const ask = (rows: unknown) => legacyAttentionWriterStopped({ rpc: jest.fn(async () => rows) as never });
+    const ask = (rows: unknown) => legacyAttentionWriterStopped({ rpc: jest.fn(async (name: string) => (name === 'server_cognition_begin_v1' ? [{ permitted: true }] : rows)) as never });
     await expect(ask([{ responsibility: 'RECONCILIATION' }])('u1')).resolves.toBe(true);
     await expect(ask([{ responsibility: 'INTERPRETATION' }])('u1')).resolves.toBe(false);
     await expect(ask([])('u1')).resolves.toBe(false);

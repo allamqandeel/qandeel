@@ -7,7 +7,7 @@ const PRIVATE_NO_STORE = 'no-store, private';
 
 /**
  * ISR-01 Stage 3 (contract §2.5, WP3.2) - the person's corrections of their topics. Guarded; no route takes a user id.
- * Behind the server flag ANDEEL_KNOWLEDGE_CORRECTIONS (off: every route is 404).
+ * No server switch (INTEL-48); a person who has not agreed is answered NOT_ACTIVE.
  *
  *   POST /understanding/corrections/topics/:threadId/merge        {commandId, intoThreadId}
  *   POST /understanding/corrections/topics/:threadId/split        {commandId, subjects: [{cuId} | {focusId}], name?}

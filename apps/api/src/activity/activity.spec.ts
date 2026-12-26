@@ -30,7 +30,7 @@ function repository(overrides: Partial<Record<keyof ActivityRepository, jest.Moc
     page: jest.fn().mockResolvedValue([]), anchor: jest.fn().mockResolvedValue([]), attentionItems: jest.fn().mockResolvedValue([]),
     preferences: jest.fn().mockResolvedValue([]), mutes: jest.fn().mockResolvedValue([]), markSeen: jest.fn().mockResolvedValue([{ seen: 1 }]),
     open: jest.fn(), recordStrip: jest.fn().mockResolvedValue([{ presented: 1, settled: 0 }]), savePreferences: jest.fn().mockResolvedValue([{ outcome: 'SAVED' }]),
-    setSnooze: jest.fn().mockResolvedValue([{ outcome: 'SNOOZED' }]), setMute: jest.fn(), publish: jest.fn(), withdraw: jest.fn(),
+    setSnooze: jest.fn().mockResolvedValue([{ outcome: 'SNOOZED' }]), setMute: jest.fn(), openingSession: jest.fn().mockResolvedValue(null), chooseProactive: jest.fn().mockResolvedValue([{ outcome: 'SAVED' }]), publish: jest.fn(), withdraw: jest.fn(),
     // S6-07 (CP3): the caller's own Introductions capability truth and the two Introductions reads Direct Entry asks.
     introductionsEntered: jest.fn().mockResolvedValue(false), ownIntroductionWorlds: jest.fn().mockResolvedValue([]), ownProposal: jest.fn().mockResolvedValue([]),
     ...overrides,
@@ -44,12 +44,12 @@ describe('A3-01 ActivityController — owner-only routes, no publication route',
       return `${RequestMethod[Reflect.getMetadata(METHOD_METADATA, handler) as RequestMethod]} /activity/${Reflect.getMetadata(PATH_METADATA, handler) as string}`;
     }).sort();
 
-  it('serves exactly the nine Activity routes, every one guarded at the class', () => {
+  it('serves exactly the ten Activity routes, every one guarded at the class', () => {
     expect(Reflect.getMetadata(PATH_METADATA, ActivityController)).toBe('activity');
     expect(Reflect.getMetadata(GUARDS_METADATA, ActivityController)).toEqual([SupabaseAuthGuard]);
     expect(routes).toEqual([
       'GET /activity/attention', 'GET /activity/items', 'GET /activity/preferences', 'POST /activity/items/:itemId/open',
-      'POST /activity/items/seen', 'POST /activity/strip', 'PUT /activity/mutes', 'PUT /activity/preferences', 'PUT /activity/snooze',
+      'POST /activity/items/seen', 'POST /activity/strip', 'PUT /activity/mutes', 'PUT /activity/preferences', 'PUT /activity/proactive', 'PUT /activity/snooze',
     ]);
     expect(routes.join(' ')).not.toMatch(/publish|withdraw|push|device|token/iu);
   });
@@ -158,6 +158,13 @@ describe('A3-01 ActivityService — attention state never resolves anything; Dir
     await expect(open(opened('GENERAL_SETTINGS', 'SECURITY', 'ACCOUNT'))).resolves.toEqual({ outcome: 'ENTER', destination: { kind: 'GENERAL_SETTINGS', section: 'SECURITY' } });
   });
 
+  it('Stage 6B: an opening leads to its own conversation while it can be opened; otherwise, or unread, to Personal as before', async () => {
+    const SESSION = '44444444-4444-4444-8444-444444444444';
+    const at = (openingSession: jest.Mock) => new ActivityService(repository({ open: jest.fn().mockResolvedValue(opened('PERSONAL_CONVERSATION', null)), openingSession })).open(TOKEN, ITEM);
+    await expect(at(jest.fn().mockResolvedValue(SESSION))).resolves.toEqual({ outcome: 'ENTER', destination: { kind: 'PERSONAL_CONVERSATION', sessionId: SESSION } });
+    for (const none of [jest.fn().mockResolvedValue(null), jest.fn().mockRejectedValue(new Error('down')), jest.fn().mockResolvedValue('x')]) await expect(at(none)).resolves.toEqual({ outcome: 'ENTER', destination: { kind: 'PERSONAL_CONVERSATION' } });
+  });
+
   // RE-ANCHORED by S6-07 (CP3): Introductions (Stage 6) now opens, revalidated (activity-introductions.spec.ts); Replay
   // (Stage 7) stays typed and fails closed.
   it('the Replay destination (Stage 7) stays typed but fails closed', async () => {
@@ -203,7 +210,7 @@ describe('A3-01 ActivityService — preferences persistence', () => {
   it('no row reads as the frozen defaults; Introductions controls are not available before the capability is entered', async () => {
     const view = await new ActivityService(repository()).readPreferences(USER, TOKEN);
     expect(view).toEqual({
-      proactive: 'ALLOW', shared: { alerts: true }, public: { interactions: true, discovery: false },
+      proactive: 'ALLOW', proactiveChosen: false, shared: { alerts: true }, public: { interactions: true, discovery: false },
       introductions: { available: false, alerts: true }, account: { updates: true },
       quietHours: { enabled: true, start: '23:00', end: '08:00' }, snoozeUntil: null,
       lockScreen: { QANDEEL: 'L1', SHARED: 'L2', PUBLIC: 'L2', DISCOVERY: 'L1', INTRODUCTIONS: 'L0', REMINDERS: 'L2', ACCOUNT: 'L2', SECURITY: 'L2' },
@@ -215,6 +222,14 @@ describe('A3-01 ActivityService — preferences persistence', () => {
     const view = await new ActivityService(repo).savePreferences(USER, TOKEN, body);
     expect(repo.savePreferences).toHaveBeenCalledWith(TOKEN, expect.objectContaining({ proactive: 'REDUCE', quiet_hours_start: 1350, quiet_hours_end: 420, lock_shared: 'L3' }));
     expect(view.quietHours).toEqual({ enabled: true, start: '22:30', end: '07:00' });
+  });
+
+  it('Stage 6B: whether ANDEEL may begin is one recorded choice; nothing else is saved with it, and only the three answers exist', async () => {
+    const repo = repository({ preferences: jest.fn().mockResolvedValue([{ ...stored, proactive: 'OFF', proactive_chosen_at: '2026-12-25T10:00:00Z' }]) });
+    await expect(new ActivityService(repo).chooseProactive(USER, TOKEN, { choice: 'OFF' })).resolves.toMatchObject({ proactive: 'OFF', proactiveChosen: true });
+    expect(repo.chooseProactive).toHaveBeenCalledWith(TOKEN, 'OFF');
+    expect(repo.savePreferences).not.toHaveBeenCalled();
+    for (const bad of [{ choice: 'LATER' }, {}, { choice: 'ALLOW', extra: 1 }]) await expect(new ActivityService(repo).chooseProactive(USER, TOKEN, bad)).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('refuses anything outside the frozen vocabulary, a zero-length Quiet Hours window, or an extra key', async () => {

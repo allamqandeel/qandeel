@@ -8,7 +8,7 @@ import type { BackgroundPermitGate } from '../live-analysis/background-permits';
 import { memoryQueryTerms } from '../memory/memory-retrieval-terms';
 import type { StructuredBrainClient } from '../model-router/structured-brain-client';
 import { applyTopicProposal, type TopicDeps } from './reflection-topics';
-import { readReflection, reflectionData, reflectionMaterial, REFLECTION_INSTRUCTIONS, REFLECTION_SCHEMA, type ReflectionAnswer, type ReflectionMaterial } from './reflection.request';
+import { readReflection, reflectionMaterial, reflectionRequest, type ReflectionAnswer, type ReflectionMaterial } from './reflection.request';
 import { verifyReflection, type TopicProposal } from './reflection.validator';
 import { REFLECTION_POLICY, type ReflectionPolicy } from './reflection.policy';
 
@@ -26,7 +26,7 @@ export interface ReflectionDeps {
 }
 
 interface Claim { readonly kind: string; readonly reflectionId: string; readonly attempt: number; readonly userId: string; readonly sessionId: string; readonly epoch: number;
-  readonly turns: unknown; readonly units: unknown; readonly before: unknown; readonly topics: unknown; readonly proposal: TopicProposal }
+  readonly turns: unknown; readonly units: unknown; readonly before: unknown; readonly openings?: unknown; readonly topics: unknown; readonly proposal: TopicProposal }
 
 /** One claim, worked to its end. Never throws. */
 export async function reflectOnce(deps: ReflectionDeps, policy: ReflectionPolicy = REFLECTION_POLICY): Promise<ReflectionResult> {
@@ -65,7 +65,7 @@ export async function reflectOnce(deps: ReflectionDeps, policy: ReflectionPolicy
       if (answer === null) return done('LEFT_FOR_RETRY');
       const verified = verifyReflection(answer, material, Number(held.epoch), new Date());
       const outcome = await deps.rpc<unknown>('server_complete_reflection_v1', { p_reflection_id: held.reflectionId, p_attempt: held.attempt, p_learned: verified.learned, p_formation: verified.formation,
-        p_contexts: verified.contexts, p_note: verified.note, p_topics: verified.topics });
+        p_contexts: verified.contexts, p_note: verified.note, p_topics: verified.topics, p_come_back: verified.comeBack });
       return done(outcome === 'COMPLETED' ? 'LEARNED' : outcome === 'DISCARDED' ? 'DISCARDED' : 'LOST', verified.audit);
     } finally {
       await permit.release().catch(() => undefined);
@@ -80,9 +80,9 @@ export async function askReflection(client: StructuredBrainClient, material: Ref
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), policy.timeoutMs);
   try {
-    const response = await client.complete({ instructions: REFLECTION_INSTRUCTIONS, schema: REFLECTION_SCHEMA, data: reflectionData(material), maxTokens: policy.maxOutputTokens },
+    const response = await client.complete({ ...reflectionRequest(material), maxTokens: policy.maxOutputTokens },
       { timeout: policy.timeoutMs, maxRetries: 0, signal: controller.signal });
-    return readReflection(response.content ?? undefined);
+    return readReflection(response.content ?? undefined, material.comeBack !== null);
   } catch {
     return null;
   } finally {

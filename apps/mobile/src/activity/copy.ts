@@ -50,6 +50,12 @@ export const ACTIVITY_COPY_GATE = Object.freeze({
   }),
 });
 
+/** ISR-01 Stage 6B — APPROVED BY THE PRODUCT OWNER (contract 3.9, 2026-12-25), byte-exact: the one question, asked once. */
+export const PROACTIVE_QUESTION_COPY = Object.freeze({
+  ar: Object.freeze({ question: 'هل تسمح لأنديل أن يبدأ الحديث معك عندما يكون لديه سبب يستحق؟ يمكنك تغيير ذلك متى شئت من الإعدادات.', allow: 'أسمح', notNow: 'ليس الآن' }),
+  en: Object.freeze({ question: 'May ANDEEL start a conversation with you when there is a reason worth it? You can change this at any time in settings.', allow: 'Allow', notNow: 'Not now' }),
+});
+
 type Gate = typeof ACTIVITY_COPY_GATE.rows;
 const gate = (language: ChromeLanguage) => Object.fromEntries(
   Object.entries(ACTIVITY_COPY_GATE.rows).map(([key, pair]) => [key, pair[language]]),

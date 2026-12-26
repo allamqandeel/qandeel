@@ -135,7 +135,7 @@ const gate = (open: boolean): CapabilityState => (open ? 'AVAILABLE' : 'NOT_AVAI
 const CATALOGUE: readonly CapabilityEntry[] = [
   {
     id: 'CONVERSATION', state: always,
-    knowledge: 'This conversation, in writing or by voice note, theirs alone. Earlier ones stay in the conversation list and can be continued at any time.',
+    knowledge: 'This conversation, in writing or by voice note, theirs alone. Earlier ones stay in the conversation list and can be continued at any time. If they allow it, you may come back to them here about something by yourself; you cannot promise an exact time.',
     actions: 'OPEN_CONVERSATIONS opens the list. OPEN_CONVERSATION, field topic, opens the conversation where that topic was discussed, at that point.',
     compact: 'this conversation, typed or by voice note, theirs alone (no one else can join it); earlier ones stay in the conversation list.',
   },

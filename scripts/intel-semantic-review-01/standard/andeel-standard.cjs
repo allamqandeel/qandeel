@@ -5,15 +5,14 @@
 'use strict';
 
 /** The launcher's own terms. The quiet period is the PRODUCT's five minutes, never a shorter one. */
-const LAUNCH = Object.freeze({ arch: 'stage5', base: 'arc1', unified: 'active', 'quiet-ms': '300000', call: 'live', budget: 'stage6a', template: 'isr_s6_u307' });
+const LAUNCH = Object.freeze({ arch: 'stage5', base: 'arc1', unified: 'active', 'quiet-ms': '300000', call: 'live', budget: 'stage6b', template: 'isr_s6_u309' });
 
-/** The server's switches. LIVE_CALL_PROVISIONAL_ATTENTION is what lets a live call open a reconciliation at all (0271);
- * ANDEEL_KNOWLEDGE_CORRECTIONS is what lets a reply ask the person to confirm a join or a separation they spoke of (Stage 3 2.6). */
-const SWITCHES = Object.freeze({ LIVE_CALL_PROVISIONAL_ATTENTION: 'ON', ANDEEL_KNOWLEDGE_CORRECTIONS: 'on', MODEL_PROVIDER: 'openai', OPENAI_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: 'open' });
+/** The server's settings. No completed capability has a switch (INTEL-48). */
+const SWITCHES = Object.freeze({ MODEL_PROVIDER: 'openai', OPENAI_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: 'open' });
 
 const RESPONSIBILITIES = Object.freeze(['CONSOLIDATION', 'INTERPRETATION', 'PICTURE', 'READING_FORMATION', 'RECONCILIATION', 'RETRIEVAL', 'STEWARDSHIP']);
 const CONSENT = 'COGNITIVE_ANALYSIS_V1';
-const VERSIONS = Object.freeze({ reply: 'andeel-personal-reply-v5', read: 'isr-01-interpretation-v11', reflect: 'andeel-reflection-v4' });
+const VERSIONS = Object.freeze({ reply: 'andeel-personal-reply-v6', read: 'isr-01-interpretation-v11', reflect: 'andeel-reflection-v5' });
 
 /** Every line of the configuration, with what was found. Content-free. */
 async function activationChecks({ owner, user, environment, versions, hosted, quietMs }) {

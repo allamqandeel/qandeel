@@ -1,0 +1,231 @@
+{
+ "schema": "ISR01_CASE_V1",
+ "id": "s6b-intel48-permission",
+ "timeZone": "Africa/Cairo",
+ "summary": "INTEL-48: written messages, a voice message and a live call of one person, to show what is sent for someone who has or has not agreed. Free runs only.",
+ "conversations": [
+  {
+   "id": "C1",
+   "day": 0,
+   "channel": "TEXT",
+   "turns": [
+    {
+     "id": "t1",
+     "text": "مساء الخير، بدأت شغل جديد في مكتبة وأول يوم كان متعب."
+    },
+    {
+     "id": "t2",
+     "text": "أختي منى هتزورني يوم الجمعة ومحتار أعمل غدا إيه."
+    },
+    {
+     "id": "t3",
+     "text": "والدتي عندها كشف عيون بكرة وأنا اللي هوصلها",
+     "modality": "SPOKEN_NOTE",
+     "asr": {
+      "words": [
+       {
+        "w": "والدتي",
+        "c": 0.96
+       },
+       {
+        "w": "عندها",
+        "c": 0.96
+       },
+       {
+        "w": "كشف",
+        "c": 0.96
+       },
+       {
+        "w": "عيون",
+        "c": 0.96
+       },
+       {
+        "w": "بكرة",
+        "c": 0.96
+       },
+       {
+        "w": "وأنا",
+        "c": 0.96
+       },
+       {
+        "w": "اللي",
+        "c": 0.96
+       },
+       {
+        "w": "هوصلها",
+        "c": 0.96
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "C2",
+   "day": 1,
+   "channel": "CALL",
+   "turns": [
+    {
+     "id": "t4",
+     "text": "ألو أنا خارج من الكشف مع أمي والدكتور طمنا",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       {
+        "w": "ألو",
+        "c": 0.96
+       },
+       {
+        "w": "أنا",
+        "c": 0.96
+       },
+       {
+        "w": "خارج",
+        "c": 0.96
+       },
+       {
+        "w": "من",
+        "c": 0.96
+       },
+       {
+        "w": "الكشف",
+        "c": 0.96
+       },
+       {
+        "w": "مع",
+        "c": 0.96
+       },
+       {
+        "w": "أمي",
+        "c": 0.96
+       },
+       {
+        "w": "والدكتور",
+        "c": 0.96
+       },
+       {
+        "w": "طمنا",
+        "c": 0.96
+       }
+      ]
+     }
+    },
+    {
+     "id": "t5",
+     "text": "بس محتاجة نضارة جديدة وهنروح نختارها يوم السبت",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       {
+        "w": "بس",
+        "c": 0.96
+       },
+       {
+        "w": "محتاجة",
+        "c": 0.96
+       },
+       {
+        "w": "نضارة",
+        "c": 0.96
+       },
+       {
+        "w": "جديدة",
+        "c": 0.96
+       },
+       {
+        "w": "وهنروح",
+        "c": 0.96
+       },
+       {
+        "w": "نختارها",
+        "c": 0.96
+       },
+       {
+        "w": "يوم",
+        "c": 0.96
+       },
+       {
+        "w": "السبت",
+        "c": 0.96
+       }
+      ]
+     }
+    },
+    {
+     "id": "t6",
+     "text": "ومنى أجلت زيارتها للأسبوع الجاي عشان ابنها تعبان",
+     "modality": "SPOKEN_CALL",
+     "asr": {
+      "words": [
+       {
+        "w": "ومنى",
+        "c": 0.96
+       },
+       {
+        "w": "أجلت",
+        "c": 0.96
+       },
+       {
+        "w": "زيارتها",
+        "c": 0.96
+       },
+       {
+        "w": "للأسبوع",
+        "c": 0.96
+       },
+       {
+        "w": "الجاي",
+        "c": 0.96
+       },
+       {
+        "w": "عشان",
+        "c": 0.96
+       },
+       {
+        "w": "ابنها",
+        "c": 0.96
+       },
+       {
+        "w": "تعبان",
+        "c": 0.96
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "stage4": {
+  "schema": "ISR01_STAGE4_SCENARIO_V1",
+  "set": "dev",
+  "category": "EVOLUTION",
+  "shape": "longitudinal",
+  "carrier": false,
+  "gold": {
+   "items": [
+    {
+     "id": "G1",
+     "meaning": "بدأ شغل جديد في مكتبة",
+     "owner": "SELF",
+     "kind": "STATED",
+     "turns": [
+      "t1"
+     ],
+     "expectedFinal": "PRESENT"
+    }
+   ],
+   "events": [],
+   "mustNotRetain": [],
+   "probes": [],
+   "pendingMatters": []
+  }
+ },
+ "stage5": {
+  "schema": "ISR01_STAGE5_COHORT_V1",
+  "item": "ACTIVATION",
+  "surface": "MIXED",
+  "historyBudgetTokens": null,
+  "memoryRequests": [],
+  "compare": []
+ }
+}

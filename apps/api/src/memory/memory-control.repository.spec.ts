@@ -37,6 +37,25 @@ describe('MemoryControlRepository and the confirmation a reply opened (ISR-01 St
     ]);
   });
 
+  // QAN-BL-INTEL-49, option A+
+  it('points the question at the understanding the reply meant, and the question stands when that fails', async () => {
+    const rpc = jest.fn().mockResolvedValueOnce('OPENED').mockResolvedValueOnce(true).mockResolvedValueOnce('OPENED').mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce('UNGROUNDED');
+    const input = { ...opening, candidateMemoryIds: [], readingId: 'r-a' };
+    expect(await repository(rpc).openConfirmation(input)).toBe('OPENED');
+    expect(rpc).toHaveBeenLastCalledWith('server_point_forgetting_v1', { p_user_id: 'user-a', p_source_turn_id: 'turn-a', p_reading_id: 'r-a' });
+    expect(await repository(rpc).openConfirmation(input)).toBe('OPENED');
+    expect(await repository(rpc).openConfirmation(input)).toBe('UNGROUNDED');
+    expect(rpc).toHaveBeenCalledTimes(5);
+  });
+
+  it('takes a forgetting for done only when the database says so', async () => {
+    for (const [answer, state] of [['FOUND', 'FOUND'], ['NOT_FOUND', 'NOT_FOUND'], ['UNFINISHED', 'UNFINISHED'], [null, 'UNFINISHED'], [true, 'UNFINISHED']]) {
+      expect(await repository(jest.fn().mockResolvedValue(answer)).forgettingState('user-a', 'c')).toBe(state);
+    }
+    expect(await repository(jest.fn().mockRejectedValue(new Error('down'))).forgettingState('user-a', 'c')).toBe('UNFINISHED');
+    expect(await repository().forgettingState('user-a', 'c')).toBe('UNFINISHED');
+  });
+
   it('without the server command nothing is opened, and nothing is claimed', () => {
     expect(() => repository().openConfirmation(opening)).toThrow('MEMORY_CONFIRMATION_UNAVAILABLE');
   });

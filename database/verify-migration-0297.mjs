@@ -91,27 +91,29 @@ async function unlearned(report) {
     const before = await epoch(u);
     const confirmed = await yes(u, s, asked);
     assert.equal(await epoch(u), before + 1, 'the epoch moves with the forgetting');
-    assert.deepEqual((await continuity(u, s)).outcomes, [{ outcome: 'FORGOTTEN' }]);
+    // RE-ANCHORED by 0310 (QAN-BL-INTEL-49, option A+): confirmed is not done; it is FORGOTTEN once it was found (F3).
+    assert.deepEqual((await continuity(u, s)).outcomes, [{ outcome: 'NOT_DONE' }]);
     state = { u, s, other, learned, texts, said, again, elsewhere, old, asked, confirmed };
   });
   await section(report, 'F2 fail closed until the words are found', async () => {
-    const { u, s, other, learned, said, again, elsewhere, asked, confirmed } = state;
+    const { u, s, other, learned, said, again, elsewhere, old, asked, confirmed } = state;
     const here = await withheld(u, s);
     for (const t of [said, await replyOf(said), again, asked, await replyOf(asked), confirmed, await replyOf(confirmed)]) assert.equal(here.get(t), MARK);
     assert.equal((await withheld(u, other)).get(elsewhere), MARK, 'unlearned elsewhere');
-    assert.equal((await withheld(u, learned)).size, 0, 'learned elsewhere stands');
+    // RE-ANCHORED by 0310 (QAN-BL-INTEL-49): the question pointed at no stored fact, so what is learned may be the matter too, until it is found.
+    assert.equal((await withheld(u, learned)).get(old), MARK, 'learned elsewhere is held too');
     const next = await exchange(u, s, 'كلام جديد بعدها');
     assert.equal((await withheld(u, s)).has(next), false, 'what is said afterwards is never withheld');
     await control(async () => {
       const def = (await one("SELECT pg_get_functiondef('cognition_private.withheld_spans_but_v1(uuid,uuid)'::regprocedure) AS d")).d;
-      const broken = def.replace('s.named_at IS NULL AND t.created_at <= s.confirmed_at', 's.named_at IS NULL AND false');
+      const broken = def.replace('s.named_at IS NULL AND t.created_at <= s.confirmed_at', 's.named_at IS NULL AND false AND t.created_at <= s.confirmed_at');
       assert.notEqual(broken, def);
       await q(broken);
       assert.notEqual((await withheld(u, s)).get(said), MARK, 'N1: the broken rule shows the words');
     });
   });
   await section(report, 'F3 found: only the matter is withheld', async () => {
-    const { u, s, other, texts, said, again, elsewhere, asked, confirmed } = state;
+    const { u, s, other, learned, texts, said, again, elsewhere, asked, confirmed } = state;
     const scope = await claim(u);
     assert.ok(scope.turns.some((t) => t.turnId === said) && scope.turns.some((t) => t.turnId === elsewhere) && scope.confirmed);
     assert.deepEqual(scope.unread, []);
@@ -127,6 +129,7 @@ async function unlearned(report) {
     for (const t of [again, await replyOf(said), asked, await replyOf(asked), confirmed, await replyOf(confirmed)]) assert.equal(here.get(t), MARK);
     assert.equal(here.has(await replyOf(again)), false, 'the rest is back');
     assert.equal((await withheld(u, other)).get(elsewhere), `كلمت ${MARK}`);
+    assert.equal((await withheld(u, learned)).size, 0, 'found not to be the matter: it stands');
     assert.equal((await one('SELECT content FROM public.conversation_turns WHERE id = $1', [said])).content, texts.said, 'the conversation itself is unchanged');
     assert.equal(await claim(u), null, 'nothing waits');
     assert.equal(await name(scope, []), 'NO_OP', 'named once');

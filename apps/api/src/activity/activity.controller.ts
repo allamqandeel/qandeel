@@ -13,6 +13,7 @@ import { ActivityService } from './activity.service';
  *   POST /activity/strip                                 — in-app presentation evidence (one strip; the rest settled)
  *   GET  /activity/preferences                           — Notifications & Activity
  *   PUT  /activity/preferences
+ *   PUT  /activity/proactive                             — { choice }: whether ANDEEL may begin a conversation (0308)
  *   PUT  /activity/snooze                                — { minutes } or { minutes: null } to end it
  *   PUT  /activity/mutes                                 — { contextRef, muted } for one Shared context
  *
@@ -64,6 +65,12 @@ export class ActivityController {
   savePreferences(@Req() request: AuthenticatedRequest, @Body() body: unknown) {
     const { userId, accessToken } = request.authenticatedUser;
     return this.activity.savePreferences(userId, accessToken, body);
+  }
+
+  @Put('proactive')
+  chooseProactive(@Req() request: AuthenticatedRequest, @Body() body: unknown) {
+    const { userId, accessToken } = request.authenticatedUser;
+    return this.activity.chooseProactive(userId, accessToken, body);
   }
 
   @Put('snooze')

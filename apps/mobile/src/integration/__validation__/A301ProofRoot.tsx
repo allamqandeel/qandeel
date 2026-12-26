@@ -95,7 +95,7 @@ function createValidationActivity() {
   const interruptions: { item: ActivityItem; interruptionClass: number; contextKind: string; callSafe: boolean }[] = [];
   const settled = new Set<string>();
   let preferences: ActivityPreferences = {
-    proactive: 'ALLOW', shared: { alerts: true }, public: { interactions: true, discovery: false }, introductions: { available: false, alerts: true },
+    proactive: 'ALLOW', proactiveChosen: true, shared: { alerts: true }, public: { interactions: true, discovery: false }, introductions: { available: false, alerts: true },
     account: { updates: true }, quietHours: { enabled: true, start: '23:00', end: '08:00' }, snoozeUntil: null,
     lockScreen: { QANDEEL: 'L1', SHARED: 'L2', PUBLIC: 'L2', DISCOVERY: 'L1', INTRODUCTIONS: 'L0', REMINDERS: 'L2', ACCOUNT: 'L2', SECURITY: 'L2' },
   };

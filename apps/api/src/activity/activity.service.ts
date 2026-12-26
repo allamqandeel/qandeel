@@ -46,7 +46,7 @@ export function preferencesFromRow(row: ActivityPreferencesRow): ActivityPrefere
   const lock = Object.fromEntries(LOCK_SUBJECTS.map((subject) => [subject, row[LOCK_COLUMN[subject]]]));
   if (!PROACTIVE.includes(row.proactive as ProactiveChoice) || !LOCK_SUBJECTS.every((s) => isLevel(lock[s]))) throw new Error('ACTIVITY_PREFERENCES_MALFORMED');
   return {
-    proactive: row.proactive as ProactiveChoice, sharedAlerts: row.shared_alerts, publicInteractions: row.public_interactions,
+    proactive: row.proactive as ProactiveChoice, proactiveChosen: (row.proactive_chosen_at ?? null) !== null, sharedAlerts: row.shared_alerts, publicInteractions: row.public_interactions,
     publicDiscovery: row.public_discovery, introductionsAlerts: row.introductions_alerts, accountUpdates: row.account_updates,
     quietHours: { enabled: row.quiet_hours_enabled, start: row.quiet_hours_start, end: row.quiet_hours_end },
     snoozeUntil: row.snooze_until, lock: lock as Record<LockSubject, DisclosureLevel>,
@@ -151,7 +151,12 @@ export class ActivityService {
       if (row.outcome !== 'OPENED') throw new Error('ACTIVITY_OPEN_MALFORMED');
       const destination = row.entry_destination;
       if (destination === 'NONE') return { outcome: 'NO_ENTRY', fallback: null };
-      if (destination === 'PERSONAL_CONVERSATION' || destination === 'QANDEEL_UNDERSTANDING') return { outcome: 'ENTER', destination: { kind: destination } };
+      // ISR-01 Stage 6B (0309): the conversation ANDEEL began, exactly, while it can still be opened; else Personal as before.
+      if (destination === 'PERSONAL_CONVERSATION') {
+        const sessionId = row.category === 'QANDEEL' ? await this.repository.openingSession(token, itemId).catch(() => null) : null;
+        return { outcome: 'ENTER', destination: { kind: destination, ...(typeof sessionId === 'string' && UUID.test(sessionId) ? { sessionId } : {}) } };
+      }
+      if (destination === 'QANDEEL_UNDERSTANDING') return { outcome: 'ENTER', destination: { kind: destination } };
       if (destination === 'GENERAL_SETTINGS') {
         if (!(SETTINGS_SECTIONS as readonly string[]).includes(row.entry_ref ?? '')) throw new Error('ACTIVITY_OPEN_MALFORMED');
         return { outcome: 'ENTER', destination: { kind: 'GENERAL_SETTINGS', section: row.entry_ref as SettingsSection } };
@@ -274,6 +279,17 @@ export class ActivityService {
     });
   }
 
+  /** ISR-01 Stage 6B (contract 3.9): whether ANDEEL may begin a conversation — the one question's answer and the page's, recorded as chosen. */
+  async chooseProactive(userId: string, token: string, body: unknown): Promise<ActivityPreferencesView> {
+    const value = record(body);
+    exactKeys(value, ['choice']);
+    const choice = PROACTIVE.includes(value.choice as ProactiveChoice) ? value.choice as ProactiveChoice : invalid();
+    return this.guard(async () => {
+      await this.repository.chooseProactive(token, choice);
+      return this.preferencesView(await this.preferencesOf(token, userId), await this.enteredOf(token));
+    });
+  }
+
   /** Snooze for `minutes` from the SERVER's clock (1 h / 8 h / 24 h / custom, at most 7 days), or end it with null. */
   async setSnooze(userId: string, token: string, body: unknown): Promise<ActivityPreferencesView> {
     const value = record(body);
@@ -340,7 +356,7 @@ export class ActivityService {
   private preferencesView(prefs: ActivityPreferences, entered: boolean): ActivityPreferencesView {
     const snoozed = prefs.snoozeUntil !== null && Date.parse(prefs.snoozeUntil) > Date.now();
     return {
-      proactive: prefs.proactive,
+      proactive: prefs.proactive, proactiveChosen: prefs.proactiveChosen,
       shared: { alerts: prefs.sharedAlerts },
       public: { interactions: prefs.publicInteractions, discovery: prefs.publicDiscovery },
       introductions: { available: entered, alerts: prefs.introductionsAlerts },

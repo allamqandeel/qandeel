@@ -55,10 +55,12 @@ import type {
   ConversationAnalysisState,
   ConversationExchangeView,
   ConversationFinishedCallView,
+  ConversationOpeningView,
   ConversationHistoryOutcome,
   ConversationSubmitOutcome,
   ConversationTurnSubmission,
 } from '../runtime-entry';
+import { mergeOpenings } from './openings';
 
 /** The transport this owner needs. Production passes the T-12P `ConversationTurnApiClient`. */
 export interface ConversationTransport {
@@ -100,6 +102,8 @@ export interface ConversationPresentationState {
    * end. Not turns: the Conversation draws each one at its place in the thread.
    */
   readonly calls: readonly ConversationFinishedCallView[];
+  /** ISR-01 Stage 6B: the messages ANDEEL began by itself, oldest to newest. Each stands at its own time in the thread. */
+  readonly openings: readonly ConversationOpeningView[];
   readonly hasOlder: boolean;
   readonly loadingOlder: boolean;
   /** The composer's text: the reader's own at all times, never a submission's words. */
@@ -245,6 +249,7 @@ export function createConversationController(options: ConversationControllerOpti
     history: 'LOADING',
     exchanges: Object.freeze([]),
     calls: Object.freeze([]),
+    openings: Object.freeze([]),
     hasOlder: false,
     loadingOlder: false,
     draft: '',
@@ -369,7 +374,7 @@ export function createConversationController(options: ConversationControllerOpti
         if (read.kind === 'PAGE') {
           const found = read.page.exchanges.find((exchange) => exchange.userTurn.idempotencyKey === key);
           if (found !== undefined) {
-            update({ exchanges: mergeExchanges(state.exchanges, read.page.exchanges), calls: mergeCalls(state.calls, read.page.calls) });
+            update({ exchanges: mergeExchanges(state.exchanges, read.page.exchanges), calls: mergeCalls(state.calls, read.page.calls), openings: mergeOpenings(state.openings, read.page.openings) });
             if (found.replyState !== 'PENDING') return;
           }
         }
@@ -422,7 +427,7 @@ export function createConversationController(options: ConversationControllerOpti
     if (read.kind === 'PAGE') {
       const found = read.page.exchanges.find((exchange) => exchange.userTurn.idempotencyKey === key);
       if (found !== undefined) {
-        update({ exchanges: mergeExchanges(state.exchanges, read.page.exchanges), calls: mergeCalls(state.calls, read.page.calls) });
+        update({ exchanges: mergeExchanges(state.exchanges, read.page.exchanges), calls: mergeCalls(state.calls, read.page.calls), openings: mergeOpenings(state.openings, read.page.openings) });
         commit(key, found);
         if (found.replyState === 'COMPLETED') reenterEstablishment(content, key);
         return;
@@ -498,6 +503,7 @@ export function createConversationController(options: ConversationControllerOpti
           history: 'READY',
           exchanges: mergeExchanges(state.exchanges, read.page.exchanges),
           calls: mergeCalls(state.calls, read.page.calls),
+          openings: mergeOpenings(state.openings, read.page.openings),
           // Only the first page decides whether older turns exist; a refresh never hides them.
           hasOlder: first ? read.page.hasOlder : state.hasOlder,
         });
@@ -542,6 +548,7 @@ export function createConversationController(options: ConversationControllerOpti
           update({
             loadingOlder: false, hasOlder: read.page.hasOlder, exchanges: mergeExchanges(state.exchanges, read.page.exchanges),
             calls: mergeCalls(state.calls, read.page.calls),
+            openings: mergeOpenings(state.openings, read.page.openings),
           });
         } else {
           // Nothing to say: the held conversation is still true, and scrolling up asks again.

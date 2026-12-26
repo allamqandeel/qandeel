@@ -44,7 +44,7 @@ import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { checkpointWindows } from './isr-stage4-measures.mjs';
-import { STAGE5_BUDGET, STAGE6A_BUDGET, laneAdmission, laneHistory, requiredCeiling, stage5Admission, stage5Ceiling, stage6aAdmission, stateCharge } from './isr-stage4-lane-plan.mjs';
+import { STAGE5_BUDGET, STAGE6A_BUDGET, STAGE6B_BUDGET, laneAdmission, laneHistory, requiredCeiling, stage5Admission, stage5Ceiling, stage6aAdmission, stage6bAdmission, stateCharge } from './isr-stage4-lane-plan.mjs';
 
 // ------------------------------------------------------------------------------------------------ paid limits (PO, 2026-12-22)
 const STAGE4_CAP_USD = 5.00;
@@ -74,7 +74,7 @@ const PORT = '55840';
 const log = (line) => console.log(`[isr-01 stage4 launch] ${line}`);
 const refuse = (why) => { console.error(`[isr-01 stage4 launch] NOT RUN: ${why}; nothing was sent.`); process.exit(2); };
 
-const KNOWN = ['case', 'arch', 'base', 'quiet-ms', 'template', 'out-root', 'ceiling-usd', 'judge-run', 'judge-runs', 'judge-tag', 'judge-passes', 'call', 'unified', 'quiet', 'judge-life', 'again', 'budget', 'mode', 'confirm-cap-usd', 'campaign', 'campaign-cap-usd'];
+const KNOWN = ['case', 'arch', 'base', 'quiet-ms', 'template', 'out-root', 'ceiling-usd', 'judge-run', 'judge-runs', 'judge-tag', 'judge-passes', 'call', 'unified', 'quiet', 'judge-life', 'again', 'states', 'budget', 'mode', 'permission', 'confirm-cap-usd', 'campaign', 'campaign-cap-usd'];
 const args = {};
 for (const a of process.argv.slice(2)) {
   const m = /^--([a-z0-9-]+)=(.+)$/u.exec(a);
@@ -82,12 +82,12 @@ for (const a of process.argv.slice(2)) {
   args[m[1]] = m[2];
 }
 const { LAUNCH, SWITCHES } = createRequire(import.meta.url)('../standard/andeel-standard.cjs');
-const STANDARD = args['judge-run'] === undefined && args['judge-runs'] === undefined && args['judge-life'] === undefined && args.again === undefined && Object.keys(LAUNCH).every((name) => args[name] === undefined);
+const STANDARD = args['judge-run'] === undefined && args['judge-runs'] === undefined && args['judge-life'] === undefined && args.again === undefined && args.states === undefined && Object.keys(LAUNCH).every((name) => args[name] === undefined);
 if (STANDARD) Object.assign(args, LAUNCH);
 const arch = args.arch ?? 'stage4';
 const base = args.base ?? 'legacy';
 if (!['legacy', 'stage4', 'stage5'].includes(arch) || !['legacy', 'arc1'].includes(base)) refuse('--arch=legacy|stage4|stage5 and --base=legacy|arc1');
-const JUDGING = args['judge-run'] !== undefined || args['judge-runs'] !== undefined || args['judge-life'] !== undefined || args.again !== undefined;
+const JUDGING = args['judge-run'] !== undefined || args['judge-runs'] !== undefined || args['judge-life'] !== undefined || args.again !== undefined || args.states !== undefined;
 // One path since 0304. An earlier architecture is replayed from the recovery reference that still holds it.
 if (!JUDGING && (arch !== 'stage5' || base !== 'arc1' || args.unified !== 'active')) refuse('this product has one path (--arch=stage5 --base=arc1 --unified=active); an earlier architecture is replayed from its recovery reference');
 const quietMs = args['quiet-ms'] ?? '60000';
@@ -110,12 +110,14 @@ if (!['simulated', 'paid'].includes(mode)) refuse('--mode=simulated|paid');
 if (args.call !== undefined && args.call !== 'live') refuse('--call=live');
 if (args.unified !== undefined && (args.unified !== 'active' || arch !== 'stage5')) refuse('--unified=active, with --arch=stage5');
 const PAID = mode === 'paid';
-if (args.budget !== undefined && !['stage5', 'stage6a'].includes(args.budget)) refuse('--budget=stage5|stage6a');
+if (args.permission !== undefined && (PAID || !['none', 'paused', 'withdrawn', 'withdraw-in-call'].includes(args.permission))) refuse('--permission=none|paused|withdrawn|withdraw-in-call, free runs only');
+if (args.budget !== undefined && !['stage5', 'stage6a', 'stage6b'].includes(args.budget)) refuse('--budget=stage5|stage6a|stage6b');
 if (args.quiet !== undefined && args.quiet !== 'controlled') refuse('--quiet=controlled');
 const STAGE5_LANE = args.budget === 'stage5';
 const STAGE6A_LANE = args.budget === 'stage6a';
-if (PAID && arch === 'stage5' && !STAGE5_LANE && !STAGE6A_LANE) refuse('a paid Stage 5 lane is counted against Stage 5\'s own allocation: --budget=stage5');
-const CONFIRMED_CAP = (STAGE6A_LANE ? STAGE6A_BUDGET.capUsd : STAGE5_LANE ? STAGE5_BUDGET.capUsd : STAGE4_CAP_USD).toFixed(2);
+const STAGE6B_LANE = args.budget === 'stage6b';
+if (PAID && arch === 'stage5' && !STAGE5_LANE && !STAGE6A_LANE && !STAGE6B_LANE) refuse('a paid Stage 5 lane is counted against Stage 5\'s own allocation: --budget=stage5');
+const CONFIRMED_CAP = (STAGE6B_LANE ? STAGE6B_BUDGET.capUsd : STAGE6A_LANE ? STAGE6A_BUDGET.capUsd : STAGE5_LANE ? STAGE5_BUDGET.capUsd : STAGE4_CAP_USD).toFixed(2);
 // --campaign=<name> --campaign-cap-usd=<USD>: a set of paid lanes under ONE cap. A lane starts only if what the campaign's
 // lanes already hold plus this lane's whole cap fits it, so a campaign cap is kept by refusing a lane, never by giving a
 // lane a cap too small to finish under (isr-stage4-lane-plan.mjs).
@@ -148,7 +150,7 @@ if (judgeTag !== undefined && (judgeRuns === undefined || !/^[a-z0-9]{1,12}$/u.t
 // --judge-passes=3: the pooled V2 judging asks MATCH and CORRECTNESS three times and records what two passes agree on.
 const judgePasses = args['judge-passes'];
 if (judgePasses !== undefined && (judgeRuns === undefined || judgeTag === undefined || judgePasses !== '3')) refuse('--judge-passes=3 goes with --judge-runs and its own --judge-tag');
-const judgeKind = judgeRuns !== undefined ? `judge-v2${judgeTag ? `-${judgeTag}` : ''}` : judgeRun !== undefined ? 'judge' : judgeLife !== undefined ? 'judge-life' : args.again !== undefined ? 'again' : null;
+const judgeKind = judgeRuns !== undefined ? `judge-v2${judgeTag ? `-${judgeTag}` : ''}` : judgeRun !== undefined ? 'judge' : judgeLife !== undefined ? 'judge-life' : args.again !== undefined ? 'again' : args.states !== undefined ? 'states' : null;
 const out = join(outRoot, 'runs', mode, label, `${stamp}-${theCase.id}`);
 const head = spawnSync('git', ['-C', REPO, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
 /** Anything in the working tree that is not in the committed head: a changed tracked file or a new file not ignored. */
@@ -184,24 +186,24 @@ if (!PAID) {
   const isr01Now = isr01LedgerUsd();
   const drift = Math.max(0, isr01Now - ISR01_LEDGER_SNAPSHOT_USD);
   const lane = Number(ceiling);
-  if (!lanePlan.feasible && !['judge-life', 'again'].includes(judgeKind)) refuse('no clean paid lane of this kind exists to show the cap is enough');
+  if (!lanePlan.feasible && !['judge-life', 'again', 'states'].includes(judgeKind)) refuse('no clean paid lane of this kind exists to show the cap is enough');
   if (lanePlan.feasible && lane < lanePlan.requiredUsd) refuse(`--ceiling-usd=${ceiling} is below the USD ${lanePlan.requiredUsd.toFixed(3)} this lane needs to finish with no request refused (projected cost, requests settled at their reservation, outstanding reservations)`);
   // ONE admission rule, counted on every paid Stage 4 lane state on disk (an open lane at its whole cap, a closed one at its charge).
   const states = statesUnder(join(outRoot, 'spend', 'paid')).map((q) => JSON.parse(readFileSync(q, 'utf8')));
-  const ledger = STAGE6A_LANE || STAGE5_LANE ? (STAGE6A_LANE ? stage6aAdmission : stage5Admission)(states, { laneUsd: lane, campaign, campaignCapUsd: campaign !== undefined ? Number(campaignCap) : undefined,
+  const ledger = STAGE6B_LANE || STAGE6A_LANE || STAGE5_LANE ? (STAGE6B_LANE ? stage6bAdmission : STAGE6A_LANE ? stage6aAdmission : stage5Admission)(states, { laneUsd: lane, campaign, campaignCapUsd: campaign !== undefined ? Number(campaignCap) : undefined,
     cumulativeBeforeStage4Usd: OFFICIAL_ISR01_CUMULATIVE_USD + drift }) : laneAdmission(states, {
     laneUsd: lane, campaign, campaignCapUsd: campaign !== undefined ? Number(campaignCap) : undefined, stage4CapUsd: STAGE4_CAP_USD,
     nonSealedLimitUsd: STAGE4_NON_SEALED_USD, cumulativeBeforeStage4Usd: OFFICIAL_ISR01_CUMULATIVE_USD + drift, cumulativeCapUsd: CUMULATIVE_CAP_USD });
   if (ledger.refusal !== null) refuse(ledger.refusal);
   if (campaign !== undefined) log(`campaign ${campaign}: USD ${ledger.held.toFixed(6)} held of ${campaignCap}`);
-  log(`ledger: ${STAGE6A_LANE ? 'Stage 6A' : STAGE5_LANE ? 'Stage 5' : 'Stage 4'} USD ${ledger.total.toFixed(6)} (non-sealed ${ledger.nonSealed.toFixed(6)}, open lanes ${ledger.open}); ISR-01 ledgers ${isr01Now.toFixed(6)} (drift ${drift.toFixed(6)}); lane cap USD ${lane}`);
+  log(`ledger: ${STAGE6B_LANE ? 'Stage 6B' : STAGE6A_LANE ? 'Stage 6A' : STAGE5_LANE ? 'Stage 5' : 'Stage 4'} USD ${ledger.total.toFixed(6)} (non-sealed ${ledger.nonSealed.toFixed(6)}, open lanes ${ledger.open}); ISR-01 ledgers ${isr01Now.toFixed(6)} (drift ${drift.toFixed(6)}); lane cap USD ${lane}`);
   if (!existsSync(KEY_FILE)) refuse('the OpenAI key file is missing');
   key = readFileSync(KEY_FILE, 'utf8').trim();
   if (!/^sk-[A-Za-z0-9_-]{20,}$/u.test(key)) refuse('the key file does not hold one key');
   spendState = join(outRoot, 'spend', 'paid', 'lanes', `${stamp}-${theCase.id}-${judgeKind ?? label}`, 'spend-state.json');
   // The lane exists (at its whole cap) from this instant, so a launch started a moment later already counts it.
   mkdirSync(dirname(spendState), { recursive: true });
-  writeFileSync(spendState, JSON.stringify({ schema: 'ISR01_SPEND_STATE_V1', mode: 'paid', capUsd: lane, maxAttempts: 40000, settledUsd: 0, attempts: [], ...(STAGE5_LANE || STAGE6A_LANE ? { budget: args.budget } : {}), ...(campaign !== undefined ? { campaign } : {}) }, null, 2));
+  writeFileSync(spendState, JSON.stringify({ schema: 'ISR01_SPEND_STATE_V1', mode: 'paid', capUsd: lane, maxAttempts: 40000, settledUsd: 0, attempts: [], ...(STAGE5_LANE || STAGE6A_LANE || STAGE6B_LANE ? { budget: args.budget } : {}), ...(campaign !== undefined ? { campaign } : {}) }, null, 2));
 }
 mkdirSync(dirname(spendState), { recursive: true });
 const guardEnv = PAID ? { OPENAI_API_KEY: key, CTKL_CAP_USD: ceiling, CTKL_SPEND_STATE: spendState }
@@ -241,14 +243,28 @@ if (judgeLife !== undefined) {
   log(`${mode.toUpperCase()} life judge exited ${judged.status ?? 1}`);
   finish(judged.status ?? 1, judged.status === 0);
 }
+if (args.states !== undefined) {
+  // Stage 6B: the twelve due moments (stage6b-states.ts), each --states=<times>; --case is the frozen life beside them, for the record's name only.
+  if (!/^[1-3]$/u.test(args.states)) refuse('--states=<1..3 times each>');
+  const statesDb = `isr_s6st${stamp}`; const statesOut = join(outRoot, 'runs', mode, 'states', stamp);
+  const made = spawnSync(process.execPath, [join(ISR, 'isr-db.mjs'), 'clone', statesDb, `--from=${LAUNCH.template}`, `--port=${PORT}`], { cwd: REPO, encoding: 'utf8' });
+  if (made.status !== 0) refuse('could not clone the template');
+  mkdirSync(statesOut, { recursive: true });
+  const env = Object.fromEntries(KEEP.filter((n) => process.env[n] !== undefined).map((n) => [n, process.env[n]]));
+  Object.assign(env, { NODE_ENV: 'development', TS_NODE_TRANSPILE_ONLY: 'true', ...SWITCHES, ...guardEnv, CTKL_RUN_LABEL: `andeel-s6b-states-${mode}-${stamp}`, CTKL_DISPOSABLE_DB: `127.0.0.1:${PORT}`, S6B_DB: statesDb, S6B_OUT: statesOut, S6B_TIMES: args.states,
+    ...(PAID ? {} : { S6B_FIXTURES: join(HERE, 'isr-stage4-fixtures.cjs') }) });
+  const ran = spawnSync(process.execPath, [...preloads, join(REPO, 'node_modules', 'ts-node', 'dist', 'bin.js'), '--project', join(REPO, 'apps', 'api', 'tsconfig.json'), join(ISR, 'stage6b', 'stage6b-states.ts')], { cwd: REPO, env, stdio: 'inherit' });
+  log(`${mode.toUpperCase()} states exited ${ran.status ?? 1}; ${statesOut}`);
+  finish(ran.status ?? 1, ran.status === 0);
+}
 if (args.again !== undefined) {
   // Stage 6A: stored reflection requests of development runs, answered once more by this head (stage6a-again.ts).
   const runs = args.again.split(',');
-  if (runs.some((run) => !isAbsolute(run) || !inside(run, join(outRoot, 'runs', 'paid')) || !existsSync(join(run, 'analysis-requests.jsonl')) || /s6a-life-b/u.test(run))) refuse('--again=<paid development run directories>');
+  if (runs.some((run) => !isAbsolute(run) || !inside(run, join(outRoot, 'runs', 'paid')) || !existsSync(join(run, 'analysis-requests.jsonl')) || /s6a-life-b|s6b-life-c/u.test(run))) refuse('--again=<paid development run directories>');
   const env = Object.fromEntries(KEEP.filter((n) => process.env[n] !== undefined).map((n) => [n, process.env[n]]));
   mkdirSync(join(outRoot, 'again'), { recursive: true });
   Object.assign(env, { NODE_ENV: 'development', ...guardEnv, CTKL_RUN_LABEL: `isr01-s6a-again-${mode}-${stamp}`, S6A_AGAIN_RUNS: JSON.stringify(runs), S6A_AGAIN_OUT: join(outRoot, 'again', `${stamp}-${mode}.json`) });
-  const asked = spawnSync(process.execPath, [...preloads, join(REPO, 'node_modules', 'ts-node', 'dist', 'bin.js'), '--transpile-only', '--project', join(REPO, 'apps', 'api', 'tsconfig.json'), join(ISR, 'stage6a', 'stage6a-again.ts')], { cwd: REPO, env, stdio: 'inherit' });
+  const asked = spawnSync(process.execPath, [...preloads, join(REPO, 'node_modules', 'ts-node', 'dist', 'bin.js'), '--transpile-only', '--project', join(REPO, 'apps', 'api', 'tsconfig.json'), STAGE6B_LANE ? join(ISR, 'stage6b', 'stage6b-again.ts') : join(ISR, 'stage6a', 'stage6a-again.ts')], { cwd: REPO, env, stdio: 'inherit' });
   log(`${mode.toUpperCase()} again exited ${asked.status ?? 1}; ${env.S6A_AGAIN_OUT}`);
   finish(asked.status ?? 1, asked.status === 0);
 }
@@ -289,6 +305,7 @@ Object.assign(env, { READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: 'open',
   // --call=live: the scenario's CALL conversation through the product's live call runtime (isr-stage4-call.ts).
   ...(args.call === 'live' ? { ISR_CALL_CARRIER: 'live' } : {}),
   ...(STANDARD ? { ...SWITCHES, ISR_STANDARD: 'on' } : {}),
+  ...(args.permission !== undefined ? { ISR_PERMISSION: args.permission } : {}),
   // Simulated runs only (synthetic data): keep each request as it was assembled, to read and measure it.
   ...(PAID || !process.env.CTKL_SIMULATED_DUMP ? {} : { CTKL_SIMULATED_DUMP: process.env.CTKL_SIMULATED_DUMP }),
   ...(checkpointTurns.length > 0 ? { ISR_STAGE4_CHECKPOINT_TURNS: checkpointTurns.join(',') } : {}) });

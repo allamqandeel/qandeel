@@ -71,14 +71,17 @@ test('voice/ stays provider-free and permit-free: the port imports nothing but N
   }
 });
 
-test('nothing provisional is durable outside 0204, nothing is logged, the lane is OFF unless switched ON', () => {
+test('nothing provisional is durable outside 0204, nothing is logged, the lane has no switch and says when it is not there (INTEL-48)', () => {
   for (const [name, source] of Object.entries(lane)) {
     const rpcs = [...source.matchAll(/rpc(?:<[^>]*>)?\('([^']+)'/gu)].map((m) => m[1]);
     for (const rpc of rpcs) assert.match(rpc, /^server_(?:record|read|settle|settle_due)_call_attention_\w+_v1$|^server_settle_call_attention_v1$|^server_settle_due_call_attention_v1$/u, `${name} calls only 0204 (${rpc})`);
     assert.doesNotMatch(code(source), /console\.|Logger|\.log\(/u, `${name} logs nothing`);
   }
-  assert.match(provider, /if \(environment\[LIVE_CALL_PROVISIONAL_ATTENTION_ENV\]\?\.trim\(\) !== 'ON'\) return null;/u);
-  assert.match(conversationModule, /process\.env\.NODE_ENV === 'test' \? null : productionLiveCallAttention\(process\.env, serviceApi, permits\)/u);
+  // RE-ANCHORED by QAN-BL-INTEL-48 (2026-12-25): no switch; the absence of a brain is told, and a person's permission is asked.
+  assert.doesNotMatch(code(provider), /LIVE_CALL_PROVISIONAL_ATTENTION/u);
+  assert.match(provider, /unavailable\(error instanceof Error \? error\.message/u);
+  assert.match(provider, /readAnalysisPermitted\(serviceApi, userId\)/u);
+  assert.match(conversationModule, /process\.env\.NODE_ENV === 'test' \? null : productionLiveCallAttention\(process\.env, serviceApi, permits,\s*\(reason\) => new Logger\('LiveCallAttention'\)\.error/u);
 });
 
 // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (2026-12-04): the selected brain (GPT-6 Luna primary, DeepSeek retained) is the semantic authority; the evaluator

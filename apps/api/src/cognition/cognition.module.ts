@@ -24,8 +24,8 @@ import { UnitHearingConfidenceReader } from './unit-hearing-confidence.reader';
  * ISR-01 B-4 (0255): the re-evaluation of stored Readings and topic names against the sensitive-inference check (on demand).
  * ISR-01 AI-01 (0265): the provider disclosures of the reply, the Shared World and the Public World (the person's routes) and
  * the Personal reply's disclosure gate (exported: the written / voice-note turn and the live call consult it before sending).
- * ISR-01 Stage 3 (0282, contract §2.5): the person's corrections of their topics and the quiet notes, behind the server flag
- * ANDEEL_KNOWLEDGE_CORRECTIONS (off by default), composed here beside the person's own deletion (the application root stays
+ * ISR-01 Stage 3 (0282, contract §2.5): the person's corrections of their topics and the quiet notes, with no server switch
+ * (INTEL-48), composed here beside the person's own deletion (the application root stays
  * byte-frozen). They consult this module's gate and call the one act writer (0281); no provider.
  */
 @Module({

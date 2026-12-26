@@ -2,7 +2,7 @@ import { CorrectionConfirmationService } from '../knowledge-corrections/correcti
 import { VoiceModule } from '../voice/voice.module';
 import { VOICE_NOTE_TURN_RUNNER, type VoiceNoteTurnRunner } from '../voice-media/voice-note-turn.port';
 import { CognitionModule } from '../cognition/cognition.module';
-import { Module } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
 import { SupabaseAuthService } from '../auth/supabase-auth.service';
 import { ConversationController } from './conversation.controller';
@@ -138,7 +138,7 @@ export function callAnalysisChainTimeouts(environment: NodeJS.ProcessEnv = proce
     SupabaseAuthGuard,
     SupabaseDataApiService,
     SupabaseServiceRoleApiService,
-    // ISR-01 Stage 3 (§2.6): the reply intent CONFIRM_CORRECTION (behind ANDEEL_KNOWLEDGE_CORRECTIONS).
+    // ISR-01 Stage 3 (§2.6): the reply intent CONFIRM_CORRECTION (INTEL-48: no switch).
     CorrectionConfirmationService,
     ConversationRepository,
     ConversationTurnWorkRepository,
@@ -276,12 +276,13 @@ export function callAnalysisChainTimeouts(environment: NodeJS.ProcessEnv = proce
     // ISR-01 Stage 5 / 6A: Reflect, for everyone who agreed; and finding the words of a forgetting, for everybody (0301).
     UnifiedWorkerHost,
     LivingKnowledgeService,
-    // INTEL-LIVE-01 CP1: the call's provisional attention lane - OFF unless LIVE_CALL_PROVISIONAL_ATTENTION is ON; a test
+    // INTEL-LIVE-01 CP1: the call's provisional attention lane - wherever a brain is configured (INTEL-48); a test
     // process binds none. The host registers it into VoiceModule's LiveCallAttentionBinding at start.
     {
       provide: LIVE_CALL_ATTENTION,
       useFactory: (serviceApi: SupabaseServiceRoleApiService, permits: BackgroundPermitGate): LiveCallAttention | null =>
-        (process.env.NODE_ENV === 'test' ? null : productionLiveCallAttention(process.env, serviceApi, permits)),
+        (process.env.NODE_ENV === 'test' ? null : productionLiveCallAttention(process.env, serviceApi, permits,
+          (reason) => new Logger('LiveCallAttention').error(`live-call understanding is NOT available on this server: ${reason}`))),
       inject: [SupabaseServiceRoleApiService, BACKGROUND_PERMIT_GATE],
     },
     LiveAttentionHost,

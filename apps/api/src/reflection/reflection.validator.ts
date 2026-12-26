@@ -15,7 +15,7 @@ import { verifyFactV3, type SemanticContext } from '../personal-understanding/pe
 import { recentTurnHandle, type PersonalUnderstandingCaptureCommandV3, type UnderstandingFactProposalV3, type VerifiedUnderstandingCorrection,
   type VerifiedUnderstandingItemV3 } from '../personal-understanding/personal-understanding.types';
 import { captureCommandPayload } from '../post-response-intelligence/post-response-intelligence.repository';
-import { MAX_CONTEXT_DESCRIPTION_CHARS, MAX_CONTEXT_NAME_CHARS, MAX_NOTE_SENTENCE_CHARS, type ReflectedFact, type ReflectionAnswer, type ReflectionFact, type ReflectionMaterial,
+import { MAX_COME_BACK_CHARS, MAX_CONTEXT_DESCRIPTION_CHARS, MAX_CONTEXT_NAME_CHARS, MAX_NOTE_SENTENCE_CHARS, type ReflectedFact, type ReflectionAnswer, type ReflectionFact, type ReflectionMaterial,
   type ReflectionTurn } from './reflection.request';
 
 export type ContextItemKind = 'MEMORY' | 'READING' | 'THREAD';
@@ -23,6 +23,14 @@ export interface ContextItem { readonly kind: ContextItemKind; readonly id: stri
 export interface VerifiedContext { readonly id: string; readonly created: boolean; readonly name: string | null; readonly description: string | null; readonly closed: boolean;
   readonly add: readonly ContextItem[]; readonly remove: readonly ContextItem[]; readonly joins: readonly string[] }
 export interface VerifiedNoteSentence { readonly sentence: string; readonly memoryIds: readonly string[]; readonly readingIds: readonly string[]; readonly unitIds: readonly string[] }
+/** What she means to come back to (0308): the database reads her moments on the person's clock and checks what each rests on. */
+interface ComeBackRests { readonly memoryIds: readonly string[]; readonly readingIds: readonly string[]; readonly unitIds: readonly string[]; readonly contextIds: readonly string[] }
+export interface VerifiedComeBack {
+  readonly form: readonly (ComeBackRests & { readonly id: string; readonly about: string; readonly from: string; readonly until: string })[];
+  readonly change: readonly (ComeBackRests & { readonly id: string; readonly about: string | null; readonly from: string | null; readonly until: string | null })[];
+  readonly letGo: readonly string[];
+  readonly seen: readonly string[];
+}
 /** The topic parts of the answer by identity: what their own writers are offered after the commit (`reflection-topics.ts`). */
 export interface TopicProposal {
   readonly topics: readonly { readonly thread: string; readonly name: string | null; readonly gist: string | null; readonly relations: readonly { readonly thread: string; readonly relation: string }[]; readonly evidence: readonly TopicEvidence[] }[];
@@ -36,6 +44,7 @@ export interface VerifiedReflection {
   readonly formation: VerifiedFormation;
   readonly contexts: readonly VerifiedContext[];
   readonly note: readonly VerifiedNoteSentence[] | null;
+  readonly comeBack: VerifiedComeBack | null;
   readonly topics: TopicProposal | null;
   /** Content-free: how many entries of each part were kept, and why others were not. */
   readonly audit: Readonly<Record<string, number>>;
@@ -262,8 +271,50 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
   }) ?? [];
   if (sentences.length > 0) count('note:WRITTEN');
 
-  return { learned, formation, contexts, note: sentences.length > 0 ? sentences : null, topics: topicProposal(answer, unitOf, topicOf), audit };
+  // ---- what she means to come back to. Checked: that it is readable, in order and not over, and that it rests on something. Never what it is.
+  const comeBack = (): VerifiedComeBack | null => {
+    const asked = material.comeBack;
+    if (asked === null) return null;
+    const waiting = new Map(asked.waiting.map((entry) => [entry.ref, entry]));
+    const form: VerifiedComeBack['form'][number][] = [];
+    const change: VerifiedComeBack['change'][number][] = [];
+    const letGo: string[] = [];
+    const touched = new Set<string>();
+    for (const entry of answer.comeBack ?? []) {
+      // A name that is none of those shown, on an entry that says everything, is a new one (seen in a paid trial: words where the I# stands).
+      const named = entry.intention === null ? null : waiting.get(entry.intention);
+      const held = named === undefined && entry.letGo !== true && entry.about !== null && entry.from !== null && entry.until !== null ? null : named;
+      if (held === undefined || (held !== null && touched.has(held.id))) { count('comeBack:UNKNOWN_OR_REPEATED'); continue; }
+      if (held !== null) touched.add(held.id);
+      if (held !== null && entry.letGo === true) { if (!held.passed) letGo.push(held.id); count('comeBack:LET_GO'); continue; }
+      // One that went by is formed anew: its own moment is over.
+      const fresh = held === null || held.passed;
+      const about = wording(entry.about ?? (fresh ? held?.about : null), MAX_COME_BACK_CHARS);
+      const [from, until] = [entry.from, entry.until];
+      const [start, end] = [from ?? held?.from ?? null, until ?? held?.until ?? null];
+      if (start === null || end === null || !LOCAL_MOMENT.test(start) || !LOCAL_MOMENT.test(end) || lastMinute(end) < start.replace(' ', 'T') || lastMinute(end) <= asked.now) { count('comeBack:MOMENT'); continue; }
+      const rests = itemsOf(entry.rests);
+      const items = {
+        memoryIds: [...new Set([...rests.filter((item) => item.kind === 'MEMORY').map((item) => item.id), ...(fresh ? held?.memoryIds ?? [] : [])])],
+        readingIds: [...new Set([...rests.filter((item) => item.kind === 'READING').map((item) => item.id), ...(fresh ? held?.readingIds ?? [] : [])])],
+        contextIds: refs(entry.rests).map((ref) => contextOf.get(ref)?.contextId).filter((id): id is string => id !== undefined),
+        unitIds: refs(entry.rests).filter((ref) => ref.startsWith('U')).map((ref) => unitOf.get(ref)).filter((unit) => unit !== undefined && unit.speaker === 'USER' && !unit.withheld).map((unit) => (unit as { cuId: string }).cuId),
+      };
+      if (!fresh) { change.push({ id: (held as { id: string }).id, about, from, until, ...items }); count('comeBack:CHANGED'); continue; }
+      if (about === null) { count('comeBack:WORDLESS'); continue; }
+      if (items.memoryIds.length + items.readingIds.length + items.contextIds.length + items.unitIds.length === 0) { count('comeBack:RESTS_ON_NOTHING'); continue; }
+      form.push({ id: randomUUID(), about, from: start, until: end, ...items });
+      count('comeBack:FORMED');
+    }
+    return { form, change, letGo, seen: asked.waiting.filter((entry) => entry.passed).map((entry) => entry.id) };
+  };
+
+  return { learned, formation, contexts, note: sentences.length > 0 ? sentences : null, comeBack: comeBack(), topics: topicProposal(answer, unitOf, topicOf), audit };
 }
+
+const LOCAL_MOMENT = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2})?$/u;
+/** A day alone lasts until its end. */
+const lastMinute = (moment: string): string => (moment.length === 10 ? `${moment}T23:59` : moment.replace(' ', 'T'));
 
 const factSubject = (material: ReflectionMaterial, memoryId: string): string => material.known.find((fact) => fact.memoryId === memoryId)?.subject ?? 'SELF';
 

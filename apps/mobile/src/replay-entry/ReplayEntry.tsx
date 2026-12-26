@@ -35,7 +35,7 @@ import {
   type ConversationSelectionMark,
 } from '../conversation';
 import type { ChromeLanguage } from '../orientation-chrome';
-import type { ConversationExchangeView } from '../runtime-entry';
+import type { ConversationExchangeView, ConversationOpeningView } from '../runtime-entry';
 import { replayEntryCopy } from './copy';
 import { replaySaveCopy } from './save-copy';
 import { displayedMessageIds } from './replay-anchors';
@@ -46,7 +46,7 @@ const MENU_MIN_WIDTH = 232;
 const MENU_RADIUS = 14;
 
 interface ConversationReading {
-  getState(): { readonly exchanges: readonly ConversationExchangeView[] };
+  getState(): { readonly exchanges: readonly ConversationExchangeView[]; readonly openings?: readonly ConversationOpeningView[] };
   subscribe(listener: () => void): () => void;
 }
 
@@ -252,13 +252,14 @@ export function useReplaySelection(
 ): ConversationSelection | null {
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   const exchanges = useSyncExternalStore(conversation.subscribe, () => conversation.getState().exchanges);
+  const openings = useSyncExternalStore(conversation.subscribe, () => conversation.getState().openings);
   const copy = replayEntryCopy(language);
   const selection = state.selection;
   return useMemo(() => {
     if (selection === null) return null;
     // Every message shown can be chosen (REPLAY-RECOVERY-01, D-02 / D-03: the newest one too); the part is EXACTLY what
     // the server will open - the messages between its two ends, never extended to an answer and never shortened.
-    const displayed = displayedMessageIds(exchanges);
+    const displayed = displayedMessageIds(exchanges, openings);
     const inside = new Set(selection.range?.messageIds ?? []);
     const marks = new Map<string, ConversationSelectionMark>();
     displayed.forEach((id, i) => {
@@ -276,7 +277,7 @@ export function useReplaySelection(
       onToggle: (id: string) => controller.toggle(id),
       bar: <ReplaySelectionBar controller={controller} selection={selection} language={language} insets={insets} />,
     });
-  }, [controller, copy, exchanges, insets, language, selection]);
+  }, [controller, copy, exchanges, openings, insets, language, selection]);
 }
 
 export interface ReplayNoticeLineProps {

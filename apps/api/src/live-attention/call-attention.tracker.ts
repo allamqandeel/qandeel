@@ -300,6 +300,18 @@ export class CallAttentionTracker {
     }
   }
 
+  /** False: the lane was stopped for this person, or it could not be asked - nothing is sent. */
+  private async mayAnalyse(): Promise<boolean> {
+    if (!this.deps.legacyWriterStopped) return true;
+    try {
+      if (!(await this.deps.legacyWriterStopped())) return true;
+      this.stop('FENCED');
+    } catch {
+      this.deps.signal?.('attention', 'legacy_stop_unavailable');
+    }
+    return false;
+  }
+
   private async refreshThreads(): Promise<void> {
     try {
       this.threads = await this.deps.store.readThreads(this.deps.userId, this.deps.callId, this.config.maxThreads);
@@ -408,7 +420,9 @@ export class CallAttentionTracker {
         this.later(this.config.permitRetryMs);
         return;
       }
-      if (!(await this.withholdForgotten())) {
+      // INTEL-48: asked before every request, so a pause or a withdrawal during a turn sends nothing more.
+      if (!(await this.mayAnalyse()) || !(await this.withholdForgotten())) {
+        if (this.stopped) return;
         this.observe({ kind: 'ATTENTION_DEFERRED', track: ledger.track, reason: 'BACKOFF', at: this.now() });
         this.later(this.config.permitRetryMs);
         return;

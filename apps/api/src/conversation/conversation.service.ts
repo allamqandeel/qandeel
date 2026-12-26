@@ -431,7 +431,10 @@ export class ConversationService {
         ...(intents ? { replyIntents: intents } : {}),
       };
     });
-    return { exchanges, hasOlder, ...(calls.length > 0 ? { calls } : {}) };
+    // ISR-01 Stage 6B (0309): what ANDEEL began with in this page's window (the calls' own window), so each is on exactly one page.
+    const openings = (await this.repository.findOpenings(accessToken, sessionId, userId, hasOlder ? users[0].created_at : null, cursor?.createdAt ?? null))
+      .map((turn) => ({ turnId: turn.id, content: turn.content, createdAt: turn.created_at }));
+    return { exchanges, hasOlder, ...(calls.length > 0 ? { calls } : {}), ...(openings.length > 0 ? { openings } : {}) };
   }
 
   private validateHistoryQuery(query: unknown): { limit: number; before?: string } {

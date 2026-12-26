@@ -265,7 +265,8 @@ test('§7 — first use stands before the world, and the opening is presentation
   assert.match(depth, /<FirstUseGate account=\{runtime\.account\} language=\{locale\.language\} insets=\{edges\}>/u);
   assert.match(depth, /opening=\{<ConversationOpening account=\{runtime\.account\} language=\{locale\.language\} \/>\}/u);
   const surface = code(read('apps/mobile/src/conversation/ConversationSurface.tsx'));
-  assert.match(surface, /ListEmptyComponent=\{state\.history === 'READY' \? \(opening \?\? null\) : historyFailure\}/u);
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 6B (2026-12-25; declared): unless ANDEEL began the conversation; then it is not empty.
+  assert.match(surface, /ListEmptyComponent=\{state\.history !== 'READY' \? historyFailure : placed\.head\.length === 0 \? \(opening \?\? null\) : \(/u);
   const runtime = code(read('apps/mobile/src/integration/runtime/integration-runtime.ts'));
   assert.match(runtime, /account: createAccountController\(\{ transport: entry\.accountFor\(bundle\), isCurrent \}\),/u);
   assert.match(runtime, /session\.account\.retire\(\);/u);

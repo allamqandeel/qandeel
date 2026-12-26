@@ -197,6 +197,8 @@ export interface InterpretationRequest {
    * conversation, still open. Present only then; the person's units may answer it (`correctionAnswer`).
    */
   readonly pendingCorrection?: InterpretationPendingCorrection;
+  /** ISR-01 Stage 6B (0309): what ANDEEL said first, on its own, right before these units. Present only then. */
+  readonly begunWith?: readonly string[];
   /** Set on the ONE bounded re-ask after an answer that was not a usable envelope. */
   readonly reask?: true;
 }

@@ -150,6 +150,15 @@ export function stage5Admission(states, { laneUsd, campaign, campaignCapUsd, cum
     nonSealedLimitUsd: STAGE5_BUDGET.nonSealedUsd, cumulativeBeforeStage4Usd: cumulativeBeforeStage4Usd + before, cumulativeCapUsd: STAGE5_BUDGET.cumulativeCapUsd });
   return { ...answer, refusal: answer.refusal?.replaceAll('Stage 4', 'Stage 5') ?? null };
 }
+/** Stage 6B's own money (Product Owner, 2026-12-25): USD 2.50, counted by itself and inside the same cumulative figure. */
+export const STAGE6B_BUDGET = Object.freeze({ capUsd: 2.50, cumulativeCapUsd: 43.00 });
+export function stage6bAdmission(states, { laneUsd, campaign, campaignCapUsd, cumulativeBeforeStage4Usd }) {
+  const paid = states.filter((s) => s.mode === 'paid');
+  const before = paid.filter((s) => s.budget !== 'stage6b').reduce((t, s) => t + stateHolds(s), 0);
+  const answer = laneAdmission(paid.filter((s) => s.budget === 'stage6b'), { laneUsd, campaign, campaignCapUsd, stage4CapUsd: STAGE6B_BUDGET.capUsd,
+    nonSealedLimitUsd: STAGE6B_BUDGET.capUsd, cumulativeBeforeStage4Usd: cumulativeBeforeStage4Usd + before, cumulativeCapUsd: STAGE6B_BUDGET.cumulativeCapUsd });
+  return { ...answer, refusal: answer.refusal?.replaceAll('Stage 4', 'Stage 6B') ?? null };
+}
 /** Stage 6A's own money (Product Owner, 2026-12-24): USD 3.00, counted by itself and inside the same cumulative figure. */
 export const STAGE6A_BUDGET = Object.freeze({ capUsd: 3.00, cumulativeCapUsd: 43.00 });
 export function stage6aAdmission(states, { laneUsd, campaign, campaignCapUsd, cumulativeBeforeStage4Usd }) {
