@@ -1,8 +1,8 @@
-import { findForgottenWords, forgottenFacts, forgottenPlaces, forgottenWordsData, type ForgetScope } from './forgotten-words';
+import { findForgottenWords, forgottenItems, forgottenPlaces, forgottenWordsData, type ForgetScope } from './forgotten-words';
 import { shownTurn, readWithheldWords } from '../cognition/withheld-words';
 
 const scope: ForgetScope = {
-  scopeId: 's', userId: 'u', requestTurnId: 't3', originTurnIds: ['t1'], unread: ['t0'], facts: [{ memoryId: 'm1', content: 'أخته انفصلت' }, { memoryId: 'm2', content: 'أخوه سافر' }],
+  scopeId: 's', attempt: 3, userId: 'u', requestTurnId: 't3', originTurnIds: ['t1'], unread: ['t0'], kept: [{ id: 'm1', kind: 'MEMORY', content: 'أخته انفصلت' }, { id: 'r1', kind: 'READING', content: 'قلقان على أخته', asked: true }],
   turns: [{ turnId: 't1', role: 'USER', content: '😀 أختي اتطلقت، وأختي اتطلقت فعلاً' }, { turnId: 't2', role: 'ASSISTANT', content: 'رد' }, { turnId: 't3', role: 'USER', content: 'انسى ده' }],
 };
 const client = (content: string | Error) => () => ({ timeoutMs: 1000, maxOutputTokens: 100, client: { complete: async () => { if (content instanceof Error) throw content; return { content }; } } as never });
@@ -23,12 +23,12 @@ describe('forgotten words (0297)', () => {
   });
 
   // QAN-BL-INTEL-49: she was asked about a matter that was stored, and never shown that it was.
-  it('shows what is stored beside what was said, and takes the facts she names - by meaning, not by their words', () => {
-    expect(forgottenWordsData(scope)).toContain('"facts":[{"ref":"F1","text":"أخته انفصلت"},{"ref":"F2","text":"أخوه سافر"}]');
-    expect(forgottenWordsData(scope)).not.toContain('m1');
-    expect(forgottenFacts('{"facts":["F1","F1"]}', scope)).toEqual(['m1']);
-    expect(forgottenFacts('{"facts":[]}', scope)).toEqual([]);
-    for (const answer of ['not json', '{}', '{"facts":["F3"]}', '{"facts":["M1"]}', '{"facts":[1]}']) expect(forgottenFacts(answer, scope)).toBeNull();
+  it('shows what is stored beside what was said, and takes what she names - by meaning, not by its words', () => {
+    expect(forgottenWordsData(scope)).toContain('"kept":[{"ref":"K1","kind":"FACT","text":"أخته انفصلت"},{"ref":"K2","kind":"UNDERSTANDING","text":"قلقان على أخته","asked":true}]');
+    expect(forgottenWordsData(scope)).not.toMatch(/"m1"|"r1"/u);
+    expect(forgottenItems('{"kept":["K1","K1"]}', scope)).toEqual(['m1']);
+    expect(forgottenItems('{"kept":[]}', scope)).toEqual([]);
+    for (const answer of ['not json', '{}', '{"kept":["K3"]}', '{"kept":["M1"]}', '{"kept":[1]}']) expect(forgottenItems(answer, scope)).toBeNull();
   });
 
   it('locates every place the words stand, in code points, and withholds what was not read whole', () => {
@@ -46,7 +46,7 @@ describe('forgotten words (0297)', () => {
   });
 
   it('records nothing when the provider fails or the answer is unusable, so everything stays withheld', async () => {
-    for (const answer of [new Error('down'), '{}', '{"words":[{"message":"M3","quote":null}]}', '{"words":[{"message":"M3","quote":null}],"facts":["F9"]}']) {
+    for (const answer of [new Error('down'), '{}', '{"words":[{"message":"M3","quote":null}]}', '{"words":[{"message":"M3","quote":null}],"kept":["K9"]}']) {
       const rpc = jest.fn(async (name: string) => (name === 'server_claim_forget_scope_v1' ? scope : 'NAMED'));
       expect(await findForgottenWords({ rpc, client: client(answer) })).toBe('FAILED');
       expect(rpc).toHaveBeenCalledTimes(1);
@@ -54,11 +54,29 @@ describe('forgotten words (0297)', () => {
   });
 
   it('records the places, and reads again when the confirmation named another fact', async () => {
-    const answer = '{"words":[{"message":"M3","quote":null}],"facts":["F1"]}';
+    const answer = '{"words":[{"message":"M3","quote":null}],"kept":["K1"]}';
     const rpc = jest.fn(async (name: string) => (name === 'server_claim_forget_scope_v1' ? scope : 'READ_AGAIN'));
     expect(await findForgottenWords({ rpc, client: client(answer) })).toBe('FAILED');
-    expect(rpc).toHaveBeenLastCalledWith('server_name_forgotten_words_v1', { p_scope_id: 's', p_user_id: 'u', p_origin_turn_ids: ['t1'], p_words: [{ turnId: 't0', start: null, end: null }, { turnId: 't3', start: 0, end: 7 }], p_memory_ids: ['m1'] });
+    expect(rpc).toHaveBeenLastCalledWith('server_name_forgotten_words_v1', { p_scope_id: 's', p_user_id: 'u', p_origin_turn_ids: ['t1'], p_words: [{ turnId: 't0', start: null, end: null }, { turnId: 't3', start: 0, end: 7 }], p_kept_ids: ['m1'], p_attempt: 3 });
     expect(await findForgottenWords({ rpc: async () => null, client: client(answer) })).toBe('NONE');
+  });
+
+  // QAN-BL-INTEL-49, option A+: what was not read is said to be so, never taken for finished; and what changed holds in this process at once.
+  it('says when there is another part, and empties the person\'s caches after every part that was recorded', async () => {
+    const answer = '{"words":[{"message":"M3","quote":null}],"kept":[]}';
+    const purge = jest.fn();
+    const run = (outcome: string) => findForgottenWords({ rpc: async (name) => (name === 'server_claim_forget_scope_v1' ? scope : outcome), client: client(answer), purge });
+    expect([await run('MORE'), await run('NAMED'), await run('NO_OP')]).toEqual(['MORE', 'NAMED', 'FAILED']);
+    expect(purge.mock.calls).toEqual([['u'], ['u'], ['u']]);
+    purge.mockClear();
+    expect(await findForgottenWords({ rpc: async () => scope, client: client(new Error('down')), purge })).toBe('FAILED');
+    expect(purge).not.toHaveBeenCalled();
+  });
+
+  it('a scope that is not whole is refused', async () => {
+    for (const broken of [{ ...scope, attempt: undefined }, { ...scope, kept: [{ id: 'x', kind: 'OTHER', content: 'x' }] }, { ...scope, kept: undefined }]) {
+      await expect(findForgottenWords({ rpc: async () => broken, client: client('{}') })).rejects.toThrow('FORGET_SCOPE_INTEGRITY');
+    }
   });
 
   it('a read of the withheld words that cannot be understood is refused, never an empty answer', async () => {

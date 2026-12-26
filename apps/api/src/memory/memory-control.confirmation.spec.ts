@@ -4,7 +4,7 @@
 import { MemoryControlService } from './memory-control.service';
 import type { MemoryControlRepository } from './memory-control.repository';
 import { loadMachineAsrMemoryConfidence, MemoryWriteEvaluatorService } from './memory-write-evaluator.service';
-import { clarificationReply, correctedReply, forgottenReply, notHeardClearlyReply, plainReply } from './memory-control.copy';
+import { clarificationReply, correctedReply, forgottenReply, notHeardClearlyReply, plainReply, forgottenWordsReply } from './memory-control.copy';
 import type { MemoryCommandVoiceSource, PendingMemoryClarification } from './memory-control.types';
 import type { MemoryRecord } from './memory.types';
 import type { RawMemoryIntent } from '../reply-intents/reply-intent-markup';
@@ -37,6 +37,7 @@ function setup(rows: MemoryRecord[], options: { pending?: PendingMemoryClarifica
     findPendingCorrectionSubjectClarification: jest.fn().mockResolvedValue(undefined),
     findCorrectionWording: jest.fn().mockResolvedValue(options.wording ?? null),
     openConfirmation: jest.fn().mockResolvedValue('CLARIFICATION_REQUIRED'),
+    forgettingState: jest.fn().mockResolvedValue('UNFINISHED'),
   } as unknown as jest.Mocked<MemoryControlRepository>;
   const service = new MemoryControlService(repository, new MemoryWriteEvaluatorService());
   const open = async (intent: RawMemoryIntent, supplied: readonly SuppliedHandle[] = []) => {
@@ -226,6 +227,29 @@ describe('a confirmed correction is the statement the person confirmed', () => {
 });
 
 describe('forgetting what is not a Memory yet (0297)', () => {
+  // QAN-BL-INTEL-49, option A+: "forgotten" is said once it is, and never because a question was answered.
+  it('the reply says what was done: forgotten, not found, or not finished', async () => {
+    for (const language of ['ar', 'en'] as const) {
+      const said = [];
+      for (const state of ['FOUND', 'NOT_FOUND', 'UNFINISHED'] as const) {
+        const { answer, repository } = setup([], { pending: { ...unlearned(), ...(language === 'en' ? { clarifiedTurnContent: 'forget what I just said' } : {}) } });
+        repository.forgettingState.mockResolvedValue(state);
+        const plan = await answer(language === 'ar' ? 'أيوه' : 'yes');
+        expect(repository.forgettingState).toHaveBeenCalledWith(USER, COMMAND);
+        expect(plan).toMatchObject({ outcome: 'TARGET_NOT_FOUND', reply: forgottenWordsReply(language, state) });
+        said.push(plan!.reply);
+      }
+      expect(new Set(said).size).toBe(3);
+      expect(said.map((reply) => reply.includes(language === 'ar' ? 'حسنًا، نسيت' : "I've forgotten that"))).toEqual([true, false, false]);
+    }
+  });
+
+  it('an understanding she pointed at travels with the question; a correction points at none', async () => {
+    const handle = { h: 'u1', readingId: '7e7e7e7e-0000-4000-8000-000000000001' };
+    expect((await setup([NILE]).open(forget('u1'), [handle])).sent).toMatchObject({ candidateMemoryIds: [], readingId: handle.readingId });
+    expect((await setup([NILE]).open(correct('u1', 'غيرها'), [handle])).sent).not.toHaveProperty('readingId');
+  });
+
   const unlearned = (): PendingMemoryClarification => ({ commandId: COMMAND, kind: 'FORGET', candidateMemoryIds: [], clarifiedTurnContent: 'انسى اللي قلته ده' });
   it('a yes forgets the words, a no changes nothing, anything else is ordinary conversation', async () => {
     expect(await setup([], { pending: unlearned() }).answer('أيوه')).toMatchObject({ kind: 'FORGET', outcome: 'TARGET_NOT_FOUND', answersCommandId: COMMAND, candidateMemoryIds: [] });

@@ -113,6 +113,8 @@ export class MemoryControlService {
     return this.repository.openConfirmation({
       userId: input.userId, sourceTurnId: input.sourceTurnId, kind: intent.operation, said: intent.said,
       candidateMemoryIds: candidates.map(({ id }) => id), ...(intent.to !== undefined ? { wording: intent.to } : {}),
+      // An understanding she pointed at: it is what is to be forgotten, though no Memory stands behind the question (0310).
+      ...(intent.operation === 'FORGET' && named?.readingId !== undefined ? { readingId: named.readingId } : {}),
     });
   }
 
@@ -511,12 +513,13 @@ export class MemoryControlService {
     const byId = new Map(owned.filter((memory) => memory.user_id === turn.userId).map((memory) => [memory.id, memory]));
     const options = pending.candidateMemoryIds.map((id) => byId.get(id)).filter((memory): memory is MemoryRecord => memory !== undefined);
     // ISR-01 Stage 5 (0297): no Memory stands behind the question. That is no proof that none is stored (QAN-BL-INTEL-49): the reading
-    // that finds the matter by meaning also finds the stored facts that are it, and the yes deletes them; until then all is held back (0310).
+    // that finds the matter by meaning also finds the stored facts that are it, and the yes deletes them; until she read it, each of them is held back (0310),
+    // and the reply says which of the two it is.
     if (pending.kind === 'FORGET' && pending.candidateMemoryIds.length === 0) {
       if (answer.type === 'NO') return { kind: 'FORGET', outcome: 'CLARIFICATION_DECLINED', candidateMemoryIds: [], answersCommandId: pending.commandId, reply: plainReply(language, 'CLARIFICATION_DECLINED') };
       if (answer.type !== 'YES' && answer.type !== 'ALL') return null;
       if (yesNamesAnotherOperation(turn.content, 'FORGET')) return null;
-      return { kind: 'FORGET', outcome: 'TARGET_NOT_FOUND', candidateMemoryIds: [], answersCommandId: pending.commandId, reply: forgottenWordsReply(language) };
+      return { kind: 'FORGET', outcome: 'TARGET_NOT_FOUND', candidateMemoryIds: [], answersCommandId: pending.commandId, reply: forgottenWordsReply(language, await this.repository.forgettingState(turn.userId, pending.commandId)) };
     }
     if (options.length === 0) return null;
     // 0295: the background may already have made the correction this question was about. Then nothing waits for an answer, and a

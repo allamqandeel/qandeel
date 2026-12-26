@@ -620,9 +620,13 @@ describe('ConversationOrchestratorService', () => {
         await orchestrator.orchestrate('token', 'user', userTurn);
         expect(purge.mock.calls).toEqual([['user']]);
         expect(purge.mock.invocationCallOrder[0]).toBeGreaterThan(repository.finalizeMemoryControlTurn.mock.invocationCallOrder[0]);
-        repository.finalizeMemoryControlTurn.mockResolvedValueOnce({ outcome: 'TARGET_NOT_FOUND', userTurn: completedUser, assistantTurn: { ...assistant, content: 'done' } });
+        repository.finalizeMemoryControlTurn.mockResolvedValueOnce({ outcome: 'CLARIFICATION_DECLINED', userTurn: completedUser, assistantTurn: { ...assistant, content: 'done' } });
         await orchestrator.orchestrate('token', 'user', userTurn);
         expect(purge.mock.calls).toEqual([['user']]);
+        // 0310 (QAN-BL-INTEL-49): the yes to a question no stored fact stood behind: what may be the matter is held from here on.
+        repository.finalizeMemoryControlTurn.mockResolvedValueOnce({ outcome: 'TARGET_NOT_FOUND', userTurn: completedUser, assistantTurn: { ...assistant, content: 'done' } });
+        await orchestrator.orchestrate('token', 'user', userTurn);
+        expect(purge.mock.calls).toEqual([['user'], ['user']]);
       } finally {
         purge.mockRestore();
       }

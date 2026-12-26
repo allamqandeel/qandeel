@@ -419,7 +419,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       const done = await this.memoryExecutor.finalizeMemoryControlTurn({
         sessionId: request.sessionId, userId: request.userId, sourceTurnId: request.userTurnId, assistantTurnId: randomUUID(), plan,
       });
-      if (done?.outcome === 'FORGOTTEN') personCachePurge.purgePerson(request.userId);
+      if (done?.outcome === 'FORGOTTEN' || (plan.kind === 'FORGET' && done?.outcome === 'TARGET_NOT_FOUND')) personCachePurge.purgePerson(request.userId);
       return done?.assistantTurn.content ?? null;
     } catch {
       return null;

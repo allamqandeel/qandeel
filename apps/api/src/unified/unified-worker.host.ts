@@ -18,6 +18,7 @@ import { createStructuredBrain } from '../model-router/structured-brain.factory'
 import { loadPersonalUnderstandingCaptureBrainConfig } from '../personal-understanding/personal-understanding-capture-provider.config';
 import { INITIATIVE_POLICY, initiativeOnce, type InitiativeResult } from '../initiative/initiative.worker';
 import { reflectOnce, REFLECTION_POLICY, type ReflectionDeps, type ReflectionResult } from '../reflection/reflection.worker';
+import { personCachePurge } from '../cognition/person-cache-purge';
 import { forgettingAsked } from './forgetting-asked';
 import { findForgottenWords } from './forgotten-words';
 
@@ -77,7 +78,8 @@ export class UnifiedWorkerHost implements OnModuleInit, OnModuleDestroy {
       while (this.again) {
         this.again = false;
         for (let round = 0; round < REFLECTION_POLICY.perAsk; round += 1) {
-          if (await findForgottenWords({ rpc: (name, body) => this.serviceApi.rpc(name, body), client: () => (this.naming ??= this.composeNaming()) }) !== 'NAMED') break;
+          const done = await findForgottenWords({ rpc: (name, body) => this.serviceApi.rpc(name, body), client: () => (this.naming ??= this.composeNaming()), purge: (userId) => { personCachePurge.purgePerson(userId); } });
+          if (done === 'NONE' || done === 'FAILED') break;
         }
       }
     })().catch(() => undefined).finally(() => { this.forgetting = null; });

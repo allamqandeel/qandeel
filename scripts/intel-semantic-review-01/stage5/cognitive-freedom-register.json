@@ -2123,6 +2123,16 @@
    "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
   },
   {
+   "id": "d40ca786f88e",
+   "file": "apps/api/src/memory/memory-control.repository.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "forgettingState",
+   "text": "state === 'FOUND' || state === 'NOT_FOUND' ? state : 'UNFINISHED'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "a stored state of the operation, not a reading of language: anything that cannot be read is answered as not finished, never as forgotten (QAN-BL-INTEL-49)"
+  },
+  {
    "id": "463d61b37a08",
    "file": "apps/api/src/memory/memory-control.repository.ts",
    "kind": "NUMERIC_LIMIT",

@@ -1,6 +1,6 @@
 # ANDEEL Stage 6B: Proactive Intelligence, record
 
-**Status:** development COMPLETED, delivered and measured. Engineering acceptance APPROVED (Product Owner, 2026-12-25). Formal acceptance NOT MET. Integration pending; production activation NOT AUTHORIZED. The approved disposition and the `INTEL-49` correction are in section 5. Local only. Contract: `ANDEEL_STAGE6B_PROACTIVE_INTELLIGENCE_EXECUTION_CONTRACT_v1.md` (v1.1, approved 2026-12-25 with the six binding amendments of its section 16).
+**Status:** development COMPLETED, delivered and measured. Engineering acceptance APPROVED (Product Owner, 2026-12-25). Formal acceptance NOT MET. Integration pending; production activation NOT AUTHORIZED. The approved disposition and the first `INTEL-49` correction are in section 5; the final correction (option A+), which replaces 5.3 and awaits the Product Owner's review, is in section 6. Local only. Contract: `ANDEEL_STAGE6B_PROACTIVE_INTELLIGENCE_EXECUTION_CONTRACT_v1.md` (v1.1, approved 2026-12-25 with the six binding amendments of its section 16).
 Nothing here is pushed, integrated, hosted or activated. Only synthetic data was used.
 
 ## 1. What was built
@@ -308,3 +308,94 @@ No keyword, fixed phrase, category, classifier, score or conversational limit wa
 **One weak test corrected.** 0309 D1 called a deletion function that does not exist and fell back to a direct change of the row. It now uses the real deletion command.
 
 After the correction of `0308`, the verifiers that use the activity settings, the seven above, 0308, 0309 and 0310, the static contracts that read migrations and the upgrade were run again. The remaining verifiers, the API and the mobile tests were not. Not run: a device, the real model, CI.
+
+## 6. INTEL-49: the final correction, option A+ (Product Owner, 2026-12-26)
+
+Section 5 stays as it was reported. Its sentences on the hold, the retries and the answer (5.3, 5.5) no longer describe the code.
+
+### 6.1 What the review found in the first correction
+
+- **The hold could be endless.** Everything stored was withheld until the finding succeeded, and the finding was tried again without a limit. After 40 simulated failures nothing had been given back.
+- **"Forgotten" was said too early.** The answer to the "yes" said it whether or not anything had been found or done.
+- **Stored knowledge could be left out.** Conversation could fill the request, so a stored fact was never shown to Luna, and her silence was then taken for "nothing is stored".
+
+### 6.2 What it does now
+
+| Matter | Now |
+|---|---|
+| **What Luna reads** | What ANDEEL keeps comes first (facts, its understanding, topic and context names, intentions to come back), then the conversations. When one request is not enough, she reads further parts. Each item is read once |
+| **What is given back** | An item she has read and did not name returns at once. An item she named is forgotten at once. An item she has not read stays withheld. Nothing else ends the hold: no time and no number of tries |
+| **Retries** | Five failures in a row, over about 15 minutes, each with a smaller request; then the operation rests and no request is sent on its own. It stays recorded as unfinished |
+| **Recovery** | One try when the person writes, at most hourly and 12 in all; at once when they ask for a forgetting again; or by a server command. After the 12, only the last two remain |
+| **What the person is told** | "Forgotten" only when it is finished and something was found. Otherwise: still under way, or not found. If it finishes, or comes to rest, after the answer, the next reply is told once |
+| **Meanwhile** | New messages are learned and understood. What rests on nothing withheld is given, reflected on and brought up. Reflect and initiatives wait as a whole only while a try is under way, about 15 minutes at most |
+| **Caches** | The person's caches in the process are emptied at the "yes" and after every part |
+
+A long history is not read whole on every request. For a question that pointed at nothing, up to four parts are read. Older conversations left after that stay withheld and are read when the person returns to them.
+
+**Changed:** `0310` (corrected in place; never merged or hosted), `forgotten-words.ts` and its worker loop, the memory-control answer, two cache purges, their tests, the 0297 and 0310 verifiers, and three declared lists. **Not changed:** the instructions of Reply, Read, Reflect and the moment. The finding request alone has a new wording (`andeel-forgotten-words-v3`).
+
+### 6.3 Evidence (free)
+
+| Required test | Where |
+|---|---|
+| 1. A clearly identified matter | 0310 K1, K5 |
+| 2. Confirmed first, identified after | K2, A5 |
+| 3. Repeated failure and timeout | A2; control: the unlimited tries |
+| 4. Interruption and restart | K4, A3 |
+| 5. She names nothing although it is stored | A4; control: the former report says FORGOTTEN while the fact is active |
+| 6. Stored knowledge left out | A1, K7; control N3 |
+| 7. Unaffected knowledge returns | A1, A3, K2 |
+| 8. Withheld after every try is used | A2 (400 days later, all 12 tries used); control in A3: a hold that a limit ends gives the fact back |
+| 9. True before and after | A4, A5, K8, and the unit tests of the answer |
+| 10. Ordinary conversation meanwhile | A6 |
+| 11. Reply, Read, Reflect, initiative, caches, recovery | K1 to K3, A6, A7; the orchestrator's unit test for the caches; 0307, 0308, 0309 again |
+| 12. Ownership, consent, Replay, independent knowledge | A9, K6, K7, K8, Z1; the Replay verifiers |
+
+N1 (the reading as it was) and N2 (no hold) bring the matter back.
+
+**Two stored lives on copies, Luna's answer simulated by a rule:**
+
+| | Before any correction | A+ |
+|---|---|---|
+| `20261225170553`: fact, Reading, messages still telling it | 1, 1, 3 | 0, 0, 0 |
+| The same: other facts lost, of 53 | 0 | 0 |
+| `20261225173046`: messages still telling it | 1 | 0 |
+| The same: facts lost, of 45 | 0 | 0 |
+
+**Checks:** 0310 22 of 22. All 308 database verifiers of the API CI have passed on the A+ schema: 303 in the common run; 0130, 0196, 0203 and 0238 when repeated with less running beside them (0203 measures the server's whole write log and passes alone); 0310 after its last change. After that change (an initiative also waits until the person was told that nothing was found) 0297, 0308, 0309 and 0310 were run again, not the rest. Database static contracts 1,358. Root contracts: all 138 files, three after their declared lists learned of `0310` and the new state. API tests of the ten areas touched. Type check clean. Upgrade of a database holding a whole life: a forced failure leaves nothing and the life is identical. Not run: mobile tests (no mobile change), a device, the real model, CI.
+
+### 6.4 Computation and cost
+
+- An ordinary conversation makes no additional request.
+- **One forgetting:** one part in both lives, about 19,000 to 20,000 tokens (estimated from size), near USD 0.002 at the recorded list price. A part holds at most 48,000 tokens, about USD 0.005.
+- **One that never succeeds:** about 96,000 tokens in the five tries and at most 72,000 in the twelve later ones, under USD 0.02 in all. Before, there was no limit.
+- Provider spend of this correction: zero. Stage 6B stays at USD 2.056 of 2.50.
+
+### 6.5 Cognitive freedom audit
+
+- What belongs to the matter is Luna's judgement of meaning. No keyword, fixed phrase, category, classifier, score or importance rule was added.
+- She is told that a part may not be the whole, so her silence covers only what she read.
+- The numbers above bound computation. None of them decides that something is forgotten or may return.
+- No ability outside forgetting was narrowed. The register has one new entry: an operation state that cannot be read is answered as unfinished.
+
+### 6.6 Limits
+
+- **The real model was not asked.** If she reads the right item and does not name it, it returns, and the person is told that nothing was found. `QAN-BL-INTEL-47` holds that conversation.
+- **When the question pointed at a known fact,** that fact is withheld at once, but another stored fact of the same matter may still be given until the finding ends. Older conversations beyond the first part are not read in that case.
+- An understanding could be formed again from facts she did not name.
+- If the very first part never succeeds, everything stored before the "yes" stays withheld until recovery. Not everything can be promised back.
+- A person with a very long history keeps older conversations withheld after such a forgetting until they return to them.
+
+### 6.7 Fixed copy awaiting approval
+
+| When | Arabic | English |
+|---|---|---|
+| Not finished | «فهمت الطلب. ما زلت أكمل نسيان هذا الأمر، ولن أستخدمه حتى أنتهي.» | "Understood. I'm still working on forgetting this, and I won't use it in the meantime." |
+| Nothing found | «لم أجد هذا الأمر فيما أتذكّره، لذلك لم أنسَ شيئًا. يمكن وصفه بطريقة أخرى لأبحث عنه من جديد.» | "I couldn't find this in what I remember, so I haven't forgotten anything. Describe it another way and I'll look again." |
+
+The approved «حسنًا، نسيت ذلك ولن أعود إليه مرة أخرى.» is unchanged and is said only when it is true.
+
+### 6.8 Status
+
+`QAN-BL-INTEL-49` is reopened: section 5 closed it too early. The free evidence meets its exit criterion; it stays open until the Product Owner accepts this correction and the copy. Engineering acceptance stands. Formal acceptance: NOT MET. No push, pull request or CI.

@@ -91,7 +91,8 @@ async function unlearned(report) {
     const before = await epoch(u);
     const confirmed = await yes(u, s, asked);
     assert.equal(await epoch(u), before + 1, 'the epoch moves with the forgetting');
-    assert.deepEqual((await continuity(u, s)).outcomes, [{ outcome: 'FORGOTTEN' }]);
+    // RE-ANCHORED by 0310 (QAN-BL-INTEL-49, option A+): confirmed is not done; it is FORGOTTEN once it was found (F3).
+    assert.deepEqual((await continuity(u, s)).outcomes, [{ outcome: 'NOT_DONE' }]);
     state = { u, s, other, learned, texts, said, again, elsewhere, old, asked, confirmed };
   });
   await section(report, 'F2 fail closed until the words are found', async () => {
@@ -105,7 +106,7 @@ async function unlearned(report) {
     assert.equal((await withheld(u, s)).has(next), false, 'what is said afterwards is never withheld');
     await control(async () => {
       const def = (await one("SELECT pg_get_functiondef('cognition_private.withheld_spans_but_v1(uuid,uuid)'::regprocedure) AS d")).d;
-      const broken = def.replace('s.named_at IS NULL AND t.created_at <= s.confirmed_at', 's.named_at IS NULL AND false');
+      const broken = def.replace('s.named_at IS NULL AND t.created_at <= s.confirmed_at', 's.named_at IS NULL AND false AND t.created_at <= s.confirmed_at');
       assert.notEqual(broken, def);
       await q(broken);
       assert.notEqual((await withheld(u, s)).get(said), MARK, 'N1: the broken rule shows the words');

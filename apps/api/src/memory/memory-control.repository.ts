@@ -4,6 +4,7 @@ import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-
 import { forgettingAsked } from '../unified/forgetting-asked';
 import { MemoryDataApiService } from './memory-data-api.service';
 import { MEMORY_SUBJECT_EMBED, withMemorySubject } from './memory-subject';
+import type { ForgettingState } from './memory-control.copy';
 import type { MemoryRecord } from './memory.types';
 import type { PendingCorrectionSubjectClarification, PendingMemoryClarification, PendingSubjectClarification } from './memory-control.types';
 
@@ -28,14 +29,18 @@ export class MemoryControlRepository {
   /** ISR-01 Stage 5 (0293): opens the pending question after a reply that asked for a confirmation. No Memory changes. */
   openConfirmation(input: {
     readonly userId: string; readonly sourceTurnId: string; readonly kind: 'FORGET' | 'CORRECT'; readonly said: string;
-    readonly candidateMemoryIds: readonly string[]; readonly wording?: string;
+    readonly candidateMemoryIds: readonly string[]; readonly wording?: string; readonly readingId?: string;
   }): Promise<string> {
     if (!this.serviceApi) throw new Error('MEMORY_CONFIRMATION_UNAVAILABLE');
     return this.serviceApi.rpc<string>('server_open_memory_confirmation_v1', {
       p_user_id: input.userId, p_source_turn_id: input.sourceTurnId, p_kind: input.kind, p_said: input.said,
       p_candidate_memory_ids: [...input.candidateMemoryIds], p_wording: input.wording ?? null,
-    }).then((outcome) => {
-      if (input.kind === 'FORGET' && outcome === 'OPENED') forgettingAsked.asked(input.userId);
+    }).then(async (outcome) => {
+      if (input.kind === 'FORGET' && outcome === 'OPENED') {
+        // 0310: failing it, the question stands as one that points at nothing, and the finding reads the understanding too.
+        if (input.readingId !== undefined) await this.serviceApi!.rpc<boolean>('server_point_forgetting_v1', { p_user_id: input.userId, p_source_turn_id: input.sourceTurnId, p_reading_id: input.readingId }).catch(() => false);
+        forgettingAsked.asked(input.userId);
+      }
       return outcome;
     });
   }
@@ -43,6 +48,12 @@ export class MemoryControlRepository {
   /** ISR-01 Stage 5 (0297): whether this person's knowledge is learned by the unified path (so what they just said may not be a Memory yet). */
   async unified(userId: string): Promise<boolean> {
     return this.serviceApi ? (await this.serviceApi.rpc<unknown>('server_unified_v1', { p_user_id: userId })) === true : false;
+  }
+
+  /** 0310: how the forgetting a question asked about stands. What cannot be read is not done. */
+  async forgettingState(userId: string, commandId: string): Promise<ForgettingState> {
+    const state = this.serviceApi ? await this.serviceApi.rpc<unknown>('server_forgetting_state_v1', { p_user_id: userId, p_command_id: commandId }).catch(() => null) : null;
+    return state === 'FOUND' || state === 'NOT_FOUND' ? state : 'UNFINISHED';
   }
 
   /** How the correction awaiting this answer should read, when a reply opened the question (0293). */

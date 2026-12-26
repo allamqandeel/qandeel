@@ -11,9 +11,13 @@
 //   K5  the question did point at one fact: another one that says the same matter goes too, and one from the same message about something else stays
 //   K6  a fact corrected between the finding and the yes is the same fact
 //   K7  given: never a deleted conversation or fact, nor what was forgotten before, nor without permission; what the budget leaves out of the added
-//       reading is not withheld for that
+//       reading stays withheld
 //   K8  history: the conversation reads as it was said; the forgetting is reported only once it is recorded
+//   A1-A9 option A+ (PO, 2026-12-26): read in parts, each item once, what is stored first; what was read is settled at once and what was not stays
+//       held, whatever time goes by or tries fail; bounded tries, a durable unfinished state and its ways back; told truthfully before and after;
+//       learning and intentions go on with what is not held; understandings, names and intentions too; older conversations; ownership, permission
 //   N1  NEGATIVE CONTROL: with the reading given what it was given before, K1 ends with the fact ACTIVE and supplied
+//   N3  NEGATIVE CONTROL: with stored facts given only what room is left, the fact is never read and is given again (A2, A3 hold two more)
 //   N2  NEGATIVE CONTROL: without the hold, K2 supplies the fact between the yes and the finding
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -25,16 +29,47 @@ import { reading, reflect, state, want, world } from './initiative-verifier-supp
 
 const MARK = '[removed at their request]';
 const claim = async (u, budget = 48_000, run = server) => (await run('SELECT public.server_claim_forget_scope_v1(NULL, $1, $2) AS s', [u, budget]))[0].s;
-const name = async (scope, words, ids = [], run = server) => (await run('SELECT public.server_name_forgotten_words_v1($1, $2, $3::uuid[], $4::jsonb, $5::uuid[]) AS r', [scope.scopeId, scope.userId, scope.originTurnIds, JSON.stringify(words), ids]))[0].r;
+const name = async (scope, words, ids = [], run = server) => (await run('SELECT public.server_name_forgotten_words_v1($1, $2, $3::uuid[], $4::jsonb, $5::uuid[], $6) AS r', [scope.scopeId, scope.userId, scope.originTurnIds, JSON.stringify(words), ids, scope.attempt]))[0].r;
 const withheld = async (u, s) => new Map((await server('SELECT * FROM public.server_withheld_words_v1($1, $2)', [u, s])).map((r) => [r.turn_id, r.words]));
 const learned = (u, s, turns) => q('INSERT INTO cognition_private.learned_turns (turn_id, user_id, session_id) SELECT x, $2, $3 FROM unnest($1::uuid[]) x ON CONFLICT DO NOTHING', [turns, u, s]);
 const marks = (u) => count("SELECT count(*) FROM cognition_private.suppression_marks WHERE user_id = $1 AND subject_kind = 'MEMORY'", [u]);
+const facts = (scope) => scope.kept.filter((i) => i.kind === 'MEMORY').map((i) => i.id);
+const stateOf = async (u, asked) => (await server('SELECT public.server_forgetting_state_v1($1, $2) AS s', [u, (await commandOf(asked)).id]))[0].s;
+const scopeOf = (scope) => one('SELECT * FROM cognition_private.forget_scopes WHERE id = $1', [scope.scopeId ?? scope]);
+/** Time goes by for this person's forgettings: the instant of their next try. */
+const later = (u, by) => q(`UPDATE cognition_private.forget_scopes SET retry_at = CASE WHEN isfinite(retry_at) THEN retry_at - $2::interval ELSE retry_at END WHERE user_id = $1`, [u, by]);
+/** Her readings until it is finished; how many parts it took. */
+async function finish(u, turns, ids, budget) {
+  for (let n = 1; n < 40; n += 1) {
+    const scope = await claim(u, budget);
+    assert.ok(scope, 'there is a part to read');
+    const r = await name(scope, ...luna(scope, turns, ids));
+    if (r === 'NAMED') return n;
+    assert.equal(r, 'MORE');
+  }
+  throw new Error('never finished');
+}
+/** Is a forgetting what holds this intention? (Quiet hours off: a hold names only the reason that lasts longest.) */
+const waitsFor = async (u, id) => {
+  await q('UPDATE public.activity_preferences SET quiet_hours_enabled = false WHERE user_id = $1', [u]);
+  return (await rows('SELECT h.code FROM cognition_private.initiatives i CROSS JOIN LATERAL cognition_private.initiative_hold_v1(i, true) h WHERE i.id = $1', [id]))[0]?.code === 'FORGETTING';
+};
+/** Five tries in a row that brought nothing. */
+async function fail(u, budget) {
+  let last = null;
+  for (let n = 1; n <= 5; n += 1) {
+    const scope = await claim(u, budget); assert.ok(scope, `try ${n}`); last = scope;
+    assert.equal(await claim(u, budget), null, 'a pause after each');
+    await later(u, n < 5 ? '9 minutes' : '0');
+  }
+  return last;
+}
 const again = (scope) => q("UPDATE cognition_private.forget_scopes SET retry_at = '-infinity' WHERE id = $1", [scope.scopeId]);
 
 /** She names, whole, the messages of the matter and the facts that are it - of those she was given. */
 const luna = (scope, turns, memories) => [
   scope.turns.filter((t) => t.turnId === scope.requestTurnId || turns.includes(t.turnId)).map((t) => ({ turnId: t.turnId, start: 0, end: Array.from(t.content).length })),
-  (scope.facts ?? []).map((f) => f.memoryId).filter((id) => memories.includes(id))];
+  (scope.kept ?? []).map((f) => f.id).filter((id) => memories.includes(id))];
 /** Asked for in words, the question pointing at `candidates` (none: at an understanding, or at nothing stored). */
 async function ask(u, s, candidates = []) {
   const t = await exchange(u, s, 'انسى الحكاية دي خالص');
@@ -70,7 +105,7 @@ async function scenarios(report) {
       AND p.pronamespace = 'cognition_private'::regnamespace AND has_function_privilege(r.rolname, p.oid, 'EXECUTE')`), 0);
     assert.deepEqual(await rows(`SELECT pg_get_function_identity_arguments(p.oid) AS args, has_function_privilege('service_role', p.oid, 'EXECUTE') AS service,
       has_function_privilege('authenticated', p.oid, 'EXECUTE') OR has_function_privilege('anon', p.oid, 'EXECUTE') AS app FROM pg_proc p WHERE p.proname = 'server_name_forgotten_words_v1'`),
-    [{ args: 'p_scope_id uuid, p_user_id uuid, p_origin_turn_ids uuid[], p_words jsonb, p_memory_ids uuid[]', service: true, app: false }]);
+    [{ args: 'p_scope_id uuid, p_user_id uuid, p_origin_turn_ids uuid[], p_words jsonb, p_kept_ids uuid[], p_attempt integer', service: true, app: false }]);
   });
 
   await section(report, 'K1 the question pointed at no stored fact, and the fact is forgotten all the same', async () => {
@@ -84,7 +119,7 @@ async function scenarios(report) {
     assert.equal(scope.confirmed, false);
     assert.deepEqual(scope.originTurnIds, []);
     assert.ok(scope.turns.some((t) => t.turnId === x.t1), 'the older message is given, though it was learned');
-    assert.deepEqual(new Set(scope.facts.map((f) => f.memoryId)), new Set([x.m1.id, x.m2.id]), 'and what is stored');
+    assert.deepEqual(new Set(facts(scope)), new Set([x.m1.id, x.m2.id]), 'and what is stored');
     assert.deepEqual(scope.unread, []);
     assert.equal(await name(scope, ...luna(scope, [x.t1], [x.m1.id])), 'NAMED');
     assert.equal(await statusOf(x.m1.id), 'ACTIVE', 'nothing is forgotten before the yes');
@@ -126,7 +161,7 @@ async function scenarios(report) {
     const later = await exchange(x.u, x.now, 'كلام بعدها');
     assert.equal((await withheld(x.u, x.now)).has(later), false, 'what is said afterwards is never held');
     const lost = await claim(x.u); // its worker never answers
-    assert.ok(lost.confirmed && lost.facts.length === 2);
+    assert.ok(lost.confirmed && facts(lost).length === 2);
     await held();
     await again(lost);
     const scope = await claim(x.u);
@@ -222,18 +257,18 @@ async function scenarios(report) {
     await yes(x.u, x.now, first);
     const second = await ask(x.u, x.now);
     const two = await claim(x.u);
-    assert.deepEqual(two.facts.map((f) => f.memoryId), [x.m2.id], 'not what was forgotten before');
+    assert.deepEqual(facts(two), [x.m2.id], 'not what was forgotten before');
     assert.equal(two.turns.find((t) => t.turnId === x.t1).shown, MARK, 'nor its words');
     await name(two, ...luna(two, [], []));
     await yes(x.u, x.now, second);
-    // The budget: what must be read is withheld whole when it does not fit; the added reading is only left out.
+    // The budget: a message longer than a whole part cannot be read, so it is withheld whole, here and in an earlier conversation.
     const y = await scene();
     const long = 'كلمة '.repeat(2_000).trim();
     const old = await exchange(y.u, y.s, long); await learned(y.u, y.s, [old]);
     await ask(y.u, y.now);
     const small = await claim(y.u, 1024);
-    assert.ok(!small.turns.some((t) => t.turnId === old) && !small.unread.includes(old));
-    assert.ok(small.facts.some((f) => f.memoryId === y.m1.id), 'what is stored comes before earlier conversations');
+    assert.ok(!small.turns.some((t) => t.turnId === old) && small.unread.includes(old));
+    assert.ok(facts(small).includes(y.m1.id), 'what is stored comes before earlier conversations');
     const z = await scene();
     const here = await exchange(z.u, z.now, long);
     await ask(z.u, z.now);
@@ -242,7 +277,7 @@ async function scenarios(report) {
     await ask(w.u, w.now);
     await withdraw(w.u);
     const without = await claim(w.u);
-    assert.ok(without === null || (without.facts.length === 0 && !without.turns.some((t) => t.turnId === w.t1)), 'nothing is added without permission');
+    assert.ok(without === null || (without.kept.length === 0 && !without.turns.some((t) => t.turnId === w.t1)), 'nothing is added without permission');
   });
 
   await section(report, 'K8 what was said stands, and what is reported was done', async () => {
@@ -250,8 +285,10 @@ async function scenarios(report) {
     const told = (await one('SELECT content FROM public.conversation_turns WHERE id = $1', [x.t1])).content;
     const asked = await ask(x.u, x.now);
     assert.deepEqual((await continuity(x.u, x.now)).outcomes, [], 'asked is not done');
+    assert.equal(await stateOf(x.u, asked), 'UNFINISHED');
     const scope = await claim(x.u);
     await name(scope, ...luna(scope, [x.t1], [x.m1.id]));
+    assert.equal(await stateOf(x.u, asked), 'FOUND', 'the yes may be answered with it');
     await yes(x.u, x.now, asked);
     assert.deepEqual((await continuity(x.u, x.now)).outcomes, [{ outcome: 'FORGOTTEN' }]);
     assert.deepEqual((await one('SELECT content, status FROM public.conversation_turns WHERE id = $1', [x.t1])), { content: told, status: 'COMPLETED' });
@@ -270,17 +307,240 @@ async function scenarios(report) {
     assert.equal(await statusOf(y.m1.id), 'DELETED', 'and the next try does it');
   });
 
+  // ---- Option A+ (PO, 2026-12-26) ----
+  await section(report, 'A1 read in parts: what was read is settled at once, what was not stays held, and nothing is left out', async () => {
+    const x = await scene();
+    const long = 'كلام طويل عن حاجة تانية '.repeat(45).trim();
+    const old = []; for (let n = 0; n < 3; n += 1) old.push(await exchange(x.u, x.s, long));
+    const here = []; for (let n = 0; n < 6; n += 1) here.push(await exchange(x.u, x.now, long));
+    await learned(x.u, x.s, old); await learned(x.u, x.now, here);
+    const asked = await ask(x.u, x.now);
+    await yes(x.u, x.now, asked);
+    // The conversation that asked is longer than the part: what is stored is read all the same, and first.
+    const first = await claim(x.u, 2048);
+    assert.deepEqual(new Set(facts(first)), new Set([x.m1.id, x.m2.id]), 'stored knowledge is never crowded out by what was said');
+    assert.equal(await name(first, ...luna(first, [x.t1], [x.m1.id])), 'MORE');
+    assert.deepEqual([await statusOf(x.m1.id), await statusOf(x.m2.id)], ['DELETED', 'ACTIVE'], 'forgotten at once');
+    assert.deepEqual(await given(x.u, [x.m1.id, x.m2.id]), every([x.m2.id]), 'and what she read and is not it is given again at once');
+    assert.equal((await withheld(x.u, x.s)).get(x.t1), MARK, 'a message she has not read is held');
+    assert.equal(await stateOf(x.u, asked), 'UNFINISHED');
+    assert.deepEqual((await continuity(x.u, x.now)).outcomes, [{ outcome: 'NOT_DONE' }], 'not reported before it is finished');
+    // Interrupted: the part that was read stands; the next one is what is left.
+    const lost = await claim(x.u, 2048);
+    assert.deepEqual(facts(lost), [], 'nothing is read twice');
+    await again(lost);
+    const next = await claim(x.u, 2048);
+    assert.equal(await name(lost, ...luna(lost, [], [])), 'NO_OP', 'a try that was given up on records nothing');
+    assert.equal(await name(next, ...luna(next, [x.t1], [])), 'MORE');
+    assert.ok(await finish(x.u, [x.t1], [], 2048) >= 1);
+    assert.equal(await stateOf(x.u, asked), 'FOUND');
+    assert.deepEqual((await continuity(x.u, x.now)).outcomes, [{ outcome: 'FORGOTTEN' }]);
+    assert.deepEqual([(await withheld(x.u, x.s)).get(x.t1), (await withheld(x.u, x.s)).size], [MARK, 1]);
+    assert.equal((await scopeOf(first)).unread_session_ids.length, 0, 'every message was read');
+  });
+
+  await section(report, 'A2 it failed again and again: it rests, unfinished and on record; what was not read stays held whatever time goes by', async () => {
+    const x = await scene();
+    const asked = await ask(x.u, x.now);
+    await yes(x.u, x.now, asked);
+    const last = await fail(x.u);
+    const held = async (why) => {
+      assert.deepEqual(await given(x.u, [x.m1.id, x.m2.id]), every([]), why);
+      assert.deepEqual([(await withheld(x.u, x.s)).get(x.t1), await statusOf(x.m1.id), await statusOf(x.m2.id), await stateOf(x.u, asked)], [MARK, 'ACTIVE', 'ACTIVE', 'UNFINISHED'], why);
+    };
+    assert.ok((await scopeOf(last)).paused_at);
+    await held('five tries');
+    for (const by of ['1 day', '400 days']) { await later(x.u, by); assert.equal(await claim(x.u), null, 'no request on its own'); await held(by); }
+    // The person is told, once, and without "forgotten".
+    assert.deepEqual((await continuity(x.u, x.now)).outcomes, [{ outcome: 'NOT_FORGOTTEN' }]);
+    // They write: one try, and not again before an hour, nor without them; twelve in all.
+    let tries = 0;
+    for (let n = 0; n < 16; n += 1) {
+      await exchange(x.u, x.now, 'كلام عادي');
+      const scope = await claim(x.u); if (scope) tries += 1;
+      await exchange(x.u, x.now, 'كلام عادي'); assert.equal(await claim(x.u), null, 'at most hourly');
+      await later(x.u, '61 minutes');
+    }
+    assert.equal(tries, 12);
+    await held('every try is used up');
+    // Asked for again: taken up at once. (So does the server when told to.)
+    assert.equal((await server('SELECT public.server_resume_forgetting_v1($1) AS n', [x.u]))[0].n, 1);
+    await fail(x.u); await held('and failed again');
+    const once = await ask(x.u, x.now);
+    assert.equal(await finish(x.u, [x.t1], [x.m1.id]), 1);
+    assert.deepEqual([await statusOf(x.m1.id), await statusOf(x.m2.id), await stateOf(x.u, asked)], ['DELETED', 'ACTIVE', 'FOUND']);
+    assert.deepEqual(await given(x.u, [x.m1.id, x.m2.id]), every([x.m2.id]), 'recovered');
+    assert.equal((await claim(x.u)).requestTurnId, once, 'and the new question is the next');
+    // NEGATIVE CONTROL: the tries as they were: there is always another one.
+    const y = await scene();
+    await yes(y.u, y.now, await ask(y.u, y.now));
+    await fail(y.u); await later(y.u, '1 day');
+    await control(async () => {
+      const def = (await one("SELECT pg_get_functiondef('public.server_claim_forget_scope_v1(uuid,uuid,integer)'::regprocedure) AS d")).d;
+      const before = def.replace('f.paused_at IS NULL OR (f.resumes', 'true OR (f.resumes'); assert.notEqual(before, def); await q(before);
+      assert.ok(await claim(y.u, 48_000, async (sql, v) => (await q(sql, v)).rows));
+    });
+  });
+
+  await section(report, 'A3 part of it was read before it failed: that part is back, the rest is held', async () => {
+    const x = await scene();
+    await yes(x.u, x.now, await ask(x.u, x.now));
+    const scope = await claim(x.u);
+    // (as if the second fact had not been in the part)
+    await q("DELETE FROM cognition_private.forget_examined WHERE scope_id = $1 AND item_id = $2", [scope.scopeId, x.m1.id]);
+    assert.equal(await name(scope, ...luna(scope, [], [])), 'MORE');
+    await fail(x.u); await later(x.u, '30 days');
+    assert.deepEqual(await given(x.u, [x.m1.id, x.m2.id]), every([x.m2.id]));
+    // NEGATIVE CONTROL: a hold that a limit ends gives the unread one back.
+    await control(async () => {
+      const def = (await one("SELECT pg_get_functiondef(p.oid) AS d FROM pg_proc p WHERE p.proname = 'forget_held_v1'")).d;
+      const broken = def.replace('f.named_at IS NULL AND f.nothing_pointed_at', 'f.named_at IS NULL AND f.paused_at IS NULL AND f.nothing_pointed_at'); assert.notEqual(broken, def); await q(broken);
+      assert.deepEqual(await given(x.u, [x.m1.id], async (sql, v) => (await q(sql, v)).rows), every([x.m1.id]));
+    });
+  });
+
+  await section(report, 'A4 she names nothing, though it is stored: the person is not told that it was forgotten', async () => {
+    const x = await scene();
+    const asked = await ask(x.u, x.now);
+    assert.equal(await finish(x.u, [], []), 1);
+    assert.equal(await stateOf(x.u, asked), 'NOT_FOUND');
+    await yes(x.u, x.now, asked);
+    assert.deepEqual((await continuity(x.u, x.now)).outcomes, [{ outcome: 'NOT_FORGOTTEN' }]);
+    assert.deepEqual([await statusOf(x.m1.id), await given(x.u, [x.m1.id, x.m2.id])], ['ACTIVE', every([x.m1.id, x.m2.id])]);
+    // NEGATIVE CONTROL: the report as it was: a yes recorded is a matter forgotten, whatever was found.
+    await control(async () => {
+      const def = (await one("SELECT pg_get_functiondef(p.oid) AS d FROM pg_proc p WHERE p.proname = 'server_reply_continuity_v1'")).d;
+      const broken = def.replace('WHEN g.named_at IS NOT NULL AND g.found IS NOT FALSE THEN', 'WHEN g.named_at IS NOT NULL THEN'); assert.notEqual(broken, def); await q(broken);
+      assert.deepEqual([await statusOf(x.m1.id), (await continuity(x.u, x.now)).outcomes], ['ACTIVE', [{ outcome: 'FORGOTTEN' }]]);
+    });
+    // Said again, more clearly: found.
+    const clearer = await ask(x.u, x.now);
+    await finish(x.u, [x.t1], [x.m1.id]);
+    await yes(x.u, x.now, clearer);
+    assert.deepEqual([await statusOf(x.m1.id), await stateOf(x.u, clearer), await stateOf(x.u, asked)], ['DELETED', 'FOUND', 'NOT_FOUND']);
+  });
+
+  await section(report, 'A5 finished after the yes was answered: the next reply says so, once, in whatever conversation', async () => {
+    const x = await scene();
+    const asked = await ask(x.u, x.now);
+    await yes(x.u, x.now, asked);
+    await exchange(x.u, x.now, 'كلام بعدها'); // answered while it is not finished
+    assert.deepEqual((await continuity(x.u, x.now)).outcomes, []);
+    await finish(x.u, [x.t1], [x.m1.id]);
+    const other = await newSession(x.u);
+    assert.deepEqual((await continuity(x.u, other)).outcomes, [{ outcome: 'FORGOTTEN' }]);
+    assert.deepEqual((await continuity(x.u, x.now)).outcomes, [{ outcome: 'FORGOTTEN' }]);
+    await exchange(x.u, other, 'كلام في محادثة تانية');
+    assert.deepEqual([(await continuity(x.u, other)).outcomes, (await continuity(x.u, x.now)).outcomes], [[], []], 'told');
+    // Finished later and nothing was found: what was held is given again, and she begins no conversation before they were told.
+    const y = await scene();
+    const theirs = await want({ memoryIds: [y.m2.id] });
+    await reflect(y, { form: [theirs] });
+    await yes(y.u, y.now, await ask(y.u, y.now));
+    await exchange(y.u, y.now, 'كلام بعدها');
+    await finish(y.u, [], []);
+    assert.deepEqual([(await continuity(y.u, y.now)).outcomes, await given(y.u, [y.m1.id])], [[{ outcome: 'NOT_FORGOTTEN' }], every([y.m1.id])]);
+    assert.equal(await waitsFor(y.u, theirs.id), true);
+    await exchange(y.u, y.now, 'واتقاله');
+    assert.equal(await waitsFor(y.u, theirs.id), false);
+  });
+
+  await section(report, 'A6 meanwhile: new messages are learned and what rests on nothing held is brought up; nothing of what is held is given', async () => {
+    const x = await scene();
+    const [mine, theirs] = [await want({ memoryIds: [x.m1.id] }), await want({ memoryIds: [x.m2.id] })];
+    await reflect(x, { form: [mine, theirs] });
+    const held = async (id) => (await one('SELECT cognition_private.initiative_held_v1(i) AS h FROM cognition_private.initiatives i WHERE i.id = $1', [id])).h;
+    await yes(x.u, x.now, await ask(x.u, x.now));
+    const scope = await claim(x.u);
+    await q("DELETE FROM cognition_private.forget_examined WHERE scope_id = $1 AND item_id = $2", [scope.scopeId, x.m1.id]);
+    await name(scope, ...luna(scope, [], []));
+    await fail(x.u);
+    assert.deepEqual([await held(mine.id), await held(theirs.id)], [true, false]);
+    assert.deepEqual([await waitsFor(x.u, mine.id), await waitsFor(x.u, theirs.id)], [true, false], 'it is not what holds the other intention');
+    assert.deepEqual([(await state(mine.id))[0], (await state(theirs.id))[0]], ['WAITING', 'WAITING']);
+    const s = await newSession(x.u);
+    const t = await said(x.u, s, 'كلام جديد بعدها', 0); await only(x.u);
+    await new Promise((done) => { setTimeout(done, 1_200); });
+    const c = await claimReflection({ quiet: 1_000 });
+    assert.deepEqual(c?.turns.map((one1) => one1.turnId), [t], 'what they say now is learned while the old request rests');
+    const given1 = JSON.stringify(await material(c));
+    assert.ok(!given1.includes(x.m1.content) && given1.includes(x.m2.id));
+    assert.equal(await complete(c), 'COMPLETED');
+  });
+
+  await section(report, 'A7 an understanding, a name, an intention: each is read, and forgotten when it is the matter', async () => {
+    const x = await scene();
+    const [gone, asked1, stays] = [await reading(x.u, [x.m2]), await reading(x.u, [x.m2]), await reading(x.u, [x.m2])];
+    const [ends, waits] = [await want({ memoryIds: [x.m2.id] }), await want({ memoryIds: [x.m2.id] })];
+    await reflect(x, { form: [ends, waits] }, { more: () => ({ contexts: [context('اسم فيه الحكاية', [memory(x.m2.id)]), context('الدراسة', [memory(x.m2.id)])] }) });
+    const asked = await ask(x.u, x.now);
+    assert.equal((await server('SELECT public.server_point_forgetting_v1($1, $2, $3) AS r', [x.u, asked, asked1]))[0].r, true, 'the reply pointed at it');
+    assert.equal((await server('SELECT public.server_point_forgetting_v1($1, $2, $3) AS r', [(await scene()).u, asked, stays]))[0].r, false, 'nobody else can');
+    const scope = await claim(x.u);
+    const kinds = new Map(scope.kept.map((i) => [i.id, i.kind]));
+    assert.deepEqual([kinds.get(gone), kinds.get(stays), kinds.get(ends.id)], ['READING', 'READING', 'INITIATIVE']);
+    assert.equal(scope.kept.find((i) => i.id === asked1).asked, true);
+    const named = scope.kept.find((i) => i.kind === 'CONTEXT' && i.content === 'اسم فيه الحكاية').id;
+    assert.equal(await name(scope, ...luna(scope, [], [gone, ends.id, named])), 'NAMED');
+    assert.equal(await stateOf(x.u, asked), 'FOUND');
+    const readable = async () => (await server("SELECT subject_id AS id FROM public.server_cognition_read_filter_v1($1, 'READING', $2::uuid[])", [x.u, [gone, asked1, stays]])).map((r) => r.id).sort();
+    assert.equal((await readable()).length, 3, 'nothing before the yes');
+    await yes(x.u, x.now, asked);
+    assert.deepEqual(await readable(), [stays]);
+    assert.deepEqual([(await state(ends.id))[0], (await state(waits.id))[0]], ['WITHDRAWN', 'WAITING']);
+    assert.deepEqual(new Set((await contextsOf(x.u)).map((c) => c.name)), new Set(['الدراسة', null]));
+    assert.equal(await statusOf(x.m2.id), 'ACTIVE', 'the fact it rested on is hers to judge, and she did not name it');
+  });
+
+  await section(report, 'A8 more was said over the years than one forgetting reads: the rest stays held, and is read when they come back to it', async () => {
+    const x = await scene();
+    const long = 'كلام قديم طويل '.repeat(70).trim();
+    const far = await newSession(x.u);
+    const old = []; for (let n = 0; n < 12; n += 1) old.push(await exchange(x.u, far, long));
+    await learned(x.u, far, old);
+    await q("UPDATE public.conversation_turns SET created_at = created_at - interval '300 days' WHERE session_id = $1", [far]).catch(() => undefined);
+    const asked = await ask(x.u, x.now);
+    await yes(x.u, x.now, asked);
+    const parts = await finish(x.u, [x.t1], [x.m1.id], 2048);
+    assert.ok(parts >= 4 && parts <= 6, `${parts} parts: bounded`);
+    const unread = async () => [...(await withheld(x.u, far)).values()].filter((w) => w === MARK).length;
+    const before = await unread();
+    assert.ok(before > 0, 'not read is not "not there"');
+    assert.deepEqual(await given(x.u, [x.m1.id, x.m2.id]), every([x.m2.id]), 'what is stored was all read');
+    assert.equal(await claim(x.u, 2048), null, 'and nothing is asked for it');
+    const back = await exchange(x.u, far, 'رجعت للمحادثة دي'); await learned(x.u, far, [back]);
+    for (let scope = await claim(x.u, 2048), n = 0; scope; scope = await claim(x.u, 2048), n += 1) { assert.ok(n < 20); assert.deepEqual(facts(scope), []); assert.equal(await name(scope, ...luna(scope, [old[0]], [])), 'NAMED'); }
+    assert.equal(await unread(), 1, 'the one message that is the matter');
+    assert.equal(await claim(x.u, 2048), null);
+  });
+
+  await section(report, 'A9 theirs alone, and only with permission', async () => {
+    const [x, y] = [await scene(), await scene()];
+    await yes(x.u, x.now, await ask(x.u, x.now));
+    assert.deepEqual(await given(y.u, [y.m1.id, y.m2.id]), every([y.m1.id, y.m2.id]), 'nobody else is held');
+    const scope = await claim(x.u);
+    assert.ok(!JSON.stringify(scope).includes(y.m1.id));
+    await again(scope);
+    assert.equal((await server('SELECT outcome FROM public.server_pause_cognitive_analysis_v1($1, $2)', [x.u, randomUUID()]))[0].outcome, 'PAUSED');
+    for (let n = 0; n < 3; n += 1) { const s = await claim(x.u); if (!s) break; assert.equal(s.kept.length, 0); await name(s, ...luna(s, [], [])); }
+    const row = await scopeOf(scope);
+    assert.deepEqual([row.named_at, row.paused_at], [null, null], 'what may not be read is not taken for read, and costs no try');
+    assert.equal(await claim(x.u), null);
+    const account = await count("SELECT count(*) FROM cognition_private.forget_examined WHERE user_id = $1", [x.u]);
+    assert.ok(account > 0);
+  });
+
   await section(report, 'N1 NEGATIVE CONTROL: the reading as it was given before', async () => {
     const x = await scene();
     const asked = await ask(x.u, x.now);
     await control(async () => {
-      const def = (await one("SELECT pg_get_functiondef('public.server_claim_forget_scope_v1(uuid,uuid,integer)'::regprocedure) AS d")).d;
-      const before = def.replace('WHERE v_permitted AND m.user_id', 'WHERE false AND m.user_id').replace('WHERE s.must OR (v_permitted AND', 'WHERE s.must OR (false AND');
+      const def = (await one("SELECT pg_get_functiondef(p.oid) AS d FROM pg_proc p WHERE p.proname = 'forget_items_v1'")).d;
+      const before = def.replaceAll(', true, p.permitted', ', false, false').replace('s.must OR p.permitted', 's.must').replace('ELSE p.unpointed AND p_scope.parts < 4 END', 'ELSE false END');
       assert.notEqual(before, def);
       await q(before);
       const run = async (sql, v) => (await q(sql, v)).rows;
       const scope = await claim(x.u, 48_000, run);
-      assert.ok(!scope.turns.some((t) => t.turnId === x.t1) && scope.facts.length === 0);
+      assert.ok(!scope.turns.some((t) => t.turnId === x.t1) && scope.kept.length === 0);
       await name(scope, ...luna(scope, [x.t1], [x.m1.id]), run);
       const t = await turn(x.u, x.now, { content: 'أيوه', status: 'GENERATING' });
       await q('SET CONSTRAINTS ALL IMMEDIATE');
@@ -289,6 +549,24 @@ async function scenarios(report) {
       assert.equal(told.assistant_turn?.content ?? told.finalized_assistant_turn?.content ?? Object.values(told).at(-1)?.content, 'reply:FORGOTTEN', 'the person is told');
       assert.equal(await statusOf(x.m1.id), 'ACTIVE', 'and the fact is there');
       assert.deepEqual(await given(x.u, [x.m1.id], run), every([x.m1.id]), 'and is given again');
+    });
+  });
+
+  await section(report, 'N3 NEGATIVE CONTROL: what is stored left to whatever room the conversation leaves', async () => {
+    const x = await scene();
+    const long = 'كلام طويل عن حاجة تانية '.repeat(45).trim();
+    const here = []; for (let n = 0; n < 6; n += 1) here.push(await exchange(x.u, x.now, long));
+    await learned(x.u, x.now, here);
+    await yes(x.u, x.now, await ask(x.u, x.now));
+    await control(async () => {
+      const def = (await one("SELECT pg_get_functiondef(p.oid) AS d FROM pg_proc p WHERE p.proname = 'forget_items_v1'")).d;
+      const before = def.replaceAll(', true, p.permitted', ', false, p.permitted').replace('THEN 1 ELSE 2 END', 'THEN 5 ELSE 5 END'); assert.notEqual(before, def); await q(before);
+      const run = async (sql, v) => (await q(sql, v)).rows;
+      const scope = await claim(x.u, 2048, run);
+      assert.ok(!facts(scope).includes(x.m1.id), 'she never saw it');
+      await name(scope, ...luna(scope, [x.t1], [x.m1.id]), run);
+      await q('UPDATE cognition_private.forget_scopes SET named_at = clock_timestamp() WHERE id = $1', [scope.scopeId]); // one reading was all
+      assert.deepEqual(await given(x.u, [x.m1.id], run), every([x.m1.id]), 'and it is given again');
     });
   });
 
