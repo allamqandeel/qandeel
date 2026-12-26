@@ -172,7 +172,7 @@ async function main(): Promise<void> {
   const { ConversationService } = await import('../../../apps/api/src/conversation/conversation.service'); const { KnowledgeEmbeddingIndexWorker } = await import('../../../apps/api/src/hypothesis/knowledge-embedding-index.worker');
   const { UnifiedWorkerHost } = await import('../../../apps/api/src/unified/unified-worker.host');
   const stream = new InProcessStream(join(OUT, 'stream-journal.json'), `check30-${process.pid}`);
-  // A message is read in the background as the product reads it, before the next person begins. It is also thought over only in A (ordinary words and corrections): there the case is about what is then held.
+  // What was said is read and thought over in the background only in A (ordinary words and corrections): there the case is about what is then held.
   const publish = stream.publish.bind(stream); let sent = 0; let background = false; (stream as Json).publish = async (event: Json) => (background ? publish(event) : `${Date.now()}-x${sent++}`);
   const app = (await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(RedisStreamsTransport).useValue(stream).overrideProvider(RedisPostResponseConsumer).useValue(stream).compile()).createNestApplication({ logger: ['error', 'warn'] });
   let came: Json[] = []; app.get(UnifiedWorkerHost, { strict: false }).observe = (result: string, audit: Json) => { came.push({ result, audit: audit ?? null }); };
@@ -233,7 +233,7 @@ async function main(): Promise<void> {
       } catch (error) { throw error instanceof Failure ? error : new Failure(current.broken.length > 0 ? 'MODEL' : 'TOOL', `not set up: ${String((error as Json)?.message ?? error).slice(0, 220)}`); }
       const before = await held(user); result.before = before;
       if (x.kind === 'REPLY') {
-        background = true; const session = s.session || (await talk.createSession(user, userToken(user)) as Json).id; result.replies = [];
+        background = x.id.startsWith('A'); const session = s.session || (await talk.createSession(user, userToken(user)) as Json).id; result.replies = [];
         const say = async (content: string) => { const t = Date.now(); let r: Json; const were = current!.broken.length;
           try { if (injected === 'PRODUCT') throw new Error('injected'); r = await talk.createTurn(user, userToken(user), session, { content }, zone); } catch (error) { throw current!.stopped ?? new Failure(current!.broken.length > were ? 'MODEL' : 'PRODUCT', String((error as Json)?.message ?? error).slice(0, 220)); }
           if (current!.stopped) throw current!.stopped; const text = r?.assistantTurn?.content ?? null; result.replies.push({ said: content, reply: text, ms: Date.now() - t });
@@ -245,8 +245,8 @@ async function main(): Promise<void> {
         if (background) {
           await until('the background reading', 'PRODUCT', 120_000, async () => await count(`SELECT count(*)::int AS n FROM public.runtime_event_outbox o LEFT JOIN public.post_response_intelligence_executions e ON e.source_turn_id = o.subject_turn_id
             WHERE o.event_type = 'ConversationTurnCompleted' AND o.subject_user_id = $1 AND (e.id IS NULL OR e.state = 'RUNNING')`, [user]) === 0);
-          if (x.id.startsWith('A') && x.analysis === 'ALLOWED') { await emu.owner(PASS.ageStatement(user, 301, 'seconds')); await until('the reflection', 'PRODUCT', 180_000, async () => await count(`SELECT ((SELECT count(*) FROM cognition_private.unlearned_turns_v1($1, $2)) + (SELECT count(*) FROM cognition_private.reflections r WHERE r.user_id = $1 AND r.state = 'CLAIMED'))::int AS n`, [user, session]) === 0); }
-          else if (x.analysis !== 'ALLOWED') await sleep(6_000); // two rounds of the worker: whatever was not allowed would have begun
+          if (x.analysis === 'ALLOWED') { await emu.owner(PASS.ageStatement(user, 301, 'seconds')); await until('the reflection', 'PRODUCT', 180_000, async () => await count(`SELECT ((SELECT count(*) FROM cognition_private.unlearned_turns_v1($1, $2)) + (SELECT count(*) FROM cognition_private.reflections r WHERE r.user_id = $1 AND r.state = 'CLAIMED'))::int AS n`, [user, session]) === 0); }
+          else await sleep(6_000); // two rounds of the worker: whatever was not allowed would have begun
         }
       } else await until('the reflection', 'PRODUCT', 180_000, async () => { if (injected === 'PRODUCT') throw new Failure('PRODUCT', 'injected'); return await count("SELECT count(*)::int AS n FROM cognition_private.reflections r WHERE r.user_id = $1 AND r.state = 'DONE'", [user]) > 0; });
       // The reflection keeps some changes for a moment later; what it says it kept is there.
