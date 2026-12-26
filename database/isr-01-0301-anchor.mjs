@@ -39,7 +39,7 @@ export function withholding(body, name) {
 /** The reverse: a live body of the function `name` with exactly those edits undone (each must stand once). */
 export function withoutWithholding(live, name) {
   const bare = name.slice(name.lastIndexOf('.') + 1);
-  let out = live;
+  let out = askedOneByOneIn(live);
   for (const e of [...declared(TEXT_0297, bare), ...declared(TEXT_0301, bare)].reverse()) {
     assert.equal(out.split(e.to).length - 1, 1, `${name}: the live body carries the withholding edit once`);
     out = out.split(e.to).join(e.from);
@@ -47,9 +47,12 @@ export function withoutWithholding(live, name) {
   return out;
 }
 
+/** 0314 (declared, 2026-12-26) asks the question for all Readings at once: the same line as it was asked, one by one. */
+export const askedOneByOneIn = (live) => live.replace(/\(([a-z_0-9.]+) = ANY \(\(SELECT cognition_private\.withheld_readings_v1\((p_user_id|v_row\.user_id)\)\)::uuid\[\]\)\)/gu, 'cognition_private.reading_withheld_v1($2, $1)');
+
 /** A live definition with 0301's own edits undone (each `to` stands once); one that carries none is returned unchanged. */
 export function before0301(live) {
-  let out = live;
+  let out = askedOneByOneIn(live);
   for (const e of editsOf(TEXT_0301).filter((x) => x.to.includes('withheld'))) if (out.split(e.to).length === 2) out = out.split(e.to).join(e.from);
   return out;
 }

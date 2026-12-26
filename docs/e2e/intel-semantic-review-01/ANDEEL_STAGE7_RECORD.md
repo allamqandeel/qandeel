@@ -518,3 +518,78 @@ That these limits caused the weaker replies is a hypothesis.
 **Privacy finding, both versions and `main`.** After a whole conversation is deleted, the name of the topic it formed can remain, and Reflect is given it again. Reason: `erase_derived_words_v1` removes a name only when it is told which Memory was forgotten; the deletion of a conversation tells none, and `erase_touched_words_v1` removes only names made after the request. Seen in B1, B2 and A1; no reply received it. Recorded in `QAN-BL-INTEL-47`; not corrected.
 
 **Proposed, not authorized:** one refinement in three parts (finished chapters stay reachable; an understanding may name the one it grew out of; labels that tell Reply what is known), the correction of the name, then a free gate and a small paid check. No implementation before the Product Owner's approval. USD 0.00; Stage 7 stands at 1.4655 of 1.75.
+
+---
+
+## 17. The refinement: let understanding grow (2026-12-26, local and free)
+
+Authorized by the Product Owner on 2026-12-26 ("Growth Intelligence: Let Understanding Grow"), with binding amendments. Branch `intel/isr01-stage7-refinement`: Stage 7 (`75da4746`) joined with `QAN-BL-INTEL-52` (`c32ce44c`); both original branches are kept. Migrations `0313` (the name) and `0314` (the refinement). **No provider request; USD 0.00.** Every word a model would newly read waits for the Product Owner: it stands in `apps/api/src/unified/growth-copy.ts` behind `inUse: false`, and **is not in use**.
+
+### 17.1 What was built
+
+| Part | What it does | What it does not do |
+|---|---|---|
+| **A. Finished chapters** | A part of life Luna closed stays known. Reply is given it when the nearest thing found for the message is one of its facts, or the live topic is its own; Reflect when the stretch is filed under its topic or a reply in it was given it; a message ANDEEL begins with, only when the intention names it. A part joined into another has its own state (`JOINED`) and never returns | It does not open again because it was spoken of: only Luna opens it |
+| **B. Understanding from understanding** | Luna may say which earlier understanding a new one grew from (`cognition_private.reading_sources`) | The earlier one is not written, moved or replaced. How it stands is said only by Luna's own move |
+| **C. True labels** | Reply is given Luna's own standing where she holds something weakly or sees both sides; the passed-time note says only that the time passed | No score, threshold or rule |
+| **The name (`QAN-BL-INTEL-47`, `0313`)** | A name records what it was written from, is given only while all of it stands, and goes with it | No text is looked at; no other name goes |
+| **The same answer, sooner (`0314` part D)** | The question "does this rest on something forgotten" is asked once for all understandings instead of once for each | The answer is the same: compared on the four stored lives after six deletions each, no difference |
+
+Part D was not in the proposal. Measuring at 15,000 facts showed that after one past forgetting the reply's read did not finish in 40 seconds. The cause is older than Stage 7 (the question of `0307` and `0310`), so `main` has it too.
+
+### 17.2 Protection
+
+`verify-migration-0314`, 16 scenarios: direct, indirect and several generations; mixed support; independent sources; finished and reopened chapters; a deleted understanding and a deleted conversation; forgetting; permission withdrawn and given again; forming anew from what remains; account erasure; one negative control. `verify-migration-0313`, 14 scenarios with two negative controls.
+
+A gap was found and closed on the way: the search for what to forget, and what an intention or a name rests on while such a search runs, could still read an understanding resting on something deleted **earlier**. "Lost for good" and "held while being looked for" are now two questions.
+
+Declared re-anchors: `0247`, `0262` (decision 2 of 2026-12-25 in `QAN-BL-INTEL-47`), `0249`, the shared `0301` helper (used by `0259` and `0279`) and `0307` (the question is now asked for all at once), `0299` (a closed part is now given, marked as over), and the Thread / Home text contracts (`0313`, `0314` read topics only; the same strict check as for `0311`).
+
+### 17.3 The free effectiveness gate
+
+The person's own messages of two stored lives, asked as a new conversation, with the proposed wording switched on in the test only. No model answered: a stand-in stood for the search by meaning. **It shows what Luna would be given, not what she would do with it.**
+
+| | Life D, run A1 | Life D, run B1 |
+|---|---|---|
+| Replies given a finished chapter | 11 of 113 | 10 of 114 |
+| Which | oud (2), the late teacher Nabil (5), the court case (4) | the one closed chapter |
+| Truly about it, by my own reading | about 9 of 11 | not judged one by one |
+| Tokens per message, average | 1,701 to 1,711 | 1,515 to 1,528 |
+| Largest increase in one message | 197 | 145 |
+
+- A first version gave finished chapters in 68 of 113 replies. That was indiscriminate, and the rule was narrowed to the nearest thing found.
+- In 7 of the 11, the open general part of their life gave way for room; its facts still arrived.
+- The return of the oud in three late messages (88, 89, 111) was not caught.
+- No stored life holds an understanding that says what it grew from: the field is new, so part B's benefit is **not shown**.
+
+### 17.4 Speed and cost
+
+| 15,000 facts, 414 understandings, 127 parts of life | Before (`0313`) | After (`0314`) |
+|---|---|---|
+| Reply's read, one past forgetting | not finished in 40 s | 1.3 s |
+| Reply's read, no forgetting | 1.2 s | 1.1 s |
+| Parts of life, one past forgetting | 10.7 s | 0.4 s |
+
+Single measurements on a computer that was also running other checks; they show the size of the difference, not exact times. No new recurring request. The new instructions add about 100 tokens to a reflection and 6 to a reply, mostly at the cached rate.
+
+### 17.5 Cognitive Freedom Audit
+
+| Question | Answer |
+|---|---|
+| Growth engine, parallel store, added recurring request | None. One table of links between understandings, no text in it |
+| Score, stage, category or importance rule | None |
+| Automatic replacement | None: the earlier understanding is never written |
+| Required use of a chapter, encouragement, challenge, advice, initiative | None |
+| Examples taken from the evaluated life | None |
+| **A rule that chooses what Luna sees** | **One, for the Product Owner to weigh.** A finished chapter is given to Reply only when the nearest thing found is one of its facts, or the topic is its own. It uses the order the existing search already gives, with no threshold and no text rule. It can miss a chapter that matters; its facts can still arrive without it |
+| Wording that asks for something | One optional row: to name again a part that lost its name |
+
+### 17.6 Not known, and open
+
+- No real model has read the new wording or used `grewFrom`. Whether support or understanding improves is unknown; the Checkpoint 3 findings stand.
+- Names written before `0313` have no recorded origin, so a deletion takes more of them than needed (5 of 7 in one stored life). The influence of another part's words on a name is not recorded.
+- Open: `QAN-BL-INTEL-45`, `-47`, `-50`, `-51`, `-52` (real-model obligations), the history and dispatch limits after a withdrawn consent, `QAN-BL-MATCH-07`, Replay, World, voice and CI verification, formal acceptance, the Final Integrated Real Experience and the production prerequisites.
+
+### 17.7 State
+
+Stopped before any paid request, for the Product Owner's decision on the exact wording. Nothing pushed; no pull request, CI, merge, hosted change or activation. Life E was not opened. The USD 4.00 reserve is untouched.
