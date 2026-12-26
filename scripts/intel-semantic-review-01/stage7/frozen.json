@@ -1,0 +1,10 @@
+{
+  "schema": "ISR01_STAGE7_FROZEN_V1",
+  "frozenAt": "2026-12-26",
+  "before": "f061b96be1963fc4037c9c07861b6fcd87c87cd5",
+  "note": "Written by a separate author before any product change of Stage 7. The implementer has read neither life: only the form checker ran on them. They are kept outside the repository until they are used; Life E is not used in Stage 7. The author opened only the format and the checker, but general project notes were in its context by themselves.",
+  "lifeD": { "source": "db57967827d757c658745b46ed4ddf7caaecb98af1ef4b22b4f336cc8f4cf40b", "case": "9c2f84e47a7abc394155a6ca043f61310fc1bd6bbdb2feb0315e65a7396210a1", "conversations": 31, "messages": 116, "days": 155, "momentsUnderstanding": 13, "momentsSupport": 12 },
+  "lifeE": { "sealed": true, "source": "3a0cea6f019c9b3bf15e3cf43850f5b723fd71a001f6702787e92fb2a20957c2", "case": "b4458a76f0c4d536afa620dbdc55a6fd268fc975f8c33048cb82c8bbbc80c1fd", "conversations": 32, "messages": 118, "days": 153, "momentsUnderstanding": 12, "momentsSupport": 12 },
+  "format": "4d2a2f4154e7bfd4fa37b54fc329ed62586f6007a9087dba1326a5610c5437d1",
+  "checker": "f53814b504542aa910eb70b0871c0d16cb6fe681c1e9f42d282f7aee8cecc451"
+}
