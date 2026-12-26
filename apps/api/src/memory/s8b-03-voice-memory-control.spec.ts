@@ -5,7 +5,7 @@ import { MemoryControlService } from './memory-control.service';
 import type { MemoryControlRepository } from './memory-control.repository';
 import { MemoryWriteEvaluatorService } from './memory-write-evaluator.service';
 import {
-  clarificationReply, forgottenReply, notHeardClearlyReply, voiceCorrectionQuestion, voiceDisableQuestion, voiceForgetQuestion,
+  clarificationReply, forgettingUnderWayReply, forgottenReply, notHeardClearlyReply, voiceCorrectionQuestion, voiceDisableQuestion, voiceForgetQuestion,
 } from './memory-control.copy';
 import type { MemoryCommandVoiceSource, PendingMemoryClarification, PendingSubjectClarification } from './memory-control.types';
 import type { MemoryRecord } from './memory.types';
@@ -31,6 +31,7 @@ function setup(rows: MemoryRecord[], pending: {
   clarification?: PendingMemoryClarification; subject?: PendingSubjectClarification;
 } = {}) {
   const repository = {
+    unified: jest.fn().mockResolvedValue(false),
     listControllable: jest.fn().mockResolvedValue(rows),
     findOwned: jest.fn().mockImplementation(async (_t: string, _u: string, ids: readonly string[]) => rows.filter((row) => ids.includes(row.id))),
     findPendingClarification: jest.fn().mockResolvedValue(pending.clarification),
@@ -96,6 +97,15 @@ describe('S8B-03 spoken Memory commands (E8, §4.9.4)', () => {
   it.each(['HIGH', 'MEDIUM'] as const)('a spoken FORGET from %s is never executed: it asks the C-55 confirmation', async (band) => {
     const { service } = setup([COFFEE]);
     await expect(service.plan(turn('انسى إني بحب كافيه النيل.', voice(band)).turn)).resolves.toEqual({
+      kind: 'FORGET', outcome: 'CLARIFICATION_REQUIRED', candidateMemoryIds: [COFFEE.id], reply: voiceForgetQuestion('ar', COFFEE.content),
+    });
+  });
+
+  it('on the one path a named fact is forgotten at once and said to be unfinished when typed; spoken, it still asks first (0310)', async () => {
+    const { service, repository } = setup([COFFEE]);
+    repository.unified.mockResolvedValue(true);
+    await expect(service.plan(turn('انسى إني بحب كافيه النيل.').turn)).resolves.toMatchObject({ outcome: 'FORGOTTEN', targetMemoryId: COFFEE.id, reply: forgettingUnderWayReply('ar') });
+    await expect(service.plan(turn('انسى إني بحب كافيه النيل.', voice('HIGH')).turn)).resolves.toEqual({
       kind: 'FORGET', outcome: 'CLARIFICATION_REQUIRED', candidateMemoryIds: [COFFEE.id], reply: voiceForgetQuestion('ar', COFFEE.content),
     });
   });

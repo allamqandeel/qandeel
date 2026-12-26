@@ -23,6 +23,7 @@ const SMOKING: MemoryRecord = { ...OCTOBER, id: '3e3e3e3e-0000-4000-8000-0000000
 
 function service(rows: MemoryRecord[]) {
   const repository = {
+    unified: jest.fn().mockResolvedValue(false),
     listControllable: jest.fn().mockResolvedValue(rows),
     findOwned: jest.fn().mockImplementation(async (_t: string, _u: string, ids: readonly string[]) => rows.filter((row) => ids.includes(row.id))),
     findPendingClarification: jest.fn().mockResolvedValue(undefined),

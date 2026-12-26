@@ -14,7 +14,7 @@ import {
 } from './memory-control.interpreter';
 import { distinctiveWords, resolveMemoryTarget, resolveReversalTarget, type MemoryTargetResolution } from './memory-control.resolution';
 import {
-  alreadyCorrectReply, alreadyRememberedReply, clarificationReply, correctedReply, disabledReply, forgottenReply, forgottenWordsReply,
+  alreadyCorrectReply, alreadyRememberedReply, clarificationReply, correctedReply, disabledReply, forgettingUnderWayReply, forgottenReply, forgottenWordsReply,
   inspectReply, notHeardClearlyReply, plainReply, rememberedReply, subjectQuestionReply, voiceCorrectionQuestion, voiceDisableQuestion,
   voiceForgetQuestion, type MemoryControlLanguage,
 } from './memory-control.copy';
@@ -292,7 +292,7 @@ export class MemoryControlService {
         if (resolution.state === 'NONE') return null;
         // Unanchored words that happen to match one Memory («امسح الصورة») are confirmed, never acted on directly.
         if (soft) return clarification(intent.kind, language, [resolution.memory]);
-        return lifecycleChange(intent.kind, language, resolution.memory);
+        return this.withHowItStands(turn, language, lifecycleChange(intent.kind, language, resolution.memory));
       }
     }
   }
@@ -576,7 +576,20 @@ export class MemoryControlService {
       const current = rows.filter((memory) => memory.user_id === turn.userId && isCurrent(memory, now));
       return this.correction(language, chosen, original.replacement, now, current, pending.commandId, negation, original.asSaid, undefined, original.previous);
     }
-    return { ...lifecycleChange(pending.kind, language, chosen), ...answering };
+    return this.withHowItStands(turn, language, { ...lifecycleChange(pending.kind, language, chosen), ...answering });
+  }
+
+  /**
+   * 0310: the fact is forgotten with this command; whatever else is that matter is found by a reading. "Forgotten" is said when that
+   * reading is done, as it is when the question was asked before; until then the reply says that it is not complete.
+   */
+  private async withHowItStands(turn: MemoryControlTurn, language: MemoryControlLanguage, plan: MemoryControlPlan): Promise<MemoryControlPlan> {
+    if (plan.kind !== 'FORGET' || !await this.repository.unified(turn.userId).catch(() => true)) return plan;
+    if (plan.answersCommandId !== undefined && await this.repository.forgettingState(turn.userId, plan.answersCommandId) !== 'UNFINISHED') return plan;
+    const unfinished: MemoryControlPlan = { ...plan, reply: forgettingUnderWayReply(language) };
+    const words = NAMED_WORDS.get(plan); // (a spoken one still asks, in these words)
+    if (words) NAMED_WORDS.set(unfinished, words);
+    return unfinished;
   }
 
   /**

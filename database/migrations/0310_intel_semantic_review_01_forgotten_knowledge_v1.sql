@@ -9,7 +9,7 @@
 -- 2. It is read in parts, each within the budget, what is kept before what was said, and every item once. What she read is written down item by
 --    item (forget_examined): a part that did not come does not undo the ones that did, and what was not read is never taken for "not it".
 -- 3. After the yes, an item is held back until she has read it: then it is given again, or it is forgotten, at once. Nothing else ends the hold -
---    no time, no number of tries.
+--    no time, no number of tries. It is one rule, whether the yes was about one stored fact (which is forgotten with it) or about none.
 -- 4. The tries are bounded: after five in a row that failed the scope rests (paused_at). It is tried again when the person writes (at most hourly,
 --    twelve times), at once when they ask for a forgetting again, or when the server is told to. It stays on record and unfinished until it is done.
 -- 5. FORGOTTEN is reported when it is finished and something was found; before that, and when nothing was, the person is told so.
@@ -34,9 +34,7 @@ BEGIN
 END$$;
 
 ALTER TABLE cognition_private.forget_scopes
-  -- Confirmed with no stored fact behind the question.
-  ADD COLUMN nothing_pointed_at boolean NOT NULL DEFAULT false,
-  -- When it was finished: whether the matter was found anywhere but in the request itself. (NULL: finished before 0310.)
+  -- Whether the matter was found anywhere but in the request itself: the stored fact the yes was about, or what the reading named. (NULL: not known yet, or finished before 0310.)
   ADD COLUMN found boolean,
   -- How many parts were read.
   ADD COLUMN parts integer NOT NULL DEFAULT 0,
@@ -78,18 +76,25 @@ SELECT pg_temp.isr01_0310_edit('cognition_private.record_forget_scope_v1()'::reg
   jsonb_build_object('from', E'v_scope := cognition_private.forget_scope_of_v1(NEW.user_id, NEW.id);',
     'to', E'v_scope := cognition_private.forget_scope_of_v1(NEW.user_id, NEW.id);\n  PERFORM cognition_private.resume_forgetting_v1(NEW.user_id); /* ISR-01 (0310) */'),
   jsonb_build_object('from', E'SET state = ''CONFIRMED'', confirm_turn_id = NEW.source_turn_id,',
-    'to', E'SET state = ''CONFIRMED'', confirm_turn_id = NEW.source_turn_id, nothing_pointed_at = NEW.target_memory_id IS NULL, /* ISR-01 (0310) */')));
+    'to', E'SET state = ''CONFIRMED'', confirm_turn_id = NEW.source_turn_id, found = CASE WHEN NEW.target_memory_id IS NOT NULL THEN true ELSE f.found END, /* ISR-01 (0310) */')));
 CREATE FUNCTION cognition_private.resume_forgetting_v1(p_user_id uuid) RETURNS integer
 LANGUAGE sql SET search_path = '' AS $$
   WITH x AS (UPDATE cognition_private.forget_scopes f SET failures = 0, paused_at = NULL, resumes = 0, retry_at = '-infinity'
               WHERE f.user_id = p_user_id AND f.paused_at IS NOT NULL AND f.state <> 'DECLINED' RETURNING 1) SELECT count(*)::integer FROM x
 $$;
 
+-- Confirmed and not finished. (0297's own bound: a person who was never on the one path has no reading that would finish it.)
+CREATE FUNCTION cognition_private.unfinished_forgettings_v1(p_user_id uuid) RETURNS SETOF cognition_private.forget_scopes
+LANGUAGE sql STABLE SET search_path = '' AS $$
+  SELECT f.* FROM cognition_private.forget_scopes f WHERE f.user_id = p_user_id AND f.state = 'CONFIRMED' AND f.named_at IS NULL
+     AND EXISTS (SELECT 1 FROM cognition_private.unified_people p WHERE p.user_id = p_user_id)
+$$;
+
 -- One of the items a confirmed forgetting may reach, not read yet (or read, and it is the matter). Given again once she read it and did not name it.
 CREATE FUNCTION cognition_private.forget_held_v1(p_user_id uuid, p_kind text, p_item_id uuid, p_since timestamptz) RETURNS boolean
 LANGUAGE sql STABLE SET search_path = '' AS $$
-  SELECT EXISTS (SELECT 1 FROM cognition_private.forget_scopes f
-                  WHERE f.user_id = p_user_id AND f.state = 'CONFIRMED' AND f.named_at IS NULL AND f.nothing_pointed_at AND p_since <= f.confirmed_at
+  SELECT EXISTS (SELECT 1 FROM cognition_private.unfinished_forgettings_v1(p_user_id) f
+                  WHERE p_since <= f.confirmed_at
                     AND NOT EXISTS (SELECT 1 FROM cognition_private.forget_examined x WHERE x.scope_id = f.id AND x.kind = p_kind AND x.item_id = p_item_id AND x.read_at IS NOT NULL AND NOT x.named))
 $$;
 
@@ -100,7 +105,7 @@ SELECT pg_temp.isr01_0310_edit('cognition_private.withheld_spans_but_v1(uuid,uui
   jsonb_build_object('from', 'OR (s.named_at IS NULL AND t.created_at <= s.confirmed_at', 'to', 'OR (p_but IS NULL AND s.named_at IS NULL AND t.created_at <= s.confirmed_at
           AND NOT EXISTS (SELECT 1 FROM cognition_private.forget_examined x WHERE x.scope_id = s.id AND x.kind = ''TURN'' AND x.item_id = t.id AND x.read_at IS NOT NULL) /* ISR-01 (0310) */'),
   jsonb_build_object('from', 'AND (t.session_id = s.session_id OR t.id = ANY (s.origin_turn_ids)',
-    'to', 'AND (s.nothing_pointed_at OR t.session_id = s.session_id OR t.id = ANY (s.origin_turn_ids)')));
+    'to', 'AND (EXISTS (SELECT 1 FROM cognition_private.unified_people p WHERE p.user_id = t.user_id) OR t.session_id = s.session_id OR t.id = ANY (s.origin_turn_ids)')));
 
 -- What the found words withhold (0301, 0307), under its own name; and what may be supplied: also not what is held.
 DO $$
@@ -113,7 +118,7 @@ CREATE OR REPLACE FUNCTION cognition_private.withheld_memories_v1(p_user_id uuid
 LANGUAGE plpgsql STABLE SET search_path = '' AS $$
 BEGIN
   IF NOT cognition_private.forgetting_confirmed_v1(p_user_id) THEN RETURN '{}'; END IF;
-  IF NOT EXISTS (SELECT 1 FROM cognition_private.forget_scopes f WHERE f.user_id = p_user_id AND f.state = 'CONFIRMED' AND f.named_at IS NULL AND f.nothing_pointed_at) THEN
+  IF NOT EXISTS (SELECT 1 FROM cognition_private.unfinished_forgettings_v1(p_user_id)) THEN
     RETURN cognition_private.memories_of_found_words_v1(p_user_id);
   END IF;
   RETURN cognition_private.memories_of_found_words_v1(p_user_id) || ARRAY(
@@ -156,12 +161,11 @@ $$;
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 2. WHAT GOES ON MEANWHILE
 -- ---------------------------------------------------------------------------------------------------------------------
--- Learning: a message that is held waits, the others do not. The whole person waits only while the finding is being tried and the hold is not by
--- item (the question is still open, or it pointed at one stored fact): some fifteen minutes at the most, since a scope that rests does not count.
+-- Learning: a message that is held waits, the others do not. The whole person waits only while the finding is being tried and nothing is held by item
+-- yet (the question is still open): some fifteen minutes at the most, since a scope that rests does not count.
 CREATE FUNCTION cognition_private.forgetting_being_found_v1(p_user_id uuid) RETURNS boolean
 LANGUAGE sql STABLE SET search_path = '' AS $$
-  SELECT EXISTS (SELECT 1 FROM cognition_private.forget_scopes f WHERE f.user_id = p_user_id AND f.named_at IS NULL AND f.paused_at IS NULL
-                   AND CASE f.state WHEN 'CONFIRMED' THEN NOT f.nothing_pointed_at WHEN 'REQUESTED' THEN f.id IN (SELECT a.scope_id FROM cognition_private.forgetting_awaited_v1(p_user_id) a) ELSE false END)
+  SELECT EXISTS (SELECT 1 FROM cognition_private.forget_scopes f JOIN cognition_private.forgetting_awaited_v1(p_user_id) a ON a.scope_id = f.id WHERE f.named_at IS NULL AND f.paused_at IS NULL)
 $$;
 SELECT pg_temp.isr01_0310_edit('cognition_private.unlearned_turns_v1(uuid,uuid)'::regprocedure, jsonb_build_array(
   jsonb_build_object('from', 'WHERE w.turn_id = t.id OR w.turn_id = ANY (r.ids)),', 'to', 'WHERE w.turn_id = t.id OR w.turn_id = ANY (r.ids))
@@ -178,12 +182,13 @@ SELECT pg_temp.isr01_0310_edit('public.server_complete_reflection_v1(uuid,intege
      OR cognition_private.forgetting_being_found_v1(v_row.user_id)$e$),
   jsonb_build_object('from', $e$WHERE NOT f.named OR f.created_at > v_row.claimed_at)$e$, 'to', $e$WHERE f.created_at > v_row.claimed_at)$e$)));
 
+-- (NOT_DONE: the stored fact it was about is gone, and the rest was not all read.)
 -- A yes whose forgetting ended, or came to rest, after the reply that answered it: told once, by the next reply, in whatever conversation.
 CREATE FUNCTION cognition_private.forgetting_news_v1(p_user_id uuid) RETURNS TABLE (confirm_turn_id uuid, outcome text, at timestamptz)
 LANGUAGE sql STABLE SET search_path = '' AS $$
-  SELECT f.confirm_turn_id, CASE WHEN f.named_at IS NOT NULL AND f.found IS NOT FALSE THEN 'FORGOTTEN' ELSE 'NOT_FORGOTTEN' END, e.at
+  SELECT f.confirm_turn_id, CASE WHEN f.named_at IS NOT NULL AND f.found IS NOT FALSE THEN 'FORGOTTEN' WHEN f.found THEN 'NOT_DONE' ELSE 'NOT_FORGOTTEN' END, e.at
     FROM cognition_private.forget_scopes f CROSS JOIN LATERAL (SELECT CASE WHEN f.named_at IS NOT NULL THEN f.named_at ELSE f.paused_at END AS at) e
-   WHERE f.user_id = p_user_id AND f.state = 'CONFIRMED' AND f.confirm_turn_id IS NOT NULL AND f.nothing_pointed_at AND e.at > f.confirmed_at
+   WHERE f.user_id = p_user_id AND f.state = 'CONFIRMED' AND f.confirm_turn_id IS NOT NULL AND e.at > f.confirmed_at
      -- (a try because the person wrote is no news: it was told when it first came to rest)
      AND (f.named_at IS NOT NULL OR f.resumes = 0)
      AND NOT EXISTS (SELECT 1 FROM public.conversation_turns a WHERE a.user_id = p_user_id AND a.role = 'ASSISTANT' AND a.status = 'COMPLETED' AND a.source_turn_id IS NOT NULL AND a.created_at > e.at
@@ -210,7 +215,7 @@ SELECT pg_temp.isr01_0310_edit('cognition_private.initiative_sources_stand_v1(uu
   jsonb_build_object('from', 'unnest(cognition_private.withheld_memories_v1(p_user_id)) w', 'to', 'unnest(cognition_private.memories_of_found_words_v1(p_user_id)) w'),
   jsonb_build_object('from', 'OR cognition_private.reading_withheld_v1(p_user_id, i.id))',
     'to', $e$OR (cognition_private.reading_withheld_v1(p_user_id, i.id)
-                             AND NOT EXISTS (SELECT 1 FROM cognition_private.forget_scopes f WHERE f.user_id = p_user_id AND f.state = 'CONFIRMED' AND f.named_at IS NULL AND f.nothing_pointed_at)))$e$),
+                             AND NOT EXISTS (SELECT 1 FROM cognition_private.unfinished_forgettings_v1(p_user_id))))$e$),
   jsonb_build_object('from', 'OR (cognition_private.unit_withheld_v1(p_user_id, u.id)',
     'to', 'OR (cognition_private.unit_withheld_v1(p_user_id, u.id) AND NOT EXISTS (SELECT 1 FROM cognition_private.withheld_words w WHERE w.turn_id = u.source_turn_id AND w.unread)')));
 
@@ -219,15 +224,14 @@ SELECT pg_temp.isr01_0310_edit('cognition_private.initiative_sources_stand_v1(uu
 -- ---------------------------------------------------------------------------------------------------------------------
 -- Everything a forgetting may reach, once. must: it is finished only when this was read. allowed: it may be given to be read at all.
 --   1 the facts the asking reply was given; 2 what else is kept; 3 the conversations it must read (0297); 4 their other conversations, newest first,
---   which must be read too, up to four parts, when no stored fact stood behind the question.
+--   which must be read too, up to four parts.
 -- Never: a deleted conversation or fact, what an earlier forgetting took, or what was said while analysis was not permitted.
 CREATE FUNCTION cognition_private.forget_items_v1(p_scope cognition_private.forget_scopes, p_origins uuid[])
 RETURNS TABLE (kind text, id uuid, role text, content text, at timestamptz, rank integer, must boolean, allowed boolean, tokens integer)
 LANGUAGE sql STABLE SET search_path = '' AS $$
   WITH bar AS MATERIALIZED (SELECT b.kind, b.id FROM cognition_private.barred_set_v1(p_scope.user_id) b),
   p AS MATERIALIZED (SELECT coalesce(p_scope.confirmed_at, pg_catalog.clock_timestamp()) AS until,
-         coalesce((SELECT cognition_private.analysis_permitted_v1(cognition_private.state_of_v1(h)) FROM cognition_private.consent_heads h WHERE h.user_id = p_scope.user_id), false) AS permitted,
-         CASE p_scope.state WHEN 'CONFIRMED' THEN p_scope.nothing_pointed_at ELSE coalesce((SELECT cardinality(c.candidate_memory_ids) = 0 FROM public.memory_control_commands c WHERE c.id = p_scope.id), false) END AS unpointed),
+         coalesce((SELECT cognition_private.analysis_permitted_v1(cognition_private.state_of_v1(h)) FROM cognition_private.consent_heads h WHERE h.user_id = p_scope.user_id), false) AS permitted),
   said AS (
     SELECT t.id, t.role, t.content, t.created_at, t.session_id, t.source_turn_id,
            (t.session_id = p_scope.session_id
@@ -240,7 +244,7 @@ LANGUAGE sql STABLE SET search_path = '' AS $$
   items AS (
     SELECT 'TURN'::text AS kind, s.id, s.role, s.content, s.created_at AS at, CASE WHEN s.must THEN 3 ELSE 4 END AS rank,
            -- (after the request there are only the question, the yes and its answer: withheld whole as they are, and no reason for another part)
-           CASE WHEN s.must THEN NOT (s.session_id = p_scope.session_id AND s.created_at > (SELECT r.created_at FROM public.conversation_turns r WHERE r.id = p_scope.request_turn_id)) ELSE p.unpointed AND p_scope.parts < 4 END AS must, s.must OR p.permitted AS allowed
+           CASE WHEN s.must THEN NOT (s.session_id = p_scope.session_id AND s.created_at > (SELECT r.created_at FROM public.conversation_turns r WHERE r.id = p_scope.request_turn_id)) ELSE p_scope.parts < 4 END AS must, s.must OR p.permitted AS allowed
       FROM said s, p
      WHERE s.must OR (NOT EXISTS (SELECT 1 FROM bar WHERE bar.kind = 'SESSION' AND bar.id = s.session_id)
                       AND NOT EXISTS (SELECT 1 FROM cognition_private.evidence_epochs e WHERE e.evidence_id = coalesce(s.source_turn_id, s.id) AND NOT e.analysis_permitted))
@@ -395,15 +399,13 @@ BEGIN
                     AND NOT EXISTS (SELECT 1 FROM cognition_private.forget_examined e WHERE e.scope_id = p_scope_id AND e.kind = i.kind AND e.item_id = i.id AND e.read_at IS NOT NULL)) INTO v_left;
   IF v_left THEN RETURN 'MORE'; END IF;
   -- Older conversations beyond what one forgetting reads at once: not read is not "not there", so they stay withheld.
-  IF (CASE v_scope.state WHEN 'CONFIRMED' THEN v_scope.nothing_pointed_at ELSE coalesce((SELECT cardinality(c.candidate_memory_ids) = 0 FROM public.memory_control_commands c WHERE c.id = p_scope_id), false) END) THEN
-    INSERT INTO cognition_private.withheld_words (scope_id, user_id, turn_id, unread)
-    SELECT p_scope_id, p_user_id, i.id, true FROM cognition_private.forget_items_v1(v_scope, p_origin_turn_ids) i
-     WHERE i.kind = 'TURN' AND i.rank = 4 AND NOT EXISTS (SELECT 1 FROM cognition_private.forget_examined e WHERE e.scope_id = p_scope_id AND e.kind = 'TURN' AND e.item_id = i.id);
-  END IF;
+  INSERT INTO cognition_private.withheld_words (scope_id, user_id, turn_id, unread)
+  SELECT p_scope_id, p_user_id, i.id, true FROM cognition_private.forget_items_v1(v_scope, p_origin_turn_ids) i
+   WHERE i.kind = 'TURN' AND i.rank = 4 AND NOT EXISTS (SELECT 1 FROM cognition_private.forget_examined e WHERE e.scope_id = p_scope_id AND e.kind = 'TURN' AND e.item_id = i.id);
   UPDATE cognition_private.forget_scopes f SET named_at = pg_catalog.clock_timestamp(),
          origin_turn_ids = CASE WHEN f.state = 'CONFIRMED' THEN f.origin_turn_ids ELSE p_origin_turn_ids END,
          unread_session_ids = ARRAY(SELECT DISTINCT t.session_id FROM cognition_private.withheld_words w JOIN public.conversation_turns t ON t.id = w.turn_id WHERE w.scope_id = p_scope_id AND w.unread),
-         found = EXISTS (SELECT 1 FROM cognition_private.forget_examined e WHERE e.scope_id = p_scope_id AND e.named)
+         found = f.found IS TRUE OR EXISTS (SELECT 1 FROM cognition_private.forget_examined e WHERE e.scope_id = p_scope_id AND e.named)
               OR EXISTS (SELECT 1 FROM cognition_private.withheld_words w JOIN public.conversation_turns t ON t.id = w.turn_id JOIN public.conversation_turns r ON r.id = f.request_turn_id
                           WHERE w.scope_id = p_scope_id AND NOT w.unread AND t.created_at < r.created_at
                             AND NOT EXISTS (SELECT 1 FROM cognition_private.forget_examined e WHERE e.scope_id = p_scope_id AND e.kind = 'TURN' AND e.item_id = w.turn_id AND e.whole))
@@ -461,7 +463,7 @@ END$$;
 CREATE CONSTRAINT TRIGGER forget_scopes_forget_named_items AFTER UPDATE OF state, parts ON cognition_private.forget_scopes DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW WHEN (NEW.state = 'CONFIRMED') EXECUTE FUNCTION cognition_private.forget_named_items_v1();
 
--- The yes to a question no stored fact stood behind now deletes too: the person's lock first, as for every other forgetting (0249).
+-- The yes to a question no stored fact stood behind deletes too: the person's lock first, as for every other forgetting (0249).
 SELECT pg_temp.isr01_0310_edit(p.oid::regprocedure, jsonb_build_array(
   jsonb_build_object('from', $e$IF p_outcome = 'FORGOTTEN' THEN PERFORM cognition_private.begin_person_deletion_v1(p_user_id); END IF;$e$,
     'to', $e$IF p_outcome = 'FORGOTTEN' OR (p_outcome = 'TARGET_NOT_FOUND' AND p_answers_command_id IS NOT NULL) THEN PERFORM cognition_private.begin_person_deletion_v1(p_user_id); END IF;$e$)))
@@ -497,8 +499,9 @@ SELECT pg_temp.isr01_0310_edit('public.server_reply_continuity_v1(uuid,uuid,text
   jsonb_build_object('from', 'IF v_since IS NOT NULL AND cognition_private.knowledge_usable_for_v1(p_user_id) THEN',
     'to', 'IF (v_since IS NOT NULL OR EXISTS (SELECT 1 FROM cognition_private.forgetting_news_v1(p_user_id))) AND cognition_private.knowledge_usable_for_v1(p_user_id) THEN /* ISR-01 (0310) */'),
   jsonb_build_object('from', $e$CASE WHEN c.outcome = 'FORGOTTEN' OR EXISTS (SELECT 1 FROM cognition_private.forget_scopes g WHERE g.confirm_turn_id = c.source_turn_id AND g.state = 'CONFIRMED') THEN 'FORGOTTEN' ELSE 'NOT_DONE' END$e$,
-    'to', $e$CASE WHEN c.outcome = 'FORGOTTEN' THEN 'FORGOTTEN' ELSE coalesce((SELECT CASE WHEN g.named_at IS NOT NULL AND g.found IS NOT FALSE THEN 'FORGOTTEN' WHEN g.named_at IS NOT NULL OR g.paused_at IS NOT NULL THEN 'NOT_FORGOTTEN' ELSE 'NOT_DONE' END
-                 FROM cognition_private.forget_scopes g WHERE g.confirm_turn_id = c.source_turn_id AND g.state = 'CONFIRMED' LIMIT 1), 'NOT_DONE') END$e$),
+    'to', $e$coalesce((SELECT CASE WHEN g.named_at IS NOT NULL AND g.found IS NOT FALSE THEN 'FORGOTTEN' WHEN g.found THEN 'NOT_DONE' WHEN g.named_at IS NOT NULL OR g.paused_at IS NOT NULL THEN 'NOT_FORGOTTEN' ELSE 'NOT_DONE' END
+                 FROM cognition_private.forget_scopes g WHERE g.confirm_turn_id = c.source_turn_id AND g.state = 'CONFIRMED' AND EXISTS (SELECT 1 FROM cognition_private.unified_people p WHERE p.user_id = p_user_id) LIMIT 1),
+               CASE WHEN c.outcome = 'FORGOTTEN' THEN 'FORGOTTEN' ELSE 'NOT_DONE' END)$e$),
   jsonb_build_object('from', $e$SELECT 'FORGOTTEN', NULL, b.created_at FROM public.background_memory_commands b$e$,
     'to', $e$SELECT n.outcome, NULL, n.at FROM cognition_private.forgetting_news_v1(p_user_id) n
        WHERE NOT EXISTS (SELECT 1 FROM public.memory_control_commands c WHERE c.source_turn_id = n.confirm_turn_id AND c.session_id = p_session_id AND c.created_at > v_since)
@@ -515,7 +518,7 @@ DO $$
 DECLARE r record;
 BEGIN
   FOR r IN SELECT p.oid::regprocedure::text AS f, n.nspname AS s FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
-            WHERE (n.nspname = 'cognition_private' AND p.proname IN ('memories_of_found_words_v1', 'forget_named_items_v1', 'resume_forgetting_v1', 'forget_held_v1', 'forgetting_being_found_v1',
+            WHERE (n.nspname = 'cognition_private' AND p.proname IN ('memories_of_found_words_v1', 'unfinished_forgettings_v1', 'forget_named_items_v1', 'resume_forgetting_v1', 'forget_held_v1', 'forgetting_being_found_v1',
                      'initiative_held_v1', 'forget_items_v1', 'forgetting_news_v1'))
                OR (n.nspname = 'public' AND p.proname IN ('server_name_forgotten_words_v1', 'server_point_forgetting_v1', 'server_forgetting_state_v1', 'server_resume_forgetting_v1')) LOOP
     EXECUTE pg_catalog.format('ALTER FUNCTION %s OWNER TO postgres', r.f);

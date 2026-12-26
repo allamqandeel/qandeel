@@ -16,6 +16,11 @@
 //   A1-A9 option A+ (PO, 2026-12-26): read in parts, each item once, what is stored first; what was read is settled at once and what was not stays
 //       held, whatever time goes by or tries fail; bounded tries, a durable unfinished state and its ways back; told truthfully before and after;
 //       learning and intentions go on with what is not held; understandings, names and intentions too; older conversations; ownership, permission
+//   B1  one rule for every yes: it came first and was about ONE stored fact. That fact goes with it; everything else said or known before is held at
+//       every door until it was read - after five failures, every later try and 400 days - then the matter goes and the rest is given again; what
+//       the person is told follows it
+//   B2  the same when the person named the fact themselves and no question was asked
+//   N4  NEGATIVE CONTROL: with the hold only where the yes was about no stored fact, B1 gives the other fact of the matter and its message
 //   N1  NEGATIVE CONTROL: with the reading given what it was given before, K1 ends with the fact ACTIVE and supplied
 //   N3  NEGATIVE CONTROL: with stored facts given only what room is left, the fact is never read and is given again (A2, A3 hold two more)
 //   N2  NEGATIVE CONTROL: without the hold, K2 supplies the fact between the yes and the finding
@@ -98,6 +103,35 @@ async function scene() {
   await learned(x.u, x.s, [x.t1, x.t2]);
   return { ...x, now: await newSession(x.u) };
 }
+
+/** The yes about ONE stored fact (m1) came before anything was read. m2 is the same matter, kept apart; m3 is about something else. */
+async function pointed(asks = true) {
+  const x = await scene();
+  const t3 = await exchange(x.u, x.s, 'وكمان بتعلم السباحة'); const m3 = fact();
+  await capture(x.u, x.s, t3, [m3]); await learned(x.u, x.s, [t3]);
+  const [rests, apart] = [await reading(x.u, [x.m2]), await reading(x.u, [m3])];
+  const [mine, theirs] = [await want({ memoryIds: [x.m2.id] }), await want({ memoryIds: [m3.id] })];
+  await reflect(x, { form: [mine, theirs] }, { more: () => ({ contexts: [context('اسم الحكاية', [memory(x.m2.id)]), context('السباحة', [memory(m3.id)])] }) });
+  let asked = null;
+  if (asks) { asked = await ask(x.u, x.now, [x.m1.id]); await yes(x.u, x.now, asked, x.m1.id); }
+  else {
+    await exchange(x.u, x.now, 'كلام عادي');
+    const t = await turn(x.u, x.now, { content: 'انسى الحكاية', status: 'GENERATING' });
+    assert.equal((await finalize(x.u, x.now, t, { outcome: 'FORGOTTEN', target: x.m1.id }))[0].outcome, 'FORGOTTEN'); asked = t;
+  }
+  return { ...x, t3, m3, rests, apart, mine, theirs, asked };
+}
+/** What of the other fact of the matter, and of the one beside it, each surface gives: the doors, messages, Readings, names, intentions. */
+async function surfaces(x, run = server) {
+  const readings = (await run("SELECT subject_id AS id FROM public.server_cognition_read_filter_v1($1, 'READING', $2::uuid[])", [x.u, [x.rests, x.apart]])).map((r) => r.id);
+  const messages = new Map((await run('SELECT * FROM public.server_withheld_words_v1($1, $2)', [x.u, x.s])).map((r) => [r.turn_id, r.words]));
+  const names = (await contextsOf(x.u)).map((c) => c.name);
+  const holds = async (i) => (await rows('SELECT cognition_private.initiative_held_v1(i) AS h FROM cognition_private.initiatives i WHERE i.id = $1', [i.id]))[0].h;
+  const of = async (m, r, t, n, i) => ({ doors: await given(x.u, [m.id], run), reading: readings.includes(r), message: messages.get(t) !== MARK, name: names.includes(n), intention: !await holds(i) });
+  return [await of(x.m2, x.rests, x.t2, 'اسم الحكاية', x.mine), await of(x.m3, x.apart, x.t3, 'السباحة', x.theirs)];
+}
+const NOTHING = { doors: every([]), reading: false, message: false, name: false, intention: false };
+const ALL = (m) => ({ doors: every([m.id]), reading: true, message: true, name: true, intention: true });
 
 async function scenarios(report) {
   await section(report, 'C0 catalogue', async () => {
@@ -393,8 +427,8 @@ async function scenarios(report) {
     assert.deepEqual(await given(x.u, [x.m1.id, x.m2.id]), every([x.m2.id]));
     // NEGATIVE CONTROL: a hold that a limit ends gives the unread one back.
     await control(async () => {
-      const def = (await one("SELECT pg_get_functiondef(p.oid) AS d FROM pg_proc p WHERE p.proname = 'forget_held_v1'")).d;
-      const broken = def.replace('f.named_at IS NULL AND f.nothing_pointed_at', 'f.named_at IS NULL AND f.paused_at IS NULL AND f.nothing_pointed_at'); assert.notEqual(broken, def); await q(broken);
+      const def = (await one("SELECT pg_get_functiondef(p.oid) AS d FROM pg_proc p WHERE p.proname = 'unfinished_forgettings_v1'")).d;
+      const broken = def.replace('f.named_at IS NULL', 'f.named_at IS NULL AND f.paused_at IS NULL'); assert.notEqual(broken, def); await q(broken);
       assert.deepEqual(await given(x.u, [x.m1.id], async (sql, v) => (await q(sql, v)).rows), every([x.m1.id]));
     });
   });
@@ -530,12 +564,82 @@ async function scenarios(report) {
     assert.ok(account > 0);
   });
 
+  await section(report, 'B1 the yes came first and was about one stored fact: the same hold at every surface, the same end, and told truthfully', async () => {
+    const x = await pointed();
+    const held = async (why) => {
+      assert.equal(await statusOf(x.m1.id), 'DELETED', why);
+      assert.deepEqual([await statusOf(x.m2.id), await statusOf(x.m3.id)], ['ACTIVE', 'ACTIVE'], why);
+      assert.deepEqual(await surfaces(x), [NOTHING, NOTHING], why);
+      assert.equal(await stateOf(x.u, x.asked), 'UNFINISHED', why);
+    };
+    await held('before anything was read');
+    assert.deepEqual((await continuity(x.u, x.now)).outcomes, [{ outcome: 'NOT_DONE' }], 'the fact is gone and it is not finished');
+    // What they say next is learned and reflected on; Reflect is given nothing that is held.
+    const s = await newSession(x.u);
+    const later1 = await said(x.u, s, 'كلام جديد بعدها', 0); await only(x.u);
+    await new Promise((done) => { setTimeout(done, 1_200); });
+    const c = await claimReflection({ quiet: 1_000 });
+    assert.deepEqual(c?.turns.map((one1) => one1.turnId), [later1]);
+    const shown = JSON.stringify(await material(c));
+    for (const m of [x.m1, x.m2, x.m3]) assert.ok(!shown.includes(m.content), 'Reflect');
+    for (const n of ['اسم الحكاية', 'السباحة', x.rests, x.apart]) assert.ok(!shown.includes(n), 'nor a name or an understanding');
+    assert.equal(await complete(c), 'COMPLETED');
+    await exchange(x.u, x.now, 'كلام بعدها');
+    // It fails, rests, is tried whenever they write until no try is left, and 400 days go by.
+    await fail(x.u); await held('five failures');
+    assert.deepEqual((await continuity(x.u, x.now)).outcomes, [{ outcome: 'NOT_DONE' }], 'told that it rests, and never "forgotten"');
+    for (let n = 0; n < 14; n += 1) { await exchange(x.u, x.now, 'كلام عادي'); await claim(x.u); await later(x.u, '61 minutes'); }
+    await later(x.u, '400 days'); assert.equal(await claim(x.u), null); await held('every try is used up');
+    assert.deepEqual([(await state(x.mine.id))[0], (await state(x.theirs.id))[0]], ['WAITING', 'WAITING'], 'a hold ends no intention');
+    // Taken up again: only the matter goes.
+    await server('SELECT public.server_resume_forgetting_v1($1)', [x.u]);
+    assert.equal(await finish(x.u, [x.t1, x.t2], [x.m2.id]), 1);
+    const done = await surfaces(x);
+    assert.deepEqual([done[0].doors, done[0].reading, done[0].message], [every([]), false, false]);
+    assert.deepEqual(done[1], ALL(x.m3), 'what it had nothing to do with is given again, everywhere');
+    assert.deepEqual([await statusOf(x.m2.id), await stateOf(x.u, x.asked), (await state(x.mine.id))[0]], ['DELETED', 'FOUND', 'WITHDRAWN']);
+    assert.deepEqual((await continuity(x.u, x.now)).outcomes, [{ outcome: 'FORGOTTEN' }], 'and now they are told so');
+    // Part by part: what was read is back before the rest is.
+    const y = await pointed();
+    const scope = await claim(y.u);
+    await q('DELETE FROM cognition_private.forget_examined WHERE scope_id = $1 AND item_id = $2', [scope.scopeId, y.m2.id]);
+    assert.equal(await name(scope, ...luna(scope, [y.t1], [])), 'MORE');
+    assert.deepEqual([(await surfaces(y))[0].doors, (await surfaces(y))[1]], [every([]), ALL(y.m3)]);
+    // Nothing else was the matter: the fact they named is forgotten, and that is what they are told.
+    assert.equal(await finish(y.u, [y.t1], []), 1);
+    assert.deepEqual([await stateOf(y.u, y.asked), (await surfaces(y))[0], (await continuity(y.u, y.now)).outcomes], ['FOUND', ALL(y.m2), [{ outcome: 'FORGOTTEN' }]]);
+  });
+
+  await section(report, 'B2 they named the fact themselves and no question was asked: the same rule', async () => {
+    const x = await pointed(false);
+    assert.deepEqual([await statusOf(x.m1.id), await surfaces(x)], ['DELETED', [NOTHING, NOTHING]]);
+    assert.deepEqual((await continuity(x.u, x.now)).outcomes, [{ outcome: 'NOT_DONE' }]);
+    await finish(x.u, [x.t1, x.t2], [x.m2.id]);
+    assert.deepEqual([await statusOf(x.m2.id), (await surfaces(x))[1], (await continuity(x.u, x.now)).outcomes], ['DELETED', ALL(x.m3), [{ outcome: 'FORGOTTEN' }]]);
+  });
+
+  await section(report, 'N4 NEGATIVE CONTROL: the hold only where the yes was about no stored fact', async () => {
+    const x = await pointed();
+    await fail(x.u); await later(x.u, '400 days');
+    assert.deepEqual(await surfaces(x), [NOTHING, NOTHING]);
+    await control(async () => {
+      const about = " AND EXISTS (SELECT 1 FROM public.memory_control_commands k WHERE k.source_turn_id = SCOPE.confirm_turn_id AND k.outcome = 'TARGET_NOT_FOUND')";
+      for (const [fn, from, to] of [['unfinished_forgettings_v1', 'f.named_at IS NULL', `f.named_at IS NULL${about.replace('SCOPE', 'f')}`],
+        ['withheld_spans_but_v1', 'WHERE p.user_id = t.user_id) OR t.session_id', `WHERE p.user_id = t.user_id${about.replace('SCOPE', 's')}) OR t.session_id`]]) {
+        const def = (await one('SELECT pg_get_functiondef(p.oid) AS d FROM pg_proc p WHERE p.proname = $1', [fn])).d;
+        const broken = def.replace(from, () => to); assert.notEqual(broken, def); await q(broken);
+      }
+      const [other] = await surfaces(x, async (sql, v) => (await q(sql, v)).rows);
+      assert.deepEqual([other.doors, other.message, other.reading], [every([x.m2.id]), true, true], 'the fact of the matter, never read, is given for ever');
+    });
+  });
+
   await section(report, 'N1 NEGATIVE CONTROL: the reading as it was given before', async () => {
     const x = await scene();
     const asked = await ask(x.u, x.now);
     await control(async () => {
       const def = (await one("SELECT pg_get_functiondef(p.oid) AS d FROM pg_proc p WHERE p.proname = 'forget_items_v1'")).d;
-      const before = def.replaceAll(', true, p.permitted', ', false, false').replace('s.must OR p.permitted', 's.must').replace('ELSE p.unpointed AND p_scope.parts < 4 END', 'ELSE false END');
+      const before = def.replaceAll(', true, p.permitted', ', false, false').replace('s.must OR p.permitted', 's.must').replace('ELSE p_scope.parts < 4 END', 'ELSE false END');
       assert.notEqual(before, def);
       await q(before);
       const run = async (sql, v) => (await q(sql, v)).rows;

@@ -29,6 +29,7 @@ const JOB = memory(5, 'أنا بشتغل في بنك');
 
 function setup(rows: MemoryRecord[], options: { pending?: PendingMemoryClarification; wording?: string | null } = {}) {
   const repository = {
+    unified: jest.fn().mockResolvedValue(false),
     listControllable: jest.fn().mockResolvedValue(rows),
     findOwned: jest.fn().mockImplementation(async (_t: string, _u: string, ids: readonly string[]) => rows.filter((row) => ids.includes(row.id))),
     findCompoundCoverage: jest.fn().mockResolvedValue(new Map()),
@@ -242,6 +243,25 @@ describe('forgetting what is not a Memory yet (0297)', () => {
       expect(new Set(said).size).toBe(3);
       expect(said.map((reply) => reply.includes(language === 'ar' ? 'حسنًا، نسيت' : "I've forgotten that"))).toEqual([true, false, false]);
     }
+  });
+
+  it('the approved words, exactly (PO, 2026-12-26)', () => {
+    expect(forgottenWordsReply('ar', 'UNFINISHED')).toBe('فهمت طلبك، لكن عملية النسيان لم تكتمل بعد.');
+    expect(forgottenWordsReply('ar', 'NOT_FOUND')).toBe('لم أتمكن من تحديد ما تقصده ضمن ما أتذكّره. يمكنك توضيحه لأبحث عنه من جديد.');
+  });
+
+  it('a yes about one stored fact is answered "forgotten" only when the wider reading is done; what cannot be known is not done', async () => {
+    const one = (state: 'FOUND' | 'NOT_FOUND' | 'UNFINISHED') => {
+      const made = setup([NILE], { pending: pending('FORGET', NILE) });
+      made.repository.unified.mockResolvedValue(true);
+      made.repository.forgettingState.mockResolvedValue(state);
+      return made;
+    };
+    expect(await one('UNFINISHED').answer('أيوه')).toMatchObject({ outcome: 'FORGOTTEN', targetMemoryId: NILE.id, answersCommandId: COMMAND, reply: forgottenWordsReply('ar', 'UNFINISHED') });
+    for (const state of ['FOUND', 'NOT_FOUND'] as const) expect((await one(state).answer('أيوه'))!.reply).toBe(forgottenReply('ar', NILE.content));
+    const failing = one('UNFINISHED');
+    failing.repository.unified.mockRejectedValue(new Error('unavailable'));
+    expect((await failing.answer('أيوه'))!.reply).toBe(forgottenWordsReply('ar', 'UNFINISHED'));
   });
 
   it('an understanding she pointed at travels with the question; a correction points at none', async () => {

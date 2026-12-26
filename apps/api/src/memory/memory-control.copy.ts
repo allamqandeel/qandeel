@@ -41,10 +41,10 @@ const LINES = {
   },
   alreadyCorrect: { ar: 'أتذكّرها بهذا الشكل بالفعل:', en: 'I already have it that way:' },
   forgottenWords: { ar: 'حسنًا، نسيت ذلك ولن أعود إليه مرة أخرى.', en: "Done, I've forgotten that and won't bring it up again." },
-  // ISR-01 (QAN-BL-INTEL-49, option A+): FIXED COPY AWAITING PRODUCT OWNER APPROVAL. Said to the yes when the forgetting is not
-  // finished yet, and when everything was read and nothing kept was the matter. `forgottenWords` is said only when it is done.
-  forgettingUnderWay: { ar: 'فهمت الطلب. ما زلت أكمل نسيان هذا الأمر، ولن أستخدمه حتى أنتهي.', en: "Understood. I'm still working on forgetting this, and I won't use it in the meantime." },
-  forgettingNotFound: { ar: 'لم أجد هذا الأمر فيما أتذكّره، لذلك لم أنسَ شيئًا. يمكن وصفه بطريقة أخرى لأبحث عنه من جديد.', en: "I couldn't find this in what I remember, so I haven't forgotten anything. Describe it another way and I'll look again." },
+  // ISR-01 (QAN-BL-INTEL-49, option A+): approved by the Product Owner, 2026-12-26 (exact Arabic). Said when the forgetting is not
+  // finished yet, and when everything was read and nothing kept was the matter. "Forgotten" is said only when it is done.
+  forgettingUnderWay: { ar: 'فهمت طلبك، لكن عملية النسيان لم تكتمل بعد.', en: "I understood your request, but the forgetting isn't complete yet." },
+  forgettingNotFound: { ar: 'لم أتمكن من تحديد ما تقصده ضمن ما أتذكّره. يمكنك توضيحه لأبحث عنه من جديد.', en: "I couldn't identify what you mean in what I remember. You can clarify it, and I'll look again." },
   targetNotFound: { ar: 'لا أجد شيئًا كهذا فيما أتذكّره.', en: "I don't have anything like that in what I remember." },
   targetNotSpecified: { ar: 'ما المعلومة المقصودة تحديدًا؟', en: 'Which piece of information do you mean exactly?' },
   targetChanged: {
@@ -126,8 +126,12 @@ export function forgottenReply(language: MemoryControlLanguage, content: string)
     : `Done, I've forgotten ${quoteMemory(language, content)} and won't bring it up again.`;
 }
 
-/** How a forgetting no stored fact stood behind the question of stands (0310, server_forgetting_state_v1). */
+/** How a forgetting stands (0310, server_forgetting_state_v1). */
 export type ForgettingState = 'FOUND' | 'NOT_FOUND' | 'UNFINISHED';
+
+export function forgettingUnderWayReply(language: MemoryControlLanguage): string {
+  return LINES.forgettingUnderWay[language];
+}
 
 /** ISR-01 Stage 5 (0297; 0310): the answer to that yes says what was done - forgotten only once it is. */
 export function forgottenWordsReply(language: MemoryControlLanguage, state: ForgettingState): string {

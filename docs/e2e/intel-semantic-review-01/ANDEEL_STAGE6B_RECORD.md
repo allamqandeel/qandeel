@@ -1,7 +1,7 @@
 # ANDEEL Stage 6B: Proactive Intelligence, record
 
-**Status:** development COMPLETED, delivered and measured. Engineering acceptance APPROVED (Product Owner, 2026-12-25). Formal acceptance NOT MET. Integration pending; production activation NOT AUTHORIZED. The approved disposition and the first `INTEL-49` correction are in section 5; the final correction (option A+), which replaces 5.3 and awaits the Product Owner's review, is in section 6. Local only. Contract: `ANDEEL_STAGE6B_PROACTIVE_INTELLIGENCE_EXECUTION_CONTRACT_v1.md` (v1.1, approved 2026-12-25 with the six binding amendments of its section 16).
-Nothing here is pushed, integrated, hosted or activated. Only synthetic data was used.
+**Status:** development COMPLETED, delivered and measured. Engineering acceptance APPROVED (Product Owner, 2026-12-25). Formal acceptance NOT MET. Integration pending; production activation NOT AUTHORIZED. The approved disposition and the first `INTEL-49` correction are in section 5; the final correction (option A+), which replaces 5.3, is in section 6, and its last protection correction, with the approved copy, in section 7. Contract: `ANDEEL_STAGE6B_PROACTIVE_INTELLIGENCE_EXECUTION_CONTRACT_v1.md` (v1.1, approved 2026-12-25 with the six binding amendments of its section 16).
+Nothing here is merged, hosted or activated. Only synthetic data was used.
 
 ## 1. What was built
 
@@ -363,7 +363,7 @@ N1 (the reading as it was) and N2 (no hold) bring the matter back.
 | `20261225173046`: messages still telling it | 1 | 0 |
 | The same: facts lost, of 45 | 0 | 0 |
 
-**Checks:** 0310 22 of 22. All 308 database verifiers of the API CI have passed on the A+ schema: 303 in the common run; 0130, 0196, 0203 and 0238 when repeated with less running beside them (0203 measures the server's whole write log and passes alone); 0310 after its last change. After that change (an initiative also waits until the person was told that nothing was found) 0297, 0308, 0309 and 0310 were run again, not the rest. Database static contracts 1,358. Root contracts: all 138 files, three after their declared lists learned of `0310` and the new state. API tests of the ten areas touched. Type check clean. Upgrade of a database holding a whole life: a forced failure leaves nothing and the life is identical. Not run: mobile tests (no mobile change), a device, the real model, CI.
+**Checks:** 0310 22 of 22. All 308 database verifiers of the API CI have passed on the A+ schema: 303 in the common run; 0130, 0196, 0203 and 0238 when repeated with less running beside them (0203 measures the server's whole write log and passes alone); 0310 after its last change. After that change (an initiative also waits until the person was told that nothing was found) 0297, 0308, 0309 and 0310 were run again, not the rest. Database static contracts 1,358. Root contracts: three of the 138 files passed after their declared lists learned of `0310` and the new state. (Correction, section 7: two more had failed in that run and were not reported here; they pass now.) API tests of the ten areas touched. Type check clean. Upgrade of a database holding a whole life: a forced failure leaves nothing and the life is identical. Not run: mobile tests (no mobile change), a device, the real model, CI.
 
 ### 6.4 Computation and cost
 
@@ -382,12 +382,12 @@ N1 (the reading as it was) and N2 (no hold) bring the matter back.
 ### 6.6 Limits
 
 - **The real model was not asked.** If she reads the right item and does not name it, it returns, and the person is told that nothing was found. `QAN-BL-INTEL-47` holds that conversation.
-- **When the question pointed at a known fact,** that fact is withheld at once, but another stored fact of the same matter may still be given until the finding ends. Older conversations beyond the first part are not read in that case.
+- **(Corrected in section 7.) When the question pointed at a known fact,** that fact is withheld at once, but another stored fact of the same matter may still be given until the finding ends. Older conversations beyond the first part are not read in that case.
 - An understanding could be formed again from facts she did not name.
 - If the very first part never succeeds, everything stored before the "yes" stays withheld until recovery. Not everything can be promised back.
 - A person with a very long history keeps older conversations withheld after such a forgetting until they return to them.
 
-### 6.7 Fixed copy awaiting approval
+### 6.7 Fixed copy as proposed (replaced: the approved words are in 7.4)
 
 | When | Arabic | English |
 |---|---|---|
@@ -396,6 +396,66 @@ N1 (the reading as it was) and N2 (no hold) bring the matter back.
 
 The approved «حسنًا، نسيت ذلك ولن أعود إليه مرة أخرى.» is unchanged and is said only when it is true.
 
-### 6.8 Status
+### 6.8 Status on 2026-12-26, before section 7
 
 `QAN-BL-INTEL-49` is reopened: section 5 closed it too early. The free evidence meets its exit criterion; it stays open until the Product Owner accepts this correction and the copy. Engineering acceptance stands. Formal acceptance: NOT MET. No push, pull request or CI.
+
+## 7. INTEL-49: one rule for every confirmed forgetting (Product Owner, 2026-12-26)
+
+The Product Owner accepted A+ and asked whether the second limit of 6.6 was Luna's uncertainty or a supply path.
+
+### 7.1 Finding
+
+It was a supply path. The hold applied only when the "yes" stood behind no stored fact. When it was about one fact, the other facts were recorded as unread and still given to replies, Read and search by meaning; after the retries rested, without end. The distinction came from `0297`. In the stored synthetic lives one confirmed forgetting was of this kind, and its finding came before the "yes".
+
+### 7.2 Correction
+
+The distinction is removed from `0310`, together with the column that held it. Every confirmed forgetting now follows the rule of 6.2: with a question about one fact, with a question about none, and when the person names the fact and no question is asked. No table, no wording for Luna and no rule about meaning was added.
+
+The fact the "yes" was about is still forgotten with the "yes". While the rest is not finished, the fixed answer says so, and ANDEEL's next replies are told that it is not done. When it is finished, they are told once.
+
+### 7.3 Evidence (free)
+
+| Verified | Where (`verify-migration-0310`, 25 of 25) |
+|---|---|
+| The "yes" first, about one fact; another fact of the matter is held | B1 |
+| Reply, Read, search by meaning, Reflect, earlier messages, understanding, names, intentions | B1, each asked separately |
+| Held after five failures, every later try and 400 simulated days | B1 |
+| What is unrelated returns everywhere, also part by part; the matter goes after recovery | B1 |
+| The person names the fact, with no question | B2 |
+| What is told: not done, then forgotten | B1, B2 and the unit tests of the answer |
+| **Negative control:** the former distinction put back | N4: the other fact, its message and its understanding are given again |
+| Replay, ownership, permission, independent knowledge | K8, A9, K6, K7; the Replay verifiers |
+
+A spoken request to forget still asks first; a unit test holds this.
+
+**Checks run after this correction, only what it can affect:** the 58 database verifiers that touch forgetting, memory commands, what a model is given or the function lists (57 passed; `0262` passed after its re-declaration below; `0259` passed alone, 35 of 35, after it ran out of time in the common run); the 1,358 static database contracts; the 123 root contract files that read the changed files; 1,999 API tests (memory, unified path, conversation, reflection, initiative) and the type check; the upgrade of a stored life (a forced failure leaves nothing, the life is untouched). The other database verifiers and the mobile tests were not run again: their evidence from A+ stands.
+
+**A correction to 6.3.** Two root contracts had failed in the A+ run and were not reported: `w3-mega-m`, which holds the cache line letter for letter, and `forward-safety`, which runs the other contracts on a copy and failed with them. The first is declared again with the new line. `0262` is declared again too: it runs in one transaction, where what is said after a forgetting had the same instant as what was said before it.
+
+### 7.4 Copy Gate: approved fixed copy (Product Owner, 2026-12-26)
+
+| When | Arabic, exact | English |
+|---|---|---|
+| The forgetting is not complete | «فهمت طلبك، لكن عملية النسيان لم تكتمل بعد.» | "I understood your request, but the forgetting isn't complete yet." |
+| The matter could not be identified | «لم أتمكن من تحديد ما تقصده ضمن ما أتذكّره. يمكنك توضيحه لأبحث عنه من جديد.» | "I couldn't identify what you mean in what I remember. You can clarify it, and I'll look again." |
+
+The Arabic is the Product Owner's. The English is its equivalent, prepared here. A unit test holds the Arabic letter for letter.
+
+### 7.5 What it costs the person and the system
+
+- A person who names a fact directly is now answered that the forgetting is not complete, because the rest is read right after. Usually this takes one request.
+- Until each item is read, ANDEEL does not use what it knew before the "yes". What is said afterwards is learned as usual.
+- A forgetting about one fact may now read older conversations too: up to four parts instead of one, each about USD 0.005 at most (estimate). An ordinary conversation makes no additional request.
+- Provider spend: zero. Stage 6B stays at USD 2.056 of 2.50.
+
+### 7.6 Disposition
+
+`QAN-BL-INTEL-49` is **engineering-resolved**: its demonstrated execution and protection defects are corrected, each with a negative control. This is not an assurance that every forgetting finds everything that was meant. What remains, held under `QAN-BL-INTEL-47`:
+
+- The real Luna was never asked with the final correction, and she may identify the matter wrongly. What she read and did not name returns.
+- If the first part never succeeds, what was known before the "yes" stays withheld until recovery.
+- Conversations beyond the four parts stay withheld until the person returns to them.
+- An understanding could be formed again from facts she did not name.
+
+Engineering acceptance: APPROVED. Formal acceptance: NOT MET. One push, one draft pull request and one CI cycle are authorized; the merge is not.
