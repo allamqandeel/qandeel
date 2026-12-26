@@ -66,6 +66,8 @@ export async function reflectOnce(deps: ReflectionDeps, policy: ReflectionPolicy
       const verified = verifyReflection(answer, material, Number(held.epoch), new Date());
       const outcome = await deps.rpc<unknown>('server_complete_reflection_v1', { p_reflection_id: held.reflectionId, p_attempt: held.attempt, p_learned: verified.learned, p_formation: verified.formation,
         p_contexts: verified.contexts, p_note: verified.note, p_topics: verified.topics, p_come_back: verified.comeBack });
+      // Kept, but a correction found its fact changed by a later message (0311): counted on the row, and here.
+      if (outcome === 'COMPLETED_CORRECTION_LEFT') return done('LEARNED', { ...verified.audit, 'known:CORRECTION_LEFT': 1 });
       return done(outcome === 'COMPLETED' ? 'LEARNED' : outcome === 'DISCARDED' ? 'DISCARDED' : 'LOST', verified.audit);
     } finally {
       await permit.release().catch(() => undefined);

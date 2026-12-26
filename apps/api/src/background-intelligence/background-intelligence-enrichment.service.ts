@@ -154,7 +154,7 @@ export class BackgroundIntelligenceEnrichmentService {
  /** INTEL-RECOVERY-01 (P9): the structural fact that the turn issued or answered a Memory command (content-free). */
  async readTurnIsMemoryCommand(context:BackgroundIntelligenceExecutionContext){this.assert(context);return this.data.readTurnIsMemoryCommand(context);}
 
- async listEligibleEvidence(context:BackgroundIntelligenceExecutionContext,now=new Date()):Promise<ReadonlyArray<EvidenceItem>>{this.assert(context);return projectEligibleEvidence(context.userId,await this.usableMemories(context,await this.data.listActiveMemories(context,EVIDENCE_CANDIDATE_LIMIT,now),row=>row.id),now).slice(0,MAX_ELIGIBLE_EVIDENCE);}
+ async listEligibleEvidence(context:BackgroundIntelligenceExecutionContext):Promise<ReadonlyArray<EvidenceItem>>{this.assert(context);return projectEligibleEvidence(context.userId,await this.usableMemories(context,await this.data.listActiveMemories(context,EVIDENCE_CANDIDATE_LIMIT),row=>row.id)).slice(0,MAX_ELIGIBLE_EVIDENCE);}
 
  // INTEL-TM-01 (PG-02): the ONE background list of current Hypotheses, and it holds only those ANDEEL may rely on.
  // Association and generation read nothing else, so an item linked to forgotten, disabled or corrected information,

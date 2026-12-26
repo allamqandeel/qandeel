@@ -2104,6 +2104,10 @@ jobs:
       # deleted and barred with the yes, held back until it is found, and nothing else is lost; the reading as it was given before fails (N1).
       - name: Verify INTEL-SEMANTIC-REVIEW-01 forgotten knowledge (0310) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:forgotten-knowledge
+      # INTEL-SEMANTIC-REVIEW-01 Stage 7 (0311): what changed stays known with what it rests on - earlier words only after an ordinary change, what has
+      # passed kept as past, a hold that loses nothing valid, late marks that take only what they touch, no correction lost in silence (N1, N2 fail as before).
+      - name: Verify INTEL-SEMANTIC-REVIEW-01 Stage 7 growth (0311) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:growth
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

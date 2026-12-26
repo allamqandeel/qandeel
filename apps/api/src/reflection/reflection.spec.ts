@@ -137,11 +137,37 @@ describe('ISR-01 Stage 5: what of a reflection is written', () => {
     const [first, last] = result.learned.map((entry) => entry.command as Record<string, any>);
     expect([first.p_asked_ids, last.p_asked_ids]).toEqual([first.p_memory_ids, last.p_correct_new_ids]);
   });
-  it('Stage 6A: a sentence of the note may rest on their own words alone, never on ANDEEL\'s or on withheld ones', async () => {
+  it('Stage 6A, 0311: a sentence of the note may rest on their own words or ANDEEL\'s, never on withheld ones', async () => {
     const units = [unit(T1, 'مرهق جدا الأسبوع ده'), unit(T1, 'ارتاح', { speaker: 'ASSISTANT' }), unit(T2, 'سر', { withheld: true })];
     const material = await materialOf(units);
     const result = verify({ note: [{ sentence: 'مرهق الأسبوع ده.', rests: ['U1'] }, { sentence: 'قلت له يرتاح.', rests: ['U2'] }, { sentence: 'عنده سر.', rests: ['U3'] }] }, material);
-    expect(result.note).toEqual([{ sentence: 'مرهق الأسبوع ده.', memoryIds: [], readingIds: [], unitIds: [units[0].cuId] }]);
+    expect(result.note).toEqual([{ sentence: 'مرهق الأسبوع ده.', memoryIds: [], readingIds: [], unitIds: [units[0].cuId] }, { sentence: 'قلت له يرتاح.', memoryIds: [], readingIds: [], unitIds: [units[1].cuId] }]);
+  });
+  it('0311: a context may rest on ANDEEL\'s message; a fact, an ending, a correction or a Reading may not', async () => {
+    const units = [unit(T1, 'مش عارف أنام'), unit(T1, 'جرب تقفل الموبايل بدري', { speaker: 'ASSISTANT' }), unit(T2, 'سر', { withheld: true })];
+    const material = await materialOf(units);
+    const result = verify({
+      contexts: [{ context: null, name: 'النوم', description: 'اقترحت عليه يقفل الموبايل بدري.', add: ['U2', 'U3', 'B1'], remove: [], joins: [], closed: false }],
+      facts: [fact('N1', ['U2'], 'بقفل الموبايل بدري')], readings: [{ ref: 'Q1', statement: 'بينام أحسن', supports: ['U2'], contradicts: [] }],
+      knownChanges: [{ item: 'K1', change: 'ENDED', units: ['U2'], holdsAgain: false, correction: null }, { item: 'K3', change: 'CORRECTED', units: ['U2'], holdsAgain: false, correction: fact('x', ['U2'], 'الشركة ردت') }],
+    }, material);
+    expect(result.contexts.map((entry) => entry.add)).toEqual([[{ kind: 'UNIT', id: units[1].cuId }]]);
+    expect(result.formation.readings).toEqual([]);
+    const commands = JSON.stringify(result.learned);
+    for (const words of ['بقفل الموبايل بدري', 'الشركة ردت', K1]) expect(commands).not.toContain(words);
+  });
+  it('0311: what is told of an item\'s days, what passed and what it replaced; earlier words of a context stand apart from its description', async () => {
+    const raw = { ...RAW, known: [known(K1, 'العملية يوم ٣١.', { said: '2026-12-10', first: '2026-12-01', passed: true, before: { content: 'العملية يوم ٢٨.', said: '2026-12-01', until: '2026-12-10' } }),
+      known(K2, 'كان ساكن في طنطا.', { ended: true, endLearned: '2026-12-20', first: '2026-12-01', before: { content: 'password: Zx9!kk21', said: null, until: '2026-12-02' } })],
+      contexts: [{ id: C1, name: 'العملية', description: null, described: true, memoryIds: [K1], readingIds: [], threadIds: [], earlier: 'مستنيين العملية.', changedOn: '2026-12-20' }, { id: C2, name: 'البيت', description: 'ساكن مع أهله.', described: true, memoryIds: [K2], readingIds: [], threadIds: [], earlier: 'x', changedOn: null }] };
+    const material = await materialOf([unit(T1, 'أ')], undefined, raw);
+    const source = JSON.parse(/<reflection_source>([\s\S]*)<\/reflection_source>/u.exec(reflectionData(material))?.[1] as string) as Record<string, any>;
+    expect(source.known[0]).toEqual({ ref: 'K1', content: 'العملية يوم ٣١.', about: 'USER', temporal: 'CURRENT', said: '2026-12-10', first: '2026-12-01', passed: true, before: { content: 'العملية يوم ٢٨.', said: '2026-12-01', until: '2026-12-10' } });
+    expect(source.known[1]).toEqual({ ref: 'K2', content: 'كان ساكن في طنطا.', about: 'USER', temporal: 'CURRENT', said: '2026-12-01', ended: true, endLearned: '2026-12-20' });
+    expect(source.contexts).toEqual([{ ref: 'C1', name: 'العملية', described: false, earlier: { until: '2026-12-20', description: 'مستنيين العملية.' }, holds: ['K1'] }, { ref: 'C2', name: 'البيت', description: 'ساكن مع أهله.', holds: ['K2'] }]);
+    // The same words again are said now: a new item, never the passed one stated anew.
+    const result = verify({ facts: [fact('N1', ['U1'], 'العملية يوم ٣١.')] }, material);
+    expect(result.audit).toMatchObject({ 'fact:KEPT': 1 });
   });
   it('a fact already known is said again, never stored twice', async () => {
     const material = await materialOf([unit(T1, 'أنا ساكن في طنطا')]);

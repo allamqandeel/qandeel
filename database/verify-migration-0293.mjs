@@ -524,7 +524,10 @@ async function statedCorrection(report) {
     assert.deepEqual(await one('SELECT result_code AS c, result_payload ->> \'skippedOperations\' AS n FROM public.post_response_intelligence_effects WHERE execution_id = $1 AND effect_key = \'UNDERSTANDING_CAPTURE_PROVIDER\'', [r.x]),
       { c: 'UNDERSTANDING_RECORDED', n: '1' }, 'the forget that was not carried out is counted');
     const known = await replyKnowledge(u, [wedding.id, fixed.id]);
-    assert.ok(known.includes(OCTOBER) && !known.includes(wedding.content), 'the reply is given October and not the old date');
+    // RE-ANCHORED by ISR-01 Stage 7 (0311, D2 / CA-S7-02; declared): the old date is no fact any more. It comes only beside October, as the words October took the place of.
+    const given = JSON.parse(known); const stated = given.items?.find((x) => x.id === fixed.id) ?? given.find?.((x) => x.id === fixed.id);
+    assert.ok(stated?.content.includes(OCTOBER) && (given.items ?? given).every((x) => x.id !== wedding.id && !String(x.content).includes(wedding.content)), 'the reply is given October and not the old date');
+    if (stated.before !== undefined) assert.equal(stated.before?.content, wedding.content, 'and what it said before, as before');
     assert.ok((await continuity(u, s)).outcomes.some((o) => o.outcome === 'CORRECTED' && o.what === OCTOBER), 'the next reply is told what was corrected');
 
     // A forget awaiting the yes: nothing it names is moved out of the yes's reach, and nothing is forgotten before it.

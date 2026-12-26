@@ -262,8 +262,13 @@ async function verifyDisable() {
       assert.deepEqual(await memoryRow(id), row);
     }
     const lapsed = await memory(alice, 'a lapsed memory', { createdAt: '2020-01-01T00:00:00Z', expiresAt: '2020-01-02T00:00:00Z' });
-    assert.deepEqual(await disable(alice, lapsed), [], 'an expired ACTIVE row is not current');
-    assert.equal((await memoryRow(lapsed)).status, 'ACTIVE');
+    // RE-ANCHORED by ISR-01 Stage 7 (migration 0311, CA-S7-12; declared): what has passed is still theirs and still seen, so they may delete it.
+    const { rows: [{ growth }] } = await client.query("SELECT to_regprocedure('cognition_private.first_said_at_v1(uuid,uuid)') IS NOT NULL AS growth");
+    if (growth) assert.deepEqual((await disable(alice, lapsed)).map((row) => row.id), [lapsed], 'what has passed can be deleted by its owner');
+    else {
+      assert.deepEqual(await disable(alice, lapsed), [], 'an expired ACTIVE row is not current');
+      assert.equal((await memoryRow(lapsed)).status, 'ACTIVE');
+    }
     await rejected(() => client.query('SELECT public.server_disable_memory_v1(NULL, $1)', [tea]), ['22023', '42501']);
 
     stage = 'disable: client roles cannot execute it or write Memory';

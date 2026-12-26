@@ -231,7 +231,7 @@ async function scenarios(report) {
     c = await claim();
     await complete(c, { contexts: [{ ...home, created: false, name: 'البيت والشغل', description: 'الاتنين واحد', remove: [memory(fixed.id)], add: [], joins: [work.id] }] });
     now = await contextsOf(u);
-    assert.deepEqual(now.map((x) => [x.id, x.name, x.description, x.memory_ids]), [[home.id, 'البيت والشغل', null, [other.id]]]);
+    assert.deepEqual(now.map((x) => [x.id, x.name, x.description, x.memory_ids]), [[home.id, 'البيت والشغل', 'الاتنين واحد', [other.id]]], 'written over what it holds now, it is given at once (0311); what was taken off stays off');
     await said(u, s, 'كلام', 390);
     c = await claim();
     await complete(c, { contexts: [{ ...home, created: false, name: null, description: null, add: [], closed: true }, { ...stranger.work, created: false, name: 'اختراق' }] });

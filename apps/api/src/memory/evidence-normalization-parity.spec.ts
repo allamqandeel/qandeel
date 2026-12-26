@@ -59,7 +59,7 @@ describe('canonical Evidence normalization parity fixtures', () => {
         // Newest first so the first name in the group is the canonical winner.
         new Date(Date.parse('2026-08-16T10:00:00.000Z') - position * 60_000).toISOString(),
       ));
-      const items = projectEligibleEvidence('user-1', candidates, NOW);
+      const items = projectEligibleEvidence('user-1', candidates);
       expect(items).toHaveLength(1);
       expect(items[0].statement).toBe(byName.get(names[0])!.raw);
     },
@@ -73,7 +73,7 @@ describe('canonical Evidence normalization parity fixtures', () => {
       memory('00000000-0000-4000-8000-000000000002', conflict, '2026-08-16T09:00:00.000Z'),
       memory('00000000-0000-4000-8000-000000000003', canonical, '2026-08-16T08:00:00.000Z', { source: 'USER_CONFIRMED' }),
       memory('00000000-0000-4000-8000-000000000004', canonical, '2026-08-16T07:00:00.000Z', { type: 'GOAL' }),
-    ], NOW);
+    ]);
     expect(items.map((item) => item.originatingMemoryId)).toEqual([
       '00000000-0000-4000-8000-000000000001',
       '00000000-0000-4000-8000-000000000002',
@@ -88,7 +88,7 @@ describe('canonical Evidence normalization parity fixtures', () => {
       memory('00000000-0000-4000-8000-000000000001', raw, '2026-08-16T10:00:00.000Z', { subject: null }),
       memory('00000000-0000-4000-8000-000000000002', raw, '2026-08-16T09:00:00.000Z', { subject: 'OTHER' }),
       memory('00000000-0000-4000-8000-000000000003', raw, '2026-08-16T08:00:00.000Z', { subject: 'SELF' }),
-    ], NOW);
+    ]);
     // The newest two are not about the user, so the older SELF copy is the one Evidence item.
     expect(items.map((item) => item.originatingMemoryId)).toEqual(['00000000-0000-4000-8000-000000000003']);
   });
@@ -98,7 +98,7 @@ describe('canonical Evidence normalization parity fixtures', () => {
     const items = projectEligibleEvidence('user-1', [
       memory('00000000-0000-4000-8000-00000000000b', raw, '2026-08-16T10:00:00.000Z'),
       memory('00000000-0000-4000-8000-00000000000a', byName.get('already-canonical')!.raw, '2026-08-16T10:00:00.000Z'),
-    ], NOW);
+    ]);
     expect(items).toHaveLength(1);
     expect(items[0].originatingMemoryId).toBe('00000000-0000-4000-8000-00000000000a');
   });

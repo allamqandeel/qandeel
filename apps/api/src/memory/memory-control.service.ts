@@ -95,7 +95,7 @@ export class MemoryControlService {
     const rows = (named
       ? named.memoryId ? await this.repository.findOwned(input.accessToken, input.userId, [named.memoryId]) : []
       : await this.repository.listControllable(input.accessToken, input.userId))
-      .filter((memory) => memory.user_id === input.userId && (isCurrent(memory, now) || (intent.operation === 'FORGET' && memory.status === 'DISABLED')));
+      .filter((memory) => memory.user_id === input.userId && (isActive(memory) || (intent.operation === 'FORGET' && memory.status === 'DISABLED')));
     let candidates: readonly MemoryRecord[] = [];
     if (named) {
       candidates = rows;
@@ -205,7 +205,7 @@ export class MemoryControlService {
   private async planCommand(turn: MemoryControlTurn, intent: MemoryControlIntent, now: Date): Promise<MemoryControlPlan | null> {
     const language = memoryControlLanguage(turn.content, turn.previousUserContent);
     const rows = await this.repository.listControllable(turn.accessToken, turn.userId);
-    const current = rows.filter((memory) => memory.user_id === turn.userId && isCurrent(memory, now));
+    const current = rows.filter((memory) => memory.user_id === turn.userId && isActive(memory));
     const disabled = rows.filter((memory) => memory.user_id === turn.userId && memory.status === 'DISABLED');
 
     switch (intent.kind) {
@@ -219,7 +219,8 @@ export class MemoryControlService {
         const notRelied = disabled.slice(0, INSPECT_NOT_RELIED_SHOWN).map(({ content }) => content);
         return {
           kind: 'INSPECT', outcome: relied.length + aboutOthers.length + notRelied.length > 0 ? 'INSPECTED' : 'NOTHING_REMEMBERED',
-          candidateMemoryIds: [], reply: inspectReply(language, relied, notRelied, own.length > INSPECT_RELIED_SHOWN, aboutOthers),
+          candidateMemoryIds: [], reply: inspectReply(language, relied, notRelied, own.length > INSPECT_RELIED_SHOWN, aboutOthers,
+            new Set(current.filter((memory) => hasPassed(memory, now)).map(({ content }) => content))),
         };
       }
       case 'REMEMBER': {
@@ -235,7 +236,7 @@ export class MemoryControlService {
         if (subject === 'AMBIGUOUS') {
           return { kind: 'REMEMBER', outcome: 'SUBJECT_CLARIFICATION_REQUIRED', candidateMemoryIds: [], reply: subjectQuestionReply(language) };
         }
-        return this.remember(language, decision.candidate, subject, current);
+        return this.remember(language, decision.candidate, subject, current, now);
       }
       case 'CORRECT': {
         if (intent.natural) return this.planReversal(language, { ...intent, natural: intent.natural }, current, now);
@@ -386,13 +387,14 @@ export class MemoryControlService {
     const type = inherit ? fallbackType(target.type) : decision.candidate.type;
     // The same fact with a new value keeps the weight it had: Luna's own judgement is never replaced by a type's default.
     const { importance } = target;
-    const expiresAt = inherit ? target.expires_at ?? undefined : decision.candidate.expiresAt;
+    // (a time that has passed goes with the new words in the database: 0311)
+    const expiresAt = inherit ? (hasPassed(target, now) ? undefined : target.expires_at ?? undefined) : decision.candidate.expiresAt;
     // The target's own wording is not re-read for a subject: it keeps the target's (inherited) or the confirmed one.
     const screened: MemorySubjectScreen = inPlaceWording ? 'AMBIGUOUS' : this.subjectOf(subjectWords, now);
     const subject = confirmed ?? (screened === 'AMBIGUOUS' ? undefined : screened);
     const successorSubject = subject ?? target.subject ?? null;
     const keys = memoryDuplicateKeys(content);
-    const equivalents = current.filter((memory) => memory.id !== target.id && memory.type === type && keys.has(normalizeMemoryContent(memory.content)));
+    const equivalents = current.filter((memory) => memory.id !== target.id && !hasPassed(memory, now) && memory.type === type && keys.has(normalizeMemoryContent(memory.content)));
     if (successorSubject === null && equivalents.some((memory) => memory.subject)) {
       return {
         kind: 'CORRECT', outcome: 'SUBJECT_CLARIFICATION_REQUIRED', targetMemoryId: target.id, candidateMemoryIds: [], ...answering,
@@ -424,7 +426,7 @@ export class MemoryControlService {
       kind: 'CORRECT', outcome: 'CORRECTED', targetMemoryId: target.id, candidateMemoryIds: [], answersCommandId,
       newMemory: {
         id: randomUUID(), type: fallbackType(target.type), content: wording, confidence: 0.98, importance: target.importance,
-        ...(target.expires_at ? { expiresAt: target.expires_at } : {}),
+        ...(target.expires_at && !hasPassed(target, now) ? { expiresAt: target.expires_at } : {}),
       },
       reply, replyIfChanged: plainReply(language, 'TARGET_CHANGED'), replyIfExisting: reply,
     };
@@ -437,10 +439,10 @@ export class MemoryControlService {
    * the equivalent it found (its read also knows the frozen pre-01A template form), and both replies are ready.
    */
   private remember(
-    language: MemoryControlLanguage, candidate: CreateMemoryInput, subject: MemorySubject, current: ReadonlyArray<MemoryRecord>,
+    language: MemoryControlLanguage, candidate: CreateMemoryInput, subject: MemorySubject, current: ReadonlyArray<MemoryRecord>, now: Date,
   ): MemoryControlPlan {
     const keys = memoryDuplicateKeys(candidate.content);
-    const equivalents = current.filter((memory) => memory.type === candidate.type && keys.has(normalizeMemoryContent(memory.content))
+    const equivalents = current.filter((memory) => !hasPassed(memory, now) && memory.type === candidate.type && keys.has(normalizeMemoryContent(memory.content))
       && (memory.subject ?? subject) === subject);
     const existing = equivalents.find((memory) => memory.subject === subject);
     const equivalent = existing ?? equivalents[0];
@@ -477,8 +479,8 @@ export class MemoryControlService {
     const decision = this.evaluator.explicitStatementCandidate(original.statement, now);
     if (decision.decision === 'SKIP') return null;
     const rows = await this.repository.listControllable(turn.accessToken, turn.userId);
-    const current = rows.filter((memory) => memory.user_id === turn.userId && isCurrent(memory, now));
-    return { ...this.remember(language, decision.candidate, answer, current), ...answering };
+    const current = rows.filter((memory) => memory.user_id === turn.userId && isActive(memory));
+    return { ...this.remember(language, decision.candidate, answer, current, now), ...answering };
   }
 
   /**
@@ -501,7 +503,7 @@ export class MemoryControlService {
     if (!target) return null;
     const negation = original.natural === 'NO_LONGER' || original.natural === 'STOPPED';
     const rows = await this.repository.listControllable(turn.accessToken, turn.userId);
-    const current = rows.filter((memory) => memory.user_id === turn.userId && isCurrent(memory, now));
+    const current = rows.filter((memory) => memory.user_id === turn.userId && isActive(memory));
     return this.correction(language, target, original.replacement, now, current, pending.commandId, negation, original.asSaid, answer, original.previous);
   }
 
@@ -524,7 +526,7 @@ export class MemoryControlService {
     if (options.length === 0) return null;
     // 0295: the background may already have made the correction this question was about. Then nothing waits for an answer, and a
     // "no" must not be told that nothing changed: an ordinary turn, and `<now>` says what was done.
-    if (pending.kind === 'CORRECT' && options.every((memory) => !isCurrent(memory, now))) return null;
+    if (pending.kind === 'CORRECT' && options.every((memory) => !isActive(memory))) return null;
     const answering = { answersCommandId: pending.commandId };
     const askAgain = (oneAtATime = false): MemoryControlPlan => ({
       ...clarification(pending.kind, language, options, oneAtATime), ...answering,
@@ -566,14 +568,14 @@ export class MemoryControlService {
       // (the background already corrected it) has nothing left to confirm: ordinary conversation, and `<now>` says what was done.
       const wording = await this.repository.findCorrectionWording(turn.userId, pending.commandId);
       if (wording !== null) {
-        if (!isCurrent(chosen, now)) return null;
+        if (!isActive(chosen)) return null;
         return this.confirmedCorrection(language, chosen, wording, now, pending.commandId);
       }
       const original = interpretMemoryControl(pending.clarifiedTurnContent) ?? interpretNaturalReversal(pending.clarifiedTurnContent);
       if (original?.kind !== 'CORRECT') return null;
       const negation = original.natural === 'NO_LONGER' || original.natural === 'STOPPED';
       const rows = await this.repository.listControllable(turn.accessToken, turn.userId);
-      const current = rows.filter((memory) => memory.user_id === turn.userId && isCurrent(memory, now));
+      const current = rows.filter((memory) => memory.user_id === turn.userId && isActive(memory));
       return this.correction(language, chosen, original.replacement, now, current, pending.commandId, negation, original.asSaid, undefined, original.previous);
     }
     return this.withHowItStands(turn, language, { ...lifecycleChange(pending.kind, language, chosen), ...answering });
@@ -623,14 +625,19 @@ export class MemoryControlService {
       return chosen;
     }
     const facts = owned.filter((memory) => memory.user_id === turn.userId
-      && memory.id !== chosen.id && (isCurrent(memory, now) || (pending.kind !== 'CORRECT' && memory.status === 'DISABLED')));
+      && memory.id !== chosen.id && (isActive(memory) || (pending.kind !== 'CORRECT' && memory.status === 'DISABLED')));
     const resolution = resolveMemoryTarget(words, facts, shared);
     return resolution.state === 'RESOLVED' ? resolution.memory : chosen;
   }
 }
 
-function isCurrent(memory: MemoryRecord, now: Date): boolean {
-  return memory.status === 'ACTIVE' && (memory.expires_at === null || new Date(memory.expires_at).getTime() > now.getTime());
+/** Its expected time went by (0311): still the person's to see, correct and forget; never the same as a fact said now. */
+function hasPassed(memory: MemoryRecord, now: Date): boolean {
+  return memory.expires_at !== null && new Date(memory.expires_at).getTime() <= now.getTime();
+}
+
+function isActive(memory: MemoryRecord): boolean {
+  return memory.status === 'ACTIVE';
 }
 
 /**

@@ -278,7 +278,8 @@ async function standing(report) {
     await replica(() => q('UPDATE public.memory_retrieval_profiles SET restated_count = 3 WHERE memory_id = $1', [said.id]));
     assert.deepEqual((await read(w.u)).unjudged, [said.id, goal.id], 'the person\'s own emphasis first, whatever the type');
     const item = itemOf(k, core);
-    assert.deepEqual(Object.keys(item).filter((key) => key !== 'setAside').sort() /* 0305 (declared) says beside it whether it is set aside */, ['awaited', 'confirmed', 'content', 'createdAt', 'ended', 'expiresAt', 'id', 'lastStatedAt', 'mates', 'personName', 'personRelation', 'saidIn', 'source', 'subject', 'temporal', 'v']);
+    // 0311 (declared) says beside it when it was first said and ended, whether it has passed, and what it took the place of.
+    assert.deepEqual(Object.keys(item).filter((key) => !['setAside', 'firstSaidAt', 'endedAt', 'passed', 'before'].includes(key)).sort() /* 0305 (declared) says beside it whether it is set aside */, ['awaited', 'confirmed', 'content', 'createdAt', 'ended', 'expiresAt', 'id', 'lastStatedAt', 'mates', 'personName', 'personRelation', 'saidIn', 'source', 'subject', 'temporal', 'v']);
     assert.deepEqual([item.content, item.subject, item.temporal, item.ended], [core.content, 'SELF', 'CURRENT', false]);
   });
 }
@@ -339,13 +340,16 @@ async function held(report) {
     await replica(() => q("UPDATE public.memories SET expires_at = created_at + interval '1 microsecond' WHERE id = $1", [expired.id]));
     await bar(w.u, forgotten);
     const now = await read(w.u, { retained });
-    assert.deepEqual(sorted(now.retained), sorted([last.id, ended.id, kept.id]));
+    // RE-ANCHORED by ISR-01 Stage 7 (0311, D3 / CA-S7-03; declared): what has passed comes back too, marked as what has passed.
+    const [{ growth }] = await rows("SELECT to_regprocedure('cognition_private.first_said_at_v1(uuid,uuid)') IS NOT NULL AS growth");
+    assert.deepEqual(sorted(now.retained), sorted([last.id, ended.id, kept.id, ...(growth ? [expired.id] : [])]));
+    if (growth) assert.deepEqual([itemOf(now, expired).passed, itemOf(now, kept).passed], [true, false]);
     assert.deepEqual(now.replaced, [{ from: corrected.id, to: last.id }]);
     assert.equal(itemOf(now, last).content, last.content);
     assert.equal(itemOf(now, ended).ended, true);
     assert.notEqual(itemOf(now, ended).v, itemOf(before, ended).v, 'its version moved');
     assert.equal(itemOf(now, kept).v, itemOf(before, kept).v, 'an untouched one did not');
-    for (const m of [corrected, expired, forgotten]) assert.equal(itemOf(now, m), undefined);
+    for (const m of growth ? [corrected, forgotten] : [corrected, expired, forgotten]) assert.equal(itemOf(now, m), undefined);
     assert.ok(!JSON.stringify(now).includes(forgotten.content), 'a forgotten statement is nowhere in the answer');
   });
 }
@@ -431,14 +435,16 @@ async function evaluation(report) {
     await bar(w.u, forgotten);
     await replica(() => q("UPDATE public.memories SET expires_at = created_at + interval '1 microsecond' WHERE id = $1", [expired.id]));
     const k = await inventory(w.u);
-    assert.deepEqual([k.memories, k.readings], [[ok.id], [reading.id]]);
+    // RE-ANCHORED by ISR-01 Stage 7 (0311; declared): what has passed is available, so it is listed and no longer withheld.
+    const [{ growth }] = await rows("SELECT to_regprocedure('cognition_private.first_said_at_v1(uuid,uuid)') IS NOT NULL AS growth");
+    assert.deepEqual([sorted(k.memories), k.readings], [sorted(growth ? [ok.id, expired.id] : [ok.id]), [reading.id]]);
     const reasons = new Map(k.withheld.map((x) => [x.id, x.reason]));
-    assert.deepEqual([reasons.get(expired.id), reasons.get(forgotten.id)], ['EXPIRED', 'FENCE']);
+    assert.deepEqual([reasons.get(expired.id), reasons.get(forgotten.id)], [growth ? undefined : 'EXPIRED', 'FENCE']);
     const text = JSON.stringify(k);
     for (const m of [ok, forgotten, expired]) assert.ok(!text.includes(m.content), 'no statement');
     assert.ok(!text.includes(reading.statement), 'no statement');
     const none = await inventory(w.u, false);
-    assert.deepEqual([none.memories, none.readings, none.withheld.filter((x) => x.reason === 'NOT_COVERED').map((x) => x.kind).sort()], [[], [], ['MEMORY', 'READING']]);
+    assert.deepEqual([none.memories, none.readings, none.withheld.filter((x) => x.reason === 'NOT_COVERED').map((x) => x.kind).sort()], [[], [], growth ? ['MEMORY', 'MEMORY', 'READING'] : ['MEMORY', 'READING']]);
   });
 }
 

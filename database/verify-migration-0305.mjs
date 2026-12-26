@@ -6,7 +6,7 @@
 //   A3  knowledge written again in the words of a set-aside item is that item, brought back, never a second one
 //   A4  forgetting reaches a set-aside item as any other
 //   K1  asked for: by command, by Luna, inherited by a correction and by many corrected into one
-//   N1  a sentence resting on the person's words alone is given; forgotten or barred words, or no words of theirs, take it away
+//   N1  a sentence resting on the person's words alone is given; forgotten or barred words, take it away
 //   N2  a set-aside item of another person, or one that is gone, is not touched
 //   X1  NEGATIVE CONTROL: without the mark the item is a nearest guess and shown again
 //   Z1  the account erasure leaves nothing
@@ -119,11 +119,11 @@ async function scenarios(report) {
     assert.equal(await count('SELECT count(*) FROM cognition_private.opening_notes WHERE user_id = $1', [u]), 0, 'a sentence resting on nothing is not kept, and costs only itself');
     const u2 = await unifiedPerson(); await only(u2); const s2 = await newSession(u2);
     const w = await stretch(u2, s2, 'مرهق جدا', () => command([]), { note: (c) => [line('مرهق الأسبوع ده.', unitsOf(c, 'USER')), line('من كلام أنديل.', unitsOf(c, 'ASSISTANT'))] });
-    assert.deepEqual(await noteOf(u2), ['مرهق الأسبوع ده.']);
-    assert.deepEqual((await living(u2, s2, [])).note.map((x) => x.sentence), ['مرهق الأسبوع ده.']);
+    assert.deepEqual(await noteOf(u2), ['مرهق الأسبوع ده.', 'من كلام أنديل.'], 'a sentence may rest on ANDEEL\'s own message too (0311)');
+    assert.deepEqual((await living(u2, s2, [])).note.map((x) => x.sentence), ['مرهق الأسبوع ده.', 'من كلام أنديل.']);
     await replica(() => q('UPDATE cognition_private.evidence_epochs SET analysis_permitted = false WHERE evidence_id = $1', [w.t]));
     assert.equal(await count('SELECT count(*) FROM cognition_private.evidence_epochs WHERE evidence_id = $1 AND NOT analysis_permitted', [w.t]), 1);
-    assert.deepEqual(await noteOf(u2), [], 'words that may not be used take it away');
+    assert.deepEqual(await noteOf(u2), [], 'words that may not be used take it away, and what ANDEEL answered to them with it (0311)');
     // Any confirmed forgetting removes the whole note at once (0299), whatever it rests on.
     assert.equal(await count("SELECT count(*) FROM pg_trigger WHERE tgname IN ('suppression_marks_erase_derived_words', 'forget_scopes_erase_derived_words') AND tgenabled = 'O'"), 2);
   });

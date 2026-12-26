@@ -27,6 +27,8 @@ type Line = Record<MemoryControlLanguage, string>;
 
 const LINES = {
   inspectIntro: { ar: 'هذا ما أتذكّره من محادثاتنا:', en: "Here's what I remember from our conversations:" },
+  // 0311 (Copy Gate): beside what has a time that went by.
+  inspectPassed: { ar: '(انقضت المدة المتوقعة، ولا يُعرف كيف انتهى الأمر)', en: '(the expected time has passed, and how it turned out is not known)' },
   inspectOlder: { ar: 'وهناك أشياء أقدم أيضًا.', en: 'There are a few older things too.' },
   inspectKeptNotRelied: {
     ar: 'وهناك أشياء ما زلت أتذكّرها، لكنني لا أعتمد عليها بناءً على طلبك:',
@@ -84,16 +86,18 @@ export function inspectReply(
   notRelied: ReadonlyArray<string>,
   hasOlder: boolean,
   aboutOthers: ReadonlyArray<string> = [],
+  passed: ReadonlySet<string> = new Set(),
 ): string {
+  const line = (content: string) => `• ${quoteMemory(language, content)}${passed.has(content) ? ` ${LINES.inspectPassed[language]}` : ''}`;
   if (relied.length === 0 && notRelied.length === 0 && aboutOthers.length === 0) return LINES.nothingRemembered[language];
   const lines: string[] = [];
   if (relied.length > 0) {
-    lines.push(LINES.inspectIntro[language], ...relied.map((content) => `• ${quoteMemory(language, content)}`));
+    lines.push(LINES.inspectIntro[language], ...relied.map(line));
     if (hasOlder) lines.push(LINES.inspectOlder[language]);
   }
   if (aboutOthers.length > 0) {
     lines.push(relied.length > 0 ? LINES.inspectAboutOthers[language] : LINES.inspectAboutOthersFirst[language]);
-    lines.push(...aboutOthers.map((content) => `• ${quoteMemory(language, content)}`));
+    lines.push(...aboutOthers.map(line));
   }
   if (notRelied.length > 0) {
     lines.push(relied.length > 0 || aboutOthers.length > 0 ? LINES.inspectKeptNotRelied[language] : LINES.inspectKeptNotRelied[language].replace(/^وهناك/u, 'هناك').replace(/^And some/u, 'Some'));

@@ -58,6 +58,7 @@ import pg from 'pg';
 import { substitutedBody, voiceFoundationApplied } from './voice-foundation-0183-substitutions.mjs';
 import { substitutedBody as notesBody, voiceNotesApplied } from './voice-notes-0186-substitutions.mjs';
 import { FINALIZE_CORE_V2, forgetAtomicityApplied, withoutForgetAtomicityLine } from './isr-01-0249-anchors.mjs';
+import { before0311Reliance, growthApplied, successorOf0311 } from './isr-01-0311-successor.mjs';
 
 const { Client } = pg;
 const databaseUrl = process.env.DATABASE_URL;
@@ -394,7 +395,8 @@ async function verifyCatalog() {
   // declared 0186 statement, and CC-M1 is checked on the 0152 statement it was derived from.
   const l2Current = await liveBody('public.canonical_eligible_memory_ids_v1(uuid,timestamp with time zone)');
   const l2Live = await voiceNotesApplied(rows)
-    ? (assert.equal(l2Current, normalizeBody(notesBody('evidence-eligibility')), 'L2 is the declared 0186 body (E1)'),
+    // ISR-01 Stage 7 (migration 0311) re-anchor: what has passed stays evidence; that one condition is gone (isr-01-0311-successor.mjs).
+    ? (assert.equal(l2Current, normalizeBody(await growthApplied(rows) ? successorOf0311(notesBody('evidence-eligibility')) : notesBody('evidence-eligibility')), 'L2 is the declared 0186 body (E1)'),
       bodyOf(migrationText(MIGRATION), 'public.canonical_eligible_memory_ids_v1', { replace: true }))
     : l2Current;
   const l2Defined = bodyOf(migrationText('0028_canonical_evidence_eligibility_v1.sql'), 'public.canonical_eligible_memory_ids_v1');
@@ -447,7 +449,7 @@ async function verifyCatalog() {
     // (the person's lock first) and v2 is the retrying entry point; the body is compared here from the core, that line removed.
     const atomicity = name === 'public.server_finalize_memory_control_turn_v2' && await forgetAtomicityApplied((t) => rows(t));
     const liveLines = atomicity ? normalizeBody(withoutForgetAtomicityLine(await liveBody(FINALIZE_CORE_V2))).split('\n')
-      : (await liveBody(signature)).split('\n');
+      : (name.endsWith('change_core_v1') ? before0311Reliance(await liveBody(signature)) : await liveBody(signature)).split('\n'); // ISR-01 Stage 7 (0311; declared)
     if (residualsStanding) assert.equal(liveLines.filter((line) => line.includes('-- CTKL-01 0229 PO-D7')).length, 1, 'L1 carries exactly one 0229 PO-D7 line');
     const live = residualsStanding ? liveLines.filter((line) => !line.includes('-- CTKL-01 0229 PO-D7')).join('\n') : liveLines.join('\n');
     const expected = knowledgeLinksStanding ? bodyOf(readFileSync(join(MIGRATIONS, '0213_cross_topic_knowledge_links_01_v1.sql'), 'utf8'), name, { replace: true })

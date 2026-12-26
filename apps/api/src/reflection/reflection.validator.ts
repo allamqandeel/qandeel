@@ -18,7 +18,7 @@ import { captureCommandPayload } from '../post-response-intelligence/post-respon
 import { MAX_COME_BACK_CHARS, MAX_CONTEXT_DESCRIPTION_CHARS, MAX_CONTEXT_NAME_CHARS, MAX_NOTE_SENTENCE_CHARS, type ReflectedFact, type ReflectionAnswer, type ReflectionFact, type ReflectionMaterial,
   type ReflectionTurn } from './reflection.request';
 
-export type ContextItemKind = 'MEMORY' | 'READING' | 'THREAD';
+export type ContextItemKind = 'MEMORY' | 'READING' | 'THREAD' | 'UNIT';
 export interface ContextItem { readonly kind: ContextItemKind; readonly id: string }
 export interface VerifiedContext { readonly id: string; readonly created: boolean; readonly name: string | null; readonly description: string | null; readonly closed: boolean;
   readonly add: readonly ContextItem[]; readonly remove: readonly ContextItem[]; readonly joins: readonly string[] }
@@ -81,6 +81,9 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
       .map((unit) => turnOf.get((unit as { turnId: string }).turnId)).filter((turn): turn is ReflectionTurn => turn !== undefined);
     return said.sort((a, b) => (order.get(b.turnId) as number) - (order.get(a.turnId) as number))[0]?.turnId ?? null;
   };
+
+  /** The messages of this stretch her own words rest on, theirs or ANDEEL's (0311). They never make a fact, an ending or evidence. */
+  const unitsOf = (value: unknown): string[] => refs(value).filter((ref) => ref.startsWith('U')).map((ref) => unitOf.get(ref)).filter((unit) => unit !== undefined && !unit.withheld).map((unit) => (unit as { cuId: string }).cuId);
 
   /** A fact as the capture's own verifier takes it, from the message it is learned from; its other sources are cited. */
   const verified = (fact: ReflectedFact, units: readonly string[], replacement: boolean): { turnId: string; kept: VerifiedUnderstandingItemV3 } | string => {
@@ -150,7 +153,7 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
       first.alsoTargetMemoryIds.push(fact.memoryId);
       if (!fact.ended) same.draft.ended.push(fact.memoryId);
       // One of the records it replaces was not over, or they said it is so again: neither is the right one.
-      if (!fact.ended || change.holdsAgain === true) first.holdsAgain = true;
+      if ((!fact.ended && !fact.passed) || change.holdsAgain === true) first.holdsAgain = true;
       nowIs.set(fact.ref, first.memoryId);
       count('known:CORRECTED');
       continue;
@@ -167,7 +170,7 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
 
   // ---- the facts
   const written = new Map<string, { id: string; self: boolean }>(); // N#
-  const stored = new Map<string, string>([...material.known.filter((fact) => !settled.has(fact.memoryId) && !fact.ended).map((fact): [string, string] => [`${fact.subject}\n${normalizeMemoryContent(fact.content)}`, fact.memoryId]),
+  const stored = new Map<string, string>([...material.known.filter((fact) => !settled.has(fact.memoryId) && !fact.ended && !fact.passed).map((fact): [string, string] => [`${fact.subject}\n${normalizeMemoryContent(fact.content)}`, fact.memoryId]),
     ...[...correctedAs].map(([key, at]): [string, string] => { const c = at.draft.corrections[at.at]; return [`${factSubject(material, c.targetMemoryId)}\n${key}`, c.memoryId]; })]);
   const contentOf = new Map<string, string>(); // for the sensitive-matter grounding of what is written over them
   for (const _ of answer.passing) count('passing');
@@ -253,7 +256,7 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
     const held = entry.context === null ? null : contextOf.get(entry.context);
     if (held === undefined || (held !== null && described.has(held.contextId))) { count('context:UNKNOWN_OR_REPEATED'); continue; }
     const name = wording(entry.name, MAX_CONTEXT_NAME_CHARS);
-    const add = itemsOf(entry.add);
+    const add = [...itemsOf(entry.add), ...unitsOf(entry.add).map((id): ContextItem => ({ kind: 'UNIT', id }))];
     if (held === null && (name === null || add.length === 0)) { count('context:RESTS_ON_NOTHING'); continue; }
     if (held !== null) described.add(held.contextId);
     contexts.push({ id: held?.contextId ?? randomUUID(), created: held === null, name, description: wording(entry.description, MAX_CONTEXT_DESCRIPTION_CHARS), closed: entry.closed === true, add,
@@ -265,8 +268,8 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
     const rests = itemsOf(entry.rests);
     const memoryIds = [...new Set(rests.filter((item) => item.kind === 'MEMORY').map((item) => item.id))];
     const readingIds = [...new Set(rests.filter((item) => item.kind === 'READING').map((item) => item.id))];
-    // The person's own words of this stretch; forgotten or barred, they take the sentence with them (0305).
-    const unitIds = refs(entry.rests).filter((ref) => ref.startsWith('U')).map((ref) => unitOf.get(ref)).filter((unit) => unit !== undefined && unit.speaker === 'USER' && !unit.withheld).map((unit) => (unit as { cuId: string }).cuId);
+    // Messages of this stretch; forgotten or barred, they take the sentence with them (0305, 0311).
+    const unitIds = unitsOf(entry.rests);
     return sentence === null || memoryIds.length + readingIds.length + unitIds.length === 0 ? [] : [{ sentence, memoryIds, readingIds, unitIds }];
   }) ?? [];
   if (sentences.length > 0) count('note:WRITTEN');

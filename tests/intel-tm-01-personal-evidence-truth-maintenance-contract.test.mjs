@@ -64,6 +64,7 @@ const M0229 = '0229_cross_topic_knowledge_links_01_memory_integrity_residuals_v1
 // links as not current, unchanged. It is admitted for that comment alone: its executable SQL (comments stripped) never
 // names, calls or redefines L1 or L3, and the comment names L3 exactly once. Held to exactly that below.
 const M0247 = '0247_intel_semantic_review_01_person_deletion_routes_v1.sql';
+const M0311 = '0311_intel_semantic_review_01_growth_v1.sql';
 const L1_SIGNATURE = "'public.personal_evidence_standing_v1(uuid,text,timestamp with time zone)'";
 const PO_D7 = '-- CTKL-01 0229 PO-D7';
 const RECORD = 'docs/e2e/QANDEEL_INTEL_TM_01_PERSONAL_EVIDENCE_TRUTH_MAINTENANCE_IMPLEMENTATION_RECORD_v1.md';
@@ -119,7 +120,8 @@ const shipped = Object.freeze({
   m0229: read(`${MIGRATIONS}/${M0229}`),
   m0292: read(`${MIGRATIONS}/0292_intel_semantic_review_01_personal_reply_knowledge_v1.sql`).replace(/\r\n/gu, "\n"),
   m0247: read(`${MIGRATIONS}/${M0247}`),
-  otherMigrationTexts: readdirSync(join(root, MIGRATIONS)).filter((name) => name.endsWith('.sql') && name !== M0151 && name !== M0152 && name !== M0186 && name !== M0200 && name !== M0210 && name !== M0213 && name !== M0219 && name !== M0220 && name !== M0224 && name !== M0229 && name !== M0247).map((name) => read(`${MIGRATIONS}/${name}`)).join('\n'),
+  m0311: read(`${MIGRATIONS}/${M0311}`),
+  otherMigrationTexts: readdirSync(join(root, MIGRATIONS)).filter((name) => name.endsWith('.sql') && name !== M0151 && name !== M0152 && name !== M0186 && name !== M0200 && name !== M0210 && name !== M0213 && name !== M0219 && name !== M0220 && name !== M0224 && name !== M0229 && name !== M0247 && name !== M0311).map((name) => read(`${MIGRATIONS}/${name}`)).join('\n'),
   api: apiSources(),
   mobileApi: read('apps/mobile/src/runtime-entry/understanding-api.ts'),
   mobileCopy: read('apps/mobile/src/understanding/copy.ts'),
@@ -159,6 +161,12 @@ function migrationViolations(world) {
     || (world.m0247.match(/personal_evidence_standing_v1/gu) ?? []).length !== 0
     || (world.m0247.match(/^--[^\n]*\(0151 hypothesis_evidence_change_core_v1\)/gmu) ?? []).length !== 1
     || (world.m0247.match(/hypothesis_evidence_change_core_v1/gu) ?? []).length !== 1) out.push('0247 references the L1 / L3 predicates beyond its one comment');
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 7 (0311, CA-S7-12, 2026-12-26; declared): evidence whose time went by still supports. 0311 changes
+  // that one condition of the L3 core in place, and names neither predicate anywhere else.
+  if (/personal_evidence_standing_v1/u.test(world.m0311) || (world.m0311.match(/hypothesis_evidence_change_core_v1/gu) ?? []).length !== 1
+    || !world.m0311.includes("'from', $e$l.standing = 'CURRENT') AS current_support$e$, 'to', $e$l.standing IN ('CURRENT', 'LAPSED')) AS current_support$e$)));")) {
+    out.push('0311 does more than let evidence whose time went by still support');
+  }
   // 0200 calls the L3 core once, as a consumer: it never names L1, and it defines or replaces neither predicate.
   if (/personal_evidence_standing_v1/u.test(world.m0200) || (code(world.m0200).match(/public\.hypothesis_evidence_change_core_v1\(/gu) ?? []).length !== 1
     || /\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.(?:hypothesis_evidence_change_core_v1|personal_evidence_standing_v1)\b/u.test(world.m0200)) {

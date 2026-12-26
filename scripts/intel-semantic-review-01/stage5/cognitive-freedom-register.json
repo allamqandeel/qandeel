@@ -1123,11 +1123,11 @@
    "basis": "spelling normalization and light stemming for the lexical index"
   },
   {
-   "id": "98eb15a23cf5",
+   "id": "125b5ecbe1eb",
    "file": "apps/api/src/memory/evidence.service.ts",
    "kind": "CUT",
    "where": "listEligibleForUser",
-   "text": "projectEligibleEvidence(userId, candidates, now).slice(0, MAX_ELIGIBLE_EVIDENCE)",
+   "text": "projectEligibleEvidence(userId, candidates).slice(0, MAX_ELIGIBLE_EVIDENCE)",
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
