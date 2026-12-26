@@ -9486,6 +9486,7 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 6B engineering acceptance (2
 - **Finding.** One synthetic person, the same life on the version before Stage 7 and on Stage 7; made-up vectors and words, one local machine:
   - the reply's knowledge read takes a median of about 1.5 s before and about 1.6 s after at 15,000 items; the product gives it 2.5 s and answers without knowledge beyond that. At 5,000 items it is about 0.6 s on both;
   - from 5,000 items a reflection is given 4 of the 6 planted long stories, on both versions;
+  - its room for known facts (6,000 tokens, about 84 facts) is filled at every size from 126 items on both versions, so at 1,000 items a passed fact that now comes in took the place of one story's ended fact;
   - it is sent the name of every open part of the person's life: 206 at 5,000 items and 606 at 15,000, about 24,000 tokens of request in all.
 - **What it does not show.** That a real person reaches these sizes, or how real words and vectors behave. 15,000 items are five to six years at the measured rate if nothing is ever retired.
 - **Why deferred.** Both versions behave so; the Stage 7 contract (11.3) sends it here and does not widen the stage.
