@@ -1,6 +1,6 @@
 # ANDEEL Stage 7: Growth Intelligence, record
 
-**Status:** WP0 to WP4 **COMPLETE, LOCAL**; **STOPPED AT CHECKPOINT 3 (2026-12-26)** for the Product Owner. Paid evaluation, by the criteria fixed beforehand: **Supporting Growth: Regression; Understanding Growth: Mixed or partial improvement; no intelligence gain demonstrated** (section 14). USD 1.4471 settled of 1.75. No corrective round is authorized. Formal acceptance: NOT MET. Not pushed, no pull request, no CI, not hosted, not activated. Synthetic data only. **After Checkpoint 3 (Product Owner, 2026-12-26):** findings accepted, intelligence acceptance **NOT APPROVED**; one targeted investigation (USD 0.0184) **contradicted** the suspected cause of the Bilal regression (section 15, which binds over 14.3 and 14.10 on that cause).
+**Status:** WP0 to WP4 **COMPLETE, LOCAL**; **STOPPED AT CHECKPOINT 3 (2026-12-26)** for the Product Owner. Paid evaluation, by the criteria fixed beforehand: **Supporting Growth: Regression; Understanding Growth: Mixed or partial improvement; no intelligence gain demonstrated** (section 14). USD 1.4471 settled of 1.75. No corrective round is authorized. Formal acceptance: NOT MET. Not pushed, no pull request, no CI, not hosted, not activated. Synthetic data only. **After Checkpoint 3 (Product Owner, 2026-12-26):** findings accepted, intelligence acceptance **NOT APPROVED**; one targeted investigation (USD 0.0184) **contradicted** the suspected cause of the Bilal regression (section 15, which binds over 14.3 and 14.10 on that cause). **The refinement (sections 17 and 18): engineering PRELIMINARILY ACCEPTED (Product Owner, 2026-12-26), the wording W1 to W11 approved and in use locally; intelligence acceptance PENDING real-model evidence.**
 Contract: [v1.1](ANDEEL_STAGE7_GROWTH_INTELLIGENCE_EXECUTION_CONTRACT_v1.1.md), approved 2026-12-26 with CA-S7-12 to CA-S7-18.
 
 ## 1. Foundation
@@ -593,3 +593,73 @@ Single measurements on a computer that was also running other checks; they show 
 ### 17.7 State
 
 Stopped before any paid request, for the Product Owner's decision on the exact wording. Nothing pushed; no pull request, CI, merge, hosted change or activation. Life E was not opened. The USD 4.00 reserve is untouched.
+
+## 18. The refinement accepted for engineering; its wording in use (2026-12-26, local and free)
+
+Product Owner, 2026-12-26 ("Refinement: PO Engineering Acceptance, Final Copy Approval & Free Verification"). This section binds over 17 wherever 17 says the wording is not in use, and over 17.1 A and 17.3 on when a finished chapter is given. **USD 0.00.** No stand-in result below is evidence of a gain in intelligence.
+
+### 18.1 The wording
+
+W1 to W11 stand exactly as approved, each once, in the requests of Reply (`andeel-personal-reply-v8`), Reflect (`andeel-reflection-v7`) and a message ANDEEL begins with (`andeel-initiative-v3`). The earlier wording is gone, and so are `growth-copy.ts` and its switch. `understanding-grows.spec.ts` pins the words. Read's instructions are untouched. The standard configuration names the new versions and the template `isr_s7_u314`; its 17 checks hold on a real start of the application.
+
+### 18.2 Finished chapters: one bounded review, closed
+
+Three stored lives (A1, B1, B2) and a second person (C). Which chapter each message is about was fixed by hand before any result was seen, by the implementer.
+
+| | Before the review | Adopted |
+|---|---|---|
+| Right chapter given, of 43 messages that called for one | 20 | **22** |
+| Given without a clear relation, of 415 messages | 9 | 15 |
+| An open part of their life lost its place | 12 | **0** |
+| Added tokens per message (A1, B1, B2, C) | 10, 13, 1, 5 | 38, 13, 1, 12 |
+| Another person's 73 messages, asked in A1: given without relation / open part displaced | 9 / 4 | 13 / 0 |
+
+**The change:** the condition is the same (the nearest thing found is one of its facts). One finished chapter now comes *beside* the open parts, and does not compete with them for room. No new search, request, category or threshold.
+
+**Rejected:** admitting from the two or three nearest facts (up to 20 right in A1, but 20 to 25 wrong), the nearest chapter always, and treating it like an open one. Each gave far more unrelated chapters. The returning oud (messages 88, 89, 111) is still missed. No further retrieval cycle is open.
+
+### 18.3 The free gate, repeated
+
+| | A1 | B1 | B2 |
+|---|---|---|---|
+| Messages / given a finished chapter | 113 / 19 | 114 / 10 | 115 / 1 |
+| Tokens of supplied knowledge, average | 1,702 to 1,740 | 1,515 to 1,529 | 1,599 to 1,602 |
+| Largest increase in one message | 275 | 151 | 108 |
+| Open part missing from any reply because of it | none | none | none |
+| Read for a reply, median / slowest 5% (ms) | 243 / 293 | 169 / 203 | 113 / 140 |
+
+"Before" is the same data without closed parts and without the notes on certainty. Times are single local measurements on a computer doing other work, not production figures.
+
+Instructions, by the product's own estimate: Reply **+6** tokens, Reflect **+97**, a begun message **+7**, against `52b36cc2` with its wording off. The 32 direct cases ran free through the real application: 20 replies and 12 reflections, none failed; the new words were in every one, the old in none.
+
+### 18.4 The amended older checks
+
+| Check | Finding |
+|---|---|
+| `0194`, `0195`, `0196`, `0207`, live-call contract | Only the exact list of later migrations is longer |
+| `0247`, `0262` | Follow the Product Owner's decision of 2026-12-25: withheld, not given back. `0262` made stricter now |
+| `0299` | Made stricter now: exactly the one closed part, marked as over; a joined one never |
+| `0249`, `0307`, helper of `0259` and `0279` | The negative controls still break the real question and still fail as they should |
+| Two topic contracts | `0313` and `0314` listed under the same strict read-only check |
+
+No failing assertion was only removed. Run again here: `0262`, `0299`, `0300`, `0301`, `0312`, `0313`, `0314`. The others stand on the results of section 17; no function they test changed since.
+
+### 18.5 Final Cognitive Freedom Audit
+
+| Whose decision | Finding |
+|---|---|
+| What a thing means, whether a chapter reopens, how an understanding moved, whether an earlier one still helps | Luna's. Nothing is reopened, moved or replaced by code |
+| Rebuilding a missing name or description | Luna's, and optional (W10) |
+| Encourage, challenge, advise, begin, stay silent | Luna's. No instruction added |
+| **Which finished chapter she is shown** | **One selection rule remains:** the nearest fact, one chapter at a time. It can miss one that matters and can bring one that does not |
+| Protection | Deleted, forgotten, withdrawn: withheld by code, by design |
+
+Observation, applied exactly as approved: W10 says "topic", while its place in the request is about parts of life, and `topics` is a separate list there. Whether that confuses Luna is unknown.
+
+### 18.6 Performance, recorded separately
+
+`0314` part D (17.4) is approved. After one past forgetting, the reply's read at 15,000 items goes from not finishing in 40 s to about 1.3 s; answers are identical on four stored lives after six deletions each. These are local, indicative figures. **`QAN-BL-INTEL-51` is not resolved by it:** its exit criterion asks for less than half of the 2.5 s limit, and its findings on Reflect are untouched.
+
+### 18.7 Open
+
+What the real Luna does with any of this. `QAN-BL-INTEL-45`, `-47`, `-50`, `-51`, `-52`, `QAN-BL-MATCH-07`, formal acceptance, the combined programme evaluation, Final Integrated Real Experience, CI, phone and voice. A small paid check is proposed and **not authorized**. Not pushed; no pull request, CI, merge or hosted change. Life E sealed. The USD 4.00 reserve untouched.

@@ -9502,6 +9502,7 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 6B engineering acceptance (2
 - **Due point.** Before general production activation, and before any person's vault passes 5,000 items.
 - **Status.** `DEFERRED — OWNED`.
 - **Exit criterion.** On a vault of 15,000 items the reply's read stays under half of its time limit, and a reflection is given every planted story its conversation touches, with no cap on knowledge added.
+- *Performance note (2026-12-26; `0314` part D, approved by the Product Owner; local; status unchanged).* Found while measuring this size: after one past forgetting the reply's read did not finish in 40 s, a cause older than Stage 7 and on `main`. It now takes about 1.3 s, with identical answers on four stored lives. The figures are local and indicative. **This does not resolve the item:** the exit criterion is not shown to be met, and Reflect's findings are untouched.
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` Stage 7 (2026-12-26; local, effective from the merge that carries it). Nothing here authorizes implementation (BG-07).
 
@@ -9556,6 +9557,8 @@ comparison of Stage 7 it is applied equally to both sides, so that its benefit i
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (Stage 7, the refinement accepted for engineering, 2026-12-26; local, effective from the merge that carries it): 210 items, unchanged. `INTEL-51` gains a performance note and stays open; `INTEL-47` and `INTEL-52` stay open.*
 
 *Recount (Stage 7, the refinement, 2026-12-26; local, effective from the merge that carries it): 210 items, unchanged. No item is opened or closed. `INTEL-47` gains what `0313` and `0314` show and stays open.*
 

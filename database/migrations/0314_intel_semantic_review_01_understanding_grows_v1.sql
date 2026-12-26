@@ -9,7 +9,7 @@
 -- C. How an understanding stands, in Luna's own judgement, is given with it.
 --
 -- No score, no class, no rule about what matters; no text is looked at; no new request to a model. One small record of identifiers, as 0290 keeps for
--- facts. The words a model reads are the API's, and are in use only once the Product Owner approved them. Additive. Local only.
+-- facts. The words a model reads are the API's, and were approved by the Product Owner on 2026-12-26 and are in use. Additive. Local only.
 
 CREATE FUNCTION pg_temp.isr01_0314_edit(p_function regprocedure, p_edits jsonb) RETURNS void LANGUAGE plpgsql AS $$
 DECLARE
