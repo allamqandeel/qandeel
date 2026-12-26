@@ -9533,6 +9533,9 @@ about what is stored reach no model.
 - *Memory control.* (d) Finding 2, the confirmed forgetting that matches two stored facts. (e) An ordinary expression such as «ثانية واحدة بس» read as a
   choice of numbers while a confirmation is waiting; the question is asked again and nothing changes.
 - *Real model.* (f) Whether Luna naturally asks for the confirmation of a correction where analysis does not run.
+  *Checked on 2026-12-26 (paid, two rounds; [record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) section 19.1):* **she did not, 4 of 4**; the correction was understood and not saved, once a
+  pill time. No ordinary sentence changed a memory (0 of 10). Where analysis runs, 4 of 6 corrections were saved.
+- *Owner of a stored fact.* (g) A right correction is refused when the stored fact names another owner (`known:OWNER`). Seen on a fact the evaluation had filed so; whether real facts are filed so is unknown.
 
 **Integration.** No separate pull request now. The candidate stays whole on `intel/i52-natural-correction` and can be adopted without Stage 7. In any later
 comparison of Stage 7 it is applied equally to both sides, so that its benefit is not credited to Stage 7.
@@ -9557,6 +9560,8 @@ comparison of Stage 7 it is applied equally to both sides, so that its benefit i
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (Stage 7, the targeted paid check, 2026-12-26; local, effective from the merge that carries it): 210 items, unchanged. `INTEL-52` gains the answer to (f) and point (g), and stays open.*
 
 *Recount (Stage 7, the refinement accepted for engineering, 2026-12-26; local, effective from the merge that carries it): 210 items, unchanged. `INTEL-51` gains a performance note and stays open; `INTEL-47` and `INTEL-52` stay open.*
 

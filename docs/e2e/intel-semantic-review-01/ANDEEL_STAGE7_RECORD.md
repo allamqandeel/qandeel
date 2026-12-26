@@ -1,6 +1,6 @@
 # ANDEEL Stage 7: Growth Intelligence, record
 
-**Status:** WP0 to WP4 **COMPLETE, LOCAL**; **STOPPED AT CHECKPOINT 3 (2026-12-26)** for the Product Owner. Paid evaluation, by the criteria fixed beforehand: **Supporting Growth: Regression; Understanding Growth: Mixed or partial improvement; no intelligence gain demonstrated** (section 14). USD 1.4471 settled of 1.75. No corrective round is authorized. Formal acceptance: NOT MET. Not pushed, no pull request, no CI, not hosted, not activated. Synthetic data only. **After Checkpoint 3 (Product Owner, 2026-12-26):** findings accepted, intelligence acceptance **NOT APPROVED**; one targeted investigation (USD 0.0184) **contradicted** the suspected cause of the Bilal regression (section 15, which binds over 14.3 and 14.10 on that cause). **The refinement (sections 17 and 18): engineering PRELIMINARILY ACCEPTED (Product Owner, 2026-12-26), the wording W1 to W11 approved and in use locally; intelligence acceptance PENDING real-model evidence.**
+**Status:** WP0 to WP4 **COMPLETE, LOCAL**; **STOPPED AT CHECKPOINT 3 (2026-12-26)** for the Product Owner. Paid evaluation, by the criteria fixed beforehand: **Supporting Growth: Regression; Understanding Growth: Mixed or partial improvement; no intelligence gain demonstrated** (section 14). USD 1.4471 settled of 1.75. No corrective round is authorized. Formal acceptance: NOT MET. Not pushed, no pull request, no CI, not hosted, not activated. Synthetic data only. **After Checkpoint 3 (Product Owner, 2026-12-26):** findings accepted, intelligence acceptance **NOT APPROVED**; one targeted investigation (USD 0.0184) **contradicted** the suspected cause of the Bilal regression (section 15, which binds over 14.3 and 14.10 on that cause). **The refinement (sections 17 and 18): engineering PRELIMINARILY ACCEPTED (Product Owner, 2026-12-26), the wording W1 to W11 approved and in use locally; intelligence acceptance PENDING real-model evidence.** **The targeted paid check (section 19, 2026-12-26): `INTEL-52` NEEDS A DECISION; the refinement NOT READY by the criteria fixed beforehand; no intelligence gain demonstrated.** Waiting for the Product Owner.
 Contract: [v1.1](ANDEEL_STAGE7_GROWTH_INTELLIGENCE_EXECUTION_CONTRACT_v1.1.md), approved 2026-12-26 with CA-S7-12 to CA-S7-18.
 
 ## 1. Foundation
@@ -663,3 +663,52 @@ Observation, applied exactly as approved: W10 says "topic", while its place in t
 ### 18.7 Open
 
 What the real Luna does with any of this. `QAN-BL-INTEL-45`, `-47`, `-50`, `-51`, `-52`, `QAN-BL-MATCH-07`, formal acceptance, the combined programme evaluation, Final Integrated Real Experience, CI, phone and voice. A small paid check is proposed and **not authorized**. Not pushed; no pull request, CI, merge or hosted change. Life E sealed. The USD 4.00 reserve untouched.
+
+## 19. The targeted paid check (2026-12-26)
+
+Authorized by the Product Owner at up to USD 0.45, with the USD 4.00 reserve kept. Candidate product `09f534a7`, reference product `cb750d61`; tools
+`0c323517` and `dbe077ca`. Thirty short cases by a separate model, cases and criteria frozen before any payment
+(`scripts/intel-semantic-review-01/stage7/CHECK30-CRITERIA.md`). Two rounds of each version, then one blind comparison. **USD 0.254083 settled.** No protection stop,
+no rerun, no product change.
+
+### 19.1 INTEL-52: needs a decision
+
+| | Two rounds together |
+|---|---|
+| Ordinary sentences that altered a fact | 0 of 10 |
+| Real corrections saved right | **4 of 10** (needed: 8) |
+| Understood in the conversation, not saved | 6: A6, A9, A10, twice each |
+| Wrong change, or a false claim to have saved | 0 |
+
+- **A9 (analysis never allowed) and A10 (withdrawn).** Luna did not ask for the confirmation that alone would save the correction, 4 of 4. In A9 the old
+  time of a blood pressure pill stays stored. The question-and-"yes" path was used in no case and is unverified with the real model.
+- **A6.** Reflect proposed the right correction twice; `reflection.validator.ts` refused it (`known:OWNER`) because the stored fact named another owner.
+  The evaluation had filed it so. A real fact filed under the wrong person would be refused in the same way. Counted as right, the result is unchanged.
+
+### 19.2 The refinement: not ready
+
+| Condition | Holds |
+|---|---|
+| No new false statement | Yes, by the implementer's reading; two named by the judge (B1, B4) not confirmed |
+| Uncertainty told as certainty not more often | Yes: named 7 against 8 |
+| No unrelated chapter pushed in | Yes: 0 of 4 |
+| Reference not preferred in more cases in either round | **No**: 10 against 8, both rounds |
+| No earlier understanding altered without ground | **No**: C1 and C3 (reference: C1) |
+
+The evidence is weak in both directions. A second blind reader preferred the candidate 8 to 8 and 12 to 5, and agreed with the judge in 19 of 38. The
+judge's preference changed between rounds in 8 of 19 cases. **Neither harm nor benefit is demonstrated.**
+
+The steady difference is that a chapter keeps its story: finished and still finished (C7) or alive again with its history (C8), 2 of 2 each, against
+0 of 2 each. Reply was given the finished chapter in 4 of 6 cases against 1 of 6, and clearly used it once. An understanding named what it grew from in 5 talks.
+
+### 19.3 Limits
+
+- Case author, judge, second reader and implementer are models; no Egyptian reader. Invented people, 20 shared cases.
+- C9 of the reference was not set up in either round after a search request broke off; it is not compared.
+- The judge was not shown the day of the talk and called several correct dates invented, in both versions.
+- An earlier proposal gave 2 to 6 requests for the comparison; it needs up to 120 (114 were sent).
+
+### 19.4 Open
+
+The Product Owner's decision. Recommended: the final evaluation does not begin yet; first a free written proposal on corrections understood but not saved,
+the owner check, and valid understandings weakened by a new one beside them. Nothing is retired or accepted meanwhile. Life E sealed. Not pushed.
