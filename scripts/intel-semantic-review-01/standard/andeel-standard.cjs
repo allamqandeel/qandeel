@@ -5,14 +5,14 @@
 'use strict';
 
 /** The launcher's own terms. The quiet period is the PRODUCT's five minutes, never a shorter one. */
-const LAUNCH = Object.freeze({ arch: 'stage5', base: 'arc1', unified: 'active', 'quiet-ms': '300000', call: 'live', budget: 'stage6b', template: 'isr_s6_u310' });
+const LAUNCH = Object.freeze({ arch: 'stage5', base: 'arc1', unified: 'active', 'quiet-ms': '300000', call: 'live', budget: 'stage7', template: 'isr_s7_u311' });
 
 /** The server's settings. No completed capability has a switch (INTEL-48). */
 const SWITCHES = Object.freeze({ MODEL_PROVIDER: 'openai', OPENAI_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: 'open' });
 
 const RESPONSIBILITIES = Object.freeze(['CONSOLIDATION', 'INTERPRETATION', 'PICTURE', 'READING_FORMATION', 'RECONCILIATION', 'RETRIEVAL', 'STEWARDSHIP']);
 const CONSENT = 'COGNITIVE_ANALYSIS_V1';
-const VERSIONS = Object.freeze({ reply: 'andeel-personal-reply-v6', read: 'isr-01-interpretation-v11', reflect: 'andeel-reflection-v5' });
+const VERSIONS = Object.freeze({ reply: 'andeel-personal-reply-v7', read: 'isr-01-interpretation-v11', reflect: 'andeel-reflection-v6' });
 
 /** Every line of the configuration, with what was found. Content-free. */
 async function activationChecks({ owner, user, environment, versions, hosted, quietMs }) {

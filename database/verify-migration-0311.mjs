@@ -14,6 +14,7 @@
 //   B2  two deletions at once; a deletion while Luna thinks discards her answer
 //   A1  a correction of what was learned from the same message is carried out, with its note; repeated: once (CA-S7-15)
 //   A2  against something newer it is not, and is counted (T12); a further record of the same mistake goes too
+//   A3  two connections at once: Read's newer correction against Reflect's older one, one answer landed twice, a deletion against words landing
 //   P1  what has passed: given when asked for, marked; not near, not standing; theirs to see, correct, forget (T9); a Reading may rest on it; said again it is current
 //   P2  what replaced it is past too; in the other worlds neither is offered
 //   L1  the days: first said, learned over, the words before; no date where the message is not known
@@ -22,10 +23,12 @@
 //   N2  NEGATIVE CONTROL: with the marks of a deletion ignored, B1 keeps words that saw the marked message
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import process from 'node:process';
+import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
 import { a, capture, commandOf, control, count, erase, exchange, fact, finalize, newSession, one, open, q, replica, replyKnowledge, rows, section, server, statusOf, turn, unifiedPerson, withdraw } from './unified-verifier-support.mjs';
-import { claim, command, complete, context, contextsOf, material, memory, noteOf, only, said } from './reflection-verifier-support.mjs';
+import { claim, command, complete, EMPTY, context, contextsOf, material, memory, noteOf, only, said } from './reflection-verifier-support.mjs';
 import { asOwner, forget, get, local, reading, reflect, want, whole, world, complete as completeWith } from './initiative-verifier-support.mjs';
 
 const OPEN_WORDS = 'وصف نضيف';
@@ -298,6 +301,39 @@ async function scenarios(report) {
     const c2 = await claim(); await q('UPDATE public.memory_retrieval_profiles SET last_stated_at = clock_timestamp() WHERE memory_id = $1', [f.id]);
     assert.equal(await complete(c2, { learned: learned(old, [], { links: { correct: [{ ...fixed, old: f.id }] } }) }), 'COMPLETED_CORRECTION_LEFT');
     assert.equal(await statusOf(f.id), 'ACTIVE');
+  });
+
+  // Two connections, neither waiting for the other to be over before it starts.
+  await section(report, 'A3 at the same time', async () => {
+    const b = new pg.Client({ connectionString: process.env.DATABASE_URL }); await b.connect(); await b.query("SET lock_timeout = '20s'");
+    const COMPLETE = 'SELECT public.server_complete_reflection_v1($1, $2, $3::jsonb, $4::jsonb, $5::jsonb, NULL, NULL) AS r'; const LEARN = 'SELECT cognition_private.learn_turn_v1($1, $2, $3::jsonb)';
+    const args = (c, more) => [c.reflectionId, c.attempt, JSON.stringify(more), JSON.stringify(EMPTY), '[]'];
+    const settled = (p) => Promise.race([p.then(() => true, () => true), new Promise((r) => { setTimeout(() => r(false), 400); })]);
+    try {
+      // Read keeps a newer message's correction, not yet committed, while Reflect lands the older message's.
+      const u = await unifiedPerson(); await only(u); const s = await newSession(u); const old = await said(u, s, 'كلام', 700); const [f, byRead, byReflect] = [fact(), fact(), fact()];
+      await q(LEARN, [u, old, JSON.stringify(command([f]))]);
+      const c = await claim(); const newer = await said(u, s, 'لأ غلط', 5);
+      await q('BEGIN'); await q(LEARN, [u, newer, JSON.stringify(command([], { correct: [{ ...byRead, old: f.id }] }))]);
+      const landing = b.query(COMPLETE, args(c, learned(old, [], { links: { correct: [{ ...byReflect, old: f.id }] } }))); landing.catch(() => undefined);
+      const early = await settled(landing); await q('COMMIT');
+      const answer = (await landing).rows[0].r;
+      assert.deepEqual([early, answer], [false, 'COMPLETED_CORRECTION_LEFT'], 'it waits, then finds the newer one: counted');
+      assert.deepEqual([await statusOf(f.id), await statusOf(byRead.id), await count('SELECT count(*) FROM public.memories WHERE id = $1', [byReflect.id])], ['SUPERSEDED', 'ACTIVE', 0], 'the newer stands');
+      // the same answer landed twice at once: once
+      const v = await unifiedPerson(); await only(v); const sv = await newSession(v); const t = await said(v, sv, 'كلام', 700); const [g, h] = [fact(), fact()]; await q(LEARN, [v, t, JSON.stringify(command([g]))]);
+      const cv = await claim(); const twice = args(cv, learned(t, [], { links: { correct: [{ ...h, old: g.id }] } }));
+      const both = (await Promise.all([a.query(COMPLETE, twice), b.query(COMPLETE, twice)])).map((r) => r.rows[0].r).sort();
+      assert.deepEqual([both, await statusOf(g.id), await statusOf(h.id)], [['COMPLETED', 'NO_OP'], 'SUPERSEDED', 'ACTIVE']);
+      // a deletion not yet committed, while words that rest on what it deletes are landed
+      const x = await life(); const sx = await newSession(x.u); const tx = await said(x.u, sx, 'كلام تاني', 600); await only(x.u); const cx = await claim();
+      await q('BEGIN'); await q('SELECT 1 FROM public.server_mark_memory_deleted_v1($1, $2)', [x.u, x.m1.id]); await q("SELECT * FROM public.server_suppress_cognitive_subjects_v1($1, $2, 'MEMORY', $3::uuid[])", [x.u, randomUUID(), [x.m1.id]]);
+      const words2 = args(cx, learned(tx)); words2[4] = JSON.stringify([change(x.both, { description: 'وصف فيه اللي اتمسح' })]);
+      const late = b.query(COMPLETE, words2); late.catch(() => undefined); await settled(late); await q('COMMIT');
+      const said2 = await late.then((r) => r.rows[0].r, (e) => e.code); await work(x.u);
+      assert.ok(!JSON.stringify([await contextsOf(x.u), await rows('SELECT description FROM cognition_private.living_contexts WHERE user_id = $1', [x.u])]).includes('اللي اتمسح'), `nothing of it is left (${said2})`);
+      assert.equal(said2, 'DISCARDED');
+    } finally { await q('ROLLBACK').catch(() => undefined); await b.end().catch(() => undefined); }
   });
 
   await section(report, 'P1 what has passed', async () => {

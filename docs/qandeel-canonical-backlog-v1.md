@@ -420,6 +420,7 @@ as a side effect of another task.
 | `QAN-BL-CI-14` | ISR-01 Stage 2 Live-PostgREST Evidence Not Reached at `def46fec` (Everything After S6-06 CP1 P04 on v12.2.9, Including CALL-ATTR-01, and the Whole v13.0.8 / v14.18 / v16.4 Passes) — Not Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-CI-15` | iOS Targeted Gate `ITG-03` Sends `/proof/speak` Once, About 1.3 s After End Is Drawn, Without Waiting for the Uplink — an Intermittent Gate Synchronization Race | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
 | `QAN-BL-CI-16` | iOS Targeted Gate `ITG-08` Holds Attention Frames on One Connection Only; a Spontaneous `4008 SILENCE` Resume During the Hold Delivers the Withheld Events and Fails the Step | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
+| `QAN-BL-CI-17` | API CI `prove-0196-media-service` S07 V-35a (5) Failed on `main` `f061b96b`: a 60-Minute Audio File Resumed Under a One-Second Response Lifetime; Cause Not Established | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
 | `QAN-BL-INTEL-31` | Reading Writer / Reader Mismatch: a Stored Reading Whose Statement Has Edge Whitespace Fails Every Later Reply (Found as the C-20 Long-Call Preflight Failure) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-INTEL-32` | ISR-01 Personal Product Acceptance Deferred to the Final Integrated Real Experience: the E2 Shadow, the `ACTIVE` Switch, A1 / A2 / A3-NH, A2-C5 and A3-I8 — Never Recorded as Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-33` | ISR-01 Created-Topic Duplicates (A1-T3c) Above the ≤ 5 % Target at the Stage 3 Hybrid — Not Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
@@ -444,6 +445,7 @@ as a side effect of another task.
 | `QAN-BL-INTEL-48` | ANDEEL — Two Completed Intelligence Capabilities Are Off When a Setting Is Missing, and Nothing Says So (Live-Call Attention, the Person's Topic Corrections) — Before Stage 6B Implementation | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-INTEL-49` | ANDEEL — A Confirmed Forgetting Is Answered "I Have Forgotten That" While the Memory Stays Active and Is Used Again — Blocks General Production Activation and Public Release | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-INTEL-50` | ANDEEL — Proactive Intelligence: Luna Is Not Told Whether She Chose a Day or an Hour, and the Operational Limits Stay Reviewable From Real Experience | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-51` | ANDEEL — A Very Large Vault: the Reply's Read Nears Its Time Limit at 15,000 Items, and a Reflection Finds Four of Six Long Stories and Is Sent the Name of Every Open Part of the Person's Life | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
 
 ---
 
@@ -4690,6 +4692,10 @@ The status is unchanged.
 - iPhone 17 ar was cancelled: missing evidence, not a pass. iPhone 17 en passed.
 - Accepted for integration only.
 
+*Progress note (`main` `f061b96b`, World gate run 51916530716, 2026-12-26; status unchanged):* a failure with partial success; nothing is closed on it.
+- iPhone 17 en: passed. iPhone 17 ar: 26 PASS, 5 NOT TESTED (P-TAP-RAIL, P-TAP, F1-RESOLVED, P-PAN, P-PAN-RAIL), because Personal Analysis did not open. Small device en: 30 PASS, 1 NOT TESTED (X-PAN-ZOOMED, too few unambiguous nodes to compare).
+- The native XCUITest suites passed on both affected configurations. No case is recorded as a functional failure; the six are unverified, which is not a pass.
+
 ### `QAN-BL-CI-05` — Test-Fixture Cleanup / CI Hygiene: the S8B-05 CP2 Spoken-Turn Proof Leaves Orphaned Ledger Usage and Rating Rows in the Shared CI Database
 
 - **Title / Finding:** the teardown of `apps/api/scripts/s8b-05-cp2-spoken-turn-synthetic-proof.ts`
@@ -7679,6 +7685,8 @@ reconnect held under load on the iOS simulator (ITG-03 on `c953b3f0`: `4008 SILE
 `4005` anywhere in the gate; record §21.3).
 Tombstoned under BG-08 ([Task 9.1 record](e2e/QANDEEL_RECOVERY_01_TASK_09_1_CALL_RELIABILITY_CLOSURE_01_IMPLEMENTATION_RECORD_v1.md) §21.8); its finding and properties are kept above as admitted.
 
+*Observation after closure (2026-12-26; not a reopening; [Stage 7 record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) section 2):* iOS Live Call run 51916530778 on `main` `f061b96b` shows one `4005 OVERLOADED` in ITG-03, after which the call recovered and the case passed. The closing evidence had none anywhere in the gate. The cause was not examined. Whether this reopens the item is the Product Owner's decision.
+
 ### `QAN-BL-AI-10` — Replay / Video Action Field Shapes the Real Model Writes Are Refused: `part: recent with exchanges: N` as One Value, and `said` on `part: choose`; the Reply Announces a Replay That Is Not Prepared
 
 - **Origin.** `CALL-RELIABILITY-CLOSURE-01` (`RECOVERY-01` Task 9.1), the Product Owner's Final Closure Directive
@@ -8029,6 +8037,13 @@ Nothing here authorizes implementation (BG-07).
 
 Admitted by `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE after its merge (2026-12-14; pull request #434, `87219b70`).
 Nothing here authorizes implementation (BG-07).
+
+*Second occurrence, investigated (Stage 7 continuation directive, 2026-12-26; status unchanged; [Stage 7 record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) section 3):* ITG-07 failed on `main` `f061b96b` (run 51916530778) in the same way.
+- The person's turn was committed 9.17 s in, while the scenario was still speaking. Nine later pieces were put off because a reply was in its critical window. The turn settled at 20.54 s and the correction was admitted at 21.17 s, about 0.6 s late. It was understood and evaluated, and its events were refused as `STALE_AFTER_SETTLEMENT`.
+- Nothing in the permits or in the call's analysis worker has changed since `4855c0ca`. It is not a regression of Stage 6 or of the unified path, and the gate does not run Read or Reflect.
+- What lasts is unaffected: through the real call runtime with a stand-in model, a correction inside a call and one in the next call both replaced the stored fact, on `f061b96b` and on the Stage 7 candidate alike. No stored run shows the **real** model hearing a correction inside a call; that stays unverified.
+- Exit criterion 1 is still the Product Owner's decision. Neither the test nor the product was changed.
+- After it, ITG-08, 04, 09, 05, 06 and T9 are NOT TESTED in that run. ITG-01 and 02 passed; ITG-03 passed after a `4005` and a recovery (`QAN-BL-VOICE-16`).
 
 ---
 
@@ -8732,6 +8747,8 @@ request). Nothing here authorizes implementation (BG-07).
 
 *Re-observation (`INTEL-SEMANTIC-REVIEW-01` ARC 2 Stage 6B, pull request #443 merged as `f061b96b`, 2026-12-26; status unchanged; [record](e2e/intel-semantic-review-01/ANDEEL_STAGE6B_RECORD.md) section 8):* P04 failed again on v12.2.9 in API CI 51749593827 (`main`, `d424ec51`) and 51882785867 (`010c8f7a`). Accepted for integration only; the release blocker stands.
 
+*Not reached (`main` `f061b96b`, API CI run 51916530649, 2026-12-26; status unchanged):* the step stopped earlier, at `prove-0196-media-service` (`QAN-BL-CI-17`). P04 did not run and is not passed. The release blocker stands.
+
 ### `QAN-BL-CI-14` — ISR-01 Stage 2 Live-PostgREST Evidence Not Reached at `def46fec` — Not Passed
 
 - **Origin.** The same run and step as `QAN-BL-MATCH-07`. The PostgREST loop stops at its first failure.
@@ -8771,6 +8788,8 @@ from the merge of its pull request). Nothing here authorizes implementation (BG-
 - `QAN-BL-MATCH-07` stays a release blocker. Status unchanged.
 
 *Re-observation (`INTEL-SEMANTIC-REVIEW-01` ARC 2 Stage 6B, pull request #443 merged as `f061b96b`, 2026-12-26; status unchanged; [record](e2e/intel-semantic-review-01/ANDEEL_STAGE6B_RECORD.md) section 8):* API CI 51882785867 stopped at P04 on v12.2.9, so the proofs after it did not run. Not passed.
+
+*Not reached (`main` `f061b96b`, API CI run 51916530649, 2026-12-26; status unchanged):* stopped at `prove-0196-media-service` (`QAN-BL-CI-17`), before the proofs of this item.
 
 ### `QAN-BL-INTEL-31` — Reading Writer / Reader Mismatch: a Stored Reading Whose Statement Has Edge Whitespace Fails Every Later Reply (Found as the C-20 Long-Call Preflight Failure)
 
@@ -9000,6 +9019,23 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 Stage 3 conditional engineer
 *Observation (PR #439 merged as `580c84c3`, 2026-12-21):* ITG-08 PASSED once, on run 50901759343 (`273686af`: the phone stayed at seq 6 while the database reached 9, then was restored after the cut).
 - One pass does not meet the exit criterion: the hold is unchanged.
 - Status unchanged.
+
+- **Not reached on `main` `f061b96b` (2026-12-26).** Run 51916530778 stopped at ITG-07; ITG-08 is NOT TESTED there.
+
+### `QAN-BL-CI-17` — API CI `prove-0196-media-service` S07 V-35a (5) Failed on `main` `f061b96b`: a 60-Minute Audio File Resumed Under a One-Second Response Lifetime; Cause Not Established
+
+- **Origin.** API CI run 51916530649 on `main` `f061b96b` (2026-12-26), recorded at the Product Owner's direction (Stage 7 continuation directive); [Stage 7 record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) section 2. Admitted under BG-06 after the identifier was checked free.
+- **Finding.** 14 of the 15 scenarios of `database/prove-0196-media-service.mjs` passed. S07 V-35a (5) failed: it reads a 60-minute file while the response lifetime is lowered from ten minutes to one second, resumes with Range each time, and requires at least six responses, one read check for each, and the same bytes at the end. The deletion, protection and other resumption scenarios of the same file passed.
+- **Class.** **Not established.** It is not called environmental: there is no evidence for that. Which of its assertions failed was not examined; the Product Owner excluded a wider investigation from Stage 7.
+- **Effect.** The step is red, so everything after it was not reached and is not passed, S6-06 CP1 P04 (`QAN-BL-MATCH-07`) and the list of `QAN-BL-CI-14` included.
+- **Anti-duplication.** `QAN-BL-CI-14` names this proof among others that were once not reached; no item holds a failure of it. `QAN-BL-MATCH-07` is another store path (a removed introduction photo).
+- **Owner.** `UNASSIGNED` (BG-02).
+- **Severity.** `MEDIUM`. To be raised if the bytes are found to differ.
+- **Due point.** Before the API CI is required green for a merge, and before any release of Replay audio.
+- **Status.** `OPEN — UNASSIGNED`.
+- **Exit criterion.** The cause is shown from evidence, corrected where it lies, and the scenario passes on an unchanged head in API CI without a weaker assertion.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` Stage 7 (2026-12-26; local, effective from the merge that carries it). Nothing here authorizes implementation (BG-07).
 
 ### `QAN-BL-INTEL-39` — ISR-01 ARC 1 Independent Acceptance (G4-E) Incomplete — Environmentally Interrupted — Not Passed
 
@@ -9232,6 +9268,8 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 2 Stage 4 development closure 
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 2 Stage 4 development closure (2026-12-23; local, effective from the merge of its pull request). Nothing here authorizes implementation (BG-07).
 
+*Progress (Stage 7, 2026-12-26; local; status unchanged; [Stage 7 record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) section 4):* corrected in `0311`: a correction by Reflect of what Read took from the same message was accepted and silently not stored (2 of 9 in the stored runs); it is stored now, and one that cannot be stored is counted. A description hidden for ever after an ordinary change comes back when Luna writes it again on a recorded basis.
+
 ---
 
 ### `QAN-BL-INTEL-43` — ISR-01 Migration 0290 Makes Every Fenced Knowledge Write Cost More: the Widened "Barred" Definition Is Evaluated per Row (Verifier 0218's 20,000-Row Statement 118 s to 214 s Against a 300 s Limit on the Development PC)
@@ -9307,6 +9345,8 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 5 Checkpoint A correction (2
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 5 development closure (2026-12-24; local, effective from the merge of its pull request). Nothing here authorizes implementation (BG-07).
 
+*Progress (Stage 7, 2026-12-26; local; status unchanged; [Stage 7 record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) sections 4 and 6):* the evolution part is addressed: replaced words, ended matters and passed matters stay readable as the past, with the days ANDEEL learned them. Low-value retention is untouched and stays mandatory before activation and public release. Time and reach at a very large size: `QAN-BL-INTEL-51`.
+
 ### `QAN-BL-INTEL-46` — ANDEEL — What the Person Asks of Their Topics Is Understood and Not Carried Out: a Join Refused for One Extra Field, a Confirmation Refused Because It Came Before the Question, Luna's Own Joins Refused Within 24 Hours; and a Corrected Ended Fact Becomes Current Again
 
 - **Origin.** The Integrated Intelligence Activation step (Product Owner, 2026-12-24); [capability report](e2e/intel-semantic-review-01/ANDEEL_INTEGRATED_INTELLIGENCE_ACTIVATION_REPORT_v1.md) section 3. Admitted under BG-06 after the identifier was checked free.
@@ -9350,6 +9390,9 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Integrated Intelligence Activation
 - **Exit criterion.** After a confirmed forgetting no text derived from the forgotten Memory, alone or with others, is given to a model or shown to the person, on any surface; after a conversation is deleted, no Reading returns to Luna unless its content is shown to rest on the evidence that remains; both shown by a database verifier and by one conversation with such a Reading.
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at Stage 6A Checkpoint B (2026-12-24; local, effective from the merge that carries it). Nothing here authorizes implementation (BG-07).
+
+*Progress (Stage 7, 2026-12-26; local; status unchanged; [Stage 7 record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) section 5):* a forgetting that finishes late no longer erases clean words written after it; a description, note, Reading, intention or reflection that rests on what was forgotten, or was written while it was being read, is still erased or held. Shown free (`0311`: T1 to T3, T6, H1, H2, B1, B2). Not shown with the real model, and the exit criterion is not touched.
+- **Remaining limits, older than Stage 7.** The note keeps its comparison by time (`0305`), which is broader than needed and never narrower. When a request names only the message of words that were since corrected in another message, the correction, told elsewhere, stays; naming the matter itself takes the whole chain.
 
 ### `QAN-BL-INTEL-48` — ANDEEL — Two Completed Intelligence Capabilities Are Off When a Setting Is Missing, and Nothing Says So (Live-Call Attention, the Person's Topic Corrections) — Before Stage 6B Implementation
 
@@ -9435,26 +9478,49 @@ requirement of `QAN-BL-INTEL-47`.
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 6B engineering acceptance (2026-12-25; local, effective from the merge that carries it). Nothing here authorizes implementation (BG-07).
 
+*Progress (Stage 7, 2026-12-26; local, effective from the merge that carries it; status unchanged; [Stage 7 record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) section 4):* finding 1 is built and shown free (`0311`, scenario I1): a day is kept and shown as a day, an hour as an hour, and Luna is told that a date alone was her choice of the day. When she is asked is unchanged. Finding 2, the limits, is untouched and keeps this item open.
+
+### `QAN-BL-INTEL-51` — ANDEEL — A Very Large Vault: the Reply's Read Nears Its Time Limit at 15,000 Items, and a Reflection Finds Four of Six Long Stories and Is Sent the Name of Every Open Part of the Person's Life
+
+- **Origin.** The free large-vault measurement of Stage 7 (2026-12-26), [Stage 7 record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) section 6. Admitted under BG-06 after the identifier was checked free.
+- **Finding.** One synthetic person, the same life on the version before Stage 7 and on Stage 7; made-up vectors and words, one local machine:
+  - the reply's knowledge read takes a median of about 1.5 s before and about 1.6 s after at 15,000 items; the product gives it 2.5 s and answers without knowledge beyond that. At 5,000 items it is about 0.6 s on both;
+  - from 5,000 items a reflection is given 4 of the 6 planted long stories, on both versions;
+  - it is sent the name of every open part of the person's life: 206 at 5,000 items and 606 at 15,000, about 24,000 tokens of request in all.
+- **What it does not show.** That a real person reaches these sizes, or how real words and vectors behave. 15,000 items are five to six years at the measured rate if nothing is ever retired.
+- **Why deferred.** Both versions behave so; the Stage 7 contract (11.3) sends it here and does not widen the stage.
+- **Rule.** No limit on what is kept, and no importance formula, is a correction of this item.
+- **Anti-duplication.** `QAN-BL-INTEL-45` holds what deserves to be kept; `QAN-BL-INTEL-41` how the vault is used at ordinary size. Neither holds time and reach at a very large size.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `MEDIUM`.
+- **Due point.** Before general production activation, and before any person's vault passes 5,000 items.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** On a vault of 15,000 items the reply's read stays under half of its time limit, and a reflection is given every planted story its conversation touches, with no cap on knowledge added.
+
+Admitted by `INTEL-SEMANTIC-REVIEW-01` Stage 7 (2026-12-26; local, effective from the merge that carries it). Nothing here authorizes implementation (BG-07).
+
 ---
 
 ## 7. Counts at this baseline
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 96 |
+| `DEFERRED — OWNED` | 97 |
 | `VALIDATION — OPEN` | 11 |
-| `OPEN — UNASSIGNED` | 38 |
+| `OPEN — UNASSIGNED` | 39 |
 | `CLOSED — TOMBSTONE` | 62 |
-| **Total** | **207** |
+| **Total** | **209** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
 | `HIGH` | 97 |
-| `MEDIUM` | 93 |
+| `MEDIUM` | 95 |
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`INTEL-SEMANTIC-REVIEW-01` Stage 7, 2026-12-26; local, effective from the merge that carries it): 209 items (207 before). `INTEL-51` admitted (`MEDIUM`, `DEFERRED — OWNED`) and `CI-17` (`MEDIUM`, `OPEN — UNASSIGNED`). None tombstoned or re-owned. `INTEL-45`, `-47`, `-50`, `MATCH-07` and every other release blocker stay open.*
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01`, option A+ of `INTEL-49`, 2026-12-26; local, effective from the merge that carries it): 207 items, unchanged. `INTEL-49` was reopened, corrected and tombstoned as engineering-resolved (BG-08); its real-model requirement stays in `INTEL-47`.*
 

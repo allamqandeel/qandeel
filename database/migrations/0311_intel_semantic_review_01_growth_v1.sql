@@ -56,7 +56,7 @@ ALTER TABLE public.memory_retrieval_profiles ADD COLUMN passed_at timestamptz;
 
 -- Since when an item's time has passed; NULL while it has not, or when the person said it again afterwards.
 CREATE FUNCTION cognition_private.passed_since_v1(p_expires_at timestamptz, p_passed_at timestamptz, p_last_stated_at timestamptz) RETURNS timestamptz
-LANGUAGE sql STABLE SET search_path = '' AS $$
+LANGUAGE sql STABLE AS $$ -- no SET: built-ins only, and read once per item, so the planner must be able to fold it into the read
   SELECT CASE WHEN LEAST(p_expires_at, p_passed_at) <= CURRENT_TIMESTAMP AND (p_last_stated_at IS NULL OR p_last_stated_at <= LEAST(p_expires_at, p_passed_at)) THEN LEAST(p_expires_at, p_passed_at) END
 $$;
 CREATE FUNCTION cognition_private.memory_passed_since_v1(p_user_id uuid, p_memory_id uuid) RETURNS timestamptz
@@ -81,7 +81,8 @@ SELECT pg_temp.isr01_0311_edit('cognition_private.servable_memory_ids_v1(uuid, u
 -- For what may only be said of the present: the picture and the context keys of before the reflection.
 CREATE FUNCTION cognition_private.present_memory_ids_v1(p_user_id uuid, p_ids uuid[]) RETURNS SETOF uuid
 LANGUAGE sql STABLE SET search_path = '' AS $$
-  SELECT s FROM cognition_private.servable_memory_ids_v1(p_user_id, p_ids) s WHERE cognition_private.memory_passed_since_v1(p_user_id, s) IS NULL
+  SELECT s FROM cognition_private.servable_memory_ids_v1(p_user_id, p_ids) s LEFT JOIN public.memories m ON m.id = s AND m.user_id = p_user_id LEFT JOIN public.memory_retrieval_profiles p ON p.memory_id = s AND p.user_id = p_user_id
+   WHERE cognition_private.passed_since_v1(m.expires_at, p.passed_at, p.last_stated_at) IS NULL
 $$;
 SELECT pg_temp.isr01_0311_edit('cognition_private.personal_picture_valid_v1(uuid)'::regprocedure, jsonb_build_array(jsonb_build_object(
   'from', 'cognition_private.servable_memory_ids_v1(p_user_id, s.memory_ids)', 'to', 'cognition_private.present_memory_ids_v1(p_user_id, s.memory_ids)')));
@@ -392,7 +393,7 @@ SELECT pg_temp.isr01_0311_edit('public.server_claim_reflection_v1(integer, integ
     'to', $e$v_before)));$e$)));
 
 SELECT pg_temp.isr01_0311_edit('public.server_reflection_material_v1(uuid, integer, text[], integer)'::regprocedure, jsonb_build_array(
-  jsonb_build_object('from', E'  v_item record;\n', 'to', E'  v_item record;\n  v_zone text;\n  v_touched uuid[];\n  v_about uuid[];\n'),
+  jsonb_build_object('from', E'  v_item record;\n', 'to', E'  v_item record;\n  v_zone text;\n  v_touched uuid[];\n'),
   jsonb_build_object('from', $e$  v_threads := ARRAY(SELECT DISTINCT x.thread_id$e$, 'to', $e$  v_zone := coalesce(cognition_private.person_zone_v1(v_row.user_id), 'UTC');
   v_threads := ARRAY(SELECT DISTINCT x.thread_id$e$),
   jsonb_build_object('from', $e$m.status = 'ACTIVE' AND (m.expires_at IS NULL OR m.expires_at > CURRENT_TIMESTAMP)
@@ -406,23 +407,23 @@ SELECT pg_temp.isr01_0311_edit('public.server_reflection_material_v1(uuid, integ
   -- The items the stretch is about: for these also the words they took the place of, one step back.
   v_touched := ARRAY(SELECT m.id FROM public.memories m WHERE m.id = ANY (v_known) AND (m.id = ANY (v_given)
        OR EXISTS (SELECT 1 FROM public.memory_retrieval_terms t WHERE t.memory_id = m.id AND t.user_id = m.user_id AND t.term = ANY (coalesce(p_terms, '{}')))
-       OR EXISTS (SELECT 1 FROM cognition_private.living_context_links l WHERE l.context_id = ANY (v_contexts) AND l.kind = 'MEMORY' AND l.item_id = m.id)));
-  v_about := ARRAY(SELECT c.id FROM cognition_private.living_contexts_v1(v_row.user_id) c WHERE c.id = ANY (v_contexts) OR c.memory_ids && v_touched);$e$),
+       OR EXISTS (SELECT 1 FROM cognition_private.living_context_links l WHERE l.context_id = ANY (v_contexts) AND l.kind = 'MEMORY' AND l.item_id = m.id)));$e$),
   jsonb_build_object('from', $e$'ended', p.ended_at IS NOT NULL, 'pending', p.pending_state,
                  'said', to_char(coalesce(p.last_stated_at, m.created_at) AT TIME ZONE coalesce(cognition_private.person_zone_v1(v_row.user_id), 'UTC'), 'YYYY-MM-DD'), 'source', m.source,$e$,
     'to', $e$'ended', p.ended_at IS NOT NULL, 'pending', p.pending_state,
-                 'said', to_char(coalesce(p.last_stated_at, CASE WHEN q.origin_turn_id IS NOT NULL THEN q.origin_at END) AT TIME ZONE v_zone, 'YYYY-MM-DD'), 'first', to_char(cognition_private.first_said_at_v1(v_row.user_id, m.id) AT TIME ZONE v_zone, 'YYYY-MM-DD'),
+                 'said', to_char(coalesce(p.last_stated_at, CASE WHEN q.origin_turn_id IS NOT NULL THEN q.origin_at END) AT TIME ZONE v_zone, 'YYYY-MM-DD'), 'first', to_char(CASE WHEN m.supersedes_memory_id IS NOT NULL THEN cognition_private.first_said_at_v1(v_row.user_id, m.id) WHEN q.origin_turn_id IS NOT NULL THEN q.origin_at END AT TIME ZONE v_zone, 'YYYY-MM-DD'),
                  'endLearned', to_char(p.ended_at AT TIME ZONE v_zone, 'YYYY-MM-DD'), 'passed', p.ended_at IS NULL AND cognition_private.passed_since_v1(m.expires_at, p.passed_at, p.last_stated_at) IS NOT NULL,
-                 'before', CASE WHEN m.id = ANY (v_touched) THEN cognition_private.words_before_v1(v_row.user_id, m.id, v_zone) END, 'source', m.source,$e$),
+                 'before', CASE WHEN m.supersedes_memory_id IS NOT NULL AND m.id = ANY (v_touched) THEN cognition_private.words_before_v1(v_row.user_id, m.id, v_zone) END, 'source', m.source,$e$),
   jsonb_build_object('from', $e$'originTurnId', (SELECT o.origin_turn_id FROM public.memory_source_origin_v1(v_row.user_id, m.id) o),$e$, 'to', $e$'originTurnId', q.origin_turn_id,$e$),
   jsonb_build_object('from', $e$LEFT JOIN public.memory_person_labels l ON l.memory_id = m.id AND l.user_id = m.user_id),
     'readings'$e$, 'to', $e$LEFT JOIN public.memory_person_labels l ON l.memory_id = m.id AND l.user_id = m.user_id
                CROSS JOIN LATERAL public.memory_source_origin_v1(v_row.user_id, m.id) q),
     'readings'$e$),
+  jsonb_build_object('from', $e$SELECT y.*, row_number() OVER ($e$, 'to', $e$SELECT y.*, (y.id = ANY (v_contexts) OR y.memory_ids && v_touched) AS about, row_number() OVER ($e$),
   jsonb_build_object('from', $e$'described', c.description IS NOT NULL, 'touched', c.id = ANY (v_contexts),$e$, 'to', $e$'described', c.description IS NOT NULL, 'touched', c.id = ANY (v_contexts),
-                    'earlier', CASE WHEN c.id = ANY (v_about) AND c.running <= p_token_budget / 2 THEN c.earlier END,
-                    'changedOn', CASE WHEN c.id = ANY (v_about) AND c.earlier IS NOT NULL THEN to_char(c.changed_at AT TIME ZONE v_zone, 'YYYY-MM-DD') END,$e$),
-  jsonb_build_object('from', $e$estimated_item_tokens_v1(coalesce(x.description, '')))$e$, 'to', $e$estimated_item_tokens_v1(coalesce(x.description, CASE WHEN x.id = ANY (v_about) THEN x.earlier END, '')))$e$)));
+                    'earlier', CASE WHEN c.about AND c.running <= p_token_budget / 2 THEN c.earlier END,
+                    'changedOn', CASE WHEN c.about AND c.earlier IS NOT NULL THEN to_char(c.changed_at AT TIME ZONE v_zone, 'YYYY-MM-DD') END,$e$),
+  jsonb_build_object('from', $e$estimated_item_tokens_v1(coalesce(x.description, '')))$e$, 'to', $e$estimated_item_tokens_v1(coalesce(x.description, CASE WHEN x.about THEN x.earlier END, '')))$e$)));
 -- The words an item took the place of, one step back, while nothing of them was forgotten, deleted, withheld or turned off.
 CREATE FUNCTION cognition_private.words_before_v1(p_user_id uuid, p_memory_id uuid, p_zone text) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path = '' AS $$
@@ -566,7 +567,7 @@ SELECT pg_temp.isr01_0311_edit('public.server_initiative_material_v1(uuid, integ
   jsonb_build_object('from', $e$to_char(v_row.until_local, 'YYYY-MM-DD"T"HH24:MI')$e$, 'to', 'cognition_private.shown_moment_v1(v_row.until_local, v_row.until_day)'),
   jsonb_build_object('from', $e$ AND (m.expires_at IS NULL OR m.expires_at > CURRENT_TIMESTAMP)$e$, 'to', ''),
   jsonb_build_object('from', $e$'said', to_char(coalesce(f.last_stated_at, m.created_at) AT TIME ZONE v_zone, 'YYYY-MM-DD'), 'since'$e$, 'to',
-    $e$'said', to_char(coalesce(f.last_stated_at, CASE WHEN q.origin_turn_id IS NOT NULL THEN q.origin_at END) AT TIME ZONE v_zone, 'YYYY-MM-DD'), 'first', to_char(cognition_private.first_said_at_v1(v_row.user_id, m.id) AT TIME ZONE v_zone, 'YYYY-MM-DD'),
+    $e$'said', to_char(coalesce(f.last_stated_at, CASE WHEN q.origin_turn_id IS NOT NULL THEN q.origin_at END) AT TIME ZONE v_zone, 'YYYY-MM-DD'), 'first', to_char(CASE WHEN m.supersedes_memory_id IS NOT NULL THEN cognition_private.first_said_at_v1(v_row.user_id, m.id) WHEN q.origin_turn_id IS NOT NULL THEN q.origin_at END AT TIME ZONE v_zone, 'YYYY-MM-DD'),
                   'endLearned', to_char(f.ended_at AT TIME ZONE v_zone, 'YYYY-MM-DD'), 'passed', f.ended_at IS NULL AND cognition_private.passed_since_v1(m.expires_at, f.passed_at, f.last_stated_at) IS NOT NULL, 'since'$e$),
   jsonb_build_object('from', $e$ON l.memory_id = m.id AND l.user_id = m.user_id
                WHERE m.user_id = v_row.user_id AND m.id = ANY (v_rests || v_known))$e$, 'to', $e$ON l.memory_id = m.id AND l.user_id = m.user_id
@@ -582,7 +583,9 @@ SELECT pg_temp.isr01_0311_edit('public.server_complete_initiative_v1(uuid, integ
 SELECT pg_temp.isr01_0311_edit(p.oid::regprocedure, jsonb_build_array(
   jsonb_build_object('from', E'    pg_catalog.cardinality(v_memories)::text,\n', 'to', E'    pg_catalog.cardinality(v_memories)::text,\n    (SELECT count(*)::text FROM public.memories m WHERE m.user_id = p_user_id AND m.expires_at <= CURRENT_TIMESTAMP),\n'),
   -- What has passed is given when the search finds it: it is not ranked as near, not standing knowledge, not under a key.
-  jsonb_build_object('from', $e$s.set_aside_at IS NOT NULL)), -- ISR-01 (0305)$e$, 'to', $e$s.set_aside_at IS NOT NULL) AND cognition_private.memory_passed_since_v1(p_user_id, i) IS NULL), -- ISR-01 (0305, 0311)$e$),
+  jsonb_build_object('from', $e$s.set_aside_at IS NOT NULL)), -- ISR-01 (0305)$e$, 'to', $e$s.set_aside_at IS NOT NULL)
+              AND NOT EXISTS (SELECT 1 FROM public.memories x LEFT JOIN public.memory_retrieval_profiles z ON z.memory_id = x.id AND z.user_id = x.user_id
+                               WHERE x.id = i AND x.user_id = p_user_id AND cognition_private.passed_since_v1(x.expires_at, z.passed_at, z.last_stated_at) IS NOT NULL)), -- ISR-01 (0305, 0311)$e$),
   jsonb_build_object('from', $e$= 'CORE' AND p.ended_at IS NULL$e$, 'to', $e$= 'CORE' AND p.ended_at IS NULL AND cognition_private.passed_since_v1(m.expires_at, p.passed_at, p.last_stated_at) IS NULL$e$),
   jsonb_build_object('from', $e$                         AND p.ended_at IS NULL AND p.temporal IS DISTINCT FROM 'PAST'
                        ORDER BY$e$, 'to', $e$                         AND p.ended_at IS NULL AND p.temporal IS DISTINCT FROM 'PAST' AND cognition_private.passed_since_v1(m.expires_at, p.passed_at, p.last_stated_at) IS NULL
@@ -591,11 +594,11 @@ SELECT pg_temp.isr01_0311_edit(p.oid::regprocedure, jsonb_build_array(
 $e$, 'to', $e$                                     AND p.ended_at IS NULL AND p.temporal IS DISTINCT FROM 'PAST' AND cognition_private.memory_passed_since_v1(p_user_id, k.memory_id) IS NULL
 $e$),
   jsonb_build_object('from', 'p.pending_closed_at, coalesce(p.last_stated_at, m.created_at) AS stated', 'to',
-    'p.pending_closed_at, coalesce(p.last_stated_at, m.created_at) AS stated, p.last_stated_at, CASE WHEN p.ended_at IS NULL THEN cognition_private.passed_since_v1(m.expires_at, p.passed_at, p.last_stated_at) END AS passed'),
+    'p.pending_closed_at, coalesce(p.last_stated_at, m.created_at) AS stated, p.last_stated_at, m.supersedes_memory_id AS over_id, CASE WHEN p.ended_at IS NULL THEN cognition_private.passed_since_v1(m.expires_at, p.passed_at, p.last_stated_at) END AS passed'),
   jsonb_build_object('from', $e$k.temporal = 'CURRENT' AND k.ended_at IS NULL GROUP BY$e$, 'to', $e$k.temporal = 'CURRENT' AND k.ended_at IS NULL AND k.passed IS NULL GROUP BY$e$),
   jsonb_build_object('from', 'k.pending_closed_at, k.expires_at)),', 'to', 'k.pending_closed_at, k.expires_at, k.passed)),'),
-  jsonb_build_object('from', $e$'lastStatedAt', k.stated,$e$, 'to', $e$'lastStatedAt', coalesce(k.last_stated_at, CASE WHEN q.origin_turn_id IS NOT NULL THEN q.origin_at END), 'firstSaidAt', cognition_private.first_said_at_v1(p_user_id, k.id),
-               'endedAt', k.ended_at, 'passed', k.passed IS NOT NULL, 'before', CASE WHEN k.id = ANY (v_found) OR k.id = ANY (p_retained_ids) THEN cognition_private.words_before_v1(p_user_id, k.id, coalesce(cognition_private.person_zone_v1(p_user_id), 'UTC')) END,$e$),
+  jsonb_build_object('from', $e$'lastStatedAt', k.stated,$e$, 'to', $e$'lastStatedAt', coalesce(k.last_stated_at, CASE WHEN q.origin_turn_id IS NOT NULL THEN q.origin_at END), 'firstSaidAt', CASE WHEN k.over_id IS NOT NULL THEN cognition_private.first_said_at_v1(p_user_id, k.id) WHEN q.origin_turn_id IS NOT NULL THEN q.origin_at END,
+               'endedAt', k.ended_at, 'passed', k.passed IS NOT NULL, 'before', CASE WHEN k.over_id IS NOT NULL AND (k.id = ANY (v_found) OR k.id = ANY (p_retained_ids)) THEN cognition_private.words_before_v1(p_user_id, k.id, coalesce(cognition_private.person_zone_v1(p_user_id), 'UTC')) END,$e$),
   jsonb_build_object('from', 'FROM known k JOIN wanted w ON w.id = k.id', 'to', 'FROM known k JOIN wanted w ON w.id = k.id CROSS JOIN LATERAL public.memory_source_origin_v1(p_user_id, k.id) q')))
   FROM pg_catalog.pg_proc p WHERE p.proname = 'server_personal_reply_knowledge_v1';
 
