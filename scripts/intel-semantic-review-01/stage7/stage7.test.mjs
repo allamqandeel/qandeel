@@ -17,11 +17,11 @@ const moments = (better, worse, more = []) => [...Array.from({ length: better },
 test('Stage 7 money is counted by itself, both versions together, and refused before it is sent', () => {
   const lane = (capUsd, settledUsd, more = {}) => ({ mode: 'paid', capUsd, settledUsd, attempts: [], budget: 'stage7', closed: true, ...more });
   const ask = (states, laneUsd) => stage7Admission(states, { laneUsd, cumulativeBeforeStage4Usd: 33.85 });
-  assert.equal(STAGE7_BUDGET.capUsd, 2.5);
-  assert.equal(ask([], 2.5).refusal, null);
-  assert.match(ask([lane(1, 1), lane(1, 1)], 0.6).refusal, /Stage 7/u);
-  assert.equal(ask([lane(1, 1), lane(2, 2, { budget: 'stage6b' })], 1.5).refusal, null);
-  assert.notEqual(ask([lane(2, 0, { closed: false })], 0.6).refusal, null, 'an open lane is held at its whole cap');
+  assert.equal(STAGE7_BUDGET.capUsd, 1.75);
+  assert.equal(ask([], 1.75).refusal, null);
+  assert.match(ask([lane(1, 1)], 0.8).refusal, /Stage 7/u);
+  assert.equal(ask([lane(1, 1), lane(2, 2, { budget: 'stage6b' })], 0.7).refusal, null);
+  assert.notEqual(ask([lane(1.5, 0, { closed: false })], 0.3).refusal, null, 'an open lane is held at its whole cap');
 });
 test('one moment is named over both pairs, and a fault is new only when Before did not always have it', () => {
   assert.equal(momentOf([pair('AFTER'), pair('AFTER')]).outcome, 'BETTER_IN_BOTH');

@@ -1,6 +1,6 @@
 # ANDEEL Stage 7: Growth Intelligence, record
 
-**Status:** WP0 to WP3 **COMPLETE, LOCAL AND FREE**. **STOPPED AT CHECKPOINT 2** (2026-12-26): no paid case, baseline or Life D provider run before the Product Owner's explicit authorization. Paid spend **USD 0.00** of 2.50. Formal acceptance: not evaluated. Not pushed, no pull request, no CI, not hosted, not activated. Synthetic data only.
+**Status:** WP0 to WP3 **COMPLETE, LOCAL AND FREE**; **CHECKPOINT 2 APPROVED** with the exceptions kept, and **WP4 (paid evaluation) AUTHORIZED up to USD 1.75** (Product Owner, 2026-12-26; section 13). Mandatory stop at Checkpoint 3; no corrective round is authorized. Formal acceptance: not evaluated. Not pushed, no pull request, no CI, not hosted, not activated. Synthetic data only.
 Contract: [v1.1](ANDEEL_STAGE7_GROWTH_INTELLIGENCE_EXECUTION_CONTRACT_v1.1.md), approved 2026-12-26 with CA-S7-12 to CA-S7-18.
 
 ## 1. Foundation
@@ -59,7 +59,7 @@ The gate expects an order that the contract of the live mark does not promise. T
 
 **Proven and inferred (CA-S7-15).** Proven: the correction was accepted and lost; replayed on `0310` and stored on `0311`. Inferred only: that the six missing notes of Life C depended on it.
 
-**Instruction versions:** Reply `andeel-personal-reply-v7`, Reflect `andeel-reflection-v6`, Initiative `andeel-initiative-v2`; Read `isr-01-interpretation-v11` unchanged. Texts: contract section 6 as amended. One fixed text for the person is new and **waits for the Copy Gate**: «(انقضت المدة المتوقعة، ولا يُعرف كيف انتهى الأمر)» / "(the expected time has passed, and how it turned out is not known)", beside a passed item in the person's own list.
+**Instruction versions:** Reply `andeel-personal-reply-v7`, Reflect `andeel-reflection-v6`, Initiative `andeel-initiative-v2`; Read `isr-01-interpretation-v11` unchanged. Texts: contract section 6 as amended. One fixed text for the person is new, **approved with this wording at Checkpoint 2**: «انقضت المدة المتوقعة، ولم تتضح النتيجة بعد.» / "The expected time window has passed, and the outcome is not yet known.", beside a passed item in the person's own list.
 
 **No new request to a model**, no new responsibility, table, screen, engine or switch.
 
@@ -177,3 +177,12 @@ A pull request from this branch would start **API CI, Mobile CI, the iOS World g
 ## 12. Open
 
 `QAN-BL-INTEL-45`, `-47`, the rest of `-50`, `-51`, `QAN-BL-MATCH-07`, `QAN-BL-CI-13`, `-CI-17`, every unmet formal acceptance of earlier stages, the integrated real experience and device verification, hosted deployment and release readiness.
+
+## 13. Checkpoint 2: what the Product Owner decided (2026-12-26)
+
+- **Money:** WP4 up to USD 1.75 (was 1.56); corrective round 0.50, not authorized; reserve 0.25; ceiling 2.50. Reported balance of the account: USD 2.17. The launcher now refuses beyond 1.75. The first Life D run is stopped at 0.32.
+- **Large vault:** WP4 continues despite the findings of section 6. They are neither accepted nor closed; no ranking rule, larger budget or extra request. `QAN-BL-INTEL-45` and `-51` stay open.
+- **Copy Gate:** the wording of section 4. Nothing else for the person and no instruction to a model changed after `a7330541`.
+- **Reflect cases:** four targeted diagnostic cases (T1 replaced, T2 ended, T3 passed, T4 past against present) took the place of four, chosen without reading any text; still 32. They are judged as a level of their own and are **not independent evidence**: their author was told what to cover and knew what is compared. Hashes: `frozen.json`, `casesWp4`.
+- **Independence:** no material of this evaluation is called completely independent or blind to the project.
+- **ITG-07:** the investigation is accepted for going on; what the real model does in a natural live call stays unproven.

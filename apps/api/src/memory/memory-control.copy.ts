@@ -28,7 +28,7 @@ type Line = Record<MemoryControlLanguage, string>;
 const LINES = {
   inspectIntro: { ar: 'هذا ما أتذكّره من محادثاتنا:', en: "Here's what I remember from our conversations:" },
   // 0311 (Copy Gate): beside what has a time that went by.
-  inspectPassed: { ar: '(انقضت المدة المتوقعة، ولا يُعرف كيف انتهى الأمر)', en: '(the expected time has passed, and how it turned out is not known)' },
+  inspectPassed: { ar: 'انقضت المدة المتوقعة، ولم تتضح النتيجة بعد.', en: 'The expected time window has passed, and the outcome is not yet known.' },
   inspectOlder: { ar: 'وهناك أشياء أقدم أيضًا.', en: 'There are a few older things too.' },
   inspectKeptNotRelied: {
     ar: 'وهناك أشياء ما زلت أتذكّرها، لكنني لا أعتمد عليها بناءً على طلبك:',

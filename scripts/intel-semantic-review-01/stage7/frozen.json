@@ -39,6 +39,24 @@
     "stage7-life.cjs": "f53814b504542aa910eb70b0871c0d16cb6fe681c1e9f42d282f7aee8cecc451",
     "stage7-cases.cjs": "398c7c8c95bfe72ca9796815dc760246388fa48de98415a8d5151c92abcbf626",
     "stage7-cases.ts": "5570dd6433e83950024ff472cfb2a63d826031be07adac3e6eacaa51e676e592",
-    "stage7-judge.mjs": "e68e2e1f28d46601c1d764dee08ffd2426541621f34573caf88ea8651ba5ab30"
+    "stage7-judge.mjs": "aa51216f110c5de0551cc7dadd387d7350a25e1066afb9009d140d238dc28a0b"
+  },
+  "casesWp4": {
+    "source": "755870f900166ccdb3ade2eb30e6f0f30d8d0211793c86a96378099acebaacb2",
+    "case": "c44ab141daec751566509fb0147eaafe917b0f7c7b7d8c2d9741e3c48c7e16a1",
+    "cases": 32,
+    "targeted": [
+      "T1",
+      "T2",
+      "T3",
+      "T4"
+    ],
+    "gavePlace": [
+      "B5",
+      "B6",
+      "B9",
+      "B12"
+    ],
+    "note": "Checkpoint 2, section 4: four TARGETED DIAGNOSTIC Reflect cases (replaced, ended, passed, past against present), not independent evidence: their author was given what to cover and had an excerpt of the approval message in its context, so knew what is compared. The four that gave place were chosen without reading any text: none that holds a passed fact, then the smallest SHA-256 of \"<id>|<hash of cases.json>\". Judged as a level of their own."
   }
 }

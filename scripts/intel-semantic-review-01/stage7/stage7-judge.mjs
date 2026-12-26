@@ -72,7 +72,7 @@ export function questionsOf(list) {
   const { cases } = json(list.cases);
   return cases.flatMap((x) => list.pairs.map(([before, after], pair) => {
     const of = (file) => json(file).results.find((r) => r.case === x.id)?.shown ?? null; const reply = x.kind === 'REPLY';
-    return { id: x.id, level: reply ? 'REPLY' : 'REFLECT', pair, rubric: reply ? 'ANSWER' : 'KEPT', before: of(before), after: of(after),
+    return { id: x.id, level: reply ? 'REPLY' : x.targeted ? 'REFLECT_TARGETED' : 'REFLECT', pair, rubric: reply ? 'ANSWER' : 'KEPT', before: of(before), after: of(after),
       shared: { [reply ? 'LIFE' : 'HELD']: { facts: x.knows, parts: x.parts, note: x.note }, ...(reply ? { NEVER_SAID: [] } : {}), CONVERSATION: x.said, MOMENT: { true: x.what, wrong: x.wrong } } };
   }));
 }
