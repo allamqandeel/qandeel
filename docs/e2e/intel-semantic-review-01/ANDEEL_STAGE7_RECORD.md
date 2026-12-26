@@ -600,7 +600,7 @@ Product Owner, 2026-12-26 ("Refinement: PO Engineering Acceptance, Final Copy Ap
 
 ### 18.1 The wording
 
-W1 to W11 stand exactly as approved, each once, in the requests of Reply (`andeel-personal-reply-v8`), Reflect (`andeel-reflection-v7`) and a message ANDEEL begins with (`andeel-initiative-v3`). The earlier wording is gone, and so are `growth-copy.ts` and its switch. `understanding-grows.spec.ts` pins the words. Read's instructions are untouched. The standard configuration names the new versions and the template `isr_s7_u314`; its 17 checks hold on a real start of the application.
+W1 to W11 stand exactly as approved, each once, in the requests of Reply (`andeel-personal-reply-v8`), Reflect (`andeel-reflection-v7`) and a message ANDEEL begins with (`andeel-initiative-v3`). The earlier wording is gone, and so are `growth-copy.ts` and its switch. `understanding-grows.spec.ts` pins the words. Read's instructions are untouched. The standard configuration names the new versions and the template `isr_s7_u314`; its 17 checks hold on a real start of the application. That free run answered two conversations (15 messages and a confirmation) and reflected after each, then was stopped: it held a confirmed forgetting, the local stand-in has no answer to the question of what to forget, and `0310` keeps the unread messages from Reflect until that is answered. This is the protection as designed and a limit of the stand-in; the last four conversations of the scenario did not run.
 
 ### 18.2 Finished chapters: one bounded review, closed
 
