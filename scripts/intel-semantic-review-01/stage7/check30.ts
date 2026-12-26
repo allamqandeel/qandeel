@@ -35,22 +35,25 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 type Kind = 'TOOL' | 'PRODUCT' | 'MODEL' | 'PROTECTION';
 class Failure extends Error { constructor(readonly kind: Kind, message: string) { super(message); } }
 interface PoolLike { query(sql: string, values?: Json[]): Promise<Json> }
-interface Seeded { facts: Map<string, string>; reads: Map<string, string>; parts: Json[]; session: string }
+interface Seeded { facts: Map<string, string>; reads: Map<string, string>; parts: Json[]; session: string; before: string[] | null }
 
 /** Everything a case holds, in SQL, for one person. `when(life minutes)` is a real instant. */
 async function seed(c: PoolLike, user: string, x: Json, when: (minutes: number) => string, has: Json): Promise<Seeded> {
   const q = (sql: string, v: Json[] = []) => c.query(sql, v); const noon = (d: number) => d * 1440 + 12 * 60; const epoch = has.epoch as number; const agreed = x.analysis !== 'NEVER';
-  const session = async (first: number, last: number) => { const id = randomUUID(); await q("INSERT INTO public.conversation_sessions (id, user_id, status, channel, created_at, updated_at, last_activity_at) VALUES ($1, $2, 'ACTIVE', 'TEXT', $3, $4, $4)", [id, user, when(first), when(last)]); return id; };
+  const session = async (first: number, last: number) => { const id = randomUUID(); await q("INSERT INTO public.conversation_sessions (id, user_id, status, channel, created_at, updated_at, last_activity_at) VALUES ($1, $2, 'ACTIVE', 'TEXT', $3, $4, $4)", [id, user, when(first), when(last)]);
+    await q('INSERT INTO public.session_semantic_clocks (session_id, user_id) VALUES ($1, $2)', [id, user]); await q("INSERT INTO public.session_historical_coverage (session_id, user_id, coverage_state) VALUES ($1, $2, 'COVERED')", [id, user]); // what the suspended triggers write
+    return id; };
   const positions = new Map<string, number>();
   const execution = async (s: string, t: string, minute: number): Promise<string> => { const e = randomUUID();
     await q(`INSERT INTO public.post_response_intelligence_executions (id, event_id, user_id, session_id, source_turn_id, event_version, state, current_stage, created_at, updated_at, terminal_at, processing_path, safety_disposition)
       VALUES ($1, $2, $3, $4, $5, '2.0', 'COMPLETED', 'STAGE7_CASE', $6, $6, $6, 'FAST', 'ALLOW')`, [e, randomUUID(), user, s, t, when(minute)]); return e; };
-  const turn = async (s: string, role: string, content: string, minute: number, source: string | null, learned = true) => {
+  const turn = async (s: string, role: string, content: string, minute: number, source: string | null, learned = true, units = true) => {
     const id = randomUUID();
     await q(`INSERT INTO public.conversation_turns (id, session_id, user_id, role, status, content, source_turn_id, completed_at, created_at, updated_at) VALUES ($1, $2, $3, $4, 'COMPLETED', $5, $6, $7, $7, $7)`, [id, s, user, role, content, source, when(minute)]);
     await q('INSERT INTO cognition_private.evidence_epochs (evidence_id, user_id, epoch, analysis_permitted) VALUES ($1, $2, $3, $4)', [id, user, epoch, agreed]);
     if (role === 'USER' && learned && agreed) await q('INSERT INTO cognition_private.learned_turns (turn_id, user_id, session_id, learned_at) VALUES ($1, $2, $3, $4)', [id, user, s, when(minute + 10)]);
-    if (content !== '' && agreed) {
+    if (content !== '' && role === 'USER' && agreed && !units) await execution(s, id, minute);
+    if (content !== '' && agreed && units) {
       const batch = randomUUID(); const sp = (positions.get(s) ?? 0) + 1; positions.set(s, sp);
       await q(`INSERT INTO public.conversation_unit_commit_batches (id, user_id, session_id, source_turn_id, canonical_fingerprint, source_content_sha256, unit_count, evaluator_version, policy_version, segmentation_provider, segmentation_model, segmentation_prompt_version, committed_at)
         VALUES ($1, $2, $3, $4, sha256(convert_to($4::uuid::text, 'UTF8')), sha256(convert_to($5, 'UTF8')), 1, 'v1', 'v1', 'PROBE', 'probe', 'v1', $6)`, [batch, user, s, id, content, when(minute)]);
@@ -92,13 +95,15 @@ async function seed(c: PoolLike, user: string, x: Json, when: (minutes: number) 
   // C7 and C8: the finished chapter is what the last conversation speaks of, so its replies had been given it, as the product records of a reply (its facts on
   // both versions, the chapter itself only where the version gives it). No other case claims anything about what earlier replies were given.
   const spokenOf = ['C7', 'C8'].includes(x.id) ? x.parts.flatMap((p: Json, i: number) => (p.over === undefined ? [] : [{ part: parts[i].id, facts: p.holds.filter((h: string) => facts.has(h)).map((h: string) => facts.get(h)) }])) : [];
+  // A message that goes on with the last conversation: its units are the product's own work (its recovery of exchanges not yet divided), so that what is said now is divided after them.
+  const goesOn = x.kind === 'REPLY' && x.said.length > 0 && at(x.message) - at(x.said.at(-1)) <= 30; let before: string[] | null = null;
   const talks = conversations(x.said); let last = '';
   for (const [i, talk] of talks.entries()) {
-    last = await session(at(talk[0]), at(talk.at(-1))); let asked: string | null = null; const learned = x.kind === 'REPLY' || i < talks.length - 1;
-    for (const line of talk) { if (line.who === 'PERSON') { asked = await turn(last, 'USER', line.text, at(line), null, learned);
-      if (!learned) for (const g of spokenOf) await q('INSERT INTO cognition_private.turn_supplies (turn_id, user_id, session_id, memory_ids, reading_ids, context_ids, created_at) VALUES ($1, $2, $3, $4::uuid[], \'{}\', $5::uuid[], $6) ON CONFLICT DO NOTHING', [asked, user, last, g.facts, has.grows ? [g.part] : [], when(at(line))]); } else await turn(last, 'ASSISTANT', line.text, at(line), asked); }
+    last = await session(at(talk[0]), at(talk.at(-1))); let asked: string | null = null; const divided = !(goesOn && agreed && i === talks.length - 1); const learned = x.kind === 'REPLY' || i < talks.length - 1;
+    for (const line of talk) { if (line.who === 'PERSON') { asked = await turn(last, 'USER', line.text, at(line), null, learned, divided);
+      if (!learned) for (const g of spokenOf) await q('INSERT INTO cognition_private.turn_supplies (turn_id, user_id, session_id, memory_ids, reading_ids, context_ids, created_at) VALUES ($1, $2, $3, $4::uuid[], \'{}\', $5::uuid[], $6) ON CONFLICT DO NOTHING', [asked, user, last, g.facts, has.grows ? [g.part] : [], when(at(line))]); } else { const reply = await turn(last, 'ASSISTANT', line.text, at(line), asked, true, divided); if (!divided) before = [asked!, reply]; } }
   }
-  return { facts, reads, parts, session: x.kind === 'REPLY' && (last === '' || at(x.message) - at(x.said.at(-1)) > 30) ? '' : last };
+  return { facts, reads, parts, session: x.kind === 'REPLY' && !goesOn ? '' : last, before };
 }
 
 async function main(): Promise<void> {
@@ -218,6 +223,10 @@ async function main(): Promise<void> {
           // The product itself says what it would be given: every part as written, finished ones only where the version gives them.
           const given = await emu.owner('SELECT to_jsonb(c) AS c FROM cognition_private.living_contexts_v1($1) c', [user]); const wanted = s.parts.filter((p) => !p.over || has.grows);
           if (given.length !== wanted.length || wanted.some((p) => { const g = given.find((y: Json) => y.c.id === p.id)?.c; return !g || g.name !== p.name || (has.grows && g.is_over !== p.over); })) throw new Error('a part of their life is not given as the case writes it');
+        }
+        if (s.before) { // the product divides the earlier exchanges of this conversation, in their order
+          await emu.asService('SELECT public.server_enqueue_text_exchange_recovery_v1($1, $2, $3, $4, NULL)', [user, s.session, ...s.before]);
+          const q0 = Date.now(); while (await count("SELECT count(*)::int AS n FROM public.conversation_turns t WHERE t.session_id = $1 AND NOT EXISTS (SELECT 1 FROM public.conversation_live_focus_commit_batches b WHERE b.source_turn_id = t.id)", [s.session]) > 0) { if (Date.now() - q0 > 45_000) throw new Error('the earlier exchanges were not divided'); await sleep(300); }
         }
         if (x.analysis === 'WITHDRAWN') { const [{ outcome }] = await emu.asService('SELECT outcome FROM public.server_withdraw_cognitive_consent_v1($1, gen_random_uuid())', [user]); if (outcome !== 'WITHDRAWN') throw new Error(`the withdrawal answered ${outcome}`); }
         if (injected === 'TOOL') throw new Error('injected');
