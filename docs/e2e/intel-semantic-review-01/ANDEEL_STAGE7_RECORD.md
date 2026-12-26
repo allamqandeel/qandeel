@@ -769,9 +769,9 @@ One migration file, one verifier and one set of scripts were applied to both. Te
 | Verifier of `0315` on real PostgreSQL, 14 scenarios with negative controls: both directions, atomicity, two at once, dependents, deletion, forgetting, Replay, another user | pass | pass |
 | Earlier verifiers | 47 pass | 22 pass, those that read what `0315` changes |
 | All unit tests of the API | 470 suites, 9,740 tests pass, 1 skipped | 469 suites, 9,732 pass, 1 skipped |
-| Contract tests | 2,096 pass, 4 skipped; the forward-safety contract, run alone, passes | 1,956 pass, without the forward-safety contract |
+| Contract tests | 2,096 pass, 4 skipped; the forward-safety contract passes, 35 of 35, run in parts | 1,956 pass, without the forward-safety contract |
 
-Ten older verifiers name the text of a function `0315` changes; each accepts exactly the declared edits (`isr-01-0315-anchor.mjs`), and two contracts were updated for the wider rule of 2b. On Stage 6, 49 suites first did not load, because that checkout does not resolve `@andeel/runtime`; with the path given they pass. Verifier `0294` and the forward-safety contract need several minutes each and were run alone.
+Ten older verifiers name the text of a function `0315` changes; each accepts exactly the declared edits (`isr-01-0315-anchor.mjs`), and two contracts were updated for the wider rule of 2b. On Stage 6, 49 suites first did not load, because that checkout does not resolve `@andeel/runtime`; with the path given they pass. Verifier `0294` and the forward-safety contract need many minutes each and were run apart from the rest.
 
 ### 21.5 Size and time, Reflect only (made-up vaults, estimated tokens)
 
