@@ -9561,6 +9561,8 @@ comparison of Stage 7 it is applied equally to both sides, so that its benefit i
 
 These totals are counted mechanically from the §4 index, one row per ID.
 
+*Recount (Stage 7, the completion review, 2026-12-27; local, effective from the merge that carries it): 210 items, unchanged. `INTEL-52` stays open: its A9 case was set up in an impossible state, so the question with the real model is still unverified; the dropped wrong-person correction is a product defect seen also in a full life. Both, and the level written lower than Luna said, are in section 20 of the Stage 7 record with a proposed correction, not authorized.*
+
 *Recount (Stage 7, the targeted paid check, 2026-12-26; local, effective from the merge that carries it): 210 items, unchanged. `INTEL-52` gains the answer to (f) and point (g), and stays open.*
 
 *Recount (Stage 7, the refinement accepted for engineering, 2026-12-26; local, effective from the merge that carries it): 210 items, unchanged. `INTEL-51` gains a performance note and stays open; `INTEL-47` and `INTEL-52` stay open.*

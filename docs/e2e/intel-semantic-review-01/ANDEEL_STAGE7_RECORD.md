@@ -712,3 +712,20 @@ The steady difference is that a chapter keeps its story: finished and still fini
 
 The Product Owner's decision. Recommended: the final evaluation does not begin yet; first a free written proposal on corrections understood but not saved,
 the owner check, and valid understandings weakened by a new one beside them. Nothing is retired or accepted meanwhile. Life E sealed. Not pushed.
+
+## 20. Completion review: causes and one proposal (2026-12-27, local and free)
+
+Authorized by the Product Owner as an investigation only. No product or instruction change, no provider request; the product stays `09f534a7`. Report: `ANDEEL_STAGE7_COMPLETION_PROPOSAL_v1.md`, delivered outside the repository.
+
+| Question | Finding | Class |
+|---|---|---|
+| A9, correction not saved | The case stored an analysis-learned fact for a person who never allowed analysis, a state the product cannot reach; Luna was rightly shown nothing. With a fact the person asked to be remembered, the line reaches her, and question, "yes", saving and later supply work (free, scripted reply). Whether the real Luna asks is unverified | Evaluation defect |
+| Text B | Does not say that the stored line stays and returns later | Certain omission; its effect is a hypothesis |
+| A10, withdrawn | Luna cannot know of a withheld outdated fact | Limit required by consent; no change proposed |
+| A6, wrong person | Reflect drops a correction whose subject differs (`known:OWNER`); the quick reading keeps the subject and corrects the words. Also once in a full life (`20261226130339`), most likely the untrue line about Bilal, which stayed as "ended" | Product defect |
+| C1, C3, C4, weakening | Luna's own choice, with `grewFrom` empty; but `STANDING_TARGET` writes WEAKER from SUPPORTED straight to WEAK (since `87dab920`, Stage 4), and Reflect is not shown the facts an understanding rests on | Product defect and architectural limitation |
+
+Proposed, **not authorized**: levels written as Luna means them, with reasons shown; a correction that may state whom a fact is about; two sentences in text B. Shared by corrected Stage 6 and Stage 7. Then a short check of at most USD 0.19, and separately the combined evaluation.
+
+The recorded results of section 19 are not rewritten. The section 19 reference was the earlier Stage 7 (`cb750d61`), so the refined Stage 7 has not been compared with Stage 6.
+Life E: content not read; a cost check loaded the file and printed only its seven top-level field names. Reserve USD 4.00 untouched. Not pushed.
