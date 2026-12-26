@@ -397,7 +397,7 @@ async function scenarios(report) {
     const { m } = await reflect(x, null);
     const shown = new Map(m.comeBack.waiting.map((w) => [w.id, w]));
     assert.deepEqual([shown.get(d.id).from, shown.get(d.id).until, shown.get(h.id).from], [day, d.until, h.from]);
-    const next = (await local(60)).slice(0, 10);
+    const next = (await local(40)).slice(0, 10); // never after its end (+48 h), whatever the hour of the run
     await reflect(x, { change: [{ ...h, about: null, from: next, until: null }] });
     const row = await get(h.id);
     assert.deepEqual([row.from_day, row.until_day], [true, false], 'what she left as it was keeps its form');
