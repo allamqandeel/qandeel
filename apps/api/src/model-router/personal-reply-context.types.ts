@@ -41,6 +41,10 @@ export interface PersonalKnowledgeItem {
   readonly unsettled?: true;
   /** Set aside earlier as not worth bringing up by itself (0305); here because what was said found it. */
   readonly setAside?: true;
+  /** UNDERSTANDING only (0314): a part of their life that Luna sees as over. */
+  readonly over?: true;
+  /** UNDERSTANDING only (0314): how it stands in Luna's own judgement, where that is not simply held. */
+  readonly standing?: 'WEAK' | 'MIXED';
   /** UNDERSTANDING only: something it rests on has ended since it was formed. Told, never acted on. */
   readonly basisChanged?: true;
   /** UNDERSTANDING only: the person opened this one to talk about it now. */

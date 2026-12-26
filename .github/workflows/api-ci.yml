@@ -2116,6 +2116,10 @@ jobs:
       # understanding, through a joined part, with a forgetting - and no other name does (N1, N2 give it, as before).
       - name: Verify QAN-BL-INTEL-47 names of what was forgotten (0313) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:names-forgotten
+      # ISR-01 Stage 7, the refinement (0314): a part of the person's life that is over stays known and marked, and only Luna opens it; an understanding may
+      # grow from an earlier one, which nothing but Luna moves; and through any number of steps nothing of what was deleted is given (N1 gives it).
+      - name: Verify ISR-01 Stage 7 understanding that grows (0314) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:understanding-grows
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

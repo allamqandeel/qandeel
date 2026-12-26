@@ -4,6 +4,7 @@
 import { compileInteractionPreferenceBlock } from '../interaction-preferences/interaction-preference-guidance';
 import { DEFAULT_INTERACTION_PREFERENCES, type InteractionPreferences } from '../interaction-preferences/interaction-preferences.types';
 import { interactionPreferencesOf } from '../interaction-preferences/interaction-preferences.service';
+import { GROWTH_INITIATIVE, growth, withChanges } from '../unified/growth-copy';
 import { PERSONAL_ALWAYS_TRUE, PERSONAL_CHARACTER, PERSONAL_IDENTITY, PERSONAL_LANGUAGE } from '../conversation/personal-reply-instructions';
 import { containsObviousSecret } from '../memory/memory-write-evaluator.service';
 import { releaseModelOutput } from '../model-router/model-output-release-guard';
@@ -72,7 +73,7 @@ export async function initiativeRequest(raw: unknown, usable: (kind: 'MEMORY' | 
     now: `${weekdayOf(read.now)} ${read.now}`,
   })}</moment_source>`;
   const preferences = compileInteractionPreferenceBlock({ preferences: preferencesOf(read.preferences), safetyGuided: false });
-  return { instructions: [...(preferences === undefined ? [] : [preferences]), PERSONAL_IDENTITY, PERSONAL_CHARACTER, PERSONAL_ALWAYS_TRUE, PERSONAL_LANGUAGE, INITIATIVE_MOMENT, INITIATIVE_DATA].join('\n\n'),
+  return { instructions: [...(preferences === undefined ? [] : [preferences]), PERSONAL_IDENTITY, PERSONAL_CHARACTER, PERSONAL_ALWAYS_TRUE, PERSONAL_LANGUAGE, INITIATIVE_MOMENT, growth.inUse ? withChanges(INITIATIVE_DATA, GROWTH_INITIATIVE) : INITIATIVE_DATA].join('\n\n'),
     schema: INITIATIVE_SCHEMA, data, now: read.now };
 }
 const preferencesOf = (row: unknown): InteractionPreferences => (row === null || row === undefined ? DEFAULT_INTERACTION_PREFERENCES : interactionPreferencesOf(row));

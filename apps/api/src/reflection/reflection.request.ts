@@ -8,6 +8,7 @@ import { FOCUS_TOPIC_RELATIONS } from '../conversational-focus/conversational-fo
 import { SENSITIVE_INFERENCE_INSTRUCTION } from '../cognition/sensitive-inference';
 import { FORMATION_PENDING_STATES, FORMATION_STANDINGS, MAX_FORMATION_READING_CHARS } from '../knowledge-formation/knowledge-formation.types';
 import { HYPOTHESIS_STATUSES, type HypothesisStatus } from '../hypothesis/hypothesis.types';
+import { GROWTH_REFLECT, growth, withChanges } from '../unified/growth-copy';
 import { containsObviousSecret } from '../memory/memory-write-evaluator.service';
 import type { MemoryType } from '../memory/memory.types';
 import { wordsBefore, type WordsBefore } from '../memory/words-before';
@@ -90,11 +91,15 @@ export interface ReflectionFact {
   /** 0311: days of the conversations, never of what happened; its expected time went by; the words it took the place of, one step back. */
   readonly first?: string | null; readonly endLearned?: string | null; readonly passed?: boolean; readonly before?: WordsBefore | null;
 }
-export interface ReflectionReading { readonly ref: string; readonly readingId: string; readonly version: number; readonly status: HypothesisStatus; readonly statement: string; readonly evidence: readonly string[] }
+export interface ReflectionReading { readonly ref: string; readonly readingId: string; readonly version: number; readonly status: HypothesisStatus; readonly statement: string; readonly evidence: readonly string[];
+  /** 0314: the earlier understandings it grew from. */
+  readonly grewFrom?: readonly string[] }
 export interface ReflectionContext { readonly ref: string; readonly contextId: string; readonly name: string | null; readonly description: string | null; readonly described: boolean;
   readonly memoryIds: readonly string[]; readonly readingIds: readonly string[]; readonly threadIds: readonly string[];
   /** 0311: its words from before something it rests on changed in the ordinary way, and the day of that change. */
-  readonly earlier?: string | null; readonly changedOn?: string | null }
+  readonly earlier?: string | null; readonly changedOn?: string | null;
+  /** 0314: over, as Luna said; here because the conversation came back to it. */
+  readonly over?: boolean }
 export interface ReflectionTopic { readonly ref: string; readonly threadId: string; readonly name: string | null; readonly gist: string | null }
 /** What ANDEEL already means to come back to that this conversation concerns (0308), and the person's own clock. */
 export interface ReflectionIntention { readonly ref: string; readonly id: string; readonly about: string | null; readonly from: string; readonly until: string; readonly passed: boolean;
@@ -161,10 +166,10 @@ export async function reflectionMaterial(claim: { readonly turns: unknown; reado
       said: text(row.said), source: String(row.source ?? ''), confirmedByTyping: row.confirmedByTyping === true, originTurnId: text(row.originTurnId), restsOn: ids(row.restsOn), review: row.review === true, unlabelled: row.unlabelled === true,
       asked: row.asked === true, setAside: row.setAside === true, first: text(row.first), endLearned: text(row.endLearned), passed: row.passed === true, before: wordsBefore(row.before) })),
     readings: readings.filter((row) => understood.includes(row.id as string)).map((row, index): ReflectionReading => ({ ref: `R${index + 1}`, readingId: row.id as string, version: row.version as number,
-      status: row.status as HypothesisStatus, statement: row.statement as string, evidence: ids(row.evidence) })),
-    contexts: list(read.contexts).filter((row) => text(row.id) !== null).map((row, index): ReflectionContext => ({ ref: `C${index + 1}`, contextId: row.id as string, name: text(row.name), description: text(row.description),
+      status: row.status as HypothesisStatus, statement: row.statement as string, evidence: ids(row.evidence), grewFrom: growth.inUse ? ids(row.grewFrom) : [] })),
+    contexts: list(read.contexts).filter((row) => text(row.id) !== null && (growth.inUse || row.over !== true)).map((row, index): ReflectionContext => ({ ref: `C${index + 1}`, contextId: row.id as string, name: text(row.name), description: text(row.description),
       described: row.described === true, memoryIds: ids(row.memoryIds), readingIds: ids(row.readingIds), threadIds: ids(row.threadIds),
-      earlier: text(row.description) === null && !containsObviousSecret(String(row.earlier ?? '')) ? text(row.earlier) : null, changedOn: text(row.changedOn) })),
+      earlier: text(row.description) === null && !containsObviousSecret(String(row.earlier ?? '')) ? text(row.earlier) : null, changedOn: text(row.changedOn), over: row.over === true })),
     topics,
     note: (Array.isArray(read.note) ? read.note : []).filter((sentence): sentence is string => text(sentence) !== null),
     relations: list(read.relations).flatMap((row) => {
@@ -212,10 +217,13 @@ export function reflectionData(material: ReflectionMaterial): string {
     ...(material.relations.length > 0 ? { relations: material.relations } : {}),
     contexts: material.contexts.map((context) => {
       const holds = [...context.memoryIds.map((id) => factRef.get(id)), ...context.readingIds.map((id) => readingRef.get(id)), ...context.threadIds.map((id) => topicRef.get(id))].filter((ref) => ref !== undefined);
-      return { ref: context.ref, name: context.name, ...(context.description === null ? (context.described && !context.earlier ? {} : { described: false }) : { description: context.description }),
+      return { ref: context.ref, name: context.name, ...(context.over ? { over: true } : {}), ...(context.description === null ? (context.described && !context.earlier ? {} : { described: false }) : { description: context.description }),
         ...(context.earlier ? { earlier: { ...(context.changedOn ? { until: context.changedOn } : {}), description: context.earlier } } : {}), ...(holds.length > 0 ? { holds } : {}) };
     }),
-    readings: material.readings.map((reading) => ({ ref: reading.ref, standing: reading.status, statement: reading.statement })),
+    readings: material.readings.map((reading) => {
+      const from = (reading.grewFrom ?? []).map((id) => readingRef.get(id)).filter((ref) => ref !== undefined);
+      return { ref: reading.ref, standing: reading.status, statement: reading.statement, ...(from.length > 0 ? { grewFrom: from } : {}) };
+    }),
     known: material.known.map((fact) => {
       const restsOn = fact.restsOn.map((id) => factRef.get(id)).filter((ref) => ref !== undefined);
       const formed = fact.originTurnId === null ? undefined : groups.get(fact.originTurnId);
@@ -279,8 +287,15 @@ const withComeBack = (entry: object): object => Object.freeze(object({ ...SCHEMA
 /** Nothing waiting. */
 export const REFLECTION_SCHEMA_COME_BACK: object = withComeBack(COME_BACK_NEW);
 const REFLECTION_SCHEMA_COME_BACK_HELD: object = withComeBack({ anyOf: [COME_BACK_NEW, COME_BACK_HELD] });
+/** 0314, once its wording is approved: a reading also says which earlier one it grew from. */
+const GROWN_READINGS = many(object({ ref: REF, statement: words(MAX_FORMATION_READING_CHARS), supports: REFS, contradicts: REFS, grewFrom: REFS }));
+const grown = (schema: object): object => object({ ...(schema as { properties: Record<string, object> }).properties, readings: GROWN_READINGS });
 /** The one request, whole: what is asked goes with what is given. */
-export const reflectionRequest = (material: ReflectionMaterial): { readonly instructions: string; readonly schema: object; readonly data: string } => ({
+export const reflectionRequest = (material: ReflectionMaterial): { readonly instructions: string; readonly schema: object; readonly data: string } => {
+  const asked = askedOf(material);
+  return growth.inUse ? { ...asked, instructions: withChanges(asked.instructions, GROWTH_REFLECT), schema: grown(asked.schema) } : asked;
+};
+const askedOf = (material: ReflectionMaterial): { readonly instructions: string; readonly schema: object; readonly data: string } => ({
   instructions: material.comeBack === null ? REFLECTION_INSTRUCTIONS : REFLECTION_INSTRUCTIONS_COME_BACK, schema: material.comeBack === null ? REFLECTION_SCHEMA : material.comeBack.waiting.length === 0 ? REFLECTION_SCHEMA_COME_BACK : REFLECTION_SCHEMA_COME_BACK_HELD, data: reflectionData(material) });
 
 export interface ReflectedFact { readonly ref?: string; readonly units: readonly string[]; readonly from: readonly string[]; readonly statement: string; readonly owner: 'SELF' | 'OTHER' | 'UNCLEAR';
@@ -293,7 +308,7 @@ export interface ReflectionAnswer {
   readonly facts: readonly ReflectedFact[];
   readonly knownChanges: readonly { readonly item: string; readonly change: string; readonly units: readonly string[]; readonly holdsAgain: boolean; readonly correction: ReflectedFact | null }[];
   readonly labels: readonly { readonly item: string; readonly slot: string | null; readonly temporal: string; readonly keys: readonly string[] }[];
-  readonly readings: readonly { readonly ref: string; readonly statement: string; readonly supports: readonly string[]; readonly contradicts: readonly string[] }[];
+  readonly readings: readonly { readonly ref: string; readonly statement: string; readonly supports: readonly string[]; readonly contradicts: readonly string[]; readonly grewFrom?: readonly string[] }[];
   readonly readingMoves: readonly { readonly reading: string; readonly supports: readonly string[]; readonly contradicts: readonly string[]; readonly standing: string }[];
   readonly matters: readonly { readonly item: string; readonly state: string }[];
   readonly contexts: readonly { readonly context: string | null; readonly name: string | null; readonly description: string | null; readonly add: readonly string[]; readonly remove: readonly string[]; readonly joins: readonly string[]; readonly closed: boolean }[];

@@ -28,6 +28,7 @@
 // Nothing here logs what it carries.
 import { Inject, Injectable, Logger, type OnModuleDestroy, Optional } from '@nestjs/common';
 import { personCachePurge } from '../cognition/person-cache-purge';
+import { growth } from '../unified/growth-copy';
 import { DataApiError } from '../conversation/supabase-data-api.service';
 import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
 import type { ReadingQueryOutcome } from '../hypothesis/reading-query-embedding';
@@ -135,6 +136,8 @@ export interface MemoryRow {
 }
 export interface ReadingRow {
   readonly id: string; readonly v: string; readonly statement: string; readonly formedAt: string; readonly opened: boolean; readonly contested: boolean; readonly basisChanged: boolean; readonly rests: readonly string[];
+  /** 0314: Luna's own judgement of how it stands. */
+  readonly standing: string | null;
 }
 interface PictureRow { readonly id: string; readonly sentence: string; readonly formedAt: string; readonly rests: readonly string[] }
 interface KnowledgeRead {
@@ -176,7 +179,7 @@ export function parseMemoryRow(entry: unknown): MemoryRow {
 }
 export function parseReadingRow(entry: unknown, rest: (entry: unknown) => string): ReadingRow {
   const h = record(entry);
-  return { id: id(h.id), v: text(h.v), statement: text(h.statement), formedAt: instant(h.formedAt), opened: flag(h.opened), contested: flag(h.contested), basisChanged: flag(h.basisChanged), rests: list(h.rests, rest) };
+  return { id: id(h.id), v: text(h.v), statement: text(h.statement), formedAt: instant(h.formedAt), opened: flag(h.opened), contested: flag(h.contested), basisChanged: flag(h.basisChanged), standing: typeof h.standing === 'string' ? h.standing : null, rests: list(h.rests, rest) };
 }
 
 function parseRead(raw: unknown): KnowledgeRead | 'UNUSABLE' {
@@ -592,7 +595,7 @@ export function memoryItem(row: MemoryRow, h: string, dayOf: (at: string) => str
 
 export function readingItem(row: ReadingRow, h: string, rests: readonly string[], dayOf: (at: string) => string): PersonalKnowledgeItem {
   return { h, statement: row.statement, about: 'USER', formed: dayOf(row.formedAt), kind: 'UNDERSTANDING', state: row.contested ? 'CONTESTED' : 'CURRENT',
-    ...(rests.length > 0 ? { rests } : {}), ...(row.basisChanged ? { basisChanged: true as const } : {}), ...(row.opened ? { opened: true as const } : {}) };
+    ...(rests.length > 0 ? { rests } : {}), ...(growth.inUse && (row.standing === 'WEAK' || row.standing === 'MIXED') ? { standing: row.standing } : {}), ...(row.basisChanged ? { basisChanged: true as const } : {}), ...(row.opened ? { opened: true as const } : {}) };
 }
 
 function pictureItem(row: PictureRow, h: string, rests: readonly string[], dayOf: (at: string) => string): PersonalKnowledgeItem {

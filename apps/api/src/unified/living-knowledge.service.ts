@@ -23,6 +23,7 @@ import {
 } from '../memory/personal-reply-knowledge.service';
 import { INPUT_TOKEN_ESTIMATE_SCALE } from '../model-router/input-token-estimate';
 import type { PersonalKnowledgeItem, SuppliedHandle } from '../model-router/personal-reply-context.types';
+import { growth } from './growth-copy';
 import { REFLECTION_POLICY } from '../reflection/reflection.policy';
 import type { PersonalKnowledgeTurn, SaidElsewhere, SuppliedPersonalKnowledge } from '../conversation/personal-reply-request.types';
 
@@ -35,7 +36,7 @@ export const LIVING_KNOWLEDGE_POLICY = Object.freeze({
   foundTokens: 4096,
 });
 
-interface ContextRow { readonly id: string; readonly v: string; readonly name: string; readonly description: string; readonly updatedAt: string; readonly wanted: boolean }
+interface ContextRow { readonly id: string; readonly v: string; readonly name: string; readonly description: string; readonly updatedAt: string; readonly wanted: boolean; readonly over: boolean }
 interface NoteRow { readonly sentence: string; readonly formedAt: string }
 interface InPlace { readonly said: string; readonly memories: readonly string[]; readonly readings: readonly string[]; readonly contexts: readonly string[] }
 export interface LivingRead {
@@ -58,8 +59,8 @@ export function parseLivingRead(raw: unknown): LivingRead | 'OTHER_PATH' | 'UNUS
     items, readings,
     contexts: new Map(list(r.contexts, (entry) => {
       const c = record(entry);
-      return { id: id(c.id), v: text(c.v), name: text(c.name), description: text(c.description), updatedAt: instant(c.updatedAt), wanted: must(typeof c.wanted === 'boolean', c.wanted as boolean) };
-    }).map((row) => [row.id, row] as const)),
+      return { id: id(c.id), v: text(c.v), name: text(c.name), description: text(c.description), updatedAt: instant(c.updatedAt), wanted: must(typeof c.wanted === 'boolean', c.wanted as boolean), over: c.over === true };
+    }).filter((row) => growth.inUse || !row.over).map((row) => [row.id, row] as const)),
     found: list(r.found, known), nearest: list(r.nearest, known), foundReadings: list(r.foundReadings, id).filter((reading) => readings.has(reading)),
     replaced: new Map(list(r.replaced, (entry) => { const x = record(entry); return [id(x.from), id(x.to)] as const; })),
     note: list(r.note, (entry) => { const n = record(entry); return { sentence: text(n.sentence), formedAt: instant(n.formedAt) }; }),
@@ -83,7 +84,7 @@ export function composeLivingKnowledge(read: LivingRead, timeZone: string | unde
   const dayOf = dayIn(timeZone);
   const units = (tokens: number) => tokens * INPUT_TOKEN_ESTIMATE_SCALE;
   const contextItem = (row: ContextRow, h: string): PersonalKnowledgeItem =>
-    ({ h, statement: `${row.name}: ${row.description}`, about: 'USER', formed: dayOf(row.updatedAt), kind: 'UNDERSTANDING', state: 'CURRENT' });
+    ({ h, statement: `${row.name}: ${row.description}`, about: 'USER', formed: dayOf(row.updatedAt), kind: 'UNDERSTANDING', state: 'CURRENT', ...(row.over ? { over: true as const } : {}) });
   const itemOf = (one: Brought, h: string, handleOf: (memory: string) => string | undefined): PersonalKnowledgeItem => {
     if (one.kind === 'CONTEXT') return contextItem(read.contexts.get(one.id) as ContextRow, h);
     if (one.kind === 'READING') { const row = read.readings.get(one.id) as ReadingRow; return readingItem(row, h, row.rests.flatMap((memory) => handleOf(memory) ?? []), dayOf); }

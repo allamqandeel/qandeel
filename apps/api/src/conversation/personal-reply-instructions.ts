@@ -6,6 +6,7 @@ import {
   ANDEEL_CALL_ACTION_GUIDANCE, ANDEEL_CAPABILITY_TRUTH_GUIDANCE, ANDEEL_GUIDED_INITIATIVE_GUIDANCE, ANDEEL_PREPARED_ACTION_GUIDANCE,
   ANDEEL_STANDING_PREFERENCE_GUIDANCE,
 } from '../capabilities/andeel-self-knowledge';
+import { GROWTH_REPLY, growth, withChanges } from '../unified/growth-copy';
 import { withSpokenLanguageInEffect } from '../speech-rendering/spoken-language-continuity';
 import {
   VOICE_PERFORMANCE_DIRECTION_GUIDANCE_TM_04, VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03, VOICE_SELF_HEARING_GUIDANCE_TM_06,
@@ -106,7 +107,7 @@ export function buildPersonalInstructions(input: PersonalInstructionInput): stri
       ]),
     PERSONAL_SURFACE_LINE[input.surface],
     ...speechDirection(input),
-    PERSONAL_DATA_FIELDS,
+    growth.inUse ? withChanges(PERSONAL_DATA_FIELDS, GROWTH_REPLY) : PERSONAL_DATA_FIELDS,
     renderCapabilityKnowledge(input.capabilities, input.memory),
     ...(input.safetyGuided ? [SAFETY_HUMOUR_SUSPENSION_LINE] : []),
   ].join('\n\n');

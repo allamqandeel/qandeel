@@ -42,6 +42,8 @@ export interface FormationKnownReading {
 /** What the model proposes, by handle only. */
 export interface FormationReadingProposal {
   readonly statement: string;
+  /** 0314: the handles of the known understandings it grew from. */
+  readonly grewFrom?: readonly string[];
   readonly supports: readonly string[];
   readonly contradicts: readonly string[];
 }
@@ -64,7 +66,9 @@ export interface KnowledgeFormationExtras {
 /** The verified formation part of the command: ids only (the p_formation shape, key for key). */
 export interface VerifiedFormation {
   readonly readings: ReadonlyArray<{ readonly id: string; readonly statement: string; readonly type: HypothesisType; readonly domain: HypothesisDomain;
-    readonly supporting: readonly string[]; readonly contradicting: readonly string[] }>;
+    readonly supporting: readonly string[]; readonly contradicting: readonly string[];
+    /** 0314: the earlier understandings it grew from. Recorded; nothing about them changes. */
+    readonly grewFrom?: readonly string[] }>;
   readonly moves: ReadonlyArray<{ readonly readingId: string; readonly expectedVersion: number; readonly supporting: readonly string[];
     readonly contradicting: readonly string[]; readonly standing: HypothesisStatus | null }>;
   readonly pendingOpen: readonly string[];

@@ -223,7 +223,7 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
     return fresh === undefined ? null : { id: fresh.id, self: fresh.self, content: contentOf.get(fresh.id) ?? material.known.find((known) => known.memoryId === fresh.id)?.content ?? '', evidence: fresh.self, pending: null };
   };
   const formation = verifyFormationWith({
-    readings: answer.readings.filter((reading) => typeof reading.statement === 'string' && !containsObviousSecret(reading.statement)).map((reading) => ({ statement: reading.statement, supports: refs(reading.supports), contradicts: refs(reading.contradicts) })),
+    readings: answer.readings.filter((reading) => typeof reading.statement === 'string' && !containsObviousSecret(reading.statement)).map((reading) => ({ statement: reading.statement, supports: refs(reading.supports), contradicts: refs(reading.contradicts), grewFrom: refs(reading.grewFrom ?? []) })),
     readingMoves: answer.readingMoves.filter((move) => (FORMATION_STANDINGS as readonly string[]).includes(move.standing))
       .map((move) => ({ handle: move.reading, supports: refs(move.supports), contradicts: refs(move.contradicts), standing: move.standing as FormationStanding })),
     pending: answer.matters.filter((matter) => (FORMATION_PENDING_STATES as readonly string[]).includes(matter.state)).map((matter) => ({ ref: matter.item, state: matter.state as 'OPEN' })),

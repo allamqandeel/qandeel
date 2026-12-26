@@ -1,4 +1,5 @@
 import type { PersonalKnowledgeItem, PersonalReplyKnowledge, ReplyMoment } from './personal-reply-context.types';
+import { GROWTH_NOTES, growth } from '../unified/growth-copy';
 import { composeServerGuidance, type ModelRouterContextMessage, type ModelRouterRequest } from './model-router.types';
 
 /**
@@ -61,9 +62,11 @@ export function knowledgeLine(item: PersonalKnowledgeItem): string {
     item.about === 'SOMEONE_ELSE' ? `about ${person ?? 'someone else'}` : item.about === 'NOT_RECORDED' ? 'whom it is about is not recorded' : '',
     item.kind === 'HEARD' ? (item.confirmed ? 'heard, then confirmed in writing' : 'heard') : '',
     item.kind === 'UNDERSTANDING' ? `your understanding${item.rests?.length ? `, from ${item.rests.join(' ')}` : ''}` : '',
-    item.state === 'PLANNED' ? 'planned' : item.state === 'ENDED' ? `ended${item.learned ? `, learned ${item.learned}` : ''}` : item.state === 'PASSED' ? 'time passed; outcome not known' : item.state === 'AWAITED' ? 'outcome awaited' : item.state === 'CONTESTED' ? 'they said they see it differently' : '',
+    item.state === 'PLANNED' ? 'planned' : item.state === 'ENDED' ? `ended${item.learned ? `, learned ${item.learned}` : ''}` : item.state === 'PASSED' ? (growth.inUse ? GROWTH_NOTES.PASSED : 'time passed; outcome not known') : item.state === 'AWAITED' ? 'outcome awaited' : item.state === 'CONTESTED' ? 'they said they see it differently' : '',
     item.state === 'TEMPORARY' ? `temporary${item.until ? ` until ${item.until}` : ''}` : '',
     item.firstSaid ? `first said ${item.firstSaid}` : '',
+    item.over ? GROWTH_NOTES.OVER : '',
+    item.standing ? GROWTH_NOTES[item.standing] : '',
     item.basisChanged ? 'something it rests on has ended since' : '',
     item.unsettled ? 'another item here says otherwise' : '',
     item.setAside ? 'you had set it aside' : '',
