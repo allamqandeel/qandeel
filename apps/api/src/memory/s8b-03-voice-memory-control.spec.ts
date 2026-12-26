@@ -5,7 +5,7 @@ import { MemoryControlService } from './memory-control.service';
 import type { MemoryControlRepository } from './memory-control.repository';
 import { MemoryWriteEvaluatorService } from './memory-write-evaluator.service';
 import {
-  clarificationReply, forgettingUnderWayReply, forgottenReply, notHeardClearlyReply, voiceCorrectionQuestion, voiceDisableQuestion, voiceForgetQuestion,
+  clarificationReply, forgettingUnderWayReply, forgottenReply, notHeardClearlyReply, voiceDisableQuestion, voiceForgetQuestion,
 } from './memory-control.copy';
 import type { MemoryCommandVoiceSource, PendingMemoryClarification, PendingSubjectClarification } from './memory-control.types';
 import type { MemoryRecord } from './memory.types';
@@ -36,7 +36,6 @@ function setup(rows: MemoryRecord[], pending: {
     findOwned: jest.fn().mockImplementation(async (_t: string, _u: string, ids: readonly string[]) => rows.filter((row) => ids.includes(row.id))),
     findPendingClarification: jest.fn().mockResolvedValue(pending.clarification),
     findPendingSubjectClarification: jest.fn().mockResolvedValue(pending.subject),
-    findPendingCorrectionSubjectClarification: jest.fn().mockResolvedValue(undefined),
   } as unknown as jest.Mocked<MemoryControlRepository>;
   return { repository, service: new MemoryControlService(repository, new MemoryWriteEvaluatorService()) };
 }
@@ -81,7 +80,6 @@ describe('S8B-03 spoken Memory commands (E8, §4.9.4)', () => {
     ['افتكر إني بحب القهوة', 'REMEMBER'],
     ['انسى إني بحب كافيه النيل.', 'FORGET'],
     ['متعتمدش على إني بحب الشاي', 'DISABLE'],
-    ['أنا مش ساكن في أكتوبر، أنا ساكن في طنطا.', 'CORRECT'],
   ] as const)('LOW: «%s» changes nothing - NOT_HEARD_CLEARLY with C-54', async (content, kind) => {
     const { service } = setup([COFFEE, TEA, OCTOBER]);
     await expect(service.plan(turn(content, voice('LOW')).turn)).resolves.toEqual({
@@ -117,19 +115,11 @@ describe('S8B-03 spoken Memory commands (E8, §4.9.4)', () => {
     });
   });
 
-  it('a spoken CORRECT with one clear target is CORRECTED at the band score', async () => {
+  // QAN-BL-INTEL-52: a spoken correction is never read from its words; it is the answer to the question a reply opened
+  // (memory-control.confirmation.spec.ts: the wording is the confirmed one, and a LOW or MEDIUM answer executes nothing).
+  it.each(['HIGH', 'MEDIUM', 'LOW'] as const)('a spoken change of what is remembered is ordinary speech at %s: it writes and asks nothing', async (band) => {
     const { service } = setup([OCTOBER]);
-    await expect(service.plan(turn('أنا مش ساكن في أكتوبر، أنا ساكن في طنطا.', voice('MEDIUM')).turn))
-      .resolves.toMatchObject({ kind: 'CORRECT', outcome: 'CORRECTED', targetMemoryId: OCTOBER.id, newMemory: { confidence: 0.75 } });
-  });
-
-  it('a several-option question from a voice turn is the existing clarification, unchanged', async () => {
-    const other = memory('3e3e3e3e-0000-4000-8000-000000000004', 'أنا ساكن في أكتوبر جنب الجامعة');
-    const { service } = setup([OCTOBER, other]);
-    const plan = await service.plan(turn('أنا مش ساكن في أكتوبر، أنا ساكن في طنطا.', voice('HIGH')).turn);
-    expect(plan).toMatchObject({ kind: 'CORRECT', outcome: 'CLARIFICATION_REQUIRED' });
-    expect(plan?.candidateMemoryIds).toHaveLength(2);
-    expect(plan?.reply).toBe(clarificationReply('ar', [OCTOBER.content, other.content], false, ['SELF', 'SELF']));
+    await expect(service.plan(turn('أنا مش ساكن في أكتوبر، أنا ساكن في طنطا.', voice(band)).turn)).resolves.toBeNull();
   });
 
   describe('answers to a question', () => {
@@ -158,11 +148,6 @@ describe('S8B-03 spoken Memory commands (E8, §4.9.4)', () => {
         kind: 'REMEMBER', outcome: 'REMEMBERED', answersCommandId: COMMAND, newMemory: { confidence: 0.75 },
       });
     });
-  });
-
-  it('C-57 shows the old and the new words together (Copy Gate, verbatim)', () => {
-    expect(voiceCorrectionQuestion('ar', 'أنا ساكن في أكتوبر', 'أنا ساكن في طنطا')).toBe('هل المقصود تصحيح «أنا ساكن في أكتوبر» إلى «أنا ساكن في طنطا»؟');
-    expect(voiceCorrectionQuestion('en', 'I live in Giza', 'I live in Tanta')).toBe('Should I change “I live in Giza” to “I live in Tanta”?');
   });
 
   it('C-54 ... C-56 are the approved bytes', () => {

@@ -9505,25 +9505,34 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` Stage 7 (2026-12-26; local, effective fro
 
 ### `QAN-BL-INTEL-52` — ANDEEL — An Ordinary Sentence Is Taken as a Memory Correction by a Fixed Text Rule, and a True Memory Is Overwritten; a Confirmed "Forget It" With Two Matches Is Left Unfinished
 
-- **Origin.** The paid evaluation of Stage 7 (2026-12-26), [Stage 7 record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) 14.7. Admitted under BG-06 after the identifier was checked free.
-- **Finding 1.** The command grammar (`memory-control.interpreter.ts`) reads "not X. Y" as an explicit correction. On the day of a burial the synthetic person said that he wanted nothing, he had only wanted to say it to someone who would not cry. In three of four runs this became a correction: twice an unrelated true fact was replaced by those words and he was told so; once he was given a numbered menu. Confirmed on the function alone, also with a second ordinary sentence.
-- **Finding 2.** In one of four runs a request to forget matched two facts. After the person confirmed, ANDEEL asked for a number; the person moved on and both facts stayed active. ANDEEL did not claim they were forgotten.
-- **Versions.** Finding 1 occurred on `f061b96b` and on Stage 7, finding 2 on `f061b96b`; the code is the same on both. Not caused by Stage 7.
+- **Origin.** The paid evaluation of Stage 7 (2026-12-26). First entered on the Stage 7 branch (local, not accepted), which also holds `INTEL-51`; entered here so that the correction can be adopted without it. When both are merged, this entry is the later one.
+- **Finding 1.** The command grammar read "not X. Y" as an explicit correction. An expression of grief replaced an unrelated true fact, and the person was told so. Over 51 stored conversations it acted three times, all wrong, and served no real correction.
+- **Finding 2.** A request to forget matched two facts. After the "yes" ANDEEL asked for a number; the person moved on and both facts stayed active. ANDEEL did not claim they were forgotten.
 - **Why it matters.** A true memory is lost without the person asking, in a vulnerable moment; a text rule stands where Luna's understanding should.
-- **Anti-duplication.** `QAN-BL-INTEL-49` (closed) held a forgetting reported as done when it was not; `QAN-BL-INTEL-46` holds requests about topics. Neither holds an ordinary sentence taken for a command.
+- **Anti-duplication.** `QAN-BL-INTEL-49` (closed) held a forgetting reported as done when it was not; `QAN-BL-INTEL-46` holds requests about topics.
 - **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
 - **Severity.** `HIGH`.
 - **Due point.** Before general production activation and public release.
 - **Status.** `DEFERRED — OWNED`.
 - **Exit criterion.** An ordinary sentence of this shape changes no memory and is answered as conversation, a real correction still works, and a confirmed request to forget that matches several facts ends either in forgetting what the person meant or in an open question that is not lost.
 
-Admitted by `INTEL-SEMANTIC-REVIEW-01` Stage 7, Checkpoint 3 (2026-12-26; local, effective from the merge that carries it). Nothing here authorizes implementation (BG-07).
+*Finding 1 corrected (2026-12-26, authorized by the Product Owner; local, `075c9650`; engineering correction **ACCEPTED** by the Product Owner on 2026-12-26, which is not a semantic verification with the real Luna; effective from the merge that carries it;
+[amendment](e2e/intel-semantic-review-01/ANDEEL_INTEL52_CONTROLLED_AMENDMENT_v1.md)):* the correction and reversal patterns are removed for everyone,
+with nothing in their place. A correction is made by the background reading where analysis runs, and by Luna's question and the person's "yes" in every
+permission state; her MEMORY text follows the permission. A consent gap found on the way is closed by `0312`: after a withdrawal, the app's own replies
+about what is stored reach no model.
 
-*Progress (2026-12-26; local; status unchanged; [Stage 7 record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) 15.7):* the rule is `CORRECT_AR` and its siblings, kept by Stage 5 (K-10) for review on counts. Counted now over 51 stored conversations: it acted three times, all wrong, and served no real correction. Recommended: remove the correction and reversal patterns with nothing in their place; the two-match forgetting is separate. Removal then approved by the Product Owner on one condition: correction must stay available without cognitive-analysis consent.
+**Still open** (Product Owner, 2026-12-26; none is accepted as resolved, and `0312` resolves none of them):
 
-*Stopped at that condition (2026-12-26; no code changed; free test on a copy of the Stage 6 database):* without that consent no reading records a correction, and the reply's instruction says an ordinary correction needs no confirmation; someone who withdrew is given neither the fact nor the question. The question path works in the database once opened. Status unchanged.
+- *Privacy, protection obligations before general activation.* (a) An ordinary reply of Luna's from before a withdrawal that itself repeats stored
+  knowledge still reaches the model: no trusted record marks it. (b) A memory question of hers from before a withdrawal that has no command record.
+  (c) A withdrawal that falls between the last permission read and the sending of the request; it takes effect from the next message.
+- *Memory control.* (d) Finding 2, the confirmed forgetting that matches two stored facts. (e) An ordinary expression such as «ثانية واحدة بس» read as a
+  choice of numbers while a confirmation is waiting; the question is asked again and nothing changes.
+- *Real model.* (f) Whether Luna naturally asks for the confirmation of a correction where analysis does not run.
 
-*Product Owner decision (2026-12-26):* modified option A approved in principle: remove the patterns for everyone, keep correction available in every permission state through the existing question, on a branch from Stage 6. The exact instruction needs copy approval first. Free test: the question and its yes correct the fact in all five states and change no permission. Found: the app's own memory replies, which quote stored facts, enter the history sent to the model after a withdrawal (read in the code). After this item, a free Stage 7 effectiveness review is approved as direction; no refinement is authorized.
+**Integration.** No separate pull request now. The candidate stays whole on `intel/i52-natural-correction` and can be adopted without Stage 7. In any later
+comparison of Stage 7 it is applied equally to both sides, so that its benefit is not credited to Stage 7.
 
 ---
 
@@ -9546,11 +9555,15 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` Stage 7, Checkpoint 3 (2026-12-26; local,
 
 These totals are counted mechanically from the §4 index, one row per ID.
 
+*Recount (joining Stage 7 with `QAN-BL-INTEL-52`, 2026-12-26; local, effective from the merge that carries it): 210 items, unchanged. The entry of `INTEL-52` is the later one, from its own branch.*
+
 *Recount (Stage 7 effectiveness review, 2026-12-26; local, effective from the merge that carries it): 210 items, unchanged. `INTEL-47` gains one obligation and stays open. The engineering acceptance of `INTEL-52` is recorded on its own branch.*
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01` Stage 7, Checkpoint 3, 2026-12-26; local, effective from the merge that carries it): 210 items (209 before). `INTEL-52` admitted (`HIGH`, `DEFERRED — OWNED`). None tombstoned or re-owned.*
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01` Stage 7, 2026-12-26; local, effective from the merge that carries it): 209 items (207 before). `INTEL-51` admitted (`MEDIUM`, `DEFERRED — OWNED`) and `CI-17` (`MEDIUM`, `OPEN — UNASSIGNED`). None tombstoned or re-owned. `INTEL-45`, `-47`, `-50`, `MATCH-07` and every other release blocker stay open.*
+
+*Recount (`QAN-BL-INTEL-52`, 2026-12-26; local, effective from the merge that carries it): 208 items (207 before). `INTEL-52` admitted (`HIGH`, `DEFERRED — OWNED`), its first finding corrected. `INTEL-51` belongs to the Stage 7 branch and is not on this one. None tombstoned or re-owned.*
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01`, option A+ of `INTEL-49`, 2026-12-26; local, effective from the merge that carries it): 207 items, unchanged. `INTEL-49` was reopened, corrected and tombstoned as engineering-resolved (BG-08); its real-model requirement stays in `INTEL-47`.*
 

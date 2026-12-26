@@ -35,7 +35,6 @@ function setup(rows: MemoryRecord[], options: { pending?: PendingMemoryClarifica
     findCompoundCoverage: jest.fn().mockResolvedValue(new Map()),
     findPendingClarification: jest.fn().mockResolvedValue(options.pending),
     findPendingSubjectClarification: jest.fn().mockResolvedValue(undefined),
-    findPendingCorrectionSubjectClarification: jest.fn().mockResolvedValue(undefined),
     findCorrectionWording: jest.fn().mockResolvedValue(options.wording ?? null),
     openConfirmation: jest.fn().mockResolvedValue('CLARIFICATION_REQUIRED'),
     forgettingState: jest.fn().mockResolvedValue('UNFINISHED'),
@@ -225,9 +224,14 @@ describe('a confirmed correction is the statement the person confirmed', () => {
     for (const band of ['MEDIUM', 'LOW'] as const) expect(await answered(band)).toMatchObject({ outcome: 'NOT_HEARD_CLEARLY' });
   });
 
-  it('without a stored wording the original request\'s own words are read, as before', async () => {
+  it('a fact keeps the weight it had, never its type\'s default', async () => {
+    const { answer } = setup([{ ...OCTOBER, importance: 0.9 }], { pending: pending('CORRECT', OCTOBER), wording: 'ساكن في طنطا' });
+    expect(await answer('أيوه')).toMatchObject({ outcome: 'CORRECTED', newMemory: { importance: 0.9 } });
+  });
+
+  it('INTEL-52: a question that holds no statement (the retired grammar asked it) corrects nothing', async () => {
     const { answer } = setup([OCTOBER], { pending: { ...pending('CORRECT', OCTOBER), clarifiedTurnContent: 'لا أنا مش ساكن في أكتوبر، أنا ساكن في طنطا' } });
-    expect(await answer('أيوه')).toMatchObject({ kind: 'CORRECT', outcome: 'CORRECTED', targetMemoryId: OCTOBER.id, newMemory: { content: expect.stringContaining('طنطا') } });
+    expect(await answer('أيوه')).toBeNull();
   });
 });
 

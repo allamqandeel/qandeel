@@ -324,6 +324,12 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     const { preferences, version: preferenceVersion } = preferenceRead;
 
     const { messages, currentUserContent } = foldCallExchanges([...await personalReply.withoutForgotten(retrieval.exchanges), ...window.exchanges], request.content);
+    // QAN-BL-INTEL-52: the call's window alone, read again; an older part found by a search is not looked for twice.
+    const readAgain = async () => {
+      const now = await this.evaluateSafety(request);
+      if (!now) throw new Error('CALL_CONTEXT_UNAVAILABLE');
+      return foldCallExchanges(now.window.exchanges, request.content).messages;
+    };
     const { capabilities, source: capabilitySource } = await capabilitiesRead;
     mark('capabilities_ready');
     // Task 10 (Workstream A): what the voice speaks when this reply declares no language: the conversation's last declared
@@ -333,7 +339,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     try {
       assembled = await personalReply.assemble({
         // S8B-05 CP4 (D-05-07): a message typed during the call is answered in text.
-        surface: request.channel === 'TEXT' ? 'TEXT' : 'CALL', messages, currentUserContent, preferences, capabilities, languageInEffect,
+        surface: request.channel === 'TEXT' ? 'TEXT' : 'CALL', messages, readAgain, currentUserContent, preferences, capabilities, languageInEffect,
         safety: { disposition: safety.disposition, ...(safety.safetyGuidance ? { guidance: safety.safetyGuidance } : {}) },
         latencyBudgetMs: CALL_CONTEXT_POLICY.latencyBudgetMs,
       });

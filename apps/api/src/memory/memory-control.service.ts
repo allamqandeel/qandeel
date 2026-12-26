@@ -9,17 +9,17 @@ import {
   type MachineAsrMemoryConfidence,
 } from './memory-write-evaluator.service';
 import {
-  interpretMemoryControl, interpretNaturalReversal, memoryControlLanguage, readClarificationAnswer, readSubjectAnswer,
+  interpretMemoryControl, memoryControlLanguage, readClarificationAnswer, readSubjectAnswer,
   screenMemorySubject, yesNamesAnotherOperation, type ClarificationAnswer, type MemoryControlIntent, type MemorySubjectScreen, type SubjectAnswer,
 } from './memory-control.interpreter';
-import { distinctiveWords, resolveMemoryTarget, resolveReversalTarget, type MemoryTargetResolution } from './memory-control.resolution';
+import { resolveMemoryTarget, type MemoryTargetResolution } from './memory-control.resolution';
 import {
-  alreadyCorrectReply, alreadyRememberedReply, clarificationReply, correctedReply, disabledReply, forgettingUnderWayReply, forgottenReply, forgottenWordsReply,
-  inspectReply, notHeardClearlyReply, plainReply, rememberedReply, subjectQuestionReply, voiceCorrectionQuestion, voiceDisableQuestion,
+  alreadyRememberedReply, clarificationReply, correctedReply, disabledReply, forgettingUnderWayReply, forgottenReply, forgottenWordsReply,
+  inspectReply, notHeardClearlyReply, plainReply, rememberedReply, subjectQuestionReply, voiceDisableQuestion,
   voiceForgetQuestion, type MemoryControlLanguage,
 } from './memory-control.copy';
 import type {
-  MemoryCommandVoiceReader, MemoryCommandVoiceSource, MemoryControlKind, MemoryControlPlan, NaturalReversal, PendingCorrectionSubjectClarification, PendingMemoryClarification,
+  MemoryCommandVoiceReader, MemoryCommandVoiceSource, MemoryControlKind, MemoryControlPlan, PendingMemoryClarification,
   PendingSubjectClarification,
 } from './memory-control.types';
 
@@ -44,7 +44,7 @@ export interface MemoryControlTurn {
 }
 
 /** S8B-03 (E8): the remembered words a planned command names, kept beside the plan for the spoken confirmations. */
-const NAMED_WORDS = new WeakMap<MemoryControlPlan, { target: string; replacement?: string }>();
+const NAMED_WORDS = new WeakMap<MemoryControlPlan, { target: string }>();
 
 /**
  * W3-MEGA-M (E2E-D-13) — the ONE Memory-control boundary of a Conversation turn.
@@ -132,7 +132,6 @@ export class MemoryControlService {
    *   - An answer to a question counts only from a typed or HIGH turn; MEDIUM / LOW change nothing (C-54).
    *   - A spoken FORGET / DISABLE is never executed in the turn that says it: it asks the one-option confirmation
    *     (C-55 / C-56), which only the next typed or HIGH turn can confirm.
-   *   - A spoken correction asking a one-option confirmation shows the old and the new words (C-57).
    *   - REMEMBERED / CORRECTED are written at the band's exact score.
    */
   private voiced(plan: MemoryControlPlan, source: MemoryCommandVoiceSource, language: MemoryControlLanguage): MemoryControlPlan {
@@ -154,15 +153,12 @@ export class MemoryControlService {
     if (plan.outcome === 'CLARIFICATION_REQUIRED' && plan.candidateMemoryIds.length === 1 && words) {
       if (plan.kind === 'FORGET') return { ...plan, reply: voiceForgetQuestion(language, words.target) };
       if (plan.kind === 'DISABLE') return { ...plan, reply: voiceDisableQuestion(language, words.target) };
-      if (plan.kind === 'CORRECT' && words.replacement !== undefined) return { ...plan, reply: voiceCorrectionQuestion(language, words.target, words.replacement) };
     }
     return scored(source.originBand);
   }
 
   private async planTyped(turn: MemoryControlTurn, now: Date): Promise<MemoryControlPlan | null> {
-    // MEM-AR-01B: an explicit request first; otherwise a natural reversal («مبقتش …», «بطلت …», «بقيت …»), which is a
-    // command only when it names the one remembered fact it reverses.
-    const intent = interpretMemoryControl(turn.content) ?? interpretNaturalReversal(turn.content);
+    const intent = interpretMemoryControl(turn.content);
     if (intent) {
       const planned = await this.planCommand(turn, intent, now);
       if (planned) return planned;
@@ -181,14 +177,6 @@ export class MemoryControlService {
         return null;
       }
       if (pendingSubject) return this.planSubjectAnswer(turn, pendingSubject, subjectAnswer, now);
-      // L-11: or the subject question a correction asked - its own read, never the REMEMBER one.
-      let pendingCorrection: PendingCorrectionSubjectClarification | undefined;
-      try {
-        pendingCorrection = await this.repository.findPendingCorrectionSubjectClarification(turn.accessToken, turn.sessionId, turn.sourceTurnId);
-      } catch {
-        return null;
-      }
-      if (pendingCorrection) return this.planCorrectionSubjectAnswer(turn, pendingCorrection, subjectAnswer, now);
     }
     // «انسى التانية» / "forget the second one" names no Memory by itself, but it may answer the question just asked.
     const answer = readClarificationAnswer(turn.content);
@@ -238,37 +226,6 @@ export class MemoryControlService {
         }
         return this.remember(language, decision.candidate, subject, current, now);
       }
-      case 'CORRECT': {
-        if (intent.natural) return this.planReversal(language, { ...intent, natural: intent.natural }, current, now);
-        // A correction restates the SAME predicate with a new value («ساكن في أكتوبر» → «ساكن في طنطا», "live in …" →
-        // "live in …", or "I'm X" → "I'm Y"). "I don't like my job, but I need the money" restates nothing: ordinary talk.
-        const shared = new Set([...distinctiveWords(intent.previous)].filter((word) => distinctiveWords(intent.replacement).has(word)));
-        if (shared.size === 0 && !intent.copula) return null;
-        const replacement = this.evaluator.explicitStatementCandidate(intent.replacement, now);
-        const replacementKeys = replacement.decision === 'WRITE' ? memoryDuplicateKeys(replacement.candidate.content) : new Set<string>();
-        // A Memory that already says the new thing is not what is being corrected.
-        const correctable = collapseEquivalents(current.filter((memory) => !replacementKeys.has(normalizeMemoryContent(memory.content))));
-        const resolution = resolveMemoryTarget(intent.previous, correctable, shared);
-        if (resolution.state === 'RESOLVED') return this.correction(language, resolution.memory, intent.replacement, now, current, undefined, false, intent.asSaid, undefined, intent.previous);
-        // L-12: the fact being corrected is found first; the chosen one's correction then keeps any Memory that already
-        // holds the new value (CORRECTED_TO_EXISTING), or asks whom it is about (L-11).
-        if (resolution.state === 'AMBIGUOUS') {
-          if (replacement.decision === 'SKIP' && replacement.reason === 'SENSITIVE_DATA') {
-            return { kind: 'CORRECT', outcome: 'DECLINED_SENSITIVE', candidateMemoryIds: [], reply: plainReply(language, 'DECLINED_SENSITIVE') };
-          }
-          return clarification('CORRECT', language, resolution.options, false, intent.replacement);
-        }
-        // Nothing remembered says the old value any more. ANDEEL says it already has the new one only when a Memory holds
-        // it about the same person the words are about - established, never inferred: someone else's fact, or one whose
-        // subject was never established, proves nothing about the user's (L-12).
-        if (resolution.state === 'NONE') {
-          const said = this.subjectOf(intent.asSaid ?? intent.replacement, now);
-          const existing = current.find((memory) => replacementKeys.has(normalizeMemoryContent(memory.content)) && memory.subject === said);
-          if (existing) return { kind: 'CORRECT', outcome: 'ALREADY_CORRECT', candidateMemoryIds: [], reply: alreadyCorrectReply(language, existing.content) };
-        }
-        // Otherwise nothing remembered fully matches the old words: an ordinary statement, not a Memory command.
-        return null;
-      }
       case 'FORGET':
       case 'DISABLE': {
         // MEM-AR-01C: equivalent copies (a legacy duplicate pair) are one fact; the database changes every copy.
@@ -310,106 +267,6 @@ export class MemoryControlService {
     if (pointed.state === 'RESOLVED') return clarification(kind, language, [pointed.memory]);
     if (pointed.state === 'AMBIGUOUS' || pointed.state === 'PARTIAL') return clarification(kind, language, pointed.options);
     return { kind, outcome: 'TARGET_NOT_SPECIFIED', candidateMemoryIds: [], reply: plainReply(language, 'TARGET_NOT_SPECIFIED') };
-  }
-
-  /**
-   * MEM-AR-01B (PD-2): a natural reversal is a correction only when it names the one remembered fact it reverses, and
-   * then it is the existing v1 CORRECT. Two or three candidates ask the existing question. Anything else is ordinary
-   * conversation: no command, no reply about Memory (whether the background then keeps anything is its own grammar's
-   * decision).
-   */
-  private planReversal(
-    language: MemoryControlLanguage, intent: Extract<MemoryControlIntent, { kind: 'CORRECT' }> & { natural: NaturalReversal },
-    current: ReadonlyArray<MemoryRecord>, now: Date,
-  ): MemoryControlPlan | null {
-    const replacement = this.evaluator.explicitStatementCandidate(intent.replacement, now);
-    const replacementKeys = replacement.decision === 'WRITE' ? memoryDuplicateKeys(replacement.candidate.content) : new Set<string>();
-    // A Memory that already says the new thing is not what is being reversed, so a repeated reversal changes nothing.
-    const correctable = collapseEquivalents(current.filter((memory) => !replacementKeys.has(normalizeMemoryContent(memory.content))));
-    const words = intent.natural === 'BECAME' ? intent.replacement : intent.previous;
-    const statement = this.evaluator.evaluate(intent.natural === 'BECAME' ? words : `أنا ${words}`, now);
-    const resolution = resolveReversalTarget(intent.natural, words, statement.decision === 'WRITE' ? statement.candidate.type : undefined, correctable);
-    if (resolution.state === 'RESOLVED') return this.correction(language, resolution.memory, intent.replacement, now, current, undefined, intent.natural !== 'BECAME');
-    if (resolution.state !== 'AMBIGUOUS') return null;
-    if (replacement.decision === 'SKIP' && replacement.reason === 'SENSITIVE_DATA') {
-      return { kind: 'CORRECT', outcome: 'DECLINED_SENSITIVE', candidateMemoryIds: [], reply: plainReply(language, 'DECLINED_SENSITIVE') };
-    }
-    return clarification('CORRECT', language, resolution.options, false, intent.replacement);
-  }
-
-  /**
-   * `inherit` (MEM-AR-01B): the successor of a negation («أنا مبقتش بحب القهوة.») is the same kind of fact it negates.
-   * MEM-AR-01C: the new value's subject comes from the subject screen when it is decisive; otherwise the database gives
-   * the successor its target's subject (an UNATTRIBUTED target gives an UNATTRIBUTED successor). A Memory that already
-   * holds the new value is named, so the database keeps that one instead of a second copy (CORRECTED_TO_EXISTING).
-   * L-11: when neither the words nor the target say whom the fact is about and the new value is already remembered with
-   * an established subject, ANDEEL asks the subject question and changes nothing; `confirmed` is the user's answer.
-   *
-   * CTKL-01 0229 (O-1-AR): a correction changes only what the person corrected. When the corrected Memory is about
-   * someone else and the person did not speak in the first person («لا مش اسمه كريم، اسمه كمال.» against «أخويا اسمه
-   * كريم.»), the successor is the TARGET's wording with only the negated words replaced in place («أخويا اسمه كمال.»),
-   * about the same person: its subject is inherited (or the one the person confirmed), never re-read from the target's
-   * wording (0229 then carries / re-derives the person label). The Arabic grammar's first-person «أنا» is
-   * never put on a statement about someone else: when the negated words do not occur exactly once in the target's text,
-   * an in-place replacement is not defined and nothing is written. The subject question is not asked: the subject is
-   * already established (OTHER), and L-11 (0152) refuses that question for an attributed fact. A question this command
-   * already asked is closed with CLARIFICATION_DECLINED; otherwise the turn stays ordinary conversation, as when the old
-   * value is not found. First-person corrections are unchanged.
-   */
-  private correction(
-    language: MemoryControlLanguage, target: MemoryRecord, replacementWords: string, now: Date,
-    current: ReadonlyArray<MemoryRecord>, answersCommandId?: string, inherit = false, subjectWords = replacementWords,
-    confirmed?: MemorySubject, previous?: string,
-  ): MemoryControlPlan | null {
-    const answering = answersCommandId ? { answersCommandId } : {};
-    // `subjectWords` differs from `replacementWords` only when the person did not say whom the new value is about (asSaid).
-    const unsaid = subjectWords !== replacementWords;
-    let inPlaceWording = false;
-    if (unsaid && (confirmed ?? target.subject) === 'OTHER') {
-      const inPlace = previous ? replaceInPlace(target.content, previous, subjectWords) : null;
-      if (inPlace === null) {
-        // No defined wording, so nothing is written. A question this correction asked is closed truthfully; otherwise the
-        // words stay what they are when the old value is not found: ordinary conversation, not a Memory command.
-        return answersCommandId
-          ? { kind: 'CORRECT', outcome: 'CLARIFICATION_DECLINED', candidateMemoryIds: [], ...answering, reply: plainReply(language, 'CLARIFICATION_DECLINED') }
-          : null;
-      }
-      replacementWords = inPlace;
-      inPlaceWording = true;
-    }
-    const decision = this.evaluator.explicitStatementCandidate(replacementWords, now, fallbackType(target.type));
-    if (decision.decision === 'SKIP') {
-      return decision.reason === 'SENSITIVE_DATA'
-        ? { kind: 'CORRECT', outcome: 'DECLINED_SENSITIVE', candidateMemoryIds: [], ...answering, reply: plainReply(language, 'DECLINED_SENSITIVE') }
-        : null;
-    }
-    const { content, confidence } = decision.candidate;
-    const type = inherit ? fallbackType(target.type) : decision.candidate.type;
-    // The same fact with a new value keeps the weight it had: Luna's own judgement is never replaced by a type's default.
-    const { importance } = target;
-    // (a time that has passed goes with the new words in the database: 0311)
-    const expiresAt = inherit ? (hasPassed(target, now) ? undefined : target.expires_at ?? undefined) : decision.candidate.expiresAt;
-    // The target's own wording is not re-read for a subject: it keeps the target's (inherited) or the confirmed one.
-    const screened: MemorySubjectScreen = inPlaceWording ? 'AMBIGUOUS' : this.subjectOf(subjectWords, now);
-    const subject = confirmed ?? (screened === 'AMBIGUOUS' ? undefined : screened);
-    const successorSubject = subject ?? target.subject ?? null;
-    const keys = memoryDuplicateKeys(content);
-    const equivalents = current.filter((memory) => memory.id !== target.id && !hasPassed(memory, now) && memory.type === type && keys.has(normalizeMemoryContent(memory.content)));
-    if (successorSubject === null && equivalents.some((memory) => memory.subject)) {
-      return {
-        kind: 'CORRECT', outcome: 'SUBJECT_CLARIFICATION_REQUIRED', targetMemoryId: target.id, candidateMemoryIds: [], ...answering,
-        reply: subjectQuestionReply(language),
-      };
-    }
-    const existing = equivalents.find((memory) => successorSubject === null || (memory.subject ?? successorSubject) === successorSubject);
-    return {
-      kind: 'CORRECT', outcome: 'CORRECTED', targetMemoryId: target.id, candidateMemoryIds: [], ...answering,
-      newMemory: { id: randomUUID(), type, content, confidence, importance, ...(expiresAt ? { expiresAt } : {}) },
-      ...(subject ? { subject } : {}), ...(existing ? { equivalentMemoryId: existing.id } : {}),
-      reply: correctedReply(language, target.content, content),
-      replyIfChanged: plainReply(language, 'TARGET_CHANGED'),
-      replyIfExisting: correctedReply(language, target.content, existing?.content ?? content),
-    };
   }
 
   /**
@@ -483,30 +340,6 @@ export class MemoryControlService {
     return { ...this.remember(language, decision.candidate, answer, current, now), ...answering };
   }
 
-  /**
-   * L-11: the answer to the subject question a correction asked. The correction is the one that asked - its request's
-   * words and the exact fact the question named - never the answer's words; «لا» changes nothing. The database accepts it
-   * only for the question the immediately preceding user turn received, at most once, and only for that fact.
-   */
-  private async planCorrectionSubjectAnswer(
-    turn: MemoryControlTurn, pending: PendingCorrectionSubjectClarification, answer: SubjectAnswer, now: Date,
-  ): Promise<MemoryControlPlan | null> {
-    const language = memoryControlLanguage(turn.content, pending.clarifiedTurnContent);
-    const answering = { answersCommandId: pending.commandId };
-    if (answer === 'DECLINE') {
-      return { kind: 'CORRECT', outcome: 'CLARIFICATION_DECLINED', candidateMemoryIds: [], ...answering, reply: plainReply(language, 'CLARIFICATION_DECLINED') };
-    }
-    const original = interpretMemoryControl(pending.clarifiedTurnContent) ?? interpretNaturalReversal(pending.clarifiedTurnContent);
-    if (original?.kind !== 'CORRECT') return null;
-    const [target] = (await this.repository.findOwned(turn.accessToken, turn.userId, [pending.targetMemoryId]))
-      .filter((memory) => memory.user_id === turn.userId && memory.id === pending.targetMemoryId);
-    if (!target) return null;
-    const negation = original.natural === 'NO_LONGER' || original.natural === 'STOPPED';
-    const rows = await this.repository.listControllable(turn.accessToken, turn.userId);
-    const current = rows.filter((memory) => memory.user_id === turn.userId && isActive(memory));
-    return this.correction(language, target, original.replacement, now, current, pending.commandId, negation, original.asSaid, answer, original.previous);
-  }
-
   private async planAnswer(
     turn: MemoryControlTurn, pending: PendingMemoryClarification, answer: ClarificationAnswer, now: Date,
   ): Promise<MemoryControlPlan | null> {
@@ -566,17 +399,9 @@ export class MemoryControlService {
     if (pending.kind === 'CORRECT') {
       // ISR-01 Stage 5: the question a reply opened holds the corrected statement itself. A record that is no longer current
       // (the background already corrected it) has nothing left to confirm: ordinary conversation, and `<now>` says what was done.
+      // QAN-BL-INTEL-52: a question that holds none (asked by the retired grammar) has no confirmed statement, so nothing is written.
       const wording = await this.repository.findCorrectionWording(turn.userId, pending.commandId);
-      if (wording !== null) {
-        if (!isActive(chosen)) return null;
-        return this.confirmedCorrection(language, chosen, wording, now, pending.commandId);
-      }
-      const original = interpretMemoryControl(pending.clarifiedTurnContent) ?? interpretNaturalReversal(pending.clarifiedTurnContent);
-      if (original?.kind !== 'CORRECT') return null;
-      const negation = original.natural === 'NO_LONGER' || original.natural === 'STOPPED';
-      const rows = await this.repository.listControllable(turn.accessToken, turn.userId);
-      const current = rows.filter((memory) => memory.user_id === turn.userId && isActive(memory));
-      return this.correction(language, chosen, original.replacement, now, current, pending.commandId, negation, original.asSaid, undefined, original.previous);
+      return wording === null || !isActive(chosen) ? null : this.confirmedCorrection(language, chosen, wording, now, pending.commandId);
     }
     return this.withHowItStands(turn, language, { ...lifecycleChange(pending.kind, language, chosen), ...answering });
   }
@@ -598,23 +423,14 @@ export class MemoryControlService {
    * CTKL-01 0229 (PO-D3): when the person picks a covered compound (MEMORY_WRITE's multi-clause sentence that 0228 records
    * as covered by the turn's atomic facts), the command acts on the ONE covering fact the original request's words name,
    * and the compound follows that fact in the same transaction (0228's settle). Acting on the compound alone would leave
-   * the atomic copy of the corrected or forgotten clause ACTIVE. Anything less than one exact match - no coverage, the read
+   * the atomic copy of the forgotten clause ACTIVE. Anything less than one exact match - no coverage, the read
    * failing, several or no covering facts named - keeps the person's pick, exactly as before.
    */
   private async preferAtomicFact(
     turn: MemoryControlTurn, pending: PendingMemoryClarification, chosen: MemoryRecord, now: Date,
   ): Promise<MemoryRecord> {
-    const original = pending.kind === 'CORRECT'
-      ? interpretMemoryControl(pending.clarifiedTurnContent) ?? interpretNaturalReversal(pending.clarifiedTurnContent)
-      : interpretMemoryControl(pending.clarifiedTurnContent);
-    let words: string | undefined;
-    let shared: ReadonlySet<string> | undefined;
-    if (pending.kind === 'CORRECT' && original?.kind === 'CORRECT') {
-      words = original.natural === 'BECAME' ? original.replacement : original.previous;
-      shared = new Set([...distinctiveWords(original.previous)].filter((word) => distinctiveWords(original.replacement).has(word)));
-    } else if ((original?.kind === 'FORGET' || original?.kind === 'DISABLE') && original.kind === pending.kind) {
-      words = original.target;
-    }
+    const original = interpretMemoryControl(pending.clarifiedTurnContent);
+    const words = (original?.kind === 'FORGET' || original?.kind === 'DISABLE') && original.kind === pending.kind ? original.target : undefined;
     if (!words) return chosen;
     let owned: MemoryRecord[];
     try {
@@ -625,8 +441,8 @@ export class MemoryControlService {
       return chosen;
     }
     const facts = owned.filter((memory) => memory.user_id === turn.userId
-      && memory.id !== chosen.id && (isActive(memory) || (pending.kind !== 'CORRECT' && memory.status === 'DISABLED')));
-    const resolution = resolveMemoryTarget(words, facts, shared);
+      && memory.id !== chosen.id && (isActive(memory) || memory.status === 'DISABLED'));
+    const resolution = resolveMemoryTarget(words, facts);
     return resolution.state === 'RESOLVED' ? resolution.memory : chosen;
   }
 }
@@ -665,25 +481,15 @@ function fallbackType(type: MemoryType): Exclude<MemoryType, 'DERIVED_INSIGHT'> 
   return type === 'DERIVED_INSIGHT' ? 'PERSONAL_FACT' : type;
 }
 
-/**
- * CTKL-01 0229 (O-1-AR): `text` with the one occurrence of `previous` replaced by `replacement`, or null when the negated
- * words do not occur exactly once (an in-place replacement is then not defined). Nothing else of the text changes.
- */
-function replaceInPlace(text: string, previous: string, replacement: string): string | null {
-  const at = text.indexOf(previous);
-  if (!previous || !replacement || at < 0 || text.indexOf(previous, at + 1) >= 0) return null;
-  return `${text.slice(0, at)}${replacement}${text.slice(at + previous.length)}`;
-}
-
 function clarification(
   kind: Exclude<MemoryControlKind, 'INSPECT' | 'REMEMBER'>, language: MemoryControlLanguage,
-  options: ReadonlyArray<MemoryRecord>, oneAtATime = false, replacement?: string,
+  options: ReadonlyArray<MemoryRecord>, oneAtATime = false,
 ): MemoryControlPlan {
   const plan: MemoryControlPlan = {
     kind, outcome: 'CLARIFICATION_REQUIRED', candidateMemoryIds: options.map(({ id }) => id),
     reply: clarificationReply(language, options.map(({ content }) => content), oneAtATime, options.map(({ subject }) => subject)),
   };
-  if (options.length === 1) NAMED_WORDS.set(plan, { target: options[0].content, ...(replacement !== undefined ? { replacement } : {}) });
+  if (options.length === 1) NAMED_WORDS.set(plan, { target: options[0].content });
   return plan;
 }
 

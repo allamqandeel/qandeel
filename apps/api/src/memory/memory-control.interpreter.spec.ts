@@ -1,5 +1,5 @@
 import {
-  interpretMemoryControl, interpretNaturalReversal, memoryControlLanguage, readClarificationAnswer, readSubjectAnswer, screenMemorySubject,
+  interpretMemoryControl, memoryControlLanguage, readClarificationAnswer, readSubjectAnswer, screenMemorySubject,
 } from './memory-control.interpreter';
 
 describe('W3-MEGA-M conversational Memory command interpretation', () => {
@@ -25,15 +25,13 @@ describe('W3-MEGA-M conversational Memory command interpretation', () => {
     expect(interpretMemoryControl(content)).toEqual({ kind: 'REMEMBER', statement });
   });
 
-  it('a correction keeps the old words for resolution and the new words for the successor', () => {
-    expect(interpretMemoryControl('أنا مش ساكن في أكتوبر دلوقتي، أنا ساكن في طنطا.'))
-      .toEqual({ kind: 'CORRECT', previous: 'ساكن في أكتوبر دلوقتي', replacement: 'أنا ساكن في طنطا', copula: false });
-    expect(interpretMemoryControl("I don't live in October anymore, I live in Tanta."))
-      .toEqual({ kind: 'CORRECT', previous: 'live in October', replacement: 'I live in Tanta', copula: false });
-    expect(interpretMemoryControl("I'm not a student anymore, I'm an engineer"))
-      .toEqual({ kind: 'CORRECT', previous: 'a student', replacement: "I'm an engineer", copula: true });
-    // «بس» opening the second clause is not part of the new statement.
-    expect(interpretMemoryControl('أنا مش بحب الشغل ده، بس لازم أروح')).toEqual({ kind: 'CORRECT', previous: 'بحب الشغل ده', replacement: 'أنا لازم أروح', copula: false });
+  // QAN-BL-INTEL-52: these were read as corrections. People speak of themselves this way; no wording corrects what is stored.
+  it.each([
+    'أنا مش ساكن في أكتوبر دلوقتي، أنا ساكن في طنطا.', "I don't live in October anymore, I live in Tanta.", "I'm not a student anymore, I'm an engineer",
+    'أنا مش بحب الشغل ده، بس لازم أروح', 'غيرت رأيي، أنا مش ساكن في أكتوبر، أنا ساكن في طنطا', 'أنا مبقتش بحب القهوة، بقيت بحب الشاي',
+    'غيرت رأيي، بقيت ساكن في طنطا', 'بقيت بحب الشاي', 'أنا مبقتش بحب القهوة', 'انا ما بقتش ساكن في أكتوبر', 'أنا بطلت أشرب قهوة', 'بطلت التدخين',
+  ])('what a person says of themselves is no command: %s', (content) => {
+    expect(interpretMemoryControl(content)).toBeNull();
   });
 
   it('forget: anchored to Memory is EXPLICIT; unanchored words are SOFT and only count on a full match', () => {
@@ -130,45 +128,6 @@ describe('W3-MEGA-M reply to "which one do you mean?"', () => {
     expect(readClarificationAnswer('I was thinking about what we discussed yesterday and the day before')).toBeNull();
     expect(readClarificationAnswer('ليه بتسأل ده كله يعني؟')).toBeNull();
     expect(readClarificationAnswer('تاني؟')).toBeNull();
-  });
-});
-
-describe('MEM-AR-01B natural reversal cues (interpretation only: no Memory is named here)', () => {
-  it.each([
-    ['غيرت رأيي، بقيت ساكن في طنطا', '', 'أنا ساكن في طنطا', 'BECAME'],
-    ['أنا بقيت ساكنة في طنطا.', '', 'أنا ساكنة في طنطا', 'BECAME'],
-    ['بقيت بحب الشاي', '', 'أنا بحب الشاي', 'BECAME'],
-    ['أنا مبقتش بحب القهوة', 'بحب القهوة', 'أنا مبقتش بحب القهوة', 'NO_LONGER'],
-    ['غيرت رأيي ومبقتش بحب القهوة', 'بحب القهوة', 'أنا مبقتش بحب القهوة', 'NO_LONGER'],
-    ['انا ما بقتش ساكن في أكتوبر', 'ساكن في أكتوبر', 'أنا ما بقتش ساكن في أكتوبر', 'NO_LONGER'],
-    ['أنا بطلت أشرب قهوة', 'أشرب قهوة', 'أنا بطلت أشرب قهوة', 'STOPPED'],
-    ['بطلت التدخين', 'التدخين', 'أنا بطلت التدخين', 'STOPPED'],
-  ])('%s', (content, previous, replacement, natural) => {
-    expect(interpretMemoryControl(content)).toBeNull();
-    expect(interpretNaturalReversal(content)).toEqual({ kind: 'CORRECT', previous, replacement, copula: false, natural });
-  });
-
-  it('«غيرت رأيي» may open the explicit correction, which stays explicit (no natural marker)', () => {
-    expect(interpretMemoryControl('غيرت رأيي، أنا مش ساكن في أكتوبر، أنا ساكن في طنطا'))
-      .toEqual({ kind: 'CORRECT', previous: 'ساكن في أكتوبر', replacement: 'أنا ساكن في طنطا', copula: false });
-    expect(interpretMemoryControl('أنا مبقتش بحب القهوة، بقيت بحب الشاي'))
-      .toEqual({ kind: 'CORRECT', previous: 'بحب القهوة', replacement: 'أنا بحب الشاي', copula: false });
-    // Two clauses are never a bare reversal: the explicit form above, or ordinary talk.
-    expect(interpretNaturalReversal('أنا مبقتش بحب القهوة، بقيت بحب الشاي')).toBeNull();
-    expect(interpretNaturalReversal('أنا بطلت أشرب قهوة بس لسه بحب ريحتها')).toBeNull();
-  });
-
-  it.each([
-    // No cue: an ordinary statement, whatever it shares with a remembered one.
-    'أنا بحب الكشري', 'غيرت رأيي', 'غيرت رأيي في الموضوع ده', 'بقيت',
-    // Someone else's change, reported or quoted, is never the user's reversal.
-    'هو بطل التدخين', 'أحمد بقى ساكن في طنطا', 'مراتي بقت ساكنة في طنطا', 'هي بطلت تشرب قهوة',
-    'قالي إنه مبقاش بيحب القهوة', 'قالي: أنا مبقتش بحب القهوة', '«أنا مبقتش بحب القهوة»', '"بطلت التدخين" دي جملة من الفيلم',
-    // «بطلت» before another person's verb, and questions.
-    'بطلت تكلمني', 'بطلت تكلمني ليه؟', 'إنت بقيت ساكن في طنطا؟', 'أنا مبقتش بحب القهوة؟',
-  ])('is not a natural reversal: %s', (content) => {
-    expect(interpretNaturalReversal(content)).toBeNull();
-    expect(interpretMemoryControl(content)).toBeNull();
   });
 });
 

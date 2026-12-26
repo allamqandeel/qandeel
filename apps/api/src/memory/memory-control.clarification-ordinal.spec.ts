@@ -41,7 +41,6 @@ function setup(remaining: MemoryRecord[], kind: PendingMemoryClarification['kind
     findCompoundCoverage: jest.fn().mockResolvedValue(new Map()),
     findPendingClarification: jest.fn().mockResolvedValue(pending),
     findPendingSubjectClarification: jest.fn().mockResolvedValue(undefined),
-    findPendingCorrectionSubjectClarification: jest.fn().mockResolvedValue(undefined),
   } as unknown as jest.Mocked<MemoryControlRepository>;
   const service = new MemoryControlService(repository, new MemoryWriteEvaluatorService());
   const answer = (content: string) => service.plan({ accessToken: 'token', userId: USER, sessionId: SESSION, sourceTurnId: TURN, content });

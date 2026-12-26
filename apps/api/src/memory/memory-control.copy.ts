@@ -120,10 +120,6 @@ export function correctedReply(language: MemoryControlLanguage, previous: string
     : `Got it, I've corrected it. I now remember ${quoteMemory(language, current)} instead of ${quoteMemory(language, previous)}.`;
 }
 
-export function alreadyCorrectReply(language: MemoryControlLanguage, content: string): string {
-  return `${LINES.alreadyCorrect[language]} ${quoteMemory(language, content)}`;
-}
-
 export function forgottenReply(language: MemoryControlLanguage, content: string): string {
   return language === 'ar'
     ? `حسنًا، نسيت ${quoteMemory(language, content)} ولن أعود إليه مرة أخرى.`
@@ -211,13 +207,6 @@ export function voiceDisableQuestion(language: MemoryControlLanguage, content: s
   return language === 'ar'
     ? `هل المقصود التوقف عن الاعتماد على ${quoteMemory(language, content)}؟`
     : `Should I stop relying on ${quoteMemory(language, content)}?`;
-}
-
-/** C-57: a spoken correction that asks for confirmation shows the old and the new words together. */
-export function voiceCorrectionQuestion(language: MemoryControlLanguage, previous: string, current: string): string {
-  return language === 'ar'
-    ? `هل المقصود تصحيح ${quoteMemory(language, previous)} إلى ${quoteMemory(language, current)}؟`
-    : `Should I change ${quoteMemory(language, previous)} to ${quoteMemory(language, current)}?`;
 }
 
 /** MEM-AR-01C: the one question asked when a remember request does not say whom it is about. */

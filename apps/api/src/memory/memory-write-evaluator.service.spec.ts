@@ -210,26 +210,14 @@ describe('MemoryWriteEvaluatorService', () => {
     });
   });
 
-  describe('MEM-AR-01A «بطلت» fails closed beside a Memory it may reverse (01B owns the correction)', () => {
-    const memory = (type: string, content: string) => ({ type: type as never, content });
-
-    it.each([
-      ['بطلت أشرب قهوة.', 'أنا بحب القهوة.'],
-      ['أنا بطلت السجاير.', 'قررت أقلل السجاير.'],
-      ['بطلت أروح الجيم.', 'قررت أبدأ الجيم من السبت.'],
-    ])('«%s» beside «%s» writes nothing', (content, existing) => {
-      expect(screenMemoryCapture({ type: 'PERSONAL_FACT', content }, [memory('STABLE_PREFERENCE', existing)])).toBe('REVERSAL_NEEDS_CORRECTION');
-    });
-
-    it('with no related Memory it is captured, and other cues are not screened', () => {
-      expect(screenMemoryCapture({ type: 'PERSONAL_FACT', content: 'بطلت أشرب قهوة.' }, [memory('PERSONAL_FACT', 'أنا ساكن في طنطا.')])).toBeUndefined();
-      expect(screenMemoryCapture({ type: 'PERSONAL_FACT', content: 'بطلت أشرب قهوة.' }, [])).toBeUndefined();
-      expect(screenMemoryCapture({ type: 'STABLE_PREFERENCE', content: 'بحب القهوة.' }, [memory('STABLE_PREFERENCE', 'أنا بحب القهوة باللبن.')])).toBeUndefined();
-    });
-
-    it('a predicate word alone («بحب») is not a link', () => {
-      expect(screenMemoryCapture({ type: 'PERSONAL_FACT', content: 'بطلت بحب السهر.' }, [memory('STABLE_PREFERENCE', 'أنا بحب الشاي.')])).toBeUndefined();
-    });
+  // QAN-BL-INTEL-52: it was held back for the wording rule that corrected the old fact. That rule is retired; a word in common decides nothing.
+  it.each([
+    ['بطلت أشرب قهوة.', 'أنا بحب القهوة.'],
+    ['أنا بطلت السجاير.', 'قررت أقلل السجاير.'],
+    ['بطلت أروح الجيم.', 'قررت أبدأ الجيم من السبت.'],
+    ['بطلت بحب السهر.', 'أنا بحب الشاي.'],
+  ])('what stopped is kept as said: «%s» beside «%s»', (content, existing) => {
+    expect(screenMemoryCapture({ type: 'PERSONAL_FACT', content }, [{ type: 'STABLE_PREFERENCE', content: existing }])).toBeUndefined();
   });
 
   describe('S8A-03 CP3 D-3: a question is never background-captured as a fact', () => {

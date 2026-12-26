@@ -1,16 +1,32 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
 import { selectBrainProvider } from '../model-router/brain-provider';
-import { isCognitiveProviderNotCovered, PROVIDER_NOT_COVERED, supabaseCognitiveProviderCoverage } from '../model-router/cognitive-provider-binding';
+import { isCognitiveProviderNotCovered, PROVIDER_NOT_COVERED } from '../model-router/cognitive-provider-binding';
 import {
   ACTIVATION_MODES, COGNITIVE_CONSENT_STATES, COGNITIVE_RESPONSIBILITIES, type ActivationMode, type CognitionWorkPermit, type CognitiveConsentState,
   type CognitiveDecision, type CognitiveFailure, type CognitiveFailureOutcome, type CognitiveResponsibility, type OwedCognitiveWork, type SuppressionKind,
 } from './cognition.types';
 
+/**
+ * QAN-BL-INTEL-52 (0312): the permission in force as one reply needs it, from one read. `covered`: may analysed knowledge reach the reply's
+ * provider. `state`: where the consent stands; UNREAD when the database did not answer. `justWithdrawn`: withdrawn so lately that
+ * something read for this reply may be from before it.
+ */
+export interface ReplyPermission {
+  readonly covered: boolean;
+  readonly state: CognitiveConsentState | 'UNREAD';
+  readonly justWithdrawn: boolean;
+}
+const UNREAD_PERMISSION: ReplyPermission = Object.freeze({ covered: false, state: 'UNREAD', justWithdrawn: false });
+
 /** ISR-01 G2 Closure §3: one turn's reply-knowledge answer (CognitionGateService.replyKnowledgeGate). */
 export interface ReplyKnowledgeGate {
   readonly answer: Promise<boolean>;
   covered(): boolean;
+  /** The same read, as it settled; UNREAD while it has not. */
+  permission(): ReplyPermission;
+  /** Reads again: only when something read later in the same turn contradicts the first answer. The new answer is the turn's. */
+  again(): Promise<ReplyPermission>;
 }
 
 /**
@@ -90,17 +106,20 @@ export class CognitionGateService {
   /**
    * ISR-01 ARC 1 G2 Closure (Final PO Decisions §3): may the person's ANALYSED knowledge (Readings, Memories formed by
    * analysis, retrieval results) be supplied to the REPLY provider in use (`MODEL_PROVIDER`, the one reply selection)? Only
-   * when the cognitive-analysis consent in force names it - 0257's answer (`server_cognitive_provider_covered_v1`), asked
+   * when the cognitive-analysis consent in force names it - 0257's answer, read with the consent's state in one call (0312), asked
    * once per turn by the one Personal request builder before the reply request is built. The reply itself is never refused here
    * (each consent is independent); only what it may carry. FAIL-CLOSED: no answer, no analysed knowledge. Not cached.
    */
-  async replyKnowledgeCovered(userId: string, environment: NodeJS.ProcessEnv = process.env): Promise<boolean> {
-    if (!UUID.test(userId)) return false;
+  async replyPermission(userId: string, environment: NodeJS.ProcessEnv = process.env): Promise<ReplyPermission> {
+    if (!UUID.test(userId)) return UNREAD_PERMISSION;
     try {
-      return await supabaseCognitiveProviderCoverage(this.serverApi).covered(userId, selectBrainProvider(environment));
+      const answer = await this.serverApi.rpc<Record<string, unknown> | null>('server_reply_permission_v1', { p_user_id: userId, p_provider: selectBrainProvider(environment) });
+      const state = (COGNITIVE_CONSENT_STATES as readonly unknown[]).includes(answer?.state) ? answer!.state as CognitiveConsentState : null;
+      if (state === null || typeof answer!.covered !== 'boolean' || typeof answer!.justWithdrawn !== 'boolean') throw new Error('REPLY_PERMISSION_INTEGRITY');
+      return { covered: answer!.covered && state !== 'WITHDRAWN', state, justWithdrawn: answer!.justWithdrawn };
     } catch {
-      this.logger.warn('reply knowledge coverage unavailable: no analysed knowledge is supplied');
-      return false;
+      this.logger.warn('reply permission unavailable: no analysed knowledge is supplied');
+      return UNREAD_PERMISSION;
     }
   }
 
@@ -111,10 +130,10 @@ export class CognitionGateService {
    * that builds after the knowledge read never waits on it and an answer still pending is not covered (fail-closed).
    */
   replyKnowledgeGate(userId: string): ReplyKnowledgeGate {
-    let settledCovered = false;
-    const answer = this.replyKnowledgeCovered(userId);
-    void answer.then((value) => { settledCovered = value === true; });
-    return { answer, covered: () => settledCovered };
+    let settled = UNREAD_PERMISSION;
+    const read = async (): Promise<ReplyPermission> => { settled = await this.replyPermission(userId); return settled; };
+    const answer = read().then(({ covered }) => covered);
+    return { answer, covered: () => settled.covered, permission: () => settled, again: read };
   }
 
   /**

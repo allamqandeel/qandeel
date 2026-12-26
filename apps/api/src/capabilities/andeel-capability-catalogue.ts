@@ -223,6 +223,34 @@ export function capabilityStates(gates: CapabilityGateReading): Readonly<Record<
   return Object.fromEntries(CATALOGUE.map((entry) => [entry.id, entry.state(gates)])) as Record<AndeelCapabilityId, CapabilityState>;
 }
 
+/**
+ * QAN-BL-INTEL-52 (PO, 2026-12-26; approved word for word): how what is remembered stands for THIS person now, as the permission in force
+ * says it - never their wording. It states what the app can do; how Luna understands them is hers.
+ *   RUNNING      analysis is allowed and runs: the MEMORY entry as it was, letter for letter;
+ *   NOT_RUNNING  it does not run (never allowed, paused, or an older version of the terms), and what is stored may still be used:
+ *                two passages say so, the rest of the entry is unchanged;
+ *   WITHDRAWN    what is stored is not hers to use: the whole entry is this text;
+ *   UNREAD       the permission could not be read and nothing was supplied: the compact line.
+ */
+export type MemoryStanding = 'RUNNING' | 'NOT_RUNNING' | 'WITHDRAWN' | 'UNREAD';
+
+const MEMORY_NOT_RUNNING: ReadonlyArray<readonly [was: string, is: string]> = [
+  ['After a reply the app may keep something they said or update what changed. An ordinary correction needs no confirmation: what they now say holds from this moment.',
+    'Automatic personal-knowledge updates are not running for them now. What they now say still holds in this conversation.'],
+  ['For a correction you would rather confirm first, [[mem:CORRECT | item: its handle or their words | to: the statement as it should now read | said: their words]] asks the same way.',
+    'To update stored personal knowledge through a correction, the person must confirm it: [[mem:CORRECT | item: its handle or their words | to: the statement as it should now read | said: their words]] at the end of a reply that asks them opens that confirmation.'],
+];
+const MEMORY_WITHDRAWN = 'Stored personal knowledge is not available to you while their cognitive-analysis permission is withdrawn. Automatic personal-knowledge updates are not running. What they now say still holds in this conversation. A correction can still update stored personal knowledge once they confirm it: [[mem:CORRECT | item: their words | to: the statement as it should now read | said: their words]] at the end of a reply that asks them opens that confirmation. said is copied exactly from their message. The app reports the operation\'s result; do not claim it has completed before that result.';
+
+function memoryText(knowledge: string, compact: string, standing: MemoryStanding): { readonly text: string; readonly available: boolean } {
+  switch (standing) {
+    case 'RUNNING': return { text: knowledge, available: true };
+    case 'NOT_RUNNING': return { text: MEMORY_NOT_RUNNING.reduce((text, [was, is]) => text.replace(was, () => is), knowledge), available: true };
+    case 'WITHDRAWN': return { text: MEMORY_WITHDRAWN, available: false };
+    case 'UNREAD': return { text: compact, available: false };
+  }
+}
+
 /** The data container the knowledge travels in (an internal container: never echoed, never released, never stored). */
 export const CAPABILITY_CONTAINER = 'qandeel_capabilities';
 
@@ -249,11 +277,17 @@ function renderAvailability(states: Readonly<Record<AndeelCapabilityId, Capabili
  *   available       its FULL entry with the actions it offers, `ID — knowledge Actions: …`;
  *   anything else   its COMPACT line and no action grammar, `ID: …` - ANDEEL still knows it exists and can say so.
  * It changes only when the availability changes, so it is part of the request's stable prefix; the conversation's topics
- * travel in `<now>`. v1.2 (Task 9, C8): no capability line starts with "- ", the Human Intelligence instruction bullet.
+ * travel in `<now>`. MEMORY is written as it stands for the person (`MemoryStanding`). v1.2 (Task 9, C8): no capability line starts with "- ", the Human Intelligence instruction bullet.
  */
-export function renderCapabilityKnowledge(states: Readonly<Record<AndeelCapabilityId, CapabilityState>>): string {
-  const entries = CATALOGUE.map((entry) => ((states[entry.id] ?? 'UNKNOWN') === 'AVAILABLE'
-    ? `${entry.id} — ${entry.knowledge}${entry.actions === '' ? '' : ` Actions: ${entry.actions}`}`
-    : `${entry.id}: ${entry.compact}`)).join('\n');
-  return `<${CAPABILITY_CONTAINER}>\n${entries}\n${renderAvailability(states)}\n</${CAPABILITY_CONTAINER}>`;
+export function renderCapabilityKnowledge(states: Readonly<Record<AndeelCapabilityId, CapabilityState>>, standing: MemoryStanding = 'RUNNING'): string {
+  const memory = CATALOGUE.find((entry) => entry.id === 'MEMORY')!;
+  const remembered = memoryText(memory.knowledge, memory.compact, (states.MEMORY ?? 'UNKNOWN') === 'AVAILABLE' ? standing : 'UNREAD');
+  const now = remembered.available || (states.MEMORY ?? 'UNKNOWN') !== 'AVAILABLE' ? states : { ...states, MEMORY: 'NOT_AVAILABLE' as const };
+  const entries = CATALOGUE.map((entry) => {
+    if (entry.id === 'MEMORY') return remembered.available ? `MEMORY — ${remembered.text}` : `MEMORY: ${remembered.text}`;
+    return (now[entry.id] ?? 'UNKNOWN') === 'AVAILABLE'
+      ? `${entry.id} — ${entry.knowledge}${entry.actions === '' ? '' : ` Actions: ${entry.actions}`}`
+      : `${entry.id}: ${entry.compact}`;
+  }).join('\n');
+  return `<${CAPABILITY_CONTAINER}>\n${entries}\n${renderAvailability(now)}\n</${CAPABILITY_CONTAINER}>`;
 }
