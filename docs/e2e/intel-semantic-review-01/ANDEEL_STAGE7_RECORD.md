@@ -495,3 +495,26 @@ It also reads «مش جايلي نوم. اتخانقت مع أخويا» as a co
 ### 15.9 State
 
 Nothing pushed; no CI, migration, hosted change or top-up. Life E was not opened. The Checkpoint 3 findings stand as recorded; only the suspected cause is corrected, by addition. The discarded round stays in the record. Raw answers: `E:/isr01-s4-runs/runs/paid/cause-bilal`.
+
+---
+
+## 16. Effectiveness review and refinement proposal (2026-12-26, free)
+
+Authorized by the Product Owner on 2026-12-26 together with the engineering acceptance of `QAN-BL-INTEL-52` (candidate `075c9650`, on its own branch; its real-model obligations stay open). Evidence: the stored requests, answers and databases of the four Life D runs and the four rounds of 32 cases. No provider request, no product change; Life E was not opened. The criteria and results of section 14 are unchanged.
+
+**What the additions did.** The descriptions return (topics sent to Reflect without words: 156 and 125 before, 68 and 25 after), and earlier words, passed matters and dates reach Reply. No topic or note rests on ANDEEL's own words (D5) in any run: the capability exists and was not used.
+
+**Path.** Of 54 elements the 25 moments could draw on, 52 or 53 were stored and 46 or 47 reached the reply, in both versions. Of 20 direct reply cases, 14 had identical knowledge (After better in 5, worse in 1) and 6 different (3 and 3). A benefit of the added knowledge to replies is not shown.
+
+**Limits shown, older than Stage 7:**
+
+1. an understanding cannot be connected to the one it grew out of;
+2. a closed part of life reaches neither Reply nor Reflect again and cannot be reopened;
+3. Reply is not told that Luna holds an understanding as weak or mixed (88 of 641 supplied);
+4. the person's central change was not formed as one understanding in any of the four runs.
+
+That these limits caused the weaker replies is a hypothesis.
+
+**Privacy finding, both versions and `main`.** After a whole conversation is deleted, the name of the topic it formed can remain, and Reflect is given it again. Reason: `erase_derived_words_v1` removes a name only when it is told which Memory was forgotten; the deletion of a conversation tells none, and `erase_touched_words_v1` removes only names made after the request. Seen in B1, B2 and A1; no reply received it. Recorded in `QAN-BL-INTEL-47`; not corrected.
+
+**Proposed, not authorized:** one refinement in three parts (finished chapters stay reachable; an understanding may name the one it grew out of; labels that tell Reply what is known), the correction of the name, then a free gate and a small paid check. No implementation before the Product Owner's approval. USD 0.00; Stage 7 stands at 1.4655 of 1.75.

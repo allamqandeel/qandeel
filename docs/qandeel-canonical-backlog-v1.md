@@ -9392,6 +9392,8 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Integrated Intelligence Activation
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at Stage 6A Checkpoint B (2026-12-24; local, effective from the merge that carries it). Nothing here authorizes implementation (BG-07).
 
+- **Added by the Stage 7 effectiveness review (2026-12-26; both versions, and `main`).** After a whole conversation is deleted, the NAME of a part of life it formed can remain, and later reflections are given it: in three of four long runs the name still told of the deleted quarrel, and in one Luna wrote it again as a present matter. No reply received it. The deletion of a conversation names no Memory, so `erase_derived_words_v1` keeps the name. The exit criterion above covers it ("no text derived from the forgotten Memory") and now also needs: after a conversation is deleted, no name of a part of life that only it supported is kept or given to a model, shown by a database verifier. [Stage 7 record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) section 16.
+
 *Progress (Stage 7, 2026-12-26; local; status unchanged; [Stage 7 record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) section 5):* a forgetting that finishes late no longer erases clean words written after it; a description, note, Reading, intention or reflection that rests on what was forgotten, or was written while it was being read, is still erased or held. Shown free (`0311`: T1 to T3, T6, H1, H2, B1, B2). Not shown with the real model, and the exit criterion is not touched.
 - **Remaining limits, older than Stage 7.** The note keeps its comparison by time (`0305`), which is broader than needed and never narrower. When a request names only the message of words that were since corrected in another message, the correction, told elsewhere, stays; naming the matter itself takes the whole chain.
 
@@ -9543,6 +9545,8 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` Stage 7, Checkpoint 3 (2026-12-26; local,
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (Stage 7 effectiveness review, 2026-12-26; local, effective from the merge that carries it): 210 items, unchanged. `INTEL-47` gains one obligation and stays open. The engineering acceptance of `INTEL-52` is recorded on its own branch.*
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01` Stage 7, Checkpoint 3, 2026-12-26; local, effective from the merge that carries it): 210 items (209 before). `INTEL-52` admitted (`HIGH`, `DEFERRED — OWNED`). None tombstoned or re-owned.*
 
