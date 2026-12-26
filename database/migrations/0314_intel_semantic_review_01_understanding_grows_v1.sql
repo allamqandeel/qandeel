@@ -131,54 +131,77 @@ SELECT pg_temp.isr01_0314_edit('cognition_private.apply_knowledge_formation_v1(u
 
 -- THE ONE QUESTION EVERY READER ASKS (0301, 0307, 0310, 0313), now through the earlier ones as well, and in its two halves: LOST for good to a deletion or a
 -- forgetting, or HELD while a forgetting is still being looked for. The search for what to forget reads what is held, and never what is lost: until
--- now it, and what an intention or a name rests on while a search runs, could not tell the two apart.
-CREATE FUNCTION cognition_private.reading_line_v1(p_user_id uuid, p_reading_id uuid) RETURNS SETOF uuid LANGUAGE sql STABLE SET search_path = '' AS $$
-  WITH RECURSIVE line(id) AS (SELECT p_reading_id UNION SELECT g.source_reading_id FROM line JOIN cognition_private.reading_sources g ON g.reading_id = line.id AND g.user_id = p_user_id)
-  SELECT line.id FROM line
-$$;
-CREATE FUNCTION cognition_private.reading_rests_v1(p_user_id uuid, p_line uuid[]) RETURNS SETOF uuid LANGUAGE sql STABLE SET search_path = '' AS $$
-  SELECT DISTINCT public.personal_evidence_memory_id_v1(l.link) FROM (
-    SELECT pg_catalog.unnest(h.supporting_evidence_ids || h.contradicting_evidence_ids) AS link FROM public.hypotheses h WHERE h.id = ANY (p_line) AND h.user_id = p_user_id
+-- now it, and what an intention or a name rests on while a search runs, could not tell the two apart. It is answered for all of the person's
+-- understandings at once, and a reader asks it once.
+CREATE FUNCTION cognition_private.reading_rests_v1(p_user_id uuid) RETURNS TABLE (reading_id uuid, memory_id uuid) LANGUAGE sql STABLE SET search_path = '' AS $$
+  SELECT DISTINCT l.id, public.personal_evidence_memory_id_v1(l.link) FROM (
+    SELECT h.id, pg_catalog.unnest(h.supporting_evidence_ids || h.contradicting_evidence_ids) AS link FROM public.hypotheses h WHERE h.user_id = p_user_id
     UNION ALL
-    SELECT pg_catalog.unnest(r.detached_supporting_evidence_ids || r.detached_contradicting_evidence_ids)
-      FROM public.hypothesis_evidence_withdrawal_reevaluations r WHERE r.hypothesis_id = ANY (p_line) AND r.user_id = p_user_id) l
+    SELECT r.hypothesis_id, pg_catalog.unnest(r.detached_supporting_evidence_ids || r.detached_contradicting_evidence_ids)
+      FROM public.hypothesis_evidence_withdrawal_reevaluations r WHERE r.user_id = p_user_id) l
 $$;
-CREATE FUNCTION cognition_private.reading_lost_v1(p_user_id uuid, p_reading_id uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path = '' AS $$
-  WITH line AS MATERIALIZED (SELECT ARRAY(SELECT cognition_private.reading_line_v1(p_user_id, p_reading_id)) AS ids),
-  rests AS MATERIALIZED (SELECT x.id FROM line, cognition_private.reading_rests_v1(p_user_id, line.ids) x(id))
-  SELECT EXISTS (SELECT 1 FROM rests JOIN public.memories m ON m.id = rests.id AND m.user_id = p_user_id AND m.status = 'DELETED')
-      OR EXISTS (SELECT 1 FROM rests JOIN cognition_private.erasure_run_subjects s ON s.user_id = p_user_id AND s.kind = 'MEMORY' AND s.id = rests.id
-                   JOIN cognition_private.erasure_runs r ON r.id = s.run_id AND r.origin = 'OWNER_DELETION' AND r.subject_kind IN ('MEMORY', 'SESSION'))
-      OR EXISTS (SELECT 1 FROM rests WHERE rests.id = ANY ((SELECT cognition_private.memories_of_found_words_v1(p_user_id))::uuid[]))
-      OR EXISTS (SELECT 1 FROM rests WHERE rests.id = ANY ((SELECT cognition_private.memory_deletion_closure_v1(p_user_id, ARRAY(
-                   SELECT s.subject_id FROM cognition_private.suppression_marks s WHERE s.user_id = p_user_id AND s.subject_kind = 'MEMORY')))::uuid[]))
-      -- an earlier one it grew from that is gone, or may not be used itself
-      OR ((SELECT pg_catalog.cardinality(line.ids) FROM line) > 1 AND (
-           EXISTS (SELECT 1 FROM line, unnest(line.ids) i(id) WHERE NOT EXISTS (SELECT 1 FROM public.hypotheses h WHERE h.id = i.id AND h.user_id = p_user_id))
-        OR EXISTS (SELECT 1 FROM line, cognition_private.barred_set_v1(p_user_id) b WHERE b.kind = 'READING' AND b.id = ANY (line.ids) AND b.id <> p_reading_id)))
+-- What grew from these, through any number of steps.
+CREATE FUNCTION cognition_private.readings_grown_from_v1(p_user_id uuid, p_reading_ids uuid[]) RETURNS uuid[] LANGUAGE sql STABLE SET search_path = '' AS $$
+  WITH RECURSIVE down(id) AS (
+    SELECT g.reading_id FROM cognition_private.reading_sources g WHERE g.user_id = p_user_id AND g.source_reading_id = ANY (p_reading_ids)
+    UNION SELECT g.reading_id FROM down JOIN cognition_private.reading_sources g ON g.source_reading_id = down.id AND g.user_id = p_user_id)
+  SELECT ARRAY(SELECT down.id FROM down)
 $$;
+CREATE FUNCTION cognition_private.lost_readings_v1(p_user_id uuid) RETURNS uuid[] LANGUAGE plpgsql STABLE SET search_path = '' AS $$
+DECLARE
+  v_gone uuid[] := cognition_private.memories_of_found_words_v1(p_user_id) || cognition_private.memory_deletion_closure_v1(p_user_id, ARRAY(
+                     SELECT s.subject_id FROM cognition_private.suppression_marks s WHERE s.user_id = p_user_id AND s.subject_kind = 'MEMORY'))
+    || ARRAY(SELECT s.id FROM cognition_private.erasure_run_subjects s JOIN cognition_private.erasure_runs r ON r.id = s.run_id
+              WHERE s.user_id = p_user_id AND s.kind = 'MEMORY' AND r.origin = 'OWNER_DELETION' AND r.subject_kind IN ('MEMORY', 'SESSION'));
+  v_lost uuid[] := ARRAY(SELECT DISTINCT x.reading_id FROM cognition_private.reading_rests_v1(p_user_id) x LEFT JOIN public.memories m ON m.id = x.memory_id AND m.user_id = p_user_id
+                          WHERE m.status = 'DELETED' OR x.memory_id = ANY (v_gone));
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM cognition_private.reading_sources g WHERE g.user_id = p_user_id) THEN RETURN v_lost; END IF;
+  -- and what grew from one of these, from one that is gone, or from one that may not be used itself
+  RETURN v_lost || cognition_private.readings_grown_from_v1(p_user_id, v_lost
+    || ARRAY(SELECT b.id FROM cognition_private.barred_set_v1(p_user_id) b WHERE b.kind = 'READING')
+    || ARRAY(SELECT g.source_reading_id FROM cognition_private.reading_sources g WHERE g.user_id = p_user_id
+              AND NOT EXISTS (SELECT 1 FROM public.hypotheses h WHERE h.id = g.source_reading_id AND h.user_id = p_user_id)));
+END$$;
+CREATE FUNCTION cognition_private.withheld_readings_v1(p_user_id uuid) RETURNS uuid[] LANGUAGE plpgsql STABLE SET search_path = '' AS $$
+DECLARE
+  v_held uuid[];
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM cognition_private.unfinished_forgettings_v1(p_user_id)) THEN RETURN cognition_private.lost_readings_v1(p_user_id); END IF;
+  v_held := ARRAY(SELECT h.id FROM public.hypotheses h WHERE h.user_id = p_user_id AND cognition_private.forget_held_v1(p_user_id, 'READING', h.id, h.created_at)
+                  UNION SELECT x.reading_id FROM cognition_private.reading_rests_v1(p_user_id) x WHERE x.memory_id = ANY ((SELECT cognition_private.withheld_memories_v1(p_user_id))::uuid[]));
+  RETURN cognition_private.lost_readings_v1(p_user_id) || v_held || cognition_private.readings_grown_from_v1(p_user_id, v_held);
+END$$;
 CREATE OR REPLACE FUNCTION cognition_private.reading_withheld_v1(p_user_id uuid, p_reading_id uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path = '' AS $$
-  SELECT cognition_private.reading_lost_v1(p_user_id, p_reading_id)
-      OR (EXISTS (SELECT 1 FROM cognition_private.unfinished_forgettings_v1(p_user_id)) AND EXISTS (
-           SELECT 1 FROM (SELECT ARRAY(SELECT cognition_private.reading_line_v1(p_user_id, p_reading_id)) AS ids) line
-            WHERE EXISTS (SELECT 1 FROM public.hypotheses h WHERE h.id = ANY (line.ids) AND h.user_id = p_user_id AND cognition_private.forget_held_v1(p_user_id, 'READING', h.id, h.created_at))
-               OR ARRAY(SELECT cognition_private.reading_rests_v1(p_user_id, line.ids)) && cognition_private.withheld_memories_v1(p_user_id)))
+  SELECT p_reading_id = ANY (cognition_private.withheld_readings_v1(p_user_id))
 $$;
 DO $$
 DECLARE r regprocedure;
 BEGIN
-  FOREACH r IN ARRAY ARRAY['cognition_private.reading_line_v1(uuid, uuid)'::regprocedure, 'cognition_private.reading_rests_v1(uuid, uuid[])', 'cognition_private.reading_lost_v1(uuid, uuid)'] LOOP
+  FOREACH r IN ARRAY ARRAY['cognition_private.reading_rests_v1(uuid)'::regprocedure, 'cognition_private.readings_grown_from_v1(uuid, uuid[])', 'cognition_private.lost_readings_v1(uuid)',
+                           'cognition_private.withheld_readings_v1(uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO postgres', r);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated, service_role', r);
+  END LOOP;
+  -- Every reader that asks for more than one asks once.
+  FOREACH r IN ARRAY ARRAY['cognition_private.unbarred_knowledge_items_v1(uuid)'::regprocedure, 'cognition_private.personal_picture_valid_v1(uuid)', 'cognition_private.opening_note_v1(uuid)',
+      'cognition_private.context_words_v1(uuid)', 'cognition_private.living_contexts_v1(uuid)', 'cognition_private.reply_reading_ids_v1(uuid, uuid[])', 'public.server_cognition_read_filter_v1(uuid, text, uuid[])',
+      'public.server_reflection_material_v1(uuid, integer, text[], integer)', 'public.server_initiative_material_v1(uuid, integer, text[], integer)', 'public.server_claim_formation_episode_v3(integer, integer, integer, integer)',
+      'public.server_read_sensitive_inference_review_v1(uuid, text, uuid, integer)'] LOOP
+    IF (SELECT count(*) FROM regexp_matches(replace(pg_get_functiondef(r), E'\r', ''), 'cognition_private\.reading_withheld_v1\((?:p_user_id|v_row\.user_id), [a-z_0-9.]+\)', 'g')) <> 1 THEN
+      RAISE EXCEPTION '0314: % does not ask the question once', r;
+    END IF;
+    EXECUTE regexp_replace(replace(pg_get_functiondef(r), E'\r', ''), 'cognition_private\.reading_withheld_v1\((p_user_id|v_row\.user_id), ([a-z_0-9.]+)\)',
+                           '(\2 = ANY ((SELECT cognition_private.withheld_readings_v1(\1))::uuid[]))');
   END LOOP;
 END$$;
 SELECT pg_temp.isr01_0314_edit('cognition_private.initiative_sources_stand_v1(uuid, uuid[], uuid[], uuid[])'::regprocedure, jsonb_build_array(
   jsonb_build_object('from', $e$(cognition_private.reading_withheld_v1(p_user_id, i.id)
-                             AND NOT EXISTS (SELECT 1 FROM cognition_private.unfinished_forgettings_v1(p_user_id)))$e$, 'to', $e$cognition_private.reading_lost_v1(p_user_id, i.id) /* ISR-01 (0314) */$e$)));
+                             AND NOT EXISTS (SELECT 1 FROM cognition_private.unfinished_forgettings_v1(p_user_id)))$e$, 'to', $e$i.id = ANY ((SELECT cognition_private.lost_readings_v1(p_user_id))::uuid[]) /* ISR-01 (0314) */$e$)));
 SELECT pg_temp.isr01_0314_edit('cognition_private.forget_items_v1(cognition_private.forget_scopes, uuid[])'::regprocedure, jsonb_build_array(
   jsonb_build_object('from', $e$
        AND NOT EXISTS (SELECT 1 FROM unnest(h.supporting_evidence_ids || h.contradicting_evidence_ids) l(link) JOIN gone ON gone.id = public.personal_evidence_memory_id_v1(l.link))$e$, 'to', $e$
-       AND NOT cognition_private.reading_lost_v1(p_scope.user_id, h.id) /* ISR-01 (0314) */$e$),
+       AND NOT h.id = ANY ((SELECT cognition_private.lost_readings_v1(p_scope.user_id))::uuid[]) /* ISR-01 (0314) */$e$),
   jsonb_build_object('from', $e$AND i.about IS NOT NULL AND i.formed_at <= p.until$e$, 'to', $e$AND i.about IS NOT NULL AND i.formed_at <= p.until
        AND cognition_private.initiative_sources_stand_v1(p_scope.user_id, i.memory_ids, i.reading_ids, i.unit_ids) /* ISR-01 (0314) */$e$)));
 
@@ -188,6 +211,32 @@ SELECT pg_temp.isr01_0314_edit('cognition_private.forget_items_v1(cognition_priv
 
 SELECT pg_temp.isr01_0314_edit('public.server_personal_reply_knowledge_v1(uuid, boolean, text[], real[], text, integer, uuid[], uuid[], text[], text[], text)'::regprocedure, jsonb_build_array(
   jsonb_build_object('from', $e$'statement', h.statement, 'formedAt', h.created_at,$e$, 'to', $e$'statement', h.statement, 'standing', h.status, 'formedAt', h.created_at,$e$)));
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- D. THE SAME ANSWER, SOONER
+-- ---------------------------------------------------------------------------------------------------------------------
+-- Found while measuring with 15,000 facts (it is older than this migration): after a forgetting, every understanding asked again which of all the
+-- facts are a copy of the forgotten words. Only a fact that came, itself or through what it took the place of, from a message that holds such words can
+-- be one; those are found by their source first, and the question itself is as it was.
+SELECT pg_temp.isr01_0314_edit('cognition_private.memories_of_found_words_v1(uuid)'::regprocedure, jsonb_build_array(
+  jsonb_build_object('from', $e$  v_turns uuid[];
+BEGIN$e$, 'to', $e$  v_turns uuid[];
+  v_near uuid[];  -- ISR-01 (0314)
+BEGIN$e$),
+  jsonb_build_object('from', $e$  RETURN ARRAY(
+    WITH RECURSIVE held(id) AS ($e$, 'to', $e$  v_near := ARRAY(
+    WITH RECURSIVE place AS MATERIALIZED (
+      SELECT DISTINCT w.turn_id AS id FROM cognition_private.withheld_words w JOIN cognition_private.forget_scopes f ON f.id = w.scope_id WHERE w.user_id = p_user_id AND f.state = 'CONFIRMED' AND w.span_start IS NOT NULL),
+    near(id) AS (
+      SELECT x.id FROM (
+        SELECT a.memory_id AS id FROM place JOIN public.post_response_intelligence_executions e ON e.source_turn_id = place.id JOIN public.memory_subject_attributions a ON a.execution_id = e.id AND a.user_id = p_user_id
+        UNION SELECT s.memory_id FROM place JOIN cognition_private.memory_evidence_sources s ON s.source_turn_id = place.id AND s.user_id = p_user_id
+        UNION SELECT k.result_memory_id FROM place JOIN public.memory_control_commands k ON k.source_turn_id = place.id AND k.user_id = p_user_id WHERE k.result_memory_id IS NOT NULL) x
+      UNION SELECT m.id FROM near JOIN public.memories m ON m.supersedes_memory_id = near.id AND m.user_id = p_user_id)
+    SELECT near.id FROM near);
+  RETURN ARRAY(
+    WITH RECURSIVE held(id) AS ($e$),
+  jsonb_build_object('from', $e$     WHERE m.user_id = p_user_id AND m.status = 'ACTIVE' AND EXISTS ($e$, 'to', $e$     WHERE m.user_id = p_user_id AND m.status = 'ACTIVE' AND m.id = ANY (v_near) AND EXISTS ($e$)));
 
 ALTER FUNCTION cognition_private.living_contexts_v1(uuid) OWNER TO postgres;
 REVOKE ALL ON FUNCTION cognition_private.living_contexts_v1(uuid) FROM PUBLIC, anon, authenticated, service_role;

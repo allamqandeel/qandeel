@@ -57,14 +57,25 @@ export function before0301(live) {
 /** The two lines 0301 adds to the one read filter, for a negative control that weakens the filter itself. */
 export const READ_FILTER_LINES_0301 = Object.freeze(TEXT_0301.split('\n').filter((l) => /^\s+AND NOT \(p_subject_kind = '(?:MEMORY|READING)'/u.test(l)).map((l) => l.replace(/\$e\$\)+;?$/u, '')));
 assert.equal(READ_FILTER_LINES_0301.length, 2, '0301 adds two lines to the read filter');
+/** The same line as the live filter carries it: since 0314 the question about a Reading is asked for all of them at once. */
+export const readFilterLineLive = (live, line) => (live.includes(line) ? line
+  : line.replace('cognition_private.reading_withheld_v1(p_user_id, s)', '(s = ANY ((SELECT cognition_private.withheld_readings_v1(p_user_id))::uuid[]))'));
 
-/** 0307 (QAN-BL-INTEL-47): one forgotten support is enough. (Since 0314 the same rule stands in reading_lost_v1, which reading_withheld_v1 asks.) */
+/** 0307 (QAN-BL-INTEL-47): one forgotten support is enough. (Since 0314 the same rule stands in lost_readings_v1, which reading_withheld_v1 asks.) */
 export const forgottenSupport0307Applied = async (rows) =>
-  (await rows("SELECT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'reading_withheld_v1' AND (prosrc LIKE '%hypothesis_evidence_withdrawal_reevaluations%' OR prosrc LIKE '%reading_lost_v1%')) AS yes"))[0].yes;
+  (await rows("SELECT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'reading_withheld_v1' AND (prosrc LIKE '%hypothesis_evidence_withdrawal_reevaluations%' OR prosrc LIKE '%withheld_readings_v1%')) AS yes"))[0].yes;
 
 /** Puts 0301's own rule for a Reading back, for a verifier that proves something else (inside its rolled-back scenario only). */
 export async function supplyRuleOf0301(rows) {
   if (!(await forgottenEvidence0301Applied(rows))) return;
   const [, rule] = TEXT_0301.match(/CREATE FUNCTION (cognition_private\.reading_withheld_v1[\s\S]*?\n\$\$;)/u);
   await rows(`CREATE OR REPLACE FUNCTION ${rule}`);
+  await askedOneByOne(rows);
+}
+
+/** 0314 answers the question for all of them at once: a control that weakens the one-by-one question makes the readers ask that one (no effect before 0314). */
+export async function askedOneByOne(rows) {
+  if (!(await rows("SELECT to_regprocedure('cognition_private.withheld_readings_v1(uuid)') IS NOT NULL AS yes"))[0].yes) return;
+  await rows(`CREATE OR REPLACE FUNCTION cognition_private.withheld_readings_v1(p_user_id uuid) RETURNS uuid[] LANGUAGE plpgsql STABLE SET search_path = '' AS $$
+    BEGIN RETURN ARRAY(SELECT h.id FROM public.hypotheses h WHERE h.user_id = p_user_id AND cognition_private.reading_withheld_v1(p_user_id, h.id)); END $$`);
 }
