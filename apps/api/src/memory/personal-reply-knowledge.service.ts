@@ -28,7 +28,6 @@
 // Nothing here logs what it carries.
 import { Inject, Injectable, Logger, type OnModuleDestroy, Optional } from '@nestjs/common';
 import { personCachePurge } from '../cognition/person-cache-purge';
-import { growth } from '../unified/growth-copy';
 import { DataApiError } from '../conversation/supabase-data-api.service';
 import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
 import type { ReadingQueryOutcome } from '../hypothesis/reading-query-embedding';
@@ -595,7 +594,7 @@ export function memoryItem(row: MemoryRow, h: string, dayOf: (at: string) => str
 
 export function readingItem(row: ReadingRow, h: string, rests: readonly string[], dayOf: (at: string) => string): PersonalKnowledgeItem {
   return { h, statement: row.statement, about: 'USER', formed: dayOf(row.formedAt), kind: 'UNDERSTANDING', state: row.contested ? 'CONTESTED' : 'CURRENT',
-    ...(rests.length > 0 ? { rests } : {}), ...(growth.inUse && (row.standing === 'WEAK' || row.standing === 'MIXED') ? { standing: row.standing } : {}), ...(row.basisChanged ? { basisChanged: true as const } : {}), ...(row.opened ? { opened: true as const } : {}) };
+    ...(rests.length > 0 ? { rests } : {}), ...(row.standing === 'WEAK' || row.standing === 'MIXED' ? { standing: row.standing } : {}), ...(row.basisChanged ? { basisChanged: true as const } : {}), ...(row.opened ? { opened: true as const } : {}) };
 }
 
 function pictureItem(row: PictureRow, h: string, rests: readonly string[], dayOf: (at: string) => string): PersonalKnowledgeItem {

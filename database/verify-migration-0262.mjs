@@ -325,6 +325,7 @@ async function derived(report, scenario) {
     // RE-ANCHORED by 0313 (2026-12-26, declared; the Product Owner's decision of 2026-12-25, QAN-BL-INTEL-47 item 2): kept, and not read again
     // with the text it had; the bar itself is lifted as before, the withholding of 0307 holds it.
     assert.equal((await rows('SELECT cognition_private.reading_withheld_v1($1, $2) AS w', [w.u, r]))[0].w, true, 'withheld: its text carries what was deleted');
+    assert.deepEqual(await barredEverywhere(w.u, r), [false, false, true, true], 'no bar is left on it, and neither the filter nor retrieval gives it');
     assert.equal(await pass(run.id, 64).then((x) => x.outcome), 'ALREADY_FINISHED');
     assert.equal(await evaluations(r), 1, 'idempotent');
   });

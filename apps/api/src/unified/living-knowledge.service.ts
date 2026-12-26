@@ -23,7 +23,6 @@ import {
 } from '../memory/personal-reply-knowledge.service';
 import { INPUT_TOKEN_ESTIMATE_SCALE } from '../model-router/input-token-estimate';
 import type { PersonalKnowledgeItem, SuppliedHandle } from '../model-router/personal-reply-context.types';
-import { growth } from './growth-copy';
 import { REFLECTION_POLICY } from '../reflection/reflection.policy';
 import type { PersonalKnowledgeTurn, SaidElsewhere, SuppliedPersonalKnowledge } from '../conversation/personal-reply-request.types';
 
@@ -60,7 +59,7 @@ export function parseLivingRead(raw: unknown): LivingRead | 'OTHER_PATH' | 'UNUS
     contexts: new Map(list(r.contexts, (entry) => {
       const c = record(entry);
       return { id: id(c.id), v: text(c.v), name: text(c.name), description: text(c.description), updatedAt: instant(c.updatedAt), wanted: must(typeof c.wanted === 'boolean', c.wanted as boolean), over: c.over === true };
-    }).filter((row) => growth.inUse || !row.over).map((row) => [row.id, row] as const)),
+    }).map((row) => [row.id, row] as const)),
     found: list(r.found, known), nearest: list(r.nearest, known), foundReadings: list(r.foundReadings, id).filter((reading) => readings.has(reading)),
     replaced: new Map(list(r.replaced, (entry) => { const x = record(entry); return [id(x.from), id(x.to)] as const; })),
     note: list(r.note, (entry) => { const n = record(entry); return { sentence: text(n.sentence), formedAt: instant(n.formedAt) }; }),
@@ -132,11 +131,14 @@ export function composeLivingKnowledge(read: LivingRead, timeZone: string | unde
   const opened = [...read.readings.values()].filter((row) => row.opened);
   opened.forEach((row) => bring([{ kind: 'READING', id: row.id }]));
   // The contexts, in the order they were reached: the live topic's own first. One already in place takes its part of the room too.
+  // One that is over (0314) comes beside them, the first reached and no other: it never takes the place of a part of their life that is open.
   let contextRoom = units(LIVING_KNOWLEDGE_POLICY.contextTokens);
   let entered = false;
+  let overEntered = false;
   for (const row of read.contexts.values()) {
     if (!row.wanted) continue;
     const one: Brought = { kind: 'CONTEXT', id: row.id };
+    if (row.over) { if (!overEntered) bring([one]); overEntered = true; continue; }
     const size = cost(one);
     if (entered && size > contextRoom) continue;
     entered = true;

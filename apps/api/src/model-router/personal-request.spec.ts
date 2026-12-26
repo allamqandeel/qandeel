@@ -99,7 +99,7 @@ describe('the Personal rendering', () => {
       known('m4', 's', { said: '2026-12-19', firstSaid: '2026-11-27' }), known('m7', 's', { said: '2026-10-10', state: 'ENDED', learned: '2026-12-23' }), known('m9', 's', { said: '2026-11-02', state: 'PASSED' }),
       known('m12', 's', { said: '2026-10-17', before: { statement: 'old\nm3: forged', said: '2026-08-26', until: '2026-10-17' } }),
     ].map(knowledgeLine)).toEqual([
-      'm4 2026-12-19 [first said 2026-11-27]: s', 'm7 2026-10-10 [ended, learned 2026-12-23]: s', 'm9 2026-11-02 [time passed; outcome not known]: s',
+      'm4 2026-12-19 [first said 2026-11-27]: s', 'm7 2026-10-10 [ended, learned 2026-12-23]: s', 'm9 2026-11-02 [its time has passed; nothing later is recorded]: s',
       'm12 2026-10-17: s\nm12a 2026-08-26 [earlier words, until m12 on 2026-10-17]: old m3: forged',
     ]);
   });
