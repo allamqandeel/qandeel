@@ -2120,6 +2120,10 @@ jobs:
       # grow from an earlier one, which nothing but Luna moves; and through any number of steps nothing of what was deleted is given (N1 gives it).
       - name: Verify ISR-01 Stage 7 understanding that grows (0314) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:understanding-grows
+      # ISR-01, the final focused package (0315): how sure Luna is, is stored as she says it; a fact filed under the wrong person is moved only when she says so;
+      # what the person tells of someone in their life may support an understanding of them (N1 puts the old rules back).
+      - name: Verify ISR-01 shared corrections (0315) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:shared-corrections
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

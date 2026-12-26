@@ -49,6 +49,7 @@
 //   H-E NO PENDING TRIGGER EVENTS: a transaction that commits a USER unit and then ALTERs conversation_units succeeds
 //       (verify-migration-0093 / 0098 do this); COUNTERFACTUAL: the restatement as a DEFERRED constraint trigger fails 55006
 import assert from 'node:assert/strict';
+import { before0315Standing } from './isr-01-0315-anchor.mjs'; // ISR-01, the final focused package (0315; declared)
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
@@ -269,7 +270,7 @@ async function verifyCatalogue(report) {
     assert.deepEqual([l1.owner, l1.definer, l1.config, l1.volatility, l1.anon, l1.auth, l1.service, l1.public],
       ['postgres', false, ['search_path=""'], 's', false, false, false, false], 'L1 posture unchanged (internal, invoker, STABLE)');
     const [{ src }] = await rows("SELECT replace(prosrc, E'\\r', '') AS src FROM pg_proc WHERE oid = $1::regprocedure", [L1]);
-    const lines = src.split('\n');
+    const lines = before0315Standing(src).split('\n');
     assert.equal(lines.filter((line) => line.includes(MARK)).length, 1, 'L1 carries exactly one marked PO-D7 line');
     const [{ h }] = await rows('SELECT md5($1) AS h', [lines.filter((line) => !line.includes(MARK)).join('\n')]);
     assert.equal(h, L1_0213, 'L1 without the marked line is 0213 §7c byte for byte');
@@ -296,7 +297,9 @@ async function verifyCatalogue(report) {
     const start = M0229.indexOf('DO $$', M0229.indexOf('-- 8. DEPLOY GUARD.'));
     const end = M0229.indexOf('END$$;', start);
     assert.ok(start > 0 && end > start, 'the deploy guard of 0229');
-    await q(M0229.slice(start, end + 'END$$;'.length));
+    // RE-ANCHORED by ISR-01, the final focused package (0315, 2026-12-27; declared): the guard is asked of L1 as 0229 left it (0315's two counted edits undone, then put back).
+    const [{ def }] = await rows("SELECT replace(pg_get_functiondef($1::regprocedure), E'\\r', '') AS def", [L1]);
+    try { await q(before0315Standing(def)); await q(M0229.slice(start, end + 'END$$;'.length)); } finally { await q(def); }
   });
 
   await report.section('C1 the re-derivation: the run of words that replaced the old name in place, in the person\'s own spelling', async () => {

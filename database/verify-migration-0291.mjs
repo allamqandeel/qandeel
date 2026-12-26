@@ -18,6 +18,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
+import { sharedCorrections0315Applied } from './isr-01-0315-anchor.mjs'; // ISR-01, the final focused package (0315; declared)
 
 const a = new pg.Client({ connectionString: process.env.DATABASE_URL });
 const q = (sql, v = []) => a.query(sql, v);
@@ -474,7 +475,7 @@ async function deeper(report) {
     const [g] = await claim3(W.u);
     assert.equal(g.session_id, W.L, 'due at six, in the middle of the conversation');
     assert.deepEqual(sorted(g.material.formed.map((m) => m.id)), sorted(ids([...five, other, sixth])));
-    assert.deepEqual([g.material.formed.find((m) => m.id === other.id).evidence, g.material.formed.find((m) => m.id === sixth.id).evidence], [false, true], 'what a Reading may rest on is marked');
+    assert.deepEqual([g.material.formed.find((m) => m.id === other.id).evidence, g.material.formed.find((m) => m.id === sixth.id).evidence], [await sharedCorrections0315Applied(rows), true], 'what a Reading may rest on is marked');
     assert.match(g.material.formed[0].said, /^\d{4}-\d{2}-\d{2}$/u, 'dated');
     assert.equal(await complete3(g, { ...formationOf(), pendingOpen: [sixth.id, other.id] }), 'COMPLETED');
     assert.deepEqual([await pendingOf(sixth), await pendingOf(other), await pendingOf(five[0])], ['OPEN', 'OPEN', null], 'matters opened, on the person\'s own and on someone else\'s');
@@ -542,12 +543,13 @@ async function deeper(report) {
     assert.ok(windowed.length === 64 && !windowed.includes(first.id), 'the older path still sees its 64 newest');
     const [g] = await claim3(W.u, 6, 100000);
     const evidenceOf = (id) => [...g.material.known, ...g.material.formed].find((m) => m.id === id)?.evidence;
-    assert.deepEqual([evidenceOf(first.id), evidenceOf(last.id), evidenceOf(sister.id)], [true, true, false], 'the first thing they said is evidence; someone else\'s fact is not');
+    assert.deepEqual([evidenceOf(first.id), evidenceOf(last.id), evidenceOf(sister.id)], [true, true, await sharedCorrections0315Applied(rows)], 'the first thing they said is evidence; what they told of someone else is since 0315');
     const reading = (supporting) => ({ id: randomUUID(), statement: 'قراءة اصطناعية للاختبار', type: 'INTERPRETIVE', domain: 'GENERAL', supporting, contradicting: [] });
     const [across, borrowed] = [reading([last.id, first.id]), reading([last.id, sister.id])];
     assert.equal(await complete3(g, { ...formationOf(), readings: [across, borrowed] }), 'COMPLETED');
-    assert.deepEqual(await rows('SELECT id, status, supporting_evidence_ids AS s FROM public.hypotheses WHERE user_id = $1', [W.u]),
-      [{ id: across.id, status: 'ACTIVE', s: [`memory:${last.id}`, `memory:${first.id}`] }], 'formed across the whole time; nothing rests on someone else\'s fact');
+    assert.deepEqual(await rows('SELECT id, status, supporting_evidence_ids AS s FROM public.hypotheses WHERE user_id = $1 ORDER BY id = $2 DESC', [W.u, across.id]),
+      [{ id: across.id, status: 'ACTIVE', s: [`memory:${last.id}`, `memory:${first.id}`] },
+        ...(await sharedCorrections0315Applied(rows) ? [{ id: borrowed.id, status: 'ACTIVE', s: [`memory:${last.id}`, `memory:${sister.id}`] }] : [])], 'formed across the whole time; on what they told of someone else since 0315');
     await assert.rejects(q("SELECT * FROM public.background_attach_hypothesis_evidence_v1($1, $2, $3, 'CONTRADICTING')", [W.u, across.id, `memory:${sister.id}`]), (e) => e.code === '22023');
     // Pending matters: any number at once, old or new, the person's or someone else's; closed only where one is open.
     const everyone = (await rows("SELECT id FROM public.memories WHERE user_id = $1 AND status = 'ACTIVE' ORDER BY id", [W.u])).map((r) => r.id);

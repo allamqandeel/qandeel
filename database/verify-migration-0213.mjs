@@ -46,6 +46,7 @@
 //   C1  committed: two connections serialize on the person's World Semantic Clock in commit order; a rolled-back writer
 //       leaves no revision behind; the fixture - the Step B relations included - is removed through the account erasure
 import assert from 'node:assert/strict';
+import { before0315Standing } from './isr-01-0315-anchor.mjs'; // ISR-01, the final focused package (0315; declared)
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
@@ -384,7 +385,7 @@ async function verifyCatalogue(report) {
     const [leaf] = await rows('SELECT l.lanname AS lang, p.provolatile AS volatility, p.prosecdef AS definer, p.proconfig AS config, p.prosrc AS src FROM pg_proc p JOIN pg_language l ON l.oid = p.prolang WHERE p.oid = $1::regprocedure', [L1]);
     assert.deepEqual([leaf.lang, leaf.volatility, leaf.definer, leaf.config], ['plpgsql', 's', false, ['search_path=""']], 'the reliance leaf: parse-once, STABLE, the caller\'s rights (0186\'s posture)');
     assert.equal((leaf.src.match(/personal_evidence_memory_id_v1\(/gu) ?? []).length, 1, 'the evidence link is parsed exactly once per call');
-    const order = ['WITHDRAWN', 'CORRECTED', 'NOT_SELF', 'UNATTRIBUTED', 'LAPSED', 'CURRENT'].map((st) => leaf.src.indexOf(`THEN '${st}'`)).concat(leaf.src.indexOf("ELSE 'OTHER'"));
+    const order = ['WITHDRAWN', 'CORRECTED', 'NOT_SELF', 'UNATTRIBUTED', 'LAPSED', 'CURRENT'].map((st) => before0315Standing(leaf.src).indexOf(`THEN '${st}'`)).concat(before0315Standing(leaf.src).indexOf("ELSE 'OTHER'")); // (0315; declared)
     assert.ok(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1])), `the 0186 standings in the 0186 order (${order})`);
     for (const [fn, marker] of [[IN_CONTEXT, 'conversation_turn_reading_supplies'], [BACKGROUND_IDS, 'LIMIT 32'], [GEN_WRAPPER, 'persist_authorized_reading_relationships_v1'], [GEN_WRAPPER, 'persist_authorized_subject_groundings_v1'], [KNOWLEDGE, 'relatedReadingIds']]) {
       const [{ src }] = await rows('SELECT prosrc AS src FROM pg_proc WHERE oid = $1::regprocedure', [fn]);

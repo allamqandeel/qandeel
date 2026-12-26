@@ -12,7 +12,8 @@ import { HYPOTHESIS_STATUSES, type HypothesisStatus } from './hypothesis.types';
 const CANONICAL_GRAPH: Readonly<Record<HypothesisStatus, readonly HypothesisStatus[]>> = {
   CANDIDATE: ['ACTIVE'],
   ACTIVE: ['SUPPORTED', 'MIXED', 'WEAK', 'REJECTED', 'RETIRED'],
-  SUPPORTED: ['MIXED', 'WEAK', 'REJECTED', 'RETIRED'],
+  // 0315 (Product Owner, 2026-12-27): what was well supported can be held with less certainty without falling to the lowest level.
+  SUPPORTED: ['ACTIVE', 'MIXED', 'WEAK', 'REJECTED', 'RETIRED'],
   MIXED: ['SUPPORTED', 'WEAK', 'REJECTED', 'RETIRED'],
   WEAK: ['ACTIVE', 'MIXED', 'REJECTED', 'RETIRED'],
   REJECTED: ['REOPENED'],
@@ -24,6 +25,12 @@ const migration = readFileSync(
   join(__dirname, '../../../../database/migrations/0036_hypothesis_lifecycle_completion_v1.sql'), 'utf8',
 );
 
+// 0315 adds one edge to it, by editing exactly this line of the live function.
+const added = readFileSync(
+  join(__dirname, '../../../../database/migrations/0315_intel_semantic_review_01_shared_corrections_v1.sql'), 'utf8',
+);
+const EDGE = /'from', \$e\$(WHEN 'SUPPORTED' THEN p_to_status IN \([^)]*\))\$e\$, 'to', \$e\$(WHEN 'SUPPORTED' THEN p_to_status IN \([^)]*\))\$e\$/u.exec(added) as RegExpExecArray;
+
 // The exact policy primitive body, isolated so no other CASE in the migration
 // can satisfy the parse below.
 function policyBody(): string {
@@ -31,7 +38,9 @@ function policyBody(): string {
   expect(start).toBeGreaterThan(-1);
   const end = migration.indexOf('END;$$;', start);
   expect(end).toBeGreaterThan(start);
-  return migration.slice(start, end);
+  const body = migration.slice(start, end);
+  expect(body.split(EDGE[1])).toHaveLength(2);
+  return body.replace(EDGE[1], EDGE[2]);
 }
 
 function sqlGraph(): Record<string, string[]> {

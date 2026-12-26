@@ -236,7 +236,7 @@ export type MemoryStanding = 'RUNNING' | 'NOT_RUNNING' | 'WITHDRAWN' | 'UNREAD';
 
 const MEMORY_NOT_RUNNING: ReadonlyArray<readonly [was: string, is: string]> = [
   ['After a reply the app may keep something they said or update what changed. An ordinary correction needs no confirmation: what they now say holds from this moment.',
-    'Automatic personal-knowledge updates are not running for them now. What they now say still holds in this conversation.'],
+    'Automatic personal-knowledge updates are not running for them now. What they now say still holds in this conversation, but what is stored stays as it was: an item that is no longer true, because it was wrong or because their life has changed, may appear again in later conversations unless they confirm the change. Whether that is worth asking about, and when, is yours to judge.'],
   ['For a correction you would rather confirm first, [[mem:CORRECT | item: its handle or their words | to: the statement as it should now read | said: their words]] asks the same way.',
     'To update stored personal knowledge through a correction, the person must confirm it: [[mem:CORRECT | item: its handle or their words | to: the statement as it should now read | said: their words]] at the end of a reply that asks them opens that confirmation.'],
 ];

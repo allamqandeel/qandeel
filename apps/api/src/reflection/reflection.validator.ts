@@ -112,7 +112,9 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
   const nowIs = new Map<string, string>(); // K# / N# -> the Memory that says it now
   for (const fact of material.known) nowIs.set(fact.ref, fact.memoryId);
   const settled = new Set<string>();
-  const correctedAs = new Map<string, { draft: Draft; at: number }>();
+  const correctedAs = new Map<string, { draft: Draft; at: number; ref: string }>();
+  /** Corrections that name somebody else without saying that the item was filed under the wrong person (0315). */
+  const apart: ReflectedFact[] = [];
   for (const change of answer.knownChanges) {
     const fact = factOf.get(change.item);
     if (fact !== undefined && (change.change === 'SET_ASIDE' || change.change === 'BROUGHT_BACK')) {
@@ -131,7 +133,8 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
     const units = refs(change.units);
     if (change.change === 'STILL_TRUE' || change.change === 'ENDED') {
       const turnId = source(units);
-      if (turnId === null || (change.change === 'ENDED' && fact.ended)) { count('known:NOT_FROM_THE_PERSON'); continue; }
+      if (turnId === null) { count('known:NOT_FROM_THE_PERSON'); continue; }
+      if (change.change === 'ENDED' && fact.ended) { count('known:ALREADY_ENDED'); continue; }
       settled.add(fact.memoryId);
       (drafts.get(turnId) as Draft)[change.change === 'ENDED' ? 'ended' : 'reaffirmed'].push(fact.memoryId);
       count(`known:${change.change}`);
@@ -139,19 +142,43 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
     }
     if (change.change !== 'CORRECTED' || change.correction === null || typeof change.correction !== 'object') { count('known:MALFORMED'); continue; }
     const proposed = change.correction;
-    // The corrected fact keeps its owner, and a person the correction does not name stays who they were.
-    const inherits = fact.subject === 'OTHER' && proposed.personName == null && proposed.personRelation == null;
-    const outcome = verified(inherits ? { ...proposed, personName: fact.personName, personRelation: fact.personRelation } : proposed, [...new Set([...units, ...refs(proposed.units)])], true);
-    if (typeof outcome === 'string' || outcome.kept.subject !== fact.subject) { count(`known:${typeof outcome === 'string' ? outcome : 'OWNER'}`); continue; }
+    // The corrected fact stays about the same person, unless she says it was filed under the wrong one (0315); a person the correction does not name stays who they were.
+    const said = proposed.wrongPerson === true;
+    const inherits = !said && fact.subject === 'OTHER' && proposed.personName == null && proposed.personRelation == null;
+    const cited = [...new Set([...units, ...refs(proposed.units)])];
+    const outcome = verified(inherits ? { ...proposed, personName: fact.personName, personRelation: fact.personRelation } : proposed, cited, true);
+    if (typeof outcome === 'string') { count(`known:${outcome}`); continue; }
+    // (the same words about somebody else correct nothing but the person)
+    const moved = said || (outcome.kept.subject !== fact.subject && normalizeMemoryContent(outcome.kept.content) === normalizeMemoryContent(fact.content));
+    if (!moved && outcome.kept.subject !== fact.subject) {
+      // She put it right and named somebody else, without saying that the item itself was filed wrongly. Nothing is dropped and nothing is decided for her:
+      // what she wrote is kept as a fact of its own about whom she named, resting on the item; the item is set aside, not said to be over or true of anyone else,
+      // and she can bring it back.
+      const own: ReflectedFact = { ...proposed, ref: `=${fact.ref}`, units: cited, from: [...new Set([...refs(proposed.from), fact.ref])], ...(fact.ended && change.holdsAgain !== true ? { temporal: 'PAST' } : {}) };
+      const alone = verified(own, cited, false);
+      if (typeof alone === 'string') { count(`known:${alone}`); continue; }
+      settled.add(fact.memoryId);
+      if (!placed.has(fact.memoryId) && !fact.setAside) standing.get(alone.turnId)?.aside.push(fact.memoryId);
+      placed.add(fact.memoryId);
+      apart.push(own);
+      count('known:CORRECTED_APART');
+      continue;
+    }
+    // Whom she names is whom it is about: the person it was filed under is never carried over.
+    if (said && proposed.personName == null && proposed.personRelation == null) { outcome.kept = { ...outcome.kept, personName: null, personRelation: null }; }
+    const other = moved && (outcome.kept.subject !== fact.subject || outcome.kept.personName !== fact.personName || outcome.kept.personRelation !== fact.personRelation);
     const key = normalizeMemoryContent(outcome.kept.content);
-    if (key === normalizeMemoryContent(fact.content)) { count('known:NO_CHANGE'); continue; }
+    if (key === normalizeMemoryContent(fact.content) && !other) { count('known:NO_CHANGE'); continue; }
     settled.add(fact.memoryId);
-    const same = correctedAs.get(key);
+    const same = correctedAs.get(`${outcome.kept.subject}\n${key}`);
     if (same !== undefined) {
       // Another record of the same mistake: the one right fact replaces it too (0290).
       const first = same.draft.corrections[same.at];
-      first.alsoTargetMemoryIds.push(fact.memoryId);
-      if (!fact.ended) same.draft.ended.push(fact.memoryId);
+      // (filed under neither the subject it has now nor the one the first was filed under, it is set aside; 0315)
+      if (fact.subject === outcome.kept.subject || fact.subject === factOf.get(same.ref)?.subject) {
+        first.alsoTargetMemoryIds.push(fact.memoryId);
+        if (!fact.ended) same.draft.ended.push(fact.memoryId);
+      } else if (!placed.has(fact.memoryId) && !fact.setAside) { placed.add(fact.memoryId); standing.get(outcome.turnId)?.aside.push(fact.memoryId); }
       // One of the records it replaces was not over, or they said it is so again: neither is the right one.
       if ((!fact.ended && !fact.passed) || change.holdsAgain === true) first.holdsAgain = true;
       nowIs.set(fact.ref, first.memoryId);
@@ -160,9 +187,9 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
     }
     const draft = drafts.get(outcome.turnId) as Draft;
     const { kept } = outcome;
-    correctedAs.set(key, { draft, at: draft.corrections.length });
+    correctedAs.set(`${kept.subject}\n${key}`, { draft, at: draft.corrections.length, ref: fact.ref });
     draft.corrections.push({ targetMemoryId: fact.memoryId, memoryId: kept.memoryId, type: kept.type, content: kept.content, importance: kept.importance, slot: kept.slot, temporal: kept.temporal,
-      terms: kept.terms, personName: inherits ? null : kept.personName, personRelation: inherits ? null : kept.personRelation, alsoTargetMemoryIds: [], ...(change.holdsAgain === true ? { holdsAgain: true as const } : {}), ...(kept.sources ? { sources: kept.sources } : {}) });
+      terms: kept.terms, personName: inherits ? null : kept.personName, personRelation: inherits ? null : kept.personRelation, alsoTargetMemoryIds: [], ...(other ? { subject: kept.subject } : {}), ...(change.holdsAgain === true ? { holdsAgain: true as const } : {}), ...(kept.sources ? { sources: kept.sources } : {}) });
     marks(outcome.turnId, kept.memoryId, proposed);
     nowIs.set(fact.ref, kept.memoryId);
     count('known:CORRECTED');
@@ -171,10 +198,10 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
   // ---- the facts
   const written = new Map<string, { id: string; self: boolean }>(); // N#
   const stored = new Map<string, string>([...material.known.filter((fact) => !settled.has(fact.memoryId) && !fact.ended && !fact.passed).map((fact): [string, string] => [`${fact.subject}\n${normalizeMemoryContent(fact.content)}`, fact.memoryId]),
-    ...[...correctedAs].map(([key, at]): [string, string] => { const c = at.draft.corrections[at.at]; return [`${factSubject(material, c.targetMemoryId)}\n${key}`, c.memoryId]; })]);
+    ...[...correctedAs].map(([key, at]): [string, string] => { const c = at.draft.corrections[at.at]; return [key, c.memoryId]; })]);
   const contentOf = new Map<string, string>(); // for the sensitive-matter grounding of what is written over them
   for (const _ of answer.passing) count('passing');
-  for (const fact of answer.facts) {
+  for (const fact of [...answer.facts, ...apart]) {
     const outcome = verified(fact, refs(fact.units), false);
     if (typeof outcome === 'string') { count(`fact:${outcome}`); continue; }
     const { kept, turnId } = outcome;
@@ -199,6 +226,8 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
     count('fact:KEPT');
   }
 
+  for (const own of apart) { const now = written.get(own.ref as string); if (now !== undefined) nowIs.set((own.ref as string).slice(1), now.id); }
+
   // ---- the labels of what no reflection labelled yet, with the last message
   const labels = material.known.filter((fact) => fact.unlabelled);
   const index = verifyMemoryProposals(answer.labels.filter((entry) => factOf.get(entry.item)?.unlabelled === true).map((entry) => ({ handle: entry.item, slot: entry.slot, temporal: entry.temporal, keys: entry.keys }) as never),
@@ -218,9 +247,9 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
   // ---- readings and matters, over what is known now
   const memoryOf = (ref: string): { id: string; self: boolean; content: string; evidence: boolean; pending: ReflectionFact['pending'] } | null => {
     const fact = factOf.get(ref);
-    if (fact !== undefined) return { id: nowIs.get(ref) as string, self: fact.subject === 'SELF', content: fact.content, evidence: fact.subject === 'SELF' && EVIDENCE_SOURCES.includes(fact.source), pending: fact.pending };
+    if (fact !== undefined) return { id: nowIs.get(ref) as string, self: fact.subject === 'SELF', content: fact.content, evidence: fact.subject !== 'UNATTRIBUTED' && EVIDENCE_SOURCES.includes(fact.source), pending: fact.pending };
     const fresh = written.get(ref);
-    return fresh === undefined ? null : { id: fresh.id, self: fresh.self, content: contentOf.get(fresh.id) ?? material.known.find((known) => known.memoryId === fresh.id)?.content ?? '', evidence: fresh.self, pending: null };
+    return fresh === undefined ? null : { id: fresh.id, self: fresh.self, content: contentOf.get(fresh.id) ?? material.known.find((known) => known.memoryId === fresh.id)?.content ?? '', evidence: true, pending: null };
   };
   const formation = verifyFormationWith({
     readings: answer.readings.filter((reading) => typeof reading.statement === 'string' && !containsObviousSecret(reading.statement)).map((reading) => ({ statement: reading.statement, supports: refs(reading.supports), contradicts: refs(reading.contradicts), grewFrom: refs(reading.grewFrom ?? []) })),
@@ -319,7 +348,6 @@ const LOCAL_MOMENT = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2})?$/u;
 /** A day alone lasts until its end. */
 const lastMinute = (moment: string): string => (moment.length === 10 ? `${moment}T23:59` : moment.replace(' ', 'T'));
 
-const factSubject = (material: ReflectionMaterial, memoryId: string): string => material.known.find((fact) => fact.memoryId === memoryId)?.subject ?? 'SELF';
 
 /** By identity; what names nothing of this request is dropped here, everything else is judged by the topics' own validators. */
 function topicProposal(answer: ReflectionAnswer, unitOf: ReadonlyMap<string, { readonly cuId: string; readonly withheld: boolean; readonly ref: string }>, topicOf: ReadonlyMap<string, string>): TopicProposal | null {

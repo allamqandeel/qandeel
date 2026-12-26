@@ -20,6 +20,9 @@ const heldAgain=(command:PersonalUnderstandingCaptureCommandV3):Record<string,un
  return again.length===0?{}:{p_correct_holds_again:again};
 };
 
+/** 0315: whom a corrected fact is about, where it was filed under the wrong person. */
+const correctedSubjects=(command:PersonalUnderstandingCaptureCommandV3):Record<string,unknown>=>command.corrections.some(c=>c.subject!==undefined)?{p_correct_subjects:command.corrections.map(c=>c.subject??null)}:{};
+
 /** The verified command as the database takes it, field by field: the capture's own call, and (0299) one learned turn of a reflection. */
 export function captureCommandPayload(command:PersonalUnderstandingCaptureCommandV3):Record<string,unknown>{
  const terms=[...command.items,...command.index,...command.corrections].flatMap(entry=>entry.terms.map(term=>({memoryId:entry.memoryId,term})));
@@ -36,7 +39,7 @@ export function captureCommandPayload(command:PersonalUnderstandingCaptureComman
    p_correct_importances:command.corrections.map(c=>c.importance),p_correct_slots:command.corrections.map(c=>c.slot),
    p_correct_temporals:command.corrections.map(c=>c.temporal),
    p_correct_person_names:command.corrections.map(c=>c.personName??null),p_correct_person_relations:command.corrections.map(c=>c.personRelation??null),
-   p_confirmed_memory_ids:command.confirmed??[],p_lineage:captureLineage(command),...heldAgain(command)};
+   p_confirmed_memory_ids:command.confirmed??[],p_lineage:captureLineage(command),...heldAgain(command),...correctedSubjects(command)};
 }
 
 @Injectable()

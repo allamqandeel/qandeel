@@ -1073,14 +1073,24 @@
    "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
   },
   {
-   "id": "8d61394cd785",
+   "id": "fd1c2eb32917",
    "file": "apps/api/src/knowledge-formation/knowledge-formation.verifier.ts",
    "kind": "MEANING_TABLE",
    "where": "STANDING_TARGET",
-   "text": "{ UNCHANGED: null, STRONGER: 'SUPPORTED', MIXED: 'MIXED', WEAKER: 'WEAK', NO_LONGER_HOLDS: 'RETIRED', }",
+   "text": "{ UNCHANGED: null, STRONGER: 'SUPPORTED', MIXED: 'MIXED', LESS_SURE: 'ACTIVE', WEAK: 'WEAK', NO_LONGER_HOLDS: 'RETIRED', }",
    "occurrence": 1,
    "disposition": "TECHNICAL",
-   "basis": "field names, commit outcomes, stored status names"
+   "basis": "the stored level of each thing Luna can say of her own understanding, one to one (0315)"
+  },
+  {
+   "id": "e026aec73470",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation.verifier.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "target",
+   "text": "standing === 'LESS_SURE' && current !== 'SUPPORTED' ? 'WEAK' : STANDING_TARGET[standing]",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "Luna's own word stored at the level that exists for it: less sure of what was well supported keeps it as held; below that there is one level (0315). No count, no threshold"
   },
   {
    "id": "cce871770fb4",

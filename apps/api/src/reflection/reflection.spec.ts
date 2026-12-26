@@ -102,7 +102,50 @@ describe('ISR-01 Stage 5: what of a reflection is written', () => {
     expect(command.p_memory_ids).toEqual([]);
     expect(command.p_lineage.supersedes).toEqual([{ memoryId: command.p_correct_new_ids[0], targetIds: [material.known[3].memoryId] }]);
     expect(result.note).toEqual([{ sentence: 'أخته في صيدلة.', memoryIds: [command.p_correct_new_ids[0]], readingIds: [], unitIds: [] }]);
-    expect(result.audit['known:OWNER']).toBe(1);
+    // 0315: the correction of K1 names somebody else and does not say that K1 was filed wrongly: nothing is dropped and nothing is filed for her.
+    expect([result.audit['known:OWNER'], result.audit['known:CORRECTED_APART'], (command as any).p_set_aside_ids, command.p_ended_memory_ids]).toEqual([undefined, 1, [K1], [material.known[3].memoryId]]);
+  });
+  describe('0315: whom a fact is about', () => {
+    const change = (item: string, statement: string, more: object = {}, rest: object = {}) => ({ item, change: 'CORRECTED', units: ['U1'], holdsAgain: false, correction: { ...fact('', ['U1'], statement, more), wrongPerson: false, ...rest } });
+    const run = async (...knownChanges: object[]) => { const material = await materialOf([unit(T1, 'مش أنا، دي أختي')]); const result = verify({ knownChanges: knownChanges as never }, material); return { material, result, command: result.learned[0]?.command as Record<string, any> }; };
+    const SARA = { owner: 'OTHER' as const, personName: 'سارة', personRelation: 'أختي' };
+    it('moves a fact filed under the wrong person, in both directions, only when she says so', async () => {
+      const theirs = await run(change('K1', 'سارة ساكنة في طنطا', SARA, { wrongPerson: true }));
+      expect([theirs.command.p_correct_memory_ids, theirs.command.p_correct_subjects, theirs.command.p_correct_person_names, theirs.command.p_correct_person_relations]).toEqual([[K1], ['OTHER'], ['سارة'], ['أختي']]);
+      const own = await run(change('K2', 'أنا بدرس طب', {}, { wrongPerson: true }));
+      expect([own.command.p_correct_memory_ids, own.command.p_correct_subjects, own.command.p_correct_person_names]).toEqual([[K2], ['SELF'], [null]]);
+      const another = await run(change('K2', 'منى بتدرس طب', { owner: 'OTHER', personName: 'منى' }, { wrongPerson: true }));
+      expect([another.command.p_correct_subjects, another.command.p_correct_person_names, another.command.p_correct_person_relations]).toEqual([['OTHER'], ['منى'], [null]]);
+      const nobody = await run(change('K2', 'أختي سارة بتدرس طب', { owner: 'OTHER' }, { wrongPerson: true }));
+      expect([nobody.command.p_correct_subjects, nobody.command.p_correct_person_names, nobody.command.p_correct_person_relations]).toEqual([['OTHER'], [null], [null]]);
+      expect((await run(change('K1', 'أنا ساكن في المحلة'))).command.p_correct_subjects).toBeUndefined();
+    });
+    it('keeps the words when only the person was wrong', async () => {
+      const said = await run(change('K2', 'أختي سارة بتدرس طب.', { owner: 'OTHER', personName: 'منى' }, { wrongPerson: true }));
+      expect([said.command.p_correct_subjects, said.command.p_correct_person_names, said.result.audit['known:NO_CHANGE']]).toEqual([['OTHER'], ['منى'], undefined]);
+      const unsaid = await run(change('K1', 'أنا ساكن في طنطا.', SARA));
+      expect([unsaid.command.p_correct_subjects, unsaid.command.p_correct_person_names]).toEqual([['OTHER'], ['سارة']]);
+      expect((await run(change('K1', 'أنا ساكن في طنطا.', {}, { wrongPerson: true }))).result.audit).toEqual({ 'known:NO_CHANGE': 1 });
+    });
+    it('without her saying so, drops nothing, moves nothing and calls nothing over', async () => {
+      const { command, result } = await run(change('K1', 'سارة ساكنة في المحلة', SARA));
+      expect([command.p_correct_memory_ids, command.p_ended_memory_ids, command.p_set_aside_ids, command.p_contents, command.p_subjects, command.p_person_names]).toEqual([[], [], [K1], ['سارة ساكنة في المحلة.'], ['OTHER'], ['سارة']]);
+      expect(command.p_lineage.sources).toEqual([{ memoryId: command.p_memory_ids[0], turnIds: [], memoryIds: [K1] }]);
+      expect(result.audit['known:CORRECTED_APART']).toBe(1);
+      expect((await run(change('K1', 'حد ساكن في المحلة', { owner: 'UNCLEAR' }, { wrongPerson: true }))).result.audit['known:UNCERTAIN_OWNER']).toBe(1);
+    });
+  });
+  it('0315: shows what an understanding rests on, for and against, as facts; what may not be given is not named', async () => {
+    const raw = { ...RAW, readings: [{ ...RAW.readings[0], for: [K3, randomUUID()], against: [K1], corrected: [K1] }] };
+    const source = (text: string) => JSON.parse(/<reflection_source>([\s\S]*)<\/reflection_source>/u.exec(text)?.[1] as string) as Record<string, any>;
+    expect(source(reflectionData(await materialOf([unit(T1, 'أ')], undefined, raw))).readings).toEqual([{ ref: 'R1', standing: 'ACTIVE', statement: 'بيقلق من الانتظار.', for: ['K3'], against: ['K1'], corrected: ['K1'] }]);
+    const barred = await reflectionMaterial(claimOf([unit(T1, 'أ')]), raw, async (kind, ids) => (kind === 'MEMORY' ? ids.filter((id) => id !== K1) : ids)) as ReflectionMaterial;
+    expect(source(reflectionData(barred)).readings[0]).toEqual({ ref: 'R1', standing: 'ACTIVE', statement: 'بيقلق من الانتظار.', for: ['K2'] }); // (the third fact, now the second one shown)
+    expect(source(reflectionData(barred)).known[1].text ?? source(reflectionData(barred)).known[1].content ?? source(reflectionData(barred)).known[1].statement).toBe('مستني رد الشركة.');
+  });
+  it.each([['ACTIVE', 'LESS_SURE', 'WEAK'], ['SUPPORTED', 'LESS_SURE', 'ACTIVE'], ['MIXED', 'LESS_SURE', 'WEAK'], ['SUPPORTED', 'WEAK', 'WEAK'], ['ACTIVE', 'WEAK', 'WEAK'], ['ACTIVE', 'STRONGER', 'SUPPORTED']])('0315: %s, said %s, is stored %s', async (status, standing, stored) => {
+    const material = await materialOf([unit(T1, 'أ')], undefined, { ...RAW, readings: [{ ...RAW.readings[0], status }] });
+    expect(verify({ readingMoves: [{ reading: 'R1', supports: [], contradicts: ['K1'], standing }] }, material).formation.moves).toEqual([expect.objectContaining({ readingId: R1, contradicting: [K1], standing: stored })]);
   });
   it('Stage 6A: what was over stays over when it is corrected, unless they mean it is so again; beside a record that was not over, it is not', async () => {
     const ended = (id: string, content: string) => ({ ...known(id, content), ended: true });
@@ -176,19 +219,21 @@ describe('ISR-01 Stage 5: what of a reflection is written', () => {
     expect([command.p_memory_ids, command.p_reaffirmed_memory_ids]).toEqual([[], [K1]]);
     expect(result.contexts).toEqual([{ id: C2, created: false, name: null, description: 'بيته في طنطا.', closed: false, add: [{ kind: 'MEMORY', id: K1 }], remove: [], joins: [C1] }]);
   });
-  it('a reading rests on facts about the person; new facts and readings can be pointed at by the rest', async () => {
+  it('a reading rests on what they told, about themselves or about someone in their life, never on a fact of an unknown subject; new facts and readings can be pointed at by the rest', async () => {
     const material = await materialOf([unit(T1, 'الرد اتأخر وأنا مش عارف أنام')]);
     const result = verify({ facts: [fact('N1', ['U1'], 'مش عارف أنام من القلق'), fact('N2', ['U1'], 'سارة قلقانة', { owner: 'OTHER', personName: 'سارة' })],
       readings: [{ ref: 'Q1', statement: 'الانتظار بيأثر على نومه.', supports: ['N1', 'K3', 'N2'], contradicts: [] }, { ref: 'Q2', statement: 'على حد تاني بس.', supports: ['N2', 'K2'], contradicts: [] }],
       readingMoves: [{ reading: 'R1', supports: ['N1', 'K3'], contradicts: [], standing: 'STRONGER' }], matters: [{ item: 'K3', state: 'RESOLVED' }, { item: 'N1', state: 'OPEN' }],
       contexts: [{ context: null, name: 'الانتظار', description: 'مستني ومش بينام.', add: ['Q1', 'N1', 'T1', 'Q2'], remove: [], joins: [], closed: false }],
       note: [{ sentence: 'مش بينام كويس.', rests: ['Q1', 'N1'] }, { sentence: 'من غير أساس.', rests: ['K99', 'T1'] }] }, material);
-    const id = (result.learned[0].command as Record<string, string[]>).p_memory_ids[0];
-    expect(result.formation.readings).toEqual([expect.objectContaining({ statement: 'الانتظار بيأثر على نومه.', supporting: [id, K3] })]);
+    const [id, other] = (result.learned[0].command as Record<string, string[]>).p_memory_ids;
+    expect(result.formation.readings).toEqual([expect.objectContaining({ statement: 'الانتظار بيأثر على نومه.', supporting: [id, K3, other] }), expect.objectContaining({ statement: 'على حد تاني بس.', supporting: [other, K2] })]);
+    const unknown = await materialOf([unit(T1, 'أ')], undefined, { ...RAW, known: [known(K1, 'ساكن في طنطا.', { subject: 'UNATTRIBUTED' })] });
+    expect(verify({ readings: [{ ref: 'Q1', statement: 'فهم', supports: ['K1'], contradicts: [] }] }, unknown).formation.readings).toEqual([]);
     expect(result.formation.moves).toEqual([{ readingId: R1, expectedVersion: 3, supporting: [id], contradicting: [], standing: 'SUPPORTED' }]);
     expect([result.formation.pendingResolved, result.formation.pendingOpen]).toEqual([[K3], [id]]);
     const q1 = result.formation.readings[0].id;
-    expect(result.contexts[0].add).toEqual([{ kind: 'READING', id: q1 }, { kind: 'MEMORY', id }, { kind: 'THREAD', id: TH1 }]);
+    expect(result.contexts[0].add).toEqual([{ kind: 'READING', id: q1 }, { kind: 'MEMORY', id }, { kind: 'THREAD', id: TH1 }, { kind: 'READING', id: result.formation.readings[1].id }]);
     expect(result.note).toEqual([{ sentence: 'مش بينام كويس.', memoryIds: [id], readingIds: [q1], unitIds: [] }]);
   });
   it('a sensitive matter nobody stated is not written into a context or the note, and a secret is written nowhere', async () => {

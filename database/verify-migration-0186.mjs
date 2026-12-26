@@ -27,6 +27,7 @@
 //
 // Every scenario but RC3 runs in one transaction that is rolled back.
 import assert from 'node:assert/strict';
+import { before0315Standing } from './isr-01-0315-anchor.mjs'; // ISR-01, the final focused package (0315; declared)
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import process from 'node:process';
@@ -528,7 +529,7 @@ async function verifyCatalogue(report) {
         // get_my_memory_compound_coverage_v1.
         const residuals = (await rows("SELECT to_regproc('public.get_my_memory_compound_coverage_v1') IS NOT NULL AS present"))[0].present;
         const unmarked = (src) => src.replace(/\r\n/gu, '\n').split('\n').filter((line) => !line.includes('-- CTKL-01 0229 PO-D7')).join('\n');
-        assert.ok(live.some((r) => (residuals ? unmarked(r.prosrc) : r.prosrc) === (residuals ? unmarked(body0213) : body0213)
+        assert.ok(live.some((r) => (residuals ? unmarked(before0315Standing(r.prosrc)) : before0315Standing(r.prosrc)) === (residuals ? unmarked(body0213) : body0213)
           && (!residuals || r.prosrc.split('\n').filter((line) => line.includes('-- CTKL-01 0229 PO-D7')).length === 1)),
         `S0 ${substitution.key}: the live body is 0213's declared successor of the 0186 body${residuals ? ' (plus 0229 PO-D7\'s one marked line)' : ''}`);
         continue;

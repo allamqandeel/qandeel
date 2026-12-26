@@ -181,6 +181,8 @@ export interface VerifiedUnderstandingCorrection {
    * it as CORRECTED under this replacement, so it is neither true now nor valid history.
    */
   readonly alsoTargetMemoryIds?: readonly string[];
+  /** 0315: whom the corrected fact is about, only when ANDEEL said that it was filed under the wrong person; otherwise it stays about the same one. */
+  readonly subject?: 'SELF' | 'OTHER';
   /** What the replacement rests on beside its source turn and the Memory it corrects (0290). */
   readonly sources?: UnderstandingEvidenceSources;
 }

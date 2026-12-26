@@ -64,6 +64,9 @@ const M0229 = '0229_cross_topic_knowledge_links_01_memory_integrity_residuals_v1
 // links as not current, unchanged. It is admitted for that comment alone: its executable SQL (comments stripped) never
 // names, calls or redefines L1 or L3, and the comment names L3 exactly once. Held to exactly that below.
 const M0247 = '0247_intel_semantic_review_01_person_deletion_routes_v1.sql';
+// RE-ANCHORED by ISR-01, the final focused package (0315; Product Owner, 2026-12-27; a declared Controlled Change on L1): what the person tells of someone in
+// their life stands as evidence like what they tell of themselves; NOT_SELF is no longer given. Two counted edits of L1, L3 is not named. Held to that below.
+const M0315 = '0315_intel_semantic_review_01_shared_corrections_v1.sql';
 const M0311 = '0311_intel_semantic_review_01_growth_v1.sql';
 const L1_SIGNATURE = "'public.personal_evidence_standing_v1(uuid,text,timestamp with time zone)'";
 const PO_D7 = '-- CTKL-01 0229 PO-D7';
@@ -120,8 +123,9 @@ const shipped = Object.freeze({
   m0229: read(`${MIGRATIONS}/${M0229}`),
   m0292: read(`${MIGRATIONS}/0292_intel_semantic_review_01_personal_reply_knowledge_v1.sql`).replace(/\r\n/gu, "\n"),
   m0247: read(`${MIGRATIONS}/${M0247}`),
+  m0315: read(`${MIGRATIONS}/${M0315}`),
   m0311: read(`${MIGRATIONS}/${M0311}`),
-  otherMigrationTexts: readdirSync(join(root, MIGRATIONS)).filter((name) => name.endsWith('.sql') && name !== M0151 && name !== M0152 && name !== M0186 && name !== M0200 && name !== M0210 && name !== M0213 && name !== M0219 && name !== M0220 && name !== M0224 && name !== M0229 && name !== M0247 && name !== M0311).map((name) => read(`${MIGRATIONS}/${name}`)).join('\n'),
+  otherMigrationTexts: readdirSync(join(root, MIGRATIONS)).filter((name) => name.endsWith('.sql') && name !== M0151 && name !== M0152 && name !== M0186 && name !== M0200 && name !== M0210 && name !== M0213 && name !== M0219 && name !== M0220 && name !== M0224 && name !== M0229 && name !== M0247 && name !== M0315 && name !== M0311).map((name) => read(`${MIGRATIONS}/${name}`)).join('\n'),
   api: apiSources(),
   mobileApi: read('apps/mobile/src/runtime-entry/understanding-api.ts'),
   mobileCopy: read('apps/mobile/src/understanding/copy.ts'),
@@ -156,6 +160,7 @@ function migrationViolations(world) {
   if (!/WHEN \(NOT \(OLD\.supporting_evidence_ids <@ NEW\.supporting_evidence_ids AND OLD\.contradicting_evidence_ids <@ NEW\.contradicting_evidence_ids\)\)/u.test(world.m0151)) out.push('the link-removal guard does not fire on every removal');
   if (!/GRANT EXECUTE ON FUNCTION public\.hypothesis_evidence_reliance_v1\(uuid\[\]\) TO authenticated;/u.test(world.m0151)) out.push('the authenticated reliance read is not granted');
   if ((world.m0151.match(/^GRANT EXECUTE ON FUNCTION /gmu) ?? []).length !== 4) out.push('0151 grants EXECUTE on something beyond the three entry points and the unchanged selector');
+  if ((code(world.m0315).match(/personal_evidence_standing_v1/gu) ?? []).length !== 1 || /hypothesis_evidence_change_core_v1/u.test(world.m0315)) out.push('0315 does more to L1 / L3 than its one declared edit');
   if (/personal_evidence_standing_v1|hypothesis_evidence_change_core_v1/u.test(world.otherMigrationTexts)) out.push('another migration references the L1 / L3 predicates');
   if (/personal_evidence_standing_v1|hypothesis_evidence_change_core_v1/u.test(code(world.m0247))
     || (world.m0247.match(/personal_evidence_standing_v1/gu) ?? []).length !== 0

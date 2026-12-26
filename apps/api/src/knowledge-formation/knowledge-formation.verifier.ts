@@ -11,12 +11,13 @@ import {
 } from './knowledge-formation.types';
 
 const STANDING_TARGET: Readonly<Record<FormationStanding, HypothesisStatus | null>> = {
-  UNCHANGED: null, STRONGER: 'SUPPORTED', MIXED: 'MIXED', WEAKER: 'WEAK', NO_LONGER_HOLDS: 'RETIRED',
+  UNCHANGED: null, STRONGER: 'SUPPORTED', MIXED: 'MIXED', LESS_SURE: 'ACTIVE', WEAK: 'WEAK', NO_LONGER_HOLDS: 'RETIRED',
 };
 
 /** The status a standing moves a Reading to, on a canonical edge only (0036); null when it moves nothing. */
 export function standingTarget(current: HypothesisStatus, standing: FormationStanding): HypothesisStatus | null {
-  const target = STANDING_TARGET[standing];
+  // Less sure of what was not well supported to begin with: there is one level under it, as before (0315).
+  const target = standing === 'LESS_SURE' && current !== 'SUPPORTED' ? 'WEAK' : STANDING_TARGET[standing];
   if (target === null || target === current) return null;
   if (canTransitionHypothesis(current, target)) return target;
   // A WEAK Reading that is better supported returns to ACTIVE first: the only upward edge 0036 gives it.

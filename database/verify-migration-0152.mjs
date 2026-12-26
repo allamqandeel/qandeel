@@ -49,6 +49,7 @@
 //         the 0151 bind guard over the same Memory, both orders, no 40P01.
 // Committed race fixtures are removed and the removal is checked; the scratch database is dropped.
 import assert from 'node:assert/strict';
+import { before0315Standing, sharedCorrections0315Applied } from './isr-01-0315-anchor.mjs'; // ISR-01, the final focused package (0315; declared)
 import { randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -456,7 +457,7 @@ async function verifyCatalog() {
       : notesKey && await voiceNotesApplied(rows) ? normalizeBody(notesBody(notesKey))
       : name === 'public.background_record_memory_v1' && await voiceFoundationApplied(rows)
         ? normalizeBody(substitutedBody('background-memory-writer')) : bodyOf(text0152, name, { replace });
-    assert.equal(live, expected, `${name} is exactly the 0152 body (or its declared 0183 / 0186 / 0213 successor; 0229 PO-D7: one marked line)`);
+    assert.equal(name === 'public.personal_evidence_standing_v1' ? before0315Standing(live) : live, expected, `${name} is exactly the 0152 body (or its declared 0183 / 0186 / 0213 successor; 0229 PO-D7: one marked line)`);
   }
   for (const [name, signature] of [
     ['public.reevaluate_withdrawn_hypothesis_evidence_core_v1', 'public.reevaluate_withdrawn_hypothesis_evidence_core_v1(uuid,integer)'],
@@ -617,13 +618,15 @@ async function verifyEvidenceProtection() {
   assert.deepEqual(l2, [self], 'OTHER and UNATTRIBUTED are never personal Evidence');
 
   stage = 'CC-M2\': the standings, with the subject taints before LAPSED';
-  assert.deepEqual([await standing(me, self), await standing(me, other), await standing(me, unattributed)], ['CURRENT', 'NOT_SELF', 'UNATTRIBUTED']);
+  // RE-ANCHORED by ISR-01, the final focused package (0315, 2026-12-27; declared): what they told of someone else stands like their own; an unknown subject as before.
+  const of0315 = await sharedCorrections0315Applied(rows);
+  assert.deepEqual([await standing(me, self), await standing(me, other), await standing(me, unattributed)], ['CURRENT', of0315 ? 'CURRENT' : 'NOT_SELF', 'UNATTRIBUTED']);
   const soon = 'CURRENT_TIMESTAMP + interval \'400 days\'';
   const selfExpiring = await memory(me, { subject: 'SELF', expiresIn: 30, type: 'TEMPORARY_STATE' });
   const otherExpiring = await memory(me, { subject: 'OTHER', expiresIn: 30, type: 'TEMPORARY_STATE' });
   const unattributedExpiring = await memory(me, { expiresIn: 30, type: 'TEMPORARY_STATE' });
   assert.deepEqual([await standing(me, selfExpiring, soon), await standing(me, otherExpiring, soon), await standing(me, unattributedExpiring, soon)],
-    ['LAPSED', 'NOT_SELF', 'UNATTRIBUTED'], 'expiry never turns a subject taint into LAPSED');
+    ['LAPSED', of0315 ? 'LAPSED' : 'NOT_SELF', 'UNATTRIBUTED'], 'expiry never turns a subject taint into LAPSED');
 
   stage = 'CC-M3\': both subject standings taint; SELF support alone is relied on';
   const onSelf = await hypothesis(me, { supporting: [self] });
@@ -631,9 +634,9 @@ async function verifyEvidenceProtection() {
   const mixed = await hypothesis(me, { supporting: [self, unattributed] });
   const contradictedByOther = await hypothesis(me, { supporting: [self], contradicting: [other] });
   assert.deepEqual([await change(onSelf), await change(onOther), await change(mixed), await change(contradictedByOther)],
-    ['NONE', 'NO_REMAINING_SUPPORT', 'REVIEW_PENDING', 'REVIEW_PENDING']);
+    ['NONE', of0315 ? 'NONE' : 'NO_REMAINING_SUPPORT', 'REVIEW_PENDING', of0315 ? 'NONE' : 'REVIEW_PENDING']);
   assert.equal(await housekeep(me), 0, 'the housekeeping still detaches only WITHDRAWN links');
-  assert.deepEqual([await change(onOther), await change(mixed)], ['NO_REMAINING_SUPPORT', 'REVIEW_PENDING'], 'identical after the housekeeping');
+  assert.deepEqual([await change(onOther), await change(mixed)], [of0315 ? 'NONE' : 'NO_REMAINING_SUPPORT', 'REVIEW_PENDING'], 'identical after the housekeeping');
 
   stage = 'CC-M1: an OTHER or UNATTRIBUTED Memory cannot be attached (22023), as the owner\'s own attach';
   const target = await hypothesis(me, { supporting: [self] });
