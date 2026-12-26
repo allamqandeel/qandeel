@@ -5,7 +5,7 @@
 'use strict';
 
 /** The launcher's own terms. The quiet period is the PRODUCT's five minutes, never a shorter one. */
-const LAUNCH = Object.freeze({ arch: 'stage5', base: 'arc1', unified: 'active', 'quiet-ms': '300000', call: 'live', budget: 'stage6b', template: 'isr_s6_u309' });
+const LAUNCH = Object.freeze({ arch: 'stage5', base: 'arc1', unified: 'active', 'quiet-ms': '300000', call: 'live', budget: 'stage6b', template: 'isr_s6_u310' });
 
 /** The server's settings. No completed capability has a switch (INTEL-48). */
 const SWITCHES = Object.freeze({ MODEL_PROVIDER: 'openai', OPENAI_QUALIFICATION_MODE: 'SYNTHETIC_ONLY', READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: 'open' });

@@ -4685,6 +4685,11 @@ The status is unchanged.
 - The two iPhone 17 jobs were cancelled. That is missing evidence, not a pass.
 - Accepted for integration only. Status unchanged.
 
+*Re-observation (`INTEL-SEMANTIC-REVIEW-01` ARC 2 Stage 6B, pull request #443 merged as `f061b96b`, 2026-12-26; status unchanged; [record](e2e/intel-semantic-review-01/ANDEEL_STAGE6B_RECORD.md) section 8):* World gate run 51882785900 on `010c8f7a`.
+- iPhone SE / 16e en: S-TAP **FAILED** (a tap in the Shared World at Far opened no sheet and no deeper depth), and ten cases NOT TESTED, most because a World did not open. Cause not known; not classified as environmental.
+- iPhone 17 ar was cancelled: missing evidence, not a pass. iPhone 17 en passed.
+- Accepted for integration only.
+
 ### `QAN-BL-CI-05` — Test-Fixture Cleanup / CI Hygiene: the S8B-05 CP2 Spoken-Turn Proof Leaves Orphaned Ledger Usage and Rating Rows in the Shared CI Database
 
 - **Title / Finding:** the teardown of `apps/api/scripts/s8b-05-cp2-spoken-turn-synthetic-proof.ts`
@@ -5263,6 +5268,8 @@ frame 79. Export with audio was accepted on the physical iPhone (Task 11 accepta
 *Progress note (`RECOVERY-01` Task 11, after its merge, 2026-12-14; no field changed; [record §7](e2e/QANDEEL_RECOVERY_01_TASK_11_IOS_REAL_EXPERIENCE_IMPLEMENTATION_RECORD_v1.md).10):* the Product Owner
 APPROVED EX-T11-02 and EX-T11-04 and Task 11 merged via pull request #434 as `87219b70` (the tree equals the reviewed head `4855c0ca`). On `4855c0ca` both recurred with the same signatures; the
 export host tests were CANCELLED (no runner; PASS on `3339a475`).
+
+*Re-observation (`INTEL-SEMANTIC-REVIEW-01` ARC 2 Stage 6B, pull request #443 merged as `f061b96b`, 2026-12-26; status unchanged; [record](e2e/intel-semantic-review-01/ANDEEL_STAGE6B_RECORD.md) section 8):* Replay gate run 51882785771 on `010c8f7a`. C-SEEK-PLAYING NOT TESTED on iPhone 17 ar and iPhone SE / 16e en (late touches); iPhone 17 en passed. Accepted for integration only.
 
 ### `QAN-BL-REPLAY-S9-01` — Stage 9 Must Complete Public Publishing and CW2-08 for Every Source, Integrate Replay Without Rebuilding It, and Close Only With No Replay Regression
 
@@ -8723,6 +8730,8 @@ request). Nothing here authorizes implementation (BG-07).
 - **Exit criterion.** P04 (physical absence from storage, HEAD 404, no key, handle or media reference left) passes on
   all four PostgREST versions on the head to be released, or a diagnosed cause is corrected and so proven.
 
+*Re-observation (`INTEL-SEMANTIC-REVIEW-01` ARC 2 Stage 6B, pull request #443 merged as `f061b96b`, 2026-12-26; status unchanged; [record](e2e/intel-semantic-review-01/ANDEEL_STAGE6B_RECORD.md) section 8):* P04 failed again on v12.2.9 in API CI 51749593827 (`main`, `d424ec51`) and 51882785867 (`010c8f7a`). Accepted for integration only; the release blocker stands.
+
 ### `QAN-BL-CI-14` — ISR-01 Stage 2 Live-PostgREST Evidence Not Reached at `def46fec` — Not Passed
 
 - **Origin.** The same run and step as `QAN-BL-MATCH-07`. The PostgREST loop stops at its first failure.
@@ -8760,6 +8769,8 @@ from the merge of its pull request). Nothing here authorizes implementation (BG-
 *Re-observation (PR #439 merged as `580c84c3`, 2026-12-21):* API CI run 50901759449 on `273686af` failed only at the S6-06 P04 PostgREST proof and its evidence-recording step, as main does.
 - Accepted for the Stage 3 integration only.
 - `QAN-BL-MATCH-07` stays a release blocker. Status unchanged.
+
+*Re-observation (`INTEL-SEMANTIC-REVIEW-01` ARC 2 Stage 6B, pull request #443 merged as `f061b96b`, 2026-12-26; status unchanged; [record](e2e/intel-semantic-review-01/ANDEEL_STAGE6B_RECORD.md) section 8):* API CI 51882785867 stopped at P04 on v12.2.9, so the proofs after it did not run. Not passed.
 
 ### `QAN-BL-INTEL-31` — Reading Writer / Reader Mismatch: a Stored Reading Whose Statement Has Edge Whitespace Fails Every Later Reply (Found as the C-20 Long-Call Preflight Failure)
 

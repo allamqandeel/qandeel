@@ -328,3 +328,5 @@ The exceptions and release blockers below stay open. No further CI and no broad 
 
 **The media erasure finding stays unresolved: `QAN-BL-MATCH-07`.** A removed introduction photo (`intro-media/c4b2e21b-…`) was still in the storage directory after the erasure worker had run. The storage log shows the worker's listing of `intro-media/` and no delete request, the same
 signature as on pull request 437. The cause is not diagnosed, and it is **not** called environmental. It blocks a public release. Related: `QAN-BL-CI-14` (the proofs not reached), `QAN-BL-CI-04` (the iOS World case).
+
+**Closed (Product Owner, 2026-12-26).** Stage 6A development: **CLOSED**. Formal acceptance stays **NOT MET**. The common disposition of Stage 6 is in the [Stage 6B record](ANDEEL_STAGE6B_RECORD.md) section 8.
