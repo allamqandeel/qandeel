@@ -1,0 +1,24 @@
+{
+ "schema": "ANDEEL_STAGE7_CHECK11_FROZEN_V1",
+ "on": "2026-12-27",
+ "candidate": "e1617dd950576a73fbff273abe2ccc06ff087677",
+ "correctedStage6": "80e7ca00824d150a40c8be736a99442b276b6fe6",
+ "cases": {
+  "sha256": "a929951fad2d4722d2205e7178f79cef7825a8e4482b37c8448b0c7c0f232a5d",
+  "author": "an independent author; the format and the criteria were written first, and the cases have not been changed by the implementer"
+ },
+ "rounds": 3,
+ "ceilingUsd": 0.19,
+ "authorized": false,
+ "files": {
+  "CHECK11-FORMAT.md": "b18c88c511ed61ebc9d062c2c21e2068ea9aec5e0fa2a40fc05344dbaf1f35e2",
+  "CHECK11-CRITERIA.md": "1cabd888095c186e57bbab87ce9475dada8d0267535f7833d3a2504e2ed4b552",
+  "check11-form.cjs": "84dfa28bb31d15a7721597dd2da79bf195ff8b6e6207c6652adc5d6e50943df2",
+  "check11-facts.cjs": "bc1876a7be3837dd2270299d4f4bf0ad9fedeefe29c8d68d27693f50f3737f56",
+  "check11-read.mjs": "ef491261c22d23329a738b0f78eaeebb8b2fb3e20b74b59f434244dd2c405aef",
+  "pair-verdict.mjs": "68a8cf6e5ff660fd23e582814f84e2e1bd2c45abfbd6329175b9e0b86ba2dbc5"
+ },
+ "lifeE": {
+  "sealed": true
+ }
+}

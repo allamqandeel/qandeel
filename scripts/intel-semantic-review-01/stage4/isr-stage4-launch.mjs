@@ -248,8 +248,8 @@ if (judgeLife !== undefined) {
 if (args.cases !== undefined) {
   // Stage 7: the direct cases (stage7-cases.ts), each once; --case is the frozen life beside them, for the record's name only.
   if (!isAbsolute(args.cases) || !existsSync(args.cases)) refuse('--cases=<absolute path of the frozen cases>');
-  // The thirty short cases (check30.ts) name their own schema; --slots=B,C runs only those letters; --inject names failures put in on purpose (free runs only).
-  const thirty = JSON.parse(readFileSync(args.cases, 'utf8')).schema === 'ANDEEL_STAGE7_CHECK30_V1';
+  // The short cases (check30.ts, check11.ts) name their own schema; --slots=B,C runs only those letters; --inject names failures put in on purpose (free runs only).
+  const runner = { ANDEEL_STAGE7_CHECK30_V1: 'check30.ts', ANDEEL_STAGE7_CHECK11_V1: 'check11.ts' }[JSON.parse(readFileSync(args.cases, 'utf8')).schema] ?? 'stage7-cases.ts';
   if ((args.slots !== undefined && !/^[ABC](?:,[ABC])*$/u.test(args.slots)) || (args.inject !== undefined && PAID)) refuse('--slots=A,B,C; --inject in free runs only');
   const casesDb = `isr_s7cs${stamp}`; const casesOut = join(outRoot, 'runs', mode, 'cases', stamp);
   const made = spawnSync(process.execPath, [join(ISR, 'isr-db.mjs'), 'clone', casesDb, `--from=${LAUNCH.template}`, `--port=${PORT}`], { cwd: REPO, encoding: 'utf8' });
@@ -258,7 +258,7 @@ if (args.cases !== undefined) {
   const env = Object.fromEntries(KEEP.filter((n) => process.env[n] !== undefined).map((n) => [n, process.env[n]]));
   Object.assign(env, { NODE_ENV: 'development', TS_NODE_TRANSPILE_ONLY: 'true', ...SWITCHES, ...guardEnv, CTKL_RUN_LABEL: `andeel-s7-cases-${mode}-${stamp}`, CTKL_DISPOSABLE_DB: `127.0.0.1:${PORT}`, S7_DB: casesDb, S7_OUT: casesOut, S7_CASES: args.cases, ...(args.slots ? { S7_SLOTS: args.slots } : {}), ...(args.inject ? { S7_INJECT: args.inject } : {}), ...(!PAID && process.env.S7_DEV ? { S7_DEV: process.env.S7_DEV } : {}),
     ...(PAID ? {} : { S7_FIXTURES: join(HERE, 'isr-stage4-fixtures.cjs') }) });
-  const ran = spawnSync(process.execPath, [...preloads, join(REPO, 'node_modules', 'ts-node', 'dist', 'bin.js'), '--project', join(REPO, 'apps', 'api', 'tsconfig.json'), join(ISR, 'stage7', thirty ? 'check30.ts' : 'stage7-cases.ts')], { cwd: REPO, env, stdio: 'inherit' });
+  const ran = spawnSync(process.execPath, [...preloads, join(REPO, 'node_modules', 'ts-node', 'dist', 'bin.js'), '--project', join(REPO, 'apps', 'api', 'tsconfig.json'), join(ISR, 'stage7', runner)], { cwd: REPO, env, stdio: 'inherit' });
   log(`${mode.toUpperCase()} cases exited ${ran.status ?? 1}; ${casesOut}`);
   finish(ran.status ?? 1, ran.status === 0);
 }
