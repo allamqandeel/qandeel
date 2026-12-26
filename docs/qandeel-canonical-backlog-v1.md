@@ -9438,14 +9438,23 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 6B engineering acceptance (2
 - **Status.** `DEFERRED — OWNED`.
 - **Exit criterion.** An ordinary sentence of this shape changes no memory and is answered as conversation, a real correction still works, and a confirmed request to forget that matches several facts ends either in forgetting what the person meant or in an open question that is not lost.
 
-*Finding 1 corrected (2026-12-26, authorized by the Product Owner; local, awaiting review, effective from the merge that carries it;
+*Finding 1 corrected (2026-12-26, authorized by the Product Owner; local, `075c9650`; engineering correction **ACCEPTED** by the Product Owner on 2026-12-26, which is not a semantic verification with the real Luna; effective from the merge that carries it;
 [amendment](e2e/intel-semantic-review-01/ANDEEL_INTEL52_CONTROLLED_AMENDMENT_v1.md)):* the correction and reversal patterns are removed for everyone,
 with nothing in their place. A correction is made by the background reading where analysis runs, and by Luna's question and the person's "yes" in every
 permission state; her MEMORY text follows the permission. A consent gap found on the way is closed by `0312`: after a withdrawal, the app's own replies
 about what is stored reach no model.
 
-**Still open:** finding 2; a waiting question answered with two number words («ثانية واحدة بس») is asked again; and, with the real Luna, whether she asks for
-the confirmation where analysis does not run. None is shown by the free evidence.
+**Still open** (Product Owner, 2026-12-26; none is accepted as resolved, and `0312` resolves none of them):
+
+- *Privacy, protection obligations before general activation.* (a) An ordinary reply of Luna's from before a withdrawal that itself repeats stored
+  knowledge still reaches the model: no trusted record marks it. (b) A memory question of hers from before a withdrawal that has no command record.
+  (c) A withdrawal that falls between the last permission read and the sending of the request; it takes effect from the next message.
+- *Memory control.* (d) Finding 2, the confirmed forgetting that matches two stored facts. (e) An ordinary expression such as «ثانية واحدة بس» read as a
+  choice of numbers while a confirmation is waiting; the question is asked again and nothing changes.
+- *Real model.* (f) Whether Luna naturally asks for the confirmation of a correction where analysis does not run.
+
+**Integration.** No separate pull request now. The candidate stays whole on `intel/i52-natural-correction` and can be adopted without Stage 7. In any later
+comparison of Stage 7 it is applied equally to both sides, so that its benefit is not credited to Stage 7.
 
 ---
 

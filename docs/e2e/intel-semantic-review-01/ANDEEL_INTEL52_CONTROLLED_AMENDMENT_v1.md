@@ -1,6 +1,6 @@
 # ANDEEL: INTEL-52. Ordinary speech is not a memory command, and what a reply may carry follows the permission
 
-**Slice:** `QAN-BL-INTEL-52`, finding 1 and the consent gap found before its removal. **IMPLEMENTED LOCALLY, AWAITING PRODUCT OWNER REVIEW.** The item stays open (section 8).
+**Slice:** `QAN-BL-INTEL-52`, finding 1 and the consent gap found before its removal. **IMPLEMENTED LOCALLY (`075c9650`); ENGINEERING ACCEPTED BY THE PRODUCT OWNER, 2026-12-26.** Not a semantic verification with the real Luna. The item stays open (section 8 and the backlog entry).
 **Date:** 2026-12-26. **Branch:** `intel/i52-natural-correction`, from Stage 6 (`f061b96b`). Independent of the Stage 7 candidate, which is not accepted. No push, pull request, CI or hosted change. No provider request: USD 0.00.
 **Authority:** Product Owner, "FINAL INSTRUCTION APPROVAL & LOCAL IMPLEMENTATION AUTHORIZATION", 2026-12-26.
 
