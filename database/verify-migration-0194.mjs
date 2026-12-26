@@ -697,7 +697,9 @@ async function verifyStatic() {
       '0308_intel_semantic_review_01_initiatives_v1.sql', '0309_intel_semantic_review_01_opening_message_v1.sql',
       '0310_intel_semantic_review_01_forgotten_knowledge_v1.sql',
       // RE-ANCHORED by ISR-01 Stage 7 and QAN-BL-INTEL-52 (2026-12-26; declared): 0311, then 0312 follow 0310.
-      '0311_intel_semantic_review_01_growth_v1.sql', '0312_intel_semantic_review_01_ordinary_speech_v1.sql'], 'after 0196 exactly the four COSMOS E-2 migrations, then 0201, then 0202, then 0203, then 0204, then 0205, then 0206, then 0207, then 0208, then 0209, then 0210, then 0211, then 0212, then 0213, then 0214, then 0215 .. 0223'));
+      '0311_intel_semantic_review_01_growth_v1.sql', '0312_intel_semantic_review_01_ordinary_speech_v1.sql',
+      // RE-ANCHORED by QAN-BL-INTEL-47 (2026-12-26; declared): 0313 follows 0312.
+      '0313_intel_semantic_review_01_names_forgotten_v1.sql'], 'after 0196 exactly the four COSMOS E-2 migrations, then 0201, then 0202, then 0203, then 0204, then 0205, then 0206, then 0207, then 0208, then 0209, then 0210, then 0211, then 0212, then 0213, then 0214, then 0215 .. 0223'));
   const m0194 = readFileSync(`database/migrations/${M0194}`, 'utf8');
   const executable = m0194.replace(/^\s*--.*$/gmu, '');
   ok(!/GRANT /u.test(executable), '0194 grants nothing');

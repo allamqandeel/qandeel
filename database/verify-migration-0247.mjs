@@ -401,7 +401,9 @@ async function scenarios(report) {
     const keptReading = await reading(x.u, { supporting: [x.mA, x.mB] });
     const onlyReading = await reading(x.u, { supporting: [x.mA] });
     assert.equal(await del(x.u, 'SESSION', x.A), 'DELETED');
-    assert.deepEqual(await usable(x.u, 'READING', [keptReading, onlyReading]), [keptReading], 'K2 the Reading resting only on A is barred at once; K1 the other is usable');
+    // RE-ANCHORED by 0313 (2026-12-26, declared; the Product Owner's decision of 2026-12-25, QAN-BL-INTEL-47 item 2): K1 keeps the other and
+    // re-evaluates it, and it is not given again with the text it had - Luna may form it anew.
+    assert.deepEqual(await usable(x.u, 'READING', [keptReading, onlyReading]), [], 'K2 the Reading resting only on A is barred at once; K1 the other is kept and withheld');
     const run = await runOf(x.u, 'SESSION', x.A);
     assert.equal(await count("SELECT count(*) FROM cognition_private.erasure_run_subjects WHERE run_id = $1 AND kind = 'READING_KEPT' AND id = $2", [run.id, keptReading]), 1);
     const before = await count("SELECT count(*) FROM public.confidence_evaluations WHERE target_id = $1", [keptReading]);

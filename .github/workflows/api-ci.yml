@@ -2112,6 +2112,10 @@ jobs:
       # person's words, every other reply and every row stay as they were, and all of it is back when the consent is (N1 gives them, as before).
       - name: Verify QAN-BL-INTEL-52 ordinary speech and withdrawn memory exchanges (0312) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:ordinary-speech
+      # QAN-BL-INTEL-47 (0313): the name Luna gave a part of the person's life goes with what it was written from - with a deleted conversation, through an
+      # understanding, through a joined part, with a forgetting - and no other name does (N1, N2 give it, as before).
+      - name: Verify QAN-BL-INTEL-47 names of what was forgotten (0313) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:names-forgotten
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
