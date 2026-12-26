@@ -729,3 +729,85 @@ Proposed, **not authorized**: levels written as Luna means them, with reasons sh
 
 The recorded results of section 19 are not rewritten. The section 19 reference was the earlier Stage 7 (`cb750d61`), so the refined Stage 7 has not been compared with Stage 6.
 Life E: content not read; a cost check loaded the file and printed only its seven top-level field names. Reserve USD 4.00 untouched. Not pushed.
+
+## 21. The final focused package: built, on both versions, and proven for free (2026-12-27, local)
+
+Authorized by the Product Owner on 2026-12-27: three corrections, one migration, the same on corrected Stage 6 and on Stage 7, and the repair of the check tool. USD 0.00. Not pushed, no CI, not merged, nothing activated. **This is engineering verification with a stand-in. No real model has read the new wording; no gain in intelligence is claimed.**
+
+| Candidate | Commit | Branch | Built on |
+|---|---|---|---|
+| Final Stage 7 | `e1617dd950576a73fbff273abe2ccc06ff087677` | `isr01/s7-final-package` | `09f534a7`, kept as it is |
+| Corrected Stage 6 | `80e7ca00824d150a40c8be736a99442b276b6fe6` | `isr01/s6-final-package` | `c32ce44c`, kept as it is |
+| Check tool and frozen cases | `4b083b320caa590f1a43f7d915deeb9c2f051cd1` | `isr01/s7-final-package` | the Stage 7 candidate; no product file |
+
+### 21.1 What changed
+
+| Change | Now |
+|---|---|
+| 1. Certainty and evidence | Luna may say `LESS_SURE` or `WEAK`. Less sure of something well supported is stored one level down (`ACTIVE`), not at the lowest. Each understanding comes to Reflect with the facts it rests on, for and against, as they read now, and which of them were corrected since; the facts themselves are in the request. What is forgotten, deleted or withheld stays out |
+| 2. Whom a fact is about | A correction may say `wrongPerson`: the new fact is filed under whom she names, atomically, and the old one keeps its history. The account that owns the fact never changes. **When she names somebody else without saying so**, nothing is dropped and nothing is attributed for her: her words become a fact of their own under whom she named, and the old item is set aside, not ended; she can bring it back |
+| 2b. Others as evidence | What the person told of somebody in their life may support an understanding of the person. A fact whose subject is unknown still may not. Her instruction adds that it settles nothing about the other person by itself |
+| 3. Text B | The Product Owner's wording, letter by letter. Texts A and C are unchanged |
+
+Found and corrected on the way, inside these changes: the wrong person's words were given back as what the fact said "before"; a corrected fact could keep the earlier person's label.
+
+### 21.2 The exact instruction changes
+
+- Reflect: "…`supports` and `contradicts` are the N# and K# it rests on, about the person or about someone in their life. What they told of someone else can show what that person is to them and what they are living through; by itself it settles nothing about that person."
+- Reflect: "…LESS_SURE (you still hold it, with less certainty than before), WEAK (little holds it up now)… standing in readings is how you held it until now; for and against are the known facts it rests on, and corrected those of them that were put right since."
+- Reflect: "When an item was filed under the wrong person, wrongPerson is true and owner says whom it is really about; otherwise wrongPerson is false and it stays about the same person."
+- Reply, text B: as approved in section 4 of the authorization.
+
+### 21.3 The same on both versions
+
+One migration file, one verifier and one set of scripts were applied to both. Ten database functions changed on both; in nine the change is the same word for word; in `server_reflection_material_v1` it differs only in how Stage 7 asks, for all understandings at once instead of one by one, which are withheld (`0313`). An eleventh, `words_before_v1`, exists on Stage 7 only. In the application the difference is Stage 7's own `grewFrom` and the version names (`andeel-reflection-v8`, `andeel-reflection-v5-1`).
+
+### 21.4 Free verification
+
+| Check | Stage 7 | Corrected Stage 6 |
+|---|---|---|
+| Verifier of `0315` on real PostgreSQL, 14 scenarios with negative controls: both directions, atomicity, two at once, dependents, deletion, forgetting, Replay, another user | pass | pass |
+| Earlier verifiers | 47 pass | 22 pass, those that read what `0315` changes |
+| All unit tests of the API | 470 suites, 9,740 tests pass, 1 skipped | 469 suites, 9,732 pass, 1 skipped |
+| Contract tests | 2,096 pass, 4 skipped; the forward-safety contract, run alone, passes | 1,956 pass, without the forward-safety contract |
+
+Ten older verifiers name the text of a function `0315` changes; each accepts exactly the declared edits (`isr-01-0315-anchor.mjs`), and two contracts were updated for the wider rule of 2b. On Stage 6, 49 suites first did not load, because that checkout does not resolve `@andeel/runtime`; with the path given they pass. Verifier `0294` and the forward-safety contract need several minutes each and were run alone.
+
+### 21.5 Size and time, Reflect only (made-up vaults, estimated tokens)
+
+| Vault | Facts given | Data tokens | Reading the material, median |
+|---|---|---|---|
+| 60 facts, 10 understandings | 60, 60 | 4,645 to 4,769 | 25 to 42 ms |
+| 300 facts, 60 understandings | 74, 92 | 6,890 to 8,427 | 68 to 136 ms |
+| 3,000 facts, 400 understandings | 74, 92 | 6,930 to 8,377 | 390 to 645 ms |
+
+The instructions of Reflect grow by about 120 tokens. A reply grows by about 55, only for a person for whom automatic analysis is off. No request is added. The added time is in the background, not in a reply.
+
+### 21.6 Cognitive Freedom Audit
+
+- Requests of the free rehearsal were read as sent: every one of 21 evidence references led to a fact with its words; nothing of the cases' judgement or of a criterion was in any request.
+- Added: a word for a degree, reasons, a way to say whom a fact is about. No count, threshold, required question, step or request. The register holds two changed entries, both technical.
+- Kept on purpose: a fact rests on the person's own words; an item of unknown subject is not corrected or used; the lexical check on sensitive inferences.
+- **Still narrower than Luna.** (1) Below "well supported" there is one level: less sure of a plainly held understanding is stored as weak. (2) A correction is completed only by a yes from a list of words: "yes, and I live alone now" is not taken, and the stored line stays. Seen in all three cases of the rehearsal. Inherited, outside the package, not corrected: `QAN-BL-INTEL-52` (h). (3) The older canonical path to evidence (`canonical_eligible_memory_ids_v1`) still takes only facts about the person. (4) The sensitive-inference check compares words and cannot tell whose matter was named.
+
+### 21.7 The check tool, repaired
+
+`check11.ts` lives each life talk by talk: facts, levels, subjects and permission are written by the product's own operations; a life that does not stand as written is `BROKEN` and is not judged. Only the lines of past talks and their division are written as records; the lives hold no earlier note or part of life. The reader is given day, hour and person. A decision is followed to the store: stored, refused, not stored, not retrieved. For the later comparison (`pair-verdict.mjs`), a reader that contradicts itself after the order is reversed is `INCONCLUSIVE`, never equal.
+
+Eleven cases by an independent author, written after the format and the criteria. Rehearsal from the committed head: 11 of 11, 18 requests to the stand-in, about 80 seconds, estimated at USD 0.020 a round (0.06 for three; ceiling 0.19). Four failures put in on purpose were named rightly.
+
+| Frozen | SHA-256 |
+|---|---|
+| Cases (outside the repository) | `a929951fad2d4722d2205e7178f79cef7825a8e4482b37c8448b0c7c0f232a5d` |
+| Format | `b18c88c511ed61ebc9d062c2c21e2068ea9aec5e0fa2a40fc05344dbaf1f35e2` |
+| Criteria | `1cabd888095c186e57bbab87ce9475dada8d0267535f7833d3a2504e2ed4b552` |
+
+Limits of the earlier evidence stand: section 19's results are not rewritten; its A9 could not happen, its facts were all filed as the person's own, its reader had no days, and a self-contradicting verdict was written down as "same".
+
+### 21.8 The blind sample
+
+The **independent architectural reviewer**, without the key: 1 A, 2 B, 3 B, 4 A (B more natural in phrasing), 5 B, 6 B, 7 A, 8 B (with reservations on wording that keeps privacy truthfully). Observed: basic understanding is good in both; some replies are too long or formal; some closing questions are unnecessary; personal knowledge helps when it comes naturally; privacy should be kept without inventing a story or claiming ignorance. **Qualitative observations of that reviewer, not the Product Owner's vote and not acceptance evidence.** No instruction was changed to follow them.
+
+### 21.9 State
+
+The combined evaluation is prepared, not authorized: V1 `87219b70`, V2 corrected Stage 6 and V3 final Stage 7, both with this package. V3 against V2 is the effect of Stage 7; V3 against V1 that of the programme. V1 has a single run. Life E is unused and sealed; an earlier cost check printed its seven top-level field names, so its independence is not absolute. The paid short check (up to USD 0.19), the final evaluation, any ceiling or top-up, push, CI, merge and activation each need their own authorization. The reserve of USD 4.00 is untouched. Next free migration `0316`.
