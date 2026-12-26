@@ -173,7 +173,6 @@ function subjectIsolationViolations(w) {
 // question is asked only for an UNATTRIBUTED fact, answered only for exactly that fact, through its own read (never the
 // REMEMBER one).
 const LABEL_RULE = "return (subject === 'SELF' || subject === 'OTHER')";
-const PLAN_ASKS = 'if (successorSubject === null && equivalents.some((memory) => memory.subject)) {';
 const V2_REFUSES = 'IF successor_subject IS NULL\n         AND EXISTS (SELECT 1 FROM unnest(equivalents) AS e WHERE public.memory_subject_v1(p_user_id, e) IS NOT NULL) THEN';
 const ANSWER_BINDS = "(p_outcome='CORRECTED' AND p_subject IS NOT NULL AND p_target_memory_id IS NOT DISTINCT FROM pending.target_memory_id)";
 const ASKED_ONLY_UNATTRIBUTED = "IF p_kind='CORRECT' AND p_outcome='SUBJECT_CLARIFICATION_REQUIRED' AND public.memory_subject_v1(p_user_id, p_target_memory_id) IS NOT NULL";
@@ -183,8 +182,10 @@ function decisionViolations(w) {
   const out = [];
   if (!w.copy.includes(LABEL_RULE)) out.push('an option whose subject was never established can be labelled');
   if (!w.control.includes(OPTION_SUBJECTS)) out.push('the plan does not hand the options\' subjects to the copy');
-  const correction = w.control.slice(w.control.indexOf('  private correction('), w.control.indexOf('  private remember('));
-  if (!correction.includes(PLAN_ASKS) || correction.indexOf(PLAN_ASKS) > correction.indexOf('const existing =')) out.push('the plan resolves an UNATTRIBUTED correction into an established subject');
+  // AMENDED by QAN-BL-INTEL-52 (Product Owner, 2026-12-26; declared): the one correction left is the confirmed one. It names no subject; the database keeps
+  // the corrected fact's own, and refuses to choose between it and an established copy (V2_REFUSES).
+  const correction = w.control.slice(w.control.indexOf('  private confirmedCorrection('), w.control.indexOf('  private remember('));
+  if (!correction.includes("outcome: 'CORRECTED'") || /\bsubject\s*[:,]/u.test(correction.slice(correction.indexOf('return {\n      kind: ')))) out.push('the plan resolves an UNATTRIBUTED correction into an established subject');
   const v2 = sqlFunction(w.migration, 'server_finalize_memory_control_turn_v2');
   if (!v2.includes(V2_REFUSES) || v2.indexOf(V2_REFUSES) > v2.indexOf('ELSIF retained.id IS NOT NULL THEN')) out.push('v2 resolves an undecided correction into an established subject');
   if (!v2.includes(ANSWER_BINDS)) out.push('a correction subject answer is not bound to the question\'s fact');
@@ -199,9 +200,10 @@ function decisionViolations(w) {
 // UNATTRIBUTED fact's words has an established subject. L-12: ALREADY_CORRECT is the plan's only after the corrected fact
 // is resolved (an ambiguous one asks first), when nothing is left to correct, and only from a Memory whose established
 // subject is the one the words name.
+// AMENDED by QAN-BL-INTEL-52 (Product Owner, 2026-12-26; declared): L-12 answered a correction read from the shape of a sentence. That reading is
+// retired, and the plan claims ALREADY_CORRECT nowhere; the database part (A) stands unchanged.
 const CORRECTION_COPY = 'AND coalesce(public.memory_subject_v1(p_user_id, m.id), target_subject) IS NOT DISTINCT FROM target_subject';
 const OLD_WORDS_GUARD = 'ELSIF public.memory_subject_v1(p_user_id, target.id) IS NULL\n          AND EXISTS (SELECT 1 FROM public.memories m';
-const ALREADY_SUBJECT = 'replacementKeys.has(normalizeMemoryContent(memory.content)) && memory.subject === said';
 function correctionTruthViolations(w) {
   const out = [];
   const v2 = sqlFunction(w.migration, 'server_finalize_memory_control_turn_v2');
@@ -209,13 +211,7 @@ function correctionTruthViolations(w) {
   const corrected = v2.slice(v2.indexOf("ELSIF p_outcome='CORRECTED' THEN"), v2.indexOf("ELSIF p_outcome='FORGOTTEN' THEN"));
   const guard = corrected.indexOf(OLD_WORDS_GUARD);
   if (guard < 0 || guard > corrected.indexOf('successor_subject := coalesce(p_subject, target_subject);')) out.push('v2 corrects an UNATTRIBUTED fact next to an established copy of its words');
-  const correct = w.control.slice(w.control.indexOf("      case 'CORRECT': {"), w.control.indexOf("      case 'FORGET':"));
-  const already = correct.indexOf("outcome: 'ALREADY_CORRECT'");
-  const asked = correct.indexOf("if (resolution.state === 'AMBIGUOUS') {");
-  const none = correct.indexOf("if (resolution.state === 'NONE') {");
-  if (already < 0 || asked < 0 || none < 0 || already < asked || already < none) out.push('ALREADY_CORRECT is claimed before the corrected fact is resolved');
-  if (!correct.includes(ALREADY_SUBJECT)) out.push('ALREADY_CORRECT is claimed from a Memory about someone else or of no established subject');
-  if ((w.control.match(/outcome: 'ALREADY_CORRECT'/gu) ?? []).length !== 1) out.push('ALREADY_CORRECT has another source in the plan');
+  if (/outcome: 'ALREADY_CORRECT'/u.test(w.control)) out.push('ALREADY_CORRECT is claimed again');
   return out;
 }
 
@@ -271,7 +267,7 @@ const planted = [
   ['the about-you label drifts', 'copyViolations', (w) => ({ ...w, copy: w.copy.replace(`aboutYou: { ar: '${lang01('عنك إنت')}'`, "aboutYou: { ar: 'عنك'") })],
   ['an UNATTRIBUTED option is labelled', 'decisionViolations', (w) => ({ ...w, copy: w.copy.replace(LABEL_RULE, 'return (subject !== undefined)') })],
   ['the plan stops handing subjects to the copy', 'decisionViolations', (w) => ({ ...w, control: w.control.replace(OPTION_SUBJECTS, 'clarificationReply(language, options.map(({ content }) => content), oneAtATime)') })],
-  ['the plan resolves an UNATTRIBUTED correction by inference', 'decisionViolations', (w) => ({ ...w, control: w.control.replace(PLAN_ASKS, 'if (false) {') })],
+  ['the plan resolves an UNATTRIBUTED correction by inference', 'decisionViolations', (w) => ({ ...w, control: w.control.replace("kind: 'CORRECT', outcome: 'CORRECTED', targetMemoryId: target.id,", "kind: 'CORRECT', outcome: 'CORRECTED', subject: 'SELF', targetMemoryId: target.id,") })],
   ['v2 drops the cross-subject guard', 'decisionViolations', (w) => ({ ...w, migration: w.migration.replace(V2_REFUSES, 'IF false THEN') })],
   ['v2 accepts a correction subject answer for any fact', 'decisionViolations', (w) => ({ ...w, migration: w.migration.replace(ANSWER_BINDS, "(p_outcome='CORRECTED' AND p_subject IS NOT NULL)") })],
   ['the correction subject question is asked for an attributed fact', 'decisionViolations', (w) => ({ ...w, migration: w.migration.replace(ASKED_ONLY_UNATTRIBUTED, 'IF false') })],
@@ -282,12 +278,7 @@ const planted = [
     return { ...w, migration: w.migration.replace(v2, v2.replace(loop, loop.replace(CORRECTION_COPY, predicate))) };
   }]),
   ['v2 drops the old-words guard', 'correctionTruthViolations', (w) => ({ ...w, migration: w.migration.replace(OLD_WORDS_GUARD, 'ELSIF false\n          AND EXISTS (SELECT 1 FROM public.memories m') })],
-  ['ALREADY_CORRECT moves back ahead of the which-one question', 'correctionTruthViolations', (w) => ({ ...w, control: w.control.replace(
-    "        if (resolution.state === 'AMBIGUOUS') {\n          if (replacement.decision",
-    "        const early = current.find((memory) => replacementKeys.has(normalizeMemoryContent(memory.content)));\n"
-      + "        if (early) return { kind: 'CORRECT', outcome: 'ALREADY_CORRECT', candidateMemoryIds: [], reply: alreadyCorrectReply(language, early.content) };\n"
-      + "        if (resolution.state === 'AMBIGUOUS') {\n          if (replacement.decision") })],
-  ['ALREADY_CORRECT is claimed from a Memory of any subject', 'correctionTruthViolations', (w) => ({ ...w, control: w.control.replace(ALREADY_SUBJECT, 'replacementKeys.has(normalizeMemoryContent(memory.content))') })],
+  ['ALREADY_CORRECT is claimed again', 'correctionTruthViolations', (w) => ({ ...w, control: `${w.control}\nconst plan = { kind: 'CORRECT', outcome: 'ALREADY_CORRECT' };` })],
   ['the smoke transport accepts the embed on every table', 'wiringViolations', (w) => ({ ...w, smokeAdapters: w.smokeAdapters.replace("const MEMORY_SUBJECT_EMBED_TABLE = 'memories';", "const MEMORY_SUBJECT_EMBED_TABLE = String(process.env.TABLE);") })],
   ['API CI tests the smoke transport only after the smoke', 'wiringViolations', (w) => ({ ...w, ci: w.ci.replace(ADAPTER_STEP, '').replace(HARDENING_STEP, `${HARDENING_STEP}${ADAPTER_STEP}`) })],
   ['API CI stops running verify-0152', 'wiringViolations', (w) => ({ ...w, ci: w.ci.replace('run: npm run verify:memory-subject-identity:integration', 'run: npm run verify:nothing') })],

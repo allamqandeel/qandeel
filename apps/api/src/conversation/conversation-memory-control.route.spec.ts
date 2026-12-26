@@ -57,6 +57,8 @@ class CanonicalStore {
   dispositions: Array<{ memory_id: string; command_id: string; primary_memory_id: string; disposition: string }> = [];
   /** CTKL-01 0229 (PO-D3): memory_compound_coverages as get_my_memory_compound_coverage_v1 answers it (compound -> its covering facts). */
   coverage = new Map<string, string[]>();
+  /** 0293: the statement as it should now read, which the question a reply opened holds. */
+  wordings = new Map<string, string>();
   serviceCalls: string[] = [];
   private tick = 0;
   private ids = 0;
@@ -94,6 +96,20 @@ class CanonicalStore {
     this.turn(userId, sessionId, 'ASSISTANT', assistantContent, 'COMPLETED', userTurn.id, null);
   }
 
+  /**
+   * QAN-BL-INTEL-52: the only way a correction is asked for in writing. The reply to the person's own words asked them, and its
+   * request opened the question (server_open_memory_confirmation_v1; the SQL is database/verify-migration-0293.mjs's).
+   */
+  opensCorrection(userId: string, sessionId: string, said: string, asked: string, wording: string, ...candidates: string[]): void {
+    this.exchange(userId, sessionId, said, asked);
+    const id = this.id('c0c0c0c0');
+    this.commands.push({
+      id, user_id: userId, session_id: sessionId, source_turn_id: this.turns.at(-2)!.id, kind: 'CORRECT', outcome: 'CLARIFICATION_REQUIRED',
+      target_memory_id: null, result_memory_id: null, candidate_memory_ids: candidates, answers_command_id: null,
+    });
+    this.wordings.set(id, wording);
+  }
+
   private turn(userId: string, sessionId: string, role: 'USER' | 'ASSISTANT', content: string, status: ConversationTurn['status'], source: string | null, key: string | null, id = this.id('7e7e7e7e')): ConversationTurn {
     const at = this.now();
     const turn = {
@@ -124,19 +140,6 @@ class CanonicalStore {
       const command = previous && this.commands.find((c) => c.user_id === owner && c.source_turn_id === previous.id && c.session_id === body.p_session_id
         && c.kind === 'REMEMBER' && c.outcome === 'SUBJECT_CLARIFICATION_REQUIRED' && !this.commands.some((a) => a.answers_command_id === c.id));
       return command ? [{ command_id: command.id, clarified_turn_content: previous!.content }] : [];
-    }
-    if (resource === 'rpc/pending_memory_correction_subject_clarification_v1') {
-      // L-11: the subject question a correction asked, with its fact and the words of the request that first asked.
-      expect(Object.keys(body).sort()).toEqual(sqlParameters('pending_memory_correction_subject_clarification_v1'));
-      const current = this.turns.find((t) => t.id === body.p_source_turn_id && t.session_id === body.p_session_id && t.role === 'USER' && owns(t, owner));
-      const previous = current && this.previousUserTurn(current);
-      const command = previous && this.commands.find((c) => c.user_id === owner && c.source_turn_id === previous.id && c.session_id === body.p_session_id
-        && c.kind === 'CORRECT' && c.outcome === 'SUBJECT_CLARIFICATION_REQUIRED' && !this.commands.some((a) => a.answers_command_id === c.id));
-      if (!command) return [];
-      let origin = command;
-      while (origin.answers_command_id) origin = this.commands.find((c) => c.id === origin.answers_command_id)!;
-      const asked = this.turns.find((t) => t.id === origin.source_turn_id)!;
-      return [{ command_id: command.id, target_memory_id: command.target_memory_id, clarified_turn_content: asked.content }];
     }
     if (resource === 'rpc/pending_memory_clarification_v1') {
       expect(Object.keys(body).sort()).toEqual(sqlParameters('pending_memory_clarification_v1'));
@@ -178,6 +181,13 @@ class CanonicalStore {
   // ---- the server-authority channel (service role)
   async rpc(name: string, body: Row): Promise<unknown> {
     if (name === 'server_withheld_words_v1') return []; // 0297: a read of the history, never a write
+    if (name === 'server_unified_v1') return false; // 0297: a read of who learns how, never a write
+    if (name === 'server_memory_correction_wording_v1') {
+      // 0293: read with the person, through the questions that asked it again.
+      let asked = this.commands.find((c) => c.id === body.p_command_id && c.user_id === body.p_user_id);
+      while (asked?.answers_command_id) asked = this.commands.find((c) => c.id === asked!.answers_command_id);
+      return (asked && this.wordings.get(asked.id)) ?? null;
+    }
     this.serviceCalls.push(name);
     const source = () => this.turns.find((t) => t.id === body.p_source_turn_id && t.session_id === body.p_session_id && owns(t, String(body.p_user_id)) && t.role === 'USER');
     switch (name) {
@@ -384,6 +394,11 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
     const result = await conversations.createTurn(user, `token:${user}`, session, { content, idempotencyKey });
     return { ...result, reply: result.assistantTurn?.content ?? '', idempotencyKey };
   };
+  /** The person said something, ANDEEL's reply asked whether to correct what it holds, and this is their answer. */
+  const corrects = (said: string, wording: string, targets: string[], answer = 'أيوه', idempotencyKey?: string) => {
+    store.opensCorrection(A, sessionA, said, 'أصلّحها عندي؟', wording, ...targets);
+    return say(answer, sessionA, A, ...(idempotencyKey ? [idempotencyKey] : []));
+  };
   const memoryOf = (id: string) => store.memories.find((m) => m.id === id)!;
   const activeContents = (user = A) => store.memories.filter((m) => m.user_id === user && m.status === 'ACTIVE').map((m) => m.content).sort();
   afterEach(() => {
@@ -403,7 +418,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
     const serviceApi = { rpc: (name: string, body: Row) => store.rpc(name, body) };
     const correlation = new CorrelationService();
     const repository = new ConversationRepository(dataApi as unknown as SupabaseDataApiService, serviceApi as unknown as SupabaseServiceRoleApiService, correlation);
-    const memoryControl = new MemoryControlService(new MemoryControlRepository(dataApi as unknown as MemoryDataApiService), new MemoryWriteEvaluatorService());
+    const memoryControl = new MemoryControlService(new MemoryControlRepository(dataApi as unknown as MemoryDataApiService, undefined, serviceApi as unknown as SupabaseServiceRoleApiService), new MemoryWriteEvaluatorService());
     const telemetry = { recordRoutingDecision: jest.fn(), recordTurnOutcome: jest.fn(), withEngine: jest.fn() };
     const orchestrator = new ConversationOrchestratorService(
       repository, new ContextBuilderService(repository), new SafetyResponseGateService(),
@@ -482,14 +497,14 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       const october = { ...store.remember(A, 'أنا ساكن في أكتوبر.') };
       const othersOctober = store.remember(B, 'أنا ساكن في أكتوبر.');
 
-      const { reply } = await say('أنا مش ساكن في أكتوبر دلوقتي، أنا ساكن في طنطا.');
+      const { reply } = await corrects('أنا مش ساكن في أكتوبر دلوقتي، أنا ساكن في طنطا.', 'أنا ساكن في طنطا.', [october.id]);
 
       expect(reply).toBe('حسنًا، صحّحتها. أصبحت أتذكّر «أنا ساكن في طنطا.» بدلًا من «أنا ساكن في أكتوبر.».');
       expect(memoryOf(october.id)).toEqual({ ...october, status: 'SUPERSEDED', updated_at: expect.any(String) });
       const successor = store.memories.find((m) => m.supersedes_memory_id === october.id)!;
       expect(successor).toEqual(expect.objectContaining({ user_id: A, content: 'أنا ساكن في طنطا.', version: 2, status: 'ACTIVE', type: 'PERSONAL_FACT' }));
       expect(memoryOf(othersOctober.id).status).toBe('ACTIVE');
-      expect(store.commands[0]).toEqual(expect.objectContaining({ kind: 'CORRECT', outcome: 'CORRECTED', target_memory_id: october.id, result_memory_id: successor.id }));
+      expect(store.commands[1]).toEqual(expect.objectContaining({ kind: 'CORRECT', outcome: 'CORRECTED', target_memory_id: october.id, result_memory_id: successor.id }));
     });
 
     it('M-03 a correction that lost the race to a competing correction changes nothing and says so', async () => {
@@ -499,11 +514,11 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
         Object.assign(memoryOf(october.id), { status: 'SUPERSEDED' });
         store.memories.push({ ...october, id: store.id('3e3e3e3e'), content: 'أنا ساكن في الجيزة.', version: 2, supersedes_memory_id: october.id, status: 'ACTIVE' });
       };
-      const { reply } = await say('أنا مش ساكن في أكتوبر دلوقتي، أنا ساكن في طنطا.');
+      const { reply } = await corrects('أنا مش ساكن في أكتوبر دلوقتي، أنا ساكن في طنطا.', 'أنا ساكن في طنطا.', [october.id]);
       expect(reply).toBe('تغيّرت هذه المعلومة قبل أن أعدّلها، لذلك لم أغيّر شيئًا.');
       expect(store.memories.filter((m) => m.supersedes_memory_id === october.id)).toHaveLength(1);
       expect(activeContents()).toEqual(['أنا ساكن في الجيزة.']);
-      expect(store.commands[0]).toEqual(expect.objectContaining({ outcome: 'TARGET_CHANGED', target_memory_id: october.id, result_memory_id: null }));
+      expect(store.commands[1]).toEqual(expect.objectContaining({ outcome: 'TARGET_CHANGED', target_memory_id: october.id, result_memory_id: null }));
     });
 
     it('M-04 «انسى إني بحب كافيه النيل.» marks exactly that Memory DELETED (never removed), and a repeat changes nothing', async () => {
@@ -584,18 +599,6 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       expect(store.commands[1]).toEqual(expect.objectContaining({ kind: 'FORGET', target_memory_id: bank.id }));
     });
 
-    it('CTKL-01 0229 PO-D3: a correction picked on the compound corrects the covering fact its words name', async () => {
-      const compound = store.remember(A, 'أنا بشتغل في البنك وساكن في أكتوبر.');
-      const bank = store.remember(A, 'أنا بشتغل في البنك.');
-      const october = store.remember(A, 'أنا ساكن في أكتوبر.');
-      store.coverage.set(compound.id, [bank.id, october.id]);
-      expect((await say('أنا مبقتش بشتغل في البنك')).reply)
-        .toBe('أيّ هذه المعلومات هي المقصودة؟\n1. «أنا بشتغل في البنك.»\n2. «أنا بشتغل في البنك وساكن في أكتوبر.»\nرقمها يكفي.');
-      expect((await say('2')).reply).toBe('حسنًا، صحّحتها. أصبحت أتذكّر «أنا مبقتش بشتغل في البنك.» بدلًا من «أنا بشتغل في البنك.».');
-      expect([memoryOf(bank.id).status, memoryOf(october.id).status, memoryOf(compound.id).status]).toEqual(['SUPERSEDED', 'ACTIVE', 'ACTIVE']);
-      expect(store.memories.find((m) => m.supersedes_memory_id === bank.id)?.content).toBe('أنا مبقتش بشتغل في البنك.');
-    });
-
     it('CTKL-01 0229 PO-D3: with no coverage, or the coverage read failing, the pick the person made stands exactly as before', async () => {
       const compound = store.remember(A, 'أنا بشتغل في البنك وساكن في أكتوبر.');
       const bank = store.remember(A, 'أنا بشتغل في البنك.');
@@ -655,112 +658,50 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
 
     it('a correction keeps the replacement in the user\'s words', async () => {
       const october = store.remember(A, 'أنا ساكن في أكتوبر.');
-      const { reply } = await say('أنا مش ساكنة في أكتوبر دلوقتي، أنا ساكنة في طنطا.');
+      const { reply } = await corrects('أنا مش ساكنة في أكتوبر دلوقتي، أنا ساكنة في طنطا.', 'أنا ساكنة في طنطا.', [october.id]);
       expect(reply).toBe('حسنًا، صحّحتها. أصبحت أتذكّر «أنا ساكنة في طنطا.» بدلًا من «أنا ساكن في أكتوبر.».');
       expect(store.memories.find((m) => m.supersedes_memory_id === october.id)).toEqual(expect.objectContaining({ content: 'أنا ساكنة في طنطا.', version: 2, status: 'ACTIVE' }));
       expect(memoryOf(october.id).content).toBe('أنا ساكن في أكتوبر.');
     });
   });
 
-  describe('MEM-AR-01B natural reversal through the existing v1 CORRECT (R-2)', () => {
-    const commandShapes = () => store.commands.map((c) => [c.kind, c.outcome]);
-
-    it('«غيرت رأيي، بقيت ساكن في طنطا» supersedes the one remembered residence through the v1 command', async () => {
-      const october = { ...store.remember(A, 'أنا ساكن في أكتوبر.') };
-      const friend = store.remember(A, 'صاحبي ساكن في الزمالك.');
-      const othersOctober = store.remember(B, 'أنا ساكن في أكتوبر.');
-
-      const { reply } = await say('غيرت رأيي، بقيت ساكن في طنطا');
-
-      expect(reply).toBe('حسنًا، صحّحتها. أصبحت أتذكّر «أنا ساكن في طنطا.» بدلًا من «أنا ساكن في أكتوبر.».');
-      expectCleanReply(reply);
-      expect(memoryOf(october.id)).toEqual({ ...october, status: 'SUPERSEDED', updated_at: expect.any(String) });
-      const successors = store.memories.filter((m) => m.supersedes_memory_id === october.id);
-      expect(successors).toEqual([expect.objectContaining({ user_id: A, content: 'أنا ساكن في طنطا.', type: 'PERSONAL_FACT', version: 2, status: 'ACTIVE' })]);
-      expect([memoryOf(friend.id).status, memoryOf(othersOctober.id).status]).toEqual(['ACTIVE', 'ACTIVE']);
-      expect(store.commands).toEqual([expect.objectContaining({ kind: 'CORRECT', outcome: 'CORRECTED', target_memory_id: october.id, result_memory_id: successors[0].id })]);
-      expect(store.serviceCalls.filter((name) => name.startsWith('server_'))).toEqual(['server_finalize_memory_control_turn_v2']);
-    });
-
-    it('«أنا مبقتش بحب القهوة» is a correction, not a forget: the successor keeps the words, the type is inherited', async () => {
-      const coffee = { ...store.remember(A, 'أنا بحب القهوة.', 'STABLE_PREFERENCE') };
-      const tea = store.remember(A, 'أنا بحب الشاي.', 'STABLE_PREFERENCE');
-
-      const { reply } = await say('أنا مبقتش بحب القهوة');
-
-      expect(reply).toBe('حسنًا، صحّحتها. أصبحت أتذكّر «أنا مبقتش بحب القهوة.» بدلًا من «أنا بحب القهوة.».');
-      expectCleanReply(reply);
-      expect(memoryOf(coffee.id)).toEqual({ ...coffee, status: 'SUPERSEDED', updated_at: expect.any(String) });
-      expect(store.memories.filter((m) => m.supersedes_memory_id === coffee.id)).toEqual([
-        expect.objectContaining({ content: 'أنا مبقتش بحب القهوة.', type: 'STABLE_PREFERENCE', version: 2, status: 'ACTIVE', importance: coffee.importance }),
-      ]);
-      expect(memoryOf(tea.id).status).toBe('ACTIVE');
-      expect(commandShapes()).toEqual([['CORRECT', 'CORRECTED']]);
-    });
-
-    it('«أنا بطلت أشرب قهوة» corrects the remembered habit «بشرب قهوة» it names', async () => {
-      const habit = { ...store.remember(A, 'أنا بشرب قهوة كل يوم.') };
-      const { reply } = await say('أنا بطلت أشرب قهوة');
-      expect(reply).toBe('حسنًا، صحّحتها. أصبحت أتذكّر «أنا بطلت أشرب قهوة.» بدلًا من «أنا بشرب قهوة كل يوم.».');
-      expect(memoryOf(habit.id).status).toBe('SUPERSEDED');
-      expect(store.memories.filter((m) => m.supersedes_memory_id === habit.id)).toEqual([expect.objectContaining({ content: 'أنا بطلت أشرب قهوة.', type: 'PERSONAL_FACT', version: 2 })]);
-    });
-
-    it('two remembered residences: ANDEEL asks, changes nothing, then corrects only the chosen one', async () => {
-      const october = store.remember(A, 'أنا ساكن في أكتوبر.');
-      const maadi = store.remember(A, 'أنا عايش في المعادي.');
-      const before = JSON.stringify(store.memories);
-
-      const ask = await say('غيرت رأيي، بقيت ساكن في طنطا');
-      expect(ask.reply).toBe('أيّ هذه المعلومات هي المقصودة؟\n1. «أنا عايش في المعادي.»\n2. «أنا ساكن في أكتوبر.»\nرقمها يكفي.');
-      expectCleanReply(ask.reply);
-      expect(JSON.stringify(store.memories)).toBe(before);
-
-      expect((await say('2')).reply).toBe('حسنًا، صحّحتها. أصبحت أتذكّر «أنا ساكن في طنطا.» بدلًا من «أنا ساكن في أكتوبر.».');
-      expect([memoryOf(october.id).status, memoryOf(maadi.id).status]).toEqual(['SUPERSEDED', 'ACTIVE']);
-      expect(commandShapes()).toEqual([['CORRECT', 'CLARIFICATION_REQUIRED'], ['CORRECT', 'CORRECTED']]);
-      expect(store.commands[1].answers_command_id).toBe(store.commands[0].id);
-    });
-
-    it('an answered negation keeps the inherited type', async () => {
-      const morning = store.remember(A, 'أنا بحب القهوة الصبح.', 'STABLE_PREFERENCE');
-      const night = store.remember(A, 'أنا بحب القهوة بالليل.', 'STABLE_PREFERENCE');
-      expect((await say('أنا مبقتش بحب القهوة')).reply).toContain('أيّ هذه المعلومات هي المقصودة؟');
-      expect((await say('التانية')).reply).toBe('حسنًا، صحّحتها. أصبحت أتذكّر «أنا مبقتش بحب القهوة.» بدلًا من «أنا بحب القهوة الصبح.».');
-      expect([memoryOf(night.id).status, memoryOf(morning.id).status]).toEqual(['ACTIVE', 'SUPERSEDED']);
-      expect(store.memories.find((m) => m.supersedes_memory_id === morning.id)).toEqual(expect.objectContaining({ type: 'STABLE_PREFERENCE', content: 'أنا مبقتش بحب القهوة.' }));
-    });
-
-    it('ordinary conversation: no target, a multi-valued frame, no cue, a question, or reported words change nothing and commit no command', async () => {
-      const coffee = store.remember(A, 'أنا بحب القهوة.', 'STABLE_PREFERENCE');
-      const ful = store.remember(A, 'أنا بحب الفول.', 'STABLE_PREFERENCE');
-      const before = JSON.stringify(store.memories);
-      for (const content of [
-        'بقيت بحب الشاي', // a new preference never cancels another
-        'أنا بحب الكشري', // no cue
-        'أنا بطلت أشرب قهوة', // «بشرب» is not remembered: no unique fact to reverse
-        'غيرت رأيي، بقيت ساكن في طنطا', // no remembered residence
-        'قالي: أنا مبقتش بحب القهوة', // reported speech
-        'أنا مبقتش بحب القهوة؟', // a question
-      ]) {
-        touched.length = 0;
-        await expect(say(content)).rejects.toBeInstanceOf(ServiceUnavailableException);
-        expect(touched).toContain('PERSONAL_REPLY_REQUEST');
-      }
-      expect(JSON.stringify(store.memories)).toBe(before);
-      expect([memoryOf(coffee.id).status, memoryOf(ful.id).status]).toEqual(['ACTIVE', 'ACTIVE']);
-      expect(store.commands).toHaveLength(0);
-    });
-
-    it('ordinary conversation after a committed reversal: repeating it finds nothing left to reverse', async () => {
+  // QAN-BL-INTEL-52 (PO, 2026-12-26): MEM-AR-01B's natural reversals and W3-MEGA-M's "I'm not X, I'm Y" are retired. A person who
+  // says that something is, was or stopped being so is speaking; what it means for what is remembered is Luna's to understand.
+  describe('INTEL-52: ordinary conversation is never a correction', () => {
+    it.each([
+      'مش عايز حاجة. كنت عايز أقولها لحد مش هيعيط', 'مش جايلي نوم. ماما صحتني ٣ مرات، مرتين عشان القطرة ومرة عشان المخدة.',
+      'أنا مش بعرف أقول لأ للناس، ودي مشكلتي من زمان.', 'بطّلت سجاير من شهرين ولسه ماسك نفسي.', 'أنا بطلت أشرب قهوة',
+      'أنا مبقتش بحب القهوة', 'غيرت رأيي، بقيت ساكن في طنطا', 'لا، مش ساكن في أكتوبر، ساكن في طنطا', 'أنا مش ساكن في أكتوبر دلوقتي، أنا ساكن في طنطا.',
+      "I don't live in October anymore, I live in Tanta.", "I'm not single anymore, I'm married",
+    ])('ordinary: «%s» reaches Luna, changes nothing and records no command', async (content) => {
+      store.remember(A, 'عايز أعمل كام قفص سمان فوق السطوح', 'GOAL');
+      store.remember(A, 'أنا ساكن في أكتوبر.', 'PERSONAL_FACT', 'ACTIVE', 'SELF');
       store.remember(A, 'أنا بحب القهوة.', 'STABLE_PREFERENCE');
-      await say('أنا مبقتش بحب القهوة');
-      const after = JSON.stringify(store.memories);
-      touched.length = 0;
-      await expect(say('أنا مبقتش بحب القهوة')).rejects.toBeInstanceOf(ServiceUnavailableException);
+      store.remember(A, 'أنا بشرب قهوة وسجاير كل يوم.');
+      store.remember(A, 'I live in October.');
+      const before = JSON.stringify(store.memories);
+      await expect(say(content)).rejects.toBeInstanceOf(ServiceUnavailableException);
       expect(touched).toContain('PERSONAL_REPLY_REQUEST');
-      expect(JSON.stringify(store.memories)).toBe(after);
-      expect(commandShapes()).toEqual([['CORRECT', 'CORRECTED']]);
+      expect(JSON.stringify(store.memories)).toBe(before);
+      expect(store.commands).toEqual([]);
+    });
+
+    it('a negation the person confirmed keeps the type of the fact it corrects', async () => {
+      const coffee = store.remember(A, 'أنا بحب القهوة.', 'STABLE_PREFERENCE');
+      const tea = store.remember(A, 'أنا بحب الشاي.', 'STABLE_PREFERENCE');
+      const { reply } = await corrects('أنا مبقتش بحب القهوة', 'أنا مبقتش بحب القهوة.', [coffee.id]);
+      expect(reply).toBe('حسنًا، صحّحتها. أصبحت أتذكّر «أنا مبقتش بحب القهوة.» بدلًا من «أنا بحب القهوة.».');
+      expect(store.memories.find((m) => m.supersedes_memory_id === coffee.id)).toEqual(expect.objectContaining({ type: 'STABLE_PREFERENCE', content: 'أنا مبقتش بحب القهوة.' }));
+      expect([memoryOf(coffee.id).status, memoryOf(tea.id).status]).toEqual(['SUPERSEDED', 'ACTIVE']);
+    });
+
+    it('ordinary: an answer that is no yes changes nothing, and the question is then over', async () => {
+      const october = store.remember(A, 'أنا ساكن في أكتوبر.');
+      const before = JSON.stringify(store.memories);
+      expect((await corrects('نقلت طنطا', 'أنا ساكن في طنطا.', [october.id], 'لا')).reply).toBe('حسنًا، لم أغيّر شيئًا.');
+      await expect(corrects('نقلت طنطا', 'أنا ساكن في طنطا.', [october.id], 'ماشي يا عم، قولي أعمل إيه في الشغل')).rejects.toBeInstanceOf(ServiceUnavailableException);
+      await expect(say('أيوه')).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(JSON.stringify(store.memories)).toBe(before);
     });
   });
 
@@ -834,12 +775,12 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
     it('D-1: a correction into a value already remembered keeps that Memory - CORRECTED_TO_EXISTING, one ACTIVE copy', async () => {
       const october = { ...store.remember(A, 'أنا ساكن في أكتوبر.', 'PERSONAL_FACT', 'ACTIVE', 'SELF') };
       const tanta = { ...store.remember(A, 'أنا ساكن في طنطا.', 'PERSONAL_FACT', 'ACTIVE', 'SELF') };
-      const { reply } = await say('أنا مش ساكن في أكتوبر دلوقتي، أنا ساكن في طنطا.');
+      const { reply } = await corrects('أنا مش ساكن في أكتوبر دلوقتي، أنا ساكن في طنطا.', 'أنا ساكن في طنطا.', [october.id]);
       expect(reply).toBe('حسنًا، صحّحتها. أصبحت أتذكّر «أنا ساكن في طنطا.» بدلًا من «أنا ساكن في أكتوبر.».');
       expect(memoryOf(october.id)).toEqual({ ...october, status: 'SUPERSEDED', updated_at: expect.any(String) });
       expect(memoryOf(tanta.id)).toEqual(tanta);
       expect(store.memories).toHaveLength(2);
-      expect(store.commands).toEqual([expect.objectContaining({ kind: 'CORRECT', outcome: 'CORRECTED_TO_EXISTING', target_memory_id: october.id, result_memory_id: tanta.id })]);
+      expect(store.commands.slice(1)).toEqual([expect.objectContaining({ kind: 'CORRECT', outcome: 'CORRECTED_TO_EXISTING', target_memory_id: october.id, result_memory_id: tanta.id })]);
     });
 
     it('D-1: forgetting a fact kept twice forgets every copy, each with its disposition', async () => {
@@ -897,8 +838,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
     it('RC-C2: a correction asks between the two facts, corrects only the chosen one, and never ends in the other person\'s', async () => {
       const mine = store.remember(A, 'ساكن في أكتوبر.', 'PERSONAL_FACT', 'ACTIVE', 'SELF');
       const theirs = store.remember(A, 'ساكن في أكتوبر.', 'PERSONAL_FACT', 'ACTIVE', 'OTHER');
-      expect((await say('لا، مش ساكن في أكتوبر، ساكن في إسكندرية')).reply).toContain('أيّ هذه المعلومات هي المقصودة؟');
-      await say(String(store.commands[0].candidate_memory_ids.indexOf(theirs.id) + 1));
+      await corrects('لا، مش ساكن في أكتوبر، ساكن في إسكندرية', 'ساكن في إسكندرية.', [mine.id, theirs.id], '2');
       const successor = store.memories.find((m) => m.supersedes_memory_id === theirs.id)!;
       expect(store.attributions.get(successor.id)).toEqual(expect.objectContaining({ subject: 'OTHER', basis: 'CORRECTION_INHERITED' }));
       expect(memoryOf(mine.id).status).toBe('ACTIVE');
@@ -910,32 +850,28 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       // successor, and the other fact is untouched.
       const october = store.remember(A, 'أنا ساكن في أكتوبر.', 'PERSONAL_FACT', 'ACTIVE', 'SELF');
       const otherTanta = { ...store.remember(A, 'أنا ساكن في طنطا.', 'PERSONAL_FACT', 'ACTIVE', 'OTHER') };
-      await say('أنا مش ساكن في أكتوبر دلوقتي، أنا ساكن في طنطا.');
+      await corrects('أنا مش ساكن في أكتوبر دلوقتي، أنا ساكن في طنطا.', 'أنا ساكن في طنطا.', [october.id]);
       const corrected = store.memories.find((m) => m.supersedes_memory_id === october.id)!;
       expect(store.commands.at(-1)).toEqual(expect.objectContaining({ kind: 'CORRECT', outcome: 'CORRECTED', target_memory_id: october.id, result_memory_id: corrected.id }));
       expect(store.attributions.get(corrected.id)?.subject).toBe('SELF');
       expect(memoryOf(otherTanta.id)).toEqual(otherTanta);
     });
 
-    it('a correction says whose fact it is only when its words decide it; otherwise it keeps its target\'s', async () => {
+    it('a correction keeps whose fact it is: its target\'s subject, or none', async () => {
       const mine = store.remember(A, 'أنا ساكن في أكتوبر.', 'PERSONAL_FACT', 'ACTIVE', 'SELF');
-      await say('لا، مش ساكن في أكتوبر، ساكن في إسكندرية');
+      await corrects('لا، مش ساكن في أكتوبر، ساكن في إسكندرية', 'أنا ساكن في إسكندرية.', [mine.id]);
       const successor = store.memories.find((m) => m.supersedes_memory_id === mine.id)!;
       expect(store.attributions.get(successor.id)).toEqual(expect.objectContaining({ subject: 'SELF', basis: 'CORRECTION_INHERITED' }));
       const legacy = store.remember(A, 'أنا شغال في البنك.');
-      await say('لا، مش شغال في البنك، شغال في الشركة');
-      const unattributed = store.memories.find((m) => m.supersedes_memory_id === legacy.id)!;
-      expect(store.attributions.has(unattributed.id)).toBe(false);
-      // Said with «أنا», the same correction is the user's own statement.
-      const job = store.remember(A, 'أنا شغال في المصنع.');
-      await say('لا، أنا مش شغال في المصنع، شغال في المكتب');
-      expect(store.attributions.get(store.memories.find((m) => m.supersedes_memory_id === job.id)!.id)).toEqual(expect.objectContaining({ subject: 'SELF', basis: 'EXPLICIT_STATEMENT' }));
+      await corrects('لا، مش شغال في البنك، شغال في الشركة', 'أنا شغال في الشركة.', [legacy.id]);
+      expect(store.attributions.has(store.memories.find((m) => m.supersedes_memory_id === legacy.id)!.id)).toBe(false);
     });
   });
 
   // L-10 / L-11 (Product Owner decisions, 2026-10-12).
+  // QAN-BL-INTEL-52: L-11's question ("about you, or someone else?") was asked only of a correction read from wording, so it is
+  // retired with it. Its protection stays: what a correction ends in is never someone else's fact, decided by the database.
   describe('MEM-AR-01C G-C2 decisions: subject labels (L-10) and no cross-subject correction by inference (L-11)', () => {
-    const shapes = () => store.commands.map((c) => [c.kind, c.outcome]);
     const labelOf = (id: string) => (store.subjectOf(id) === 'SELF' ? 'عنك أنت' : 'عن شخص آخر');
 
     it('L-10: identical options with different subjects say whom each is about; the numbers still name the same Memories', async () => {
@@ -981,148 +917,29 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       expect(clarificationReply('en', ['x', 'x'], false, ['OTHER', 'OTHER'])).toBe('Which one do you mean?\n1. “x”\n2. “x”\nThe number is enough.');
     });
 
-    it('L-11: an UNATTRIBUTED fact whose new value is the user\'s own asks first, changes nothing, then «عني» keeps the user\'s Memory', async () => {
-      const legacy = { ...store.remember(A, 'شغال في البنك.') };
-      const mine = { ...store.remember(A, 'أنا شغال في الشركة.', 'PERSONAL_FACT', 'ACTIVE', 'SELF') };
-      const before = JSON.stringify(store.memories);
-      const ask = await say('لا، مش شغال في البنك، شغال في الشركة');
-      expect(ask.reply).toBe('أهذه المعلومة عنك أنت، أم عن شخص آخر؟');
-      expect(JSON.stringify(store.memories)).toBe(before);
-      expect(store.commands[0]).toEqual(expect.objectContaining({ kind: 'CORRECT', outcome: 'SUBJECT_CLARIFICATION_REQUIRED', target_memory_id: legacy.id, result_memory_id: null, candidate_memory_ids: [] }));
-      expect(store.attributions.has(legacy.id)).toBe(false);
-
-      const answer = await say('عني');
-      expect(answer.reply).toBe('حسنًا، صحّحتها. أصبحت أتذكّر «أنا شغال في الشركة.» بدلًا من «شغال في البنك.».');
-      expect(memoryOf(legacy.id)).toEqual({ ...legacy, status: 'SUPERSEDED', updated_at: expect.any(String) });
-      expect(memoryOf(mine.id)).toEqual(mine);
-      expect(store.commands[1]).toEqual(expect.objectContaining({
-        kind: 'CORRECT', outcome: 'CORRECTED_TO_EXISTING', target_memory_id: legacy.id, result_memory_id: mine.id, answers_command_id: store.commands[0].id,
-      }));
-      expect(store.attributions.has(legacy.id)).toBe(false);
-    });
-
-    it('L-11: answered «عن حد تاني», the correction is someone else\'s new fact; the user\'s Memory is never merged or touched', async () => {
-      const legacy = store.remember(A, 'شغال في البنك.');
-      const mine = { ...store.remember(A, 'أنا شغال في الشركة.', 'PERSONAL_FACT', 'ACTIVE', 'SELF') };
-      await say('لا، مش شغال في البنك، شغال في الشركة');
-      // CTKL-01 0229 (O-1-AR): someone else's fact keeps its own wording with only the corrected words replaced; the
-      // first-person «أنا» the grammar adds for the user's own statement is never put on it.
-      expect((await say('عن حد تاني')).reply).toBe('حسنًا، صحّحتها. أصبحت أتذكّر «شغال في الشركة.» بدلًا من «شغال في البنك.».');
-      const successor = store.memories.find((m) => m.supersedes_memory_id === legacy.id)!;
-      expect(successor).toEqual(expect.objectContaining({ content: 'شغال في الشركة.', status: 'ACTIVE', version: 2 }));
-      expect(store.attributions.get(successor.id)).toEqual(expect.objectContaining({ subject: 'OTHER', basis: 'USER_CLARIFIED', command_id: store.commands[1].id }));
-      expect(memoryOf(mine.id)).toEqual(mine);
-      expect(store.dispositions).toEqual([]);
-    });
-
-    it('CTKL-01 0229 (O-1-AR): someone else\'s fact corrected without «أنا» keeps its wording; only the corrected words change', async () => {
-      const brother = store.remember(A, 'أخويا اسمه كريم.', 'RELATIONSHIP_CONTEXT', 'ACTIVE', 'OTHER');
-      const answer = await say('لا مش اسمه كريم، اسمه كمال.');
-      expect(answer.reply).toBe('حسنًا، صحّحتها. أصبحت أتذكّر «أخويا اسمه كمال.» بدلًا من «أخويا اسمه كريم.».');
-      const successor = store.memories.find((m) => m.supersedes_memory_id === brother.id)!;
-      expect(successor).toEqual(expect.objectContaining({ content: 'أخويا اسمه كمال.', status: 'ACTIVE', version: 2 }));
-      expect(store.attributions.get(successor.id)).toEqual(expect.objectContaining({ subject: 'OTHER', basis: 'CORRECTION_INHERITED' }));
-      expect(store.memories.some((m) => m.content.startsWith('أنا'))).toBe(false);
-      expect(store.commands.at(-1)).toEqual(expect.objectContaining({ kind: 'CORRECT', outcome: 'CORRECTED', target_memory_id: brother.id, result_memory_id: successor.id }));
-    });
-
-    it('CTKL-01 0229 (O-1-AR): when the negated words are not in someone else\'s fact, nothing is written and «أنا» is never put on it - ordinary conversation', async () => {
-      store.remember(A, 'أخويا اسمه كريم.', 'RELATIONSHIP_CONTEXT', 'ACTIVE', 'OTHER');
-      const before = JSON.stringify(store.memories);
-      // «كريم اسمه» names the same fact but is not its wording: an in-place replacement is not defined.
-      await expect(say('لا مش كريم اسمه، اسمه كمال.')).rejects.toBeInstanceOf(ServiceUnavailableException);
-      expect(JSON.stringify(store.memories)).toBe(before);
-      expect(store.commands).toEqual([]);
-    });
-
-    it('CTKL-01 0229 (O-1-AR): the subject answer «عن حد تاني» with no in-place wording closes the question and changes nothing', async () => {
-      const legacy = { ...store.remember(A, 'كريم هو اسمه.') };
-      const mine = { ...store.remember(A, 'أنا اسمه كمال.', 'PERSONAL_FACT', 'ACTIVE', 'SELF') };
-      expect((await say('لا مش اسمه كريم، اسمه كمال.')).reply).toBe('أهذه المعلومة عنك أنت، أم عن شخص آخر؟');
-      const before = JSON.stringify(store.memories);
-      expect((await say('عن حد تاني')).reply).toBe('حسنًا، لم أغيّر شيئًا.');
-      expect(JSON.stringify(store.memories)).toBe(before);
-      expect([memoryOf(legacy.id), memoryOf(mine.id)]).toEqual([legacy, mine]);
-      expect(store.commands[1]).toEqual(expect.objectContaining({ kind: 'CORRECT', outcome: 'CLARIFICATION_DECLINED', answers_command_id: store.commands[0].id }));
-    });
-
-    it('L-11: someone else\'s existing value and the answer «عني» give the user a new fact; theirs stays exactly as it was', async () => {
-      const legacy = store.remember(A, 'ساكن في أكتوبر.');
-      const theirs = { ...store.remember(A, 'أنا ساكن في طنطا.', 'PERSONAL_FACT', 'ACTIVE', 'OTHER') };
-      expect((await say('لا، مش ساكن في أكتوبر، ساكن في طنطا')).reply).toBe('أهذه المعلومة عنك أنت، أم عن شخص آخر؟');
-      await say('عني');
-      const successor = store.memories.find((m) => m.supersedes_memory_id === legacy.id)!;
-      expect(store.attributions.get(successor.id)).toEqual(expect.objectContaining({ subject: 'SELF', basis: 'USER_CLARIFIED' }));
-      expect(memoryOf(theirs.id)).toEqual(theirs);
-      expect(shapes()).toEqual([['CORRECT', 'SUBJECT_CLARIFICATION_REQUIRED'], ['CORRECT', 'CORRECTED']]);
-    });
-
-    it('L-11: «لا», an unrelated reply, a late answer and a repeated answer change nothing', async () => {
-      const legacy = store.remember(A, 'شغال في البنك.');
-      store.remember(A, 'أنا شغال في الشركة.', 'PERSONAL_FACT', 'ACTIVE', 'SELF');
-      const before = JSON.stringify(store.memories);
-      await say('لا، مش شغال في البنك، شغال في الشركة');
-      expect((await say('لا')).reply).toBe('حسنًا، لم أغيّر شيئًا.');
-      expect(JSON.stringify(store.memories)).toBe(before);
-      expect(store.commands[1]).toEqual(expect.objectContaining({ kind: 'CORRECT', outcome: 'CLARIFICATION_DECLINED', answers_command_id: store.commands[0].id, target_memory_id: null }));
-      // Answered once, the question is no longer pending: a repeated answer is ordinary conversation.
-      touched.length = 0;
-      await expect(say('عني')).rejects.toBeInstanceOf(ServiceUnavailableException);
-      // Unanswered: an unrelated reply lets it lapse, and a later answer is ordinary conversation too.
-      await say('لا، مش شغال في البنك، شغال في الشركة');
-      touched.length = 0;
-      await expect(say('ماشي يا عم')).rejects.toBeInstanceOf(ServiceUnavailableException);
-      touched.length = 0;
-      await expect(say('عن حد تاني')).rejects.toBeInstanceOf(ServiceUnavailableException);
-      touched.length = 0;
-      expect(JSON.stringify(store.memories)).toBe(before);
-      expect(store.attributions.has(legacy.id)).toBe(false);
-      expect(shapes()).toEqual([
-        ['CORRECT', 'SUBJECT_CLARIFICATION_REQUIRED'], ['CORRECT', 'CLARIFICATION_DECLINED'], ['CORRECT', 'SUBJECT_CLARIFICATION_REQUIRED'],
-      ]);
-    });
-
-    it('L-11: chosen by "which one?", the correction asks the subject question and its answer keeps the original request', async () => {
-      const fact = store.remember(A, 'ساكن في أكتوبر.', 'PERSONAL_FACT');
-      const preference = store.remember(A, 'ساكن في أكتوبر.', 'STABLE_PREFERENCE');
-      expect((await say('لا، مش ساكن في أكتوبر، ساكن في إسكندرية')).reply).toBe('أيّ هذه المعلومات هي المقصودة؟\n1. «ساكن في أكتوبر.»\n2. «ساكن في أكتوبر.»\nرقمها يكفي.');
-      // Between the two turns, the new value is remembered about someone else.
-      const theirs = { ...store.remember(A, 'أنا ساكن في إسكندرية.', 'PERSONAL_FACT', 'ACTIVE', 'OTHER') };
-      const chosen = store.commands[0].candidate_memory_ids.indexOf(fact.id) + 1;
-      expect((await say(String(chosen))).reply).toBe('أهذه المعلومة عنك أنت، أم عن شخص آخر؟');
-      expect(store.commands[1]).toEqual(expect.objectContaining({ kind: 'CORRECT', outcome: 'SUBJECT_CLARIFICATION_REQUIRED', target_memory_id: fact.id, answers_command_id: store.commands[0].id }));
-      expect((await say('عني')).reply).toBe('حسنًا، صحّحتها. أصبحت أتذكّر «أنا ساكن في إسكندرية.» بدلًا من «ساكن في أكتوبر.».');
-      const successor = store.memories.find((m) => m.supersedes_memory_id === fact.id)!;
-      expect(store.attributions.get(successor.id)).toEqual(expect.objectContaining({ subject: 'SELF', basis: 'USER_CLARIFIED' }));
-      expect([memoryOf(preference.id).status, memoryOf(theirs.id)]).toEqual(['ACTIVE', theirs]);
-    });
-
     it('L-11: a value of an established subject that appears after the read is never merged into - nothing changes', async () => {
       const legacy = { ...store.remember(A, 'شغال في البنك.') };
       let theirs: MemoryRecord | undefined;
       store.beforeMemoryControlCommand = () => { theirs = { ...store.remember(A, 'أنا شغال في الشركة.', 'PERSONAL_FACT', 'ACTIVE', 'OTHER') }; };
-      expect((await say('لا، مش شغال في البنك، شغال في الشركة')).reply).toBe('تغيّرت هذه المعلومة قبل أن أعدّلها، لذلك لم أغيّر شيئًا.');
+      expect((await corrects('لا، مش شغال في البنك، شغال في الشركة', 'أنا شغال في الشركة.', [legacy.id])).reply).toBe('تغيّرت هذه المعلومة قبل أن أعدّلها، لذلك لم أغيّر شيئًا.');
       expect(memoryOf(legacy.id)).toEqual(legacy);
       expect(memoryOf(theirs!.id)).toEqual(theirs);
       expect(store.memories).toHaveLength(2);
-      expect(shapes()).toEqual([['CORRECT', 'TARGET_CHANGED']]);
+      expect(store.commands.slice(1).map((c) => [c.kind, c.outcome])).toEqual([['CORRECT', 'TARGET_CHANGED']]);
     });
 
     it('L-11: an UNATTRIBUTED correction with no remembered value of an established subject is unchanged - no question, no attribution', async () => {
       const legacy = store.remember(A, 'شغال في البنك.');
       const unattributedCopy = store.remember(A, 'أنا شغال في الشركة.');
-      await say('لا، مش شغال في البنك، شغال في الشركة');
-      expect(store.commands).toEqual([expect.objectContaining({ kind: 'CORRECT', outcome: 'CORRECTED_TO_EXISTING', target_memory_id: legacy.id, result_memory_id: unattributedCopy.id })]);
+      await corrects('لا، مش شغال في البنك، شغال في الشركة', 'أنا شغال في الشركة.', [legacy.id]);
+      expect(store.commands.slice(1)).toEqual([expect.objectContaining({ kind: 'CORRECT', outcome: 'CORRECTED_TO_EXISTING', target_memory_id: legacy.id, result_memory_id: unattributedCopy.id })]);
       expect(store.attributions.size).toBe(0);
     });
   });
 
-  // G-C2 final corrections (Product Owner, 2026-10-12): A (no cross-subject old-fact retirement) and B / L-12 (no
-  // misleading ALREADY_CORRECT).
-  describe('MEM-AR-01C G-C2 final corrections: established facts never change by matching words (A), no false "already" (L-12)', () => {
-    const shapes = () => store.commands.map((c) => [c.kind, c.outcome]);
-    const options = (...ids: string[]) => ids.map((id) => store.commands.at(-1)!.candidate_memory_ids.indexOf(id) + 1);
-
+  // G-C2 final corrections (Product Owner, 2026-10-12): A (no cross-subject old-fact retirement). B / L-12 (no misleading "I already
+  // have it that way") went with the only path that could say it (QAN-BL-INTEL-52).
+  describe('MEM-AR-01C G-C2 final corrections: established facts never change by matching words (A)', () => {
     it.each([[['SELF']], [['OTHER']], [['SELF', 'OTHER']]] as MemorySubject[][][])(
       'A: a %j copy of an UNATTRIBUTED fact\'s words that appears after the read is never retired - nothing changes',
       async (subjects) => {
@@ -1131,134 +948,24 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
         store.beforeMemoryControlCommand = () => {
           copies = subjects.map((subject) => ({ ...store.remember(A, 'شغال في البنك.', 'PERSONAL_FACT', 'ACTIVE', subject) }));
         };
-        expect((await say('لا، مش شغال في البنك، شغال في الشركة')).reply).toBe('تغيّرت هذه المعلومة قبل أن أعدّلها، لذلك لم أغيّر شيئًا.');
+        expect((await corrects('لا، مش شغال في البنك، شغال في الشركة', 'أنا شغال في الشركة.', [legacy.id])).reply).toBe('تغيّرت هذه المعلومة قبل أن أعدّلها، لذلك لم أغيّر شيئًا.');
         expect(memoryOf(legacy.id)).toEqual(legacy);
         for (const copy of copies) expect(memoryOf(copy.id)).toEqual(copy);
         expect(store.memories).toHaveLength(1 + subjects.length);
         expect(store.dispositions).toEqual([]);
-        expect(store.commands).toEqual([expect.objectContaining({ kind: 'CORRECT', outcome: 'TARGET_CHANGED', target_memory_id: legacy.id, result_memory_id: null })]);
+        expect(store.commands.slice(1)).toEqual([expect.objectContaining({ kind: 'CORRECT', outcome: 'TARGET_CHANGED', target_memory_id: legacy.id, result_memory_id: null })]);
       },
     );
 
     it('A: an UNATTRIBUTED fact still takes its own UNATTRIBUTED legacy copies with it', async () => {
       const pair = [store.remember(A, 'شغال في البنك.').id, store.remember(A, 'شغال في البنك.').id];
-      expect((await say('لا، مش شغال في البنك، شغال في الشركة')).reply).toBe('حسنًا، صحّحتها. أصبحت أتذكّر «أنا شغال في الشركة.» بدلًا من «شغال في البنك.».');
-      const target = store.commands[0].target_memory_id!;
+      expect((await corrects('لا، مش شغال في البنك، شغال في الشركة', 'أنا شغال في الشركة.', [pair[0]])).reply).toBe('حسنًا، صحّحتها. أصبحت أتذكّر «أنا شغال في الشركة.» بدلًا من «شغال في البنك.».');
+      const target = store.commands[1].target_memory_id!;
       const [copy] = pair.filter((id) => id !== target);
       const successor = store.memories.find((m) => m.supersedes_memory_id === target)!;
       expect([memoryOf(target).status, memoryOf(copy).status, successor.status]).toEqual(['SUPERSEDED', 'SUPERSEDED', 'ACTIVE']);
-      expect(store.dispositions).toEqual([{ memory_id: copy, command_id: store.commands[0].id, primary_memory_id: target, disposition: 'CORRECTED' }]);
+      expect(store.dispositions).toEqual([{ memory_id: copy, command_id: store.commands[1].id, primary_memory_id: target, disposition: 'CORRECTED' }]);
       expect(store.attributions.size).toBe(0);
-    });
-
-    it('L-12: the old fact is ambiguous and the new value is remembered only about someone else - ANDEEL asks which one, never "already"', async () => {
-      const fact = store.remember(A, 'أنا ساكن في أكتوبر.', 'PERSONAL_FACT');
-      const preference = store.remember(A, 'أنا ساكن في أكتوبر.', 'STABLE_PREFERENCE');
-      const theirs = { ...store.remember(A, 'أنا ساكن في طنطا.', 'PERSONAL_FACT', 'ACTIVE', 'OTHER') };
-      const before = JSON.stringify(store.memories);
-      const ask = await say('أنا مش ساكن في أكتوبر، أنا ساكن في طنطا');
-      expect(ask.reply).toBe('أيّ هذه المعلومات هي المقصودة؟\n1. «أنا ساكن في أكتوبر.»\n2. «أنا ساكن في أكتوبر.»\nرقمها يكفي.');
-      expect(ask.reply).not.toContain('فاكرها كده أصلًا');
-      expect(JSON.stringify(store.memories)).toBe(before);
-      const [chosen] = options(fact.id);
-      expect((await say(String(chosen))).reply).toBe('حسنًا، صحّحتها. أصبحت أتذكّر «أنا ساكن في طنطا.» بدلًا من «أنا ساكن في أكتوبر.».');
-      const successor = store.memories.find((m) => m.supersedes_memory_id === fact.id)!;
-      expect(store.attributions.get(successor.id)).toEqual(expect.objectContaining({ subject: 'SELF', basis: 'EXPLICIT_STATEMENT' }));
-      expect([memoryOf(theirs.id), memoryOf(preference.id).status]).toEqual([theirs, 'ACTIVE']);
-      expect(shapes()).toEqual([['CORRECT', 'CLARIFICATION_REQUIRED'], ['CORRECT', 'CORRECTED']]);
-    });
-
-    it('L-12: the old fact is ambiguous and the new value is the user\'s own - the chosen fact is corrected into it, no second copy', async () => {
-      const fact = store.remember(A, 'أنا ساكن في أكتوبر.', 'PERSONAL_FACT');
-      const preference = store.remember(A, 'أنا ساكن في أكتوبر.', 'STABLE_PREFERENCE');
-      const mine = { ...store.remember(A, 'أنا ساكن في طنطا.', 'PERSONAL_FACT', 'ACTIVE', 'SELF') };
-      expect((await say('أنا مش ساكن في أكتوبر، أنا ساكن في طنطا')).reply).toContain('أيّ هذه المعلومات هي المقصودة؟');
-      const [chosen] = options(fact.id);
-      expect((await say(String(chosen))).reply).toBe('حسنًا، صحّحتها. أصبحت أتذكّر «أنا ساكن في طنطا.» بدلًا من «أنا ساكن في أكتوبر.».');
-      expect([memoryOf(fact.id).status, memoryOf(preference.id).status, memoryOf(mine.id)]).toEqual(['SUPERSEDED', 'ACTIVE', mine]);
-      expect(store.commands[1]).toEqual(expect.objectContaining({ outcome: 'CORRECTED_TO_EXISTING', target_memory_id: fact.id, result_memory_id: mine.id }));
-      expect(store.memories).toHaveLength(3);
-    });
-
-    it('L-12: ambiguous, with the new value remembered about both - which one, then whom (L-11), then exactly that person\'s fact', async () => {
-      const fact = store.remember(A, 'ساكن في أكتوبر.', 'PERSONAL_FACT');
-      store.remember(A, 'ساكن في أكتوبر.', 'STABLE_PREFERENCE');
-      const mine = { ...store.remember(A, 'أنا ساكن في طنطا.', 'PERSONAL_FACT', 'ACTIVE', 'SELF') };
-      // CTKL-01 0229 (O-1-AR): someone else's fact is kept in its own (third-person) wording, as a correction now writes it.
-      const theirs = { ...store.remember(A, 'ساكن في طنطا.', 'PERSONAL_FACT', 'ACTIVE', 'OTHER') };
-      expect((await say('لا، مش ساكن في أكتوبر، ساكن في طنطا')).reply).toBe('أيّ هذه المعلومات هي المقصودة؟\n1. «ساكن في أكتوبر.»\n2. «ساكن في أكتوبر.»\nرقمها يكفي.');
-      const [chosen] = options(fact.id);
-      expect((await say(String(chosen))).reply).toBe('أهذه المعلومة عنك أنت، أم عن شخص آخر؟');
-      expect((await say('عن حد تاني')).reply).toBe('حسنًا، صحّحتها. أصبحت أتذكّر «ساكن في طنطا.» بدلًا من «ساكن في أكتوبر.».');
-      expect(store.commands[2]).toEqual(expect.objectContaining({ outcome: 'CORRECTED_TO_EXISTING', target_memory_id: fact.id, result_memory_id: theirs.id }));
-      expect([memoryOf(mine.id), memoryOf(theirs.id)]).toEqual([mine, theirs]);
-      expect(store.attributions.has(fact.id)).toBe(false);
-      expect(shapes()).toEqual([['CORRECT', 'CLARIFICATION_REQUIRED'], ['CORRECT', 'SUBJECT_CLARIFICATION_REQUIRED'], ['CORRECT', 'CORRECTED_TO_EXISTING']]);
-    });
-
-    it('L-12: with nothing left to correct, someone else\'s fact or an UNATTRIBUTED one never proves "already" - ordinary conversation', async () => {
-      // Someone else's fact (A), a fact whose subject was never established (B), and the user's own fact when the words
-      // say nobody (B): none of them is claimed.
-      store.remember(A, 'أنا ساكن في طنطا.', 'PERSONAL_FACT', 'ACTIVE', 'OTHER');
-      store.remember(A, 'I live in Tanta.', 'PERSONAL_FACT', 'ACTIVE', 'OTHER');
-      const sessionB = store.session(B);
-      store.remember(B, 'أنا ساكن في طنطا.');
-      store.remember(B, 'I live in Tanta.');
-      store.remember(B, 'أنا ساكن في إسكندرية.', 'PERSONAL_FACT', 'ACTIVE', 'SELF');
-      const before = JSON.stringify(store.memories);
-      await expect(say('أنا مش ساكن في أكتوبر، أنا ساكن في طنطا')).rejects.toBeInstanceOf(ServiceUnavailableException);
-      await expect(say("I don't live in October anymore, I live in Tanta.")).rejects.toBeInstanceOf(ServiceUnavailableException);
-      await expect(say('أنا مش ساكن في أكتوبر، أنا ساكن في طنطا', sessionB, B)).rejects.toBeInstanceOf(ServiceUnavailableException);
-      await expect(say("I don't live in October anymore, I live in Tanta.", sessionB, B)).rejects.toBeInstanceOf(ServiceUnavailableException);
-      await expect(say('لا، مش ساكن في أكتوبر، ساكن في إسكندرية', sessionB, B)).rejects.toBeInstanceOf(ServiceUnavailableException);
-      expect(touched).toContain('PERSONAL_REPLY_REQUEST');
-      expect(JSON.stringify(store.memories)).toBe(before);
-      expect(store.commands).toEqual([]);
-      expect(store.turns.filter((t) => t.role === 'ASSISTANT' && /فاكرها كده أصلًا|already have it/u.test(t.content))).toEqual([]);
-    });
-
-    it('L-12: the justified "already" stays - the new value is remembered about the same person the words name', async () => {
-      const mine = { ...store.remember(A, 'أنا ساكن في طنطا.', 'PERSONAL_FACT', 'ACTIVE', 'SELF') };
-      expect((await say('أنا مش ساكن في أكتوبر، أنا ساكن في طنطا')).reply).toBe('أتذكّرها بهذا الشكل بالفعل: «أنا ساكن في طنطا.»');
-      const sessionB = store.session(B);
-      store.remember(B, 'I live in Tanta.', 'PERSONAL_FACT', 'ACTIVE', 'SELF');
-      expect((await say("I don't live in October anymore, I live in Tanta.", sessionB, B)).reply).toBe('I already have it that way: “I live in Tanta.”');
-      expect(memoryOf(mine.id)).toEqual(mine);
-      expect(store.memories).toHaveLength(2);
-      expect(shapes()).toEqual([['CORRECT', 'ALREADY_CORRECT'], ['CORRECT', 'ALREADY_CORRECT']]);
-    });
-
-    it('L-12: in English, an ambiguous old fact with the new value only about someone else asks which one', async () => {
-      const sessionB = store.session(B);
-      const fact = store.remember(B, 'I live in October.', 'PERSONAL_FACT');
-      store.remember(B, 'I live in October.', 'STABLE_PREFERENCE');
-      const theirs = { ...store.remember(B, 'I live in Tanta.', 'PERSONAL_FACT', 'ACTIVE', 'OTHER') };
-      const ask = await say("I don't live in October anymore, I live in Tanta.", sessionB, B);
-      expect(ask.reply).toBe('Which one do you mean?\n1. “I live in October.”\n2. “I live in October.”\nThe number is enough.');
-      const [chosen] = options(fact.id);
-      expect((await say(String(chosen), sessionB, B)).reply).toBe("Got it, I've corrected it. I now remember “I live in Tanta.” instead of “I live in October.”.");
-      expect(memoryOf(theirs.id)).toEqual(theirs);
-      expect(store.attributions.get(store.memories.find((m) => m.supersedes_memory_id === fact.id)!.id)).toEqual(expect.objectContaining({ subject: 'SELF' }));
-    });
-
-    it('L-12: a declined, re-asked, lapsed or late answer to the "which one?" changes nothing and never says "already"', async () => {
-      store.remember(A, 'ساكن في أكتوبر.', 'PERSONAL_FACT');
-      store.remember(A, 'ساكن في أكتوبر.', 'STABLE_PREFERENCE');
-      store.remember(A, 'أنا ساكن في طنطا.', 'PERSONAL_FACT', 'ACTIVE', 'OTHER');
-      const before = JSON.stringify(store.memories);
-      const ask = await say('لا، مش ساكن في أكتوبر، ساكن في طنطا');
-      expect((await say('5')).reply).toBe(ask.reply);
-      expect((await say('لا')).reply).toBe('حسنًا، لم أغيّر شيئًا.');
-      await say('لا، مش ساكن في أكتوبر، ساكن في طنطا');
-      touched.length = 0;
-      await expect(say('ماشي يا عم')).rejects.toBeInstanceOf(ServiceUnavailableException);
-      touched.length = 0;
-      await expect(say('1')).rejects.toBeInstanceOf(ServiceUnavailableException);
-      touched.length = 0;
-      expect(JSON.stringify(store.memories)).toBe(before);
-      expect(shapes()).toEqual([
-        ['CORRECT', 'CLARIFICATION_REQUIRED'], ['CORRECT', 'CLARIFICATION_REQUIRED'], ['CORRECT', 'CLARIFICATION_DECLINED'], ['CORRECT', 'CLARIFICATION_REQUIRED'],
-      ]);
     });
   });
 
@@ -1272,7 +979,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       expect(inspect.reply).toBe("Here's what I remember from our conversations:\n• “My old job was at the bank.”\n• “I like tea.”\n• “I live in October.”");
 
       expect((await say('Remember that my sister Mona lives in Alexandria.')).reply).toBe("Got it, I'll remember: “my sister Mona lives in Alexandria.”");
-      expect((await say("I don't live in October anymore, I live in Tanta.")).reply)
+      expect((await corrects("I don't live in October anymore, I live in Tanta.", 'I live in Tanta.', [october.id], 'yes')).reply)
         .toBe("Got it, I've corrected it. I now remember “I live in Tanta.” instead of “I live in October.”.");
       expect(memoryOf(october.id).status).toBe('SUPERSEDED');
       expect((await say('Forget that my old job was at the bank')).reply).toBe("Done, I've forgotten “My old job was at the bank.” and won't bring it up again.");
@@ -1315,10 +1022,11 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
     it('a lost correction answer never produces a second successor', async () => {
       const october = store.remember(A, 'أنا ساكن في أكتوبر.');
       store.loseMemoryControlAnswer = true;
-      await expect(say('أنا مش ساكن في أكتوبر دلوقتي، أنا ساكن في طنطا.', sessionA, A, 'k-correct')).rejects.toBeInstanceOf(ServiceUnavailableException);
-      await say('أنا مش ساكن في أكتوبر دلوقتي، أنا ساكن في طنطا.', sessionA, A, 'k-correct');
-      // The reader re-sends it as a NEW message: ANDEEL already has it that way.
-      expect((await say('أنا مش ساكن في أكتوبر دلوقتي، أنا ساكن في طنطا.')).reply).toBe('أتذكّرها بهذا الشكل بالفعل: «أنا ساكن في طنطا.»');
+      await expect(corrects('أنا مش ساكن في أكتوبر دلوقتي، أنا ساكن في طنطا.', 'أنا ساكن في طنطا.', [october.id], 'أيوه', 'k-correct')).rejects.toBeInstanceOf(ServiceUnavailableException);
+      await say('أيوه', sessionA, A, 'k-correct');
+      // The reader says yes again in a NEW message: no question is waiting, so it is ordinary conversation.
+      await expect(say('أيوه')).rejects.toBeInstanceOf(ServiceUnavailableException);
+      touched.length = 0;
       expect(store.memories.filter((m) => m.supersedes_memory_id === october.id)).toHaveLength(1);
       expect(store.memories).toHaveLength(2);
     });
@@ -1395,9 +1103,9 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
     it('a question asked again keeps the original request and its language', async () => {
       const mine = store.remember(A, 'I live in October.');
       const sams = store.remember(A, 'My friend Sam lives in October.');
-      const ask = await say("I don't live in October anymore, I live in Tanta.");
-      expect(ask.reply).toBe('Which one do you mean?\n1. “My friend Sam lives in October.”\n2. “I live in October.”\nThe number is enough.');
-      expect((await say('5')).reply).toContain('Which one do you mean?');
+      // Asked again, the answer is still to the statement the reply asked about first.
+      expect((await corrects("I don't live in October anymore, I live in Tanta.", 'I live in Tanta.', [sams.id, mine.id], '5')).reply)
+        .toBe('Which one do you mean?\n1. “My friend Sam lives in October.”\n2. “I live in October.”\nThe number is enough.');
       expect((await say('the second one')).reply).toBe("Got it, I've corrected it. I now remember “I live in Tanta.” instead of “I live in October.”.");
       expect([memoryOf(mine.id).status, memoryOf(sams.id).status]).toEqual(['SUPERSEDED', 'ACTIVE']);
       expect(store.commands.map((c) => c.outcome)).toEqual(['CLARIFICATION_REQUIRED', 'CLARIFICATION_REQUIRED', 'CORRECTED']);

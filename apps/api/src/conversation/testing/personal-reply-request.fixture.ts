@@ -2,7 +2,7 @@ import {
   ANDEEL_CALL_ACTION_GUIDANCE, ANDEEL_CAPABILITY_TRUTH_GUIDANCE, ANDEEL_GUIDED_INITIATIVE_GUIDANCE, ANDEEL_PREPARED_ACTION_GUIDANCE,
   ANDEEL_STANDING_PREFERENCE_GUIDANCE,
 } from '../../capabilities/andeel-self-knowledge';
-import { renderCapabilityKnowledge, unknownCapabilityStates, type AndeelCapabilityId, type CapabilityState } from '../../capabilities/andeel-capability-catalogue';
+import { renderCapabilityKnowledge, unknownCapabilityStates, type AndeelCapabilityId, type CapabilityState, type MemoryStanding } from '../../capabilities/andeel-capability-catalogue';
 import { SAFETY_HUMOUR_SUSPENSION_LINE } from '../../interaction-preferences/interaction-preference-guidance';
 import {
   PERSONAL_ALWAYS_TRUE, PERSONAL_CHARACTER, PERSONAL_DATA_FIELDS, PERSONAL_IDENTITY, PERSONAL_INITIATIVE, PERSONAL_LANGUAGE, PERSONAL_SURFACE_LINE,
@@ -69,6 +69,7 @@ export function approvedInstructions(input: {
   readonly surface?: PersonalReplySurface;
   readonly speech?: readonly string[];
   readonly capabilities?: Readonly<Record<AndeelCapabilityId, CapabilityState>>;
+  readonly memory?: MemoryStanding;
 } = {}): string {
   const surface = input.surface ?? 'TEXT';
   return [
@@ -79,7 +80,7 @@ export function approvedInstructions(input: {
       : [PERSONAL_INITIATIVE, ANDEEL_CAPABILITY_TRUTH_GUIDANCE, ANDEEL_PREPARED_ACTION_GUIDANCE, ANDEEL_STANDING_PREFERENCE_GUIDANCE,
         ...(surface === 'CALL' ? [ANDEEL_CALL_ACTION_GUIDANCE] : [])]),
     PERSONAL_SURFACE_LINE[surface], ...(input.speech ?? []), PERSONAL_DATA_FIELDS,
-    renderCapabilityKnowledge(input.capabilities ?? unknownCapabilityStates()),
+    renderCapabilityKnowledge(input.capabilities ?? unknownCapabilityStates(), input.memory),
     ...(input.guided ? [SAFETY_HUMOUR_SUSPENSION_LINE] : []),
   ].join('\n\n');
 }

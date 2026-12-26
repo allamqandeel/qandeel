@@ -2104,6 +2104,10 @@ jobs:
       # deleted and barred with the yes, held back until it is found, and nothing else is lost; the reading as it was given before fails (N1).
       - name: Verify INTEL-SEMANTIC-REVIEW-01 forgotten knowledge (0310) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:forgotten-knowledge
+      # QAN-BL-INTEL-52 (0312): while the cognitive-analysis consent is withdrawn, the app's own replies about what is stored reach no model; the
+      # person's words, every other reply and every row stay as they were, and all of it is back when the consent is (N1 gives them, as before).
+      - name: Verify QAN-BL-INTEL-52 ordinary speech and withdrawn memory exchanges (0312) against real PostgreSQL
+        run: npm run verify:intel-semantic-review-01:ordinary-speech
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

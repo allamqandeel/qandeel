@@ -34,6 +34,8 @@ describe('the Personal reply request builder', () => {
     const read = jest.fn(options.read ?? (async () => history));
     const replyKnowledgeGate = jest.fn(() => ({
       answer: options.covered === 'PENDING' ? new Promise<boolean>(() => undefined) : Promise.resolve(options.covered === true), covered: () => options.covered === true,
+      permission: () => (options.covered === 'PENDING' ? { covered: false, state: 'UNREAD', justWithdrawn: false } : { covered: options.covered === true, state: 'GRANTED_CURRENT', justWithdrawn: false }),
+      again: async () => ({ covered: options.covered === true, state: 'GRANTED_CURRENT', justWithdrawn: false }),
     }));
     const service = personalReplyRequest({
       telemetry, correlation, knowledge: { supply }, continuity: { read },
@@ -100,14 +102,14 @@ describe('the Personal reply request builder', () => {
       expect(request.personalReply!.moment).not.toHaveProperty('topics');
       expect(request.personalReply!.moment).not.toHaveProperty('sinceYourLastReply');
       expect(sentText(request)).not.toMatch(/TOPIC-MARK|OUTCOME-MARK/u);
-      // Memory is off for this person now, and ANDEEL can say so truthfully.
-      expect(request.behavioralGuidance).toBe(approvedInstructions({ capabilities: { ...states, MEMORY: 'NOT_AVAILABLE' } }));
+      // INTEL-52 (PO, 2026-12-26): a settled permission says that updates are not running; one that is not read keeps the short line.
+      expect(request.behavioralGuidance).toBe(approvedInstructions(covered === false ? { capabilities: states, memory: 'NOT_RUNNING' } : { capabilities: { ...states, MEMORY: 'NOT_AVAILABLE' } }));
     });
 
-    it('not covered, with something the person themselves asked to keep: it is supplied and Memory is available', async () => {
+    it('not covered, with something the person themselves asked to keep: it is supplied, beside what does not run', async () => {
       const { request } = await harness({ covered: false, supply: async () => knownInPlay([statedItem('m1', 'STATED-MARK')]) }).service.open(turn).assemble(input());
       expect(sentText(request)).toContain('STATED-MARK');
-      expect(request.behavioralGuidance).toBe(approvedInstructions({ capabilities: states }));
+      expect(request.behavioralGuidance).toBe(approvedInstructions({ capabilities: states, memory: 'NOT_RUNNING' }));
     });
   });
 

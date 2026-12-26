@@ -30,6 +30,8 @@ export interface SuppliedPersonalKnowledge {
   readonly knowledge: PersonalReplyKnowledge;
   readonly overflow: readonly PersonalKnowledgeItem[];
   readonly handles: readonly SuppliedHandle[];
+  /** The knowledge read itself found that the person's consent bars its use (QAN-BL-INTEL-52: it may be newer than the turn's first answer). */
+  readonly refused?: boolean;
   /** Handles sent together or not at all (K-11: the facts of one unsettled slot). */
   readonly together?: ReadonlyArray<readonly string[]>;
   /** The messages an item says nothing beyond, by handle (0296, digests); the assembler leaves out what the request already says. */

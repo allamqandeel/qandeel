@@ -104,7 +104,7 @@ test('C-01 … C-11: the consent text in code equals the record, and 0186 instal
   assert.ok(migration.includes(`t.text_en_sha256 = '${sha256(en)}'`), 'the deploy guard requires this English digest');
 });
 
-test('C-54 … C-57 are ANDEEL\'s spoken Memory command replies, verbatim', () => {
+test('C-54 … C-56 are ANDEEL\'s spoken Memory command replies, verbatim', () => {
   const rows = approvedRows();
   const copy = read('apps/api/src/memory/memory-control.copy.ts');
   assert.ok(copy.includes(`ar: '${rows.get('C-54').a}'`), 'C-54 ar');
@@ -118,8 +118,10 @@ test('C-54 … C-57 are ANDEEL\'s spoken Memory command replies, verbatim', () =
   assert.ok(copy.includes(`\`${template(rows.get('C-55').b, 'content')}\``), 'C-55 en');
   assert.ok(copy.includes(`\`${template(rows.get('C-56').a, 'content')}\``), 'C-56 ar');
   assert.ok(copy.includes(`\`${template(rows.get('C-56').b, 'content')}\``), 'C-56 en');
-  assert.ok(copy.includes(`\`${template(rows.get('C-57').a, 'previous', 'current')}\``), 'C-57 ar');
-  assert.ok(copy.includes(`\`${template(rows.get('C-57').b, 'previous', 'current')}\``), 'C-57 en');
+  // AMENDED by QAN-BL-INTEL-52 (Product Owner, 2026-12-26; declared): C-57 asked about a correction read from the shape of a spoken sentence. That reading is
+  // retired: ANDEEL asks in its own words, and only that answer corrects. The approved row stays in the record; the app no longer says it.
+  assert.ok(rows.get('C-57').a && rows.get('C-57').b, 'C-57 stays in the approved record');
+  assert.ok(!copy.includes('voiceCorrectionQuestion'), 'and nothing says it');
   assert.match(copy, /return language === 'ar' \? `«\$\{bounded\}»` : `“\$\{bounded\}”`;/u, 'the marks are the approved ones');
 });
 

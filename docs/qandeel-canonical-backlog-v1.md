@@ -444,6 +444,7 @@ as a side effect of another task.
 | `QAN-BL-INTEL-48` | ANDEEL — Two Completed Intelligence Capabilities Are Off When a Setting Is Missing, and Nothing Says So (Live-Call Attention, the Person's Topic Corrections) — Before Stage 6B Implementation | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-INTEL-49` | ANDEEL — A Confirmed Forgetting Is Answered "I Have Forgotten That" While the Memory Stays Active and Is Used Again — Blocks General Production Activation and Public Release | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-INTEL-50` | ANDEEL — Proactive Intelligence: Luna Is Not Told Whether She Chose a Day or an Hour, and the Operational Limits Stay Reviewable From Real Experience | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-52` | ANDEEL — An Ordinary Sentence Is Taken as a Memory Correction by a Fixed Text Rule, and a True Memory Is Overwritten; a Confirmed "Forget It" With Two Matches Is Left Unfinished | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 
 ---
 
@@ -9424,26 +9425,50 @@ requirement of `QAN-BL-INTEL-47`.
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 6B engineering acceptance (2026-12-25; local, effective from the merge that carries it). Nothing here authorizes implementation (BG-07).
 
+### `QAN-BL-INTEL-52` — ANDEEL — An Ordinary Sentence Is Taken as a Memory Correction by a Fixed Text Rule, and a True Memory Is Overwritten; a Confirmed "Forget It" With Two Matches Is Left Unfinished
+
+- **Origin.** The paid evaluation of Stage 7 (2026-12-26). First entered on the Stage 7 branch (local, not accepted), which also holds `INTEL-51`; entered here so that the correction can be adopted without it. When both are merged, this entry is the later one.
+- **Finding 1.** The command grammar read "not X. Y" as an explicit correction. An expression of grief replaced an unrelated true fact, and the person was told so. Over 51 stored conversations it acted three times, all wrong, and served no real correction.
+- **Finding 2.** A request to forget matched two facts. After the "yes" ANDEEL asked for a number; the person moved on and both facts stayed active. ANDEEL did not claim they were forgotten.
+- **Why it matters.** A true memory is lost without the person asking, in a vulnerable moment; a text rule stands where Luna's understanding should.
+- **Anti-duplication.** `QAN-BL-INTEL-49` (closed) held a forgetting reported as done when it was not; `QAN-BL-INTEL-46` holds requests about topics.
+- **Owner.** `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`.
+- **Severity.** `HIGH`.
+- **Due point.** Before general production activation and public release.
+- **Status.** `DEFERRED — OWNED`.
+- **Exit criterion.** An ordinary sentence of this shape changes no memory and is answered as conversation, a real correction still works, and a confirmed request to forget that matches several facts ends either in forgetting what the person meant or in an open question that is not lost.
+
+*Finding 1 corrected (2026-12-26, authorized by the Product Owner; local, awaiting review, effective from the merge that carries it;
+[amendment](e2e/intel-semantic-review-01/ANDEEL_INTEL52_CONTROLLED_AMENDMENT_v1.md)):* the correction and reversal patterns are removed for everyone,
+with nothing in their place. A correction is made by the background reading where analysis runs, and by Luna's question and the person's "yes" in every
+permission state; her MEMORY text follows the permission. A consent gap found on the way is closed by `0312`: after a withdrawal, the app's own replies
+about what is stored reach no model.
+
+**Still open:** finding 2; a waiting question answered with two number words («ثانية واحدة بس») is asked again; and, with the real Luna, whether she asks for
+the confirmation where analysis does not run. None is shown by the free evidence.
+
 ---
 
 ## 7. Counts at this baseline
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 96 |
+| `DEFERRED — OWNED` | 97 |
 | `VALIDATION — OPEN` | 11 |
 | `OPEN — UNASSIGNED` | 38 |
 | `CLOSED — TOMBSTONE` | 62 |
-| **Total** | **207** |
+| **Total** | **208** |
 
 | Severity | Count |
 | --- | ---: |
 | `CRITICAL` | 2 |
-| `HIGH` | 97 |
+| `HIGH` | 98 |
 | `MEDIUM` | 93 |
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (`QAN-BL-INTEL-52`, 2026-12-26; local, effective from the merge that carries it): 208 items (207 before). `INTEL-52` admitted (`HIGH`, `DEFERRED — OWNED`), its first finding corrected. `INTEL-51` belongs to the Stage 7 branch and is not on this one. None tombstoned or re-owned.*
 
 *Recount (`INTEL-SEMANTIC-REVIEW-01`, option A+ of `INTEL-49`, 2026-12-26; local, effective from the merge that carries it): 207 items, unchanged. `INTEL-49` was reopened, corrected and tombstoned as engineering-resolved (BG-08); its real-model requirement stays in `INTEL-47`.*
 

@@ -34,6 +34,7 @@ export class PersonalReplyKnowledgeAdapter implements PersonalReplyKnowledgeSupp
   private supplied(supply: PersonalKnowledgeSupply): SuppliedPersonalKnowledge {
     return {
       knowledge: supply.knowledge, overflow: supply.overflow.flat(), together: supply.together, saidIn: supply.saidIn, handles: supply.handles,
+      ...(supply.outcome === 'NOT_PERMITTED' ? { refused: true } : {}),
       // The assembler admitted these from the overflow: they were sent, so the conversation holds them too.
       borrowed: (handles) => this.knowledge.borrow(supply, handles),
     };

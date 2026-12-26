@@ -51,9 +51,9 @@ describe('S8A-03 CP3 memory acceptance harness', () => {
     // hash and its FAIL are unchanged history.
     const foregroundCommands = suite.cases.flatMap((testCase: { id: string; turns: Array<{ text: string }> }) =>
       testCase.turns.flatMap((turn, index) => (interpretMemoryControl(turn.text) !== null ? [`${testCase.id}/${index + 1}`] : [])));
-    // C05/1 is a negation the foreground's interpreter reads as a correction with nothing to correct (CP3 D-2): it executes
-    // nothing, so it is no command to the capture - which now reads the executed record, never these words (0291).
-    expect(foregroundCommands).toEqual(['C05/1', 'C10/2', 'C11/2']);
+    // C05/1 and C11/2 are what the foreground's interpreter then read as corrections. QAN-BL-INTEL-52 (2026-12-26; declared) retired that
+    // rule, so neither is a command; the run, its cases, their hash and its FAIL are unchanged history.
+    expect(foregroundCommands).toEqual(['C10/2']);
     const terms = Object.fromEntries(suite.cases.map((testCase: { id: string; turns: Array<{ text: string; question?: boolean }> }) =>
       [testCase.id, testCase.turns.filter((turn) => turn.question).map((turn) => memoryRetrievalTerms(turn.text))]));
     expect(terms).toEqual({

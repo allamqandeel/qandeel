@@ -104,6 +104,10 @@ class Network {
       this.coverageAsked.push({ userId: String(body.p_user_id), provider: String(body.p_provider) });
       return this.json(200, body.p_provider === 'DEEPSEEK' && (body.p_user_id === U1 || body.p_user_id === U2));
     }
+    // INTEL-52 (0312): a reply asks the same question through its own permission read.
+    if (url === `${LEDGER}/rest/v1/rpc/server_reply_permission_v1`) {
+      return this.json(200, { covered: body.p_provider === 'DEEPSEEK' && (body.p_user_id === U1 || body.p_user_id === U2), state: 'GRANTED_CURRENT', justWithdrawn: false });
+    }
     throw new Error(`CALL-ATTR-01 T-1: unexpected request to ${url}`);
   }
 

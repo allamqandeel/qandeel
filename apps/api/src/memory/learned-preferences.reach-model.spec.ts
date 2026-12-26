@@ -46,7 +46,7 @@ async function reply(content: string, rows: readonly Row[], preferences: Interac
   const telemetry = new TelemetryService(correlation);
   const builder = personalReplyRequest({
     telemetry, correlation, knowledge: new PersonalReplyKnowledgeAdapter(service, { queryFor: async () => null } as unknown as UnifiedRetrievalService),
-    cognition: { replyKnowledgeGate: () => ({ answer: Promise.resolve(true), covered: () => true }) } as unknown as CognitionGateService,
+    cognition: { replyKnowledgeGate: () => ({ answer: Promise.resolve(true), covered: () => true, permission: () => ({ covered: true, state: 'GRANTED_CURRENT', justWithdrawn: false }) }) } as unknown as CognitionGateService,
   });
   const { request } = await builder.open({ userId: 'user-a', accessToken: 'token-a', sessionId: 'a-new-conversation', turnId: 'turn-a', content, role: 'REPLY' }).assemble({
     surface: 'TEXT', messages: [{ role: 'USER', content }], currentUserContent: content, preferences, safety: { disposition: 'ALLOW' }, latencyBudgetMs: 25_000,

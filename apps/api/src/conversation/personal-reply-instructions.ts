@@ -1,7 +1,7 @@
 import { SAFETY_HUMOUR_SUSPENSION_LINE, compileInteractionPreferenceBlock } from '../interaction-preferences/interaction-preference-guidance';
 import type { InteractionPreferences } from '../interaction-preferences/interaction-preferences.types';
 import { BRAND_NAME_AR, BRAND_NAME_AR_INFORMAL, BRAND_NAME_EN, FORMER_BRAND_NAME_AR, FORMER_BRAND_NAME_EN } from '../capabilities/brand-identity';
-import { renderCapabilityKnowledge, type AndeelCapabilityId, type CapabilityState } from '../capabilities/andeel-capability-catalogue';
+import { renderCapabilityKnowledge, type AndeelCapabilityId, type CapabilityState, type MemoryStanding } from '../capabilities/andeel-capability-catalogue';
 import {
   ANDEEL_CALL_ACTION_GUIDANCE, ANDEEL_CAPABILITY_TRUTH_GUIDANCE, ANDEEL_GUIDED_INITIATIVE_GUIDANCE, ANDEEL_PREPARED_ACTION_GUIDANCE,
   ANDEEL_STANDING_PREFERENCE_GUIDANCE,
@@ -62,6 +62,8 @@ export interface PersonalInstructionInput {
   readonly safetyGuided: boolean;
   readonly surface: PersonalReplySurface;
   readonly capabilities: Readonly<Record<AndeelCapabilityId, CapabilityState>>;
+  /** QAN-BL-INTEL-52: how what is remembered stands under the permission in force. */
+  readonly memory?: MemoryStanding;
   /** VOICE_NOTE only: whether the pronunciation-hint channel is on. */
   readonly pronunciationHints?: boolean;
   /** CALL only: the spoken language in effect when the reply declares none (RECOVERY-01 Task 10). */
@@ -105,7 +107,7 @@ export function buildPersonalInstructions(input: PersonalInstructionInput): stri
     PERSONAL_SURFACE_LINE[input.surface],
     ...speechDirection(input),
     PERSONAL_DATA_FIELDS,
-    renderCapabilityKnowledge(input.capabilities),
+    renderCapabilityKnowledge(input.capabilities, input.memory),
     ...(input.safetyGuided ? [SAFETY_HUMOUR_SUSPENSION_LINE] : []),
   ].join('\n\n');
 }

@@ -228,7 +228,7 @@ export class LivingKnowledgeService {
       throw new ServiceUnavailableException('PERSONAL_KNOWLEDGE_UNAVAILABLE');
     }
     if (read === 'OTHER_PATH') return null;
-    if (read === 'UNUSABLE') return { knowledge: { aboutThisPerson: [], inPlay: [] }, overflow: [], handles: [] };
+    if (read === 'UNUSABLE') return { knowledge: { aboutThisPerson: [], inPlay: [] }, overflow: [], handles: [], refused: true };
     const supply = composeLivingKnowledge(read, turn.timeZone);
     this.observe?.(turn, supply);
     return { ...supply, carried: (inPlay) => { void this.keep(turn, [...supply.brought].filter(([h]) => inPlay.has(h)).map(([, one]) => one)); } };
