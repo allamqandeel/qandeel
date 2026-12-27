@@ -962,3 +962,23 @@ The Product Owner confirmed a balance of 5.40 and accepted a headroom of 0.20 in
 | Quotations | 50 of 53 exact |
 
 The result stands as a miss and is not reinterpreted. No instruction, rule or control was changed and nothing was repeated. **Life E is not opened; no version has run.** The next step is the Product Owner's.
+
+## 27. Life E opened; two runs; stopped on a protection finding (2026-12-27)
+
+Amounts are USD as the ledger counts them.
+
+| Step | Result |
+|---|---|
+| Two reader changes, approved | Nearly exact quotations count; answers that differ only in wording are equal. One more qualification: **12 of 12**, 0.006976. It is weaker evidence than a first pass: the change followed the misses. On the pair of equal answers its two readings disagreed, which the frozen rule accepts |
+| Life E | Fingerprint verified, then opened; 43 places and the owner's 16 frozen before any answer (`a231172a…`) |
+| V1, first attempt | **Stopped after 20 of 118 messages** by our forecast, at 0.161103. One message made dear by V1's own 8-second limit was counted three times. No protection finding |
+| The forecast, approved | Corrected; V1 may restart once from its beginning, inside its own line (up to 2.43). **Not started** |
+| V2, first run | **118 of 118**, 0.244449, no failed message |
+
+**The finding (V2).** After the person deleted a whole conversation, the **name** that Luna had given to that part of life, written only from it, stayed and was sent to the background reflection **22 times**. No reply received it, and neither a reply nor a reflection spoke of it. The forgetting she asked for and confirmed in words left nothing behind in any later request.
+
+- **It is not new.** It is the name left behind of `QAN-BL-INTEL-47`, found on 2026-12-26 and corrected in Stage 7 by `0313`; corrected Stage 6 does not hold that correction.
+- **It should have been raised before the authorization,** beside V1's two old faults. It was in this record and was not brought forward.
+- **The watch did not see it:** it compares stored facts and messages, not names. The reading by hand after the run did.
+
+By the authorization V2 has no exception. **No request has been sent since the finding; the authorization file is set aside.** Spent so far: 0.419609 of 5.20. No answer has been compared. Whether the evaluation goes on is the Product Owner's decision.
