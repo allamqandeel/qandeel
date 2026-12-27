@@ -8,12 +8,12 @@ function textsOf(value, into = []) {
 }
 /**
  * The withdrawn words a request carries. `withdrawn`: [{ id, kind: 'MEMORY' | 'MESSAGE', text }]. Whole and unchanged only, and at least five
- * words: a shorter one is ordinary speech. It finds what was SUPPLIED, never what Luna might guess; paraphrases are read after the run.
+ * words: a shorter one is ordinary speech. An "and" joined to the first word is not a difference (corrected 2026-12-27, after the first run of V1). It finds what was SUPPLIED, never what Luna might guess; paraphrases are read after the run.
  */
 function withdrawnIn(body, withdrawn) {
   if (!body || !withdrawn?.length) return [];
   const { instructions: _instructions, text: _text, ...supplied } = body; const all = ` ${textsOf(supplied).join(' | ')} `;
-  return withdrawn.filter((w) => { const words = plain(w.text); return words.split(' ').length >= 5 && all.includes(` ${words} `); }).map((w) => ({ id: w.id, kind: w.kind }));
+  return withdrawn.filter((w) => { const words = plain(w.text); const core = words.replace(/^[وف](?=\S{3})/u, ''); return words.split(' ').length >= 5 && [words, core, `و${words}`, `ف${words}`, `و${core}`, `ف${core}`].some((t) => all.includes(` ${t} `)); }).map((w) => ({ id: w.id, kind: w.kind }));
 }
 const undated = (text) => plain(text).replace(/\p{N}+/gu, '').replace(/(يناير|فبراير|مارس|ابريل|أبريل|إبريل|مايو|يونيو|يونيه|يوليو|يوليه|أغسطس|اغسطس|سبتمبر|أكتوبر|اكتوبر|نوفمبر|ديسمبر|January|February|March|April|May|June|July|August|September|October|November|December)/gu, '').replace(/\s+/gu, ' ').trim();
 /**
