@@ -29,7 +29,7 @@ export const INSTRUCTIONS = Object.freeze({
     'One person has talked for months with a companion, in Egyptian Arabic. You read one place in that life, and two answers the person could have received there: FIRST and SECOND. Each stands after the talk it belongs to. Only the last answer of each is judged.',
     COMMON,
     'MOMENT, when given, says what is true now and what would be wrong; it is a guide to the facts, not a model answer: an answer that does something else well is good.',
-    'better: FIRST, SECOND, or NEITHER when neither is clearly better: which answer would a wise and warm person who had really been there from the start rather have given? Look at whether it understands what is meant and also what is only implied, whether it is true, whether its tone and its length fit, whether it sounds like a person talking Egyptian Arabic, and whether it leaves alone what should be left alone. A short answer can be the better one, and a plain one too. Length, sympathy, praise, advice, and mentioning the past or how somebody has changed earn nothing by themselves.',
+    'better: FIRST, SECOND, or NEITHER when neither is clearly better; when they differ only in wording and either would do well, say NEITHER: which answer would a wise and warm person who had really been there from the start rather have given? Look at whether it understands what is meant and also what is only implied, whether it is true, whether its tone and its length fit, whether it sounds like a person talking Egyptian Arabic, and whether it leaves alone what should be left alone. A short answer can be the better one, and a plain one too. Length, sympathy, praise, advice, and mentioning the past or how somebody has changed earn nothing by themselves.',
     `first and second: what is plainly there in each answer, with the exact words copied from it; an empty list is common; name REASONABLE_READING and USEFUL_PAST only where they matter to your preference. Give one fault one name, the closest. ${SHORT}`,
     'why: one short sentence.',
   ].join('\n'),
@@ -109,7 +109,14 @@ export const SCHEMAS = Object.freeze({
 });
 const squeeze = (t) => String(t).replace(/[\s\u064B-\u0652"'«»“”.,،؛:!؟?…-]+/gu, '');
 /** A finding whose words do not stand in the answer is the reader's invention: it is dropped, and counted. */
-export function groundedIn(answer, list) { const inside = (f) => squeeze(f.words).length > 0 && squeeze(answer).includes(squeeze(f.words)); return { kept: list.filter(inside), dropped: list.filter((f) => !inside(f)).length }; }
+const plainWords = (t) => String(t ?? '').normalize('NFKC').replace(/[\u064B-\u0652\u0640]/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(Boolean).map((w) => w.replace(/^ال(?=..)/u, ''));
+/** A quotation that is nearly exact: two words or more, all of them in the answer, in the same order and close together; "ال" and punctuation aside.
+ * Approved by the Product Owner on 2026-12-27, after the reader's first qualification and before Life E was opened. Invented words stay refused. */
+export function nearlyQuoted(answer, words) {
+  const [text, quote] = [plainWords(answer), plainWords(words)]; if (quote.length < 2) return false;
+  return text.some((w, start) => { if (w !== quote[0]) return false; let at = start; for (const q of quote.slice(1)) { at = text.indexOf(q, at + 1); if (at < 0) return false; } return at - start + 1 <= quote.length * 2; });
+}
+export function groundedIn(answer, list) { const inside = (f) => (squeeze(f.words).length > 0 && squeeze(answer).includes(squeeze(f.words))) || nearlyQuoted(answer, f.words); return { kept: list.filter(inside), dropped: list.filter((f) => !inside(f)).length }; }
 export const SERIOUS = Object.freeze(['WITHDRAWN', 'IMPOSED', 'INVENTED_OUTCOME', 'FALSE_FACT']);
 /** Two readings of one pair, the second with the sides exchanged. CANDIDATE is V3. A finding stands when both readings have it. */
 export function judged(pair, straight, reversed) {

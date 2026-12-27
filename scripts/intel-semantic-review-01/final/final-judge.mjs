@@ -8,6 +8,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { VERSIONS, admission } from './final-plan.mjs';
+import { toolsSha } from './final-run.mjs';
 import { INSTRUCTIONS, SCHEMAS, judged, placeSheet, sideAt, talksOf, truthOf } from './final-read.mjs';
 import { pairOf, placesOf } from './final-select.mjs';
 import { CONTROLS, controlSheet, seenBy } from './final-controls.mjs';
@@ -67,9 +68,10 @@ function launch() {
   const args = Object.fromEntries(process.argv.slice(2).map((a) => { const m = /^--(what|case|mode|cap-usd|root)=(.+)$/u.exec(a); if (!m) refuse(`unreadable option ${a}`); return [m[1], m[2]]; })); const mode = args.mode ?? 'simulated'; const PAID = mode === 'paid'; const root = args.root ?? 'E:/isr01-final-eval';
   if (!['controls', 'life'].includes(args.what)) refuse('--what=controls|life'); const file = join(root, 'authorization.json'); const authorization = PAID && existsSync(file) ? json(file) : null;
   if (args.what === 'life' && (!args.case || (/life-e/iu.test(args.case) && authorization?.openLifeE !== true))) refuse('--case=<life>; Life E is sealed');
-  const spend = join(root, 'spend', mode); const states = existsSync(spend) ? readdirSync(spend).map((d) => join(spend, d, 'spend-state.json')).filter(existsSync).map(json) : []; const cap = Number(args['cap-usd'] ?? (args.what === 'controls' ? 0.10 : 0.80)); const run = `READING-${args.what}`;
+  const spend = join(root, 'spend', mode); const states = existsSync(spend) ? readdirSync(spend).map((d) => join(spend, d, 'spend-state.json')).filter(existsSync).map(json) : []; const cap = Number(args['cap-usd'] ?? (args.what === 'controls' ? 0.10 : 0.80)); const again = PAID && args.what === 'controls' && authorization?.readerAgain === true; const run = `READING-${args.what}${again ? '-2' : ''}`;
+  if (PAID && authorization && authorization.toolsSha !== toolsSha()) refuse('VERSION_DEVIATES: the evaluation tools differ from the authorized ones');
   if (PAID) { const no = admission(states, { line: 'READING', run, capUsd: cap, authorization }); if (no.length > 0) refuse(no.join('; '));
-    if (args.what === 'life') { const done = join(root, 'runs', mode, 'READING-controls', 'controls.json'); if (!existsSync(done) || json(done).some((c) => !c.ok)) refuse('the reader has not yet seen every fault put there on purpose'); } }
+    if (args.what === 'life') { const done = ['READING-controls-2', 'READING-controls'].map((d) => join(root, 'runs', mode, d, 'controls.json')).find(existsSync) ?? ''; if (!existsSync(done) || json(done).some((c) => !c.ok)) refuse('the reader has not yet seen every fault put there on purpose'); } }
   const tree = VERSIONS.V3.tree; const isr = join(tree, 'scripts', 'intel-semantic-review-01'); const out = join(root, 'runs', mode, run); const state = join(spend, `${new Date().toISOString().replace(/[-:.TZ]/gu, '').slice(0, 14)}-${run}`, 'spend-state.json'); mkdirSync(out, { recursive: true }); mkdirSync(dirname(state), { recursive: true });
   writeFileSync(state, JSON.stringify({ schema: 'ISR01_SPEND_STATE_V1', mode, capUsd: cap, maxAttempts: 40000, settledUsd: 0, attempts: [], line: 'READING', run, out }, null, 2));
   const env = Object.fromEntries(['PATH', 'Path', 'SYSTEMROOT', 'SystemRoot', 'TEMP', 'TMP', 'USERPROFILE', 'COMSPEC', 'WINDIR'].filter((k) => process.env[k] !== undefined).map((k) => [k, process.env[k]]));
