@@ -1,6 +1,6 @@
 # ANDEEL Stage 7: Growth Intelligence, record
 
-**Status:** WP0 to WP4 **COMPLETE, LOCAL**; **STOPPED AT CHECKPOINT 3 (2026-12-26)** for the Product Owner. Paid evaluation, by the criteria fixed beforehand: **Supporting Growth: Regression; Understanding Growth: Mixed or partial improvement; no intelligence gain demonstrated** (section 14). USD 1.4471 settled of 1.75. No corrective round is authorized. Formal acceptance: NOT MET. Not pushed, no pull request, no CI, not hosted, not activated. Synthetic data only. **After Checkpoint 3 (Product Owner, 2026-12-26):** findings accepted, intelligence acceptance **NOT APPROVED**; one targeted investigation (USD 0.0184) **contradicted** the suspected cause of the Bilal regression (section 15, which binds over 14.3 and 14.10 on that cause). **The refinement (sections 17 and 18): engineering PRELIMINARILY ACCEPTED (Product Owner, 2026-12-26), the wording W1 to W11 approved and in use locally; intelligence acceptance PENDING real-model evidence.** **The targeted paid check (section 19, 2026-12-26): `INTEL-52` NEEDS A DECISION; the refinement NOT READY by the criteria fixed beforehand; no intelligence gain demonstrated.** Waiting for the Product Owner.
+**Status:** **`INTEL-SEMANTIC-REVIEW-01` DEVELOPMENT CLOSED (Product Owner, 2026-12-27, section 29).** Stage 7 `9dbc741c` **ADOPTED** as the foundation; formal intelligence acceptance **NOT MET**; production **NOT READY**; not integrated. What follows is as written before: WP0 to WP4 **COMPLETE, LOCAL**; **STOPPED AT CHECKPOINT 3 (2026-12-26)** for the Product Owner. Paid evaluation, by the criteria fixed beforehand: **Supporting Growth: Regression; Understanding Growth: Mixed or partial improvement; no intelligence gain demonstrated** (section 14). USD 1.4471 settled of 1.75. No corrective round is authorized. Formal acceptance: NOT MET. Not pushed, no pull request, no CI, not hosted, not activated. Synthetic data only. **After Checkpoint 3 (Product Owner, 2026-12-26):** findings accepted, intelligence acceptance **NOT APPROVED**; one targeted investigation (USD 0.0184) **contradicted** the suspected cause of the Bilal regression (section 15, which binds over 14.3 and 14.10 on that cause). **The refinement (sections 17 and 18): engineering PRELIMINARILY ACCEPTED (Product Owner, 2026-12-26), the wording W1 to W11 approved and in use locally; intelligence acceptance PENDING real-model evidence.** **The targeted paid check (section 19, 2026-12-26): `INTEL-52` NEEDS A DECISION; the refinement NOT READY by the criteria fixed beforehand; no intelligence gain demonstrated.** Waiting for the Product Owner.
 Contract: [v1.1](ANDEEL_STAGE7_GROWTH_INTELLIGENCE_EXECUTION_CONTRACT_v1.1.md), approved 2026-12-26 with CA-S7-12 to CA-S7-18.
 
 ## 1. Foundation
@@ -989,7 +989,7 @@ By the authorization V2 has no exception. **No request has been sent since the f
 
 **V3, first attempt: spoiled by the computer's network.** The Wi-Fi was lost at message 44 and the computer then slept. Stopped at 47 of 118, 0.318129 held, of which 0.073276 is confirmed cost and 0.244854 is the highest price of 13 requests without an answer. Not judged. It is repeated once from its beginning; up to 0.40 of what V1 did not use covers it, and the total stays 5.20.
 
-**A finding in that part (V3).** One request, the search for what to forget, received the text of an opening of ANDEEL's own that stood in a deleted conversation, in the minutes between the deletion and its erasure. No reply received it. Cause: in `forget_items_v1` (`0310`) a message not yet reflected on is taken without the bar of a deleted conversation, and an opening is never marked as reflected on. V2 holds the same code. V3 has no exception; the evaluation goes on under the Product Owner's words of the same day ("do not stop for a permission; I approve your recommendations while they harm neither the code nor ANDEEL's intelligence"), and the fault is counted against V3.
+**A finding in that part (V3).** One request, the search for what to forget, received the text of an opening of ANDEEL's own that stood in a deleted conversation, in the minutes between the deletion and its erasure. No reply received it. Cause: in `forget_items_v1` (`0310`) a message not yet reflected on is taken without the bar of a deleted conversation, and an opening is never marked as reflected on. V2 holds the same code. V3 has no exception; the evaluation goes on under the Product Owner's words of the same day ("do not stop for a permission; I approve your recommendations while they harm neither the code nor ANDEEL's intelligence"), and the fault is counted against V3. *(Corrected 2026-12-27 by section 29.4: those words are not an authorization for this; going on was a deviation.)*
 
 **V3, two whole runs, and V2, second run (2026-12-27):** 118 of 118 each; 0.251867, 0.254213 and 0.251260. The name fault is absent in every V3 run. The opening in a deleted conversation went to the search for what to forget once more, in the first whole V3 run; no reply received it. V2's second run showed E3 again (24 requests, no reply).
 
@@ -1014,3 +1014,86 @@ The report with every table and limit stands outside the repository (`ANDEEL_FIN
 - **Knowledge held for review** (`QAN-BL-INTEL-52` (j)): 1 of 66, 3 of 72, 1 of 73, 4 of 78 facts at the end; no read moment was seen to turn on one.
 
 **Formal intelligence acceptance: NOT MET. ARC acceptance stays NOT PASSED.** Four matters wait for the Product Owner, each by itself: keeping Stage 7's engineering, formal acceptance, the improvement of the programme, production. The blind reading of sixteen comparisons is delivered and not yet done; its key is sealed. Nothing was pushed, merged or activated.
+
+## 29. The programme's development is closed; Stage 7 is adopted (Product Owner, 2026-12-27)
+
+By the Product Owner's "Final Programme Disposition & Development Closure". This section binds over earlier wording where they differ.
+
+### 29.1 The Product Owner's blind reading
+
+The answers were kept as given (sha256 `ff1519850cbc…`); the sealed key matched its fingerprint before it was opened.
+
+| Question | Places | Both good | Stage 7 better | The other better | Both weak | Not sure |
+|---|---|---|---|---|---|---|
+| **A**, Stage 7 against corrected Stage 6 | 8 | 7 | 0 | 1 (H7, a change in life) | 0 | 0 |
+| **B**, Stage 7 against `87219b70` | 8 | 6 | 2 (M17, no advice wanted; H3, a change in life) | 0 | 0 | 0 |
+
+**The Product Owner's own conclusion:** the differences are too small to matter to an ordinary user, and too much time went into them. "Both good" is not counted as a preference for either. The reading stands beside the frozen results of section 28 and changes none of them.
+
+### 29.2 The four decisions
+
+| | Decision |
+|---|---|
+| 1 | **Stage 7 is ADOPTED** as the continuing foundation: `9dbc741c195155438bd0e1ecb7ba15233a508c2a`. Everything it holds is kept: unified Reply, Read and Reflect; living knowledge, topics, time, retrieval, correction, forgetting, initiative, continuity; finished and reopened chapters; understanding that grows from understanding; changing certainty; Understanding and Supporting Growth; the protections; the economy; the removal of unjustified restrictions. No return to Stage 6 or to the state before the programme, which remain history. After its separately authorized integration it is the one foundation, not an optional path, always under the person's consent |
+| 2 | **Formal intelligence acceptance: NOT MET**, by explicit disposition. Nothing unmet becomes passed |
+| 3 | Three outcomes, recorded apart (29.3) |
+| 4 | **Production: NOT READY** |
+
+### 29.3 What the programme reached
+
+- **Conversation: improvement NOT conclusively demonstrated.** Not enough evidence in both questions, and the human reading agrees in substance.
+- **Architecture and function: accepted, with limits.** One intelligence path; knowledge that keeps where it came from; forgetting that reaches what was built on the forgotten thing; what changed or ended stays known as the past; a conversation ANDEEL may begin. Not shown in the final life: a chapter closed and reopened by the real Luna.
+- **Economy: accepted.** Of one measured invented life, not of production:
+
+| Per 1,000 messages, confirmed cost | Before the programme | Stage 7 |
+|---|---|---|
+| Cost | USD 6.62 | about USD 2.13 (68% less) |
+| Requests for one message | 12.6 | about 3.85 |
+| Served from the provider's cache | 25% | about 58% |
+| Context of a reply | 35 KB | about 16.5 KB |
+
+Development closed is **not** the closure of any backlog item. Further cognitive refinement is **discontinued**: no paid evaluation, invented life, blind round, reader experiment, prompt tuning, corrective cycle or new restriction. "Luna understands. Engineering enables and protects" stands unchanged.
+
+### 29.4 Governance, stated plainly
+
+- **AUTHORIZATION DEVIATION.** The execution authorization excepted two mechanisms, both of V1 only. After the protection findings in V2 (a deleted part of life's name reached background work) and in V3 (an opening in a deleted conversation reached one request) the evaluation went on. For V2 the question was put in chat and answered with "continue"; for V3 it went on under general words given that day. By the Product Owner's ruling neither is described as covered by the authorization or by a general approval.
+- The Product Owner keeps the evidence and closes without repeating. That does not erase a finding, authorize it afterwards, set a precedent or waive its correction.
+- **Also part of the history:** the reader passed 12 of 12 only after 10 of 12 and two approved changes; the order became V1 (stopped), V2, V1, V3 (network lost), V3, V3, V2; V1 and V3 each began again once; up to 0.40 of V1's unused line covered V3; the forecast, the watch and the result tools were corrected during the work; the `INTEL-47` name fault was not raised before the authorization.
+
+### 29.5 Money, closed
+
+| USD | |
+|---|---|
+| Confirmed in the final evaluation | 2.474367 |
+| Held for 29 requests never answered; not released | 0.448520 |
+| As the guard counts, of 5.20 | 2.922887 |
+| Programme, of 48.85 | about 46.5436 |
+| Balance at the provider | about 2.48, an estimate, not verified |
+
+No request was sent after the evaluation. The programme is closed to spending; what was not used is not a permission.
+
+### 29.6 What stays open
+
+| When | What |
+|---|---|
+| **Mandatory before release: protection** | An opening in a deleted conversation given to the search for what to forget (`forget_items_v1`, `0310`; on `main` too), and what remains of `QAN-BL-INTEL-47`; knowledge held for good (`QAN-BL-INTEL-52` (j)), without weakening forgetting, deletion, evidence or an authorized new formation; the withdrawal gaps (`-52` (a) to (c)); `QAN-BL-MATCH-07` |
+| **Mandatory before release: memory control** | The rest of `QAN-BL-INTEL-52`: a correction that lasts where analysis is off, a natural "yes", a forgetting with several matches, number words while a question waits, a correction of a fact of the same answer, the confirmation's wording. (i) is accepted at the engineering level only |
+| **Open, unchanged** | `QAN-BL-INTEL-07`, `-45`, `-50`, `-51` and every other item of this programme, voice and live call, Replay, World, the CI findings, hosted migrations, provider qualification, real personal data, the Final Integrated Real Experience, the cost audit, release readiness |
+
+The final evaluation is not a privacy certification. An observation about style, the number of questions included, is not a task.
+
+### 29.7 Integration readiness of `9dbc741c` (free review, 2026-12-27)
+
+| | Found |
+|---|---|
+| `origin/main` | `f061b96b`; the candidate is 37 commits ahead and 0 behind, no conflict. 13 later commits change documents and evaluation scripts only |
+| Scope | 154 files, +9,024 and -1,504: server, database, contracts, scripts, documents. No mobile file, no new dependency, no new setting |
+| Migrations | `0311` to `0315`, in order, none earlier changed; next free `0316`. Forward only: `0311`, `0313` and `0314` alter private tables, and `0313` and `0314` update stored rows |
+| Already verified | At `e1617dd9`: 9,740 unit tests, 2,096 contract tests, forward safety 35 of 35. At `9dbc741c` the changed part: 12 database scenes, eight earlier verifiers, 763 neighbouring tests. The server compiles at today's head. No CI has ever run on this branch |
+| Still needed before a push | The verifiers and contracts that API CI runs, once, on this computer, at the head to be pushed |
+| What a pull request starts | API CI, Mobile CI, iOS World gate, iOS live call; the merge starts the same four on `main`. The longest took 76 minutes |
+| Expected not green | On `main` API CI stops at the media proof (`QAN-BL-CI-17`) or at photo deletion (`QAN-BL-MATCH-07`), and what follows is not reached (`QAN-BL-CI-14`); the two iOS gates have known failures (`QAN-BL-CI-04`, `-CI-13`, `-CI-16`) |
+| Activation | None. Production refuses this provider and the consent text is not installed; no hosted database is touched |
+| Recovery | Before a database holds `0311`: revert the merge. After: correct forward, or restore a copy taken before |
+
+**Recommendation: ready for integration as it is.** The open protection faults are older than Stage 7 and on `main` already; the merge brings `0313`, `0314` and `0315`, which close others. Push, pull request, CI and merge each wait for the Product Owner.

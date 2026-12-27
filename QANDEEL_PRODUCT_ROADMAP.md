@@ -3,6 +3,7 @@
 > **2026-12-20, `INTEL-SEMANTIC-REVIEW-01` — the Product Owner's "ANDEEL — Intelligence Development Roadmap": sequence and integrated acceptance (status and sequencing only; authorizes no implementation).**
 > - Sequence: Stage 1 Foundation · 2 Topic Intelligence · 3 Knowledge Stewardship · 4 Deep Personal Understanding · 5 Conversational Intelligence · 6 Proactive Intelligence · 7 Growth Intelligence · **FINAL INTEGRATED REAL EXPERIENCE** (the Product Owner's one comprehensive personal acceptance, across text, voice messages, live calls, understanding, memory, topic relationships, knowledge correction, the World and Replay).
 > - Personal acceptance after individual stages is withdrawn: the E2 shadow, the `ACTIVE` switch, the natural holdouts and the device verdicts move to the final phase and stay `DEFERRED — NOT PASSED` until then (`QAN-BL-INTEL-32`). Engineering validation at every stage is kept; holdouts and thresholds are unchanged. Nothing is activated on the hosted system before the final phase.
+> - **2026-12-27 — `INTEL-SEMANTIC-REVIEW-01` DEVELOPMENT CLOSED; STAGE 7 `9dbc741c` ADOPTED; FORMAL ACCEPTANCE NOT MET; PRODUCTION NOT READY (Product Owner).** The Product Owner's blind reading of 16: both good 13, Stage 7 better 2, another version better 1. Architecture and economy accepted; a better conversation not conclusively demonstrated. No further cognitive refinement or paid evaluation. Obligations before release stay open (`QAN-BL-INTEL-47`, `-52`, `QAN-BL-MATCH-07`). Ready for integration, which is not authorized; next free migration `0316`. [Record, section 29](docs/e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md)
 > - **2026-12-27 — THE FINAL COMBINED INTELLIGENCE EVALUATION IS COMPLETE: NOT ENOUGH EVIDENCE IN BOTH QUESTIONS (USD 2.9229 OF 5.20).** Stage 7 against corrected Stage 6, and against ANDEEL before the programme. Formal intelligence acceptance **NOT MET**; nothing pushed, merged or activated. One narrow privacy fault of Stage 7 must be corrected before release (`QAN-BL-INTEL-47`). Waiting for the Product Owner's four decisions and blind reading. [Record, section 28](docs/e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md)
 >
 > - **2026-12-27 — FINAL EVALUATION STOPPED ON A PROTECTION FINDING IN CORRECTED STAGE 6 (USD 0.4196 OF 5.20).** The name of a deleted part of life still reached the background reflection (`QAN-BL-INTEL-47`, known, corrected in Stage 7 only). The reader qualified (12 of 12) at its second attempt; Life E is open; V2 ran once, whole; V1 is to restart. Nothing has been compared. Waiting for the Product Owner. [Record, section 27](docs/e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md)
@@ -453,6 +454,11 @@ Every concrete work item still requires its own scoped Task Contract before exec
    choose a provider, credit formula, profile field, notification threshold, icon shape, or UI pattern.
 6. **The End-to-End audit is user-journey completeness work, not a substitute for the pre-audit Product closures
    below.**
+7. **Practical product value (Product Owner, 2026-12-27, standing).** Every proposed task shows at least one: an ordinary
+   user notices a meaningful improvement; it solves an actual product problem; it is needed for privacy, security or
+   protection; it improves reliability; it reduces a meaningful cost; it is necessary to complete or release ANDEEL.
+   With none, it is not proposed. No needless stage and no cycle for a marginal gain. Targeted verification of material
+   defects and protections stays required.
 ---
 ## 2. Completed roadmap phase — Final Product Decision Closure
 **Final Product Decision Closure is complete.** P1–P4 are `CLOSED / FROZEN`; P4 merged through PR #280 at
@@ -649,6 +655,20 @@ The final roadmap layer is release readiness, including the scopes already owned
 - performance and heavy-history stress validation;
 - final launch-capability matrix and fail-closed verification.
 Architecture/design freeze never equals public-launch readiness.
+
+### 5.0 What remains after the intelligence programme (overview, 2026-12-27; proposed, authorizes nothing)
+
+Dependencies already approved are unchanged. Each step needs its own authorization.
+
+| | Step | Why it is needed |
+|---|---|---|
+| 1 | Integrate Stage 7 | The adopted foundation is on one computer only |
+| 2 | One protection and memory-control package: `QAN-BL-INTEL-47`, `-52`, `-22`, `-26`, `QAN-BL-MATCH-07`, `QAN-BL-CI-17` | Mandatory before real personal data or release |
+| 3 | Final Integrated Real Experience, on the Product Owner's Android and iPhone: text, voice messages, live call, memory, World, Replay | The one personal acceptance (`QAN-BL-INTEL-32`); it finds what matters to a user |
+| 4 | Stage 9, publication: CW2-08 gates, `QAN-BL-PUB-REV-01`, Replay publishing, deletion and export across every World | Approved scope of Stage 9 (5.1) |
+| 5 | Stage 9, economy: the AI Cost & Compute Efficiency Audit, then customer cost, Credits and prices | Prices rest on measured cost |
+| 6 | Hosted system: `HOSTED-DEPLOY-01`, edge and key security, provider qualification (`S8B-08`), capacity (`GCR-01`), push on real phones | Release prerequisites |
+| 7 | Release decision | Product Owner |
 
 ### 5.1 Stage 9 — Replay integration obligations and the no-regression closure gate (Product Owner, 2026-11-30)
 
