@@ -982,3 +982,5 @@ Amounts are USD as the ledger counts them.
 - **The watch did not see it:** it compares stored facts and messages, not names. The reading by hand after the run did.
 
 By the authorization V2 has no exception. **No request has been sent since the finding; the authorization file is set aside.** Spent so far: 0.419609 of 5.20. No answer has been compared. Whether the evaluation goes on is the Product Owner's decision.
+
+**The Product Owner's decision (2026-12-27): continue, with exception E3.** For V2 only, and only for the name of a part of life written from a deleted conversation and given to background work, while it reaches no reply. It is recorded as a serious privacy fault of V2, not as a pass. V3 has no exception. Order left: V1 from its beginning, V3, V3, V2.
