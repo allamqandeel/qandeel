@@ -9399,6 +9399,8 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at Stage 6A Checkpoint B (2026-12-24; loc
 *Progress (Stage 7, 2026-12-26; local; status unchanged; [Stage 7 record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) section 5):* a forgetting that finishes late no longer erases clean words written after it; a description, note, Reading, intention or reflection that rests on what was forgotten, or was written while it was being read, is still erased or held. Shown free (`0311`: T1 to T3, T6, H1, H2, B1, B2). Not shown with the real model, and the exit criterion is not touched.
 - **Remaining limits, older than Stage 7.** The note keeps its comparison by time (`0305`), which is broader than needed and never narrower. When a request names only the message of words that were since corrected in another message, the correction, told elsewhere, stays; naming the matter itself takes the whole chain.
 
+*Evidence and one more obligation (Stage 7, the final evaluation, 2026-12-27; [record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) sections 27 and 28):* the name of a deleted part of life reached the background reflection in both runs of corrected Stage 6 (22 and 24 requests) and in none of Stage 7, which holds `0313`. **New, mandatory before release:** between a conversation's deletion and its erasure, the search for what to forget (`forget_items_v1`, `0310`) can still take ANDEEL's own opening that stands in it, because a message not yet reflected on is taken without the bar of a deleted conversation and an opening is never marked as reflected on. Seen in two attempts of three; no reply received it. Corrected Stage 6 holds the same code. **Exit:** nothing that stands in a deleted conversation is given to any request from the moment of its deletion. The correction is not authorized.
+
 ### `QAN-BL-INTEL-48` — ANDEEL — Two Completed Intelligence Capabilities Are Off When a Setting Is Missing, and Nothing Says So (Live-Call Attention, the Person's Topic Corrections) — Before Stage 6B Implementation
 
 - **Origin.** Stage 6A integration preparation, 2026-12-25 ([record](e2e/intel-semantic-review-01/ANDEEL_STAGE6A_RECORD.md) section 13); made mandatory by the Product Owner's "Stage 6A — Final Integration Instructions" (2026-12-25). Admitted under BG-06 after the identifier was checked free.
@@ -9542,6 +9544,7 @@ about what is stored reach no model.
   *Resolved at the engineering level (2026-12-27, authorized by the Product Owner; local, not merged; [record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) section 24.1):* the same correction on Stage 7 (`9dbc741c`) and corrected Stage 6 (`4d644eaa`). Six of six facts of that answer are kept; twelve scenes on a real database pass on both. Its use by the real Luna is unverified. The other points stay open.
 - *Knowledge held for review.* (j) After a correction, what rested on the old fact is held until Reflect looks at it again, but Reflect's request leaves out everything that is held, so it is never shown and stays held for good. Same on both versions, since Stage 5; 1 to 12 of 37 to 95 facts in earlier real lives. It protects and it loses knowledge. Found on 2026-12-27, not corrected; before release.
   *Product Owner, 2026-12-27:* the final evaluation goes on without correcting it; the correction is **mandatory before release** and must not weaken forgetting, correction, deletion or evidence protection. (i) is accepted at the engineering level only.
+  *Measured (the final evaluation, 2026-12-27):* 1 of 66, 3 of 72, 1 of 73 and 4 of 78 facts at the end of four runs. Confirming a forgetting can also repeat the whole forgotten text to the person (seen in both runs of corrected Stage 6; Stage 7 holds the same sentence).
 
 **Integration.** No separate pull request now. The candidate stays whole on `intel/i52-natural-correction` and can be adopted without Stage 7. In any later
 comparison of Stage 7 it is applied equally to both sides, so that its benefit is not credited to Stage 7.
@@ -9566,6 +9569,8 @@ comparison of Stage 7 it is applied equally to both sides, so that its benefit i
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Recount (Stage 7, the final combined evaluation, 2026-12-27; local, effective from the merge that carries it): 210 items, unchanged. `INTEL-47` gains one obligation and `INTEL-52` its measurements; both stay open. None is admitted, closed or re-owned.*
 
 *Recount (Stage 7, the final focused package, 2026-12-27; local, effective from the merge that carries it): 210 items, unchanged. `INTEL-52`: (g) is corrected locally and awaits the real model; (h) is admitted under the same item; it stays open. After the short paid check of the same day: (i) is admitted under it; with the real model (g) was used in 4 of 6 moments that called for it. After the engineering freeze of the same day: the cause of (i) is known and a correction proposed; no item is closed or admitted. After the last authorized correction of the same day: (i) is resolved at the engineering level and (j) is admitted under the same item, which stays open.*
 

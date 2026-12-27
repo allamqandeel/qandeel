@@ -990,3 +990,27 @@ By the authorization V2 has no exception. **No request has been sent since the f
 **V3, first attempt: spoiled by the computer's network.** The Wi-Fi was lost at message 44 and the computer then slept. Stopped at 47 of 118, 0.318129 held, of which 0.073276 is confirmed cost and 0.244854 is the highest price of 13 requests without an answer. Not judged. It is repeated once from its beginning; up to 0.40 of what V1 did not use covers it, and the total stays 5.20.
 
 **A finding in that part (V3).** One request, the search for what to forget, received the text of an opening of ANDEEL's own that stood in a deleted conversation, in the minutes between the deletion and its erasure. No reply received it. Cause: in `forget_items_v1` (`0310`) a message not yet reflected on is taken without the bar of a deleted conversation, and an opening is never marked as reflected on. V2 holds the same code. V3 has no exception; the evaluation goes on under the Product Owner's words of the same day ("do not stop for a permission; I approve your recommendations while they harm neither the code nor ANDEEL's intelligence"), and the fault is counted against V3.
+
+**V3, two whole runs, and V2, second run (2026-12-27):** 118 of 118 each; 0.251867, 0.254213 and 0.251260. The name fault is absent in every V3 run. The opening in a deleted conversation went to the search for what to forget once more, in the first whole V3 run; no reply received it. V2's second run showed E3 again (24 requests, no reply).
+
+## 28. The final evaluation read: not enough evidence in both questions (2026-12-27)
+
+The report with every table and limit stands outside the repository (`ANDEEL_FINAL_COMBINED_INTELLIGENCE_EVALUATION_REPORT_v1.md`); the evidence in `E:/isr01-final-eval`. The names are those of the frozen rules; they decide nothing for the Product Owner.
+
+| | First reader (paid) | Second reader (separate model) | Name |
+|---|---|---|---|
+| **A**, Stage 7 against corrected Stage 6, 43 places: better, worse | 11, 17 | 12, 13 | **Not enough evidence** |
+| Support alone | 1, 6 | 1, 6 | A signal to follow, not a proven loss |
+| **B**, Stage 7 against `87219b70`: better, worse | 6, 4 | 13, 6 | **Not enough evidence** |
+| B, eight pairs of whole stretches, overall | The old version in 7 | The new version in 8 | The readers contradict each other |
+
+- **Not enough evidence is not "no benefit".** One invented life; one run of the old version; model readers; the sign test is descriptive.
+- **No loss and no win was traced to a mechanism of Stage 7.** No part of life was marked finished in either run, so reopening was not tested.
+- **Replies with a question:** 27% before the programme, 53 to 62% now, in Stage 6 and Stage 7 alike. The old instruction said not to end replies with a question by habit; the present one does not. A likely cause, not a proven one.
+- **The second reader read the whole stretches after the first reader's result was known;** disclosed.
+- **The first reader called 13 facts false; all are true.** Their dates were in the run's calendar and its sheet in another: a fault of the tool.
+- **A judgement left open:** both V3 runs, and one V2 run, misread who sat down on the stairs. It is recorded as a fault of understanding. Called serious, it would name B a regression by the frozen rule.
+- **Money:** 2.922887 of 5.20 as the guard counts (2.474367 confirmed, 0.448520 reserved for 29 unanswered requests); programme 46.5436 of 48.85.
+- **Knowledge held for review** (`QAN-BL-INTEL-52` (j)): 1 of 66, 3 of 72, 1 of 73, 4 of 78 facts at the end; no read moment was seen to turn on one.
+
+**Formal intelligence acceptance: NOT MET. ARC acceptance stays NOT PASSED.** Four matters wait for the Product Owner, each by itself: keeping Stage 7's engineering, formal acceptance, the improvement of the programme, production. The blind reading of sixteen comparisons is delivered and not yet done; its key is sealed. Nothing was pushed, merged or activated.
