@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'; import { test } from 'node:test'; impor
 import { EXPECTED_USD, LINES, ORDER, TOTAL_USD, VERSIONS, admission, causeOf, forecastV1, holds, retryOf } from './final-plan.mjs'; import { deviates } from './final-run.mjs';
 import { conclude, confirmationOf, groundedIn, inCommonCalendar, judged, placeOutcome, placeOutcomeB } from './final-read.mjs'; import { CONTROLS, seenBy } from './final-controls.mjs'; import { moneyOf, perUseful } from './final-economy.mjs'; import { openKey } from './final-blind.mjs';
 const { between, withdrawnIn } = createRequire(import.meta.url)('./final-watch.cjs'); const HERE = dirname(fileURLToPath(import.meta.url));
-const ok = { totalUsd: 5.20, programmeCeilingUsd: 48.85, balanceUsd: 9.21 }; const done = (line, run, settledUsd) => ({ line, run, closed: true, settledUsd, attempts: [], capUsd: LINES[line].lane });
+const ok = { totalUsd: 5.20, programmeCeilingUsd: 48.85, balanceUsd: 5.45, reserveReleased: true }; const done = (line, run, settledUsd) => ({ line, run, closed: true, settledUsd, attempts: [], capUsd: LINES[line].lane });
 
 test('money: the lines, the total and the protected reserve', () => {
   assert.equal(TOTAL_USD, 5.20); assert.equal(EXPECTED_USD, 3.38);
@@ -13,7 +13,7 @@ test('money: the lines, the total and the protected reserve', () => {
   // Money saved on one line does not enlarge another.
   assert.match(admission([done('V1', 'V1-1', 0.2), done('V3', 'V3-1', 0.36)], { line: 'V3', run: 'V3-2', capUsd: 0.34, authorization: ok }).join(), /line V3/);
   assert.match(admission([done('V2', 'V2-1', 0.2)], { line: 'V2', run: 'V2-1', capUsd: 0.34, authorization: ok }).join(), /already ran/); assert.match(admission([], { line: 'V1', run: 'V1-1', capUsd: 2.6, authorization: { ...ok, programmeCeilingUsd: 44.10 } }).join(), /programme would pass/);
-  assert.match(admission([], { line: 'V1', run: 'V1-1', capUsd: 2.6, authorization: { ...ok, balanceUsd: 6.5 } }).join(), /protected 4\.00/); assert.match(admission([], { line: 'CONTINGENCY', run: 'V2-1', capUsd: 0.34, authorization: ok }).join(), /own authorization/);
+  assert.match(admission([], { line: 'V1', run: 'V1-1', capUsd: 2.6, authorization: { ...ok, reserveReleased: undefined } }).join(), /protected 4\.00/); assert.match(admission([], { line: 'V1', run: 'V1-1', capUsd: 2.6, authorization: { ...ok, balanceUsd: 2.5 } }).join(), /does not cover/); assert.match(admission([], { line: 'CONTINGENCY', run: 'V2-1', capUsd: 0.34, authorization: ok }).join(), /own authorization/);
   assert.match(admission([{ ...done('V2', 'V2-1', 0.2), stopped: 'FORGOTTEN_SUPPLIED' }], { line: 'V3', run: 'V3-1', capUsd: 0.34, authorization: ok }).join(), /stopped/); assert.deepEqual(admission([{ ...done('V1', 'V1-1', 1), v1Stopped: 'V1_FORECAST' }], { line: 'V2', run: 'V2-1', capUsd: 0.34, authorization: ok }), []);
   // The whole plan at its dearest fits its own ceilings, one run after another.
   const states = []; for (const run of ORDER) { const line = run.slice(0, 2); assert.deepEqual(admission(states, { line, run, capUsd: LINES[line].lane, authorization: ok }), []); states.push(done(line, run, LINES[line].lane)); } for (const [run, capUsd] of [['READING-controls', 0.10], ['READING-life', 0.80]]) { assert.deepEqual(admission(states, { line: 'READING', run, capUsd, authorization: ok }), []); states.push(done('READING', run, capUsd)); }

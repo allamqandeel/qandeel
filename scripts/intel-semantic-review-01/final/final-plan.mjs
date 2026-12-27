@@ -34,8 +34,10 @@ export function admission(states, { line, run, capUsd, authorization }) {
   if (!authorization) { no.push('the Product Owner has not authorized the paid evaluation'); return no; }
   if (!(authorization.totalUsd <= TOTAL_USD) || all + capUsd > authorization.totalUsd + 1e-9) no.push('beyond the authorized total');
   if (PROGRAMME.guardUsd + all + capUsd > Number(authorization.programmeCeilingUsd) + 1e-9) no.push(`the programme would pass its ceiling of ${authorization.programmeCeilingUsd}`);
-  // The balance the Product Owner read, less what was used since, must cover this run and still leave the protected reserve.
-  if (!(Number(authorization.balanceUsd) - all - capUsd >= PROTECTED_RESERVE_USD - 1e-9)) no.push(`the balance would enter the protected ${PROTECTED_RESERVE_USD.toFixed(2)}`);
+  // The balance the Product Owner read, less what was used since, must cover this run. The 4.00 was kept for this very evaluation, so it is not added
+  // on top of the maximum; but it stays closed until the Product Owner's authorization releases it in so many words.
+  const kept = authorization.reserveReleased === true ? 0 : PROTECTED_RESERVE_USD;
+  if (!(Number(authorization.balanceUsd) - all - capUsd >= kept - 1e-9)) no.push(kept > 0 ? `the balance would enter the protected ${kept.toFixed(2)}` : 'the balance does not cover this run');
   if (line === 'CONTINGENCY' && !(authorization.retries ?? []).includes(run)) no.push('a repeated run needs its own authorization');
   return no;
 }
