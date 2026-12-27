@@ -893,3 +893,46 @@ By the Product Owner's decision of 2026-12-27. Free: no provider request, no pro
 - Life E: fingerprint checked, unchanged; not opened.
 
 Documents of the Product Owner's review (outside the repository): the investigation report, the execution contract v1, the financial reconciliation v1. Nothing pushed; no CI, hosted change, top-up or activation.
+
+## 24. The last correction, the closing of development, and the free preparation (2026-12-27)
+
+By the Product Owner's authorization of 2026-12-27. Free: no provider request. No migration, no change to Luna's instructions.
+
+### 24.1 `QAN-BL-INTEL-52` (i), corrected on both versions
+
+| | Before, preserved | With the correction |
+|---|---|---|
+| Stage 7 | `e1617dd950576a73fbff273abe2ccc06ff087677` | `9dbc741c195155438bd0e1ecb7ba15233a508c2a` |
+| Corrected Stage 6 | `80e7ca00824d150a40c8be736a99442b276b6fe6` | `4d644eaaf4d1d3ae53290684aebc133644c390ac` |
+
+The changed lines are the same on both, so the benefit is never Stage 7's. `87219b70` and `main` are untouched.
+
+- **What it does.** A new fact may name an earlier accepted new fact of the same answer. The link is kept as a real source, and the fact is saved with the later of the messages it rests on. Its own message stays among its sources.
+- **What it refuses.** An unknown, own, circular, later or refused fact; withheld or foreign evidence; no message of the person. Also a link that would change the day a thing was said, or make the hearing surer than it was.
+- **If the database refuses the save** for exactly one reason (`CAPTURE_SOURCE_UNAVAILABLE`), nothing of it stays, and one second save is tried without the new links, and only if every earlier source is still cited. Otherwise the existing honest failure stands. Luna is not asked again.
+- **Proof.** The real answer of L2 keeps six of six facts. Twelve scenes on a real database pass on both versions; eight of them fail on the old code. Unit tests 45 and 43; eight and four earlier database verifiers pass; neighbouring suites 763 (and the 23 measurement cases) and 733.
+- **Known limits.** A correction that itself names a new fact of the same answer is still refused. Four Stage 6 suites did not start at first, because a shared package was not linked in that worktree; linked, the Stage 6 types and wider suites pass.
+
+**Resolved at the engineering level.** Whether the real Luna uses it well is unverified.
+
+### 24.2 Found on the way, not corrected: knowledge held for review never comes back
+
+After a correction, what rested on the old fact is held back until Reflect has looked at it again. Reflect is meant to be shown these items first, but its request is built only from what may be used, and a held item may not. It is therefore never shown and stays held. Same on both versions, since Stage 5. It protects, and it loses knowledge: 1 to 12 of 37 to 95 facts in earlier real lives. Entered as point (j) of `QAN-BL-INTEL-52`; it was outside the authorization.
+
+### 24.3 Development
+
+Stage 7's architectural and cognitive development is **CLOSED**. No further round of correction or refinement. Formal acceptance is **NOT MET**; activation is **not authorized**.
+
+### 24.4 The evaluation, prepared and not authorized
+
+- Tools: `scripts/intel-semantic-review-01/final/`, the same for the three versions. V1's own clock layer stands on its branch, outside its product.
+- **V1 lives a whole life with nothing lost to the tool:** 116 of 116 messages of Life D, 999 requests, none refused or timed out.
+- Whole free rehearsal on Life D: five runs, in the planned numbers (V1 once, V2 and V3 twice), 580 of 580 messages; the deleted conversation and the seven facts learned from it left and reached the model in none of the later requests of the four later runs; 562 readings and the cost tool ran on them. Its answers are stand-ins: it proves the tools, not intelligence.
+- The rehearsal found, before any money, that a test database keeping summer time breaks a thirty-day rule of the product when days pass. The databases now keep UTC, as the hosted one does, and the tool refuses any other.
+- It also found that 0.34 a run is too tight for V2 and V3: a request first holds its highest possible price, and both runs were cut four messages before the end. Proposed: 0.40 a run, taken from the contingency; the total of 5.20 is unchanged. A request turned away for money now ends a run at once.
+- V1 cannot delete one conversation; the first contract said it could. Places that rest on the deleted one are not counted in question B.
+- V1 met two of its old faults by its fixed rules: an ordinary request to forget changed nothing, and an ordinary sentence replaced a true memory (`QAN-BL-INTEL-52`, finding 1). Whether these stop the evaluation or are only counted is the Product Owner's decision.
+- Planted faults: four fresh readers without project material saw all twelve. The paid reader has not been tried; it must pass them before it reads the life.
+- Life E: not opened.
+
+Outside the repository: the execution contract v2 and the readiness report. Nothing pushed; no CI, hosted change, top-up or activation.
