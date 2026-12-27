@@ -9537,7 +9537,8 @@ about what is stored reach no model.
   pill time. No ordinary sentence changed a memory (0 of 10). Where analysis runs, 4 of 6 corrections were saved.
 - *Owner of a stored fact.* (g) A right correction is refused when the stored fact names another owner (`known:OWNER`). Seen on a fact the evaluation had filed so; whether real facts are filed so is unknown.
 - *Corrected locally (2026-12-27, `0315`, not merged):* (g), in both directions, on corrected Stage 6 and Stage 7; whether the real Luna uses it is unverified.
-- *The person's yes.* (h) A confirmation is taken only from a list of words. Someone who confirms in a sentence of their own ("yes, I live alone now") is not understood as confirming, and the stored line stays. Found in the free rehearsal of 2026-12-27; inherited, not corrected.
+- *The person's yes.* (h) A confirmation is taken only from a list of words. Someone who confirms in a sentence of their own ("yes, I live alone now") is not understood as confirming, and the stored line stays. Found in the free rehearsal of 2026-12-27; inherited, not corrected. In the paid check of the same day it had no effect, because no offer to confirm was made: of nine outdated lines in view, ANDEEL raised none, and all still stand.
+- *A fact that rests on a new fact.* (i) In Reflect, a new fact naming another new fact of the same answer as its source is refused whole, though its message is cited rightly: four of six facts of one moment were lost in the paid check of 2026-12-27. Inherited, not corrected.
 
 **Integration.** No separate pull request now. The candidate stays whole on `intel/i52-natural-correction` and can be adopted without Stage 7. In any later
 comparison of Stage 7 it is applied equally to both sides, so that its benefit is not credited to Stage 7.
@@ -9563,7 +9564,7 @@ comparison of Stage 7 it is applied equally to both sides, so that its benefit i
 
 These totals are counted mechanically from the §4 index, one row per ID.
 
-*Recount (Stage 7, the final focused package, 2026-12-27; local, effective from the merge that carries it): 210 items, unchanged. `INTEL-52`: (g) is corrected locally and awaits the real model; (h) is admitted under the same item; it stays open.*
+*Recount (Stage 7, the final focused package, 2026-12-27; local, effective from the merge that carries it): 210 items, unchanged. `INTEL-52`: (g) is corrected locally and awaits the real model; (h) is admitted under the same item; it stays open. After the short paid check of the same day: (i) is admitted under it; with the real model (g) was used in 4 of 6 moments that called for it.*
 
 *Recount (Stage 7, the completion review, 2026-12-27; local, effective from the merge that carries it): 210 items, unchanged. `INTEL-52` stays open: its A9 case was set up in an impossible state, so the question with the real model is still unverified; the dropped wrong-person correction is a product defect seen also in a full life. Both, and the level written lower than Luna said, are in section 20 of the Stage 7 record with a proposed correction, not authorized.*
 

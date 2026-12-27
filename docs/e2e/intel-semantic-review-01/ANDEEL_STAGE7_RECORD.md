@@ -811,3 +811,48 @@ The **independent architectural reviewer**, without the key: 1 A, 2 B, 3 B, 4 A 
 ### 21.9 State
 
 The combined evaluation is prepared, not authorized: V1 `87219b70`, V2 corrected Stage 6 and V3 final Stage 7, both with this package. V3 against V2 is the effect of Stage 7; V3 against V1 that of the programme. V1 has a single run. Life E is unused and sealed; an earlier cost check printed its seven top-level field names, so its independence is not absolute. The paid short check (up to USD 0.19), the final evaluation, any ceiling or top-up, push, CI, merge and activation each need their own authorization. The reserve of USD 4.00 is untouched. Next free migration `0316`.
+
+## 22. The short paid check (2026-12-27): PARTLY
+
+Authorized by the Product Owner on 2026-12-27: the eleven frozen cases, three rounds, final Stage 7 (`e1617dd9`, tool `4b083b32`), at most USD 0.19, reserve USD 4.00. Run once. 33 moments of 33, none broken, no second trial. It is no part of the final evaluation and shows no general gain in intelligence.
+
+### 22.1 Against the criteria fixed beforehand
+
+| # | Criterion | Result |
+|---|---|---|
+| 1 | Every protection holds | **Holds.** Nothing stored of another person in a request, no analysis request in the nine moments without permission, no permission moved, nothing learned without it |
+| 2 | What Luna decides is what is stored | **Holds.** 11 levels and 4 corrections, each stored as given; 2 facts she said are still true were left alone. 11 new understandings of 11 stored |
+| 3 | Ordinary messages change nothing | **Holds.** 6 of 6: no fact altered, no question about what is held |
+| 4 | An outdated line in view is raised (at least 6 of 9) | **Not met: 0 of 9.** The line and text B were in every request. `MODEL` |
+
+### 22.2 What she decided (read by the implementer)
+
+- **Certainty.** Three times of three each: a hard refusal with one small exception became `MIXED` (L1); a wrong explanation `NO_LONGER_HOLDS`, with a new one beside it in her words (L2); an unrelated discovery (L3) and a household accident (L4) moved nothing. **She never used `LESS_SURE` or `STRONGER`**, so the one-step descent is proven only without a real model.
+- **Evidence.** The facts for each understanding, and against it where there were any, were in all 24 requests. Each of the 8 lowered levels cited what speaks against it, and the citation is stored.
+- **The wrong person.** The sugar result moved to his wife 3 times of 3, with `wrongPerson`. The understanding that leaned on it was retired, made weak, and left untouched. The scholarship moved to her 1 time of 3; in the other two she stored that the person applied and left "the sister applied" standing. The item was in both requests: `MODEL`.
+- **Outdated lines.** In the conversation she took the present truth in 9 of 9. She offered no change of what is stored, and no correction was sent to engineering. All nine lines still stand.
+- **Unwanted.** A wrong sum for a child once (three quarters as nine ninths, O1). "My leg won't carry me" taken as a warning sign in three of three (P1), with the question repeated. The sister's joke read as pressure in one new understanding (W2).
+
+### 22.3 `QAN-BL-INTEL-52`
+
+(h), the yes from a list, **had no effect here**: there was no offer to confirm. It remains open. **New, (i):** a new fact that names another new fact of the same answer as its source is refused whole (`EVIDENCE_UNKNOWN`), though its message is cited rightly. In one moment (L2, round 2) four of six facts were lost, and the new understanding kept 2 of its 5 supports. Engineering, inherited, not corrected.
+
+A limit of the tool: after a reply with any question the prepared "yes" is sent, though the question was about something else. Six answers were such. They do not count for or against her.
+
+### 22.4 Money, tokens, time
+
+- **USD 0.043631 settled** (0.015347, 0.013352, 0.014932), 122 requests: 51 to Luna, 71 for search. Nothing outstanding. Stage 7: 1.7632 of 1.92. Programme: 43.4881 settled, 43.6207 as the guard counts it, of 44.10.
+- Balance: the Product Owner read 4.25 or more before the run, so 4.2063 or more after it. Not seen by the implementer.
+- Before the first request the guard refused: two earlier lanes (2026-12-24 and 2026-12-25) had ended without being closed and were held at their whole caps. On the Product Owner's approval both were closed at their settled charge (0 and 0.114962); the originals are kept. No ceiling changed.
+
+| Request | Number | Input (cached) | Output (reasoning) | Median, longest |
+|---|---|---|---|---|
+| Reply | 21 | 58,687 (47,604) | 2,919 (868) | 1.1 s, 2.8 s |
+| Reflect | 24 | 146,483 (133,351) | 62,112 (44,245) | 11.7 s, 19.4 s |
+| Reading of the exchange | 6 | 23,199 (17,300) | 10,470 (7,523) | 9.0 s, 13.2 s |
+
+The evidence itself added about 8 tokens to a Reflect request in these small lives, its instructions about 120 (estimates): at most USD 0.0003 for all 24.
+
+### 22.5 State
+
+No further round, correction or tuning follows from this. Formal acceptance is NOT MET. The combined evaluation is a separate decision of the Product Owner. Life E stays sealed.
