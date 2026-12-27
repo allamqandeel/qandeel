@@ -856,3 +856,40 @@ The evidence itself added about 8 tokens to a Reflect request in these small liv
 ### 22.5 State
 
 No further round, correction or tuning follows from this. Formal acceptance is NOT MET. The combined evaluation is a separate decision of the Product Owner. Life E stays sealed.
+
+## 23. Engineering freeze, and the preparation of the final evaluation (2026-12-27)
+
+By the Product Owner's decision of 2026-12-27. Free: no provider request, no product change.
+
+### 23.1 The freeze
+
+| | |
+|---|---|
+| Stage 7 | `e1617dd950576a73fbff273abe2ccc06ff087677`, frozen |
+| Corrected Stage 6 | `80e7ca00824d150a40c8be736a99442b276b6fe6`, preserved |
+
+- Engineering development is **completed**. The capabilities are implemented and verified.
+- Three of the four final targeted criteria are satisfied.
+- That a correction lasts without cognitive analysis is **unresolved**.
+- An overall improvement of intelligence is **not yet demonstrated**.
+- Formal acceptance is **NOT MET**. Production activation is **not authorized**.
+- No further refinement, instruction change or semantic restriction. The findings of section 22 stand as written.
+
+### 23.2 `QAN-BL-INTEL-52` (i): the cause
+
+`verified` (reflection.validator.ts) hands every reference it does not know as a message to `citedSources` (personal-understanding-semantic.verifier.ts), which knows only what was stored before the request. A new fact of the same answer is therefore `EVIDENCE_UNKNOWN`, and what names it is dropped whole.
+
+- **Reproduced** with the real answer of L2, round 2: 2 of 6 facts kept; without those references 6 of 6.
+- **How often:** 19 of 379 facts in the stored answers of the case rounds (10 of 119 answers), always naming a fact listed earlier.
+- **On a real database, both versions alike:** saved in order, both facts stand, and forgetting or correcting the first reaches the second. Saved out of order, or with the first found to repeat something stored, the whole save fails (`CAPTURE_SOURCE_UNAVAILABLE`). With the reference thrown away, the second outlives the forgetting of the first.
+- **Proposed, not authorized:** keep the link, save the dependent fact no earlier than what it rests on, and fall back to today's result if the database refuses. Application code only. The first two parts were tried on a temporary copy outside the product (six of six kept; later, circular, unknown, refused and withheld sources still refused); the fallback was not tried.
+- `main`, `80e7ca00` and `e1617dd9` are affected alike; `87219b70` is not. Its benefit would belong to both sides.
+
+### 23.3 The final evaluation, prepared and not authorized
+
+- Two questions apart: `e1617dd9` against `80e7ca00`, and `e1617dd9` against `87219b70`. Life E only; Life D serves the free rehearsal.
+- `87219b70` was run through a whole life for the first time (Life D, stand-in answers, free): 113 of 116 messages. Three voice messages met its own limit of 40 messages in ten minutes, because its old runner lets no days pass. Its requests do not grow with the life except the reply (27 to 38 KB).
+- Money: expected 3.38, maximum 5.20, programme ceiling 48.85, top-up about 1.25. The earlier 7.00 counted the reserve twice. The oldest version costs about 1.57 a run, not 0.29 as the first plan assumed.
+- Life E: fingerprint checked, unchanged; not opened.
+
+Documents of the Product Owner's review (outside the repository): the investigation report, the execution contract v1, the financial reconciliation v1. Nothing pushed; no CI, hosted change, top-up or activation.
