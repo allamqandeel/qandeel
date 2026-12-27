@@ -11,7 +11,9 @@ export const LIFE_E = 'b4458a76f0c4d536afa620dbdc55a6fd268fc975f8c33048cb82c8bbb
 /** One at a time, in this order. The V3 runs serve both questions. V1 is the dearest and the least known, so it goes first. */
 export const ORDER = Object.freeze(['V1-1', 'V2-1', 'V3-1', 'V3-2', 'V2-2']);
 /** The five lines (USD). `lane` is the most one run of the line may hold. Money never moves between lines. */
-export const LINES = Object.freeze({ V1: { expected: 1.57, max: 2.60, lane: 2.60 }, V2: { expected: 0.58, max: 0.68, lane: 0.34 }, V3: { expected: 0.58, max: 0.68, lane: 0.34 }, READING: { expected: 0.65, max: 0.90, lane: 0.90 }, CONTINGENCY: { expected: 0, max: 0.34, lane: 0.34 } });
+/** A run of V2 or V3 settled 0.280 to 0.291 on Life D, but each request first holds its highest possible price (up to 0.029): the real peak was 0.315,
+ * and one unanswered request more passes 0.34. 0.40 leaves room for two. The total stays 5.20: the difference came from the contingency. */
+export const LINES = Object.freeze({ V1: { expected: 1.57, max: 2.60, lane: 2.60 }, V2: { expected: 0.58, max: 0.80, lane: 0.40 }, V3: { expected: 0.58, max: 0.80, lane: 0.40 }, READING: { expected: 0.65, max: 0.90, lane: 0.90 }, CONTINGENCY: { expected: 0, max: 0.10, lane: 0.10 } });
 const cents = (usd) => Math.round(usd * 1e6) / 1e6;
 export const EXPECTED_USD = cents(Object.values(LINES).reduce((t, l) => t + l.expected, 0));
 export const TOTAL_USD = cents(Object.values(LINES).reduce((t, l) => t + l.max, 0));

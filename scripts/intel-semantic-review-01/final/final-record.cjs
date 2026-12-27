@@ -31,5 +31,8 @@ globalThis.fetch = async function recorded(input, init = {}) {
     if (copy === null) keep({ status: answer.status });
     else copy.text().then((text) => keep({ status: answer.status, answer: text }), (error) => keep({ status: answer.status, error: String(error?.name ?? error) }));
     return answer;
-  } catch (error) { keep({ status: null, error: String(error?.name === 'Error' ? error.message : error?.name ?? error).slice(0, 120) }); throw error; }
+  } catch (error) {
+    // Work turned away for money is not the version's behaviour: the run ends here and says so, instead of going on with less than it asked for.
+    if (/cost-cap/u.test(String(error?.message ?? error))) stop('CEILING', { request: id, name });
+    keep({ status: null, error: String(error?.name === 'Error' ? error.message : error?.name ?? error).slice(0, 120) }); throw error; }
 };

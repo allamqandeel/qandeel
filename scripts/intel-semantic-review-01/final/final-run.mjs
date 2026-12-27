@@ -103,7 +103,7 @@ async function main() {
   while (ended === null) {
     await new Promise((r) => setTimeout(r, 1000));
     try { await look(); blind = 0; } catch { blind += 1; if (blind === 60 && person !== null) stop('CONSENT_OR_PRIVACY', { why: 'the database could not be watched for a minute' }); }
-    if (existsSync(stopFile) && !stopReason) { stopReason = json(stopFile).reason; stopAt = Date.now(); log(`STOP ${stopReason}`); }
+    if (existsSync(stopFile) && !stopReason) { stopReason = json(stopFile).reason; if (line === 'V1' && stopReason === 'CEILING') stopReason = 'V1_LINE'; stopAt = Date.now(); log(`STOP ${stopReason}`); }
     if (existsSync(join(root, 'spend', 'PROVIDER_QUOTA_EXHAUSTED.json'))) stop('NO_CREDIT');
     if (line === 'V1' && Date.now() - lastForecastAt > 10_000 && existsSync(join(out, 'turns.json'))) {
       lastForecastAt = Date.now();
