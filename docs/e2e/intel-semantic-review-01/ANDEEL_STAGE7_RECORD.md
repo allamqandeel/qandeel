@@ -1097,3 +1097,20 @@ The final evaluation is not a privacy certification. An observation about style,
 | Recovery | Before a database holds `0311`: revert the merge. After: correct forward, or restore a copy taken before |
 
 **Recommendation: ready for integration as it is.** The open protection faults are older than Stage 7 and on `main` already; the merge brings `0313`, `0314` and `0315`, which close others. Push, pull request, CI and merge each wait for the Product Owner.
+
+## 30. The checks before the first push (2026-12-27)
+
+The Product Owner authorized the local checks and, after them, the push, a pull request and one CI cycle. The merge is a separate decision. Run free, at the code of `8748da3e`; product code is that of `9dbc741c`.
+
+| Check | Result |
+|---|---|
+| Server build and both type checks | pass |
+| Unit tests | 470 suites, 9,747 pass, 1 skipped |
+| Contract tests, all but forward safety | 3,314 tests: 3,311 passed, three stale anchors; those pass after the correction below |
+| Forward safety, in three parts | 35 of 35 |
+| Database steps of API CI, each on its own copy of a database built from zero | 312 of 312; the call and media proofs ran alone |
+| Live PostgREST proofs, one version (16.6, Windows) | 20 of 20, photo deletion (P04) included |
+
+**Four checks still named the state before an approved change; none showed a product fault.** Each now follows it exactly: a passed fact is listed (`0311`), one certainty edge is added (`0315`), Reflect's worker reads one exact refusal (`QAN-BL-INTEL-52` (i)), and the `0312` verifier no longer swallows a refusal. They would have stopped CI. The contract count of section 21.4 did not include them.
+
+**Not run here:** the CI's Linux environment, PostgREST 12.2, 13 and 14, the Replay proofs against the S3 stand-in, and iOS. Passing here closes neither `QAN-BL-MATCH-07` nor `QAN-BL-CI-17`.
