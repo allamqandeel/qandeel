@@ -26,6 +26,12 @@ test('V1 forecast: waits for twelve messages, sees growth and unequal messages, 
   const flat = (n, usd) => Array.from({ length: n }, () => ({ usd, unsettledUsd: 0 })); assert.equal(forecastV1(flat(11, 1), 118).decision, 'WAIT');
   const usual = forecastV1(flat(12, 0.0133), 118); assert.equal(usual.decision, 'OK'); assert.ok(Math.abs(usual.projectedUsd - 1.5694) < 0.001); assert.equal(forecastV1(flat(12, 0.025), 118).decision, 'STOP');
   const growing = forecastV1(Array.from({ length: 12 }, (_, i) => ({ usd: 0.006 + i * 0.002, unsettledUsd: 0.004 })), 118); assert.equal(growing.decision, 'STOP'); assert.equal(growing.unsettledUsd, 0.048);
+  // One dear message among usual ones does not multiply all that are to come; dear ones that keep coming still stop the run.
+  const real = [0.0056, 0.0046, 0.0044, 0.0044, 0.0063, 0.0080, 0.0077, 0.0062, 0.0054, 0.0061, 0.0052, 0.0049, 0.0045, 0.0051, 0.0050, 0.0100, 0.0098, 0.0090, 0.0059, 0.0526].map((usd) => ({ usd, unsettledUsd: 0 }));
+  const once = forecastV1(real, 118); assert.equal(once.decision, 'OK'); assert.ok(once.projectedUsd > 0.98 && once.projectedUsd < 1.9, String(once.projectedUsd)); assert.equal(forecastV1([...real, ...flat(6, 0.0526)], 118).decision, 'STOP');
+  // One restart, and only the one named, inside its own line.
+  const v1 = { ...done('V1', 'V1-1', 0.161103), v1Stopped: 'V1_FORECAST' }; assert.match(admission([v1], { line: 'V1', run: 'V1-1', capUsd: 2.43, authorization: ok }).join(), /already ran/); assert.deepEqual(admission([v1], { line: 'V1', run: 'V1-1', capUsd: 2.43, authorization: { ...ok, restarts: ['V1-1'] } }), []);
+  assert.match(admission([v1], { line: 'V1', run: 'V1-1', capUsd: 2.6, authorization: { ...ok, restarts: ['V1-1'] } }).join(), /line V1/); assert.match(admission([v1, done('V1', 'V1-1', 1)], { line: 'V1', run: 'V1-1', capUsd: 1, authorization: { ...ok, restarts: ['V1-1'] } }).join(), /already ran/);
 });
 test('causes: product, model, engineering, equipment, stand-in and protection are not mixed', () => {
   assert.equal(causeOf({ protection: true, timedOut: true }), 'PROTECTION_VIOLATION'); assert.equal(causeOf({ timedOut: true }), 'PRODUCT_EXECUTION'); assert.equal(causeOf({ modelProposed: true, engineeringRefused: 'fact:ITS_FACT_WAS_REFUSED' }), 'ENGINEERING_REFUSAL'); assert.equal(causeOf({ modelProposed: false }), 'MODEL_JUDGMENT');

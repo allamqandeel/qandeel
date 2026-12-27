@@ -47,7 +47,7 @@ async function main() {
   if (PAID) {
     if (authorization && authorization.toolsSha !== toolsSha()) refuse('VERSION_DEVIATES: the evaluation tools differ from the authorized ones');
     const no = admission(states, { line, run, capUsd: cap, authorization }); if (no.length > 0) refuse(no.join('; '));
-    const expected = ORDER.filter((r) => !states.some((s) => s.run === r)); if (expected[0] !== run && !(authorization.skip ?? []).includes(expected[0])) refuse(`the order is fixed: ${expected[0]} is next`);
+    const expected = ORDER.filter((r) => !states.some((s) => s.run === r)); if (expected[0] !== run && !(authorization.skip ?? []).includes(expected[0]) && !(authorization.restarts ?? []).includes(run)) refuse(`the order is fixed: ${expected[0]} is next`);
     // What an earlier run shows is read before the next one begins.
     for (const s of states) if (!existsSync(join(s.out, 'protection-read.json'))) refuse(`${s.run}: its protection has not been read yet`);
   }

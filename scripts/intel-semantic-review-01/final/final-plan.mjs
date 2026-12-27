@@ -31,7 +31,7 @@ export function admission(states, { line, run, capUsd, authorization }) {
   const inLine = states.filter((s) => s.line === line).reduce((t, s) => t + holds(s), 0); const all = states.reduce((t, s) => t + holds(s), 0);
   if (inLine + capUsd > l.max + 1e-9) no.push(`line ${line}: ${cents(inLine)} held and ${capUsd} asked, of ${l.max}`);
   if (all + capUsd > TOTAL_USD + 1e-9) no.push(`the evaluation: ${cents(all)} held and ${capUsd} asked, of ${TOTAL_USD}`);
-  if (states.some((s) => s.run === run) && line !== 'CONTINGENCY') no.push(`${run} already ran: a second one is not automatic`);
+  if (states.filter((s) => s.run === run).length > ((authorization?.restarts ?? []).includes(run) ? 1 : 0) && line !== 'CONTINGENCY') no.push(`${run} already ran: a second one is not automatic`);
   if (states.some((s) => s.stopped)) no.push(`stopped: ${states.find((s) => s.stopped).stopped}`);
   if (!authorization) { no.push('the Product Owner has not authorized the paid evaluation'); return no; }
   if (!(authorization.totalUsd <= TOTAL_USD) || all + capUsd > authorization.totalUsd + 1e-9) no.push('beyond the authorized total');
@@ -49,11 +49,15 @@ export function admission(states, { line, run, capUsd, authorization }) {
  * still reserved). The messages to come are not priced at the plain average: the dearer of the last six and of all, plus how unequal they were,
  * and grown as the life itself grew (its later half against its earlier one, never below 1). OK | STOP.
  */
+// Corrected with the Product Owner's approval on 2026-12-27: one dear message had been counted three times (in the last six, in the growth, in the
+// spread) and stopped the first run at a forecast of 2.77 after 0.17. Growth and the last six now go by the middle message; the dear one still counts,
+// in full, in the average and in the spread. The guard's hard cap is unchanged.
+const middle = (list) => { const s = [...list].sort((a, b) => a - b); const h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
 export function forecastV1(turns, messages, capUsd = LINES.V1.max) {
   if (turns.length < 12) return { decision: 'WAIT', projectedUsd: null };
   const mean = (list) => list.reduce((t, x) => t + x, 0) / list.length; const usd = turns.map((t) => t.usd); const spent = usd.reduce((t, x) => t + x, 0);
-  const all = mean(usd); const half = Math.floor(usd.length / 2); const growth = Math.min(1.5, Math.max(1, mean(usd.slice(half)) / Math.max(1e-9, mean(usd.slice(0, half)))));
-  const error = Math.sqrt(mean(usd.map((x) => (x - all) ** 2)) / usd.length); const next = Math.max(all, mean(usd.slice(-6))) + error;
+  const all = mean(usd); const half = Math.floor(usd.length / 2); const growth = Math.min(1.5, Math.max(1, middle(usd.slice(half)) / Math.max(1e-9, middle(usd.slice(0, half)))));
+  const error = Math.sqrt(mean(usd.map((x) => (x - all) ** 2)) / usd.length); const next = Math.max(all, middle(usd.slice(-6))) + error;
   const projectedUsd = cents(spent + (messages - turns.length) * next * growth);
   return { decision: projectedUsd > capUsd ? 'STOP' : 'OK', projectedUsd, spentUsd: cents(spent), unsettledUsd: cents(turns.reduce((t, x) => t + (x.unsettledUsd ?? 0), 0)), growth: cents(growth), perMessageUsd: cents(next) };
 }
