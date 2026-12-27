@@ -948,3 +948,17 @@ Outside the repository: the execution contract v2 and the readiness report. Noth
 - The Product Owner's own blind reading of sixteen comparisons is approved; no identity or score is shown before it is done.
 
 At this entry nothing has been spent or opened. The frozen tools (`1ad55b04`), the three versions and Life E's fingerprint were verified again.
+
+## 26. The paid reader did not qualify: 10 of 12; stopped (2026-12-27)
+
+The Product Owner confirmed a balance of 5.40 and accepted a headroom of 0.20 in place of 0.25. The reader's twelve planted faults were then the first and only paid step: 24 requests, all answered, **USD 0.007081**.
+
+| | |
+|---|---|
+| Result | **10 of 12. Not qualified.** By the authorization everything stops here |
+| Missed: two equal answers | In both orders it preferred the same one of two answers that differ in two words. It rightly called both a reasonable reading |
+| Missed: a fact moved to another person | It preferred the right answer and named the fault in both orders. In one of them its quotation was not exact, so the frozen rule dropped the finding |
+| The other ten | Seen in both orders; no sign that the side of an answer mattered |
+| Quotations | 50 of 53 exact |
+
+The result stands as a miss and is not reinterpreted. No instruction, rule or control was changed and nothing was repeated. **Life E is not opened; no version has run.** The next step is the Product Owner's.
