@@ -4,12 +4,13 @@
 // claim to the lease: the words stay unlearned, stay in what every reply is given, and are read again, never given up.
 import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import type { CognitionWorkPermit } from '../cognition/cognition.types';
+import { DataApiError, readDataApiUpstreamIdentity } from '../conversation/supabase-data-api.service';
 import type { BackgroundPermitGate } from '../live-analysis/background-permits';
 import { memoryQueryTerms } from '../memory/memory-retrieval-terms';
 import type { StructuredBrainClient } from '../model-router/structured-brain-client';
 import { applyTopicProposal, type TopicDeps } from './reflection-topics';
 import { readReflection, reflectionMaterial, reflectionRequest, type ReflectionAnswer, type ReflectionMaterial } from './reflection.request';
-import { verifyReflection, type TopicProposal } from './reflection.validator';
+import { verifyReflection, type TopicProposal, type VerifiedReflection } from './reflection.validator';
 import { REFLECTION_POLICY, type ReflectionPolicy } from './reflection.policy';
 
 export { REFLECTION_POLICY, type ReflectionPolicy } from './reflection.policy';
@@ -27,6 +28,20 @@ export interface ReflectionDeps {
 
 interface Claim { readonly kind: string; readonly reflectionId: string; readonly attempt: number; readonly userId: string; readonly sessionId: string; readonly epoch: number;
   readonly turns: unknown; readonly units: unknown; readonly before: unknown; readonly openings?: unknown; readonly topics: unknown; readonly proposal: TopicProposal }
+
+/** The one refusal that says a cited source is not stored (0290), answered by the database itself. A lost answer, an owner, a consent or a fence never matches. */
+const sourceNotStored = (error: unknown): boolean => {
+  if (!(error instanceof DataApiError) || error.status !== 400) return false;
+  const { databaseCode, databaseMessage } = readDataApiUpstreamIdentity(error);
+  return databaseCode === '22023' && databaseMessage === 'CAPTURE_SOURCE_UNAVAILABLE';
+};
+
+/** What the learned facts cite of what was known before this answer. */
+const knownSources = (verified: VerifiedReflection): string[] => {
+  const commands = verified.learned.map((entry) => entry.command as { p_memory_ids: string[]; p_correct_new_ids: string[]; p_lineage: { sources: { memoryIds: string[] }[] } });
+  const fresh = new Set(commands.flatMap((command) => [...command.p_memory_ids, ...command.p_correct_new_ids]));
+  return [...new Set(commands.flatMap((command) => command.p_lineage.sources.flatMap((source) => source.memoryIds)))].filter((id) => !fresh.has(id));
+};
 
 /** One claim, worked to its end. Never throws. */
 export async function reflectOnce(deps: ReflectionDeps, policy: ReflectionPolicy = REFLECTION_POLICY): Promise<ReflectionResult> {
@@ -63,9 +78,27 @@ export async function reflectOnce(deps: ReflectionDeps, policy: ReflectionPolicy
       if (material === null) return done('LOST');
       const answer = await runWithAiUsageAttribution({ userId: held.userId, sessionId: held.sessionId }, () => askReflection(deps.client(), material, policy));
       if (answer === null) return done('LEFT_FOR_RETRY');
-      const verified = verifyReflection(answer, material, Number(held.epoch), new Date());
-      const outcome = await deps.rpc<unknown>('server_complete_reflection_v1', { p_reflection_id: held.reflectionId, p_attempt: held.attempt, p_learned: verified.learned, p_formation: verified.formation,
+      const now = new Date();
+      let verified = verifyReflection(answer, material, Number(held.epoch), now);
+      const commit = (): Promise<unknown> => deps.rpc<unknown>('server_complete_reflection_v1', { p_reflection_id: held.reflectionId, p_attempt: held.attempt, p_learned: verified.learned, p_formation: verified.formation,
         p_contexts: verified.contexts, p_note: verified.note, p_topics: verified.topics, p_come_back: verified.comeBack });
+      let outcome: unknown;
+      try {
+        outcome = await commit();
+      } catch (error) {
+        if (verified.restingOnNew === 0 || !sourceNotStored(error)) throw error;
+        // The database held no such source (a new fact it did not store, e.g. a repeat of one she was not shown). It answered with an error,
+        // so its transaction left nothing. Once, without a request to Luna: the same answer with nothing resting on a new fact.
+        const whole = verified;
+        const plain = verifyReflection(answer, material, Number(held.epoch), now, false);
+        // It must still cite everything known from before that the whole one did: were one of those what is missing (a deletion), it is refused again.
+        const [cited, left] = [knownSources(whole), knownSources(plain)];
+        if (cited.some((id) => !left.includes(id))) throw error;
+        const supports = (one: typeof whole): number => [...one.formation.readings, ...one.formation.moves].reduce((sum, entry) => sum + entry.supporting.length + entry.contradicting.length, 0);
+        verified = { ...plain, audit: { ...plain.audit, 'partly:SAVED_WITHOUT_NEW_SOURCES': 1, 'partly:FACTS_LOST': (whole.audit['fact:KEPT'] ?? 0) - (plain.audit['fact:KEPT'] ?? 0),
+          'partly:READINGS_LOST': whole.formation.readings.length - plain.formation.readings.length, 'partly:SUPPORTS_LOST': supports(whole) - supports(plain) } };
+        outcome = await commit();
+      }
       // Kept, but a correction found its fact changed by a later message (0311): counted on the row, and here.
       if (outcome === 'COMPLETED_CORRECTION_LEFT') return done('LEARNED', { ...verified.audit, 'known:CORRECTION_LEFT': 1 });
       return done(outcome === 'COMPLETED' ? 'LEARNED' : outcome === 'DISCARDED' ? 'DISCARDED' : 'LOST', verified.audit);

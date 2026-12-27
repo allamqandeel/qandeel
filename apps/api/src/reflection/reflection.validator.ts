@@ -46,6 +46,8 @@ export interface VerifiedReflection {
   readonly note: readonly VerifiedNoteSentence[] | null;
   readonly comeBack: VerifiedComeBack | null;
   readonly topics: TopicProposal | null;
+  /** New facts that rest on another new fact of the same answer (INTEL-52 (i)): what a database that holds no such source would refuse. */
+  readonly restingOnNew: number;
   /** Content-free: how many entries of each part were kept, and why others were not. */
   readonly audit: Readonly<Record<string, number>>;
 }
@@ -55,7 +57,11 @@ const refs = (value: unknown): string[] => (Array.isArray(value) ? [...new Set(v
 
 interface Draft { items: VerifiedUnderstandingItemV3[]; reaffirmed: string[]; ended: string[]; corrections: (VerifiedUnderstandingCorrection & { alsoTargetMemoryIds: string[]; holdsAgain?: true })[] }
 
-export function verifyReflection(answer: ReflectionAnswer, material: ReflectionMaterial, epoch: number, now: Date): VerifiedReflection {
+/** How surely a message was taken down: what is learned with it carries that (0302). */
+const heard = (turn: ReflectionTurn): number => (turn.channel === 'TEXT' ? 3 : turn.band === null || turn.band === 'HIGH' ? 2 : turn.band === 'MEDIUM' ? 1 : 0);
+
+/** newSources false: nothing may rest on a new fact of the same answer (the one saving after the database refused such a source). */
+export function verifyReflection(answer: ReflectionAnswer, material: ReflectionMaterial, epoch: number, now: Date, newSources = true): VerifiedReflection {
   const audit: Record<string, number> = {};
   const count = (code: string): void => { audit[code] = (audit[code] ?? 0) + 1; };
   const unitOf = new Map([...material.units, ...material.before].map((unit) => [unit.ref, unit]));
@@ -86,10 +92,15 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
   const unitsOf = (value: unknown): string[] => refs(value).filter((ref) => ref.startsWith('U')).map((ref) => unitOf.get(ref)).filter((unit) => unit !== undefined && !unit.withheld).map((unit) => (unit as { cuId: string }).cuId);
 
   /** A fact as the capture's own verifier takes it, from the message it is learned from; its other sources are cited. */
-  const verified = (fact: ReflectedFact, units: readonly string[], replacement: boolean): { turnId: string; kept: VerifiedUnderstandingItemV3 } | string => {
+  const verified = (fact: ReflectedFact, units: readonly string[], replacement: boolean, after: readonly string[] = []): { turnId: string; kept: VerifiedUnderstandingItemV3 } | string => {
     if (units.some((ref) => !unitOf.has(ref) || unitOf.get(ref)?.withheld)) return 'EVIDENCE_UNKNOWN';
-    const turnId = source(units);
-    if (turnId === null) return 'NOT_FROM_THE_PERSON';
+    const said = source(units);
+    if (said === null) return 'NOT_FROM_THE_PERSON';
+    // Never before what it rests on is there. Its own message stays among its sources; the day it was said and how surely it was
+    // heard follow the message it is learned with, so neither may change by that.
+    const turnId = after.reduce((last, id) => ((order.get(id) as number) > (order.get(last) as number) ? id : last), said);
+    const [own, later] = [turnOf.get(said) as ReflectionTurn, turnOf.get(turnId) as ReflectionTurn];
+    if (turnId !== said && (own.said.slice(0, 10) !== later.said.slice(0, 10) || heard(later) > heard(own))) return 'RESTS_ON_A_LATER_MESSAGE';
     const from = new Set<string>();
     for (const ref of [...units, ...refs(fact.from)]) {
       const unit = unitOf.get(ref);
@@ -200,16 +211,28 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
   const stored = new Map<string, string>([...material.known.filter((fact) => !settled.has(fact.memoryId) && !fact.ended && !fact.passed).map((fact): [string, string] => [`${fact.subject}\n${normalizeMemoryContent(fact.content)}`, fact.memoryId]),
     ...[...correctedAs].map(([key, at]): [string, string] => { const c = at.draft.corrections[at.at]; return [key, c.memoryId]; })]);
   const contentOf = new Map<string, string>(); // for the sensitive-matter grounding of what is written over them
+  // N# of the facts listed so far that were accepted: the Memory each became, and the message it is learned with (null: it was there before).
+  const accepted = new Map<string, { readonly memoryId: string; readonly turnId: string | null }>();
+  const learnedWith = new Map<string, string>(material.turns.flatMap((turn) => (drafts.get(turn.turnId) as Draft).corrections.map((entry): [string, string] => [entry.memoryId, turn.turnId])));
+  const accept = (ref: unknown, memoryId: string): void => { if (newSources && typeof ref === 'string' && !accepted.has(ref) && !factOf.has(ref) && !unitOf.has(ref)) accepted.set(ref, { memoryId, turnId: learnedWith.get(memoryId) ?? null }); };
+  let restingOnNew = 0;
   for (const _ of answer.passing) count('passing');
   for (const fact of [...answer.facts, ...apart]) {
-    const outcome = verified(fact, refs(fact.units), false);
+    // It may rest on a new fact of this answer listed before it and accepted (INTEL-52 (i)); the link is kept, so forgetting or correcting that
+    // one reaches this one. A later one, itself, an unknown or a refused one is still nothing this request held.
+    const from = refs(fact.from);
+    const rests = from.map((ref) => accepted.get(ref)).filter((entry) => entry !== undefined);
+    const outcome = verified(rests.length === 0 ? fact : { ...fact, from: from.filter((ref) => !accepted.has(ref)) }, refs(fact.units), false, rests.map((entry) => entry.turnId).filter((id) => id !== null));
     if (typeof outcome === 'string') { count(`fact:${outcome}`); continue; }
-    const { kept, turnId } = outcome;
+    const { turnId } = outcome;
+    const kept: VerifiedUnderstandingItemV3 = rests.length === 0 ? outcome.kept
+      : { ...outcome.kept, sources: { turnIds: outcome.kept.sources?.turnIds ?? [], memoryIds: [...new Set([...(outcome.kept.sources?.memoryIds ?? []), ...rests.map((entry) => entry.memoryId)])] } };
     const self = kept.subject === 'SELF';
     const key = `${kept.subject}\n${normalizeMemoryContent(kept.content)}`;
     const same = stored.get(key);
     if (same !== undefined) {
       // Said again: the item it repeats is stated anew, never stored twice.
+      accept(fact.ref, same);
       if (typeof fact.ref === 'string' && !written.has(fact.ref)) written.set(fact.ref, { id: same, self });
       if (material.known.some((known) => known.memoryId === same) && !settled.has(same)) { settled.add(same); (drafts.get(turnId) as Draft).reaffirmed.push(same); }
       // Written again, so it is worth knowing: one that was set aside is back.
@@ -220,6 +243,9 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
     }
     stored.set(key, kept.memoryId);
     (drafts.get(turnId) as Draft).items.push(kept);
+    learnedWith.set(kept.memoryId, turnId);
+    accept(fact.ref, kept.memoryId);
+    if (rests.length > 0) { restingOnNew += 1; count('fact:RESTS_ON_NEW'); }
     contentOf.set(kept.memoryId, kept.content);
     marks(turnId, kept.memoryId, fact);
     if (typeof fact.ref === 'string' && !written.has(fact.ref) && !factOf.has(fact.ref)) written.set(fact.ref, { id: kept.memoryId, self });
@@ -341,7 +367,7 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
     return { form, change, letGo, seen: asked.waiting.filter((entry) => entry.passed).map((entry) => entry.id) };
   };
 
-  return { learned, formation, contexts, note: sentences.length > 0 ? sentences : null, comeBack: comeBack(), topics: topicProposal(answer, unitOf, topicOf), audit };
+  return { learned, formation, contexts, note: sentences.length > 0 ? sentences : null, comeBack: comeBack(), topics: topicProposal(answer, unitOf, topicOf), restingOnNew, audit };
 }
 
 const LOCAL_MOMENT = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2})?$/u;

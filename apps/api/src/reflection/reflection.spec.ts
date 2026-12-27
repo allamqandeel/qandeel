@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { readReflection, reflectionData, reflectionMaterial, reflectionRequest, REFLECTION_SCHEMA, type ReflectionAnswer, type ReflectionMaterial } from './reflection.request';
+import { DataApiError } from '../conversation/supabase-data-api.service';
 import { verifyReflection } from './reflection.validator';
 import { reflectOnce, REFLECTION_POLICY, type ReflectionDeps } from './reflection.worker';
 
@@ -255,19 +256,72 @@ describe('ISR-01 Stage 5: what of a reflection is written', () => {
   });
 });
 
+describe('INTEL-52 (i): a new fact may rest on a new fact listed before it', () => {
+  type Stored = { turnId: string; id: string; says: string; turnIds: string[]; memoryIds: string[] };
+  const storedOf = (result: { learned: readonly { turnId: string; command: Record<string, unknown> }[] }): Stored[] => result.learned.flatMap(({ turnId, command }) => {
+    const sources = (command.p_lineage as { sources: { memoryId: string; turnIds: string[]; memoryIds: string[] }[] }).sources;
+    return (command.p_memory_ids as string[]).map((id, at) => { const cited = sources.find((entry) => entry.memoryId === id); return { turnId, id, says: (command.p_contents as string[])[at], turnIds: cited?.turnIds ?? [], memoryIds: cited?.memoryIds ?? [] }; }); });
+  const two = () => materialOf([unit(T1, 'سلفني فلوس'), unit(T1, 'رد', { speaker: 'ASSISTANT' }), unit(T2, 'ومش عارف أرجعهم')]);
+
+  it('keeps it, every link of a chain and the understanding that rests on both', async () => {
+    const result = verify({ facts: [fact('N1', ['U1'], 'أبوه سلفه'), fact('N2', ['U3'], 'مش عارف يرجعهم', { from: ['N1'] }), fact('N3', ['U3'], 'شايل الهم', { from: ['N2', 'K1', 'U1'] })],
+      readings: [{ ref: 'Q1', statement: 'الدين تقيل عليه.', supports: ['N1', 'N2', 'N3'], contradicts: [] }] }, await two());
+    const [one, second, third] = storedOf(result);
+    expect([one, second, third].map((entry) => entry.turnId)).toEqual([T1, T2, T2]);
+    expect([one.memoryIds, second.memoryIds, third.memoryIds.sort(), third.turnIds]).toEqual([[], [one.id], [K1, second.id].sort(), [T1]]);
+    expect(result.formation.readings[0].supporting).toEqual([one.id, second.id, third.id]);
+    expect([result.restingOnNew, result.audit['fact:EVIDENCE_UNKNOWN']]).toEqual([2, undefined]);
+  });
+  it('is never learned before what it rests on, and its own message stays its source', async () => {
+    const [one, second] = storedOf(verify({ facts: [fact('N1', ['U3'], 'مش عارف يرجعهم'), fact('N2', ['U1'], 'أبوه سلفه', { from: ['N1'] })] }, await two()));
+    expect([one.turnId, second.turnId, second.turnIds, second.memoryIds]).toEqual([T2, T2, [T1], [one.id]]);
+  });
+  it('is not given another day, or a surer hearing, than its own message had', async () => {
+    const answer = { facts: [fact('N1', ['U2'], 'التانية'), fact('N2', ['U1'], 'الأولى', { from: ['N1'] })] };
+    const over = async (first: object, second: object) => (await reflectionMaterial({ turns: [{ turnId: T1, said: '2026-12-23T10:00', channel: 'TEXT', band: null, ...first }, { turnId: T2, said: '2026-12-23T10:01', channel: 'TEXT', band: null, ...second }],
+      units: [unit(T1, 'أ'), unit(T2, 'ب')], before: [] }, RAW, all)) as ReflectionMaterial;
+    for (const [first, second, kept] of [[{ said: '2026-12-22T23:50' }, {}, 1], [{ channel: 'VOICE', band: 'LOW' }, {}, 1], [{ channel: 'VOICE', band: 'LOW' }, { channel: 'VOICE', band: 'HIGH' }, 1], [{}, { channel: 'VOICE', band: 'HIGH' }, 2], [{}, {}, 2]] as const) {
+      const result = verify(answer, await over(first, second));
+      expect([storedOf(result).length, result.audit['fact:RESTS_ON_A_LATER_MESSAGE'] ?? 0]).toEqual([kept, 2 - kept]);
+    }
+  });
+  it('a later one, itself, a circle, an unknown one and a refused one are still nothing to rest on', async () => {
+    const result = verify({ facts: [fact('N1', ['U1'], 'أول', { from: ['N2'] }), fact('N2', ['U3'], 'تاني', { from: ['N1'] }), fact('N3', ['U3'], 'نفسه', { from: ['N3'] }), fact('N4', ['U3'], 'مجهول', { from: ['N9'] }),
+      fact('N5', ['U2'], 'كلام أنديل'), fact('N6', ['U3'], 'على مرفوض', { from: ['N5'] }), fact('N7', ['U1'], 'سليم')] }, await two());
+    expect(storedOf(result).map((entry) => entry.says)).toEqual(['سليم.']);
+    expect([result.audit['fact:EVIDENCE_UNKNOWN'], result.audit['fact:NOT_FROM_THE_PERSON']]).toEqual([5, 1]);
+  });
+  it('withheld words reach nothing through a chain, and a link gives no fact a message of its own', async () => {
+    const material = await materialOf([unit(T1, 'سر', { withheld: true }), unit(T2, 'كلام')]);
+    expect(storedOf(verify({ facts: [fact('N1', ['U1'], 'السر'), fact('N2', ['U2'], 'على السر', { from: ['N1'] }), fact('N3', ['U2'], 'سليم'), fact('N4', [], 'من غير رسالة', { from: ['N3'] })] }, material)).map((entry) => entry.says)).toEqual(['سليم.']);
+  });
+  it('rests on the item itself when the one it names repeats what is known, was written twice, or was just put right', async () => {
+    const [known1] = storedOf(verify({ facts: [fact('N1', ['U1'], 'أنا ساكن في طنطا'), fact('N2', ['U3'], 'البيت بعيد', { from: ['N1'] })] }, await two()));
+    expect([known1.says, known1.memoryIds]).toEqual(['البيت بعيد.', [K1]]);
+    const twice = storedOf(verify({ facts: [fact('N1', ['U1'], 'أبوه سلفه'), fact('N2', ['U3'], 'أبوه سلفه', { from: ['N1'] }), fact('N3', ['U3'], 'شايل الهم', { from: ['N2'] })] }, await two()));
+    expect([twice.map((entry) => entry.says), twice[1].memoryIds]).toEqual([['أبوه سلفه.', 'شايل الهم.'], [twice[0].id]]);
+    const { ref: _ref, ...right } = fact('', ['U3'], 'أنا ساكن في المحلة');
+    const put = verify({ knownChanges: [{ item: 'K1', change: 'CORRECTED', units: ['U3'], correction: right }] as never, facts: [fact('N1', ['U1'], 'أنا ساكن في المحلة'), fact('N2', ['U1'], 'البيت بعيد', { from: ['N1'] })] }, await two());
+    expect(put.learned.map((entry) => entry.turnId)).toEqual([T2]);
+    expect(storedOf(put)[0].memoryIds).toEqual([(put.learned[0].command.p_correct_new_ids as string[])[0]]);
+  });
+});
+
 describe('ISR-01 Stage 5: one reflection, worked to its end', () => {
   const STRETCH = { kind: 'STRETCH', reflectionId: randomUUID(), attempt: 1, userId: USER, sessionId: SESSION, epoch: 4, ...claimOf([unit(T1, 'اتقبلت في الشغل')]) };
-  const run = (over: { claim?: unknown; answer?: string | Error; epoch?: number; permit?: boolean; complete?: string }) => {
+  const run = (over: { claim?: unknown; answer?: string | Error; epoch?: number; permit?: boolean; complete?: string; refuse?: unknown[] }) => {
+    const [refuse, audits] = [[...(over.refuse ?? [])], [] as Record<string, number>[]];
     const calls: { name: string; body: Record<string, unknown> }[] = [];
     const asked = jest.fn(async () => { if (over.answer instanceof Error) throw over.answer; return { content: over.answer ?? JSON.stringify({ ...NOTHING, facts: [fact('N1', ['U1'], 'اتقبلت في الشغل')] }) }; });
     const deps = {
       rpc: async (name: string, body: Record<string, unknown>) => { calls.push({ name, body });
+        if (name === 'server_complete_reflection_v1' && refuse.length > 0) throw refuse.shift();
         return name === 'server_claim_reflection_v1' ? (over.claim === undefined ? STRETCH : over.claim) : name === 'server_reflection_material_v1' ? RAW : name === 'server_complete_reflection_v1' ? over.complete ?? 'COMPLETED' : null; },
       gate: { begin: async () => ({ permitted: true, epoch: over.epoch ?? 4 }), usable: all },
       permits: { acquire: async () => (over.permit === false ? null : { release: async () => undefined }) },
-      client: () => ({ complete: asked }), topics: {},
+      client: () => ({ complete: asked }), topics: {}, observe: (_result: string, audit: Record<string, number>) => audits.push(audit),
     } as unknown as ReflectionDeps;
-    return { calls, asked, result: reflectOnce(deps) };
+    return { calls, asked, audits, result: reflectOnce(deps) };
   };
   it('asks once and commits everything in one call', async () => {
     const { calls, asked, result } = run({});
@@ -291,6 +345,30 @@ describe('ISR-01 Stage 5: one reflection, worked to its end', () => {
       expect(await result).toBe('LEFT_FOR_RETRY');
       expect(calls.map((call) => call.name)).not.toContain('server_complete_reflection_v1');
     }
+  });
+  it('INTEL-52 (i): only when the database holds no such source, the same answer is saved once more with nothing resting on a new fact', async () => {
+    const refusal = (message = 'CAPTURE_SOURCE_UNAVAILABLE', code = '22023', status = 400) => new DataApiError(status, { databaseCode: code, databaseMessage: message });
+    const linked = JSON.stringify({ ...NOTHING, facts: [fact('N1', ['U1'], 'اتقبلت في الشغل'), fact('N2', ['U1'], 'هيبدأ قريب', { from: ['N1'] }), fact('N3', ['U1'], 'مبسوط')], readings: [{ ref: 'Q1', statement: 'فرحان بالشغل.', supports: ['N2', 'N3'], contradicts: [] }] });
+    const completes = (calls: { name: string; body: Record<string, any> }[]) => calls.filter((call) => call.name === 'server_complete_reflection_v1').map((call) => call.body);
+    const once = run({ answer: linked, refuse: [refusal()] });
+    expect(await once.result).toBe('LEARNED');
+    expect(once.asked).toHaveBeenCalledTimes(1);
+    const [whole, plain] = completes(once.calls);
+    expect([whole.p_learned[0].command.p_contents.length, plain.p_learned[0].command.p_contents]).toEqual([3, ['اتقبلت في الشغل.', 'مبسوط.']]);
+    expect(plain.p_formation.readings[0].supporting).toEqual([plain.p_learned[0].command.p_memory_ids[1]]);
+    expect(once.audits.at(-1)).toMatchObject({ 'partly:SAVED_WITHOUT_NEW_SOURCES': 1, 'partly:FACTS_LOST': 1, 'partly:READINGS_LOST': 0, 'partly:SUPPORTS_LOST': 1, 'fact:EVIDENCE_UNKNOWN': 1 });
+    const twice = run({ answer: linked, refuse: [refusal(), refusal()] });
+    expect([await twice.result, completes(twice.calls).length, twice.asked.mock.calls.length]).toEqual(['LEFT_FOR_RETRY', 2, 1]);
+    for (const other of [refusal('COGNITION_WRITE_FENCED'), refusal('CAPTURE_SOURCE_UNAVAILABLE', '42501'), refusal('CAPTURE_SOURCE_UNAVAILABLE', '22023', 503), refusal('REFLECTION_NOT_YOURS', '42501'), new Error('CAPTURE_SOURCE_UNAVAILABLE'), new Error('timeout')]) {
+      const { calls, result } = run({ answer: linked, refuse: [other] });
+      expect([await result, completes(calls).length]).toEqual(['LEFT_FOR_RETRY', 1]);
+    }
+    // What would be dropped is all that cites something known from before: that may be what is missing (a deletion), so it is not tried.
+    const known3 = JSON.stringify({ ...NOTHING, facts: [fact('N1', ['U1'], 'اتقبلت في الشغل'), fact('N2', ['U1'], 'هيبدأ قريب', { from: ['N1', 'K3'] })] });
+    const deleted = run({ answer: known3, refuse: [refusal()] });
+    expect([await deleted.result, completes(deleted.calls).length]).toEqual(['LEFT_FOR_RETRY', 1]);
+    const unlinked = run({ refuse: [refusal()] }); // nothing rested on a new fact: saving again would only fail again
+    expect([await unlinked.result, completes(unlinked.calls).length]).toEqual(['LEFT_FOR_RETRY', 1]);
   });
   it('says what the database answered', async () => {
     expect(await run({ complete: 'DISCARDED' }).result).toBe('DISCARDED');
