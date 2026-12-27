@@ -84,7 +84,13 @@ test('the TypeScript mirror still states the identical frozen graph', () => {
   for (const [, from, list] of lifecycleTs.matchAll(/([A-Z_]+):\s*\[([^\]]*)\]/gu)) {
     parsed[from] = list.split(',').map((value) => value.trim().replace(/'/gu, '')).filter(Boolean);
   }
-  const policy = migration.slice(migration.indexOf('RETURN CASE p_from_status'), migration.indexOf('ELSE false'));
+  // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 (migration 0315, 2026-12-27; declared): 0315 edits exactly one line of the live function, adding the
+  // one edge SUPPORTED -> ACTIVE. The graph is 0036's with that edit; a line 0036 does not hold exactly once, or any other edge, fails here.
+  const frozen = migration.slice(migration.indexOf('RETURN CASE p_from_status'), migration.indexOf('ELSE false'));
+  const [, before, after] = /'from', \$e\$(WHEN 'SUPPORTED' THEN[^$]*)\$e\$, 'to', \$e\$(WHEN 'SUPPORTED' THEN[^$]*)\$e\$/u
+    .exec(read('../migrations/0315_intel_semantic_review_01_shared_corrections_v1.sql'));
+  assert.equal(after, before.replace("IN (", "IN ('ACTIVE',"), 'exactly one edge is added');
+  const policy = frozen.replace(/WHEN 'SUPPORTED' THEN[^\n]*/u, (line) => { assert.equal(line.trim(), before); return after; });
   for (const status of STATUSES) {
     assert.ok(parsed[status], `TypeScript graph is missing ${status}`);
     for (const target of parsed[status]) {

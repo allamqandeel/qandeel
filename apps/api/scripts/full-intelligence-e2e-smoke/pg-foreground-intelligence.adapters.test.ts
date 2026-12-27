@@ -37,7 +37,7 @@ async function productionPaths(): Promise<string[]> {
   const memory = new MemoryRepository(recorder);
   const control = new MemoryControlRepository(recorder);
   await memory.find('token', OWNER, MEMORY);
-  await memory.listActiveForUser('token', OWNER, 16, new Date('2026-10-11T00:00:00.000Z'));
+  await memory.listActiveForUser('token', OWNER, 16);
   await control.listControllable('token', OWNER);
   await control.findOwned('token', OWNER, [MEMORY]);
   return paths;
@@ -65,8 +65,8 @@ test('every production Memory read is translated with the pinned subject embed a
   });
   assert.deepEqual(active, {
     text: `SELECT ${PLAIN_COLUMNS}, ${EMBED_SQL}, ${CONFIRMATION_SQL} FROM public.memories WHERE user_id = $1 AND status = $2`
-      + ' AND (expires_at IS NULL OR expires_at > $3) ORDER BY updated_at DESC, id DESC LIMIT 16',
-    values: [OWNER, 'ACTIVE', '2026-10-11T00:00:00.000Z'],
+      + ' ORDER BY updated_at DESC, id DESC LIMIT 16', // what has passed is included (0311)
+    values: [OWNER, 'ACTIVE'],
   });
   assert.deepEqual(controllable, {
     text: `SELECT ${PLAIN_COLUMNS}, ${EMBED_SQL} FROM public.memories WHERE user_id = $1 AND status IN ($2, $3)`

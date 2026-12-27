@@ -117,9 +117,7 @@ async function scenarios(report) {
     // In a call opened now, the exchanges before it are read through the same door.
     const c = await call(x.u, x.s);
     const said = await half(x.u, x.s, c, 1, 'سؤال في المكالمة', 'HIGH');
-    const context = JSON.stringify(await rows('SELECT * FROM public.call_context_exchanges_v1($1, $2, $3)', [x.s, c, 50]).catch(async () => {
-      const f = await one("SELECT pg_get_function_identity_arguments('public.call_context_exchanges_v1'::regproc) AS a"); throw new Error(`call_context_exchanges_v1(${f.a})`);
-    }));
+    const context = JSON.stringify(await rows('SELECT * FROM public.call_context_exchanges_v1($1, $2, $3)', [x.s, c, 50]));
     assert.ok(context.includes(MARK) && context.includes('كلام عن حياتي') && !context.includes('reply:'), 'a call');
     assert.deepEqual((await rows('SELECT id, content, status FROM public.conversation_turns WHERE user_id = $1 AND id <> $2 ORDER BY id', [x.u, said])), before, 'no row changed');
     assert.deepEqual(await written(other.u, other.s, other.replies), nothing, 'nobody else');
