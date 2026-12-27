@@ -29,10 +29,12 @@ export function admission(states, { line, run, capUsd, authorization }) {
   if (states.some((s) => s.closed !== true)) no.push('another run is still open: one at a time');
   if (!(capUsd > 0) || capUsd > l.lane + 1e-9) no.push(`the run's cap is above ${l.lane} for ${line}`);
   const inLine = states.filter((s) => s.line === line).reduce((t, s) => t + holds(s), 0); const all = states.reduce((t, s) => t + holds(s), 0);
-  if (inLine + capUsd > l.max + 1e-9) no.push(`line ${line}: ${cents(inLine)} held and ${capUsd} asked, of ${l.max}`);
+  // Money moved between lines by an authorization written down there; the total never moves (2026-12-27, after the network was lost in V3's first run).
+  const max = authorization?.lines?.[line] ?? l.max; if (inLine + capUsd > max + 1e-9) no.push(`line ${line}: ${cents(inLine)} held and ${capUsd} asked, of ${max}`);
   if (all + capUsd > TOTAL_USD + 1e-9) no.push(`the evaluation: ${cents(all)} held and ${capUsd} asked, of ${TOTAL_USD}`);
   if (states.filter((s) => s.run === run).length > ((authorization?.restarts ?? []).includes(run) ? 1 : 0) && line !== 'CONTINGENCY') no.push(`${run} already ran: a second one is not automatic`);
-  if (states.some((s) => s.stopped)) no.push(`stopped: ${states.find((s) => s.stopped).stopped}`);
+  // A run the computer's own network spoiled stops nothing once its one restart is named; every other stop does.
+  const stops = states.filter((s) => s.stopped && !(s.stopped === 'NETWORK_OUTAGE' && (authorization?.restarts ?? []).includes(s.run))); if (stops.length > 0) no.push(`stopped: ${stops[0].stopped}`);
   if (!authorization) { no.push('the Product Owner has not authorized the paid evaluation'); return no; }
   if (!(authorization.totalUsd <= TOTAL_USD) || all + capUsd > authorization.totalUsd + 1e-9) no.push('beyond the authorized total');
   if (PROGRAMME.guardUsd + all + capUsd > Number(authorization.programmeCeilingUsd) + 1e-9) no.push(`the programme would pass its ceiling of ${authorization.programmeCeilingUsd}`);
