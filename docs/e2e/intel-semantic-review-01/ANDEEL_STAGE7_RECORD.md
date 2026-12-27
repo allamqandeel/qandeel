@@ -936,3 +936,15 @@ Stage 7's architectural and cognitive development is **CLOSED**. No further roun
 - Life E: not opened.
 
 Outside the repository: the execution contract v2 and the readiness report. Nothing pushed; no CI, hosted change, top-up or activation.
+
+## 25. The final evaluation is authorized, with gates (Product Owner, 2026-12-27)
+
+- **Accepted:** the correction of `QAN-BL-INTEL-52` (i) at the demonstrated engineering level only; the frozen versions `87219b70`, `4d644eaa` and `9dbc741c`; the free preparation, as proof of readiness and not of intelligence. No product or instruction change is authorized.
+- **Execution contract v2 approved.** V1, V2, V3, V3, V2 on Life E; questions A and B stay apart.
+- **Knowledge held for review** (`QAN-BL-INTEL-52` (j)): evaluated as it is, measured and traced where possible, never counted as Luna's failure; its correction is mandatory before release and not authorized now.
+- **Two exceptions, for V1 only:** E1, an ordinary request to forget that it does not carry out; E2, a true memory replaced by its retired text rule. Each is evidenced, its cause confirmed, recorded as a serious fault and told to the Product Owner. It is not a protection pass. If V1 supplies what it had itself marked as forgotten, the evaluation stops. V2 and V3 have no exception.
+- **Money:** 5.20 at most (V1 2.60; V2 0.80; V3 0.80; reading 0.90; contingency 0.10), 0.40 a run of V2 or V3; the programme ceiling is 48.85, from 44.10; the kept 4.00 is released for this evaluation alone.
+- **Gates still closed:** no paid request before the Product Owner confirms the actual balance (5.45 recommended). Then the paid reader must see all twelve planted faults, within 0.10; one miss stops everything. Only then may Life E be opened.
+- The Product Owner's own blind reading of sixteen comparisons is approved; no identity or score is shown before it is done.
+
+At this entry nothing has been spent or opened. The frozen tools (`1ad55b04`), the three versions and Life E's fingerprint were verified again.
