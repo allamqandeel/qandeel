@@ -139,7 +139,7 @@ describe('BrainSharedSemanticInterpreter (S8A-04 CP1)', () => {
     const recorded: unknown[] = [];
     const ledger = {
       begin: jest.fn(async (record: unknown) => { recorded.push(record); return { outcome: 'BEGUN' as const, attemptNumber: 1 }; }),
-      settle: jest.fn(async () => ({ outcome: 'SETTLED' as const })),
+      settle: jest.fn(async () => ({ outcome: 'SETTLED' as const, stands: true, epoch: null })),
     };
     const accounting = new AiProviderCallAccounting(ledger as never);
     const create = jest.fn().mockResolvedValue({ ...wire('{"places":[]}'), usage: { prompt_tokens: 10, completion_tokens: 2, prompt_cache_hit_tokens: 0, prompt_cache_miss_tokens: 10 } });

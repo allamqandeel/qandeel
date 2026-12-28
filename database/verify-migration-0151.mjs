@@ -275,7 +275,10 @@ async function verifySemantics() {
   assert.equal(await change(t1), 'NONE');
   await forget(me, m1);
   assert.equal(await change(t1), 'REVIEW_PENDING', 'before the housekeeping, from the withdrawn link alone');
-  assert.deepEqual(await relianceAs(me, [t1]), { [t1]: [1, 'REVIEW_PENDING'] }, 'the authenticated read agrees');
+  // RE-ANCHORED by Protection & Memory Control (0318, the Product Owner's decision 3, 2026-12-28; declared): once it is applied, the person's own reads leave out what
+  // rests on something they asked to forget. Its state itself is asserted above, unchanged.
+  const ownView = (await one("SELECT to_regprocedure('cognition_private.owner_hidden_v1(uuid,text)') IS NOT NULL AS present")).present;
+  assert.deepEqual(await relianceAs(me, [t1]), ownView ? {} : { [t1]: [1, 'REVIEW_PENDING'] }, 'the authenticated read agrees');
 
   stage = 'T2: the only support disabled is NO_REMAINING_SUPPORT before and after';
   const m3 = await memory(me);
@@ -417,7 +420,10 @@ async function verifySemantics() {
   assert.equal((await one('SELECT count(*)::int AS n FROM public.hypothesis_evidence_withdrawal_reevaluations')).n, 0, 'another reader sees no record');
   assert.deepEqual(await rows('SELECT * FROM public.hypothesis_evidence_reliance_v1($1::uuid[])', [[t1, t2]]), [], 'another reader is answered nothing for foreign ids');
   await actAs('authenticated', me);
-  assert.equal((await one('SELECT count(*)::int AS n FROM public.hypothesis_evidence_withdrawal_reevaluations')).n, 5, 'the owner reads exactly their own records (t1, t2, t3a, contested, the forged T9 one)');
+  // RE-ANCHORED by Protection & Memory Control (0318, decision 3; declared): of the five, only the record of what rested on a fact they no longer rely on (t2) is read;
+  // the other four rest on something forgotten.
+  if (ownView) assert.deepEqual((await rows('SELECT hypothesis_id AS id FROM public.hypothesis_evidence_withdrawal_reevaluations')).map((r) => r.id), [t2], 'the owner reads their own record of what is not forgotten');
+  else assert.equal((await one('SELECT count(*)::int AS n FROM public.hypothesis_evidence_withdrawal_reevaluations')).n, 5, 'the owner reads exactly their own records (t1, t2, t3a, contested, the forged T9 one)');
   await rejected(() => client.query('INSERT INTO public.hypothesis_evidence_withdrawal_reevaluations (user_id, hypothesis_id, before_version, after_version, detached_supporting_evidence_ids, detached_contradicting_evidence_ids, confidence_evaluation_id) VALUES ($1, $2, 9, 10, $3, \'{}\', gen_random_uuid())', [me, t4, [link(m7)]]), ['42501']);
   await rejected(() => client.query('SELECT public.background_reevaluate_withdrawn_hypothesis_evidence_v1($1, 32)', [me]), ['42501']);
   await rejected(() => client.query('SELECT * FROM public.background_hypothesis_evidence_reliance_v1($1, $2::uuid[])', [me, [t1]]), ['42501']);

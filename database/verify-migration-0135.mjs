@@ -179,6 +179,9 @@ async function verifyCatalog() {
   // re-anchor this pin had not received): 0217's settle_ai_provider_call_v3 (v2 plus how the attempt ended) is executable by
   // service_role alone once it exists - the one addition, and nothing else may be (verify-migration-0217 pins it).
   const settleV3 = (await rows("SELECT to_regprocedure('public.settle_ai_provider_call_v3(uuid,uuid,text,text,jsonb,text,text,boolean)') IS NOT NULL AS present"))[0].present;
+  // RE-ANCHORED by Protection & Memory Control (0317, 2026-12-28; declared): the begin and the settle that also ask whether what the request rests on still stands,
+  // service_role alone; the two additions, and nothing else may be (verify-migration-0317 pins them).
+  const standing = (await rows("SELECT to_regprocedure('public.begin_ai_provider_call_v4(uuid,uuid,uuid,uuid,text,text,text,text,text,bigint)') IS NOT NULL AS present"))[0].present;
   assert.deepEqual(reachable.map((r) => `${r.role}:${r.fn}`).sort(),
     ['service_role:public.begin_ai_provider_call_v1(uuid,uuid,uuid,uuid,text,text,text,text,text)', ...(beginV2 ? ['service_role:public.begin_ai_provider_call_v2(uuid,uuid,uuid,uuid,text,text,text,text,text)'] : []),
       'service_role:public.server_read_ai_cost_aggregates_v1(timestamp with time zone,timestamp with time zone)',
@@ -188,7 +191,9 @@ async function verifyCatalog() {
         'service_role:public.server_read_ai_cost_aggregates_v2(timestamp with time zone,timestamp with time zone)',
         'service_role:public.server_read_ai_usage_operations_summary_v2(integer)',
         'service_role:public.settle_ai_provider_call_v2(uuid,uuid,text,text,jsonb,text)'] : []),
-      ...(settleV3 ? ['service_role:public.settle_ai_provider_call_v3(uuid,uuid,text,text,jsonb,text,text,boolean)'] : [])].sort(),
+      ...(settleV3 ? ['service_role:public.settle_ai_provider_call_v3(uuid,uuid,text,text,jsonb,text,text,boolean)'] : []),
+      ...(standing ? ['service_role:public.begin_ai_provider_call_v4(uuid,uuid,uuid,uuid,text,text,text,text,text,bigint)',
+        'service_role:public.settle_ai_provider_call_v4(uuid,uuid,text,text,jsonb,text,text,boolean,bigint)'] : [])].sort(),
     'exactly five accounting functions (six once 0175 adds the Shared begin, ten once 0184 adds the voice four) are executable by an application role, all by service_role');
 
   stage = 'catalog: nothing seeded - no price, no Credit policy, no balance';
