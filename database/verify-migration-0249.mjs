@@ -842,7 +842,10 @@ async function historical(report) {
     // Immediately: the derived Reading resting only on it is barred; the still-supported one is not.
     // RE-ANCHORED by Stage 6A (0307, QAN-BL-INTEL-47; declared): the still-supported one is not barred, and it is not supplied either.
     const stillGiven = (await forgottenSupport0307Applied(rows)) ? [] : [stillSupported];
-    assert.deepEqual(await filter('server_cognition_suppression_filter_v1', u, 'READING', [onlyOnForgotten, stillSupported]), [stillSupported]);
+    // RE-ANCHORED by 0318 (Protection & Memory Control, PO 2026-12-28; declared): what 0307 stopped supplying is not shown to the person either: its words were formed
+    // with the forgotten one in view. It is kept, as asserted below, and is formed anew from what remains.
+    const stillShown = (await rows("SELECT to_regprocedure('cognition_private.owner_hidden_v1(uuid,text)') IS NOT NULL AS x"))[0].x ? [] : [stillSupported];
+    assert.deepEqual(await filter('server_cognition_suppression_filter_v1', u, 'READING', [onlyOnForgotten, stillSupported]), stillShown);
     assert.deepEqual(await filter('server_cognition_read_filter_v1', u, 'READING', [onlyOnForgotten, stillSupported]), stillGiven);
     // The worker erases each through 0237's gate.
     for (const target of [forgotten, capturedForgotten]) assert.equal(await workerErases((await runOf(u, 'MEMORY', target)).id), 'ERASED');

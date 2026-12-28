@@ -2140,6 +2140,10 @@ jobs:
       # on something forgotten or withdrawn never does, and what rests on something waiting waits too.
       - name: Verify held knowledge and its second look (0319) against real PostgreSQL
         run: npm run verify:protection-memory-control:held-knowledge
+      # Protection & Memory Control (0320, QAN-BL-INTEL-47 / -52): the answer to a question about what is kept, whenever it is said, to that question alone; one yes
+      # to several options is one act; words resting on what has changed, and a "forgotten" that is not yet true, are not saved.
+      - name: Verify the answer to an open memory question (0320) against real PostgreSQL
+        run: npm run verify:protection-memory-control:natural-answers
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

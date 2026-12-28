@@ -437,6 +437,7 @@
     "verify:protection-memory-control:supply-and-sending": "node --env-file-if-exists=.env database/verify-migration-0317.mjs",
     "verify:protection-memory-control:own-view": "node --env-file-if-exists=.env database/verify-migration-0318.mjs",
     "verify:protection-memory-control:held-knowledge": "node --env-file-if-exists=.env database/verify-migration-0319.mjs",
+    "verify:protection-memory-control:natural-answers": "node --env-file-if-exists=.env database/verify-migration-0320.mjs",
     "test:protection-memory-control-contract": "node --test tests/protection-memory-control-contract.test.mjs",
     "verify:cross-topic-knowledge-links-01:aea-integrity": "node --env-file-if-exists=.env database/verify-ctkl-01-aea-integrity.mjs",
     "test:cosmos-e2-thread-names-contract": "node --test database/tests/cosmos-e2-thread-names-v1.test.mjs",

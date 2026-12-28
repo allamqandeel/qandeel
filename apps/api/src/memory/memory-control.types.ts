@@ -85,18 +85,32 @@ export interface MemoryControlPlan {
   reply: string;
   replyIfChanged?: string;
   replyIfExisting?: string;
+  /** 0320: `reply` says that the matter is forgotten; the database saves it only when it is. */
+  saysForgotten?: true;
 }
 
-/** The clarification the immediately preceding user turn received, read with the owner's token (migration 0128). */
-export interface PendingMemoryClarification {
+/**
+ * 0320: the conversation's open question about what is remembered: its newest, while nobody has settled it (`server_open_memory_question_v1`). An unrelated
+ * message neither answers nor closes it.
+ */
+export interface OpenMemoryQuestion {
   commandId: string;
-  kind: Exclude<MemoryControlKind, 'INSPECT' | 'REMEMBER'>;
-  candidateMemoryIds: readonly string[];
-  clarifiedTurnContent: string;
+  /** REMEMBER: whom it is about. FORGET with no option: a matter no stored fact stands behind. */
+  kind: Exclude<MemoryControlKind, 'INSPECT'>;
+  /** By the number each was asked with; one that is gone since is absent. `text` is null where no model may be given it now. */
+  options: ReadonlyArray<{ number: number; memoryId: string; text: string | null }>;
+  /** The words that first asked for it. Server only. */
+  askedFor: string;
+  /** Whether a model may be given what is stored about the person now. */
+  given: boolean;
+  /** CORRECT: how it would then read. */
+  wording: string | null;
 }
 
-/** MEM-AR-01C: the subject question the immediately preceding user turn received, with that turn's words (migration 0152). */
-export interface PendingSubjectClarification {
-  commandId: string;
-  clarifiedTurnContent: string;
+/** What the reply is given of it (`openQuestion` in `<now>`). */
+export interface SuppliedMemoryQuestion {
+  readonly id: string;
+  readonly asked: 'FORGET' | 'CORRECT' | 'STOP_RELYING' | 'WHOSE';
+  readonly options?: ReadonlyArray<{ readonly number: number; readonly text?: string }>;
+  readonly to?: string;
 }

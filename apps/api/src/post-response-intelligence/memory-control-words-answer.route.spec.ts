@@ -25,6 +25,7 @@ import { DataApiError, type SupabaseDataApiService } from '../conversation/supab
 import type { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
 import type { ConversationTurn } from '../conversation/conversation.types';
 import { CorrelationService } from '../observability/correlation.service';
+import { lunaReadsAnswers } from '../conversation/testing/luna-reads-answer.fixture';
 import { MemoryControlRepository } from '../memory/memory-control.repository';
 import { MemoryControlService } from '../memory/memory-control.service';
 import { MemoryWriteEvaluatorService } from '../memory/memory-write-evaluator.service';
@@ -102,11 +103,6 @@ class CanonicalStore {
     return turn;
   }
 
-  private previousUserTurn(current: Turn): Turn | undefined {
-    return this.turns.filter((t) => t.session_id === current.session_id && t.role === 'USER' && t.id !== current.id && t.created_at < current.created_at)
-      .sort((l, r) => r.created_at.localeCompare(l.created_at))[0];
-  }
-
   // ---- the caller-token Data API (RLS: only the token owner's rows)
   async request(token: string, path: string, init: RequestInit = {}): Promise<unknown> {
     const owner = token.replace(/^token:/u, '');
@@ -117,24 +113,6 @@ class CanonicalStore {
       if (!session) throw new DataApiError(403);
       return [this.turn(owner, String(session.id), 'USER', String(body.p_content), 'RECEIVED', null, String(body.p_id))];
     }
-    if (resource === 'rpc/pending_memory_subject_clarification_v1') {
-      const current = this.turns.find((t) => t.id === body.p_source_turn_id && t.user_id === owner);
-      const previous = current && this.previousUserTurn(current);
-      const command = previous && this.commands.find((c) => c.user_id === owner && c.source_turn_id === previous.id && c.kind === 'REMEMBER'
-        && c.outcome === 'SUBJECT_CLARIFICATION_REQUIRED' && !this.commands.some((a) => a.answers_command_id === c.id));
-      return command ? [{ command_id: command.id, clarified_turn_content: previous!.content }] : [];
-    }
-    // L-11: no correction asks the subject question on this path.
-    if (resource === 'rpc/pending_memory_correction_subject_clarification_v1') return [];
-    if (resource === 'rpc/pending_memory_clarification_v1') {
-      const current = this.turns.find((t) => t.id === body.p_source_turn_id && t.user_id === owner);
-      const previous = current && this.previousUserTurn(current);
-      const command = previous && this.commands.find((c) => c.user_id === owner && c.source_turn_id === previous.id && c.outcome === 'CLARIFICATION_REQUIRED'
-        && !this.commands.some((a) => a.answers_command_id === c.id));
-      if (!command) return [];
-      const asked = this.turns.find((t) => t.id === command.source_turn_id)!;
-      return [{ command_id: command.id, kind: command.kind, candidate_memory_ids: command.candidate_memory_ids, clarified_turn_content: asked.content }];
-    }
     const table = resource === 'conversation_sessions' ? this.sessions : resource === 'conversation_turns' ? this.turns as unknown as Row[] : resource === 'memories' ? this.memories as unknown as Row[] : undefined;
     if (!table) throw new Error(`unexpected Data API path ${path}`);
     return postgrest(table.filter((row) => row.user_id === owner), new URLSearchParams(search)).map((row) => resource === 'memories'
@@ -144,6 +122,21 @@ class CanonicalStore {
 
   // ---- the server-authority channel (service role)
   async rpc(name: string, body: Row): Promise<unknown> {
+    if (name === 'server_open_memory_question_v1') {
+      // Mirrors 0320: the session's newest question asked before this message and not settled; what is asked about by the number it was asked with.
+      const turn = this.turns.find((t) => t.id === body.p_source_turn_id && t.user_id === body.p_user_id);
+      const before = (id: string) => this.turns.find((t) => t.id === id)!.created_at < turn!.created_at;
+      const open = this.commands.filter((c) => c.user_id === body.p_user_id && c.session_id === body.p_session_id && before(c.source_turn_id)
+        && ['CLARIFICATION_REQUIRED', 'SUBJECT_CLARIFICATION_REQUIRED'].includes(c.outcome)).at(-1);
+      if (!open || this.commands.some((c) => c.answers_command_id === open.id)) return null;
+      let origin = open;
+      while (origin.answers_command_id) origin = this.commands.find((c) => c.id === origin.answers_command_id)!;
+      const options = open.candidate_memory_ids.map((memoryId, at) => ({ number: at + 1, memoryId, text: this.memories.find((m) => m.id === memoryId)!.content }))
+        .filter(({ memoryId }) => ['ACTIVE', ...(open.kind === 'CORRECT' ? [] : ['DISABLED'])].includes(this.memories.find((m) => m.id === memoryId)!.status));
+      if (options.length === 0 && open.candidate_memory_ids.length > 0) return null;
+      return { commandId: open.id, kind: open.kind, asked: this.turns.find((t) => t.id === origin.source_turn_id)!.content, given: true, options, wording: null };
+    }
+    if (name === 'server_unified_v1') return false;
     const source = () => this.turns.find((t) => t.id === body.p_source_turn_id && t.user_id === body.p_user_id && t.role === 'USER');
     switch (name) {
       case 'server_withheld_words_v1': return [];
@@ -155,7 +148,7 @@ class CanonicalStore {
       }
       case 'fail_conversation_turn': return [];
       case 'recover_expired_generating_conversation_turn_v1': return [];
-      case 'server_finalize_memory_control_turn_v2': return this.memoryControlCommand(body);
+      case 'server_finalize_memory_control_turn_v3': return this.memoryControlCommand(body);
       default: throw new Error(`unexpected server command ${name}`);
     }
   }
@@ -171,7 +164,7 @@ class CanonicalStore {
     if (body.p_answers_command_id) {
       const asked = body.p_kind === 'REMEMBER' ? 'SUBJECT_CLARIFICATION_REQUIRED' : 'CLARIFICATION_REQUIRED';
       const pending = this.commands.find((c) => c.id === body.p_answers_command_id && c.user_id === user && c.outcome === asked && c.kind === body.p_kind);
-      if (!pending || pending.source_turn_id !== this.previousUserTurn(turn)?.id || this.commands.some((a) => a.answers_command_id === pending.id)) throw new DataApiError(403);
+      if (!pending || this.commands.some((a) => a.answers_command_id === pending.id)) throw new DataApiError(403);
     }
     let outcome = String(body.p_outcome);
     let result: string | null = null;
@@ -202,7 +195,7 @@ class CanonicalStore {
     Object.assign(turn, { status: 'COMPLETED', completed_at: this.now(), updated_at: this.now() });
     // finalize_conversation_turn_v2 (0063) with safety 'ALLOW': the content-free completed-turn event, same transaction.
     this.outbox.push(completedEvent(String(body.p_event_id), user, turn));
-    return [{ outcome, user_turn: { ...turn }, assistant_turn: { ...assistant } }];
+    return [{ outcome, user_turn: { ...turn }, assistant_turn: { ...assistant }, changed_epoch: null }];
   }
 
   // ---- the background service-role data port, bound to the execution's owner
@@ -375,15 +368,17 @@ describe('MEM-AR-01B S-2a / MEM-AR-01C S-2b — R2: a clarification answered in 
     const correlation = new CorrelationService();
     const repository = new ConversationRepository(dataApi as unknown as SupabaseDataApiService, serviceApi as unknown as SupabaseServiceRoleApiService, correlation);
     const evaluator = new MemoryWriteEvaluatorService();
-    const memoryControl = new MemoryControlService(new MemoryControlRepository(dataApi as unknown as MemoryDataApiService), evaluator);
-    const telemetry = { recordRoutingDecision: jest.fn(), recordTurnOutcome: jest.fn(), withEngine: jest.fn() };
+    const memoryControl = new MemoryControlService(new MemoryControlRepository(dataApi as unknown as MemoryDataApiService, undefined, serviceApi as unknown as SupabaseServiceRoleApiService), evaluator);
+    const telemetry = { recordRoutingDecision: jest.fn(), recordTurnOutcome: jest.fn(), recordOperationalOutcome: jest.fn(), withEngine: jest.fn() };
+    const luna = lunaReadsAnswers({ 'أنا بحب الكشري': 'confirm: 2', 2: 'confirm: 2', 'عن أختي': 'about: OTHER' },
+      { personalReply: untouchable('PERSONAL_REPLY_REQUEST'), router: untouchable('MODEL_ROUTER'), preferences: untouchable('INTERACTION_PREFERENCES') });
     const orchestrator = new ConversationOrchestratorService(
       repository, new ContextBuilderService(repository), new SafetyResponseGateService(),
-      untouchable('HIM_SELECTION'), untouchable('HIM_SNAPSHOT'), untouchable('HIM_REASONING'), untouchable('HIM_FAST_DEEP'),
+      untouchable('HIM_SELECTION'), luna.himSnapshot, untouchable('HIM_REASONING'), untouchable('HIM_FAST_DEEP'),
       untouchable('HIM_ADAPTATION'), untouchable('HIM_CONTEXTUAL'), untouchable('HIM_REFLECTION'), untouchable('HIM_CROSS_CONTEXT'),
-      untouchable('HIM_BRAIN_CONTEXT'), untouchable('PERSONAL_REPLY_REQUEST'), untouchable('MODEL_ROUTER'), correlation, telemetry as never, memoryControl,
+      untouchable('HIM_BRAIN_CONTEXT'), luna.personalReply, luna.router, correlation, telemetry as never, memoryControl,
       // IP-IMP-01: a Memory command never reads or writes the Interaction Preferences record.
-      untouchable('INTERACTION_PREFERENCES'),
+      luna.preferences,
     );
     const semantic = { establish: (_user: string, result: unknown) => Promise.resolve(result) };
     conversations = new ConversationService(repository, orchestrator, correlation, semantic as never, { begin: jest.fn().mockResolvedValue({ outcome: 'GRANTED', leaseId: 'lease-r2' }), end: jest.fn().mockResolvedValue(undefined) } as never);
@@ -400,8 +395,8 @@ describe('MEM-AR-01B S-2a / MEM-AR-01C S-2b — R2: a clarification answered in 
   });
 
   afterEach(() => {
-    // Nothing on this path reaches a provider, Human Intelligence or the ordinary provider route.
-    expect(touched).toEqual([]);
+    // Nothing on this path reaches a background provider. (0320: the answer is read by Luna in the reply she writes anyway, so the reply's own lanes are.)
+    expect(touched.filter((name) => !name.startsWith('HIM_'))).toEqual([]);
   });
 
   it('R2 FIXED (01C): the words answer forgets the chosen Memory, and background capture writes nothing - on delivery and on replay', async () => {
@@ -416,7 +411,7 @@ describe('MEM-AR-01B S-2a / MEM-AR-01C S-2b — R2: a clarification answered in 
 
     // 2. The answer in words resolves to one option: the foreground forgets exactly that Memory.
     const answer = await say('أنا بحب الكشري');
-    expect(answer.reply).toBe('حسنًا، نسيت «أنا بحب الكشري.» ولن أعود إليه مرة أخرى.');
+    expect(answer.reply).toBe('حسنًا، نسيت ذلك ولن أعود إليه مرة أخرى.');
     expect(store.commands[1]).toEqual(expect.objectContaining({ kind: 'FORGET', outcome: 'FORGOTTEN', answers_command_id: store.commands[0].id }));
     expect(store.memories.find((m) => m.id === kushari.id)!.status).toBe('DELETED');
     expect(store.memories.find((m) => m.id === ful.id)!.status).toBe('ACTIVE');
@@ -448,7 +443,7 @@ describe('MEM-AR-01B S-2a / MEM-AR-01C S-2b — R2: a clarification answered in 
     expect(store.memories.filter((m) => m.status === 'ACTIVE').map((m) => m.content).sort()).toEqual(['أنا بحب البطاطس.', 'أنا بحب الفول.']);
     // RE-ANCHORED (INTEL-RECOVERY-01 P9): an ordinary statement is no longer refused by a keyword gate - it reaches the
     // Intent model's judgement (here the untouchable stand-in). Only the command turns above stay provider-free.
-    expect(touched.splice(0)).toEqual(['INTENT_PROVIDER']);
+    expect(touched.splice(0).filter((name) => !name.startsWith('HIM_'))).toEqual(['INTENT_PROVIDER']);
   });
 
   it('S-2b (01C): the subject answer «عن أختي» is the command\'s, never the user\'s own relationship fact', async () => {
@@ -472,7 +467,7 @@ describe('MEM-AR-01B S-2a / MEM-AR-01C S-2b — R2: a clarification answered in 
     store.remember(A, 'أنا بحب الفول.', 'STABLE_PREFERENCE');
     await say('انسى إني بحب');
     const answer = await say('2');
-    expect(answer.reply).toBe('حسنًا، نسيت «أنا بحب الكشري.» ولن أعود إليه مرة أخرى.');
+    expect(answer.reply).toBe('حسنًا، نسيت ذلك ولن أعود إليه مرة أخرى.');
     expect(store.memories.find((m) => m.id === kushari.id)!.status).toBe('DELETED');
     expect(answer.memoryWrite).toEqual({ decision: 'SKIP', reason: 'NO_SUPPORTED_EXPLICIT_PATTERN' });
     expect(answer.memoryEffect).toEqual(expect.objectContaining({ result_code: 'NO_FRESH_EVIDENCE' }));

@@ -1073,16 +1073,6 @@
    "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
   },
   {
-   "id": "fd1c2eb32917",
-   "file": "apps/api/src/knowledge-formation/knowledge-formation.verifier.ts",
-   "kind": "MEANING_TABLE",
-   "where": "STANDING_TARGET",
-   "text": "{ UNCHANGED: null, STRONGER: 'SUPPORTED', MIXED: 'MIXED', LESS_SURE: 'ACTIVE', WEAK: 'WEAK', NO_LONGER_HOLDS: 'RETIRED', }",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "the stored level of each thing Luna can say of her own understanding, one to one (0315)"
-  },
-  {
    "id": "e026aec73470",
    "file": "apps/api/src/knowledge-formation/knowledge-formation.verifier.ts",
    "kind": "MEANING_CHANGE",
@@ -1091,6 +1081,16 @@
    "occurrence": 1,
    "disposition": "TECHNICAL",
    "basis": "Luna's own word stored at the level that exists for it: less sure of what was well supported keeps it as held; below that there is one level (0315). No count, no threshold"
+  },
+  {
+   "id": "fd1c2eb32917",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation.verifier.ts",
+   "kind": "MEANING_TABLE",
+   "where": "STANDING_TARGET",
+   "text": "{ UNCHANGED: null, STRONGER: 'SUPPORTED', MIXED: 'MIXED', LESS_SURE: 'ACTIVE', WEAK: 'WEAK', NO_LONGER_HOLDS: 'RETIRED', }",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "the stored level of each thing Luna can say of her own understanding, one to one (0315)"
   },
   {
    "id": "cce871770fb4",
@@ -1228,86 +1228,6 @@
    "kind": "CUT",
    "where": "interpretMemoryControl",
    "text": "statement.split(' ').length < 2",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "d636e7a59688",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "CUT",
-   "where": "readClarificationAnswer",
-   "text": "words.length <= 3",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "35aeb28f81ec",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "CUT",
-   "where": "readClarificationAnswer",
-   "text": "words.length <= 3",
-   "occurrence": 2,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "4d72fb75e9f4",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "CUT",
-   "where": "readClarificationAnswer",
-   "text": "words.length <= 3",
-   "occurrence": 3,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "5c9d476db81e",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "CUT",
-   "where": "readClarificationAnswer",
-   "text": "words.length <= 6",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "213d26b99605",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "CUT",
-   "where": "readClarificationAnswer",
-   "text": "words.length <= 8",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-3: only reads the answer to a question ANDEEL asked before a destructive act; anything it does not recognise is ordinary conversation, and no knowledge is judged by it"
-  },
-  {
-   "id": "36f79cb3fa03",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "CUT",
-   "where": "readClarificationAnswer",
-   "text": "words.length > 8",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "cff704213869",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "CUT",
-   "where": "readSubjectAnswer",
-   "text": "content.length > 80",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "8f58cb83fe14",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "ABOUT_MY_KIN_EN",
-   "text": "new RegExp(`^about my (?:${KIN_EN})$`)",
    "occurrence": 1,
    "disposition": "PROTECTION",
    "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
@@ -1553,16 +1473,6 @@
    "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
   },
   {
-   "id": "91875a16f346",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "POINTING",
-   "text": "/^(?:(?:it(?:'s|\\s+is)\\s+)?(?:that|this|the)\\s+one|that's\\s+it|thats\\s+it|هي\\s+دي|هو\\s+ده|دي\\s+هي|ده\\s+هو|هي|هو|دي|ده)$/u",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
    "id": "83d3c5220766",
    "file": "apps/api/src/memory/memory-control.interpreter.ts",
    "kind": "LANGUAGE_PATTERN",
@@ -1683,66 +1593,6 @@
    "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
   },
   {
-   "id": "112d06876f7d",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "index",
-   "text": "/^ال/u",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "fc09ea75ee10",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "normalizeAnswer",
-   "text": "/[.!،,؛;:«»\"“”()]/gu",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "b3859d1e3dc2",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "normalizeAnswer",
-   "text": "/[أإآ]/gu",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "d6e12f6e844a",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "normalizeAnswer",
-   "text": "/ة/gu",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "342c250f7160",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "normalizeAnswer",
-   "text": "/ى/gu",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "89071438abe8",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "numeral",
-   "text": "/[٠-٩]/gu",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
    "id": "00523f710e43",
    "file": "apps/api/src/memory/memory-control.interpreter.ts",
    "kind": "LANGUAGE_PATTERN",
@@ -1803,51 +1653,11 @@
    "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
   },
   {
-   "id": "ab2958e02273",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "WORD_LIST",
-   "where": "ALL",
-   "text": "['الاتنين', 'الاثنين', 'كلهم', 'التلاته', 'both', 'all']",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "2866d44d35a7",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "WORD_LIST",
-   "where": "ANSWER_VERBS",
-   "text": "['انسي', 'امسح', 'شيل', 'forget', 'delete', 'remove', 'i', 'mean', 'اقصد', 'قصدي', 'يعني', 'pick', 'choose']",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "3f8616a4f1e3",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "WORD_LIST",
-   "where": "CHANGING",
-   "text": "['غيرها', 'غيره', 'صلحها', 'صلحه', 'صححها', 'صححه', 'عدلها', 'عدله', 'change', 'fix']",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-3: only reads the answer to a question ANDEEL asked before a destructive act; anything it does not recognise is ordinary conversation, and no knowledge is judged by it"
-  },
-  {
    "id": "627bba362fca",
    "file": "apps/api/src/memory/memory-control.interpreter.ts",
    "kind": "WORD_LIST",
    "where": "COMPLEMENTIZERS_AR",
    "text": "['ان', 'انه', 'انها', 'انهم']",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "09c926d19409",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "WORD_LIST",
-   "where": "FILLER",
-   "text": "['رقم', 'number', 'the', 'one', 'option', 'item', 'اللي', 'هي', 'هو', 'دي', 'ده', 'واحده', 'واحد', 'منهم', 'يا', 'قنديل', 'أنديل', 'انديل', 'إنديل', 'andeel', 'please', 'of', 'them', 'فيهم', 'بس', 'just', 'it', 'is', 'that', 'this', \"it's\",",
    "occurrence": 1,
    "disposition": "PROTECTION",
    "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
@@ -1863,91 +1673,11 @@
    "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
   },
   {
-   "id": "a8a39dd90996",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "WORD_LIST",
-   "where": "FORGETTING",
-   "text": "['انسي', 'امسح', 'شيل', 'انساها', 'انساه', 'انسيها', 'انسيه', 'امسحها', 'امسحه', 'امسحيها', 'امسحيه', 'شيلها', 'شيله', 'احذفها', 'احذفه', 'forget', 'delete', 'remove']",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-3: only reads the answer to a question ANDEEL asked before a destructive act; anything it does not recognise is ordinary conversation, and no knowledge is judged by it"
-  },
-  {
    "id": "990e6c187a7c",
    "file": "apps/api/src/memory/memory-control.interpreter.ts",
    "kind": "WORD_LIST",
    "where": "KIN_AR",
    "text": "['اختي', 'اخويا', 'امي', 'ماما', 'ابويا', 'بابا', 'مراتي', 'جوزي', 'ابني', 'بنتي', 'صاحبي', 'صاحبتي', 'خطيبي', 'خطيبتي', 'مديري', 'زميلي', 'جاري']",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "c59f7e56edae",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "WORD_LIST",
-   "where": "NO",
-   "text": "['لا', 'لأ', 'لاء', 'مش', 'no', 'nope', 'none', 'neither', 'ولا', 'حاجه', 'واحده']",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "bc519c91ac29",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "WORD_LIST",
-   "where": "ORDINALS",
-   "text": "['1', '١', 'اول', 'الاول', 'اولي', 'الاولي', 'اولاني', 'الاولاني', 'اوله', 'first', '1st']",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "1a381664af75",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "WORD_LIST",
-   "where": "ORDINALS",
-   "text": "['2', '٢', 'تاني', 'التاني', 'تانيه', 'التانيه', 'ثاني', 'الثاني', 'ثانيه', 'الثانيه', 'second', 'two', '2nd']",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "7f7b91be8595",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "WORD_LIST",
-   "where": "ORDINALS",
-   "text": "['3', '٣', 'تالت', 'التالت', 'تالته', 'التالته', 'ثالث', 'الثالث', 'ثالثه', 'الثالثه', 'third', 'three', '3rd']",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "ef48aacb0d25",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "WORD_LIST",
-   "where": "SUBJECT_DECLINE",
-   "text": "['لا', 'خلاص', 'مش مهم', 'بلاش', 'no', 'never mind']",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "fcdcca404de8",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "WORD_LIST",
-   "where": "SUBJECT_OTHER",
-   "text": "['مش عني', 'لا مش عني', 'عن حد تاني', 'حد تاني', 'عن شخص اخر', 'شخص اخر', 'someone else', 'not me']",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "3f03c9178bc3",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "WORD_LIST",
-   "where": "SUBJECT_SELF",
-   "text": "['عني', 'انا', 'عني انا', 'ليا', 'عن نفسي', 'بتاعي', 'me', 'about me', 'myself']",
    "occurrence": 1,
    "disposition": "PROTECTION",
    "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
@@ -1961,26 +1691,6 @@
    "occurrence": 1,
    "disposition": "PROTECTION",
    "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "6d2b69c3f74c",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "WORD_LIST",
-   "where": "YES",
-   "text": "['ايوه', 'ايوا', 'اه', 'نعم', 'صح', 'بالظبط', 'اكيد', 'طبعا', 'yes', 'yeah', 'yep', 'yup', 'correct', 'right', 'exactly', 'sure']",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "825f8e689044",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "WORD_LIST",
-   "where": "YES_BESIDE",
-   "text": "[ ...ANSWER_VERBS, 'انساها', 'انساه', 'انسيها', 'انسيه', 'امسحها', 'امسحه', 'امسحيها', 'امسحيه', 'شيلها', 'شيله', 'احذفها', 'احذفه', 'غيرها', 'غيره', 'صلحها', 'صلحه', 'صححها', 'صححه', 'عدلها', 'عدله', 'خلاص', 'تمام', 'فعلا', 'لو', 'سمحت', '",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-3: only reads the answer to a question ANDEEL asked before a destructive act; anything it does not recognise is ordinary conversation, and no knowledge is judged by it"
   },
   {
    "id": "4441f635025d",
@@ -2003,14 +1713,14 @@
    "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
   },
   {
-   "id": "2ff607565d66",
+   "id": "20e84fceb995",
    "file": "apps/api/src/memory/memory-control.repository.ts",
    "kind": "CUT",
-   "where": "findPendingClarification",
-   "text": "row.candidate_memory_ids.length > 3",
+   "where": "findOpenQuestion",
+   "text": "options.length > 3",
    "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+   "disposition": "TECHNICAL",
+   "basis": "0320: the shape of a stored question (the database allows three options); a row that breaks it fails closed, nothing is judged by it"
   },
   {
    "id": "d40ca786f88e",
@@ -2103,6 +1813,16 @@
    "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
   },
   {
+   "id": "e6cf4c6544a8",
+   "file": "apps/api/src/memory/memory-control.service.ts",
+   "kind": "CUT",
+   "where": "questionId",
+   "text": "question.commandId.slice(0, 8)",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "0320: a short name for the open question in the request, checked for equality; no meaning"
+  },
+  {
    "id": "a9713ea43a22",
    "file": "apps/api/src/memory/memory-control.service.ts",
    "kind": "CUT",
@@ -2121,6 +1841,16 @@
    "occurrence": 1,
    "disposition": "PROTECTION",
    "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "90a8b1c0c77f",
+   "file": "apps/api/src/memory/memory-control.service.ts",
+   "kind": "MEANING_TABLE",
+   "where": "ASKED",
+   "text": "{ FORGET: 'FORGET', CORRECT: 'CORRECT', DISABLE: 'STOP_RELYING', REMEMBER: 'WHOSE' }",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "0320: what a command kind is called in the request; the person's words are not read by it"
   },
   {
    "id": "b358d6dc4f4e",
@@ -3053,6 +2783,16 @@
    "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
   },
   {
+   "id": "ab82f45dcd4c",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "CUT",
+   "where": "parseMemoryAnswer",
+   "text": "[...said].length > MAX_SAID_LENGTH",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "0320: the bound of the cited words, the same as the other memory lines"
+  },
+  {
    "id": "9829e0ef7d1e",
    "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
    "kind": "CUT",
@@ -3113,6 +2853,36 @@
    "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
   },
   {
+   "id": "9d15a0313332",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "numbers",
+   "text": "/[٠-٩]/gu",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "0320: the digits of option numbers in the line Luna writes"
+  },
+  {
+   "id": "6ecaf99fd331",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "parseMemoryAnswer",
+   "text": "/[,،]/u",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "0320: option numbers in the line Luna writes"
+  },
+  {
+   "id": "11433f79bfd6",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "parseMemoryAnswer",
+   "text": "/^\\d{1,2}(?:\\s*[,،]\\s*\\d{1,2})*$/u",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "0320: option numbers in the line Luna writes"
+  },
+  {
    "id": "5d0b817d7cc0",
    "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
    "kind": "LANGUAGE_PATTERN",
@@ -3121,6 +2891,16 @@
    "occurrence": 1,
    "disposition": "PROTECTION",
    "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "e08aed75dde2",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "shape",
+   "text": "/^\\s*ANSWER\\s*\\|\\s*question\\s*:([^|]*)\\|\\s*(confirm|refuse|about)\\s*:([^|]*)\\|\\s*said\\s*:([\\s\\S]*)$/u",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "0320: the form of the line Luna writes for the app, never the person's language; what does not parse is no answer and nothing is done"
   },
   {
    "id": "b4621bdfeeb4",
@@ -6613,6 +6393,306 @@
    "occurrence": 1,
    "disposition": "TECHNICAL",
    "basis": "answers REVERSAL_NEEDS_CORRECTION, which the capture ignores: it reads only EXACT_NORMALIZED_DUPLICATE"
+  },
+  {
+   "id": "d636e7a59688",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "CUT",
+   "where": "readClarificationAnswer",
+   "text": "words.length <= 3",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "35aeb28f81ec",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "CUT",
+   "where": "readClarificationAnswer",
+   "text": "words.length <= 3",
+   "occurrence": 2,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "4d72fb75e9f4",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "CUT",
+   "where": "readClarificationAnswer",
+   "text": "words.length <= 3",
+   "occurrence": 3,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "5c9d476db81e",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "CUT",
+   "where": "readClarificationAnswer",
+   "text": "words.length <= 6",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "213d26b99605",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "CUT",
+   "where": "readClarificationAnswer",
+   "text": "words.length <= 8",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-3: only reads the answer to a question ANDEEL asked before a destructive act; anything it does not recognise is ordinary conversation, and no knowledge is judged by it"
+  },
+  {
+   "id": "36f79cb3fa03",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "CUT",
+   "where": "readClarificationAnswer",
+   "text": "words.length > 8",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "cff704213869",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "CUT",
+   "where": "readSubjectAnswer",
+   "text": "content.length > 80",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "8f58cb83fe14",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "ABOUT_MY_KIN_EN",
+   "text": "new RegExp(`^about my (?:${KIN_EN})$`)",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "91875a16f346",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "POINTING",
+   "text": "/^(?:(?:it(?:'s|\\s+is)\\s+)?(?:that|this|the)\\s+one|that's\\s+it|thats\\s+it|هي\\s+دي|هو\\s+ده|دي\\s+هي|ده\\s+هو|هي|هو|دي|ده)$/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "112d06876f7d",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "index",
+   "text": "/^ال/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "fc09ea75ee10",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "normalizeAnswer",
+   "text": "/[.!،,؛;:«»\"“”()]/gu",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "b3859d1e3dc2",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "normalizeAnswer",
+   "text": "/[أإآ]/gu",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "d6e12f6e844a",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "normalizeAnswer",
+   "text": "/ة/gu",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "342c250f7160",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "normalizeAnswer",
+   "text": "/ى/gu",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "89071438abe8",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "numeral",
+   "text": "/[٠-٩]/gu",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "ab2958e02273",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "WORD_LIST",
+   "where": "ALL",
+   "text": "['الاتنين', 'الاثنين', 'كلهم', 'التلاته', 'both', 'all']",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "2866d44d35a7",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "WORD_LIST",
+   "where": "ANSWER_VERBS",
+   "text": "['انسي', 'امسح', 'شيل', 'forget', 'delete', 'remove', 'i', 'mean', 'اقصد', 'قصدي', 'يعني', 'pick', 'choose']",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "3f8616a4f1e3",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "WORD_LIST",
+   "where": "CHANGING",
+   "text": "['غيرها', 'غيره', 'صلحها', 'صلحه', 'صححها', 'صححه', 'عدلها', 'عدله', 'change', 'fix']",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-3: only reads the answer to a question ANDEEL asked before a destructive act; anything it does not recognise is ordinary conversation, and no knowledge is judged by it"
+  },
+  {
+   "id": "09c926d19409",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "WORD_LIST",
+   "where": "FILLER",
+   "text": "['رقم', 'number', 'the', 'one', 'option', 'item', 'اللي', 'هي', 'هو', 'دي', 'ده', 'واحده', 'واحد', 'منهم', 'يا', 'قنديل', 'أنديل', 'انديل', 'إنديل', 'andeel', 'please', 'of', 'them', 'فيهم', 'بس', 'just', 'it', 'is', 'that', 'this', \"it's\",",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "a8a39dd90996",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "WORD_LIST",
+   "where": "FORGETTING",
+   "text": "['انسي', 'امسح', 'شيل', 'انساها', 'انساه', 'انسيها', 'انسيه', 'امسحها', 'امسحه', 'امسحيها', 'امسحيه', 'شيلها', 'شيله', 'احذفها', 'احذفه', 'forget', 'delete', 'remove']",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-3: only reads the answer to a question ANDEEL asked before a destructive act; anything it does not recognise is ordinary conversation, and no knowledge is judged by it"
+  },
+  {
+   "id": "c59f7e56edae",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "WORD_LIST",
+   "where": "NO",
+   "text": "['لا', 'لأ', 'لاء', 'مش', 'no', 'nope', 'none', 'neither', 'ولا', 'حاجه', 'واحده']",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "bc519c91ac29",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "WORD_LIST",
+   "where": "ORDINALS",
+   "text": "['1', '١', 'اول', 'الاول', 'اولي', 'الاولي', 'اولاني', 'الاولاني', 'اوله', 'first', '1st']",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "1a381664af75",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "WORD_LIST",
+   "where": "ORDINALS",
+   "text": "['2', '٢', 'تاني', 'التاني', 'تانيه', 'التانيه', 'ثاني', 'الثاني', 'ثانيه', 'الثانيه', 'second', 'two', '2nd']",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "7f7b91be8595",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "WORD_LIST",
+   "where": "ORDINALS",
+   "text": "['3', '٣', 'تالت', 'التالت', 'تالته', 'التالته', 'ثالث', 'الثالث', 'ثالثه', 'الثالثه', 'third', 'three', '3rd']",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "ef48aacb0d25",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "WORD_LIST",
+   "where": "SUBJECT_DECLINE",
+   "text": "['لا', 'خلاص', 'مش مهم', 'بلاش', 'no', 'never mind']",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "fcdcca404de8",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "WORD_LIST",
+   "where": "SUBJECT_OTHER",
+   "text": "['مش عني', 'لا مش عني', 'عن حد تاني', 'حد تاني', 'عن شخص اخر', 'شخص اخر', 'someone else', 'not me']",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "3f03c9178bc3",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "WORD_LIST",
+   "where": "SUBJECT_SELF",
+   "text": "['عني', 'انا', 'عني انا', 'ليا', 'عن نفسي', 'بتاعي', 'me', 'about me', 'myself']",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "6d2b69c3f74c",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "WORD_LIST",
+   "where": "YES",
+   "text": "['ايوه', 'ايوا', 'اه', 'نعم', 'صح', 'بالظبط', 'اكيد', 'طبعا', 'yes', 'yeah', 'yep', 'yup', 'correct', 'right', 'exactly', 'sure']",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "825f8e689044",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "WORD_LIST",
+   "where": "YES_BESIDE",
+   "text": "[ ...ANSWER_VERBS, 'انساها', 'انساه', 'انسيها', 'انسيه', 'امسحها', 'امسحه', 'امسحيها', 'امسحيه', 'شيلها', 'شيله', 'احذفها', 'احذفه', 'غيرها', 'غيره', 'صلحها', 'صلحه', 'صححها', 'صححه', 'عدلها', 'عدله', 'خلاص', 'تمام', 'فعلا', 'لو', 'سمحت', '",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-3: only reads the answer to a question ANDEEL asked before a destructive act; anything it does not recognise is ordinary conversation, and no knowledge is judged by it"
+  },
+  {
+   "id": "2ff607565d66",
+   "file": "apps/api/src/memory/memory-control.repository.ts",
+   "kind": "CUT",
+   "where": "findPendingClarification",
+   "text": "row.candidate_memory_ids.length > 3",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
   }
  ]
 }

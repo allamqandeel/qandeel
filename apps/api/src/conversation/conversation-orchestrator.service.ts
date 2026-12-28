@@ -36,6 +36,7 @@ import type { SuppliedHandle } from '../model-router/personal-reply-context.type
 import { PERSONAL_REPLY_ROUTE } from '../intelligence-runtime/fast-deep-runtime-decision-policy-v2';
 import { CorrectionConfirmationService } from '../knowledge-corrections/correction-confirmation.service';
 import { MemoryControlService } from '../memory/memory-control.service';
+import type { MemoryControlOutcome, MemoryControlPlan } from '../memory/memory-control.types';
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
 import { interpretInteractionPreferenceCommand } from '../interaction-preferences/interaction-preference-command.interpreter';
 import { assertNoReplyIntentMarkup, ReplyIntentLeakError, stripReplyIntentMarkup, type ReplyIntents } from '../reply-intents/reply-intent-markup';
@@ -223,6 +224,12 @@ export class ConversationOrchestratorService {
     // never when words of the reply were already heard.
     const heard = { any: false };
     const answer = async (): Promise<OrchestratedTurnResult> => {
+      // S8B-03 (E8): the voice source is read only once a Memory command is planned; the database re-checks the band under its locks.
+      const memoryTurn = (previousUserContent?: string) => ({
+        accessToken, userId, sessionId: userTurn.session_id, sourceTurnId: userTurn.id, content: userTurn.content,
+        ...(previousUserContent !== undefined ? { previousUserContent } : {}),
+        ...(this.voiceNotes ? { readVoiceSource: (answersCommandId: string | undefined) => this.voiceNotes!.memoryCommandVoice(userId, userTurn.session_id, userTurn.id, answersCommandId) } : {}),
+      });
       const context = await this.engine('context_builder',selection.path,()=>this.contextBuilder.build(accessToken, userId, userTurn));
       const safety = await this.engine('safety_gate',selection.path,()=>this.safetyGate.evaluate(userTurn.content, context.slice(-SAFETY_CONTEXT_MESSAGES)));
       if (safety.disposition === 'BLOCK') {
@@ -263,22 +270,13 @@ export class ConversationOrchestratorService {
       }
       if (safety.disposition === 'ALLOW') {
         const previousUserContent = [...context].slice(0, -1).reverse().find(({ role }) => role === 'USER')?.content;
-        const memoryControl = await this.engine('memory_control',selection.path,()=>this.memoryControl.plan({
-          accessToken, userId, sessionId: userTurn.session_id, sourceTurnId: userTurn.id, content: userTurn.content,
-          ...(previousUserContent !== undefined ? { previousUserContent } : {}),
-          // S8B-03 (E8): read only once a Memory command is planned; the database re-checks the band under its locks.
-          ...(this.voiceNotes ? { readVoiceSource: (answersCommandId: string | undefined) => this.voiceNotes!.memoryCommandVoice(userId, userTurn.session_id, userTurn.id, answersCommandId) } : {}),
-        }));
+        const memoryControl = await this.engine('memory_control',selection.path,()=>this.memoryControl.plan(memoryTurn(previousUserContent)));
         if (memoryControl) {
           const finalized = await this.repository.finalizeMemoryControlTurn({
             sessionId: userTurn.session_id, userId, sourceTurnId: userTurn.id, assistantTurnId: randomUUID(), plan: memoryControl,
           });
           if (!finalized) { options.liveReply?.end({ kind: 'FAILED' }); return this.currentResult(accessToken, userId, claimed); }
-          if (memoryControl.outcome === 'NOT_HEARD_CLEARLY') this.telemetry.recordOperationalOutcome('VOICE_MEMORY_COMMAND_NOT_HEARD', 'memory_command', 'not_heard');
-          // ISR-01 A1-P4 (§4.6 step 6): the FORGET and its suppression committed together (0249); this process's caches of the
-          // person are purged at once, before the turn is answered.
-          // (0310: also a yes to a question no stored fact stood behind; from here on what may be the matter is held.)
-          if (finalized.outcome === 'FORGOTTEN' || (memoryControl.kind === 'FORGET' && finalized.outcome === 'TARGET_NOT_FOUND')) personCachePurge.purgePerson(userId);
+          this.settledMemoryCommand(userId, memoryControl, finalized.outcome);
           this.telemetry.recordTurnOutcome('completed',selection.path);
           this.speakWhole(options.liveReply, finalized.assistantTurn);
           return { userTurn: finalized.userTurn, assistantTurn: finalized.assistantTurn };
@@ -296,6 +294,8 @@ export class ConversationOrchestratorService {
       // ISR-01 Stage 3 (§2.6 item 4): the one open, not yet asked correction of this conversation, launched beside the reads
       // above. Fail-soft (null); its flag off, no read at all.
       const confirmationPromise = this.correctionConfirmation ? this.correctionConfirmation.prepare(userId, userTurn.session_id).catch(() => null) : Promise.resolve(null);
+      // 0320: the question about what is kept of them that is open here, beside the same reads. Luna reads whether this message settles it.
+      const openQuestionPromise = safety.disposition === 'ALLOW' ? this.memoryControl.openQuestion(memoryTurn()) : Promise.resolve(null);
       const capabilitiesPromise: Promise<TurnCapabilities> = this.replyIntents
         ? this.replyIntents.capabilities(accessToken, userTurn.session_id) : Promise.resolve(UNREAD_TURN_CAPABILITIES);
       // QIR-003: the frozen Human Intelligence foreground lane is LAUNCHED
@@ -497,13 +497,14 @@ export class ConversationOrchestratorService {
       // ISR-01 Stage 3 (§2.6 item 4): reply intent CONFIRM_CORRECTION - ONE short confirmation question, never on a Safety
       // GUIDED turn.
       const confirmation = safety.disposition === 'GUIDED' ? null : await confirmationPromise;
+      const openQuestion = await openQuestionPromise;
       const voiceNote = options.modality === 'VOICE_NOTE';
       // The ONE builder and the ONE budget (personal-reply-request.service.ts). A structural failure rejects here, before the
       // model_router span, and fails the turn closed with no provider call.
       const assembled = await personalReply.assemble({
         surface: voiceNote ? 'VOICE_NOTE' : 'TEXT', messages: context, currentUserContent: userTurn.content, preferences: interactionPreferences.preferences,
         safety: { disposition: safety.disposition, ...(safety.safetyGuidance ? { guidance: safety.safetyGuidance } : {}) }, capabilities: turnCapabilities,
-        ...(humanIntelligence ? { humanIntelligence } : {}), ...(confirmation ? { turnInstruction: confirmation.guidance } : {}),
+        ...(humanIntelligence ? { humanIntelligence } : {}), ...(confirmation ? { turnInstruction: confirmation.guidance } : {}), openQuestion,
         readAgain: () => this.contextBuilder.build(accessToken, userId, userTurn),
         latencyBudgetMs: PERSONAL_REPLY_LATENCY_BUDGET_MS,
       });
@@ -514,9 +515,23 @@ export class ConversationOrchestratorService {
       await personalReply.disclosure?.require();
       // The question travels in this final request: the person's answer can only come from a later turn (0282).
       if (confirmation && assembled.instructed) await this.correctionConfirmation?.markAsked(userId, confirmation.pendingId, userTurn.id);
+      // 0320: carries out what Luna understood the message to answer. The app's words for what was really done are saved with it, before hers.
+      const answered = async (intents: ReplyIntents, beside: string, alreadyHeard = false): Promise<OrchestratedTurnResult | null> => {
+        const plan = intents.answer ? await this.memoryControl.planAnswer(memoryTurn(), openQuestion, intents.answer, beside, alreadyHeard) : null;
+        if (plan === null) return null;
+        await this.recordSupply(userId, userTurn, assembled);
+        const done = await this.repository.finalizeMemoryControlTurn({
+          sessionId: userTurn.session_id, userId, sourceTurnId: userTurn.id, assistantTurnId: randomUUID(), plan, generated: true,
+        });
+        if (!done) { options.liveReply?.end({ kind: 'FAILED' }); return this.currentResult(accessToken, userId, claimed); }
+        this.settledMemoryCommand(userId, plan, done.outcome);
+        const replyIntents = await this.recordReplyIntents(userId, userTurn.id, intents, capabilities, false);
+        this.telemetry.recordTurnOutcome('completed', selection.path);
+        return { userTurn: done.userTurn, assistantTurn: done.assistantTurn, ...(replyIntents ? { replyIntents } : {}) };
+      };
       const live = voiceNote && options.liveReply && this.router.stream ? options.liveReply : undefined;
       if (live) return await this.streamVoiceNoteReply(live, assembled.request, safety.disposition, selection.path, accessToken, userId, userTurn, claimed,
-        assembled, capabilities, heard);
+        assembled, capabilities, heard, answered);
       const candidate = await this.engine('model_router',selection.path,()=>this.router.generate(assembled.request));
       // S8B-04 (CP1, item C): a VOICE_NOTE reply's speech channel is separated here, and ONLY here; a typed turn's output
       // never passes through the parser and is stored exactly as generated. A reply whose markers cannot be separated
@@ -525,6 +540,15 @@ export class ConversationOrchestratorService {
       // RECOVERY-01 Task 9: the reply's intent channel is separated FIRST, on every path (typed included), by its ONE
       // parser; a reply without markers is unchanged byte for byte. Uncertain markers fail the turn closed (no text).
       const separated = this.separateReplyIntents(candidate.content);
+      if (separated.intents.answer) {
+        const beside = voiceNote && separated.text.trim() !== '' ? this.separateVoiceNoteChannel(separated.text, false).text : separated.text;
+        const settled = await answered(separated.intents, beside);
+        if (settled) {
+          if (settled.assistantTurn) this.speakWhole(options.liveReply, settled.assistantTurn);
+          return settled;
+        }
+        if (separated.text.trim() === '') throw new ReplyIntentMalformedError();
+      }
       const voiceReply = voiceNote ? this.separateVoiceNoteChannel(separated.text, safety.disposition === 'GUIDED') : null;
       await this.recordSupply(userId, userTurn, assembled);
       const finalized = await this.repository.finalizeTurn({
@@ -566,7 +590,8 @@ export class ConversationOrchestratorService {
    */
   private separateReplyIntents(raw: string): { readonly text: string; readonly intents: ReplyIntents } {
     const parsed = stripReplyIntentMarkup(raw, { final: true });
-    if (parsed.kind !== 'OK' || parsed.text.trim() === '') {
+    // (0320: with an answer to the open question, the app's own words may be the whole reply)
+    if (parsed.kind !== 'OK' || (parsed.text.trim() === '' && !parsed.intents.answer)) {
       this.telemetry.recordOperationalOutcome('REPLY_INTENTS', 'separate', 'malformed');
       throw new ReplyIntentMalformedError();
     }
@@ -595,6 +620,15 @@ export class ConversationOrchestratorService {
     const recorded = await this.replyIntents.record(userId, sourceTurnId, intents, capabilities.states, safetyGuided, capabilities.preferenceVersion);
     if (recorded.outcome !== 'NONE') this.telemetry.recordOperationalOutcome('REPLY_INTENTS', 'record', recorded.outcome === 'RECORDED' ? 'success' : 'transport_failure');
     return recorded.outcome === 'NONE' ? undefined : recorded.view;
+  }
+
+  /** What a committed Memory command asks of this process. */
+  private settledMemoryCommand(userId: string, plan: MemoryControlPlan, outcome: MemoryControlOutcome): void {
+    if (plan.outcome === 'NOT_HEARD_CLEARLY') this.telemetry.recordOperationalOutcome('VOICE_MEMORY_COMMAND_NOT_HEARD', 'memory_command', 'not_heard');
+    // ISR-01 A1-P4 (§4.6 step 6): the FORGET and its suppression committed together (0249); this process's caches of the
+    // person are purged at once, before the turn is answered.
+    // (0310: also a yes to a question no stored fact stood behind; from here on what may be the matter is held.)
+    if (outcome === 'FORGOTTEN' || (plan.kind === 'FORGET' && outcome === 'TARGET_NOT_FOUND')) personCachePurge.purgePerson(userId);
   }
 
   /**
@@ -678,7 +712,8 @@ export class ConversationOrchestratorService {
 
   private async streamVoiceNoteReply(live: LiveReplySink, request: ModelRouterRequest, disposition: 'ALLOW' | 'GUIDED', path: ProcessingPath,
     accessToken: string, userId: string, userTurn: ConversationTurn, claimed: ConversationTurn,
-    assembled: AssembledPersonalReply, capabilities: ReplyIntentTurn, heard: { any: boolean }): Promise<OrchestratedTurnResult> {
+    assembled: AssembledPersonalReply, capabilities: ReplyIntentTurn, heard: { any: boolean },
+    answered: (intents: ReplyIntents, beside: string, alreadyHeard?: boolean) => Promise<OrchestratedTurnResult | null>): Promise<OrchestratedTurnResult> {
     const { supplied } = assembled;
     let releasedText = '';
     const streamed = await this.engine('model_router', path, () => this.router.stream!(request, {
@@ -690,6 +725,14 @@ export class ConversationOrchestratorService {
       },
     }));
     let channel: VoiceReplyChannel | null = null;
+    // 0320: nothing of a reply that begins with an answer was released: what was done is told first, then the rest, whole.
+    if (streamed.kind === 'COMPLETE' && streamed.intents.answer && releasedText === '') {
+      const settled = await answered(streamed.intents, streamed.text);
+      if (settled) {
+        if (settled.assistantTurn) { heard.any = true; this.speakWhole(live, settled.assistantTurn); }
+        return settled;
+      }
+    }
     if (streamed.kind === 'COMPLETE') {
       try {
         channel = this.voiceNoteChannel(streamed.text, streamed.performance, streamed.hints);
@@ -705,6 +748,16 @@ export class ConversationOrchestratorService {
           performance: slicePerformance(streamed.performance, tailStart, streamed.text.length),
           hints: streamed.hints.filter((hint) => hint.at > tailStart).map((hint) => ({ word: hint.word, at: hint.at - tailStart })),
         });
+      }
+      // 0320: an answer written after words that were heard already: it is carried out, and its result told after them.
+      if (streamed.intents.answer && releasedText !== '') {
+        const settled = await answered(streamed.intents, channel.text, true).catch(() => null);
+        if (settled) {
+          const told = settled.assistantTurn?.content ?? '';
+          if (told.startsWith(channel.text)) live.release(told.slice(channel.text.length), { performance: plainPerformance(false), hints: [] });
+          if (settled.assistantTurn) live.end({ kind: 'COMPLETE', assistantTurnId: settled.assistantTurn.id });
+          return settled;
+        }
       }
       await this.recordSupply(userId, userTurn, assembled);
       const finalized = await this.repository.finalizeTurn({

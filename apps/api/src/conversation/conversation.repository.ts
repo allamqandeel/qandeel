@@ -315,9 +315,9 @@ export class ConversationRepository {
   // re-validates the target and its equivalent Memories under their row locks, applies the change, records the subject,
   // any retired equivalent copy and the command, and finalizes through finalize_conversation_turn_v2 with the reply for
   // the outcome it actually committed. Server authority only; a turn that is no longer GENERATING writes nothing.
-  async finalizeMemoryControlTurn(input: { sessionId: string; userId: string; sourceTurnId: string; assistantTurnId: string; plan: MemoryControlPlan }): Promise<{ outcome: MemoryControlOutcome; userTurn: ConversationTurn; assistantTurn: ConversationTurn } | undefined> {
+  async finalizeMemoryControlTurn(input: { sessionId: string; userId: string; sourceTurnId: string; assistantTurnId: string; plan: MemoryControlPlan; generated?: true }): Promise<{ outcome: MemoryControlOutcome; userTurn: ConversationTurn; assistantTurn: ConversationTurn } | undefined> {
     const { plan } = input;
-    const rows = await this.serviceApi.rpc<Array<{ outcome: MemoryControlOutcome; user_turn: ConversationTurn; assistant_turn: ConversationTurn }>>('server_finalize_memory_control_turn_v2', {
+    const rows = await this.serviceApi.rpc<Array<{ outcome: MemoryControlOutcome | null; user_turn: ConversationTurn; assistant_turn: ConversationTurn; changed_epoch: number | string | null }>>('server_finalize_memory_control_turn_v3', {
       p_session_id: input.sessionId, p_user_id: input.userId, p_source_turn_id: input.sourceTurnId, p_assistant_turn_id: input.assistantTurnId,
       p_kind: plan.kind, p_outcome: plan.outcome,
       p_target_memory_id: plan.targetMemoryId ?? null, p_new_memory_id: plan.newMemory?.id ?? null,
@@ -328,9 +328,15 @@ export class ConversationRepository {
       p_subject: plan.subject ?? null, p_equivalent_memory_id: plan.equivalentMemoryId ?? null,
       p_reply: plan.reply, p_reply_if_changed: plan.replyIfChanged ?? null, p_reply_if_existing: plan.replyIfExisting ?? null,
       ...this.eventMetadata(),
+      // 0320: words a model wrote beside the result rest on what it was given; and "forgotten" is saved only when it is.
+      p_knowledge_epoch: input.generated ? currentKnowledgeEpoch() : null, p_says_forgotten: plan.saysForgotten === true,
     });
     const row = rows[0];
     if (!row) return undefined;
+    if (row.outcome === null) {
+      markKnowledgeChanged(Number(row.changed_epoch));
+      throw new AiKnowledgeChangedError();
+    }
     if (!MEMORY_CONTROL_OUTCOMES.has(row.outcome)) throw new Error('MEMORY_CONTROL_OUTCOME_INTEGRITY');
     if (plan.kind === 'FORGET') forgettingAsked.asked(input.userId);
     return { outcome: row.outcome, userTurn: row.user_turn, assistantTurn: row.assistant_turn };

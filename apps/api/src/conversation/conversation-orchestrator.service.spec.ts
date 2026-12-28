@@ -89,7 +89,7 @@ describe('ConversationOrchestratorService', () => {
   let correlation: CorrelationService;
   let telemetry: TelemetryService;
   // W3-MEGA-M: the Memory-control boundary answers "not a Memory request" unless a test says otherwise.
-  let memoryControl: { plan: jest.Mock };
+  let memoryControl: { plan: jest.Mock; openQuestion: jest.Mock };
   let interactionPreferences: { readForTurn: jest.Mock; planCommand: jest.Mock };
   let orchestrator: ConversationOrchestratorService;
   const userTurn: ConversationTurn = {
@@ -272,7 +272,7 @@ describe('ConversationOrchestratorService', () => {
     himReflectionConsumption = { consume: jest.fn().mockReturnValue(noneReflectionGuidance) } as unknown as jest.Mocked<HimSessionReflectionConsumptionService>;
     himCrossContextForeground = { read: jest.fn().mockResolvedValue(crossContextGuidance(noneSituationStressGuidance, noneDecisionAttentionGuidance)) } as unknown as jest.Mocked<HimCrossContextForegroundAggregationService>;
     himBrainContext = { read: jest.fn().mockResolvedValue(undefined), consumeSourceRows: jest.fn() } as unknown as jest.Mocked<HimBrainContextService>;
-    memoryControl = { plan: jest.fn().mockResolvedValue(null) };
+    memoryControl = { plan: jest.fn().mockResolvedValue(null), openQuestion: jest.fn().mockResolvedValue(null) };
     // IP-IMP-01: the canonical record answers "no durable declaration" unless a test says otherwise.
     interactionPreferences = { readForTurn: jest.fn().mockResolvedValue({ preferences: DEFAULT_INTERACTION_PREFERENCES, version: 0 }), planCommand: jest.fn() };
     hypothesisEligibility = { evaluateWithContext: jest.fn().mockResolvedValue({ eligibility: { status: 'NOT_ELIGIBLE', reason: 'NO_TRIGGER' } }) } as unknown as jest.Mocked<HypothesisGenerationEligibilityService>;

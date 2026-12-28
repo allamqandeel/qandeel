@@ -120,10 +120,9 @@ export function correctedReply(language: MemoryControlLanguage, previous: string
     : `Got it, I've corrected it. I now remember ${quoteMemory(language, current)} instead of ${quoteMemory(language, previous)}.`;
 }
 
-export function forgottenReply(language: MemoryControlLanguage, content: string): string {
-  return language === 'ar'
-    ? `حسنًا، نسيت ${quoteMemory(language, content)} ولن أعود إليه مرة أخرى.`
-    : `Done, I've forgotten ${quoteMemory(language, content)} and won't bring it up again.`;
+/** Protection & Memory Control (PO, 2026-12-28): what was forgotten is not said again, not even to say so. */
+export function forgottenReply(language: MemoryControlLanguage): string {
+  return LINES.forgottenWords[language];
 }
 
 /** How a forgetting stands (0310, server_forgetting_state_v1). */

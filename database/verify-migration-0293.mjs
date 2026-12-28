@@ -314,7 +314,11 @@ async function confirmation(report) {
     const second = (await commandOf(t2)).id;
     await exchange(u, s, 'كلام تاني خالص');
     const late = await turn(u, s, { content: 'أيوه', status: 'GENERATING' });
-    await assert.rejects(finalize(u, s, late, { outcome: 'FORGOTTEN', target: stays.id, answers: second }), (e) => e.code === '42501', 'a later yes answers nothing');
+    // RE-ANCHORED by 0320 (Protection & Memory Control, PO 2026-12-28; declared): the question stays open until it is settled or replaced, and Luna reads which
+    // message answers it; a message is never taken for a yes by its place. Before 0320 only the very next message could answer.
+    if ((await one("SELECT to_regprocedure('public.server_open_memory_question_v1(uuid,uuid,uuid)') IS NOT NULL AS x")).x) {
+      assert.equal((await finalize(u, s, late, { outcome: 'CLARIFICATION_DECLINED', answers: second }))[0].outcome, 'CLARIFICATION_DECLINED');
+    } else await assert.rejects(finalize(u, s, late, { outcome: 'FORGOTTEN', target: stays.id, answers: second }), (e) => e.code === '42501', 'a later yes answers nothing');
     assert.equal(await statusOf(stays.id), 'ACTIVE');
   });
 

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { SuppliedHandle } from '../model-router/personal-reply-context.types';
-import type { RawMemoryIntent } from '../reply-intents/reply-intent-markup';
+import type { RawMemoryAnswer, RawMemoryIntent } from '../reply-intents/reply-intent-markup';
 import type { CreateMemoryInput, MemoryRecord, MemorySubject, MemoryType } from './memory.types';
 import { MemoryControlRepository } from './memory-control.repository';
 import {
@@ -9,9 +9,9 @@ import {
   type MachineAsrMemoryConfidence,
 } from './memory-write-evaluator.service';
 import {
-  interpretMemoryControl, memoryControlLanguage, readClarificationAnswer, readSubjectAnswer,
-  screenMemorySubject, yesNamesAnotherOperation, type ClarificationAnswer, type MemoryControlIntent, type MemorySubjectScreen, type SubjectAnswer,
+  interpretMemoryControl, memoryControlLanguage, screenMemorySubject, type MemoryControlIntent, type MemorySubjectScreen,
 } from './memory-control.interpreter';
+import { normalizeArabicComparison } from './arabic-text';
 import { resolveMemoryTarget, type MemoryTargetResolution } from './memory-control.resolution';
 import {
   alreadyRememberedReply, clarificationReply, correctedReply, disabledReply, forgettingUnderWayReply, forgottenReply, forgottenWordsReply,
@@ -19,8 +19,7 @@ import {
   voiceForgetQuestion, type MemoryControlLanguage,
 } from './memory-control.copy';
 import type {
-  MemoryCommandVoiceReader, MemoryCommandVoiceSource, MemoryControlKind, MemoryControlPlan, PendingMemoryClarification,
-  PendingSubjectClarification,
+  MemoryCommandVoiceReader, MemoryCommandVoiceSource, MemoryControlKind, MemoryControlPlan, OpenMemoryQuestion, SuppliedMemoryQuestion,
 } from './memory-control.types';
 
 const INSPECT_RELIED_SHOWN = 8;
@@ -54,8 +53,10 @@ const NAMED_WORDS = new WeakMap<MemoryControlPlan, { target: string }>();
  * with the caller's own token, and the reply for that outcome — which the Conversation orchestrator hands to the one
  * atomic database command. Nothing is written here, no provider is called, and no Memory id ever comes from the
  * user's words: ids come only from owner-scoped canonical reads, and the database re-checks every target under a row
- * lock. A read failure on an explicit command propagates (the turn fails closed and nothing is fabricated); a failure
- * of the optional "is a clarification pending?" read only means the short reply is ordinary conversation.
+ * lock. A read failure on an explicit command propagates (the turn fails closed and nothing is fabricated).
+ *
+ * 0320: an answer to a question that is open is not read here. Luna reads it, in the reply she writes anyway; `planAnswer` checks
+ * what she understood against the question, its items and the person's own words, and plans the one command.
  */
 @Injectable()
 export class MemoryControlService {
@@ -68,22 +69,32 @@ export class MemoryControlService {
   private readonly machineAsrConfidence: MachineAsrMemoryConfidence = loadMachineAsrMemoryConfidence();
 
   async plan(turn: MemoryControlTurn, now = new Date()): Promise<MemoryControlPlan | null> {
-    return this.heard(turn, await this.planTyped(turn, now));
+    const intent = interpretMemoryControl(turn.content);
+    return this.heard(turn, intent ? await this.planCommand(turn, intent, now) : null);
+  }
+
+  /** 0320: the question that is open for this message. One that cannot be read is not offered: nothing is changed by a guess. */
+  async openQuestion(turn: Pick<MemoryControlTurn, 'userId' | 'sessionId' | 'sourceTurnId'>): Promise<OpenMemoryQuestion | null> {
+    return this.repository.findOpenQuestion(turn.userId, turn.sessionId, turn.sourceTurnId).catch(() => null);
   }
 
   /**
-   * ISR-01 Stage 5 (CA-S5-11): a live call's turn answers the pending question and nothing else - the fixed command grammar
-   * is not run there. `null`: no question is waiting, or the words are not an answer to it, and the call replies as always.
+   * 0320: what Luna understood the message to answer. The plan it gives is the command, or - when it cannot be carried out as answered
+   * (an item that was not asked about or is gone, words the person did not say) - the question again. Null: the answer is to no open question.
+   * `beside`: what else she wrote; it is saved with the result and stands beside it, never in its place. `heard`: it was spoken already, so it
+   * stands first, as it was heard, whatever the outcome.
    */
-  async planPendingAnswer(turn: MemoryControlTurn, now = new Date()): Promise<MemoryControlPlan | null> {
-    return this.heard(turn, await this.planAnswerToPending(turn, now));
+  async planAnswer(turn: MemoryControlTurn, question: OpenMemoryQuestion | null, answer: RawMemoryAnswer, beside = '', heard = false, now = new Date()): Promise<MemoryControlPlan | null> {
+    if (question === null || answer.question !== questionId(question)) return null;
+    const plan = await this.heard(turn, saidIn(answer.said, turn.content) ? await this.planAnswered(turn, question, answer, now) : await this.askAgain(turn, question));
+    return plan && withBeside(plan, beside.trim(), heard);
   }
 
   /**
    * ISR-01 Stage 5 (CA-S5-11, Part B): the reply understood that the person wants something forgotten or a specific item
    * changed, and asked them to confirm. This resolves the item (the handle the reply was given, else the words against what
    * is remembered) and opens the EXISTING pending question. It changes no Memory; the database checks that the cited words
-   * are the person's. The next turn's answer goes through `plan` / `planPendingAnswer` and the existing executor.
+   * are the person's. A later message's answer goes through `planAnswer` and the existing executor.
    */
   async openConfirmation(input: {
     readonly accessToken: string; readonly userId: string; readonly sourceTurnId: string;
@@ -157,39 +168,6 @@ export class MemoryControlService {
     return scored(source.originBand);
   }
 
-  private async planTyped(turn: MemoryControlTurn, now: Date): Promise<MemoryControlPlan | null> {
-    const intent = interpretMemoryControl(turn.content);
-    if (intent) {
-      const planned = await this.planCommand(turn, intent, now);
-      if (planned) return planned;
-    }
-    return this.planAnswerToPending(turn, now);
-  }
-
-  private async planAnswerToPending(turn: MemoryControlTurn, now: Date): Promise<MemoryControlPlan | null> {
-    // MEM-AR-01C: «عني» / «عن أختي» / «لا» answers the subject question just asked, and only that question.
-    const subjectAnswer = readSubjectAnswer(turn.content);
-    if (subjectAnswer) {
-      let pendingSubject: PendingSubjectClarification | undefined;
-      try {
-        pendingSubject = await this.repository.findPendingSubjectClarification(turn.accessToken, turn.sessionId, turn.sourceTurnId);
-      } catch {
-        return null;
-      }
-      if (pendingSubject) return this.planSubjectAnswer(turn, pendingSubject, subjectAnswer, now);
-    }
-    // «انسى التانية» / "forget the second one" names no Memory by itself, but it may answer the question just asked.
-    const answer = readClarificationAnswer(turn.content);
-    if (!answer) return null;
-    let pending: PendingMemoryClarification | undefined;
-    try {
-      pending = await this.repository.findPendingClarification(turn.accessToken, turn.sessionId, turn.sourceTurnId);
-    } catch {
-      return null;
-    }
-    return pending ? this.planAnswer(turn, pending, answer, now) : null;
-  }
-
   private async planCommand(turn: MemoryControlTurn, intent: MemoryControlIntent, now: Date): Promise<MemoryControlPlan | null> {
     const language = memoryControlLanguage(turn.content, turn.previousUserContent);
     const rows = await this.repository.listControllable(turn.accessToken, turn.userId);
@@ -239,6 +217,8 @@ export class MemoryControlService {
         const soft = intent.kind === 'FORGET' && intent.strength === 'SOFT';
         if (soft && resolution.state !== 'RESOLVED' && resolution.state !== 'AMBIGUOUS') return null;
         if (resolution.state === 'UNSPECIFIED') {
+          // 0320: words that name nothing by themselves («امسحها») may be what the open question was asked for: Luna reads them.
+          if (await this.openQuestion(turn) !== null) return null;
           const pointed = this.deictic(intent.kind, language, turn.previousUserContent, candidates);
           // ISR-01 Stage 5 (0297): what was just said may not be a Memory yet. ANDEEL has read it: ANDEEL asks.
           return intent.kind === 'FORGET' && pointed.outcome === 'TARGET_NOT_SPECIFIED' && await this.repository.unified(turn.userId) ? null : pointed;
@@ -318,92 +298,64 @@ export class MemoryControlService {
     return this.evaluator.recognizesFirstPersonStatement(statement, now) ? 'SELF' : screenMemorySubject(statement);
   }
 
-  /**
-   * MEM-AR-01C: the answer to the subject question. What is kept comes from the QUESTION turn's words (the original
-   * remember request), never from the answer's; «لا» keeps nothing. The database accepts it only for the question the
-   * immediately preceding user turn received, at most once.
-   */
-  private async planSubjectAnswer(
-    turn: MemoryControlTurn, pending: PendingSubjectClarification, answer: SubjectAnswer, now: Date,
-  ): Promise<MemoryControlPlan | null> {
-    const language = memoryControlLanguage(turn.content, pending.clarifiedTurnContent);
-    const answering = { answersCommandId: pending.commandId };
-    if (answer === 'DECLINE') {
-      return { kind: 'REMEMBER', outcome: 'CLARIFICATION_DECLINED', candidateMemoryIds: [], ...answering, reply: plainReply(language, 'CLARIFICATION_DECLINED') };
-    }
-    const original = interpretMemoryControl(pending.clarifiedTurnContent);
-    if (original?.kind !== 'REMEMBER') return null;
-    const decision = this.evaluator.explicitStatementCandidate(original.statement, now);
-    if (decision.decision === 'SKIP') return null;
-    const rows = await this.repository.listControllable(turn.accessToken, turn.userId);
-    const current = rows.filter((memory) => memory.user_id === turn.userId && isActive(memory));
-    return { ...this.remember(language, decision.candidate, answer, current, now), ...answering };
+  /** The items of the question that are still the person's to act on, by the number each was asked with. */
+  private async optionsOf(turn: MemoryControlTurn, question: OpenMemoryQuestion): Promise<ReadonlyMap<number, MemoryRecord>> {
+    const owned = new Map((await this.repository.findOwned(turn.accessToken, turn.userId, question.options.map(({ memoryId }) => memoryId)))
+      .filter((memory) => memory.user_id === turn.userId).map((memory) => [memory.id, memory]));
+    return new Map(question.options.flatMap(({ number, memoryId }) => { const memory = owned.get(memoryId); return memory ? [[number, memory] as const] : []; }));
   }
 
-  private async planAnswer(
-    turn: MemoryControlTurn, pending: PendingMemoryClarification, answer: ClarificationAnswer, now: Date,
-  ): Promise<MemoryControlPlan | null> {
-    const language = memoryControlLanguage(turn.content, pending.clarifiedTurnContent);
-    const owned = await this.repository.findOwned(turn.accessToken, turn.userId, pending.candidateMemoryIds);
-    const byId = new Map(owned.filter((memory) => memory.user_id === turn.userId).map((memory) => [memory.id, memory]));
-    const options = pending.candidateMemoryIds.map((id) => byId.get(id)).filter((memory): memory is MemoryRecord => memory !== undefined);
+  /** The question put again, by the app, with what remains of it. */
+  private async askAgain(turn: MemoryControlTurn, question: OpenMemoryQuestion, options?: ReadonlyMap<number, MemoryRecord>): Promise<MemoryControlPlan | null> {
+    const language = memoryControlLanguage(turn.content, question.askedFor);
+    if (question.kind === 'REMEMBER') return null;
+    const remain = [...(options ?? await this.optionsOf(turn, question)).values()];
+    return remain.length === 0 ? null : { ...clarification(question.kind, language, remain), answersCommandId: question.commandId };
+  }
+
+  private async planAnswered(turn: MemoryControlTurn, question: OpenMemoryQuestion, answer: RawMemoryAnswer, now: Date): Promise<MemoryControlPlan | null> {
+    const language = memoryControlLanguage(turn.content, question.askedFor);
+    const answering = { answersCommandId: question.commandId };
+    if (answer.act === 'REFUSE') {
+      return { kind: question.kind, outcome: 'CLARIFICATION_DECLINED', candidateMemoryIds: [], ...answering, reply: plainReply(language, 'CLARIFICATION_DECLINED') };
+    }
+    if (question.kind === 'REMEMBER') {
+      // MEM-AR-01C: what is kept comes from the words that asked for it, never from the answer's.
+      const original = interpretMemoryControl(question.askedFor);
+      if (answer.act === 'CONFIRM' || original?.kind !== 'REMEMBER') return null;
+      const decision = this.evaluator.explicitStatementCandidate(original.statement, now);
+      if (decision.decision === 'SKIP') return null;
+      const current = (await this.repository.listControllable(turn.accessToken, turn.userId)).filter((memory) => memory.user_id === turn.userId && isActive(memory));
+      return { ...this.remember(language, decision.candidate, answer.act, current, now), ...answering };
+    }
+    if (answer.act !== 'CONFIRM') return this.askAgain(turn, question);
     // ISR-01 Stage 5 (0297): no Memory stands behind the question. That is no proof that none is stored (QAN-BL-INTEL-49): the reading
     // that finds the matter by meaning also finds the stored facts that are it, and the yes deletes them; until she read it, each of them is held back (0310),
     // and the reply says which of the two it is.
-    if (pending.kind === 'FORGET' && pending.candidateMemoryIds.length === 0) {
-      if (answer.type === 'NO') return { kind: 'FORGET', outcome: 'CLARIFICATION_DECLINED', candidateMemoryIds: [], answersCommandId: pending.commandId, reply: plainReply(language, 'CLARIFICATION_DECLINED') };
-      if (answer.type !== 'YES' && answer.type !== 'ALL') return null;
-      if (yesNamesAnotherOperation(turn.content, 'FORGET')) return null;
-      return { kind: 'FORGET', outcome: 'TARGET_NOT_FOUND', candidateMemoryIds: [], answersCommandId: pending.commandId, reply: forgottenWordsReply(language, await this.repository.forgettingState(turn.userId, pending.commandId)) };
+    if (question.options.length === 0) {
+      if (question.kind !== 'FORGET') return null;
+      const state = await this.repository.forgettingState(turn.userId, question.commandId);
+      return { kind: 'FORGET', outcome: 'TARGET_NOT_FOUND', candidateMemoryIds: [], ...answering, reply: forgottenWordsReply(language, state), ...(state === 'FOUND' ? { saysForgotten: true as const } : {}) };
     }
-    if (options.length === 0) return null;
-    // 0295: the background may already have made the correction this question was about. Then nothing waits for an answer, and a
-    // "no" must not be told that nothing changed: an ordinary turn, and `<now>` says what was done.
-    if (pending.kind === 'CORRECT' && options.every((memory) => !isActive(memory))) return null;
-    const answering = { answersCommandId: pending.commandId };
-    const askAgain = (oneAtATime = false): MemoryControlPlan => ({
-      ...clarification(pending.kind, language, options, oneAtATime), ...answering,
-    });
-
-    let chosen: MemoryRecord | undefined;
-    switch (answer.type) {
-      case 'NO':
-        return { kind: pending.kind, outcome: 'CLARIFICATION_DECLINED', candidateMemoryIds: [], ...answering, reply: plainReply(language, 'CLARIFICATION_DECLINED') };
-      case 'ALL':
-        if (options.length > 1) return askAgain(true);
-        chosen = options[0];
-        break;
-      case 'YES':
-        // «أيوه غيرها» to a forget question is not a yes to forgetting: nothing changes until the person answers what was asked.
-        if (options.length > 1 || yesNamesAnotherOperation(turn.content, pending.kind)) return askAgain();
-        chosen = options[0];
-        break;
-      case 'OPTION': {
-        // ISR-01 (QAN-BL-INTEL-26, PO 2026-12-18): a number or an ordinal names the option AS IT WAS ASKED - the identity
-        // the question showed at that place - never a place in the list that remains. When that Memory is gone (deleted or
-        // suppressed since the question) no neighbour is picked: the question is asked again with the Memories that remain.
-        const asked = pending.candidateMemoryIds[answer.index];
-        chosen = asked === undefined ? undefined : byId.get(asked);
-        if (!chosen) return askAgain();
-        break;
-      }
-      case 'WORDS': {
-        const resolution = resolveMemoryTarget(answer.text, options);
-        if (resolution.state !== 'RESOLVED') return null;
-        chosen = resolution.memory;
-        break;
-      }
+    const options = await this.optionsOf(turn, question);
+    // ISR-01 (QAN-BL-INTEL-26, PO 2026-12-18): a number names the option AS IT WAS ASKED. One that was not asked about, or is gone since, is never replaced by a
+    // neighbour: the question is put again with what remains.
+    const asked = answer.items === 'ALL' ? [...options.keys()] : answer.items ?? [];
+    const chosen: MemoryRecord[] = [];
+    for (const number of asked) {
+      const memory = options.get(number);
+      if (!memory) return this.askAgain(turn, question, options);
+      const fact = await this.preferAtomicFact(turn, question, memory);
+      if (!chosen.some(({ id }) => id === fact.id)) chosen.push(fact);
     }
-    chosen = await this.preferAtomicFact(turn, pending, chosen, now);
-
-    if (pending.kind === 'CORRECT') {
-      // ISR-01 Stage 5: the question a reply opened holds the corrected statement itself. A record that is no longer current
-      // (the background already corrected it) has nothing left to confirm: ordinary conversation, and `<now>` says what was done.
-      // QAN-BL-INTEL-52: a question that holds none (asked by the retired grammar) has no confirmed statement, so nothing is written.
-      const wording = await this.repository.findCorrectionWording(turn.userId, pending.commandId);
-      return wording === null || !isActive(chosen) ? null : this.confirmedCorrection(language, chosen, wording, now, pending.commandId);
+    if (chosen.length === 0) return null;
+    if (question.kind === 'CORRECT') {
+      // The question holds the corrected statement itself; one statement is one fact's. A record that is no longer current has nothing left to confirm (0295).
+      if (chosen.length > 1) return this.askAgain(turn, question, options);
+      return question.wording === null || !isActive(chosen[0]!) ? null : this.confirmedCorrection(language, chosen[0]!, question.wording, now, question.commandId);
     }
-    return this.withHowItStands(turn, language, { ...lifecycleChange(pending.kind, language, chosen), ...answering });
+    const [first, ...further] = chosen;
+    return this.withHowItStands(turn, language, { ...lifecycleChange(question.kind, language, first!, further), ...answering });
   }
 
   /**
@@ -412,7 +364,7 @@ export class MemoryControlService {
    */
   private async withHowItStands(turn: MemoryControlTurn, language: MemoryControlLanguage, plan: MemoryControlPlan): Promise<MemoryControlPlan> {
     if (plan.kind !== 'FORGET' || !await this.repository.unified(turn.userId).catch(() => true)) return plan;
-    if (plan.answersCommandId !== undefined && await this.repository.forgettingState(turn.userId, plan.answersCommandId) !== 'UNFINISHED') return plan;
+    if (plan.answersCommandId !== undefined && await this.repository.forgettingState(turn.userId, plan.answersCommandId) !== 'UNFINISHED') return { ...plan, saysForgotten: true };
     const unfinished: MemoryControlPlan = { ...plan, reply: forgettingUnderWayReply(language) };
     const words = NAMED_WORDS.get(plan); // (a spoken one still asks, in these words)
     if (words) NAMED_WORDS.set(unfinished, words);
@@ -427,10 +379,10 @@ export class MemoryControlService {
    * failing, several or no covering facts named - keeps the person's pick, exactly as before.
    */
   private async preferAtomicFact(
-    turn: MemoryControlTurn, pending: PendingMemoryClarification, chosen: MemoryRecord, now: Date,
+    turn: MemoryControlTurn, question: OpenMemoryQuestion, chosen: MemoryRecord,
   ): Promise<MemoryRecord> {
-    const original = interpretMemoryControl(pending.clarifiedTurnContent);
-    const words = (original?.kind === 'FORGET' || original?.kind === 'DISABLE') && original.kind === pending.kind ? original.target : undefined;
+    const original = interpretMemoryControl(question.askedFor);
+    const words = (original?.kind === 'FORGET' || original?.kind === 'DISABLE') && original.kind === question.kind ? original.target : undefined;
     if (!words) return chosen;
     let owned: MemoryRecord[];
     try {
@@ -445,6 +397,32 @@ export class MemoryControlService {
     const resolution = resolveMemoryTarget(words, facts);
     return resolution.state === 'RESOLVED' ? resolution.memory : chosen;
   }
+}
+
+/** The question as the reply is given it. Its id names it in the answer, and means nothing outside this reply. */
+const questionId = (question: OpenMemoryQuestion): string => question.commandId.slice(0, 8);
+const ASKED = { FORGET: 'FORGET', CORRECT: 'CORRECT', DISABLE: 'STOP_RELYING', REMEMBER: 'WHOSE' } as const;
+export function suppliedMemoryQuestion(question: OpenMemoryQuestion, given = question.given): SuppliedMemoryQuestion {
+  return {
+    id: questionId(question), asked: ASKED[question.kind],
+    ...(question.options.length > 0 ? { options: question.options.map(({ number, text }) => ({ number, ...(given && text !== null ? { text } : {}) })) } : {}),
+    ...(given && question.kind === 'CORRECT' && question.wording !== null ? { to: question.wording } : {}),
+  };
+}
+
+/** Whether the words cited are the message's own; only spacing, letter case and vowel marks may differ. */
+function saidIn(said: string, content: string): boolean {
+  const plain = (text: string) => normalizeArabicComparison(text).toLocaleLowerCase('und').replace(/\s+/gu, ' ').trim();
+  const words = plain(said);
+  return words !== '' && plain(content).includes(words);
+}
+
+/** The app's line first, then what else she wrote; a question that is asked again comes last. When it turned out otherwise, the app's line alone. */
+function withBeside(plan: MemoryControlPlan, beside: string, heard: boolean): MemoryControlPlan {
+  if (beside === '') return plan;
+  const join = (line: string) => (heard || plan.outcome === 'CLARIFICATION_REQUIRED' ? `${beside}\n\n${line}` : `${line}\n\n${beside}`);
+  return { ...plan, reply: join(plan.reply), ...(plan.replyIfExisting !== undefined ? { replyIfExisting: join(plan.replyIfExisting) } : {}),
+    ...(heard && plan.replyIfChanged !== undefined ? { replyIfChanged: join(plan.replyIfChanged) } : {}) };
 }
 
 /** Its expected time went by (0311): still the person's to see, correct and forget; never the same as a fact said now. */
@@ -493,10 +471,12 @@ function clarification(
   return plan;
 }
 
-function lifecycleChange(kind: 'FORGET' | 'DISABLE', language: MemoryControlLanguage, target: MemoryRecord): MemoryControlPlan {
+/** `further`: the other options the same yes named; the database takes them with the first, or none of them. */
+function lifecycleChange(kind: 'FORGET' | 'DISABLE', language: MemoryControlLanguage, target: MemoryRecord, further: readonly MemoryRecord[] = []): MemoryControlPlan {
+  const change = { targetMemoryId: target.id, candidateMemoryIds: further.map(({ id }) => id), replyIfChanged: plainReply(language, 'TARGET_CHANGED') };
   const plan: MemoryControlPlan = kind === 'FORGET'
-    ? { kind, outcome: 'FORGOTTEN', targetMemoryId: target.id, candidateMemoryIds: [], reply: forgottenReply(language, target.content), replyIfChanged: plainReply(language, 'TARGET_CHANGED') }
-    : { kind, outcome: 'DISABLED', targetMemoryId: target.id, candidateMemoryIds: [], reply: disabledReply(language, target.content), replyIfChanged: plainReply(language, 'TARGET_CHANGED') };
+    ? { kind, outcome: 'FORGOTTEN', ...change, reply: forgottenReply(language) }
+    : { kind, outcome: 'DISABLED', ...change, reply: [target, ...further].map(({ content }) => disabledReply(language, content)).join('\n') };
   NAMED_WORDS.set(plan, { target: target.content });
   return plan;
 }

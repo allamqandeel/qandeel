@@ -49,7 +49,7 @@ describe('RECOVERY-01 Task 9 — the orchestrator separates and records what a r
   let repository: jest.Mocked<ConversationRepository>;
   let router: jest.Mocked<ModelRouter>;
   let safety: { evaluate: jest.Mock };
-  let memoryControl: { plan: jest.Mock; openConfirmation: jest.Mock };
+  let memoryControl: { plan: jest.Mock; openQuestion: jest.Mock; openConfirmation: jest.Mock };
   let knowledge: SuppliedPersonalKnowledge;
   let telemetry: TelemetryService;
   let orchestrator: ConversationOrchestratorService;
@@ -77,7 +77,7 @@ describe('RECOVERY-01 Task 9 — the orchestrator separates and records what a r
     router = { generate: jest.fn().mockResolvedValue({ content: 'response', routingMetadata: { path: 'FAST' }, usage: { inputTokens: 1, outputTokens: 1 } }) };
     safety = { evaluate: jest.fn() };
     decide({});
-    memoryControl = { plan: jest.fn().mockResolvedValue(null), openConfirmation: jest.fn().mockResolvedValue('OPENED') };
+    memoryControl = { plan: jest.fn().mockResolvedValue(null), openQuestion: jest.fn().mockResolvedValue(null), openConfirmation: jest.fn().mockResolvedValue('OPENED') };
     knowledge = NOTHING_KNOWN;
     const contextBuilder = {
       build: jest.fn().mockImplementation((_t: string, _u: string, source: { content: string }) => Promise.resolve([{ role: 'USER', content: source.content }])),

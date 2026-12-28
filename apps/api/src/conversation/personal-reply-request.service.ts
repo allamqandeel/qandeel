@@ -22,6 +22,9 @@ import {
 } from './personal-reply-request.types';
 import { withSaidElsewhere } from './said-elsewhere';
 import { NO_CONTINUITY, replyMoment, type ReplyContinuity } from './reply-moment';
+import { suppliedMemoryQuestion } from '../memory/memory-control.service';
+import type { OpenMemoryQuestion } from '../memory/memory-control.types';
+import { OPEN_MEMORY_QUESTION_GUIDANCE } from './open-memory-question';
 
 /** How long a reply may wait for what is known: the Data API's own transport bound (QIR-003). Past it, it is left out. */
 export const REPLY_KNOWLEDGE_WAIT_MS = 5_000;
@@ -45,6 +48,8 @@ export interface PersonalReplyAssembly {
   readonly humanIntelligence?: HumanIntelligenceProviderSemantics;
   /** One further instruction of this turn (an open correction to confirm). */
   readonly turnInstruction?: string;
+  /** The question about what is kept of them that is open for this message (0320). */
+  readonly openQuestion?: OpenMemoryQuestion | null;
   readonly languageInEffect?: string | null;
   readonly latencyBudgetMs: number;
 }
@@ -107,6 +112,9 @@ export class PersonalReplyRequestService {
         const said = changed && input.readAgain ? await input.readAgain() : input.messages;
         const turnInstruction = withdrawn ? undefined : input.turnInstruction;
         const covered = gate === undefined || gate.covered();
+        // 0320: a question the person was asked is still theirs to answer after a withdrawal; what it holds of what is stored is then not told.
+        const openQuestion = input.openQuestion && OPEN_MEMORY_QUESTION_GUIDANCE !== null
+          ? suppliedMemoryQuestion(input.openQuestion, input.openQuestion.given && !withdrawn && covered) : undefined;
         const instructions = buildPersonalInstructions({
           preferences: input.preferences, safetyGuided: input.safety.disposition === 'GUIDED', surface: input.surface,
           capabilities: input.capabilities.states, memory: memoryStanding(permission, hasItems(supplied)),
@@ -116,7 +124,7 @@ export class PersonalReplyRequestService {
         const currentUserContent = supplied.elsewhere?.length ? messages[messages.length - 1]!.content : input.currentUserContent;
         const assembled = this.assembler.assemble({
           path: 'FAST', instructionSet: PERSONAL_INSTRUCTION_SET,
-          instructions: turnInstruction === undefined ? instructions : `${instructions}\n\n${turnInstruction}`,
+          instructions: [instructions, ...(turnInstruction === undefined ? [] : [turnInstruction]), ...(openQuestion ? [OPEN_MEMORY_QUESTION_GUIDANCE!] : [])].join('\n\n'),
           ...(input.safety.guidance ? { safetyGuidance: input.safety.guidance } : {}),
           messages, currentUserContent,
           earlierExchanges: (older) => {
@@ -130,6 +138,7 @@ export class PersonalReplyRequestService {
             now, ...(turn.timeZone !== undefined ? { timeZone: turn.timeZone } : {}), topics: replyKnowledgeTopics(input.capabilities.topics, gate),
             // What the app kept or forgot is analysed knowledge as well: told only to a covered reply.
             continuity: { ...history, ...(turn.heardUnsurely ? { heardUnsurely: turn.heardUnsurely } : {}), ...(covered ? {} : { outcomes: [] }) },
+            ...(openQuestion ? { openQuestion } : {}),
           }),
           ...(input.humanIntelligence && !changed ? { humanIntelligence: input.humanIntelligence } : {}),
           locale: resolveConversationLocale({ currentUserContent: turn.content, preferences: input.preferences }),
@@ -142,7 +151,7 @@ export class PersonalReplyRequestService {
         const handles = new Set([...[...sent.aboutThisPerson, ...sent.inPlay, ...placed.flatMap(({ items }) => items)].map((item) => item.h), ...assembled.inConversation.keys()]);
         const { moment: told } = assembled.request.personalReply!;
         const givenNothing = handles.size === 0 && placed.length === 0 && turnInstruction === undefined && !(supplied.elsewhere?.length) && !assembled.request.humanIntelligence
-          && !(told?.topics || told?.youBegan || told?.sinceYourLastReply || told?.changes || told?.notWorkedThrough);
+          && !(told?.topics || told?.youBegan || told?.sinceYourLastReply || told?.changes || told?.notWorkedThrough || told?.openQuestion?.to || told?.openQuestion?.options?.some(({ text }) => text !== undefined));
         return { ...assembled, instructed: turnInstruction !== undefined, givenNothing, supplied: [...supplied.handles, ...(supplied.borrowed?.(handles) ?? [])].filter(({ h }) => handles.has(h)).map((handle) => {
           const said = assembled.inConversation.get(handle.h);
           return said === undefined ? handle : { ...handle, said };

@@ -1,5 +1,5 @@
 import {
-  assertNoReplyIntentMarkup, findMessageEnd, parseActionContent, parseMemoryContent, parsePreferenceContent, REPLY_INTENT_HOLD_LIMIT, ReplyIntentLeakError,
+  assertNoReplyIntentMarkup, beginsWithMemoryAnswer, findMessageEnd, parseActionContent, parseMemoryAnswer, parseMemoryContent, parsePreferenceContent, REPLY_INTENT_HOLD_LIMIT, ReplyIntentLeakError,
   ReplyIntentStream, stripReplyIntentMarkup,
 } from './reply-intent-markup';
 
@@ -271,6 +271,41 @@ describe('reply intent markup', () => {
           expect(stream.messageEnded).toBe(whole.kind === 'OK' && whole.beyond !== undefined && raw !== 'x < y and a [[wiki]] then <|');
         }
       }
+    });
+  });
+
+  describe('0320: the answer to the open question', () => {
+    it.each([
+      ['ANSWER | question: q1 | confirm: 1, 2 | said: أيوه الاتنين', { question: 'q1', act: 'CONFIRM', items: [1, 2], said: 'أيوه الاتنين' }],
+      ['ANSWER | question: q1 | confirm: ٢، ٣ | said: x', { question: 'q1', act: 'CONFIRM', items: [2, 3], said: 'x' }],
+      ['ANSWER|question:q1|confirm: ALL|said: a | b', { question: 'q1', act: 'CONFIRM', items: 'ALL', said: 'a | b' }],
+      ['ANSWER | question: q1 | refuse: all | said: لا', { question: 'q1', act: 'REFUSE', said: 'لا' }],
+      ['ANSWER | question: q1 | about: OTHER | said: عن أختي', { question: 'q1', act: 'OTHER', said: 'عن أختي' }],
+    ])('reads %s', (content, expected) => expect(parseMemoryAnswer(content)).toEqual(expected));
+
+    it.each(['ANSWER | question: q1 | confirm: yes | said: x', 'ANSWER | question: q1 | about: HER | said: x', 'ANSWER | confirm: 1 | said: x', 'ANSWER | question: q1 | confirm: 1 | said: ',
+      'ANSWER | question: | confirm: 1 | said: x', 'FORGET | item: m1 | said: x'])('anything else is no answer: %s', (content) => expect(parseMemoryAnswer(content)).toBeNull());
+
+    it('begins the reply, and the reply follows it; alone, it leaves no text', () => {
+      const whole = ok('[[mem:ANSWER | question: q1 | confirm: all | said: أيوه]]\nوبالمناسبة، يومك كان عامل إيه؟\nاحكيلي.');
+      expect(whole.text.trim()).toBe('وبالمناسبة، يومك كان عامل إيه؟\nاحكيلي.');
+      expect(whole.intents.answer).toEqual({ question: 'q1', act: 'CONFIRM', items: 'ALL', said: 'أيوه' });
+      expect(whole.beyond).toBeUndefined();
+      expect(ok('[[mem:ANSWER | question: q1 | refuse: all | said: لا]]').text.trim()).toBe('');
+      expect([beginsWithMemoryAnswer(' \n[[mem:ANSWER | '), beginsWithMemoryAnswer('أيوه [[mem:ANSWER | '), beginsWithMemoryAnswer('[[mem:FORGET | ')]).toEqual([true, false, false]);
+    });
+
+    it('a spoken reply may open with its speech marker first', () => {
+      const spoken = ok('[[speech:ar-EG | calm]]\n[[mem:ANSWER | question: q1 | confirm: all | said: أيوه]]\nيومك كان عامل إيه؟');
+      expect(spoken.text).toContain('يومك كان عامل إيه؟');
+      expect(beginsWithMemoryAnswer('[[speech:ar-EG | calm]]\n[[mem:ANSWER |')).toBe(true);
+    });
+
+    it('at the end of a reply it is an end line like any other marker', () => {
+      const end = ok('تمام.\n[[mem:ANSWER | question: q1 | confirm: 1 | said: أيوه]]\nanalysis');
+      expect(end.text.trim()).toBe('تمام.');
+      expect(end.intents.answer).toMatchObject({ items: [1] });
+      expect(end.beyond).toBeDefined();
     });
   });
 });

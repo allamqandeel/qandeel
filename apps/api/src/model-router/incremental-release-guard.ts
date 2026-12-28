@@ -32,7 +32,7 @@
 // Deterministic, provider-neutral, log-free; it keeps nothing after the turn. Not a content classifier.
 import { SENTENCE_END } from '../speech-rendering/arabic-text';
 import { SpeechMarkupStream, type SpeechHintCandidate } from '../speech-rendering/speech-markup';
-import { ReplyIntentStream, stripReplyIntentMarkup, type ReplyIntents } from '../reply-intents/reply-intent-markup';
+import { beginsWithMemoryAnswer, ReplyIntentStream, stripReplyIntentMarkup, type ReplyIntents } from '../reply-intents/reply-intent-markup';
 import type { SpeechPerformance } from '../speech-rendering/speech-performance';
 import {
   collapse,
@@ -52,7 +52,7 @@ const INTERNAL_CONTAINER_HINT = /<\s*\/?\s*[a-z_]+\s*>/iu;
 const CLAUSE_END = /[،,؛;:]/u;
 const INTENT_OPENER = /\[\[(?:act|pref):/u;
 
-export type EarlyReleaseStop = 'SAFETY_GUIDED' | 'CHECK_FAILED' | 'MARKUP_HELD' | 'OPEN_ANGLE' | 'GUIDANCE_ECHO';
+export type EarlyReleaseStop = 'SAFETY_GUIDED' | 'CHECK_FAILED' | 'MARKUP_HELD' | 'OPEN_ANGLE' | 'GUIDANCE_ECHO' | 'MEMORY_ANSWER';
 
 export type IncrementalReleaseOutcome =
   | {
@@ -158,6 +158,8 @@ export class IncrementalReleaseGuard {
     this.intentVisible += passed;
     this.visible += this.markup.push(passed);
     if (this.stopped !== null) return '';
+    // 0320: what the person confirmed is done, and told, before any other word of this reply: it is released whole at the end.
+    if (this.released === 0 && beginsWithMemoryAnswer(this.raw)) return this.stop('MEMORY_ANSWER');
     if (this.markup.overHold || this.intents.overHold) return this.stop('MARKUP_HELD');
     if (UNREADABLE.test(this.visible) || INTERNAL_CONTAINER_HINT.test(this.visible)) return this.stop('CHECK_FAILED');
 

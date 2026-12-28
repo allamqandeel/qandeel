@@ -10,6 +10,10 @@
  *   [[mem:FORGET | item: x | said: words]]                       a Memory request to confirm (ISR-01 Stage 5, CA-S5-11): the
  *   [[mem:CORRECT | item: x | to: y | said: words]]               person wants something forgotten or changed; the app asks nothing
  *                                                                 of the reply but to open the question - it never changes Memory
+ *   [[mem:ANSWER | question: q | confirm: 1, 2 | said: words]]    what the person's message answers to the question that is open
+ *   [[mem:ANSWER | question: q | refuse: all | said: words]]      (Protection & Memory Control, 0320). It BEGINS the reply, on a line of
+ *   [[mem:ANSWER | question: q | about: SELF | said: words]]      its own, so nothing is heard before the app has done what was confirmed;
+ *                                                                 the words after it are the rest of the reply
  * This module is the ONE parser of that channel. It runs on EVERY Personal reply path — typed, voice note and live call —
  * and, on the spoken paths, IN FRONT of the speech parser (speech-markup.ts), so an intent marker is never shown, spoken,
  * stored with the reply, put in the model's history or read by any intelligence.
@@ -33,7 +37,8 @@
  *           Neither is ever a word of a reply; a `[[wiki]]`, a lone `[[`, a `|` or a `<` in prose stay text;
  *        b. the end block: an intent marker that ends its line is the "one line at the very end of your reply" the guidance
  *           prescribes, so after it only further intent markers may follow; the first other content ends the message (an
- *           inline marker with words after it on its own line stays inline, rule 4);
+ *           inline marker with words after it on its own line stays inline, rule 4). A mem:ANSWER that begins the reply is no end
+ *           block: the reply follows it;
  *        c. a glued residue: a markup character (a bracket, brace, angle, pipe, backslash, caret, tilde or backtick)
  *           directly after a marker's closing `]]` (`[[act:X]]\|final`, `[[act:X]][][]`); words and punctuation after a
  *           marker stay the reply's own (rule 4).
@@ -90,6 +95,15 @@ export interface RawMemoryIntent {
   readonly said: string;
 }
 
+/** 0320: what the person's message answers to the open question. Shape only; the app checks the question, its items and the words. */
+export interface RawMemoryAnswer {
+  readonly question: string;
+  readonly act: 'CONFIRM' | 'REFUSE' | 'SELF' | 'OTHER';
+  /** CONFIRM only: the items by their numbers, or all of them. */
+  readonly items?: readonly number[] | 'ALL';
+  readonly said: string;
+}
+
 export interface ReplyIntents {
   /** The first well-shaped action marker, or null (later ones are removed and ignored). */
   readonly action: RawActionIntent | null;
@@ -101,6 +115,8 @@ export interface ReplyIntents {
   readonly rejectedActions?: number;
   /** The first well-shaped Memory request (later ones are removed and ignored). */
   readonly memory?: RawMemoryIntent;
+  /** The first well-shaped answer to the open question (0320). */
+  readonly answer?: RawMemoryAnswer;
 }
 
 export interface ReplyIntentCounts {
@@ -172,6 +188,7 @@ export function stripReplyIntentMarkup(whole: string, options: { readonly final?
   let markers = 0;
   let action: RawActionIntent | null = null;
   let memory: RawMemoryIntent | undefined;
+  let answer: RawMemoryAnswer | undefined;
   const preferences: RawPreferenceIntent[] = [];
   let ignoredActions = 0;
   let ignoredPreferences = 0;
@@ -203,6 +220,7 @@ export function stripReplyIntentMarkup(whole: string, options: { readonly final?
       else action = parsed;
     } else if (match[1] === 'mem') {
       memory ??= parseMemoryContent(match[2]) ?? undefined;
+      answer ??= parseMemoryAnswer(match[2]) ?? undefined;
     } else {
       const parsed = parsePreferenceContent(match[2]);
       if (parsed === null || preferences.length >= MAX_PREFERENCE_MARKERS) ignoredPreferences += 1;
@@ -229,7 +247,7 @@ export function stripReplyIntentMarkup(whole: string, options: { readonly final?
   return {
     kind: 'OK',
     text: out,
-    intents: { action, preferences, ...(ignoredActions > 0 ? { rejectedActions: ignoredActions } : {}), ...(memory ? { memory } : {}) },
+    intents: { action, preferences, ...(ignoredActions > 0 ? { rejectedActions: ignoredActions } : {}), ...(memory ? { memory } : {}), ...(answer ? { answer } : {}) },
     counts: { markers, ignoredActions, ignoredPreferences, truncatedTail },
     ...(messageEnd === null ? {} : { beyond: messageEnd }),
   };
@@ -252,7 +270,7 @@ export function findMessageEnd(raw: string, final = true): ReplyMessageEnd | nul
     }
     const end = match.index + match[0].length;
     if (end < limit && MARKUP_CHAR.test(raw[end])) return { boundary: 'GLUED_RESIDUE', at: end };
-    if (!block && /^[ \t]*\r?\n/u.test(raw.slice(end, limit))) block = true;
+    if (!block && /^[ \t]*\r?\n/u.test(raw.slice(end, limit)) && match.index !== ANSWER_BEGINS.exec(raw)?.[0].length) block = true;
     previousEnd = end;
   }
   if (block) {
@@ -273,6 +291,25 @@ export function parseMemoryContent(content: string): RawMemoryIntent | null {
   const [operation, item, to, said] = [shape[1] as RawMemoryIntent['operation'], shape[2].trim(), shape[3]?.trim(), shape[4].trim()];
   if (item === '' || said === '' || (operation === 'CORRECT') !== (to !== undefined && to !== '')) return null;
   return { operation, item, ...(operation === 'CORRECT' ? { to } : {}), said };
+}
+
+/** (A spoken reply may open with its speech marker, which is not a word of it.) */
+const ANSWER_BEGINS = /^\s*(?:\[\[speech:[^\]]*\]\]\s*)?(?=\[\[mem:\s*ANSWER\b)/u;
+/** The reply begins with an answer to the open question: nothing of it is released before the app has acted (0320). */
+export const beginsWithMemoryAnswer = (raw: string): boolean => ANSWER_BEGINS.test(raw);
+
+/** `ANSWER | question: q | confirm: 1, 2 (or all) | said: words`, or `refuse: all`, or `about: SELF` / `OTHER`; by shape. */
+export function parseMemoryAnswer(content: string): RawMemoryAnswer | null {
+  const shape = /^\s*ANSWER\s*\|\s*question\s*:([^|]*)\|\s*(confirm|refuse|about)\s*:([^|]*)\|\s*said\s*:([\s\S]*)$/u.exec(content);
+  if (!shape) return null;
+  const [question, value, said] = [shape[1].trim(), shape[3].trim(), shape[4].trim()];
+  if (question === '' || value === '' || said === '' || [...said].length > MAX_SAID_LENGTH) return null;
+  if (shape[2] === 'refuse') return { question, act: 'REFUSE', said };
+  if (shape[2] === 'about') return value === 'SELF' || value === 'OTHER' ? { question, act: value, said } : null;
+  if (/^all$/iu.test(value)) return { question, act: 'CONFIRM', items: 'ALL', said };
+  const numbers = value.replace(/[٠-٩]/gu, (digit) => String(digit.charCodeAt(0) - 0x0660));
+  if (!/^\d{1,2}(?:\s*[,،]\s*\d{1,2})*$/u.test(numbers)) return null;
+  return { question, act: 'CONFIRM', items: [...new Set(numbers.split(/[,،]/u).map(Number))], said };
 }
 
 /** Thrown by the tripwire before a reply is finalized. It carries no text. */

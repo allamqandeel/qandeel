@@ -49,7 +49,7 @@ describe('IP-IMP-01 — the orchestrator consumes the canonical Interaction Pref
   let repository: jest.Mocked<ConversationRepository>;
   let router: jest.Mocked<ModelRouter>;
   let safety: { evaluate: jest.Mock };
-  let memoryControl: { plan: jest.Mock };
+  let memoryControl: { plan: jest.Mock; openQuestion: jest.Mock };
   let orchestrator: ConversationOrchestratorService;
   let assembler: IntegratedContextBudgetAssemblerService;
   let knowledge: { supply: jest.Mock };
@@ -71,7 +71,7 @@ describe('IP-IMP-01 — the orchestrator consumes the canonical Interaction Pref
     router = { generate: jest.fn().mockResolvedValue({ content: 'response', routingMetadata: { path: 'FAST' }, usage: { inputTokens: 1, outputTokens: 1 } }) };
     safety = { evaluate: jest.fn() };
     decide({});
-    memoryControl = { plan: jest.fn().mockResolvedValue(null) };
+    memoryControl = { plan: jest.fn().mockResolvedValue(null), openQuestion: jest.fn().mockResolvedValue(null) };
     const contextBuilder = {
       build: jest.fn().mockImplementation((_t: string, _u: string, source: { content: string }) => Promise.resolve([{ role: 'USER', content: source.content }])),
     } as unknown as ContextBuilder;

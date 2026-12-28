@@ -6,7 +6,7 @@ import { MemoryControlService } from './memory-control.service';
 import type { MemoryControlRepository } from './memory-control.repository';
 import { interpretMemoryControl } from './memory-control.interpreter';
 import { MemoryWriteEvaluatorService } from './memory-write-evaluator.service';
-import type { PendingMemoryClarification } from './memory-control.types';
+import type { OpenMemoryQuestion } from './memory-control.types';
 import type { MemoryRecord } from './memory.types';
 
 const USER = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -41,16 +41,17 @@ const memory = (n: number, content: string): MemoryRecord => ({
 const QUAIL = memory(1, 'عايز أعمل كام قفص سمان فوق السطوح');
 const HELD = [QUAIL, memory(2, 'أنا ساكن في أكتوبر'), memory(3, 'أنا بحب القهوة'), memory(4, 'أنا بشرب سجاير'), memory(5, 'I live in Giza')];
 
-function setup(rows: MemoryRecord[], pending?: PendingMemoryClarification, wording: string | null = null) {
+function setup(rows: MemoryRecord[], question: OpenMemoryQuestion | null = null) {
   const repository = {
     unified: jest.fn().mockResolvedValue(true), listControllable: jest.fn().mockResolvedValue(rows),
     findOwned: jest.fn(async (_t: string, _u: string, ids: readonly string[]) => rows.filter((row) => ids.includes(row.id))),
-    findCompoundCoverage: jest.fn().mockResolvedValue(new Map()), findPendingClarification: jest.fn().mockResolvedValue(pending),
-    findPendingSubjectClarification: jest.fn().mockResolvedValue(undefined), findCorrectionWording: jest.fn().mockResolvedValue(wording),
+    findCompoundCoverage: jest.fn().mockResolvedValue(new Map()), findOpenQuestion: jest.fn().mockResolvedValue(question),
   };
   const service = new MemoryControlService(repository as unknown as MemoryControlRepository, new MemoryWriteEvaluatorService());
   const turn = (content: string) => ({ accessToken: 'token', userId: USER, sessionId: SESSION, sourceTurnId: TURN, content });
-  return { repository, typed: (content: string) => service.plan(turn(content), NOW), called: (content: string) => service.planPendingAnswer(turn(content), NOW) };
+  const read = (content: string, act: 'CONFIRM' | 'REFUSE') => service.planAnswer(turn(content), question,
+    { question: COMMAND.slice(0, 8), act, ...(act === 'CONFIRM' ? { items: 'ALL' as const } : {}), said: content }, '', false, NOW);
+  return { repository, typed: (content: string) => service.plan(turn(content), NOW), read };
 }
 
 describe('INTEL-52: ordinary speech reaches Luna and changes nothing', () => {
@@ -81,24 +82,24 @@ describe('INTEL-52: ordinary speech reaches Luna and changes nothing', () => {
 describe('INTEL-52: a correction is the question a reply opened, and the answer to it', () => {
   const CITY = HELD[1];
   const WORDING = 'ساكن في طنطا من أول السنة';
-  const asked: PendingMemoryClarification = { commandId: COMMAND, kind: 'CORRECT', candidateMemoryIds: [CITY.id], clarifiedTurnContent: 'لا انا نقلت طنطا' };
+  const asked: OpenMemoryQuestion = {
+    commandId: COMMAND, kind: 'CORRECT', askedFor: 'لا انا نقلت طنطا', given: true, options: [{ number: 1, memoryId: CITY.id, text: CITY.content }], wording: WORDING,
+  };
 
-  it.each(['أيوه', 'yes'])('"%s" makes it, in writing and in a call, in the confirmed words', async (yes) => {
-    for (const surface of ['typed', 'called'] as const) {
-      expect(await setup(HELD, asked, WORDING)[surface](yes)).toMatchObject({
-        kind: 'CORRECT', outcome: 'CORRECTED', targetMemoryId: CITY.id, answersCommandId: COMMAND, newMemory: { content: WORDING, type: 'GOAL', importance: 0.65 },
-      });
-    }
+  it.each(['أيوه', 'yes', 'اه يا ريت، بقالي سنة هناك'])('a message Luna read as a yes makes it, in the confirmed words: «%s»', async (yes) => {
+    expect(await setup(HELD, asked).read(yes, 'CONFIRM')).toMatchObject({
+      kind: 'CORRECT', outcome: 'CORRECTED', targetMemoryId: CITY.id, answersCommandId: COMMAND, newMemory: { content: WORDING, type: 'GOAL', importance: 0.65 },
+    });
   });
 
-  it('a no changes nothing, and anything else is conversation', async () => {
-    expect(await setup(HELD, asked, WORDING).typed('لا')).toMatchObject({ outcome: 'CLARIFICATION_DECLINED' });
-    for (const other of ['بص سيبك من ده، انا تعبان النهارده ومش قادر اتكلم', ...ORDINARY_SPEECH]) expect(await setup(HELD, asked, WORDING).typed(other)).toBeNull();
+  it('a refusal changes nothing; no wording does anything of itself while the question is open', async () => {
+    expect(await setup(HELD, asked).read('لا', 'REFUSE')).toMatchObject({ outcome: 'CLARIFICATION_DECLINED' });
+    for (const other of ['أيوه', 'yes', 'لا', '1', 'بص سيبك من ده، انا تعبان النهارده ومش قادر اتكلم', ...ORDINARY_SPEECH]) expect(await setup(HELD, asked).typed(other)).toBeNull();
   });
 
   it('a question the retired grammar left open holds no confirmed statement: a yes to it writes nothing', async () => {
-    const left = { ...asked, clarifiedTurnContent: 'أنا مش ساكن في أكتوبر، أنا ساكن في طنطا' };
-    expect(await setup(HELD, left, null).typed('أيوه')).toBeNull();
-    expect(await setup(HELD, left, null).typed('لا')).toMatchObject({ outcome: 'CLARIFICATION_DECLINED' });
+    const left = { ...asked, wording: null };
+    expect(await setup(HELD, left).read('أيوه', 'CONFIRM')).toBeNull();
+    expect(await setup(HELD, left).read('لا', 'REFUSE')).toMatchObject({ outcome: 'CLARIFICATION_DECLINED' });
   });
 });

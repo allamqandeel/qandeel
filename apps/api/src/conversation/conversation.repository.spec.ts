@@ -243,6 +243,24 @@ describe('ConversationRepository write authority', () => {
     });
   });
 
+  // Protection & Memory Control (0320): the answer to an open question, with words a model wrote beside the result.
+  it('a memory command: words a model wrote are saved with the permission they rest on; a refusal is a change of it, and an ordinary command asks nothing', async () => {
+    const serviceApi = serviceApiMock();
+    const repository = new ConversationRepository({ request: jest.fn() } as never, serviceApi, new CorrelationService());
+    const input = { sessionId: 'session', userId: 'user', sourceTurnId: 'turn', assistantTurnId: 'assistant',
+      plan: { kind: 'FORGET' as const, outcome: 'FORGOTTEN' as const, targetMemoryId: 'm1', candidateMemoryIds: ['m2'], answersCommandId: 'c1', reply: 'تم.', saysForgotten: true as const } };
+    await runWithAiUsageAttribution({ userId: '11111111-1111-4111-8111-111111111111', knowledgeEpoch: 4 } as never, async () => {
+      serviceApi.rpc.mockResolvedValue([{ outcome: null, user_turn: null, assistant_turn: null, changed_epoch: '5' }] as never);
+      await expect(repository.finalizeMemoryControlTurn({ ...input, generated: true })).rejects.toThrow('changed since it was read');
+      expect(knowledgeChanged()).toBe(true);
+      expect(serviceApi.rpc).toHaveBeenLastCalledWith('server_finalize_memory_control_turn_v3',
+        expect.objectContaining({ p_knowledge_epoch: 4, p_says_forgotten: true, p_answers_command_id: 'c1', p_target_memory_id: 'm1', p_candidate_memory_ids: ['m2'] }));
+      serviceApi.rpc.mockResolvedValue([] as never);
+      await expect(repository.finalizeMemoryControlTurn(input)).resolves.toBeUndefined();
+      expect(serviceApi.rpc).toHaveBeenLastCalledWith('server_finalize_memory_control_turn_v3', expect.objectContaining({ p_knowledge_epoch: null }));
+    });
+  });
+
   it('finalizes through the server authority channel carrying safety disposition and canonical metadata only', async () => {
     const dataApi = { request: jest.fn() } as unknown as jest.Mocked<SupabaseDataApiService>;
     const serviceApi = serviceApiMock();

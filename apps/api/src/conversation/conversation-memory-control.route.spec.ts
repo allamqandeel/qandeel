@@ -27,6 +27,7 @@ import type { MemoryDataApiService } from '../memory/memory-data-api.service';
 import type { MemoryRecord, MemoryStatus, MemorySubject, MemoryType } from '../memory/memory.types';
 import { normalizeArabicComparison } from '../memory/arabic-text';
 import { clarificationReply } from '../memory/memory-control.copy';
+import { lunaReadsAnswers } from './testing/luna-reads-answer.fixture';
 
 const A = 'aaaaaaaa-0000-4000-8000-000000000001';
 const B = 'bbbbbbbb-0000-4000-8000-000000000002';
@@ -133,28 +134,6 @@ class CanonicalStore {
       if (body.p_idempotency_key && this.turns.some((t) => t.session_id === session.id && t.idempotency_key === body.p_idempotency_key)) throw new DataApiError(409);
       return [this.turn(owner, session.id, 'USER', String(body.p_content), 'RECEIVED', null, (body.p_idempotency_key as string | null) ?? null, String(body.p_id))];
     }
-    if (resource === 'rpc/pending_memory_subject_clarification_v1') {
-      expect(Object.keys(body).sort()).toEqual(sqlParameters('pending_memory_subject_clarification_v1'));
-      const current = this.turns.find((t) => t.id === body.p_source_turn_id && t.session_id === body.p_session_id && t.role === 'USER' && owns(t, owner));
-      const previous = current && this.previousUserTurn(current);
-      const command = previous && this.commands.find((c) => c.user_id === owner && c.source_turn_id === previous.id && c.session_id === body.p_session_id
-        && c.kind === 'REMEMBER' && c.outcome === 'SUBJECT_CLARIFICATION_REQUIRED' && !this.commands.some((a) => a.answers_command_id === c.id));
-      return command ? [{ command_id: command.id, clarified_turn_content: previous!.content }] : [];
-    }
-    if (resource === 'rpc/pending_memory_clarification_v1') {
-      expect(Object.keys(body).sort()).toEqual(sqlParameters('pending_memory_clarification_v1'));
-      const current = this.turns.find((t) => t.id === body.p_source_turn_id && t.session_id === body.p_session_id && t.role === 'USER' && owns(t, owner));
-      if (!current) return [];
-      const previous = this.previousUserTurn(current);
-      const command = previous && this.commands.find((c) => c.user_id === owner && c.source_turn_id === previous.id && c.session_id === body.p_session_id
-        && c.outcome === 'CLARIFICATION_REQUIRED' && !this.commands.some((a) => a.answers_command_id === c.id));
-      if (!command) return [];
-      // A question asked again keeps the words of the request that first asked.
-      let origin = command;
-      while (origin.answers_command_id) origin = this.commands.find((c) => c.id === origin.answers_command_id)!;
-      const asked = this.turns.find((t) => t.id === origin.source_turn_id)!;
-      return [{ command_id: command.id, kind: command.kind, candidate_memory_ids: command.candidate_memory_ids, clarified_turn_content: asked.content }];
-    }
     if (resource === 'rpc/get_my_memory_compound_coverage_v1') {
       // Mirrors migration 0229: the caller's own compounds only; a foreign or uncovered id has no row.
       expect(Object.keys(body)).toEqual(['p_memory_ids']);
@@ -171,22 +150,23 @@ class CanonicalStore {
       : { ...row });
   }
 
-  private previousUserTurn(current: ConversationTurn): ConversationTurn | undefined {
-    return this.turns
-      .filter((t) => t.session_id === current.session_id && t.role === 'USER' && t.status !== 'CANCELLED' && t.id !== current.id
-        && (t.created_at < current.created_at || (t.created_at === current.created_at && t.id < current.id)))
-      .sort((l, r) => r.created_at.localeCompare(l.created_at) || r.id.localeCompare(l.id))[0];
-  }
-
   // ---- the server-authority channel (service role)
   async rpc(name: string, body: Row): Promise<unknown> {
     if (name === 'server_withheld_words_v1') return []; // 0297: a read of the history, never a write
     if (name === 'server_unified_v1') return false; // 0297: a read of who learns how, never a write
-    if (name === 'server_memory_correction_wording_v1') {
-      // 0293: read with the person, through the questions that asked it again.
-      let asked = this.commands.find((c) => c.id === body.p_command_id && c.user_id === body.p_user_id);
-      while (asked?.answers_command_id) asked = this.commands.find((c) => c.id === asked!.answers_command_id);
-      return (asked && this.wordings.get(asked.id)) ?? null;
+    if (name === 'server_open_memory_question_v1') {
+      // Mirrors 0320: the session's newest question asked before this message and not settled; what is asked about by the number it was asked with.
+      const turn = this.turns.find((t) => t.id === body.p_source_turn_id && owns(t, String(body.p_user_id)));
+      const before = (id: string) => this.turns.find((t) => t.id === id)!.created_at < turn!.created_at;
+      const open = this.commands.filter((c) => c.user_id === body.p_user_id && c.session_id === body.p_session_id && before(c.source_turn_id)
+        && ['CLARIFICATION_REQUIRED', 'SUBJECT_CLARIFICATION_REQUIRED'].includes(c.outcome)).at(-1);
+      if (!open || this.commands.some((c) => c.answers_command_id === open.id)) return null;
+      let origin = open;
+      while (origin.answers_command_id) origin = this.commands.find((c) => c.id === origin.answers_command_id)!;
+      const options = open.candidate_memory_ids.map((memoryId, at) => ({ number: at + 1, memoryId, text: this.memories.find((m) => m.id === memoryId)!.content }))
+        .filter(({ memoryId }) => ['ACTIVE', ...(open.kind === 'CORRECT' ? [] : ['DISABLED'])].includes(this.memories.find((m) => m.id === memoryId)!.status));
+      if (options.length === 0 && open.candidate_memory_ids.length > 0) return null;
+      return { commandId: open.id, kind: open.kind, asked: this.turns.find((t) => t.id === origin.source_turn_id)!.content, given: true, options, wording: this.wordings.get(origin.id) ?? null };
     }
     this.serviceCalls.push(name);
     const source = () => this.turns.find((t) => t.id === body.p_source_turn_id && t.session_id === body.p_session_id && owns(t, String(body.p_user_id)) && t.role === 'USER');
@@ -203,7 +183,7 @@ class CanonicalStore {
         return [];
       }
       case 'recover_expired_generating_conversation_turn_v1': return [];
-      case 'server_finalize_memory_control_turn_v2': return this.memoryControlCommand(body);
+      case 'server_finalize_memory_control_turn_v3': return this.memoryControlCommand(body);
       default: throw new Error(`unexpected server command ${name}`);
     }
   }
@@ -214,9 +194,9 @@ class CanonicalStore {
     return { user_turn: { ...turn }, assistant_turn: { ...assistant } };
   }
 
-  /** Mirrors public.server_finalize_memory_control_turn_v2 (migration 0152). */
+  /** Mirrors public.server_finalize_memory_control_turn_v3 (0320): migration 0152's v2, an answer whenever it is said, and the further options of one yes. */
   private memoryControlCommand(body: Row): unknown {
-    expect(Object.keys(body).sort()).toEqual(sqlParameters('server_finalize_memory_control_turn_v2'));
+    expect(Object.keys(body).sort()).toEqual([...sqlParameters('server_finalize_memory_control_turn_v2'), 'p_knowledge_epoch', 'p_says_forgotten'].sort());
     const user = String(body.p_user_id);
     const turn = this.turns.find((t) => t.id === body.p_source_turn_id && t.session_id === body.p_session_id && owns(t, user) && t.role === 'USER' && t.status === 'GENERATING');
     if (!turn) return [];
@@ -231,7 +211,7 @@ class CanonicalStore {
       const asked = kind === 'REMEMBER' ? 'SUBJECT_CLARIFICATION_REQUIRED' : 'CLARIFICATION_REQUIRED';
       pending = this.commands.find((c) => c.id === body.p_answers_command_id && c.user_id === user && c.session_id === body.p_session_id && c.kind === kind
         && (c.outcome === asked || (kind === 'CORRECT' && c.outcome === 'SUBJECT_CLARIFICATION_REQUIRED')));
-      if (!pending || pending.source_turn_id !== this.previousUserTurn(turn)?.id || this.commands.some((a) => a.answers_command_id === pending!.id)
+      if (!pending || this.commands.some((a) => a.answers_command_id === pending!.id)
         || (pending.outcome === 'CLARIFICATION_REQUIRED' && body.p_target_memory_id && !pending.candidate_memory_ids.includes(String(body.p_target_memory_id)))
         // L-11: a correction's subject question is answered only by CORRECTED of exactly its fact with a confirmed subject, or declined.
         || (kind === 'CORRECT' && pending.outcome === 'SUBJECT_CLARIFICATION_REQUIRED' && !(body.p_outcome === 'CLARIFICATION_DECLINED'
@@ -322,6 +302,7 @@ class CanonicalStore {
         for (const copy of this.memories.filter((m) => m.user_id === user && m.id !== target!.id && m.type === target!.type
           && (m.status === 'ACTIVE' || m.status === 'DISABLED') && key(m.content) === key(target!.content)
           && compatible(m, this.subjectOf(target!.id))).sort(byId)) dispose(copy, target!.id, 'FORGOTTEN');
+        for (const further of candidates) dispose(own(further)!, target!.id, 'FORGOTTEN');
       }
     } else if (outcome === 'DISABLED') {
       if (current(target)) Object.assign(target!, { status: 'DISABLED', updated_at: this.now() });
@@ -338,13 +319,13 @@ class CanonicalStore {
       id: commandId, user_id: user, session_id: turn.session_id, source_turn_id: turn.id, kind, outcome,
       target_memory_id: ['CORRECTED', 'CORRECTED_TO_EXISTING', 'FORGOTTEN', 'DISABLED', 'TARGET_CHANGED', 'RECONFIRMED'].includes(outcome) ? recordedTarget
         : kind === 'CORRECT' && outcome === 'SUBJECT_CLARIFICATION_REQUIRED' ? String(body.p_target_memory_id) : null,
-      result_memory_id: result, candidate_memory_ids: [...candidates], answers_command_id: (body.p_answers_command_id as string | null) ?? null,
+      result_memory_id: result, candidate_memory_ids: outcome === 'FORGOTTEN' ? [] : [...candidates], answers_command_id: (body.p_answers_command_id as string | null) ?? null,
     });
     const reply = outcome === 'TARGET_CHANGED' ? String(body.p_reply_if_changed)
       : outcome === 'ALREADY_REMEMBERED' || outcome === 'CORRECTED_TO_EXISTING' ? String(body.p_reply_if_existing) : String(body.p_reply);
     const finalized = this.finalize(turn, reply, String(body.p_assistant_turn_id));
     if (this.loseMemoryControlAnswer) { this.loseMemoryControlAnswer = false; throw new ServiceUnavailableException('Server conversation authority is unavailable.'); }
-    return [{ outcome, ...finalized }];
+    return [{ outcome, ...finalized, changed_epoch: null }];
   }
 }
 
@@ -389,6 +370,12 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
   let conversations: ConversationService;
   let sessionA: string;
   let keys = 0;
+  let luna: ReturnType<typeof lunaReadsAnswers>;
+  /** What Luna reads in the messages of this spec that answer an open question; a message that is not here is ordinary to her. */
+  const READINGS = {
+    'أيوه': 'confirm: all', yes: 'confirm: all', 'اه امسحهم كلهم': 'confirm: all', 1: 'confirm: 1', 2: 'confirm: 2', 5: 'confirm: 5', 'the first one': 'confirm: 1', 'the second one': 'confirm: 2',
+    'التانية، مش محتاجها': 'confirm: 2', 'لا': 'refuse: all', 'عني': 'about: SELF', 'عن حد تاني': 'about: OTHER',
+  };
 
   const say = async (content: string, session = sessionA, user = A, idempotencyKey = `key-${++keys}`) => {
     const result = await conversations.createTurn(user, `token:${user}`, session, { content, idempotencyKey });
@@ -402,9 +389,10 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
   const memoryOf = (id: string) => store.memories.find((m) => m.id === id)!;
   const activeContents = (user = A) => store.memories.filter((m) => m.user_id === user && m.status === 'ACTIVE').map((m) => m.content).sort();
   afterEach(() => {
-    // A Memory command never reaches Human Intelligence, retrieval, Hypothesis, Question or the provider.
+    // A Memory command never reaches Human Intelligence, retrieval, Hypothesis, Question or the provider. (0320: an ANSWER is Luna's to read, in the
+    // reply she writes anyway.)
     const name = expect.getState().currentTestName ?? '';
-    if (!name.includes('ordinary') && !name.includes('only counts right after')) expect(touched).toEqual([]);
+    if (luna.read() === 0 && !name.includes('ordinary') && !name.includes('only counts while')) expect(touched).toEqual([]);
   });
   const expectCleanReply = (reply: string) => {
     expect(reply).not.toMatch(UUID_ANYWHERE);
@@ -419,14 +407,15 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
     const correlation = new CorrelationService();
     const repository = new ConversationRepository(dataApi as unknown as SupabaseDataApiService, serviceApi as unknown as SupabaseServiceRoleApiService, correlation);
     const memoryControl = new MemoryControlService(new MemoryControlRepository(dataApi as unknown as MemoryDataApiService, undefined, serviceApi as unknown as SupabaseServiceRoleApiService), new MemoryWriteEvaluatorService());
-    const telemetry = { recordRoutingDecision: jest.fn(), recordTurnOutcome: jest.fn(), withEngine: jest.fn() };
+    const telemetry = { recordRoutingDecision: jest.fn(), recordTurnOutcome: jest.fn(), recordOperationalOutcome: jest.fn(), withEngine: jest.fn() };
+    luna = lunaReadsAnswers(READINGS, { personalReply: untouchable('PERSONAL_REPLY_REQUEST'), router: untouchable('MODEL_ROUTER'), preferences: untouchable('INTERACTION_PREFERENCES') });
     const orchestrator = new ConversationOrchestratorService(
       repository, new ContextBuilderService(repository), new SafetyResponseGateService(),
-      untouchable('HIM_SELECTION'), untouchable('HIM_SNAPSHOT'), untouchable('HIM_REASONING'), untouchable('HIM_FAST_DEEP'),
+      untouchable('HIM_SELECTION'), luna.himSnapshot, untouchable('HIM_REASONING'), untouchable('HIM_FAST_DEEP'),
       untouchable('HIM_ADAPTATION'), untouchable('HIM_CONTEXTUAL'), untouchable('HIM_REFLECTION'), untouchable('HIM_CROSS_CONTEXT'),
-      untouchable('HIM_BRAIN_CONTEXT'), untouchable('PERSONAL_REPLY_REQUEST'), untouchable('MODEL_ROUTER'), correlation, telemetry as never, memoryControl,
+      untouchable('HIM_BRAIN_CONTEXT'), luna.personalReply, luna.router, correlation, telemetry as never, memoryControl,
       // IP-IMP-01: a Memory command never reads or writes the Interaction Preferences record.
-      untouchable('INTERACTION_PREFERENCES'),
+      luna.preferences,
     );
     const semantic = { establish: (_user: string, result: unknown) => Promise.resolve(result) };
     conversations = new ConversationService(repository, orchestrator, correlation, semantic as never, { begin: jest.fn().mockResolvedValue({ outcome: 'GRANTED', leaseId: 'lease-route' }), end: jest.fn().mockResolvedValue(undefined) } as never);
@@ -526,7 +515,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       const tea = store.remember(A, 'أنا بحب الشاي بالنعناع.', 'STABLE_PREFERENCE');
       const othersCafe = store.remember(B, 'أنا بحب كافيه النيل.', 'STABLE_PREFERENCE');
 
-      expect((await say('انسى إني بحب كافيه النيل.')).reply).toBe('حسنًا، نسيت «أنا بحب كافيه النيل.» ولن أعود إليه مرة أخرى.');
+      expect((await say('انسى إني بحب كافيه النيل.')).reply).toBe('حسنًا، نسيت ذلك ولن أعود إليه مرة أخرى.');
       expect(memoryOf(cafe.id)).toEqual({ ...cafe, status: 'DELETED', updated_at: expect.any(String) });
       expect(memoryOf(tea.id).status).toBe('ACTIVE');
       expect(memoryOf(othersCafe.id).status).toBe('ACTIVE');
@@ -578,7 +567,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       expect(JSON.stringify(store.memories)).toBe(before);
       expect(store.commands[0]).toEqual(expect.objectContaining({ kind: 'FORGET', outcome: 'CLARIFICATION_REQUIRED', candidate_memory_ids: [boss.id, bank.id] }));
 
-      expect((await say('2')).reply).toBe('حسنًا، نسيت «شغلي الجديد في البنك.» ولن أعود إليه مرة أخرى.');
+      expect((await say('2')).reply).toBe('حسنًا، نسيت ذلك ولن أعود إليه مرة أخرى.');
       expect(memoryOf(bank.id).status).toBe('DELETED');
       expect(memoryOf(boss.id).status).toBe('ACTIVE');
     });
@@ -594,7 +583,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       // ... and the person picks the compound: the command forgets the covering fact the request named, never the compound
       // alone (which would leave «أنا بشتغل في البنك.» ACTIVE). The compound then follows in the database (0228's settle,
       // proven against PostgreSQL by verify-migration-0229.mjs; this in-memory store mirrors 0152 only).
-      expect((await say('2')).reply).toBe('حسنًا، نسيت «أنا بشتغل في البنك.» ولن أعود إليه مرة أخرى.');
+      expect((await say('2')).reply).toBe('حسنًا، نسيت ذلك ولن أعود إليه مرة أخرى.');
       expect([memoryOf(bank.id).status, memoryOf(october.id).status]).toEqual(['DELETED', 'ACTIVE']);
       expect(store.commands[1]).toEqual(expect.objectContaining({ kind: 'FORGET', target_memory_id: bank.id }));
     });
@@ -608,11 +597,11 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       jest.spyOn(store, 'request').mockImplementation((token, path, init) => path === 'rpc/get_my_memory_compound_coverage_v1'
         ? Promise.reject(new ServiceUnavailableException('coverage read unavailable')) : request(token, path, init));
       await say('انسى إني بشتغل في البنك');
-      expect((await say('2')).reply).toBe('حسنًا، نسيت «أنا بشتغل في البنك وساكن في أكتوبر.» ولن أعود إليه مرة أخرى.');
+      expect((await say('2')).reply).toBe('حسنًا، نسيت ذلك ولن أعود إليه مرة أخرى.');
       expect([memoryOf(compound.id).status, memoryOf(bank.id).status]).toEqual(['DELETED', 'ACTIVE']);
     });
 
-    it('M-06 an answer only counts right after the question; "no" changes nothing; an answer outside the options asks again', async () => {
+    it('M-06 an answer only counts while the question is open; "no" changes nothing; an answer outside the options asks again', async () => {
       store.remember(A, 'شغلي الجديد في البنك.');
       store.remember(A, 'مديري في الشغل صعب.');
       const before = () => JSON.stringify(store.memories.map((m) => m.status));
@@ -622,7 +611,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       expect((await say('5')).reply).toContain('أيّ هذه المعلومات هي المقصودة؟');
       expect((await say('لا')).reply).toBe('حسنًا، لم أغيّر شيئًا.');
       expect(before()).toBe(statuses);
-      // The clarification was answered, so a later "1" is ordinary conversation (and reaches the provider path).
+      // The clarification was settled, so a later "1" is ordinary conversation (and reaches the provider path).
       await expect(say('1')).rejects.toBeInstanceOf(ServiceUnavailableException);
       expect(touched.length).toBeGreaterThan(0);
       expect(before()).toBe(statuses);
@@ -695,11 +684,12 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       expect([memoryOf(coffee.id).status, memoryOf(tea.id).status]).toEqual(['SUPERSEDED', 'ACTIVE']);
     });
 
-    it('ordinary: an answer that is no yes changes nothing, and the question is then over', async () => {
+    it('ordinary: words that settle nothing change nothing, the question stays, and a refusal ends it (0320)', async () => {
       const october = store.remember(A, 'أنا ساكن في أكتوبر.');
       const before = JSON.stringify(store.memories);
       expect((await corrects('نقلت طنطا', 'أنا ساكن في طنطا.', [october.id], 'لا')).reply).toBe('حسنًا، لم أغيّر شيئًا.');
       await expect(corrects('نقلت طنطا', 'أنا ساكن في طنطا.', [october.id], 'ماشي يا عم، قولي أعمل إيه في الشغل')).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect((await say('لا')).reply).toBe('حسنًا، لم أغيّر شيئًا.');
       await expect(say('أيوه')).rejects.toBeInstanceOf(ServiceUnavailableException);
       expect(JSON.stringify(store.memories)).toBe(before);
     });
@@ -727,7 +717,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       expect((await say('Remember that Sam loves football')).reply).toBe('Is this about you or someone else?');
     });
 
-    it('S-1: «عني» keeps the question turn\'s words as the user\'s; «لا» keeps nothing; anything else lets the question lapse', async () => {
+    it('S-1: «عني» keeps the question turn\'s words as the user\'s; «لا» keeps nothing; an unrelated message leaves the question open (0320)', async () => {
       await say('افتكر إن ساكنة في طنطا');
       expect((await say('عني')).reply).toBe('حسنًا، سأتذكّر هذا: «ساكنة في طنطا.»');
       const kept = store.memories.at(-1)!;
@@ -742,12 +732,12 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       touched.length = 0;
       await expect(say('ماشي يا عم')).rejects.toBeInstanceOf(ServiceUnavailableException); // not an answer: ordinary
       touched.length = 0;
-      await expect(say('عن حد تاني')).rejects.toBeInstanceOf(ServiceUnavailableException); // the question lapsed
-      expect(store.memories).toHaveLength(1);
+      expect((await say('عن حد تاني')).reply).toContain('منى عندها شغل بكرة');
+      expect(store.memories).toHaveLength(2);
       expect(shapes()).toEqual([
         ['REMEMBER', 'SUBJECT_CLARIFICATION_REQUIRED'], ['REMEMBER', 'REMEMBERED'],
         ['REMEMBER', 'SUBJECT_CLARIFICATION_REQUIRED'], ['REMEMBER', 'CLARIFICATION_DECLINED'],
-        ['REMEMBER', 'SUBJECT_CLARIFICATION_REQUIRED'],
+        ['REMEMBER', 'SUBJECT_CLARIFICATION_REQUIRED'], ['REMEMBER', 'REMEMBERED'],
       ]);
       touched.length = 0;
     });
@@ -787,7 +777,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       const first = store.remember(A, 'أنا بحب القهوة.', 'STABLE_PREFERENCE', 'ACTIVE', 'SELF');
       const copy = store.remember(A, 'أنا بحب القهوة', 'STABLE_PREFERENCE');
       const ask = await say('انسى إني بحب القهوة');
-      expect(ask.reply).toMatch(/^حسنًا، نسيت «أنا بحب القهوة\.?»/u);
+      expect(ask.reply).toBe('حسنًا، نسيت ذلك ولن أعود إليه مرة أخرى.');
       expect([memoryOf(first.id).status, memoryOf(copy.id).status]).toEqual(['DELETED', 'DELETED']);
       expect(store.dispositions).toEqual([expect.objectContaining({ disposition: 'FORGOTTEN', command_id: store.commands[0].id })]);
     });
@@ -982,7 +972,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       expect((await corrects("I don't live in October anymore, I live in Tanta.", 'I live in Tanta.', [october.id], 'yes')).reply)
         .toBe("Got it, I've corrected it. I now remember “I live in Tanta.” instead of “I live in October.”.");
       expect(memoryOf(october.id).status).toBe('SUPERSEDED');
-      expect((await say('Forget that my old job was at the bank')).reply).toBe("Done, I've forgotten “My old job was at the bank.” and won't bring it up again.");
+      expect((await say('Forget that my old job was at the bank')).reply).toBe("Done, I've forgotten that and won't bring it up again.");
       expect(memoryOf(job.id).status).toBe('DELETED');
       expect((await say("Keep it, but don't rely on the fact that I like tea")).reply).toBe("Done, I won't rely on “I like tea.” when we talk, but I'll keep it.");
       expect(memoryOf(tea.id).status).toBe('DISABLED');
@@ -995,7 +985,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       const ask = await say('Forget the work stuff');
       expect(ask.reply).toBe('Which one do you mean?\n1. “My work hours are long.”\n2. “I work at the bank.”\nThe number is enough.');
       expectCleanReply(ask.reply);
-      expect((await say('the first one')).reply).toContain('forgotten “My work hours are long.”');
+      expect((await say('the first one')).reply).toContain("I've forgotten that");
       expect(memoryOf(b.id).status).toBe('DELETED');
       expect(memoryOf(a.id).status).toBe('ACTIVE');
     });
@@ -1016,7 +1006,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       expect(store.memories).toHaveLength(1);
       expect(store.commands).toHaveLength(1);
       expect(store.turns.filter((t) => t.role === 'ASSISTANT')).toHaveLength(1);
-      expect(store.serviceCalls.filter((name) => name === 'server_finalize_memory_control_turn_v2')).toHaveLength(1);
+      expect(store.serviceCalls.filter((name) => name === 'server_finalize_memory_control_turn_v3')).toHaveLength(1);
     });
 
     it('a lost correction answer never produces a second successor', async () => {
@@ -1068,7 +1058,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       const bank = store.remember(A, 'شغلي الجديد في البنك.');
       expect((await say('امسح موضوع البنك')).reply).toBe('هل المقصود «شغلي الجديد في البنك.»؟');
       expect(memoryOf(bank.id).status).toBe('ACTIVE');
-      expect((await say('أيوه')).reply).toBe('حسنًا، نسيت «شغلي الجديد في البنك.» ولن أعود إليه مرة أخرى.');
+      expect((await say('أيوه')).reply).toBe('حسنًا، نسيت ذلك ولن أعود إليه مرة أخرى.');
       expect(memoryOf(bank.id).status).toBe('DELETED');
     });
     it('«انسى إني بحب المكان ده» never forgets a different preference that merely shares «بحب»', async () => {
@@ -1090,14 +1080,23 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       expect(store.commands).toHaveLength(0);
     });
 
-    it('pointing («هي دي») with several options asks again; «انسى التانية» answers', async () => {
+    it('ordinary: words that settle nothing between several options are Luna\'s; «التانية، مش محتاجها» answers', async () => {
       const bank = store.remember(A, 'شغلي الجديد في البنك.');
       const boss = store.remember(A, 'مديري في الشغل صعب.');
       await say('امسح موضوع الشغل.');
-      expect((await say('هي دي')).reply).toContain('1. «مديري في الشغل صعب.»');
+      await expect(say('هي دي')).rejects.toBeInstanceOf(ServiceUnavailableException);
       expect(store.memories.map((m) => m.status)).toEqual(['ACTIVE', 'ACTIVE']);
-      expect((await say('انسى التانية')).reply).toBe('حسنًا، نسيت «شغلي الجديد في البنك.» ولن أعود إليه مرة أخرى.');
+      expect((await say('التانية، مش محتاجها')).reply).toBe('حسنًا، نسيت ذلك ولن أعود إليه مرة أخرى.');
       expect([memoryOf(bank.id).status, memoryOf(boss.id).status]).toEqual(['DELETED', 'ACTIVE']);
+    });
+
+    it('0320: one yes to all of them forgets all of them, in one command', async () => {
+      const bank = store.remember(A, 'شغلي الجديد في البنك.');
+      const boss = store.remember(A, 'مديري في الشغل صعب.');
+      await say('امسح موضوع الشغل.');
+      expect((await say('اه امسحهم كلهم')).reply).toBe('حسنًا، نسيت ذلك ولن أعود إليه مرة أخرى.');
+      expect([memoryOf(bank.id).status, memoryOf(boss.id).status]).toEqual(['DELETED', 'DELETED']);
+      expect(store.commands.map((c) => c.outcome)).toEqual(['CLARIFICATION_REQUIRED', 'FORGOTTEN']);
     });
 
     it('a question asked again keeps the original request and its language', async () => {
@@ -1126,7 +1125,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       const { reply } = await say('انسى إني بحب القهوة');
       expect(reply).toMatch(/^حسنًا، نسيت/u);
       expect(memoryOf(coffee.id).status).toBe('DELETED');
-      expect(store.serviceCalls.filter((name) => name.startsWith('server_'))).toEqual(['server_finalize_memory_control_turn_v2']);
+      expect(store.serviceCalls.filter((name) => name.startsWith('server_'))).toEqual(['server_finalize_memory_control_turn_v3']);
     });
 
     it('the two-step FORGET is one finalize per turn and no other server call', async () => {
@@ -1135,7 +1134,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
       await say('انسى إن عيد الميلاد يوم ٥ مارس');
       await say('1');
       expect(store.commands[1]).toEqual(expect.objectContaining({ outcome: 'FORGOTTEN' }));
-      expect(store.serviceCalls.filter((name) => name.startsWith('server_'))).toEqual(['server_finalize_memory_control_turn_v2', 'server_finalize_memory_control_turn_v2']);
+      expect(store.serviceCalls.filter((name) => name.startsWith('server_'))).toEqual(['server_finalize_memory_control_turn_v3', 'server_finalize_memory_control_turn_v3']);
     });
   });
 });

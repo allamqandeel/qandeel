@@ -9,6 +9,7 @@
 // (verify-migration-0249.mjs) proves the wrappers, the marked lines and the behaviour.
 import assert from 'node:assert/strict';
 import { before0311Finalize } from './isr-01-0311-successor.mjs';
+import { before0320 } from './pmc-0320-anchor.mjs';
 
 export const FORGET_ATOMICITY_MARK = '-- ISR-01 0249 DEC-11:';
 export const FINALIZE_V2 = 'public.server_finalize_memory_control_turn_v2(uuid,uuid,uuid,uuid,text,text,uuid,uuid,text,text,double precision,double precision,timestamp with time zone,uuid[],uuid,text,uuid,text,text,text,uuid,uuid,uuid)';
@@ -43,9 +44,10 @@ function withoutCallExchangeBlock(src) {
   return rest;
 }
 
-/** A core's source without its one 0249 marked line (asserted to be exactly one) and 0293's one declared block; CRLF normalised. */
+/** A core's source without its one 0249 marked line (asserted to be exactly one) and 0293's one declared block; CRLF normalised.
+ *  0320 (Protection & Memory Control, declared): the finalize core with its counted edits undone (they stand after all the others, so they are undone first). */
 export function withoutForgetAtomicityLine(src) {
-  const lines = before0311Finalize(withoutCallExchangeBlock(src.replace(/\r\n/gu, '\n'))).split('\n');
+  const lines = before0311Finalize(withoutCallExchangeBlock(before0320(FINALIZE_CORE_V2, src.replace(/\r\n/gu, '\n')))).split('\n');
   assert.equal(lines.filter((line) => line.includes(FORGET_ATOMICITY_MARK)).length, 1, 'the 0249 core carries exactly one marked line');
   return lines.filter((line) => !line.includes(FORGET_ATOMICITY_MARK)).join('\n');
 }

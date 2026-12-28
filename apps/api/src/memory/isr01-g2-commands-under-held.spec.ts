@@ -26,8 +26,6 @@ function service(rows: MemoryRecord[]) {
     unified: jest.fn().mockResolvedValue(false),
     listControllable: jest.fn().mockResolvedValue(rows),
     findOwned: jest.fn().mockImplementation(async (_t: string, _u: string, ids: readonly string[]) => rows.filter((row) => ids.includes(row.id))),
-    findPendingClarification: jest.fn().mockResolvedValue(undefined),
-    findPendingSubjectClarification: jest.fn().mockResolvedValue(undefined),
   } as unknown as jest.Mocked<MemoryControlRepository>;
   return new MemoryControlService(repository, new MemoryWriteEvaluatorService());
 }
