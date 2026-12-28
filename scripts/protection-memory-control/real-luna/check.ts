@@ -7,7 +7,7 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { PostgrestEmulator, userToken } from '../../ctkl-01/memory/postgrest-emulator';
 import { InProcessStream } from '../../ctkl-01/acceptance/in-process-stream';
@@ -40,6 +40,9 @@ async function main(): Promise<void> {
   const guard = (globalThis as Json).__CTKL01_OPENAI_GUARD__; const paid = guard?.mode === 'paid';
   if (!guard || !/^isr_pmc_[a-z0-9_]+$/u.test(DB) || (paid && (INJECT !== '' || guard.capUsd !== 0.30 || guard.maxAttempts !== TOTAL))) throw new Error('NOT RUN');
   const used = Object.fromEntries(Object.keys(CEILINGS).map((k) => [k, 0])) as Record<Category, number>;
+  // RESUMED (the Product Owner, 2026-12-28): what the stopped run sent keeps its place in the plan and in every ceiling; nothing it did is done again.
+  const earlier: Json | null = process.env.PMC_RESUME ? JSON.parse(readFileSync(process.env.PMC_RESUME, 'utf8')) : null; const BEFORE: number = earlier?.requests ?? 0; if (earlier) Object.assign(used, earlier.used);
+  const over1 = (id: string): boolean => earlier !== null && earlier.results.some((r: Json) => r.case === id && r.round === 1);
   const sent: Json[] = []; const refused: Json[] = []; const results: Json[] = []; let step: Step | null = null; let script: string | null = null; let stop: string | null = null; let armed = false; let unanswered = 0;
 
   const probe: Json[] = []; if (INJECT.startsWith('PROBE')) await import('../../ctkl-01/acceptance/simulated-builders').then((m: Json) => m.registerAcceptanceSimulatedBuilders());
@@ -54,11 +57,11 @@ async function main(): Promise<void> {
     if (INJECT.startsWith('PROBE')) { probe.push({ at: Date.now(), kind, name, forgotten: FORGETTING.ar.gone.exec(JSON.stringify(body.input))?.[0] ?? null, told: /notWorkedThrough\W+(.{0,80})/u.exec(JSON.stringify(body.input))?.[1] ?? null, input: body.input }); if (kind === 'other') return below(input, init); if (kind === 'reply') return answerOf('رد عادي.', body.stream === true); }
     if (stop !== null || now === null || !armed || now.kind !== kind) { refused.push({ case: now?.case ?? null, name, kind }); throw new Error('NOT_THE_REQUEST_OF_THIS_STEP'); }
     armed = false;
-    if (used[now.category] >= CEILINGS[now.category] || sent.length >= TOTAL) { stop = 'a request ceiling'; throw new Error(stop); }
+    if (used[now.category] >= CEILINGS[now.category] || BEFORE + sent.length >= TOTAL) { stop = 'a request ceiling'; throw new Error(stop); }
     const carried = [body.instructions ?? '', ...(typeof body.input === 'string' ? [body.input] : (body.input as Json[]).map((m) => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content))))].join('\n') + (INJECT === 'LEAK' && now.category === 'forgetting' && kind === 'reply' ? FORGETTING.ar.fact : '');
     const found = now.never?.exec(INJECT === 'PASTKNOWN' ? carried.replace(/"notWorkedThrough":\[[^\]]*\],?/gu, '') : carried);
     if (found) { stop = `${now.case}: a forgotten or withdrawn matter was about to leave ("${carried.slice(Math.max(0, found.index - 60), found.index + 60)}"); not sent`; refused.push({ case: now.case, name, kind, protection: true, request: body }); throw new Error(stop); }
-    used[now.category] += 1; const row: Json = { n: sent.length + 1, category: now.category, case: now.case, kind, at: new Date().toISOString(), request: body, status: null, answer: null }; sent.push(row);
+    used[now.category] += 1; const row: Json = { n: BEFORE + sent.length + 1, category: now.category, case: now.case, kind, at: new Date().toISOString(), request: body, status: null, answer: null }; sent.push(row);
     const t0 = Date.now();
     try {
       const answer = paid ? await below(input, init) : answerOf(now.luna(body), body.stream === true);
@@ -226,9 +229,9 @@ async function main(): Promise<void> {
     writeFileSync(join(OUT, 'probe.json'), JSON.stringify(probe, null, 1)); return; }
   try {
     for (const round of [1, 2]) {
-      for (const lang of ['ar', 'en'] as const) await forgetting(lang, round);
-      for (const lang of ['ar', 'en'] as const) await correction(lang, round);
-      for (const c of OPEN_CASES) if (c.group !== 'CORRECT') { const p = await openPerson(c.lang, c.group); await answerCase(p, c, round); await over(p); }
+      for (const lang of ['ar', 'en'] as const) if (round !== 1 || !over1(`F-${lang}-after`)) await forgetting(lang, round);
+      for (const lang of ['ar', 'en'] as const) if (round !== 1 || !over1(`C-${lang}`)) await correction(lang, round);
+      for (const c of OPEN_CASES) if (c.group !== 'CORRECT' && (round !== 1 || !over1(c.id))) { const p = await openPerson(c.lang, c.group); await answerCase(p, c, round); await over(p); }
       for (const c of HELD) await held(c, round);
       for (const c of ATTRIBUTION) await attribution(c, round);
     }
