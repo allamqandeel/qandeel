@@ -49,6 +49,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
+import { before0321 } from './pmc-0321-anchor.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { bodyHolderOf, CAPTURE_CORE_V6, forgetAtomicityApplied } from './isr-01-0249-anchors.mjs';
 
@@ -240,7 +241,9 @@ async function verifyCatalogue(report) {
     assert.equal(trigger.def, "CREATE TRIGGER memories_settle_covered_compound AFTER UPDATE OF status ON public.memories FOR EACH ROW WHEN ((((old.status = ANY (ARRAY['ACTIVE'::text, 'DISABLED'::text])) AND (new.status = 'DELETED'::text)) OR ((old.status = 'ACTIVE'::text) AND (new.status = ANY (ARRAY['DISABLED'::text, 'SUPERSEDED'::text]))))) EXECUTE FUNCTION memory_settle_covered_compound_v1()",
       'the settle fires when a fact is forgotten (from ACTIVE or DISABLED), withdrawn or corrected');
     for (const [fn, pin] of [[CAPTURE_V4, PIN_V4], [CAPTURE_V5, PIN_V5]]) {
-      const [{ h }] = await rows("SELECT md5(replace(prosrc, E'\\r', '')) AS h FROM pg_proc WHERE oid = $1::regprocedure", [fn]);
+      // RE-ANCHORED by 0321 (Protection & Memory Control, declared): a correction made on the screen counts by its own time - the body with exactly 0321's edits undone.
+      const [{ src }] = await rows('SELECT prosrc AS src FROM pg_proc WHERE oid = $1::regprocedure', [fn]);
+      const [{ h }] = await rows('SELECT md5($1) AS h', [before0321(fn.split('(')[0], src.replace(/\r/gu, ''))]);
       assert.equal(h, pin, `${fn}: its pinned body (0228 rewrites no earlier function)`);
     }
     assert.ok(!/CREATE OR REPLACE/u.test(M0228), '0228 is forward-only: no CREATE OR REPLACE');
@@ -253,7 +256,13 @@ async function verifyCatalogue(report) {
     const guard = M0228.slice(start, end + 'END$$;'.length);
     const atomicity = await forgetAtomicityApplied((t) => rows(t));
     assert.equal(guard.split('(SELECT prosrc FROM pg_proc WHERE oid = v6)').length - 1, 3, 'the guard reads v6\'s body three times');
-    await q(atomicity ? guard.replaceAll('(SELECT prosrc FROM pg_proc WHERE oid = v6)', `(SELECT prosrc FROM pg_proc WHERE oid = '${CAPTURE_CORE_V6}'::regprocedure)`) : guard);
+    // (0321, declared: the guard is asked of v4 as 0228 found it - exactly 0321's edits undone, then put back)
+    const [{ def: liveV4 }] = await rows('SELECT pg_get_functiondef($1::regprocedure) AS def', [CAPTURE_V4]);
+    const foundV4 = before0321(CAPTURE_V4.split('(')[0], liveV4.replace(/\r/gu, ''));
+    try {
+      await q(foundV4);
+      await q(atomicity ? guard.replaceAll('(SELECT prosrc FROM pg_proc WHERE oid = v6)', `(SELECT prosrc FROM pg_proc WHERE oid = '${CAPTURE_CORE_V6}'::regprocedure)`) : guard);
+    } finally { await q(liveV4); }
   });
 
   await report.section('C1 the verbatim rules: cover (in-order tiling, run boundaries, negation scope) and the label occurrence', async () => {

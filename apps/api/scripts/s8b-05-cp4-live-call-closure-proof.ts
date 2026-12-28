@@ -418,13 +418,13 @@ function temporaryToneFailureLine(): { line: CallFailureLine; dispose: () => voi
   return { line, dispose: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
-async function teardown(pool: PgPool, humans: string[], gates: Array<Record<string, unknown>>): Promise<void> {
+async function teardown(pool: PgPool, humans: string[], gates: Array<Record<string, unknown>>, erasedKeys: readonly string[]): Promise<void> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     await client.query("SET LOCAL session_replication_role = 'replica'");
     const recordings = 'SELECT id FROM voice_private.recordings WHERE user_id = ANY($1::uuid[])';
-    const keys = (await client.query(`SELECT storage_key FROM voice_private.recording_objects WHERE recording_id IN (${recordings})`, [humans])).rows.map((r) => r.storage_key);
+    const keys = (await client.query(`SELECT storage_key FROM voice_private.recording_objects WHERE recording_id IN (${recordings})`, [humans])).rows.map((r) => r.storage_key).concat(erasedKeys);
     await client.query('DELETE FROM introduction_sharing_private.media_erasure_queue WHERE storage_key = ANY($1::text[])', [keys]);
     await client.query('DELETE FROM account_erasure_private.media_pending WHERE storage_key = ANY($1::text[])', [keys]);
     await client.query(`DELETE FROM voice_private.recording_gaps WHERE recording_id IN (${recordings})`, [humans]);
@@ -527,6 +527,7 @@ async function main(): Promise<void> {
     process.stdout.write(`  step ${name}
 `);
   };
+  const erasedKeys: string[] = [];
   const gatesBefore = await sql('SELECT * FROM voice_private.voice_launch_capability_states WHERE capability_scope = ANY($1::text[])', [SCOPES]);
   const gatesEnabledBefore = Number((await sql("SELECT count(*) AS n FROM voice_private.voice_launch_capability_states WHERE feature_flag_state = 'ENABLED'"))[0]!.n);
   for (const scope of SCOPES) {
@@ -891,6 +892,8 @@ async function main(): Promise<void> {
       // turns and its recording rows; the export of an erased person holds nothing of the call.
       const [del] = await sql(`INSERT INTO personal_data_private.account_deletions (user_id, command_id, status, requested_at, final_at)
           VALUES ($1, gen_random_uuid(), 'SCHEDULED', clock_timestamp() - interval '8 days', clock_timestamp() - interval '1 day') RETURNING id`, [p.user]);
+      // QAN-BL-MATCH-07: the erasure takes the rows that name these files; their keys wait in the one media erasure queue, for the teardown to take out again.
+      for (const row of await sql(`SELECT o.storage_key AS key FROM voice_private.recording_objects o JOIN voice_private.recordings r ON r.id = o.recording_id WHERE r.user_id = $1`, [p.user])) erasedKeys.push(String(row.key));
       const [erased] = await sql('SELECT public.server_erase_account_v1($1) AS outcome', [del!.id]);
       const [left] = await sql(`SELECT (SELECT count(*) FROM voice_private.call_exchanges WHERE user_id = $1)::int AS exchanges,
           (SELECT count(*) FROM public.conversation_call_turns WHERE user_id = $1)::int AS call_turns,
@@ -907,7 +910,7 @@ async function main(): Promise<void> {
     tone.dispose();
     await A.app.close();
     await B.app.close();
-    await teardown(pool, humans, gatesBefore);
+    await teardown(pool, humans, gatesBefore, erasedKeys);
     await pool.end();
   }
   const check = new Pool({ connectionString: loopbackUrl(), max: 1 });
@@ -919,7 +922,8 @@ async function main(): Promise<void> {
         (SELECT count(*) FROM public.runtime_event_outbox WHERE subject_user_id = ANY($1::uuid[]))::int AS outbox_events,
         (SELECT count(*) FROM public.ai_provider_calls WHERE user_id = ANY($1::uuid[]))::int AS ledger_rows,
         (SELECT count(*) FROM public.users WHERE id = ANY($1::uuid[]))::int AS users,
-        ((SELECT count(*) FROM voice_private.voice_launch_capability_states WHERE feature_flag_state = 'ENABLED') - $2)::int AS gates_enabled_beyond_before`, [humans, gatesEnabledBefore])).rows;
+        (SELECT count(*) FROM introduction_sharing_private.media_erasure_queue WHERE storage_key = ANY($3::text[]))::int AS erasure_queue_keys,
+        ((SELECT count(*) FROM voice_private.voice_launch_capability_states WHERE feature_flag_state = 'ENABLED') - $2)::int AS gates_enabled_beyond_before`, [humans, gatesEnabledBefore, erasedKeys])).rows;
     record('X10 teardown: no fixture row left, every voice gate as it was', Object.values(left!).every((n) => n === 0), left!);
   } finally {
     await check.end();

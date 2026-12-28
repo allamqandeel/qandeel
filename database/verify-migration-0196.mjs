@@ -559,7 +559,15 @@ async function verifyCatalogue(report) {
       // RE-ANCHORED by ISR-01 Stage 7, the refinement (2026-12-26; declared): 0314 follows 0313.
       '0314_intel_semantic_review_01_understanding_grows_v1.sql',
       // RE-ANCHORED by ISR-01, the final focused package (2026-12-27; declared): 0315 follows 0314.
-      '0315_intel_semantic_review_01_shared_corrections_v1.sql'], 'after 0196 exactly the four COSMOS E-2 migrations, then 0201, then 0202, then 0203, then 0204, then 0205, then 0206, then 0207, then 0208, then 0209, then 0210, then 0211, then 0212, then 0213, then 0214, then 0215 .. 0223');
+      '0315_intel_semantic_review_01_shared_corrections_v1.sql',
+      // RE-ANCHORED by Protection & Memory Control (2026-12-28; declared): 0316 .. 0322 follow 0315.
+      '0316_protection_memory_control_erasure_fair_share_v1.sql',
+      '0317_protection_memory_control_supply_and_sending_v1.sql',
+      '0318_protection_memory_control_own_view_v1.sql',
+      '0319_protection_memory_control_held_knowledge_v1.sql',
+      '0320_protection_memory_control_natural_answers_v1.sql',
+      '0321_protection_memory_control_direct_correction_v1.sql',
+      '0322_protection_memory_control_older_knowledge_review_v1.sql'], 'after 0196 exactly the four COSMOS E-2 migrations, then 0201, then 0202, then 0203, then 0204, then 0205, then 0206, then 0207, then 0208, then 0209, then 0210, then 0211, then 0212, then 0213, then 0214, then 0215 .. 0223');
     const sql = readFileSync(new URL(`./migrations/${M0196}`, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
     const code = sql.replace(/^\s*--.*$/gmu, '').replace(/\$\$[\s\S]*?\$\$/gu, '$$$$');
     assert.equal((code.match(/^BEGIN;$/gmu) ?? []).length, 1);

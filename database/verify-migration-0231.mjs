@@ -329,7 +329,8 @@ async function verifyCatalogue(report) {
     assert.deepEqual(ANALYSIS_FAMILIES.map((f) => brains.filter((b) => b === f).length), [1, 1, 1, 1], 'each analysis family is one structured brain');
     // AI-COST-01 writes the PENDING row before the request and makes none without it (the premise of the proof).
     const accounting = source('ai-usage/ai-provider-call-accounting.ts');
-    const begin = accounting.indexOf('await this.ledger.begin({');
+    // RE-ANCHORED by Protection & Memory Control (0317, 2026-12-28; declared): the record has a name, since it may be asked again before the request leaves.
+    const begin = accounting.indexOf('standing = await this.ledger.begin(begin);');
     const invoke = accounting.indexOf('value = await invoke();');
     assert.ok(begin > 0 && invoke > begin && accounting.slice(begin, invoke).includes('throw new AiProviderCallAccountingUnavailableError();'),
       'the ledger row is begun before the request, and a failed begin refuses the request');
