@@ -1,7 +1,7 @@
 # ANDEEL: Protection & Memory Control Completion, record and final report
 
 **Task:** `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion`
-**Status:** `NOT CLOSED. ENGINEERING COMPLETE LOCALLY; FORMAL ACCEPTANCE NOT MET`. The check of the real Luna, resumed as the Product Owner directed, stopped by its rule at request 46 of 58, at the same ambiguous message as before (section 12). Nothing was pushed, merged, dispatched or activated.
+**Status:** `NOT CLOSED. ENGINEERING ACCEPTED FOR INTEGRATION (PRODUCT OWNER, 2026-12-29); FORMAL ACCEPTANCE NOT MET`. One push, one Draft pull request and one CI cycle are authorized; the merge is a separate decision (section 13). The check of the real Luna stopped by its rule at request 46 of 58 (section 12) and does not go on. Nothing is merged, hosted or activated.
 **Approved by the Product Owner, 2026-12-28:** W1 to W4 (W1 and W3 as amended) and the texts of the fact list in Arabic and English.
 **Contract:** [execution contract v1](ANDEEL_PROTECTION_AND_MEMORY_CONTROL_EXECUTION_CONTRACT_v1.md), section 15 binding. **Approved wording:** [W1 to W4](ANDEEL_LUNA_WORDING_FOR_APPROVAL_v1.md).
 **Branch:** `protection/memory-control-completion`, from `b1da53fb` (`main` `1f29b648` plus Stage 7's closure documents).
@@ -111,7 +111,7 @@ Expected **USD 0.08 to 0.23** (33 comparable requests cost 0.0436); ceiling **US
 
 ## 8. What still blocks the Final Integrated Real Experience
 
-1. The Product Owner's decision on the open points of section 12: the ambiguous yes, corrections while permission is withdrawn, and the 12 requests that were not sent (ordinary conversation above all).
+1. Decided on 2026-12-29 (section 13): the 12 requests are cancelled and stay untested; a correction after a withdrawal is made on the list. **The ambiguous yes must be resolved before real personal data is activated.**
 2. One authorized push and API CI: `MATCH-07` and `CI-14` on the four PostgREST versions, `CI-17` on an unchanged head; Mobile CI for the new list, and one look at it on the Android phone.
 3. Independent of this task: provider qualification, the consent text and its activation, hosted migrations, `INTEL-07`, `INTEL-32`, `CI-12`.
 
@@ -207,3 +207,23 @@ Expected **USD 0.08 to 0.23** (33 comparable requests cost 0.0436); ceiling **US
 **The long contract (`forward-safety`), on `4df25135` with the network closed: 25 of 35.** It runs every contract again on copies of the repository, and the 10 that did not pass did so for the same two contracts each time, no other. Both fail because of the closed network, not because of this task: `s8b-01-voice-bench-harness` proves its own network guard and expects that guard's words (alone it passes 50 of 50); `qan-inf-03` runs `expo-doctor`, which asks `exp.host` and `api.expo.dev` for a public schema although its name says offline. On `1d7b86cd`, before the network was closed, the whole passed 35 of 35. It was not repeated with the network open: a free run may not leave this computer. API CI runs it as it always did.
 
 **Found by the closed network, not of this task:** that `expo-doctor` check reaches Expo's servers in every local and CI run. It sends no personal data and reaches no model. Whether it should be made truly offline is a small, separate choice.
+
+## 13. The Product Owner's integration decision (2026-12-29)
+
+**Accepted:** `0cb9d69f` is the final engineering candidate, and the eight parts are complete as engineering. **Authorized:** one push of this branch, one Draft pull request, one CI cycle; a failed workflow is not run again by itself. **Not authorized:** merge, more paid requests, hosted migrations, real personal data, production.
+
+| Point | Decision |
+|---|---|
+| The check of the real Luna | Final at 46 of 58, USD 0.011. **The other 12 requests are cancelled.** What they would have shown stays untested: ordinary conversation (A14), the second round of held knowledge and attribution (A9) |
+| Formal acceptance | **Not met** (A10). No further corrective round, no change of Luna's wording |
+| The ambiguous "Yes!!", taken as a confirmation in both rounds | Stays recorded as a **risk of unintended forgetting. It must be resolved before real personal data is activated** (`QAN-BL-INTEL-52` p) |
+| Correcting in conversation after a withdrawal | The protection is not weakened for it. The person corrects on the list, which needs no new consent (below) |
+| Every other open protection point and release blocker | Stays open |
+
+**Direct correction without a new consent: shown (free, no model).** The shipped service, over a real local database, listed a person's fact, corrected it and listed it again with the permission withdrawn, and again with analysis paused. The consent record was the same before and after in both; no grant was asked for or made. After the withdrawal the corrected fact is given to no reply; while paused it is. Neither the route, the service nor the database function asks for the permission, and the screen shows the list whatever its state. `verify-migration-0321` D4 holds the same in every API CI. After a withdrawal this lasts until the stored knowledge is erased, 30 days later.
+
+**Against `main`.** `main` is still `1f29b648`, the commit this branch starts from: nothing to merge in, no migration number taken by another. `0316` to `0324` follow `0315`.
+
+**The database steps, once more, before the push (2026-12-29, free).** All 321 database steps of API CI ran on the final candidate, in four lanes side by side, each on its own database: 316 passed at once. Four (`0194`, `0195`, `0196`, `0207`) pin the list of migrations and had not been told of `0323` and `0324`; each was re-anchored to exactly those two names, asks for no less, and passed. One (`supabase-default-privilege-drift`) met a lane that was changing the same server-wide role, and passed alone. No step left a media key behind. The lanes are not GitHub's one sequence, so A2 keeps its status until CI gives it. No product code changed after `0cb9d69f`.
+
+**The closed network, as it stands.** `forward-safety` passed 25 of 35 with the network closed, for the two reasons of section 12, and was not run again. Neither the tests nor the guard were loosened. Its result with the network as CI has it is CI's to give.
