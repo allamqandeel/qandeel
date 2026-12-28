@@ -20,14 +20,25 @@ export async function server(sql, v = []) {
   await q('SET ROLE service_role');
   try { return (await q(sql, v)).rows; } finally { await q('RESET ROLE').catch(() => undefined); }
 }
+let inControl = false;
 export async function replica(work) {
+  // Inside a control the transaction is the control's: its own COMMIT here would keep whatever the control then changes (found on 0313 N2).
+  if (inControl) {
+    await q("SET LOCAL session_replication_role = 'replica'");
+    await work(); await q("SET LOCAL session_replication_role = 'origin'"); return;
+  }
   await q('BEGIN');
   await q("SET LOCAL session_replication_role = 'replica'");
   try { await work(); await q('COMMIT'); } catch (e) { await q('ROLLBACK'); throw e; }
 }
 export async function control(work) {
-  await q('BEGIN');
-  try { return await work(); } finally { await q('ROLLBACK').catch(() => undefined); await q('RESET ROLE').catch(() => undefined); }
+  await q('BEGIN'); inControl = true;
+  try {
+    const { at } = await one('SELECT transaction_timestamp()::text AS at');
+    const out = await work();
+    assert.equal((await one('SELECT transaction_timestamp()::text AS at')).at, at, 'a control stays in its own transaction, so that nothing of it is left');
+    return out;
+  } finally { inControl = false; await q('ROLLBACK').catch(() => undefined); await q('RESET ROLE').catch(() => undefined); }
 }
 export const section = (report, name, body) => report.section(name, async () => {
   try { await body(); } catch (e) { if (process.env.VERIFY_DEBUG) console.error(name, e); throw e; }

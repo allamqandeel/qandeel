@@ -1114,3 +1114,21 @@ The Product Owner authorized the local checks and, after them, the push, a pull 
 **Four checks still named the state before an approved change; none showed a product fault.** Each now follows it exactly: a passed fact is listed (`0311`), one certainty edge is added (`0315`), Reflect's worker reads one exact refusal (`QAN-BL-INTEL-52` (i)), and the `0312` verifier no longer swallows a refusal. They would have stopped CI. The contract count of section 21.4 did not include them.
 
 **Not run here:** the CI's Linux environment, PostgREST 12.2, 13 and 14, the Replay proofs against the S3 stand-in, and iOS. Passing here closes neither `QAN-BL-MATCH-07` nor `QAN-BL-CI-17`.
+
+## 31. The CI cycle of pull request #444, and the failure of 0314 T7 (2026-12-28)
+
+One cycle on `62302ae7`. Mobile CI passed. The iOS World gate decided that nothing concerned it; its simulator runs were **skipped**, not passed. API CI failed at the `0314` verifier, scenario T7. The iOS live call gate failed at `ITG-T9`.
+
+**T7 was a verification defect, not a product one.** The Product Owner authorized one free, local investigation.
+
+- **What supplied the name.** Reflect's material (`contexts[].name`) and the search for a forgotten matter (`forget_items_v1`); not the reply. The dependency was recorded, and all four understandings that rest on the forgotten fact were withheld.
+- **Why.** The negative control N2 of the `0313` verifier replaces `context_names_v1`, the question that withholds a name, by one that gives every name, inside a transaction it then rolls back. Before that it called `replica()`, whose own COMMIT ended the transaction. The replacement was therefore kept, and `0314`, the next step on GitHub's one database, ran without the protection.
+- **Why it passed here first.** Each step had its own copy of the database (section 30). That method cannot see what one step leaves to the next.
+- **Proof.** `0313` then `0314` on one database: T7 fails every time with GitHub's words, and that function is the only one changed. With the migrations' own function T7 passed in more than 300 repetitions, also under another language setting, time zone, planner settings and delays.
+- **Product.** No product path replaces the function. A person's deleted name is not given.
+
+**Correction, verification only** (`database/unified-verifier-support.mjs`): inside a control `replica()` stays in the control's transaction, and a control now fails if its transaction ended early. With the old COMMIT that guard refuses `0313` M1 and N2. No scenario, assertion or negative control was changed. `0297` to `0315` pass in GitHub's order on one database, and no function differs after any of them.
+
+**iOS live call:** `UT-3` and `ITG-T9` failed with the same words on `main` (`19627b06`) and on `273686af`, before Stage 7: `QAN-BL-CI-12`, which stays open. `ITG-01` to `ITG-09` passed. No mobile file changed.
+
+**Not run on GitHub,** because API CI stopped at `0314`: `0315`, the cross-topic knowledge check, the Replay media proofs, Redis Streams, the end-to-end intelligence proofs and the live PostgREST proofs. All but the Replay media proofs against the S3 stand-in passed locally; none counts as passed on GitHub. `QAN-BL-MATCH-07` and `QAN-BL-CI-17` stay open.
