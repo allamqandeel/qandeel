@@ -1,7 +1,7 @@
 # ANDEEL: Protection & Memory Control Completion, record and final report
 
 **Task:** `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion`
-**Status:** `ENGINEERING COMPLETE LOCALLY, LUNA'S APPROVED WORDING WIRED; NOT CLOSED`. The real Luna has not been checked. Nothing was pushed, merged, dispatched, activated or paid for.
+**Status:** `NOT CLOSED; ONE PROTECTION DEFECT OPEN (A3), WAITING FOR THE PRODUCT OWNER`. The sending correction is done (`3c883904`, `0323`); the free rehearsal of the paid check then found the defect of section 9. The real Luna has not been checked. Nothing was pushed, merged, dispatched, activated or paid for.
 **Approved by the Product Owner, 2026-12-28:** W1 to W4 (W1 and W3 as amended) and the texts of the fact list in Arabic and English.
 **Contract:** [execution contract v1](ANDEEL_PROTECTION_AND_MEMORY_CONTROL_EXECUTION_CONTRACT_v1.md), section 15 binding. **Approved wording:** [W1 to W4](ANDEEL_LUNA_WORDING_FOR_APPROVAL_v1.md).
 **Branch:** `protection/memory-control-completion`, from `b1da53fb` (`main` `1f29b648` plus Stage 7's closure documents).
@@ -29,7 +29,9 @@ Four things that are not the same, and stay apart here: engineering completion, 
 |---|---|---|
 | A1 | Met | `verify-migration-0316` 7/7; the unchanged P04 with 100 older voice keys, and with no voice store |
 | A2 | **Met in parts, not in one clean pass.** The one full run left 18 keys, all from one proof that has since been corrected; run again on the same database it adds none. The deletion proof (P04) passed on that database with those 18 keys still in it, and after the last step the queue was empty | section 3 |
-| A3, A5, A6 | Met | `0317` 22/22; `knowledge-standing.spec`, the reply, call and background suites |
+| A3 | **Not met.** Earlier reported as met; wrong. After a confirmed forgetting, one field of the next Reply request can still carry the forgotten words | section 9 |
+| A5 | Met since `0323`: 0 requests received after a change committed on another server; the same test without it received 15 | section 9 |
+| A6 | Met | `0317` 22/22; `knowledge-standing.spec`, the reply, call and background suites |
 | A4 | Met | `0317` (timer, restart, two people, retry; each charged to its own) |
 | A7 | Met | `0318` 10/10, as `authenticated`; Replay's own proofs unchanged |
 | A8 | Met for the engine | `0319` 12/12. What changed is told from authorized material only; where it cannot be told, Luna is told that |
@@ -60,7 +62,8 @@ The whole chain and the whole suites were not run again. A2 therefore keeps its 
 
 ## 4. Known limits
 
-- **The moment of sending: narrowed, not closed.** A request leaves on the database's answer, at most one second old. A change that another server commits in that moment may still find one request on its way. Its answer is refused when it returns: not kept and not used. What was sent cannot be recalled. **While a reply is being spoken**, a change made on another server is noticed only at its end, so sentences released until then may be heard.
+- **The moment of sending: closed for requests that carry the person's permission number (`0323`).** What was sent before a change cannot be recalled; its answer is refused. A pause, withdrawal, deletion or forgetting may take up to about 1.25 seconds longer when a request had just been let go. Outside this check: Shared World requests, and Listen (the person's own request to hear a saved message).
+- **While a reply is being spoken**, the other servers are told at once and stop. If that message is lost (Redis down), a sentence already with the voice finishes there; nothing new is asked for. A reply held by an interruption may send the audio already made when it resumes.
 
 - **Audio already made or delivered** when a deletion or a withdrawal commits may be heard to its end; the exchange is then kept out of what is remembered.
 - While a forgetting is being searched, an item with no recorded connection to the matter stays visible to its owner until it is read. When no place of the matter is known, all unread knowledge text is hidden until then; conversations and topics stay.
@@ -85,7 +88,7 @@ Two filters and the answer lists that decided in Luna's place are gone. No patte
 
 ## 7. The real Luna, later
 
-Not authorized yet. This replaces the table of contract section 9, inside the same limits.
+Authorized on 2026-12-28; not started (section 9). This replaces the table of contract section 9, inside the same limits.
 
 Free tests show that engineering obeys her answer. They cannot show how she reads a person's own words, or what she decides about a held fact.
 
@@ -111,3 +114,19 @@ Expected **USD 0.08 to 0.23** (33 comparable requests cost 0.0436); ceiling **US
 3. Independent of this task: provider qualification, the consent text and its activation, hosted migrations, `INTEL-07`, `INTEL-32`, `CI-12`.
 
 **Recommendation.** The paid check first, then one push and API CI. No material protection defect known here is left unreported; what remains of the sending moment is in section 4. This is not a statement of readiness for production.
+
+## 9. The focused correction, and the defect found before the paid check (2026-12-28)
+
+**The correction (`3c883904`, `0323`, USD 0.00, about 35 minutes of the 2 hours).** The database notes when it lets a request go; a pause, withdrawal, deletion or forgetting waits, at most about 1.25 seconds, until that time is over, then commits. The request is written to the network inside that time, with the connection already open, or not at all. Voice requests and the next sentences of a call ask the same question, and the other servers are told at once.
+
+- Two real server processes with a real database and queue: after a withdrawal, a pause and a second withdrawal, **0** requests were received (65, 66 and 66 before). The same test as it was before: **15** received, up to 1150 ms late.
+- `0323` 15 of 15 with two negative controls; voice 747 of 747; conversation, accounting, permission, transport, background and model suites 2628 of 2628, the areas touched last 489 of 489. The whole chain was not run again. The forward-safety contract ran while the code was still being edited and failed on two contracts; both pass on the final code, and it is run again on the commit that carries this section.
+- **To disclose:** during two test runs an unfinished version of the transport went past the tests' stand-in, and about 20 tests reached the provider's address with a placeholder key and synthetic text. All were refused. No real key was present and nothing was charged. Later runs block the network.
+
+**The defect.** Preparing the paid check on the whole application, free, showed that the next Reply request after a finished forgetting can carry the person's own request to forget, word for word («انسى إني …»), in the field `notWorkedThrough` (`0303`): earlier messages of the conversation that are not divided yet. That field is read without asking whether the words are withheld; the conversation history beside it does ask.
+
+- **When:** until the message has been divided, about 1 to 2 seconds with a local stand-in for the model, longer with the real one, and for up to three later messages if the division fails. Shown with analysis running and paused. With 10 seconds between the messages the request was clean. After a withdrawal the field is not sent.
+- **What it is not:** nothing reaches another person, and no stored fact returns. It is still a forgotten matter given to a model, so A3 is not met.
+- **Proposed, not started:** migration `0324`, one function: a message whose words are withheld is left out of that field. No new request, wording or rule.
+
+**The paid check has not started: 0 requests, USD 0.00.** The authorization stops it at a material protection defect and allows no further correction by itself. The check is ready (`scripts/protection-memory-control/real-luna/`): with that one field set aside, the free rehearsal passes with exactly 58 requests, and it stops on a wrong change, a leak and a forgotten matter that is told, and counts a missed answer as missed. It finds knowledge by its words and not by embeddings, and lets no background request leave, so that nothing goes beyond the 58. The provider balance is still to be confirmed.
