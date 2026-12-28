@@ -56,6 +56,7 @@ import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { bodyHolderOf, forgetAtomicityApplied, withoutForgetAtomicityLine } from './isr-01-0249-anchors.mjs';
+import { before0321 } from './pmc-0321-anchor.mjs'; // (0321, declared: a correction made on the screen counts by its own time)
 
 const evidence = {};
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
@@ -280,7 +281,7 @@ async function verifyCatalogue(report) {
     for (const [fn, pin] of PINS) {
       const holder = bodyHolderOf(fn, atomicity);
       const [{ src }] = await rows('SELECT prosrc AS src FROM pg_proc WHERE oid = $1::regprocedure', [holder]);
-      const [{ h: body }] = await rows("SELECT md5(replace($1, E'\\r', '')) AS h", [holder === fn ? src : withoutForgetAtomicityLine(src)]);
+      const [{ h: body }] = await rows("SELECT md5(replace($1, E'\\r', '')) AS h", [holder === fn ? before0321(fn.split('(')[0], src.replace(/\r\n/gu, '\n')) : withoutForgetAtomicityLine(src)]);
       assert.equal(body, pin, `${fn}: its pinned body (0229 rewrites none of 0228's)`);
     }
     const triggers = await rows(`SELECT tgname, pg_get_triggerdef(oid) AS def FROM pg_trigger

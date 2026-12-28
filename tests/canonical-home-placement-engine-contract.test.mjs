@@ -520,7 +520,11 @@ test('no database, Supabase, Nest, runtime, mobile, provider or B1 / B2a import;
       // declared re-anchor; previous pin: the list ended at verify-migration-0283.mjs): the 0285 verifier carries 0283's one
       // literal fixture Home under the same pinned shape, so a stewardship act can really be applied to a topic the world read
       // releases, and never defines, mirrors or calls an engine.
-      || file === 'database/verify-migration-0285.mjs') {
+      || file === 'database/verify-migration-0285.mjs'
+      // RE-ANCHORED by Protection & Memory Control (0318, 2026-12-28; a declared re-anchor; previous pin: the list ended at verify-migration-0285.mjs): the 0318
+      // verifier carries 0285's one literal fixture Home under the same pinned shape, so a topic can really be shown and withheld, and never defines, mirrors or
+      // calls an engine.
+      || file === 'database/verify-migration-0318.mjs') {
       const text = read(file);
       assert.equal((text.match(/OSDAP/gu) ?? []).length, 2, `${file} names the scheme exactly twice, as fixture values`);
       assert.equal((text.match(/home-placement/gu) ?? []).length, 1, `${file} names the engine version exactly once, as a fixture value`);

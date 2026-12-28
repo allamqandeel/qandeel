@@ -12,6 +12,8 @@ export type {
   UnderstandingDetailState,
   UnderstandingDisagreementResult,
   UnderstandingDiscussion,
+  UnderstandingFactCorrectionResult,
+  UnderstandingFactsState,
   UnderstandingReadStatus,
   UnderstandingResolutionResult,
   UnderstandingState,

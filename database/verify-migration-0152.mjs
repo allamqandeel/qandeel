@@ -60,6 +60,7 @@ import { substitutedBody, voiceFoundationApplied } from './voice-foundation-0183
 import { substitutedBody as notesBody, voiceNotesApplied } from './voice-notes-0186-substitutions.mjs';
 import { FINALIZE_CORE_V2, forgetAtomicityApplied, withoutForgetAtomicityLine } from './isr-01-0249-anchors.mjs';
 import { before0311Reliance, growthApplied, successorOf0311 } from './isr-01-0311-successor.mjs';
+import { before0321 } from './pmc-0321-anchor.mjs';
 
 const { Client } = pg;
 const databaseUrl = process.env.DATABASE_URL;
@@ -454,7 +455,7 @@ async function verifyCatalog() {
     // (the person's lock first) and v2 is the retrying entry point; the body is compared here from the core, that line removed.
     const atomicity = name === 'public.server_finalize_memory_control_turn_v2' && await forgetAtomicityApplied((t) => rows(t));
     const liveLines = atomicity ? normalizeBody(withoutForgetAtomicityLine(await liveBody(FINALIZE_CORE_V2))).split('\n')
-      : (name.endsWith('change_core_v1') ? before0311Reliance(await liveBody(signature)) : await liveBody(signature)).split('\n'); // ISR-01 Stage 7 (0311; declared)
+      : (name.endsWith('change_core_v1') ? before0311Reliance(await liveBody(signature)) : before0321(name, await liveBody(signature))).split('\n'); // ISR-01 Stage 7 (0311; declared); Protection & Memory Control (0321; declared)
     if (residualsStanding) assert.equal(liveLines.filter((line) => line.includes('-- CTKL-01 0229 PO-D7')).length, 1, 'L1 carries exactly one 0229 PO-D7 line');
     const live = residualsStanding ? liveLines.filter((line) => !line.includes('-- CTKL-01 0229 PO-D7')).join('\n') : liveLines.join('\n');
     const expected = knowledgeLinksStanding ? bodyOf(readFileSync(join(MIGRATIONS, '0213_cross_topic_knowledge_links_01_v1.sql'), 'utf8'), name, { replace: true })

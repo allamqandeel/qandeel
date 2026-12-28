@@ -96,3 +96,15 @@ test('0317 is default-deny and edits only the text it names', () => {
   for (const f of [...sql.matchAll(/CREATE FUNCTION ((?:public|cognition_private)\.\w+)\(/gu)].map((m) => m[1])) assert.match(sql.slice(sql.lastIndexOf('DO $$')), new RegExp(`'${f.replace('.', '\\.')}\\(`, 'u'), `${f} is named where rights are taken away`);
   assert.doesNotMatch(sql, /GRANT [^;']*(?:anon|authenticated)/u);
 });
+test('0321: the correction is one function, is default-deny, and the screen has no other act', () => {
+  const sql = read('database/migrations/0321_protection_memory_control_direct_correction_v1.sql');
+  for (const f of [...sql.matchAll(/CREATE FUNCTION ((?:public|cognition_private)\.\w+)\(/gu)].map((m) => m[1])) assert.ok(sql.slice(sql.lastIndexOf('DO $$')).includes(`'${f}'`), `${f} is named where rights are taken away`);
+  assert.doesNotMatch(sql, /GRANT [^;']*(?:anon|authenticated)/u);
+  const controller = read('apps/api/src/understanding/understanding-facts.controller.ts');
+  assert.match(controller, /@Controller\('understanding\/facts'\)\n@UseGuards\(SupabaseAuthGuard\)/u);
+  assert.deepEqual([...controller.matchAll(/@(Get|Post|Put|Patch|Delete)\(([^)]*)\)/gu)].map((m) => `${m[1]} ${m[2]}`), ['Get ', "Post ':ref/correction'"]);
+  assert.equal((controller.match(/request\.authenticatedUser\.userId/gu) ?? []).length, 2);
+  const service = read('apps/api/src/understanding/understanding-facts.service.ts');
+  assert.deepEqual([...service.matchAll(/'(server_\w+)'/gu)].map((m) => m[1]).sort(), ['server_correct_memory_v1', 'server_owner_facts_v1']);
+  assert.doesNotMatch(service, /interpretMemoryControl|explicitStatementCandidate|screenMemoryCapture/u, 'the words are written as they were typed');
+});

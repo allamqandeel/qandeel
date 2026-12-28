@@ -233,6 +233,10 @@ test('the record, the locators, the authority index and the backlog kickoff row 
 /** PC-01: W1A-01 keeps the full stop only in the T-08 stance slot; the analysis-language surface carries none. */
 const surfaceForm = (item, location, text) => (item.id === 'PC-01' && location.path.endsWith('analysis-copy.ts') ? text.replace(/\.$/u, '') : text);
 
+/** RE-ANCHORED by Protection & Memory Control (the Product Owner's approved copy, 2026-12-28; declared): what was forgotten is not said again, not even to say so. The manifest
+ *  keeps the text it approved then; what is in force now is this one, and the earlier one must be gone. */
+const LATER_APPROVED = { 'MEM-21': 'حسنًا، نسيت ذلك ولن أعود إليه مرة أخرى.' };
+
 test('Work Package B: every implemented unit is in each of its production sources, and its original is gone', async () => {
   const implemented = manifest.items.filter((item) => item.disposition === 'IMPLEMENT');
   assert.equal(implemented.length, 83);
@@ -241,7 +245,8 @@ test('Work Package B: every implemented unit is in each of its production source
       const source = await read(location.path);
       // ANDEEL brand migration (2026-12-19): the approved text under the brand rule — or, for a database-versioned consent
       // text the brand migration does not re-version (QAN-BL-BRAND-01), the approved text exactly.
-      const resolved = surfaceForm(item, location, item.resolvedText);
+      const resolved = surfaceForm(item, location, LATER_APPROVED[item.id] ?? item.resolvedText);
+      if (LATER_APPROVED[item.id]) assert.ok(!source.includes(item.resolvedText), `${item.id}: the text the later approval replaced is gone`);
       assert.ok(source.includes(rebrandHistoricalCopy(resolved)) || source.includes(resolved), `${item.id}: ${location.path} carries the approved text`);
       assert.ok(!source.includes(surfaceForm(item, location, item.original)), `${item.id}: ${location.path} no longer carries the superseded text`);
     }
@@ -251,20 +256,14 @@ test('Work Package B: every implemented unit is in each of its production source
   assert.equal(lang01('تعذّر إنشاء الحساب بهذه البيانات.'), 'تعذّر إنشاء الحساب بهذه البيانات.', 'an unamended string is itself');
 });
 
-test('Work Package B: the memory-control couplings move with the copy, and recognition only widens', async () => {
+test('Work Package B: the memory-control couplings move with the copy, and no word list reads an answer', async () => {
   const copy = await read('apps/api/src/memory/memory-control.copy.ts');
   assert.ok(copy.includes(".replace(/^وهناك/u, 'هناك')"), 'MEM-03: the first-section form drops the amended leading «و»');
   assert.ok(!copy.includes('/^وفيه/u'), 'the superseded derivation is gone');
+  // RE-ANCHORED by Protection & Memory Control (0320, Product Owner 2026-12-28; declared): Luna reads whose it is from the answer itself. The lists of accepted
+  // answers are gone, and none may come back.
   const interpreter = await read('apps/api/src/memory/memory-control.interpreter.ts');
-  const set = (name) => new Set([...new RegExp(`const ${name} = new Set\\(\\[([^\\]]*)\\]\\);`, 'u').exec(interpreter)[1].matchAll(/'([^']*)'/gu)].map((match) => match[1]));
-  const other = set('SUBJECT_OTHER');
-  const self = set('SUBJECT_SELF');
-  for (const answer of ['مش عني', 'لا مش عني', 'عن حد تاني', 'حد تاني', 'someone else', 'not me']) assert.ok(other.has(answer), `OTHER still recognises ${answer}`);
-  for (const answer of ['عني', 'انا', 'ليا', 'عن نفسي', 'بتاعي', 'me', 'about me', 'myself']) assert.ok(self.has(answer), `SELF still recognises ${answer}`);
-  for (const answer of ['عن شخص اخر', 'شخص اخر']) assert.ok(other.has(answer), `OTHER recognises the MSA echo ${answer}`);
-  assert.ok(self.has('عني انا'), 'SELF recognises the MSA echo عني انا');
-  assert.equal(other.size, 8, 'OTHER gains exactly the two MSA echoes');
-  assert.equal(self.size, 9, 'SELF gains exactly the one MSA echo');
+  assert.doesNotMatch(interpreter, /SUBJECT_OTHER|SUBJECT_SELF|'مش عني'|'عن حد تاني'|'not me'/u, 'no list of accepted answers decides whose a fact is');
 });
 
 // ---------------------------------------------------------------------------------------------------------------------

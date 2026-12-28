@@ -21,7 +21,8 @@ import { UnitHearingConfidenceReader } from './unit-hearing-confidence.reader';
  * (migration 0237): the erasure worker completes the person's deletions and the 30-day erasure after a withdrawal.
  * WP1.0 (0247): the person's own deletion of a topic, a Reading or a conversation (PersonDeletionController).
  * ISR-01 WP1.4 (0239): it also exports the one reader of per-unit hearing confidence (SHADOW / ACTIVE attribution only).
- * ISR-01 B-4 (0255): the re-evaluation of stored Readings and topic names against the sensitive-inference check (on demand).
+ * ISR-01 B-4 (0255): the re-evaluation of stored Readings and topic names against the sensitive-inference check (run before a
+ * consent is granted: CognitiveConsentService.grant).
  * ISR-01 AI-01 (0265): the provider disclosures of the reply, the Shared World and the Public World (the person's routes) and
  * the Personal reply's disclosure gate (exported: the written / voice-note turn and the live call consult it before sending).
  * ISR-01 Stage 3 (0282, contract §2.5): the person's corrections of their topics and the quiet notes, with no server switch

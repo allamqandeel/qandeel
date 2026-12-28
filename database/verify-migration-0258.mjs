@@ -209,10 +209,10 @@ async function personReading(u, s, statement = 'synthetic reading') {
   return id;
 }
 /** A Memory written by the person's own act (no post-response owner token: CONTEXT_ONLY, never fenced, never stopped). */
-async function memory(u) {
+async function memory(u, content = 'synthetic fixture memory') {
   const id = randomUUID();
   await q(`INSERT INTO public.memories (id, user_id, scope, type, content, source, confidence, importance, status)
-           VALUES ($1, $2, 'USER', 'PERSONAL_FACT', 'synthetic fixture memory', 'USER_STATED', 0.9, 0.5, 'ACTIVE')`, [id, u]);
+           VALUES ($1, $2, 'USER', 'PERSONAL_FACT', $3, 'USER_STATED', 0.9, 0.5, 'ACTIVE')`, [id, u, content]);
   return id;
 }
 /** A post-response analysis run of a turn (0236's fixture): the owner of the legacy writers' writes. */
@@ -572,7 +572,9 @@ async function commandsUnderHeld(report) {
     const [s1, s2] = [await newSession(u), await newSession(u)];
     const [u1, u2] = await units(u, s1, ['USER', 'USER']);
     await units(u, s2, ['USER']);
-    const [m1, m2, kept] = [await memory(u), await memory(u), await memory(u)];
+    // RE-ANCHORED by Protection & Memory Control (0320, 2026-12-28; declared): an equal copy goes with the forgotten Memory and is marked at once, so what is kept
+    // and what is deleted on its own afterwards say something else. No assertion changes.
+    const [m1, m2, kept] = [await memory(u), await memory(u, 'another synthetic memory'), await memory(u, 'a third synthetic memory')];
     const thread = await topic(u, s1, u1);
     const reading = await personReading(u, s1);
     // Reads of correct, permitted knowledge continue.

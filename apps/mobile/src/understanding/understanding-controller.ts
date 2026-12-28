@@ -20,6 +20,9 @@
  *     command identity of its own (never the disagreement's); a retry after a lost answer is the SAME command. It is not
  *     an undo: the disagreement stays in the item's history, the discussion stays open, and a later "I see it
  *     differently" is a new disagreement.
+ *   - 0321 — the facts ANDEEL keeps, read with the items, and the reader's correction of one: bound to the words that were shown
+ *     and to ONE command identity (the same words for the same fact, sent again, are the SAME command). Nothing is said to be
+ *     saved before the server says so; when the fact is no longer the one shown, the facts are read again and nothing is done.
  *   - One talk, one disagreement and one resolution request at a time.
  */
 import type {
@@ -27,6 +30,9 @@ import type {
   UnderstandingDetailView,
   UnderstandingDisagreementOutcome,
   UnderstandingDiscussionOutcome,
+  UnderstandingFactCorrectionOutcome,
+  UnderstandingFactView,
+  UnderstandingFactsOutcome,
   UnderstandingItemView,
   UnderstandingListOutcome,
   UnderstandingResolutionOutcome,
@@ -62,7 +68,17 @@ export interface UnderstandingState {
   readonly detail: UnderstandingDetailState | null;
   readonly talk: 'IDLE' | 'OPENING' | 'FAILED';
   readonly discussion: UnderstandingDiscussion | null;
+  readonly facts: UnderstandingFactsState;
 }
+
+/** 0321. `correction` is what the reader's last correction came to; SENDING and FAILED name the fact it is about. */
+export interface UnderstandingFactsState {
+  readonly status: UnderstandingReadStatus;
+  readonly items: readonly UnderstandingFactView[];
+  readonly correction: { readonly state: 'SENDING' | 'FAILED'; readonly ref: string } | { readonly state: 'SAVED' | 'CHANGED' } | null;
+}
+
+export type UnderstandingFactCorrectionResult = 'SAVED' | 'CHANGED' | 'FAILED';
 
 export interface UnderstandingTransport {
   readItems(): Promise<UnderstandingListOutcome>;
@@ -71,6 +87,8 @@ export interface UnderstandingTransport {
   closeDiscussion(ref: string): Promise<boolean>;
   disagree(ref: string, commandId: string, revision: string): Promise<UnderstandingDisagreementOutcome>;
   resolveDisagreement(ref: string, commandId: string, revision: string): Promise<UnderstandingResolutionOutcome>;
+  readFacts(): Promise<UnderstandingFactsOutcome>;
+  correctFact(ref: string, commandId: string, text: string): Promise<UnderstandingFactCorrectionOutcome>;
 }
 
 /**
@@ -113,6 +131,10 @@ export interface UnderstandingController {
   disagree(): Promise<UnderstandingDisagreementResult | null>;
   /** W3-CORR-U — "I agree with this now" for the discussed item. `null` when refused (not under review, or in flight). */
   agree(): Promise<UnderstandingResolutionResult | null>;
+  /** 0321 — the right words for a fact that is shown. `null` when refused (not shown, empty, the same words, or one in flight). */
+  correctFact(ref: string, text: string): Promise<UnderstandingFactCorrectionResult | null>;
+  /** The reader opened or left a correction: what the last one came to is no longer said. */
+  clearFactCorrection(): void;
   /** The reader ends the discussion context. Local first; the server is told once. */
   endDiscussion(): void;
   retire(): void;
@@ -134,7 +156,7 @@ export function mintUnderstandingCommandId(): string {
   return `${hex(8)}-${hex(4)}-4${hex(3)}-${variant}${hex(3)}-${hex(12)}`;
 }
 
-const INITIAL: UnderstandingState = Object.freeze({ list: 'LOADING', items: [], detail: null, talk: 'IDLE', discussion: null });
+const INITIAL: UnderstandingState = Object.freeze({ list: 'LOADING', items: [], detail: null, talk: 'IDLE', discussion: null, facts: Object.freeze({ status: 'LOADING' as const, items: [], correction: null }) });
 
 export function createUnderstandingController({
   transport,
@@ -148,6 +170,10 @@ export function createUnderstandingController({
   let talking = false;
   let disagreeing = false;
   let agreeing = false;
+  let factsRead = 0;
+  let correcting = false;
+  /** 0321: same fact, same words → same command. */
+  let factCommand: { readonly ref: string; readonly text: string; readonly id: string } | null = null;
   /** The ONE command identity for the disagreement the reader is making: same item, same revision → same command. */
   let command: { readonly ref: string; readonly revision: string; readonly id: string } | null = null;
   /** W3-CORR-U: the resolution's OWN command identity, by the same rule and never shared with a disagreement. */
@@ -162,6 +188,16 @@ export function createUnderstandingController({
   const updateDiscussion = (ref: string, next: Partial<UnderstandingDiscussion>) => {
     if (state.discussion === null || state.discussion.ref !== ref) return;
     update({ discussion: { ...state.discussion, ...next } });
+  };
+
+  const updateFacts = (next: Partial<UnderstandingFactsState>) => update({ facts: { ...state.facts, ...next } });
+  const readFacts = async () => {
+    const read = ++factsRead;
+    updateFacts({ status: 'LOADING' });
+    const outcome = await transport.readFacts().catch((): UnderstandingFactsOutcome => ({ kind: 'UNAVAILABLE' }));
+    if (!live() || read !== factsRead) return;
+    // Facts that could not be read again are not shown as they were: one of them may have been corrected or forgotten.
+    updateFacts(outcome.kind === 'READ' ? { status: 'READY', items: outcome.facts } : { status: 'UNAVAILABLE', items: [] });
   };
 
   const readDetail = (ref: string) => {
@@ -190,6 +226,7 @@ export function createUnderstandingController({
     refresh() {
       if (!live()) return;
       const read = ++listRead;
+      void readFacts();
       update({ list: 'LOADING' });
       void transport.readItems().then(
         (outcome) => {
@@ -352,6 +389,32 @@ export function createUnderstandingController({
       } finally {
         agreeing = false;
       }
+    },
+    async correctFact(ref, typed) {
+      const text = typed.replace(/\s+/gu, ' ').trim();
+      const fact = state.facts.items.find((value) => value.ref === ref);
+      if (!live() || correcting || fact === undefined || text === '' || text === fact.text.trim()) return null;
+      if (factCommand === null || factCommand.ref !== ref || factCommand.text !== text) factCommand = { ref, text, id: newCommandId() };
+      correcting = true;
+      updateFacts({ correction: { state: 'SENDING', ref } });
+      try {
+        const outcome = await transport.correctFact(ref, factCommand.id, text).catch((): UnderstandingFactCorrectionOutcome => ({ kind: 'FAILED' }));
+        if (!live()) return 'FAILED';
+        if (outcome.kind === 'FAILED') {
+          updateFacts({ correction: { state: 'FAILED', ref } });
+          return 'FAILED';
+        }
+        factCommand = null;
+        const result = outcome.kind === 'CORRECTED' ? 'SAVED' : 'CHANGED';
+        updateFacts({ correction: { state: result } });
+        await readFacts();
+        return result;
+      } finally {
+        correcting = false;
+      }
+    },
+    clearFactCorrection() {
+      if (live() && !correcting && state.facts.correction !== null) updateFacts({ correction: null });
     },
     endDiscussion() {
       const discussion = state.discussion;

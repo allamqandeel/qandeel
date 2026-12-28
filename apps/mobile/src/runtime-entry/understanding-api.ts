@@ -7,6 +7,8 @@
  *   DELETE /understanding/items/:ref/discussion   — close that discussion
  *   POST   /understanding/items/:ref/disagreement — an explicit disagreement (U3): Contested / Under Review
  *   POST   /understanding/items/:ref/disagreement/resolve — an explicit agreement (W3-CORR-U): no longer under review
+ *   GET    /understanding/facts                   — the facts ANDEEL keeps (0321)
+ *   POST   /understanding/facts/:ref/correction   — the right words for one of them, typed by the reader (0321)
  *
  * A transport and nothing else, exactly like the account clients: it holds no credential (it goes through the AC-01
  * request-time seam its caller hands it), sends no user id, never repeats a request and never decides what an outcome
@@ -45,6 +47,7 @@ const MAX_ITEMS = 32;
 const MAX_CONTEXT = 8;
 const MAX_ALTERNATIVES = 4;
 const MAX_EVOLUTION = 16;
+const MAX_FACTS = 500;
 
 export interface UnderstandingItemView {
   /** Opaque; it names nothing and resolves only for this reader. */
@@ -115,6 +118,24 @@ export type UnderstandingResolutionOutcome =
   /** No usable answer: it is not known whether it was resolved. The SAME command may be sent again. */
   | { readonly kind: 'FAILED' };
 
+/** 0321: a fact ANDEEL keeps. The reference is opaque and names exactly these words. */
+export interface UnderstandingFactView {
+  readonly ref: string;
+  readonly text: string;
+}
+
+export type UnderstandingFactsOutcome =
+  | { readonly kind: 'READ'; readonly facts: readonly UnderstandingFactView[] }
+  | { readonly kind: 'UNAVAILABLE' };
+
+export type UnderstandingFactCorrectionOutcome =
+  /** These are its words now (also when the same command was sent again). */
+  | { readonly kind: 'CORRECTED' }
+  /** It is not the fact that was shown any more; nothing was done. */
+  | { readonly kind: 'CHANGED' }
+  /** It is not known to have been saved. The SAME command may be sent again. */
+  | { readonly kind: 'FAILED' };
+
 export interface UnderstandingApiConfig {
   /** Origin plus any base path, without a trailing slash. */
   readonly baseUrl: string;
@@ -158,6 +179,20 @@ export function decodeUnderstandingList(body: unknown): readonly UnderstandingIt
     items.push(item);
   }
   return items;
+}
+
+export function decodeUnderstandingFacts(body: unknown): readonly UnderstandingFactView[] | null {
+  if (!isRecord(body) || !hasExactly(body, ['facts']) || !Array.isArray(body.facts) || body.facts.length > MAX_FACTS) return null;
+  const refs = new Set<string>();
+  const facts: UnderstandingFactView[] = [];
+  for (const entry of body.facts as unknown[]) {
+    if (!isRecord(entry) || !hasExactly(entry, ['ref', 'text'])) return null;
+    const { ref, text } = entry;
+    if (typeof ref !== 'string' || !TOKEN.test(ref) || refs.has(ref) || !isText(text)) return null;
+    refs.add(ref);
+    facts.push({ ref, text });
+  }
+  return facts;
 }
 
 export function decodeUnderstandingDetail(body: unknown): UnderstandingDetailView | null {
@@ -207,6 +242,29 @@ export class UnderstandingApiClient implements CognitiveConsentTransport {
     if (body === undefined) return { kind: 'UNAVAILABLE' };
     const items = decodeUnderstandingList(body);
     return items === null ? { kind: 'UNAVAILABLE' } : { kind: 'READ', items };
+  }
+
+  async readFacts(): Promise<UnderstandingFactsOutcome> {
+    const body = await this.readJson('/understanding/facts');
+    const facts = body === undefined ? null : decodeUnderstandingFacts(body);
+    return facts === null ? { kind: 'UNAVAILABLE' } : { kind: 'READ', facts };
+  }
+
+  /** 0321 — issued once. The body is the command identity and the words the reader typed for this fact, and nothing else. */
+  async correctFact(ref: string, commandId: string, text: string): Promise<UnderstandingFactCorrectionOutcome> {
+    if (!TOKEN.test(ref) || !COMMAND.test(commandId)) return { kind: 'FAILED' };
+    let response: Awaited<ReturnType<RuntimeHttpFetch>>;
+    try {
+      response = await this.config.fetch(`${this.config.baseUrl}/understanding/facts/${ref}/correction`, {
+        method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ commandId, text }),
+      });
+      if (response.status === 409) return { kind: 'CHANGED' };
+      if (!response.ok) return { kind: 'FAILED' };
+      const body: unknown = await response.json();
+      return isRecord(body) && hasExactly(body, ['corrected']) && body.corrected === true ? { kind: 'CORRECTED' } : { kind: 'FAILED' };
+    } catch {
+      return { kind: 'FAILED' };
+    }
   }
 
   async readItem(ref: string): Promise<UnderstandingDetailOutcome> {

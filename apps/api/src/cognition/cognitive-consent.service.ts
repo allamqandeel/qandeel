@@ -3,6 +3,7 @@ import { BadRequestException, Injectable, ServiceUnavailableException } from '@n
 import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
 import { COGNITIVE_CONSENT_STATES, type CognitiveConsentState } from './cognition.types';
 import { personCachePurge } from './person-cache-purge';
+import { SensitiveInferenceReevaluationService } from './sensitive-inference-reevaluation.service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const VERSION = /^COGNITIVE_ANALYSIS_V[1-9][0-9]{0,3}$/u;
@@ -53,7 +54,7 @@ const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').diges
  */
 @Injectable()
 export class CognitiveConsentService {
-  constructor(private readonly serverApi: SupabaseServiceRoleApiService) {}
+  constructor(private readonly serverApi: SupabaseServiceRoleApiService, private readonly older: SensitiveInferenceReevaluationService) {}
 
   async state(userId: string) {
     // ISR-01 (0257): v2 is 0250's view unchanged plus the DEC-17 erasure state and whether any understanding is held.
@@ -74,8 +75,13 @@ export class CognitiveConsentService {
     };
   }
 
+  /**
+   * The consent promises that nothing sensitive is inferred which the person did not say. What was formed before they agreed is therefore checked first
+   * (QAN-BL-INTEL-22): until that has finished nothing is granted, so nothing older is used; a check that fails grants nothing, and the person may try again.
+   */
   async grant(userId: string, body: unknown) {
     const { commandId, version } = parse(body, true);
+    await this.older.reevaluatePerson(userId).catch(() => { throw unavailable(); });
     const row = await this.first<{ outcome: string }>('server_grant_cognitive_consent_v1', { p_user_id: userId, p_command_id: commandId, p_consent_version: version });
     if (row?.outcome === 'GRANTED' || row?.outcome === 'VERSION_NOT_CURRENT') return { outcome: row.outcome };
     if (row?.outcome === 'COMMAND_CONFLICT') throw invalid();

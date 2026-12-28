@@ -34,6 +34,8 @@ export interface FormationCitable { readonly memoryId: string; readonly content:
 /** Resolves an answer over the request's handles. Everything unresolved is dropped, never guessed. */
 export function verifyFormationWith(
   extras: KnowledgeFormationExtras, cite: (handle: string) => FormationCitable | null, known: readonly FormationKnownReading[],
+  /** Told of each reading refused for a sensitive matter nobody stated. No content. */
+  refused: () => void = () => undefined,
 ): VerifiedFormation {
   const context = { readings: known };
   const resolved = (list: readonly string[], taken: Set<string>): string[] => {
@@ -73,7 +75,7 @@ export function verifyFormationWith(
     // A Reading rests on what the person said: with no resolvable support it is not formed.
     if (supporting.length === 0) continue;
     const stated = [...proposal.supports, ...proposal.contradicts].map((handle) => cite(handle)?.content ?? '');
-    if (checkSensitiveInference([statement], stated).outcome !== 'ACCEPTED') continue;
+    if (checkSensitiveInference([statement], stated).outcome !== 'ACCEPTED') { refused(); continue; }
     existing.add(statement);
     const grewFrom = [...new Set((proposal.grewFrom ?? []).flatMap((handle) => known.find((reading) => reading.handle === handle)?.readingId ?? []))];
     readings.push({ id: randomUUID(), statement, type: FORMATION_READING_TYPE, domain: FORMATION_READING_DOMAIN, supporting, contradicting, ...(grewFrom.length > 0 ? { grewFrom } : {}) });

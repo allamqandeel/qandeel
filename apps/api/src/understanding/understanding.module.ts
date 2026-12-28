@@ -6,6 +6,7 @@ import { MemoryModule } from '../memory/memory.module';
 import { ObservabilityModule } from '../observability/observability.module';
 import { UnderstandingController } from './understanding.controller';
 import { UnderstandingRepository } from './understanding.repository';
+import { UnderstandingFactsModule } from './understanding-facts.module';
 import { UnderstandingService } from './understanding.service';
 
 /**
@@ -17,7 +18,7 @@ import { UnderstandingService } from './understanding.service';
  * re-evaluation's outcome visible.
  */
 @Module({
-  imports: [MemoryModule, HypothesisModule, ObservabilityModule],
+  imports: [MemoryModule, HypothesisModule, ObservabilityModule, UnderstandingFactsModule],
   controllers: [UnderstandingController],
   providers: [SupabaseAuthService, SupabaseAuthGuard, UnderstandingRepository, UnderstandingService],
 })

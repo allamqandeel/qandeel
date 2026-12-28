@@ -110,4 +110,12 @@ describe('ISR-01 B-4: a live label never states an unstated sensitive matter', (
     const stated = { ...input, newEvidence: [{ seq: 1, text: 'my depression is back and work is piling up' }] } as AttentionEvaluationInput;
     expect(parseAttentionAnswer(answer, stated)?.developments.map((d) => d.subjectKey)).toEqual(['mood', 'work-load']);
   });
+
+  it('the context carried on is held to the same: unstated it is dropped and counted, stated it stays (QAN-BL-INTEL-22)', () => {
+    const input = { track: 'USER', priorText: 'I am exhausted', carryRequired: true, contextCarry: null, openSubjects: [], foldedSubjects: [], threads: [], newEvidence: [{ seq: 1, text: 'work is piling up' }] } as unknown as AttentionEvaluationInput;
+    const carrying = (contextCarry: string) => JSON.stringify({ contextCarry, developments: [] });
+    expect(parseAttentionAnswer(carrying('they are struggling with depression'), input)).toEqual({ developments: [], contextCarry: null, sensitiveRefused: 1 });
+    expect(parseAttentionAnswer(carrying('they are exhausted by work'), input)).toEqual({ developments: [], contextCarry: 'they are exhausted by work' });
+    expect(parseAttentionAnswer(carrying('their depression is back'), { ...input, contextCarry: 'they told of their depression' } as AttentionEvaluationInput)).toEqual({ developments: [], contextCarry: 'their depression is back' });
+  });
 });

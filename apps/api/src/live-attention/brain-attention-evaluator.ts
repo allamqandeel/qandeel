@@ -155,7 +155,7 @@ export class BrainAttentionEvaluator implements AttentionEvaluator {
       const parsed = parseAttentionAnswer(response.content, input);
       const providerMs = this.now() - started;
       if (!parsed) return { kind: 'REFUSED', usage, providerMs };
-      return { kind: parsed.developments.length > 0 ? 'DEVELOPMENTS' : 'NONE', developments: parsed.developments, contextCarry: parsed.contextCarry, usage, providerMs };
+      return { kind: parsed.developments.length > 0 ? 'DEVELOPMENTS' : 'NONE', developments: parsed.developments, contextCarry: parsed.contextCarry, ...(parsed.sensitiveRefused ? { sensitiveRefused: parsed.sensitiveRefused } : {}), usage, providerMs };
     } catch (error) {
       const providerMs = this.now() - started;
       if (controller.signal.aborted || isBrainTimeout(error)) return { kind: 'TIMEOUT', usage, providerMs };
@@ -179,7 +179,7 @@ function usageOf(response: StructuredBrainCompletion): AttentionUsage | null {
  * (`dependsOnSeq` rising, then the model's order: A2 §2).
  */
 export function parseAttentionAnswer(value: unknown, input: AttentionEvaluationInput):
-  { readonly developments: readonly AttentionDevelopment[]; readonly contextCarry: string | null } | null {
+  { readonly developments: readonly AttentionDevelopment[]; readonly contextCarry: string | null; readonly sensitiveRefused?: number } | null {
   try {
     if (typeof value !== 'string' || value.length === 0 || value.length > 100_000) return null;
     const parsed = JSON.parse(value) as Record<string, unknown>;
@@ -220,7 +220,10 @@ export function parseAttentionAnswer(value: unknown, input: AttentionEvaluationI
     // only closes a subject and is kept. A deterministic lexical check: no I/O, no added latency of note, nothing logged.
     const grounding = [input.priorText, ...input.newEvidence.map((e) => e.text), ...input.threads.map((t) => t.name)];
     const stated = developments.filter((d) => d.op !== 'SET' || !sensitiveInferenceNotStated([d.label], grounding));
-    return { developments: stated.map(({ order: _order, ...d }) => d), contextCarry };
+    // The context she carries to the next span is held to the same (what she was given of it before was checked then); refused, the one before it stays.
+    const carryStated = contextCarry === null || !sensitiveInferenceNotStated([contextCarry], input.contextCarry === null ? grounding : [...grounding, input.contextCarry]);
+    const sensitiveRefused = developments.length - stated.length + (carryStated ? 0 : 1);
+    return { developments: stated.map(({ order: _order, ...d }) => d), contextCarry: carryStated ? contextCarry : null, ...(sensitiveRefused > 0 ? { sensitiveRefused } : {}) };
   } catch {
     return null;
   }

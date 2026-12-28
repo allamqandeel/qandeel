@@ -110,7 +110,7 @@ describe('ISR-01 drill A1-P4: in-process caches are purged by the person\'s comm
   it('A1-P4-K5 the person\'s pause and withdrawal purge at once (also when the answer is lost); a resume does not', async () => {
     const purge = jest.spyOn(personCachePurge, 'purgePerson');
     const rpc = jest.fn(async (name: string) => [{ outcome: name.includes('pause') ? 'PAUSED' : name.includes('withdraw') ? 'WITHDRAWN' : 'RESUMED' }]);
-    const service = new CognitiveConsentService({ rpc } as never);
+    const service = new CognitiveConsentService({ rpc } as never, {} as never);
     const body = () => ({ commandId: '00000000-0000-4000-8000-00000000e001' });
     await service.act(A, 'pause', body());
     await service.act(A, 'withdraw', body());

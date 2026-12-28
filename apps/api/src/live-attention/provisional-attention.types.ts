@@ -86,6 +86,8 @@ export type AttentionEvaluationResult =
     readonly developments: readonly AttentionDevelopment[];
     /** Null: keep the carried context as it is. */
     readonly contextCarry: string | null;
+    /** How many of its labels and carried contexts named a sensitive matter nobody stated, and were dropped. A count, never what. */
+    readonly sensitiveRefused?: number;
     readonly usage: AttentionUsage | null;
     readonly providerMs: number;
   }

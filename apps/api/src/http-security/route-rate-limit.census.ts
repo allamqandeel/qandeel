@@ -89,6 +89,9 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   // S8A-05 CP2 — this item, at the revision seen, as a Public topic draft's source (0180): it resolves the source, as
   // setting a conversation source does, so it takes the same strict class. No new class.
   'POST /understanding/items/:ref/public-topic': 'SECURITY_SENSITIVE',
+  // 0321: the facts that are kept, and the person's correction of one.
+  'GET /understanding/facts': 'AUTHENTICATED',
+  'POST /understanding/facts/:ref/correction': 'AUTHENTICATED',
   // INTEL-SEMANTIC-REVIEW-01 (WP1.0): the cognitive-analysis consent; a grant is consent, as the voice grant.
   'GET /understanding/consent': 'AUTHENTICATED',
   'POST /understanding/consent/grant': 'SECURITY_SENSITIVE',

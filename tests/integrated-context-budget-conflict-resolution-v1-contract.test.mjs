@@ -467,8 +467,17 @@ function assertIntegratedContextBudgetContract(world) {
     || !world.personalReply.includes('.filter(({ h }) => handles.has(h)).map((handle) => {'))
     violated('only the items the FINAL request carries are reported as supplied');
   // RE-PINNED by ISR-01 Stage 5 (0293): one record for both kinds, Readings and Memories, of the same final request.
-  const receivedAt = world.orchestrator.indexOf('await this.recordSupply(userId, userTurn, assembled);');
-  if (receivedAt < 0 || !(generateAt < receivedAt))
+  // RE-ANCHORED by Protection & Memory Control (0320, 2026-12-28; declared): an answer to an open question records it too, inside `answered`, which is only ever
+  // called with what the provider answered. Every other place still stands after the generation.
+  const record = 'await this.recordSupply(userId, userTurn, assembled);';
+  const answeredAt = world.orchestrator.indexOf('const answered = async (intents: ReplyIntents, beside: string');
+  const answeredEnd = answeredAt < 0 ? -1 : world.orchestrator.indexOf('\n      };', answeredAt);
+  const places = [...world.orchestrator.matchAll(new RegExp(record.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'), 'gu'))].map(({ index }) => index).filter((at) => !(answeredAt < at && at < answeredEnd));
+  const receivedAt = places[0] ?? -1;
+  const calls = [...world.orchestrator.matchAll(/await answered\((separated|streamed)\.intents, /gu)];
+  if (answeredAt > 0 && (calls.length !== (world.orchestrator.match(/\banswered\(/gu) ?? []).length || calls.length === 0))
+    violated('received Readings and Memories are recorded from the FINAL request, AFTER successful provider generation');
+  if (receivedAt < 0 || places.some((at) => at < generateAt))
     violated('received Readings and Memories are recorded from the FINAL request, AFTER successful provider generation');
   const supplyRecord = slice(world.orchestrator, 'private async recordSupply(', '\n  }');
   if (!supplyRecord.includes('this.repository.recordReadingSupply({ sourceTurnId: userTurn.id, hypothesisIds: readings })')

@@ -166,11 +166,13 @@ async function catalogue(report) {
 
 async function readings(report, w) {
   await report.section('R1 READING: the review page; an exclusion bars exactly that Reading on every fence; stated and ordinary Readings stay', async () => {
-    const page = await review(w.u, 'READING');
+    const weighed = (await one('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [READER])).prosrc.includes('h.contradicting_evidence_ids');
+    const page = (await review(w.u, 'READING')).map((r) => ({ ...r, person_words: [...r.person_words].sort() }));
     const byId = Object.fromEntries(page.map((r) => [r.subject_id, r]));
     assert.deepEqual(Object.keys(byId).sort(), sorted(w.inferred, w.stated, w.ordinary));
     assert.deepEqual(byId[w.inferred], { subject_id: w.inferred, formed_texts: ['The person may be depressed.', 'Low mood lasts weeks.'],
-      person_words: ['I am tired all the time.'] }, 'the Reading\'s texts and ONLY its supporting Memory (never the contradicting one)');
+      // RE-ANCHORED by 0322 (Protection & Memory Control, declared; was: only what supports it): the check hears what formation hears, what was said against it too.
+      person_words: ['I am tired all the time.', ...(weighed ? ['synthetic contradicting memory'] : [])] }, 'the Reading\'s texts and its own Memories');
     assert.deepEqual(await readFilter(w.u, [w.inferred, w.stated, w.ordinary]), sorted(w.inferred, w.stated, w.ordinary), 'before: all three readable');
     assert.deepEqual(await exclude(w.u, [{ kind: 'READING', id: w.inferred, categories: ['HEALTH'] }]), [`READING:${w.inferred}`]);
     assert.deepEqual(await exclude(w.u, [{ kind: 'READING', id: w.inferred, categories: ['HEALTH'] }]), [], 'a repeat is a no-op');

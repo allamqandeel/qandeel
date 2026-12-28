@@ -169,13 +169,16 @@ const DETECTORS = {
 test('every Understanding source exists and the module is composed by the application root, not the Conversation', () => {
   for (const path of Object.values(FILES)) assert.equal(existsSync(new URL(path, root)), true, path);
   assert.deepEqual(readdirSync(new URL(DIR, root)).filter((name) => !name.endsWith('.spec.ts')).sort(),
-    Object.values(FILES).map((path) => path.split('/').pop()).sort(), 'no unreviewed production file in the module');
+    // RE-ANCHORED by Protection & Memory Control part 6 (0321, PO 2026-12-28; declared): the facts ANDEEL keeps and their correction stand beside the projection, in
+    // files and a module of their own held by protection-memory-control-contract; the projection itself keeps its files and every rule here.
+    [...Object.values(FILES).map((path) => path.split('/').pop()), 'understanding-facts.controller.ts', 'understanding-facts.module.ts', 'understanding-facts.service.ts'].sort(), 'no unreviewed production file in the module');
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 (WP1.0, the cognition module beside migration 0235, 2026-12-15; a declared
   // re-anchor): the application root composes CognitionModule right after UnderstandingModule, and nothing else after it.
   assert.match(read('apps/api/src/app.module.ts'), /imports: \[[^\]]*, AccountModule, UnderstandingModule, CognitionModule\]/u);
   assert.doesNotMatch(read('apps/api/src/conversation/conversation.module.ts'), /Understanding/u);
   // PROD-OPS-01 admits exactly the content-free telemetry module, for the Confidence re-evaluation's visibility.
-  assert.match(code.module, /imports: \[MemoryModule, HypothesisModule, ObservabilityModule\]/u);
+  // RE-ANCHORED by Protection & Memory Control part 6 (0321, PO 2026-12-28; declared): and the facts' own module, which brings nothing into this one.
+  assert.match(code.module, /imports: \[MemoryModule, HypothesisModule, ObservabilityModule, UnderstandingFactsModule\]/u);
 });
 
 test('the shipped projection is clean under every detector', () => {

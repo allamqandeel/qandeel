@@ -27,9 +27,11 @@ async function told(u, content, name) {
   await attributed(null, unit, thread);
   const m = fact(); await capture(u, s, unit.turn, [m]);
   await replica(async () => {
+    await q("INSERT INTO public.conversation_world_spatial_authorities (user_id, address_scheme, created_at) VALUES ($1, 'QANDEEL_OSDAP_V1', now()) ON CONFLICT DO NOTHING", [u]);
     await q(`INSERT INTO public.conversation_thread_homes (thread_id, home_anchor_id, user_id, address_scheme, placement_x, placement_y, placement_attempt, placement_base_x, placement_base_y,
                world_fingerprint, origin_fingerprint, placement_engine_version, established_session_id, established_cu_id, established_sp, established_event_sequence)
-             VALUES ($1, gen_random_uuid(), $2, 'QANDEEL_OSDAP_V1', char_length($6), 1, 0, char_length($6), 1, sha256('w'), sha256('o'), 'canonical-home-placement-engine-v1', $3, $4, $5, 2)`, [thread, u, s, unit.id, unit.sp, name]);
+             VALUES ($1, gen_random_uuid(), $2, 'QANDEEL_OSDAP_V1', $3, 0, 0, $3, 0, sha256('w'::bytea), sha256('o'::bytea), 'canonical-home-placement-engine-v1', $4, $5, $6, 2)`,
+      [thread, u, name.length, s, unit.id, unit.sp]);
     await q("INSERT INTO public.memory_retrieval_terms (memory_id, user_id, term) VALUES ($1, $2, 'اصطناعيه') ON CONFLICT DO NOTHING", [m.id, u]);
   });
   return { s, unit, thread, m, name, r: await read(u, [m], s, thread, unit.sp) };
@@ -157,8 +159,12 @@ async function scenarios(report) {
     const w = await world(); await forgetWords(w); await finish(w, [w.x.unit.turn], [w.x.m.id]);
     await control(async () => {
       assert.deepEqual(await inControl(w, w.x), see(false, 1), 'as it is');
-      await q('CREATE OR REPLACE FUNCTION cognition_private.owner_hidden_v1(p_user_id uuid, p_kind text) RETURNS uuid[] LANGUAGE sql STABLE AS $$ SELECT cognition_private.barred_ids_v1(p_user_id, p_kind) $$');
-      await q('CREATE OR REPLACE FUNCTION cognition_private.owner_name_hidden_v1(p_user_id uuid, p_thread_id uuid) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT false $$');
+      for (const [name, from, to] of [
+        ['cognition_private.owner_hidden_v1(uuid,text)', "IF p_kind NOT IN ('MEMORY', 'READING') THEN RETURN v_barred", 'IF true THEN RETURN v_barred'],
+        ['cognition_private.owner_name_hidden_v1(uuid,uuid)', 'IF NOT cognition_private.topic_name_withheld_v1(p_user_id, p_thread_id) THEN RETURN false', 'IF true THEN RETURN false']]) {
+        const original = (await one('SELECT pg_get_functiondef($1::regprocedure) AS d', [name])).d; const weakened = original.replace(from, () => to);
+        assert.notEqual(weakened, original); await q(weakened);
+      }
       const shown = await inControl(w, w.x);
       assert.ok(shown.map && shown.topic && shown.reading && shown.topicReading && shown.exportReading === 3, 'the marks alone show it');
     });

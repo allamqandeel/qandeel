@@ -294,7 +294,7 @@ export function verifyReflection(answer: ReflectionAnswer, material: ReflectionM
       .map((move) => ({ handle: move.reading, supports: refs(move.supports), contradicts: refs(move.contradicts), standing: move.standing as FormationStanding })),
     pending: answer.matters.filter((matter) => (FORMATION_PENDING_STATES as readonly string[]).includes(matter.state)).map((matter) => ({ ref: matter.item, state: matter.state as 'OPEN' })),
   }, (ref) => { const memory = memoryOf(ref); return memory === null ? null : { memoryId: memory.id, content: memory.content, evidence: memory.evidence, pending: memory.pending }; },
-  material.readings.map((reading) => ({ handle: reading.ref, readingId: reading.readingId, version: reading.version, status: reading.status as HypothesisStatus, statement: reading.statement, attachedEvidenceIds: reading.evidence })));
+  material.readings.map((reading) => ({ handle: reading.ref, readingId: reading.readingId, version: reading.version, status: reading.status as HypothesisStatus, statement: reading.statement, attachedEvidenceIds: reading.evidence })), () => count('reading:SENSITIVE_NOT_STATED'));
   const formed = new Map(formation.readings.map((reading) => [reading.statement, reading.id]));
   const newReading = new Map(answer.readings.map((reading) => [reading.ref, typeof reading.statement === 'string' ? formed.get(reading.statement.trim()) : undefined]));
 

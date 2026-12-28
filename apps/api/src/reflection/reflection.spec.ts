@@ -272,6 +272,14 @@ describe('ISR-01 Stage 5: what of a reflection is written', () => {
     expect(result.audit['fact:SENSITIVE_DATA']).toBe(1);
     expect([result.contexts[0].description, result.note]).toEqual([null, null]);
   });
+  it('an understanding refused for a sensitive matter nobody stated is counted (QAN-BL-INTEL-22)', async () => {
+    const material = await materialOf([unit(T1, 'تعبان شوية')]);
+    const answer = (statement: string) => verify({ facts: [fact('N1', ['U1'], 'تعبان شوية')], readings: [{ ref: 'Q1', statement, supports: ['N1'], contradicts: [] }] }, material);
+    const refused = answer('عنده اكتئاب.');
+    expect([refused.formation.readings, refused.audit['reading:SENSITIVE_NOT_STATED']]).toEqual([[], 1]);
+    const kept = answer('الأيام دي مرهقة له.');
+    expect([kept.formation.readings.length, kept.audit['reading:SENSITIVE_NOT_STATED']]).toEqual([1, undefined]);
+  });
   it('keeps the topic changes by identity, for their own writers', async () => {
     const material = await materialOf([unit(T1, 'كلام', { threadId: TH1 }), unit(T2, 'سر', { withheld: true })]);
     const [u1, u2] = material.units;
