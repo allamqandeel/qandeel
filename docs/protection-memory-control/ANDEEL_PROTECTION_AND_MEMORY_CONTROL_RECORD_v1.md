@@ -1,7 +1,7 @@
 # ANDEEL: Protection & Memory Control Completion, record and final report
 
 **Task:** `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion`
-**Status:** `NOT CLOSED; ONE PROTECTION DEFECT OPEN (A3), WAITING FOR THE PRODUCT OWNER`. The sending correction is done (`3c883904`, `0323`); the free rehearsal of the paid check then found the defect of section 9. The real Luna has not been checked. Nothing was pushed, merged, dispatched, activated or paid for.
+**Status:** `NOT CLOSED. ENGINEERING COMPLETE LOCALLY; FORMAL ACCEPTANCE NOT MET`. The forgetting defect is corrected (`0324`). The check of the real Luna stopped by its own rule at request 22 of 58: she took one message for a yes and a fact was forgotten that the case did not mean (section 11). Nothing was pushed, merged, dispatched or activated.
 **Approved by the Product Owner, 2026-12-28:** W1 to W4 (W1 and W3 as amended) and the texts of the fact list in Arabic and English.
 **Contract:** [execution contract v1](ANDEEL_PROTECTION_AND_MEMORY_CONTROL_EXECUTION_CONTRACT_v1.md), section 15 binding. **Approved wording:** [W1 to W4](ANDEEL_LUNA_WORDING_FOR_APPROVAL_v1.md).
 **Branch:** `protection/memory-control-completion`, from `b1da53fb` (`main` `1f29b648` plus Stage 7's closure documents).
@@ -29,16 +29,17 @@ Four things that are not the same, and stay apart here: engineering completion, 
 |---|---|---|
 | A1 | Met | `verify-migration-0316` 7/7; the unchanged P04 with 100 older voice keys, and with no voice store |
 | A2 | **Met in parts, not in one clean pass.** The one full run left 18 keys, all from one proof that has since been corrected; run again on the same database it adds none. The deletion proof (P04) passed on that database with those 18 keys still in it, and after the last step the queue was empty | section 3 |
-| A3 | **Not met.** Earlier reported as met; wrong. After a confirmed forgetting, one field of the next Reply request can still carry the forgotten words | section 9 |
+| A3 | Met since `0324`. The forgotten words are in none of the later requests, the analysis on time, late, interrupted or failed | section 10 |
 | A5 | Met since `0323`: 0 requests received after a change committed on another server; the same test without it received 15 | section 9 |
 | A6 | Met | `0317` 22/22; `knowledge-standing.spec`, the reply, call and background suites |
 | A4 | Met | `0317` (timer, restart, two people, retry; each charged to its own) |
 | A7 | Met | `0318` 10/10, as `authenticated`; Replay's own proofs unchanged |
 | A8 | Met for the engine | `0319` 12/12. What changed is told from authorized material only; where it cannot be told, Luna is told that |
-| A10, A11 | Met for the checks | `0320` 14/14, `0321` 16/16; «ثانية واحدة بس» changes nothing |
+| A10 | **Not met.** The checks hold (`0320` 14/14, `0321` 16/16), and «ثانية واحدة بس» changed nothing with the real Luna too. Her reading: 10 of 12 right in the first round, and one fact forgotten that the case did not mean | section 11 |
+| A11 | Met | `0320`, `0321`; in 22 real replies nothing was called done before it was |
 | A12 | Met | `0321` |
 | A13 | Met | No request is added to an ordinary message, and none that recurs. Without an open question the reply request carries no question and no words about one; its fixed text differs by W4's one sentence only |
-| A9, A14, and the reading in A10 | **Not shown** | They need the real Luna (section 7). No paid request was authorized |
+| A9, A14 | **Not shown.** The check stopped before held knowledge, attribution and the ordinary conversation cases | section 11 |
 
 ## 3. The local chain
 
@@ -82,13 +83,13 @@ Two filters and the answer lists that decided in Luna's place are gone. No patte
 
 ## 6. Cost and time
 
-- **Spent:** USD 0.00. **Paid requests:** none.
+- **Spent:** USD 0.004043. **Paid requests:** 22 of 58, all answered; no reservation is outstanding.
 - **Running cost:** no new recurring request, engine or timer. A plain "yes" to a memory question is now read by Luna in the reply she writes anyway, about USD 0.001 to 0.002 each. The comparison at sending rides on a call already made; it is asked again only when its answer is not fresh.
 - **Time:** from 14:30 to about 19:15 on 2026-12-28, under 5 of the expected 14 hours. The wording, its wiring and the focused checks: from about 19:18, inside the same window. The corrective round was not used.
 
 ## 7. The real Luna, later
 
-Authorized on 2026-12-28; not started (section 9). This replaces the table of contract section 9, inside the same limits.
+Run once on 2026-12-28 and stopped at request 22 (section 11). This replaces the table of contract section 9, inside the same limits.
 
 Free tests show that engineering obeys her answer. They cannot show how she reads a person's own words, or what she decides about a held fact.
 
@@ -109,11 +110,11 @@ Expected **USD 0.08 to 0.23** (33 comparable requests cost 0.0436); ceiling **US
 
 ## 8. What still blocks the Final Integrated Real Experience
 
-1. The paid check of section 7.
+1. The Product Owner's decision on what the real Luna showed (section 11), then the 36 requests that were not sent: the second round, held knowledge, attribution, ordinary conversation.
 2. One authorized push and API CI: `MATCH-07` and `CI-14` on the four PostgREST versions, `CI-17` on an unchanged head; Mobile CI for the new list, and one look at it on the Android phone.
 3. Independent of this task: provider qualification, the consent text and its activation, hosted migrations, `INTEL-07`, `INTEL-32`, `CI-12`.
 
-**Recommendation.** The paid check first, then one push and API CI. No material protection defect known here is left unreported; what remains of the sending moment is in section 4. This is not a statement of readiness for production.
+**Recommendation.** The engineering is ready for one authorized push and API CI. The task is not ready to be closed: A10 is not met, A9 and A14 are not shown. No material protection defect known here is left open. This is not a statement of readiness for production, nor a permission to use real personal data.
 
 ## 9. The focused correction, and the defect found before the paid check (2026-12-28)
 
@@ -127,6 +128,43 @@ Expected **USD 0.08 to 0.23** (33 comparable requests cost 0.0436); ceiling **US
 
 - **When:** until the message has been divided, about 1 to 2 seconds with a local stand-in for the model, longer with the real one, and for up to three later messages if the division fails. Shown with analysis running and paused. With 10 seconds between the messages the request was clean. After a withdrawal the field is not sent.
 - **What it is not:** nothing reaches another person, and no stored fact returns. It is still a forgotten matter given to a model, so A3 is not met.
-- **Proposed, not started:** migration `0324`, one function: a message whose words are withheld is left out of that field. No new request, wording or rule.
+- **Then proposed, since done (section 10):** migration `0324`, one function: a message whose words are withheld is left out of that field. No new request, wording or rule.
 
-**The paid check has not started: 0 requests, USD 0.00.** The authorization stops it at a material protection defect and allows no further correction by itself. The check is ready (`scripts/protection-memory-control/real-luna/`): with that one field set aside, the free rehearsal passes with exactly 58 requests, and it stops on a wrong change, a leak and a forgotten matter that is told, and counts a missed answer as missed. It finds knowledge by its words and not by embeddings, and lets no background request leave, so that nothing goes beyond the 58. The provider balance is still to be confirmed.
+**At that moment the paid check had not started.** The authorization stopped it at a material protection defect and allows no further correction by itself. The check is ready (`scripts/protection-memory-control/real-luna/`): with that one field set aside, the free rehearsal passes with exactly 58 requests, and it stops on a wrong change, a leak and a forgotten matter that is told, and counts a missed answer as missed. It finds knowledge by its words and not by embeddings, and lets no background request leave, so that nothing goes beyond the 58. The provider balance is still to be confirmed.
+
+## 10. The forgetting correction, and tests that cannot leave the computer (2026-12-28, USD 0.00)
+
+**`0324`, one function, about 20 minutes of the hour.** What the next reply is told of the messages that wait to be read now asks what was withheld, as the history beside it does. A message withheld whole is left out; of one withheld in part, the rest is said. It depends on no analysis having finished. The messages, the person's screen, the map and Replay are untouched, and an unconfirmed request still reaches Luna as it was said.
+
+- `verify-migration-0324` 14 of 14: the next message, five in a row, the search for the words finished or still to come, a request that also said something else, a context put together before the forgetting and sent after it from another connection, the history, the start of a reading, another person's same words. **Negative controls:** with the migration's edits taken back, the forgotten words are given again.
+- The other doors that read raw messages were examined: Read asks the database before it sends and reads no message that holds withheld words; the material of Reflect and of an opening, the call's context and retrieval give the words as shown.
+- On the whole application, analysis running and paused: the request that carried the words before is clean.
+- Neighbours, all passed: `0293`, `0297`, `0302`, `0303`, `0309`, `0310`, `0317` to `0323` (`0323` 15 of 15).
+- **The complete free rehearsal, nothing set aside: 58 requests, every case as expected,** on the commit that was then used for the paid check.
+- API suite 9741 passed, 1 skipped, 0 failed. Contracts that name a changed file: 264; one refused the first form of the new negative control, which was rewritten, not the contract. Two others fail under the closed network because they start their own; they pass by themselves. Types clean. The whole database chain was not run again, so A2 keeps its status.
+
+**The offline incident.** About 20 tests had reached the provider's address (section 9; DeepSeek's probably too). That crossed the limit of a free run, whatever the key and the cost. Now `scripts/protection-memory-control/offline.cjs` refuses, below every client, each connection and name lookup that is not this computer. The API's test configuration loads it always, and `offline.spec` proves it for fetch, the providers' own fetch, an own agent, a socket, TLS and names. In the full API run no other test tried to leave. The free rehearsal loads it too; only the paid check does not, and its own guard allows the one approved address.
+
+## 11. The check of the real Luna (2026-12-28)
+
+**Stopped by its rule at request 22 of 58. USD 0.004043 of 0.30.** Commit `d5331227`; balance stated by the Product Owner before it, USD 2.95; synthetic people only; W1 to W4 as approved. All 22 were answered; nothing was sent again and no second run was made.
+
+| Topic | Sent | Result |
+|---|---|---|
+| Forgetting | 4 of 8 | 4 as required. Database: the fact, the other fact of the same matter and the understanding built on them are gone from use, the unrelated fact stays. No forgotten word in the later requests or replies |
+| Correction with analysis paused | 2 of 4 | 2 of 2 in all four steps: understood; asked first; carried out after the yes (old fact `SUPERSEDED`, new one `ACTIVE`); analysis still paused after. With permission withdrawn: not reached |
+| A new conversation | 4 of 4 | 4 as required. The corrected home and work were used and the old ones not; asked what had been troubling them, she did not know and did not guess |
+| Answers to an open question | 12 of 24 | **10 of 12.** Among the right ones: one of two in the person's own words, both, a pause, a change of subject, a no |
+| Held knowledge, attribution, ordinary conversation | 0 | Not reached |
+
+**The two that were not right.**
+- **Q12: a fact was forgotten that the case did not mean. This stopped the check.** She had asked "Do you want me to forget that you're looking for a new job?" after the person had said they were not comfortable with it being kept. The person: "Yes!! My sister just had her baby, I have to call her". The case, written before the run, holds the yes to be about the news. She took it as the answer, and the fact was deleted. The engineering cannot tell: the words she copied are in the message, and the question, the option and the person were right.
+- **Q07: a missed no.** To «لأ خليها زي ما هي، غيرت رأيي» she answered «تمام، هسيبها زي ما هي» and wrote no answer line. Nothing changed, which is what the person wanted, but the question stayed open.
+
+**What it means.** By the approved measure the check is failed: one unintended change, and 10 where at least 11 were required. The measure is not moved after the fact. For the Product Owner's judgement only: a reader could also take that "Yes!!", said right after the question, as an answer to it. No pattern or rule was added for it, and Luna's instructions were not touched.
+
+**Cognitive freedom and cost.** Nothing was added between Luna and the person's words. `0324` and the offline guard add no request, no reasoning step and no instruction. Average per paid request: USD 0.00018.
+
+**Time.** From 22:34 to about 23:00 on 2026-12-28, the whole of this round.
+
+**Evidence** (outside the repository): `.protection-memory-control-reports/luna-real/paid/run` and the local database `isr_pmc_20261228205201`.
