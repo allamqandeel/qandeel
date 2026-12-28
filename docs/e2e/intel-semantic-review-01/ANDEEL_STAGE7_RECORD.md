@@ -1185,8 +1185,8 @@ Accepted by the Product Owner beforehand; no rerun or corrective push follows fr
 | Mobile CI | Success. The mobile contract gate ran and passed; the native builds and their start checks were skipped by the plan |
 | iOS World gate | Success. As before the merge, this is the plan, not a simulator run |
 | iOS live call | **Never ran.** Shown as failed: GitHub had no Mac to give it ("The job was not acquired by Runner of type hosted even after multiple attempts"). No check started, so it says nothing about the product; nothing of it is passed |
-| API CI | Still under way, no failure so far. Its end is **not recorded here yet**; a stop at P04 or at the media proof is expected |
+| API CI | **Failed**, as expected, at S6-06 P04 on PostgREST v12.2.9 only (`QAN-BL-MATCH-07`), with the evidence step as a consequence; ended 07:34 UTC. The media proof of `QAN-BL-CI-17` passed. What follows P04, and v13, v14 and v16, were not reached |
 
 ### 32.6 What comes next
 
-The proposed scope of **Protection & Memory Control Completion** is [prepared](../../protection-memory-control/ANDEEL_PROTECTION_MEMORY_CONTROL_COMPLETION_SCOPE_PROPOSAL_v1.md) and **not authorized**.
+The proposed scope of **Protection & Memory Control Completion** is [prepared](../../protection-memory-control/ANDEEL_PROTECTION_MEMORY_CONTROL_COMPLETION_SCOPE_PROPOSAL_v1.md), and its [execution contract](../../protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_EXECUTION_CONTRACT_v1.md) too (2026-12-28). **Not authorized.**
