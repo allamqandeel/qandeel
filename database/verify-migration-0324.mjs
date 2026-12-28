@@ -13,6 +13,7 @@
 //   N2  NEGATIVE CONTROL: the withholding taken away from the words themselves, R2 fails
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
@@ -52,12 +53,19 @@ async function name(x, turns, { whole = true } = {}) {
 }
 const divided = (x, t) => replica(() => q(`INSERT INTO public.conversation_unit_commit_batches (id, user_id, session_id, source_turn_id, canonical_fingerprint, source_content_sha256, unit_count, evaluator_version, policy_version, segmentation_provider, segmentation_model, segmentation_prompt_version)
   SELECT gen_random_uuid(), t.user_id, t.session_id, t.id, sha256(convert_to(t.id::text, 'UTF8')), sha256(convert_to(t.content, 'UTF8')), 1, 'v1', 'v1', 'SYNTHETIC', 'synthetic', 'v1' FROM public.conversation_turns t WHERE t.id = $1`, [t]));
-/** The function as 0303 left it. */
+/** The function as 0303 left it: the migration's own edits, taken back one by one. */
 const asBefore = async () => {
-  const { d } = await one("SELECT pg_get_functiondef('public.server_reply_continuity_v1(uuid,uuid,text)'::regprocedure) AS d");
-  const old = d.replace('left(shown.words, 300)', 'left(w.content, 300)').replace(/\n\s*CROSS JOIN LATERAL \(SELECT cognition_private\.shown_words_v1\(p_user_id, w\.id, w\.content\) AS words\) shown \/\* 0324 \*\//u, '')
-    .replace("btrim(shown.words) <> cognition_private.withheld_mark_v1() AND ", '');
-  assert.ok(!/shown\./u.test(old), 'the control really is the older text');
+  const sql = readFileSync(new URL('./migrations/0324_protection_memory_control_unread_messages_v1.sql', import.meta.url), 'utf8').replaceAll('\r', '');
+  const texts = [...sql.matchAll(/\$e\$([\s\S]*?)\$e\$/gu)].map((m) => m[1]);
+  assert.equal(texts.length, 4, 'two edits, each from and to');
+  const { now } = await one("SELECT replace(pg_get_functiondef('public.server_reply_continuity_v1(uuid,uuid,text)'::regprocedure), E'\\r', '') AS now");
+  let old = now;
+  for (const [from, to] of [[texts[0], texts[1]], [texts[2], texts[3]]]) {
+    const parts = old.split(to);
+    assert.equal(parts.length, 2, 'the edit is there once');
+    old = parts.join(from);
+  }
+  assert.notEqual(old, now, 'the control really is the older text');
   await q(old);
 };
 
