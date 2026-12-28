@@ -89,7 +89,9 @@ async function quotes(report, who, name) {
     const supplied = (await server("SELECT subject_id AS id FROM public.server_cognition_read_filter_v1($1, 'MEMORY', $2::uuid[])", [x.u, [x.alone.id, x.other.id, x.mixed.id]])).map((r) => r.id).sort();
     assert.deepEqual(supplied, [x.other.id, x.mixed.id].sort(), 'the one supply filter, whichever path asks');
     const own = (await server("SELECT subject_id AS id FROM public.server_cognition_suppression_filter_v1($1, 'MEMORY', $2::uuid[])", [x.u, [x.alone.id]])).map((r) => r.id);
-    assert.deepEqual(own, [x.alone.id], "the person's own list keeps it");
+    // RE-ANCHORED by Protection & Memory Control (0318, 2026-12-28; declared, the Product Owner's decision 3): what rests wholly on forgotten words is not shown to
+    // the person either (0301 left their own list as it was).
+    assert.deepEqual(own, [], "the person's own list does not show it");
     assert.equal((await one('SELECT status FROM public.memories WHERE id = $1', [x.alone.id])).status, 'ACTIVE', 'nothing is deleted');
     const reading = async (memories) => {
       const id = randomUUID();

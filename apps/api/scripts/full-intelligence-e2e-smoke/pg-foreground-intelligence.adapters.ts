@@ -97,6 +97,8 @@ const SERVICE_ROLE_RPC_ALLOWLIST = new Set([
   // deliberately ABSENT. The Personal reply no longer selects or reserves a
   // formal Question, so a regression that asks for one is refused and named.
   'finalize_conversation_turn_v2',
+  // Protection & Memory Control (0317): a reply a model wrote is saved only while what it rests on stands.
+  'finalize_conversation_turn_v3',
   'fail_conversation_turn',
   // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0215): the Readings a reply received, recorded for the OPEN turn before it
   // completes - ConversationRepository.recordReadingSupply, called by the Orchestrator only when Readings were included.

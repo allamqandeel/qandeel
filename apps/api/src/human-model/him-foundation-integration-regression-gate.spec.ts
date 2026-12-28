@@ -87,7 +87,7 @@ function setup(sourceRows: HimSnapshotSourceRow[], content = 'hello') {
   const selector = new HimTurnContextSelectionService();
   const bridge = new HimReasoningConsumptionService();
   const policy = new HimFastDeepConsumptionService();
-  const repository = { claimTurn: jest.fn().mockResolvedValue(claimed(content)), finalizeTurn: jest.fn().mockResolvedValue({ userTurn: { ...claimed(content), status: 'COMPLETED' }, assistantTurn: { ...claimed(content), id: '30000000-0000-4000-8000-000000000003', role: 'ASSISTANT', status: 'COMPLETED', content: 'response' } }), failTurn: jest.fn(), findTurn: jest.fn(), findAssistantForSource: jest.fn() };
+  const repository = { claimTurn: jest.fn().mockResolvedValue(claimed(content)), recordGivenNothing: jest.fn().mockResolvedValue(true), finalizeTurn: jest.fn().mockResolvedValue({ userTurn: { ...claimed(content), status: 'COMPLETED' }, assistantTurn: { ...claimed(content), id: '30000000-0000-4000-8000-000000000003', role: 'ASSISTANT', status: 'COMPLETED', content: 'response' } }), failTurn: jest.fn(), findTurn: jest.fn(), findAssistantForSource: jest.fn() };
   // QIR-004 retired ContextBuilder.assemble; the builder owns canonical
   // conversation construction only, and the final USER message must be exactly
   // the canonical current user turn.

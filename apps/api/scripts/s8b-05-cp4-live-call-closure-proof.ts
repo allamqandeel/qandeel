@@ -108,7 +108,7 @@ class PgServiceRoleRpc {
   constructor(private readonly pool: PgPool) {}
 
   async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
-    if (!/^(?:server_[a-z0-9_]+|begin_ai_provider_call_v[12]|settle_ai_provider_call_v3)$/u.test(name)) throw new Error('S8B05_CP4_PROOF_RPC_NAME');
+    if (!/^(?:server_[a-z0-9_]+|begin_ai_provider_call_v[124]|settle_ai_provider_call_v[34])$/u.test(name)) throw new Error('S8B05_CP4_PROOF_RPC_NAME');
     const entries = Object.entries(body);
     const args = entries.map(([key], i) => `${key} => $${i + 1}`).join(', ');
     const client = await this.pool.connect();

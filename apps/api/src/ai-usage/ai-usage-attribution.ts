@@ -26,7 +26,19 @@ export interface AiUsageAttribution {
    */
   readonly sourceWorldId?: string;
   readonly sourceSharedMaterialId?: string;
+  /**
+   * Protection & Memory Control (0317): the person's permission number (consent_heads.epoch) BEFORE the first read of what the
+   * request carries, for work that no one message began. A scope of a message needs none: the message carries its own stamp.
+   */
+  readonly knowledgeEpoch?: number;
 }
+
+/**
+ * What the requests of one scope rest on. `epoch` null: the stamp of the scope's message. Once a request, or its answer, was refused
+ * because the permission changed, `changed` stays true until the work has read everything again (`renewKnowledge`).
+ */
+interface KnowledgeStanding { epoch: number | null; latest: number | null; changed: boolean }
+const standings = new AsyncLocalStorage<KnowledgeStanding>();
 
 const attributions = new AsyncLocalStorage<AiUsageAttribution>();
 
@@ -43,7 +55,11 @@ export function runWithAiUsageAttribution<T>(attribution: AiUsageAttribution, wo
     && [attribution.sessionId, attribution.sourceTurnId, ...shared].every((value) => value === undefined || UUID.test(value))
     && (shared[0] === undefined) === (shared[1] === undefined)
     && (shared[0] === undefined || (attribution.sessionId === undefined && attribution.sourceTurnId === undefined));
-  return valid ? attributions.run(Object.freeze({ ...attribution }), work) : attributions.exit(work);
+  if (!valid) return attributions.exit(() => standings.exit(work));
+  // A narrower scope of the same person's work rests on what the wider one read, unless it says otherwise.
+  const outer = attributions.getStore()?.userId === attribution.userId && attribution.knowledgeEpoch === undefined ? standings.getStore() : undefined;
+  return standings.run(outer ?? { epoch: attribution.knowledgeEpoch ?? null, latest: null, changed: false },
+    () => attributions.run(Object.freeze({ ...attribution }), work));
 }
 
 /** Narrows the open scope to one processing path (the Model Router knows FAST / DEEP per request). */
@@ -55,4 +71,28 @@ export function runWithAiUsageProcessingPath<T>(processingPath: AiProcessingPath
 
 export function currentAiUsageAttribution(): AiUsageAttribution | undefined {
   return attributions.getStore();
+}
+
+/** The permission number the open scope's material was read under (null: its message's own stamp). */
+export function currentKnowledgeEpoch(): number | null {
+  return standings.getStore()?.epoch ?? null;
+}
+
+/** The person withdrew, deleted or forgot something since the open scope read what it holds: nothing of it may be sent, kept or used. */
+export function markKnowledgeChanged(latest: number | null): void {
+  const standing = standings.getStore();
+  if (standing) { standing.changed = true; standing.latest = latest; }
+}
+
+export function knowledgeChanged(): boolean {
+  return standings.getStore()?.changed === true;
+}
+
+/** Asked BEFORE everything is read again: what is read from here on is read under the number the refusal gave. False: nothing changed, or it is not known what to read under. */
+export function renewKnowledge(): boolean {
+  const standing = standings.getStore();
+  if (!standing?.changed || standing.latest === null) return false;
+  standing.epoch = standing.latest;
+  standing.changed = false;
+  return true;
 }

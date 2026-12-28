@@ -29,6 +29,7 @@
 //
 // Behaviour runs on SYNTHETIC fixture humans and rolls back; the CW2-08 seams are replaced for B and restored byte for
 // byte; the fixture enrollment gate and consent texts exist only inside the rolled-back transaction.
+import { before0318, EXPORT_0318 } from './pmc-0318-anchor.mjs'; // RE-ANCHORED by Protection & Memory Control (0318, 2026-12-28; declared): the pinned body plus exactly 0318's edits
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -213,7 +214,7 @@ async function verifyPosture(report) {
     const marker = 'CREATE OR REPLACE FUNCTION personal_data_private.build_personal_export_v1(';
     const defined0153 = body(migrationText('0153_interaction_preferences_v1.sql'), marker);
     const defined0168 = body(M0168, marker);
-    const liveBuilder = (await rows('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [BUILDER]))[0].prosrc.replace(/\r\n/gu, '\n');
+    const liveBuilder = before0318(EXPORT_0318, (await rows('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [BUILDER]))[0].prosrc.replace(/\r\n/gu, '\n'));
     // RE-ANCHORED by S8B-02 CP1 (migration 0183, 2026-10-30): once 0183 is applied the live builder is its 0183 body, the
     // 0180 body with exactly the two declared D-7 edits (voice-foundation-0183-substitutions.mjs); every claim below is
     // then made of the 0180 body it is derived from.

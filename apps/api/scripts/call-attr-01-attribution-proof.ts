@@ -532,7 +532,7 @@ async function main(): Promise<void> {
     const ex = await evaluationsOf(xCall);
     const a4 = refusals.slice(refusalsBeforeA4);
     check('A4 another person\'s Session is refused by 0170 (42501) before any provider request: no ledger row, no request, PROVIDER_FAILED recorded',
-      a4.length >= 1 && a4.every((r) => r.rpc === 'begin_ai_provider_call_v1' && r.status === 403 && r.code === '42501')
+      a4.length >= 1 && a4.every((r) => r.rpc === 'begin_ai_provider_call_v4' && r.status === 403 && r.code === '42501')
         && lx.length === 0 && provider.requests.length === beforeRefusal && ex.length >= 1 && ex.every((e) => e.outcome === 'PROVIDER_FAILED'),
       { refusals: [...new Set(a4.map((r) => `${r.rpc} ${r.status} ${r.code}`))], ledgerRows: lx.length, providerRequests: provider.requests.length - beforeRefusal, outcomes: [...new Set(ex.map((e) => e.outcome))] });
     check('A4 nothing was charged to the Session\'s owner either', (await ledgerOf(c.user)).length === 1);
@@ -662,7 +662,7 @@ async function main(): Promise<void> {
       { timeout: config.timeoutMs, maxRetries: 0, signal: new AbortController().signal },
     )).then(() => 'ADMITTED', (error: unknown) => (error as { constructor?: { name?: string } }).constructor?.name ?? 'REFUSED');
     check('B3 a turn that is not the payer\'s in that Session is refused by 0170 (42501) before any provider request',
-      crossTurn !== 'ADMITTED' && JSON.stringify(refusals.slice(refusalsBeforeB3)) === JSON.stringify([{ rpc: 'begin_ai_provider_call_v1', status: 403, code: '42501' }])
+      crossTurn !== 'ADMITTED' && JSON.stringify(refusals.slice(refusalsBeforeB3)) === JSON.stringify([{ rpc: 'begin_ai_provider_call_v4', status: 403, code: '42501' }])
         && provider.requests.length === beforeTurnRefusal && (await ledgerOf(q.user)).length === 0,
       { outcome: crossTurn, refusals: refusals.slice(refusalsBeforeB3).map((r) => `${r.rpc} ${r.status} ${r.code}`), providerRequests: provider.requests.length - beforeTurnRefusal });
     // Both ledgers, row for row: the refused person has none, and the turn's owner has exactly the rows of B1 and B2.

@@ -27,6 +27,7 @@
 //   T9   Export My Data and the history read carry deliveryState; account erasure removes every new row
 //   TRC  races on two connections: natural close vs N1 commit (both orders), late PLAYOUT vs close, two closes, a spoken
 //        and a typed commit (one call_turn_index order)
+import { before0318, EXPORT_0318 } from './pmc-0318-anchor.mjs'; // RE-ANCHORED by Protection & Memory Control (0318, 2026-12-28; declared): the pinned body plus exactly 0318's edits
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -258,7 +259,7 @@ async function verifyCatalogue(report) {
       assert.ok(substitution.edits.every(([, to]) => to.includes('S8B-05 CP2 (0190')), `${substitution.key}: the edit names its task`);
       const name = /FUNCTION ([a-z_]+\.[a-z_0-9]+)\(/u.exec(substitution.header)[1];
       const live = await rows(`SELECT p.prosrc FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname || '.' || p.proname = $1`, [name]);
-      assert.ok(live.some((r) => r.prosrc.replace(/\r\n/gu, '\n') === written.body), `${substitution.key}: the live body is the 0190 body`);
+      assert.ok(live.some((r) => { const b = r.prosrc.replace(/\r\n/gu, '\n'); return (substitution.key === 'personal-export' ? before0318(EXPORT_0318, b) : b) === written.body; }), `${substitution.key}: the live body is the 0190 body`);
     }
     assert.doesNotMatch(text, /FUNCTION public\.finalize_conversation_turn_v2\(/u, 'finalize v2 is not redefined');
     assert.doesNotMatch(text, /FUNCTION public\.commit_finalized_exchange_with_full_semantic_chain_v1\(/u, 'the coordinator is untouched');

@@ -76,7 +76,7 @@ describe('ACE-01 — one personality, adaptive natural expression, on the one no
     preferenceRead = jest.fn().mockResolvedValue([]);
     repository = {
       claimTurn: jest.fn().mockImplementation((_s: string, _u: string, _t: string) => Promise.resolve({ ...turnOf('x'), status: 'GENERATING', processing_path: 'FAST', routing_reason: 'RUNTIME_ROUTING_V2_FAST_DEFAULT' })),
-      finalizeTurn: jest.fn().mockResolvedValue({ userTurn: turnOf('x'), assistantTurn: turnOf('response') }),
+      recordGivenNothing: jest.fn().mockResolvedValue(true), finalizeTurn: jest.fn().mockResolvedValue({ userTurn: turnOf('x'), assistantTurn: turnOf('response') }),
       finalizeInteractionPreferenceTurn: jest.fn().mockResolvedValue({ outcome: 'SAVED', userTurn: turnOf('x'), assistantTurn: turnOf('saved') }),
       finalizeMemoryControlTurn: jest.fn(),
       failTurn: jest.fn().mockResolvedValue(undefined),
@@ -237,7 +237,7 @@ describe('ACE-01 — one personality, adaptive natural expression, on the one no
     await orchestrator.orchestrate('token', 'user', turnOf('النهارده كان يوم طويل أوي'));
     expect(repository.finalizeTurn).toHaveBeenCalledTimes(1);
     const written = repository.finalizeTurn.mock.calls[0][0] as unknown as Record<string, unknown>;
-    expect(Object.keys(written).sort()).toEqual(['assistantTurnId', 'content', 'safetyDisposition', 'sessionId', 'sourceTurnId', 'userId']);
+    expect(Object.keys(written).sort()).toEqual(['assistantTurnId', 'content', 'generated', 'safetyDisposition', 'sessionId', 'sourceTurnId', 'userId']);
     expect(repository.finalizeInteractionPreferenceTurn).not.toHaveBeenCalled();
     expect(repository.finalizeMemoryControlTurn).not.toHaveBeenCalled();
   });

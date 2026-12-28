@@ -1,3 +1,4 @@
+import { knowledgeChanged, runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { ConversationRepository } from './conversation.repository';
 import { DataApiError, SupabaseDataApiService } from './supabase-data-api.service';
 import { SupabaseServiceRoleApiService } from './supabase-service-role-api.service';
@@ -225,6 +226,21 @@ describe('ConversationRepository write authority', () => {
     // ISR-01 Stage 5 (0293): the Memories, under the same law.
     await expect(repository.recordMemorySupply({ sourceTurnId: 'turn', memoryIds: ['memory-a'] })).resolves.toBe(false);
     expect(serviceApi.rpc).toHaveBeenLastCalledWith('record_turn_memory_supply_v1', { p_source_turn_id: 'turn', p_memory_ids: ['memory-a'] });
+  });
+
+  it('0317: a model\'s reply is saved only while what it rests on stands; a reply no model wrote is saved as before', async () => {
+    const serviceApi = serviceApiMock();
+    const repository = new ConversationRepository({ request: jest.fn() } as unknown as jest.Mocked<SupabaseDataApiService>, serviceApi, new CorrelationService());
+    const reply = { sessionId: 's', userId: 'u', sourceTurnId: 't', assistantTurnId: 'a', content: 'x', safetyDisposition: 'ALLOW' as const };
+    await runWithAiUsageAttribution({ userId: '11111111-1111-4111-8111-111111111111', knowledgeEpoch: 4 }, async () => {
+      serviceApi.rpc.mockResolvedValue([{ user_turn: null, assistant_turn: null, changed_epoch: 7 }] as never);
+      await expect(repository.finalizeTurn({ ...reply, generated: true })).rejects.toThrow('changed since it was read');
+      expect(knowledgeChanged()).toBe(true);
+      expect(serviceApi.rpc).toHaveBeenLastCalledWith('finalize_conversation_turn_v3', expect.objectContaining({ p_knowledge_epoch: 4 }));
+      serviceApi.rpc.mockResolvedValue([] as never);
+      await repository.finalizeTurn(reply);
+      expect(serviceApi.rpc).toHaveBeenLastCalledWith('finalize_conversation_turn_v2', expect.not.objectContaining({ p_knowledge_epoch: expect.anything() }));
+    });
   });
 
   it('finalizes through the server authority channel carrying safety disposition and canonical metadata only', async () => {

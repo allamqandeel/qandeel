@@ -9,11 +9,11 @@ const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
 const H = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`;
 const SHA = 'a'.repeat(64);
-const item = (user: string, n: number): ReadingEmbeddingWorkItem => ({ user_id: user, hypothesis_id: H(n), embedding_text: `reading ${n}`, content_sha256: SHA });
+const item = (user: string, n: number): ReadingEmbeddingWorkItem => ({ user_id: user, hypothesis_id: H(n), embedding_text: `reading ${n}`, content_sha256: SHA, knowledge_epoch: 1 });
 
 function api(work: unknown, record: (body: Record<string, unknown>) => unknown = (body) => (body.p_entries as unknown[]).length) {
   const calls: Array<{ name: string; body: Record<string, unknown> }> = [];
-  const rpc = jest.fn(async (name: string, body: Record<string, unknown>) => { calls.push({ name, body }); return name === "server_read_reading_embedding_work_v1" ? work : record(body); });
+  const rpc = jest.fn(async (name: string, body: Record<string, unknown>) => { calls.push({ name, body }); return name === "server_read_reading_embedding_work_v2" ? work : record(body); });
   return { calls, rpc: rpc as unknown as ReadingEmbeddingIndexRpc["rpc"] };
 }
 
@@ -24,7 +24,7 @@ describe('CTKL-01 Reading embedding index cycle (0214)', () => {
     const embedder: ReadingEmbedder = { configuration: inner.configuration, embed: (texts, options) => { payers.push(currentAiUsageAttribution()?.userId); return inner.embed(texts, options); } };
     const server = api([item(A, 1), item(B, 2), item(A, 3)]);
     await expect(runReadingEmbeddingIndexCycle(server, embedder, 5_000)).resolves.toEqual({ read: 3, recorded: 3, failedPeople: 0 });
-    expect(server.calls[0]).toEqual({ name: 'server_read_reading_embedding_work_v1', body: { p_embedding_model: 'text-embedding-3-small', p_dimensions: 768, p_limit: 64 } });
+    expect(server.calls[0]).toEqual({ name: 'server_read_reading_embedding_work_v2', body: { p_embedding_model: 'text-embedding-3-small', p_dimensions: 768, p_limit: 64 } });
     expect(payers).toEqual([A, B]);
     const records = server.calls.filter(({ name }) => name === 'server_record_reading_embeddings_v1');
     expect(records.map(({ body }) => body.p_user_id)).toEqual([A, B]);

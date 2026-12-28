@@ -1,3 +1,4 @@
+import { markKnowledgeChanged } from '../ai-usage/ai-usage-attribution';
 import { CorrelationService } from '../observability/correlation.service';
 import { TelemetryService } from '../observability/telemetry.service';
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
@@ -120,7 +121,7 @@ describe('S8B-05 CP2 the call context window (C2 + D-05-08, CA-S5-09) and the em
 
 function harness(options: {
   safety?: Partial<SafetyResponseGateResult>; realGate?: boolean; window?: unknown[]; retrieval?: unknown[]; retrievalDelayMs?: number; storeFails?: boolean; stream?: 'COMPLETE' | 'THROW' | ModelProviderFailureKind; windowFails?: number;
-  knowledge?: SuppliedPersonalKnowledge | Error; continuity?: ReplyContinuity; readingSupply?: { recordReadingSupply: jest.Mock; recordMemorySupply: jest.Mock };
+  knowledge?: SuppliedPersonalKnowledge | Error; continuity?: ReplyContinuity; readingSupply?: { recordReadingSupply: jest.Mock; recordMemorySupply: jest.Mock; recordGivenNothing: jest.Mock };
   // RECOVERY-01 Task 9: the capability read and the ledger, and what the COMPLETE reply's markers carried.
   replyIntents?: { readCapabilities: jest.Mock; record: jest.Mock }; intents?: unknown;
   // Task 10 (Workstream A): the language the brain declares on each successive reply (null = it wrote no language).
@@ -290,7 +291,7 @@ describe('CTKL-01 CP-2 (D-CTKL-11) the live-call supply path', () => {
   const known: SuppliedPersonalKnowledge = { ...knownInPlay([reading, statedItem('m1', 'said by the person')], [{ h: 'u1', readingId: 'reading-a' }, { h: 'u2', readingId: 'reading-b' }, { h: 'm1', memoryId: 'memory-a' }]) };
 
   it('records, for the call USER half, exactly the Readings the COMPLETE reply received; fail-soft', async () => {
-    const readingSupply = { recordReadingSupply: jest.fn().mockResolvedValue(true), recordMemorySupply: jest.fn().mockResolvedValue(true) };
+    const readingSupply = { recordReadingSupply: jest.fn().mockResolvedValue(true), recordMemorySupply: jest.fn().mockResolvedValue(true), recordGivenNothing: jest.fn().mockResolvedValue(true) };
     // `u2` qualified by handle but the final request does not carry it: it is never recorded as received.
     const h = harness({ knowledge: known, readingSupply });
     expect((await h.reply()).kind).toBe('COMPLETE');
@@ -300,12 +301,26 @@ describe('CTKL-01 CP-2 (D-CTKL-11) the live-call supply path', () => {
     expect(readingSupply.recordReadingSupply).toHaveBeenCalledWith({ sourceTurnId: TURN, hypothesisIds: ['reading-a'] });
     expect(readingSupply.recordMemorySupply).toHaveBeenCalledWith({ sourceTurnId: TURN, memoryIds: ['memory-a'] });
 
-    const failing = { recordReadingSupply: jest.fn().mockRejectedValue(new Error('down')), recordMemorySupply: jest.fn().mockRejectedValue(new Error('down')) };
+    const failing = { recordReadingSupply: jest.fn().mockRejectedValue(new Error('down')), recordMemorySupply: jest.fn().mockRejectedValue(new Error('down')), recordGivenNothing: jest.fn().mockRejectedValue(new Error('down')) };
     expect((await harness({ knowledge: known, readingSupply: failing }).reply()).kind).toBe('COMPLETE');
   });
 
+  it('0317: refused because the person changed something meanwhile, the reply is prepared once more; never once words were heard', async () => {
+    const h = harness({ knowledge: known });
+    const stream = h.router.stream as jest.Mock;
+    const answers = stream.getMockImplementation()!;
+    stream.mockImplementationOnce(async () => { markKnowledgeChanged(7); throw new Error('refused'); });
+    expect((await h.reply()).kind).toBe('COMPLETE');
+    expect(stream).toHaveBeenCalledTimes(2);
+    expect(h.supply).toHaveBeenCalledTimes(2);
+    stream.mockClear();
+    stream.mockImplementation(async (request, opts) => { await answers(request, opts); markKnowledgeChanged(8); throw new Error('refused'); });
+    expect((await h.reply()).kind).toBe('FAILED');
+    expect(stream).toHaveBeenCalledTimes(1);
+  });
+
   it('records nothing for a failed reply, nothing known, or knowledge that holds no Reading', async () => {
-    const readingSupply = { recordReadingSupply: jest.fn().mockResolvedValue(true), recordMemorySupply: jest.fn().mockResolvedValue(true) };
+    const readingSupply = { recordReadingSupply: jest.fn().mockResolvedValue(true), recordMemorySupply: jest.fn().mockResolvedValue(true), recordGivenNothing: jest.fn().mockResolvedValue(true) };
     expect((await harness({ knowledge: known, readingSupply, stream: 'THROW' }).reply()).kind).toBe('FAILED');
     expect((await harness({ readingSupply }).reply()).kind).toBe('COMPLETE');
     expect((await harness({ knowledge: knownInPlay([statedItem('m1', 'x')], [{ h: 'm1', memoryId: 'memory-a' }]), readingSupply }).reply()).kind).toBe('COMPLETE');

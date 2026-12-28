@@ -140,8 +140,8 @@ describe('ISR-01 drill A1-P4: in-process caches are purged by the person\'s comm
     const records: string[] = [];
     const api: ReadingEmbeddingIndexRpc = {
       rpc: (async (name: string, body: Record<string, unknown>) => {
-        if (name === 'server_read_reading_embedding_work_v1') {
-          return [{ user_id: A, hypothesis_id: H(1), embedding_text: 'reading', content_sha256: SHA }, { user_id: B, hypothesis_id: H(2), embedding_text: 'reading', content_sha256: SHA }];
+        if (name === 'server_read_reading_embedding_work_v2') {
+          return [{ user_id: A, hypothesis_id: H(1), embedding_text: 'reading', content_sha256: SHA, knowledge_epoch: 1 }, { user_id: B, hypothesis_id: H(2), embedding_text: 'reading', content_sha256: SHA, knowledge_epoch: 1 }];
         }
         records.push(String(body.p_user_id));
         if (body.p_user_id === A) throw Object.assign(new Error('COGNITION_KNOWLEDGE_DISCARDED'), { code: 'PT409' });

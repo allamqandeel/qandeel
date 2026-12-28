@@ -237,7 +237,7 @@ export async function runKnowledgeEmbeddingIndexCycle(api: UnifiedRetrievalRpc, 
       bytes += size;
     }
     for (const request of requests) {
-      const made = await runWithAiUsageAttribution({ userId: options.userId },
+      const made = await runWithAiUsageAttribution({ userId: options.userId, knowledgeEpoch: options.epoch },
         () => embedder.embed(request.map((d) => toEmbed.get(d) as string), { timeoutMs: options.timeoutMs }));
       if (!Array.isArray(made) || made.length !== request.length) throw new Error('KNOWLEDGE_EMBEDDING_PROVIDER_SHAPE');
       request.forEach((d, i) => vectors.set(d, made[i]));

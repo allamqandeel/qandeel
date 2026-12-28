@@ -15,6 +15,7 @@ export type PersonCachePurger = (userId: string) => void;
 
 export class PersonCachePurge {
   private readonly purgers = new Set<PersonCachePurger>();
+  private readonly changes = new Map<string, number>();
 
   /** Registers one cache's purge; the returned function unregisters it (a cache owner's shutdown). */
   register(purger: PersonCachePurger): () => void {
@@ -24,6 +25,7 @@ export class PersonCachePurge {
 
   /** Every registered cache drops what it holds of the person. Returns how many purges ran; one failing stops no other. */
   purgePerson(userId: string): number {
+    this.changes.set(userId, this.changesOf(userId) + 1);
     let ran = 0;
     for (const purger of [...this.purgers]) {
       try {
@@ -35,6 +37,9 @@ export class PersonCachePurge {
     }
     return ran;
   }
+
+  /** How many changes of the person this process has heard of: a request that is about to leave asks again if it grew (0317). */
+  changesOf(userId: string): number { return this.changes.get(userId) ?? 0; }
 
   /** How many caches are registered (a count; for the specs and the census). */
   get size(): number { return this.purgers.size; }

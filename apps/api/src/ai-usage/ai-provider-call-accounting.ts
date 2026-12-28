@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { currentAiUsageAttribution } from './ai-usage-attribution';
+import { personCachePurge } from '../cognition/person-cache-purge';
+import { currentAiUsageAttribution, currentKnowledgeEpoch, markKnowledgeChanged } from './ai-usage-attribution';
 import {
   ABSENT_AI_USAGE,
   AI_MODEL_IDENTITY,
@@ -32,6 +33,8 @@ import {
 //   4. Accounting never changes the Product answer. Once the provider has answered, a settlement failure is retried
 //      once and then made operationally visible; the answer is returned untouched. A provider error is re-thrown
 //      exactly as it arrived.
+//      The one exception is the person's own permission (0317): an answer that rests on what they have since withdrawn, deleted or
+//      asked to forget is not returned.
 //   5. Nothing private crosses it: no prompt, response, error text or user content - identities and numbers only.
 
 export interface AiProviderCallBeginRecord {
@@ -47,11 +50,17 @@ export interface AiProviderCallBeginRecord {
   /** S8A-04 CP2 (0175): the Shared World and its causing message, both or neither; never with a session or turn. */
   readonly sourceWorldId?: string;
   readonly sourceSharedMaterialId?: string;
+  /** 0317: the permission number the request's material was read under; null: the stamp of its message. Absent for Shared World work. */
+  readonly knowledgeEpoch?: number | null;
 }
+
+/** 0317: does what the request carries still stand, and the person's permission number now. */
+export interface KnowledgeStands { readonly stands: boolean; readonly epoch: number | null }
 
 export interface AiProviderCallSettleRecord {
   readonly callId: string;
   readonly userId: string;
+  readonly knowledgeEpoch?: number | null;
   readonly outcome: AiProviderCallOutcome;
   readonly usage: NormalizedAiUsage;
   /** CTKL-01 (0214): the operation, when it is not the provider's one text operation (an embedding settles through v2). */
@@ -62,8 +71,8 @@ export interface AiProviderCallSettleRecord {
 
 /** The durable ledger (migration 0135, service-role channel). */
 export interface AiProviderCallLedger {
-  begin(record: AiProviderCallBeginRecord): Promise<void>;
-  settle(record: AiProviderCallSettleRecord): Promise<void>;
+  begin(record: AiProviderCallBeginRecord): Promise<KnowledgeStands | void>;
+  settle(record: AiProviderCallSettleRecord): Promise<KnowledgeStands | void>;
 }
 
 /** Bounded, fail-soft operational signals. Labels are closed registries; never an id, a model string or a payload. */
@@ -87,6 +96,22 @@ export class AiProviderCallAccountingUnavailableError extends Error {
     Object.setPrototypeOf(this, new.target.prototype);
   }
 }
+
+/**
+ * 0317: the person withdrew, deleted or forgot something after the request's material was read. Raised BEFORE a request (none is
+ * sent) or in place of its answer (which is dropped). An adapter classes it as "unavailable"; the work asks `knowledgeChanged()`.
+ */
+export class AiKnowledgeChangedError extends Error {
+  readonly status = 503;
+  constructor() {
+    super('What the request rests on changed since it was read.');
+    this.name = 'AiKnowledgeChangedError';
+    Object.setPrototypeOf(this, new.target.prototype);
+  }
+}
+
+/** How old the permission's answer may be when the request leaves. Older (a slow answer, a stalled process), it is asked again. */
+export const KNOWLEDGE_CHECK_FRESH_MS = 1_000;
 
 const COMPLETED_END: AiProviderCallEnd = Object.freeze({ termination: 'COMPLETED', outputReceived: false });
 
@@ -181,8 +206,8 @@ export class AiProviderCallAccounting {
     const shared = attribution.sourceWorldId !== undefined;
     const correlation = shared ? undefined : safely(this.correlation);
     const callId = this.newCallId();
-    try {
-      await this.ledger.begin({
+    const knowledgeEpoch = currentKnowledgeEpoch();
+    const begin: AiProviderCallBeginRecord = {
         callId,
         userId: attribution.userId,
         sessionId: attribution.sessionId ?? correlation?.session_id ?? null,
@@ -192,21 +217,38 @@ export class AiProviderCallAccounting {
         operation: descriptor.operation ?? AI_PROVIDER_OPERATION[descriptor.provider],
         featureFamily: descriptor.featureFamily,
         processingPath: attribution.processingPath ?? null,
-        ...(shared ? { sourceWorldId: attribution.sourceWorldId, sourceSharedMaterialId: attribution.sourceSharedMaterialId } : {}),
-      });
-    } catch {
-      this.signal('begin', 'failure');
-      throw new AiProviderCallAccountingUnavailableError();
+        ...(shared ? { sourceWorldId: attribution.sourceWorldId, sourceSharedMaterialId: attribution.sourceSharedMaterialId } : { knowledgeEpoch }),
+    };
+    // The last thing before the request leaves (0317). The answer is the database's at one moment; so that no later change slips in
+    // between, it is asked again - the same attempt, no second row - when it is not fresh, or this process has just heard of a change.
+    let fresh = false;
+    for (let asked = 0; asked < 3 && !fresh; asked += 1) {
+      const [since, heard] = [performance.now(), personCachePurge.changesOf(attribution.userId)];
+      let standing: KnowledgeStands | void;
+      try {
+        standing = await this.ledger.begin(begin);
+      } catch {
+        this.signal('begin', 'failure');
+        throw new AiProviderCallAccountingUnavailableError();
+      }
+      if (standing?.stands === false) {
+        markKnowledgeChanged(standing.epoch);
+        // (an attempt recorded by an earlier asking never left)
+        if (asked > 0) await this.settle(descriptor, { callId, userId: attribution.userId, outcome: 'CANCELLED_BEFORE_PROVIDER', usage: ABSENT_AI_USAGE, ...(descriptor.operation ? { operation: descriptor.operation } : {}) });
+        throw new AiKnowledgeChangedError();
+      }
+      fresh = shared || (performance.now() - since <= KNOWLEDGE_CHECK_FRESH_MS && personCachePurge.changesOf(attribution.userId) === heard);
     }
     this.signal('begin', 'success');
 
     const settle = (outcome: AiProviderCallOutcome, usage: NormalizedAiUsage, end?: AiProviderCallEnd) =>
       this.settle(descriptor, {
-        callId, userId: attribution.userId, outcome, usage, ...(descriptor.operation ? { operation: descriptor.operation } : {}), ...(end ? { end } : {}),
+        callId, userId: attribution.userId, outcome, usage, ...(shared ? {} : { knowledgeEpoch }), ...(descriptor.operation ? { operation: descriptor.operation } : {}), ...(end ? { end } : {}),
       });
 
-    if (signal?.aborted) {
+    if (signal?.aborted || !fresh) {
       await settle('CANCELLED_BEFORE_PROVIDER', ABSENT_AI_USAGE);
+      if (!fresh && !signal?.aborted) throw new AiProviderCallAccountingUnavailableError();
       throw abortedBeforeProvider();
     }
     let value: T;
@@ -234,22 +276,31 @@ export class AiProviderCallAccounting {
     // row records the abort's cause (TIMED_OUT for a deadline or a first-token bound, CANCELLED otherwise), exactly as an
     // attempt that threw on the same abort - never UNTERMINATED, which stays the provider's own unexplained end.
     if (end.termination === 'UNTERMINATED' && signal?.aborted) end = { ...end, termination: abortTermination(signal) };
-    await settle(aiProviderCallEndOutcome(end), usage, end);
+    let standing = await settle(aiProviderCallEndOutcome(end), usage, end);
+    // The settlement did not answer: the one question it would have answered is asked by itself. The answer is not used unasked.
+    if (standing === null && !shared) {
+      try { standing = await this.ledger.begin(begin); } catch { standing = { stands: false, epoch: null }; }
+    }
+    if (standing && !standing.stands) {
+      markKnowledgeChanged(standing.epoch);
+      throw new AiKnowledgeChangedError();
+    }
     return value;
   }
 
-  private async settle(descriptor: AiProviderCallDescriptor, record: AiProviderCallSettleRecord): Promise<void> {
+  private async settle(descriptor: AiProviderCallDescriptor, record: AiProviderCallSettleRecord): Promise<KnowledgeStands | void | null> {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-        await this.ledger.settle(record);
+        const standing = await this.ledger.settle(record);
         this.signal('settle', 'success');
         try {
           this.signals?.recordAiProviderCallSettlement(descriptor.provider, descriptor.featureFamily, record.outcome, record.usage);
         } catch { /* fail-soft */ }
-        return;
+        return standing;
       } catch { /* retried once below; the row stays PENDING (stale, unknown) if both fail */ }
     }
     this.signal('settle', 'failure');
+    return null;
   }
 
   private signal(stage: 'begin' | 'settle', outcome: 'success' | 'failure' | 'unattributed'): void {

@@ -14,6 +14,7 @@ import { join, relative } from 'node:path';
  * unified-retrieval spec proves it). A NEW cache fails this census until it is reviewed and classified here.
  */
 const HOLDS = {
+  'cognition/person-cache-purge.ts:changes': 'how many changes of a person this process heard of (a number; 0317)',
   'cognition/person-cache-purge.ts:purgers': 'the purge functions the caches below registered (code; ISR-01 A1-P4)',
   'conversation/live-call-capability-read.ts:kept': 'a call\'s capability flags',
   'conversation/reply-continuity.repository.ts:zones': 'the clock zone last noted for a person (no content; Stage 6B)',

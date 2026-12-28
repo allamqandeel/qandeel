@@ -239,6 +239,7 @@ jobs:
       - {name: Verify W3-MEGA-U U2 exact-revision discussion focus (API side of the U2 surface contract), run: npm run test:w3-mega-u2-understanding-surface-contract}
       - {name: Verify W3-MEGA-U U3 Contested / Under Review runtime static contract, run: npm run test:w3-mega-u3-contested-runtime-contract}
       - {name: Verify W3-CORR-U Understanding integrity static contract, run: npm run test:w3-corr-u-understanding-integrity-contract}
+      - {name: Verify Protection & Memory Control static contract (every request's permission; planted defects), run: npm run test:protection-memory-control-contract}
       - {name: Verify AI-COST-01 provider-neutral usage / cost ledger + Credit foundation static contract (provider-call census + planted defects), run: npm run test:ai-cost-01-provider-neutral-cost-credit-ledger-contract}
       - {name: Verify W3-MEGA-M conversational Memory control static contract, run: npm run test:w3-mega-m-conversational-memory-control-contract}
       - {name: Verify W3-MEGA-S Personal controls and Privacy & Data static contract, run: npm run test:w3-mega-s-personal-controls-settings-contract}
@@ -2127,6 +2128,18 @@ jobs:
       # Protection & Memory Control (0316, QAN-BL-MATCH-07): each kind of media key has its share of a turn, so older recordings never put a removed photo off (N1 does).
       - name: Verify media erasure fair share (0316) against real PostgreSQL
         run: npm run verify:protection-memory-control:erasure-fair-share
+      # Protection & Memory Control (0317, QAN-BL-INTEL-47 / -52): the permission is asked as the last thing before a request leaves, and again when its answer
+      # returns; the forget search is given nothing that may not be; after a withdrawal an earlier reply is given by its record only (N1 to N3 take each away).
+      - name: Verify the sending check and what a model is given (0317) against real PostgreSQL
+        run: npm run verify:protection-memory-control:supply-and-sending
+      # Protection & Memory Control (0318, QAN-BL-INTEL-47 / -26): the person's screens, the Data API and the export show nothing that rests on what was forgotten or
+      # deleted, and are not emptied while it is searched (N1 shows it by every door).
+      - name: Verify the person's own view (0318) against real PostgreSQL
+        run: npm run verify:protection-memory-control:own-view
+      # Protection & Memory Control (0319, QAN-BL-INTEL-47): what waits because something under it was corrected goes to the reflection with what changed; what rests
+      # on something forgotten or withdrawn never does, and what rests on something waiting waits too.
+      - name: Verify held knowledge and its second look (0319) against real PostgreSQL
+        run: npm run verify:protection-memory-control:held-knowledge
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

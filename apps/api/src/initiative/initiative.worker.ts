@@ -54,7 +54,7 @@ export async function initiativeOnce(deps: InitiativeDeps, policy: InitiativePol
       const request = await initiativeRequest(raw, (kind, ids) => deps.gate.usable(held.userId, kind, ids));
       if (request === null) return await leave('NOT_NOW');
       asked = true;
-      const verdict = await runWithAiUsageAttribution({ userId: held.userId }, () => askInitiative(deps.client(), request, policy));
+      const verdict = await runWithAiUsageAttribution({ userId: held.userId, ...(consent.epoch === null ? {} : { knowledgeEpoch: consent.epoch }) }, () => askInitiative(deps.client(), request, policy));
       if (verdict === null) return await leave('NO_ANSWER');
       const outcome = await commit(deps, by, verdict, policy);
       return done(outcome.outcome as InitiativeResult, typeof outcome.why === 'string' ? outcome.why : null);

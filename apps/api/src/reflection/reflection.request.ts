@@ -84,12 +84,15 @@ export interface ReflectionFact {
   readonly ref: string; readonly memoryId: string; readonly type: MemoryType; readonly content: string; readonly subject: 'SELF' | 'OTHER' | 'UNATTRIBUTED';
   readonly personName: string | null; readonly personRelation: string | null; readonly temporal: string | null; readonly ended: boolean;
   readonly pending: 'OPEN' | 'CLOSED' | null; readonly said: string | null; readonly source: string; readonly confirmedByTyping: boolean;
-  readonly originTurnId: string | null; readonly restsOn: readonly string[]; readonly review: boolean; readonly unlabelled: boolean;
+  readonly originTurnId: string | null; readonly restsOn: readonly string[]; readonly unlabelled: boolean;
+  /** It waits for her decision (0319): a support of it was corrected or ended. What became of the supports, where that may be told. */
+  readonly review: boolean; readonly changed?: readonly SupportChange[] | null;
   /** 0305: they wanted it remembered; Luna set it aside. */
   readonly asked: boolean; readonly setAside: boolean;
   /** 0311: days of the conversations, never of what happened; its expected time went by; the words it took the place of, one step back. */
   readonly first?: string | null; readonly endLearned?: string | null; readonly passed?: boolean; readonly before?: WordsBefore | null;
 }
+export interface SupportChange { readonly was: string; readonly now?: string; readonly over?: true }
 export interface ReflectionReading { readonly ref: string; readonly readingId: string; readonly version: number; readonly status: HypothesisStatus; readonly statement: string; readonly evidence: readonly string[];
   /** 0315: the facts it rests on, as they read now, and those of them that were corrected since. */
   readonly for?: readonly string[]; readonly against?: readonly string[]; readonly corrected?: readonly string[];
@@ -132,6 +135,13 @@ export function reflectionUnits(rows: unknown, prefix: 'U' | 'B'): ReflectionUni
   });
 }
 
+/** What became of the supports of a fact that waits: nothing of it when any part cannot be shown. */
+function supportChanges(value: unknown): SupportChange[] | null {
+  const changes = list(value);
+  if (changes.length === 0 || changes.some((row) => text(row.was) === null || (text(row.now) === null && row.over !== true) || containsObviousSecret(`${String(row.was)}\n${String(row.now ?? '')}`))) return null;
+  return changes.map((row) => (text(row.now) === null ? { was: row.was as string, over: true as const } : { was: row.was as string, now: row.now as string }));
+}
+
 const MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/u;
 function comeBackOf(value: unknown): ReflectionComeBack | null {
   if (value === null || typeof value !== 'object') return null;
@@ -144,13 +154,18 @@ function comeBackOf(value: unknown): ReflectionComeBack | null {
 
 /** The claim and 0299's material as what may be sent: usable under consent (the gate's filters) and free of secrets. */
 export async function reflectionMaterial(claim: { readonly turns: unknown; readonly units: unknown; readonly before: unknown; readonly openings?: unknown }, raw: unknown,
-  usable: (kind: 'MEMORY' | 'READING', ids: readonly string[]) => Promise<readonly string[]>): Promise<ReflectionMaterial | null> {
+  usable: (kind: 'MEMORY' | 'READING', ids: readonly string[]) => Promise<readonly string[]>,
+  /** Of the facts that wait for her decision, those that still do and may be shown (0319). Nothing else is supplied by it. */
+  waiting: (ids: readonly string[]) => Promise<readonly string[]> = async () => []): Promise<ReflectionMaterial | null> {
   if (raw === null || typeof raw !== 'object') return null;
   const read = raw as Record<string, unknown>;
   const facts = list(read.known).filter((row) => text(row.id) !== null && text(row.content) !== null && !containsObviousSecret(row.content as string));
   const readings = list(read.readings).filter((row) => text(row.id) !== null && text(row.statement) !== null && !containsObviousSecret(row.statement as string)
     && Number.isInteger(row.version) && (HYPOTHESIS_STATUSES as readonly unknown[]).includes(row.status));
-  const [memories, understood] = await Promise.all([usable('MEMORY', facts.map((row) => row.id as string)), usable('READING', readings.map((row) => row.id as string))]);
+  const review = facts.filter((row) => row.review === true).map((row) => row.id as string);
+  const [usableFacts, understood, held] = await Promise.all([usable('MEMORY', facts.map((row) => row.id as string)), usable('READING', readings.map((row) => row.id as string)),
+    review.length > 0 ? waiting(review) : Promise.resolve([])]);
+  const memories = [...usableFacts, ...held.filter((id) => review.includes(id))];
   const topics = list(read.topics).filter((row) => text(row.threadId) !== null)
     .map((row, index): ReflectionTopic => ({ ref: `T${index + 1}`, threadId: row.threadId as string, name: text(row.name), gist: text(row.gist) }));
   const topicRef = new Map(topics.map((topic) => [topic.threadId, topic.ref]));
@@ -164,7 +179,7 @@ export async function reflectionMaterial(claim: { readonly turns: unknown; reado
     known: facts.filter((row) => memories.includes(row.id as string)).map((row, index): ReflectionFact => ({
       ref: `K${index + 1}`, memoryId: row.id as string, type: row.type as MemoryType, content: row.content as string, subject: row.subject === 'SELF' || row.subject === 'OTHER' ? row.subject : 'UNATTRIBUTED',
       personName: text(row.personName), personRelation: text(row.personRelation), temporal: text(row.temporal), ended: row.ended === true, pending: row.pending === 'OPEN' ? 'OPEN' : row.pending == null ? null : 'CLOSED',
-      said: text(row.said), source: String(row.source ?? ''), confirmedByTyping: row.confirmedByTyping === true, originTurnId: text(row.originTurnId), restsOn: ids(row.restsOn), review: row.review === true, unlabelled: row.unlabelled === true,
+      said: text(row.said), source: String(row.source ?? ''), confirmedByTyping: row.confirmedByTyping === true, originTurnId: text(row.originTurnId), restsOn: ids(row.restsOn), review: row.review === true && held.includes(row.id as string), changed: supportChanges(row.changed), unlabelled: row.unlabelled === true,
       asked: row.asked === true, setAside: row.setAside === true, first: text(row.first), endLearned: text(row.endLearned), passed: row.passed === true, before: wordsBefore(row.before) })),
     readings: readings.filter((row) => understood.includes(row.id as string)).map((row, index): ReflectionReading => ({ ref: `R${index + 1}`, readingId: row.id as string, version: row.version as number,
       status: row.status as HypothesisStatus, statement: row.statement as string, evidence: ids(row.evidence), for: ids(row.for), against: ids(row.against), corrected: ids(row.corrected), grewFrom: ids(row.grewFrom) })),

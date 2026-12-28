@@ -19,7 +19,7 @@ const RAW = {
   topics: [{ threadId: TH1, name: 'الشغل', gist: 'بيدور على شغل' }, { threadId: TH2, name: 'العيلة', gist: null }], note: ['مستني رد.'], relations: [{ threadId: TH1, relatedThreadId: TH2, relation: 'RELATED' }],
 };
 const all = async (_kind: string, ids: readonly string[]) => ids;
-const materialOf = async (units: object[], bands?: (string | null)[], raw: object = RAW): Promise<ReflectionMaterial> => (await reflectionMaterial(claimOf(units, bands), raw, all)) as ReflectionMaterial;
+const materialOf = async (units: object[], bands?: (string | null)[], raw: object = RAW): Promise<ReflectionMaterial> => (await reflectionMaterial(claimOf(units, bands), raw, all, async (ids) => ids)) as ReflectionMaterial;
 const NOTHING: ReflectionAnswer = { passing: [], facts: [], knownChanges: [], labels: [], readings: [], readingMoves: [], matters: [], contexts: [], note: null, topics: [], reattributions: [], openMatters: [], topicActs: [] };
 const fact = (ref: string, units: string[], statement: string, more: object = {}) => ({ ref, units, from: [], statement, owner: 'SELF' as const, personName: null, personRelation: null, modality: 'STATED', temporal: 'CURRENT', days: null, asked: false,
   type: null, slot: null, keys: [], ...more });
@@ -71,8 +71,37 @@ describe('ISR-01 Stage 5: what of a reflection is written', () => {
     const command = result.learned[0].command as Record<string, any>;
     expect(command.p_contents).toEqual(['اتقبلت في الشغل بعد الإنترفيو.']);
     expect(command.p_lineage.sources).toEqual([{ memoryId: command.p_memory_ids[0], turnIds: expect.arrayContaining([T1, A1]), memoryIds: [K3] }]);
-    expect(command.p_lineage.reviewed).toEqual([K3]);
+    // (2026-12-28, 0319, declared: shown and cited is not decided; it goes on waiting)
+    expect(command.p_lineage.reviewed).toBeUndefined();
     expect(command.p_lineage.readEpoch).toBe(4);
+  });
+  it('a fact that waits is released by an accepted answer only; silence and a refused answer leave it waiting (0319)', async () => {
+    const material = await materialOf([unit(T1, 'الشركة لسه مردتش'), unit(T1, 'رد أنديل', { speaker: 'ASSISTANT' })]);
+    const judged = (change: string, units: string[], more: object = {}, item = 'K3') => {
+      const result = verify({ knownChanges: change === '' ? [] : [{ item, change, units, holdsAgain: false, correction: null, ...more }] as never }, material);
+      const commands = result.learned.map((entry) => entry.command as Record<string, any>); const each = (key: string) => commands.flatMap((command) => command[key] ?? []);
+      return [commands.map((command) => command.p_lineage.reviewed).find(Boolean) ?? null, each('p_reaffirmed_memory_ids'), each('p_ended_memory_ids'), each('p_set_aside_ids')];
+    };
+    expect(judged('STILL_TRUE', [])).toEqual([[K3], [], [], []]); // her judgement: not that they said it again
+    expect(judged('STILL_TRUE', ['U1'])).toEqual([[K3], [K3], [], []]);
+    expect(judged('ENDED', [])).toEqual([[K3], [], [K3], []]);
+    expect(judged('SET_ASIDE', [])).toEqual([[K3], [], [], [K3]]);
+    expect(judged('CORRECTED', ['U1'], { correction: fact('x', ['U1'], 'لسه مستني رد الشركة') })[0]).toEqual([K3]);
+    expect(judged('CORRECTED', ['U1'])[0]).toBeNull();
+    expect(judged('ENDED', ['U2'])[0]).toBeNull(); // ANDEEL's words end nothing
+    expect(judged('', [])).toEqual([null, [], [], []]);
+    // An ordinary fact is still ended or confirmed on their own words only.
+    for (const change of ['STILL_TRUE', 'ENDED']) expect(judged(change, [], {}, 'K1')).toEqual([null, [], [], []]);
+  });
+  it('a fact that waits is held only when the second look says so, and says what changed only when all of it can be shown (0319)', async () => {
+    const claimed = claimOf([unit(T1, 'كلام')]); const refuse = async (_kind: string, ids: readonly string[]) => ids.filter((id) => id !== K3);
+    const changed = (value: unknown) => ({ ...RAW, known: RAW.known.map((row) => ((row as { id: string }).id === K3 ? { ...row, changed: value } : row)) });
+    const facts = async (raw: object, held: readonly string[]) => (await reflectionMaterial(claimed, raw, refuse, async () => held))?.known.filter((entry) => entry.memoryId === K3) ?? [];
+    expect(await facts(changed(null), [])).toEqual([]);
+    expect((await facts(changed([{ was: 'أ', now: 'ب' }, { was: 'ج', over: true }]), [K3]))[0]).toMatchObject({ review: true, changed: [{ was: 'أ', now: 'ب' }, { was: 'ج', over: true }] });
+    expect((await facts(changed([{ was: 'أ', now: 'ب' }, { was: 'password: Zx9!kk21', over: true }]), [K3]))[0].changed).toBeNull();
+    // What it answers beyond what was asked is not supplied.
+    expect((await reflectionMaterial(claimed, RAW, async () => [], async () => [K1, K3]))?.known.map((entry) => entry.memoryId)).toEqual([K3]);
   });
   it('writes nothing that rests on ANDEEL alone, on withheld words or on a ref that is not there', async () => {
     const material = await materialOf([unit(T1, 'رد أنديل', { speaker: 'ASSISTANT' }), unit(T1, 'سر', { withheld: true }), unit(T1, 'كلام مش واضح', { withheld: true }), unit(T2, 'كلام')]);
@@ -317,7 +346,7 @@ describe('ISR-01 Stage 5: one reflection, worked to its end', () => {
       rpc: async (name: string, body: Record<string, unknown>) => { calls.push({ name, body });
         if (name === 'server_complete_reflection_v1' && refuse.length > 0) throw refuse.shift();
         return name === 'server_claim_reflection_v1' ? (over.claim === undefined ? STRETCH : over.claim) : name === 'server_reflection_material_v1' ? RAW : name === 'server_complete_reflection_v1' ? over.complete ?? 'COMPLETED' : null; },
-      gate: { begin: async () => ({ permitted: true, epoch: over.epoch ?? 4 }), usable: all },
+      gate: { begin: async () => ({ permitted: true, epoch: over.epoch ?? 4 }), usable: all, waiting: async () => [] },
       permits: { acquire: async () => (over.permit === false ? null : { release: async () => undefined }) },
       client: () => ({ complete: asked }), topics: {}, observe: (_result: string, audit: Record<string, number>) => audits.push(audit),
     } as unknown as ReflectionDeps;

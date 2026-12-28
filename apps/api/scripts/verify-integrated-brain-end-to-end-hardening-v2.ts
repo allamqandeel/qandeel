@@ -222,7 +222,7 @@ const INTENT_DOMAIN = 'DECISION' as const;
 const SELECTION_RPC = 'select_formal_question_opportunity_v1';
 // CA-S5-07: the ONE knowledge read of a Personal turn (0292).
 const KNOWLEDGE_RPC = 'server_personal_reply_knowledge_v1';
-const FINALIZATION_RPC = 'finalize_conversation_turn_v2';
+const FINALIZATION_RPC = 'finalize_conversation_turn_v3'; // (0317: a reply a model wrote)
 const RETIRED_FINALIZATION_RPC = 'finalize_conversation_turn';
 
 // QIR-007 Addendum A - the cross-context foreground transport names.

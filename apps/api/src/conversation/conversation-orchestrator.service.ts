@@ -12,7 +12,7 @@ import { ConversationRepository } from './conversation.repository';
 import type { ConversationTurn, OrchestratedTurnResult } from './conversation.types';
 import { enterForegroundTurnWork } from './foreground-turn-work';
 import { CONTEXT_BUILDER, type ContextBuilder } from './context-builder.types';
-import { PersonalReplyRequestService } from './personal-reply-request.service';
+import { PersonalReplyRequestService, type AssembledPersonalReply } from './personal-reply-request.service';
 import { SAFETY_RESPONSE_GATE, type SafetyResponseGate } from './safety-response-gate.types';
 import { HimTurnContextSelectionService } from '../human-model/him-turn-context-selection.service';
 import { HimIntelligenceSnapshotService } from '../human-model/him-intelligence-snapshot.service';
@@ -48,6 +48,7 @@ interface ReplyIntentTurn {
 }
 import type { ReplyIntentsView } from '../reply-intents/reply-intents.types';
 import { actionAttempted } from '../reply-intents/reply-intents';
+import { currentAiUsageAttribution, renewKnowledge, runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { personCachePurge } from '../cognition/person-cache-purge';
 
 // QHIA-005 amendment (PR #164), generalized by QHIA-014A: the ONE shared
@@ -218,7 +219,10 @@ export class ConversationOrchestratorService {
     // metric is fail-soft: telemetry can never alter routing or the outcome.
     this.telemetry.recordRoutingDecision(selection);
 
-    const execute=async()=>{try {
+    // 0317: what is refused because the person withdrew, deleted or forgot something meanwhile is prepared once more, from its first read;
+    // never when words of the reply were already heard.
+    const heard = { any: false };
+    const answer = async (): Promise<OrchestratedTurnResult> => {
       const context = await this.engine('context_builder',selection.path,()=>this.contextBuilder.build(accessToken, userId, userTurn));
       const safety = await this.engine('safety_gate',selection.path,()=>this.safetyGate.evaluate(userTurn.content, context.slice(-SAFETY_CONTEXT_MESSAGES)));
       if (safety.disposition === 'BLOCK') {
@@ -512,7 +516,7 @@ export class ConversationOrchestratorService {
       if (confirmation && assembled.instructed) await this.correctionConfirmation?.markAsked(userId, confirmation.pendingId, userTurn.id);
       const live = voiceNote && options.liveReply && this.router.stream ? options.liveReply : undefined;
       if (live) return await this.streamVoiceNoteReply(live, assembled.request, safety.disposition, selection.path, accessToken, userId, userTurn, claimed,
-        assembled.supplied, capabilities);
+        assembled, capabilities, heard);
       const candidate = await this.engine('model_router',selection.path,()=>this.router.generate(assembled.request));
       // S8B-04 (CP1, item C): a VOICE_NOTE reply's speech channel is separated here, and ONLY here; a typed turn's output
       // never passes through the parser and is stored exactly as generated. A reply whose markers cannot be separated
@@ -522,9 +526,9 @@ export class ConversationOrchestratorService {
       // parser; a reply without markers is unchanged byte for byte. Uncertain markers fail the turn closed (no text).
       const separated = this.separateReplyIntents(candidate.content);
       const voiceReply = voiceNote ? this.separateVoiceNoteChannel(separated.text, safety.disposition === 'GUIDED') : null;
-      await this.recordSupply(userTurn, assembled.supplied);
+      await this.recordSupply(userId, userTurn, assembled);
       const finalized = await this.repository.finalizeTurn({
-        sessionId: userTurn.session_id, userId, sourceTurnId: userTurn.id,
+        sessionId: userTurn.session_id, userId, sourceTurnId: userTurn.id, generated: true,
         assistantTurnId: randomUUID(), content: voiceReply ? voiceReply.text : separated.text, safetyDisposition: safety.disposition,
       });
       if (!finalized) { options.liveReply?.end({ kind: 'FAILED' }); return this.currentResult(accessToken, userId, claimed); }
@@ -533,13 +537,25 @@ export class ConversationOrchestratorService {
       if (safety.disposition === 'ALLOW') await this.openMemoryConfirmation(accessToken, userId, userTurn.id, separated.intents, assembled.supplied);
       this.telemetry.recordTurnOutcome('completed',selection.path);
       return { userTurn: finalized.userTurn, assistantTurn: finalized.assistantTurn, ...(replyIntents ? { replyIntents } : {}) };
+    };
+    const execute = async () => { try {
+      try {
+        return await answer();
+      } catch (error) {
+        if (heard.any || !renewKnowledge()) throw error;
+        personCachePurge.purgePerson(userId);
+        return await answer();
+      }
     } catch {
       options.liveReply?.end({ kind: 'FAILED' });
       this.telemetry.recordTurnOutcome('failed',selection.path);
       await this.repository.failTurn(userTurn.session_id, userId, userTurn.id);
       throw new ServiceUnavailableException('Conversation generation failed.');
     }};
-    if(!this.correlation.current())return execute();this.correlation.bindCanonical(claimed.session_id,claimed.id);return this.correlation.withOrchestration(execute);
+    // Every request of this turn names the turn, so its permission is asked under the turn's own stamp.
+    const attributed = currentAiUsageAttribution();
+    const run = () => (attributed ? runWithAiUsageAttribution({ ...attributed, sessionId: claimed.session_id, sourceTurnId: claimed.id }, execute) : execute());
+    if(!this.correlation.current())return run();this.correlation.bindCanonical(claimed.session_id,claimed.id);return this.correlation.withOrchestration(run);
   }
 
   /**
@@ -650,23 +666,26 @@ export class ConversationOrchestratorService {
   // CTKL-01 Step B (§12 / D-CTKL-11): what the reply received - the Readings and the Memories the FINAL request carried - recorded for the OPEN
   // turn before it completes (the completion event starts the background that may develop them). Fail-soft: a refused or
   // failed record changes nothing about the reply. Nothing is shown and nothing is formed by it.
-  private async recordSupply(userTurn: ConversationTurn, supplied: readonly SuppliedHandle[]): Promise<void> {
+  private async recordSupply(userId: string, userTurn: ConversationTurn, { supplied, givenNothing }: Pick<AssembledPersonalReply, 'supplied' | 'givenNothing'>): Promise<void> {
     const readings = supplied.flatMap(({ readingId }) => (readingId === undefined ? [] : [readingId]));
     const memories = [...new Set(supplied.flatMap(({ memoryId }) => (memoryId === undefined ? [] : [memoryId])))];
     await Promise.allSettled([
       ...(readings.length > 0 ? [this.repository.recordReadingSupply({ sourceTurnId: userTurn.id, hypothesisIds: readings })] : []),
       ...(memories.length > 0 ? [this.repository.recordMemorySupply({ sourceTurnId: userTurn.id, memoryIds: memories })] : []),
+      ...(givenNothing ? [this.repository.recordGivenNothing(userId, userTurn.id)] : []),
     ]);
   }
 
   private async streamVoiceNoteReply(live: LiveReplySink, request: ModelRouterRequest, disposition: 'ALLOW' | 'GUIDED', path: ProcessingPath,
     accessToken: string, userId: string, userTurn: ConversationTurn, claimed: ConversationTurn,
-    supplied: readonly SuppliedHandle[], capabilities: ReplyIntentTurn): Promise<OrchestratedTurnResult> {
+    assembled: AssembledPersonalReply, capabilities: ReplyIntentTurn, heard: { any: boolean }): Promise<OrchestratedTurnResult> {
+    const { supplied } = assembled;
     let releasedText = '';
     const streamed = await this.engine('model_router', path, () => this.router.stream!(request, {
       safetyGuided: disposition === 'GUIDED',
       onRelease: (piece, speech) => {
         releasedText += piece;
+        heard.any = true;
         live.release(piece, speech);
       },
     }));
@@ -681,14 +700,15 @@ export class ConversationOrchestratorService {
     if (streamed.kind === 'COMPLETE' && channel) {
       const tailStart = streamed.text.length - streamed.tail.length;
       if (streamed.tail.trim() !== '') {
+        heard.any = true;
         live.release(streamed.tail, {
           performance: slicePerformance(streamed.performance, tailStart, streamed.text.length),
           hints: streamed.hints.filter((hint) => hint.at > tailStart).map((hint) => ({ word: hint.word, at: hint.at - tailStart })),
         });
       }
-      await this.recordSupply(userTurn, supplied);
+      await this.recordSupply(userId, userTurn, assembled);
       const finalized = await this.repository.finalizeTurn({
-        sessionId: userTurn.session_id, userId, sourceTurnId: userTurn.id, assistantTurnId: randomUUID(), content: channel.text, safetyDisposition: disposition,
+        sessionId: userTurn.session_id, userId, sourceTurnId: userTurn.id, generated: true, assistantTurnId: randomUUID(), content: channel.text, safetyDisposition: disposition,
       });
       if (!finalized) {
         live.end({ kind: 'FAILED' });

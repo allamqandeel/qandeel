@@ -54,6 +54,8 @@ export interface AssembledPersonalReply extends IntegratedContextAssemblyResult 
   readonly supplied: readonly SuppliedHandle[];
   /** Whether `turnInstruction` is in the request (it rests on stored knowledge, so it is not once the person withdrew). */
   readonly instructed: boolean;
+  /** Nothing in the request rests on what is stored about the person, beyond what the conversation itself says (0317). */
+  readonly givenNothing: boolean;
 }
 
 export interface OpenPersonalReply {
@@ -138,7 +140,10 @@ export class PersonalReplyRequestService {
         supplied.carried?.(new Set(sent.inPlay.map((item) => item.h)));
         // What Luna has through the conversation counts as given: the background reading of this turn must know she knew it.
         const handles = new Set([...[...sent.aboutThisPerson, ...sent.inPlay, ...placed.flatMap(({ items }) => items)].map((item) => item.h), ...assembled.inConversation.keys()]);
-        return { ...assembled, instructed: turnInstruction !== undefined, supplied: [...supplied.handles, ...(supplied.borrowed?.(handles) ?? [])].filter(({ h }) => handles.has(h)).map((handle) => {
+        const { moment: told } = assembled.request.personalReply!;
+        const givenNothing = handles.size === 0 && placed.length === 0 && turnInstruction === undefined && !(supplied.elsewhere?.length) && !assembled.request.humanIntelligence
+          && !(told?.topics || told?.youBegan || told?.sinceYourLastReply || told?.changes || told?.notWorkedThrough);
+        return { ...assembled, instructed: turnInstruction !== undefined, givenNothing, supplied: [...supplied.handles, ...(supplied.borrowed?.(handles) ?? [])].filter(({ h }) => handles.has(h)).map((handle) => {
           const said = assembled.inConversation.get(handle.h);
           return said === undefined ? handle : { ...handle, said };
         }) };

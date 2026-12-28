@@ -73,7 +73,7 @@ class Network {
   private async route(url: string, init?: RequestInit): Promise<Response> {
     const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
     if (url.startsWith('https://api.deepseek.com')) return this.answerDeepSeek(body);
-    if (url === `${LEDGER}/rest/v1/rpc/begin_ai_provider_call_v1`) {
+    if (url === `${LEDGER}/rest/v1/rpc/begin_ai_provider_call_v4`) {
       const begin: Begin = {
         callId: String(body.p_call_id), userId: String(body.p_user_id), sessionId: (body.p_session_id as string | null) ?? null,
         sourceTurnId: (body.p_source_turn_id as string | null) ?? null, family: String(body.p_feature_family), path: (body.p_processing_path as string | null) ?? null,
@@ -88,12 +88,12 @@ class Network {
       this.begins.push(begin);
       return this.json(200, [{ begin_outcome: 'BEGUN', attempt_number: 1 }]);
     }
-    if (url === `${LEDGER}/rest/v1/rpc/settle_ai_provider_call_v3`) {
+    if (url === `${LEDGER}/rest/v1/rpc/settle_ai_provider_call_v4`) {
       this.settles.push({
         callId: String(body.p_call_id), userId: String(body.p_user_id), outcome: String(body.p_outcome),
         completeness: String(body.p_usage_completeness), usage: body.p_usage as Record<string, number>,
       });
-      return this.json(200, [{ settle_outcome: 'SETTLED' }]);
+      return this.json(200, [{ settle_outcome: 'SETTLED', knowledge_stands: true, knowledge_epoch: 1 }]);
     }
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-3 / DEC-18, 2026-12-15; a declared re-anchor):
     // every cognitive-analysis provider call (here the live attention and the call's CU segmentation, both DeepSeek) first

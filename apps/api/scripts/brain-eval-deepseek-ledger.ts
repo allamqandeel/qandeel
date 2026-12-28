@@ -27,7 +27,8 @@ interface PgClient {
 const { Client } = require('pg') as { Client: new (config: Record<string, unknown>) => PgClient };
 
 // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (F-5, 0217, 2026-12-05): every settlement goes through settle v3.
-const LEDGER_RPC = new Set(['begin_ai_provider_call_v1', 'settle_ai_provider_call_v3']);
+// RE-ANCHORED by Protection & Memory Control (0317, 2026-12-28): Personal attempts go through begin and settle v4, which are v1 and v3 with the sending check.
+const LEDGER_RPC = new Set(['begin_ai_provider_call_v4', 'settle_ai_provider_call_v4']);
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/u;
 
 export interface LedgerRow {

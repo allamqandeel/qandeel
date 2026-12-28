@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { ReplyDisclosureAnswer, ReplyDisclosureGate } from '../model-router/provider-disclosure-binding';
 import { Inject, Injectable, Optional, type OnModuleInit } from '@nestjs/common';
-import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
+import { renewKnowledge, runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
 import { ModelRouterProviderError, type ModelRouter, type ModelRouterContextMessage } from '../model-router/model-router.types';
 import { plainPerformance, slicePerformance } from '../speech-rendering/speech-performance';
@@ -12,7 +12,7 @@ import {
   type LiveCallSafetyRequest,
 } from '../voice/call-turn/live-call-conversation.port';
 import { NOW_LABEL } from './earlier-words';
-import { PersonalReplyRequestService } from './personal-reply-request.service';
+import { PersonalReplyRequestService, type AssembledPersonalReply } from './personal-reply-request.service';
 import { SAFETY_RESPONSE_GATE, type SafetyResponseGate, type SafetyResponseGateResult } from './safety-response-gate.types';
 import { SupabaseDataApiService } from './supabase-data-api.service';
 import { ConversationRepository } from './conversation.repository';
@@ -216,7 +216,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     // CTKL-01 CP-2 (D-CTKL-11, the live-call supply path): what the call's reply received is recorded for the call's USER
     // half exactly as for a written turn (record_turn_reading_supply_v2; the half is a GENERATING USER turn while its reply
     // streams). Optional: a runtime without it (unit tests) records nothing.
-    @Optional() @Inject(ConversationRepository) private readonly readingSupply: Pick<ConversationRepository, 'recordReadingSupply' | 'recordMemorySupply'> | null = null,
+    @Optional() @Inject(ConversationRepository) private readonly readingSupply: Pick<ConversationRepository, 'recordReadingSupply' | 'recordMemorySupply' | 'recordGivenNothing'> | null = null,
     // RECOVERY-01 Task 9: the capability truth and the reply intents ledger; absent (unit tests), every gated capability is
     // UNKNOWN and nothing a call reply prepares is recorded (its markers are still removed by the release guard).
     @Optional() private readonly replyIntents: ReplyIntentsService | null = null,
@@ -266,7 +266,17 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
   }
 
   reply(request: LiveCallReplyRequest): Promise<LiveCallReplyOutcome> {
-    return runWithAiUsageAttribution({ userId: request.userId, sessionId: request.sessionId, sourceTurnId: request.userTurnId }, () => this.replyOnce(request));
+    return runWithAiUsageAttribution({ userId: request.userId, sessionId: request.sessionId, sourceTurnId: request.userTurnId }, () => this.replyStanding(request));
+  }
+
+  /** 0317: what is refused because the person withdrew, deleted or forgot something meanwhile is prepared once more; never once words were heard. */
+  private async replyStanding(request: LiveCallReplyRequest): Promise<LiveCallReplyOutcome> {
+    let heard = false;
+    const watched: LiveCallReplyRequest = { ...request, release: (piece, speech) => { heard = true; request.release(piece, speech); } };
+    const first = await this.replyOnce(watched);
+    if (first.kind !== 'FAILED' || heard || request.signal.aborted || !renewKnowledge()) return first;
+    personCachePurge.purgePerson(request.userId);
+    return this.replyOnce(watched);
   }
 
   private async replyOnce(request: LiveCallReplyRequest): Promise<LiveCallReplyOutcome> {
@@ -388,7 +398,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       }
       // CTKL-01 CP-2 (D-CTKL-11): only a COMPLETE reply, only the Readings the FINAL request carried (the QIR-004 rule), and
       // fail-soft: the reply stands. Retrieval forms nothing; the record is read only once the half completed.
-      await this.recordSupply(request.userTurnId, assembled.supplied);
+      await this.recordSupply(request, assembled);
       // RECOVERY-01 Task 9: what the reply prepared waits in the conversation (no call protocol change); best effort.
       if (this.replyIntents && (actionAttempted(streamed.intents) || streamed.intents.preferences.length > 0)) {
         await this.replyIntents.record(request.userId, request.userTurnId, streamed.intents, capabilities.states, safety.disposition === 'GUIDED', preferenceVersion);
@@ -432,13 +442,14 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     }
   }
 
-  private async recordSupply(userTurnId: string, supplied: readonly SuppliedHandle[]): Promise<void> {
+  private async recordSupply({ userId, userTurnId }: LiveCallReplyRequest, { supplied, givenNothing }: Pick<AssembledPersonalReply, 'supplied' | 'givenNothing'>): Promise<void> {
     if (!this.readingSupply) return;
     const readings = supplied.flatMap(({ readingId }) => (readingId === undefined ? [] : [readingId]));
     const memories = [...new Set(supplied.flatMap(({ memoryId }) => (memoryId === undefined ? [] : [memoryId])))];
     await Promise.allSettled([
       ...(readings.length > 0 ? [this.readingSupply.recordReadingSupply({ sourceTurnId: userTurnId, hypothesisIds: readings })] : []),
       ...(memories.length > 0 ? [this.readingSupply.recordMemorySupply({ sourceTurnId: userTurnId, memoryIds: memories })] : []),
+      ...(givenNothing ? [this.readingSupply.recordGivenNothing(userId, userTurnId)] : []),
     ]);
   }
 

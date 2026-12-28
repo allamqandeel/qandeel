@@ -40,9 +40,9 @@ describe('AI-COST-01 accounting boundary', () => {
     expect(h.events).toEqual(['begin', 'provider', 'settle']);
     expect(h.begun).toEqual([{
       callId: '00000000-0000-4000-8000-000000000001', userId: USER, sessionId: SESSION, sourceTurnId: TURN,
-      provider: 'OPENAI', requestedModel: 'gpt-5-mini', operation: 'OPENAI_RESPONSES_CREATE', featureFamily: 'CU_SEGMENTATION', processingPath: null,
+      provider: 'OPENAI', requestedModel: 'gpt-5-mini', operation: 'OPENAI_RESPONSES_CREATE', featureFamily: 'CU_SEGMENTATION', processingPath: null, knowledgeEpoch: null,
     }]);
-    expect(h.settled).toEqual([{ callId: '00000000-0000-4000-8000-000000000001', userId: USER, outcome: 'SUCCEEDED', usage: REPORTED, end: { termination: 'COMPLETED', outputReceived: false } }]);
+    expect(h.settled).toEqual([{ callId: '00000000-0000-4000-8000-000000000001', userId: USER, outcome: 'SUCCEEDED', usage: REPORTED, knowledgeEpoch: null, end: { termination: 'COMPLETED', outputReceived: false } }]);
   });
 
   it('refuses an unattributed call before any provider contact (no untracked spend)', async () => {

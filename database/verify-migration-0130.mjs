@@ -450,7 +450,9 @@ async function verifyExport(alice, bob) {
   const memory = Object.fromEntries(pkg.memory.map((m) => [m.text, m.state]));
   assert.equal(memory['alice remembered fact'], 'active');
   assert.equal(memory['alice disabled fact'], 'not relied on');
-  assert.equal(memory['alice forgotten fact'], 'forgotten', 'a forgotten Memory still held is exported, labelled');
+  // RE-ANCHORED by Protection & Memory Control (0318, 2026-12-28; declared, the Product Owner's decision 3): it is still said to be held, without its words.
+  assert.equal(memory[null], 'forgotten', 'a forgotten Memory still held is exported, labelled');
+  assert.equal('alice forgotten fact' in memory, false, 'and its words are not');
   assert.equal(pkg.understanding.length, 1, 'only an interpretation the owner could have been shown');
   const [understanding] = pkg.understanding;
   assert.equal(understanding.statement, 'alice prepare early for deadlines.');
@@ -517,7 +519,8 @@ async function verifyDeletion(alice, bob) {
   const scheduled = await requestDeletion(alice.user, first);
   assert.equal(scheduled.outcome, 'ACCEPTED');
   assert.equal(scheduled.deletion_status, 'SCHEDULED');
-  const grace = (new Date(scheduled.final_at) - Date.now()) / 86_400_000;
+  // (2026-12-28, declared: read on the database's own clock, which set it; this process's clock may stand some milliseconds behind it)
+  const grace = Number((await one('SELECT extract(epoch FROM ($1::timestamptz - clock_timestamp())) / 86400 AS days', [scheduled.final_at])).days);
   assert.ok(grace > 6.9 && grace <= 7, 'a short grace period (7 days) before the final deletion');
   assert.deepEqual(await requestDeletion(alice.user, first), scheduled, 'a replay answers the same request');
   assert.deepEqual(await requestDeletion(alice.user, randomUUID()), scheduled, 'one live request per account');

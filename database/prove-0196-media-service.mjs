@@ -1034,7 +1034,10 @@ async function s07Resume(report, ctx) {
       assert.equal(sha(t.bytes), file.digest, 'byte-identical');
       assert.ok(t.answered >= 6, `≥ 6 bounded responses (${t.answered})`);
       assert.equal(L.counter.reads - reads, t.answered, 'every response re-ran the read');
+      // The service writes a response's report after the response ended, so a reader at full speed is here before the last one: every response has its report first.
+      await reportAfter(L, t.answered - 1);
       const outcomes = L.reports.map((x) => x.outcome);
+      assert.equal(outcomes.length, t.answered, 'one report for each response');
       assert.ok(outcomes.slice(0, -1).every((o) => o === 'LIFETIME') && outcomes.at(-1) === 'COMPLETE', `each cut by the cap, the last complete (${outcomes.join(',')})`);
       measured.push({ case: 'V-35 (5) 60-min file, lifetime cap 1 s', responses: t.answered, size: file.size });
     } finally {

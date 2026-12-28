@@ -71,7 +71,7 @@ describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
   beforeEach(() => {
     repository = {
       claimTurn: jest.fn().mockImplementation(() => Promise.resolve({ ...turnOf('x'), status: 'GENERATING', processing_path: 'FAST', routing_reason: 'RUNTIME_ROUTING_V2_FAST_DEFAULT' })),
-      finalizeTurn: jest.fn().mockResolvedValue({ userTurn: turnOf('x'), assistantTurn: turnOf('response', ASSISTANT) }),
+      recordGivenNothing: jest.fn().mockResolvedValue(true), finalizeTurn: jest.fn().mockResolvedValue({ userTurn: turnOf('x'), assistantTurn: turnOf('response', ASSISTANT) }),
       finalizeInteractionPreferenceTurn: jest.fn(),
       finalizeMemoryControlTurn: jest.fn(),
       failTurn: jest.fn().mockResolvedValue(undefined),

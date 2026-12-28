@@ -467,7 +467,7 @@ function assertIntegratedContextBudgetContract(world) {
     || !world.personalReply.includes('.filter(({ h }) => handles.has(h)).map((handle) => {'))
     violated('only the items the FINAL request carries are reported as supplied');
   // RE-PINNED by ISR-01 Stage 5 (0293): one record for both kinds, Readings and Memories, of the same final request.
-  const receivedAt = world.orchestrator.indexOf('await this.recordSupply(userTurn, assembled.supplied);');
+  const receivedAt = world.orchestrator.indexOf('await this.recordSupply(userId, userTurn, assembled);');
   if (receivedAt < 0 || !(generateAt < receivedAt))
     violated('received Readings and Memories are recorded from the FINAL request, AFTER successful provider generation');
   const supplyRecord = slice(world.orchestrator, 'private async recordSupply(', '\n  }');
@@ -911,7 +911,7 @@ test('B2 - anti-vacuity: the real guard rejects every named regression', () => {
     ['what was received was recorded before the provider call', {
       orchestrator: shipped.orchestrator.replace(
         "      const candidate = await this.engine('model_router',selection.path,()=>this.router.generate(assembled.request));",
-        "      await this.recordSupply(userTurn, assembled.supplied);\n      const candidate = await this.engine('model_router',selection.path,()=>this.router.generate(assembled.request));",
+        "      await this.recordSupply(userId, userTurn, assembled);\n      const candidate = await this.engine('model_router',selection.path,()=>this.router.generate(assembled.request));",
       ),
     }],
     ['a failed supply record could fail the reply', {

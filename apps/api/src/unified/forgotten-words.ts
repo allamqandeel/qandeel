@@ -6,6 +6,7 @@
 // whole request is withheld whole; an answer that cannot be read finds nothing, and what it was asked about stays withheld (0297).
 // Which of the things ANDEEL keeps are that matter is her judgement too, in the same answer, and those are deleted (0310): a
 // forgetting reaches what is known, however it was worded. Nothing here logs a word.
+import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { codePointLength } from '../conversation-unit/cu-anchor-mapper';
 import { escapeBrainData, type StructuredBrainClient } from '../model-router/structured-brain-client';
 
@@ -44,6 +45,9 @@ export interface ForgetScope {
   /** This try: an answer of an earlier one, given up on, records nothing. */
   readonly attempt: number;
   readonly userId: string;
+  readonly sessionId: string;
+  /** The person's permission number before anything was read for this (0317). */
+  readonly knowledgeEpoch: number;
   readonly requestTurnId: string;
   readonly originTurnIds: readonly string[];
   readonly turns: readonly { readonly turnId: string; readonly role: 'USER' | 'ASSISTANT'; readonly content: string; /** Without what was forgotten before: this is what is read, `content` only says where a quote stands. */ readonly shown?: string }[];
@@ -89,7 +93,8 @@ export function forgottenPlaces(answer: string, scope: ForgetScope): readonly Wi
     places.push(...(found.length > 0 ? found : [{ turnId: turn.turnId }]));
   }
   // The request itself holds the matter: an answer without it did not find what was asked, and is never taken for "said nowhere".
-  return places.some(({ turnId }) => turnId === scope.requestTurnId) ? places : null;
+  // (0317: unless the request itself may not be given - its conversation was deleted - and what is to be forgotten is told by the messages it came from)
+  return places.some(({ turnId }) => turnId === scope.requestTurnId) || !scope.turns.some(({ turnId }) => turnId === scope.requestTurnId) ? places : null;
 }
 
 /** The kept items she named. Null: not a usable answer - a ref that is no item is never taken for "none". */
@@ -116,8 +121,10 @@ export async function findForgottenWords(deps: ForgottenWordsDeps, userId: strin
   const { client, timeoutMs, maxOutputTokens } = deps.client();
   let answer: string;
   try {
-    const response = await client.complete({ instructions: FORGOTTEN_WORDS_INSTRUCTIONS, schema: FORGOTTEN_WORDS_SCHEMA, data: forgottenWordsData(scope), maxTokens: maxOutputTokens },
-      { timeout: timeoutMs, maxRetries: 0, signal: AbortSignal.timeout(timeoutMs) });
+    // QAN-BL-INTEL-47 (2c): the request is the owner's of what is to be forgotten - their consent, their account - whoever's message or whichever timer started this.
+    const response = await runWithAiUsageAttribution({ userId: scope.userId, sessionId: scope.sessionId, knowledgeEpoch: scope.knowledgeEpoch },
+      () => client.complete({ instructions: FORGOTTEN_WORDS_INSTRUCTIONS, schema: FORGOTTEN_WORDS_SCHEMA, data: forgottenWordsData(scope), maxTokens: maxOutputTokens },
+        { timeout: timeoutMs, maxRetries: 0, signal: AbortSignal.timeout(timeoutMs) }));
     answer = response.content ?? '';
   } catch {
     return 'FAILED';
@@ -139,7 +146,7 @@ export async function findForgottenWords(deps: ForgottenWordsDeps, userId: strin
 function readScope(value: unknown): ForgetScope | null {
   if (value === null || value === undefined) return null;
   const scope = value as ForgetScope;
-  if (typeof scope.scopeId !== 'string' || !Number.isInteger(scope.attempt) || typeof scope.userId !== 'string' || typeof scope.requestTurnId !== 'string' || !Array.isArray(scope.originTurnIds)
+  if (typeof scope.scopeId !== 'string' || !Number.isInteger(scope.attempt) || typeof scope.userId !== 'string' || typeof scope.requestTurnId !== 'string' || typeof scope.sessionId !== 'string' || !Number.isSafeInteger(scope.knowledgeEpoch) || !Array.isArray(scope.originTurnIds)
     || !Array.isArray(scope.unread) || !Array.isArray(scope.turns)
     || !Array.isArray(scope.kept) || !scope.kept.every((item) => typeof item?.id === 'string' && typeof item.content === 'string' && Object.hasOwn(KEPT_AS, item.kind))
     || !scope.turns.every((turn) => typeof turn?.turnId === 'string' && typeof turn.content === 'string' && (turn.shown === undefined || typeof turn.shown === 'string') && (turn.role === 'USER' || turn.role === 'ASSISTANT'))) {
