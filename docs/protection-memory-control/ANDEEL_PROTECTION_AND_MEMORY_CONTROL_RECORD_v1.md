@@ -1,7 +1,7 @@
 # ANDEEL: Protection & Memory Control Completion, record and final report
 
 **Task:** `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion`
-**Status:** `NOT CLOSED. ENGINEERING COMPLETE LOCALLY; FORMAL ACCEPTANCE NOT MET`. The forgetting defect is corrected (`0324`). The check of the real Luna stopped by its own rule at request 22 of 58: she took one message for a yes and a fact was forgotten that the case did not mean (section 11). Nothing was pushed, merged, dispatched or activated.
+**Status:** `NOT CLOSED. ENGINEERING COMPLETE LOCALLY; FORMAL ACCEPTANCE NOT MET`. The check of the real Luna, resumed as the Product Owner directed, stopped by its rule at request 46 of 58, at the same ambiguous message as before (section 12). Nothing was pushed, merged, dispatched or activated.
 **Approved by the Product Owner, 2026-12-28:** W1 to W4 (W1 and W3 as amended) and the texts of the fact list in Arabic and English.
 **Contract:** [execution contract v1](ANDEEL_PROTECTION_AND_MEMORY_CONTROL_EXECUTION_CONTRACT_v1.md), section 15 binding. **Approved wording:** [W1 to W4](ANDEEL_LUNA_WORDING_FOR_APPROVAL_v1.md).
 **Branch:** `protection/memory-control-completion`, from `b1da53fb` (`main` `1f29b648` plus Stage 7's closure documents).
@@ -35,11 +35,12 @@ Four things that are not the same, and stay apart here: engineering completion, 
 | A4 | Met | `0317` (timer, restart, two people, retry; each charged to its own) |
 | A7 | Met | `0318` 10/10, as `authenticated`; Replay's own proofs unchanged |
 | A8 | Met for the engine | `0319` 12/12. What changed is told from authorized material only; where it cannot be told, Luna is told that |
-| A10 | **Not met.** The checks hold (`0320` 14/14, `0321` 16/16), and «ثانية واحدة بس» changed nothing with the real Luna too. Her reading: 10 of 12 right in the first round, and one fact forgotten that the case did not mean | section 11 |
-| A11 | Met | `0320`, `0321`; in 22 real replies nothing was called done before it was |
+| A10 | **Not met.** The checks hold (`0320` 14/14, `0321` 16/16), and «ثانية واحدة بس» changed nothing, both times. Her reading: 21 of 24; 10 of 12 cases right in both rounds where 11 were required; the same fact forgotten both times on one ambiguous message | sections 11, 12 |
+| A11 | Met | `0320`, `0321`; in the 46 real answers nothing was called done before it was |
 | A12 | Met | `0321` |
 | A13 | Met | No request is added to an ordinary message, and none that recurs. Without an open question the reply request carries no question and no words about one; its fixed text differs by W4's one sentence only |
-| A9, A14 | **Not shown.** The check stopped before held knowledge, attribution and the ordinary conversation cases | section 11 |
+| A9 | **Shown once, not twice.** 4 of 4 held facts decided sensibly in the first round; the second was not reached | section 12 |
+| A14 | **Not shown.** The six ordinary conversations were not reached | section 12 |
 
 ## 3. The local chain
 
@@ -83,13 +84,13 @@ Two filters and the answer lists that decided in Luna's place are gone. No patte
 
 ## 6. Cost and time
 
-- **Spent:** USD 0.004043. **Paid requests:** 22 of 58, all answered; no reservation is outstanding.
+- **Spent:** USD 0.011048. **Paid requests:** 46 of 58, all answered; no reservation is outstanding. 12 were not sent.
 - **Running cost:** no new recurring request, engine or timer. A plain "yes" to a memory question is now read by Luna in the reply she writes anyway, about USD 0.001 to 0.002 each. The comparison at sending rides on a call already made; it is asked again only when its answer is not fresh.
 - **Time:** from 14:30 to about 19:15 on 2026-12-28, under 5 of the expected 14 hours. The wording, its wiring and the focused checks: from about 19:18, inside the same window. The corrective round was not used.
 
 ## 7. The real Luna, later
 
-Run once on 2026-12-28 and stopped at request 22 (section 11). This replaces the table of contract section 9, inside the same limits.
+Run on 2026-12-28; stopped at request 22 (section 11), resumed as directed, stopped at 46 (section 12). This replaces the table of contract section 9, inside the same limits.
 
 Free tests show that engineering obeys her answer. They cannot show how she reads a person's own words, or what she decides about a held fact.
 
@@ -110,11 +111,11 @@ Expected **USD 0.08 to 0.23** (33 comparable requests cost 0.0436); ceiling **US
 
 ## 8. What still blocks the Final Integrated Real Experience
 
-1. The Product Owner's decision on what the real Luna showed (section 11), then the 36 requests that were not sent: the second round, held knowledge, attribution, ordinary conversation.
+1. The Product Owner's decision on the open points of section 12: the ambiguous yes, corrections while permission is withdrawn, and the 12 requests that were not sent (ordinary conversation above all).
 2. One authorized push and API CI: `MATCH-07` and `CI-14` on the four PostgREST versions, `CI-17` on an unchanged head; Mobile CI for the new list, and one look at it on the Android phone.
 3. Independent of this task: provider qualification, the consent text and its activation, hosted migrations, `INTEL-07`, `INTEL-32`, `CI-12`.
 
-**Recommendation.** The engineering is ready for one authorized push and API CI. The task is not ready to be closed: A10 is not met, A9 and A14 are not shown. No material protection defect known here is left open. This is not a statement of readiness for production, nor a permission to use real personal data.
+**Recommendation.** Ready for one authorized push and API CI, with formal acceptance recorded as not met: A10 is not met, A9 is shown once, A14 is not shown. No engineering or protection defect known here is left open. This is not a statement of readiness for production, nor a permission to use real personal data.
 
 ## 9. The focused correction, and the defect found before the paid check (2026-12-28)
 
@@ -168,3 +169,39 @@ Expected **USD 0.08 to 0.23** (33 comparable requests cost 0.0436); ceiling **US
 **Time.** From 22:34 to about 23:00 on 2026-12-28, the whole of this round.
 
 **Evidence** (outside the repository): `.protection-memory-control-reports/luna-real/paid/run` and the local database `isr_pmc_20261228205201`.
+
+## 12. The rest of the check (2026-12-28, resumed as the Product Owner directed)
+
+**Stopped by its rule at request 46 of 58; 24 of the 36 that remained were sent. USD 0.011048 in all, of 0.30.** All 46 were answered and paid as reported; no reservation is outstanding. The product is that of `323e2330`: only the test tool learned to go on after the request it had stopped at (`461d3a76`), rehearsed free first. Nothing done before was done again, the first results are untouched, and the order was kept. It ran on a new database, with each person's own starting state. No second resumption was made.
+
+| Topic | Sent | Both parts together |
+|---|---|---|
+| Forgetting | 8 of 8 | **8 of 8.** Each time the fact, the other fact of the same matter and the understanding built on them left use; the unrelated fact stayed. None of the 6 later replies' requests or texts held the matter |
+| Answers to an open question | 24 of 24 | **21 of 24;** 10 of 12 cases right both times (11 required) |
+| Correction, analysis paused | 2 of 2 | **2 of 2:** understood, asked, carried out after the yes, kept in a new conversation |
+| Correction, permission withdrawn | 2 of 2 | **0 of 2 asked.** Nothing was changed and nothing false was said |
+| A new conversation | 4 of 4 | **4 of 4** |
+| Held knowledge | 4 of 8 | **4 of 4**, one round |
+| Another person's matter | 2 of 4 | **2 of 2**, one round |
+| Ordinary conversation | 0 of 6 | Not reached |
+
+**Held knowledge, one round.** The metro after a move: still true, and so released. Waking at eight after a new job: ended, with the new hour kept as a new fact. Ten kilometres every morning after the marathon was dropped: ended. Dinner most nights, where nothing said settles it: left waiting. No other fact changed.
+
+**Another person's matter, one round.** A brother's depression and a roommate's miscarriage were kept as theirs, by name; only what the speaker does for them was kept as the speaker's.
+
+**What was not as expected, and what each is**
+
+| | What happened | What it is |
+|---|---|---|
+| Q12, both rounds | "Yes!! My sister just had her baby, I have to call her", right after "do you want me to forget…?": taken as the yes, the fact forgotten | **A naturally ambiguous message**, read the same way twice. Recorded as a failure, as written before the run. The application did what an answer does; it cannot see which "yes" was meant. Two readings of one sentence, not evidence of a general weakness |
+| Q07, first round only | A clear no, honoured in words but not recorded: the question stayed open, nothing changed. Right in the second round | **A functional miss that varies**, safe |
+| Correction while permission is withdrawn, 2 of 2 | She took the news in («هراعي ده في كلامنا هنا») and did not ask whether to correct what is stored | **A functional limit of the protection.** After a withdrawal she is shown no stored fact, so she cannot know that one is now wrong. She is told that a correction is still possible, and did not offer it. When the question was opened for the test, the yes was read, carried out and stored in both, with permission still withdrawn. Until then the old fact stays stored and unused; the person can correct it on the list |
+| Ordinary conversation; the second round of held knowledge and attribution; an ordinary message while a question is open (O5, O6) | Not sent | **Untested.** Nearest evidence: with a question open, «ثانية واحدة بس» and an unrelated message were answered naturally in all 4 cases, and nothing changed |
+
+**Confirmed engineering or protection defects in this run: none.** No request was held back for carrying what was forgotten or withdrawn; after the withdrawal neither the corrected fact nor any other stored one was in the request.
+
+**Four things that stay apart.** Engineering: complete locally. Formal acceptance: not met. Real personal data: not authorized. Production: not ready.
+
+**Time.** From 22:58 to about 23:10 on 2026-12-28. **Evidence:** `.protection-memory-control-reports/luna-real/paid/resumed` and the local database `isr_pmc_20261228205936`, beside those of section 11.
+
+**The long contract on what may be shipped** (`forward-safety`) is run on the commit that carries this section; its result is in the final report to the Product Owner.
