@@ -290,4 +290,4 @@ All eight decisions of section 13 and its Arabic texts are approved. Local imple
 
 A proven privacy or protection defect stays open whatever the time limit or an engineering decision says.
 
-**Computer.** Sleep on mains changed from 180 minutes to never at the start; to be restored to 180 at the end. Hibernation on mains was already off. Battery settings unchanged. No shutdown was pending or scheduled.
+**Computer.** Sleep on mains changed from 180 minutes to never at the start; restored to 180 at the end (2026-12-28 19:12). Hibernation on mains was already off. Battery settings unchanged. No shutdown was pending or scheduled.
