@@ -154,3 +154,19 @@ describe('ISR-01 drill A1-P4: in-process caches are purged by the person\'s comm
     expect(embedder.calls).toBe(2); // and never re-embedded in it (the work reader lists none of a paused / barred Reading: verify-0236)
   });
 });
+
+describe('the use one reply makes of what was read (0317)', () => {
+  it('ends with an act that takes something back, for that person alone; a correction ends nothing; the reply\'s own act does not take back its own words', () => {
+    const [one, other] = ['use-a', 'use-b'];
+    const [mine, theirs] = [personCachePurge.useOf(one), personCachePurge.useOf(other)];
+    personCachePurge.purgePerson(one);
+    mine.endedByReply();
+    expect([mine.stands(), theirs.stands()]).toEqual([true, true]);
+    const beside = personCachePurge.useOf(one);
+    beside.endedByReply();
+    expect([mine.stands(), beside.stands()]).toEqual([false, true]);
+    // What was already taken back is not given again by an act of its own.
+    mine.endedByReply();
+    expect([mine.stands(), theirs.stands(), personCachePurge.useOf(one).stands()]).toEqual([false, true, true]);
+  });
+});

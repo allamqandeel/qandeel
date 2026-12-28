@@ -180,6 +180,8 @@ The comparison: in Stage 7, two migrations with their checks took about two hour
 
 ## 9. The real Luna: a separate, later request
 
+*2026-12-28: the distribution below is replaced, inside the same 58 requests and USD 0.30, by section 7 of the [record](ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md).*
+
 Free tests show that engineering obeys her answer. They cannot show how she reads a person's own words, or what she decides about a held fact.
 
 | Cases | Requests |

@@ -292,6 +292,8 @@ export class AiProviderCallAccounting {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
         const standing = await this.ledger.settle(record);
+        // An attempt that broke off after a change tells the work so too: what was never heard can be prepared again.
+        if (record.outcome === 'FAILED' && standing?.stands === false) markKnowledgeChanged(standing.epoch);
         this.signal('settle', 'success');
         try {
           this.signals?.recordAiProviderCallSettlement(descriptor.provider, descriptor.featureFamily, record.outcome, record.usage);

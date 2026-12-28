@@ -96,7 +96,7 @@ export class CognitiveConsentService {
     } finally {
       // ISR-01 §4.6 step 6 (DEC-11): a pause or a withdrawal purges this process's caches of the person at once, after its
       // commit (and also when its answer was lost: a purge is never wrong, only a re-read).
-      if (act !== 'resume') personCachePurge.purgePerson(userId);
+      if (act !== 'resume') personCachePurge.endUse(userId);
     }
     if (row && ACTS[act].outcomes.includes(row.outcome)) return { outcome: row.outcome };
     if (row?.outcome === 'COMMAND_CONFLICT') throw invalid();
@@ -126,7 +126,7 @@ export class CognitiveConsentService {
       row = await this.first<{ outcome: string }>('server_erase_cognitive_understanding_now_v1', { p_user_id: userId, p_command_id: commandId });
     } finally {
       // ISR-01 §4.6 step 6 (DEC-11) / DEC-17: the erasure purges this process's caches of the person at once, as a withdrawal does.
-      personCachePurge.purgePerson(userId);
+      personCachePurge.endUse(userId);
     }
     if (row && ['ERASED', 'ERASING', 'BLOCKED'].includes(row.outcome)) return { outcome: row.outcome };
     if (row?.outcome === 'COMMAND_CONFLICT') throw invalid();

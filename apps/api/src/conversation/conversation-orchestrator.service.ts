@@ -49,8 +49,9 @@ interface ReplyIntentTurn {
 }
 import type { ReplyIntentsView } from '../reply-intents/reply-intents.types';
 import { actionAttempted } from '../reply-intents/reply-intents';
+import { AiKnowledgeChangedError } from '../ai-usage/ai-provider-call-accounting';
 import { currentAiUsageAttribution, renewKnowledge, runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
-import { personCachePurge } from '../cognition/person-cache-purge';
+import { personCachePurge, type PersonUse } from '../cognition/person-cache-purge';
 
 // QHIA-005 amendment (PR #164), generalized by QHIA-014A: the ONE shared
 // maximum foreground orchestration time spent waiting for OPTIONAL Human
@@ -516,6 +517,7 @@ export class ConversationOrchestratorService {
       // The question travels in this final request: the person's answer can only come from a later turn (0282).
       if (confirmation && assembled.instructed) await this.correctionConfirmation?.markAsked(userId, confirmation.pendingId, userTurn.id);
       // 0320: carries out what Luna understood the message to answer. The app's words for what was really done are saved with it, before hers.
+      const use = personCachePurge.useOf(userId);
       const answered = async (intents: ReplyIntents, beside: string, alreadyHeard = false): Promise<OrchestratedTurnResult | null> => {
         const plan = intents.answer ? await this.memoryControl.planAnswer(memoryTurn(), openQuestion, intents.answer, beside, alreadyHeard) : null;
         if (plan === null) return null;
@@ -524,14 +526,14 @@ export class ConversationOrchestratorService {
           sessionId: userTurn.session_id, userId, sourceTurnId: userTurn.id, assistantTurnId: randomUUID(), plan, generated: true,
         });
         if (!done) { options.liveReply?.end({ kind: 'FAILED' }); return this.currentResult(accessToken, userId, claimed); }
-        this.settledMemoryCommand(userId, plan, done.outcome);
+        this.settledMemoryCommand(userId, plan, done.outcome, use);
         const replyIntents = await this.recordReplyIntents(userId, userTurn.id, intents, capabilities, false);
         this.telemetry.recordTurnOutcome('completed', selection.path);
         return { userTurn: done.userTurn, assistantTurn: done.assistantTurn, ...(replyIntents ? { replyIntents } : {}) };
       };
       const live = voiceNote && options.liveReply && this.router.stream ? options.liveReply : undefined;
       if (live) return await this.streamVoiceNoteReply(live, assembled.request, safety.disposition, selection.path, accessToken, userId, userTurn, claimed,
-        assembled, capabilities, heard, answered);
+        assembled, capabilities, heard, use, answered);
       const candidate = await this.engine('model_router',selection.path,()=>this.router.generate(assembled.request));
       // S8B-04 (CP1, item C): a VOICE_NOTE reply's speech channel is separated here, and ONLY here; a typed turn's output
       // never passes through the parser and is stored exactly as generated. A reply whose markers cannot be separated
@@ -623,12 +625,14 @@ export class ConversationOrchestratorService {
   }
 
   /** What a committed Memory command asks of this process. */
-  private settledMemoryCommand(userId: string, plan: MemoryControlPlan, outcome: MemoryControlOutcome): void {
+  private settledMemoryCommand(userId: string, plan: MemoryControlPlan, outcome: MemoryControlOutcome, use?: PersonUse): void {
     if (plan.outcome === 'NOT_HEARD_CLEARLY') this.telemetry.recordOperationalOutcome('VOICE_MEMORY_COMMAND_NOT_HEARD', 'memory_command', 'not_heard');
     // ISR-01 A1-P4 (§4.6 step 6): the FORGET and its suppression committed together (0249); this process's caches of the
     // person are purged at once, before the turn is answered.
     // (0310: also a yes to a question no stored fact stood behind; from here on what may be the matter is held.)
-    if (outcome === 'FORGOTTEN' || (plan.kind === 'FORGET' && outcome === 'TARGET_NOT_FOUND')) personCachePurge.purgePerson(userId);
+    if (outcome === 'FORGOTTEN' || (plan.kind === 'FORGET' && outcome === 'TARGET_NOT_FOUND')) {
+      if (use) use.endedByReply(); else personCachePurge.endUse(userId);
+    }
   }
 
   /**
@@ -712,18 +716,22 @@ export class ConversationOrchestratorService {
 
   private async streamVoiceNoteReply(live: LiveReplySink, request: ModelRouterRequest, disposition: 'ALLOW' | 'GUIDED', path: ProcessingPath,
     accessToken: string, userId: string, userTurn: ConversationTurn, claimed: ConversationTurn,
-    assembled: AssembledPersonalReply, capabilities: ReplyIntentTurn, heard: { any: boolean },
+    assembled: AssembledPersonalReply, capabilities: ReplyIntentTurn, heard: { any: boolean }, use: PersonUse,
     answered: (intents: ReplyIntents, beside: string, alreadyHeard?: boolean) => Promise<OrchestratedTurnResult | null>): Promise<OrchestratedTurnResult> {
     const { supplied } = assembled;
     let releasedText = '';
+    // What they paused, withdrew, deleted or had forgotten while it is being written: nothing more of it is said (what was given to the voice before may have been heard).
+    const speech = <T extends object>(one: T) => ({ ...one, stands: use.stands });
     const streamed = await this.engine('model_router', path, () => this.router.stream!(request, {
       safetyGuided: disposition === 'GUIDED',
-      onRelease: (piece, speech) => {
+      onRelease: (piece, said) => {
+        if (!use.stands()) throw new AiKnowledgeChangedError();
         releasedText += piece;
         heard.any = true;
-        live.release(piece, speech);
+        live.release(piece, speech(said));
       },
     }));
+    if (streamed.kind === 'WITHHELD_TAIL' && releasedText === '' && !use.stands()) throw new AiKnowledgeChangedError();
     let channel: VoiceReplyChannel | null = null;
     // 0320: nothing of a reply that begins with an answer was released: what was done is told first, then the rest, whole.
     if (streamed.kind === 'COMPLETE' && streamed.intents.answer && releasedText === '') {
@@ -744,10 +752,10 @@ export class ConversationOrchestratorService {
       const tailStart = streamed.text.length - streamed.tail.length;
       if (streamed.tail.trim() !== '') {
         heard.any = true;
-        live.release(streamed.tail, {
+        live.release(streamed.tail, speech({
           performance: slicePerformance(streamed.performance, tailStart, streamed.text.length),
           hints: streamed.hints.filter((hint) => hint.at > tailStart).map((hint) => ({ word: hint.word, at: hint.at - tailStart })),
-        });
+        }));
       }
       // 0320: an answer written after words that were heard already: it is carried out, and its result told after them.
       if (streamed.intents.answer && releasedText !== '') {

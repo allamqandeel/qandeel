@@ -45,7 +45,7 @@ export class PersonDeletionService {
       throw unavailable();
     } finally {
       // ISR-01 A1-P4 (§4.6 step 6): this process's caches of the person are purged at once, also when the answer is lost.
-      personCachePurge.purgePerson(userId);
+      personCachePurge.endUse(userId);
     }
     if (outcome === 'DELETED' || outcome === 'ALREADY_DELETED') return { outcome };
     if (outcome === 'NOT_FOUND') throw notFound();

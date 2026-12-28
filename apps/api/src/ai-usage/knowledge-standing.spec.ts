@@ -46,6 +46,13 @@ describe('the sending check (0317)', () => {
     expect(h.settled[0]!.outcome).toBe('SUCCEEDED');
   });
 
+  it('a request that broke off after a change: the work is told, so it reads everything again', async () => {
+    const h = harness({ settle: [NO] });
+    await runWithAiUsageAttribution({ userId: USER }, async () => {
+      await expect(h.accounting.track(DESCRIPTOR, async () => { throw new Error('stopped'); }, () => ABSENT_AI_USAGE)).rejects.toThrow('stopped');
+      expect([knowledgeChanged(), renewKnowledge()]).toEqual([true, true]);
+    });
+  });
   it('a change this process hears of while the permission is being answered: it is asked again before anything is sent, on the same attempt', async () => {
     let first = true;
     const h = harness({ begin: [YES, NO], onBegin: () => { if (first) { first = false; personCachePurge.purgePerson(USER); } } });

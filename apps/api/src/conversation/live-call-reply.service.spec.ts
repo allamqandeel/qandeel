@@ -319,6 +319,29 @@ describe('CTKL-01 CP-2 (D-CTKL-11) the live-call supply path', () => {
     expect(stream).toHaveBeenCalledTimes(1);
   });
 
+  it('0317: they take something back while the reply is being spoken: what was given to the voice stays, nothing new is said; a mere correction stops nothing', async () => {
+    const speech = { performance: { language: null, directions: [], sensitive: false }, hints: [] };
+    const run = async (act: () => void, heardBefore: boolean) => {
+      const h = harness({ knowledge: known });
+      const given: Array<{ piece: string; stands: boolean }> = []; const pieces: LiveCallReleasedSpeech[] = [];
+      (h.router.stream as jest.Mock).mockImplementation(async (_request, opts) => {
+        try {
+          if (heardBefore) opts.onRelease('قبل. ', speech);
+          act();
+          opts.onRelease('بعد. ', speech);
+        } catch { return { kind: 'WITHHELD_TAIL', released: 'قبل. بعد. ', reason: 'PROVIDER_FAILED', routingMetadata: { path: 'FAST' }, usage: {} }; }
+        return { kind: 'COMPLETE', text: 'قبل. بعد. ', tail: '', ...speech, intents: { action: null, preferences: [] }, routingMetadata: { path: 'FAST' }, usage: {} };
+      });
+      const { kind } = await h.reply('سؤال', { release: (piece, said) => { given.push({ piece, stands: true }); pieces.push(said); } });
+      return { kind, said: given.map(({ piece }) => piece), stands: pieces.map((one) => one.stands!()) };
+    };
+    expect(await run(() => { personCachePurge.endUse(USER); }, true)).toEqual({ kind: 'WITHHELD_TAIL', said: ['قبل. '], stands: [false] });
+    expect(await run(() => { personCachePurge.endUse(USER); }, false)).toEqual({ kind: 'FAILED', said: [], stands: [] });
+    for (const act of [() => { personCachePurge.purgePerson(USER); }, () => { personCachePurge.endUse('another-person'); }]) {
+      expect(await run(act, true)).toEqual({ kind: 'COMPLETE', said: ['قبل. ', 'بعد. '], stands: [true, true] });
+    }
+  });
+
   it('records nothing for a failed reply, nothing known, or knowledge that holds no Reading', async () => {
     const readingSupply = { recordReadingSupply: jest.fn().mockResolvedValue(true), recordMemorySupply: jest.fn().mockResolvedValue(true), recordGivenNothing: jest.fn().mockResolvedValue(true) };
     expect((await harness({ knowledge: known, readingSupply, stream: 'THROW' }).reply()).kind).toBe('FAILED');
@@ -582,7 +605,7 @@ describe('ISR-01 Stage 5 (CA-S5-11) — a Memory request on a call is confirmed 
     expect((await harness({ intents, memoryControl: { openConfirmation: jest.fn().mockRejectedValue(new Error('down')) } }).reply()).kind).toBe('COMPLETE');
   });
 
-  const question = { commandId: 'command-a' };
+  const question = { commandId: 'command-a', kind: 'FORGET', askedFor: null, given: true, wording: null, options: [{ number: 1, memoryId: 'memory-a', text: null }] };
   const answer = { question: 'command-', act: 'CONFIRM' as const, items: 'ALL' as const, said: 'أيوه، انساها' };
   const answers = { action: null, preferences: [], answer };
   const asking = (over: Record<string, unknown> = {}) => ({ openQuestion: jest.fn().mockResolvedValue(question), planAnswer: jest.fn().mockResolvedValue(plan), ...over });

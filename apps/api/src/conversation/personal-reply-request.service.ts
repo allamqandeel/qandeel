@@ -113,7 +113,7 @@ export class PersonalReplyRequestService {
         const turnInstruction = withdrawn ? undefined : input.turnInstruction;
         const covered = gate === undefined || gate.covered();
         // 0320: a question the person was asked is still theirs to answer after a withdrawal; what it holds of what is stored is then not told.
-        const openQuestion = input.openQuestion && OPEN_MEMORY_QUESTION_GUIDANCE !== null
+        const openQuestion = input.openQuestion
           ? suppliedMemoryQuestion(input.openQuestion, input.openQuestion.given && !withdrawn && covered) : undefined;
         const instructions = buildPersonalInstructions({
           preferences: input.preferences, safetyGuided: input.safety.disposition === 'GUIDED', surface: input.surface,
@@ -124,7 +124,7 @@ export class PersonalReplyRequestService {
         const currentUserContent = supplied.elsewhere?.length ? messages[messages.length - 1]!.content : input.currentUserContent;
         const assembled = this.assembler.assemble({
           path: 'FAST', instructionSet: PERSONAL_INSTRUCTION_SET,
-          instructions: [instructions, ...(turnInstruction === undefined ? [] : [turnInstruction]), ...(openQuestion ? [OPEN_MEMORY_QUESTION_GUIDANCE!] : [])].join('\n\n'),
+          instructions: [instructions, ...(turnInstruction === undefined ? [] : [turnInstruction]), ...(openQuestion ? [OPEN_MEMORY_QUESTION_GUIDANCE] : [])].join('\n\n'),
           ...(input.safety.guidance ? { safetyGuidance: input.safety.guidance } : {}),
           messages, currentUserContent,
           earlierExchanges: (older) => {

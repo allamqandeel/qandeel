@@ -34,6 +34,8 @@ export interface ReleasedSpeech {
   readonly performance: SpeechPerformance;
   /** Hint candidates with offsets in the released piece. */
   readonly hints: readonly SpeechHintCandidate[];
+  /** False once the person took back what the piece may rest on: what is not yet spoken of it is not asked of the voice. */
+  readonly stands?: () => boolean;
 }
 
 /** What the orchestrator tells the reply when the model is done. */
@@ -301,7 +303,7 @@ class LiveReply implements LiveReplySink {
   readonly signal: AbortSignal;
   private readonly controller = new AbortController();
   /** Spoken segments in order: their text and style. */
-  private readonly queue: { text: string; style: string }[] = [];
+  private readonly queue: { text: string; style: string; stands?: () => boolean }[] = [];
   private readonly productions: Production[] = [];
   private running = 0;
   private next = 0;
@@ -348,7 +350,7 @@ class LiveReply implements LiveReplySink {
         this.stopAt = Math.min(this.stopAt, MAX_SEGMENTS);
         break;
       }
-      this.queue.push({ text, style });
+      this.queue.push({ text, style, ...(speech.stands ? { stands: speech.stands } : {}) });
     }
     this.pump();
   }
@@ -532,14 +534,18 @@ class LiveReply implements LiveReplySink {
     this.maybeFinalize();
   }
 
-  private async produce(production: Production, segment: { text: string; style: string }): Promise<void> {
+  private async produce(production: Production, segment: { text: string; style: string; stands?: () => boolean }): Promise<void> {
     const fail = () => {
       production.settled = 'FAILED';
       this.stopAt = Math.min(this.stopAt, production.index);
     };
+    // 0317: the person took back what this may rest on: what was made is played, nothing more is asked of the voice.
+    const takenBack = () => segment.stands?.() === false;
+    if (takenBack()) return fail();
     let release = await this.enterSlot();
     if (!release) return fail();
     try {
+      if (takenBack()) return fail();
       let callId = randomUUID();
       const admitted = await this.admit(production.index, callId, segment.text.length);
       if (admitted !== 'ADMITTED') return fail();
@@ -556,7 +562,7 @@ class LiveReply implements LiveReplySink {
         }
         // RECOVERY-01 Task 9.1 (VOICE-10): the route's backoff, and no retry when the provider asks for a longer wait.
         // R-3: a segment at or past the audio's end (an earlier one failed) is never retried: nobody would hear it.
-        const delay = outcome.retryable && attempt < MAX_ATTEMPTS && !this.cancelled && production.index < this.stopAt
+        const delay = outcome.retryable && attempt < MAX_ATTEMPTS && !this.cancelled && !takenBack() && production.index < this.stopAt
           ? this.route.retryDelayMs(attempt, outcome.retryAfterMs) : null;
         const retry = delay !== null;
         const failed = await this.store.failSegment({ userId: this.userId, callId, outcome: outcome.ledger, final: !retry }).catch(() => 'FAILED' as const);
@@ -567,7 +573,7 @@ class LiveReply implements LiveReplySink {
           release();
           release = null;
           await abortableDelay(delay, this.controller.signal);
-          release = this.cancelled || production.index >= this.stopAt ? null : await this.enterSlot();
+          release = this.cancelled || takenBack() || production.index >= this.stopAt ? null : await this.enterSlot();
           if (!release) {
             await this.store.failSegment({ userId: this.userId, callId, outcome: outcome.ledger, final: true }).catch(() => undefined);
             return fail();

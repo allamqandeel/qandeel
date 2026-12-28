@@ -55,13 +55,15 @@ describe('what ANDEEL remembers', () => {
     for (const text of ['ما يتذكره أنديل', A.text, B.text]) expect(view.getByText(text)).toBeTruthy();
     expect(view.getAllByText('تصحيح')).toHaveLength(2);
     expect(understandingCopy('ar').facts).toEqual({ title: 'ما يتذكره أنديل', correct: 'تصحيح', field: 'اكتب المعلومة الصحيحة', confirm: 'تأكيد', saved: 'تم حفظ التصحيح.',
-      changed: 'تغيرت هذه المعلومة للتو. راجعها مرة أخرى.', failed: 'لم يُحفظ التصحيح. حاول مرة أخرى.', empty: 'لا توجد معلومات محفوظة بعد.' });
+      changed: 'تغيرت هذه المعلومة للتو. راجعها مرة أخرى.', failed: 'لم يُحفظ التصحيح. حاول مرة أخرى.', empty: 'لا توجد معلومات محفوظة لعرضها.' });
+    expect(understandingCopy('en').facts).toEqual({ title: 'What ANDEEL remembers', correct: 'Correct', field: 'Enter the correct information', confirm: 'Confirm', saved: 'Correction saved.',
+      changed: 'This information has changed. Please review it again.', failed: "Couldn't save the correction. Please try again.", empty: 'No saved information to display.' });
     expect(view.queryByText(/نسيان|حذف/u)).toBeNull();
   });
 
   it('is empty honestly, and says when it could not be read', async () => {
-    const none = await shown(world({ kind: 'READ', facts: [] })); expect(none.getByText('لا توجد معلومات محفوظة بعد.')).toBeTruthy(); await none.unmount();
-    const w = world({ kind: 'UNAVAILABLE' }); const view = await shown(w); expect(view.queryByText('لا توجد معلومات محفوظة بعد.')).toBeNull();
+    const none = await shown(world({ kind: 'READ', facts: [] })); expect(none.getByText('لا توجد معلومات محفوظة لعرضها.')).toBeTruthy(); await none.unmount();
+    const w = world({ kind: 'UNAVAILABLE' }); const view = await shown(w); expect(view.queryByText('لا توجد معلومات محفوظة لعرضها.')).toBeNull();
     w.held.facts = { kind: 'READ', facts: [A] }; await press(view, 'andeel-understanding-facts-retry'); expect(view.getByText(A.text)).toBeTruthy();
   });
 

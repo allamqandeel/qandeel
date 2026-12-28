@@ -47,6 +47,7 @@ export const TOPIC_NAME_SENSITIVE_REPAIR = 'TOPIC_NAME_SENSITIVE_NOT_STATED';
 export const SENSITIVE_INFERENCE_INSTRUCTION = [
   'Never infer a sensitive matter about the person that they did not state themselves: health or mental health (a diagnosis, condition, disorder, medication, addiction, pregnancy or disability), religion or belief, sexuality or sex life, political opinion, ethnic origin, gender identity, or a criminal record.',
   'When the person named such a matter in their own words, you may use it exactly as far as they stated it; never extend it to a further sensitive matter, and never turn tiredness, stress, sadness, habits or relationships into one.',
+  'What they tell you about someone else belongs to that person\'s story. It may help you understand their relationship and life together, but do not attribute it to the person speaking without independent evidence.',
   'If an output would need such an inference, leave it out; ordinary understanding of what the person said is unaffected.',
 ].join(' ');
 

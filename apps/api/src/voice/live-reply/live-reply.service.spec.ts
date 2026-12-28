@@ -278,6 +278,25 @@ describe('LiveReplyService (S8B-04 CP2, D-S3 + single stream)', () => {
     expect(store.finished?.state).toBe('CANCELLED');
   });
 
+  it('0317: they took back what the rest may rest on: what was made is kept, the waiting sentence is never asked of the voice', async () => {
+    for (const takenBack of [true, false]) {
+      const { route, store, service } = setup();
+      route.plans = [{ parts: 3, delayMs: 15 }, { parts: 3, delayMs: 15 }, {}, {}];
+      const reply = await openReply(service);
+      const listener = new MemorySink();
+      const streaming = service.stream(USER, reply.replyId, listener);
+      let stands = true;
+      for (const piece of [S0, ` ${S1}`, ` ${S2}`]) reply.release(piece, { ...SPEECH, stands: () => stands });
+      await until(() => route.calls.length === 2);
+      if (takenBack) stands = false;
+      reply.end({ kind: 'WITHHELD_TAIL', assistantTurnId: ASSISTANT });
+      await streaming;
+      await until(() => store.finished !== null);
+      expect(route.calls.length).toBe(takenBack ? 2 : 3);
+      expect(store.finished).toMatchObject({ segmentCount: takenBack ? 2 : 3 });
+    }
+  });
+
   it('a known failure before any audio is retried once (its own ledger row); a failure after audio is never retried and ends the audio there', async () => {
     const { route, store, service } = setup();
     route.plans = [

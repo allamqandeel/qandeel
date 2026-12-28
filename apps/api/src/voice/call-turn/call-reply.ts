@@ -138,7 +138,7 @@ export interface CallReplyDeps {
   readonly personSpeaking?: () => boolean;
 }
 
-type Segment = { readonly text: string; readonly style: string; readonly piece: number; readonly first: boolean; readonly last: boolean };
+type Segment = { readonly text: string; readonly style: string; readonly piece: number; readonly first: boolean; readonly last: boolean; readonly stands?: () => boolean };
 
 type Production = {
   readonly index: number;
@@ -483,7 +483,7 @@ export class CallReply {
     }
     const pieceIndex = this.pieceTexts.length;
     this.pieceTexts.push(piece);
-    segments.forEach(({ text, style }, i) => this.segments.push({ text, style, piece: pieceIndex, first: i === 0, last: i === segments.length - 1 }));
+    segments.forEach(({ text, style }, i) => this.segments.push({ text, style, piece: pieceIndex, first: i === 0, last: i === segments.length - 1, ...(speech.stands ? { stands: speech.stands } : {}) }));
     this.pump();
     this.wake();
   }
@@ -685,8 +685,14 @@ export class CallReply {
   }
 
   private async produce(production: Production, segment: Segment): Promise<void> {
+    // 0317: the person took back what this may rest on. What was made is played; nothing more is asked of the voice, and it is no failure of the voice.
+    const takenBack = () => segment.stands?.() === false;
     const fail = (capacity = false) => {
       production.settled = 'FAILED';
+      if (takenBack()) {
+        this.stopAt = Math.min(this.stopAt, production.index);
+        return;
+      }
       this.segmentFailed = true;
       if (this.firstSpeechFailure === null || production.index < this.firstSpeechFailure.index) {
         this.firstSpeechFailure = { index: production.index, capacity };
@@ -700,7 +706,7 @@ export class CallReply {
     let retried = false;
     // RECOVERY-01 Task 9.1 (R-3): a segment at or past the audio's end (an earlier segment failed) can never be spoken, so
     // it is never attempted again: no paid retry for audio nobody will hear. Its attempt already running is left to end.
-    const unneeded = () => production.index >= this.stopAt;
+    const unneeded = () => production.index >= this.stopAt || takenBack();
     // The next attempt, when one is allowed and its wait still ends inside the budget; the wait ends early at the abort.
     const backOff = async (attempt: number, retryAfterMs: number | null, cause: 'scheduled' | 'admission_wait'): Promise<boolean> => {
       if (attempt >= CALL_SPEECH_RETRY.maxAttempts || this.signal.aborted || unneeded()) return false;

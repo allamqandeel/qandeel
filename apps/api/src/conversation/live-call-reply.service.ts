@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { ReplyDisclosureAnswer, ReplyDisclosureGate } from '../model-router/provider-disclosure-binding';
 import { Inject, Injectable, Optional, type OnModuleInit } from '@nestjs/common';
+import { AiKnowledgeChangedError } from '../ai-usage/ai-provider-call-accounting';
 import { renewKnowledge, runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
 import { ModelRouterProviderError, type ModelRouter, type ModelRouterContextMessage } from '../model-router/model-router.types';
@@ -21,7 +22,7 @@ import { estimateInputTokens } from '../model-router/input-token-estimate';
 import { ReplyIntentsService, UNREAD_TURN_CAPABILITIES } from '../reply-intents/reply-intents.service';
 import { CallCapabilityRead, type CallCapabilities } from './live-call-capability-read';
 import { actionAttempted } from '../reply-intents/reply-intents';
-import { personCachePurge } from '../cognition/person-cache-purge';
+import { personCachePurge, type PersonUse } from '../cognition/person-cache-purge';
 import { MemoryControlService } from '../memory/memory-control.service';
 import type { OpenMemoryQuestion } from '../memory/memory-control.types';
 import type { RawMemoryAnswer } from '../reply-intents/reply-intent-markup';
@@ -373,6 +374,12 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     if (disclosure !== 'COVERED') return { kind: 'FAILED', failure: 'UNAVAILABLE', stages, context };
 
     let first = true;
+    // What they paused, withdrew, deleted or had forgotten while it is being written: nothing more of it is said (what was given to the voice before may have been heard).
+    const use = personCachePurge.useOf(request.userId);
+    const releaseWritten = (piece: string, speech: LiveCallReleasedSpeech): void => {
+      if (!use.stands()) throw new AiKnowledgeChangedError();
+      release(piece, speech);
+    };
     const release = (piece: string, speech: LiveCallReleasedSpeech): void => {
       if (first) {
         first = false;
@@ -380,15 +387,16 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       }
       // A declared language is in effect from this reply on; an omitted one never resets the conversation's language.
       if (request.channel !== 'TEXT') this.spokenLanguage.declare(request.sessionId, speech.performance.language);
-      request.release(piece, { ...speech, performance: inEffectPerformance(speech.performance, languageInEffect) });
+      request.release(piece, { ...speech, performance: inEffectPerformance(speech.performance, languageInEffect), stands: use.stands });
     };
     try {
-      const streamed = await router.stream(assembled.request, { safetyGuided: safety.disposition === 'GUIDED', onRelease: release, signal: request.signal });
+      const streamed = await router.stream(assembled.request, { safetyGuided: safety.disposition === 'GUIDED', onRelease: releaseWritten, signal: request.signal });
       mark('generation_end');
+      if (streamed.kind === 'WITHHELD_TAIL' && first && !use.stands()) return { kind: 'FAILED', failure: 'UNKNOWN', stages, context };
       if (streamed.kind === 'WITHHELD_TAIL') return { kind: 'WITHHELD_TAIL', stages, context };
       // 0320: nothing of a reply that begins with an answer was released: what was really done is said first, then the rest, whole.
       if (streamed.intents.answer && first && !request.signal.aborted) {
-        const told = await this.answerMemoryQuestion(request, openQuestion, streamed.intents.answer, streamed.text, assembled);
+        const told = await this.answerMemoryQuestion(request, openQuestion, streamed.intents.answer, streamed.text, assembled, use);
         if (told !== null) {
           release(told, { performance: plainPerformance(true), hints: [] });
           return { kind: 'COMPLETE', stages, context };
@@ -404,7 +412,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       }
       // 0320: written after words that were heard already, it is carried out all the same, and its result said after them.
       if (streamed.intents.answer && !first && !request.signal.aborted) {
-        const told = await this.answerMemoryQuestion(request, openQuestion, streamed.intents.answer, '', assembled).catch(() => null);
+        const told = await this.answerMemoryQuestion(request, openQuestion, streamed.intents.answer, '', assembled, use).catch(() => null);
         if (told !== null) {
           release(`\n${told}`, { performance: plainPerformance(true), hints: [] });
           return { kind: 'COMPLETE', stages, context };
@@ -438,7 +446,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
    * Returns what the app says for the outcome really committed, with her words beside it; null when it answers no open question. The command is one
    * transaction: when it fails, nothing was changed and nothing says it was.
    */
-  private async answerMemoryQuestion(request: LiveCallReplyRequest, question: OpenMemoryQuestion | null, answer: RawMemoryAnswer, beside: string, assembled: AssembledPersonalReply): Promise<string | null> {
+  private async answerMemoryQuestion(request: LiveCallReplyRequest, question: OpenMemoryQuestion | null, answer: RawMemoryAnswer, beside: string, assembled: AssembledPersonalReply, use: PersonUse): Promise<string | null> {
     if (!this.memoryControl || !this.memoryExecutor) return null;
     const plan = await this.memoryControl.planAnswer({
       accessToken: request.accessToken, userId: request.userId, sessionId: request.sessionId, sourceTurnId: request.userTurnId, content: request.content,
@@ -449,7 +457,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     const done = await this.memoryExecutor.finalizeMemoryControlTurn({
       sessionId: request.sessionId, userId: request.userId, sourceTurnId: request.userTurnId, assistantTurnId: randomUUID(), plan, generated: true,
     });
-    if (done?.outcome === 'FORGOTTEN' || (plan.kind === 'FORGET' && done?.outcome === 'TARGET_NOT_FOUND')) personCachePurge.purgePerson(request.userId);
+    if (done?.outcome === 'FORGOTTEN' || (plan.kind === 'FORGET' && done?.outcome === 'TARGET_NOT_FOUND')) use.endedByReply();
     return done?.assistantTurn.content ?? null;
   }
 

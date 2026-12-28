@@ -110,6 +110,21 @@ describe('S8B-05 CP2 a call reply: synthesis, REPLY_AUDIO, PLAYOUT truth and the
     expect(h.reply.signal.aborted).toBe(true);
   });
 
+  it('0317: they took back what the rest may rest on: what was made is played whole, the waiting sentence is never asked of the voice, and no failure is told', async () => {
+    for (const takenBack of [true, false]) {
+      let stands = true;
+      const h = await exchange({ firstByteMs: 20 });
+      h.reply.release(FIRST, { ...CALM, stands: () => true });
+      if (takenBack) stands = false;
+      h.reply.release(SECOND, { ...CALM, stands: () => stands });
+      h.reply.generationEnded('WITHHELD_TAIL');
+      await until(h.finished);
+      expect(h.adapter.requests).toHaveLength(takenBack ? 1 : 2);
+      expect(h.channel.replyAudio.length).toBeGreaterThan(0);
+      expect(h.signals.filter((one) => /failure|refused/u.test(one))).toEqual([]);
+    }
+  });
+
   it('INTERRUPTED before any audio was heard: the reply text is empty and nothing is on the ANDEEL track', async () => {
     const h = await exchange({ firstByteMs: 50 });
     h.reply.release(FIRST, CALM);

@@ -99,6 +99,10 @@ describe('ISR-01 Stage 5: what of a reflection is written', () => {
     const facts = async (raw: object, held: readonly string[]) => (await reflectionMaterial(claimed, raw, refuse, async () => held))?.known.filter((entry) => entry.memoryId === K3) ?? [];
     expect(await facts(changed(null), [])).toEqual([]);
     expect((await facts(changed([{ was: 'أ', now: 'ب' }, { was: 'ج', over: true }]), [K3]))[0]).toMatchObject({ review: true, changed: [{ was: 'أ', now: 'ب' }, { was: 'ج', over: true }] });
+    // What she is given: the change, and nothing in its place where it cannot be told.
+    const given = async (raw: object) => (JSON.parse(/<reflection_source>([\s\S]*)<\/reflection_source>/u.exec(reflectionData((await reflectionMaterial(claimed, raw, refuse, async () => [K3]))!))![1]!) as { known: Array<Record<string, unknown>> }).known.find((one) => one.review === true)!;
+    expect((await given(changed([{ was: 'أ', now: 'ب' }, { was: 'ج', over: true }]))).changed).toEqual([{ was: 'أ', now: 'ب' }, { was: 'ج', over: true }]);
+    expect('changed' in await given(changed(null))).toBe(false);
     expect((await facts(changed([{ was: 'أ', now: 'ب' }, { was: 'password: Zx9!kk21', over: true }]), [K3]))[0].changed).toBeNull();
     // What it answers beyond what was asked is not supplied.
     expect((await reflectionMaterial(claimed, RAW, async () => [], async () => [K1, K3]))?.known.map((entry) => entry.memoryId)).toEqual([K3]);

@@ -1,3 +1,4 @@
+import { personCachePurge } from '../cognition/person-cache-purge';
 // S8B-04 (CP1, items B and C) — the orchestrator's voice-note speech channel.
 //
 // A deterministic Model Router double returns a scripted candidate; the REAL Behavioral Runtime policy, the REAL QIR-004
@@ -351,6 +352,26 @@ describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
       expect(repository.finalizeVoiceNoteWithheldTail).toHaveBeenCalledWith(expect.objectContaining({ content: 'أفهمك تمامًا.', reason: 'GUIDANCE_ECHO', safetyDisposition: 'ALLOW' }));
       expect(replySpeech.recordChannel).not.toHaveBeenCalled();
       expect(live.ends).toEqual([{ kind: 'WITHHELD_TAIL', assistantTurnId: ASSISTANT }]);
+    });
+
+    it('0317: they take something back while it is being spoken: what was given to the voice is kept, nothing new is said; before any word the turn fails', async () => {
+      for (const before of [['أفهمك تمامًا.'], []]) {
+        const live = liveSink();
+        repository.finalizeVoiceNoteWithheldTail = jest.fn().mockResolvedValue({ userTurn: turnOf('x'), assistantTurn: turnOf('أفهمك تمامًا.', ASSISTANT) });
+        repository.finalizeTurn.mockClear();
+        (router as unknown as { stream: jest.Mock }).stream = jest.fn().mockImplementation(async (_req: unknown, options: { onRelease: (p: string, s: unknown) => void }) => {
+          const speech = { performance: { language: 'ar-EG', directions: [], sensitive: false }, hints: [] };
+          for (const piece of before) options.onRelease(piece, speech);
+          personCachePurge.endUse('user');
+          expect(() => options.onRelease('كلام جديد.', speech)).toThrow();
+          return { kind: 'WITHHELD_TAIL', released: 'x', reason: 'PROVIDER_FAILED', routingMetadata: { path: 'FAST' }, usage: {} };
+        });
+        const turn = orchestrator.orchestrate('token', 'user', turnOf('hello'), { ...voice, liveReply: live.sink as never });
+        if (before.length > 0) await turn; else await expect(turn).rejects.toThrow();
+        expect(live.released.map(({ piece }) => piece)).toEqual(before);
+        expect((repository.finalizeVoiceNoteWithheldTail as jest.Mock).mock.calls.map(([one]) => one.content)).toEqual(before);
+        expect(repository.finalizeTurn).not.toHaveBeenCalled();
+      }
     });
 
     it('nothing released and no complete reply: the turn fails exactly as today and the voice reply ends FAILED', async () => {

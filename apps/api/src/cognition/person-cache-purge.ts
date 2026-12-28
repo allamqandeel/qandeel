@@ -13,9 +13,12 @@
  */
 export type PersonCachePurger = (userId: string) => void;
 
+export interface PersonUse { readonly stands: () => boolean; readonly endedByReply: () => void }
+
 export class PersonCachePurge {
   private readonly purgers = new Set<PersonCachePurger>();
   private readonly changes = new Map<string, number>();
+  private readonly endings = new Map<string, number>();
 
   /** Registers one cache's purge; the returned function unregisters it (a cache owner's shutdown). */
   register(purger: PersonCachePurger): () => void {
@@ -36,6 +39,25 @@ export class PersonCachePurge {
       }
     }
     return ran;
+  }
+
+  /** They paused, withdrew, deleted or had something forgotten (never a mere correction): the caches are purged, and a reply being written says nothing new. */
+  endUse(userId: string): number {
+    this.endings.set(userId, (this.endings.get(userId) ?? 0) + 1);
+    return this.purgePerson(userId);
+  }
+
+  /**
+   * The use one reply makes of what was read: it stands until such an act is heard of here. An act the reply itself carries out does not take back its own
+   * words. Another instance's act is not heard: the end of the request asks the database.
+   */
+  useOf(userId: string): PersonUse {
+    const count = () => this.endings.get(userId) ?? 0;
+    let at = count();
+    return {
+      stands: () => count() === at,
+      endedByReply: () => { const stood = count() === at; this.endUse(userId); if (stood) at = count(); },
+    };
   }
 
   /** How many changes of the person this process has heard of: a request that is about to leave asks again if it grew (0317). */
