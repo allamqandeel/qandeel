@@ -1178,7 +1178,14 @@ No hosted migration, activation or real personal data is authorized. Changes to 
 
 ### 32.5 The workflows the merge started on `main`
 
-Accepted by the Product Owner beforehand; no rerun or corrective push follows from them. Runs on `1f29b648`: API CI 52236237964, Mobile CI 52236237939, iOS World gate 52236237944, iOS live call 52236237931. When this was written the World gate had ended (success) and the other three were still under way; their outcomes are recorded below when they end.
+Accepted by the Product Owner beforehand; no rerun or corrective push follows from them. Runs on `1f29b648`: API CI 52236237964, Mobile CI 52236237939, iOS World gate 52236237944, iOS live call 52236237931. As read on 2026-12-28 at 06:20 UTC:
+
+| Workflow | Outcome |
+|---|---|
+| Mobile CI | Success. The mobile contract gate ran and passed; the native builds and their start checks were skipped by the plan |
+| iOS World gate | Success. As before the merge, this is the plan, not a simulator run |
+| iOS live call | **Never ran.** Shown as failed: GitHub had no Mac to give it ("The job was not acquired by Runner of type hosted even after multiple attempts"). No check started, so it says nothing about the product; nothing of it is passed |
+| API CI | Still under way, no failure so far. Its end is **not recorded here yet**; a stop at P04 or at the media proof is expected |
 
 ### 32.6 What comes next
 
