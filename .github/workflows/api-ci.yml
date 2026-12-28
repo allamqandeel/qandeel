@@ -2156,6 +2156,10 @@ jobs:
       # before it can still leave, and after it none is let go, to a model or to the voice (two connections; negative controls).
       - name: Verify the leaving boundary across servers (0323) against real PostgreSQL
         run: npm run verify:protection-memory-control:leaving-boundary
+      # Protection & Memory Control (0324, QAN-BL-INTEL-47): what the next reply is told of the messages that still wait to be read holds nothing that was forgotten,
+      # whether their analysis is late, interrupted or failed (negative controls).
+      - name: Verify the messages that wait to be read (0324) against real PostgreSQL
+        run: npm run verify:protection-memory-control:unread-messages
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
