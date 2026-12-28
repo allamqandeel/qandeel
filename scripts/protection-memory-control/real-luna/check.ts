@@ -40,7 +40,7 @@ async function main(): Promise<void> {
   const guard = (globalThis as Json).__CTKL01_OPENAI_GUARD__; const paid = guard?.mode === 'paid';
   if (!guard || !/^isr_pmc_[a-z0-9_]+$/u.test(DB) || (paid && (INJECT !== '' || guard.capUsd !== 0.30 || guard.maxAttempts !== TOTAL))) throw new Error('NOT RUN');
   const used = Object.fromEntries(Object.keys(CEILINGS).map((k) => [k, 0])) as Record<Category, number>;
-  const sent: Json[] = []; const refused: Json[] = []; const results: Json[] = []; let step: Step | null = null; let script: string | null = null; let stop: string | null = null; let armed = false;
+  const sent: Json[] = []; const refused: Json[] = []; const results: Json[] = []; let step: Step | null = null; let script: string | null = null; let stop: string | null = null; let armed = false; let unanswered = 0;
 
   const probe: Json[] = []; if (INJECT.startsWith('PROBE')) await import('../../ctkl-01/acceptance/simulated-builders').then((m: Json) => m.registerAcceptanceSimulatedBuilders());
 
@@ -62,9 +62,9 @@ async function main(): Promise<void> {
     const t0 = Date.now();
     try {
       const answer = paid ? await below(input, init) : answerOf(now.luna(body), body.stream === true);
-      row.status = answer.status; const raw = await answer.clone().text().catch(() => ''); row.ms = Date.now() - t0; row.answer = textOf(raw); if (!answer.ok) row.error = raw.slice(0, 300);
+      row.status = answer.status; const raw = await answer.clone().text().catch(() => ''); row.ms = Date.now() - t0; row.answer = textOf(raw); if (!answer.ok) row.error = raw.slice(0, 300); unanswered = answer.ok ? 0 : unanswered + 1; if (unanswered === 2) stop = 'two requests in a row were not answered';
       return answer;
-    } catch (error) { row.error = String((error as Json)?.message ?? error).slice(0, 200); throw error; }
+    } catch (error) { row.error = String((error as Json)?.message ?? error).slice(0, 200); unanswered += 1; if (unanswered === 2) stop = 'two requests in a row were not answered'; throw error; }
   }) as typeof fetch;
 
   // ---------------------------------------------------------------------------------------------- the application
