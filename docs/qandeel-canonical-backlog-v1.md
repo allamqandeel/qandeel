@@ -7792,6 +7792,8 @@ ordering race admitted as `QAN-BL-CI-13`; `ITG-T9` was not reached there.
 - ITG-T9 FAILED, as on main. UT-3 FAILED ("a tap on End did not draw the call entry again"). This is supplementary touch evidence, recorded and NOT passed.
 - The Product Owner accepted these as an integration exception only. Status unchanged.
 
+*Re-observation (pull request #444, head `845b8c3f`, merged as `1f29b648`, 2026-12-28; status unchanged; [record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) section 32):* iOS live call 52222613434: `ITG-01` to `ITG-09` passed; `ITG-T9` failed; `UT-1` failed at its 120 s limit, as on `main` `b8eab425`; `UT-2` and `UT-3` not tested. No mobile file changed. Accepted for integration only.
+
 ### `QAN-BL-VOICE-17` — Live Call Reversible Interruption (Protocol v4, `REPLY_RESUME`) on iOS: the Swift Engine Changes and Their Tests Were Never Compiled or Run, and Resumption Was Never Shown on an iPhone
 
 - **Origin.** `RECOVERY-01` Task 10 (`QANDEEL-REAL-EXPERIENCE-02`), its closure preparation (2026-12-10)
@@ -8750,6 +8752,8 @@ request). Nothing here authorizes implementation (BG-07).
 
 *Not reached (`main` `f061b96b`, API CI run 51916530649, 2026-12-26; status unchanged):* the step stopped earlier, at `prove-0196-media-service` (`QAN-BL-CI-17`). P04 did not run and is not passed. The release blocker stands.
 
+*Re-observation (pull request #444, head `845b8c3f`, merged as `1f29b648`, 2026-12-28; status unchanged; [record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) section 32):* P04 failed again on v12.2.9 in API CI 52222613437, with a listing and no delete request in the storage log. Accepted for integration only; **a mandatory release blocker**. A lead, not proven: the worker takes the 25 oldest due keys of a queue shared with voice recordings, and the proof's worker has no voice store. See the [proposed scope](protection-memory-control/ANDEEL_PROTECTION_MEMORY_CONTROL_COMPLETION_SCOPE_PROPOSAL_v1.md) section 3, not authorized.
+
 ### `QAN-BL-CI-14` — ISR-01 Stage 2 Live-PostgREST Evidence Not Reached at `def46fec` — Not Passed
 
 - **Origin.** The same run and step as `QAN-BL-MATCH-07`. The PostgREST loop stops at its first failure.
@@ -8791,6 +8795,8 @@ from the merge of its pull request). Nothing here authorizes implementation (BG-
 *Re-observation (`INTEL-SEMANTIC-REVIEW-01` ARC 2 Stage 6B, pull request #443 merged as `f061b96b`, 2026-12-26; status unchanged; [record](e2e/intel-semantic-review-01/ANDEEL_STAGE6B_RECORD.md) section 8):* API CI 51882785867 stopped at P04 on v12.2.9, so the proofs after it did not run. Not passed.
 
 *Not reached (`main` `f061b96b`, API CI run 51916530649, 2026-12-26; status unchanged):* stopped at `prove-0196-media-service` (`QAN-BL-CI-17`), before the proofs of this item.
+
+*Re-observation (pull request #444, head `845b8c3f`, merged as `1f29b648`, 2026-12-28; status unchanged; [record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) section 32):* API CI 52222613437 stopped at P04 on v12.2.9; the proofs after it and every proof on v13, v14 and v16 were not reached. Not passed.
 
 ### `QAN-BL-INTEL-31` — Reading Writer / Reader Mismatch: a Stored Reading Whose Statement Has Edge Whitespace Fails Every Later Reply (Found as the C-20 Long-Call Preflight Failure)
 
@@ -9037,6 +9043,8 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 Stage 3 conditional engineer
 - **Exit criterion.** The cause is shown from evidence, corrected where it lies, and the scenario passes on an unchanged head in API CI without a weaker assertion.
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` Stage 7 (2026-12-26; local, effective from the merge that carries it). Nothing here authorizes implementation (BG-07).
+
+*Re-observation (pull request #444, head `845b8c3f`, merged as `1f29b648`, 2026-12-28; status unchanged; [record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) section 32):* the whole media proof, V-35a (5) included, passed once in API CI 52222613437. The cause is still unknown, so the item stays open by the Product Owner's direction.
 
 ### `QAN-BL-INTEL-39` — ISR-01 ARC 1 Independent Acceptance (G4-E) Incomplete — Environmentally Interrupted — Not Passed
 
@@ -9401,6 +9409,8 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at Stage 6A Checkpoint B (2026-12-24; loc
 
 *Evidence and one more obligation (Stage 7, the final evaluation, 2026-12-27; [record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) sections 27 and 28):* the name of a deleted part of life reached the background reflection in both runs of corrected Stage 6 (22 and 24 requests) and in none of Stage 7, which holds `0313`. **New, mandatory before release:** between a conversation's deletion and its erasure, the search for what to forget (`forget_items_v1`, `0310`) can still take ANDEEL's own opening that stands in it, because a message not yet reflected on is taken without the bar of a deleted conversation and an opening is never marked as reflected on. Seen in two attempts of three; no reply received it. Corrected Stage 6 holds the same code. **Exit:** nothing that stands in a deleted conversation is given to any request from the moment of its deletion. The correction is not authorized.
 
+*Integrated (pull request #444, head `845b8c3f`, merged as `1f29b648`, 2026-12-28; status unchanged; [record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) section 32):* `0313` and `0314` are on `main`. The item stays open. The cause of the opening in a deleted conversation, by reading the code: `forget_items_v1` applies the bar of a deleted conversation only to messages that are not mandatory to read. Not corrected.
+
 ### `QAN-BL-INTEL-48` — ANDEEL — Two Completed Intelligence Capabilities Are Off When a Setting Is Missing, and Nothing Says So (Live-Call Attention, the Person's Topic Corrections) — Before Stage 6B Implementation
 
 - **Origin.** Stage 6A integration preparation, 2026-12-25 ([record](e2e/intel-semantic-review-01/ANDEEL_STAGE6A_RECORD.md) section 13); made mandatory by the Product Owner's "Stage 6A — Final Integration Instructions" (2026-12-25). Admitted under BG-06 after the identifier was checked free.
@@ -9548,6 +9558,8 @@ about what is stored reach no model.
 
 **Integration.** No separate pull request now. The candidate stays whole on `intel/i52-natural-correction` and can be adopted without Stage 7. In any later
 comparison of Stage 7 it is applied equally to both sides, so that its benefit is not credited to Stage 7.
+
+*Integrated (pull request #444, head `845b8c3f`, merged as `1f29b648`, 2026-12-28; status unchanged; [record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) section 32):* `0312`, `0315` and the correction of (i) are on `main`. Every point listed as open above stays open.
 
 ---
 

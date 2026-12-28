@@ -1,6 +1,6 @@
 # ANDEEL Stage 7: Growth Intelligence, record
 
-**Status:** **`INTEL-SEMANTIC-REVIEW-01` DEVELOPMENT CLOSED (Product Owner, 2026-12-27, section 29).** Stage 7 `9dbc741c` **ADOPTED** as the foundation; formal intelligence acceptance **NOT MET**; production **NOT READY**; not integrated. What follows is as written before: WP0 to WP4 **COMPLETE, LOCAL**; **STOPPED AT CHECKPOINT 3 (2026-12-26)** for the Product Owner. Paid evaluation, by the criteria fixed beforehand: **Supporting Growth: Regression; Understanding Growth: Mixed or partial improvement; no intelligence gain demonstrated** (section 14). USD 1.4471 settled of 1.75. No corrective round is authorized. Formal acceptance: NOT MET. Not pushed, no pull request, no CI, not hosted, not activated. Synthetic data only. **After Checkpoint 3 (Product Owner, 2026-12-26):** findings accepted, intelligence acceptance **NOT APPROVED**; one targeted investigation (USD 0.0184) **contradicted** the suspected cause of the Bilal regression (section 15, which binds over 14.3 and 14.10 on that cause). **The refinement (sections 17 and 18): engineering PRELIMINARILY ACCEPTED (Product Owner, 2026-12-26), the wording W1 to W11 approved and in use locally; intelligence acceptance PENDING real-model evidence.** **The targeted paid check (section 19, 2026-12-26): `INTEL-52` NEEDS A DECISION; the refinement NOT READY by the criteria fixed beforehand; no intelligence gain demonstrated.** Waiting for the Product Owner.
+**Status:** **`INTEL-SEMANTIC-REVIEW-01` DEVELOPMENT CLOSED (Product Owner, 2026-12-27, section 29).** Stage 7 `9dbc741c` **ADOPTED** as the foundation; formal intelligence acceptance **NOT MET**; production **NOT READY**. **Stage 7 engineering CLOSED AND INTEGRATED: pull request #444 merged as `1f29b648` (2026-12-28, section 32).** What follows is as written before: WP0 to WP4 **COMPLETE, LOCAL**; **STOPPED AT CHECKPOINT 3 (2026-12-26)** for the Product Owner. Paid evaluation, by the criteria fixed beforehand: **Supporting Growth: Regression; Understanding Growth: Mixed or partial improvement; no intelligence gain demonstrated** (section 14). USD 1.4471 settled of 1.75. No corrective round is authorized. Formal acceptance: NOT MET. Not pushed, no pull request, no CI, not hosted, not activated. Synthetic data only. **After Checkpoint 3 (Product Owner, 2026-12-26):** findings accepted, intelligence acceptance **NOT APPROVED**; one targeted investigation (USD 0.0184) **contradicted** the suspected cause of the Bilal regression (section 15, which binds over 14.3 and 14.10 on that cause). **The refinement (sections 17 and 18): engineering PRELIMINARILY ACCEPTED (Product Owner, 2026-12-26), the wording W1 to W11 approved and in use locally; intelligence acceptance PENDING real-model evidence.** **The targeted paid check (section 19, 2026-12-26): `INTEL-52` NEEDS A DECISION; the refinement NOT READY by the criteria fixed beforehand; no intelligence gain demonstrated.** Waiting for the Product Owner.
 Contract: [v1.1](ANDEEL_STAGE7_GROWTH_INTELLIGENCE_EXECUTION_CONTRACT_v1.1.md), approved 2026-12-26 with CA-S7-12 to CA-S7-18.
 
 ## 1. Foundation
@@ -1132,3 +1132,54 @@ One cycle on `62302ae7`. Mobile CI passed. The iOS World gate decided that nothi
 **iOS live call:** `UT-3` and `ITG-T9` failed with the same words on `main` (`19627b06`) and on `273686af`, before Stage 7: `QAN-BL-CI-12`, which stays open. `ITG-01` to `ITG-09` passed. No mobile file changed.
 
 **Not run on GitHub,** because API CI stopped at `0314`: `0315`, the cross-topic knowledge check, the Replay media proofs, Redis Streams, the end-to-end intelligence proofs and the live PostgREST proofs. All but the Replay media proofs against the S3 stand-in passed locally; none counts as passed on GitHub. `QAN-BL-MATCH-07` and `QAN-BL-CI-17` stay open.
+
+## 32. Stage 7 is integrated and its engineering closed (Product Owner, 2026-12-28)
+
+By the Product Owner's "Final Stage 7 Merge Authorization". This section binds over earlier wording where they differ.
+
+### 32.1 The merge
+
+| | |
+|---|---|
+| Pull request | [#444](https://github.com/allamqandeel/qandeel/pull/444), merged 2026-12-28 06:02:44 UTC, by a merge commit; no protection changed or bypassed |
+| Checked before | `main` `f061b96b` and head `845b8c3f`, both as expected; the merge was tied to that head |
+| New `main` | `1f29b64814b8f3acab4a8642998172fc5feddc06`, parents `f061b96b` and `845b8c3f` |
+| Tree | `be5e6ccbcf7fda6d92fd3575bde8147ee74ef8a1` on `main` and on the tested head: identical |
+| Product against `9dbc741c` | 0 files differ in the server, the app, the migrations and the packages |
+| Next free migration | `0316` |
+
+### 32.2 The last CI cycle before it, on `845b8c3f`
+
+| Result | What |
+|---|---|
+| Passed | `0313`, `0314`, `0315` in GitHub's order on one database; every API step before the last; the media proof of `QAN-BL-CI-17`, once; `ITG-01` to `ITG-09` |
+| Failed, known before | S6-06 P04 (`QAN-BL-MATCH-07`); `ITG-T9` and `UT-1` (`QAN-BL-CI-12`; `UT-1` passed its 120 s limit, as on `main` `b8eab425`). The step that records the API result failed as a consequence |
+| Not reached | The live PostgREST proofs after P04, and all of them on v13, v14 and v16 (`QAN-BL-CI-14`); `UT-2`, `UT-3` |
+| Skipped by the impact plan | The World gate's simulators, the native builds and their start checks |
+
+### 32.3 Accepted for integration only
+
+`QAN-BL-MATCH-07` (still a **mandatory release blocker**), `QAN-BL-CI-04`, `-12`, `-13`, `-14`, `-16`, `-17`, and what was not reached or skipped above. `CI-17` is not closed by one pass. These are not a successful CI, a privacy certification or a production acceptance. `QAN-BL-INTEL-45`, `-47`, `-50`, `-51` and `-52` stay open.
+
+### 32.4 Disposition
+
+| | |
+|---|---|
+| Stage 7 engineering | **CLOSED AND INTEGRATED** |
+| `INTEL-SEMANTIC-REVIEW-01` | **DEVELOPMENT CLOSED** |
+| Final Stage 7 architecture | **ADOPTED**: the one continuing foundation, not an optional path |
+| Formal intelligence acceptance | **NOT MET** |
+| Better conversation than before | **NOT CONCLUSIVELY DEMONSTRATED** |
+| Architecture and economy | **ACCEPTED** |
+| Production readiness | **NOT ACHIEVED** |
+| Further cognitive refinement, paid comparison | **NOT AUTHORIZED** |
+
+No hosted migration, activation or real personal data is authorized. Changes to these documents after the merge stay local for the next suitable pull request.
+
+### 32.5 The workflows the merge started on `main`
+
+Accepted by the Product Owner beforehand; no rerun or corrective push follows from them. Runs on `1f29b648`: API CI 52236237964, Mobile CI 52236237939, iOS World gate 52236237944, iOS live call 52236237931. When this was written the World gate had ended (success) and the other three were still under way; their outcomes are recorded below when they end.
+
+### 32.6 What comes next
+
+The proposed scope of **Protection & Memory Control Completion** is [prepared](../../protection-memory-control/ANDEEL_PROTECTION_MEMORY_CONTROL_COMPLETION_SCOPE_PROPOSAL_v1.md) and **not authorized**.
