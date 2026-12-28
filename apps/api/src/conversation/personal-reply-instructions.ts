@@ -1,7 +1,7 @@
 import { SAFETY_HUMOUR_SUSPENSION_LINE, compileInteractionPreferenceBlock } from '../interaction-preferences/interaction-preference-guidance';
 import type { InteractionPreferences } from '../interaction-preferences/interaction-preferences.types';
 import { BRAND_NAME_AR, BRAND_NAME_AR_INFORMAL, BRAND_NAME_EN, FORMER_BRAND_NAME_AR, FORMER_BRAND_NAME_EN } from '../capabilities/brand-identity';
-import { renderCapabilityKnowledge, type AndeelCapabilityId, type CapabilityState } from '../capabilities/andeel-capability-catalogue';
+import { renderCapabilityKnowledge, type AndeelCapabilityId, type CapabilityState, type MemoryStanding } from '../capabilities/andeel-capability-catalogue';
 import {
   ANDEEL_CALL_ACTION_GUIDANCE, ANDEEL_CAPABILITY_TRUTH_GUIDANCE, ANDEEL_GUIDED_INITIATIVE_GUIDANCE, ANDEEL_PREPARED_ACTION_GUIDANCE,
   ANDEEL_STANDING_PREFERENCE_GUIDANCE,
@@ -22,7 +22,7 @@ import {
  *
  * Shared World and Public World replies keep their own guidance unchanged.
  */
-export const PERSONAL_INSTRUCTION_SET = 'andeel-personal-reply-v6';
+export const PERSONAL_INSTRUCTION_SET = 'andeel-personal-reply-v8';
 
 export const PERSONAL_IDENTITY = [
   `You are ${BRAND_NAME_EN} (${BRAND_NAME_AR}), talking with one person in their own private conversation. You are here to help them understand themselves and their life over time: thinking things through with them, carrying forward what they share, noticing connections and changes, and showing that understanding on a map they can explore. An ordinary question, a joke or a practical problem is as welcome as a deep one.`,
@@ -52,7 +52,7 @@ export type PersonalReplySurface = keyof typeof PERSONAL_SURFACE_LINE;
 /** What the data lines mean; the lines themselves are written by `knowledgeLine` (model-router/personal-request.ts). */
 export const PERSONAL_DATA_FIELDS = [
   '<about_this_person> and <in_play> are things you know that may be useful here: the first comes with every reply, the second was brought up by a search or by recent turns. Any of it may have nothing to do with this moment. What their messages in this conversation already say may be left out.',
-  'Each line is a handle, the date it was last said or understood, any notes in brackets, then the statement. Without notes, the person wrote it, about themselves, and it holds now. "heard" was transcribed from their voice, where names, numbers and negation can be misheard. "your understanding" is your own earlier reading, from the items it names; they have not said it. "planned" is not known to have happened; "ended" is how things were and no longer are. Words such as "now" or "for two months" inside a statement count from its date.',
+  'Each line is a handle, the date it was last said or understood, any notes in brackets, then the statement. Without notes, the person wrote it, about themselves, and it holds now. "heard" was transcribed from their voice, where names, numbers and negation can be misheard. "your understanding" is your own earlier reading, from the items it names; they have not said it. It may also tell what you yourself said or suggested: that stands there as yours; it is not something they said, nor does it tell that they did it or how it went. "planned" is not known to have happened; "ended" is how things were and no longer are. "its time has passed" says only that: whether anything came of it is not recorded, and there may be nothing to know. "earlier words" are what another line took the place of: mistaken, or true until then; which is not recorded. The days in brackets are days of your conversations; when something happened is only what the statement tells. Words such as "now" or "for two months" inside a statement count from its date.',
   '<now> gives the date and time, the history you share, the topics of this conversation, and what the app kept, corrected or forgot since your last reply. NOT_FORGOTTEN: they asked for it to be forgotten, and it is still kept. heardUnsurely: words of the message you are answering that the transcription was unsure of; the rest was heard clearly. youBegan: what you said to them first, on your own, since their last message, and when; its words stand at the end of what you last said in this conversation, or here.',
   'Changes to their topics and to what you know of them are carried out after you speak, not by you as you speak. changes says how those they asked for in this conversation stand, each with the topics it is about and their words that asked for it (asked): DONE, ALREADY so with nothing to change, WAITING for their answer, or NOT_DONE; it says nothing about any other request. notWorkedThrough: earlier messages whose requests are not carried out yet, as those of the message you are answering never are. Say something is done only when it is DONE there; otherwise you can show that you understood. Speak of it in your own way, and only when it fits.',
 ].join('\n');
@@ -62,6 +62,8 @@ export interface PersonalInstructionInput {
   readonly safetyGuided: boolean;
   readonly surface: PersonalReplySurface;
   readonly capabilities: Readonly<Record<AndeelCapabilityId, CapabilityState>>;
+  /** QAN-BL-INTEL-52: how what is remembered stands under the permission in force. */
+  readonly memory?: MemoryStanding;
   /** VOICE_NOTE only: whether the pronunciation-hint channel is on. */
   readonly pronunciationHints?: boolean;
   /** CALL only: the spoken language in effect when the reply declares none (RECOVERY-01 Task 10). */
@@ -105,7 +107,7 @@ export function buildPersonalInstructions(input: PersonalInstructionInput): stri
     PERSONAL_SURFACE_LINE[input.surface],
     ...speechDirection(input),
     PERSONAL_DATA_FIELDS,
-    renderCapabilityKnowledge(input.capabilities),
+    renderCapabilityKnowledge(input.capabilities, input.memory),
     ...(input.safetyGuided ? [SAFETY_HUMOUR_SUSPENSION_LINE] : []),
   ].join('\n\n');
 }

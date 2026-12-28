@@ -6,15 +6,9 @@ import type { MemorySubject, MemoryType } from './memory.types';
 export type MemoryControlKind = 'INSPECT' | 'REMEMBER' | 'CORRECT' | 'FORGET' | 'DISABLE';
 
 /**
- * MEM-AR-01B (PD-2): the shape of a natural reversal, which is only ever a `CORRECT` (no new kind, no new outcome).
- * NO_LONGER «مبقتش X» and STOPPED «بطلت X» negate a remembered fact; BECAME «بقيت Y» states a new value for it.
- */
-export type NaturalReversal = 'NO_LONGER' | 'STOPPED' | 'BECAME';
-
-/**
  * Outcomes the server may ASK the database to commit (`server_finalize_memory_control_turn_v2`, migration 0152).
- * MEM-AR-01C: `SUBJECT_CLARIFICATION_REQUIRED` asks whom a remember request is about, and (L-11) whom the new value of a
- * correction of an UNATTRIBUTED fact is about, when that value is already remembered with an established subject.
+ * MEM-AR-01C: `SUBJECT_CLARIFICATION_REQUIRED` asks whom a remember request is about. QAN-BL-INTEL-52: it is no longer asked of
+ * a correction, and `ALREADY_CORRECT` is no longer requested; both stay in the database's vocabulary for what was recorded.
  */
 export type MemoryControlRequestedOutcome =
   | 'INSPECTED' | 'NOTHING_REMEMBERED'
@@ -104,15 +98,5 @@ export interface PendingMemoryClarification {
 /** MEM-AR-01C: the subject question the immediately preceding user turn received, with that turn's words (migration 0152). */
 export interface PendingSubjectClarification {
   commandId: string;
-  clarifiedTurnContent: string;
-}
-
-/**
- * L-11: the subject question a correction asked the immediately preceding user turn, with the exact fact it names and the
- * words of the request that asked for the correction (migration 0152).
- */
-export interface PendingCorrectionSubjectClarification {
-  commandId: string;
-  targetMemoryId: string;
   clarifiedTurnContent: string;
 }

@@ -448,7 +448,11 @@ function assertIntegratedContextBudgetContract(world) {
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 Steps 2 and 3 (the Product Owner's implementation authorization, 2026-12-23;
     // declared): the same canonical messages, with what the person said elsewhere and nothing learned yet at its place in time; without
     // any, both are handed over untouched.
-    || !world.personalReply.includes('const messages = withSaidElsewhere(input.messages, supplied.elsewhere ?? []);')
+    // RE-ANCHORED by QAN-BL-INTEL-52 (Product Owner, 2026-12-26; declared): the same canonical messages, read once more by the same builder when the consent
+    // was withdrawn while the reply was prepared; in every other case the ones handed over.
+    || !world.personalReply.includes('const said = changed && input.readAgain ? await input.readAgain() : input.messages;')
+    || !world.personalReply.includes('const messages = withSaidElsewhere(said, supplied.elsewhere ?? []);')
+    || !world.orchestrator.includes('readAgain: () => this.contextBuilder.build(accessToken, userId, userTurn),')
     || !world.personalReply.includes('supplied.elsewhere?.length ? messages[messages.length - 1]!.content : input.currentUserContent;')
     || !world.personalReply.includes('          messages, currentUserContent,'))
     violated('the Orchestrator hands the canonical messages AND the canonical current user content to the assembler');

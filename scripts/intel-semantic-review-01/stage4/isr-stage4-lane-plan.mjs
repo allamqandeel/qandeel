@@ -159,6 +159,15 @@ export function stage6bAdmission(states, { laneUsd, campaign, campaignCapUsd, cu
     nonSealedLimitUsd: STAGE6B_BUDGET.capUsd, cumulativeBeforeStage4Usd: cumulativeBeforeStage4Usd + before, cumulativeCapUsd: STAGE6B_BUDGET.cumulativeCapUsd });
   return { ...answer, refusal: answer.refusal?.replaceAll('Stage 4', 'Stage 6B') ?? null };
 }
+/** Stage 7's own money: the paid evaluation, WP4, USD 1.75 of the stage's 2.50 (Product Owner, 2026-12-26, Checkpoint 2; the rest needs its own authorization), counted by itself (both versions of a comparison); ISR-01 as a whole up to 44.10, raised from 43.00 for this evaluation only. The shared small check (check30) raised it to 1.92: at most 0.45 more, the lanes of --campaign=s7-check30 --campaign-cap-usd=0.45 (Product Owner, 2026-12-26). */
+export const STAGE7_BUDGET = Object.freeze({ capUsd: 1.92, cumulativeCapUsd: 44.10 });
+export function stage7Admission(states, { laneUsd, campaign, campaignCapUsd, cumulativeBeforeStage4Usd }) {
+  const paid = states.filter((s) => s.mode === 'paid');
+  const before = paid.filter((s) => s.budget !== 'stage7').reduce((t, s) => t + stateHolds(s), 0);
+  const answer = laneAdmission(paid.filter((s) => s.budget === 'stage7'), { laneUsd, campaign, campaignCapUsd, stage4CapUsd: STAGE7_BUDGET.capUsd,
+    nonSealedLimitUsd: STAGE7_BUDGET.capUsd, cumulativeBeforeStage4Usd: cumulativeBeforeStage4Usd + before, cumulativeCapUsd: STAGE7_BUDGET.cumulativeCapUsd });
+  return { ...answer, refusal: answer.refusal?.replaceAll('Stage 4', 'Stage 7') ?? null };
+}
 /** Stage 6A's own money (Product Owner, 2026-12-24): USD 3.00, counted by itself and inside the same cumulative figure. */
 export const STAGE6A_BUDGET = Object.freeze({ capUsd: 3.00, cumulativeCapUsd: 43.00 });
 export function stage6aAdmission(states, { laneUsd, campaign, campaignCapUsd, cumulativeBeforeStage4Usd }) {

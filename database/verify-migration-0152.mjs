@@ -49,6 +49,7 @@
 //         the 0151 bind guard over the same Memory, both orders, no 40P01.
 // Committed race fixtures are removed and the removal is checked; the scratch database is dropped.
 import assert from 'node:assert/strict';
+import { before0315Standing, sharedCorrections0315Applied } from './isr-01-0315-anchor.mjs'; // ISR-01, the final focused package (0315; declared)
 import { randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -58,6 +59,7 @@ import pg from 'pg';
 import { substitutedBody, voiceFoundationApplied } from './voice-foundation-0183-substitutions.mjs';
 import { substitutedBody as notesBody, voiceNotesApplied } from './voice-notes-0186-substitutions.mjs';
 import { FINALIZE_CORE_V2, forgetAtomicityApplied, withoutForgetAtomicityLine } from './isr-01-0249-anchors.mjs';
+import { before0311Reliance, growthApplied, successorOf0311 } from './isr-01-0311-successor.mjs';
 
 const { Client } = pg;
 const databaseUrl = process.env.DATABASE_URL;
@@ -394,7 +396,8 @@ async function verifyCatalog() {
   // declared 0186 statement, and CC-M1 is checked on the 0152 statement it was derived from.
   const l2Current = await liveBody('public.canonical_eligible_memory_ids_v1(uuid,timestamp with time zone)');
   const l2Live = await voiceNotesApplied(rows)
-    ? (assert.equal(l2Current, normalizeBody(notesBody('evidence-eligibility')), 'L2 is the declared 0186 body (E1)'),
+    // ISR-01 Stage 7 (migration 0311) re-anchor: what has passed stays evidence; that one condition is gone (isr-01-0311-successor.mjs).
+    ? (assert.equal(l2Current, normalizeBody(await growthApplied(rows) ? successorOf0311(notesBody('evidence-eligibility')) : notesBody('evidence-eligibility')), 'L2 is the declared 0186 body (E1)'),
       bodyOf(migrationText(MIGRATION), 'public.canonical_eligible_memory_ids_v1', { replace: true }))
     : l2Current;
   const l2Defined = bodyOf(migrationText('0028_canonical_evidence_eligibility_v1.sql'), 'public.canonical_eligible_memory_ids_v1');
@@ -447,14 +450,14 @@ async function verifyCatalog() {
     // (the person's lock first) and v2 is the retrying entry point; the body is compared here from the core, that line removed.
     const atomicity = name === 'public.server_finalize_memory_control_turn_v2' && await forgetAtomicityApplied((t) => rows(t));
     const liveLines = atomicity ? normalizeBody(withoutForgetAtomicityLine(await liveBody(FINALIZE_CORE_V2))).split('\n')
-      : (await liveBody(signature)).split('\n');
+      : (name.endsWith('change_core_v1') ? before0311Reliance(await liveBody(signature)) : await liveBody(signature)).split('\n'); // ISR-01 Stage 7 (0311; declared)
     if (residualsStanding) assert.equal(liveLines.filter((line) => line.includes('-- CTKL-01 0229 PO-D7')).length, 1, 'L1 carries exactly one 0229 PO-D7 line');
     const live = residualsStanding ? liveLines.filter((line) => !line.includes('-- CTKL-01 0229 PO-D7')).join('\n') : liveLines.join('\n');
     const expected = knowledgeLinksStanding ? bodyOf(readFileSync(join(MIGRATIONS, '0213_cross_topic_knowledge_links_01_v1.sql'), 'utf8'), name, { replace: true })
       : notesKey && await voiceNotesApplied(rows) ? normalizeBody(notesBody(notesKey))
       : name === 'public.background_record_memory_v1' && await voiceFoundationApplied(rows)
         ? normalizeBody(substitutedBody('background-memory-writer')) : bodyOf(text0152, name, { replace });
-    assert.equal(live, expected, `${name} is exactly the 0152 body (or its declared 0183 / 0186 / 0213 successor; 0229 PO-D7: one marked line)`);
+    assert.equal(name === 'public.personal_evidence_standing_v1' ? before0315Standing(live) : live, expected, `${name} is exactly the 0152 body (or its declared 0183 / 0186 / 0213 successor; 0229 PO-D7: one marked line)`);
   }
   for (const [name, signature] of [
     ['public.reevaluate_withdrawn_hypothesis_evidence_core_v1', 'public.reevaluate_withdrawn_hypothesis_evidence_core_v1(uuid,integer)'],
@@ -615,13 +618,15 @@ async function verifyEvidenceProtection() {
   assert.deepEqual(l2, [self], 'OTHER and UNATTRIBUTED are never personal Evidence');
 
   stage = 'CC-M2\': the standings, with the subject taints before LAPSED';
-  assert.deepEqual([await standing(me, self), await standing(me, other), await standing(me, unattributed)], ['CURRENT', 'NOT_SELF', 'UNATTRIBUTED']);
+  // RE-ANCHORED by ISR-01, the final focused package (0315, 2026-12-27; declared): what they told of someone else stands like their own; an unknown subject as before.
+  const of0315 = await sharedCorrections0315Applied(rows);
+  assert.deepEqual([await standing(me, self), await standing(me, other), await standing(me, unattributed)], ['CURRENT', of0315 ? 'CURRENT' : 'NOT_SELF', 'UNATTRIBUTED']);
   const soon = 'CURRENT_TIMESTAMP + interval \'400 days\'';
   const selfExpiring = await memory(me, { subject: 'SELF', expiresIn: 30, type: 'TEMPORARY_STATE' });
   const otherExpiring = await memory(me, { subject: 'OTHER', expiresIn: 30, type: 'TEMPORARY_STATE' });
   const unattributedExpiring = await memory(me, { expiresIn: 30, type: 'TEMPORARY_STATE' });
   assert.deepEqual([await standing(me, selfExpiring, soon), await standing(me, otherExpiring, soon), await standing(me, unattributedExpiring, soon)],
-    ['LAPSED', 'NOT_SELF', 'UNATTRIBUTED'], 'expiry never turns a subject taint into LAPSED');
+    ['LAPSED', of0315 ? 'LAPSED' : 'NOT_SELF', 'UNATTRIBUTED'], 'expiry never turns a subject taint into LAPSED');
 
   stage = 'CC-M3\': both subject standings taint; SELF support alone is relied on';
   const onSelf = await hypothesis(me, { supporting: [self] });
@@ -629,9 +634,9 @@ async function verifyEvidenceProtection() {
   const mixed = await hypothesis(me, { supporting: [self, unattributed] });
   const contradictedByOther = await hypothesis(me, { supporting: [self], contradicting: [other] });
   assert.deepEqual([await change(onSelf), await change(onOther), await change(mixed), await change(contradictedByOther)],
-    ['NONE', 'NO_REMAINING_SUPPORT', 'REVIEW_PENDING', 'REVIEW_PENDING']);
+    ['NONE', of0315 ? 'NONE' : 'NO_REMAINING_SUPPORT', 'REVIEW_PENDING', of0315 ? 'NONE' : 'REVIEW_PENDING']);
   assert.equal(await housekeep(me), 0, 'the housekeeping still detaches only WITHDRAWN links');
-  assert.deepEqual([await change(onOther), await change(mixed)], ['NO_REMAINING_SUPPORT', 'REVIEW_PENDING'], 'identical after the housekeeping');
+  assert.deepEqual([await change(onOther), await change(mixed)], [of0315 ? 'NONE' : 'NO_REMAINING_SUPPORT', 'REVIEW_PENDING'], 'identical after the housekeeping');
 
   stage = 'CC-M1: an OTHER or UNATTRIBUTED Memory cannot be attached (22023), as the owner\'s own attach';
   const target = await hypothesis(me, { supporting: [self] });

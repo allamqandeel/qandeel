@@ -27,6 +27,8 @@ type Line = Record<MemoryControlLanguage, string>;
 
 const LINES = {
   inspectIntro: { ar: 'هذا ما أتذكّره من محادثاتنا:', en: "Here's what I remember from our conversations:" },
+  // 0311 (Copy Gate): beside what has a time that went by.
+  inspectPassed: { ar: 'انقضت المدة المتوقعة، ولم تتضح النتيجة بعد.', en: 'The expected time window has passed, and the outcome is not yet known.' },
   inspectOlder: { ar: 'وهناك أشياء أقدم أيضًا.', en: 'There are a few older things too.' },
   inspectKeptNotRelied: {
     ar: 'وهناك أشياء ما زلت أتذكّرها، لكنني لا أعتمد عليها بناءً على طلبك:',
@@ -84,16 +86,18 @@ export function inspectReply(
   notRelied: ReadonlyArray<string>,
   hasOlder: boolean,
   aboutOthers: ReadonlyArray<string> = [],
+  passed: ReadonlySet<string> = new Set(),
 ): string {
+  const line = (content: string) => `• ${quoteMemory(language, content)}${passed.has(content) ? ` ${LINES.inspectPassed[language]}` : ''}`;
   if (relied.length === 0 && notRelied.length === 0 && aboutOthers.length === 0) return LINES.nothingRemembered[language];
   const lines: string[] = [];
   if (relied.length > 0) {
-    lines.push(LINES.inspectIntro[language], ...relied.map((content) => `• ${quoteMemory(language, content)}`));
+    lines.push(LINES.inspectIntro[language], ...relied.map(line));
     if (hasOlder) lines.push(LINES.inspectOlder[language]);
   }
   if (aboutOthers.length > 0) {
     lines.push(relied.length > 0 ? LINES.inspectAboutOthers[language] : LINES.inspectAboutOthersFirst[language]);
-    lines.push(...aboutOthers.map((content) => `• ${quoteMemory(language, content)}`));
+    lines.push(...aboutOthers.map(line));
   }
   if (notRelied.length > 0) {
     lines.push(relied.length > 0 || aboutOthers.length > 0 ? LINES.inspectKeptNotRelied[language] : LINES.inspectKeptNotRelied[language].replace(/^وهناك/u, 'هناك').replace(/^And some/u, 'Some'));
@@ -114,10 +118,6 @@ export function correctedReply(language: MemoryControlLanguage, previous: string
   return language === 'ar'
     ? `حسنًا، صحّحتها. أصبحت أتذكّر ${quoteMemory(language, current)} بدلًا من ${quoteMemory(language, previous)}.`
     : `Got it, I've corrected it. I now remember ${quoteMemory(language, current)} instead of ${quoteMemory(language, previous)}.`;
-}
-
-export function alreadyCorrectReply(language: MemoryControlLanguage, content: string): string {
-  return `${LINES.alreadyCorrect[language]} ${quoteMemory(language, content)}`;
 }
 
 export function forgottenReply(language: MemoryControlLanguage, content: string): string {
@@ -207,13 +207,6 @@ export function voiceDisableQuestion(language: MemoryControlLanguage, content: s
   return language === 'ar'
     ? `هل المقصود التوقف عن الاعتماد على ${quoteMemory(language, content)}؟`
     : `Should I stop relying on ${quoteMemory(language, content)}?`;
-}
-
-/** C-57: a spoken correction that asks for confirmation shows the old and the new words together. */
-export function voiceCorrectionQuestion(language: MemoryControlLanguage, previous: string, current: string): string {
-  return language === 'ar'
-    ? `هل المقصود تصحيح ${quoteMemory(language, previous)} إلى ${quoteMemory(language, current)}؟`
-    : `Should I change ${quoteMemory(language, previous)} to ${quoteMemory(language, current)}?`;
 }
 
 /** MEM-AR-01C: the one question asked when a remember request does not say whom it is about. */

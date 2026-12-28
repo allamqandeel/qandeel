@@ -20,12 +20,12 @@ export class MemoryRepository {
     return row ? withMemorySubject(row) : undefined;
   }
 
-  async listActiveForUser(accessToken: string, userId: string, limit: number, now = new Date()): Promise<MemoryRecord[]> {
+  /** What has passed is included (0311): the canonical SQL Evidence projection holds it too. */
+  async listActiveForUser(accessToken: string, userId: string, limit: number): Promise<MemoryRecord[]> {
     const query = new URLSearchParams({
       select: MEMORY_FIELDS,
       user_id: `eq.${userId}`,
       status: 'eq.ACTIVE',
-      or: `(expires_at.is.null,expires_at.gt.${now.toISOString()})`,
       order: 'updated_at.desc,id.desc',
       limit: String(limit),
     });

@@ -19,8 +19,8 @@ import type { TelemetryService } from '../../src/observability/telemetry.service
 
 /** The service-role functions one Personal reply's request may call: a transport with an allow-list names exactly these. */
 export const PERSONAL_REPLY_SERVICE_ROLE_RPCS = [
-  // 0257: may analysed knowledge reach the reply provider in use?
-  'server_cognitive_provider_covered_v1',
+  // 0312: may analysed knowledge reach the reply provider in use (0257's answer), and where does the consent stand?
+  'server_reply_permission_v1',
   // 0292: the one knowledge read of the turn.
   'server_personal_reply_knowledge_v1',
   // 0293: the shared history as counted facts, and what was committed to Memory since the previous reply.
@@ -36,7 +36,7 @@ export const PERSONAL_REPLY_SERVICE_ROLE_RPCS = [
 
 /** Of those, the ones that return one value, not rows: PostgREST answers with the value itself. */
 const SCALAR_RPCS: ReadonlySet<string> = new Set([
-  'server_cognitive_provider_covered_v1', 'server_personal_reply_knowledge_v1', 'server_reply_continuity_v1', 'server_record_cognitive_decision_v1',
+  'server_cognitive_provider_covered_v1', 'server_reply_permission_v1', 'server_personal_reply_knowledge_v1', 'server_reply_continuity_v1', 'server_record_cognitive_decision_v1',
   'server_open_memory_confirmation_v1', 'server_memory_correction_wording_v1',
 ]);
 

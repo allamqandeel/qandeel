@@ -14,6 +14,7 @@
 //   Z1  the account erasure leaves nothing
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { askedOneByOne } from './isr-01-0301-anchor.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
 import { a, capture, count, erase, exchange, fact, finalize, newSession, one, q, replica, rows, section, server, turn, unifiedPerson } from './unified-verifier-support.mjs';
@@ -159,7 +160,9 @@ async function scenarios(report) {
     await q(`CREATE OR REPLACE FUNCTION cognition_private.reading_withheld_v1(p_user_id uuid, p_reading_id uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path = '' AS $$
       SELECT EXISTS (SELECT 1 FROM public.hypotheses h WHERE h.id = p_reading_id AND h.user_id = p_user_id AND NOT EXISTS (SELECT 1 FROM unnest(h.supporting_evidence_ids) g(l)
         WHERE NOT public.personal_evidence_memory_id_v1(g.l) IN (SELECT s.subject_id FROM cognition_private.suppression_marks s WHERE s.user_id = p_user_id))) $$`);
-    try { await assert.rejects(mixed(), /at once/u); } finally { await q(def); }
+    // RE-ANCHORED by ISR-01 Stage 7, the refinement (2026-12-26; declared): the readers ask for all at once (0314); the control reaches that question too.
+    const all = (await rows("SELECT pg_get_functiondef(p.oid) AS d FROM pg_proc p WHERE p.proname = 'withheld_readings_v1'"))[0]?.d; await askedOneByOne(rows);
+    try { await assert.rejects(mixed(), /at once/u); } finally { await q(def); if (all) await q(all); }
   });
 }
 

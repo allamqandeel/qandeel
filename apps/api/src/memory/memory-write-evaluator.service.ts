@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { CreateMemoryInput, MemoryRecord, MemoryType } from './memory.types';
 import { normalizeArabicComparison } from './arabic-text';
-import { distinctiveWords, isPredicateWord } from './memory-control.resolution';
 
 export const MEMORY_WRITE_DUPLICATE_LOOKUP_LIMIT = 32;
 /** W3-MEGA-M: the longest statement an explicit "remember" request keeps as one Memory. */
@@ -271,28 +270,18 @@ export function memoryDuplicateKeys(content: string): ReadonlySet<string> {
   return new Set([normalizeMemoryContent(content), ...(legacy === undefined ? [] : [normalizeMemoryContent(legacy)])]);
 }
 
-const REVERSAL_CAPTURE = /^(?:أنا\s+)?بطلت\s+(.+)$/u;
-
 /**
  * MEM-AR-01A — the background capture screen against the user's current Memories (owner-scoped, bounded by the caller).
  *  * EXACT_NORMALIZED_DUPLICATE: a Memory of the same type already says it (own words or the legacy template).
- *  * REVERSAL_NEEDS_CORRECTION: «بطلت X» shares a distinctive word with a current Memory («أنا بحب القهوة»). It may
- *    reverse that fact, which only 01B's controlled correction may do, so the capture fails closed: nothing is written,
- *    retired or corrected. A reversal with no lexical link to the old wording is not detectable here (a known limit).
+ * QAN-BL-INTEL-52: a statement that something stopped («بطلت X») is kept as said, like any other. It was held back for a wording
+ * rule that corrected the old fact; that rule is retired, and a word in common decides nothing.
  */
 export function screenMemoryCapture(
   candidate: Pick<CreateMemoryInput, 'type' | 'content'>,
   current: ReadonlyArray<Pick<MemoryRecord, 'type' | 'content'>>,
-): 'EXACT_NORMALIZED_DUPLICATE' | 'REVERSAL_NEEDS_CORRECTION' | undefined {
+): 'EXACT_NORMALIZED_DUPLICATE' | undefined {
   const keys = memoryDuplicateKeys(candidate.content);
   if (current.some((memory) => memory.type === candidate.type && keys.has(normalizeMemoryContent(memory.content)))) return 'EXACT_NORMALIZED_DUPLICATE';
-  const reversal = candidate.content.match(REVERSAL_CAPTURE);
-  if (reversal) {
-    const object = [...distinctiveWords(reversal[1])].filter((word) => !isPredicateWord(word));
-    if (current.some((memory) => { const words = distinctiveWords(memory.content); return object.some((word) => words.has(word)); })) {
-      return 'REVERSAL_NEEDS_CORRECTION';
-    }
-  }
   return undefined;
 }
 

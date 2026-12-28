@@ -31,6 +31,7 @@ import { personCachePurge } from '../cognition/person-cache-purge';
 import { DataApiError } from '../conversation/supabase-data-api.service';
 import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
 import type { ReadingQueryOutcome } from '../hypothesis/reading-query-embedding';
+import { wordsBefore, type WordsBefore } from './words-before';
 import { knowledgeLine } from '../model-router/personal-request';
 import { INPUT_TOKEN_ESTIMATE_SCALE, inputTokenUnits } from '../model-router/input-token-estimate';
 import type { KnowledgeKind, KnowledgeState, PersonalKnowledgeItem, PersonalReplyKnowledge, SuppliedHandle } from '../model-router/personal-reply-context.types';
@@ -127,11 +128,15 @@ export const PERSONAL_SUPPLY_TRACE_SINK = Symbol('PERSONAL_SUPPLY_TRACE_SINK');
 // ------------------------------------------------------------------------------------------------- the read, shape-checked
 export interface MemoryRow {
   readonly id: string; readonly v: string; readonly content: string; readonly source: string; readonly subject: string | null; readonly temporal: string | null;
-  readonly ended: boolean; readonly setAside: boolean; readonly awaited: boolean; readonly lastStatedAt: string; readonly createdAt: string; readonly expiresAt: string | null;
+  readonly ended: boolean; readonly setAside: boolean; readonly awaited: boolean; readonly lastStatedAt: string | null; readonly createdAt: string; readonly expiresAt: string | null;
   readonly personName: string | null; readonly personRelation: string | null; readonly confirmed: boolean; readonly mates: readonly string[]; readonly saidIn: readonly string[] | null;
+  /** 0311: when they first told of it, when ANDEEL learned it was over, whether its expected time went by, the words it took the place of. */
+  readonly firstSaidAt?: string | null; readonly endedAt?: string | null; readonly passed?: boolean; readonly before?: WordsBefore | null;
 }
 export interface ReadingRow {
   readonly id: string; readonly v: string; readonly statement: string; readonly formedAt: string; readonly opened: boolean; readonly contested: boolean; readonly basisChanged: boolean; readonly rests: readonly string[];
+  /** 0314: Luna's own judgement of how it stands. */
+  readonly standing: string | null;
 }
 interface PictureRow { readonly id: string; readonly sentence: string; readonly formedAt: string; readonly rests: readonly string[] }
 interface KnowledgeRead {
@@ -157,6 +162,7 @@ const optionalText = (value: unknown): string | null => must(value === null || t
 const flag = (value: unknown): boolean => must(typeof value === 'boolean', value as boolean);
 const id = (value: unknown): string => must(typeof value === 'string' && UUID.test(value), value as string);
 export const instant = (value: unknown): string => must(typeof value === 'string' && Number.isFinite(Date.parse(value)), value as string);
+const optionalInstant = (value: unknown): string | null => (value === null || value === undefined ? null : instant(value));
 export const list = <T>(value: unknown, each: (entry: unknown) => T): T[] => must(Array.isArray(value), value as unknown[]).map(each);
 
 /** One Memory as the read serves it. */
@@ -164,14 +170,15 @@ export function parseMemoryRow(entry: unknown): MemoryRow {
   const m = record(entry);
   return {
     id: id(m.id), v: text(m.v), content: text(m.content), source: text(m.source), subject: optionalText(m.subject), temporal: optionalText(m.temporal),
-    ended: flag(m.ended), setAside: flag(m.setAside), awaited: flag(m.awaited), lastStatedAt: instant(m.lastStatedAt), createdAt: instant(m.createdAt),
+    ended: flag(m.ended), setAside: flag(m.setAside), awaited: flag(m.awaited), lastStatedAt: optionalInstant(m.lastStatedAt), createdAt: instant(m.createdAt),
     expiresAt: m.expiresAt === null ? null : instant(m.expiresAt), personName: optionalText(m.personName), personRelation: optionalText(m.personRelation),
     confirmed: flag(m.confirmed), mates: list(m.mates, id), saidIn: m.saidIn === null ? null : list(m.saidIn, text),
+    firstSaidAt: optionalInstant(m.firstSaidAt), endedAt: optionalInstant(m.endedAt), passed: m.passed === true, before: wordsBefore(m.before),
   };
 }
 export function parseReadingRow(entry: unknown, rest: (entry: unknown) => string): ReadingRow {
   const h = record(entry);
-  return { id: id(h.id), v: text(h.v), statement: text(h.statement), formedAt: instant(h.formedAt), opened: flag(h.opened), contested: flag(h.contested), basisChanged: flag(h.basisChanged), rests: list(h.rests, rest) };
+  return { id: id(h.id), v: text(h.v), statement: text(h.statement), formedAt: instant(h.formedAt), opened: flag(h.opened), contested: flag(h.contested), basisChanged: flag(h.basisChanged), standing: typeof h.standing === 'string' ? h.standing : null, rests: list(h.rests, rest) };
 }
 
 function parseRead(raw: unknown): KnowledgeRead | 'UNUSABLE' {
@@ -550,6 +557,7 @@ export const memoryLetter = (row: MemoryRow): 'm' | 'u' => (kindOf(row) === 'UND
 
 function stateOf(row: MemoryRow): KnowledgeState {
   if (row.ended || row.temporal === 'PAST') return 'ENDED';
+  if (row.passed) return 'PASSED';
   if (row.awaited) return 'AWAITED';
   return row.temporal === 'PLANNED' ? 'PLANNED' : row.temporal === 'TEMPORARY' ? 'TEMPORARY' : 'CURRENT';
 }
@@ -561,7 +569,7 @@ function stateOf(row: MemoryRow): KnowledgeState {
  * provenance: how alike two texts are is never looked at.
  */
 export function saidOnlyIn(row: MemoryRow): readonly string[] | null {
-  return row.saidIn !== null && row.saidIn.length > 0 && kindOf(row) === 'STATED' && row.subject === 'SELF' && stateOf(row) === 'CURRENT' && row.expiresAt === null && row.mates.length === 0
+  return row.saidIn !== null && row.saidIn.length > 0 && kindOf(row) === 'STATED' && row.subject === 'SELF' && stateOf(row) === 'CURRENT' && row.expiresAt === null && row.mates.length === 0 && !row.before
     ? row.saidIn : null;
 }
 
@@ -572,7 +580,10 @@ export function memoryItem(row: MemoryRow, h: string, dayOf: (at: string) => str
   return {
     h, statement: row.content, about: row.subject === 'SELF' ? 'USER' : row.subject === 'OTHER' ? 'SOMEONE_ELSE' : 'NOT_RECORDED',
     ...(person ? { person } : {}),
-    ...(kind === 'UNDERSTANDING' ? { formed: dayOf(row.createdAt) } : { said: dayOf(row.lastStatedAt) }),
+    ...(kind === 'UNDERSTANDING' ? { formed: dayOf(row.createdAt) } : row.lastStatedAt === null ? {} : { said: dayOf(row.lastStatedAt) }),
+    ...(row.firstSaidAt && row.lastStatedAt !== null && dayOf(row.firstSaidAt) !== dayOf(row.lastStatedAt) ? { firstSaid: dayOf(row.firstSaidAt) } : {}),
+    ...(state === 'ENDED' && row.endedAt ? { learned: dayOf(row.endedAt) } : {}),
+    ...(row.before ? { before: { statement: row.before.content, ...(row.before.said === null ? {} : { said: row.before.said }), until: row.before.until } } : {}),
     kind, state,
     ...(state === 'TEMPORARY' && row.expiresAt !== null ? { until: dayOf(row.expiresAt) } : {}),
     ...(kind === 'HEARD' && row.confirmed ? { confirmed: true as const } : {}),
@@ -583,7 +594,7 @@ export function memoryItem(row: MemoryRow, h: string, dayOf: (at: string) => str
 
 export function readingItem(row: ReadingRow, h: string, rests: readonly string[], dayOf: (at: string) => string): PersonalKnowledgeItem {
   return { h, statement: row.statement, about: 'USER', formed: dayOf(row.formedAt), kind: 'UNDERSTANDING', state: row.contested ? 'CONTESTED' : 'CURRENT',
-    ...(rests.length > 0 ? { rests } : {}), ...(row.basisChanged ? { basisChanged: true as const } : {}), ...(row.opened ? { opened: true as const } : {}) };
+    ...(rests.length > 0 ? { rests } : {}), ...(row.standing === 'WEAK' || row.standing === 'MIXED' ? { standing: row.standing } : {}), ...(row.basisChanged ? { basisChanged: true as const } : {}), ...(row.opened ? { opened: true as const } : {}) };
 }
 
 function pictureItem(row: PictureRow, h: string, rests: readonly string[], dayOf: (at: string) => string): PersonalKnowledgeItem {

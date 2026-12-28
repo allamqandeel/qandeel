@@ -517,7 +517,15 @@ async function verifyCatalogue(report) {
       '0306_intel_semantic_review_01_matter_of_its_own_v1.sql',
       '0307_intel_semantic_review_01_forgotten_support_v1.sql',
       '0308_intel_semantic_review_01_initiatives_v1.sql', '0309_intel_semantic_review_01_opening_message_v1.sql',
-      '0310_intel_semantic_review_01_forgotten_knowledge_v1.sql'], 'after 0196 exactly the four COSMOS E-2 migrations, then 0201, then 0202, then 0203, then 0204, then 0205, then 0206, then 0207, then 0208, then 0209, then 0210, then 0211, then 0212, then 0213, then 0214, then 0215 .. 0223');
+      '0310_intel_semantic_review_01_forgotten_knowledge_v1.sql',
+      // RE-ANCHORED by ISR-01 Stage 7 and QAN-BL-INTEL-52 (2026-12-26; declared): 0311, then 0312 follow 0310.
+      '0311_intel_semantic_review_01_growth_v1.sql', '0312_intel_semantic_review_01_ordinary_speech_v1.sql',
+      // RE-ANCHORED by QAN-BL-INTEL-47 (2026-12-26; declared): 0313 follows 0312.
+      '0313_intel_semantic_review_01_names_forgotten_v1.sql',
+      // RE-ANCHORED by ISR-01 Stage 7, the refinement (2026-12-26; declared): 0314 follows 0313.
+      '0314_intel_semantic_review_01_understanding_grows_v1.sql',
+      // RE-ANCHORED by ISR-01, the final focused package (2026-12-27; declared): 0315 follows 0314.
+      '0315_intel_semantic_review_01_shared_corrections_v1.sql'], 'after 0196 exactly the four COSMOS E-2 migrations, then 0201, then 0202, then 0203, then 0204, then 0205, then 0206, then 0207, then 0208, then 0209, then 0210, then 0211, then 0212, then 0213, then 0214, then 0215 .. 0223');
     const sql = readFileSync(new URL(`./migrations/${M0195}`, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
     const code = sql.replace(/^\s*--.*$/gmu, '').replace(/\$\$[\s\S]*?\$\$/gu, '$$$$');
     assert.equal((code.match(/^BEGIN;$/gmu) ?? []).length, 1);

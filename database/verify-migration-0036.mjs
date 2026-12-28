@@ -41,6 +41,7 @@
 // Every fixture is rolled back; no data is retained. No paid provider is ever
 // invoked.
 import assert from 'node:assert/strict';
+import { sharedCorrections0315Applied } from './isr-01-0315-anchor.mjs'; // ISR-01, the final focused package (0315; declared)
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import process from 'node:process';
@@ -316,6 +317,8 @@ async function verifyGraphPolicy() {
   assert.equal((definition.match(/'[A-Z_]+'/gu) ?? []).length, STATUSES.length, 'the status vocabulary is exactly the frozen eight');
   assert.doesNotMatch(definition, /CONFIRMED/u, 'there is no CONFIRMED status');
 
+  // RE-ANCHORED by ISR-01, the final focused package (0315, 2026-12-27; declared): one edge more, SUPPORTED -> ACTIVE.
+  if (await sharedCorrections0315Applied(async (sql) => [await one(sql)])) GRAPH.SUPPORTED = ['ACTIVE', ...GRAPH.SUPPORTED];
   for (const from of STATUSES) {
     for (const to of STATUSES) {
       const { allowed } = await one(ALLOWED, [from, to]);

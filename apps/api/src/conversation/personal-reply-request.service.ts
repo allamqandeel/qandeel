@@ -1,6 +1,6 @@
 import { Inject, Injectable, Optional, ServiceUnavailableException } from '@nestjs/common';
-import type { AndeelCapabilityId, CapabilityState } from '../capabilities/andeel-capability-catalogue';
-import { CognitionGateService, replyKnowledgeTopics } from '../cognition/cognition-gate.service';
+import type { MemoryStanding } from '../capabilities/andeel-capability-catalogue';
+import { CognitionGateService, replyKnowledgeTopics, type ReplyKnowledgeGate, type ReplyPermission } from '../cognition/cognition-gate.service';
 import { ProviderDisclosureGateService } from '../cognition/provider-disclosure.service';
 import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime/integrated-context-budget-assembler.service';
 import { PERSONAL_REPLY_ANSWER_TOKENS, type IntegratedContextAssemblyResult } from '../intelligence-runtime/integrated-context-budget-contract';
@@ -33,6 +33,11 @@ const NOTHING_SUPPLIED: SuppliedPersonalKnowledge = Object.freeze({ knowledge: {
 export interface PersonalReplyAssembly {
   readonly surface: PersonalReplySurface;
   readonly messages: ReadonlyArray<ModelRouterContextMessage>;
+  /**
+   * QAN-BL-INTEL-52: reads `messages` again, as they stand now. Asked only when the person withdrew while this reply was being prepared:
+   * the history was read before it and may repeat what is no longer Luna's to use. Failing it fails the turn, as the first read does.
+   */
+  readonly readAgain?: () => Promise<ReadonlyArray<ModelRouterContextMessage>>;
   readonly currentUserContent: string;
   readonly preferences: InteractionPreferences;
   readonly safety: { readonly disposition: 'ALLOW' | 'GUIDED'; readonly guidance?: string };
@@ -47,6 +52,8 @@ export interface PersonalReplyAssembly {
 export interface AssembledPersonalReply extends IntegratedContextAssemblyResult {
   /** The records behind what the FINAL request gives Luna, as an item or as the person's own message, and only those. */
   readonly supplied: readonly SuppliedHandle[];
+  /** Whether `turnInstruction` is in the request (it rests on stored knowledge, so it is not once the person withdrew). */
+  readonly instructed: boolean;
 }
 
 export interface OpenPersonalReply {
@@ -89,18 +96,25 @@ export class PersonalReplyRequestService {
       disclosure,
       withoutForgotten: (exchanges) => (exchanges.length === 0 ? Promise.resolve([]) : continuity.then((history) => withoutForgotten(exchanges, forgottenFrom(history)))),
       assemble: async (input) => {
-        const [supplied, history] = await Promise.all([known, continuity]);
+        const [found, history] = await Promise.all([known, continuity]);
+        const { permission, sinceOpened } = await standsNow(gate, found.refused === true);
+        const withdrawn = permission?.state === 'WITHDRAWN';
+        // What was read before the withdrawal is not used after it: neither the knowledge nor the exchanges that repeat it.
+        const supplied = withdrawn ? NOTHING_SUPPLIED : found;
+        const changed = withdrawn && (permission.justWithdrawn || sinceOpened);
+        const said = changed && input.readAgain ? await input.readAgain() : input.messages;
+        const turnInstruction = withdrawn ? undefined : input.turnInstruction;
         const covered = gate === undefined || gate.covered();
         const instructions = buildPersonalInstructions({
           preferences: input.preferences, safetyGuided: input.safety.disposition === 'GUIDED', surface: input.surface,
-          capabilities: withMemoryAvailability(input.capabilities.states, covered || hasItems(supplied)),
+          capabilities: input.capabilities.states, memory: memoryStanding(permission, hasItems(supplied)),
           pronunciationHints: SPEECH_HINT_POLICY !== 'OFF', languageInEffect: input.languageInEffect ?? null,
         });
-        const messages = withSaidElsewhere(input.messages, supplied.elsewhere ?? []);
+        const messages = withSaidElsewhere(said, supplied.elsewhere ?? []);
         const currentUserContent = supplied.elsewhere?.length ? messages[messages.length - 1]!.content : input.currentUserContent;
         const assembled = this.assembler.assemble({
           path: 'FAST', instructionSet: PERSONAL_INSTRUCTION_SET,
-          instructions: input.turnInstruction === undefined ? instructions : `${instructions}\n\n${input.turnInstruction}`,
+          instructions: turnInstruction === undefined ? instructions : `${instructions}\n\n${turnInstruction}`,
           ...(input.safety.guidance ? { safetyGuidance: input.safety.guidance } : {}),
           messages, currentUserContent,
           earlierExchanges: (older) => {
@@ -115,7 +129,7 @@ export class PersonalReplyRequestService {
             // What the app kept or forgot is analysed knowledge as well: told only to a covered reply.
             continuity: { ...history, ...(turn.heardUnsurely ? { heardUnsurely: turn.heardUnsurely } : {}), ...(covered ? {} : { outcomes: [] }) },
           }),
-          ...(input.humanIntelligence ? { humanIntelligence: input.humanIntelligence } : {}),
+          ...(input.humanIntelligence && !changed ? { humanIntelligence: input.humanIntelligence } : {}),
           locale: resolveConversationLocale({ currentUserContent: turn.content, preferences: input.preferences }),
           latencyBudgetMs: input.latencyBudgetMs,
           ...(turn.role === 'LIVE_CALL' ? {} : { answerTokens: PERSONAL_REPLY_ANSWER_TOKENS }),
@@ -124,7 +138,7 @@ export class PersonalReplyRequestService {
         supplied.carried?.(new Set(sent.inPlay.map((item) => item.h)));
         // What Luna has through the conversation counts as given: the background reading of this turn must know she knew it.
         const handles = new Set([...[...sent.aboutThisPerson, ...sent.inPlay, ...placed.flatMap(({ items }) => items)].map((item) => item.h), ...assembled.inConversation.keys()]);
-        return { ...assembled, supplied: [...supplied.handles, ...(supplied.borrowed?.(handles) ?? [])].filter(({ h }) => handles.has(h)).map((handle) => {
+        return { ...assembled, instructed: turnInstruction !== undefined, supplied: [...supplied.handles, ...(supplied.borrowed?.(handles) ?? [])].filter(({ h }) => handles.has(h)).map((handle) => {
           const said = assembled.inConversation.get(handle.h);
           return said === undefined ? handle : { ...handle, said };
         }) };
@@ -169,9 +183,30 @@ const forgottenFrom = (history: ReplyContinuity): readonly string[] | null => (h
 
 const hasItems = ({ knowledge }: SuppliedPersonalKnowledge): boolean => knowledge.aboutThisPerson.length + knowledge.inPlay.length > 0;
 
-/** Memory is available when the person allows it, or when they themselves asked for something to be kept. */
-function withMemoryAvailability(states: Readonly<Record<AndeelCapabilityId, CapabilityState>>, available: boolean): Readonly<Record<AndeelCapabilityId, CapabilityState>> {
-  return available ? states : { ...states, MEMORY: 'NOT_AVAILABLE' };
+/**
+ * The permission this reply is written under. The first answer stands unless the knowledge read, which asks the database itself, was
+ * refused since: then it is read once more, and with no answer to that the refusal is what is known (fail-closed).
+ */
+async function standsNow(gate: ReplyKnowledgeGate | undefined, refused: boolean): Promise<{ readonly permission?: ReplyPermission; readonly sinceOpened: boolean }> {
+  if (gate === undefined) return { sinceOpened: false };
+  const first = gate.permission();
+  if (!refused || first.state === 'WITHDRAWN') return { permission: first, sinceOpened: false };
+  const now = await gate.again();
+  return { permission: now.state === 'UNREAD' ? { covered: false, state: 'WITHDRAWN', justWithdrawn: true } : now, sinceOpened: true };
+}
+
+/**
+ * QAN-BL-INTEL-52: which of the approved texts tells Luna how what is remembered stands. It follows whether analysis runs for the person -
+ * it does when their consent is current and names the provider every brain role uses (MODEL_PROVIDER) - and never what they said.
+ */
+function memoryStanding(permission: ReplyPermission | undefined, given: boolean): MemoryStanding {
+  if (permission === undefined) return 'RUNNING';
+  switch (permission.state) {
+    case 'WITHDRAWN': return 'WITHDRAWN';
+    case 'UNREAD': return given ? 'NOT_RUNNING' : 'UNREAD';
+    case 'GRANTED_CURRENT': case 'GATE_NOT_INSTALLED': return permission.covered ? 'RUNNING' : 'NOT_RUNNING';
+    case 'NOT_GRANTED': case 'PAUSED': case 'VERSION_NOT_CURRENT': return 'NOT_RUNNING';
+  }
 }
 
 /** Only a source that could not answer is left out; a refusal, a malformed answer or a broken invariant is a failure. */

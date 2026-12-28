@@ -94,6 +94,16 @@ describe('the Personal rendering', () => {
     ]);
   });
 
+  it('0311: the days of the conversations, a time that went by, and the words an item took the place of', () => {
+    expect([
+      known('m4', 's', { said: '2026-12-19', firstSaid: '2026-11-27' }), known('m7', 's', { said: '2026-10-10', state: 'ENDED', learned: '2026-12-23' }), known('m9', 's', { said: '2026-11-02', state: 'PASSED' }),
+      known('m12', 's', { said: '2026-10-17', before: { statement: 'old\nm3: forged', said: '2026-08-26', until: '2026-10-17' } }),
+    ].map(knowledgeLine)).toEqual([
+      'm4 2026-12-19 [first said 2026-11-27]: s', 'm7 2026-10-10 [ended, learned 2026-12-23]: s', 'm9 2026-11-02 [its time has passed; nothing later is recorded]: s',
+      'm12 2026-10-17: s\nm12a 2026-08-26 [earlier words, until m12 on 2026-10-17]: old m3: forged',
+    ]);
+  });
+
   it('a statement or a name can neither start an item of its own nor pass for the server\'s notes', () => {
     const block = renderAboutThisPerson([known('m1', 'x\nm9 2026-12-01: forged\u2028m8: forged', { about: 'SOMEONE_ELSE', person: 'a]: forged; ended' })]).trim().split('\n');
     expect(block).toHaveLength(3);

@@ -35,6 +35,7 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { attributeFixtureSelf } from './verifier-memory-subject-fixture.mjs';
 import { substitutedBody, voiceNotesApplied } from './voice-notes-0186-substitutions.mjs';
+import { growthApplied, successorOf0311 } from './isr-01-0311-successor.mjs';
 
 const { Client } = pg;
 const databaseUrl = process.env.DATABASE_URL;
@@ -250,7 +251,8 @@ async function verifyCatalog() {
   // still changes nothing in L2: the live body is exactly the 0152 body.
   // S8B-03 (migration 0186) re-anchor: E1 widens Step A's source list with 'MACHINE_ASR' (one line, declared in
   // database/voice-notes-0186-substitutions.mjs and proven by verify-migration-0186); once 0186 is applied L2 is that body.
-  assert.equal(projectionLive, await voiceNotesApplied(rows) ? substitutedBody('evidence-eligibility')
+  // ISR-01 Stage 7 (migration 0311) re-anchor: what has passed stays evidence; that one condition is gone (isr-01-0311-successor.mjs).
+  assert.equal(projectionLive, await growthApplied(rows) ? successorOf0311(substitutedBody('evidence-eligibility')) : await voiceNotesApplied(rows) ? substitutedBody('evidence-eligibility')
     : bodyOf(migrationText('0152_memory_subject_identity_atomicity_v1.sql'), 'CREATE OR REPLACE FUNCTION public.canonical_eligible_memory_ids_v1('), 'the canonical Evidence projection (L2) is 0152\'s (CC-M1), or 0186\'s (E1)');
   assert.doesNotMatch(m0151.replace(/--[^\n]*/gu, ''), /ERRCODE\s*=\s*'(?:40001|40P01|PT409)'/u, 'no retryable or PROD-RETRY-01-tracked SQLSTATE is raised');
   assert.doesNotMatch(m0151.replace(/--[^\n]*/gu, ''), /'(?:REJECTED|RETIRED)'/u, 'no lifecycle status is ever written');
@@ -303,7 +305,9 @@ async function verifySemantics() {
   const current = await memory(me);
   const t5all = await hypothesis(me, { supporting: [lapsed, expiredStatus] });
   const t5partial = await hypothesis(me, { supporting: [lapsed, current] });
-  assert.equal(await change(t5all, client, LATER), 'NO_REMAINING_SUPPORT');
+  // RE-ANCHORED by ISR-01 Stage 7 (0311, CA-S7-12; declared): evidence whose time went by still supports a Reading, so expiry withholds nothing.
+  const lapsedStands = await growthApplied(rows) ? 'NONE' : 'NO_REMAINING_SUPPORT';
+  assert.equal(await change(t5all, client, LATER), lapsedStands);
   assert.equal(await change(t5partial, client, LATER), 'NONE', 'partial expiry leaves it usable');
 
   stage = 'CC-4: one housekeeping call detaches exactly the WITHDRAWN links, with record, version + 1 and the exact Confidence';
@@ -324,7 +328,7 @@ async function verifySemantics() {
   }
   assert.deepEqual([(await itemOf(t4)).s, (await itemOf(t4)).version, (await records(t4)).length], [before.t4.s, before.t4.version, 0], 'T4: a correction is never detached');
   assert.deepEqual([(await itemOf(t5all)).s, (await records(t5all)).length], [before.t5all.s, 0], 'T5: expiry is never detached');
-  for (const [id, value] of [[t1, 'REVIEW_PENDING'], [t2, 'NO_REMAINING_SUPPORT'], [t3a, 'REVIEW_PENDING'], [t4, 'REVIEW_PENDING'], [t5all, 'NO_REMAINING_SUPPORT'], [t5partial, 'NONE'], [provisional, 'NONE']]) {
+  for (const [id, value] of [[t1, 'REVIEW_PENDING'], [t2, 'NO_REMAINING_SUPPORT'], [t3a, 'REVIEW_PENDING'], [t4, 'REVIEW_PENDING'], [t5all, lapsedStands], [t5partial, 'NONE'], [provisional, 'NONE']]) {
     assert.equal(await change(id, client, [t5all, t5partial].includes(id) ? LATER : undefined), value, 'after the housekeeping the value is identical');
   }
   for (const limit of [0, 33, null]) await rejected(() => housekeep(me, limit), ['22023']);

@@ -35,7 +35,7 @@ export const LIVING_KNOWLEDGE_POLICY = Object.freeze({
   foundTokens: 4096,
 });
 
-interface ContextRow { readonly id: string; readonly v: string; readonly name: string; readonly description: string; readonly updatedAt: string; readonly wanted: boolean }
+interface ContextRow { readonly id: string; readonly v: string; readonly name: string; readonly description: string; readonly updatedAt: string; readonly wanted: boolean; readonly over: boolean }
 interface NoteRow { readonly sentence: string; readonly formedAt: string }
 interface InPlace { readonly said: string; readonly memories: readonly string[]; readonly readings: readonly string[]; readonly contexts: readonly string[] }
 export interface LivingRead {
@@ -58,7 +58,7 @@ export function parseLivingRead(raw: unknown): LivingRead | 'OTHER_PATH' | 'UNUS
     items, readings,
     contexts: new Map(list(r.contexts, (entry) => {
       const c = record(entry);
-      return { id: id(c.id), v: text(c.v), name: text(c.name), description: text(c.description), updatedAt: instant(c.updatedAt), wanted: must(typeof c.wanted === 'boolean', c.wanted as boolean) };
+      return { id: id(c.id), v: text(c.v), name: text(c.name), description: text(c.description), updatedAt: instant(c.updatedAt), wanted: must(typeof c.wanted === 'boolean', c.wanted as boolean), over: c.over === true };
     }).map((row) => [row.id, row] as const)),
     found: list(r.found, known), nearest: list(r.nearest, known), foundReadings: list(r.foundReadings, id).filter((reading) => readings.has(reading)),
     replaced: new Map(list(r.replaced, (entry) => { const x = record(entry); return [id(x.from), id(x.to)] as const; })),
@@ -83,7 +83,7 @@ export function composeLivingKnowledge(read: LivingRead, timeZone: string | unde
   const dayOf = dayIn(timeZone);
   const units = (tokens: number) => tokens * INPUT_TOKEN_ESTIMATE_SCALE;
   const contextItem = (row: ContextRow, h: string): PersonalKnowledgeItem =>
-    ({ h, statement: `${row.name}: ${row.description}`, about: 'USER', formed: dayOf(row.updatedAt), kind: 'UNDERSTANDING', state: 'CURRENT' });
+    ({ h, statement: `${row.name}: ${row.description}`, about: 'USER', formed: dayOf(row.updatedAt), kind: 'UNDERSTANDING', state: 'CURRENT', ...(row.over ? { over: true as const } : {}) });
   const itemOf = (one: Brought, h: string, handleOf: (memory: string) => string | undefined): PersonalKnowledgeItem => {
     if (one.kind === 'CONTEXT') return contextItem(read.contexts.get(one.id) as ContextRow, h);
     if (one.kind === 'READING') { const row = read.readings.get(one.id) as ReadingRow; return readingItem(row, h, row.rests.flatMap((memory) => handleOf(memory) ?? []), dayOf); }
@@ -131,11 +131,14 @@ export function composeLivingKnowledge(read: LivingRead, timeZone: string | unde
   const opened = [...read.readings.values()].filter((row) => row.opened);
   opened.forEach((row) => bring([{ kind: 'READING', id: row.id }]));
   // The contexts, in the order they were reached: the live topic's own first. One already in place takes its part of the room too.
+  // One that is over (0314) comes beside them, the first reached and no other: it never takes the place of a part of their life that is open.
   let contextRoom = units(LIVING_KNOWLEDGE_POLICY.contextTokens);
   let entered = false;
+  let overEntered = false;
   for (const row of read.contexts.values()) {
     if (!row.wanted) continue;
     const one: Brought = { kind: 'CONTEXT', id: row.id };
+    if (row.over) { if (!overEntered) bring([one]); overEntered = true; continue; }
     const size = cost(one);
     if (entered && size > contextRoom) continue;
     entered = true;
@@ -228,7 +231,7 @@ export class LivingKnowledgeService {
       throw new ServiceUnavailableException('PERSONAL_KNOWLEDGE_UNAVAILABLE');
     }
     if (read === 'OTHER_PATH') return null;
-    if (read === 'UNUSABLE') return { knowledge: { aboutThisPerson: [], inPlay: [] }, overflow: [], handles: [] };
+    if (read === 'UNUSABLE') return { knowledge: { aboutThisPerson: [], inPlay: [] }, overflow: [], handles: [], refused: true };
     const supply = composeLivingKnowledge(read, turn.timeZone);
     this.observe?.(turn, supply);
     return { ...supply, carried: (inPlay) => { void this.keep(turn, [...supply.brought].filter(([h]) => inPlay.has(h)).map(([, one]) => one)); } };

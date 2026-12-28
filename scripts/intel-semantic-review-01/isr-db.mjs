@@ -54,6 +54,8 @@ async function clone() {
   if (!NAME.test(name ?? '') || !NAME.test(from)) stop('clone <isr_name> [--from=isr_tpl]');
   const admin = client('postgres'); await admin.connect();
   await admin.query(`CREATE DATABASE ${name} TEMPLATE ${from}`);
+  // As hosted databases run: a rule in whole days (a recording kept 30 days) must not see this machine's summer time when the test clock moves.
+  await admin.query(`ALTER DATABASE ${name} SET timezone TO 'UTC'`);
   await admin.end();
   console.log(JSON.stringify({ clone: name, from, port }));
 }

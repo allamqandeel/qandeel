@@ -1,9 +1,9 @@
-// ISR-01 ARC 1 G2 Closure (§6B) — the person's CLEAR forget / correct commands, direct or in natural phrasing, are read by
+// ISR-01 ARC 1 G2 Closure (§6B) — the person's CLEAR forget commands, direct or in natural phrasing, are read by
 // the ONE deterministic Memory-control interpreter and planned by the real Memory-control boundary (only the owner-scoped
 // reads are fakes), a path no cognitive hold reaches: HELD stops the analysis (the dispatcher's capture, proven in
 // post-response-intelligence-dispatcher.service.spec.ts "CONSOLIDATION stopped"), never the person's own command. A hedge,
 // a possibility, a question, or someone else's words is not a command: it stays conversation, read (when not HELD) only by
-// the analysis, which infers and never executes under HELD. The database half (FORGET / CORRECT through
+// the analysis, which infers and never executes under HELD. (Corrections read from wording were here too: retired, QAN-BL-INTEL-52.) The database half (FORGET / CORRECT through
 // server_finalize_memory_control_turn_v2 with every responsibility HELD) is database/verify-migration-0262.mjs B1.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,7 +28,6 @@ function service(rows: MemoryRecord[]) {
     findOwned: jest.fn().mockImplementation(async (_t: string, _u: string, ids: readonly string[]) => rows.filter((row) => ids.includes(row.id))),
     findPendingClarification: jest.fn().mockResolvedValue(undefined),
     findPendingSubjectClarification: jest.fn().mockResolvedValue(undefined),
-    findPendingCorrectionSubjectClarification: jest.fn().mockResolvedValue(undefined),
   } as unknown as jest.Mocked<MemoryControlRepository>;
   return new MemoryControlService(repository, new MemoryWriteEvaluatorService());
 }
@@ -63,39 +62,25 @@ const NOT_A_COMMAND = [
   'could you forget that I smoke?',
   'I might want you to forget that I smoke',
   'I think you should forget that I smoke',
+  'غلط، أنا مش ساكن في أكتوبر، أنا ساكن في طنطا', // a correction in the person's own words: Luna's to understand
+  "That's wrong, I don't live in October anymore, I live in Tanta",
   'يمكن أنا مش ساكن في أكتوبر، أنا ساكن في طنطا',
   "maybe I don't live in October anymore, I live in Tanta",
 ];
 
-describe('ISR-01 G2 §6B: clear forget / correct commands in natural phrasing are the person\'s own commands', () => {
+describe('ISR-01 G2 §6B: clear forget commands in natural phrasing are the person\'s own commands', () => {
   it.each(DIRECT_AND_NATURAL_FORGET)('FORGET: %s', (content, target) => {
     expect(interpretMemoryControl(content)).toMatchObject({ kind: 'FORGET', target });
-  });
-
-  it.each([
-    ['غلط، أنا مش ساكن في أكتوبر، أنا ساكن في طنطا', 'ساكن في أكتوبر', 'أنا ساكن في طنطا'],
-    ['ده غلط، أنا مش ساكن في أكتوبر، أنا ساكن في طنطا', 'ساكن في أكتوبر', 'أنا ساكن في طنطا'],
-    ["That's wrong, I don't live in October anymore, I live in Tanta", 'live in October', 'I live in Tanta'],
-    ["Correction: I'm not a student anymore, I'm an engineer", 'a student', "I'm an engineer"],
-  ])('CORRECT: %s', (content, previous, replacement) => {
-    expect(interpretMemoryControl(content)).toMatchObject({ kind: 'CORRECT', previous, replacement });
   });
 
   it.each(NOT_A_COMMAND)('a hedge, a question or someone else\'s words is not a command: %s', (content) => {
     expect(interpretMemoryControl(content)).toBeNull();
   });
 
-  it('ISR-01 Stage 5: a corrected fact keeps the weight the model gave it, never its type\'s default', async () => {
-    const planned = await plan([{ ...OCTOBER, importance: 0.9 }], 'غلط، أنا مش ساكن في أكتوبر، أنا ساكن في طنطا');
-    expect(planned).toMatchObject({ kind: 'CORRECT', outcome: 'CORRECTED', newMemory: { importance: 0.9 } });
-  });
-
   it('the natural phrasing executes through the real Memory-control boundary exactly like the direct command', async () => {
     await expect(plan([OCTOBER], 'انسى إني ساكن في أكتوبر')).resolves.toMatchObject({ kind: 'FORGET', outcome: 'FORGOTTEN', targetMemoryId: OCTOBER.id });
     await expect(plan([OCTOBER], 'عايزك تنسى إني ساكن في أكتوبر')).resolves.toMatchObject({ kind: 'FORGET', outcome: 'FORGOTTEN', targetMemoryId: OCTOBER.id });
     await expect(plan([SMOKING], 'I want you to forget that I smoke')).resolves.toMatchObject({ kind: 'FORGET', outcome: 'FORGOTTEN', targetMemoryId: SMOKING.id });
-    await expect(plan([OCTOBER], 'غلط، أنا مش ساكن في أكتوبر، أنا ساكن في طنطا'))
-      .resolves.toMatchObject({ kind: 'CORRECT', outcome: 'CORRECTED', targetMemoryId: OCTOBER.id });
   });
 
   it('a hedge plans nothing (ordinary conversation, no Memory touched)', async () => {

@@ -1,7 +1,7 @@
 # ANDEEL Stage 6B: Proactive Intelligence, record
 
-**Status:** development COMPLETED, delivered and measured. Engineering acceptance APPROVED (Product Owner, 2026-12-25). Formal acceptance NOT MET. Integration pending; production activation NOT AUTHORIZED. The approved disposition and the first `INTEL-49` correction are in section 5; the final correction (option A+), which replaces 5.3, is in section 6, and its last protection correction, with the approved copy, in section 7. Contract: `ANDEEL_STAGE6B_PROACTIVE_INTELLIGENCE_EXECUTION_CONTRACT_v1.md` (v1.1, approved 2026-12-25 with the six binding amendments of its section 16).
-Nothing here is merged, hosted or activated. Only synthetic data was used.
+**Status:** development **CLOSED — DELIVERED & MEASURED**. Engineering acceptance: **APPROVED WITH DOCUMENTED EXCEPTIONS** (Product Owner, 2026-12-26). Formal acceptance: **NOT MET**. Integration: **MERGED** as `f061b96b` (pull request 443). Production activation: **NOT AUTHORIZED**. The closing disposition is in section 8; the `INTEL-49` correction in force is in sections 6 and 7. Contract: `ANDEEL_STAGE6B_PROACTIVE_INTELLIGENCE_EXECUTION_CONTRACT_v1.md` (v1.1, approved 2026-12-25 with the six binding amendments of its section 16).
+Nothing here is hosted or activated. Only synthetic data was used.
 
 ## 1. What was built
 
@@ -459,3 +459,49 @@ The Arabic is the Product Owner's. The English is its equivalent, prepared here.
 - An understanding could be formed again from facts she did not name.
 
 Engineering acceptance: APPROVED. Formal acceptance: NOT MET. One push, one draft pull request and one CI cycle are authorized; the merge is not.
+
+## 8. After the merge: Stage 6 closed (Product Owner, 2026-12-26)
+
+| | |
+|---|---|
+| Stage 6A development | CLOSED |
+| Stage 6B development | CLOSED — DELIVERED & MEASURED |
+| Engineering acceptance | APPROVED WITH DOCUMENTED EXCEPTIONS |
+| Formal acceptance | NOT MET |
+| Production activation | NOT AUTHORIZED |
+| Merge | `f061b96be1963fc4037c9c07861b6fcd87c87cd5`, pull request 443; parents `d424ec51` and the approved head `010c8f7a` |
+| Tree | `da2f9c9a15ef8c1859fcc66092314470dc8bcbc9` on both `main` and the approved head: identical |
+| Provider spend | USD 2.056 of 2.50, final; none for the correction or the merge |
+
+### 8.1 Verification exceptions, on `010c8f7a`
+
+Accepted for engineering integration only. None is a waiver of a product requirement or of a release criterion.
+
+| Run | Result | What it shows |
+|---|---|---|
+| Mobile CI 51882785816 | Passed | Android and iOS builds and both simulator smoke tests |
+| API CI 51882785867 | **Failed at one step**, the proofs through a live PostgREST | S6-06 P04 on v12.2.9: a removed introduction photo was still in the storage directory. Seen before on `main`. The proofs after it did not run, so they are not passed. "Validation evidence" failed as a consequence. `QAN-BL-MATCH-07`, `QAN-BL-CI-14` |
+| iOS Replay 51882785771 | iPhone 17 English passed; **iPhone 17 Arabic and the small device failed** | Only C-SEEK-PLAYING, NOT TESTED in both: Maestro delivered the touches too late. `QAN-BL-CI-06` |
+| iOS World 51882785900 | iPhone 17 English passed; **the small device failed; iPhone 17 Arabic was cancelled** | S-TAP FAILED: a tap in the Shared World opened no sheet and no deeper depth. Ten cases NOT TESTED, most because a World did not open. The cause is not known, and it is **not** called environmental. `QAN-BL-CI-04` |
+| iOS Live Call 51882785753 | **Cancelled** | No functional verification |
+
+### 8.2 Runs GitHub started by itself on `main`
+
+Not requested and not part of the candidate's evidence. Not finished when this was written: API CI 51916530649, Mobile CI 51916530687, iOS World 51916530716, iOS Live Call 51916530778.
+
+### 8.3 The foundation of Stage 7
+
+The complete unified architecture on `main` is the operational development foundation of Stage 7, not an option: Reply, Read and Reflect, proactive intelligence, topic understanding, live-call understanding, knowledge evolution and forgetting in the person's own words. No completed capability stays silently disabled; only the person's consent and legitimate protection limit it.
+
+The standard configuration now starts from the database template `isr_s6_u310`, built from the merged migrations. Before, it named `isr_s6_u309`, which has no `0310`: a Stage 7 run would have started without the forgetting correction. This one line is local and waits for the next pull request.
+
+### 8.4 Still open
+
+- **Before release or general activation:** `QAN-BL-INTEL-45`, `QAN-BL-INTEL-47` (with the real-model verification of forgetting, 7.6), `QAN-BL-MATCH-07`.
+- **`QAN-BL-INTEL-50`.**
+- Real-device and integrated experience verification, including the physical delivery of notifications (`QAN-BL-INTEL-32`).
+- The Replay and World verification of 8.1.
+- The formal acceptance limits of the preceding stages.
+- The comprehensive before-and-after intelligence evaluation after Stage 7.
+
+`QAN-BL-INTEL-49` stays engineering-resolved. Integration closed no unresolved requirement. Stage 7 needs its own contract and authorization.

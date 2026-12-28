@@ -87,7 +87,8 @@ Amends the pattern and duplicate sections above. It changes no authority, writer
   Neither cue is captured when the text is a question. «بطلت» is not captured when it is followed by a «ت… / ي… / ن…»
   verb, which is another person («بطلت تكلمني»). «نفسي …», «مش عايز حد …» and multi-candidate extraction stay
   excluded. Every background pattern stays anchored to the first person or to the user (I-F3).
-- **«بطلت» fails closed.** «بطلت X» can reverse a remembered fact.
+- **«بطلت» fails closed. RETIRED by `QAN-BL-INTEL-52` (Product Owner, 2026-12-26):** the correction it waited for no longer exists, and it kept
+  ordinary speech from being understood. What follows is what it did.
   - When X shares a distinctive, non-predicate word with a current Memory («أنا بحب القهوة» → «بطلت أشرب قهوة»), the
     background writes nothing (`REVERSAL_NEEDS_CORRECTION`). Nothing is corrected, retired or contradicted: the
     controlled correction is MEM-AR-01B's.

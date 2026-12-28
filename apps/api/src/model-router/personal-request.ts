@@ -61,14 +61,20 @@ export function knowledgeLine(item: PersonalKnowledgeItem): string {
     item.about === 'SOMEONE_ELSE' ? `about ${person ?? 'someone else'}` : item.about === 'NOT_RECORDED' ? 'whom it is about is not recorded' : '',
     item.kind === 'HEARD' ? (item.confirmed ? 'heard, then confirmed in writing' : 'heard') : '',
     item.kind === 'UNDERSTANDING' ? `your understanding${item.rests?.length ? `, from ${item.rests.join(' ')}` : ''}` : '',
-    item.state === 'PLANNED' ? 'planned' : item.state === 'ENDED' ? 'ended' : item.state === 'AWAITED' ? 'outcome awaited' : item.state === 'CONTESTED' ? 'they said they see it differently' : '',
+    item.state === 'PLANNED' ? 'planned' : item.state === 'ENDED' ? `ended${item.learned ? `, learned ${item.learned}` : ''}` : item.state === 'PASSED' ? 'its time has passed; nothing later is recorded' : item.state === 'AWAITED' ? 'outcome awaited' : item.state === 'CONTESTED' ? 'they said they see it differently' : '',
     item.state === 'TEMPORARY' ? `temporary${item.until ? ` until ${item.until}` : ''}` : '',
+    item.firstSaid ? `first said ${item.firstSaid}` : '',
+    item.over ? 'you previously understood this part of their life to be over' : '',
+    item.standing === 'WEAK' ? 'you hold it only weakly' : item.standing === 'MIXED' ? 'there is something for it and something against it' : '',
     item.basisChanged ? 'something it rests on has ended since' : '',
     item.unsettled ? 'another item here says otherwise' : '',
     item.setAside ? 'you had set it aside' : '',
     item.opened ? 'they opened this one to talk about it' : '',
   ].filter((note) => note !== '');
-  return `${[item.h, item.said ?? item.formed, notes.length > 0 ? `[${notes.join('; ')}]` : undefined].filter((part) => part !== undefined).join(' ')}: ${inline(item.statement)}`;
+  const line = `${[item.h, item.said ?? item.formed, notes.length > 0 ? `[${notes.join('; ')}]` : undefined].filter((part) => part !== undefined).join(' ')}: ${inline(item.statement)}`;
+  // The words it took the place of go with it, on a line of their own.
+  return item.before === undefined ? line
+    : `${line}\n${[`${item.h}a`, item.before.said, `[earlier words, until ${item.h} on ${item.before.until}]`].filter((part) => part !== undefined).join(' ')}: ${inline(item.before.statement)}`;
 }
 
 function itemsBlock(container: string, items: readonly PersonalKnowledgeItem[]): string {

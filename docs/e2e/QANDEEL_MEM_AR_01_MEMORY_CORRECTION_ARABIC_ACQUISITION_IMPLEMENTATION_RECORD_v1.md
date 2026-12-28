@@ -223,6 +223,10 @@ commit: `d94bb9b15b7cb9e3673327b6236e52c4d0ffc49c`.
 
 ## Slice: MEM-AR-01B — Natural Reversal & Correction
 
+> **RETIRED by `QAN-BL-INTEL-52` (Product Owner, 2026-12-26; local, effective from the merge that carries it).** No sentence is read as a correction by its
+> shape any more; with it go the «بطلت» hold of 01A and L-11 / L-12 of 01C.
+> [Amendment](intel-semantic-review-01/ANDEEL_INTEL52_CONTROLLED_AMENDMENT_v1.md). The record below is kept as written.
+
 **Slice:** `MEM-AR-01B` — **IMPLEMENTED — MERGED** through PR #329 on the Product Owner's «ادمج» (merge commit
 `20e33ae3f0c7a4c95a952802d293547f1a98f676`). No migration, no deployment.
 

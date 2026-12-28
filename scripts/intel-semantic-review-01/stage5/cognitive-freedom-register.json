@@ -13,6 +13,16 @@
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
   },
   {
+   "id": "c31a6a1359ee",
+   "file": "apps/api/src/capabilities/andeel-capability-catalogue.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "remembered",
+   "text": "(states.MEMORY ?? 'UNKNOWN') === 'AVAILABLE' ? standing : 'UNREAD'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "INTEL-52 (PO, 2026-12-26): which approved text tells Luna whether updates run, from the permission in force; it reads nothing the person says"
+  },
+  {
    "id": "4cb2aa707aee",
    "file": "apps/api/src/capabilities/andeel-capability-catalogue.ts",
    "kind": "NUMERIC_LIMIT",
@@ -1063,14 +1073,24 @@
    "basis": "K-8: the size of one stored item or list (a database constraint); it judges no meaning, but it does bound what one pass can write, and it is reported to the Product Owner as a remaining limit"
   },
   {
-   "id": "8d61394cd785",
+   "id": "fd1c2eb32917",
    "file": "apps/api/src/knowledge-formation/knowledge-formation.verifier.ts",
    "kind": "MEANING_TABLE",
    "where": "STANDING_TARGET",
-   "text": "{ UNCHANGED: null, STRONGER: 'SUPPORTED', MIXED: 'MIXED', WEAKER: 'WEAK', NO_LONGER_HOLDS: 'RETIRED', }",
+   "text": "{ UNCHANGED: null, STRONGER: 'SUPPORTED', MIXED: 'MIXED', LESS_SURE: 'ACTIVE', WEAK: 'WEAK', NO_LONGER_HOLDS: 'RETIRED', }",
    "occurrence": 1,
    "disposition": "TECHNICAL",
-   "basis": "field names, commit outcomes, stored status names"
+   "basis": "the stored level of each thing Luna can say of her own understanding, one to one (0315)"
+  },
+  {
+   "id": "e026aec73470",
+   "file": "apps/api/src/knowledge-formation/knowledge-formation.verifier.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "target",
+   "text": "standing === 'LESS_SURE' && current !== 'SUPPORTED' ? 'WEAK' : STANDING_TARGET[standing]",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "Luna's own word stored at the level that exists for it: less sure of what was well supported keeps it as held; below that there is one level (0315). No count, no threshold"
   },
   {
    "id": "cce871770fb4",
@@ -1123,11 +1143,11 @@
    "basis": "spelling normalization and light stemming for the lexical index"
   },
   {
-   "id": "98eb15a23cf5",
+   "id": "125b5ecbe1eb",
    "file": "apps/api/src/memory/evidence.service.ts",
    "kind": "CUT",
    "where": "listEligibleForUser",
-   "text": "projectEligibleEvidence(userId, candidates, now).slice(0, MAX_ELIGIBLE_EVIDENCE)",
+   "text": "projectEligibleEvidence(userId, candidates).slice(0, MAX_ELIGIBLE_EVIDENCE)",
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
@@ -1208,16 +1228,6 @@
    "kind": "CUT",
    "where": "interpretMemoryControl",
    "text": "statement.split(' ').length < 2",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "bc37cfbd8c9a",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "CUT",
-   "where": "interpretNaturalReversal",
-   "text": "content.length > 1000",
    "occurrence": 1,
    "disposition": "PROTECTION",
    "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
@@ -1313,51 +1323,11 @@
    "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
   },
   {
-   "id": "bf5775d0ec65",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "BECAME",
-   "text": "/^(?:(?:أنا|انا)\\s+)?بقيت\\s+(?:(?:أنا|انا)\\s+)?(.+)$/u",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
    "id": "e333e56a4214",
    "file": "apps/api/src/memory/memory-control.interpreter.ts",
    "kind": "LANGUAGE_PATTERN",
    "where": "CONVERSATION_REFERENCE",
    "text": "/\\b(?:i\\s+told\\s+you|i\\s+said|we\\s+talked|we\\s+discussed|you\\s+said|i\\s+mentioned)\\b|قلتلك|قولتلك|قلت\\s+لك|اتكلمنا|حكيتلك|قولتهولك/iu",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "42b2b980e31b",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "CORRECT_AR",
-   "text": "/^(?:(?:لا|لأ|على\\s+فكرة|غيرت\\s+(?:رأيي|رايي|رأيى|رايى)|(?:(?:ده|دا|دي)\\s+)?غلط|مش\\s+صح|تصحيح)[،,:]?\\s+)?(?:(?:أنا|انا)\\s+)?(?:مش|مبقتش|ما\\s?بقتش|مابقيتش|ماعدتش|معدتش|لم\\s+[اأ]عد|لست)\\s+(.+?)\\s*(?:[،,؛;.]|\\s(?:بل|لكن|بس))\\s*(?:(?:بل|لكن|بس)",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "a7609b20f09d",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "CORRECT_EN_BE",
-   "text": "/^(?:(?:no|actually|that'?s\\s+(?:wrong|not\\s+right|not\\s+true)|correction)[,.:]?\\s+)?i(?:'m|\\s+am)\\s+(?:not|no\\s+longer)\\s+(.+?)(?:\\s+any\\s?more)?\\s*(?:[,;.]|\\s+but)\\s*(?:(?:now|actually)[,]?\\s+)?i(?:'m|\\s+am)\\s+(.+)$/iu",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "44ab708650d1",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "CORRECT_EN_DO",
-   "text": "/^(?:(?:no|actually|that'?s\\s+(?:wrong|not\\s+right|not\\s+true)|correction)[,.:]?\\s+)?i\\s+(?:don'?t|do\\s+not|no\\s+longer|didn'?t)\\s+(.+?)(?:\\s+any\\s?more)?\\s*(?:[,;.]|\\s+but|\\s+—|\\s+-)\\s*(?:(?:now|actually|but)[,]?\\s+)?i\\s+(.+)$/iu",
    "occurrence": 1,
    "disposition": "PROTECTION",
    "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
@@ -1573,16 +1543,6 @@
    "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
   },
   {
-   "id": "7da791760a78",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "NO_LONGER",
-   "text": "/^(?:(?:أنا|انا)\\s+)?(?:مبقتش|ما\\s?بقتش|مابقيتش|مبقيتش)\\s+(.+)$/u",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
    "id": "f892614d9890",
    "file": "apps/api/src/memory/memory-control.interpreter.ts",
    "kind": "LANGUAGE_PATTERN",
@@ -1663,36 +1623,6 @@
    "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
   },
   {
-   "id": "4de28ebb9f93",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "REVERSAL_PREAMBLE",
-   "text": "/^غيرت\\s+(?:رأيي|رايي|رأيى|رايى)(?:\\s*[،,:]\\s*|\\s+)(?:و(?=(?:أنا|انا|مبقتش|ما\\s?بقتش|مابقيتش|مبقيتش|بطلت|بقيت)\\s))?/u",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "ea99ed80111e",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "SECOND_CLAUSE",
-   "text": "/[،,؛;.:]|\\s(?:بس|لكن|بل)\\s/u",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "dca316f6f45e",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "STOPPED",
-   "text": "/^(?:(?:أنا|انا)\\s+)?بطلت\\s+(?![تين])(.+)$/u",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
    "id": "24d062055c41",
    "file": "apps/api/src/memory/memory-control.interpreter.ts",
    "kind": "LANGUAGE_PATTERN",
@@ -1758,26 +1688,6 @@
    "kind": "LANGUAGE_PATTERN",
    "where": "index",
    "text": "/^ال/u",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "bed5257daa9e",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "interpretMemoryControl",
-   "text": "/^(?:أنا|انا)\\s/u",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "806552c31002",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "interpretNaturalReversal",
-   "text": "/^(?:أنا|انا)\\s+/u",
    "occurrence": 1,
    "disposition": "PROTECTION",
    "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
@@ -1858,26 +1768,6 @@
    "kind": "LANGUAGE_PATTERN",
    "where": "statement",
    "text": "/^[اإأ]نّ?\\s+/u",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "2df3098a9715",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "subjectSaid",
-   "text": "/(?:^|[\\s،,])(?:أنا|انا|بقيت|مبقتش|ما\\s?بقتش|مابقيتش|مبقيتش)\\s/u",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "52edc648d590",
-   "file": "apps/api/src/memory/memory-control.interpreter.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "subjectSaid",
-   "text": "/^(?:أنا|انا)\\s/u",
    "occurrence": 1,
    "disposition": "PROTECTION",
    "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
@@ -2163,56 +2053,6 @@
    "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
   },
   {
-   "id": "84da5477bb10",
-   "file": "apps/api/src/memory/memory-control.resolution.ts",
-   "kind": "CUT",
-   "where": "resolveReversalTarget",
-   "text": "targets.slice(0, MAX_CLARIFICATION_OPTIONS)",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "c3be7d8927a4",
-   "file": "apps/api/src/memory/memory-control.resolution.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "RESIDENCE",
-   "text": "/^انا (?:ساكن|ساكنه|عايش|عايشه) (?:في )?(.+)$/u",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "ce4d780e8dcb",
-   "file": "apps/api/src/memory/memory-control.resolution.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "negatedObjectSlots",
-   "text": "/^ا(?!ل)[؀-ۿ]{2,}$/u",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "cf9f21cafbe7",
-   "file": "apps/api/src/memory/memory-control.resolution.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "negatesOrStops",
-   "text": "/(?:^| )لم اعد(?: |$)/u",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "fb0d11ee394b",
-   "file": "apps/api/src/memory/memory-control.resolution.ts",
-   "kind": "WORD_LIST",
-   "where": "NEGATING_WORDS",
-   "text": "['مش', 'مبقتش', 'بقتش', 'مابقتش', 'مبقيتش', 'بقيتش', 'مابقيتش', 'ماعدتش', 'معدتش', 'لست']",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
    "id": "4f6b40a52fa9",
    "file": "apps/api/src/memory/memory-control.resolution.ts",
    "kind": "WORD_LIST",
@@ -2278,16 +2118,6 @@
    "kind": "MEANING_CHANGE",
    "where": "fallbackType",
    "text": "type === 'DERIVED_INSIGHT' ? 'PERSONAL_FACT' : type",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
-  },
-  {
-   "id": "a9d2694e6cc2",
-   "file": "apps/api/src/memory/memory-control.service.ts",
-   "kind": "MEANING_GATE",
-   "where": "correction",
-   "text": "unsaid && (confirmed ?? target.subject) === 'OTHER'",
    "occurrence": 1,
    "disposition": "PROTECTION",
    "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
@@ -2551,16 +2381,6 @@
    "occurrence": 1,
    "disposition": "PROTECTION",
    "basis": "K-10: the fixed forms of an explicit «افتكر …» request and of the shipped fallback writer; not used on what the capture proposes"
-  },
-  {
-   "id": "e7a466eb0cd6",
-   "file": "apps/api/src/memory/memory-write-evaluator.service.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "REVERSAL_CAPTURE",
-   "text": "/^(?:أنا\\s+)?بطلت\\s+(.+)$/u",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "answers REVERSAL_NEEDS_CORRECTION, which the capture ignores: it reads only EXACT_NORMALIZED_DUPLICATE"
   },
   {
    "id": "49a937acfcc5",
@@ -6593,6 +6413,206 @@
    "occurrence": 1,
    "disposition": "TECHNICAL",
    "basis": "Luna's own three judgements written as the number the column holds"
+  },
+  {
+   "id": "bc37cfbd8c9a",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "CUT",
+   "where": "interpretNaturalReversal",
+   "text": "content.length > 1000",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "bf5775d0ec65",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "BECAME",
+   "text": "/^(?:(?:أنا|انا)\\s+)?بقيت\\s+(?:(?:أنا|انا)\\s+)?(.+)$/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "42b2b980e31b",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "CORRECT_AR",
+   "text": "/^(?:(?:لا|لأ|على\\s+فكرة|غيرت\\s+(?:رأيي|رايي|رأيى|رايى)|(?:(?:ده|دا|دي)\\s+)?غلط|مش\\s+صح|تصحيح)[،,:]?\\s+)?(?:(?:أنا|انا)\\s+)?(?:مش|مبقتش|ما\\s?بقتش|مابقيتش|ماعدتش|معدتش|لم\\s+[اأ]عد|لست)\\s+(.+?)\\s*(?:[،,؛;.]|\\s(?:بل|لكن|بس))\\s*(?:(?:بل|لكن|بس)",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "a7609b20f09d",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "CORRECT_EN_BE",
+   "text": "/^(?:(?:no|actually|that'?s\\s+(?:wrong|not\\s+right|not\\s+true)|correction)[,.:]?\\s+)?i(?:'m|\\s+am)\\s+(?:not|no\\s+longer)\\s+(.+?)(?:\\s+any\\s?more)?\\s*(?:[,;.]|\\s+but)\\s*(?:(?:now|actually)[,]?\\s+)?i(?:'m|\\s+am)\\s+(.+)$/iu",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "44ab708650d1",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "CORRECT_EN_DO",
+   "text": "/^(?:(?:no|actually|that'?s\\s+(?:wrong|not\\s+right|not\\s+true)|correction)[,.:]?\\s+)?i\\s+(?:don'?t|do\\s+not|no\\s+longer|didn'?t)\\s+(.+?)(?:\\s+any\\s?more)?\\s*(?:[,;.]|\\s+but|\\s+—|\\s+-)\\s*(?:(?:now|actually|but)[,]?\\s+)?i\\s+(.+)$/iu",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "7da791760a78",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "NO_LONGER",
+   "text": "/^(?:(?:أنا|انا)\\s+)?(?:مبقتش|ما\\s?بقتش|مابقيتش|مبقيتش)\\s+(.+)$/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "4de28ebb9f93",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "REVERSAL_PREAMBLE",
+   "text": "/^غيرت\\s+(?:رأيي|رايي|رأيى|رايى)(?:\\s*[،,:]\\s*|\\s+)(?:و(?=(?:أنا|انا|مبقتش|ما\\s?بقتش|مابقيتش|مبقيتش|بطلت|بقيت)\\s))?/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "ea99ed80111e",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "SECOND_CLAUSE",
+   "text": "/[،,؛;.:]|\\s(?:بس|لكن|بل)\\s/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "dca316f6f45e",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "STOPPED",
+   "text": "/^(?:(?:أنا|انا)\\s+)?بطلت\\s+(?![تين])(.+)$/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "bed5257daa9e",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "interpretMemoryControl",
+   "text": "/^(?:أنا|انا)\\s/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "806552c31002",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "interpretNaturalReversal",
+   "text": "/^(?:أنا|انا)\\s+/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "2df3098a9715",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "subjectSaid",
+   "text": "/(?:^|[\\s،,])(?:أنا|انا|بقيت|مبقتش|ما\\s?بقتش|مابقيتش|مبقيتش)\\s/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "52edc648d590",
+   "file": "apps/api/src/memory/memory-control.interpreter.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "subjectSaid",
+   "text": "/^(?:أنا|انا)\\s/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "84da5477bb10",
+   "file": "apps/api/src/memory/memory-control.resolution.ts",
+   "kind": "CUT",
+   "where": "resolveReversalTarget",
+   "text": "targets.slice(0, MAX_CLARIFICATION_OPTIONS)",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "c3be7d8927a4",
+   "file": "apps/api/src/memory/memory-control.resolution.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "RESIDENCE",
+   "text": "/^انا (?:ساكن|ساكنه|عايش|عايشه) (?:في )?(.+)$/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "ce4d780e8dcb",
+   "file": "apps/api/src/memory/memory-control.resolution.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "negatedObjectSlots",
+   "text": "/^ا(?!ل)[؀-ۿ]{2,}$/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "cf9f21cafbe7",
+   "file": "apps/api/src/memory/memory-control.resolution.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "negatesOrStops",
+   "text": "/(?:^| )لم اعد(?: |$)/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "fb0d11ee394b",
+   "file": "apps/api/src/memory/memory-control.resolution.ts",
+   "kind": "WORD_LIST",
+   "where": "NEGATING_WORDS",
+   "text": "['مش', 'مبقتش', 'بقتش', 'مابقتش', 'مبقيتش', 'بقيتش', 'مابقيتش', 'ماعدتش', 'معدتش', 'لست']",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "a9d2694e6cc2",
+   "file": "apps/api/src/memory/memory-control.service.ts",
+   "kind": "MEANING_GATE",
+   "where": "correction",
+   "text": "unsaid && (confirmed ?? target.subject) === 'OTHER'",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "e7a466eb0cd6",
+   "file": "apps/api/src/memory/memory-write-evaluator.service.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "REVERSAL_CAPTURE",
+   "text": "/^(?:أنا\\s+)?بطلت\\s+(.+)$/u",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "answers REVERSAL_NEEDS_CORRECTION, which the capture ignores: it reads only EXACT_NORMALIZED_DUPLICATE"
   }
  ]
 }

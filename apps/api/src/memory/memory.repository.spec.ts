@@ -21,13 +21,12 @@ describe('MemoryRepository', () => {
     }
   });
 
-  it('returns only ACTIVE and unexpired rows from active queries', async () => {
-    const now = new Date('2026-08-17T12:00:00.000Z');
-    await repository.listActiveForUser('token-a', 'user-a', 32, now);
+  it('returns only ACTIVE rows from active queries, what has passed included (0311)', async () => {
+    await repository.listActiveForUser('token-a', 'user-a', 32);
     const query = new URL(`https://local/${dataApi.request.mock.calls[0][1]}`).searchParams;
     expect(query.get('user_id')).toBe('eq.user-a');
     expect(query.get('status')).toBe('eq.ACTIVE');
-    expect(query.get('or')).toBe('(expires_at.is.null,expires_at.gt.2026-08-17T12:00:00.000Z)');
+    expect(query.get('or')).toBeNull();
     expect(query.get('limit')).toBe('32');
   });
 

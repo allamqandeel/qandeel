@@ -309,7 +309,7 @@ async function derived(report, scenario) {
     assert.deepEqual(await barredEverywhere(w.u, r), [false, false, false, false], 'DEC-14: read again on its kept, independent evidence');
     assert.equal(await has('public.hypotheses', r), true);
   });
-  await scenario('A2 a Reading resting on a deleted and a kept Memory: barred during the run, re-evaluated at its end, read again', async () => {
+  await scenario('A2 a Reading resting on a deleted and a kept Memory: barred during the run, re-evaluated at its end, kept and withheld', async () => {
     const w = await keptWorld();
     const r = await reading(w.u, [w.ma, w.mk]);
     assert.equal(await del(w.u, 'SESSION', w.A), 'DELETED');
@@ -322,7 +322,10 @@ async function derived(report, scenario) {
     assert.equal(await has('public.memories', w.ma), false, 'the deleted Memory is erased');
     assert.deepEqual(await reevaluation(w.u, r), ['APPLIED'], 'one re-evaluation, at the run\'s end');
     assert.equal(await evaluations(r), 1, 'by the existing confidence core');
-    assert.deepEqual(await barredEverywhere(w.u, r), [false, false, false, false], 'kept on its independent evidence');
+    // RE-ANCHORED by 0313 (2026-12-26, declared; the Product Owner's decision of 2026-12-25, QAN-BL-INTEL-47 item 2): kept, and not read again
+    // with the text it had; the bar itself is lifted as before, the withholding of 0307 holds it.
+    assert.equal((await rows('SELECT cognition_private.reading_withheld_v1($1, $2) AS w', [w.u, r]))[0].w, true, 'withheld: its text carries what was deleted');
+    assert.deepEqual(await barredEverywhere(w.u, r), [false, false, true, true], 'no bar is left on it, and neither the filter nor retrieval gives it');
     assert.equal(await pass(run.id, 64).then((x) => x.outcome), 'ALREADY_FINISHED');
     assert.equal(await evaluations(r), 1, 'idempotent');
   });

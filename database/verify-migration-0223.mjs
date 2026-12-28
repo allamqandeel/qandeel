@@ -242,8 +242,21 @@ async function verifyCatalogue(report) {
       const [found] = await rows("SELECT oid::regprocedure::text AS f, prosrc AS src FROM pg_proc WHERE pronamespace IN ('public'::regnamespace, 'cognition_private'::regnamespace) AND proname = $1", [name]);
       if (!found) continue;
       successors.push(found.f);
-      assert.equal(found.src.split(guard).length - 1, times, `${name} applies the rule, by the same call`);
+      // RE-ANCHORED by ISR-01 Stage 7 (0311, defect A; declared): the correction asks memory_open_to_turn_v1, which is this rule and, beside it, what the
+      // same message itself taught. The rule's other four calls stand as they were.
+      const opened = name === 'learn_write_v1' ? found.src.split('cognition_private.memory_open_to_turn_v1(execution_row.user_id, m.id, source_row.id, source_row.created_at)').length - 1 : 0;
+      if (opened > 0) {
+        const [{ src: open }] = await rows("SELECT prosrc AS src FROM pg_proc WHERE oid = to_regprocedure('cognition_private.memory_open_to_turn_v1(uuid,uuid,uuid,timestamptz)')");
+        assert.equal(open.split('public.memory_origin_precedes_turn_v1(').length - 1, 1, 'the wider check still asks the rule');
+      }
+      assert.equal(found.src.split(guard).length - 1 + opened, times, `${name} applies the rule, by the same call`);
       if (origins !== null) assert.equal(found.src.split('public.memory_source_origin_v1(').length - 1, origins, 'and reads the origin once');
+    }
+    // (0311; declared): the wider check above, the lineage that asks it, and the reads that say when something was first said or replaced. Named here, one by one.
+    for (const name of ['memory_open_to_turn_v1', 'apply_capture_lineage_v1', 'first_said_at_v1', 'words_before_v1', 'server_personal_reply_knowledge_v1', 'server_initiative_material_v1']) {
+      const [found] = await rows(`SELECT oid::regprocedure::text AS f FROM pg_proc WHERE pronamespace IN ('public'::regnamespace, 'cognition_private'::regnamespace) AND proname = $1
+        AND to_regprocedure('cognition_private.memory_open_to_turn_v1(uuid,uuid,uuid,timestamptz)') IS NOT NULL AND prosrc ~ 'memory_(origin_precedes_turn|source_origin)_v1\\('`, [name]);
+      if (found) successors.push(found.f);
     }
     const replayGuard = async (before = async () => undefined) => {
       await q('SAVEPOINT guard_0223');

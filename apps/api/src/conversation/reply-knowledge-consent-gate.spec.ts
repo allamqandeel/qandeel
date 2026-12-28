@@ -70,9 +70,10 @@ function database(options: { coverage?: 'ANSWERS' | 'DOWN'; disclosure?: Disclos
       if (options.disclosure === 'DOWN') throw new Error('database unavailable');
       return options.disclosure === 'AGREED';
     }
-    if (name === 'server_cognitive_provider_covered_v1') {
+    // INTEL-52 (0312): the same answer, with where the consent stands.
+    if (name === 'server_reply_permission_v1') {
       if (options.coverage === 'DOWN') throw new Error('database unavailable');
-      return body.p_provider === 'OPENAI';
+      return { covered: body.p_provider === 'OPENAI', state: 'GRANTED_CURRENT', justWithdrawn: false };
     }
     if (name === 'server_personal_reply_knowledge_v1') {
       if (options.knowledge === 'DOWN') throw new DataApiError(503);
@@ -147,8 +148,8 @@ describe('ISR-01 G2 §3: the reply carries analysed knowledge only to a provider
     // One coverage read for the whole turn (the topic names reuse the same answer), asked for the reply provider in use; one
     // knowledge read, asked for the explicit knowledge alone and given no meaning of the message; nothing recorded as a
     // failure (no automatic HELD can follow).
-    expect(h.db.rpc).toHaveBeenCalledWith('server_cognitive_provider_covered_v1', { p_user_id: USER, p_provider: 'DEEPSEEK' });
-    expect(h.db.count('server_cognitive_provider_covered_v1')).toBe(1);
+    expect(h.db.rpc).toHaveBeenCalledWith('server_reply_permission_v1', { p_user_id: USER, p_provider: 'DEEPSEEK' });
+    expect(h.db.count('server_reply_permission_v1')).toBe(1);
     expect(h.db.knowledgeReads()).toEqual([expect.objectContaining({ p_user_id: USER, p_covered: false, p_query_embedding: null })]);
     expect(h.db.calls.filter((name) => /record|decision|failure/u.test(name))).toEqual([]);
   });
@@ -161,8 +162,8 @@ describe('ISR-01 G2 §3: the reply carries analysed knowledge only to a provider
     expect(h.prompt()).toContain('EXPLICIT-MEMORY-MARK');
     expect(h.prompt()).toContain('TOPIC-MARK');
     expect(h.prompt()).toContain('OUTCOME-MARK');
-    expect(h.db.rpc).toHaveBeenCalledWith('server_cognitive_provider_covered_v1', { p_user_id: USER, p_provider: 'OPENAI' });
-    expect(h.db.count('server_cognitive_provider_covered_v1')).toBe(1);
+    expect(h.db.rpc).toHaveBeenCalledWith('server_reply_permission_v1', { p_user_id: USER, p_provider: 'OPENAI' });
+    expect(h.db.count('server_reply_permission_v1')).toBe(1);
     expect(h.db.knowledgeReads()).toEqual([expect.objectContaining({ p_user_id: USER, p_covered: true, p_query_embedding: [0.1, 0.2] })]);
   });
 
@@ -181,7 +182,7 @@ describe('ISR-01 G2 §3: the reply carries analysed knowledge only to a provider
     expect(h.prompt()).not.toContain('ANALYSED-MEMORY-MARK');
     expect(h.prompt()).toContain('EXPLICIT-MEMORY-MARK');
     expect(h.prompt()).toContain('TOPIC-MARK');
-    expect(h.db.count('server_cognitive_provider_covered_v1')).toBe(0);
+    expect(h.db.count('server_reply_permission_v1')).toBe(0);
   });
 
   it('NEGATIVE CONTROL (topic names alone): without the topic gate the DeepSeek reply names the topic; the other sources stay gated', async () => {
@@ -209,7 +210,7 @@ describe('ISR-01 G2 §3: the reply carries analysed knowledge only to a provider
 
   it('the topic gate reads the one answer of the turn without waiting: pending or no answer is not covered; yes is', async () => {
     const gate = (covered: boolean | 'PENDING'): ReplyKnowledgeGate => {
-      const rpc = jest.fn(() => (covered === 'PENDING' ? new Promise(() => undefined) : Promise.resolve(covered)));
+      const rpc = jest.fn(() => (covered === 'PENDING' ? new Promise(() => undefined) : Promise.resolve({ covered, state: 'GRANTED_CURRENT', justWithdrawn: false })));
       return new CognitionGateService({ rpc } as never).replyKnowledgeGate(USER);
     };
     const previous = process.env.MODEL_PROVIDER;

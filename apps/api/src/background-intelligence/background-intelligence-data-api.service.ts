@@ -149,9 +149,9 @@ export class BackgroundIntelligenceDataApiService {
     return answer;
   }
 
-  async listActiveMemories(context: BackgroundIntelligenceExecutionContext, limit:number, now=new Date()):Promise<MemoryRecord[]> {
+  async listActiveMemories(context: BackgroundIntelligenceExecutionContext, limit:number):Promise<MemoryRecord[]> {
     this.assertExecutionContext(context);
-    const query=new URLSearchParams({select:MEMORY_FIELDS,user_id:`eq.${context.userId}`,status:'eq.ACTIVE',or:`(expires_at.is.null,expires_at.gt.${now.toISOString()})`,order:'updated_at.desc,id.desc',limit:String(limit)});
+    const query=new URLSearchParams({select:MEMORY_FIELDS,user_id:`eq.${context.userId}`,status:'eq.ACTIVE',order:'updated_at.desc,id.desc',limit:String(limit)});
     return (await this.request<MemoryRecord[]>(`memories?${query}`)).map(withMemorySubject);
   }
 

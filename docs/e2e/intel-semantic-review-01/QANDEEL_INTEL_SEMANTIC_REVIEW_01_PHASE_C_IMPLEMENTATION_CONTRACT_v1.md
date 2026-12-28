@@ -511,6 +511,12 @@ timing and weight respected; outward-pointing independence; honesty without pres
 controllable; an inferred aim is not a goal until the person owns it. **To complete before stage 7**: the final
 product contract text (Phase B section H as its draft), its acceptance examples, and its Copy Gate.
 
+*Reconciled 2026-12-26 (Product Owner, CA-S7-07 of the Stage 7 contract; the text above stays as it was approved).* "Growth
+initiative separately controllable" and the growth-initiative control of the consent granularity row and of WP7.2 are **superseded by
+one control**: the person's existing choice of whether ANDEEL may begin a conversation, growth included. The separate control was
+never built, so nobody's choice changes and no consent is created. Every other principle of CA-14 stays binding. The product
+contract named above is [ANDEEL_STAGE7_GROWTH_INTELLIGENCE_EXECUTION_CONTRACT_v1.1.md](ANDEEL_STAGE7_GROWTH_INTELLIGENCE_EXECUTION_CONTRACT_v1.1.md).
+
 ### 3.3 Conflict resolutions required before implementation
 
 | Conflict | Resolved by | Resolution in one line |
@@ -582,7 +588,7 @@ rule, the change is stated.
 |---|---|
 | Purpose | `COGNITIVE_ANALYSIS` — QANDEEL forming understanding from the person's conversations: recognising and organising topics; remembering what they tell it beyond explicit "remember" commands; forming Readings about them; keeping a picture of them and of the relationship; summarising conversations; indexing that knowledge for retrieval, including by meaning through the approved embedding provider; and using it to reply and, where the separate proactive control allows, to reach out |
 | Version | `COGNITIVE_ANALYSIS_V1`, Arabic text pinned by SHA-256, on the voice-consent model (immutable text, one current, operator-installed, grant / withdraw commands, a state function) |
-| Granularity | One consent for understanding. Two controls that exist or are added beside it, not instead of it: the existing proactive control (Allow / Reduce / Off) and a growth-initiative control (H.6 of Phase B). Proactive initiative requires **both** the consent and the control |
+| Granularity | One consent for understanding. Two controls that exist or are added beside it, not instead of it: the existing proactive control (Allow / Reduce / Off) and a growth-initiative control (H.6 of Phase B). Proactive initiative requires **both** the consent and the control. *(2026-12-26: one existing control, see CA-14)* |
 | Pause | A control "pause understanding" that the person can set and lift at any time |
 | Text | Plain, specific, Arabic first; states what is formed, that it is used to reply, what leaves the server and to whom (the approved model and embedding providers), how to see, correct, delete and pause, and what happens on withdrawal. Draft in 4.11; final wording approved verbatim at a Product Copy Gate |
 | Asked when | At first use, before the first conversation is analysed; on each new version; never pre-ticked; refusal does not block conversation |
@@ -881,7 +887,7 @@ T-2. Blockers CB-1, CB-5, CB-6, CB-8, CB-9, CB-10.
 | **WP6.4 Initiative decision & opening turn** | At the due moment: re-read current knowledge; consent; control Allow / Reduce / Off; gate P1–P7 as a **typed verdict** replacing `PROACTIVE_GATE = 'ABSENT'` (the `QAN-BL-NOTIF-02` exit gate); ceilings; quiet hours; send / hold / drop with reason. On send: message written by the reply model from the brief and the reason; finalised by the Orchestrator as an opening turn (CA-09); readers of exchanges taught the new kind (the five private copies of `assertFinalizedExchangeRelation` — in the temporal, focus, semantic, thread and lifecycle establishment services — history paging, context building, the conversation list, mobile transcript rendering) | `activity/activity-decision.ts`, `activity/activity-publisher.service.ts`, `conversation/*`, the five establishment services, `apps/mobile/src/conversation/ConversationSurface.tsx` | Added; gate constant replaced |
 | **WP6.5 Delivery & outcomes** | Activity / Push with the approved neutral lock-screen copy; direct entry opens the Personal conversation at QANDEEL's turn; outcomes (opened, answered, ignored, "not now") feed the picture of the relationship | `activity/`, `push/`, mobile `activity/*`, `push/*` | Extended |
 | **WP7.1 Growth contract** | Final product contract (CA-14) with acceptance examples, approved before code | Governance | Added |
-| **WP7.2 Growth behaviour** | Directions, what helps and hinders, movement, offers and their reception — on existing stores; growth initiative control; offers inside conversation and through WP6.4 | Consolidation, brief, initiative | Added |
+| **WP7.2 Growth behaviour** | Directions, what helps and hinders, movement, offers and their reception — on existing stores; growth initiative control *(2026-12-26: superseded, see CA-14)*; offers inside conversation and through WP6.4 | Consolidation, brief, initiative | Added |
 
 ### 8.2 What the person notices
 

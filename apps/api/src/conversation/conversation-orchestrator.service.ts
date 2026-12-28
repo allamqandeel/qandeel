@@ -500,6 +500,7 @@ export class ConversationOrchestratorService {
         surface: voiceNote ? 'VOICE_NOTE' : 'TEXT', messages: context, currentUserContent: userTurn.content, preferences: interactionPreferences.preferences,
         safety: { disposition: safety.disposition, ...(safety.safetyGuidance ? { guidance: safety.safetyGuidance } : {}) }, capabilities: turnCapabilities,
         ...(humanIntelligence ? { humanIntelligence } : {}), ...(confirmation ? { turnInstruction: confirmation.guidance } : {}),
+        readAgain: () => this.contextBuilder.build(accessToken, userId, userTurn),
         latencyBudgetMs: PERSONAL_REPLY_LATENCY_BUDGET_MS,
       });
       // ISR-01 AI-01 (0265): no reply request is sent unless the REPLY disclosure in force - the current text, which this
@@ -508,7 +509,7 @@ export class ConversationOrchestratorService {
       // Independent of the cognitive-analysis consent. Until a text is installed: covered, unchanged.
       await personalReply.disclosure?.require();
       // The question travels in this final request: the person's answer can only come from a later turn (0282).
-      if (confirmation) await this.correctionConfirmation?.markAsked(userId, confirmation.pendingId, userTurn.id);
+      if (confirmation && assembled.instructed) await this.correctionConfirmation?.markAsked(userId, confirmation.pendingId, userTurn.id);
       const live = voiceNote && options.liveReply && this.router.stream ? options.liveReply : undefined;
       if (live) return await this.streamVoiceNoteReply(live, assembled.request, safety.disposition, selection.path, accessToken, userId, userTurn, claimed,
         assembled.supplied, capabilities);

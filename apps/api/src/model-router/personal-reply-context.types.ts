@@ -11,7 +11,7 @@
 
 /** STATED: written by the person. HEARD: transcribed from their voice. UNDERSTANDING: Luna's own earlier reading. */
 export type KnowledgeKind = 'STATED' | 'HEARD' | 'UNDERSTANDING';
-export type KnowledgeState = 'CURRENT' | 'TEMPORARY' | 'PLANNED' | 'ENDED' | 'AWAITED' | 'CONTESTED';
+export type KnowledgeState = 'CURRENT' | 'TEMPORARY' | 'PLANNED' | 'ENDED' | 'PASSED' | 'AWAITED' | 'CONTESTED';
 
 export interface PersonalKnowledgeItem {
   /** The handle of this item in THIS request (m1…: said by the person; u1…: Luna's understanding). Never an id. */
@@ -25,6 +25,12 @@ export interface PersonalKnowledgeItem {
   readonly formed?: string;
   readonly kind: KnowledgeKind;
   readonly state: KnowledgeState;
+  /** The day they first told of it, when that was another day (0311). */
+  readonly firstSaid?: string;
+  /** ENDED only: the day ANDEEL learned that it was over. */
+  readonly learned?: string;
+  /** The words this item took the place of, one step back. */
+  readonly before?: { readonly statement: string; readonly said?: string; readonly until: string };
   /** TEMPORARY only, when the person gave an end. */
   readonly until?: string;
   /** UNDERSTANDING only: the handles of the supplied items it rests on. */
@@ -35,6 +41,10 @@ export interface PersonalKnowledgeItem {
   readonly unsettled?: true;
   /** Set aside earlier as not worth bringing up by itself (0305); here because what was said found it. */
   readonly setAside?: true;
+  /** UNDERSTANDING only (0314): a part of their life that Luna sees as over. */
+  readonly over?: true;
+  /** UNDERSTANDING only (0314): how it stands in Luna's own judgement, where that is not simply held. */
+  readonly standing?: 'WEAK' | 'MIXED';
   /** UNDERSTANDING only: something it rests on has ended since it was formed. Told, never acted on. */
   readonly basisChanged?: true;
   /** UNDERSTANDING only: the person opened this one to talk about it now. */

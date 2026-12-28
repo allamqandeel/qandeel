@@ -35,7 +35,6 @@ function setup(rows: MemoryRecord[], options: { pending?: PendingMemoryClarifica
     findCompoundCoverage: jest.fn().mockResolvedValue(new Map()),
     findPendingClarification: jest.fn().mockResolvedValue(options.pending),
     findPendingSubjectClarification: jest.fn().mockResolvedValue(undefined),
-    findPendingCorrectionSubjectClarification: jest.fn().mockResolvedValue(undefined),
     findCorrectionWording: jest.fn().mockResolvedValue(options.wording ?? null),
     openConfirmation: jest.fn().mockResolvedValue('CLARIFICATION_REQUIRED'),
     forgettingState: jest.fn().mockResolvedValue('UNFINISHED'),
@@ -96,13 +95,14 @@ describe('openConfirmation: the reply asked, the app opens the question', () => 
 
   it('a record that is no longer current is not offered; one the person stopped relying on can still be forgotten, never corrected', async () => {
     const corrected = { ...OCTOBER, status: 'SUPERSEDED' as MemoryRecord['status'] };
-    const ended = { ...OCTOBER, expires_at: '2026-12-01T00:00:00.000Z' };
+    const passed = { ...OCTOBER, expires_at: '2026-12-01T00:00:00.000Z' };
     const disabled = { ...OCTOBER, status: 'DISABLED' as MemoryRecord['status'] };
     const supplied = [{ h: 'm1', memoryId: OCTOBER.id }];
-    for (const gone of [corrected, ended]) {
-      expect((await setup([gone]).open(forget('m1'), supplied)).sent.candidateMemoryIds).toEqual([]);
-      expect((await setup([gone]).open(correct('m1', 'x'), supplied)).sent.candidateMemoryIds).toEqual([]);
-    }
+    expect((await setup([corrected]).open(forget('m1'), supplied)).sent.candidateMemoryIds).toEqual([]);
+    expect((await setup([corrected]).open(correct('m1', 'x'), supplied)).sent.candidateMemoryIds).toEqual([]);
+    // One whose time went by is still theirs to forget and to correct (0311).
+    expect((await setup([passed]).open(forget('m1'), supplied)).sent.candidateMemoryIds).toEqual([OCTOBER.id]);
+    expect((await setup([passed]).open(correct('m1', 'x'), supplied)).sent.candidateMemoryIds).toEqual([OCTOBER.id]);
     expect((await setup([disabled]).open(forget('m1'), supplied)).sent.candidateMemoryIds).toEqual([OCTOBER.id]);
     expect((await setup([disabled]).open(correct('m1', 'x'), supplied)).sent.candidateMemoryIds).toEqual([]);
   });
@@ -189,7 +189,10 @@ describe('a confirmed correction is the statement the person confirmed', () => {
 
   it('a target no longer current has nothing left to confirm: an ordinary turn', async () => {
     expect(await confirmed([{ ...OCTOBER, status: 'SUPERSEDED' as MemoryRecord['status'] }]).answer('أيوه')).toBeNull();
-    expect(await confirmed([{ ...OCTOBER, expires_at: '2026-12-01T00:00:00.000Z' }]).answer('أيوه')).toBeNull();
+    // Its time went by, and that is no refusal (0311): corrected, without an end that is over already (the database keeps that it passed).
+    const plan = await confirmed([{ ...OCTOBER, expires_at: '2026-12-01T00:00:00.000Z' }]).answer('أيوه');
+    expect(plan).toMatchObject({ outcome: 'CORRECTED', targetMemoryId: OCTOBER.id });
+    expect(plan?.newMemory).not.toHaveProperty('expiresAt');
   });
 
   it('a no to a correction already made is an ordinary turn, never "nothing changed"', async () => {
@@ -221,9 +224,14 @@ describe('a confirmed correction is the statement the person confirmed', () => {
     for (const band of ['MEDIUM', 'LOW'] as const) expect(await answered(band)).toMatchObject({ outcome: 'NOT_HEARD_CLEARLY' });
   });
 
-  it('without a stored wording the original request\'s own words are read, as before', async () => {
+  it('a fact keeps the weight it had, never its type\'s default', async () => {
+    const { answer } = setup([{ ...OCTOBER, importance: 0.9 }], { pending: pending('CORRECT', OCTOBER), wording: 'ساكن في طنطا' });
+    expect(await answer('أيوه')).toMatchObject({ outcome: 'CORRECTED', newMemory: { importance: 0.9 } });
+  });
+
+  it('INTEL-52: a question that holds no statement (the retired grammar asked it) corrects nothing', async () => {
     const { answer } = setup([OCTOBER], { pending: { ...pending('CORRECT', OCTOBER), clarifiedTurnContent: 'لا أنا مش ساكن في أكتوبر، أنا ساكن في طنطا' } });
-    expect(await answer('أيوه')).toMatchObject({ kind: 'CORRECT', outcome: 'CORRECTED', targetMemoryId: OCTOBER.id, newMemory: { content: expect.stringContaining('طنطا') } });
+    expect(await answer('أيوه')).toBeNull();
   });
 });
 

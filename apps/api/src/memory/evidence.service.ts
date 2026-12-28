@@ -25,26 +25,24 @@ export class EvidenceService {
   async listEligibleForUser(
     userId: string,
     accessToken: string,
-    now = new Date(),
   ): Promise<ReadonlyArray<EvidenceItem>> {
     const candidates = await this.memoryRuntime.listActiveForUser(
       userId,
       accessToken,
       EVIDENCE_CANDIDATE_LIMIT,
     );
-    return projectEligibleEvidence(userId, candidates, now).slice(0, MAX_ELIGIBLE_EVIDENCE);
+    return projectEligibleEvidence(userId, candidates).slice(0, MAX_ELIGIBLE_EVIDENCE);
   }
 }
 
 export function projectEligibleEvidence(
   userId: string,
   candidates: ReadonlyArray<MemoryRecord>,
-  now = new Date(),
 ): EvidenceItem[] {
   const seen = new Set<string>();
 
   return candidates
-    .filter((memory) => isEligible(userId, memory, now))
+    .filter((memory) => isEligible(userId, memory))
     .sort((left, right) =>
       right.updated_at.localeCompare(left.updated_at) || left.id.localeCompare(right.id),
     )
@@ -72,14 +70,14 @@ export function projectEligibleEvidence(
 // MEM-AR-01C CC-M1 (PD-1): personal Evidence is about the user. A Memory attributed OTHER, or whose subject was never
 // established (UNATTRIBUTED), stays visible to the user and to conversation but is never Evidence - the same rule as
 // Step B of the canonical SQL Evidence projection (migration 0152). The 64-row window above it is unchanged.
-function isEligible(userId: string, memory: MemoryRecord, now: Date): boolean {
+function isEligible(userId: string, memory: MemoryRecord): boolean {
   return memory.user_id === userId &&
     memory.status === 'ACTIVE' &&
     // S8B-03 (E3): the mirror of the 0186 Step B gate - a machine transcript of the user's own voice is evidence too.
     (memory.source === 'USER_STATED' || memory.source === 'USER_CONFIRMED' || memory.source === 'MACHINE_ASR') &&
-    memory.type !== 'DERIVED_INSIGHT' &&
+    // What has passed stays evidence (0311, CA-S7-12): that its time went by and its outcome is not known goes with it.
     memory.subject === 'SELF' &&
-    (memory.expires_at === null || new Date(memory.expires_at).getTime() > now.getTime());
+    memory.type !== 'DERIVED_INSIGHT';
 }
 
 // The canonical exact-normalization used by the Evidence dedup key. Exported so

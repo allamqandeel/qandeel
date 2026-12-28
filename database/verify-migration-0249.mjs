@@ -53,7 +53,7 @@ import { runVerifier } from './public-runtime-verifier-support.mjs';
 import { CAPTURE_CORE_V6, CAPTURE_V6, FINALIZE_CORE_V2, FINALIZE_V2, FORGET_ATOMICITY_MARK, withoutForgetAtomicityLine } from './isr-01-0249-anchors.mjs';
 import { dryRunForgetTombstones } from './isr-01-dec12-forget-tombstones.mjs';
 import { reverse0259, setBasedBar0259Applied } from './isr-01-0259-anchor.mjs';
-import { READ_FILTER_LINES_0301, forgottenEvidence0301Applied, forgottenSupport0307Applied } from './isr-01-0301-anchor.mjs';
+import { READ_FILTER_LINES_0301, readFilterLineLive, forgottenEvidence0301Applied, forgottenSupport0307Applied } from './isr-01-0301-anchor.mjs';
 
 const URL_ = process.env.DATABASE_URL;
 const a = new pg.Client({ connectionString: URL_ });
@@ -771,7 +771,8 @@ async function controls(report) {
       // marked line gone that rule alone still withholds it; with its lines gone too the Reading is supplied.
       if (await forgottenEvidence0301Applied(rows)) {
         assert.deepEqual(await read(), [], 'without the marked line 0301\'s own rule still withholds it');
-        await rewrite('public.server_cognition_read_filter_v1(uuid,text,uuid[])', (d) => READ_FILTER_LINES_0301.reduce((t, line) => {
+        await rewrite('public.server_cognition_read_filter_v1(uuid,text,uuid[])', (d) => READ_FILTER_LINES_0301.reduce((t, asAdded) => {
+          const line = readFilterLineLive(t, asAdded); // RE-ANCHORED by ISR-01 Stage 7, the refinement (0314; 2026-12-26; declared)
           assert.equal(t.split(line).length, 2, 'the live filter carries 0301\'s line once');
           return t.split(`\n${line}`).join('');
         }, d));

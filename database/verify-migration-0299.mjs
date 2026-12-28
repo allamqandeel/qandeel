@@ -231,11 +231,13 @@ async function scenarios(report) {
     c = await claim();
     await complete(c, { contexts: [{ ...home, created: false, name: 'البيت والشغل', description: 'الاتنين واحد', remove: [memory(fixed.id)], add: [], joins: [work.id] }] });
     now = await contextsOf(u);
-    assert.deepEqual(now.map((x) => [x.id, x.name, x.description, x.memory_ids]), [[home.id, 'البيت والشغل', null, [other.id]]]);
+    assert.deepEqual(now.map((x) => [x.id, x.name, x.description, x.memory_ids]), [[home.id, 'البيت والشغل', 'الاتنين واحد', [other.id]]], 'written over what it holds now, it is given at once (0311); what was taken off stays off');
     await said(u, s, 'كلام', 390);
     c = await claim();
     await complete(c, { contexts: [{ ...home, created: false, name: null, description: null, add: [], closed: true }, { ...stranger.work, created: false, name: 'اختراق' }] });
-    assert.deepEqual(await contextsOf(u), []);
+    // RE-ANCHORED by ISR-01 Stage 7, the refinement (2026-12-26; declared, PO authorization section 3): what is over is no longer lost, it is given as over (0314).
+    assert.deepEqual((await contextsOf(u)).map((x) => [x.id, x.is_over]), [[home.id, true]], 'the one closed, marked; the one joined into it never returns');
+    assert.equal((await one('SELECT state FROM cognition_private.living_contexts WHERE id = $1', [home.id])).state, 'CLOSED');
     assert.equal((await one('SELECT name FROM cognition_private.living_contexts WHERE id = $1', [stranger.work.id])).name, 'الشغل');
   });
   await section(report, 'R8 the previous passes', async () => {
