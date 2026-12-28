@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { personCachePurge } from '../cognition/person-cache-purge';
 import { currentAiUsageAttribution, currentKnowledgeEpoch, markKnowledgeChanged } from './ai-usage-attribution';
+import { type Departure, departureOf, KNOWLEDGE_CHECK_FRESH_MS, runWithDeparture } from './provider-departure';
 import {
   ABSENT_AI_USAGE,
   AI_MODEL_IDENTITY,
@@ -111,7 +112,7 @@ export class AiKnowledgeChangedError extends Error {
 }
 
 /** How old the permission's answer may be when the request leaves. Older (a slow answer, a stalled process), it is asked again. */
-export const KNOWLEDGE_CHECK_FRESH_MS = 1_000;
+export { KNOWLEDGE_CHECK_FRESH_MS };
 
 const COMPLETED_END: AiProviderCallEnd = Object.freeze({ termination: 'COMPLETED', outputReceived: false });
 
@@ -180,9 +181,15 @@ export class AiProviderCallAccounting {
     private readonly newCallId: () => string = randomUUID,
   ) {}
 
+  private async stillStands(begin: AiProviderCallBeginRecord): Promise<boolean> {
+    const again = await this.ledger.begin(begin);
+    if (again?.stands === false) markKnowledgeChanged(again.epoch);
+    return again?.stands !== false;
+  }
+
   async track<T>(
     descriptor: AiProviderCallDescriptor,
-    invoke: () => Promise<T>,
+    request: () => Promise<T>,
     readUsage: (value: T) => NormalizedAiUsage,
     signal?: AbortSignal,
     /**
@@ -222,6 +229,7 @@ export class AiProviderCallAccounting {
     // The last thing before the request leaves (0317). The answer is the database's at one moment; so that no later change slips in
     // between, it is asked again - the same attempt, no second row - when it is not fresh, or this process has just heard of a change.
     let fresh = false;
+    let departure: Departure | undefined;
     for (let asked = 0; asked < 3 && !fresh; asked += 1) {
       const [since, heard] = [performance.now(), personCachePurge.changesOf(attribution.userId)];
       let standing: KnowledgeStands | void;
@@ -238,12 +246,15 @@ export class AiProviderCallAccounting {
         throw new AiKnowledgeChangedError();
       }
       fresh = shared || (performance.now() - since <= KNOWLEDGE_CHECK_FRESH_MS && personCachePurge.changesOf(attribution.userId) === heard);
+      // (0323) It is written to the network inside the time the database let it go for, or it asks once more: the same question, the same row.
+      if (fresh && !shared) departure = departureOf(since, () => this.stillStands(begin));
     }
     this.signal('begin', 'success');
 
     const settle = (outcome: AiProviderCallOutcome, usage: NormalizedAiUsage, end?: AiProviderCallEnd) =>
       this.settle(descriptor, {
-        callId, userId: attribution.userId, outcome, usage, ...(shared ? {} : { knowledgeEpoch }), ...(descriptor.operation ? { operation: descriptor.operation } : {}), ...(end ? { end } : {}),
+        callId, userId: attribution.userId, outcome: departure?.unsent ? 'CANCELLED_BEFORE_PROVIDER' : outcome, usage, ...(shared ? {} : { knowledgeEpoch }),
+        ...(descriptor.operation ? { operation: descriptor.operation } : {}), ...(end && !departure?.unsent ? { end } : {}),
       });
 
     if (signal?.aborted || !fresh) {
@@ -251,6 +262,7 @@ export class AiProviderCallAccounting {
       if (!fresh && !signal?.aborted) throw new AiProviderCallAccountingUnavailableError();
       throw abortedBeforeProvider();
     }
+    const invoke = () => (departure ? runWithDeparture(departure, request) : request());
     let value: T;
     try {
       value = await invoke();

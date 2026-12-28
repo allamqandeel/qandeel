@@ -114,15 +114,45 @@ describe('S8B-05 CP2 a call reply: synthesis, REPLY_AUDIO, PLAYOUT truth and the
     for (const takenBack of [true, false]) {
       let stands = true;
       const h = await exchange({ firstByteMs: 20 });
-      h.reply.release(FIRST, { ...CALM, stands: () => true });
+      h.reply.release(FIRST, { ...CALM, use: { stands: () => true, end: () => undefined, epoch: null } });
       if (takenBack) stands = false;
-      h.reply.release(SECOND, { ...CALM, stands: () => stands });
+      h.reply.release(SECOND, { ...CALM, use: { stands: () => stands, end: () => { stands = false; }, epoch: null } });
       h.reply.generationEnded('WITHHELD_TAIL');
       await until(h.finished);
       expect(h.adapter.requests).toHaveLength(takenBack ? 1 : 2);
       expect(h.channel.replyAudio.length).toBeGreaterThan(0);
       expect(h.signals.filter((one) => /failure|refused/u.test(one))).toEqual([]);
     }
+  });
+
+  it('0323: refused by the database (another server changed it): the voice is not asked, and it is no failure of the voice', async () => {
+    const h = await exchange();
+    let over = false;
+    const begin = jest.spyOn(h.store, 'beginSpeech').mockResolvedValue('KNOWLEDGE_CHANGED');
+    h.reply.release(FIRST, { ...CALM, use: { stands: () => !over, end: () => { over = true; }, epoch: 4 } });
+    h.reply.release(SECOND, { ...CALM, use: { stands: () => !over, end: () => { over = true; }, epoch: 4 } });
+    h.reply.generationEnded('WITHHELD_TAIL');
+    await until(h.finished);
+    expect(begin.mock.calls[0]![0]).toMatchObject({ restsOn: { epoch: 4 } });
+    expect([h.adapter.requests.length, h.channel.replyAudio.length]).toEqual([0, 0]);
+    expect(h.signals.filter((one) => one.startsWith('synthesis:'))).toEqual([]);
+  });
+
+  it('0323: taken back while a sentence is being made: what is made after it is not played; NEGATIVE CONTROL: it is when nothing was taken back', async () => {
+    const heard: number[] = [];
+    for (const takenBack of [true, false]) {
+      let stands = true;
+      const h = await exchange({ firstByteMs: 5, chunkMs: 20 });
+      h.reply.release(FIRST, { ...CALM, use: { stands: () => stands, end: () => { stands = false; }, epoch: null } });
+      await until(() => h.channel.replyAudio.length > 0);
+      if (takenBack) stands = false;
+      h.reply.generationEnded('WITHHELD_TAIL');
+      await until(h.finished);
+      heard.push(h.channel.replyAudio.length);
+      expect(h.signals.filter((one) => /failure|refused/u.test(one))).toEqual([]);
+    }
+    expect(heard[0]).toBeGreaterThan(0);
+    expect(heard[0]).toBeLessThan(heard[1]!);
   });
 
   it('INTERRUPTED before any audio was heard: the reply text is empty and nothing is on the ANDEEL track', async () => {

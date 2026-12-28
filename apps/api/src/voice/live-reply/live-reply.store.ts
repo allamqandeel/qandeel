@@ -27,9 +27,11 @@ export interface LiveReplyStore {
   /** Opens the reply's stream for a committed voice-note turn (consent, gate and ownership re-read in the database). */
   open(input: { userId: string; replyId: string; sessionId: string; sourceTurnId: string }): Promise<'OPENED' | 'REFUSED'>;
   /** ONE paid attempt: the segment SYNTHESIZING and its ledger row PENDING, in one transaction. */
-  admitSegment(input: { userId: string; replyId: string; index: number; callId: string; model: string; spokenChars: number; leaseSeconds: number }): Promise<'ADMITTED' | 'BUSY' | 'GONE'>;
+  admitSegment(input: { userId: string; replyId: string; index: number; callId: string; model: string; spokenChars: number; leaseSeconds: number; restsOn?: { epoch: number | null } }): Promise<'ADMITTED' | 'BUSY' | 'GONE' | 'KNOWLEDGE_CHANGED'>;
   /** A second attempt after a known failure before any audio (its own ledger row). */
-  retrySegment(input: { userId: string; replyId: string; index: number; previousCallId: string; callId: string; model: string; leaseSeconds: number }): Promise<'RETRY_BEGUN' | 'GONE'>;
+  retrySegment(input: { userId: string; replyId: string; index: number; previousCallId: string; callId: string; model: string; leaseSeconds: number; restsOn?: { epoch: number | null } }): Promise<'RETRY_BEGUN' | 'GONE' | 'KNOWLEDGE_CHANGED'>;
+  /** 0323: the permission of an attempt already on record, asked again because its connection opened late. */
+  speechMayStillLeave(input: { userId: string; callId: string; epoch: number | null }): Promise<boolean>;
   completeSegment(input: { userId: string; callId: string; pcm: Buffer; usage: SpeechSynthesisUsage }): Promise<'READY' | 'GONE'>;
   failSegment(input: { userId: string; callId: string; outcome: LiveSegmentAttemptOutcome; final: boolean }): Promise<'RETRYABLE' | 'FAILED'>;
   finish(input: { userId: string; replyId: string; state: Exclude<LiveReplyState, 'STREAMING'>; segmentCount: number; audioMs: number; assistantTurnId: string | null }): Promise<void>;

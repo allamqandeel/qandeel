@@ -1,3 +1,4 @@
+import { providerFetch } from '../../../ai-usage/provider-departure';
 import OpenAI from 'openai';
 import {
   BrainUnavailableError,
@@ -82,7 +83,7 @@ export function readOpenAIReasoningEffort(value: string | undefined, fallback: O
 /** `fetchImpl`: the live call's own keep-alive transport (S8B-05 CP2, L1); absent, the SDK's default. */
 export function createOpenAIClient(config: { apiKey: string; timeoutMs: number }, fetchImpl?: typeof fetch): OpenAI {
   return new OpenAI({
-    ...(fetchImpl ? { fetch: fetchImpl } : {}),
+    fetch: fetchImpl ?? providerFetch,
     apiKey: config.apiKey,
     baseURL: OPENAI_API_BASE_URL,
     // Nothing is read from OPENAI_ORG_ID / OPENAI_PROJECT_ID: the service-account key is the whole identity.

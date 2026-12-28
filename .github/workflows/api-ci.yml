@@ -2152,6 +2152,10 @@ jobs:
       # set aside is not used once they agree.
       - name: Verify the check of older knowledge before a consent (0322) against real PostgreSQL
         run: npm run verify:protection-memory-control:older-knowledge
+      # Protection & Memory Control (0323, QAN-BL-INTEL-52 o): a pause, a withdrawal, a deletion or a forgetting commits only once no request another server let go
+      # before it can still leave, and after it none is let go, to a model or to the voice (two connections; negative controls).
+      - name: Verify the leaving boundary across servers (0323) against real PostgreSQL
+        run: npm run verify:protection-memory-control:leaving-boundary
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

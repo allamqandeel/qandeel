@@ -50,7 +50,7 @@ interface ReplyIntentTurn {
 import type { ReplyIntentsView } from '../reply-intents/reply-intents.types';
 import { actionAttempted } from '../reply-intents/reply-intents';
 import { AiKnowledgeChangedError } from '../ai-usage/ai-provider-call-accounting';
-import { currentAiUsageAttribution, renewKnowledge, runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
+import { currentKnowledgeEpoch, currentAiUsageAttribution, renewKnowledge, runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { personCachePurge, type PersonUse } from '../cognition/person-cache-purge';
 
 // QHIA-005 amendment (PR #164), generalized by QHIA-014A: the ONE shared
@@ -721,7 +721,7 @@ export class ConversationOrchestratorService {
     const { supplied } = assembled;
     let releasedText = '';
     // What they paused, withdrew, deleted or had forgotten while it is being written: nothing more of it is said (what was given to the voice before may have been heard).
-    const speech = <T extends object>(one: T) => ({ ...one, stands: use.stands });
+    const speech = <T extends object>(one: T) => ({ ...one, use: { stands: use.stands, end: use.end, epoch: currentKnowledgeEpoch() } });
     const streamed = await this.engine('model_router', path, () => this.router.stream!(request, {
       safetyGuided: disposition === 'GUIDED',
       onRelease: (piece, said) => {
@@ -762,7 +762,7 @@ export class ConversationOrchestratorService {
         const settled = await answered(streamed.intents, channel.text, true).catch(() => null);
         if (settled) {
           const told = settled.assistantTurn?.content ?? '';
-          if (told.startsWith(channel.text)) live.release(told.slice(channel.text.length), { performance: plainPerformance(false), hints: [] });
+          if (told.startsWith(channel.text)) live.release(told.slice(channel.text.length), speech({ performance: plainPerformance(false), hints: [] }));
           if (settled.assistantTurn) live.end({ kind: 'COMPLETE', assistantTurnId: settled.assistantTurn.id });
           return settled;
         }
@@ -803,7 +803,8 @@ export class ConversationOrchestratorService {
    */
   private speakWhole(live: LiveReplySink | undefined, assistantTurn: ConversationTurn, sensitive = false): void {
     if (!live) return;
-    live.release(assistantTurn.content, { performance: plainPerformance(sensitive), hints: [] });
+    // 0323: what was done may name what it was done to, so its sentences are asked for like any other; the Safety line rests on nothing.
+    live.release(assistantTurn.content, { performance: plainPerformance(sensitive), hints: [], ...(sensitive ? {} : { onRecord: true }) });
     live.end({ kind: 'COMPLETE', assistantTurnId: assistantTurn.id });
   }
 

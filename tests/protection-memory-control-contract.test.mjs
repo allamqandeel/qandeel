@@ -108,3 +108,16 @@ test('0321: the correction is one function, is default-deny, and the screen has 
   assert.deepEqual([...service.matchAll(/'(server_\w+)'/gu)].map((m) => m[1]).sort(), ['server_correct_memory_v1', 'server_owner_facts_v1']);
   assert.doesNotMatch(service, /interpretMemoryControl|explicitStatementCandidate|screenMemoryCapture/u, 'the words are written as they were typed');
 });
+test('0323: every request to a model or to the voice is held to the time it was let go for, on each transport', () => {
+  const holds = (name, text) => assert.ok(read(name).includes(text), `${name}: ${text}`);
+  for (const f of ['openai/openai-client', 'deepseek/deepseek-client']) holds(`apps/api/src/model-router/providers/${f}.ts`, 'fetch: fetchImpl ?? providerFetch');
+  holds('apps/api/src/voice/vertex-speech/vertex-speech.adapter.ts', 'fetchImpl: typeof fetch = providerFetch');
+  holds('apps/api/src/http-transport/live-call-keep-alive-fetch.ts', 'void leaveInTime(departure, ');
+  holds('apps/api/src/ai-usage/ai-provider-call-accounting.ts', 'departure ? runWithDeparture(departure, request) : request()');
+  for (const f of ['call-turn/call-reply', 'live-reply/live-reply.service']) for (const text of ['runWithDeparture(departure, ', 'restsOn: { epoch: ']) holds(`apps/api/src/voice/${f}.ts`, text);
+  const sql = read('database/migrations/0323_protection_memory_control_leaving_boundary_v1.sql');
+  const [database, api] = [/interval '(\d+) milliseconds'/u.exec(sql)[1], /KNOWLEDGE_CHECK_FRESH_MS = ([\d_]+);/u.exec(read('apps/api/src/ai-usage/provider-departure.ts'))[1].replace('_', '')];
+  assert.ok(Number(database) > Number(api), 'the change waits for longer than a request may take to leave');
+  for (const f of [...sql.matchAll(/CREATE FUNCTION ((?:public|cognition_private)\.\w+)\(/gu)].map((m) => m[1])) assert.ok(sql.slice(sql.lastIndexOf('DO $$')).includes(`'${f}(`), `${f} is named where rights are taken away`);
+  assert.doesNotMatch(sql, /GRANT [^;']*(?:anon|authenticated)/u);
+});

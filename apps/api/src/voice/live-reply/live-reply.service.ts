@@ -1,3 +1,5 @@
+import { departureOf, runWithDeparture } from '../../ai-usage/provider-departure';
+import { personCachePurge, type SpokenUse } from '../../cognition/person-cache-purge';
 import { ForbiddenException, Inject, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { TelemetryService } from '../../observability/telemetry.service';
@@ -35,7 +37,9 @@ export interface ReleasedSpeech {
   /** Hint candidates with offsets in the released piece. */
   readonly hints: readonly SpeechHintCandidate[];
   /** False once the person took back what the piece may rest on: what is not yet spoken of it is not asked of the voice. */
-  readonly stands?: () => boolean;
+  readonly use?: SpokenUse;
+  /** The reply is on record already: its sentences rest on what its message does (0323). */
+  readonly onRecord?: true;
 }
 
 /** What the orchestrator tells the reply when the model is done. */
@@ -303,7 +307,7 @@ class LiveReply implements LiveReplySink {
   readonly signal: AbortSignal;
   private readonly controller = new AbortController();
   /** Spoken segments in order: their text and style. */
-  private readonly queue: { text: string; style: string; stands?: () => boolean }[] = [];
+  private readonly queue: { text: string; style: string; use?: SpokenUse }[] = [];
   private readonly productions: Production[] = [];
   private running = 0;
   private next = 0;
@@ -332,6 +336,7 @@ class LiveReply implements LiveReplySink {
   }
 
   release(piece: string, speech: ReleasedSpeech): void {
+    const use = speech.use ?? (speech.onRecord ? { ...personCachePurge.useOf(this.userId), epoch: null } : undefined);
     if (this.ended || piece.trim() === '') return;
     // The text is shown even when the voice was cancelled: it is the reply.
     this.text += piece;
@@ -350,7 +355,7 @@ class LiveReply implements LiveReplySink {
         this.stopAt = Math.min(this.stopAt, MAX_SEGMENTS);
         break;
       }
-      this.queue.push({ text, style, ...(speech.stands ? { stands: speech.stands } : {}) });
+      this.queue.push({ text, style, ...(use ? { use } : {}) });
     }
     this.pump();
   }
@@ -390,7 +395,7 @@ class LiveReply implements LiveReplySink {
     if (!turn || this.text !== '') return this.end({ kind: 'FAILED' });
     const performance = await this.keptPerformance(turn.id, turn.content);
     if (this.ended) return;
-    this.release(turn.content, { performance, hints: [] });
+    this.release(turn.content, { performance, hints: [], onRecord: true });
     this.end({ kind: 'COMPLETE', assistantTurnId: turn.id });
   }
 
@@ -457,15 +462,18 @@ class LiveReply implements LiveReplySink {
         const production = await this.productionAt(index, () => gone);
         if (!production) break;
         let offset = 0;
+        // 0323: made, and not yet sent when they took it back: it is not sent.
+        const takenBack = () => this.queue[index]?.use?.stands() === false;
         for (;;) {
-          while (offset < production.chunks.length) {
+          while (offset < production.chunks.length && !takenBack()) {
             if (!sink.write(production.chunks[offset]!)) gone = true;
             offset += 1;
           }
-          if (gone || production.settled !== null) break;
+          if (gone || production.settled !== null || takenBack()) break;
           await waitFor(production.listeners, () => gone);
         }
-        if (production.settled !== 'READY') break;
+        if (!gone && offset < production.chunks.length) this.stopAt = Math.min(this.stopAt, index);
+        if (production.settled !== 'READY' || offset < production.chunks.length) break;
       }
       sink.end();
       this.signalOutcome('stream', gone ? 'aborted' : 'success');
@@ -534,23 +542,25 @@ class LiveReply implements LiveReplySink {
     this.maybeFinalize();
   }
 
-  private async produce(production: Production, segment: { text: string; style: string; stands?: () => boolean }): Promise<void> {
+  private async produce(production: Production, segment: { text: string; style: string; use?: SpokenUse }): Promise<void> {
     const fail = () => {
       production.settled = 'FAILED';
       this.stopAt = Math.min(this.stopAt, production.index);
     };
     // 0317: the person took back what this may rest on: what was made is played, nothing more is asked of the voice.
-    const takenBack = () => segment.stands?.() === false;
+    const takenBack = () => segment.use?.stands() === false;
     if (takenBack()) return fail();
     let release = await this.enterSlot();
     if (!release) return fail();
     try {
       if (takenBack()) return fail();
       let callId = randomUUID();
-      const admitted = await this.admit(production.index, callId, segment.text.length);
+      let since = performance.now();
+      const admitted = await this.admit(production.index, callId, segment, (at) => { since = at; });
+      if (admitted === 'KNOWLEDGE_CHANGED') segment.use?.end();
       if (admitted !== 'ADMITTED') return fail();
       for (let attempt = 1; ; attempt += 1) {
-        const outcome = await this.attempt(production, segment);
+        const outcome = await this.inTime(since, callId, segment, () => this.attempt(production, segment));
         if (outcome.kind === 'PRODUCED') {
           const done = await this.store.completeSegment({ userId: this.userId, callId, pcm: Buffer.concat(production.chunks), usage: outcome.usage }).catch(() => 'GONE' as const);
           if (done === 'READY') {
@@ -579,10 +589,16 @@ class LiveReply implements LiveReplySink {
             return fail();
           }
           const nextCall = randomUUID();
+          since = performance.now();
           const begun = await this.store.retrySegment({
             userId: this.userId, replyId: this.replyId, index: production.index, previousCallId: callId, callId: nextCall,
-            model: this.route.model, leaseSeconds: REPLY_SPEECH_LEASE_SECONDS,
+            model: this.route.model, leaseSeconds: REPLY_SPEECH_LEASE_SECONDS, ...(segment.use ? { restsOn: { epoch: segment.use.epoch } } : {}),
           }).catch(() => 'GONE' as const);
+          if (begun === 'KNOWLEDGE_CHANGED') {
+            segment.use?.end();
+            await this.store.failSegment({ userId: this.userId, callId, outcome: outcome.ledger, final: true }).catch(() => undefined);
+            return fail();
+          }
           if (begun === 'RETRY_BEGUN') {
             callId = nextCall;
             continue;
@@ -606,19 +622,34 @@ class LiveReply implements LiveReplySink {
     }
   }
 
-  private async admit(index: number, callId: string, spokenChars: number): Promise<'ADMITTED' | 'BUSY' | 'GONE'> {
+  private async admit(index: number, callId: string, segment: { text: string; use?: SpokenUse }, asking: (at: number) => void): Promise<'ADMITTED' | 'BUSY' | 'GONE' | 'KNOWLEDGE_CHANGED'> {
     const deadline = Date.now() + BUSY_RETRY_MS;
     for (;;) {
+      asking(performance.now());
       const admitted = await this.store.admitSegment({
-        userId: this.userId, replyId: this.replyId, index, callId, model: this.route.model, spokenChars, leaseSeconds: REPLY_SPEECH_LEASE_SECONDS,
+        userId: this.userId, replyId: this.replyId, index, callId, model: this.route.model, spokenChars: segment.text.length, leaseSeconds: REPLY_SPEECH_LEASE_SECONDS,
+        ...(segment.use ? { restsOn: { epoch: segment.use.epoch } } : {}),
       }).catch(() => 'GONE' as const);
       if (admitted !== 'BUSY' || Date.now() >= deadline || this.cancelled) return admitted;
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
   }
 
+  /** 0323: the sentence is written to the network inside the time the database let it go for, or it asks once more; refused, nothing of it was sent. */
+  private async inTime(since: number, callId: string, segment: { use?: SpokenUse }, attempt: () => ReturnType<LiveReply['attempt']>): ReturnType<LiveReply['attempt']> {
+    const { use } = segment;
+    if (!use) return attempt();
+    const departure = departureOf(since, async () => {
+      const may = await this.store.speechMayStillLeave({ userId: this.userId, callId, epoch: use.epoch });
+      if (!may) use.end();
+      return may;
+    });
+    const outcome = await runWithDeparture(departure, attempt);
+    return outcome.kind === 'FAILED' && departure.unsent ? { ...outcome, ledger: 'CANCELLED_BEFORE_PROVIDER' } : outcome;
+  }
+
   /** One provider attempt; chunks reach the listeners as they arrive. */
-  private async attempt(production: Production, segment: { text: string; style: string }): Promise<
+  private async attempt(production: Production, segment: { text: string; style: string; use?: SpokenUse }): Promise<
     | { kind: 'PRODUCED'; usage: SpeechSynthesisUsage }
     | { kind: 'FAILED'; retryable: boolean; retryAfterMs: number | null; ledger: LiveSegmentAttemptOutcome }> {
     const controller = new AbortController();
@@ -631,6 +662,8 @@ class LiveReply implements LiveReplySink {
         for await (const chunk of session.chunks) {
           if (chunk.contentType !== 'audio/pcm') throw new SpeechSynthesisFailure('MALFORMED', started, true);
           if (chunk.audio.length === 0) continue;
+          // What is made after they took it back is not played; what was made before may have been heard.
+          if (segment.use?.stands() === false) throw new SpeechSynthesisFailure('CANCELLED', started, true);
           started = true;
           production.bytes += chunk.audio.length;
           if (production.bytes > REPLY_SPEECH_MAX_AUDIO_BYTES - WAV_HEADER_BYTES) throw new SpeechSynthesisFailure('TOO_LARGE', true, true);

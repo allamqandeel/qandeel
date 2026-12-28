@@ -85,6 +85,9 @@ class FakeStore implements LiveReplyStore {
     this.callSegment.set(input.callId, key);
     return 'ADMITTED' as const;
   }
+  /** The test's own answer to the permission question (0323). */
+  mayLeave = true;
+  async speechMayStillLeave() { return this.mayLeave; }
   async retrySegment(input: { replyId: string; index: number; callId: string }) {
     this.retries.push({ index: input.index, callId: input.callId });
     const key = `${input.replyId}:${input.index}`;
@@ -278,7 +281,7 @@ describe('LiveReplyService (S8B-04 CP2, D-S3 + single stream)', () => {
     expect(store.finished?.state).toBe('CANCELLED');
   });
 
-  it('0317: they took back what the rest may rest on: what was made is kept, the waiting sentence is never asked of the voice', async () => {
+  it('0317: they took back what the rest may rest on: the waiting sentence is never asked of the voice, and (0323) what is made of the others after it is not played', async () => {
     for (const takenBack of [true, false]) {
       const { route, store, service } = setup();
       route.plans = [{ parts: 3, delayMs: 15 }, { parts: 3, delayMs: 15 }, {}, {}];
@@ -286,14 +289,14 @@ describe('LiveReplyService (S8B-04 CP2, D-S3 + single stream)', () => {
       const listener = new MemorySink();
       const streaming = service.stream(USER, reply.replyId, listener);
       let stands = true;
-      for (const piece of [S0, ` ${S1}`, ` ${S2}`]) reply.release(piece, { ...SPEECH, stands: () => stands });
+      for (const piece of [S0, ` ${S1}`, ` ${S2}`]) reply.release(piece, { ...SPEECH, use: { stands: () => stands, end: () => { stands = false; }, epoch: null } });
       await until(() => route.calls.length === 2);
       if (takenBack) stands = false;
       reply.end({ kind: 'WITHHELD_TAIL', assistantTurnId: ASSISTANT });
       await streaming;
       await until(() => store.finished !== null);
       expect(route.calls.length).toBe(takenBack ? 2 : 3);
-      expect(store.finished).toMatchObject({ segmentCount: takenBack ? 2 : 3 });
+      expect(store.finished).toMatchObject({ segmentCount: takenBack ? 0 : 3 });
     }
   });
 

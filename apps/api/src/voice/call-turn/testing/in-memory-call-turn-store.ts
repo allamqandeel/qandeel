@@ -187,7 +187,7 @@ export class InMemoryCallTurnStore implements CallTurnStore {
     return { deliveryState, heardMarkMs: mark };
   }
 
-  async beginSpeech(input: { epoch: number; callTurnIndex: number; providerCallId: string }) {
+  async beginSpeech(input: { epoch: number; callTurnIndex: number; providerCallId: string; restsOn?: { epoch: number | null } }): Promise<string> {
     this.gate('beginSpeech');
     if (input.epoch !== this.epoch) return 'FENCED';
     const exchange = this.find(input.callTurnIndex);
@@ -195,6 +195,10 @@ export class InMemoryCallTurnStore implements CallTurnStore {
     this.ledger.set(input.providerCallId, { kind: 'SPEECH', callTurnIndex: input.callTurnIndex, outcome: 'PENDING', usage: {} });
     return 'BEGUN';
   }
+
+  /** The test's own answer to the permission question (0323). */
+  mayLeave: (epoch: number | null) => boolean = () => true;
+  async speechMayStillLeave(input: { epoch: number | null }) { return this.mayLeave(input.epoch); }
 
   async beginTranscription(input: { epoch: number; providerCallId: string }) {
     this.gate('beginTranscription');

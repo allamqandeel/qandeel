@@ -24,12 +24,17 @@ export const CLAIM_FROM_DEAD_OWNER_SCRIPT=`local p=redis.call('XPENDING',KEYS[1]
  * entries at once. Best effort: a lost message only means the readiness backoff (and, last, the valve) applies.
  */
 export const POST_RESPONSE_LANE_DONE_CHANNEL='qandeel:post-response:lane-done:v1';
+/**
+ * 0323: a person's pause, withdrawal, deletion or forgetting, told to the other instances (`instance:user`, two opaque ids, never logged) so that a sentence already with
+ * the voice stops there too. Best effort: nothing leaves on it - the database is asked before every request.
+ */
+export const PERSON_ENDED_CHANNEL='andeel:person-ended:v1';
 const LANE_USER=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 /** CTKL-01 F-7: unique per process instance (containers commonly all run as pid 1), so an ownership check means something. An explicit POST_RESPONSE_CONSUMER_NAME still wins. */
 export function postResponseConsumerName(environment:NodeJS.ProcessEnv=process.env):string{return environment.POST_RESPONSE_CONSUMER_NAME??`api-${hostname()}-${process.pid}-${randomUUID().slice(0,8)}`;}
 @Injectable()
 export class RedisPostResponseConsumer implements PostResponseRedisConsumer{
- readonly enabled=Boolean(process.env.REDIS_URL);private client:RedisClientType|undefined;private readonly stream=process.env.RUNTIME_EVENT_STREAM??'qandeel:runtime-events:v1';private readonly group=process.env.POST_RESPONSE_CONSUMER_GROUP??'qandeel-post-response-intelligence-v1';private readonly consumer=postResponseConsumerName();private subscriber:RedisClientType|undefined;private laneDoneHandler:((userId:string)=>void)|undefined;
+ readonly enabled=Boolean(process.env.REDIS_URL);private client:RedisClientType|undefined;private readonly stream=process.env.RUNTIME_EVENT_STREAM??'qandeel:runtime-events:v1';private readonly group=process.env.POST_RESPONSE_CONSUMER_GROUP??'qandeel-post-response-intelligence-v1';private readonly consumer=postResponseConsumerName();private subscriber:RedisClientType|undefined;private laneDoneHandler:((userId:string)=>void)|undefined;private personEndedHandler:((userId:string)=>void)|undefined;
  /**
   * CTKL-01 Task 6 OC (stream A): the consumer names seen holding a live connection (CLIENT LIST, the connection name every
   * consumer now carries - its consumer name) since THIS consumer's current connection opened. Cleared on every connect, so
@@ -81,10 +86,14 @@ export class RedisPostResponseConsumer implements PostResponseRedisConsumer{
  async publishLaneDone(userId:string):Promise<void>{if(!LANE_USER.test(userId))return;if(!this.client?.isReady)throw new Error('REDIS_UNAVAILABLE');await this.client.publish(POST_RESPONSE_LANE_DONE_CHANNEL,userId);}
  setLaneDoneHandler(handler:((userId:string)=>void)|undefined):void{this.laneDoneHandler=handler;}
  /** A dedicated duplicated connection (a subscribed connection can issue nothing else). Its failure costs only the fast hand-off: the stream connection stays up and the backoff applies. */
- private async subscribeLaneDone(client:RedisClientType):Promise<void>{if(!this.laneDoneHandler)return;const subscriber=client.duplicate();subscriber.on('error',()=>undefined);try{await subscriber.connect();await subscriber.subscribe(POST_RESPONSE_LANE_DONE_CHANNEL,(message:string,channel:string)=>this.onLaneDone(message,channel));this.subscriber=subscriber;}catch{if(subscriber.isOpen)subscriber.destroy();}}
+ private async subscribeLaneDone(client:RedisClientType):Promise<void>{if(!this.laneDoneHandler&&!this.personEndedHandler)return;const subscriber=client.duplicate();subscriber.on('error',()=>undefined);try{await subscriber.connect();await subscriber.subscribe(POST_RESPONSE_LANE_DONE_CHANNEL,(message:string,channel:string)=>this.onLaneDone(message,channel));await subscriber.subscribe(PERSON_ENDED_CHANNEL,(message:string)=>this.onPersonEnded(message));this.subscriber=subscriber;}catch{if(subscriber.isOpen)subscriber.destroy();}}
  /** Malformed or foreign messages (another channel, not a UUID) are ignored; a throwing handler never reaches the client. */
  private onLaneDone(message:unknown,channel:unknown):void{if(channel!==POST_RESPONSE_LANE_DONE_CHANNEL||typeof message!=='string'||!LANE_USER.test(message))return;try{this.laneDoneHandler?.(message);}catch{/* the backoff applies */}}
- private async closeSubscriber():Promise<void>{const subscriber=this.subscriber;this.subscriber=undefined;if(!subscriber?.isOpen)return;try{await subscriber.unsubscribe(POST_RESPONSE_LANE_DONE_CHANNEL);}catch{/* closed below */}try{await subscriber.quit();}catch{if(subscriber.isOpen)subscriber.destroy();}}
+ async publishPersonEnded(userId:string):Promise<void>{if(!LANE_USER.test(userId))return;if(!this.client?.isReady)throw new Error('REDIS_UNAVAILABLE');await this.client.publish(PERSON_ENDED_CHANNEL,`${this.consumer}:${userId}`);}
+ setPersonEndedHandler(handler:((userId:string)=>void)|undefined):void{this.personEndedHandler=handler;}
+ /** This instance's own message is not news to it; a malformed one is ignored. */
+ private onPersonEnded(message:unknown):void{if(typeof message!=='string')return;const at=message.lastIndexOf(':'),user=message.slice(at+1);if(message.slice(0,at)===this.consumer||!LANE_USER.test(user))return;try{this.personEndedHandler?.(user);}catch{/* the database is asked before anything leaves */}}
+ private async closeSubscriber():Promise<void>{const subscriber=this.subscriber;this.subscriber=undefined;if(!subscriber?.isOpen)return;try{await subscriber.unsubscribe(POST_RESPONSE_LANE_DONE_CHANNEL);await subscriber.unsubscribe(PERSON_ENDED_CHANNEL);}catch{/* closed below */}try{await subscriber.quit();}catch{if(subscriber.isOpen)subscriber.destroy();}}
  async close():Promise<void>{await this.closeSubscriber();const client=this.client;this.client=undefined;if(!client?.isOpen)return;try{await client.quit();}catch{if(client.isOpen)client.destroy();}}
 }
 /** CTKL-01 Task 6 OC (stream A): the XCLAIM reply of CLAIM_FROM_DEAD_OWNER_SCRIPT ([[id, [field, value, ...]]]) as entries; anything else is none. */

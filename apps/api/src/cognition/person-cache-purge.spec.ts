@@ -170,3 +170,26 @@ describe('the use one reply makes of what was read (0317)', () => {
     expect([mine.stands(), theirs.stands(), personCachePurge.useOf(one).stands()]).toEqual([false, true, true]);
   });
 });
+
+describe('0323: what another server is told', () => {
+  it('an act ended here ends the use there too, once, for that person only, and is not told back', () => {
+    const [here, there] = [new PersonCachePurge(), new PersonCachePurge()];
+    const told: string[] = [];
+    here.tellOthers((userId) => { told.push(userId); there.endedElsewhere(userId); });
+    there.tellOthers((userId) => { told.push(`back:${userId}`); });
+    const [theirs, another] = [there.useOf('u'), there.useOf('v')];
+    here.purgePerson('u');
+    expect(theirs.stands()).toBe(true);
+    here.endUse('u');
+    expect([theirs.stands(), another.stands(), told]).toEqual([false, true, ['u']]);
+  });
+
+  it('one that cannot be told does not fail the act; what the database refused is over for that reply alone', () => {
+    const purge = new PersonCachePurge();
+    purge.tellOthers(() => { throw new Error('away'); });
+    expect(() => purge.endUse('u')).not.toThrow();
+    const [refused, other] = [purge.useOf('u'), purge.useOf('u')];
+    refused.end();
+    expect([refused.stands(), other.stands()]).toEqual([false, true]);
+  });
+});

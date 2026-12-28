@@ -96,7 +96,9 @@ export interface CallTurnStore {
   /** S8B-05 CP4 (0192, P5): the open exchange an older connection left, for the connection now holding the call. */
   readOpenExchange(input: { userId: string; callId: string; epoch: number }): Promise<OpenExchange>;
   /** AI-COST-01: one ledger row per synthesis attempt of a call reply (on the exchange's USER turn). */
-  beginSpeech(input: { userId: string; callId: string; epoch: number; callTurnIndex: number; providerCallId: string; model: string }): Promise<string>;
+  beginSpeech(input: { userId: string; callId: string; epoch: number; callTurnIndex: number; providerCallId: string; model: string; restsOn?: { epoch: number | null } }): Promise<string>;
+  /** 0323: the permission of an attempt already on record, asked again because its connection opened late. */
+  speechMayStillLeave(input: { userId: string; providerCallId: string; epoch: number | null }): Promise<boolean>;
   /** AI-COST-01: the call's recognition, one ledger row per recognizer session. */
   beginTranscription(input: { userId: string; callId: string; epoch: number; providerCallId: string; model: string }): Promise<string>;
   settle(input: { userId: string; providerCallId: string; outcome: ProviderSettleOutcome; completeness: 'COMPLETE' | 'INCOMPLETE' | 'ABSENT'; usage: Record<string, number> }): Promise<string>;

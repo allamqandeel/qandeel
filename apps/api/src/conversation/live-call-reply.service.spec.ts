@@ -333,7 +333,7 @@ describe('CTKL-01 CP-2 (D-CTKL-11) the live-call supply path', () => {
         return { kind: 'COMPLETE', text: 'قبل. بعد. ', tail: '', ...speech, intents: { action: null, preferences: [] }, routingMetadata: { path: 'FAST' }, usage: {} };
       });
       const { kind } = await h.reply('سؤال', { release: (piece, said) => { given.push({ piece, stands: true }); pieces.push(said); } });
-      return { kind, said: given.map(({ piece }) => piece), stands: pieces.map((one) => one.stands!()) };
+      return { kind, said: given.map(({ piece }) => piece), stands: pieces.map((one) => one.use!.stands()) };
     };
     expect(await run(() => { personCachePurge.endUse(USER); }, true)).toEqual({ kind: 'WITHHELD_TAIL', said: ['قبل. '], stands: [false] });
     expect(await run(() => { personCachePurge.endUse(USER); }, false)).toEqual({ kind: 'FAILED', said: [], stands: [] });

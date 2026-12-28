@@ -124,12 +124,19 @@ export class CallTurnRepository implements CallTurnStore {
     };
   }
 
-  async beginSpeech(input: { userId: string; callId: string; epoch: number; callTurnIndex: number; providerCallId: string; model: string }) {
-    const row = await this.first<{ outcome: string }>('server_begin_call_reply_speech_v1', {
+  async beginSpeech(input: { userId: string; callId: string; epoch: number; callTurnIndex: number; providerCallId: string; model: string; restsOn?: { epoch: number | null } }) {
+    const row = await this.first<{ outcome: string }>(input.restsOn ? 'server_begin_call_reply_speech_v2' : 'server_begin_call_reply_speech_v1', {
       p_user_id: input.userId, p_call_id: input.callId, p_connection_epoch: input.epoch, p_call_turn_index: input.callTurnIndex,
-      p_provider_call_id: input.providerCallId, p_requested_model: input.model,
+      p_provider_call_id: input.providerCallId, p_requested_model: input.model, ...(input.restsOn ? { p_knowledge_epoch: input.restsOn.epoch } : {}),
     });
     return row.outcome;
+  }
+
+  async speechMayStillLeave(input: { userId: string; providerCallId: string; epoch: number | null }) {
+    const row = await this.first<{ may_leave: boolean }>('server_speech_may_still_leave_v1', {
+      p_user_id: input.userId, p_provider_call_id: input.providerCallId, p_knowledge_epoch: input.epoch,
+    });
+    return row.may_leave === true;
   }
 
   async beginTranscription(input: { userId: string; callId: string; epoch: number; providerCallId: string; model: string }) {

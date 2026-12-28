@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { ReplyDisclosureAnswer, ReplyDisclosureGate } from '../model-router/provider-disclosure-binding';
 import { Inject, Injectable, Optional, type OnModuleInit } from '@nestjs/common';
 import { AiKnowledgeChangedError } from '../ai-usage/ai-provider-call-accounting';
-import { renewKnowledge, runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
+import { currentKnowledgeEpoch, renewKnowledge, runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
 import { ModelRouterProviderError, type ModelRouter, type ModelRouterContextMessage } from '../model-router/model-router.types';
 import { plainPerformance, slicePerformance } from '../speech-rendering/speech-performance';
@@ -387,7 +387,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       }
       // A declared language is in effect from this reply on; an omitted one never resets the conversation's language.
       if (request.channel !== 'TEXT') this.spokenLanguage.declare(request.sessionId, speech.performance.language);
-      request.release(piece, { ...speech, performance: inEffectPerformance(speech.performance, languageInEffect), stands: use.stands });
+      request.release(piece, { ...speech, performance: inEffectPerformance(speech.performance, languageInEffect), use: { stands: use.stands, end: use.end, epoch: currentKnowledgeEpoch() } });
     };
     try {
       const streamed = await router.stream(assembled.request, { safetyGuided: safety.disposition === 'GUIDED', onRelease: releaseWritten, signal: request.signal });
