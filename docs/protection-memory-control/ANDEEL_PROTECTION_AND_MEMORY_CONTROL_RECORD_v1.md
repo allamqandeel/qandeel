@@ -204,4 +204,6 @@ Expected **USD 0.08 to 0.23** (33 comparable requests cost 0.0436); ceiling **US
 
 **Time.** From 22:58 to about 23:10 on 2026-12-28. **Evidence:** `.protection-memory-control-reports/luna-real/paid/resumed` and the local database `isr_pmc_20261228205936`, beside those of section 11.
 
-**The long contract on what may be shipped** (`forward-safety`) is run on the commit that carries this section; its result is in the final report to the Product Owner.
+**The long contract (`forward-safety`), on `4df25135` with the network closed: 25 of 35.** It runs every contract again on copies of the repository, and the 10 that did not pass did so for the same two contracts each time, no other. Both fail because of the closed network, not because of this task: `s8b-01-voice-bench-harness` proves its own network guard and expects that guard's words (alone it passes 50 of 50); `qan-inf-03` runs `expo-doctor`, which asks `exp.host` and `api.expo.dev` for a public schema although its name says offline. On `1d7b86cd`, before the network was closed, the whole passed 35 of 35. It was not repeated with the network open: a free run may not leave this computer. API CI runs it as it always did.
+
+**Found by the closed network, not of this task:** that `expo-doctor` check reaches Expo's servers in every local and CI run. It sends no personal data and reaches no model. Whether it should be made truly offline is a small, separate choice.
