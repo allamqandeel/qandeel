@@ -36,8 +36,8 @@ const RECONCILE_GRACE_MS = 10 * 60_000;
  * S8B-02 (CP2, contract §3.10 / §3.11) — GENERALIZED, not duplicated: the one queue also holds `voice-note/` and
  * `voice-call/` keys (0183), so this one worker erases them with the same lease, back-off, DELETE then HEAD 404 and
  * confirmation, through the private audio store; the account erasure's `media_erased_at` follows from the same confirm
- * (0164's trigger), for photo and voice keys alike. A voice key while the audio store is not composed is deferred, never
- * dropped. The reconciliation also lists each voice prefix and queues what the database no longer holds as live (0185).
+ * (0164's trigger), for photo and voice keys alike. While the audio store is not composed its keys are not taken (0316); they
+ * wait in the queue, never dropped. The reconciliation also lists each voice prefix and queues what the database no longer holds as live (0185).
  * The photo behaviour is unchanged: the same sweep, the same intro-media listing, the same outcomes.
  *
  * S6-06 (CP2) — every step's outcome is VISIBLE as content-free telemetry (`INTRODUCTION_MEDIA_ERASURE` / sweep, erase,
@@ -92,7 +92,7 @@ export class IntroductionMediaErasureWorker implements OnModuleInit, OnModuleDes
       }
       let claims: Array<{ storage_key: string; lease_id: string }> = [];
       try {
-        claims = await this.repository.claimErasures(CLAIM_LIMIT, LEASE_SECONDS);
+        claims = await this.repository.claimErasures(CLAIM_LIMIT, LEASE_SECONDS, this.kinds());
       } catch {
         claims = [];
         this.signal('erase', 'transport_failure');
@@ -122,6 +122,11 @@ export class IntroductionMediaErasureWorker implements OnModuleInit, OnModuleDes
     } finally {
       this.running = false;
     }
+  }
+
+  /** The kinds of key this process can erase now: a kind whose store is not here waits, untouched, and holds nothing else up (0316). */
+  private kinds(): readonly string[] {
+    return ['intro-media', ...(this.audioStore?.isConfigured() ? VOICE_KEY_PREFIXES.map((prefix) => prefix.slice(0, -1)) : [])];
   }
 
   /** DELETE, then HEAD, in the store that holds the key's prefix: only an absence proven after the delete counts as erased. */

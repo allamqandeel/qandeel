@@ -756,8 +756,36 @@ export function createRuntime(databaseUrl) {
  * this exact reason. After cleanup a bounded fallback exit guarantees the
  * process ends even if some other handle survived; the exit code is already set.
  */
+/**
+ * QAN-BL-MATCH-07: a verifier that erases its synthetic accounts leaves the keys of their recordings in the one media erasure queue, for a file that never
+ * was. They come due minutes later, in the middle of another proof on the same database. What was put there since this began is taken out again, and that
+ * none is left is proven. What was there before is never touched.
+ */
+export async function erasureQueueResidue(connectionString = process.env.DATABASE_URL) {
+  const QUEUE = 'introduction_sharing_private.media_erasure_queue';
+  const there = async () => {
+    const client = new Client({ connectionString });
+    await client.connect();
+    const { rows: [{ made }] } = await client.query('SELECT to_regclass($1) IS NOT NULL AS made', [QUEUE]);
+    return { client, made };
+  };
+  const first = await there();
+  const before = first.made ? (await first.client.query(`SELECT storage_key FROM ${QUEUE}`)).rows.map((row) => row.storage_key) : [];
+  await first.client.end();
+  return { remove: async () => {
+    const { client, made } = await there();
+    try {
+      if (!made) return;
+      await client.query(`DELETE FROM ${QUEUE} WHERE storage_key <> ALL ($1::text[])`, [before]);
+      const { rows: [{ left }] } = await client.query(`SELECT count(*)::int AS left FROM ${QUEUE} WHERE storage_key <> ALL ($1::text[])`, [before]);
+      assert.equal(left, 0, 'the keys of the synthetic accounts are gone from the erasure queue');
+    } finally { await client.end(); }
+  } };
+}
+
 export async function runVerifier(label, body, cleanup = null) {
   let stage = 'connect';
+  const residue = await erasureQueueResidue();
   const setStage = (next) => { stage = next; console.log(`${label} stage: ${next}`); };
   try {
     await body(setStage);
@@ -771,6 +799,13 @@ export async function runVerifier(label, body, cleanup = null) {
       if (cleanup) await cleanup();
     } catch (error) {
       console.error(`migration ${label} cleanup failed`);
+      console.error(error);
+      process.exitCode = 1;
+    }
+    try {
+      await residue.remove();
+    } catch (error) {
+      console.error(`migration ${label} left erasure keys behind`);
       console.error(error);
       process.exitCode = 1;
     }

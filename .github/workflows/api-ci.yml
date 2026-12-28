@@ -2124,6 +2124,9 @@ jobs:
       # what the person tells of someone in their life may support an understanding of them (N1 puts the old rules back).
       - name: Verify ISR-01 shared corrections (0315) against real PostgreSQL
         run: npm run verify:intel-semantic-review-01:shared-corrections
+      # Protection & Memory Control (0316, QAN-BL-MATCH-07): each kind of media key has its share of a turn, so older recordings never put a removed photo off (N1 does).
+      - name: Verify media erasure fair share (0316) against real PostgreSQL
+        run: npm run verify:protection-memory-control:erasure-fair-share
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

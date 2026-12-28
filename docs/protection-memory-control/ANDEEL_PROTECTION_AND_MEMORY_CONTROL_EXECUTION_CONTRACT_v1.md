@@ -1,6 +1,6 @@
 # ANDEEL: Protection & Memory Control Completion, execution contract v1
 
-**Status:** `PROPOSED, 2026-12-28. NOT AUTHORIZED.` Nothing here permits code, a migration, a paid request, a push, a pull request or CI.
+**Status:** `APPROVED AND AUTHORIZED FOR LOCAL IMPLEMENTATION, 2026-12-28` (section 15, which binds over the rest). Not authorized: paid requests, push, pull request, CI, merge, hosted migrations, real personal data, activation, provider or model changes.
 **Base:** `main` `1f29b64814b8f3acab4a8642998172fc5feddc06`. Next free migration `0316`. Replaces the [scope proposal v1](ANDEEL_PROTECTION_MEMORY_CONTROL_COMPLETION_SCOPE_PROPOSAL_v1.md).
 **Rule:** Luna understands. Engineering enables and protects.
 
@@ -269,3 +269,25 @@ On approval these are re-owned to this task; until then their owner is unchanged
 - Verifier `0191` was cut off by today's 100-second limit and the first-audio proof was not run, so what those two leave was not measured. A2 covers both.
 
 **Done for this contract:** reading, CI logs, and unchanged verifiers on disposable local copies of an invented database, since removed. No product code, provider request, push, CI or real data.
+
+## 15. Authorization record (Product Owner, 2026-12-28)
+
+All eight decisions of section 13 and its Arabic texts are approved. Local implementation, forward migrations, local commits, free verification and the one corrective round are authorized. **Started** 2026-12-28 14:30 (Cairo); expected 14 hours; **hard stop 2026-12-29 14:30**, the corrective round (at most 6 hours) included. Provider spending: USD 0.00; the check of section 9 is accepted in principle only. `INTEL-SEMANTIC-REVIEW-01` stays permanently closed; this is not Stage 8.
+
+**Binding clarifications**
+
+| | |
+|---|---|
+| **A. Sending** | A check when the request is counted is not enough if a gap is left before it is really sent. The effective boundary is established and shown for first sending, queued work, retries, material read before a change, and changes at the same moment. A result of a request sent before the change is not kept, supplied or used against the person's present permission. What was sent cannot be recalled, and nothing claims it was |
+| **B. Persons** | The search for what to forget runs under its owner's identity, permission and account: from the timer, after a restart, with several people, on a retry, during someone else's activity |
+| **C. While a forgetting is unfinished** | The knowledge screen is not emptied. What may be affected stays withheld until it is settled; what is supported independently stays. A search that fails or a restart never lifts protection by silence |
+| **D. Held knowledge** | Held because a support was corrected is kept apart from tainted by something forgotten, deleted or not permitted. Tainted text never reaches Luna; knowledge is formed anew only from what remains and is permitted. Luna decides. No new engine and no needless request |
+| **E. Memory control** | The answer word lists go. Luna reads; engineering checks owner, question, target, permission and result. An open question never makes a later unrelated message act. No text or speech, streamed or live, announces success before it is true, and forgotten content is not repeated. `INTEL-52` (i) is not reopened |
+| **F. Direct correction** | Corrected knowledge outlives its first conversation only when the correction is permitted on its own, does not depend on deleted evidence, and the person has not asked to forget the knowledge itself |
+| **G. Privacy blockers** | `INTEL-22` and `INTEL-26` are completed, the older proactive paths and the two topic readers traced. Older knowledge that needs a new privacy review is not used before it. No new classifier; Replay is preserved |
+| **H. `MATCH-07`, `CI-17`** | The cause and direction are accepted; physical deletion and P04's assertions stay. `CI-17` is an explanation supported by evidence, not a reproduced race; only the proof's timing changes |
+| **Texts** | Every new or changed instruction to Luna is approved word for word first: [the wording](ANDEEL_LUNA_WORDING_FOR_APPROVAL_v1.md) |
+
+A proven privacy or protection defect stays open whatever the time limit or an engineering decision says.
+
+**Computer.** Sleep on mains changed from 180 minutes to never at the start; to be restored to 180 at the end. Hibernation on mains was already off. Battery settings unchanged. No shutdown was pending or scheduled.

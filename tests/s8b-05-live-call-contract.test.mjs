@@ -304,7 +304,8 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
   // RE-ANCHORED by QAN-BL-INTEL-47 (2026-12-26; declared): 0313 (the names of what was forgotten) follows 0312 (124 -> 125).
   // RE-ANCHORED by ISR-01 Stage 7, the refinement (2026-12-26; declared): 0314 follows 0313 (125 -> 126).
   // RE-ANCHORED by ISR-01, the final focused package (2026-12-27; declared): 0315 follows 0314 (126 -> 127).
-  assert.deepEqual(migrations.slice(-127), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
+  // RE-ANCHORED by Protection & Memory Control (2026-12-28; declared): 0316 follows 0315 (127 -> 128).
+  assert.deepEqual(migrations.slice(-128), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
     '0191_s8b_05_live_call_ordered_halves_v1.sql', '0192_s8b_05_live_call_barge_in_text_turn_v1.sql',
     '0193_s8b_06_session_finished_calls_read_v1.sql', '0194_intel_04_lifecycle_relation_at_binding_sp_v1.sql',
     '0195_s8b_07_replay_original_audio_source_truth_v1.sql', '0196_s8b_07_transient_media_v1.sql',
@@ -403,7 +404,8 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
       '0307_intel_semantic_review_01_forgotten_support_v1.sql',
       '0308_intel_semantic_review_01_initiatives_v1.sql', '0309_intel_semantic_review_01_opening_message_v1.sql', '0310_intel_semantic_review_01_forgotten_knowledge_v1.sql', '0311_intel_semantic_review_01_growth_v1.sql', '0312_intel_semantic_review_01_ordinary_speech_v1.sql', '0313_intel_semantic_review_01_names_forgotten_v1.sql', '0314_intel_semantic_review_01_understanding_grows_v1.sql',
       // RE-ANCHORED by ISR-01, the final focused package (2026-12-27; declared): 0315 follows 0314.
-      '0315_intel_semantic_review_01_shared_corrections_v1.sql'],
+      '0315_intel_semantic_review_01_shared_corrections_v1.sql',
+      '0316_protection_memory_control_erasure_fair_share_v1.sql'],
   'CP2 adds exactly 0190 after 0189, CP3 exactly 0191 after 0190, CP4 exactly 0192 after 0191, S8B-06 CP3 R3 exactly 0193 after 0192, INTEL-04 exactly 0194 after 0193, S8B-07 CP1-A exactly 0195 after 0194, S8B-07 CP1-B exactly 0196 after 0195, COSMOS E-2 Slice B exactly 0197 after 0196');
   const scripts = JSON.parse(read('package.json')).scripts;
   assert.equal(scripts['verify:live-call-authority:integration'], 'node --env-file-if-exists=.env database/verify-migration-0189.mjs');
@@ -707,6 +709,15 @@ test('every proof that seals call recordings removes its fixtures\' erasure queu
   assert.match(verifier, /DELETE FROM introduction_sharing_private\.media_erasure_queue WHERE storage_key = ANY\(\$1::text\[\]\)/u, 'verify-0191 removes its fixtures\' erasure keys');
   assert.match(verifier, /DELETE FROM account_erasure_private\.media_pending WHERE storage_key = ANY\(\$1::text\[\]\)/u, 'and their pending-erasure rows');
   assert.match(verifier, /the race fixtures left erasure keys behind/u, 'and proves none is left');
+  // QAN-BL-MATCH-07: every verifier that erases an account does it through the one runner, which takes out what was queued since it began and proves that none
+  // is left. The three that run themselves seal no recording and hold no voice consent, so their accounts have no key to queue.
+  const support = codeOnly(read('database/public-runtime-verifier-support.mjs'));
+  const runner = support.slice(support.indexOf('export async function runVerifier('));
+  assert.ok(runner.indexOf('await erasureQueueResidue()') < runner.indexOf('await body(setStage)') && runner.indexOf('await cleanup()') < runner.indexOf('await residue.remove()'), 'the runner looks before, and cleans after everything else');
+  assert.match(support, /assert\.equal\(left, 0, 'the keys of the synthetic accounts are gone from the erasure queue'\)/u);
+  const own = files('database').filter((p) => /verify-migration-\d{4}\.mjs$/u.test(p)).filter((p) => { const text = codeOnly(read(p)); return text.includes('server_erase_account_v1') && !text.includes('runVerifier('); });
+  assert.deepEqual(own.map((p) => p.slice(-8, -4)).sort(), ['0278', '0282', '0283']);
+  for (const path of own) assert.doesNotMatch(codeOnly(read(path)), /server_(?:add_call_segment|end_call|start_live_call|begin_voice|register_voice)|grantableVoiceConsent/u, path);
 });
 
 // S8B-05 CP4 (migration 0192; contract v1.2 P4 / P5, D-05-07, §5.2, CA-05-02 §2.2): barge-in, the typed turn in a call, the
