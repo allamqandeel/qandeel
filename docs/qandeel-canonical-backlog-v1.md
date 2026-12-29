@@ -512,7 +512,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-CI-04` — iOS World Gate (BG-10): Maestro Hangs Leave Cases NOT TESTED, Evidence Is Lost When the Job Is Cancelled, and the iPhone SE Cell Exceeds Its Time Budget
 
 - **Owner:** `R2 — CI & Engineering Efficiency` · **Class:** 4 — Required verification & acceptance · **Severity:** `MEDIUM` · **Release blocker:** yes
-- **Present truth:** The iPhone World gate has no full pass on the merged head: no case failed, several were not tested because a machine was not given. Evidence is lost when a job is cancelled.
+- **Present truth:** The iPhone World gate has no full pass on the merged head: no case failed, several were not tested because a machine was not given. Evidence is lost when a job is cancelled. **R2 WP1 (local, 2026-12-29):** the evidence change is on current code and also covers the short case list added since; no iPhone run has exercised it.
 - **Remaining work:** Keep evidence on cancellation (PR #406), correct the identity rule of one case, then one clean result. The Product Owner accepted on 2026-12-29 that real-device evidence may stand for an equivalent case; the R2 contract names which.
 - **Carries:** `QAN-BL-CI-01`, `QAN-BL-CI-06` (§6.1)
 - **Done when:** the exit condition of the archived entry is met, and that of each carried item. **Archive:** lines 4548–4707.
@@ -521,7 +521,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-CI-05` — Test-Fixture Cleanup / CI Hygiene: the S8B-05 CP2 Spoken-Turn Proof Leaves Orphaned Ledger Usage and Rating Rows in the Shared CI Database
 
 - **Owner:** `R2 — CI & Engineering Efficiency` · **Class:** 5 — Parallel engineering improvement · **Severity:** `LOW` · **Release blocker:** no
-- **Present truth:** Still true: the teardown deletes rows by user_id only, so usage and rating rows keyed by provider call stay; its own check does not count them. The PR 445 correction only added a schema to the list.
+- **Present truth:** Still true: the teardown deletes rows by user_id only, so usage and rating rows keyed by provider call stay; its own check does not count them. The PR 445 correction only added a schema to the list. **R2 WP1 (local, 2026-12-29):** done and proven on a real database for all five proofs; one more leftover was found and removed. It closes when it lands.
 - **Remaining work:** One shared teardown helper for all proofs that derives its tables from the catalog, with a residue check
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 4708–4743.
 - **Status:** `DEFERRED — OWNED`
@@ -537,7 +537,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-CI-12` — iOS Targeted Gate `ITG-T9`: the Flow Reads Arabic Only on an English Simulator, Its In-Call Return to the Conversation Is a Synthetic Touch the Simulator Drops, and `UT-3` Waits for What J3 Never Draws
 
 - **Owner:** `R2 — CI & Engineering Efficiency` · **Class:** 4 — Required verification & acceptance · **Severity:** `MEDIUM` · **Release blocker:** yes
-- **Present truth:** ITG-T9 and UT-1 failed again on the merged head; the flow still waits for Arabic only on an English simulator. The prepared correction is on an old branch that conflicts widely; its own commit is three files. On `main` (run 52527151624, 2026-12-29) the gate stopped earlier, at `ITG-03`, and seven later cases were not reached. It is traced to the app and owned as `QAN-BL-VOICE-24` (R3); the overloaded test machine makes it worse.
+- **Present truth:** ITG-T9 and UT-1 failed again on the merged head; the flow still waits for Arabic only on an English simulator. The prepared correction is on an old branch that conflicts widely; its own commit is three files. On `main` (run 52527151624, 2026-12-29) the gate stopped earlier, at `ITG-03`, and seven later cases were not reached. It is traced to the app and owned as `QAN-BL-VOICE-24` (R3); the overloaded test machine makes it worse. **R2 WP1 (local, 2026-12-29):** language, first request, hold across a reconnection, the dropped tap and `UT-3` are corrected; no iPhone run has exercised them. The order of the correction (`ITG-07`) waits for the Product Owner: is a correction that arrives after the turn settles shown live?
 - **Remaining work:** One change to one script for the four cases (language, first request, order of the correction, hold across a reconnection), then one passing run. `ITG-03` is not changed to hide `QAN-BL-VOICE-24`: until R3 corrects it, a failure there is recorded as that defect.
 - **Carries:** `QAN-BL-CI-13`, `QAN-BL-CI-15`, `QAN-BL-CI-16` (§6.1)
 - **Done when:** the exit condition of the archived entry is met, and that of each carried item. **Archive:** lines 7734–7808.

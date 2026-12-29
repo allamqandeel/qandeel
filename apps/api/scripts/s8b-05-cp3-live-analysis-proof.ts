@@ -46,6 +46,7 @@ import { ConversationSemanticEstablishmentService } from '../src/live-focus/conv
 import { ConversationSemanticRuntimeRepository } from '../src/live-focus/conversation-semantic-runtime.repository';
 import { FakeThreadContinuityProvider } from '../src/thread-lifecycle/fake-thread-continuity.provider';
 import { LiveCallAnalysisSignal } from '../src/voice/call-turn/live-call-analysis.signal';
+import { eraseFixtureHumans, residueOf, tableCounts } from './support/proof-teardown';
 
 // The providers' types, taken from the establishment service's own bindings: the proof reaches the B1 and Thread layers
 // only through that service, as the runtime does.
@@ -514,6 +515,8 @@ async function main(): Promise<void> {
   // ---------------------------------------------------------------- fixtures, snapshotted first and restored at the end
   const SCOPES = ['PERSONAL_LIVE_CALL'];
   const humans: string[] = [];
+  const MEASURE_ONLY = (process.env.S8B05_CP3_MODES ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  const countsBefore = await tableCounts(pool);
   const gatesBefore = await sql('SELECT * FROM voice_private.voice_launch_capability_states WHERE capability_scope = ANY($1::text[])', [SCOPES]);
   const policyBefore = (await sql('SELECT * FROM voice_private.live_call_policy'))[0]!;
   const permitPolicyBefore = (await sql('SELECT * FROM voice_private.background_permit_policy'))[0]!;
@@ -681,7 +684,6 @@ async function main(): Promise<void> {
     if (process.env.S8B05_CP3_RELIABILITY_ONLY === '1') modes.length = 0;
     // S8B-07 CP1-B V-24a: a measurement-only run of the named modes, unchanged (e.g. M0,M1_SHIPPED), repeated by the First
     // Audio isolation proof with and without Replay load; R1 - R4 are left out of it. Never what this proof's CI step runs.
-    const MEASURE_ONLY = (process.env.S8B05_CP3_MODES ?? '').split(',').map((s) => s.trim()).filter(Boolean);
     if (MEASURE_ONLY.length > 0) {
       for (const key of MEASURE_ONLY) assert.ok(modes.some((m) => m.key === key), `unknown mode ${key}`);
       modes.splice(0, modes.length, ...modes.filter((m) => MEASURE_ONLY.includes(m.key)));
@@ -1172,10 +1174,13 @@ async function main(): Promise<void> {
     await teardown(pool, humans, gatesBefore, policyBefore, permitPolicyBefore);
     const enabledFinal = Number((await sql("SELECT count(*) AS n FROM voice_private.voice_launch_capability_states WHERE feature_flag_state = 'ENABLED'"))[0]!.n);
     report.gatesEnabledAfterTeardown = enabledFinal;
+    // Under V-24a (named modes) the Replay load writes its own rows beside this harness, so only a run alone can compare.
+    report.residue = MEASURE_ONLY.length > 0 ? 'NOT COMPARED: another load shares the database' : residueOf(countsBefore, await tableCounts(pool));
     report.fixtureRowsLeftAfterTeardown = await fixtureRowsLeft(pool, humans, mediaKeys);
     await pool.end();
   }
   assert.equal(report.gatesEnabledAfterTeardown, report.gatesEnabledBeforeProof, 'every gate is restored');
+  if (MEASURE_ONLY.length === 0) assert.deepEqual(report.residue, [], 'every base table holds exactly the rows it held before the proof');
   const left = report.fixtureRowsLeftAfterTeardown as Record<string, number>;
   assert.ok(Object.values(left).every((n) => n === 0), `the teardown left fixture rows behind: ${JSON.stringify(left)}`);
   process.stdout.write(`  PASS  teardown: no fixture row left, the runtime outbox included (${JSON.stringify(left)})\n`);
@@ -1208,26 +1213,7 @@ async function teardown(pool: PgPool, humans: string[], gates: Array<Record<stri
   try {
     await client.query('BEGIN');
     await client.query("SET LOCAL session_replication_role = 'replica'");
-    const recordings = 'SELECT id FROM voice_private.recordings WHERE user_id = ANY($1::uuid[])';
-    await client.query(`DELETE FROM voice_private.recording_gaps WHERE recording_id IN (${recordings})`, [humans]);
-    // A call's end seals its recording, which queues every never-uploaded segment's key for erasure (0183
-    // seal_call_recording_v1). The queue keys on storage_key, so the user_id sweep below never reaches it: left behind, the
-    // keys come due minutes later and fill the media erasure worker's oldest-first claim of 25 (it starved the S6-06 media
-    // proof's P04 in API CI). The fixtures' keys leave with their objects.
-    await client.query(`DELETE FROM introduction_sharing_private.media_erasure_queue WHERE storage_key IN
-      (SELECT o.storage_key FROM voice_private.recording_objects o WHERE o.recording_id IN (${recordings}))`, [humans]);
-    await client.query(`DELETE FROM voice_private.recording_objects WHERE recording_id IN (${recordings})`, [humans]);
-    // The outbox names its subject `subject_user_id`, so the `user_id` sweep below never reaches it: a fixture event left
-    // PENDING is older than any later event and fills the publisher's oldest-first batch (it broke the A2 smoke in CI).
-    await client.query('DELETE FROM public.runtime_event_outbox WHERE subject_user_id = ANY($1::uuid[])', [humans]);
-    const owned = await client.query(`SELECT table_schema, table_name FROM information_schema.columns
-      WHERE column_name = 'user_id' AND table_schema IN ('voice_private', 'public', 'private') AND table_name NOT IN ('users')
-        AND table_name IN (SELECT table_name FROM information_schema.tables t WHERE t.table_schema = columns.table_schema AND t.table_type = 'BASE TABLE')`);
-    for (const row of owned.rows) {
-      await client.query(`DELETE FROM "${String(row.table_schema)}"."${String(row.table_name)}" WHERE user_id = ANY($1::uuid[])`, [humans]);
-    }
-    await client.query('DELETE FROM public.users WHERE id = ANY($1::uuid[])', [humans]);
-    await client.query('DELETE FROM auth.users WHERE id = ANY($1::uuid[])', [humans]);
+    await eraseFixtureHumans(client, humans);
     for (const gate of gates) {
       await client.query(`UPDATE voice_private.voice_launch_capability_states SET feature_flag_state = $2, launch_requirements_state = $3,
           restriction_version = $4, decided_by = $5, policy_basis = $6, decided_at = $7 WHERE capability_scope = $1`,

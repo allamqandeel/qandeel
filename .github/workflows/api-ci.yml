@@ -235,6 +235,8 @@ jobs:
       - {name: Verify Connected Worlds I-03 authority / consent / EffectiveContext phase closure contract (I-03G), run: npm run test:connected-worlds-i03-authority-closure-contract}
       - {name: Verify task closure governance contract (BG-08 reconciliation + BG-09 status synchronization), run: npm run test:task-closure-governance-contract}
       - {name: Verify the iOS World gate composition (no deferred first-tap case in the mandatory gate), run: npm run test:cosmos-ios-world-gate-composition-contract}
+      - {name: Verify the iOS World gate Maestro evidence (QAN-BL-CI-04; no-answer steps are never FAIL), run: npm run test:ci-04-maestro-evidence-contract}
+      - {name: Verify that CI results mean what they say (R2 WP1; one proof cleanup, three results, the named preflight), run: npm run test:r2-trust-contract}
       - {name: Verify W3-MEGA-U U1 ANDEEL Understanding projection authority static contract, run: npm run test:w3-mega-u1-understanding-projection-contract}
       - {name: Verify W3-MEGA-U U2 exact-revision discussion focus (API side of the U2 surface contract), run: npm run test:w3-mega-u2-understanding-surface-contract}
       - {name: Verify W3-MEGA-U U3 Contested / Under Review runtime static contract, run: npm run test:w3-mega-u3-contested-runtime-contract}
@@ -307,7 +309,14 @@ jobs:
       - {name: Verify repository forward-safety gate (no static contract is a mutable-global ceiling), run: npm run test:forward-safety-contract}
       - {name: Verify harness temp-mirror cleanup (ANDEEL_TMP override + child cwd outside the mirror + bounded retry), run: npm run test:qan-inf-02-windows-temp-harness-cleanup-contract}
       - {name: Verify HIM generic application write authority retirement static contract, run: npm run test:him-generic-write-authority-retirement-contract}
-      - {name: Verify HIM structured-measurement preflight, run: npm run verify:him-measurement-preflight}
+      # R2 WP1: these six ran as ONE step named after the first of them, so a unit-test, type or build failure read as a HIM one.
+      # Locally, `npm run verify:api-preflight` runs them all in this order.
+      - {name: Verify HIM structured-measurement contract, run: npm run test:him-structured-measurement-preflight-contract}
+      - {name: Test the API (every unit suite), run: npm run test:api}
+      - {name: Verify the database static contracts (every migration), run: npm run test:database}
+      - {name: Type-check the API, run: npm run typecheck:api}
+      - {name: Type-check the API scripts and proofs, run: npm run typecheck:api-scripts}
+      - {name: Build the API, run: npm run build:api}
       - {name: Verify Foundation integration / regression gate, run: npm run verify:foundation-integration-gate}
       # The ONE canonical bootstrap artifact, shared with the focused database gate.
       # It used to be duplicated here as inline SQL, which made parity a comparison of
@@ -1393,6 +1402,9 @@ jobs:
       # call, no real person. It restores the gates and removes its fixtures.
       - name: Prove S8B-05 CP2 synthetic spoken turn against real PostgreSQL (free)
         run: npm run prove:live-call-spoken-turn-synthetic:integration
+      # R2 WP1 (QAN-BL-CI-05): the one cleanup the live-call proofs share, with a planted leak that it must name. One rolled-back transaction.
+      - name: Prove the shared proof cleanup (a planted leak is named) against real PostgreSQL
+        run: npm run prove:proof-teardown:integration
       # S8B-05 CP3: migration 0191 (the ordered half-exchange establishment) - the queue states and their order by
       # call_turn_index (pre-call exchanges first, O3b), the ASSISTANT half queued at the close, the half coordinator (no
       # out-of-order, no duplicate commit), the claim / lease / retry / PARKED / ABANDONED_INTEGRITY paths, the shared session

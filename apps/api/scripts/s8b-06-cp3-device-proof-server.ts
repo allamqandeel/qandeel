@@ -187,7 +187,12 @@ const stimulusWaiters = new Set<() => void>();
  * recognition session (a reconnect opens a new one) hears it.
  */
 const spokenSegments: string[] = [];
-/** INTEL-LIVE-01 CP2: the connection epochs whose attention frames are withheld (`/proof/attention-hold`), and the open ones. */
+/**
+ * INTEL-LIVE-01 CP2: the connection epochs whose attention frames are withheld (`/proof/attention-hold`), and the open ones.
+ * QAN-BL-CI-16: the hold follows the call, so a connection that replaces a lost one is held too, until `/proof/drop` cuts
+ * the call on purpose: only the connection after that cut is free to restore what was withheld.
+ */
+let holdFollowsCall = false;
 const heldEpochs = new Set<number>();
 const openEpochs = new Set<number>();
 const callSockets = new Set<{ destroy(): void }>();
@@ -283,6 +288,10 @@ function watchedSink(sink: LiveCallSpeechSink): LiveCallSpeechSink {
       let lastPushAt: number | null = null;
       openStreams += 1;
       openEpochs.add(channel.epoch);
+      if (holdFollowsCall) {
+        heldEpochs.add(channel.epoch);
+        evidence('attention-hold-followed', { epoch: channel.epoch });
+      }
       const stream = sink.open({
         ...channel,
         accessToken: () => channel.accessToken(), latestCaptureMs: () => channel.latestCaptureMs(),
@@ -1041,10 +1050,11 @@ async function main(): Promise<void> {
       return { segments: segs.length, from: first, to: last };
     }
 
-    /** INTEL-LIVE-01 CP2: withholds (on=1) the attention frames of the connections open now, or stops withholding (on=0). */
+    /** INTEL-LIVE-01 CP2: withholds (on=1) the attention frames of the connections open now and of any that replaces them before `/proof/drop`, or stops withholding (on=0). */
     @Post('attention-hold')
     attentionHold(@Query('on') on: string) {
       if (on !== '1' && on !== '0') throw new HttpException('on 1|0', 400);
+      holdFollowsCall = on === '1';
       if (on === '0') heldEpochs.clear();
       else for (const epoch of openEpochs) heldEpochs.add(epoch);
       evidence('attention-hold', { on: on === '1', epochs: [...heldEpochs] });
@@ -1095,6 +1105,7 @@ async function main(): Promise<void> {
     /** INTEL-LIVE-01 CP2: cuts every live-call socket now (a network loss); the phone resumes on a new connection. */
     @Post('drop')
     drop() {
+      holdFollowsCall = false;
       const n = callSockets.size;
       for (const socket of [...callSockets]) socket.destroy();
       evidence('proof-drop', { sockets: n });

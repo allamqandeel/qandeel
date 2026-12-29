@@ -100,7 +100,13 @@ const REGISTERED_SCRIPTS = Object.freeze({
 });
 // Composite/CI-only registrations proven by CI reference alone.
 const REGISTERED_CI_REFERENCES = Object.freeze([
-  'verify:him-measurement-preflight',
+  // R2 WP1: the former one step `verify:him-measurement-preflight`, as its six real parts.
+  'test:him-structured-measurement-preflight-contract',
+  'test:api',
+  'test:database',
+  'typecheck:api',
+  'typecheck:api-scripts',
+  'build:api',
   'verify:foundation-integration-gate',
   'verify:a2-e2e-runtime-smoke',
   'verify:explicit-session-context-activation:integration',

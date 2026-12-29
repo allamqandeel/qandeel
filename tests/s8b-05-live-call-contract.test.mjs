@@ -665,49 +665,28 @@ test('L2 is the default (M1) and M1′ only when set exactly; the voice path kic
   }
 });
 
-// S8B-05 CP3 review correction (A2 smoke in API CI): a proof that drives an event-writing command leaves no runtime event
-// behind. The outbox names its subject `subject_user_id`, so the teardowns' `user_id` sweep never reaches it; a fixture event
-// left PENDING is older than any later event and fills the publisher's oldest-first batch (claim_runtime_events(20)), which
-// left the A2 smoke's own event PENDING after the CP3 proof. Every such teardown deletes by `subject_user_id` and the proof
-// counts what is left of the runtime outbox after it.
-test('every proof that writes runtime events removes its fixtures\' outbox rows by subject_user_id and proves none is left', () => {
-  const EVENT_WRITERS = /server_commit_live_call_turn_v1|server_close_live_call_exchange_v1|server_end_call_v1|server_close_ended_call_exchange_v1|finalize_conversation_turn/u;
-  const proofs = files('apps/api/scripts').filter((p) => p.endsWith('.ts')).filter((p) => {
-    const text = read(p);
-    return text.includes("column_name = 'user_id'") && EVENT_WRITERS.test(text);
-  });
-  assert.ok(proofs.includes('apps/api/scripts/s8b-05-cp3-live-analysis-proof.ts'), 'the CP3 proof is covered');
-  assert.ok(proofs.includes('apps/api/scripts/s8b-05-cp2-spoken-turn-synthetic-proof.ts'), 'the CP2 proof is covered');
-  for (const path of proofs) {
+// S8B-05 CP3 review correction (A2 smoke in API CI) and CP3 R2 (the S6-06 media proof's P04 on db832c72): a proof that
+// writes runtime events, or seals a call recording, once left its outbox events and its erasure keys in the shared CI
+// database, because a teardown that looks for `user_id` reaches neither; the usage and rating rows of its provider calls
+// stayed too (QAN-BL-CI-05). RE-ANCHORED by R2 WP1: no proof keeps its own list. Each erases through the ONE cleanup, whose
+// tables come from the database's own catalog, and compares EVERY base table's row count with the count before it.
+test('every live-call proof erases through the one catalog-driven cleanup and proves that every table is as it was', () => {
+  const proofs = files('apps/api/scripts').filter((p) => p.endsWith('.ts')).filter((p) => p !== 'apps/api/scripts/intel-04-thread-lifecycle-proof.ts' /* no call: its own threads */ && codeOnly(read(p)).includes('async function teardown('));
+  for (const name of ['s8b-05-live-call-synthetic-proof', 's8b-05-cp2-spoken-turn-synthetic-proof', 's8b-05-cp3-live-analysis-proof', 's8b-05-cp4-live-call-closure-proof']) {
+    assert.ok(proofs.includes(`apps/api/scripts/${name}.ts`), `${name} is covered`);
+  }
+  assert.ok(files('apps/api/scripts').filter((p) => p.endsWith('.ts')).every((p) => !read(p).includes("column_name = 'user_id'")), 'no proof keeps the former user_id sweep');
+  for (const path of [...new Set([...proofs, 'apps/api/scripts/call-attr-01-attribution-proof.ts'])]) {
     const text = codeOnly(read(path));
     const teardown = text.slice(text.indexOf('async function teardown('));
-    assert.match(teardown, /DELETE FROM public\.runtime_event_outbox WHERE subject_user_id = ANY\(\$1::uuid\[\]\)/u, `${path}: the teardown deletes its fixtures' events`);
-    assert.match(text, /count\(\*\) FROM public\.runtime_event_outbox WHERE subject_user_id = ANY\(\$1::uuid\[\]\)\)::int AS (?:events|outbox_events)/u,
-      `${path}: what the teardown left of the outbox is counted`);
+    assert.match(teardown, /await eraseFixtureHumans\(client, humans(?:, erasedKeys)?\);/u, `${path}: the one cleanup`);
+    assert.match(text, /const countsBefore = await tableCounts\(pool\);/u, `${path}: every table is counted before`);
+    assert.match(text, /residueOf\(countsBefore, (?:await tableCounts\(pool\)|countsAfter)\)/u, `${path}: and after`);
+    assert.match(text, /residue\.length === 0|assert\.deepEqual\(report\.residue, \[\]|changed\.length === 0/u, `${path}: a leftover of any kind fails the proof`);
   }
-});
-
-// S8B-05 CP3 R2 (API CI, the S6-06 media proof's P04 on db832c72): a proof that adds call segments and ends calls leaves no
-// erasure key behind. The END seals the recording, which queues every never-uploaded segment's key (0183
-// seal_call_recording_v1); the queue keys on storage_key, so the teardowns' `user_id` sweep never reaches it. Left behind,
-// 426 `voice-call/` keys came due and filled the media erasure worker's oldest-first claim of 25, so P04's photo keys were
-// never claimed. Every such teardown deletes its fixtures' keys before their objects, and the proof counts what is left.
-test('every proof that seals call recordings removes its fixtures\' erasure queue keys and proves none is left', () => {
-  const proofs = files('apps/api/scripts').filter((p) => p.endsWith('.ts')).filter((p) => {
-    const text = read(p);
-    return text.includes("column_name = 'user_id'") && /server_add_call_segment_v\d/u.test(text) && /server_end_call_v1/u.test(text);
-  });
-  assert.ok(proofs.includes('apps/api/scripts/s8b-05-cp3-live-analysis-proof.ts'), 'the CP3 proof is covered');
-  for (const path of proofs) {
-    const text = codeOnly(read(path));
-    const teardown = text.slice(text.indexOf('async function teardown('));
-    const queue = teardown.indexOf('DELETE FROM introduction_sharing_private.media_erasure_queue WHERE storage_key IN');
-    const objects = teardown.indexOf('DELETE FROM voice_private.recording_objects WHERE recording_id IN');
-    assert.ok(queue >= 0, `${path}: the teardown deletes its fixtures' erasure keys`);
-    assert.ok(queue < objects, `${path}: before the objects that name them`);
-    assert.match(text, /count\(\*\) FROM introduction_sharing_private\.media_erasure_queue WHERE storage_key = ANY\(\$2::text\[\]\)\)::int AS erasure_queue_keys/u,
-      `${path}: what the teardown left of the erasure queue is counted`);
-  }
+  const helper = codeOnly(read('apps/api/scripts/support/proof-teardown.ts'));
+  for (const pin of ["a.attname IN ('user_id', 'subject_user_id')", "WHERE k.contype = 'f' AND", "a.attname = 'storage_key'", "if (role !== 'replica') throw"]) assert.ok(helper.includes(pin), pin);
+  assert.doesNotMatch(helper, /voice_private|cognition_private|runtime_event_outbox|media_erasure_queue/u, 'it names no table: the catalog does');
   // verify-migration-0191's race fixtures are erased through the account erasure, which queues their keys the same way.
   const verifier = codeOnly(read('database/verify-migration-0191.mjs'));
   assert.match(verifier, /DELETE FROM introduction_sharing_private\.media_erasure_queue WHERE storage_key = ANY\(\$1::text\[\]\)/u, 'verify-0191 removes its fixtures\' erasure keys');

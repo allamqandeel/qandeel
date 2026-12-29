@@ -1,0 +1,532 @@
+{
+ "databaseId": 52527151754,
+ "workflowName": "Mobile CI",
+ "conclusion": "failure",
+ "jobs": [
+  {
+   "conclusion": "success",
+   "name": "Change-aware plan (VAL-01)",
+   "steps": [
+    {
+     "conclusion": "success",
+     "name": "Set up job"
+    },
+    {
+     "conclusion": "success",
+     "name": "Checkout"
+    },
+    {
+     "conclusion": "success",
+     "name": "Setup Node.js 22"
+    },
+    {
+     "conclusion": "success",
+     "name": "Plan the mobile gates against the cumulative diff and the latest update"
+    },
+    {
+     "conclusion": "success",
+     "name": "Post Setup Node.js 22"
+    },
+    {
+     "conclusion": "success",
+     "name": "Post Checkout"
+    },
+    {
+     "conclusion": "success",
+     "name": "Complete job"
+    }
+   ]
+  },
+  {
+   "conclusion": "success",
+   "name": "Fast mobile contract gate",
+   "steps": [
+    {
+     "conclusion": "success",
+     "name": "Set up job"
+    },
+    {
+     "conclusion": "success",
+     "name": "Checkout"
+    },
+    {
+     "conclusion": "success",
+     "name": "Setup Node.js 22"
+    },
+    {
+     "conclusion": "success",
+     "name": "Install dependencies from the root lockfile"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify repository preflight (Node >=22.13.0)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify npm-only toolchain contract"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify mobile foundation toolchain contract"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify mobile canonical state contract (T-02)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify Living Analysis Map runtime contract (T-04)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify Temporal Navigation Layer contract (T-06)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify Return Navigation Layer contract (T-07)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify Inspection + Orientation + Return Chrome contract (T-08)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify Living Analysis Map Motion System contract (T-10)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify Responsive Recomposition contract (T-11)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify Mobile Runtime Entry Preconditions contract (T-12P)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify Final Living Analysis Map Integration contract (T-12)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify Recovery / Persistence contract (T-13)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify Mobile Product Sign-In Gateway contract (T-14)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify Authenticated Personal Conversation Core contract (W1A-01)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify Account Identity + Verified Sign-up + First Use contract (W1B-01)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify Final Account Access Lifecycle contract (W2-01)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify Production Launch Identity contract (W2-02)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify General Settings + Appearance + Sign Out contract (W3-01)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify Account & Identity + Public ID contract (W3-02)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify Account & Identity completion + Security & Sign-in contract (W3-MEGA-A)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify Personal controls + Privacy & Data contract (W3-MEGA-S)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify Living Analysis World production visual port contract (VPORT-01)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify Temporal / Orientation / P2 final coherence contract (VPORT-02)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify A3-01 Activity & Attention Core + in-app production integration static contract"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify A3-02 Native Push, Permission & Platform Delivery static contract"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify S4-01 Shared World Reachability, Invitation & Birth static contract"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify S4-02 Shared Conversation & Material static contract"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify S4-03 Shared Lifecycle & Governance static contract"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify S4-04 Shared Activity, Notifications & Direct Entry static contract"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify S5-01 Public Reachability, Entry & Identity static contract"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify S5-02 Public Authoring, Rights, Draft / Review & Privacy static contract"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify S5-03A Public Semantic Interpretation & Publisher Review static contract"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify S5-03B Public Semantic Field, Stable Spatial Placement & Viewer Runtime static contract"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify S5-03C Public Explicit Relations + Integrity Closure static contract"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify S5-04 Public Discussion + @qandeel + Final Public Integration static contract"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify SHARED-VIS-01 Shared World Living Analysis static contract"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify S8B-06 CP1 native audio engine contract (the phone and the fake gateway speak the frozen live-call protocol v1 byte for byte, the gateway e2e on a real socket with libopus FEC uplink, one socket in src/voice-call, ws:// and the forced cut proof-only, the Android-only module with a pinned codec, no call lifecycle, no logging, VAD after AEC at 200 ms, no provider)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify S8B-06 CP2 native call lifecycle contract (Core-Telecom 1.0.1 outgoing, routes via requestEndpointChange only, the one phoneCall service with a CallStyle End; CallKit outgoing only with includesCallsInRecents=false and UIBackgroundModes exactly audio + voip with no PushKit; the complete iOS engine with vendored libopus FEC, onset rules, presented-position PLAYOUT; typed plugin mods; Voice Notes foreground-only; copy rows PROPOSED, no audio file, no provider; the native tests wired)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify S8B-06 CP3 call UI contract (one in-memory call owner above DepthComposition, the only Product LiveCallController, no socket in runtime-entry or integration; the server call truth and the call-safe strip; analysis-first catch-up on committed call turns; T1 TEXT_TURN through the one Conversation transport, PLAYOUT before TEXT_TURN; the disclosure in CONNECTING only; every call row the CP3 gate row, PROPOSED; no audio file, no provider)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify S8B-07 CP1-B mobile playback contract (the 28 Copy Gate R1.1 rows APPROVED verbatim in the record and the code, CL-11 with no final full stop; streaming only, no file, storage or cache; status every 10 s, at most 3 resumes a minute; original-audio apart from the map and the composite, the Replay player naming no audio; the V2 tuple the API's; the live call outranks it; the media base URL optional)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify S8B-07 CP2-A.1 continuous Replay contract (RS-02 / RS-03 / RS-04 APPROVED verbatim, RS-01 and RS-05 reused verbatim; the saved line stays and opens the saved Replay; one timeline drawn and stepped by the presentation clock alone; the iOS Replay gate's proof entry behind its flag, its three BG-10 cells and pinned Maestro)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify S8B-07 CP2-A.2 continuous Replay video contract (option (a): RN Skia 2.7.0 fontVariations patch applied by the root postinstall, pinned, fail-closed, idempotent and native build input; live COSMOS typography untouched; the in-app Replay draws K1V + READ-01 F2; frozen-hold drift and the two-second closing are the export's alone)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify the Stage-3 proof LEG-isolation contract (A3-02)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify ANDEEL Understanding surface contract (W3-MEGA-U U2)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify ANDEEL Understanding Contested / Under Review contract (W3-MEGA-U U3)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify Session Semantic Clock / SP / LH delivery contract (T-03A2)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify the native-impact classifier"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify change-aware validation + cross-run native reuse contract (VAL-01)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify deterministic Expo SDK 57 dependency validation contract (QAN-INF-03)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify native CI build/validation decoupling contract (QAN-INF-04)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Type-check mobile (TypeScript 5.9 line)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Lint mobile"
+    },
+    {
+     "conclusion": "success",
+     "name": "Unit and component tests (jest-expo)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Expo dependency validation (intentional typescript and react-native-skia exclusions)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Expo Doctor"
+    },
+    {
+     "conclusion": "success",
+     "name": "Prebuild idempotency gate (CNG Level 2)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Native launch identity gate (W2-02)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Native Introduction photo permission gate (S6-06)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Native Voice Note microphone gate (S8B-03)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Post Setup Node.js 22"
+    },
+    {
+     "conclusion": "success",
+     "name": "Post Checkout"
+    },
+    {
+     "conclusion": "success",
+     "name": "Complete job"
+    }
+   ]
+  },
+  {
+   "conclusion": "skipped",
+   "name": "Mobile contracts that read the changed paths (VAL-01)",
+   "steps": []
+  },
+  {
+   "conclusion": "cancelled",
+   "name": "iOS Release simulator app — BUILD PRODUCER",
+   "steps": []
+  },
+  {
+   "conclusion": "success",
+   "name": "Android Release APK (x86_64) — BUILD PRODUCER",
+   "steps": [
+    {
+     "conclusion": "success",
+     "name": "Set up job"
+    },
+    {
+     "conclusion": "success",
+     "name": "Checkout"
+    },
+    {
+     "conclusion": "success",
+     "name": "Setup Node.js 22"
+    },
+    {
+     "conclusion": "success",
+     "name": "Compute the build-input fingerprint"
+    },
+    {
+     "conclusion": "success",
+     "name": "Restore a build-compatible Release APK, if one exists"
+    },
+    {
+     "conclusion": "success",
+     "name": "Setup Temurin JDK 17"
+    },
+    {
+     "conclusion": "success",
+     "name": "Install dependencies from the root lockfile"
+    },
+    {
+     "conclusion": "success",
+     "name": "Generate the Android project (CNG)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Provision the pinned Android NDK (verified; bounded retry)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Build the Release APK (x86_64 for the emulator)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Stage the artifact and record its identity"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify the artifact provenance BEFORE it is published"
+    },
+    {
+     "conclusion": "success",
+     "name": "Publish the verified Release APK and its identity for the validation consumer"
+    },
+    {
+     "conclusion": "success",
+     "name": "Post Setup Temurin JDK 17"
+    },
+    {
+     "conclusion": "success",
+     "name": "Post Restore a build-compatible Release APK, if one exists"
+    },
+    {
+     "conclusion": "success",
+     "name": "Post Setup Node.js 22"
+    },
+    {
+     "conclusion": "success",
+     "name": "Post Checkout"
+    },
+    {
+     "conclusion": "success",
+     "name": "Complete job"
+    }
+   ]
+  },
+  {
+   "conclusion": "skipped",
+   "name": "iOS (iPhone 17 / iOS 26.5 simulator boot smoke)",
+   "steps": []
+  },
+  {
+   "conclusion": "success",
+   "name": "Android (API 36 emulator boot smoke)",
+   "steps": [
+    {
+     "conclusion": "success",
+     "name": "Set up job"
+    },
+    {
+     "conclusion": "success",
+     "name": "Checkout"
+    },
+    {
+     "conclusion": "success",
+     "name": "Setup Node.js 22"
+    },
+    {
+     "conclusion": "success",
+     "name": "Enforce the validation retry budget"
+    },
+    {
+     "conclusion": "success",
+     "name": "Setup Temurin JDK 17 (Maestro tooling path)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Download the verified Release APK produced by this run"
+    },
+    {
+     "conclusion": "success",
+     "name": "Verify the artifact provenance BEFORE anything is installed"
+    },
+    {
+     "conclusion": "success",
+     "name": "Install Maestro cli-2.10.0 (pinned; SHA-256 verified before extraction)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Guard the Maestro version"
+    },
+    {
+     "conclusion": "success",
+     "name": "Enable KVM for the emulator"
+    },
+    {
+     "conclusion": "success",
+     "name": "Free runner disk this job never uses (.NET, Haskell, Swift, CodeQL, PowerShell, Boost)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Install the emulator's SDK packages before the disk check"
+    },
+    {
+     "conclusion": "success",
+     "name": "Check the disk the emulator's data partition needs"
+    },
+    {
+     "conclusion": "success",
+     "name": "Boot smoke on the Android emulator (API 36, x86_64, google_apis)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Post Setup Temurin JDK 17 (Maestro tooling path)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Post Setup Node.js 22"
+    },
+    {
+     "conclusion": "success",
+     "name": "Post Checkout"
+    },
+    {
+     "conclusion": "success",
+     "name": "Complete job"
+    }
+   ]
+  },
+  {
+   "conclusion": "failure",
+   "name": "Validation evidence (VAL-01)",
+   "steps": [
+    {
+     "conclusion": "success",
+     "name": "Set up job"
+    },
+    {
+     "conclusion": "success",
+     "name": "Checkout"
+    },
+    {
+     "conclusion": "success",
+     "name": "Setup Node.js 22"
+    },
+    {
+     "conclusion": "success",
+     "name": "Record the contract gate's evidence for this head"
+    },
+    {
+     "conclusion": "failure",
+     "name": "Record the native gate's evidence for this head"
+    },
+    {
+     "conclusion": "success",
+     "name": "Publish the contract gate's evidence"
+    },
+    {
+     "conclusion": "success",
+     "name": "Publish the native gate's evidence"
+    },
+    {
+     "conclusion": "skipped",
+     "name": "Post Setup Node.js 22"
+    },
+    {
+     "conclusion": "success",
+     "name": "Post Checkout"
+    },
+    {
+     "conclusion": "success",
+     "name": "Complete job"
+    }
+   ]
+  }
+ ]
+}
