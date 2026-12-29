@@ -1,7 +1,7 @@
 # ANDEEL: Protection & Memory Control Completion, record and final report
 
 **Task:** `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion`
-**Status:** `NOT CLOSED. ENGINEERING ACCEPTED FOR INTEGRATION (PRODUCT OWNER, 2026-12-29); FORMAL ACCEPTANCE NOT MET`. One push, one Draft pull request and one CI cycle are authorized; the merge is a separate decision (section 13). The check of the real Luna stopped by its rule at request 46 of 58 (section 12) and does not go on. Nothing is merged, hosted or activated.
+**Status:** `NOT CLOSED. ENGINEERING ACCEPTED FOR INTEGRATION (PRODUCT OWNER, 2026-12-29); FORMAL ACCEPTANCE NOT MET`. Draft pull request #445; two CI cycles ran, and the last test cleanup is a local commit, not pushed (section 14). The merge is a separate decision. The check of the real Luna stopped by its rule at request 46 of 58 (section 12) and does not go on. Nothing is merged, hosted or activated.
 **Approved by the Product Owner, 2026-12-28:** W1 to W4 (W1 and W3 as amended) and the texts of the fact list in Arabic and English.
 **Contract:** [execution contract v1](ANDEEL_PROTECTION_AND_MEMORY_CONTROL_EXECUTION_CONTRACT_v1.md), section 15 binding. **Approved wording:** [W1 to W4](ANDEEL_LUNA_WORDING_FOR_APPROVAL_v1.md).
 **Branch:** `protection/memory-control-completion`, from `b1da53fb` (`main` `1f29b648` plus Stage 7's closure documents).
@@ -112,8 +112,8 @@ Expected **USD 0.08 to 0.23** (33 comparable requests cost 0.0436); ceiling **US
 ## 8. What still blocks the Final Integrated Real Experience
 
 1. Decided on 2026-12-29 (section 13): the 12 requests are cancelled and stay untested; a correction after a withdrawal is made on the list. **The ambiguous yes must be resolved before real personal data is activated.**
-2. One authorized push and API CI: `MATCH-07` and `CI-14` on the four PostgREST versions, `CI-17` on an unchanged head; Mobile CI for the new list, and one look at it on the Android phone.
-3. Independent of this task: provider qualification, the consent text and its activation, hosted migrations, `INTEL-07`, `INTEL-32`, `CI-12`.
+2. After the two CI cycles (section 14): `MATCH-07` and `CI-14` on PostgREST v13.0.8, v14.18 and v16.4, not reached yet; one look at the new list on the Android phone.
+3. Independent of this task: provider qualification, the consent text and its activation, hosted migrations, `INTEL-07`, `INTEL-32`, and the iOS verification carried to that experience by the Product Owner's direction: `CI-12` (`ITG-T9`, `UT-1`) and `CI-04` (the World gate).
 
 **Recommendation.** Ready for one authorized push and API CI, with formal acceptance recorded as not met: A10 is not met, A9 is shown once, A14 is not shown. No engineering or protection defect known here is left open. This is not a statement of readiness for production, nor a permission to use real personal data.
 
@@ -227,3 +227,38 @@ Expected **USD 0.08 to 0.23** (33 comparable requests cost 0.0436); ceiling **US
 **The database steps, once more, before the push (2026-12-29, free).** All 321 database steps of API CI ran on the final candidate, in four lanes side by side, each on its own database: 316 passed at once. Four (`0194`, `0195`, `0196`, `0207`) pin the list of migrations and had not been told of `0323` and `0324`; each was re-anchored to exactly those two names, asks for no less, and passed. One (`supabase-default-privilege-drift`) met a lane that was changing the same server-wide role, and passed alone. No step left a media key behind. The lanes are not GitHub's one sequence, so A2 keeps its status until CI gives it. No product code changed after `0cb9d69f`.
 
 **The closed network, as it stands.** `forward-safety` passed 25 of 35 with the network closed, for the two reasons of section 12, and was not run again. Neither the tests nor the guard were loosened. Its result with the network as CI has it is CI's to give.
+
+## 14. The two CI cycles and the last test cleanup (2026-12-29)
+
+**What GitHub ran.** Both cycles on Draft pull request #445; nothing was run again.
+
+| Workflow | `2b5cf789` | `3edd780a` |
+|---|---|---|
+| API CI | Stopped at `0323` Z1, a test defect | Every step before the live-PostgREST step passed in one sequence, `0316` to `0324` included. That step stopped in its last proof on v12.2.9, `CALL-ATTR-01` T-2: 26 of 27, a test defect |
+| Mobile CI | The iPhone smoke was given no machine; the rest passed | **Passed**, the iPhone 17 smoke included |
+| iOS live call | Given no machine | `ITG-01` to `ITG-09` passed. `ITG-T9` and `UT-1` failed, as on `main`; `UT-2` and `UT-3` not tested |
+| iOS World gate | iPhone 17 in Arabic passed; the other two were given no machine | **Not tested:** none of the three was given a machine |
+
+**The defect was in the tests, both times.** Older proofs remove their synthetic people with the foreign keys switched off, from a fixed list of schemas. `0323` added a table with a row for each person in a schema that was not on those lists, so the rows stayed. The account erasure of the product removes them, and Z1 still shows it.
+
+| Proof | Rows it left | Now |
+|---|---|---|
+| `s8b-05-cp2` spoken turn | 4 | Corrected in `3edd780a`; leaves none |
+| `call-attr-01` attribution | 4 | Corrected; leaves none |
+| `s8b-05-cp4` call closure | 1 | Corrected; leaves none |
+
+**No other proof is affected, and none was changed.** When `CALL-ATTR-01` began on `3edd780a`, after every other database step and every other proof of the loop on that version, the table held one row: the one of `s8b-05-cp4`.
+
+**Shown locally (free, synthetic).** The failure was first repeated as CI had it (0 to 4 rows, 26 of 27). Corrected, `CALL-ATTR-01` passed 27 of 27 on a database that already held leftovers, twice in a row, after `s8b-05-cp4` on a clean one, and over a real PostgREST. Listening, the live call and the spoken turn passed over it too and left nothing. That PostgREST is v16.6, the only one on this computer; it is not one of the four CI uses. No assertion changed, no product code, no migration, no instruction to Luna.
+
+**What the second cycle settles, and what it does not.**
+
+- **A2:** the database steps passed in GitHub's one sequence. The live-PostgREST step has not passed whole.
+- **`MATCH-07`:** P04 passed in API CI on v12.2.9, for the first time since 2026-12-14. v13.0.8, v14.18 and v16.4 were not reached. It stays a release blocker.
+- **`CI-14`:** on v12.2.9 every proof passed except the residue check above. The other three versions were not reached and are not passed.
+- **`CI-17`:** V-35a (5) passed in both of its runs, against the memory store and against S3.
+- **`forward-safety`:** passed 35 of 35 with the network as CI has it, in both cycles.
+
+**Carried to the Final Integrated Real Experience as mandatory verification (the Product Owner, 2026-12-29):** `ITG-T9` and `UT-1` to `UT-3` (`CI-12`), and the World gate on its three devices (`CI-04`). They were not reopened here and are not passed.
+
+**Formal acceptance stays not met** (A10; section 13). The ambiguous "Yes!!" must be resolved before real personal data is activated.

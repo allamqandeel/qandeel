@@ -4697,6 +4697,8 @@ The status is unchanged.
 - iPhone 17 en: passed. iPhone 17 ar: 26 PASS, 5 NOT TESTED (P-TAP-RAIL, P-TAP, F1-RESOLVED, P-PAN, P-PAN-RAIL), because Personal Analysis did not open. Small device en: 30 PASS, 1 NOT TESTED (X-PAN-ZOOMED, too few unambiguous nodes to compare).
 - The native XCUITest suites passed on both affected configurations. No case is recorded as a functional failure; the six are unverified, which is not a pass.
 
+*Re-observation (pull request #445, 2026-12-29; status unchanged; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md) section 14):* on `2b5cf789` (run 52405230986) iPhone 17 in Arabic passed and the other two configurations were given no machine; on `3edd780a` (run 52423230768) none was. Not tested, which is not a pass. By the Product Owner's direction this gate is a **mandatory verification item of the Final Integrated Real Experience** (`QAN-BL-INTEL-32`).
+
 ### `QAN-BL-CI-05` — Test-Fixture Cleanup / CI Hygiene: the S8B-05 CP2 Spoken-Turn Proof Leaves Orphaned Ledger Usage and Rating Rows in the Shared CI Database
 
 - **Title / Finding:** the teardown of `apps/api/scripts/s8b-05-cp2-spoken-turn-synthetic-proof.ts`
@@ -7784,6 +7786,8 @@ FAILED (its flow exceeded its 120 s bound): the same signature as main `b8eab425
 APPROVED EX-T11-01 and EX-T11-05 and Task 11 merged via pull request #434 as `87219b70` (the tree equals the reviewed head `4855c0ca`). On `4855c0ca` the gate stopped earlier, at ITG-07, an
 ordering race admitted as `QAN-BL-CI-13`; `ITG-T9` was not reached there.
 
+*Re-observation (pull request #445, head `3edd780a`, iOS live call 52423230713, 2026-12-29; status unchanged; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md) section 14):* `ITG-01` to `ITG-09` passed; `ITG-T9` and `UT-1` failed as on `main`; `UT-2` and `UT-3` not tested. By the Product Owner's direction this is a **mandatory verification item of the Final Integrated Real Experience** (`QAN-BL-INTEL-32`). Not passed.
+
 ---
 
 
@@ -8760,6 +8764,8 @@ request). Nothing here authorizes implementation (BG-07).
 
 *Protection & Memory Control (2026-12-28; local, not pushed; status unchanged; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md)):* the cause is shown: one queue holds photo and voice keys, the worker took the oldest 25 whatever their kind, and five verifiers left 54 voice keys behind. Each kind now has its share, a kind whose store is absent is never taken, a store that fails delays only its own kind (`0316`), and those verifiers remove their keys. The unchanged P04 passes locally with 100 older voice keys, on PostgREST v16.6 only. It stays a release blocker until P04 passes on the four versions in API CI.
 
+*Re-observation (pull request #445, head `3edd780a`, API CI 52423230692, 2026-12-29; status unchanged; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md) section 14):* **P04 passed on v12.2.9**, for the first time since 2026-12-14. The loop then stopped at a test-cleanup defect in `CALL-ATTR-01`, so v13.0.8, v14.18 and v16.4 were not reached. The release blocker stands until they pass.
+
 ### `QAN-BL-CI-14` — ISR-01 Stage 2 Live-PostgREST Evidence Not Reached at `def46fec` — Not Passed
 
 - **Origin.** The same run and step as `QAN-BL-MATCH-07`. The PostgREST loop stops at its first failure.
@@ -8805,6 +8811,8 @@ from the merge of its pull request). Nothing here authorizes implementation (BG-
 *Re-observation (pull request #444, head `845b8c3f`, merged as `1f29b648`, 2026-12-28; status unchanged; [record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) section 32):* API CI 52222613437 stopped at P04 on v12.2.9; the proofs after it and every proof on v13, v14 and v16 were not reached. Not passed.
 
 *Protection & Memory Control (2026-12-28; local, not pushed; status unchanged; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md)):* its cause is `QAN-BL-MATCH-07`'s. To be read again after the next authorized API CI run; not passed.
+
+*Re-observation (pull request #445, head `3edd780a`, API CI 52423230692, 2026-12-29; status unchanged; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md) section 14):* on v12.2.9 every proof of the loop was reached and passed, except `CALL-ATTR-01` T-2 at 26 of 27: its cleanup left four synthetic rows. Corrected locally, not pushed: 27 of 27, also over PostgREST v16.6. Every proof on v13.0.8, v14.18 and v16.4 was not reached and is not passed.
 
 ### `QAN-BL-INTEL-31` — Reading Writer / Reader Mismatch: a Stored Reading Whose Statement Has Edge Whitespace Fails Every Later Reply (Found as the C-20 Long-Call Preflight Failure)
 
@@ -8871,6 +8879,8 @@ the INTEL-31, C-20 and B-5 results on 2026-12-19. Exit criterion met.
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Intelligence Development Roadmap directive (2026-12-20; local, effective
 from the merge of its pull request). Nothing here authorizes implementation (BG-07).
+
+*Added to what is held (the Product Owner, 2026-12-29; status unchanged; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md) section 14):* the iOS verification that pull request #445 did not give: `ITG-T9` and `UT-1` to `UT-3` (`QAN-BL-CI-12`), and the World gate on its three devices (`QAN-BL-CI-04`). Mandatory, not passed.
 
 ---
 
@@ -9055,6 +9065,8 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` Stage 7 (2026-12-26; local, effective fro
 *Re-observation (pull request #444, head `845b8c3f`, merged as `1f29b648`, 2026-12-28; status unchanged; [record](e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) section 32):* the whole media proof, V-35a (5) included, passed once in API CI 52222613437. The cause is still unknown, so the item stays open by the Product Owner's direction.
 
 *Protection & Memory Control (2026-12-28; local, not pushed; status unchanged; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md)):* the explanation supported by evidence: every byte was right and only the final label was wrong, because the proof read at a speed at which the last piece can end in the same second as the limit. This is not an independently reproduced race. The proof now reads the last piece away from the limit and waits for each response's own report before it looks at it; every assertion is as it was and no product code changed. It passes locally. An unchanged head in API CI remains.
+
+*Re-observation (pull request #445, head `3edd780a`, API CI 52423230692, 2026-12-29; status unchanged; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md) section 14):* V-35a (5) passed in both runs of the proof, against the memory store and against S3, with its assertions as they were. It closes with its task, not here.
 
 ### `QAN-BL-INTEL-39` — ISR-01 ARC 1 Independent Acceptance (G4-E) Incomplete — Environmentally Interrupted — Not Passed
 

@@ -431,7 +431,7 @@ async function teardown(pool: PgPool, humans: string[], gates: Array<Record<stri
     await client.query(`DELETE FROM voice_private.recording_objects WHERE recording_id IN (${recordings})`, [humans]);
     await client.query('DELETE FROM public.runtime_event_outbox WHERE subject_user_id = ANY($1::uuid[])', [humans]);
     const owned = await client.query(`SELECT table_schema, table_name FROM information_schema.columns
-      WHERE column_name = 'user_id' AND table_schema IN ('voice_private', 'public', 'private', 'personal_data_private') AND table_name NOT IN ('users')
+      WHERE column_name = 'user_id' AND table_schema IN ('voice_private', 'public', 'private', 'personal_data_private', 'cognition_private') AND table_name NOT IN ('users')
         AND table_name IN (SELECT table_name FROM information_schema.tables t WHERE t.table_schema = columns.table_schema AND t.table_type = 'BASE TABLE')`);
     for (const row of owned.rows) {
       await client.query(`DELETE FROM "${String(row.table_schema)}"."${String(row.table_name)}" WHERE user_id = ANY($1::uuid[])`, [humans]);
