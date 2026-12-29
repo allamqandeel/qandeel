@@ -13,6 +13,7 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import process from 'node:process';
+import { classifyPath } from '../validation/change-planner.mjs';
 
 export const GATE_WORKFLOW = 'ios-targeted-gate.yml';
 export const GATE_JOB = 'iOS Targeted Gate — live call (iPhone 17, iOS 26.5)';
@@ -21,7 +22,7 @@ export const GATE_JOB = 'iOS Targeted Gate — live call (iPhone 17, iOS 26.5)';
 export function cannotReach(file) {
   const path = String(file ?? '').trim().replace(/\\/gu, '/');
   if (path === '') return null;
-  if (path.startsWith('docs/') || /^[^/]+\.md$/u.test(path)) return 'prose';
+  if (classifyPath(path).kind === 'DOC') return 'prose'; // the change planner's own definition
   if (path.startsWith('tests/')) return 'a root contract: never on the phone';
   if (/^apps\/mobile\/src\/.*(?:\/__tests__\/.+|\.test\.[jt]sx?)$/u.test(path)) return 'a Jest test: never bundled';
   if (/^apps\/api\/src\/.*\.spec\.ts$/u.test(path)) return 'an API unit test: never served';
