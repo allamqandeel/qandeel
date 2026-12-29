@@ -277,8 +277,6 @@ const shipped = () => {
     pkg: read('package.json'),
     workflow: read('.github/workflows/api-ci.yml'),
     record: readIfPresent(RECORD),
-    state: readIfPresent('ANDEEL_CURRENT_STATE.md'),
-    map: readIfPresent('ANDEEL_PROJECT_MAP.md'),
   };
 };
 
@@ -530,7 +528,6 @@ const DETECTORS = {
       if (!w.record.includes(evidence)) out.push(`the record names the evidence class ${evidence}`);
     }
     if (!/PR #348/u.test(w.record)) out.push('the record proves S7-02 merged via PR #348');
-    if (w.state !== null && !/S7-02[^\n]*MERGED[^\n]*#348|#348[^\n]*S7-02/u.test(w.state)) out.push('Current State proves S7-02 merged via PR #348');
     // S7-04 RE-ANCHOR (2026-10-19): S7-03 merged through PR #349; the Project Map's current task is S7-04, and S7-03 stands
     // beneath it as the previous task, as written at its closing change.
     // S7-05 RE-ANCHOR (2026-10-20): S7-04 merged through PR #350; the current task is S7-05.
@@ -543,16 +540,6 @@ const DETECTORS = {
     // S8A-05 stands beneath it.
     // S8B-02 RE-ANCHOR (2026-10-30): S8B-01 merged through PR #366; the current task is S8B-02, and S8B-01 stands beneath it.
     // S8B-03 RE-ANCHOR (2026-10-31): S8B-02 merged through PR #368; the current task is S8B-03, and S8B-02 stands beneath it.
-    if (w.map !== null && !/^> \*\*CURRENT IMPLEMENTATION TASK: S8B-03 — Personal Voice Notes\*\*/mu.test(w.map)) out.push('the Project Map names S8B-03 as current');
-    if (w.map !== null && !/^> \*\(Previous, S8B-02, as written at its closing change; merged through PR #368:\)\* \*\*CURRENT IMPLEMENTATION TASK: S8B-02 — Voice Foundation\*\*/mu.test(w.map)) out.push('the Project Map keeps S8B-02 beneath S8B-03');
-    if (w.map !== null && !/^> \*\(Previous, S8B-01, as written at its closing change; merged through PR #366:\)\* \*\*CURRENT IMPLEMENTATION TASK: S8B-01 — Voice Runtime Contract & Provider Evidence\*\*/mu.test(w.map)) out.push('the Project Map keeps S8B-01 beneath S8B-02');
-    if (w.map !== null && /^> \*\*CURRENT IMPLEMENTATION TASK: S8B-01/mu.test(w.map)) out.push('the merged S8B-01 is no longer the current task');
-    if (w.map !== null && !/^> \*\(Previous, S8A-05, as written at its closing change; merged through PR #363:\)\* \*\*CURRENT IMPLEMENTATION TASK: S8A-05 — Public World: Write Your Topic\*\*/mu.test(w.map)) out.push('the Project Map keeps S8A-05 beneath S8B-01');
-    if (w.map !== null && !/^> \*\(Previous, S8A-04, as written at its closing change; merged through PR #358:\)\* \*\*CURRENT IMPLEMENTATION TASK: S8A-04 — Shared Social Understanding & Trusted Identity\*\*/mu.test(w.map)) out.push('the Project Map keeps S8A-04 beneath S8A-05');
-    if (w.map !== null && !/^> \*\(Previous, S8A-03, as written at its closing change; merged through PR #355:\)\* \*\*CURRENT IMPLEMENTATION TASK: S8A-03 — Personal Understanding Reality\*\*/mu.test(w.map)) out.push('the Project Map keeps S8A-03 beneath S8A-04');
-    if (w.map !== null && !/^> \*\(Previous, S8A-02, as written at its closing change; merged through PR #354:\)\* \*\*CURRENT IMPLEMENTATION TASK: S8A-02 — QANDEEL Conversational Personality & DeepSeek Real-Model Quality\*\*/mu.test(w.map)) out.push('the Project Map keeps S8A-02 as the previous task');
-    if (w.map !== null && !/^> \*\(Previous, S8A-01, as written at its closing change; merged through PR #353:\)\* \*\*CURRENT IMPLEMENTATION TASK: S8A-01 — DeepSeek Production Integration & First Real Conversation\*\*/mu.test(w.map)) out.push('the Project Map keeps S8A-01 as the previous task');
-    if (w.map !== null && !/^> \*\(Previous, S7-03, as written at its closing change; merged through PR #349:\)\* \*\*CURRENT IMPLEMENTATION TASK: S7-03 — Historical Replay Composite Visual Proof\*\*/mu.test(w.map)) out.push('the Project Map keeps S7-03 as the previous task');
     return out;
   },
 };

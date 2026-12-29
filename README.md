@@ -10,14 +10,14 @@ This repository is the canonical codebase for the product. Engineering implement
 
 ## Start here
 
-1. [`QANDEEL_CURRENT_STATE.md`](QANDEEL_CURRENT_STATE.md) — where the project stands, per domain, and where each
-   domain's authority lives.
-2. [`QANDEEL_PROJECT_MAP.md`](QANDEEL_PROJECT_MAP.md) — the repository map, the authority precedence, and the
+1. [`QANDEEL_CURRENT_STATE.md`](QANDEEL_CURRENT_STATE.md) — what is true now, per domain.
+2. [`QANDEEL_PROJECT_MAP.md`](QANDEEL_PROJECT_MAP.md) — structure, core rules, authority precedence, and the
    historical documents that must not be read as current.
-3. [`QANDEEL_PRODUCT_ROADMAP.md`](QANDEEL_PRODUCT_ROADMAP.md) — the Product Owner's current forward sequencing;
+3. [`QANDEEL_PRODUCT_ROADMAP.md`](QANDEEL_PRODUCT_ROADMAP.md) — the one approved plan to launch;
    it opens no implementation task by itself.
-4. [`docs/qandeel-canonical-backlog-v1.md`](docs/qandeel-canonical-backlog-v1.md) — the one canonical cross-task
-   backlog.
+4. [`docs/qandeel-canonical-backlog-v1.md`](docs/qandeel-canonical-backlog-v1.md) — open obligations,
+   defects and risks.
+5. [`docs/future-improvements/`](docs/future-improvements/) — approved improvements for after launch.
 
 Coding agents also follow [`AGENTS.md`](AGENTS.md). Current State and Project Map are locators. The Product
 Roadmap records Product Owner sequencing but creates no Product/runtime semantics and does not authorize coding.
@@ -26,19 +26,19 @@ Roadmap records Product Owner sequencing but creates no Product/runtime semantic
 
 The repository holds two different kinds of material. Keep them apart.
 
-- **Merged runtime implementation.** This covers the NestJS conversation and intelligence runtime, the
-  Living Analysis Map mobile client, and the Connected Worlds database runtime phases. Several of these are
+- **Merged implementation.** This covers the NestJS conversation and intelligence runtime, the mobile app with the
+  Living Analysis Map, voice and calls, Replay, and the Shared, Public and Introductions Worlds. Several of these are
   closed and frozen, and each one's lifecycle is stated by its own record.
-- **Frozen Product / design authority that production code does not yet implement.** This covers the I-08B
-  visual system and the Product proofs, among others.
+- **Frozen Product / design authority that production code does not yet implement.** See the archived records
+  and the Project Map.
 
 Neither is the finished Product. For each domain's lifecycle, what is implemented as opposed to only
 decided, and the open register, see [`QANDEEL_CURRENT_STATE.md`](QANDEEL_CURRENT_STATE.md). The forward order is
 now recorded in [`QANDEEL_PRODUCT_ROADMAP.md`](QANDEEL_PRODUCT_ROADMAP.md); each concrete task still requires its
 own Task Contract.
 
-Provider rule (frozen): model providers sit behind the Model Router, and a realtime voice provider will sit
-behind a Voice Adapter. No voice runtime exists yet (`QAN-BL-VOICE-01`).
+Provider rule (frozen): model providers sit behind the Model Router, and realtime voice providers sit behind a Voice
+Adapter. Voice and calls are built and merged; their gates are closed until they are qualified for real use.
 
 ## Working rule
 

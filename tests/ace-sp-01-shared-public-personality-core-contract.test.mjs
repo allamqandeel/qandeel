@@ -14,7 +14,6 @@
 // File reads only. No database, no network, no `.env`, no provider key.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
@@ -35,7 +34,7 @@ const amendment = await read(AMENDMENT);
 const index = await read('docs/canonical-authority/CANONICAL_AUTHORITY_INDEX.md');
 const provenance = await read(`${CW2}/CW2_SOURCE_PROVENANCE.sha256`);
 const record = await read(RECORD);
-const backlog = await read('docs/qandeel-canonical-backlog-v1.md');
+const backlog = await read('docs/archive/2026-12-reconciliation/BACKLOG_UNTIL_2026-12-29.md');
 const packageJson = JSON.parse(await read('package.json'));
 const apiCi = await read('.github/workflows/api-ci.yml');
 
@@ -166,10 +165,6 @@ test('authority before code: the standalone amendment, registered; CW2-03 / 04 /
   assert.ok(row, 'the Canonical Authority Index has a row for the amendment');
   assert.match(row, /`LATER CONTROLLED AMENDMENT — BINDS ONLY IN ITS NAMED SCOPE`/u);
   assert.match(index, /^- the ACE-SP-01 Shared \/ Public QANDEEL Personality Core controlled amendment, in its named scope;$/mu);
-  if (existsSync(new URL('ANDEEL_PROJECT_MAP.md', root))) {
-    const map = await read('ANDEEL_PROJECT_MAP.md');
-    assert.ok(map.includes('QANDEEL_ACE-SP-01_SHARED_PUBLIC_PERSONALITY_CORE_CONTROLLED_AMENDMENT_v1.0.md'), 'Project Map rule 2 names it');
-  }
   for (const file of [
     'architecture/QANDEEL_CW2-03_SHARED_WORLD_RUNTIME_ARCHITECTURE_v1.0_FROZEN.md',
     'architecture/QANDEEL_CW2-04_PUBLIC_WORLD_RUNTIME_ARCHITECTURE_v1.0_FROZEN.md',

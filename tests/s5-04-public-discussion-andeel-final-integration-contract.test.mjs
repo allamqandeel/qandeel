@@ -170,13 +170,13 @@ test('8 — ONE S5-04 Product Copy Gate, both languages, CLOSED 12 / 12 by the P
   assert.ok(!server.includes('طلب علاقة جديد مع إحدى تجاربك في العالم العام.'), 'the superseded row 11 Arabic is gone');
 });
 
-test('9 — governance: the record, the backlog and the locators tell the same Stage-5 truth', () => {
+test('9 — governance: the record and the backlog tell the same Stage-5 truth', () => {
   assert.ok(existsSync(new URL(RECORD, root)), 'the primary record exists');
   const record = read(RECORD);
   assert.match(record, /\*\*Status:\*\* `CLOSED \/ READY FOR PRODUCT OWNER MERGE DECISION — NOT MERGED`/u);
   assert.match(record, /ON MERGE OF S5-04: Stage 5 becomes DONE \/ MERGED/u);
   assert.match(record, /QAN-BL-CW-03 \/ SHARED-VIS-01 becomes NEXT/u);
-  const backlog = read('docs/qandeel-canonical-backlog-v1.md');
+  const backlog = read('docs/archive/2026-12-reconciliation/BACKLOG_UNTIL_2026-12-29.md');
   assert.match(backlog, /\| `QAN-BL-VIS-01` \| Heavy-History \/ Long-Term Living Analysis World Density \+ LOD Stress Proof \| `LA-SCALE-01 — Living Analysis Heavy-History \/ Dense-World Scale & LOD Proof` \| `HIGH` \| `DEFERRED — OWNED` \|/u);
   assert.match(backlog, /\| `QAN-BL-CW-04` \| Public Lightweight Reactions Runtime \(PG-07\) \| `PUBLIC-REACTIONS-01 — Public Lightweight Reactions Runtime` \| `MEDIUM` \| `DEFERRED — OWNED` \|/u);
   // RE-ANCHORED by GOV-REC-01 (2026-10-12, validation only; tightened by its review R1): SHARED-VIS-01 (PR #321) later
@@ -185,14 +185,5 @@ test('9 — governance: the record, the backlog and the locators tell the same S
   assert.equal((backlog.match(/^\| `QAN-BL-CW-03` \|/gmu) ?? []).length, 1);
   assert.match(backlog, /^\| `QAN-BL-CW-03` \|[^\n]*\| `CLOSED — TOMBSTONE` \|$/mu, 'SHARED-VIS-01 is not started here');
   assert.match(backlog, /### `QAN-BL-CW-03` — [^\n]*\n\n- \*\*Closing task:\*\* `SHARED-VIS-01 — /u, 'closed by SHARED-VIS-01, not by S5-04');
-  // The root locators are asserted wherever they exist: always in the repository, never in the forward-safety mirror,
-  // which carries only the source trees.
-  if (existsSync(new URL('ANDEEL_CURRENT_STATE.md', root))) {
-    const state = read('ANDEEL_CURRENT_STATE.md');
-    assert.match(state, /S5-03C[^\n]*DONE \/ MERGED[^\n]*PR #318/u);
-    assert.match(state, /S5-04[^\n]*CLOSED \/ READY FOR PRODUCT OWNER MERGE DECISION/u);
-  }
-  if (existsSync(new URL('ANDEEL_PROJECT_MAP.md', root))) {
-    assert.match(read('ANDEEL_PROJECT_MAP.md'), /S5-04[^\n]*CLOSED \/ READY FOR PRODUCT OWNER MERGE DECISION/u);
-  }
+  // The root locators are checked by the governance-registers contract.
 });

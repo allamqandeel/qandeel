@@ -702,7 +702,7 @@ test('T-12 and T-13 remain unstarted: no provider, no locale authority, no journ
 // ---------------------------------------------------------------------------------------------
 
 test('the canonical backlog still says T-11 inherits nothing, and T-11 records it', () => {
-  const backlog = read('docs/qandeel-canonical-backlog-v1.md');
+  const backlog = read('docs/archive/2026-12-reconciliation/BACKLOG_UNTIL_2026-12-29.md');
   assert.match(backlog, /\| `T-11` \| none \|/u, 'the register says T-11 inherits none');
   assert.match(backlog, /T-11 inherits nothing from this backlog/u, 'and says so in prose');
   const doc = read('docs/responsive-recomposition-v1.md');

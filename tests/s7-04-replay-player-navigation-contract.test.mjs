@@ -348,8 +348,6 @@ const shipped = () => {
     pkg: read('package.json'),
     workflow: read('.github/workflows/api-ci.yml'),
     record: readIfPresent(RECORD),
-    state: readIfPresent('ANDEEL_CURRENT_STATE.md'),
-    map: readIfPresent('ANDEEL_PROJECT_MAP.md'),
   };
 };
 
@@ -541,7 +539,6 @@ const DETECTORS = {
     }
     for (const finding of ['G-1', 'F-2', 'S7-05']) if (!w.record.includes(finding)) out.push(`the record carries ${finding}`);
     if (!/PR #349/u.test(w.record)) out.push('the record proves S7-03 merged via PR #349');
-    if (w.state !== null && !/S7-03[^\n]*MERGED[^\n]*#349|#349[^\n]*S7-03/u.test(w.state)) out.push('Current State proves S7-03 merged via PR #349');
     // S7-05 RE-ANCHOR (2026-10-20): S7-04 merged through PR #350; the current task is S7-05, and S7-04 stands beneath it
     // as the previous task, as written at its closing change.
     // S8A-01 RE-ANCHOR (2026-10-21): S7-05 merged through PR #351; the current task is S8A-01, and S7-05 stands beneath it
@@ -554,18 +551,6 @@ const DETECTORS = {
     // S8A-05 stands beneath it.
     // S8B-02 RE-ANCHOR (2026-10-30): S8B-01 merged through PR #366; the current task is S8B-02, and S8B-01 stands beneath it.
     // S8B-03 RE-ANCHOR (2026-10-31): S8B-02 merged through PR #368; the current task is S8B-03, and S8B-02 stands beneath it.
-    if (w.map !== null && !/^> \*\*CURRENT IMPLEMENTATION TASK: S8B-03 — Personal Voice Notes\*\*/mu.test(w.map)) out.push('the Project Map names S8B-03 as current');
-    if (w.map !== null && !/^> \*\(Previous, S8B-02, as written at its closing change; merged through PR #368:\)\* \*\*CURRENT IMPLEMENTATION TASK: S8B-02 — Voice Foundation\*\*/mu.test(w.map)) out.push('the Project Map keeps S8B-02 beneath S8B-03');
-    if (w.map !== null && !/^> \*\(Previous, S8B-01, as written at its closing change; merged through PR #366:\)\* \*\*CURRENT IMPLEMENTATION TASK: S8B-01 — Voice Runtime Contract & Provider Evidence\*\*/mu.test(w.map)) out.push('the Project Map keeps S8B-01 beneath S8B-02');
-    if (w.map !== null && /^> \*\*CURRENT IMPLEMENTATION TASK: S8B-01/mu.test(w.map)) out.push('the merged S8B-01 is no longer the current task');
-    if (w.map !== null && !/^> \*\(Previous, S8A-05, as written at its closing change; merged through PR #363:\)\* \*\*CURRENT IMPLEMENTATION TASK: S8A-05 — Public World: Write Your Topic\*\*/mu.test(w.map)) out.push('the Project Map keeps S8A-05 beneath S8B-01');
-    if (w.map !== null && !/^> \*\(Previous, S8A-04, as written at its closing change; merged through PR #358:\)\* \*\*CURRENT IMPLEMENTATION TASK: S8A-04 — Shared Social Understanding & Trusted Identity\*\*/mu.test(w.map)) out.push('the Project Map keeps S8A-04 beneath S8A-05');
-    if (w.map !== null && !/^> \*\(Previous, S8A-03, as written at its closing change; merged through PR #355:\)\* \*\*CURRENT IMPLEMENTATION TASK: S8A-03 — Personal Understanding Reality\*\*/mu.test(w.map)) out.push('the Project Map keeps S8A-03 beneath S8A-04');
-    if (w.map !== null && !/^> \*\(Previous, S8A-02, as written at its closing change; merged through PR #354:\)\* \*\*CURRENT IMPLEMENTATION TASK: S8A-02 — QANDEEL Conversational Personality & DeepSeek Real-Model Quality\*\*/mu.test(w.map)) out.push('the Project Map keeps S8A-02 as the previous task');
-    if (w.map !== null && !/^> \*\(Previous, S8A-01, as written at its closing change; merged through PR #353:\)\* \*\*CURRENT IMPLEMENTATION TASK: S8A-01 — DeepSeek Production Integration & First Real Conversation\*\*/mu.test(w.map)) out.push('the Project Map keeps S8A-01 as the previous task');
-    if (w.map !== null && !/^> \*\(Previous, S7-05, as written at its closing change; merged through PR #351:\)\* \*\*CURRENT IMPLEMENTATION TASK: S7-05 — Replay Final Integration, Device Proof & Stage Closure\*\*/mu.test(w.map)) out.push('the Project Map keeps S7-05 as the previous task');
-    if (w.map !== null && !/^> \*\(Previous, S7-04, as written at its closing change; merged through PR #350:\)\* \*\*CURRENT IMPLEMENTATION TASK: S7-04 — Production Replay Player & Navigation\*\*/mu.test(w.map)) out.push('the Project Map keeps S7-04 as the previous task');
-    if (w.state !== null && !/S7-04[^\n]*MERGED[^\n]*#350/u.test(w.state)) out.push('Current State proves S7-04 merged via PR #350');
     return out;
   },
 };

@@ -5,7 +5,7 @@
 // flow, the version binding, the erasure, the race) is proven by database/verify-migration-0144.mjs against real
 // PostgreSQL, the API spec and the mobile Jest suite; nothing here substitutes for them.
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 const root = new URL('../', import.meta.url);
@@ -195,7 +195,7 @@ test('9 — the S5-03A Product Copy Gate: one gate, CLOSED by Product Owner appr
   assert.ok(s502.includes("status: 'S5-02 PRODUCT COPY GATE — CLOSED — 27 rows APPROVED (Product Owner, 2026-10-06)'"), 'the S5-02 gate is untouched');
 });
 
-test('10 — governance: the record, the backlog and the locators tell the same truth', () => {
+test('10 — governance: the record and the backlog tell the same truth', () => {
   const record = read(RECORD);
   assert.match(record, /^# QANDEEL — S5-03A Public Semantic Interpretation \+ Publisher Review — Implementation Record v1/u);
   assert.ok(record.includes('**Status:** **`S5-03A IMPLEMENTED — DRAFT PR #316 — R1 (ASSURE-F05 semantic erasure) APPLIED — S5-03A PRODUCT COPY GATE CLOSED (21 rows APPROVED, Product Owner, 2026-10-06) — NOT MERGED`**'));
@@ -208,7 +208,7 @@ test('10 — governance: the record, the backlog and the locators tell the same 
     'Remaining Stage-5 ownership', '`QAN-BL-ACCT-01` — still `HIGH`, `OPEN — UNASSIGNED`']) {
     assert.ok(record.includes(section), `the record carries: ${section}`);
   }
-  const backlog = read('docs/qandeel-canonical-backlog-v1.md');
+  const backlog = read('docs/archive/2026-12-reconciliation/BACKLOG_UNTIL_2026-12-29.md');
   // RE-ANCHORED by ACCT-DEL-01 (2026-10-17): the Product Owner re-owned QAN-BL-ACCT-01 to ACCT-DEL-01 (DEFERRED — OWNED);
   // it stays an open Connected Worlds launch blocker, never tombstoned by assignment (P-1). ACCT-DEL-01's closing change
   // (CP2) re-owns it, still open, to ACCT-DEL-02 for the Shared STANDARD / Public residue.
@@ -217,19 +217,5 @@ test('10 — governance: the record, the backlog and the locators tell the same 
   assert.match(backlog, /\*\*S5-03A reconciliation \(2026-10-06; Draft PR #316, not merged\)\.\*\*/u);
   assert.match(backlog, /\| `S5-03A — Public Semantic Interpretation \+ Publisher Review` \| none — no item names it;/u);
   assert.match(backlog, /- \*\*PR \/ SHA:\*\* PR #315, merged as `1a10127672f8db7ff475bca4732635bf88536730`/u);
-  // The root locators are asserted wherever they exist: always in the repository, never in the forward-safety mirror,
-  // which carries only the source trees.
-  if (existsSync(new URL('ANDEEL_CURRENT_STATE.md', root))) {
-    const state = read('ANDEEL_CURRENT_STATE.md');
-    // Re-anchored by S5-03B (B): S5-03A merged through PR #316; its record keeps its own pre-merge banner.
-    assert.match(state, /\| S5-03A — Public Semantic Interpretation \+ Publisher Review \(migration `0144`\) \| \*\*`MERGED \/ CLOSED` through PR #316 at `c9338af9ecbfcecccc281f96f52fab335ad9bc7b`\*\*/u);
-    assert.match(state, /\*\*8An ANDEEL AI Brain \/ Production LLM Runtime\*\* \(before\s+Voice\)/u);
-  }
-  if (existsSync(new URL('ANDEEL_PROJECT_MAP.md', root))) {
-    const map = read('ANDEEL_PROJECT_MAP.md');
-    // Re-anchored by S5-03B (B): the current task moved on; S5-03A is merged.
-    assert.match(map, /`S5-03A — Public Semantic Interpretation \+ Publisher Review` = \*\*`MERGED \/ CLOSED` through PR #316 at `c9338af9ecbfcecccc281f96f52fab335ad9bc7b`\*\*/u);
-    assert.ok(map.indexOf('| **8A — QANDEEL AI Brain / Production LLM Runtime** |') < map.indexOf('| **8B — Voice Runtime** |'), '8A before Voice');
-    assert.ok(map.indexOf('| **7 — Replay Product Integration** |') < map.indexOf('| **8A — QANDEEL AI Brain / Production LLM Runtime** |'), 'the order is unchanged');
-  }
+  // The root locators are checked by the governance-registers contract.
 });

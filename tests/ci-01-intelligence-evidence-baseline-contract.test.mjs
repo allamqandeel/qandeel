@@ -36,7 +36,7 @@ const PERSONALITY_RECORD = 'docs/conversational-personality-v1.md';
 
 const baseline = await read(BASELINE_RECORD);
 const personality = await read(PERSONALITY_RECORD);
-const backlog = await read('docs/qandeel-canonical-backlog-v1.md');
+const backlog = await read('docs/archive/2026-12-reconciliation/BACKLOG_UNTIL_2026-12-29.md');
 const packageJson = JSON.parse(await read('package.json'));
 
 // ---------------------------------------------------------------------------------------------

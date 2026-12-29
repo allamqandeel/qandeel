@@ -3,6 +3,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+// R1 (2026-12-29): the registers' own contract runs with this gate, so CI runs it wherever it runs this file.
+import './governance-registers-contract.test.mjs';
 
 // QAN-GOV-03 — the closure-governance gate.
 //

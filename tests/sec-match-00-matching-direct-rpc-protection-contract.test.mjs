@@ -231,7 +231,7 @@ test('the canonical records carry the amendment, and QAN-BL-ACCT-01 stays open',
   const runtime = read('docs/matching-introduction-runtime-v1.md');
   assert.match(runtime, /^## 47\. `SEC-MATCH-00` — controlled forward amendment to the `I-07A` direct-execute surface$/mu);
   assert.match(runtime, /^\*\*Phase:\*\* `I-07 — Introductions \/ Matching Runtime` — \*\*CLOSED \/ FROZEN\*\*$/mu, 'the phase banner is unchanged');
-  const backlog = read('docs/qandeel-canonical-backlog-v1.md');
+  const backlog = read('docs/archive/2026-12-reconciliation/BACKLOG_UNTIL_2026-12-29.md');
   // RE-ANCHORED by ACCT-DEL-01 (2026-10-17): the Product Owner confirmed the name, and the item is re-owned to
   // ACCT-DEL-01 as DEFERRED — OWNED in the same change as this pin, exactly as its D3 note required. It stays open (P-1).
   // At ACCT-DEL-01's closing change (CP2) the Matching / Introductions part is delivered and the item, still open, is

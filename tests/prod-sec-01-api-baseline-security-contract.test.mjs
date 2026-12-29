@@ -31,7 +31,7 @@ const FILES = {
   relay: `${API}/account/supabase-password-grant.service.ts`,
   migration: 'database/migrations/0133_supabase_default_privilege_drift_closure_v1.sql',
   edge: 'infra/LAUNCH_EDGE_SECURITY_CONTRACT_v1.md',
-  backlog: 'docs/qandeel-canonical-backlog-v1.md',
+  backlog: 'docs/archive/2026-12-reconciliation/BACKLOG_UNTIL_2026-12-29.md',
   instrumentation: `${API}/observability/instrumentation.ts`,
 };
 const shipped = Object.fromEntries(Object.entries(FILES).map(([key, path]) => [key, read(path)]));

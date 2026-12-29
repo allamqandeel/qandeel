@@ -39,7 +39,9 @@ const SELF = 'forward-safety-contract.test.mjs';
 
 /** Everything a root contract may read. Generated and installed trees are not part of the source. */
 const MIRRORED = ['.github', 'apps', 'database', 'docs', 'infra', 'packages', 'scripts', 'tests',
-  'package.json', 'package-lock.json', 'tsconfig.base.json', 'README.md', 'AGENTS.md', '.env.example', '.gitignore'];
+  'package.json', 'package-lock.json', 'tsconfig.base.json', 'README.md', 'AGENTS.md', '.env.example', '.gitignore',
+  // R1 (2026-12-29): the governance-registers contract reads the three root documents beside the backlog.
+  'QANDEEL_CURRENT_STATE.md', 'QANDEEL_PROJECT_MAP.md', 'QANDEEL_PRODUCT_ROADMAP.md'];
 const SKIP = /(?:^|[\\/])(?:node_modules|\.git|\.expo|\.turbo|coverage)(?:[\\/]|$)/u;
 
 const mirrorPath = createHarnessMirror('andeel-forward-safety-');

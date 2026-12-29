@@ -33,7 +33,7 @@ const ICONOGRAPHY = `${MOBILE}/iconography`;
 const GENERATED = `${ICONOGRAPHY}/p2-production.generated.ts`;
 const P2A = 'docs/design/p2-iconography/QANDEEL_P2-A_FINAL_ICONOGRAPHY_INTEGRATED_VISUAL_PROOF/source/src';
 const RECORD = 'docs/e2e/QANDEEL_VPORT_02_TIMELINE_ORIENTATION_P2_FINAL_COHERENCE_IMPLEMENTATION_RECORD_v1.md';
-const BACKLOG = 'docs/qandeel-canonical-backlog-v1.md';
+const BACKLOG = 'docs/archive/2026-12-reconciliation/BACKLOG_UNTIL_2026-12-29.md';
 
 function sourcesUnder(dir) {
   const found = [];

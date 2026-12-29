@@ -1,17 +1,20 @@
-# Qandeel Documentation
+# ANDEEL Documentation (formerly QANDEEL)
 
 ## START HERE / CURRENT STATE
 
 Read these before anything else in this index. Current State and Project Map are locators. The Product Roadmap
 records sequencing only; no file in this start-here set authorizes implementation without a scoped Task Contract.
 
-- [`../QANDEEL_CURRENT_STATE.md`](../QANDEEL_CURRENT_STATE.md) — the current state per domain. It keeps what
-  is implemented separate from what is only decided, and gives the open register.
+- [`../QANDEEL_CURRENT_STATE.md`](../QANDEEL_CURRENT_STATE.md) — what is true now, per domain.
 - [`../QANDEEL_PROJECT_MAP.md`](../QANDEEL_PROJECT_MAP.md) — the repository map, the authority precedence, the
   lifecycle / closure map and the historical traps.
-- [`../QANDEEL_PRODUCT_ROADMAP.md`](../QANDEEL_PRODUCT_ROADMAP.md) — the Product Owner's current sequencing;
+- [`../QANDEEL_PRODUCT_ROADMAP.md`](../QANDEEL_PRODUCT_ROADMAP.md) — the one approved plan to launch;
   it creates no Product/runtime semantics and opens no implementation task by itself.
-- [`qandeel-canonical-backlog-v1.md`](qandeel-canonical-backlog-v1.md) — the one canonical cross-task backlog.
+- [`qandeel-canonical-backlog-v1.md`](qandeel-canonical-backlog-v1.md) — open obligations, defects and risks.
+- [`future-improvements/`](future-improvements/) — approved improvements for after launch. Never required work.
+- [`final-roadmap/`](final-roadmap/) — the Product Owner's decision of 2026-12-29, the final reconciliation and step contracts.
+- [`archive/2026-12-reconciliation/`](archive/2026-12-reconciliation/README.md) — the governing documents as they stood before
+  2026-12-29. History, not the present state.
 - [`canonical-authority/CANONICAL_AUTHORITY_INDEX.md`](canonical-authority/CANONICAL_AUTHORITY_INDEX.md) —
   recovered authority omitted from GitHub: Experience Architecture Stages 0–6, Connected Worlds v2, plus the
   final I-08A Product Shell / IA / Naming and I-08N-01 Notification / Proactive Attention authority. Preservation,
@@ -28,7 +31,7 @@ are marked where later canonical work superseded them.
 ## Final Product Decision Closure (P1 – P4)
 
 All four roadmap tracks are `CLOSED / FROZEN` as Product / design contracts; production implementation of each remains
-open, and the End-to-End Product Experience Completeness Audit, the next roadmap phase, has not started.
+followed later, and the End-to-End audit is complete ([`e2e/`](e2e/E2E01_READ_FIRST.md)). *(Corrected 2026-12-29.)*
 
 - [P1 — User Identity / Preferences / QANDEEL Understanding](qandeel-p1-user-identity-preferences-understanding-canonical-closure.md) — **CLOSED / FROZEN**
 - [P2 — Final Iconography System](qandeel-p2-final-iconography-canonical-closure.md) — **CLOSED / FROZEN**

@@ -669,7 +669,7 @@ test('the canonical task document exists and records the three closed gates', ()
 });
 
 test('the auth-storage validation residue is admitted to the canonical backlog', () => {
-  const backlog = read('docs/qandeel-canonical-backlog-v1.md');
+  const backlog = read('docs/archive/2026-12-reconciliation/BACKLOG_UNTIL_2026-12-29.md');
   assert.match(backlog, /\| `QAN-BL-T12-04` \|/u, 'the item appears in the index');
   assert.match(backlog, /### `QAN-BL-T12-04` — Mobile Auth Session Storage Production Security \+ Device Validation/u);
   // The complete schema: every one of the eight fields the register requires.

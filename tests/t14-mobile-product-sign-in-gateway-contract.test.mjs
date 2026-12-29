@@ -40,7 +40,7 @@ const GATEWAY_DIR = `${MOBILE_SRC}/integration/auth-gateway`;
 const PRODUCT_ROOT = `${MOBILE_SRC}/integration/composition/ProductRoot.tsx`;
 const INTEGRATION_RUNTIME = `${MOBILE_SRC}/integration/runtime/integration-runtime.ts`;
 const DOC = 'docs/mobile-product-sign-in-gateway-v1.md';
-const BACKLOG = 'docs/qandeel-canonical-backlog-v1.md';
+const BACKLOG = 'docs/archive/2026-12-reconciliation/BACKLOG_UNTIL_2026-12-29.md';
 
 function listFiles(dir) {
   const out = [];

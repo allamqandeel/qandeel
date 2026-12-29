@@ -30,7 +30,7 @@ const CLIENT = 'apps/api/src/model-router/providers/deepseek/deepseek-client.ts'
 const M0135 = 'database/migrations/0135_ai_usage_cost_credit_ledger_v1.sql';
 const M0170 = 'database/migrations/0170_s8a_01_deepseek_provider_ledger_admission_v1.sql';
 const RECORD = 'docs/e2e/QANDEEL_S8A_01_DEEPSEEK_PRODUCTION_INTEGRATION_IMPLEMENTATION_RECORD_v1.md';
-const BACKLOG = 'docs/qandeel-canonical-backlog-v1.md';
+const BACKLOG = 'docs/archive/2026-12-reconciliation/BACKLOG_UNTIL_2026-12-29.md';
 const ADMITTED = {
   'QAN-BL-AI-01': ['`Stage 8A — QANDEEL AI Brain / Production LLM Runtime`', '`HIGH`'],
   'QAN-BL-AI-02': ['`Stage 8A — QANDEEL AI Brain / Production LLM Runtime`', '`HIGH`'],
@@ -42,8 +42,6 @@ const ADMITTED = {
 const world = () => ({
   router: read(ROUTER), config: read(CONFIG), client: read(CLIENT), m0135: read(M0135), m0170: read(M0170),
   record: readIfPresent(RECORD) ?? '', backlog: read(BACKLOG),
-  state: readIfPresent('ANDEEL_CURRENT_STATE.md'), map: readIfPresent('ANDEEL_PROJECT_MAP.md'),
-  roadmap: readIfPresent('ANDEEL_PRODUCT_ROADMAP.md'),
   pkg: JSON.parse(read('package.json')), apiCi: read('.github/workflows/api-ci.yml'),
 });
 
@@ -124,10 +122,6 @@ const detectors = {
       if (!row || !row.includes(`| ${owner} | ${severity} | \`DEFERRED — OWNED\` |`)) out.push(`the backlog index admits ${id}`);
       if (!w.backlog.includes(`### \`${id}\` — `)) out.push(`the backlog carries ${id} in full`);
     }
-    for (const [name, text] of [['Current State', w.state], ['the Project Map', w.map], ['the Roadmap', w.roadmap]]) {
-      // A checkout without the root locators (the forward-safety mirror) has nothing to check here.
-      if (text !== null && !text.includes(RECORD)) out.push(`${name} names the S8A-01 record`);
-    }
     if (w.pkg.scripts['test:s8a-01-deepseek-production-integration-contract'] !== 'node --test tests/s8a-01-deepseek-production-integration-contract.test.mjs') out.push('the contract has its npm script');
     if (w.pkg.scripts['verify:ai-usage-deepseek-admission:integration'] !== 'node --env-file-if-exists=.env database/verify-migration-0170.mjs') out.push('the 0170 verifier has its npm script');
     if (!/run: npm run test:s8a-01-deepseek-production-integration-contract\}/u.test(w.apiCi)) out.push('API CI runs this contract');
@@ -153,7 +147,6 @@ test('every detector catches a planted defect', () => {
     ['migrationViolations', (w) => ({ ...w, m0170: w.m0170.replace('COMMIT;', 'GRANT EXECUTE ON FUNCTION public.begin_ai_provider_call_v1 TO authenticated;\nCOMMIT;') }), '0170 grants, alters and writes nothing'],
     ['governanceViolations', (w) => ({ ...w, record: w.record.replace(/^\*\*Status:\*\* .*$/mu, '**Status:** CLOSED / MERGED') }), 'the record never claims its own merge'],
     ['governanceViolations', (w) => ({ ...w, backlog: w.backlog.replace('| `QAN-BL-AI-02` |', '| `QAN-BL-AI-0X` |') }), 'the backlog index admits QAN-BL-AI-02'],
-    ['governanceViolations', (w) => ({ ...w, map: (w.map ?? '').replaceAll(RECORD, 'docs/e2e/S8A.md') }), 'the Project Map names the S8A-01 record'],
   ];
   for (const [detector, plant, expected] of planted) {
     const planted = plant(world());

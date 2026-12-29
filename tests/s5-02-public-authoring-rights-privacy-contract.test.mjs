@@ -5,7 +5,7 @@
 // rights, the identity) is proven by database/verify-migration-0143.mjs against real PostgreSQL, the API spec and the
 // mobile Jest suite; nothing here substitutes for them.
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 const root = new URL('../', import.meta.url);
@@ -202,7 +202,7 @@ test('8 — governance: the record, QAN-BL-CW-01 tombstoned, QAN-BL-ACCT-01 stil
   for (const section of ['Content-verifier census', 'Concurrency', 'Product Copy Gate', 'Failure classification', 'Gap Matrix', 'Remaining Stage-5 ownership']) {
     assert.ok(record.includes(section), `the record carries: ${section}`);
   }
-  const backlog = read('docs/qandeel-canonical-backlog-v1.md');
+  const backlog = read('docs/archive/2026-12-reconciliation/BACKLOG_UNTIL_2026-12-29.md');
   assert.match(backlog, /\| `QAN-BL-CW-01` \| [^\n]* \| `S5-02 — Publishing \+ Rights \+ Draft\/Review \+ Privacy Closure` \| `HIGH` \| `CLOSED — TOMBSTONE` \|/u);
   // RE-ANCHORED by ACCT-DEL-01 (2026-10-17): the Product Owner re-owned QAN-BL-ACCT-01 to ACCT-DEL-01 (DEFERRED — OWNED);
   // it stays an open Connected Worlds launch blocker, never tombstoned by assignment (P-1). ACCT-DEL-01's closing change
@@ -210,15 +210,5 @@ test('8 — governance: the record, QAN-BL-CW-01 tombstoned, QAN-BL-ACCT-01 stil
   assert.match(backlog, /\| `QAN-BL-ACCT-01` \| [^\n]* \| `ACCT-DEL-02 — Account Deletion Across Shared STANDARD \/ Public` \| `HIGH` \| `DEFERRED — OWNED` \|/u);
   assert.match(backlog, /\*\*Current-truth note \(S5-02, 2026-10-06\)\.\*\* S5-02 creates a real Public authoring footprint/u);
   assert.match(backlog, /\*\*S5-02 reconciliation \(2026-10-06; Draft PR, not merged\)\.\*\*/u);
-  // The root locators are asserted wherever they exist: always in the repository, never in the forward-safety mirror,
-  // which carries only the source trees.
-  if (existsSync(new URL('ANDEEL_CURRENT_STATE.md', root))) {
-    const state = read('ANDEEL_CURRENT_STATE.md');
-    assert.match(state, /\| S5-01 — Public World Reachability, Entry & Identity Foundation \(migration `0142`\) \| \*\*`MERGED \/ CLOSED` through PR #314 at `8dfc7b38baa133c8cecbffea8c65ae17ddc245ff`\*\*/u);
-    // RE-ANCHORED by S5-03A (governance reconciliation, validation only): S5-02 merged through PR #315.
-    assert.match(state, /\| S5-02 — Publishing \+ Rights \+ Draft\/Review \+ Privacy Closure \(migration `0143`\) \| \*\*`MERGED \/ CLOSED` through PR #315 at `1a10127672f8db7ff475bca4732635bf88536730`\*\*/u);
-  }
-  if (existsSync(new URL('ANDEEL_PROJECT_MAP.md', root))) {
-    assert.match(read('ANDEEL_PROJECT_MAP.md'), /\*\(Historical: S5-02 was the current task until PR #315 merged on 2026-10-06\.\)\*/u);
-  }
+  // The root locators are checked by the governance-registers contract.
 });

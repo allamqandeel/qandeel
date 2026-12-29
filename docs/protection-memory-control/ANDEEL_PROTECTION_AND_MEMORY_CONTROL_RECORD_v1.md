@@ -1,7 +1,7 @@
 # ANDEEL: Protection & Memory Control Completion, record and final report
 
 **Task:** `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion`
-**Status:** `NOT CLOSED. ENGINEERING ACCEPTED FOR INTEGRATION (PRODUCT OWNER, 2026-12-29); FORMAL ACCEPTANCE NOT MET`. Draft pull request #445; two CI cycles ran, and the last test cleanup is a local commit, not pushed (section 14). The merge is a separate decision. The check of the real Luna stopped by its rule at request 46 of 58 (section 12) and does not go on. Nothing is merged, hosted or activated.
+**Status:** `ENGINEERING CLOSED — DELIVERED & VERIFIED, WITH DOCUMENTED EXCEPTIONS` (Product Owner, 2026-12-29); **formal acceptance NOT MET.** Merged into `main` as `491785e4` through pull request #445 (section 15). Nothing is hosted or activated, and real personal data is not authorized. Sections 1 to 14 are kept as they were written.
 **Approved by the Product Owner, 2026-12-28:** W1 to W4 (W1 and W3 as amended) and the texts of the fact list in Arabic and English.
 **Contract:** [execution contract v1](ANDEEL_PROTECTION_AND_MEMORY_CONTROL_EXECUTION_CONTRACT_v1.md), section 15 binding. **Approved wording:** [W1 to W4](ANDEEL_LUNA_WORDING_FOR_APPROVAL_v1.md).
 **Branch:** `protection/memory-control-completion`, from `b1da53fb` (`main` `1f29b648` plus Stage 7's closure documents).
@@ -262,3 +262,44 @@ Expected **USD 0.08 to 0.23** (33 comparable requests cost 0.0436); ceiling **US
 **Carried to the Final Integrated Real Experience as mandatory verification (the Product Owner, 2026-12-29):** `ITG-T9` and `UT-1` to `UT-3` (`CI-12`), and the World gate on its three devices (`CI-04`). They were not reopened here and are not passed.
 
 **Formal acceptance stays not met** (A10; section 13). The ambiguous "Yes!!" must be resolved before real personal data is activated.
+
+## 15. Merge and closure (2026-12-29)
+
+**The Product Owner's Final Merge Authorization.** Pull request #445 was approved at `0d7fdc7a` and merged; the task is recorded as **ENGINEERING CLOSED — DELIVERED & VERIFIED, with documented exceptions**. Not authorized: further corrective rounds, paid tests, hosted migrations, production activation.
+
+**The merge.** `491785e41306e6137b47a82ea47b84d091809f7f`, 2026-12-29 15:07 (+02:00), parents `1f29b648` and `0d7fdc7a`. Its content is identical to the approved head (one tree, `d68e13ca`), so what was verified is what is on `main`.
+
+**The last cycle, on `0d7fdc7a`** (one push, one attempt, nothing run again)
+
+| Workflow | Result |
+|---|---|
+| API CI 52505948308 | **Passed**, `0316` to `0324` included; API suite 9741 passed, 1 skipped |
+| Live PostgREST, on v12.2.9, v13.0.8, v14.18 and v16.4 | **Passed.** P04, the physical deletion of a removed photo, on each; `CALL-ATTR-01` 27 of 27 on each, 108 of 108 |
+| Mobile CI 52505948394 | **Passed**, 4922 passed, 3 skipped. The app was not built again, because nothing in it had changed; the iPhone 17 smoke is that of `3edd780a` |
+| iOS live call 52505948275 | **Failed.** `ITG-01` to `ITG-09` passed, `ITG-03` after recovery from a lost connection; `ITG-T9` and `UT-1` failed; `UT-2` and `UT-3` not tested |
+| iOS World gate 52505948285 | **Not passed; no case failed.** iPhone 17 en: five Personal cases not tested. iPhone SE: one not tested. iPhone 17 ar: no machine |
+
+**The iOS exceptions are accepted for engineering integration only.** Each case that failed, recovered, was cancelled or was not tested stays mandatory in the Final Integrated Real Experience (`CI-04`, `CI-12`, `INTEL-32`).
+
+**What this changes in section 2.** A2 is met: every database step and the whole live-PostgREST step passed in GitHub's one sequence. A1 is met on all four versions. A9 (shown once), A10 (not met) and A14 (not shown) stay as they are.
+
+**The development baseline.** The merged implementation is the active path, not an alternative: it adds no switch, and the two filters and the answer lists it replaces are gone (section 5). A development or evaluation server uses it once its database has `0316` to `0324`. No hosted database has them.
+
+**The seven inherited items (BG-08)**
+
+| Item | Disposition |
+|---|---|
+| `MATCH-07`, `CI-14`, `CI-17`, `INTEL-26` | `CLOSED — TOMBSTONE`; each entry says what met its exit criterion |
+| `INTEL-22` | Open. That another person's matter is never made the speaker's was seen in one round only |
+| `INTEL-47` | Open. A forgetting read in more than one part, and a matter named wrongly, have no evidence with the real Luna |
+| `INTEL-52` | Open. (p) the ambiguous yes, and (f), (k) to (n), (q), (r) |
+
+The three open items pass to `FINAL-INTEGRATED-REAL-EXPERIENCE — Android & iPhone`, the next task the Product Owner named. It is not started and needs its own authorization.
+
+**Blocking, unchanged**
+
+- **Before real personal data, that experience included:** the ambiguous "Yes!!" that caused an unintended forgetting twice (`INTEL-52` p); `INTEL-47`.
+- **Before the consent is activated:** `INTEL-22`; the consent text; provider qualification.
+- **Before release:** `INTEL-07`, `INTEL-32`, a way to the older facts in the list (`INTEL-52` k), the hosted migrations, and the other release items of the backlog.
+
+**CI on `main`.** The merge started the four workflows on `491785e4`: API CI 52527151616, Mobile CI 52527151754, iOS live call 52527151624, World gate 52527151818. They were still running when this section was written.
