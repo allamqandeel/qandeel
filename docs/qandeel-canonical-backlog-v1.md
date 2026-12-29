@@ -404,23 +404,23 @@ as a side effect of another task.
 | `QAN-BL-CI-13` | iOS Targeted Gate `ITG-07` Requires the Person's Correction Before the Turn Settles, an Order the Live Attention Contract Does Not Promise; a Correction That Arrives After the Settlement Is Not Shown Live | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
 | `QAN-BL-INTEL-21` | ISR-01 Retrieval: Secondary Performance and the Remaining Per-Item Read-Bar Paths (the Conversations Page, the Topic Page's Own Topic, `evidence_fence_v1`, `revision_readable_v1`, the Topic-Name Item's First-Name Read; the 50k Hybrid Query About 1.2 s; `verify-migration-0259` About 40 Minutes in CI) — Performance Only | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-PUB-ERASE-01` | A Real Public World Publication Resting on a Deleted Conversation (a Published Replay's Public Experience) Is Held, Not Erased: the Product Behaviour Is Undecided (ISR-01 B-5) — Mandatory Before the Public World Launches | `Stage 9 — Economy + Launch Closure (release-readiness gate)` | `HIGH` | `DEFERRED — OWNED` |
-| `QAN-BL-INTEL-22` | ISR-01 Sensitive Inference Residue (B-4, `0255`): the Check Cannot Tell a Self-Disclosure From a Statement About Another Person, Re-evaluation of Already-Formed Knowledge Is Not Scheduled, Historical Replay Names Are Not Re-checked — PRIVACY, Activation Blocker | `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-22` | ISR-01 Sensitive Inference Residue (B-4, `0255`): the Check Cannot Tell a Self-Disclosure From a Statement About Another Person, Re-evaluation of Already-Formed Knowledge Is Not Scheduled, Historical Replay Names Are Not Re-checked — PRIVACY, Activation Blocker | `FINAL-INTEGRATED-REAL-EXPERIENCE — Android & iPhone` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-23` | ISR-01 Live Attention: an Evaluation Already in Flight at a Mode Change May Still Be Paid Once Before the Next Committed Turn Stops the Lane (Its Result Is Refused by the Commit Fence) — Cost Only | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `LOW` | `DEFERRED — OWNED` |
 | `QAN-BL-PROD-15` | ISR-01 ARC 1 Deploy Order: the API Requires Migrations `0258` and Later Applied First; Without Them Its Checks Fail Closed | `HOSTED-DEPLOY-01 — Hosted Database Catch-up Deployment & Data API Retry Gate` | `LOW` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-24` | ISR-01 Provider Refusal Classification Residue (`0260`): the LEGACY Semantic Chain Records a Consent Refusal as `PROVIDER_REJECTED`, and Live Attention Backs Off on It as `PROVIDER_FAILED` | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-25` | ISR-01 Derived Bar Residue (`0262`): a Reading Bound Only to a Topic Kept by an Open Erasure Run Is Not Derived-Barred Until the Run Ends — PRIVACY, Activation Blocker | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-VOICE-22` | ISR-01 `VOICE_RECORDING_V5` Residue (`0261`): Resuming a Call Already `ACTIVE` When V5 Becomes Current Does Not Re-check the Voice Consent (Segment Writes Do) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `LOW` | `CLOSED — TOMBSTONE` |
-| `QAN-BL-INTEL-26` | ISR-01 Bar Residue (`0266`): the Person's Own Tables Are Readable by Row-Level Security Through the Data API, Without the Bar (a Deleted Conversation's Turns Until Its Run Erases Them; a Barred, Never-Erased Item for Good) — PRIVACY, Activation Blocker | `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-26` | ISR-01 Bar Residue (`0266`): the Person's Own Tables Are Readable by Row-Level Security Through the Data API, Without the Bar (a Deleted Conversation's Turns Until Its Run Erases Them; a Barred, Never-Erased Item for Good) — PRIVACY, Activation Blocker | `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-INTEL-27` | ISR-01 `verify-migration-0259` Does Not Finish Within 20 Minutes on the Development PC (It Stalls After Scenario E2, With and Without `0268`); a Killed Run Leaves a Backend Holding Locks | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-MOB-07` | iOS: the First Screen Says Nothing When the Server Is Unreachable or Its Certificate Is Not Trusted | `UNASSIGNED` | `LOW` | `OPEN — UNASSIGNED` |
 | `QAN-BL-INTEL-28` | ISR-01 `verify-migration-0266.mjs:402` Asserts a Literal Row Count (4) That the Static Verifier-Hazard Contract Refuses (H4) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `LOW` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-INTEL-29` | ISR-01 Stage 2 Interpretation Residue: What Must Be Settled Before `INTERPRETATION` / `CONSOLIDATION` / `RECONCILIATION` Is Switched to `ACTIVE` for Anyone — Activation Blocker | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-30` | ISR-01 Future Engineering Review of the Semantic Path (Verification Cost, Source-Text Contract Censuses, Retired-Chain Removal) — Non-Blocking | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `LOW` | `DEFERRED — OWNED` |
-| `QAN-BL-MATCH-07` | S6-06 CP1 Media Erasure (P04): Physical Deletion of a Removed Introduction Photo Is Unverified at the ISR-01 Stage 2 Integration Head — Release Blocker | `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion` | `HIGH` | `DEFERRED — OWNED` |
-| `QAN-BL-CI-14` | ISR-01 Stage 2 Live-PostgREST Evidence Not Reached at `def46fec` (Everything After S6-06 CP1 P04 on v12.2.9, Including CALL-ATTR-01, and the Whole v13.0.8 / v14.18 / v16.4 Passes) — Not Passed | `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-MATCH-07` | S6-06 CP1 Media Erasure (P04): Physical Deletion of a Removed Introduction Photo Is Unverified at the ISR-01 Stage 2 Integration Head — Release Blocker | `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion` | `HIGH` | `CLOSED — TOMBSTONE` |
+| `QAN-BL-CI-14` | ISR-01 Stage 2 Live-PostgREST Evidence Not Reached at `def46fec` (Everything After S6-06 CP1 P04 on v12.2.9, Including CALL-ATTR-01, and the Whole v13.0.8 / v14.18 / v16.4 Passes) — Not Passed | `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-CI-15` | iOS Targeted Gate `ITG-03` Sends `/proof/speak` Once, About 1.3 s After End Is Drawn, Without Waiting for the Uplink — an Intermittent Gate Synchronization Race | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
 | `QAN-BL-CI-16` | iOS Targeted Gate `ITG-08` Holds Attention Frames on One Connection Only; a Spontaneous `4008 SILENCE` Resume During the Hold Delivers the Withheld Events and Fails the Step | `UNASSIGNED` | `MEDIUM` | `OPEN — UNASSIGNED` |
-| `QAN-BL-CI-17` | API CI `prove-0196-media-service` S07 V-35a (5) Failed on `main` `f061b96b`: a 60-Minute Audio File Resumed Under a One-Second Response Lifetime; Cause Not Established | `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-CI-17` | API CI `prove-0196-media-service` S07 V-35a (5) Failed on `main` `f061b96b`: a 60-Minute Audio File Resumed Under a One-Second Response Lifetime; Cause Not Established | `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion` | `MEDIUM` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-INTEL-31` | Reading Writer / Reader Mismatch: a Stored Reading Whose Statement Has Edge Whitespace Fails Every Later Reply (Found as the C-20 Long-Call Preflight Failure) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-INTEL-32` | ISR-01 Personal Product Acceptance Deferred to the Final Integrated Real Experience: the E2 Shadow, the `ACTIVE` Switch, A1 / A2 / A3-NH, A2-C5 and A3-I8 — Never Recorded as Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-33` | ISR-01 Created-Topic Duplicates (A1-T3c) Above the ≤ 5 % Target at the Stage 3 Hybrid — Not Passed | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
@@ -441,12 +441,12 @@ as a side effect of another task.
 | `QAN-BL-INTEL-44` | ISR-01 Shared Disclosure Check: the Request Declares an Empty List Without Its Items When a Reply Has No Claim Span (the Shape the Provider Refused in the Personal Capture) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-45` | ANDEEL — Intelligent Knowledge Retention & Evolution: Low-Value Information Is Kept as Durable Personal Knowledge (K6 2/12, then 5/12, Now 7/12) — Blocks General Production Activation and Public Release | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-46` | ANDEEL — What the Person Asks of Their Topics Is Understood and Not Carried Out: a Join Refused for One Extra Field, a Confirmation Refused Because It Came Before the Question, Luna's Own Joins Refused Within 24 Hours; and a Corrected Ended Fact Becomes Current Again | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `DEFERRED — OWNED` |
-| `QAN-BL-INTEL-47` | ANDEEL — A Reading Still Tells What the Person Asked to Be Forgotten When It Also Rests on Something Else — Blocks General Production Activation and Public Release | `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-47` | ANDEEL — A Reading Still Tells What the Person Asked to Be Forgotten When It Also Rests on Something Else — Blocks General Production Activation and Public Release | `FINAL-INTEGRATED-REAL-EXPERIENCE — Android & iPhone` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-48` | ANDEEL — Two Completed Intelligence Capabilities Are Off When a Setting Is Missing, and Nothing Says So (Live-Call Attention, the Person's Topic Corrections) — Before Stage 6B Implementation | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-INTEL-49` | ANDEEL — A Confirmed Forgetting Is Answered "I Have Forgotten That" While the Memory Stays Active and Is Used Again — Blocks General Production Activation and Public Release | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-INTEL-50` | ANDEEL — Proactive Intelligence: Luna Is Not Told Whether She Chose a Day or an Hour, and the Operational Limits Stay Reviewable From Real Experience | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-51` | ANDEEL — A Very Large Vault: the Reply's Read Nears Its Time Limit at 15,000 Items, and a Reflection Finds Four of Six Long Stories and Is Sent the Name of Every Open Part of the Person's Life | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `MEDIUM` | `DEFERRED — OWNED` |
-| `QAN-BL-INTEL-52` | ANDEEL — An Ordinary Sentence Is Taken as a Memory Correction by a Fixed Text Rule, and a True Memory Is Overwritten; a Confirmed "Forget It" With Two Matches Is Left Unfinished | `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-52` | ANDEEL — An Ordinary Sentence Is Taken as a Memory Correction by a Fixed Text Rule, and a True Memory Is Overwritten; a Confirmed "Forget It" With Two Matches Is Left Unfinished | `FINAL-INTEGRATED-REAL-EXPERIENCE — Android & iPhone` | `HIGH` | `DEFERRED — OWNED` |
 
 ---
 
@@ -4699,6 +4699,12 @@ The status is unchanged.
 
 *Re-observation (pull request #445, 2026-12-29; status unchanged; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md) section 14):* on `2b5cf789` (run 52405230986) iPhone 17 in Arabic passed and the other two configurations were given no machine; on `3edd780a` (run 52423230768) none was. Not tested, which is not a pass. By the Product Owner's direction this gate is a **mandatory verification item of the Final Integrated Real Experience** (`QAN-BL-INTEL-32`).
 
+*Re-observation (pull request #445, head `0d7fdc7a`, World gate run 52505948285, merged as `491785e4`, 2026-12-29; status unchanged; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md) section 15):* no case FAILED, and the gate is not passed.
+- iPhone 17 en: P-TAP-RAIL, P-TAP, F1-RESOLVED, P-PAN and P-PAN-RAIL NOT TESTED. Every step of Maestro's first launch completed, the app open and its thread visible; Maestro then did not end and was stopped at 150 s. Every other case PASS.
+- iPhone SE / 16e en: X-PAN-ZOOMED NOT TESTED (too few recognisable node cores). Every other case PASS.
+- iPhone 17 ar: cancelled, no machine; not evidence.
+- Accepted by the Product Owner for engineering integration only.
+
 ### `QAN-BL-CI-05` — Test-Fixture Cleanup / CI Hygiene: the S8B-05 CP2 Spoken-Turn Proof Leaves Orphaned Ledger Usage and Rating Rows in the Shared CI Database
 
 - **Title / Finding:** the teardown of `apps/api/scripts/s8b-05-cp2-spoken-turn-synthetic-proof.ts`
@@ -7788,6 +7794,8 @@ ordering race admitted as `QAN-BL-CI-13`; `ITG-T9` was not reached there.
 
 *Re-observation (pull request #445, head `3edd780a`, iOS live call 52423230713, 2026-12-29; status unchanged; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md) section 14):* `ITG-01` to `ITG-09` passed; `ITG-T9` and `UT-1` failed as on `main`; `UT-2` and `UT-3` not tested. By the Product Owner's direction this is a **mandatory verification item of the Final Integrated Real Experience** (`QAN-BL-INTEL-32`). Not passed.
 
+*Re-observation (pull request #445, head `0d7fdc7a`, iOS live call 52505948275, merged as `491785e4`, 2026-12-29; status unchanged; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md) section 15):* `ITG-01` to `ITG-09` passed, `ITG-03` after recovery from one lost connection (4008 SILENCE). `ITG-T9` and `UT-1` failed again; `UT-2` and `UT-3` not tested. Accepted for engineering integration only; mandatory in the Final Integrated Real Experience.
+
 ---
 
 
@@ -8187,7 +8195,7 @@ request). Stage 9 is not opened by this item. Nothing here authorizes implementa
 - **Anti-duplication.** Checked against `QAN-BL-INTEL-07` (the review's own release blocker, not this residue),
   `QAN-BL-INTEL-02` (ledger retention), `QAN-BL-INTEL-17` / `18` (superseded memory values) and `QAN-BL-AI-01` (provider
   enablement). None holds the sensitive-inference check's limits.
-- **Owner.** `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion` (re-owned 2026-12-28, the Product Owner's authorization of that task; before it: `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`).
+- **Owner.** `FINAL-INTEGRATED-REAL-EXPERIENCE — Android & iPhone` (re-owned 2026-12-29 at the closure of `PROTECTION-MEMORY-CONTROL-01`; the Product Owner named that task as the next one, not started and not authorized). Before it: `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion` (re-owned 2026-12-28, the Product Owner's authorization of that task; before it: `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`).
 - **Severity.** `HIGH`. The consent's promise is a privacy commitment to the person.
 - **Due point.** Before the cognitive-analysis consent is activated (the Copy-Gated `COGNITIVE_ANALYSIS_V1` installed
   and made binding). This is an activation blocker.
@@ -8204,6 +8212,8 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 G2 Closure (2026-12-15; loca
 request). Nothing here authorizes implementation (BG-07).
 
 *Protection & Memory Control (2026-12-28; local, not pushed; status unchanged; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md)):* (2) the older knowledge is checked before a consent is recorded, against what the person said for it and against it; when the check cannot finish, nothing is granted (`0322`). (4) a live call's carried context is checked, and what is dropped is counted for the person it is for, without content; Reflect counts too. (3) the Product Owner decided that historical Replay is outside this rule: a finished Replay changes only by deletion. (1) the Product Owner decided on one sentence of guidance to Luna and no classifier; the sentence waits for its approval word for word (W3), so this point, and the item, stay open.
+
+*Closing change (PROTECTION-MEMORY-CONTROL-01, pull request #445, head `0d7fdc7a`, merged as `491785e4`, 2026-12-29; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md) section 15):* stays `DEFERRED — OWNED`, a **blocker of the consent's activation**, and is re-owned. (2) and (4) are on `main` and passed in API CI. (3) was decided by the Product Owner: a finished Replay is outside this rule. Open: (1). The approved sentence (W3) reaches Luna, and she kept another person's matter as theirs in 2 of 2, one round only; the second round was cancelled, so it is not shown.
 
 ---
 
@@ -8377,7 +8387,7 @@ Tombstoned under BG-08.
 - **Owner.** `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion` (re-owned 2026-12-28, the Product Owner's authorization of that task; before it: `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`).
 - **Severity.** `HIGH`.
 - **Due point.** Before the cognitive-analysis consent is activated (an activation blocker).
-- **Status.** `DEFERRED — OWNED`.
+- **Status.** `CLOSED — TOMBSTONE` (was `DEFERRED — OWNED`).
 - **Exit criterion.** One of two outcomes. (a) No barred item, and nothing of a conversation under deletion, is readable
   by its owner through any table the Data API exposes, proven on real PostgreSQL as `authenticated` with a negative
   control. (b) The Product Owner records that owner-only table reads are outside the bar, and states the window.
@@ -8418,6 +8428,8 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` in the ARC 1 G2 Closure package d8 (2026-
 its pull request). Nothing here authorizes implementation (BG-07).
 
 *Protection & Memory Control (2026-12-28; local, not pushed; status unchanged; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md)):* the owner policies and the person's screens, map and export now ask the question the models ask, so nothing resting on something forgotten is readable (`0318`, with negative controls as `authenticated`). (1) every proactive item rests on a recorded intention with its lineage (`0309`) and shows one fixed sentence without content; no other path publishes one. The two readers of topic relations and topic conversations were traced: they give identifiers, the person's own title and their own first message, and bar what is deleted. Every point of the exit criterion is met locally; it closes with this task.
+
+*Closing change (PROTECTION-MEMORY-CONTROL-01, pull request #445, head `0d7fdc7a`, merged as `491785e4`, 2026-12-29; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md) section 15):* **`CLOSED — TOMBSTONE`.** Exit criterion (a) is met: `0318` passed in API CI 52505948308 as `authenticated`, with its negative controls, and point (1), the last one open, is met by the lineage of `0309` and an item that carries no content. The consent's other blockers stay where they are.
 
 ### `QAN-BL-INTEL-27` — ISR-01 `verify-migration-0259` Does Not Finish Within 20 Minutes on the Development PC (It Stalls After Scenario E2, With and Without `0268`); a Killed Run Leaves a Backend Holding Locks
 
@@ -8752,7 +8764,7 @@ request). Nothing here authorizes implementation (BG-07).
 - **Severity.** `HIGH`.
 - **Due point.** Before any production release (a release blocker). Integration of #436 / #437 proceeds under the
   Product Owner's conditional engineering exception of 2026-12-20.
-- **Status.** `DEFERRED — OWNED`.
+- **Status.** `CLOSED — TOMBSTONE` (was `DEFERRED — OWNED`).
 - **Exit criterion.** P04 (physical absence from storage, HEAD 404, no key, handle or media reference left) passes on
   all four PostgREST versions on the head to be released, or a diagnosed cause is corrected and so proven.
 
@@ -8765,6 +8777,8 @@ request). Nothing here authorizes implementation (BG-07).
 *Protection & Memory Control (2026-12-28; local, not pushed; status unchanged; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md)):* the cause is shown: one queue holds photo and voice keys, the worker took the oldest 25 whatever their kind, and five verifiers left 54 voice keys behind. Each kind now has its share, a kind whose store is absent is never taken, a store that fails delays only its own kind (`0316`), and those verifiers remove their keys. The unchanged P04 passes locally with 100 older voice keys, on PostgREST v16.6 only. It stays a release blocker until P04 passes on the four versions in API CI.
 
 *Re-observation (pull request #445, head `3edd780a`, API CI 52423230692, 2026-12-29; status unchanged; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md) section 14):* **P04 passed on v12.2.9**, for the first time since 2026-12-14. The loop then stopped at a test-cleanup defect in `CALL-ATTR-01`, so v13.0.8, v14.18 and v16.4 were not reached. The release blocker stands until they pass.
+
+*Closing change (PROTECTION-MEMORY-CONTROL-01, pull request #445, head `0d7fdc7a`, merged as `491785e4`, 2026-12-29; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md) section 15):* **`CLOSED — TOMBSTONE`.** The exit criterion is met: the cause was diagnosed and corrected (`0316`), and the unchanged P04 passed on v12.2.9, v13.0.8, v14.18 and v16.4 in one run, API CI 52505948308, on a head whose content is identical to `491785e4`. The proof stays in API CI and must pass again on the head that is released.
 
 ### `QAN-BL-CI-14` — ISR-01 Stage 2 Live-PostgREST Evidence Not Reached at `def46fec` — Not Passed
 
@@ -8793,7 +8807,7 @@ request). Nothing here authorizes implementation (BG-07).
 - **Owner.** `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion` (re-owned 2026-12-28, the Product Owner's authorization of that task; before it: `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`).
 - **Severity.** `HIGH`.
 - **Due point.** The next API CI run the Product Owner authorizes on this branch; before PR #436 is merged.
-- **Status.** `DEFERRED — OWNED`.
+- **Status.** `CLOSED — TOMBSTONE` (was `DEFERRED — OWNED`).
 - **Exit criterion.** The whole live-PostgREST loop passes on all four versions at the head to be merged.
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Stage 2 conditional integration closure (2026-12-19; local, effective
@@ -8813,6 +8827,8 @@ from the merge of its pull request). Nothing here authorizes implementation (BG-
 *Protection & Memory Control (2026-12-28; local, not pushed; status unchanged; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md)):* its cause is `QAN-BL-MATCH-07`'s. To be read again after the next authorized API CI run; not passed.
 
 *Re-observation (pull request #445, head `3edd780a`, API CI 52423230692, 2026-12-29; status unchanged; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md) section 14):* on v12.2.9 every proof of the loop was reached and passed, except `CALL-ATTR-01` T-2 at 26 of 27: its cleanup left four synthetic rows. Corrected locally, not pushed: 27 of 27, also over PostgREST v16.6. Every proof on v13.0.8, v14.18 and v16.4 was not reached and is not passed.
+
+*Closing change (PROTECTION-MEMORY-CONTROL-01, pull request #445, head `0d7fdc7a`, merged as `491785e4`, 2026-12-29; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md) section 15):* **`CLOSED — TOMBSTONE`.** The exit criterion is met: the whole live-PostgREST loop passed on all four versions at the head that was merged (API CI 52505948308), `CALL-ATTR-01` T-2 27 of 27 on each. The spoken-turn proof runs on v12.2.9 and v16.4 only, by the workflow's own design.
 
 ### `QAN-BL-INTEL-31` — Reading Writer / Reader Mismatch: a Stored Reading Whose Statement Has Edge Whitespace Fails Every Later Reply (Found as the C-20 Long-Call Preflight Failure)
 
@@ -8881,6 +8897,8 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Intelligence Development Roadmap d
 from the merge of its pull request). Nothing here authorizes implementation (BG-07).
 
 *Added to what is held (the Product Owner, 2026-12-29; status unchanged; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md) section 14):* the iOS verification that pull request #445 did not give: `ITG-T9` and `UT-1` to `UT-3` (`QAN-BL-CI-12`), and the World gate on its three devices (`QAN-BL-CI-04`). Mandatory, not passed.
+
+*Added at the merge of pull request #445 (`491785e4`, 2026-12-29; status unchanged; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md) section 15):* every iOS case of its last cycle that failed, passed only after recovery, was cancelled or was not tested stays mandatory here: `ITG-T9`, `UT-1` to `UT-3`, `ITG-03` (`QAN-BL-CI-12`), and the World gate on its three devices (`QAN-BL-CI-04`). **Before this experience uses real personal data, `QAN-BL-INTEL-52` (p) must be resolved.**
 
 ---
 
@@ -9057,7 +9075,7 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the ARC 1 Stage 3 conditional engineer
 - **Owner.** `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion` (re-owned 2026-12-28, the Product Owner's authorization of that task; before it: `UNASSIGNED` (BG-02)).
 - **Severity.** `MEDIUM`. To be raised if the bytes are found to differ.
 - **Due point.** Before the API CI is required green for a merge, and before any release of Replay audio.
-- **Status.** `DEFERRED — OWNED`.
+- **Status.** `CLOSED — TOMBSTONE` (was `DEFERRED — OWNED`).
 - **Exit criterion.** The cause is shown from evidence, corrected where it lies, and the scenario passes on an unchanged head in API CI without a weaker assertion.
 
 Admitted by `INTEL-SEMANTIC-REVIEW-01` Stage 7 (2026-12-26; local, effective from the merge that carries it). Nothing here authorizes implementation (BG-07).
@@ -9067,6 +9085,8 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` Stage 7 (2026-12-26; local, effective fro
 *Protection & Memory Control (2026-12-28; local, not pushed; status unchanged; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md)):* the explanation supported by evidence: every byte was right and only the final label was wrong, because the proof read at a speed at which the last piece can end in the same second as the limit. This is not an independently reproduced race. The proof now reads the last piece away from the limit and waits for each response's own report before it looks at it; every assertion is as it was and no product code changed. It passes locally. An unchanged head in API CI remains.
 
 *Re-observation (pull request #445, head `3edd780a`, API CI 52423230692, 2026-12-29; status unchanged; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md) section 14):* V-35a (5) passed in both runs of the proof, against the memory store and against S3, with its assertions as they were. It closes with its task, not here.
+
+*Closing change (PROTECTION-MEMORY-CONTROL-01, pull request #445, head `0d7fdc7a`, merged as `491785e4`, 2026-12-29; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md) section 15):* **`CLOSED — TOMBSTONE`.** V-35a (5) passed in both of its runs, against the memory store and against S3, in API CI 52423230692 and again in 52505948308, with no assertion weakened and no product code changed. The explanation is the one the evidence supports (the proof read its last piece in the same second as the limit); the race itself was never reproduced on purpose. A new failure reopens the item.
 
 ### `QAN-BL-INTEL-39` — ISR-01 ARC 1 Independent Acceptance (G4-E) Incomplete — Environmentally Interrupted — Not Passed
 
@@ -9407,7 +9427,7 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at the Integrated Intelligence Activation
 - **Proposed direction, not authorized.** Withhold a Reading as soon as any support was forgotten; Luna may form it again from what remains. Check by the same question every other text derived from several sources (contexts, the note, topic names and descriptions).
 - **Why deferred.** Found after the one corrective round of Stage 6A was used; its contract stops the work and returns it to the Product Owner.
 - **Anti-duplication.** `QAN-BL-INTEL-42` holds the integrity of stored knowledge in general; no item holds forgetting in text derived from several sources.
-- **Owner.** `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion` (re-owned 2026-12-28, the Product Owner's authorization of that task; before it: `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`).
+- **Owner.** `FINAL-INTEGRATED-REAL-EXPERIENCE — Android & iPhone` (re-owned 2026-12-29 at the closure of `PROTECTION-MEMORY-CONTROL-01`; the Product Owner named that task as the next one, not started and not authorized). Before it: `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion` (re-owned 2026-12-28, the Product Owner's authorization of that task; before it: `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`).
 - **Severity.** `HIGH`.
 - **Due point.** Before any real person's data is used on the unified path, and before general production activation and the first public release.
 - **Corrected locally (2026-12-25, authorized by the Product Owner at Checkpoint B; `0307`, not merged).** One forgotten thing among what a Reading was formed from or weighed against withholds it at once from Reply, Read, Reflect, retrieval by meaning and what a conversation still holds, before and after the erasure takes the row. A Memory made from a message forgotten in full, or from a withheld Memory, is withheld by the same question; the contexts, the note and the earlier picture ask it too. Shown by `verify-migration-0307` with its negative control and on a copy of the stored Life B case. [Record](e2e/intel-semantic-review-01/ANDEEL_STAGE6A_RECORD.md) section 11.
@@ -9436,6 +9456,8 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` at Stage 6A Checkpoint B (2026-12-24; loc
 *Protection & Memory Control (2026-12-28; local, not pushed; status unchanged; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md)):* **A protection defect found and corrected (finding 2c).** The search for what to forget ran without its owner's identity: started by its timer it was refused every time, and started during another person's message it could ask that person's consent and charge their account. It now always runs under its owner's identity, permission and account (`0317`; shown from the timer, after a restart, with two people at once, on a retry). Also corrected: the bars of deleted and not-permitted conversations hold for every message the search reads, openings included; a request whose permission or material changed before it is sent is refused, and an answer that arrives after such a change is not kept (`0317`); the person's own screens, map and export no longer show what rests on something forgotten, without being emptied while a search goes on (`0318`). The real-Luna obligation remains, so the item stays open.
 
 - **Found and corrected 2026-12-28 (`0324`, local).** Until the message that asks for a forgetting had been divided, its words could reach the next Reply request in `notWorkedThrough` (`0303`). It now asks what is withheld; shown with negative controls and on the whole application. With the real Luna: 8 of 8 forgetting requests and 2 of 2 new conversations held. The item stays open until the merge and API CI. [Record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md) sections 9 to 12.
+
+*Closing change (PROTECTION-MEMORY-CONTROL-01, pull request #445, head `0d7fdc7a`, merged as `491785e4`, 2026-12-29; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md) section 15):* stays `DEFERRED — OWNED`, a **blocker of real personal data and of release**, and is re-owned. The corrections are on `main` and their verifiers passed in API CI. With the real Luna, forgetting was as required in 8 of 8, a Reading built on the forgotten matter included. Open: what `QAN-BL-INTEL-49` left here (a matter read in more than one part; a matter named wrongly; one formed again from facts that were not named) has no real-model evidence.
 
 ### `QAN-BL-INTEL-48` — ANDEEL — Two Completed Intelligence Capabilities Are Off When a Setting Is Missing, and Nothing Says So (Live-Call Attention, the Person's Topic Corrections) — Before Stage 6B Implementation
 
@@ -9551,7 +9573,7 @@ Admitted by `INTEL-SEMANTIC-REVIEW-01` Stage 7 (2026-12-26; local, effective fro
 - **Finding 2.** A request to forget matched two facts. After the "yes" ANDEEL asked for a number; the person moved on and both facts stayed active. ANDEEL did not claim they were forgotten.
 - **Why it matters.** A true memory is lost without the person asking, in a vulnerable moment; a text rule stands where Luna's understanding should.
 - **Anti-duplication.** `QAN-BL-INTEL-49` (closed) held a forgetting reported as done when it was not; `QAN-BL-INTEL-46` holds requests about topics.
-- **Owner.** `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion` (re-owned 2026-12-28, the Product Owner's authorization of that task; before it: `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`).
+- **Owner.** `FINAL-INTEGRATED-REAL-EXPERIENCE — Android & iPhone` (re-owned 2026-12-29 at the closure of `PROTECTION-MEMORY-CONTROL-01`; the Product Owner named that task as the next one, not started and not authorized). Before it: `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion` (re-owned 2026-12-28, the Product Owner's authorization of that task; before it: `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review`).
 - **Severity.** `HIGH`.
 - **Due point.** Before general production activation and public release.
 - **Status.** `DEFERRED — OWNED`.
@@ -9595,16 +9617,18 @@ comparison of Stage 7 it is applied equally to both sides, so that its benefit i
 
 *The Product Owner's disposition (2026-12-29; `PROTECTION-MEMORY-CONTROL-01`; status unchanged):* (p) is a risk of unintended forgetting: **it must be resolved before real personal data is activated.** (r) stays untested; the 12 requests left are cancelled. (s) is decided: the consent protection is not weakened for it; the person corrects on the list, which was shown to work with the permission withdrawn and without a new consent. [Record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md) section 13.
 
+*Closing change (PROTECTION-MEMORY-CONTROL-01, pull request #445, head `0d7fdc7a`, merged as `491785e4`, 2026-12-29; [record](protection-memory-control/ANDEEL_PROTECTION_AND_MEMORY_CONTROL_RECORD_v1.md) section 15):* stays `DEFERRED — OWNED` and is re-owned. On `main`, shown by free proofs: (a) to (e), (g) to (j), (o). (s) is decided. **Open: (p), unintended forgetting on an ambiguous yes, which must be resolved before real personal data is activated, so also before the Final Integrated Real Experience uses any;** (f) after a withdrawal she does not offer a correction, which is accepted as a limit; (k) before public release; (l); (m) for the cost audit; (n) the list on a real Android phone; (q) a clear no not recorded once; (r) ordinary conversation and the second rounds, untested.
+
 ---
 
 ## 7. Counts at this baseline
 
 | Status | Count |
 | --- | ---: |
-| `DEFERRED — OWNED` | 99 |
+| `DEFERRED — OWNED` | 95 |
 | `VALIDATION — OPEN` | 11 |
 | `OPEN — UNASSIGNED` | 38 |
-| `CLOSED — TOMBSTONE` | 62 |
+| `CLOSED — TOMBSTONE` | 66 |
 | **Total** | **210** |
 
 | Severity | Count |
@@ -9615,6 +9639,8 @@ comparison of Stage 7 it is applied equally to both sides, so that its benefit i
 | `LOW` | 15 |
 
 These totals are counted mechanically from the §4 index, one row per ID.
+
+*Closure (`PROTECTION-MEMORY-CONTROL-01`, merged as `491785e4`, 2026-12-29; BG-08): 210 items, unchanged. All seven inherited items are reconciled: `MATCH-07`, `CI-14`, `CI-17` and `INTEL-26` tombstoned; `INTEL-22`, `INTEL-47` and `INTEL-52` stay open and are re-owned to `FINAL-INTEGRATED-REAL-EXPERIENCE`. No item admitted: what is left is held by those three, `CI-04`, `CI-12` and `INTEL-32`. 95 / 11 / 38 / 66 by status; severities unchanged.*
 
 *Reconciliation (`PROTECTION-MEMORY-CONTROL-01`, 2026-12-28; local, effective from the merge that carries it; BG-08): 210 items, unchanged; none admitted or closed. Seven are re-owned to this task: `INTEL-22`, `INTEL-26`, `INTEL-47`, `INTEL-52`, `MATCH-07`, `CI-14` and `CI-17` (the last was `OPEN — UNASSIGNED`). Each carries what was corrected and what remains; none closes before its own exit criterion is shown and the task itself closes.*
 
@@ -12543,6 +12569,8 @@ Inherited after T-12 closure reconciliation:
 | `CALL-RELIABILITY-CLOSURE-01 — Live Call Reliability Closure` (`RECOVERY-01` Task 9.1: after Task 9, completed before Task 10; established by the Product Owner, 2026-12-07) | `QAN-BL-VOICE-09`, `QAN-BL-VOICE-10` (a mandatory release-readiness blocker), `QAN-BL-VOICE-12` and `QAN-BL-VOICE-13`, each `DEFERRED — OWNED` by it from `VOICE-RECOVERY`'s closing change; `QAN-BL-CI-11` (assigned by the Product Owner, Addendum v1.3-A), `QAN-BL-VOICE-14`, `QAN-BL-VOICE-15` and `QAN-BL-VOICE-16`, admitted by it (2026-12-08). Its objective is a smooth, continuous and resilient call experience, not merely closing backlog items. It addresses `QAN-BL-VOICE-10`, `QAN-BL-VOICE-12` and `QAN-BL-VOICE-13` by root-cause corrections: stale audio playback, provider failures and connection recovery. It does not rely on future infrastructure upgrades to compensate for software defects. It starts only on the Product Owner's explicit authorization; nothing here authorizes implementation (BG-07). *The closing change (the Product Owner's Final Closure Directive, 2026-12-08; Draft PR #432, effective from its merge; record §21.8):* `QAN-BL-VOICE-14`, `-15`, `-16`, `QAN-BL-CI-11` and `QAN-BL-VOICE-09` tombstoned; `QAN-BL-VOICE-10` (still a mandatory release-readiness blocker: about 12 Gemini TTS requests a minute serves one call, not two), `QAN-BL-VOICE-12` and `QAN-BL-VOICE-13` re-owned to `UNASSIGNED`, `OPEN — UNASSIGNED`; `QAN-BL-AI-10` admitted (`MEDIUM`, `OPEN — UNASSIGNED`); Task 9's C-1 (run) and C-2 (`ITG-T9` in the iOS Targeted Gate) discharged; `QAN-BL-INTEL-07` untouched. It owns no open item |
 | `QANDEEL-REAL-EXPERIENCE-02` (`RECOVERY-01` Task 10; the Product Owner's real acceptance on a physical Android phone) | none owned at kickoff (2026-12-08). *Closure preparation (2026-12-10; local):* admitted `QAN-BL-VOICE-17` and `QAN-BL-VOICE-18`; `QAN-BL-INTEL-07` and `QAN-BL-MOT-05` reconciled, unchanged; none tombstoned |
 | `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE (iPhone 11 Pro Max, iOS 27.2.1; established by the Product Owner, 2026-12-10; after Task 10's acceptance and merge, before `RECOVERY-01`'s final closure and `INTEL-SEMANTIC-REVIEW-01`; not started) | `QAN-BL-VOICE-17` (admitted by Task 10's closure preparation) |
+| `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion` (closed 2026-12-29, merged as `491785e4`) | none open. Inherited seven: `QAN-BL-MATCH-07`, `-CI-14`, `-CI-17`, `-INTEL-26` tombstoned; `QAN-BL-INTEL-22`, `-47`, `-52` re-owned to the next row |
+| `FINAL-INTEGRATED-REAL-EXPERIENCE — Android & iPhone` (named as the next task by the Product Owner, 2026-12-29; not started, its prerequisites and its execution need separate authorization) | `QAN-BL-INTEL-22`, `QAN-BL-INTEL-47`, `QAN-BL-INTEL-52`. It also carries out what `QAN-BL-INTEL-32` holds, with the mandatory iOS verification of `QAN-BL-CI-04` and `QAN-BL-CI-12` |
 | `PROD-RETRY-01 — Data API 40001 Retry Hazard Closure` | `QAN-BL-PROD-06` — scope amended and resolved in the repository (migration `0150`); re-owned by its closing change to `HOSTED-DEPLOY-01` (not tombstoned: `0150` is not deployed); admitted `QAN-BL-PROD-07` |
 | `HOSTED-DEPLOY-01 — Hosted Database Catch-up Deployment & Data API Retry Gate` | `QAN-BL-PROD-06` — the hosted deployment gate; closes only on evidence read on the hosted project itself; `QAN-BL-PROD-08` (admitted by S6-06 CP1; listed here by ACCT-DEL-01); `QAN-BL-PROD-09` (admitted by ACCT-DEL-01's closing change, 2026-10-17, at the Product Owner's direction: a **mandatory condition** — no World opens in production without an automated, fail-closed account-deletion coverage check read on the hosted project); `QAN-BL-PROD-10` (admitted by S6-07's closing change, 2026-10-18: a photo object lost from the store blocks its owner's export bundle); `QAN-BL-PROD-11` (admitted by S8B-07 CP1-B, 2026-11-08; listed here by S8B-07 R-5; narrowed by R-5 to the `TRANSIENT_HANDOVER_DEGRADED` receiver and its alert); `QAN-BL-PROD-12` (admitted by S8B-07 R-5, 2026-11-09: V-24b under CP2-A's real video load, V-35b, Replay / Live Voice pool isolation and the Replay pool's general alerts) |
 | `PROD-RETRY-02 — Post-v16 Data API Retry Semantics` | `QAN-BL-PROD-07` |
