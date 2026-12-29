@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
+import YAML from 'yaml';
 import { fileURLToPath } from 'node:url';
 import { judgeJob, judgeRun, readCases } from '../scripts/validation/ci-verdict.mjs';
 
@@ -90,4 +91,21 @@ test('no proof script imports pg in a way its own command cannot compile', () =>
   for (const file of readdirSync(dir).filter((f) => f.endsWith('.ts'))) {
     assert.doesNotMatch(readFileSync(new URL(file, dir), 'utf8'), /^import (?!type)[^\n]* from 'pg';/mu, file);
   }
+});
+
+// A comma in an unquoted `{name: …}` makes new keys. YAML accepts them and GitHub refuses the whole file, so nothing runs (seen on 2026-12-29).
+const JOB_KEYS = ['name', 'needs', 'if', 'runs-on', 'timeout-minutes', 'env', 'outputs', 'steps', 'strategy', 'permissions', 'concurrency', 'services', 'container',
+  'defaults', 'environment', 'continue-on-error', 'uses', 'with', 'secrets'];
+const STEP_KEYS = ['name', 'id', 'if', 'run', 'uses', 'with', 'env', 'working-directory', 'shell', 'timeout-minutes', 'continue-on-error'];
+const unknownKeys = (text) => Object.entries(YAML.parse(text, { maxAliasCount: -1 }).jobs).flatMap(([job, body]) => [
+  ...Object.keys(body).filter((k) => !JOB_KEYS.includes(k)).map((k) => `${job}: ${k}`),
+  ...(body.steps ?? []).flatMap((s, i) => [
+    ...Object.keys(s).filter((k) => !STEP_KEYS.includes(k)).map((k) => `${job} step ${i + 1}: ${k}`),
+    ...((s.run === undefined) === (s.uses === undefined) ? [`${job} step ${i + 1}: needs exactly one of run and uses`] : []),
+  ]),
+]);
+test('every workflow has only keys GitHub knows', () => {
+  const dir = new URL('../.github/workflows/', import.meta.url);
+  for (const file of readdirSync(dir).filter((f) => f.endsWith('.yml'))) assert.deepEqual(unknownKeys(read(`.github/workflows/${file}`)), [], file);
+  assert.deepEqual(unknownKeys('jobs:\n  a:\n    steps:\n      - {name: One, two, run: x}\n'), ['a step 1: two']);
 });
