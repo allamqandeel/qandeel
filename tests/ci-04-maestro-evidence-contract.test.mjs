@@ -132,11 +132,13 @@ test('abnormal keeps its evidence, with a fallback when the step wrote no debug 
   const code = shellCode(read('scripts/cosmos-ios-world/run-world-gate.sh'));
   const body = fnBody(code, 'abnormal');
   assert.ok(body, 'abnormal exists');
+  // `ago` sets a file's age: macOS has no `touch -d '5 seconds ago'` (World gate run 52591200652).
   // Stubs for the simulator, the driver and the processes; `find`, `cp` and the files are real.
   const script = (setup) => `set -u
 T="$(mktemp -d)"; export HOME="$T/home"; OUT="$T/out"; ROOT="$T"; UDID=sim; PORT=1; MT_PHASES='x acted=no'; MT_ACTED=no
 mkdir -p "$HOME/.maestro/tests" "$OUT/maestro/p-door"
 shot() { echo png > "$OUT/$1.png"; }; dump() { echo '{}' > "$OUT/$1.json"; }; say() { :; }
+ago() { [ -e "$2" ] || : > "$2"; perl -e 'utime time - $ARGV[0], time - $ARGV[0], $ARGV[1] or die' "$1" "$2"; }
 curl() { return 7; }; pgrep() { return 1; }; pkill() { return 1; }; node() { return 0; }
 abnormal() {
 ${body}
@@ -145,8 +147,8 @@ ${setup}
 abnormal p-door timed-id.yaml 124; cat "$OUT/maestro/p-door/abnormal.txt"; ls "$OUT/maestro/p-door"; rm -rf "$T"`;
   const run = (setup) => spawnSync('bash', ['-c', script(setup)], { encoding: 'utf8' }).stdout;
   // the step's own log is absent; a Maestro session folder created after the step started is the fallback
-  const withFallback = run(`touch -d '5 seconds ago' "$OUT/maestro/p-door/started.marker"
-mkdir -p "$HOME/.maestro/tests/2026-11-23_old" && touch -d '1 hour ago' "$HOME/.maestro/tests/2026-11-23_old"
+  const withFallback = run(`ago 5 "$OUT/maestro/p-door/started.marker"
+mkdir -p "$HOME/.maestro/tests/2026-11-23_old" && ago 3600 "$HOME/.maestro/tests/2026-11-23_old"
 mkdir -p "$HOME/.maestro/tests/2026-11-23_new" && echo log > "$HOME/.maestro/tests/2026-11-23_new/maestro.log"`);
   assert.match(withFallback, /^step=p-door flow=timed-id\.yaml exit=124$/mu);
   assert.match(withFallback, /^driver-status=no answer within 10 s$/mu);
@@ -156,12 +158,12 @@ mkdir -p "$HOME/.maestro/tests/2026-11-23_new" && echo log > "$HOME/.maestro/tes
   assert.match(withFallback, /^hierarchy=kept$/mu);
   assert.match(withFallback, /^fallback-session$/mu, 'the fallback folder is copied beside the record');
   // planted: only a folder OLDER than the step exists — it must not be taken for this step's evidence
-  const onlyOld = run(`touch -d '5 seconds ago' "$OUT/maestro/p-door/started.marker"
-mkdir -p "$HOME/.maestro/tests/2026-11-23_old" && touch -d '1 hour ago' "$HOME/.maestro/tests/2026-11-23_old"`);
+  const onlyOld = run(`ago 5 "$OUT/maestro/p-door/started.marker"
+mkdir -p "$HOME/.maestro/tests/2026-11-23_old" && ago 3600 "$HOME/.maestro/tests/2026-11-23_old"`);
   assert.match(onlyOld, /^fallback-session=none$/mu);
   assert.doesNotMatch(onlyOld, /^fallback-session$/mu);
   // the step's own log is present: no fallback is looked for
-  const own = run(`touch -d '5 seconds ago' "$OUT/maestro/p-door/started.marker"; echo log > "$OUT/maestro/p-door/maestro.log"
+  const own = run(`ago 5 "$OUT/maestro/p-door/started.marker"; echo log > "$OUT/maestro/p-door/maestro.log"
 mkdir -p "$HOME/.maestro/tests/2026-11-23_new"`);
   assert.match(own, /^debug-log=present$/mu);
   assert.match(own, /^fallback-session=none$/mu);
