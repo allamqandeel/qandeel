@@ -76,8 +76,33 @@ env:
   MAESTRO_VERSION: 2.10.0
   MAESTRO_ZIP_SHA256: 29b675e10cc12080e445e9bfb2e2b4e4dfb9c0f2e30d5884120d258b5e1cd991
 jobs:
+  # R2 WP3: an update of a pull request whose earlier head passed this gate, and which changed nothing that can reach it, is not run
+  # again. Anything else runs, a failed plan and every push to `main` included (scripts/ios-targeted-gate/plan-gate.mjs).
+  plan:
+    name: Live call gate impact plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {contents: read, actions: read}
+    outputs:
+      decision: ${{ steps.plan.outputs.decision }}
+    steps:
+      - {name: Checkout, uses: actions/checkout@v4, with: {fetch-depth: 0}}
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Decide from the change and the earlier results of this pull request
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_REF: ${{ github.head_ref }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ios-targeted-gate/plan-gate.mjs
   live-call:
     name: iOS Targeted Gate — live call (iPhone 17, iOS 26.5)
+    needs: [plan]
+    if: ${{ !cancelled() && needs.plan.outputs.decision != 'CARRY_FORWARD' }}
     runs-on: macos-26
     timeout-minutes: 90
     env:
