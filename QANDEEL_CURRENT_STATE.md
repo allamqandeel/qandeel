@@ -20,7 +20,7 @@
 - **R1 is closed locally** and waits for approval to reach `main`. **Current steps:** R2 (authorized, in progress) and, beside it, the
   Knowledge World Vision Review, a discussion with no change of code. **R3 and R4 are on hold** until that review is decided.
 - **None of the five core capabilities is accepted yet** ([matrix](QANDEEL_PRODUCT_ROADMAP.md) §8). Matching has no judgement of fit so far.
-- **Open obligations:** 122, of which 56 block launch.
+- **Open obligations:** 123, of which 57 block launch.
 
 ---
 

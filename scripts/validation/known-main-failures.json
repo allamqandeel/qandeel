@@ -13,11 +13,11 @@
     {
       "workflow": "iOS Targeted Gate (live call)",
       "case": "ITG-07",
-      "kind": "CONTRACT",
-      "item": "QAN-BL-CI-12",
-      "owner": "R2",
-      "what": "It requires a correction to arrive before the turn settles, an order the product does not promise (carried from QAN-BL-CI-13). Not reached on 491785e4.",
-      "removedBy": "the Product Owner's decision on whether a late correction is shown live, then the matching check"
+      "kind": "PRODUCT",
+      "item": "QAN-BL-INTEL-55",
+      "owner": "R3",
+      "what": "A correction that arrives after its turn settles is not shown on the live map. The Product Owner decided on 2026-12-29 that it must be. The test stays as it is. Not reached on 491785e4.",
+      "removedBy": "the correction of the app in R3, then a passing run"
     },
     {
       "workflow": "iOS Targeted Gate (live call)",

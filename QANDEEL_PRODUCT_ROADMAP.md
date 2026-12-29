@@ -84,7 +84,7 @@ re-scopes R4, and may touch R8 and R10. [Reference](docs/final-roadmap/ANDEEL_KN
 - **Scope:** the remaining core functions; integrity of knowledge, correction and forgetting; ambiguous approvals that could delete by mistake; correct activation of the approved architecture (§4); defects people feel; the core Map problems (§5); the obligations restored from Future Improvements.
 - **Can start when:** the Vision Review is decided and a revised contract is approved. **On hold until then.** It is best run after the parts of R2 that make its results trustworthy.
 - **Complete when:** every item below is closed on evidence, and the running app is proven to use the one approved path.
-- **Backlog items (21).** Release blockers: `MOB-01`, `INTEL-22`, `INTEL-47`, `INTEL-52`, `VOICE-24`, `INTEL-53`. Others: `VIS-01`, `NOTIF-03`, `VOICE-03`, `MOB-02`, `VIS-04`, `AI-10`, `VIS-06`, `MOB-07`, `INTEL-38`, `INTEL-42`, `INTEL-44`, `INTEL-46`, `CONV-01`, `INTEL-54`, `REPLAY-SEL-01`.
+- **Backlog items (22).** Release blockers: `MOB-01`, `INTEL-22`, `INTEL-47`, `INTEL-52`, `VOICE-24`, `INTEL-55`, `INTEL-53`. Others: `VIS-01`, `NOTIF-03`, `VOICE-03`, `MOB-02`, `VIS-04`, `AI-10`, `VIS-06`, `MOB-07`, `INTEL-38`, `INTEL-42`, `INTEL-44`, `INTEL-46`, `CONV-01`, `INTEL-54`, `REPLAY-SEL-01`.
 
 ### R4 — Final Integrated Real Experience
 
@@ -212,7 +212,7 @@ builds and corrects, R4 accepts on real phones, R10 proves it under load.
 | Usable with a long history and much knowledge | a synthetic world of long history stays readable and navigable on both phones | `VIS-01`, `INTEL-51`, `INTEL-54` |
 | Clear topics, names and relations | the Product Owner reads topics, names and links on real phones and accepts them | `VIS-06`, `INTEL-07`, `INTEL-54` |
 | Reaching details and knowledge | from any visible topic, its detail and source are reachable and the way back is kept | `NAV-05`, `VIS-04`, `VIS-06` |
-| Growing during conversation and calls | new understanding appears in the right place while talking, without waiting for the end | `MOT-05`, `INTEL-46`, `VOICE-24` |
+| Growing during conversation and calls | new understanding, and the effect of a correction, appear in the right place while talking, without waiting for the end and without disturbing the call's sound | `MOT-05`, `INTEL-46`, `VOICE-24`, `INTEL-55` |
 | Speed of appearing | a spoken turn reaches Live Focus within 2 s at P95 (GCR-01-A), measured on the approved tier | `VIS-05`, `VOICE-07` |
 | Stable on real phones | long use on Android and iPhone without a crash, a lost gesture or growing slowness | `MOB-01`, `MOB-06` |
 | Replay unharmed | the gate in §6 passes after each change here | `VIS-02`, `REPLAY-S9-01` |

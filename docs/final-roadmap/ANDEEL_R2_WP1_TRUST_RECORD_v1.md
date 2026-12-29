@@ -1,6 +1,6 @@
 # ANDEEL — R2 WP1: Trust — Record
 
-**Status:** implemented locally on `ci/r2-wp1-trust`; not pushed; no CI run · **Date:** 2026-12-29 · **Cost:** USD 0.00
+**Status:** implemented locally on `ci/r2-wp1-trust`; not pushed; no CI run. The Product Owner accepted it on 2026-12-29 as engineering progress, not as final acceptance, which waits for proof in CI · **Date:** 2026-12-29 · **Cost:** USD 0.00
 
 Contract: [R2](ANDEEL_R2_CI_ENGINEERING_EFFICIENCY_EXECUTION_CONTRACT_v1.md), section 3, WP1. No product code, migration, hosted change or paid call.
 
@@ -30,7 +30,7 @@ Contract: [R2](ANDEEL_R2_CI_ENGINEERING_EFFICIENCY_EXECUTION_CONTRACT_v1.md), se
 - No iPhone run has used the corrected gates. That needs a push, which is not authorized.
 - API CI has not run on this branch.
 - `ITG-03` is unchanged and still fails until R3 corrects the app (`QAN-BL-VOICE-24`).
-- `ITG-07` is unchanged. Whether a correction that arrives after the turn settles is shown live is a product decision.
+- `ITG-07` is unchanged. The Product Owner decided that a late correction must show live, so a failure there is an app defect: `QAN-BL-INTEL-55`, R3.
 
 ## 4. Undo
 

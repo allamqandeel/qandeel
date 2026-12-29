@@ -51,7 +51,7 @@ test('every known failure names an open item, its owner and what removes it, and
     assert.ok(row.includes(`| \`${k.owner} —`), `${k.item} is owned by ${k.owner} in the Backlog`);
     assert.doesNotMatch(row, /TOMBSTONE|MERGED/u, `${k.item} is open`);
     assert.ok(names.includes(k.workflow), k.workflow);
-    assert.ok(['PRODUCT', 'CONTRACT', 'TEST', 'ENVIRONMENT'].includes(k.kind) && k.what && k.removedBy && (k.case || k.job));
+    assert.ok(['PRODUCT', 'TEST', 'ENVIRONMENT'].includes(k.kind) && k.what && k.removedBy && (k.case || k.job));
   }
 });
 
