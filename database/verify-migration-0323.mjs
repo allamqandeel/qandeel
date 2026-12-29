@@ -24,7 +24,9 @@ const begin = async (u, epoch, id = randomUUID(), run = server) =>
   ({ id, ...(await run("SELECT * FROM public.begin_ai_provider_call_v4($1, $2, NULL, NULL, 'OPENAI', 'gpt-6-luna', 'OPENAI_RESPONSES_CREATE', 'CONVERSATION_REPLY', 'FAST', $3)", [id, u, epoch]))[0] });
 const until = async (u) => (await one('SELECT leaves_before AS t FROM cognition_private.request_leaves WHERE user_id = $1', [u]))?.t ?? null;
 const consent = async (u, action, ...more) => (await other(`SELECT outcome FROM public.${action}($1, gen_random_uuid()${more.map((_, i) => `, $${i + 2}`).join('')})`, [u, ...more]))[0].outcome;
-async function someone() { const u = await unifiedPerson(); return { u, s: await newSession(u) }; }
+/** The people of this run: Z1 counts their rows, not the whole table (an earlier proof on the same database may leave rows of people it removed without the erasure). */
+const people = [];
+async function someone() { const u = await unifiedPerson(); people.push(u); return { u, s: await newSession(u) }; }
 /** How long the other server's change took to commit. */
 async function took(work) { const at = performance.now(); await work(); return performance.now() - at; }
 
@@ -174,7 +176,9 @@ runVerifier('0323', async (setStage) => {
   setStage('account');
   await section(report, 'Z1 the account erasure leaves nothing', async () => {
     await replica(async () => { for (const t of ['call_exchanges', 'live_reply_streams']) await q(`DELETE FROM voice_private.${t}`); });
-    await erase(); assert.equal(await count('SELECT count(*) FROM cognition_private.request_leaves'), 0);
+    const left = () => count('SELECT count(*) FROM cognition_private.request_leaves WHERE user_id = ANY ($1::uuid[])', [people]);
+    assert.ok(await left() > 0, 'there is something to erase');
+    await erase(); assert.equal(await left(), 0);
   });
   report.print();
   report.assertAllPassed();
