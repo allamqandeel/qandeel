@@ -40,7 +40,7 @@
 ["Verify task closure governance contract (BG-08 reconciliation + BG-09 status synchronization)","b848272ffe9f8a8a"],
 ["Verify the iOS World gate composition (no deferred first-tap case in the mandatory gate)","b0f3dfdf178318cc"],
 ["Verify the iOS World gate Maestro evidence (QAN-BL-CI-04; no-answer steps are never FAIL)","6984f4e4dbd13fb7"],
-["Verify that CI results mean what they say (R2 WP1; one proof cleanup","6f35eeb5ef1b7ef2"],
+["Verify that CI results mean what they say (R2 WP1; one proof cleanup, three results, the named preflight)","6f35eeb5ef1b7ef2"],
 ["Verify W3-MEGA-U U1 ANDEEL Understanding projection authority static contract","e93e580878dd7477"],
 ["Verify W3-MEGA-U U2 exact-revision discussion focus (API side of the U2 surface contract)","5621afa2d1113060"],
 ["Verify W3-MEGA-U U3 Contested / Under Review runtime static contract","f6169e2d8a6b6686"],
