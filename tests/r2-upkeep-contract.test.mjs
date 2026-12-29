@@ -1,7 +1,6 @@
 // R2 WP4 — upkeep: the weekly Expo check fails only on something new, and an operator script is either type-checked or marked retired.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import YAML from 'yaml';
 import { judge, readDifferences, readFailedChecks } from '../scripts/validation/expo-drift.mjs';
@@ -45,7 +44,9 @@ test('the accepted list names the versions really installed, and the weekly work
 
 test('every operator script is type-checked in CI, or says on its first line that it is retired', () => {
   const config = JSON.parse(read('scripts/tsconfig.json'));
-  const files = execFileSync('git', ['ls-files', 'scripts/*.ts', 'scripts/**/*.ts'], { encoding: 'utf8', cwd: new URL('..', import.meta.url) }).split('\n').filter(Boolean);
+  // Read from the disk, not from Git: the forward-safety mirror has no Git history.
+  const files = readdirSync(new URL('../scripts/', import.meta.url), { recursive: true }).map((f) => `scripts/${String(f).replace(/\\/gu, '/')}`)
+    .filter((f) => f.endsWith('.ts') && !f.endsWith('.d.ts') && !f.includes('/node_modules/'));
   const excluded = config.exclude.map((f) => `scripts/${f}`);
   assert.ok(files.length > 50);
   for (const f of excluded) assert.ok(files.includes(f), `${f} is excluded but does not exist`);
