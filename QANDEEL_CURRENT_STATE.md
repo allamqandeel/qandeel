@@ -17,8 +17,10 @@
 - Database migrations `0001` to `0324` are on `main`. **Next migration: `0325`.** None of the later ones is hosted.
 - Personal is the most complete part. Shared, Public, Introductions, voice, calls and Replay are built to a large extent and stand
   behind closed gates. Plans, Credits, payment, reporting and blocking do not exist yet.
-- **Current step:** R1 — Project Control Reset. No other step is authorized.
-- **Open obligations:** 126, of which 49 block launch.
+- **R1 is closed locally** and waits for approval to reach `main`. **Current steps:** R2 (authorized, in progress) and, beside it, the
+  Knowledge World Vision Review, a discussion with no change of code. **R3 and R4 are on hold** until that review is decided.
+- **None of the five core capabilities is accepted yet** ([matrix](QANDEEL_PRODUCT_ROADMAP.md) §8). Matching has no judgement of fit so far.
+- **Open obligations:** 122, of which 56 block launch.
 
 ---
 
@@ -72,10 +74,10 @@ final product. *Gated* means built, but switched off or not qualified for real u
 
 | Check | Result |
 |---|---|
-| API CI | **still running** when this was written (run 52527151616) |
+| API CI | **passed** (run 52527151616) |
 | Mobile CI | **failed** (run 52527151754): the iOS build never received a machine; the Android parts passed |
-| iPhone live-call gate | **failed** (run 52527151624): `ITG-03`, a second connection loss for silence; seven later cases were not reached. Cause not established (`QAN-BL-CI-12`) |
-| iPhone World gate | **still running** (run 52527151818); one of its phone jobs was cancelled |
+| iPhone live-call gate | **failed** (run 52527151624): `ITG-03`, a second connection loss for silence; seven later cases were not reached. Found on 2026-12-29: the app stops sending the microphone when the first understanding reaches the map, and the overloaded test machine lengthens it (`QAN-BL-VOICE-24`, R3) |
+| iPhone World gate | **not complete** (run 52527151818): iPhone 17 passed in Arabic and English; the iPhone SE / 16e job was cancelled, so its cases are NOT TESTED |
 
 Pull request 445 was merged with **documented exceptions for engineering integration only**. Its iPhone live-call gate failed on two
 cases (`ITG-T9`, `UT-1`) and its World gate did not complete, although no case in it failed. They are not passes, and those cases are

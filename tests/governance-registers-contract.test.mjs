@@ -27,6 +27,15 @@ const LOG = 'docs/future-improvements/QANDEEL_FUTURE_IMPROVEMENTS.docx';
 /** Bytes. Generous against the size R1 delivered; reaching one means history is being kept in a register again. */
 const BUDGETS = { [BACKLOG]: 320_000, [ROADMAP]: 40_000, [STATE]: 40_000, [MAP]: 70_000, 'AGENTS.md': 20_000 };
 
+/** The product itself, by the Product Owner's decision of 2026-12-29: capability, and the step that accepts it. */
+const CAPABILITIES = {
+  '01 — Personal Understanding & Personality Analysis': 'R4',
+  '02 — Shared World': 'R8a',
+  '03 — Public World': 'R8b',
+  '04 — Matching & Introductions': 'R8c',
+  '05 — Replay': 'R8b',
+  'Integrated experience of all five': 'R12',
+};
 const OPEN = new Set(['DEFERRED — OWNED', 'VALIDATION — OPEN', 'OPEN — UNASSIGNED']);
 const RANK = { LOW: 0, MEDIUM: 1, HIGH: 2, CRITICAL: 3 };
 const ROW = /^\| `(QAN-BL-[A-Z0-9-]+|OPEN-\d+)` \| (.+?) \| `([^`]+)` \| `([A-Z]+)` \| `([^`]+)` \|$/gmu;
@@ -115,6 +124,25 @@ const RULES = {
     }
     return wrong;
   },
+  'the five core capabilities are a release condition, and none is accepted without its record and its proof'(d) {
+    // Product Owner, 2026-12-29: each capability is accepted in its own step on evidence, then R12 proves them together.
+    const wrong = [];
+    const matrix = d.roadmap.slice(d.roadmap.indexOf('\n## 8. The five core capabilities'));
+    const stepOf = (name) => (d.roadmap.match(new RegExp(`\\n### ${name} — [\\s\\S]*?(?=\\n### |\\n---)`, 'u')) ?? [''])[0];
+    const items = new Map(indexOf(d.backlog).map((row) => [row.id, row]));
+    const entries = entriesOf(d.backlog);
+    for (const [name, step] of Object.entries(CAPABILITIES)) {
+      const row = matrix.split('\n').find((line) => line.startsWith(`| **${name}`)) ?? '';
+      const [, , acceptedIn = '', proof = '', , , state = ''] = row.split('|').map((cell) => cell.trim());
+      const id = `QAN-BL-${proof.replaceAll('`', '')}`;
+      if (!acceptedIn.includes(step)) wrong.push(`${name}: accepted in ${step}`);
+      if (!stepOf(step).includes('(§8)')) wrong.push(`${step}: its completion does not name the acceptance`);
+      if (state === '`NOT ACCEPTED`') {
+        if (!OPEN.has(items.get(id)?.status) || !(entries.get(id) ?? '').includes('**Release blocker:** yes')) wrong.push(`${name}: its proof is not an open release blocker`);
+      } else if (!/^`ACCEPTED` — \[[^\]]+\]\([^)]+\)$/u.test(state)) wrong.push(`${name}: state "${state}"`);
+    }
+    return wrong;
+  },
   'the governing documents agree on the next migration number'(d) {
     const stated = [d.backlog.match(/Next database migration:\*\* `(\d{4})`/u)?.[1], d.state.match(/Next migration: `(\d{4})`/u)?.[1],
       d.roadmap.match(/migration number, now `(\d{4})`/u)?.[1], d.map.match(/next `(\d{4})`/u)?.[1]];
@@ -178,6 +206,10 @@ const PLANTED = [
   ['the counts are the counted ones', 'a stale count', swap('backlog', /`DEFERRED — OWNED`: \d+/u, '`DEFERRED — OWNED`: 1')],
   ['the counts are the counted ones', 'a release blocker quietly lifted', swap('backlog', '**Release blocker:** yes', '**Release blocker:** no')],
   ['the Roadmap lists exactly the open items of each step', 'an item missing from its step', swap('roadmap', '`INTEL-47`, ', '')],
+  ['the five core capabilities are a release condition, and none is accepted without its record and its proof', 'a capability dropped from the matrix', swap('roadmap', /^\| \*\*04 — .*\n/mu, '')],
+  ['the five core capabilities are a release condition, and none is accepted without its record and its proof', 'a capability called accepted without its record', swap('roadmap', /^(\| \*\*02 — .*)`NOT ACCEPTED`/mu, '$1`ACCEPTED`')],
+  ['the five core capabilities are a release condition, and none is accepted without its record and its proof', 'a proof that no longer blocks release', swap('backlog', /(### `QAN-BL-MATCH-09`[\s\S]*?\*\*Release blocker:\*\*) yes/u, '$1 no')],
+  ['the five core capabilities are a release condition, and none is accepted without its record and its proof', 'a launch step that forgets the five', swap('roadmap', 'all five capabilities are accepted and proven together (§8)', 'all steps are done')],
   ['the governing documents agree on the next migration number', 'a stale number', swap('state', /Next migration: `\d{4}`/u, 'Next migration: `0151`')],
   ['the archive is byte for byte what its guide says', 'an edited archive', (d) => ({ ...d, archiveSums: { ...d.archiveSums, 'BACKLOG_UNTIL_2026-12-29.md': '0'.repeat(64) } })],
   ['the governing documents stay small', 'history pasted back', (d) => ({ ...d, sizes: { ...d.sizes, [STATE]: d.sizes[STATE].padEnd(BUDGETS[STATE] + 1, 'x') } })],

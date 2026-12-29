@@ -1,8 +1,9 @@
 # ANDEEL — Final Product Roadmap
 
 **Status:** the one approved plan to launch. **Authority:** the
-[Product Owner's decision of 2026-12-29](docs/final-roadmap/ANDEEL_FINAL_ROADMAP_PO_DECISIONS_2026-12-29.md), which wins over
-this summary. It replaces the earlier roadmap, kept in the
+Product Owner's [decision](docs/final-roadmap/ANDEEL_FINAL_ROADMAP_PO_DECISIONS_2026-12-29.md) and
+[final approval](docs/final-roadmap/ANDEEL_R1_FINAL_APPROVAL_PO_DECISIONS_2026-12-29.md) of 2026-12-29, with the
+[five core capabilities](docs/final-roadmap/ANDEEL_FIVE_CORE_CAPABILITIES_PO_DECISION_2026-12-29.md), which win over this summary. It replaces the earlier roadmap, kept in the
 [archive](docs/archive/2026-12-reconciliation/PRODUCT_ROADMAP_UNTIL_2026-12-29.md).
 
 This file holds the plan, order and dependencies only. The actual state is in
@@ -12,6 +13,10 @@ approved later improvements are in the [Future Improvements log](docs/future-imp
 ---
 
 ## 1. What launch means
+
+**ANDEEL is not a chatbot.** Writing, voice notes and calls are ways to reach its intelligence. The product is **five core
+capabilities**: Personal Understanding & Personality Analysis, Shared World, Public World, Matching & Introductions, and Replay.
+All five must be complete, active, tested and accepted by the Product Owner before launch. Their matrix is in §8.
 
 The **whole approved scope** is complete before launch: Personal, Shared World, Public World, Matching & Introductions, voice
 notes, calls, Replay with saving, sharing and publishing, notifications, settings, privacy, plans, Credits and payment, the
@@ -23,6 +28,15 @@ off is not complete. Closed testing and gradual growth in people and capacity ar
 Complete does not mean perfect: no endless intelligence cycles. But a missing or inactive approved function, a material
 defect, a gap in privacy, security, data integrity or reliability, and a missing readiness proof are never deferred.
 
+**Scope decisions (2026-12-29).**
+
+| In the first release | Not in it |
+|---|---|
+| a reminder at an exact time (`NOTIF-03`), stopping a reply (`CONV-01`), a Shared World timeline (`CW-07`), maintenance and update messages (`OPS-01`) | calls between people: a **future extension**, held by possible legal and regulatory requirements in Egypt, not a missing function (`LEGAL-03` examines the rules) |
+| text and voice notes in a Shared World, ANDEEL's part in it, and personal calls with ANDEEL | a choice of voices: ANDEEL has one voice, Google Gemini **Cruz** |
+| Public World for registered members | browsing Public World without an account |
+| ANDEEL remembers the person and continues naturally after an absence, a core ability | a screen for returning, and a screen for naming a talk's subject or goal |
+
 ---
 
 ## 2. Rules until launch
@@ -30,7 +44,8 @@ defect, a gap in privacy, security, data integrity or reliability, and a missing
 1. One roadmap. No new branching programme without a proven need, and nothing finished is redone.
 2. **A step in this plan is not permission to start it.** Each needs the Product Owner's own authorization.
 3. No spending, contract, hosted change, real personal data or production gate without explicit approval.
-4. Merged is not activated. NOT MET never becomes PASSED without evidence. A failure is reported as a failure.
+4. Merged is not activated. NOT MET never becomes PASSED without evidence. A failure is reported as a failure, and a core
+   capability or function that fails its purpose is corrected before launch, never moved to Future Improvements.
 5. Earlier evidence is reused while it stays valid; no repeated paid tests without a real need.
 6. Related obligations are delivered and proven together (BG-12).
 7. Nothing weakens ANDEEL's cognitive freedom, the one unified architecture, its economy, or Replay.
@@ -43,37 +58,41 @@ defect, a gap in privacy, security, data integrity or reliability, and a missing
 
 ## 3. The steps
 
-### R1 — Project Control Reset
+### R1 — Project Control Reset — CLOSED
 
-- **Size:** limited to medium
-- **Scope:** the Future Improvements log, reclassification, one set of documents, this roadmap, the true state of PR 445, old and repeated work.
-- **Can start when:** authorized 2026-12-29.
-- **Complete when:** the documents are reorganised and checked, and the Product Owner has decided the remaining questions.
-- **Backlog items:** none.
+Closed locally on 2026-12-29 with the Product Owner's approval; it reaches `main` when its pull request is approved and merged.
+[Closure record](docs/final-roadmap/ANDEEL_R1_CLOSURE_RECORD_v1.md).
 
 ### R2 — CI & Engineering Efficiency
 
 - **Size:** medium
 - **Scope:** reuse evidence on identical content, remove repeated cycles, split long paths safely, fix test-data leakage, tell a product failure from an environment failure, choose tests by impact with a fallback to the full set, repair old or disconnected tests, accept real-device evidence for equivalent cases. Full verification before release stays.
-- **Can start when:** its own [execution contract](docs/final-roadmap/ANDEEL_R2_CI_ENGINEERING_EFFICIENCY_EXECUTION_CONTRACT_v1.md) is approved.
+- **Can start when:** **authorized 2026-12-29** under its [execution contract](docs/final-roadmap/ANDEEL_R2_CI_ENGINEERING_EFFICIENCY_EXECUTION_CONTRACT_v1.md). Pushing, merging and repository settings need their own approval.
 - **Complete when:** the contract's criteria are met, with no check weakened and no unrun test counted as passed.
 - **Backlog items (8).** Release blockers: `CI-04`, `CI-12`. Others: `CI-02`, `CI-03`, `CI-05`, `CI-08`, `CI-18`, `CI-19`.
+
+### Decision point — Knowledge World Vision Review
+
+The next product step, beside R2. It is a discussion and a set of decisions, not a new programme, and it authorizes no change of
+code. It decides what the map shows and how it expresses ANDEEL's growing understanding, in all three Worlds, with Replay fully
+kept. It does not assume a new architecture, a replaced map or a reopened intelligence programme. Its outcome revises R3 and
+re-scopes R4, and may touch R8 and R10. [Reference](docs/final-roadmap/ANDEEL_KNOWLEDGE_WORLD_VISION_REVIEW_REFERENCE_v1.md).
 
 ### R3 — Functional Corrections & Core Readiness
 
 - **Size:** long
 - **Scope:** the remaining core functions; integrity of knowledge, correction and forgetting; ambiguous approvals that could delete by mistake; correct activation of the approved architecture (§4); defects people feel; the core Map problems (§5); the obligations restored from Future Improvements.
-- **Can start when:** authorized. It is best run after the parts of R2 that make its results trustworthy.
+- **Can start when:** the Vision Review is decided and a revised contract is approved. **On hold until then.** It is best run after the parts of R2 that make its results trustworthy.
 - **Complete when:** every item below is closed on evidence, and the running app is proven to use the one approved path.
-- **Backlog items (26).** Release blockers: `MOB-01`, `INTEL-22`, `INTEL-47`, `INTEL-52`, `INTEL-53`. Others: `OPEN-06`, `OPEN-08`, `OPEN-09`, `OPEN-19`, `NAV-01`, `VIS-01`, `CTX-01`, `NOTIF-03`, `VOICE-03`, `MOB-02`, `NAV-04`, `VIS-04`, `AI-10`, `VIS-06`, `MOB-07`, `INTEL-38`, `INTEL-42`, `INTEL-44`, `INTEL-46`, `INTEL-54`, `REPLAY-SEL-01`.
+- **Backlog items (21).** Release blockers: `MOB-01`, `INTEL-22`, `INTEL-47`, `INTEL-52`, `VOICE-24`, `INTEL-53`. Others: `VIS-01`, `NOTIF-03`, `VOICE-03`, `MOB-02`, `VIS-04`, `AI-10`, `VIS-06`, `MOB-07`, `INTEL-38`, `INTEL-42`, `INTEL-44`, `INTEL-46`, `CONV-01`, `INTEL-54`, `REPLAY-SEL-01`.
 
 ### R4 — Final Integrated Real Experience
 
 - **Size:** long; depends on what the experience shows
 - **Scope:** the complete Personal ANDEEL on Android and iPhone: conversation, intelligence, preferences, knowledge, Map, initiative, voice, calls, Replay, settings and personal functions. Synthetic or authorized data first.
-- **Can start when:** R3 is complete. Real personal data also needs `INTEL-47`, `INTEL-52`, `INTEL-22` and the R5 consent and provider conditions.
-- **Complete when:** the Product Owner accepts the Personal experience. This is not the acceptance of all ANDEEL.
-- **Backlog items (19).** Release blockers: `LAUNCH-04`, `INTEL-07`, `MOT-05`, `INTEL-32`, `INTEL-45`. Others: `NOTIF-02`, `RSP-03`, `AI-04`, `VOICE-04`, `VOICE-08`, `VIS-02`, `MOB-06`, `NAV-05`, `VIS-05`, `VOICE-12`, `VOICE-13`, `VOICE-20`, `VOICE-21`, `INTEL-50`.
+- **Can start when:** R3 is complete and R4 is re-scoped after the Vision Review. **On hold until then:** no full phone experience and no paid evaluation; exact engineering tests that prove a correction or a protection may continue. Real personal data also needs `INTEL-47`, `INTEL-52`, `INTEL-22` and the R5 consent and provider conditions.
+- **Complete when:** the Product Owner accepts Personal Understanding & Personality Analysis, and Replay on the phones (§8). This is not the acceptance of all ANDEEL.
+- **Backlog items (18).** Release blockers: `LAUNCH-04`, `INTEL-07`, `MOT-05`, `INTEL-32`, `INTEL-45`. Others: `NOTIF-02`, `RSP-03`, `AI-04`, `VOICE-04`, `VOICE-08`, `VIS-02`, `MOB-06`, `NAV-05`, `VIS-05`, `VOICE-12`, `VOICE-13`, `VOICE-21`, `INTEL-50`.
 
 ### R5 — Legal, Consent, Safety & Providers
 
@@ -81,7 +100,7 @@ defect, a gap in privacy, security, data integrity or reliability, and a missing
 - **Scope:** policies, consents, provider terms and qualification, safety and legal requirements for serving real people.
 - **Can start when:** preparation may start now; it is the longest wait on others.
 - **Complete when:** every text is approved and installed, and each provider is qualified for real personal data.
-- **Backlog items (7).** Release blockers: `AI-01`, `LEGAL-01`, `LEGAL-02`, `SAFE-02`, `PRIV-08`. Others: `VOICE-02`, `BRAND-01`.
+- **Backlog items (8).** Release blockers: `AI-01`, `LEGAL-03`, `LEGAL-01`, `LEGAL-02`, `SAFE-02`, `PRIV-08`. Others: `VOICE-02`, `BRAND-01`.
 
 ### R6 — Production Foundation
 
@@ -104,24 +123,24 @@ defect, a gap in privacy, security, data integrity or reliability, and a missing
 - **Size:** long
 - **Scope:** Shared World in full: social understanding, shared knowledge, privacy, attribution, functions and journeys, with the restored obligations. Earlier attribution results are neither current measurements nor proof.
 - **Can start when:** R4 is accepted.
-- **Complete when:** the current model and architecture are measured, and every approved Shared function is active and qualified.
-- **Backlog items (11).** Release blockers: `ACCT-01`, `NAV-03`, `SHARED-01`. Others: `CW-05`, `CW-06`, `CW-07`, `AI-08`, `CW-08`, `CW-09`, `CW-10`, `ACCT-04`.
+- **Complete when:** every approved Shared function is active and qualified, the current model is measured, and the Product Owner accepts the capability (§8).
+- **Backlog items (10).** Release blockers: `ACCT-01`, `NAV-03`, `SHARED-02`, `SHARED-01`. Others: `CW-05`, `CW-07`, `AI-08`, `CW-09`, `CW-10`, `ACCT-04`.
 
 ### R8b — Public World & Replay Publishing Completion
 
 - **Size:** very long
 - **Scope:** Public World in full: publishing, discussion, topics and how they grow, managing, withdrawing and deleting content, and Replay publishing under §6.
 - **Can start when:** R4 is accepted; safety and reporting parts of R7 are ready.
-- **Complete when:** every approved Public function is active and qualified, and the Replay gate in §6 passes.
-- **Backlog items (11).** Release blockers: `PUB-REV-01`, `REPLAY-S9-01`, `PUB-ERASE-01`. Others: `CW-04`, `IP-01`, `BRAND-04`, `PUB-LENS-01`, `PUB-VOICE-01`, `NAV-06`, `NOTIF-06`, `PUB-LANG-01`.
+- **Complete when:** every approved Public function is active and qualified, the Replay gate in §6 passes, and the Product Owner accepts the capability (§8).
+- **Backlog items (11).** Release blockers: `PUB-REV-01`, `REPLAY-S9-01`, `PUB-ERASE-01`, `PUB-EXP-01`. Others: `CW-04`, `BRAND-04`, `PUB-LENS-01`, `PUB-VOICE-01`, `NAV-06`, `NOTIF-06`, `PUB-LANG-01`.
 
 ### R8c — Matching & Introductions Completion
 
 - **Size:** long
 - **Scope:** Matching and Introductions in full: enough understanding, readiness, fit, consent, privacy and the whole journey.
 - **Can start when:** R4 is accepted. `MATCH-04` and R5's consent texts come first.
-- **Complete when:** the whole service is active and qualified. ANDEEL does not launch without it.
-- **Backlog items (5).** Release blockers: `MATCH-03`, `MATCH-04`. Others: `LAUNCH-05`, `PROD-10`, `MATCH-08`.
+- **Complete when:** the whole service is active and qualified, matching itself is proven good and not only its journey, and the Product Owner accepts the capability (§8). ANDEEL does not launch without it.
+- **Backlog items (6).** Release blockers: `MATCH-03`, `MATCH-04`, `MATCH-09`, `MATCH-08`. Others: `LAUNCH-05`, `PROD-10`.
 
 ### R9a — AI Economy & Cost Audit
 
@@ -150,17 +169,17 @@ defect, a gap in privacy, security, data integrity or reliability, and a missing
 ### R11 — Brand, Complete Product Experience & Store Readiness
 
 - **Size:** medium to long, with external dependencies
-- **Scope:** logo, icons, the Lantern opening, settings, notifications, journeys, texts and translations, signed Android and iOS builds, store requirements, installing and updating.
-- **Can start when:** design and store accounts may start now; final review follows R8.
-- **Complete when:** signed builds install, update and meet store rules, with the final identity.
-- **Backlog items (9).** Release blockers: `SEC-01`, `LANTERN-01`, `NOTIF-05`, `LAUNCH-07`, `STORE-01`. Others: `BRAND-03`, `OPS-01`, `OPS-02`, `A11Y-02`.
+- **Scope:** logo, icons, the Lantern opening, settings, notifications, journeys, texts and translations, **the final UI/UX and visual design review of the whole app, screen by screen with the Product Owner** ([decision](docs/final-roadmap/ANDEEL_FINAL_DESIGN_REVIEW_PO_DECISION_2026-12-29.md)), signed Android and iOS builds, store requirements, installing and updating.
+- **Can start when:** store accounts and the logo may be prepared now. The design review starts when every function is stable, after R8 and R9b; no design work starts before.
+- **Complete when:** every screen's design is approved, built and checked on Android and iOS with nothing regressed, and signed builds install, update and meet store rules, with the final identity.
+- **Backlog items (10).** Release blockers: `SEC-01`, `LANTERN-01`, `NOTIF-05`, `LAUNCH-07`, `DESIGN-01`, `STORE-01`. Others: `BRAND-03`, `OPS-01`, `OPS-02`, `A11Y-02`.
 
 ### R12 — Final Integrated Product Acceptance & Launch
 
 - **Size:** long
 - **Scope:** all Worlds and functions together, every approved journey, protection, privacy, stability, economy and payment, the final build on real phones, a suitable closed test, proof that nothing accepted has regressed, and every release blocker.
 - **Can start when:** R2 to R11 are complete.
-- **Complete when:** the Product Owner explicitly decides to launch. Closing the engineering work never launches it.
+- **Complete when:** all five capabilities are accepted and proven together (§8), the final design is approved and in the build, and the Product Owner explicitly decides to launch. Closing the engineering work never launches it.
 - **Backlog items (1).** Release blockers: `ACT-01`. Others: none.
 
 ### E1 — Controlled Engineering Cleanup
@@ -193,7 +212,7 @@ builds and corrects, R4 accepts on real phones, R10 proves it under load.
 | Usable with a long history and much knowledge | a synthetic world of long history stays readable and navigable on both phones | `VIS-01`, `INTEL-51`, `INTEL-54` |
 | Clear topics, names and relations | the Product Owner reads topics, names and links on real phones and accepts them | `VIS-06`, `INTEL-07`, `INTEL-54` |
 | Reaching details and knowledge | from any visible topic, its detail and source are reachable and the way back is kept | `NAV-05`, `VIS-04`, `VIS-06` |
-| Growing during conversation and calls | new understanding appears in the right place while talking, without waiting for the end | `MOT-05`, `INTEL-46` |
+| Growing during conversation and calls | new understanding appears in the right place while talking, without waiting for the end | `MOT-05`, `INTEL-46`, `VOICE-24` |
 | Speed of appearing | a spoken turn reaches Live Focus within 2 s at P95 (GCR-01-A), measured on the approved tier | `VIS-05`, `VOICE-07` |
 | Stable on real phones | long use on Android and iPhone without a crash, a lost gesture or growing slowness | `MOB-01`, `MOB-06` |
 | Replay unharmed | the gate in §6 passes after each change here | `VIS-02`, `REPLAY-S9-01` |
@@ -223,13 +242,13 @@ priority. A regression blocks R8b and R12 until it is fixed or the Product Owner
 
 ## 7. Order and parallel work
 
-- **Product stream:** R1 → R3 → R4 → R8a, R8b and R8c → R12.
+- **Product stream:** R1 → Knowledge World Vision Review → R3 contract revision → R3 → R4 → R8a, R8b and R8c → R12.
 - **Engineering stream:** R2, R5, R6, R7, R9a, R9b, R10, R11, by real dependencies.
 
 | Step | Needs first | May be prepared early |
 |---|---|---|
-| R3 | R1; the trust repairs of R2 are strongly preferred | — |
-| R4 | R3 | synthetic lives and device plan |
+| R3 | the Vision Review and a revised contract; the trust repairs of R2 are strongly preferred | — |
+| R4 | R3, and a new scope after the Vision Review | synthetic lives and device plan |
 | R7 | the Worlds it covers | policy choices with R5 |
 | R8a, R8b, R8c | R4; for real people also R5, R6, R7 | journeys and copy |
 | R9b | R9a | store billing accounts |
@@ -240,3 +259,78 @@ priority. A regression blocks R8b and R12 until it is fixed or the Product Owner
 **Limits on parallel work.** Two streams never change the same code in conflict. One stream at a time holds the next
 migration number, now `0325`. One stream at a time edits the governing documents. Any two of R8a, R8b and R8c run together
 only if their contracts show separate files.
+
+---
+
+## 8. The five core capabilities: release acceptance matrix
+
+**The success of all five is a condition of launch.** Each is accepted in its own step, so that a failure is found there and not
+in the final test; R12 then proves them together.
+
+| Capability | Primary acceptance | Proof item | Built | Active for people | Acceptance |
+|---|---|---|---|---|---|
+| **01 — Personal Understanding & Personality Analysis** | R4 | `INTEL-32` | yes, with open corrections in R3 | no: consent text and settings are not installed (`INTEL-53`) | `NOT ACCEPTED` |
+| **02 — Shared World** | R8a | `SHARED-02` | largely | no, gated | `NOT ACCEPTED` |
+| **03 — Public World** | R8b | `PUB-EXP-01` | partly | no, gated | `NOT ACCEPTED` |
+| **04 — Matching & Introductions** | R8c | `MATCH-09` | the journey; **not the judgement of fit** | no, gated | `NOT ACCEPTED` |
+| **05 — Replay** | R4 + R8b + production readiness + no regression | `REPLAY-S9-01` | largely | no, gated | `NOT ACCEPTED` |
+| **Integrated experience of all five** | R12 | `ACT-01` | — | — | `NOT ACCEPTED` |
+
+**Five levels of evidence**, all required for each capability:
+
+1. **Engineering:** correct, integrated, data intact.
+2. **Intelligence:** the quality of understanding, conclusion and behaviour.
+3. **Real experience:** natural, varied use on real phones.
+4. **Production readiness:** privacy, safety, reliability, speed, capacity and economy in an environment like production.
+5. **Product Owner:** an explicit acceptance after reviewing the evidence.
+
+The step accepts levels 1, 2, 3 and 5. Level 4 depends on R5, R6, R7, R9a, R9b and R10; it is completed as they finish and is checked for each
+capability before R12 can close. Criteria, scenarios and required results are written into the step's contract **before** the
+evaluation, with ordinary, hard, failing, conflicting and too-little-knowledge cases. Valid earlier evidence is reused. No real
+personal data before protection, consent and qualification are in place. Perfection is not asked for, and rounds are not endless:
+when a capability fails its purpose, find the cause, correct it, verify that correction and show nothing else regressed.
+
+### 01 Personal Understanding & Personality Analysis
+
+- **Value:** ANDEEL knows the person: character, circumstances, relationships, goals, preferences, and how their life develops.
+- **Functions:** conversation, voice notes, calls, knowledge, corrections and forgetting, the living analysis screen, initiative.
+- **Accepted when:** the understanding is shown to be true, and visible in talk, behaviour and analysis as the relationship grows.
+  Extracted topics, stored facts or a beautiful map are not enough.
+- **Evidence today:** the engineering is merged. Formal intelligence acceptance is **NOT MET**; the final evaluation answered "not enough
+  evidence" twice ([Stage 7 record](docs/e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) §28).
+- **Remaining:** the Vision Review, all of R3, then `INTEL-32` and `INTEL-07`. The phone experience waits for the Vision Review.
+
+### 02 Shared World
+
+- **Value:** ANDEEL helps people understand each other, discuss problems and reach solutions. It is not a group chat with an assistant.
+- **Functions:** Worlds, invitations and members, conversation, shared voice notes, ANDEEL's part, shared knowledge, the timeline, Replay.
+  Calls between people are a future extension outside this release.
+- **Accepted when:** the help is shown to be real, with no side taken, no decision imposed and no private knowledge revealed.
+- **Evidence today:** engineering tests of the product. The privacy and social figures come from a former model and prove nothing now.
+- **Remaining:** `SHARED-02`, `SHARED-01`, `AI-08`, `CW-07`, `CW-09` and the rest of R8a; the linked duties in R5 and R7.
+
+### 03 Public World
+
+- **Value:** people share experiences and ideas, find those of others and discuss them, with ANDEEL understanding the content.
+- **Functions:** publishing from every approved source, the field of topics, lenses, search, discussion, voice, managing and withdrawing, Replay publishing.
+- **Accepted when:** the whole journey works among several people, not only publishing or viewing.
+- **Evidence today:** engineering tests only. No real accounts and no physical phone.
+- **Remaining:** `PUB-EXP-01`, `REPLAY-S9-01`, `PUB-REV-01`, `PUB-LENS-01`, `PUB-VOICE-01` and the rest of R8b; safety and reporting in R7.
+
+### 04 Matching & Introductions
+
+- **Value:** ANDEEL uses its real understanding of people to find who fits whom.
+- **Functions:** joining, readiness, the judgement of fit with its reasons, consent on both sides, the introduction and ANDEEL's part in it, disclosure, photos, ending, the step to a Shared World.
+- **Accepted when:** it tells fit from no fit reliably, gives reasons that rest on knowledge, holds back when it knows too little, and
+  respects readiness, privacy and mutual consent. No success of a relationship is promised.
+- **Evidence today:** engineering tests of the journey. **Nothing produces a judgement of fit yet, so its quality is unmeasured.**
+- **Remaining:** `MATCH-04`, then `MATCH-03`, `MATCH-08` and `MATCH-09`, and the rest of R8c.
+
+### 05 Replay
+
+- **Value:** an experience can be brought back, watched, heard, understood, kept and shared.
+- **Functions:** original audio in time, the analysis and the map as they were, whole or chosen parts, saving, export, sharing, publishing, control of the data.
+- **Accepted when:** every part above is proven, and the gate in §6 passes after each later change.
+- **Evidence today:** Replay and export were accepted by the Product Owner on the physical iPhone, and their corrections on Android, during RECOVERY-01.
+  Leaving out a part, joining parts, and publishing with real accounts are not proven.
+- **Remaining:** `REPLAY-SEL-01` (R3), Replay within `INTEL-32` (R4), `REPLAY-S9-01` (R8b), its production infrastructure (R6) and capacity (R10).

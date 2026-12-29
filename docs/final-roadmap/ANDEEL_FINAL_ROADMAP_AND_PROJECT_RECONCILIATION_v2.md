@@ -3,6 +3,9 @@
 **Date:** 2026-12-29 · **Task:** R1 — Project Control Reset · **Basis:** the
 [Product Owner's decisions](ANDEEL_FINAL_ROADMAP_PO_DECISIONS_2026-12-29.md) · **Product code changed:** none · **Spent:** USD 0.00
 
+**Status:** APPROVED by the Product Owner on 2026-12-29. Its fourteen questions are answered in the
+[R1 final approval](ANDEEL_R1_FINAL_APPROVAL_PO_DECISIONS_2026-12-29.md); the text below is kept as it was read. The live state is in the governing documents.
+
 Version 1 was a proposal. This version applies the decisions. The official plan is the [Roadmap](../../QANDEEL_PRODUCT_ROADMAP.md);
 this report explains how it was reached and what still needs a decision.
 

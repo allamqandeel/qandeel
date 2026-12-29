@@ -8,6 +8,20 @@
 ([Backlog](docs/qandeel-canonical-backlog-v1.md)) and dated progress (task records). The earlier map, with every dated note, is in
 the [archive](docs/archive/2026-12-reconciliation/PROJECT_MAP_UNTIL_2026-12-29.md).
 
+**What ANDEEL is.** ANDEEL is not a chatbot. Writing, voice notes and calls are ways to reach its intelligence. The product is five
+core capabilities, all required and accepted before launch
+([decision](docs/final-roadmap/ANDEEL_FIVE_CORE_CAPABILITIES_PO_DECISION_2026-12-29.md), [acceptance matrix](QANDEEL_PRODUCT_ROADMAP.md)):
+
+| Capability | What it is |
+|---|---|
+| 01 Personal Understanding & Personality Analysis | understands the person and how their life develops, and expresses it in talk, behaviour and the living analysis screen |
+| 02 Shared World | understands people together and helps them understand each other; not a group chat with an assistant |
+| 03 Public World | people share, find and discuss experiences, with ANDEEL understanding the content |
+| 04 Matching & Introductions | finds real compatibility from real understanding, with reasons, restraint, privacy and mutual consent |
+| 05 Replay | brings an experience back to watch, hear, understand, keep, share and publish |
+
+**Fixed choices.** One voice, Google Gemini Cruz. Public World is for registered members. Calls between people are a future extension.
+
 **The architecture in one paragraph.** A NestJS modular monolith over PostgreSQL, with an Expo / React Native app. Conversation is
 the source. **Reply** answers, **Read** understands each exchange, **Reflect** looks again; all three work over **One Living
 Knowledge** that belongs to the person, keeps its sources, and can be corrected or forgotten. The Living Analysis Map shows that
@@ -112,7 +126,7 @@ The rules below are the repository's own, each cited to where it is stated.
 | [`infra/`](infra/README.md) | placeholder for deployment configuration |
 | [`.github/workflows/`](.github/workflows/) | API CI, Mobile CI, the iOS World and targeted gates, focused database verification and older proof workflows (R2 reviews them) |
 | [`docs/`](docs/README.md) | implementation-facing specifications and records, and the docs index |
-| [`docs/final-roadmap/`](docs/final-roadmap/) | the Product Owner's decision of 2026-12-29, the final reconciliation and step contracts |
+| [`docs/final-roadmap/`](docs/final-roadmap/) | the Product Owner's three decisions of 2026-12-29, the final reconciliation, the R1 closure and step contracts |
 | [`docs/archive/`](docs/archive/2026-12-reconciliation/README.md) | earlier versions of the governing documents, byte for byte. History, not the present state |
 | [`docs/implementation-foundation/`](docs/implementation-foundation/README.md) | the Engineering Foundation set: Foundation Freeze, Tech Stack, Project Skeleton, Core Runtime, Model Router, Memory, Conversation Orchestrator, Safety and Behavioral Runtime |
 | [`docs/canonical-authority/`](docs/canonical-authority/README.md) | recovered authority missing from GitHub: Experience Architecture Stages 0–6, Connected Worlds v2 CW2-00 … CW2-08, plus final I-08A Product Shell / IA / Naming and I-08N-01 Notification / Proactive Attention authority. Preservation, **not the entry point** |
