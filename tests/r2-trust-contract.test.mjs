@@ -1,7 +1,7 @@
 // R2 WP1 — Trust: a CI result means what it says (docs/final-roadmap/ANDEEL_R2_CI_ENGINEERING_EFFICIENCY_EXECUTION_CONTRACT_v1.md).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { judgeJob, judgeRun, readCases } from '../scripts/validation/ci-verdict.mjs';
@@ -82,4 +82,12 @@ test('the simulator touch detector: a real dropped tap is proven, a real deliver
   assert.match(detect(fixture('delivered')).stdout, /"dropped":false/u);
   assert.equal(detect(fixture('delivered')).status, 1);
   assert.equal(detect('none').status, 1, 'no log proves nothing');
+});
+
+// ts-node reads no ambient declaration and `pg` ships no types here: a typed import of it stops the proof before it starts.
+test('no proof script imports pg in a way its own command cannot compile', () => {
+  const dir = new URL('../apps/api/scripts/', import.meta.url);
+  for (const file of readdirSync(dir).filter((f) => f.endsWith('.ts'))) {
+    assert.doesNotMatch(readFileSync(new URL(file, dir), 'utf8'), /^import (?!type)[^\n]* from 'pg';/mu, file);
+  }
 });

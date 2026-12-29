@@ -13,8 +13,13 @@
  */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { Client } from 'pg';
-import { eraseFixtureHumans, residueOf, tableCounts } from './support/proof-teardown';
+import { eraseFixtureHumans, residueOf, tableCounts, type TeardownClient } from './support/proof-teardown';
+
+// `pg` ships no types here, and ts-node reads no ambient declaration, so the module is named the way every other proof names it.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { Client } = require('pg') as {
+  Client: new (config: { connectionString: string }) => TeardownClient & { connect(): Promise<void>; end(): Promise<void> };
+};
 
 function loopbackUrl(): string {
   const url = process.env.DATABASE_URL ?? '';

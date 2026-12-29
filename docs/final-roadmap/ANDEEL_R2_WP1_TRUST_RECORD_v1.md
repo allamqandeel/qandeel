@@ -30,6 +30,8 @@ Contract: [R2](ANDEEL_R2_CI_ENGINEERING_EFFICIENCY_EXECUTION_CONTRACT_v1.md), se
 - No iPhone run has used the corrected gates. That needs a push, which is not authorized.
 - API CI has not run on this branch.
 - `ITG-03` is unchanged and still fails until R3 corrects the app (`QAN-BL-VOICE-24`).
+- Corrected on 2026-12-29, before any push: the new cleanup proof imported `pg` in a way that has no types here, so its real command stopped with a
+  type error. It now names the module as the other proofs do, and passes 6 of 6 through that command.
 - `ITG-07` is unchanged. The Product Owner decided that a late correction must show live, so a failure there is an app defect: `QAN-BL-INTEL-55`, R3.
 
 ## 4. Undo
