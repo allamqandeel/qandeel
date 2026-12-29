@@ -31,6 +31,7 @@ import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { extractStatement } from './voice-foundation-0183-substitutions.mjs';
+import { before0321 } from './pmc-0321-anchor.mjs'; // (0321, declared: a correction made on the screen counts by its own time)
 import {
   ACQUISITION_TIME_GUARD, MIGRATION_0223, READ_SOURCE_ORDER_GUARD, SOURCE_ORDER_GUARD, SUBSTITUTIONS_0223, originStatement,
   substitutedStatement0223,
@@ -210,7 +211,7 @@ async function verifyCatalogue(report) {
       assert.ok(M0223.includes(`(substitution "${s.key}" in database/ctkl-01-0223-substitutions.mjs)`), `${s.key} is announced`);
       const fn = s.key === 'capture-source-order' ? CAPTURE : KNOWN;
       const [{ src }] = await rows('SELECT prosrc AS src FROM pg_proc WHERE oid = $1::regprocedure', [fn]);
-      assert.equal(src, written.body, `${s.key}: the live body is the 0223 body`);
+      assert.equal(before0321(fn.split('(')[0], src), written.body, `${s.key}: the live body is the 0223 body`);
       // The pre-guard's pin is exactly 0186's body (what 0223 derives from).
       const pin = s.key === 'capture-source-order' ? 'd35f845f4b69cacbcba7566d65faf935' : '49b06fc540c0df364c468813f5909799';
       assert.ok(M0223.includes(`IS DISTINCT FROM '${pin}'`), `${s.key}: 0223 pins ${pin}`);

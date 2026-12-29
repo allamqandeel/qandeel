@@ -21,6 +21,8 @@ export interface ReadingEmbeddingWorkItem {
   readonly hypothesis_id: string;
   readonly embedding_text: string;
   readonly content_sha256: string;
+  /** The person's permission number as this was read (0317). */
+  readonly knowledge_epoch: number | string;
 }
 
 export interface ReadingEmbeddingIndexRpc {
@@ -41,11 +43,11 @@ const SHA = /^[0-9a-f]{64}$/u;
 /** One cycle, pure of Nest: read, embed per person under that person's attribution, record. Exported for the specs. */
 export async function runReadingEmbeddingIndexCycle(api: ReadingEmbeddingIndexRpc, embedder: ReadingEmbedder, timeoutMs: number): Promise<ReadingEmbeddingIndexCycle> {
   const { model, dimensions } = embedder.configuration;
-  const work = await api.rpc<ReadingEmbeddingWorkItem[]>('server_read_reading_embedding_work_v1', {
+  const work = await api.rpc<ReadingEmbeddingWorkItem[]>('server_read_reading_embedding_work_v2', {
     p_embedding_model: model, p_dimensions: dimensions, p_limit: MAX_READING_EMBEDDING_BATCH,
   });
   if (!Array.isArray(work) || work.length > MAX_READING_EMBEDDING_BATCH || work.some((item) => !UUID.test(String(item?.user_id)) || !UUID.test(String(item?.hypothesis_id))
-    || typeof item?.embedding_text !== 'string' || item.embedding_text.trim().length === 0 || !SHA.test(String(item?.content_sha256)))) {
+    || !Number.isSafeInteger(Number(item?.knowledge_epoch)) || Number(item.knowledge_epoch) < 1 || typeof item?.embedding_text !== 'string' || item.embedding_text.trim().length === 0 || !SHA.test(String(item?.content_sha256)))) {
     throw new Error('READING_EMBEDDING_WORK_INTEGRITY');
   }
   const byPerson = new Map<string, ReadingEmbeddingWorkItem[]>();
@@ -54,7 +56,7 @@ export async function runReadingEmbeddingIndexCycle(api: ReadingEmbeddingIndexRp
   let failedPeople = 0;
   for (const [userId, items] of byPerson) {
     try {
-      const vectors = await runWithAiUsageAttribution({ userId }, () => embedder.embed(items.map((item) => item.embedding_text), { timeoutMs }));
+      const vectors = await runWithAiUsageAttribution({ userId, knowledgeEpoch: Number(items[0]!.knowledge_epoch) }, () => embedder.embed(items.map((item) => item.embedding_text), { timeoutMs }));
       const written = await api.rpc<number>('server_record_reading_embeddings_v1', {
         p_user_id: userId, p_embedding_model: model, p_dimensions: dimensions,
         p_entries: items.map((item, i) => ({ hypothesisId: item.hypothesis_id, contentSha256: item.content_sha256, embedding: vectors[i] })),

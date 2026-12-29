@@ -98,6 +98,10 @@ async function verify() {
     // service_role alone once it exists - the one addition, and nothing else may be (verify-migration-0217 pins it).
     ...((await q("SELECT to_regprocedure('public.settle_ai_provider_call_v3(uuid,uuid,text,text,jsonb,text,text,boolean)') IS NOT NULL AS present")).rows[0].present
       ? ['service_role:public.settle_ai_provider_call_v3(uuid,uuid,text,text,jsonb,text,text,boolean)'] : []),
+    // RE-ANCHORED by Protection & Memory Control (0317, 2026-12-28; declared): the begin and the settle that also ask whether what the request rests on still stands.
+    ...((await q("SELECT to_regprocedure('public.begin_ai_provider_call_v4(uuid,uuid,uuid,uuid,text,text,text,text,text,bigint)') IS NOT NULL AS present")).rows[0].present
+      ? ['service_role:public.begin_ai_provider_call_v4(uuid,uuid,uuid,uuid,text,text,text,text,text,bigint)',
+        'service_role:public.settle_ai_provider_call_v4(uuid,uuid,text,text,jsonb,text,text,boolean,bigint)'] : []),
   ].sort(), 'the executable surface is still exactly the five service-role functions (six once 0175 adds the Shared begin, ten once 0184 adds the voice four)');
 
   stage = 'registries: DEEPSEEK admitted with its own operation and partition; every 0135 provider unchanged';

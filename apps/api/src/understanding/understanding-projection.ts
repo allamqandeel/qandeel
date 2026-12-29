@@ -70,7 +70,7 @@ export function projectUnderstandingConfidence(facts: UnderstandingConfidenceFac
 
 const TOKEN = /^[A-Za-z0-9_-]{22}$/u;
 
-function opaque(kind: 'item' | 'revision', parts: readonly (string | number)[]): string {
+function opaque(kind: 'item' | 'revision' | 'fact', parts: readonly (string | number)[]): string {
   // Domain-separated SHA-256 over the reader, the item and (for a revision) its exact version. Hypothesis ids are
   // random UUIDs, so a token is neither reversible nor guessable, and it is bound to its reader: another account can
   // compute nothing that resolves, because resolution only ever searches the caller's own items.
@@ -83,6 +83,11 @@ export function understandingItemRef(userId: string, hypothesisId: string): stri
 
 export function understandingRevision(userId: string, hypothesisId: string, version: number): string {
   return opaque('revision', [userId, hypothesisId, version]);
+}
+
+/** 0321: a fact that is kept. Its words never change under one id, so the reference is also the exact words that were shown. */
+export function understandingFactRef(userId: string, memoryId: string): string {
+  return opaque('fact', [userId, memoryId]);
 }
 
 export function isUnderstandingToken(value: unknown): value is string {

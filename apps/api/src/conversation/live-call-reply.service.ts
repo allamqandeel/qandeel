@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { ReplyDisclosureAnswer, ReplyDisclosureGate } from '../model-router/provider-disclosure-binding';
 import { Inject, Injectable, Optional, type OnModuleInit } from '@nestjs/common';
-import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
+import { AiKnowledgeChangedError } from '../ai-usage/ai-provider-call-accounting';
+import { currentKnowledgeEpoch, renewKnowledge, runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
 import { ModelRouterProviderError, type ModelRouter, type ModelRouterContextMessage } from '../model-router/model-router.types';
 import { plainPerformance, slicePerformance } from '../speech-rendering/speech-performance';
@@ -12,7 +13,7 @@ import {
   type LiveCallSafetyRequest,
 } from '../voice/call-turn/live-call-conversation.port';
 import { NOW_LABEL } from './earlier-words';
-import { PersonalReplyRequestService } from './personal-reply-request.service';
+import { PersonalReplyRequestService, type AssembledPersonalReply } from './personal-reply-request.service';
 import { SAFETY_RESPONSE_GATE, type SafetyResponseGate, type SafetyResponseGateResult } from './safety-response-gate.types';
 import { SupabaseDataApiService } from './supabase-data-api.service';
 import { ConversationRepository } from './conversation.repository';
@@ -21,8 +22,10 @@ import { estimateInputTokens } from '../model-router/input-token-estimate';
 import { ReplyIntentsService, UNREAD_TURN_CAPABILITIES } from '../reply-intents/reply-intents.service';
 import { CallCapabilityRead, type CallCapabilities } from './live-call-capability-read';
 import { actionAttempted } from '../reply-intents/reply-intents';
-import { personCachePurge } from '../cognition/person-cache-purge';
+import { personCachePurge, type PersonUse } from '../cognition/person-cache-purge';
 import { MemoryControlService } from '../memory/memory-control.service';
+import type { OpenMemoryQuestion } from '../memory/memory-control.types';
+import type { RawMemoryAnswer } from '../reply-intents/reply-intent-markup';
 import { VoiceNotesRepository } from '../voice-media/voice-notes.repository';
 
 /** S8B-05 CP2 (contract §5, L1): the live call's own streaming router (REALTIME); null where no call reply may be generated. */
@@ -216,7 +219,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     // CTKL-01 CP-2 (D-CTKL-11, the live-call supply path): what the call's reply received is recorded for the call's USER
     // half exactly as for a written turn (record_turn_reading_supply_v2; the half is a GENERATING USER turn while its reply
     // streams). Optional: a runtime without it (unit tests) records nothing.
-    @Optional() @Inject(ConversationRepository) private readonly readingSupply: Pick<ConversationRepository, 'recordReadingSupply' | 'recordMemorySupply'> | null = null,
+    @Optional() @Inject(ConversationRepository) private readonly readingSupply: Pick<ConversationRepository, 'recordReadingSupply' | 'recordMemorySupply' | 'recordGivenNothing'> | null = null,
     // RECOVERY-01 Task 9: the capability truth and the reply intents ledger; absent (unit tests), every gated capability is
     // UNKNOWN and nothing a call reply prepares is recorded (its markers are still removed by the release guard).
     @Optional() private readonly replyIntents: ReplyIntentsService | null = null,
@@ -266,7 +269,17 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
   }
 
   reply(request: LiveCallReplyRequest): Promise<LiveCallReplyOutcome> {
-    return runWithAiUsageAttribution({ userId: request.userId, sessionId: request.sessionId, sourceTurnId: request.userTurnId }, () => this.replyOnce(request));
+    return runWithAiUsageAttribution({ userId: request.userId, sessionId: request.sessionId, sourceTurnId: request.userTurnId }, () => this.replyStanding(request));
+  }
+
+  /** 0317: what is refused because the person withdrew, deleted or forgot something meanwhile is prepared once more; never once words were heard. */
+  private async replyStanding(request: LiveCallReplyRequest): Promise<LiveCallReplyOutcome> {
+    let heard = false;
+    const watched: LiveCallReplyRequest = { ...request, release: (piece, speech) => { heard = true; request.release(piece, speech); } };
+    const first = await this.replyOnce(watched);
+    if (first.kind !== 'FAILED' || heard || request.signal.aborted || !renewKnowledge()) return first;
+    personCachePurge.purgePerson(request.userId);
+    return this.replyOnce(watched);
   }
 
   private async replyOnce(request: LiveCallReplyRequest): Promise<LiveCallReplyOutcome> {
@@ -303,22 +316,17 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
 
     // The retrieval and Memory start only for a turn Safety lets through (a blocked turn reads nothing more).
     const retrievalPromise = this.retrieve(request, window.oldestCallIndex);
-    // Beside those reads: does this turn answer a Memory question that is waiting? (No read at all unless its words can be an answer.)
-    const confirmationPromise = safety.disposition === 'ALLOW' ? this.answerPendingMemoryQuestion(request) : Promise.resolve(null);
+    // Beside those reads: the question about what is kept of them that is open here (0320). Luna reads whether these words settle it.
+    const questionPromise = safety.disposition === 'ALLOW' && this.memoryControl && this.memoryExecutor
+      ? this.memoryControl.openQuestion({ userId: request.userId, sessionId: request.sessionId, sourceTurnId: request.userTurnId }) : Promise.resolve(null);
     // ISR-01 Stage 5: the shared builder's reads (what is known, the shared history, consent coverage, the provider disclosure).
     const personalReply = this.personalReply.open({
       userId: request.userId, accessToken: request.accessToken, sessionId: request.sessionId, turnId: request.userTurnId, content: request.content, role: 'LIVE_CALL',
       ...(request.timeZone !== undefined ? { timeZone: request.timeZone } : {}), ...(request.heardUnsurely ? { heardUnsurely: request.heardUnsurely } : {}),
     });
 
-    const [preferenceRead, retrieval, confirmed] = await Promise.all([preferencesRead.catch(() => null), retrievalPromise, confirmationPromise]);
+    const [preferenceRead, retrieval, openQuestion] = await Promise.all([preferencesRead.catch(() => null), retrievalPromise, questionPromise]);
     mark('context_ready');
-    // Said before anything else can fail the turn: what was committed is never left untold.
-    if (confirmed !== null) {
-      // The app's own words for what was actually committed, spoken whole: no provider writes them.
-      request.release(confirmed, { performance: plainPerformance(true), hints: [] });
-      return { kind: 'COMPLETE', stages, context: { windowExchanges: window.exchanges.length, retrievedExchanges: 0, estimatedTokens: 0 } };
-    }
 
     if (preferenceRead === null) return { kind: 'FAILED', failure: request.signal.aborted ? 'INTERRUPTED' : 'UNAVAILABLE', stages };
     const { preferences, version: preferenceVersion } = preferenceRead;
@@ -339,7 +347,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     try {
       assembled = await personalReply.assemble({
         // S8B-05 CP4 (D-05-07): a message typed during the call is answered in text.
-        surface: request.channel === 'TEXT' ? 'TEXT' : 'CALL', messages, readAgain, currentUserContent, preferences, capabilities, languageInEffect,
+        surface: request.channel === 'TEXT' ? 'TEXT' : 'CALL', messages, readAgain, currentUserContent, preferences, capabilities, languageInEffect, openQuestion,
         safety: { disposition: safety.disposition, ...(safety.safetyGuidance ? { guidance: safety.safetyGuidance } : {}) },
         latencyBudgetMs: CALL_CONTEXT_POLICY.latencyBudgetMs,
       });
@@ -366,6 +374,12 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     if (disclosure !== 'COVERED') return { kind: 'FAILED', failure: 'UNAVAILABLE', stages, context };
 
     let first = true;
+    // What they paused, withdrew, deleted or had forgotten while it is being written: nothing more of it is said (what was given to the voice before may have been heard).
+    const use = personCachePurge.useOf(request.userId);
+    const releaseWritten = (piece: string, speech: LiveCallReleasedSpeech): void => {
+      if (!use.stands()) throw new AiKnowledgeChangedError();
+      release(piece, speech);
+    };
     const release = (piece: string, speech: LiveCallReleasedSpeech): void => {
       if (first) {
         first = false;
@@ -373,12 +387,22 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       }
       // A declared language is in effect from this reply on; an omitted one never resets the conversation's language.
       if (request.channel !== 'TEXT') this.spokenLanguage.declare(request.sessionId, speech.performance.language);
-      request.release(piece, { ...speech, performance: inEffectPerformance(speech.performance, languageInEffect) });
+      request.release(piece, { ...speech, performance: inEffectPerformance(speech.performance, languageInEffect), use: { stands: use.stands, end: use.end, epoch: currentKnowledgeEpoch() } });
     };
     try {
-      const streamed = await router.stream(assembled.request, { safetyGuided: safety.disposition === 'GUIDED', onRelease: release, signal: request.signal });
+      const streamed = await router.stream(assembled.request, { safetyGuided: safety.disposition === 'GUIDED', onRelease: releaseWritten, signal: request.signal });
       mark('generation_end');
+      if (streamed.kind === 'WITHHELD_TAIL' && first && !use.stands()) return { kind: 'FAILED', failure: 'UNKNOWN', stages, context };
       if (streamed.kind === 'WITHHELD_TAIL') return { kind: 'WITHHELD_TAIL', stages, context };
+      // 0320: nothing of a reply that begins with an answer was released: what was really done is said first, then the rest, whole.
+      if (streamed.intents.answer && first && !request.signal.aborted) {
+        const told = await this.answerMemoryQuestion(request, openQuestion, streamed.intents.answer, streamed.text, assembled, use);
+        if (told !== null) {
+          release(told, { performance: plainPerformance(true), hints: [] });
+          return { kind: 'COMPLETE', stages, context };
+        }
+        if (streamed.text.trim() === '') return { kind: 'FAILED', failure: 'UNKNOWN', stages, context };
+      }
       if (streamed.tail.trim() !== '' && !request.signal.aborted) {
         const tailStart = streamed.text.length - streamed.tail.length;
         release(streamed.tail, {
@@ -386,9 +410,17 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
           hints: streamed.hints.filter((hint) => hint.at > tailStart).map((hint) => ({ word: hint.word, at: hint.at - tailStart })),
         });
       }
+      // 0320: written after words that were heard already, it is carried out all the same, and its result said after them.
+      if (streamed.intents.answer && !first && !request.signal.aborted) {
+        const told = await this.answerMemoryQuestion(request, openQuestion, streamed.intents.answer, '', assembled, use).catch(() => null);
+        if (told !== null) {
+          release(`\n${told}`, { performance: plainPerformance(true), hints: [] });
+          return { kind: 'COMPLETE', stages, context };
+        }
+      }
       // CTKL-01 CP-2 (D-CTKL-11): only a COMPLETE reply, only the Readings the FINAL request carried (the QIR-004 rule), and
       // fail-soft: the reply stands. Retrieval forms nothing; the record is read only once the half completed.
-      await this.recordSupply(request.userTurnId, assembled.supplied);
+      await this.recordSupply(request, assembled);
       // RECOVERY-01 Task 9: what the reply prepared waits in the conversation (no call protocol change); best effort.
       if (this.replyIntents && (actionAttempted(streamed.intents) || streamed.intents.preferences.length > 0)) {
         await this.replyIntents.record(request.userId, request.userTurnId, streamed.intents, capabilities.states, safety.disposition === 'GUIDED', preferenceVersion);
@@ -410,35 +442,33 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
   }
 
   /**
-   * CA-S5-11: the answer to the pending Memory question, executed by the EXISTING command (its hearing rules read this
-   * turn's band in the database). Returns the reply for the outcome actually committed, or null: ordinary conversation. A
-   * failure is null too - the command is one transaction, so nothing was changed and the reply says nothing was.
+   * CA-S5-11, 0320: what Luna understood these words to answer, carried out by the EXISTING command (its hearing rules read this turn's band in the database).
+   * Returns what the app says for the outcome really committed, with her words beside it; null when it answers no open question. The command is one
+   * transaction: when it fails, nothing was changed and nothing says it was.
    */
-  private async answerPendingMemoryQuestion(request: LiveCallReplyRequest): Promise<string | null> {
-    if (!this.memoryControl || !this.memoryExecutor || request.signal.aborted) return null;
-    try {
-      const plan = await this.memoryControl.planPendingAnswer({
-        accessToken: request.accessToken, userId: request.userId, sessionId: request.sessionId, sourceTurnId: request.userTurnId, content: request.content,
-        ...(this.voiceNotes ? { readVoiceSource: (answersCommandId: string | undefined) => this.voiceNotes!.memoryCommandVoice(request.userId, request.sessionId, request.userTurnId, answersCommandId) } : {}),
-      });
-      if (!plan || request.signal.aborted) return null;
-      const done = await this.memoryExecutor.finalizeMemoryControlTurn({
-        sessionId: request.sessionId, userId: request.userId, sourceTurnId: request.userTurnId, assistantTurnId: randomUUID(), plan,
-      });
-      if (done?.outcome === 'FORGOTTEN' || (plan.kind === 'FORGET' && done?.outcome === 'TARGET_NOT_FOUND')) personCachePurge.purgePerson(request.userId);
-      return done?.assistantTurn.content ?? null;
-    } catch {
-      return null;
-    }
+  private async answerMemoryQuestion(request: LiveCallReplyRequest, question: OpenMemoryQuestion | null, answer: RawMemoryAnswer, beside: string, assembled: AssembledPersonalReply, use: PersonUse): Promise<string | null> {
+    if (!this.memoryControl || !this.memoryExecutor) return null;
+    const plan = await this.memoryControl.planAnswer({
+      accessToken: request.accessToken, userId: request.userId, sessionId: request.sessionId, sourceTurnId: request.userTurnId, content: request.content,
+      ...(this.voiceNotes ? { readVoiceSource: (answersCommandId: string | undefined) => this.voiceNotes!.memoryCommandVoice(request.userId, request.sessionId, request.userTurnId, answersCommandId) } : {}),
+    }, question, answer, beside);
+    if (!plan || request.signal.aborted) return null;
+    await this.recordSupply(request, assembled);
+    const done = await this.memoryExecutor.finalizeMemoryControlTurn({
+      sessionId: request.sessionId, userId: request.userId, sourceTurnId: request.userTurnId, assistantTurnId: randomUUID(), plan, generated: true,
+    });
+    if (done?.outcome === 'FORGOTTEN' || (plan.kind === 'FORGET' && done?.outcome === 'TARGET_NOT_FOUND')) use.endedByReply();
+    return done?.assistantTurn.content ?? null;
   }
 
-  private async recordSupply(userTurnId: string, supplied: readonly SuppliedHandle[]): Promise<void> {
+  private async recordSupply({ userId, userTurnId }: LiveCallReplyRequest, { supplied, givenNothing }: Pick<AssembledPersonalReply, 'supplied' | 'givenNothing'>): Promise<void> {
     if (!this.readingSupply) return;
     const readings = supplied.flatMap(({ readingId }) => (readingId === undefined ? [] : [readingId]));
     const memories = [...new Set(supplied.flatMap(({ memoryId }) => (memoryId === undefined ? [] : [memoryId])))];
     await Promise.allSettled([
       ...(readings.length > 0 ? [this.readingSupply.recordReadingSupply({ sourceTurnId: userTurnId, hypothesisIds: readings })] : []),
       ...(memories.length > 0 ? [this.readingSupply.recordMemorySupply({ sourceTurnId: userTurnId, memoryIds: memories })] : []),
+      ...(givenNothing ? [this.readingSupply.recordGivenNothing(userId, userTurnId)] : []),
     ]);
   }
 

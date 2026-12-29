@@ -8,6 +8,8 @@ import { isOpening } from './conversation.types';
 import { DataApiError, readDataApiUpstreamIdentity, SupabaseDataApiService } from './supabase-data-api.service';
 import { SupabaseServiceRoleApiService } from './supabase-service-role-api.service';
 import { CorrelationService } from '../observability/correlation.service';
+import { AiKnowledgeChangedError } from '../ai-usage/ai-provider-call-accounting';
+import { currentKnowledgeEpoch, markKnowledgeChanged } from '../ai-usage/ai-usage-attribution';
 import { readWithheldWords, shownTurn } from '../cognition/withheld-words';
 import { forgettingAsked } from '../unified/forgetting-asked';
 import type { RuntimeRoutePair } from '../intelligence-runtime/fast-deep-routing-contract';
@@ -258,10 +260,17 @@ export class ConversationRepository {
   // publication. Without it, no reservation can be BOUND, and the one
   // database-owned terminal mechanism retires any reservation still SELECTED
   // for the turn inside the same transaction.
-  async finalizeTurn(input: { sessionId: string; userId: string; sourceTurnId: string; assistantTurnId: string; content: string; safetyDisposition:'ALLOW'|'GUIDED'|'BLOCK'; questionBindingId?: string }): Promise<{ userTurn: ConversationTurn; assistantTurn: ConversationTurn } | undefined> {
-    const rows = await this.serviceApi.rpc<Array<{ user_turn: ConversationTurn; assistant_turn: ConversationTurn }>>('finalize_conversation_turn_v2', {
+  async finalizeTurn(input: { sessionId: string; userId: string; sourceTurnId: string; assistantTurnId: string; content: string; safetyDisposition:'ALLOW'|'GUIDED'|'BLOCK'; questionBindingId?: string;
+    /** The reply is a model's (0317): it is not saved when what it rests on was withdrawn, deleted or forgotten since it was read. */
+    generated?: true }): Promise<{ userTurn: ConversationTurn; assistantTurn: ConversationTurn } | undefined> {
+    const rows = await this.serviceApi.rpc<Array<{ user_turn: ConversationTurn; assistant_turn: ConversationTurn; changed_epoch?: number | string | null }>>(input.generated ? 'finalize_conversation_turn_v3' : 'finalize_conversation_turn_v2', {
       p_session_id: input.sessionId, p_user_id: input.userId, p_source_turn_id: input.sourceTurnId, p_assistant_turn_id: input.assistantTurnId, p_content: input.content, p_safety_disposition: input.safetyDisposition, p_question_binding_id: input.questionBindingId ?? null, ...this.eventMetadata(),
+      ...(input.generated ? { p_knowledge_epoch: currentKnowledgeEpoch() } : {}),
     });
+    if (rows[0]?.changed_epoch != null) {
+      markKnowledgeChanged(Number(rows[0].changed_epoch));
+      throw new AiKnowledgeChangedError();
+    }
     return rows[0] ? { userTurn: rows[0].user_turn, assistantTurn: rows[0].assistant_turn } : undefined;
   }
 
@@ -278,6 +287,12 @@ export class ConversationRepository {
   // ISR-01 Stage 5 (0293): the Memories the same reply received, under the same law; only this turn's background reads them.
   async recordMemorySupply(input: { sourceTurnId: string; memoryIds: readonly string[] }): Promise<boolean> {
     return (await this.serviceApi.rpc<boolean>('record_turn_memory_supply_v1', { p_source_turn_id: input.sourceTurnId, p_memory_ids: [...input.memoryIds] })) === true;
+  }
+
+  // 0317: the request of this turn's reply held nothing stored of the person. The database adds what only it can tell (whether an earlier
+  // reply in the conversation may repeat something) and writes nothing when it is not so.
+  async recordGivenNothing(userId: string, sourceTurnId: string): Promise<boolean> {
+    return (await this.serviceApi.rpc<boolean>('server_record_turn_given_nothing_v1', { p_user_id: userId, p_turn_id: sourceTurnId })) === true;
   }
 
   // S8B-04 (CP2, Fast Voice Path, D-S2): a voice-note reply whose whole failed the incremental output guard (or the
@@ -300,9 +315,9 @@ export class ConversationRepository {
   // re-validates the target and its equivalent Memories under their row locks, applies the change, records the subject,
   // any retired equivalent copy and the command, and finalizes through finalize_conversation_turn_v2 with the reply for
   // the outcome it actually committed. Server authority only; a turn that is no longer GENERATING writes nothing.
-  async finalizeMemoryControlTurn(input: { sessionId: string; userId: string; sourceTurnId: string; assistantTurnId: string; plan: MemoryControlPlan }): Promise<{ outcome: MemoryControlOutcome; userTurn: ConversationTurn; assistantTurn: ConversationTurn } | undefined> {
+  async finalizeMemoryControlTurn(input: { sessionId: string; userId: string; sourceTurnId: string; assistantTurnId: string; plan: MemoryControlPlan; generated?: true }): Promise<{ outcome: MemoryControlOutcome; userTurn: ConversationTurn; assistantTurn: ConversationTurn } | undefined> {
     const { plan } = input;
-    const rows = await this.serviceApi.rpc<Array<{ outcome: MemoryControlOutcome; user_turn: ConversationTurn; assistant_turn: ConversationTurn }>>('server_finalize_memory_control_turn_v2', {
+    const rows = await this.serviceApi.rpc<Array<{ outcome: MemoryControlOutcome | null; user_turn: ConversationTurn; assistant_turn: ConversationTurn; changed_epoch: number | string | null }>>('server_finalize_memory_control_turn_v3', {
       p_session_id: input.sessionId, p_user_id: input.userId, p_source_turn_id: input.sourceTurnId, p_assistant_turn_id: input.assistantTurnId,
       p_kind: plan.kind, p_outcome: plan.outcome,
       p_target_memory_id: plan.targetMemoryId ?? null, p_new_memory_id: plan.newMemory?.id ?? null,
@@ -313,9 +328,15 @@ export class ConversationRepository {
       p_subject: plan.subject ?? null, p_equivalent_memory_id: plan.equivalentMemoryId ?? null,
       p_reply: plan.reply, p_reply_if_changed: plan.replyIfChanged ?? null, p_reply_if_existing: plan.replyIfExisting ?? null,
       ...this.eventMetadata(),
+      // 0320: words a model wrote beside the result rest on what it was given; and "forgotten" is saved only when it is.
+      p_knowledge_epoch: input.generated ? currentKnowledgeEpoch() : null, p_says_forgotten: plan.saysForgotten === true,
     });
     const row = rows[0];
     if (!row) return undefined;
+    if (row.outcome === null) {
+      markKnowledgeChanged(Number(row.changed_epoch));
+      throw new AiKnowledgeChangedError();
+    }
     if (!MEMORY_CONTROL_OUTCOMES.has(row.outcome)) throw new Error('MEMORY_CONTROL_OUTCOME_INTEGRITY');
     if (plan.kind === 'FORGET') forgettingAsked.asked(input.userId);
     return { outcome: row.outcome, userTurn: row.user_turn, assistantTurn: row.assistant_turn };

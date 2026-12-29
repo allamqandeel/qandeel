@@ -13,10 +13,11 @@
 // identity. Without it the accounting boundary refuses every evaluation before it starts.
 
 import { Inject, Injectable, Optional, type OnModuleInit } from '@nestjs/common';
-import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
+import { currentAiUsageAttribution, runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { productionAiProviderCallAccounting } from '../ai-usage/production-ai-provider-call-accounting';
 import type { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
-import { readAnalysisPermitted, readLegacyWriterStops } from '../cognition/cognition-gate.service';
+import { CognitionGateService, readAnalysisPermitted, readLegacyWriterStops } from '../cognition/cognition-gate.service';
+import { recordSensitiveInferenceRejections } from '../cognition/sensitive-inference-decisions';
 import { readWithheldCallAttention } from '../cognition/withheld-words';
 import type { BackgroundPermitGate } from '../live-analysis/background-permits';
 import { createStructuredBrain } from '../model-router/structured-brain.factory';
@@ -108,6 +109,18 @@ function attributedEvaluator(evaluator: AttentionEvaluator, channel: Pick<LiveCa
   return { evaluate: (input, signal) => runWithAiUsageAttribution(attribution, () => evaluator.evaluate(input, signal)) };
 }
 
+/** QAN-BL-INTEL-22: what the sensitive-matter check dropped is counted for the person the evaluation is for. Never awaited, never what it was. */
+export function countingSensitiveRefusals(evaluator: AttentionEvaluator, count: (userId: string, refused: number) => void): AttentionEvaluator {
+  return {
+    evaluate: async (input, signal) => {
+      const result = await evaluator.evaluate(input, signal);
+      const userId = currentAiUsageAttribution()?.userId;
+      if (userId !== undefined && 'sensitiveRefused' in result && result.sensitiveRefused) count(userId, result.sensitiveRefused);
+      return result;
+    },
+  };
+}
+
 /**
  * INTEL-LIVE-01 CP2: 0204's settlement commands as the analysis worker uses them, telling this instance's lane which call a
  * settlement changed (so its phones are told the database's attention again). The settlement itself is unchanged.
@@ -166,8 +179,10 @@ export function productionLiveCallAttention(
     unavailable(error instanceof Error ? error.message : 'unreadable configuration');
     return null;
   }
+  const gate = new CognitionGateService(serviceApi as SupabaseServiceRoleApiService);
   return liveCallAttentionOf({
-    evaluator, store: new CallAttentionRepository(serviceApi), permits,
+    evaluator: countingSensitiveRefusals(evaluator, (userId, refused) => void recordSensitiveInferenceRejections(gate, userId, 'RECONCILIATION', refused)),
+    store: new CallAttentionRepository(serviceApi), permits,
     config: { emergencyCallSpendUsd },
     legacyWriterStopped: legacyAttentionWriterStopped(serviceApi),
     withheld: (userId, callId) => readWithheldCallAttention((name, body) => serviceApi.rpc(name, body), userId, callId),

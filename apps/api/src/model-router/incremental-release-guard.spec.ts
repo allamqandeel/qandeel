@@ -70,6 +70,21 @@ describe('IncrementalReleaseGuard (S8B-04 CP2, D-S2)', () => {
     }
   });
 
+  it('0320: a reply that begins with the answer to an open question releases nothing before its end; one that ends with it streams as ever', () => {
+    const answer = '[[mem:ANSWER | question: q1 | confirm: all | said: أيوه]]';
+    for (const size of [1, 3, 7, 64]) {
+      for (const raw of [`${answer}\n${reply}`, `[[speech:ar-EG | bright]]\n${answer}\nأهلًا بك! سعيد أنك كتبت لي اليوم. كيف كان يومك؟`]) {
+        const { pieces, outcome } = stream(raw, size);
+        expect(pieces).toEqual([]);
+        expect(outcome).toMatchObject({ kind: 'COMPLETE', intents: { answer: { question: 'q1', act: 'CONFIRM' } } });
+        if (outcome.kind === 'COMPLETE') expect(outcome.tail).toContain('أهلًا بك!');
+      }
+      const late = stream(`${reply}\n${answer}`, size);
+      expect(late.pieces.join('')).toContain('أهلًا بك!');
+      expect(late.outcome).toMatchObject({ kind: 'COMPLETE', intents: { answer: { question: 'q1' } } });
+    }
+  });
+
   it('does not release early on a GUIDED (Safety) turn: the reply is released whole at the end, with the Safety line', () => {
     const { guard, pieces, outcome } = stream(reply, 3, true);
     expect(pieces).toEqual([]);

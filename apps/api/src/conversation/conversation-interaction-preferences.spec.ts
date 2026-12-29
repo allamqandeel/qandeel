@@ -49,7 +49,7 @@ describe('IP-IMP-01 — the orchestrator consumes the canonical Interaction Pref
   let repository: jest.Mocked<ConversationRepository>;
   let router: jest.Mocked<ModelRouter>;
   let safety: { evaluate: jest.Mock };
-  let memoryControl: { plan: jest.Mock };
+  let memoryControl: { plan: jest.Mock; openQuestion: jest.Mock };
   let orchestrator: ConversationOrchestratorService;
   let assembler: IntegratedContextBudgetAssemblerService;
   let knowledge: { supply: jest.Mock };
@@ -62,7 +62,7 @@ describe('IP-IMP-01 — the orchestrator consumes the canonical Interaction Pref
     preferenceRead = jest.fn().mockResolvedValue([]);
     repository = {
       claimTurn: jest.fn().mockImplementation((_s: string, _u: string, _t: string) => Promise.resolve({ ...turnOf('x'), status: 'GENERATING', processing_path: 'FAST', routing_reason: 'RUNTIME_ROUTING_V2_FAST_DEFAULT' })),
-      finalizeTurn: jest.fn().mockResolvedValue({ userTurn: turnOf('x'), assistantTurn: turnOf('response') }),
+      recordGivenNothing: jest.fn().mockResolvedValue(true), finalizeTurn: jest.fn().mockResolvedValue({ userTurn: turnOf('x'), assistantTurn: turnOf('response') }),
       finalizeInteractionPreferenceTurn: jest.fn().mockResolvedValue({ outcome: 'SAVED', userTurn: turnOf('x'), assistantTurn: turnOf('saved') }),
       finalizeMemoryControlTurn: jest.fn(),
       failTurn: jest.fn().mockResolvedValue(undefined),
@@ -71,7 +71,7 @@ describe('IP-IMP-01 — the orchestrator consumes the canonical Interaction Pref
     router = { generate: jest.fn().mockResolvedValue({ content: 'response', routingMetadata: { path: 'FAST' }, usage: { inputTokens: 1, outputTokens: 1 } }) };
     safety = { evaluate: jest.fn() };
     decide({});
-    memoryControl = { plan: jest.fn().mockResolvedValue(null) };
+    memoryControl = { plan: jest.fn().mockResolvedValue(null), openQuestion: jest.fn().mockResolvedValue(null) };
     const contextBuilder = {
       build: jest.fn().mockImplementation((_t: string, _u: string, source: { content: string }) => Promise.resolve([{ role: 'USER', content: source.content }])),
     } as unknown as ContextBuilder;

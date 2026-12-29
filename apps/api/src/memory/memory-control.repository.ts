@@ -6,7 +6,7 @@ import { MemoryDataApiService } from './memory-data-api.service';
 import { MEMORY_SUBJECT_EMBED, withMemorySubject } from './memory-subject';
 import type { ForgettingState } from './memory-control.copy';
 import type { MemoryRecord } from './memory.types';
-import type { PendingMemoryClarification, PendingSubjectClarification } from './memory-control.types';
+import type { OpenMemoryQuestion } from './memory-control.types';
 
 // MEM-AR-01C: every candidate carries its subject (SELF / OTHER / UNATTRIBUTED), resolved from the embedded attribution.
 const MEMORY_FIELDS = `id,user_id,scope,type,content,source,confidence,importance,status,version,created_at,updated_at,expires_at,supersedes_memory_id,${MEMORY_SUBJECT_EMBED}`;
@@ -56,11 +56,18 @@ export class MemoryControlRepository {
     return state === 'FOUND' || state === 'NOT_FOUND' ? state : 'UNFINISHED';
   }
 
-  /** How the correction awaiting this answer should read, when a reply opened the question (0293). */
-  async findCorrectionWording(userId: string, commandId: string): Promise<string | null> {
+  /** 0320: the conversation's open question about what is remembered, as this message finds it; null when nothing is open. */
+  async findOpenQuestion(userId: string, sessionId: string, sourceTurnId: string): Promise<OpenMemoryQuestion | null> {
     if (!this.serviceApi) return null;
-    const wording = await this.serviceApi.rpc<unknown>('server_memory_correction_wording_v1', { p_user_id: userId, p_command_id: commandId });
-    return typeof wording === 'string' && wording.trim() !== '' ? wording : null;
+    const row = await this.serviceApi.rpc<Record<string, unknown> | null>('server_open_memory_question_v1', { p_user_id: userId, p_session_id: sessionId, p_source_turn_id: sourceTurnId });
+    if (row === null) return null;
+    const { commandId, kind, asked, given, options, wording } = row;
+    if (typeof commandId !== 'string' || !UUID.test(commandId) || (kind !== 'REMEMBER' && kind !== 'CORRECT' && kind !== 'FORGET' && kind !== 'DISABLE') || typeof asked !== 'string'
+      || typeof given !== 'boolean' || !Array.isArray(options) || options.length > 3 || (wording !== null && typeof wording !== 'string')
+      || !options.every((o) => Number.isInteger(o?.number) && typeof o.memoryId === 'string' && UUID.test(o.memoryId) && (o.text === null || typeof o.text === 'string'))) {
+      throw new Error('MEMORY_CONTROL_OPEN_QUESTION_INTEGRITY');
+    }
+    return { commandId, kind, askedFor: asked, given, options: options as OpenMemoryQuestion['options'], wording };
   }
 
   /** ISR-01 WP1.0 (0236): the owner's own view - a deleted (suppressed) Memory is never listed or acted on; consent does not hide it. */
@@ -105,44 +112,5 @@ export class MemoryControlRepository {
       coverage.set(row.compound_memory_id, row.covering_memory_ids as string[]);
     }
     return coverage;
-  }
-
-  /** The clarification the IMMEDIATELY preceding user turn of this Session received and nobody has answered. */
-  async findPendingClarification(accessToken: string, sessionId: string, sourceTurnId: string): Promise<PendingMemoryClarification | undefined> {
-    const rows = await this.dataApi.request<Array<{
-      command_id: unknown; kind: unknown; candidate_memory_ids: unknown; clarified_turn_content: unknown;
-    }>>(accessToken, 'rpc/pending_memory_clarification_v1', {
-      method: 'POST', body: JSON.stringify({ p_session_id: sessionId, p_source_turn_id: sourceTurnId }),
-    });
-    if (!Array.isArray(rows) || rows.length === 0) return undefined;
-    const [row] = rows;
-    if (rows.length !== 1 || typeof row.command_id !== 'string' || !UUID.test(row.command_id)
-      || (row.kind !== 'CORRECT' && row.kind !== 'FORGET' && row.kind !== 'DISABLE')
-      || !Array.isArray(row.candidate_memory_ids) || row.candidate_memory_ids.length < (row.kind === 'FORGET' ? 0 : 1) || row.candidate_memory_ids.length > 3
-      || !row.candidate_memory_ids.every((id) => typeof id === 'string' && UUID.test(id))
-      || typeof row.clarified_turn_content !== 'string') {
-      throw new Error('MEMORY_CONTROL_PENDING_CLARIFICATION_INTEGRITY');
-    }
-    return {
-      commandId: row.command_id, kind: row.kind,
-      candidateMemoryIds: row.candidate_memory_ids as string[], clarifiedTurnContent: row.clarified_turn_content,
-    };
-  }
-
-  /**
-   * MEM-AR-01C: the subject question («أهذه المعلومة عنك أنت، أم عن شخص آخر؟») the IMMEDIATELY preceding user turn of
-   * this Session received and nobody has answered, with that question turn's words (migration 0152).
-   */
-  async findPendingSubjectClarification(accessToken: string, sessionId: string, sourceTurnId: string): Promise<PendingSubjectClarification | undefined> {
-    const rows = await this.dataApi.request<Array<{ command_id: unknown; clarified_turn_content: unknown }>>(
-      accessToken, 'rpc/pending_memory_subject_clarification_v1', {
-        method: 'POST', body: JSON.stringify({ p_session_id: sessionId, p_source_turn_id: sourceTurnId }),
-      });
-    if (!Array.isArray(rows) || rows.length === 0) return undefined;
-    const [row] = rows;
-    if (rows.length !== 1 || typeof row.command_id !== 'string' || !UUID.test(row.command_id) || typeof row.clarified_turn_content !== 'string') {
-      throw new Error('MEMORY_CONTROL_PENDING_SUBJECT_CLARIFICATION_INTEGRITY');
-    }
-    return { commandId: row.command_id, clarifiedTurnContent: row.clarified_turn_content };
   }
 }

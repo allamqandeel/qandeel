@@ -1,3 +1,4 @@
+import type { SuppliedMemoryQuestion } from '../memory/memory-control.types';
 // ISR-01 ARC 2 / Stage 5: what the Personal reply is given beside its instructions and the conversation.
 //
 // Three blocks of DATA, each a plain statement of fact (Copy Gate packet, section 4). They say what each thing IS; they
@@ -98,6 +99,8 @@ export interface ReplyMoment {
   readonly notWorkedThrough?: readonly string[];
   /** The words of the message being answered that the transcription was unsure of (0302). */
   readonly heardUnsurely?: readonly string[];
+  /** A question about what is kept of them that is still open here (0320). */
+  readonly openQuestion?: SuppliedMemoryQuestion;
 }
 
 /** What binds a supplied handle to its record, on the server only (never serialized to the provider). */

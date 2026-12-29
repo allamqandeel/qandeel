@@ -1,3 +1,4 @@
+import type { SpokenUse } from '../../cognition/person-cache-purge';
 import { Injectable } from '@nestjs/common';
 import type { SpeechHintCandidate, SpeechPerformance } from '../../speech-rendering';
 
@@ -14,6 +15,8 @@ export interface LiveCallReleasedSpeech {
   /** RECOVERY-01 Task 8: the brain's performance for this piece (directions at offsets in it). */
   readonly performance: SpeechPerformance;
   readonly hints: readonly SpeechHintCandidate[];
+  /** False once the person took back what the piece may rest on: what is not yet spoken of it is not asked of the voice. */
+  readonly use?: SpokenUse;
 }
 
 export interface LiveCallReplyRequest {

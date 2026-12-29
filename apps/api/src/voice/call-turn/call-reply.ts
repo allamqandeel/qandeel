@@ -1,3 +1,5 @@
+import { departureOf, runWithDeparture } from '../../ai-usage/provider-departure';
+import type { SpokenUse } from '../../cognition/person-cache-purge';
 import { randomUUID } from 'node:crypto';
 import { memoryRetrievalTerms } from '../../memory/memory-retrieval-terms';
 import { DOWNLINK_OPUS, OpusPacketEncoder } from '../call/codec/opus-codec';
@@ -138,7 +140,7 @@ export interface CallReplyDeps {
   readonly personSpeaking?: () => boolean;
 }
 
-type Segment = { readonly text: string; readonly style: string; readonly piece: number; readonly first: boolean; readonly last: boolean };
+type Segment = { readonly text: string; readonly style: string; readonly piece: number; readonly first: boolean; readonly last: boolean; readonly use?: SpokenUse };
 
 type Production = {
   readonly index: number;
@@ -483,7 +485,7 @@ export class CallReply {
     }
     const pieceIndex = this.pieceTexts.length;
     this.pieceTexts.push(piece);
-    segments.forEach(({ text, style }, i) => this.segments.push({ text, style, piece: pieceIndex, first: i === 0, last: i === segments.length - 1 }));
+    segments.forEach(({ text, style }, i) => this.segments.push({ text, style, piece: pieceIndex, first: i === 0, last: i === segments.length - 1, ...(speech.use ? { use: speech.use } : {}) }));
     this.pump();
     this.wake();
   }
@@ -685,8 +687,14 @@ export class CallReply {
   }
 
   private async produce(production: Production, segment: Segment): Promise<void> {
+    // 0317: the person took back what this may rest on. What was made is played; nothing more is asked of the voice, and it is no failure of the voice.
+    const takenBack = () => segment.use?.stands() === false;
     const fail = (capacity = false) => {
       production.settled = 'FAILED';
+      if (takenBack()) {
+        this.stopAt = Math.min(this.stopAt, production.index);
+        return;
+      }
       this.segmentFailed = true;
       if (this.firstSpeechFailure === null || production.index < this.firstSpeechFailure.index) {
         this.firstSpeechFailure = { index: production.index, capacity };
@@ -700,7 +708,7 @@ export class CallReply {
     let retried = false;
     // RECOVERY-01 Task 9.1 (R-3): a segment at or past the audio's end (an earlier segment failed) can never be spoken, so
     // it is never attempted again: no paid retry for audio nobody will hear. Its attempt already running is left to end.
-    const unneeded = () => production.index >= this.stopAt;
+    const unneeded = () => production.index >= this.stopAt || takenBack();
     // The next attempt, when one is allowed and its wait still ends inside the budget; the wait ends early at the abort.
     const backOff = async (attempt: number, retryAfterMs: number | null, cause: 'scheduled' | 'admission_wait'): Promise<boolean> => {
       if (attempt >= CALL_SPEECH_RETRY.maxAttempts || this.signal.aborted || unneeded()) return false;
@@ -775,11 +783,24 @@ export class CallReply {
       // The instance's slot is held for one attempt only, never through a backoff (another reply may use it meanwhile).
       try {
         const providerCallId = randomUUID();
+        const { use } = segment;
+        const since = performance.now();
         const begun = await store.beginSpeech({
           userId: channel.userId, callId: channel.callId, epoch: channel.epoch, callTurnIndex: this.callTurnIndex, providerCallId, model: route.model,
+          ...(use ? { restsOn: { epoch: use.epoch } } : {}),
         }).catch(() => 'UNAVAILABLE');
+        if (begun === 'KNOWLEDGE_CHANGED') use?.end();
         if (begun !== 'BEGUN') return fail();
-        outcome = await this.attempt(production, segment);
+        if (use) {
+          // 0323: written to the network inside the time the database let it go for, or it asks once more; refused, nothing of it was sent.
+          const departure = departureOf(since, async () => {
+            const may = await store.speechMayStillLeave({ userId: channel.userId, providerCallId, epoch: use.epoch });
+            if (!may) use.end();
+            return may;
+          });
+          outcome = await runWithDeparture(departure, () => this.attempt(production, segment));
+          if (outcome.kind === 'FAILED' && departure.unsent) outcome = { ...outcome, ledger: 'CANCELLED_BEFORE_PROVIDER' };
+        } else outcome = await this.attempt(production, segment);
         await (outcome.kind === 'PRODUCED'
           ? this.settle(providerCallId, 'SUCCEEDED', outcome.usage)
           : this.settle(providerCallId, outcome.ledger, { completeness: 'ABSENT' }));
@@ -855,6 +876,8 @@ export class CallReply {
           }
           if (chunk.contentType !== 'audio/pcm') throw new SpeechSynthesisFailure('MALFORMED', started, true);
           if (chunk.audio.length === 0) continue;
+          // What is made after they took it back is not played; what was made before may have been heard.
+          if (segment.use?.stands() === false) throw new SpeechSynthesisFailure('CANCELLED', started, true);
           started = true;
           production.bytes += chunk.audio.length;
           if (production.bytes > REPLY_SPEECH_MAX_AUDIO_BYTES - WAV_HEADER_BYTES) throw new SpeechSynthesisFailure('TOO_LARGE', true, true);
@@ -909,16 +932,18 @@ export class CallReply {
         const production = await this.productionAt(index);
         if (!production) break;
         const segment = this.segments[index]!;
+        // 0323: made, and not yet sent when they took it back: it is not sent.
+        const takenBack = () => segment.use?.stands() === false;
         if (segment.first) pieceStartMs = this.producedMs;
         encoder ??= new OpusPacketEncoder(DOWNLINK_OPUS.rate, DOWNLINK_OPUS.bitrate);
         let consumed = 0;
         let carry: Buffer = Buffer.alloc(0);
         for (;;) {
-          while (consumed < production.chunks.length) {
+          while (consumed < production.chunks.length && !takenBack()) {
             carry = this.sendFrames(encoder, Buffer.concat([carry, production.chunks[consumed]!]), false);
             consumed += 1;
           }
-          if (this.signal.aborted || production.settled !== null) break;
+          if (this.signal.aborted || production.settled !== null || takenBack()) break;
           await new Promise<void>((resolve) => {
             const done = () => {
               production.listeners.delete(done);
@@ -929,7 +954,8 @@ export class CallReply {
             this.waiters.add(done);
           });
         }
-        if (this.signal.aborted || production.settled !== 'READY') break;
+        if (consumed < production.chunks.length) this.stopAt = Math.min(this.stopAt, index);
+        if (this.signal.aborted || production.settled !== 'READY' || consumed < production.chunks.length) break;
         // The segment's last partial frame is completed with silence: every packet is a whole 20 ms.
         if (carry.length > 0) this.sendFrames(encoder, carry, true);
         if (segment.last) this.register(segment.piece, pieceStartMs, this.producedMs);

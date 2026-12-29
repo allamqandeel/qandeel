@@ -84,11 +84,15 @@ function routeViolations(w) {
   // with its two-line comment; nothing else is added and the turn still ends here.
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 (0310, QAN-BL-INTEL-49, 2026-12-26; declared): the same one line also follows a confirmed
   // FORGET that no stored fact stood behind, with its one-line comment; nothing else is added.
-  if (!/if \(!finalized\) \{ options\.liveReply\?\.end\(\{ kind: 'FAILED' \}\); return this\.currentResult\(accessToken, userId, claimed\); \}\n\s+(?:if \(memoryControl\.outcome === 'NOT_HEARD_CLEARLY'\) this\.telemetry\.recordOperationalOutcome\('VOICE_MEMORY_COMMAND_NOT_HEARD', 'memory_command', 'not_heard'\);\n\s+)?(?:\/\/ ISR-01 A1-P4 \(§4\.6 step 6\): the FORGET and its suppression committed together \(0249\); this process's caches of the\n\s+\/\/ person are purged at once, before the turn is answered\.\n\s+\/\/ \(0310: also a yes to a question no stored fact stood behind; from here on what may be the matter is held\.\)\n\s+if \(finalized\.outcome === 'FORGOTTEN' \|\| \(memoryControl\.kind === 'FORGET' && finalized\.outcome === 'TARGET_NOT_FOUND'\)\) personCachePurge\.purgePerson\(userId\);\n\s+)?this\.telemetry\.recordTurnOutcome\('completed',selection\.path\);\n\s+this\.speakWhole\(options\.liveReply, finalized\.assistantTurn\);\n\s+return \{ userTurn: finalized\.userTurn, assistantTurn: finalized\.assistantTurn \};\n\s+\}\n\s+\}\n/u.test(o.slice(finalize)))
+  // RE-ANCHORED by Protection & Memory Control (0320, 2026-12-28; declared): those lines are one method, shared with an answer Luna read (settledMemoryCommand),
+  // whose body is pinned beside it; nothing else is added.
+  if (!/if \(!finalized\) \{ options\.liveReply\?\.end\(\{ kind: 'FAILED' \}\); return this\.currentResult\(accessToken, userId, claimed\); \}\n\s+this\.settledMemoryCommand\(userId, memoryControl, finalized\.outcome\);\n\s+this\.telemetry\.recordTurnOutcome\('completed',selection\.path\);\n\s+this\.speakWhole\(options\.liveReply, finalized\.assistantTurn\);\n\s+return \{ userTurn: finalized\.userTurn, assistantTurn: finalized\.assistantTurn \};\n\s+\}\n\s+\}\n/u.test(o.slice(finalize)))
     out.push('a Memory-control turn does not end with its own atomic finalization');
   // MEM-AR-01C (migration 0152) re-anchor: the runtime finalizes through v2, which keeps v1's turn, command and answer
   // checks verbatim and adds the owner's equivalence lock (v1's EXECUTE is revoked; its body stays, proved by verify-0128).
-  if (!w.conversationRepository.includes("this.serviceApi.rpc<Array<{ outcome: MemoryControlOutcome; user_turn: ConversationTurn; assistant_turn: ConversationTurn }>>('server_finalize_memory_control_turn_v2'"))
+  // RE-ANCHORED by Protection & Memory Control (0320, 2026-12-28; declared): v3 runs v2 whole and refuses a result that no longer stands (0317 / 0320); its body is
+  // proved by verify-0320.
+  if (!w.conversationRepository.includes("this.serviceApi.rpc<Array<{ outcome: MemoryControlOutcome | null; user_turn: ConversationTurn; assistant_turn: ConversationTurn; changed_epoch: number | string | null }>>('server_finalize_memory_control_turn_v3'"))
     out.push('the Memory command is not the server-authority atomic RPC');
   if (/dataApi\.request[^;]*server_finalize_memory_control_turn_v1/u.test(w.conversationRepository)) out.push('the Memory command runs with a caller token');
   return out;
@@ -143,7 +147,10 @@ function guessViolations(w) {
   const deictic = w.service.slice(w.service.indexOf('private deictic('), w.service.indexOf('private confirmedCorrection('));
   if (!deictic || /lifecycleChange|targetMemoryId/u.test(deictic)) out.push('a pointer to earlier words can change Memory without asking');
   if (/targetMemoryId: (?!target\.id)/u.test(w.service)) out.push('a target id comes from somewhere other than a canonical row');
-  if (!/if \(resolution\.state !== 'RESOLVED'\) return null;/u.test(w.service)) out.push('an answer in words is acted on without a unique match');
+  // RE-ANCHORED by Protection & Memory Control (0320, 2026-12-28; declared): Luna reads the answer and names options of the question that is open; an option that
+  // was not asked about, or is gone, is asked about again and never replaced.
+  if (!/const memory = options\.get\(number\);\n\s+if \(!memory\) return this\.askAgain\(turn, question, options\);/u.test(w.service)
+    || !w.service.includes('if (question === null || answer.question !== questionId(question)) return null;')) out.push('an answer is acted on for something that was not asked about');
   if (!w.service.includes('if (soft) return clarification(intent.kind, language, [resolution.memory]);')) out.push('unanchored words change Memory without asking');
   if (!/predicateOnly \? \[\] :/u.test(w.resolution)) out.push('a predicate alone can resolve a Memory');
   return out;
@@ -197,7 +204,7 @@ const PLANTED = [
   ['a second provider call', 'authorityViolations', () => ({ ...src, orchestrator: `${src.orchestrator}\nthis.router.generate({});` })],
   ['GUIDED turns reach the boundary', 'routeViolations', () => ({ ...src, orchestrator: src.orchestrator.replace("if (safety.disposition === 'ALLOW') {\n        const previousUserContent", "if (safety.disposition !== 'BLOCK') {\n        const previousUserContent") })],
   ['Human Intelligence launched before the Memory boundary', 'routeViolations', () => ({ ...src, orchestrator: src.orchestrator.replace("if (safety.disposition === 'ALLOW') {\n        const previousUserContent", "const himForegroundLanePromise = this.engine('him_context', selection.path, work);\n      if (safety.disposition === 'ALLOW') {\n        const previousUserContent") })],
-  ['the command runs with the caller token', 'routeViolations', () => ({ ...src, conversationRepository: src.conversationRepository.replace("this.serviceApi.rpc<Array<{ outcome: MemoryControlOutcome; user_turn: ConversationTurn; assistant_turn: ConversationTurn }>>('server_finalize_memory_control_turn_v2'", "this.dataApi.request(token, 'rpc/server_finalize_memory_control_turn_v2'") })],
+  ['the command runs with the caller token', 'routeViolations', () => ({ ...src, conversationRepository: src.conversationRepository.replace("this.serviceApi.rpc<Array<{ outcome: MemoryControlOutcome | null; user_turn: ConversationTurn; assistant_turn: ConversationTurn; changed_epoch: number | string | null }>>('server_finalize_memory_control_turn_v3'", "this.dataApi.request(token, 'rpc/server_finalize_memory_control_turn_v3'") })],
   ['a stale turn still writes', 'atomicViolations', () => ({ ...src, migration: src.migration.replace("t.role='USER' AND t.status='GENERATING'\n    FOR UPDATE;\n  IF NOT FOUND THEN RETURN; END IF;", "t.role='USER'\n    FOR UPDATE;") })],
   ['the reply is the requested one whatever happened', 'atomicViolations', () => ({ ...src, migration: src.migration.replace("IF applied='TARGET_CHANGED' THEN reply := p_reply_if_changed; END IF;", '') })],
   ['finalization in a separate step', 'atomicViolations', () => ({ ...src, migration: src.migration.replace('FROM public.finalize_conversation_turn_v2(', 'FROM public.not_finalizing(') })],
@@ -213,7 +220,8 @@ const PLANTED = [
   ['the shape of a sentence corrects again', 'guessViolations', () => ({ ...src, interpreter: `${src.interpreter}\nconst read = (value) => (CORRECT_AR.test(value) ? { kind: 'CORRECT', target: value } : null);` })],
   ['a second correction path', 'guessViolations', () => ({ ...src, service: `${src.service}\nconst plan = { kind: 'CORRECT', outcome: 'CORRECTED' };` })],
   ['a predicate alone resolves', 'guessViolations', () => ({ ...src, resolution: src.resolution.replace('predicateOnly ? [] :', '') })],
-  ['a words answer acted on loosely', 'guessViolations', () => ({ ...src, service: src.service.replace("if (resolution.state !== 'RESOLVED') return null;", "if (resolution.state === 'NONE') return null;") })],
+  ['an option that is gone is skipped over', 'guessViolations', () => ({ ...src, service: src.service.replace('if (!memory) return this.askAgain(turn, question, options);', 'if (!memory) continue;') })],
+  ['an answer to another question is acted on', 'guessViolations', () => ({ ...src, service: src.service.replace('if (question === null || answer.question !== questionId(question)) return null;', 'if (question === null) return null;') })],
   ['a reply shows an id', 'replyViolations', () => ({ ...src, copy: `${src.copy}\nexport const leak = (m: { id: string }) => m.id;` })],
   ['Memory control logs content', 'replyViolations', () => ({ ...src, service: `${src.service}\nconsole.log(turn.content);` })],
   ['background re-applies the command', 'replyViolations', () => ({ ...src, enrichment: src.enrichment.replace("if(interpretMemoryControl(currentUserContent))return{decision:'SKIP',reason:'MEMORY_CONTROL_COMMAND'};", '') })],

@@ -116,7 +116,7 @@ describe('QHIA-014A - HSE Snapshot foreground latency-safe degradation (QHIA-014
     brainRead = jest.fn().mockResolvedValue(undefined);
     repository = {
       claimTurn: jest.fn().mockResolvedValue(claimed),
-      finalizeTurn: jest.fn().mockResolvedValue({ userTurn: completedUser, assistantTurn: assistant }),
+      recordGivenNothing: jest.fn().mockResolvedValue(true), finalizeTurn: jest.fn().mockResolvedValue({ userTurn: completedUser, assistantTurn: assistant }),
       failTurn: jest.fn().mockResolvedValue(undefined),
       findTurn: jest.fn(), findAssistantForSource: jest.fn(), recoverExpiredGeneratingTurn: jest.fn(),
     } as unknown as jest.Mocked<ConversationRepository>;
@@ -153,7 +153,7 @@ describe('QHIA-014A - HSE Snapshot foreground latency-safe degradation (QHIA-014
       correlation,
       telemetry,
       // W3-MEGA-M: no turn here is a Memory command.
-      { plan: jest.fn().mockResolvedValue(null) } as never,
+      { plan: jest.fn().mockResolvedValue(null), openQuestion: jest.fn().mockResolvedValue(null) } as never,
       // IP-IMP-01: no durable interaction preference.
       { readForTurn: jest.fn().mockResolvedValue({ preferences: DEFAULT_INTERACTION_PREFERENCES, version: 0 }), planCommand: jest.fn() } as never,
     );

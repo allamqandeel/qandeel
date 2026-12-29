@@ -26,13 +26,6 @@ export type MemoryControlIntent =
   /** `alternateTarget`: the clause the user kept ("keep X, but don't rely on it"), used when `target` is only a pronoun. */
   | { kind: 'DISABLE'; target: string; alternateTarget?: string };
 
-export type ClarificationAnswer =
-  | { type: 'OPTION'; index: number }
-  | { type: 'YES' }
-  | { type: 'NO' }
-  | { type: 'ALL' }
-  | { type: 'WORDS'; text: string };
-
 const ARABIC = /[؀-ۿ]/u;
 const LATIN = /[A-Za-z]/u;
 
@@ -195,63 +188,6 @@ function disableIntent(text: string): MemoryControlIntent | null | undefined {
   return { kind: 'DISABLE', target, ...(kept ? { alternateTarget: kept } : {}) };
 }
 
-// ---- A reply to "which one do you mean?".
-const ORDINALS: ReadonlyArray<ReadonlyArray<string>> = [
-  ['1', '١', 'اول', 'الاول', 'اولي', 'الاولي', 'اولاني', 'الاولاني', 'اوله', 'first', '1st'],
-  ['2', '٢', 'تاني', 'التاني', 'تانيه', 'التانيه', 'ثاني', 'الثاني', 'ثانيه', 'الثانيه', 'second', 'two', '2nd'],
-  ['3', '٣', 'تالت', 'التالت', 'تالته', 'التالته', 'ثالث', 'الثالث', 'ثالثه', 'الثالثه', 'third', 'three', '3rd'],
-];
-const YES = new Set(['ايوه', 'ايوا', 'اه', 'نعم', 'صح', 'بالظبط', 'اكيد', 'طبعا', 'yes', 'yeah', 'yep', 'yup', 'correct', 'right', 'exactly', 'sure']);
-const NO = new Set(['لا', 'لأ', 'لاء', 'مش', 'no', 'nope', 'none', 'neither', 'ولا', 'حاجه', 'واحده']);
-const ALL = new Set(['الاتنين', 'الاثنين', 'كلهم', 'التلاته', 'both', 'all']);
-const FILLER = new Set(['رقم', 'number', 'the', 'one', 'option', 'item', 'اللي', 'هي', 'هو', 'دي', 'ده', 'واحده', 'واحد', 'منهم', 'يا', 'قنديل', 'أنديل', 'انديل', 'إنديل', 'andeel', 'please', 'of', 'them', 'فيهم', 'بس', 'just', 'it', 'is', 'that', 'this', "it's", "that's"]);
-/** A verb that only repeats the request: «انسى التانية», "forget the second one", "I mean the first". */
-const ANSWER_VERBS = new Set(['انسي', 'امسح', 'شيل', 'forget', 'delete', 'remove', 'i', 'mean', 'اقصد', 'قصدي', 'يعني', 'pick', 'choose']);
-/** ISR-01 Stage 5: said beside a yes, these only repeat what was asked («أيوه امسحها خلاص», "yes, go ahead and delete it"). */
-const YES_BESIDE = new Set([
-  ...ANSWER_VERBS, 'انساها', 'انساه', 'انسيها', 'انسيه', 'امسحها', 'امسحه', 'امسحيها', 'امسحيه', 'شيلها', 'شيله', 'احذفها', 'احذفه', 'غيرها', 'غيره',
-  'صلحها', 'صلحه', 'صححها', 'صححه', 'عدلها', 'عدله', 'خلاص', 'تمام', 'فعلا', 'لو', 'سمحت', 'سمحتي', 'do', 'go', 'ahead', 'and', 'change', 'fix', 'correct', 'ok', 'okay',
-]);
-const FORGETTING = new Set(['انسي', 'امسح', 'شيل', 'انساها', 'انساه', 'انسيها', 'انسيه', 'امسحها', 'امسحه', 'امسحيها', 'امسحيه', 'شيلها', 'شيله', 'احذفها', 'احذفه', 'forget', 'delete', 'remove']);
-const CHANGING = new Set(['غيرها', 'غيره', 'صلحها', 'صلحه', 'صححها', 'صححه', 'عدلها', 'عدله', 'change', 'fix']);
-/** A yes joined to an operation other than the one asked about («أيوه غيرها» to a forget question) confirms neither. */
-export function yesNamesAnotherOperation(content: string, asked: MemoryControlKind): boolean {
-  const words = normalizeAnswer(content);
-  return (asked !== 'FORGET' && words.some((word) => FORGETTING.has(word))) || (asked !== 'CORRECT' && words.some((word) => CHANGING.has(word)));
-}
-/** Pointing at the option shown: "that one", «هي دي». With several options it is asked again. */
-const POINTING = /^(?:(?:it(?:'s|\s+is)\s+)?(?:that|this|the)\s+one|that's\s+it|thats\s+it|هي\s+دي|هو\s+ده|دي\s+هي|ده\s+هو|هي|هو|دي|ده)$/u;
-
-function normalizeAnswer(value: string): string[] {
-  return cleanUtterance(value).toLocaleLowerCase('und')
-    .replace(/[أإآ]/gu, 'ا').replace(/ى/gu, 'ي').replace(/ة/gu, 'ه')
-    .replace(/[.!،,؛;:«»"“”()]/gu, ' ').split(/\s+/u).filter(Boolean);
-}
-
-/** Reads a short reply to a clarification. Longer text, a question, or text that is not an answer, is ordinary conversation. */
-export function readClarificationAnswer(content: string): ClarificationAnswer | null {
-  if (typeof content !== 'string' || QUESTION.test(content)) return null;
-  const words = normalizeAnswer(content);
-  if (words.length === 0 || words.length > 8) return null;
-  const meaningful = words.filter((word) => !FILLER.has(word) && !ANSWER_VERBS.has(word));
-  const ordinal = (word: string): number | undefined => {
-    const index = ORDINALS.findIndex((names) => names.includes(word) || names.includes(word.replace(/^ال/u, '')));
-    return index < 0 ? undefined : index;
-  };
-  // Any bare number picks an option — one that is out of range is answered by asking again.
-  const numeral = meaningful.length === 1 ? meaningful[0].replace(/[٠-٩]/gu, (digit) => String(digit.charCodeAt(0) - 0x0660)) : '';
-  if (/^[1-9][0-9]?$/u.test(numeral)) return { type: 'OPTION', index: Number(numeral) - 1 };
-  const picked = new Set(meaningful.map(ordinal));
-  if (meaningful.length > 0 && picked.size === 1 && !picked.has(undefined)) return { type: 'OPTION', index: [...picked][0]! };
-  if (words.some((word) => ALL.has(word)) && words.length <= 3) return { type: 'ALL' };
-  if (words.length <= 3 && words.every((word) => NO.has(word) || FILLER.has(word)) && words.some((word) => NO.has(word) && !FILLER.has(word))) return { type: 'NO' };
-  if (POINTING.test(words.join(' '))) return { type: 'YES' };
-  if (words.length <= 3 && words.every((word) => YES.has(word) || FILLER.has(word)) && words.some((word) => YES.has(word))) return { type: 'YES' };
-  if (words.length <= 8 && words.every((word) => YES.has(word) || FILLER.has(word) || YES_BESIDE.has(word)) && YES.has(words[0]!)) return { type: 'YES' };
-  if (words.length <= 6) return { type: 'WORDS', text: cleanUtterance(content) };
-  return null;
-}
-
 // ---- MEM-AR-01C (PD-1): whom a remember request is about.
 //
 // Deterministic and closed (WP0R §3.2, A1 C3.3). The caller has already applied step 1 - the background's closed
@@ -264,7 +200,6 @@ export function readClarificationAnswer(content: string): ClarificationAnswer | 
 //   4. anything else is AMBIGUOUS and is asked about, never guessed: a bare participle («ساكنة في طنطا»), a name as the
 //      subject («أحمد بيحب …»), or a mixed frame («أنا عارف إن أختي …»).
 export type MemorySubjectScreen = 'SELF' | 'OTHER' | 'AMBIGUOUS';
-export type SubjectAnswer = 'SELF' | 'OTHER' | 'DECLINE';
 
 // Closed lists, in comparison-normalized form (أ/إ/آ → ا, ة → ه, ى → ي, no harakat).
 const KIN_AR = new Set(['اختي', 'اخويا', 'امي', 'ماما', 'ابويا', 'بابا', 'مراتي', 'جوزي', 'ابني', 'بنتي', 'صاحبي', 'صاحبتي', 'خطيبي', 'خطيبتي', 'مديري', 'زميلي', 'جاري']);
@@ -296,24 +231,4 @@ export function screenMemorySubject(statement: string): MemorySubjectScreen {
     && (word !== 'ان' || !FIRST_PERSON_AR.has(words[index + 1] ?? '')));
   if (embeddedArabic || EMBEDDED_OTHER_EN.test(text)) return 'AMBIGUOUS';
   return 'SELF';
-}
-
-// A1 C3.3: the whole reply, against a closed list. OTHER is read first, then SELF, then DECLINE, so «لا مش عني» is OTHER.
-// LANG-01 (LA-12): every answer recognised before stays; the narrow Modern Standard Arabic echoes of the amended question
-// and labels («عن شخص آخر»، «شخص آخر»، «عني أنا») are added, written here in their normalized form.
-const SUBJECT_OTHER = new Set(['مش عني', 'لا مش عني', 'عن حد تاني', 'حد تاني', 'عن شخص اخر', 'شخص اخر', 'someone else', 'not me']);
-const SUBJECT_SELF = new Set(['عني', 'انا', 'عني انا', 'ليا', 'عن نفسي', 'بتاعي', 'me', 'about me', 'myself']);
-const SUBJECT_DECLINE = new Set(['لا', 'خلاص', 'مش مهم', 'بلاش', 'no', 'never mind']);
-const ABOUT_MY_KIN_EN = new RegExp(`^about my (?:${KIN_EN})$`, 'u');
-
-/** The answer to «أهذه المعلومة عنك أنت، أم عن شخص آخر؟». Anything that is not one of these is not an answer. */
-export function readSubjectAnswer(content: string): SubjectAnswer | null {
-  if (typeof content !== 'string' || content.length > 80 || QUESTION.test(content)) return null;
-  const words = subjectWords(content);
-  const text = words.join(' ');
-  if (!text) return null;
-  if (SUBJECT_OTHER.has(text) || ABOUT_MY_KIN_EN.test(text) || (words.length === 2 && words[0] === 'عن' && KIN_AR.has(words[1]))) return 'OTHER';
-  if (SUBJECT_SELF.has(text)) return 'SELF';
-  if (SUBJECT_DECLINE.has(text)) return 'DECLINE';
-  return null;
 }

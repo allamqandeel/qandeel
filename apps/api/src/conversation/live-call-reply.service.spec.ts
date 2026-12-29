@@ -1,3 +1,4 @@
+import { markKnowledgeChanged } from '../ai-usage/ai-usage-attribution';
 import { CorrelationService } from '../observability/correlation.service';
 import { TelemetryService } from '../observability/telemetry.service';
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
@@ -120,13 +121,13 @@ describe('S8B-05 CP2 the call context window (C2 + D-05-08, CA-S5-09) and the em
 
 function harness(options: {
   safety?: Partial<SafetyResponseGateResult>; realGate?: boolean; window?: unknown[]; retrieval?: unknown[]; retrievalDelayMs?: number; storeFails?: boolean; stream?: 'COMPLETE' | 'THROW' | ModelProviderFailureKind; windowFails?: number;
-  knowledge?: SuppliedPersonalKnowledge | Error; continuity?: ReplyContinuity; readingSupply?: { recordReadingSupply: jest.Mock; recordMemorySupply: jest.Mock };
+  knowledge?: SuppliedPersonalKnowledge | Error; continuity?: ReplyContinuity; readingSupply?: { recordReadingSupply: jest.Mock; recordMemorySupply: jest.Mock; recordGivenNothing: jest.Mock };
   // RECOVERY-01 Task 9: the capability read and the ledger, and what the COMPLETE reply's markers carried.
   replyIntents?: { readCapabilities: jest.Mock; record: jest.Mock }; intents?: unknown;
   // Task 10 (Workstream A): the language the brain declares on each successive reply (null = it wrote no language).
   languages?: ReadonlyArray<string | null>;
   // ISR-01 Stage 5 (CA-S5-11): the Memory request opened by a reply, and its answer.
-  preferences?: InteractionPreferencesService; memoryControl?: { planPendingAnswer?: jest.Mock; openConfirmation?: jest.Mock }; memoryExecutor?: { finalizeMemoryControlTurn: jest.Mock }; voiceNotes?: { memoryCommandVoice: jest.Mock };
+  preferences?: InteractionPreferencesService; memoryControl?: { openQuestion?: jest.Mock; planAnswer?: jest.Mock; openConfirmation?: jest.Mock }; written?: { text: string; release?: string }; memoryExecutor?: { finalizeMemoryControlTurn: jest.Mock }; voiceNotes?: { memoryCommandVoice: jest.Mock };
 } = {}) {
   const correlation = new CorrelationService();
   const telemetry = new TelemetryService(correlation);
@@ -169,16 +170,16 @@ function harness(options: {
       if (options.stream === 'THROW') throw new Error('provider');
       if (options.stream !== undefined && options.stream !== 'COMPLETE') throw new ModelRouterProviderError('Model generation failed.', options.stream);
       const language = options.languages === undefined ? 'ar-EG' : options.languages[requests.length - 1] ?? null;
-      opts.onRelease('أهلًا بك. ', { performance: { language, directions: [{ at: 0, text: 'warm' }], sensitive: false }, hints: [] });
+      if (options.written?.release !== '') opts.onRelease('أهلًا بك. ', { performance: { language, directions: [{ at: 0, text: 'warm' }], sensitive: false }, hints: [] });
       return {
-        kind: 'COMPLETE' as const, text: 'أهلًا بك. كيف حالك؟', tail: 'كيف حالك؟',
+        kind: 'COMPLETE' as const, text: options.written?.text ?? 'أهلًا بك. كيف حالك؟', tail: options.written?.text ?? 'كيف حالك؟',
         performance: { language, directions: [{ at: 0, text: 'warm' }, { at: 10, text: 'curious, lighter' }], sensitive: false },
         hints: [], intents: (options.intents ?? { action: null, preferences: [] }) as never, routingMetadata: { path: 'FAST' as const }, usage: { inputTokens: 1, outputTokens: 1 },
       };
     }),
   };
   const binding = new LiveCallConversationBinding();
-  const memoryControl = options.memoryControl && { planPendingAnswer: jest.fn().mockResolvedValue(null), openConfirmation: jest.fn().mockResolvedValue('OPENED'), ...options.memoryControl };
+  const memoryControl = options.memoryControl && { openQuestion: jest.fn().mockResolvedValue(null), planAnswer: jest.fn().mockResolvedValue(null), openConfirmation: jest.fn().mockResolvedValue('OPENED'), ...options.memoryControl };
   const personalReply = personalReplyRequest({
     telemetry, correlation, knowledge: { supply }, ...(options.continuity ? { continuity: { read: jest.fn().mockResolvedValue(options.continuity) } } : {}),
   });
@@ -290,7 +291,7 @@ describe('CTKL-01 CP-2 (D-CTKL-11) the live-call supply path', () => {
   const known: SuppliedPersonalKnowledge = { ...knownInPlay([reading, statedItem('m1', 'said by the person')], [{ h: 'u1', readingId: 'reading-a' }, { h: 'u2', readingId: 'reading-b' }, { h: 'm1', memoryId: 'memory-a' }]) };
 
   it('records, for the call USER half, exactly the Readings the COMPLETE reply received; fail-soft', async () => {
-    const readingSupply = { recordReadingSupply: jest.fn().mockResolvedValue(true), recordMemorySupply: jest.fn().mockResolvedValue(true) };
+    const readingSupply = { recordReadingSupply: jest.fn().mockResolvedValue(true), recordMemorySupply: jest.fn().mockResolvedValue(true), recordGivenNothing: jest.fn().mockResolvedValue(true) };
     // `u2` qualified by handle but the final request does not carry it: it is never recorded as received.
     const h = harness({ knowledge: known, readingSupply });
     expect((await h.reply()).kind).toBe('COMPLETE');
@@ -300,12 +301,49 @@ describe('CTKL-01 CP-2 (D-CTKL-11) the live-call supply path', () => {
     expect(readingSupply.recordReadingSupply).toHaveBeenCalledWith({ sourceTurnId: TURN, hypothesisIds: ['reading-a'] });
     expect(readingSupply.recordMemorySupply).toHaveBeenCalledWith({ sourceTurnId: TURN, memoryIds: ['memory-a'] });
 
-    const failing = { recordReadingSupply: jest.fn().mockRejectedValue(new Error('down')), recordMemorySupply: jest.fn().mockRejectedValue(new Error('down')) };
+    const failing = { recordReadingSupply: jest.fn().mockRejectedValue(new Error('down')), recordMemorySupply: jest.fn().mockRejectedValue(new Error('down')), recordGivenNothing: jest.fn().mockRejectedValue(new Error('down')) };
     expect((await harness({ knowledge: known, readingSupply: failing }).reply()).kind).toBe('COMPLETE');
   });
 
+  it('0317: refused because the person changed something meanwhile, the reply is prepared once more; never once words were heard', async () => {
+    const h = harness({ knowledge: known });
+    const stream = h.router.stream as jest.Mock;
+    const answers = stream.getMockImplementation()!;
+    stream.mockImplementationOnce(async () => { markKnowledgeChanged(7); throw new Error('refused'); });
+    expect((await h.reply()).kind).toBe('COMPLETE');
+    expect(stream).toHaveBeenCalledTimes(2);
+    expect(h.supply).toHaveBeenCalledTimes(2);
+    stream.mockClear();
+    stream.mockImplementation(async (request, opts) => { await answers(request, opts); markKnowledgeChanged(8); throw new Error('refused'); });
+    expect((await h.reply()).kind).toBe('FAILED');
+    expect(stream).toHaveBeenCalledTimes(1);
+  });
+
+  it('0317: they take something back while the reply is being spoken: what was given to the voice stays, nothing new is said; a mere correction stops nothing', async () => {
+    const speech = { performance: { language: null, directions: [], sensitive: false }, hints: [] };
+    const run = async (act: () => void, heardBefore: boolean) => {
+      const h = harness({ knowledge: known });
+      const given: Array<{ piece: string; stands: boolean }> = []; const pieces: LiveCallReleasedSpeech[] = [];
+      (h.router.stream as jest.Mock).mockImplementation(async (_request, opts) => {
+        try {
+          if (heardBefore) opts.onRelease('قبل. ', speech);
+          act();
+          opts.onRelease('بعد. ', speech);
+        } catch { return { kind: 'WITHHELD_TAIL', released: 'قبل. بعد. ', reason: 'PROVIDER_FAILED', routingMetadata: { path: 'FAST' }, usage: {} }; }
+        return { kind: 'COMPLETE', text: 'قبل. بعد. ', tail: '', ...speech, intents: { action: null, preferences: [] }, routingMetadata: { path: 'FAST' }, usage: {} };
+      });
+      const { kind } = await h.reply('سؤال', { release: (piece, said) => { given.push({ piece, stands: true }); pieces.push(said); } });
+      return { kind, said: given.map(({ piece }) => piece), stands: pieces.map((one) => one.use!.stands()) };
+    };
+    expect(await run(() => { personCachePurge.endUse(USER); }, true)).toEqual({ kind: 'WITHHELD_TAIL', said: ['قبل. '], stands: [false] });
+    expect(await run(() => { personCachePurge.endUse(USER); }, false)).toEqual({ kind: 'FAILED', said: [], stands: [] });
+    for (const act of [() => { personCachePurge.purgePerson(USER); }, () => { personCachePurge.endUse('another-person'); }]) {
+      expect(await run(act, true)).toEqual({ kind: 'COMPLETE', said: ['قبل. ', 'بعد. '], stands: [true, true] });
+    }
+  });
+
   it('records nothing for a failed reply, nothing known, or knowledge that holds no Reading', async () => {
-    const readingSupply = { recordReadingSupply: jest.fn().mockResolvedValue(true), recordMemorySupply: jest.fn().mockResolvedValue(true) };
+    const readingSupply = { recordReadingSupply: jest.fn().mockResolvedValue(true), recordMemorySupply: jest.fn().mockResolvedValue(true), recordGivenNothing: jest.fn().mockResolvedValue(true) };
     expect((await harness({ knowledge: known, readingSupply, stream: 'THROW' }).reply()).kind).toBe('FAILED');
     expect((await harness({ readingSupply }).reply()).kind).toBe('COMPLETE');
     expect((await harness({ knowledge: knownInPlay([statedItem('m1', 'x')], [{ h: 'm1', memoryId: 'memory-a' }]), readingSupply }).reply()).kind).toBe('COMPLETE');
@@ -559,7 +597,7 @@ describe('ISR-01 Stage 5 (CA-S5-11) — a Memory request on a call is confirmed 
   it('a GUIDED turn neither answers nor opens one; a failed reply opens none; a failure to open leaves the reply COMPLETE', async () => {
     const guided = harness({ intents, memoryControl: {}, memoryExecutor: { finalizeMemoryControlTurn: jest.fn() }, safety: { disposition: 'GUIDED', category: 'SELF_HARM_OR_SUICIDE', safetyGuidance: 'Be careful.' } });
     expect((await guided.reply()).kind).toBe('COMPLETE');
-    expect(guided.memoryControl!.planPendingAnswer).not.toHaveBeenCalled();
+    expect(guided.memoryControl!.openQuestion).not.toHaveBeenCalled();
     expect(guided.memoryControl!.openConfirmation).not.toHaveBeenCalled();
     const failed = harness({ intents, memoryControl: {}, stream: 'THROW' });
     expect((await failed.reply()).kind).toBe('FAILED');
@@ -567,59 +605,69 @@ describe('ISR-01 Stage 5 (CA-S5-11) — a Memory request on a call is confirmed 
     expect((await harness({ intents, memoryControl: { openConfirmation: jest.fn().mockRejectedValue(new Error('down')) } }).reply()).kind).toBe('COMPLETE');
   });
 
-  it('the answer is executed by the existing command and the app\'s own words are spoken whole, with no provider call', async () => {
-    const executor = { finalizeMemoryControlTurn: jest.fn().mockResolvedValue(committed('FORGOTTEN')) };
+  const question = { commandId: 'command-a', kind: 'FORGET', askedFor: null, given: true, wording: null, options: [{ number: 1, memoryId: 'memory-a', text: null }] };
+  const answer = { question: 'command-', act: 'CONFIRM' as const, items: 'ALL' as const, said: 'أيوه، انساها' };
+  const answers = { action: null, preferences: [], answer };
+  const asking = (over: Record<string, unknown> = {}) => ({ openQuestion: jest.fn().mockResolvedValue(question), planAnswer: jest.fn().mockResolvedValue(plan), ...over });
+
+  it('0320: what Luna read as the answer is executed first; only then is anything said, in the app\'s words, with hers beside them', async () => {
+    const order: string[] = [];
+    const executor = { finalizeMemoryControlTurn: jest.fn(async () => { order.push('done'); return committed('FORGOTTEN'); }) };
     const voiceNotes = { memoryCommandVoice: jest.fn().mockResolvedValue({ band: 'CLEAR' }) };
-    const planPendingAnswer = jest.fn(async (turn: { readVoiceSource?: (id?: string) => Promise<unknown> }) => { await turn.readVoiceSource!('command-a'); return plan; });
+    const planAnswer = jest.fn(async (turn: { readVoiceSource?: (id?: string) => Promise<unknown> }) => { await turn.readVoiceSource!('command-a'); return plan; });
     const purge = jest.spyOn(personCachePurge, 'purgePerson').mockImplementation(() => undefined as never);
     try {
-      const h = harness({ memoryControl: { planPendingAnswer }, memoryExecutor: executor, voiceNotes });
-      expect((await h.reply('أيوه، انساها')).kind).toBe('COMPLETE');
-      expect(planPendingAnswer).toHaveBeenCalledWith(expect.objectContaining({ accessToken: 'token-a', userId: USER, sessionId: SESSION, sourceTurnId: TURN, content: 'أيوه، انساها' }));
+      const h = harness({ intents: answers, written: { text: 'يومك كان عامل إيه؟', release: '' }, memoryControl: asking({ planAnswer }), memoryExecutor: executor, voiceNotes });
+      expect((await h.reply('أيوه، انساها', { release: (piece) => { order.push(piece); } })).kind).toBe('COMPLETE');
+      expect(h.memoryControl!.openQuestion).toHaveBeenCalledWith({ userId: USER, sessionId: SESSION, sourceTurnId: TURN });
+      expect(planAnswer).toHaveBeenCalledWith(expect.objectContaining({ accessToken: 'token-a', userId: USER, sessionId: SESSION, sourceTurnId: TURN, content: 'أيوه، انساها' }), question, answer, 'يومك كان عامل إيه؟');
       // The words were heard: the database's own hearing band of this turn (and of the question it answers) decides.
       expect(voiceNotes.memoryCommandVoice).toHaveBeenCalledWith(USER, SESSION, TURN, 'command-a');
-      expect(executor.finalizeMemoryControlTurn).toHaveBeenCalledWith({ sessionId: SESSION, userId: USER, sourceTurnId: TURN, assistantTurnId: expect.any(String), plan });
-      expect(h.order).toEqual(['safety:ALLOW', 'release']);
-      expect(h.released).toEqual(['تمام، نسيتها.']);
-      expect(h.speeches[0]!.performance).toEqual({ language: null, directions: [], sensitive: true });
-      expect(h.router.stream).not.toHaveBeenCalled();
+      expect(executor.finalizeMemoryControlTurn).toHaveBeenCalledWith({ sessionId: SESSION, userId: USER, sourceTurnId: TURN, assistantTurnId: expect.any(String), plan, generated: true });
+      expect(order).toEqual(['done', 'تمام، نسيتها.']);
+      expect(h.router.stream).toHaveBeenCalledTimes(1);
       expect(purge).toHaveBeenCalledWith(USER);
     } finally {
       purge.mockRestore();
     }
   });
 
-  it('what was committed is said even when the preferences cannot be read: a change is never hidden behind a failed turn', async () => {
-    const preferences = { readForTurn: jest.fn().mockRejectedValue(new Error('down')) } as unknown as InteractionPreferencesService;
-    const h = harness({
-      preferences, memoryControl: { planPendingAnswer: jest.fn().mockResolvedValue(plan) },
-      memoryExecutor: { finalizeMemoryControlTurn: jest.fn().mockResolvedValue(committed('FORGOTTEN')) },
-    });
-    expect((await h.reply('أيوه')).kind).toBe('COMPLETE');
-    expect(h.released).toEqual(['تمام، نسيتها.']);
-    // The same unreadable preferences still fail a turn that committed nothing.
-    expect(await harness({ preferences }).reply('أيوه')).toMatchObject({ kind: 'FAILED', failure: 'UNAVAILABLE' });
+  it('an answer that settles nothing, or a command that changed nothing: nothing is said to have changed', async () => {
+    const words = { text: 'فهمت قصدك.', release: '' };
+    const none = harness({ intents: answers, written: words, memoryControl: asking({ planAnswer: jest.fn().mockResolvedValue(null) }), memoryExecutor: { finalizeMemoryControlTurn: jest.fn() } });
+    expect((await none.reply('أيوه')).kind).toBe('COMPLETE');
+    expect(none.released).toEqual(['فهمت قصدك.']);
+    // With no words of hers left there is nothing to say: the turn fails, as a failed command does.
+    for (const h of [
+      harness({ intents: answers, written: { text: '', release: '' }, memoryControl: asking({ planAnswer: jest.fn().mockResolvedValue(null) }), memoryExecutor: { finalizeMemoryControlTurn: jest.fn() } }),
+      harness({ intents: answers, written: words, memoryControl: asking(), memoryExecutor: { finalizeMemoryControlTurn: jest.fn().mockRejectedValue(new Error('down')) } }),
+    ]) {
+      expect((await h.reply('أيوه')).kind).toBe('FAILED');
+      expect(h.released).toEqual([]);
+    }
   });
 
-  it('nothing pending, a failed plan, a failed or empty command: an ordinary reply, once, and nothing is said to have changed', async () => {
-    const cases = [
-      { planPendingAnswer: jest.fn().mockResolvedValue(null), finalize: jest.fn() },
-      { planPendingAnswer: jest.fn().mockRejectedValue(new Error('down')), finalize: jest.fn() },
-      { planPendingAnswer: jest.fn().mockResolvedValue(plan), finalize: jest.fn().mockRejectedValue(new Error('down')) },
-      { planPendingAnswer: jest.fn().mockResolvedValue(plan), finalize: jest.fn().mockResolvedValue(null) },
-    ];
-    for (const { planPendingAnswer, finalize } of cases) {
-      const h = harness({ memoryControl: { planPendingAnswer }, memoryExecutor: { finalizeMemoryControlTurn: finalize } });
-      expect((await h.reply('أيوه')).kind).toBe('COMPLETE');
-      expect(h.router.stream).toHaveBeenCalledTimes(1);
-      expect(h.released).not.toContain('تمام، نسيتها.');
-    }
+  it('interrupted before it was carried out: nothing is done and nothing is said', async () => {
+    const controller = new AbortController();
+    const executor = { finalizeMemoryControlTurn: jest.fn() };
+    const h = harness({ intents: answers, written: { text: 'تمام.', release: '' }, memoryControl: asking({ planAnswer: jest.fn(async () => { controller.abort(); return plan; }) }), memoryExecutor: executor });
+    await h.reply('أيوه', { signal: controller.signal });
+    expect(executor.finalizeMemoryControlTurn).not.toHaveBeenCalled();
+    expect(h.released).toEqual([]);
+  });
+
+  it('written after words that were heard already: it is carried out, and its result said after them', async () => {
+    const executor = { finalizeMemoryControlTurn: jest.fn().mockResolvedValue(committed('FORGOTTEN')) };
+    const h = harness({ intents: answers, memoryControl: asking(), memoryExecutor: executor });
+    expect((await h.reply('أيوه')).kind).toBe('COMPLETE');
+    expect(executor.finalizeMemoryControlTurn).toHaveBeenCalledTimes(1);
+    expect(h.released).toEqual(['أهلًا بك. ', 'كيف حالك؟', '\nتمام، نسيتها.']);
   });
 
   it('BLOCK: no Memory question is answered or opened', async () => {
     const h = harness({ intents, memoryControl: {}, memoryExecutor: { finalizeMemoryControlTurn: jest.fn() }, safety: { disposition: 'BLOCK', category: 'SELF_HARM_OR_SUICIDE', deterministicResponse: 'أنا هنا معك.' } });
     await h.reply('أيوه');
-    expect(h.memoryControl!.planPendingAnswer).not.toHaveBeenCalled();
+    expect(h.memoryControl!.openQuestion).not.toHaveBeenCalled();
     expect(h.memoryControl!.openConfirmation).not.toHaveBeenCalled();
   });
 

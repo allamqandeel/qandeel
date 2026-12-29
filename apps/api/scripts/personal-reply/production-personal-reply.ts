@@ -32,12 +32,14 @@ export const PERSONAL_REPLY_SERVICE_ROLE_RPCS = [
   // 0251 / 0241: after a failed knowledge read only.
   'server_reply_retrieval_mode_v1',
   'server_record_cognitive_failure_v1',
+  // 0317: the reply's request held nothing stored of the person.
+  'server_record_turn_given_nothing_v1',
 ] as const;
 
 /** Of those, the ones that return one value, not rows: PostgREST answers with the value itself. */
 const SCALAR_RPCS: ReadonlySet<string> = new Set([
   'server_cognitive_provider_covered_v1', 'server_reply_permission_v1', 'server_personal_reply_knowledge_v1', 'server_reply_continuity_v1', 'server_record_cognitive_decision_v1',
-  'server_open_memory_confirmation_v1', 'server_memory_correction_wording_v1',
+  'server_open_memory_confirmation_v1', 'server_memory_correction_wording_v1', 'server_record_turn_given_nothing_v1',
 ]);
 
 /**

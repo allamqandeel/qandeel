@@ -28,20 +28,27 @@ export class LiveReplyRepository implements LiveReplyStore {
     return row.outcome;
   }
 
-  async admitSegment(input: { userId: string; replyId: string; index: number; callId: string; model: string; spokenChars: number; leaseSeconds: number }) {
-    const row = await this.first<{ outcome: 'ADMITTED' | 'BUSY' | 'GONE' }>('server_admit_live_reply_segment_v1', {
+  async admitSegment(input: { userId: string; replyId: string; index: number; callId: string; model: string; spokenChars: number; leaseSeconds: number; restsOn?: { epoch: number | null } }) {
+    const row = await this.first<{ outcome: 'ADMITTED' | 'BUSY' | 'GONE' | 'KNOWLEDGE_CHANGED' }>(input.restsOn ? 'server_admit_live_reply_segment_v2' : 'server_admit_live_reply_segment_v1', {
       p_user_id: input.userId, p_reply_id: input.replyId, p_segment_index: input.index, p_call_id: input.callId,
       p_requested_model: input.model, p_spoken_chars: input.spokenChars, p_lease_seconds: input.leaseSeconds,
+      ...(input.restsOn ? { p_knowledge_epoch: input.restsOn.epoch } : {}),
     });
     return row.outcome;
   }
 
-  async retrySegment(input: { userId: string; replyId: string; index: number; previousCallId: string; callId: string; model: string; leaseSeconds: number }) {
-    const row = await this.first<{ outcome: 'RETRY_BEGUN' | 'GONE' }>('server_retry_live_reply_segment_v1', {
+  async retrySegment(input: { userId: string; replyId: string; index: number; previousCallId: string; callId: string; model: string; leaseSeconds: number; restsOn?: { epoch: number | null } }) {
+    const row = await this.first<{ outcome: 'RETRY_BEGUN' | 'GONE' | 'KNOWLEDGE_CHANGED' }>(input.restsOn ? 'server_retry_live_reply_segment_v2' : 'server_retry_live_reply_segment_v1', {
       p_user_id: input.userId, p_reply_id: input.replyId, p_segment_index: input.index, p_previous_call_id: input.previousCallId,
       p_call_id: input.callId, p_requested_model: input.model, p_lease_seconds: input.leaseSeconds,
+      ...(input.restsOn ? { p_knowledge_epoch: input.restsOn.epoch } : {}),
     });
     return row.outcome;
+  }
+
+  async speechMayStillLeave(input: { userId: string; callId: string; epoch: number | null }) {
+    const row = await this.first<{ may_leave: boolean }>('server_speech_may_still_leave_v1', { p_user_id: input.userId, p_provider_call_id: input.callId, p_knowledge_epoch: input.epoch });
+    return row.may_leave === true;
   }
 
   async completeSegment(input: { userId: string; callId: string; pcm: Buffer; usage: SpeechSynthesisUsage }) {

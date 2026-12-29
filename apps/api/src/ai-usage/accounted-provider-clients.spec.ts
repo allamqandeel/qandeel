@@ -247,9 +247,9 @@ describe('AI-COST-01 ledger repository (service-role channel)', () => {
     const ledger = new SupabaseAiProviderCallLedger({ rpc });
     await ledger.begin(begin);
     await ledger.settle({ callId: 'c', userId: USER, outcome: 'SUCCEEDED', usage: { completeness: 'INCOMPLETE', quantities: { OUTPUT_TOKEN: 3 } }, end: { termination: 'COMPLETED', outputReceived: true } });
-    expect(rpc).toHaveBeenNthCalledWith(1, 'begin_ai_provider_call_v1', {
+    expect(rpc).toHaveBeenNthCalledWith(1, 'begin_ai_provider_call_v4', {
       p_call_id: 'c', p_user_id: USER, p_session_id: null, p_source_turn_id: null, p_provider: 'DEEPSEEK', p_requested_model: 'm',
-      p_operation: 'DEEPSEEK_CHAT_COMPLETIONS_CREATE', p_feature_family: 'HYPOTHESIS_CANDIDATE_GENERATION', p_processing_path: 'FAST',
+      p_operation: 'DEEPSEEK_CHAT_COMPLETIONS_CREATE', p_feature_family: 'HYPOTHESIS_CANDIDATE_GENERATION', p_processing_path: 'FAST', p_knowledge_epoch: null,
     });
     // CTKL-01 F-5 (0217): every attempt settles through v3, with how it ended.
     expect(rpc).toHaveBeenNthCalledWith(2, 'settle_ai_provider_call_v3', {

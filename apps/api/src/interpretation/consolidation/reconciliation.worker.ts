@@ -121,7 +121,7 @@ export class ReconciliationWorker {
   }
 
   private async judge(
-    work: { readonly userId: string; readonly sessionId: string }, token: string, scope: ConsolidationScope, disagreements: readonly CallDisagreement[], settled: Map<string, Settled>,
+    work: { readonly userId: string; readonly sessionId: string; readonly epoch: number }, token: string, scope: ConsolidationScope, disagreements: readonly CallDisagreement[], settled: Map<string, Settled>,
   ): Promise<number> {
     const until = Date.now() + RECONCILIATION_WORKER_POLICY.askUntilMs;
     const world: World = { scope, heads: new Map(), movedBy: new Map() };
@@ -137,7 +137,7 @@ export class ReconciliationWorker {
       let decisions: readonly DisagreementProposal[];
       requests += 1;
       try {
-        decisions = await runWithAiUsageAttribution({ userId: work.userId, sessionId: work.sessionId }, () => binding.provider.reconcile(request));
+        decisions = await runWithAiUsageAttribution({ userId: work.userId, sessionId: work.sessionId, knowledgeEpoch: work.epoch }, () => binding.provider.reconcile(request));
       } catch (error) {
         const code = error instanceof ConsolidationProviderError ? error.code : null;
         // A consent refusal sent nothing and is no failure of the provider (ISR-01 G2 Closure, decisions 3).

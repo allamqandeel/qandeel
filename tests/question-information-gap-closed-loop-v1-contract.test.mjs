@@ -296,10 +296,11 @@ function assertQuestionClosedLoopContract(world) {
     if (!world.guidance.includes(instruction)) violated(`the provider guidance instructs: ${instruction}`);
   }
 
+  // RE-ANCHORED by Protection & Memory Control (0317, 2026-12-28; declared): a reply a model wrote goes through v3, which is the sending check and then v2.
   // 12. Finalization: the repository calls ONLY the versioned authority, and
   //     migration 0063 retires the previous service-role signature as a
   //     writeless tombstone with zero EXECUTE.
-  if (!world.conversationRepository.includes("this.serviceApi.rpc<Array<{ user_turn: ConversationTurn; assistant_turn: ConversationTurn }>>('finalize_conversation_turn_v2', {"))
+  if (!world.conversationRepository.includes("(input.generated ? 'finalize_conversation_turn_v3' : 'finalize_conversation_turn_v2', {"))
     violated('canonical finalization runs through the versioned migration-0063 authority');
   if (!world.conversationRepository.includes('p_question_binding_id: input.questionBindingId ?? null,'))
     violated('the reservation identity travels through the ONE finalization call');

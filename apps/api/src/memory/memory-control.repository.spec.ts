@@ -60,11 +60,17 @@ describe('MemoryControlRepository and the confirmation a reply opened (ISR-01 St
     expect(() => repository().openConfirmation(opening)).toThrow('MEMORY_CONFIRMATION_UNAVAILABLE');
   });
 
-  it('reads the stored wording verbatim; anything else is none', async () => {
-    const rpc = jest.fn().mockResolvedValueOnce(' ساكن في طنطا ').mockResolvedValueOnce(null).mockResolvedValueOnce('  ').mockResolvedValueOnce({});
-    expect(await repository(rpc).findCorrectionWording('user-a', 'command-a')).toBe(' ساكن في طنطا ');
-    expect(rpc).toHaveBeenCalledWith('server_memory_correction_wording_v1', { p_user_id: 'user-a', p_command_id: 'command-a' });
-    for (let i = 0; i < 3; i += 1) expect(await repository(rpc).findCorrectionWording('user-a', 'command-a')).toBeNull();
-    expect(await repository().findCorrectionWording('user-a', 'command-a')).toBeNull();
+  // 0320
+  it('reads the open question whole; one that is not what it should be is an error, never a guess', async () => {
+    const [command, memory] = ['c0c0c0c0-0000-4000-8000-000000000001', '3e3e3e3e-0000-4000-8000-000000000001'];
+    const row = { commandId: command, kind: 'FORGET', asked: 'انساها', given: true, options: [{ number: 1, memoryId: memory, text: null }], wording: null };
+    const rpc = jest.fn().mockResolvedValueOnce(row);
+    expect(await repository(rpc).findOpenQuestion('user-a', 'session-a', 'turn-a')).toEqual({ commandId: command, kind: 'FORGET', askedFor: 'انساها', given: true, options: row.options, wording: null });
+    expect(rpc).toHaveBeenCalledWith('server_open_memory_question_v1', { p_user_id: 'user-a', p_session_id: 'session-a', p_source_turn_id: 'turn-a' });
+    expect(await repository(jest.fn().mockResolvedValue(null)).findOpenQuestion('user-a', 's', 't')).toBeNull();
+    expect(await repository().findOpenQuestion('user-a', 's', 't')).toBeNull();
+    for (const wrong of [{ kind: 'INSPECT' }, { given: 'yes' }, { options: [{ number: 1, memoryId: 'x', text: null }] }, { options: undefined }, { wording: 3 }]) {
+      await expect(repository(jest.fn().mockResolvedValue({ ...row, ...wrong })).findOpenQuestion('user-a', 's', 't')).rejects.toThrow('MEMORY_CONTROL_OPEN_QUESTION_INTEGRITY');
+    }
   });
 });

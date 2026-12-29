@@ -130,24 +130,6 @@ class CanonicalStore {
       Object.assign(created, { idempotency_key: body.p_idempotency_key ?? null });
       return [{ ...created }];
     }
-    if (resource === 'rpc/pending_memory_subject_clarification_v1') {
-      const current = this.turns.find((t) => t.id === body.p_source_turn_id && t.user_id === owner);
-      const previous = current && this.previousUserTurn(current);
-      const command = previous && this.commands.find((c) => c.user_id === owner && c.source_turn_id === previous.id && c.kind === 'REMEMBER'
-        && c.outcome === 'SUBJECT_CLARIFICATION_REQUIRED' && !this.commands.some((a) => a.answers_command_id === c.id));
-      return command ? [{ command_id: command.id, clarified_turn_content: previous!.content }] : [];
-    }
-    // L-11: no correction asks the subject question on this path.
-    if (resource === 'rpc/pending_memory_correction_subject_clarification_v1') return [];
-    if (resource === 'rpc/pending_memory_clarification_v1') {
-      const current = this.turns.find((t) => t.id === body.p_source_turn_id && t.user_id === owner);
-      const previous = current && this.previousUserTurn(current);
-      const command = previous && this.commands.find((c) => c.user_id === owner && c.source_turn_id === previous.id && c.outcome === 'CLARIFICATION_REQUIRED'
-        && !this.commands.some((a) => a.answers_command_id === c.id));
-      if (!command) return [];
-      const asked = this.turns.find((t) => t.id === command.source_turn_id)!;
-      return [{ command_id: command.id, kind: command.kind, candidate_memory_ids: command.candidate_memory_ids, clarified_turn_content: asked.content }];
-    }
     if (resource === 'interaction_preferences') {
       const row = this.preferences.get(owner);
       return row && new URLSearchParams(search).get('user_id') === `eq.${owner}` ? [{ ...row }] : [];
@@ -170,10 +152,11 @@ class CanonicalStore {
         Object.assign(turn, { status: 'GENERATING', processing_path: body.p_processing_path, routing_reason: body.p_routing_reason, updated_at: this.now() });
         return [{ ...turn }];
       }
+      case 'server_open_memory_question_v1': return null; // 0320: no question is asked on this path
       case 'fail_conversation_turn': { const turn = source(); if (turn && turn.status === 'GENERATING') Object.assign(turn, { status: 'FAILED', updated_at: this.now() }); return []; }
       case 'server_finalize_interaction_preference_turn_v1': return this.preferenceCommand(body);
       case 'recover_expired_generating_conversation_turn_v1': return [];
-      case 'server_finalize_memory_control_turn_v2': return this.memoryControlCommand(body);
+      case 'server_finalize_memory_control_turn_v3': return this.memoryControlCommand(body);
       default: throw new Error(`unexpected server command ${name}`);
     }
   }
@@ -220,7 +203,7 @@ class CanonicalStore {
     Object.assign(turn, { status: 'COMPLETED', completed_at: this.now(), updated_at: this.now() });
     // finalize_conversation_turn_v2 (0063) with safety 'ALLOW': the content-free completed-turn event, same transaction.
     this.outbox.push(completedEvent(String(body.p_event_id), user, turn));
-    return [{ outcome, user_turn: { ...turn }, assistant_turn: { ...assistant } }];
+    return [{ outcome, user_turn: { ...turn }, assistant_turn: { ...assistant }, changed_epoch: null }];
   }
 
   /** Mirrors 0153's server_finalize_interaction_preference_turn_v1 + apply_v1, and 0063's finalize. One transaction. */

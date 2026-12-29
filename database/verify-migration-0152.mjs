@@ -60,6 +60,7 @@ import { substitutedBody, voiceFoundationApplied } from './voice-foundation-0183
 import { substitutedBody as notesBody, voiceNotesApplied } from './voice-notes-0186-substitutions.mjs';
 import { FINALIZE_CORE_V2, forgetAtomicityApplied, withoutForgetAtomicityLine } from './isr-01-0249-anchors.mjs';
 import { before0311Reliance, growthApplied, successorOf0311 } from './isr-01-0311-successor.mjs';
+import { before0321 } from './pmc-0321-anchor.mjs';
 
 const { Client } = pg;
 const databaseUrl = process.env.DATABASE_URL;
@@ -75,6 +76,8 @@ let stage = 'connect';
 const rows = async (text, values = [], on = client) => (await on.query(text, values)).rows;
 const one = async (text, values = [], on = client) => (await rows(text, values, on))[0];
 const count = async (text, values = [], on = client) => Number((await one(text, values, on)).n);
+/** 0320: a question about what is kept stays open until it is settled or replaced. */
+const stays = async () => (await one("SELECT to_regprocedure('public.server_open_memory_question_v1(uuid,uuid,uuid)') IS NOT NULL AS n")).n;
 
 async function rejected(operation, codes, message, on = client) {
   let refusal;
@@ -388,7 +391,9 @@ async function verifyCatalog() {
     ...(fencedApplied && !residualsApplied ? ['public.complete_post_response_personal_capture_v5'] : []),
     ...(labelsApplied ? ['public.complete_post_response_personal_capture_v6'] : []),
     ...stage4Present.filter((name) => name.includes('personal_capture')),
-    'public.server_erase_personal_account_v1', 'public.server_finalize_memory_control_turn_v2'],
+    'public.server_erase_personal_account_v1', 'public.server_finalize_memory_control_turn_v2',
+    // 0320 (Protection & Memory Control, declared): v3 runs v2 and refuses a result that no longer stands; it writes no Memory of its own.
+    ...(await stays() ? ['public.server_finalize_memory_control_turn_v3'] : [])],
   'the writable set is exactly {v2, background_record_memory_v1, the 0171, 0172, 0173 (and 0186) capture commands, (0224 the two fenced wrappers, v5 until 0229 retires it), (0228 capture v6), (0288 / 0290 the three commands that run v6), (0291 capture v8), governed erasure}');
 
   stage = 'W-1 catalog: CC-M1 is the 0028 L2 body plus exactly one marked line';
@@ -450,7 +455,7 @@ async function verifyCatalog() {
     // (the person's lock first) and v2 is the retrying entry point; the body is compared here from the core, that line removed.
     const atomicity = name === 'public.server_finalize_memory_control_turn_v2' && await forgetAtomicityApplied((t) => rows(t));
     const liveLines = atomicity ? normalizeBody(withoutForgetAtomicityLine(await liveBody(FINALIZE_CORE_V2))).split('\n')
-      : (name.endsWith('change_core_v1') ? before0311Reliance(await liveBody(signature)) : await liveBody(signature)).split('\n'); // ISR-01 Stage 7 (0311; declared)
+      : (name.endsWith('change_core_v1') ? before0311Reliance(await liveBody(signature)) : before0321(name, await liveBody(signature))).split('\n'); // ISR-01 Stage 7 (0311; declared); Protection & Memory Control (0321; declared)
     if (residualsStanding) assert.equal(liveLines.filter((line) => line.includes('-- CTKL-01 0229 PO-D7')).length, 1, 'L1 carries exactly one 0229 PO-D7 line');
     const live = residualsStanding ? liveLines.filter((line) => !line.includes('-- CTKL-01 0229 PO-D7')).join('\n') : liveLines.join('\n');
     const expected = knowledgeLinksStanding ? bodyOf(readFileSync(join(MIGRATIONS, '0213_cross_topic_knowledge_links_01_v1.sql'), 'utf8'), name, { replace: true })
@@ -713,6 +718,7 @@ async function verifySubjectLifecycle() {
   await rejected(() => finalize2({ session: s, user: me, turn: late, kind: 'REMEMBER', outcome: 'REMEMBERED', content: 'ساكنة في طنطا.', subject: 'OTHER', answers: q1.command.id }), ['42501'], /INVALID_MEMORY_CLARIFICATION_ANSWER/u);
   assert.deepEqual(await pendingFor(late), [], 'an answered question is no longer pending');
 
+  const questionStays = await stays();
   stage = 'S-1: the OTHER answer, the DECLINE answer, and an unknown reply that lets the question lapse';
   const q2 = await ask('افتكر إن أحمد بيحب الكورة');
   const a2 = await userTurn(me, s, { content: 'عن حد تاني' });
@@ -727,7 +733,10 @@ async function verifySubjectLifecycle() {
   void unrelated;
   const after = await userTurn(me, s, { content: 'عني' });
   assert.deepEqual(await pendingFor(after), [], 'a question lapses after any other turn: it is never re-asked and leaves nothing pending');
-  await rejected(() => finalize2({ session: s, user: me, turn: after, kind: 'REMEMBER', outcome: 'REMEMBERED', content: 'الجو حلو.', subject: 'SELF', answers: q4.command.id }), ['42501']);
+  // RE-ANCHORED by 0320 (Protection & Memory Control, PO 2026-12-28; declared): the question no longer lapses. It stays open until it is settled or replaced, and Luna
+  // reads which message answers it; the read above is the retired one, which the application no longer calls.
+  if (questionStays) assert.equal((await finalize2({ session: s, user: me, turn: after, kind: 'REMEMBER', outcome: 'CLARIFICATION_DECLINED', answers: q4.command.id }))[0].outcome, 'CLARIFICATION_DECLINED');
+  else await rejected(() => finalize2({ session: s, user: me, turn: after, kind: 'REMEMBER', outcome: 'REMEMBERED', content: 'الجو حلو.', subject: 'SELF', answers: q4.command.id }), ['42501']);
 
   stage = 'S-1: answers bind only to their own kind of question, and carry a decided subject';
   const q5 = await ask('افتكر إن سارة ساكنة في الإسكندرية');
@@ -1062,6 +1071,7 @@ async function verifyCorrectionSubject() {
   assert.deepEqual(await attributionOf(successor2), { subject: 'OTHER', basis: 'USER_CLARIFIED', command_id: (await commandOf(a2)).id, execution_id: null });
   assert.deepEqual(await dispositionsOf(me), [], 'nothing about the user was retired');
 
+  const questionStays = await stays();
   stage = 'S-2: a decline, an unrelated reply and a late answer change nothing';
   const legacy3 = await memory(me, { content: 'بيحب الشاي.', type: 'STABLE_PREFERENCE' });
   await memory(me, { content: 'أنا بحب الشاي.', type: 'STABLE_PREFERENCE', subject: 'OTHER' });
@@ -1073,7 +1083,9 @@ async function verifyCorrectionSubject() {
   await userTurn(me, s, { status: 'COMPLETED', content: 'ماشي يا عم' });
   const late = await userTurn(me, s, { content: 'عني' });
   assert.deepEqual((await pendingReads(late)).correction, [], 'a question lapses after any other turn');
-  await rejected(() => finalize2({ session: s, user: me, turn: late, kind: 'CORRECT', outcome: 'CORRECTED', target: legacy3, type: 'STABLE_PREFERENCE', content: 'أنا بحب الشاي.', subject: 'SELF', answers: q4.command.id }), ['42501']);
+  // RE-ANCHORED by 0320 (declared): open until settled, as above. No application path asks this question since QAN-BL-INTEL-52.
+  if (questionStays) assert.equal((await finalize2({ session: s, user: me, turn: late, kind: 'CORRECT', outcome: 'CLARIFICATION_DECLINED', answers: q4.command.id }))[0].outcome, 'CLARIFICATION_DECLINED');
+  else await rejected(() => finalize2({ session: s, user: me, turn: late, kind: 'CORRECT', outcome: 'CORRECTED', target: legacy3, type: 'STABLE_PREFERENCE', content: 'أنا بحب الشاي.', subject: 'SELF', answers: q4.command.id }), ['42501']);
   assert.equal(await footprint(), quiet);
   await client.query("UPDATE public.conversation_turns SET status = 'COMPLETED' WHERE id = $1", [late]);
 

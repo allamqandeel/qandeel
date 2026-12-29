@@ -57,6 +57,7 @@ async function scene() {
   const s = await newSession(u);
   const [m1, m2] = [fact(), fact()];
   const told = await exchange(u, s, 'كلام عن حياتي');
+  assert.equal((await server('SELECT public.server_record_turn_given_nothing_v1($1, $2) AS r', [u, told]))[0].r, true);
   await capture(u, s, told, [m1, m2]);
   const list = await appSays(u, s, 'فاكر إيه؟', { kind: 'INSPECT', outcome: 'INSPECTED' });
   const which = await appSays(u, s, 'صححي المعلومة', { kind: 'DISABLE', outcome: 'TARGET_NOT_FOUND' });
@@ -106,6 +107,8 @@ async function scenarios(report) {
     const before = await rows('SELECT id, content, status FROM public.conversation_turns WHERE user_id = $1 ORDER BY id', [x.u]);
     const nothing = x.replies.map(() => null);
     assert.deepEqual(await written(x.u, x.s, x.replies), nothing);
+    // RE-ANCHORED by Protection & Memory Control (0317, 2026-12-28; declared): after a withdrawal any other reply is given only while it is on record that it was given
+    // nothing stored. This one is (scene); W2's is not, and is withheld too (0312 left every one of them as it was).
     assert.equal(await consent(x.u, 'server_pause_cognitive_analysis_v1'), 'PAUSED');
     assert.deepEqual(await written(x.u, x.s, x.replies), nothing, 'paused: what is stored may still be used');
     const text = await textNow(x.u);
@@ -113,7 +116,7 @@ async function scenarios(report) {
     const marks = x.replies.map(() => MARK);
     assert.deepEqual(await written(x.u, x.s, x.replies), marks, 'written');
     assert.deepEqual(await spoken(x.replies), marks, 'spoken');
-    assert.deepEqual(await written(x.u, x.s, [...x.messages, x.ordinary]), [...x.messages, x.ordinary].map(() => null), 'their messages and every other reply');
+    assert.deepEqual(await written(x.u, x.s, [...x.messages, x.ordinary]), [...x.messages, x.ordinary].map(() => null), 'their messages, and a reply given nothing');
     // In a call opened now, the exchanges before it are read through the same door.
     const c = await call(x.u, x.s);
     const said = await half(x.u, x.s, c, 1, 'سؤال في المكالمة', 'HIGH');
@@ -132,7 +135,7 @@ async function scenarios(report) {
     await withdraw(x.u);
     const late = await sheAsks(x.u, x.s, under, 'صياغة أولى', [x.m2.id]);
     const own = await sheAsks(x.u, x.s, await asking(x.u, x.s, 'لأ أنا نقلت'), 'صياغة ثانية', [x.m2.id]);
-    assert.deepEqual(await written(x.u, x.s, [late, own, (await replyOf(asked)).id]), [MARK, null, null]);
+    assert.deepEqual(await written(x.u, x.s, [late, own, (await replyOf(asked)).id]), [MARK, null, MARK]); // (0317: nothing says what that reply was given)
     const again = await appSays(x.u, x.s, 'مش واضح', { kind: 'DISABLE', outcome: 'TARGET_NOT_FOUND' });
     assert.deepEqual(await written(x.u, x.s, [(await replyOf(again)).id, own]), [MARK, null], 'what the app then says about it');
   });

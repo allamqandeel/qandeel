@@ -7,8 +7,9 @@ import { MemoryWriteEvaluatorService } from './memory-write-evaluator.service';
 import {
   clarificationReply, forgettingUnderWayReply, forgottenReply, notHeardClearlyReply, voiceDisableQuestion, voiceForgetQuestion,
 } from './memory-control.copy';
-import type { MemoryCommandVoiceSource, PendingMemoryClarification, PendingSubjectClarification } from './memory-control.types';
+import type { MemoryCommandVoiceSource, OpenMemoryQuestion } from './memory-control.types';
 import type { MemoryRecord } from './memory.types';
+import type { RawMemoryAnswer } from '../reply-intents/reply-intent-markup';
 
 const USER = 'aaaaaaaa-0000-4000-8000-000000000001';
 const SESSION = '5e55a000-0000-4000-8000-000000000001';
@@ -27,17 +28,16 @@ const COFFEE = memory('3e3e3e3e-0000-4000-8000-000000000001', 'أنا بحب ك�
 const TEA = memory('3e3e3e3e-0000-4000-8000-000000000002', 'أنا بحب الشاي');
 const OCTOBER = memory('3e3e3e3e-0000-4000-8000-000000000003', 'أنا ساكن في أكتوبر');
 
-function setup(rows: MemoryRecord[], pending: {
-  clarification?: PendingMemoryClarification; subject?: PendingSubjectClarification;
-} = {}) {
+function setup(rows: MemoryRecord[], question: OpenMemoryQuestion | null = null) {
   const repository = {
     unified: jest.fn().mockResolvedValue(false),
     listControllable: jest.fn().mockResolvedValue(rows),
     findOwned: jest.fn().mockImplementation(async (_t: string, _u: string, ids: readonly string[]) => rows.filter((row) => ids.includes(row.id))),
-    findPendingClarification: jest.fn().mockResolvedValue(pending.clarification),
-    findPendingSubjectClarification: jest.fn().mockResolvedValue(pending.subject),
+    findOpenQuestion: jest.fn().mockResolvedValue(question),
   } as unknown as jest.Mocked<MemoryControlRepository>;
-  return { repository, service: new MemoryControlService(repository, new MemoryWriteEvaluatorService()) };
+  const service = new MemoryControlService(repository, new MemoryWriteEvaluatorService());
+  const read = (t: ReturnType<typeof turn>['turn'], act: RawMemoryAnswer['act']) => service.planAnswer(t, question, { question: COMMAND.slice(0, 8), act, ...(act === 'CONFIRM' ? { items: 'ALL' as const } : {}), said: t.content });
+  return { repository, service, read };
 }
 
 function turn(content: string, source?: MemoryCommandVoiceSource) {
@@ -64,7 +64,7 @@ describe('S8B-03 spoken Memory commands (E8, §4.9.4)', () => {
     const before = await service.plan(turn('انسى إني بحب كافيه النيل.').turn);
     const after = await service.plan(turn('انسى إني بحب كافيه النيل.', typed()).turn);
     expect(before).toEqual({ kind: 'FORGET', outcome: 'FORGOTTEN', targetMemoryId: COFFEE.id, candidateMemoryIds: [],
-      reply: forgottenReply('ar', COFFEE.content), replyIfChanged: expect.any(String) });
+      reply: forgottenReply('ar'), replyIfChanged: expect.any(String) });
     expect(after).toEqual(before);
   });
 
@@ -123,28 +123,28 @@ describe('S8B-03 spoken Memory commands (E8, §4.9.4)', () => {
   });
 
   describe('answers to a question', () => {
-    const forgetQuestion: PendingMemoryClarification = { commandId: COMMAND, kind: 'FORGET', candidateMemoryIds: [COFFEE.id], clarifiedTurnContent: 'انسى إني بحب كافيه النيل.' };
+    const forgetQuestion: OpenMemoryQuestion = { commandId: COMMAND, kind: 'FORGET', askedFor: 'انسى إني بحب كافيه النيل.', given: true, options: [{ number: 1, memoryId: COFFEE.id, text: COFFEE.content }], wording: null };
 
     it.each([
       ['typed', typed('HIGH')],
       ['HIGH', voice('HIGH')],
     ] as const)('a %s «أيوه» executes the confirmed FORGET', async (_name, source) => {
-      const { service } = setup([COFFEE], { clarification: forgetQuestion });
+      const { read } = setup([COFFEE], forgetQuestion);
       const { turn: t, readVoiceSource } = turn('أيوه', source);
-      await expect(service.plan(t)).resolves.toMatchObject({ kind: 'FORGET', outcome: 'FORGOTTEN', targetMemoryId: COFFEE.id, answersCommandId: COMMAND });
+      await expect(read(t, 'CONFIRM')).resolves.toMatchObject({ kind: 'FORGET', outcome: 'FORGOTTEN', targetMemoryId: COFFEE.id, answersCommandId: COMMAND });
       expect(readVoiceSource).toHaveBeenCalledWith(COMMAND);
     });
 
     it.each(['MEDIUM', 'LOW'] as const)('a %s answer is not accepted: nothing changes (C-54)', async (band) => {
-      const { service } = setup([COFFEE], { clarification: forgetQuestion });
-      await expect(service.plan(turn('أيوه', voice(band, 'HIGH')).turn)).resolves.toEqual({
+      const { read } = setup([COFFEE], forgetQuestion);
+      await expect(read(turn('أيوه', voice(band, 'HIGH')).turn, 'CONFIRM')).resolves.toEqual({
         kind: 'FORGET', outcome: 'NOT_HEARD_CLEARLY', candidateMemoryIds: [], reply: notHeardClearlyReply('ar'),
       });
     });
 
     it('a typed answer to a voice REMEMBER question keeps that message\'s words at its band score', async () => {
-      const { service } = setup([], { subject: { commandId: COMMAND, clarifiedTurnContent: 'افتكر إن سلمى بتحب الرسم' } });
-      await expect(service.plan(turn('عن أختي', typed('MEDIUM')).turn)).resolves.toMatchObject({
+      const { read } = setup([], { commandId: COMMAND, kind: 'REMEMBER', askedFor: 'افتكر إن سلمى بتحب الرسم', given: true, options: [], wording: null });
+      await expect(read(turn('عن أختي', typed('MEDIUM')).turn, 'OTHER')).resolves.toMatchObject({
         kind: 'REMEMBER', outcome: 'REMEMBERED', answersCommandId: COMMAND, newMemory: { confidence: 0.75 },
       });
     });

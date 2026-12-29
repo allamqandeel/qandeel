@@ -85,6 +85,23 @@ export class CognitionGateService {
   }
 
   /**
+   * Of these facts, those that wait for Luna's review because a support of theirs was corrected or ended, and that hold nothing deleted, forgotten or
+   * withheld (0319). For the review alone: nothing else may be supplied by it. FAIL-CLOSED: nothing when it cannot answer.
+   */
+  async waiting(userId: string, ids: readonly string[]): Promise<string[]> {
+    const unique = [...new Set(ids)].filter((id) => UUID.test(id));
+    if (unique.length === 0 || unique.length > 2000) return [];
+    try {
+      const rows = await this.serverApi.rpc<{ subject_id: string }[]>('server_held_for_review_v1', { p_user_id: userId, p_memory_ids: unique });
+      const held = new Set((Array.isArray(rows) ? rows : []).map((r) => r.subject_id));
+      return unique.filter((id) => held.has(id));
+    } catch {
+      this.logger.warn('cognition review filter unavailable: nothing is shown for review');
+      return [];
+    }
+  }
+
+  /**
    * WP1.0 (migration 0236): the OWNER'S VIEW of their own records - of the given subjects, those not barred by a
    * suppression mark (a deleted item or conversation; a Reading also by its conversation's mark), whatever the consent
    * state: a pause or a withdrawal bars use, not the person's own view. FAIL-CLOSED: nothing when it cannot answer.

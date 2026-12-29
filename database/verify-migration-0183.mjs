@@ -32,6 +32,8 @@
 //
 // Every scenario but the PRIV-W races runs in one transaction that is rolled back. The races commit their fixtures and
 // remove them (session_replication_role = replica, fixture surgery only).
+import { before0318, EXPORT_0318 } from './pmc-0318-anchor.mjs'; // RE-ANCHORED by Protection & Memory Control (0318, 2026-12-28; declared): the pinned body plus exactly 0318's edits
+import { before0321 } from './pmc-0321-anchor.mjs';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -585,7 +587,8 @@ async function verifyCatalogue(report) {
       const liveBody = recovery && await replayRecoveryApplied(rows) ? replayRecoveryBody(recovery)
         : halfSuccessor ? liveCallHalfBody('writer-input-01') : liveCallSuccessor ? liveCallBody('personal-export')
         : successor && await voiceNotesApplied(rows) ? notesBody(successor.key) : written.body;
-      assert.ok(live.some((r) => r.prosrc === liveBody), `S0d ${substitution.key}: the live body is the 0183 body (or its declared 0186 / 0190 / 0191 / 0209 successor)`);
+      // RE-ANCHORED by 0321 (Protection & Memory Control, declared): a correction made on the screen counts by its own time - the body with exactly 0321's edits undone.
+      assert.ok(live.some((r) => (substitution.key === 'personal-export' ? before0318(EXPORT_0318, r.prosrc) : before0321(name, r.prosrc)) === liveBody), `S0d ${substitution.key}: the live body is the 0183 body (or its declared 0186 / 0190 / 0191 / 0209 successor)`);
     }
     // The 0150 coordinator is not re-created: the producer it calls carries VA-3.
     assert.doesNotMatch(text, /FUNCTION public\.commit_finalized_exchange_with_full_semantic_chain_v1\(/u, 'S0d the coordinator is untouched');

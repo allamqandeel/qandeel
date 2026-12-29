@@ -110,7 +110,7 @@ describe('ISR-01 drill A1-P4: in-process caches are purged by the person\'s comm
   it('A1-P4-K5 the person\'s pause and withdrawal purge at once (also when the answer is lost); a resume does not', async () => {
     const purge = jest.spyOn(personCachePurge, 'purgePerson');
     const rpc = jest.fn(async (name: string) => [{ outcome: name.includes('pause') ? 'PAUSED' : name.includes('withdraw') ? 'WITHDRAWN' : 'RESUMED' }]);
-    const service = new CognitiveConsentService({ rpc } as never);
+    const service = new CognitiveConsentService({ rpc } as never, {} as never);
     const body = () => ({ commandId: '00000000-0000-4000-8000-00000000e001' });
     await service.act(A, 'pause', body());
     await service.act(A, 'withdraw', body());
@@ -140,8 +140,8 @@ describe('ISR-01 drill A1-P4: in-process caches are purged by the person\'s comm
     const records: string[] = [];
     const api: ReadingEmbeddingIndexRpc = {
       rpc: (async (name: string, body: Record<string, unknown>) => {
-        if (name === 'server_read_reading_embedding_work_v1') {
-          return [{ user_id: A, hypothesis_id: H(1), embedding_text: 'reading', content_sha256: SHA }, { user_id: B, hypothesis_id: H(2), embedding_text: 'reading', content_sha256: SHA }];
+        if (name === 'server_read_reading_embedding_work_v2') {
+          return [{ user_id: A, hypothesis_id: H(1), embedding_text: 'reading', content_sha256: SHA, knowledge_epoch: 1 }, { user_id: B, hypothesis_id: H(2), embedding_text: 'reading', content_sha256: SHA, knowledge_epoch: 1 }];
         }
         records.push(String(body.p_user_id));
         if (body.p_user_id === A) throw Object.assign(new Error('COGNITION_KNOWLEDGE_DISCARDED'), { code: 'PT409' });
@@ -152,5 +152,44 @@ describe('ISR-01 drill A1-P4: in-process caches are purged by the person\'s comm
     await expect(runReadingEmbeddingIndexCycle(api, embedder, 1_000)).resolves.toEqual({ read: 2, recorded: 1, failedPeople: 1 });
     expect(records).toEqual([A, B]); // A's refused record is not re-sent in the cycle
     expect(embedder.calls).toBe(2); // and never re-embedded in it (the work reader lists none of a paused / barred Reading: verify-0236)
+  });
+});
+
+describe('the use one reply makes of what was read (0317)', () => {
+  it('ends with an act that takes something back, for that person alone; a correction ends nothing; the reply\'s own act does not take back its own words', () => {
+    const [one, other] = ['use-a', 'use-b'];
+    const [mine, theirs] = [personCachePurge.useOf(one), personCachePurge.useOf(other)];
+    personCachePurge.purgePerson(one);
+    mine.endedByReply();
+    expect([mine.stands(), theirs.stands()]).toEqual([true, true]);
+    const beside = personCachePurge.useOf(one);
+    beside.endedByReply();
+    expect([mine.stands(), beside.stands()]).toEqual([false, true]);
+    // What was already taken back is not given again by an act of its own.
+    mine.endedByReply();
+    expect([mine.stands(), theirs.stands(), personCachePurge.useOf(one).stands()]).toEqual([false, true, true]);
+  });
+});
+
+describe('0323: what another server is told', () => {
+  it('an act ended here ends the use there too, once, for that person only, and is not told back', () => {
+    const [here, there] = [new PersonCachePurge(), new PersonCachePurge()];
+    const told: string[] = [];
+    here.tellOthers((userId) => { told.push(userId); there.endedElsewhere(userId); });
+    there.tellOthers((userId) => { told.push(`back:${userId}`); });
+    const [theirs, another] = [there.useOf('u'), there.useOf('v')];
+    here.purgePerson('u');
+    expect(theirs.stands()).toBe(true);
+    here.endUse('u');
+    expect([theirs.stands(), another.stands(), told]).toEqual([false, true, ['u']]);
+  });
+
+  it('one that cannot be told does not fail the act; what the database refused is over for that reply alone', () => {
+    const purge = new PersonCachePurge();
+    purge.tellOthers(() => { throw new Error('away'); });
+    expect(() => purge.endUse('u')).not.toThrow();
+    const [refused, other] = [purge.useOf('u'), purge.useOf('u')];
+    refused.end();
+    expect([refused.stands(), other.stands()]).toEqual([false, true]);
   });
 });

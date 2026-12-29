@@ -49,6 +49,7 @@ import { transientMediaApplied } from './transient-media-0196-census.mjs';
 import { callAttentionApplied, clockMarksApplied, historicalAvailabilityApplied, voiceInternals0202, voiceInternals0203, voiceInternals0204, exportAudioApplied, voiceInternals0206, distributionDeliveryApplied, voiceInternals0207, voiceInternalsCtkl01, voiceInternals0232 } from './replay-rb2-census.mjs';
 import { permanentVoiceSuccessor, substitutedBody as permanentVoiceBody, voiceInternals0234 } from './recovery-01-task-11-0234-substitutions.mjs';
 import { growthApplied, successorOf0311 } from './isr-01-0311-successor.mjs';
+import { before0321 } from './pmc-0321-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
@@ -539,7 +540,7 @@ async function verifyCatalogue(report) {
       // the edits declared in database/ctkl-01-0223-substitutions.mjs (the acquisition-time guard replaced by the source-order
       // rule, the read filtered by it, the skipped-operation count). verify-migration-0223 proves the text and the behaviour.
       if (SUCCESSOR_OF_0186[substitution.key] && await captureSourceOrderApplied(rows)) {
-        assert.ok(live.some((r) => r.prosrc === substitutedBody0223(SUCCESSOR_OF_0186[substitution.key])),
+        assert.ok(live.some((r) => before0321(name, r.prosrc) === substitutedBody0223(SUCCESSOR_OF_0186[substitution.key])),
           `S0 ${substitution.key}: the live body is 0223's declared successor of the 0186 body`);
         continue;
       }
@@ -554,7 +555,8 @@ async function verifyCatalogue(report) {
       }
       // RE-ANCHORED by ISR-01 Stage 7 (migration 0311, CA-S7-12; declared): the evidence projection no longer turns away what has passed.
       const expected = substitution.key === 'evidence-eligibility' && await growthApplied(rows) ? successorOf0311(written.body) : written.body;
-      assert.ok(live.some((r) => r.prosrc === expected), `S0 ${substitution.key}: the live body is the 0186 body`);
+      // RE-ANCHORED by 0321 (Protection & Memory Control, declared): a correction made on the screen counts by its own time - the body with exactly 0321's edits undone.
+      assert.ok(live.some((r) => before0321(name, r.prosrc) === expected), `S0 ${substitution.key}: the live body is the 0186 body`);
     }
     const [{ src }] = await rows('SELECT prosrc AS src FROM pg_proc WHERE oid = $1::regprocedure', [V3]);
     assert.match(src, /S8B-03 \(0186\)/u, 'S0 v3 names its task');

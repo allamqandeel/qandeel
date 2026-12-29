@@ -293,6 +293,8 @@ async function scenarios(report) {
       const was = (await one("SELECT pg_get_functiondef('public.server_initiative_material_v1(uuid,integer,text[],integer)'::regprocedure) AS d")).d;
       const guard = "AND o.activity IS DISTINCT FROM 'WITHDRAWN' AND NOT cognition_private.subject_barred_v1(v_row.user_id, 'SESSION', t.session_id)"; assert.equal(was.split(guard).length, 2);
       await q(was.replace(guard, () => ''));
+      // (0317: the words themselves are withheld too, whoever asks for them; as it was, they were not)
+      await q(`CREATE OR REPLACE FUNCTION cognition_private.memory_exchange_withheld_v1(p_user_id uuid, p_turn_id uuid) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT false $$`);
       const old = (await q('SELECT public.server_initiative_material_v1($1, $2, $3::text[], 3000) AS r', [c.initiativeId, c.attempt, []])).rows[0].r;
       await assert.rejects(() => without(old, 'defective'), assert.AssertionError); assert.equal(old.lastOpening.text, SECRET, 'the defect gives the deleted words');
     });

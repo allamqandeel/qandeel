@@ -1,3 +1,4 @@
+import { providerFetch } from '../../../ai-usage/provider-departure';
 import OpenAI from 'openai';
 
 // S8A-01 / S8A-03 - the ONE DeepSeek transport of ANDEEL.
@@ -51,7 +52,7 @@ export function assertDeepSeekFlashSelection(environment: NodeJS.ProcessEnv, pre
 /** `fetchImpl`: S8B-05 CP2 (L1) — the live call's own keep-alive transport; absent, the SDK's default. */
 export function createDeepSeekClient(config: { apiKey: string; timeoutMs: number }, fetchImpl?: typeof fetch): OpenAI {
   return new OpenAI({
-    ...(fetchImpl ? { fetch: fetchImpl } : {}),
+    fetch: fetchImpl ?? providerFetch,
     apiKey: config.apiKey,
     baseURL: DEEPSEEK_API_BASE_URL,
     // The SDK would otherwise read these from OPENAI_* variables and send them to DeepSeek as headers.

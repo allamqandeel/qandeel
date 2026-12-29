@@ -1,6 +1,8 @@
 import { Agent, request as httpsRequest, type RequestOptions } from 'node:https';
 import type { ClientRequest, IncomingMessage } from 'node:http';
+import type { Socket } from 'node:net';
 import { Readable } from 'node:stream';
+import { currentDeparture, leaveInTime } from '../ai-usage/provider-departure';
 
 /**
  * S8B-05 CP2 (contract §5, L1) — the live call's OWN keep-alive HTTPS transport: one dedicated agent whose warm
@@ -56,6 +58,7 @@ export function liveCallKeepAliveFetch(agent: Agent = liveCallKeepAliveAgent(), 
     new Headers(init.headers).forEach((value, name) => { headers[name] = value; });
     headers['accept-encoding'] = 'identity';
     if (body) headers['content-length'] = String(body.byteLength);
+    const departure = currentDeparture();
 
     return new Promise<Response>((resolve, reject) => {
       let settled = false;
@@ -88,7 +91,18 @@ export function liveCallKeepAliveFetch(agent: Agent = liveCallKeepAliveAgent(), 
           reject(signal?.aborted ? abortError() : error);
         }
       });
-      request.end(body ?? undefined);
+      if (!departure) {
+        request.end(body ?? undefined);
+        return;
+      }
+      // 0323: written only once the connection is there, and only inside the time it was let go for.
+      const leave = (): void => {
+        void leaveInTime(departure, () => { if (!request.destroyed) request.end(body ?? undefined); }, (reason) => { request.destroy(reason); });
+      };
+      request.once('socket', (socket: Socket & { secureConnecting?: boolean; encrypted?: boolean }) => {
+        if (socket.connecting || socket.secureConnecting) socket.once(socket.encrypted ? 'secureConnect' : 'connect', leave);
+        else leave();
+      });
     });
   };
   return keepAliveFetch as typeof fetch;

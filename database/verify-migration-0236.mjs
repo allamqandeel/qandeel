@@ -942,6 +942,9 @@ async function controls(report) {
     try {
       await rewrite('public.get_my_reading_context_v5(uuid,text[],real[],text,integer,integer)',
         "  isr_barred_readings uuid[] := cognition_private.barred_ids_v1(auth.uid(), 'READING');", "  isr_barred_readings uuid[] := '{}'::uuid[];");
+      // (0318, declared: the door asks the person's own view too, which holds the same marks)
+      await rewrite('public.get_my_reading_context_v5(uuid,text[],real[],text,integer,integer)',
+        "  isr_barred_readings := isr_barred_readings || cognition_private.owner_hidden_v1(caller, 'READING'); /* 0318 */", '');
       assert.deepEqual(await contextOf(u, s), [r], 'without the bar the barred Reading is supplied');
     } finally { await q('ROLLBACK'); }
   });

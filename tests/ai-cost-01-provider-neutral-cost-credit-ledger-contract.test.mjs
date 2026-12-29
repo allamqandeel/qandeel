@@ -512,13 +512,14 @@ function privacyViolations(world) {
   const keys = [...ledger.matchAll(/\b(p_\w+):/gu)].map((m) => m[1]).sort();
   // S8A-04 CP2 (0175): the Shared begin sends the same identities and names, with the World and the causing message in place
   // of the session and the turn — identities only.
-  const allowed = ['p_call_id', 'p_call_id', 'p_call_id', 'p_feature_family', 'p_feature_family', 'p_operation', 'p_operation', 'p_outcome', 'p_output_received', 'p_processing_path', 'p_processing_path',
+  const allowed = ['p_call_id', 'p_call_id', 'p_call_id', 'p_feature_family', 'p_feature_family', 'p_knowledge_epoch', 'p_knowledge_epoch', 'p_operation', 'p_operation', 'p_outcome', 'p_output_received', 'p_processing_path', 'p_processing_path',
     'p_provider', 'p_provider', 'p_requested_model', 'p_requested_model', 'p_session_id', 'p_source_shared_material_id', 'p_source_turn_id', 'p_source_world_id', 'p_termination', 'p_usage',
     'p_usage_completeness', 'p_usage_source', 'p_user_id', 'p_user_id', 'p_user_id'].sort();
   // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (0214, 2026-12-05): an embedding settles through settle v2, which adds
   // p_usage_source - the fixed label PROVIDER_REPORTED, never content.
   // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (F-5, 0217, 2026-12-05): every settlement goes through settle v3, which adds
   // p_termination (one of eight fixed end labels) and p_output_received (a boolean) - how the attempt ended, never content.
+  // RE-ANCHORED by Protection & Memory Control (0317, 2026-12-28; declared): Personal attempts carry p_knowledge_epoch, the person's permission number - a number.
   if (JSON.stringify(keys) !== JSON.stringify(allowed)) out.push(`(13/14/28) the ledger sends more than identities and normalized numbers: ${keys.join(',')}`);
   if (!/p_usage: record\.usage\.completeness === 'ABSENT' \? \{\} : \{ \.\.\.record\.usage\.quantities \},/u.test(ledger)) out.push('(14) the ledger sends something other than the normalized quantities');
   if (!/settle_ai_provider_call_v1\(\s*p_call_id uuid, p_user_id uuid, p_outcome text, p_usage_completeness text, p_usage jsonb\s*\)/u.test(migration)) out.push('(28) the settlement command accepts more than outcome and normalized usage');
@@ -638,13 +639,15 @@ function simulatorViolations(world) {
   return out;
 }
 
+// RE-ANCHORED by Protection & Memory Control (0317, 2026-12-28; declared): the live call's reply is attributed around its one repetition; an index batch carries the
+// permission number it was read under; an invalid attribution opens neither a scope nor a standing. Who is charged is unchanged everywhere.
 function attributionViolations(world) {
   const out = [];
   if (!/return runWithAiUsageAttribution\(\{ userId \}, \(\) =>\s*runForegroundTurnWork\(gate, foregroundTurnWorkDeadlineMs\(\), \(\) => this\.admitAndRunTurn\(/u.test(ts(world.conversationService))) out.push('the foreground request does not attribute its provider calls to the authenticated reader');
   // S8B-03 CP1: the committed Voice Note turn is charged to its owner the same way, in its own scope.
   if (!/return runWithAiUsageAttribution\(\{ userId \}, \(\) => runForegroundTurnWork\(gate, foregroundTurnWorkDeadlineMs\(\), async \(\) => \{\s*const turn = await this\.repository\.findTurn\(/u.test(ts(world.conversationService))) out.push('the committed voice-note turn does not attribute its provider calls to its owner');
   // S8B-05 CP2: the live call's REALTIME reply is charged to the call's owner, correlated with its Session and spoken turn.
-  if (!/return runWithAiUsageAttribution\(\{ userId: request\.userId, sessionId: request\.sessionId, sourceTurnId: request\.userTurnId \}, \(\) => this\.replyOnce\(request\)\);/u.test(ts(world.liveCallReply))) out.push('the live call reply is not attributed to the call\'s owner and turn');
+  if (!/return runWithAiUsageAttribution\(\{ userId: request\.userId, sessionId: request\.sessionId, sourceTurnId: request\.userTurnId \}, \(\) => this\.replyStanding\(request\)\);/u.test(ts(world.liveCallReply))) out.push('the live call reply is not attributed to the call\'s owner and turn');
   // CALL-ATTR-01: each provisional attention evaluation is charged to the call connection's payer and Session, with no
   // source turn (provisional speech has none, and none is invented); each claimed call analysis item to the durable
   // claim's payer, Session and own committed turn.
@@ -664,7 +667,7 @@ function attributionViolations(world) {
   if (!/withPostResponseAiUsageAttribution\(entry\.envelope, \(\) => final \? this\.dispatcher\.dispatch\(entry\.envelope, \{ frontierFinal: final \}\) : this\.dispatcher\.dispatch\(entry\.envelope\)\)/u.test(ts(world.consumer))) out.push('post-response provider calls are not attributed');
   // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0214, 2026-12-05; the Product Owner's hybrid-retrieval directive, 2026-12-04): an index batch is charged to the
   // owner of the Readings it embeds, one person per call; the turn's meaning query runs inside the reply's own scope.
-  if (!/runWithAiUsageAttribution\(\{ userId \}, \(\) => embedder\.embed\(items\.map\(\(item\) => item\.embedding_text\), \{ timeoutMs \}\)\)/u.test(ts(world.readingIndexWorker))) out.push('a Reading embedding batch is not attributed to the owner of its Readings');
+  if (!/runWithAiUsageAttribution\(\{ userId, knowledgeEpoch: Number\(items\[0\]!\.knowledge_epoch\) \}, \(\) => embedder\.embed\(items\.map\(\(item\) => item\.embedding_text\), \{ timeoutMs \}\)\)/u.test(ts(world.readingIndexWorker))) out.push('a Reading embedding batch is not attributed to the owner of its Readings');
   if (/runWithAiUsageAttribution|AsyncLocalStorage/u.test(ts(world.readingQueryEmbedding))) out.push('the meaning query opens its own attribution scope instead of the reply\'s');
   // S8A-04 CP1: the Shared semantic reading is charged to the sender the 0089 resolver names as the author of its message.
   // S8A-04 CP2 (0175): with the World and the causing message, for the reading and the placement alike.
@@ -678,7 +681,7 @@ function attributionViolations(world) {
   // S8A-04 CP2: the Shared reply (and its recall) is charged to the requester, correlated with the World and its message.
   if (!/\{ userId: input\.requesterUserId, sourceWorldId: input\.source\.worldId, sourceSharedMaterialId: input\.source\.materialId \}/u.test(ts(world.sharedReplyGenerator))
     || !/runWithAiUsageAttribution\(attribution, async \(\) => \{/u.test(ts(world.sharedReplyGenerator))) out.push('the Shared reply is not attributed to its requester and message');
-  if (!/return valid \? attributions\.run\(Object\.freeze\(\{ \.\.\.attribution \}\), work\) : attributions\.exit\(work\);/u.test(ts(world.attribution))) out.push('an invalid attribution is not fail-closed');
+  if (!/if \(!valid\) return attributions\.exit\(\(\) => standings\.exit\(work\)\);/u.test(ts(world.attribution))) out.push('an invalid attribution is not fail-closed');
   return out;
 }
 
@@ -989,11 +992,11 @@ const PLANTED = [
   ['CTKL-01 the Reading embedder hands the raw client', 'censusViolations', () => plant('readingEmbedder', 'openAIReadingEmbedder(accountedOpenAIEmbeddingsClient(client, accounting), settings.configuration)', 'openAIReadingEmbedder(client, settings.configuration)')],
   ['CTKL-01 the Reading embedder skips the qualification gate', 'censusViolations', () => plant('readingEmbedder', "const apiKey = requireOpenAIQualification(environment, 'Reading embeddings');", "const apiKey = environment.OPENAI_API_KEY ?? '';")],
   ['CTKL-01 the embeddings transport retries', 'censusViolations', () => plant('openaiReadingEmbedder', '{ timeout: options.timeoutMs, maxRetries: 0, ', '{ timeout: options.timeoutMs, maxRetries: 2, ')],
-  ['CTKL-01 an index batch is charged to nobody', 'attributionViolations', () => plant('readingIndexWorker', 'runWithAiUsageAttribution({ userId }, () => embedder.embed(items.map((item) => item.embedding_text), { timeoutMs }))', 'embedder.embed(items.map((item) => item.embedding_text), { timeoutMs })')],
+  ['CTKL-01 an index batch is charged to nobody', 'attributionViolations', () => plant('readingIndexWorker', 'runWithAiUsageAttribution({ userId, knowledgeEpoch: Number(items[0]!.knowledge_epoch) }, () => embedder.embed(items.map((item) => item.embedding_text), { timeoutMs }))', 'embedder.embed(items.map((item) => item.embedding_text), { timeoutMs })')],
   ['CTKL-01 an embedding usage report is assumed complete', 'unknownViolations', () => plant('normalization', 'const usage = record(record(response)?.usage);\n  if (!usage) return ABSENT_AI_USAGE;\n  const input = count(usage.prompt_tokens);', 'const usage = record(record(response)?.usage);\n  const input = count(usage?.prompt_tokens);')],
   ['attribution: the foreground request is unattributed', 'attributionViolations', () => plant('conversationService', 'return runWithAiUsageAttribution({ userId }, () =>\n      runForegroundTurnWork(', 'return (() =>\n      runForegroundTurnWork(')],
   ['attribution: the committed voice-note turn is unattributed', 'attributionViolations', () => plant('conversationService', 'return runWithAiUsageAttribution({ userId }, () => runForegroundTurnWork(gate, foregroundTurnWorkDeadlineMs(), async () => {', 'return (() => runForegroundTurnWork(gate, foregroundTurnWorkDeadlineMs(), async () => {')],
-  ['attribution: the live call reply is unattributed', 'attributionViolations', () => plant('liveCallReply', 'return runWithAiUsageAttribution({ userId: request.userId, sessionId: request.sessionId, sourceTurnId: request.userTurnId }, () => this.replyOnce(request));', 'return this.replyOnce(request);')],
+  ['attribution: the live call reply is unattributed', 'attributionViolations', () => plant('liveCallReply', 'return runWithAiUsageAttribution({ userId: request.userId, sessionId: request.sessionId, sourceTurnId: request.userTurnId }, () => this.replyStanding(request));', 'return this.replyStanding(request);')],
   // CALL-ATTR-01: the two call-path entries the HONOR session found unattributed, and the wrong identities they could carry.
   ['attribution: the provisional attention evaluation is unattributed', 'attributionViolations', () => plant('attentionModule', 'evaluator: attributedEvaluator(parts.evaluator, channel),', 'evaluator: parts.evaluator,')],
   ['attribution: provisional attention invents a source turn', 'attributionViolations', () => plant('attentionModule', 'const attribution = { userId: channel.userId, sessionId: channel.sessionId };', 'const attribution = { userId: channel.userId, sessionId: channel.sessionId, sourceTurnId: channel.callId };')],

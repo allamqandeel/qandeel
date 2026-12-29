@@ -15,7 +15,7 @@ import { escapeBrainData } from '../model-router/structured-brain-client';
 import { MAX_CAPTURE_STATEMENT_CHARS, MAX_PERSON_LABEL_CHARS, MAX_UNDERSTANDING_KEY_LENGTH, UNDERSTANDING_FACT_TYPES,
   UNDERSTANDING_MODALITIES_V3, UNDERSTANDING_OWNERS, UNDERSTANDING_SLOTS, UNDERSTANDING_TEMPORALS } from '../personal-understanding/personal-understanding.types';
 
-export const REFLECTION_PROMPT_VERSION = 'andeel-reflection-v8';
+export const REFLECTION_PROMPT_VERSION = 'andeel-reflection-v9';
 /** The store's own row bounds (0299). */
 export const MAX_CONTEXT_NAME_CHARS = 200;
 export const MAX_CONTEXT_DESCRIPTION_CHARS = 4_000;
@@ -47,7 +47,7 @@ const instructionsWith = (comeBack: boolean): string => [
   'owner: SELF when it is about the person and their own life, also when others are part of it; OTHER when it is about another person, with personName when they gave a name and personRelation for who that is to them, in their own language (the same as a known item about the same person, so that the person stays one; null when you do not know); UNCLEAR when you cannot tell. modality: STATED for what they really tell, including a real doubt, condition, feeling or intention and what another person said or did that they are telling you (say who said it); WISH for something they wish were so, written as the wish; QUESTION, HYPOTHETICAL, QUOTED and JOKE_OR_EXAGGERATION mean the words are not knowledge about them, and the item is then not kept. temporal: CURRENT for what holds now, including what a past event established; PAST for what no longer holds; PLANNED for a step not done yet; TEMPORARY for what is so now and will pass, with days when they said how long, otherwise null.',
   'type and slot only label an item; null when none fits. type: PERSONAL_FACT, STABLE_PREFERENCE, GOAL, DECISION_COMMITMENT, RELATIONSHIP_CONTEXT or TEMPORARY_STATE. slot, for the person\'s own facts: RESIDENCE, OCCUPATION, EMPLOYER, STUDY, MARITAL_STATUS or SMOKING. keys: a few short words someone might later search for it by, in Egyptian Arabic, Modern Standard Arabic and English; they never add a detail.',
   // known
-  'knownChanges: what the person\'s units change in a known item. Go through known with what you have just learned in mind: an item that no longer says how things stand should not go on standing as if it did. STILL_TRUE: they say or confirm it again. ENDED: it no longer holds, because it is over or because something else has come in its place, in whole or in the part that matters; whether what they said settles that is yours to judge. It is kept as how things were, so nothing of the past is lost by it; what holds now is a new fact, also when it is something that came back. CORRECTED: it was wrong or misstated, whether they ask for it to be fixed or simply put it right: correction is the complete corrected knowledge as one fact, everything that still holds with the mistaken part put right; several items with the same mistake, or that would then say the same thing, each get the same correction and become one. When an item was filed under the wrong person, wrongPerson is true and owner says whom it is really about; otherwise wrongPerson is false and it stays about the same person. An item with ended true that is corrected stays over; holdsAgain is true only when what they said means it is so again now, otherwise false. A change in their life is not a correction, and a new doubt is a new fact that states the doubt. SET_ASIDE: it still may be true, but it no longer helps you know them, or it now lives in a fuller fact. It is not lost: it is there when they speak of it. BROUGHT_BACK: it matters again, for one marked setAside. These two are yours to judge from everything you see, and units may be empty; what is marked asked, they wanted you to remember, so only their own words set it aside. restsOn and formed show which items were built on, or said together with, others: when one changes, look at those too and decide for each. review: true marks an item built on something that has since changed: decide the same for it now, or leave it out when it still holds. units are the U# that say it. Otherwise correction is null.',
+  'knownChanges: what the person\'s units change in a known item. Go through known with what you have just learned in mind: an item that no longer says how things stand should not go on standing as if it did. STILL_TRUE: they say or confirm it again. ENDED: it no longer holds, because it is over or because something else has come in its place, in whole or in the part that matters; whether what they said settles that is yours to judge. It is kept as how things were, so nothing of the past is lost by it; what holds now is a new fact, also when it is something that came back. CORRECTED: it was wrong or misstated, whether they ask for it to be fixed or simply put it right: correction is the complete corrected knowledge as one fact, everything that still holds with the mistaken part put right; several items with the same mistake, or that would then say the same thing, each get the same correction and become one. When an item was filed under the wrong person, wrongPerson is true and owner says whom it is really about; otherwise wrongPerson is false and it stays about the same person. An item with ended true that is corrected stays over; holdsAgain is true only when what they said means it is so again now, otherwise false. A change in their life is not a correction, and a new doubt is a new fact that states the doubt. SET_ASIDE: it still may be true, but it no longer helps you know them, or it now lives in a fuller fact. It is not lost: it is there when they speak of it. BROUGHT_BACK: it matters again, for one marked setAside. These two are yours to judge from everything you see, and units may be empty; what is marked asked, they wanted you to remember, so only their own words set it aside. restsOn and formed show which items were built on, or said together with, others: when one changes, look at those too and decide for each. review: true marks an item that is waiting for you: something it rests on has changed since, and the item is not used until you have decided. changed tells you what changed beneath the item: was and now are its authorized words before and after, and over means that it no longer holds; where changed is missing, what changed cannot be told. Judge the item from everything you see. STILL_TRUE when it holds all the same, ENDED or SET_ASIDE when it no longer holds or no longer helps you know them; for these, on such an item, units may be empty. CORRECTED when their own words say how it should read. Leave it out when you cannot tell yet: it goes on waiting, and nothing is lost. units are the U# that say it. Otherwise correction is null.',
   'labels: for each known item marked unlabelled, its slot, temporal and keys by the same rules, from its content alone.',
   // readings, matters
   'readings: an understanding that the facts, new and known, and what you already understood now add up to and that no reading already holds: a reason behind a decision, a pattern across situations, a tension, a change of direction, what several things mean together. In plain words and the person\'s own language, tentative, about their situation, relationships, motives or decisions; never a diagnosis, a personality label, or something sensitive they did not say themselves. supports and contradicts are the N# and K# it rests on, about the person or about someone in their life. What they told of someone else can show what that person is to them and what they are living through; by itself it settles nothing about that person. Saying again what one fact states is not a reading, and rewording a known one is not a new one. grewFrom: the R# references to earlier understandings this grew from, if any. Recording these links does not change those understandings. They may remain valid alongside the new one; their standing is expressed in readingMoves.',
@@ -84,12 +84,15 @@ export interface ReflectionFact {
   readonly ref: string; readonly memoryId: string; readonly type: MemoryType; readonly content: string; readonly subject: 'SELF' | 'OTHER' | 'UNATTRIBUTED';
   readonly personName: string | null; readonly personRelation: string | null; readonly temporal: string | null; readonly ended: boolean;
   readonly pending: 'OPEN' | 'CLOSED' | null; readonly said: string | null; readonly source: string; readonly confirmedByTyping: boolean;
-  readonly originTurnId: string | null; readonly restsOn: readonly string[]; readonly review: boolean; readonly unlabelled: boolean;
+  readonly originTurnId: string | null; readonly restsOn: readonly string[]; readonly unlabelled: boolean;
+  /** It waits for her decision (0319): a support of it was corrected or ended. What became of the supports, where that may be told. */
+  readonly review: boolean; readonly changed?: readonly SupportChange[] | null;
   /** 0305: they wanted it remembered; Luna set it aside. */
   readonly asked: boolean; readonly setAside: boolean;
   /** 0311: days of the conversations, never of what happened; its expected time went by; the words it took the place of, one step back. */
   readonly first?: string | null; readonly endLearned?: string | null; readonly passed?: boolean; readonly before?: WordsBefore | null;
 }
+export interface SupportChange { readonly was: string; readonly now?: string; readonly over?: true }
 export interface ReflectionReading { readonly ref: string; readonly readingId: string; readonly version: number; readonly status: HypothesisStatus; readonly statement: string; readonly evidence: readonly string[];
   /** 0315: the facts it rests on, as they read now, and those of them that were corrected since. */
   readonly for?: readonly string[]; readonly against?: readonly string[]; readonly corrected?: readonly string[];
@@ -132,6 +135,13 @@ export function reflectionUnits(rows: unknown, prefix: 'U' | 'B'): ReflectionUni
   });
 }
 
+/** What became of the supports of a fact that waits: nothing of it when any part cannot be shown. */
+function supportChanges(value: unknown): SupportChange[] | null {
+  const changes = list(value);
+  if (changes.length === 0 || changes.some((row) => text(row.was) === null || (text(row.now) === null && row.over !== true) || containsObviousSecret(`${String(row.was)}\n${String(row.now ?? '')}`))) return null;
+  return changes.map((row) => (text(row.now) === null ? { was: row.was as string, over: true as const } : { was: row.was as string, now: row.now as string }));
+}
+
 const MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/u;
 function comeBackOf(value: unknown): ReflectionComeBack | null {
   if (value === null || typeof value !== 'object') return null;
@@ -144,13 +154,18 @@ function comeBackOf(value: unknown): ReflectionComeBack | null {
 
 /** The claim and 0299's material as what may be sent: usable under consent (the gate's filters) and free of secrets. */
 export async function reflectionMaterial(claim: { readonly turns: unknown; readonly units: unknown; readonly before: unknown; readonly openings?: unknown }, raw: unknown,
-  usable: (kind: 'MEMORY' | 'READING', ids: readonly string[]) => Promise<readonly string[]>): Promise<ReflectionMaterial | null> {
+  usable: (kind: 'MEMORY' | 'READING', ids: readonly string[]) => Promise<readonly string[]>,
+  /** Of the facts that wait for her decision, those that still do and may be shown (0319). Nothing else is supplied by it. */
+  waiting: (ids: readonly string[]) => Promise<readonly string[]> = async () => []): Promise<ReflectionMaterial | null> {
   if (raw === null || typeof raw !== 'object') return null;
   const read = raw as Record<string, unknown>;
   const facts = list(read.known).filter((row) => text(row.id) !== null && text(row.content) !== null && !containsObviousSecret(row.content as string));
   const readings = list(read.readings).filter((row) => text(row.id) !== null && text(row.statement) !== null && !containsObviousSecret(row.statement as string)
     && Number.isInteger(row.version) && (HYPOTHESIS_STATUSES as readonly unknown[]).includes(row.status));
-  const [memories, understood] = await Promise.all([usable('MEMORY', facts.map((row) => row.id as string)), usable('READING', readings.map((row) => row.id as string))]);
+  const review = facts.filter((row) => row.review === true).map((row) => row.id as string);
+  const [usableFacts, understood, held] = await Promise.all([usable('MEMORY', facts.map((row) => row.id as string)), usable('READING', readings.map((row) => row.id as string)),
+    review.length > 0 ? waiting(review) : Promise.resolve([])]);
+  const memories = [...usableFacts, ...held.filter((id) => review.includes(id))];
   const topics = list(read.topics).filter((row) => text(row.threadId) !== null)
     .map((row, index): ReflectionTopic => ({ ref: `T${index + 1}`, threadId: row.threadId as string, name: text(row.name), gist: text(row.gist) }));
   const topicRef = new Map(topics.map((topic) => [topic.threadId, topic.ref]));
@@ -164,7 +179,7 @@ export async function reflectionMaterial(claim: { readonly turns: unknown; reado
     known: facts.filter((row) => memories.includes(row.id as string)).map((row, index): ReflectionFact => ({
       ref: `K${index + 1}`, memoryId: row.id as string, type: row.type as MemoryType, content: row.content as string, subject: row.subject === 'SELF' || row.subject === 'OTHER' ? row.subject : 'UNATTRIBUTED',
       personName: text(row.personName), personRelation: text(row.personRelation), temporal: text(row.temporal), ended: row.ended === true, pending: row.pending === 'OPEN' ? 'OPEN' : row.pending == null ? null : 'CLOSED',
-      said: text(row.said), source: String(row.source ?? ''), confirmedByTyping: row.confirmedByTyping === true, originTurnId: text(row.originTurnId), restsOn: ids(row.restsOn), review: row.review === true, unlabelled: row.unlabelled === true,
+      said: text(row.said), source: String(row.source ?? ''), confirmedByTyping: row.confirmedByTyping === true, originTurnId: text(row.originTurnId), restsOn: ids(row.restsOn), review: row.review === true && held.includes(row.id as string), changed: supportChanges(row.changed), unlabelled: row.unlabelled === true,
       asked: row.asked === true, setAside: row.setAside === true, first: text(row.first), endLearned: text(row.endLearned), passed: row.passed === true, before: wordsBefore(row.before) })),
     readings: readings.filter((row) => understood.includes(row.id as string)).map((row, index): ReflectionReading => ({ ref: `R${index + 1}`, readingId: row.id as string, version: row.version as number,
       status: row.status as HypothesisStatus, statement: row.statement as string, evidence: ids(row.evidence), for: ids(row.for), against: ids(row.against), corrected: ids(row.corrected), grewFrom: ids(row.grewFrom) })),
@@ -233,7 +248,7 @@ export function reflectionData(material: ReflectionMaterial): string {
       const formed = fact.originTurnId === null ? undefined : groups.get(fact.originTurnId);
       return { ref: fact.ref, content: fact.content, about: about(fact), temporal: fact.temporal, ...(fact.said === null ? {} : { said: fact.said }), ...(fact.first && fact.first !== fact.said ? { first: fact.first } : {}),
         ...(fact.ended ? { ended: true, ...(fact.endLearned ? { endLearned: fact.endLearned } : {}) } : {}), ...(fact.passed ? { passed: true } : {}), ...(fact.before ? { before: fact.before } : {}),
-        ...(fact.pending === 'OPEN' ? { open: true } : {}), ...(formed === undefined ? {} : { formed }), ...(restsOn.length > 0 ? { restsOn } : {}), ...(fact.review ? { review: true } : {}),
+        ...(fact.pending === 'OPEN' ? { open: true } : {}), ...(formed === undefined ? {} : { formed }), ...(restsOn.length > 0 ? { restsOn } : {}), ...(fact.review ? { review: true, ...(fact.changed ? { changed: fact.changed } : {}) } : {}),
         ...(fact.unlabelled ? { unlabelled: true } : {}), ...(fact.asked ? { asked: true } : {}), ...(fact.setAside ? { setAside: true } : {}), ...(fact.source === 'MACHINE_ASR' && !fact.confirmedByTyping ? { heardOnly: true } : {}) };
     }),
     note: material.note,

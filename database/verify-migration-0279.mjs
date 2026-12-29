@@ -19,6 +19,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { ANDEEL_0279_NAMES, formerNames } from './andeel-identity-0279.mjs';
 import { forgottenEvidence0301Applied, withoutWithholding } from './isr-01-0301-anchor.mjs';
+import { before0318, EXPORT_0318 } from './pmc-0318-anchor.mjs';
 
 const MIGRATION = readFileSync(new URL('./migrations/0279_andeel_identity_db_rename_v1.sql', import.meta.url), 'utf8');
 const INVERSE = readFileSync(new URL('./andeel-identity/0279_inverse.sql', import.meta.url), 'utf8');
@@ -117,7 +118,9 @@ async function main() {
       return text.replace(edited, () => former);
     }, body);
     const generatedFrom = (f) => (withheld && f.proname === EDITED_SINCE ? withoutWithholding(f.prosrc, EDITED_SINCE)
-      : f.proname === 'set_own_activity_preferences_v1' && f.prosrc.includes('proactive_chosen_at') ? withoutChoice(f.prosrc) : f.prosrc);
+      : f.proname === 'set_own_activity_preferences_v1' && f.prosrc.includes('proactive_chosen_at') ? withoutChoice(f.prosrc)
+      // RE-ANCHORED by Protection & Memory Control (0318, 2026-12-28; declared): the export leaves out what they asked to forget. Exactly 0318's edits are undone.
+      : f.proname === 'build_personal_export_v1' ? before0318(EXPORT_0318, f.prosrc.replace(/\r/gu, '')) : f.prosrc);
     for (const f of live.functions) {
       const prior = byOid.get(f.oid);
       assert.equal(prior.prosrc, createdSince.has(f.proname) ? f.prosrc : formerNames(generatedFrom(f)), `C2 ${f.proname}: the body is the former body under the map alone`);

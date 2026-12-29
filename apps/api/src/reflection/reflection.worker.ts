@@ -18,7 +18,8 @@ export { REFLECTION_POLICY, type ReflectionPolicy } from './reflection.policy';
 export type ReflectionResult = 'NONE' | 'LEARNED' | 'TOPICS' | 'NOT_NOW' | 'LEFT_FOR_RETRY' | 'DISCARDED' | 'LOST';
 export interface ReflectionDeps {
   readonly rpc: <T>(name: string, body: Record<string, unknown>) => Promise<T>;
-  readonly gate: { begin(userId: string): Promise<CognitionWorkPermit>; usable(userId: string, kind: 'MEMORY' | 'READING', ids: readonly string[]): Promise<readonly string[]> };
+  readonly gate: { begin(userId: string): Promise<CognitionWorkPermit>; usable(userId: string, kind: 'MEMORY' | 'READING', ids: readonly string[]): Promise<readonly string[]>;
+    waiting(userId: string, ids: readonly string[]): Promise<readonly string[]> };
   readonly permits: BackgroundPermitGate;
   readonly client: () => StructuredBrainClient;
   readonly topics: Omit<TopicDeps, 'gate'>;
@@ -74,9 +75,9 @@ export async function reflectOnce(deps: ReflectionDeps, policy: ReflectionPolicy
     try {
       const said = (Array.isArray(held.units) ? held.units as { text?: unknown }[] : []).map((unit) => (typeof unit.text === 'string' ? unit.text : '')).join('\n');
       const raw = await deps.rpc<unknown>('server_reflection_material_v1', { p_reflection_id: held.reflectionId, p_attempt: held.attempt, p_terms: memoryQueryTerms(said), p_token_budget: policy.knownTokens });
-      const material = await reflectionMaterial(held, raw, (kind, ids) => deps.gate.usable(held.userId, kind, ids));
+      const material = await reflectionMaterial(held, raw, (kind, ids) => deps.gate.usable(held.userId, kind, ids), (ids) => deps.gate.waiting(held.userId, ids));
       if (material === null) return done('LOST');
-      const answer = await runWithAiUsageAttribution({ userId: held.userId, sessionId: held.sessionId }, () => askReflection(deps.client(), material, policy));
+      const answer = await runWithAiUsageAttribution({ userId: held.userId, sessionId: held.sessionId, knowledgeEpoch: Number(held.epoch) }, () => askReflection(deps.client(), material, policy));
       if (answer === null) return done('LEFT_FOR_RETRY');
       const now = new Date();
       let verified = verifyReflection(answer, material, Number(held.epoch), now);

@@ -1,3 +1,4 @@
+import { personCachePurge } from '../cognition/person-cache-purge';
 import { Inject, Injectable, Optional, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { TelemetryService } from '../observability/telemetry.service';
 import { runWithAiUsageAttribution, type AiUsageAttribution } from '../ai-usage/ai-usage-attribution';
@@ -172,6 +173,8 @@ export class PostResponseIntelligenceConsumerService implements OnModuleInit, On
   async onModuleDestroy(): Promise<void> {
     this.stopped = true;
     this.redis.setLaneDoneHandler?.(undefined);
+    this.redis.setPersonEndedHandler?.(undefined);
+    personCachePurge.tellOthers(undefined);
     this.interruptRetry();
     if (this.scheduleTimer) clearTimeout(this.scheduleTimer);
     this.scheduleTimer = undefined;
@@ -185,7 +188,12 @@ export class PostResponseIntelligenceConsumerService implements OnModuleInit, On
   }
   private async run(): Promise<void> {
     // Defect 2: the subscription is opened by the adapter with each connection and closed with it.
-    if (!this.stopped) this.redis.setLaneDoneHandler?.(userId => this.laneDone(userId));
+    if (!this.stopped) {
+      this.redis.setLaneDoneHandler?.(userId => this.laneDone(userId));
+      // 0323: what a person takes back is told to the other instances over the same connections.
+      this.redis.setPersonEndedHandler?.(userId => { personCachePurge.endedElsewhere(userId); });
+      personCachePurge.tellOthers(userId => { void this.redis.publishPersonEnded?.(userId)?.catch(() => undefined); });
+    }
     while (!this.stopped) {
       try {
         await this.redis.connect();

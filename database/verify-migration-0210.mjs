@@ -38,6 +38,7 @@ import { knowledgeIdentity0256Applied, reanchored0256 } from './isr-01-0256-anch
 import { reanchored0263, topicBar0263Applied } from './isr-01-0263-anchor.mjs';
 import { reanchored0266, sessionRefusal0266Applied } from './isr-01-0266-anchor.mjs';
 import { forgottenEvidence0301Applied, withholding } from './isr-01-0301-anchor.mjs';
+import { before0318 } from './pmc-0318-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
@@ -266,7 +267,8 @@ async function verifyCatalogue(report) {
       // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0297 / 0301; declared): a topic named with forgotten words is not in the call's attention context - the
       // body above plus exactly the declared withholding edits; a reader they do not edit is unchanged.
       const derived = (await forgottenEvidence0301Applied(rows)) ? withholding(refusedBody, name) : refusedBody;
-      assert.equal(deployed[0].src, derived, `the deployed ${name} is the derived body`);
+      // RE-ANCHORED by 0318 (Protection & Memory Control, declared): what the person asked to forget is not shown in the world - the body with exactly 0318's edits undone.
+      assert.equal(before0318(`${name}()`, deployed[0].src), derived, `the deployed ${name} is the derived body`);
       assert.ok(deployed[0].src.includes('QANDEEL_NAME') || deployed[0].src.includes('qn.name_text'), name);
       assert.ok(deployed[0].src.includes(TAG), name);
     }

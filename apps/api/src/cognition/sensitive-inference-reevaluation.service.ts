@@ -12,7 +12,7 @@ import { checkSensitiveInference, SENSITIVE_INFERENCE_REASON, SENSITIVE_INFERENC
  * the item is barred on every reader through the one read fence (0255's counted edits of reading_barred_v1 / barred_ids_v1
  * and current_thread_names_v1): never retrieved, shown or spoken. Nothing is deleted or rewritten.
  *
- * It is a job run per person on demand (no timer: nothing is activated by this round). It calls no provider, logs nothing
+ * It runs for one person when they agree, before their consent is recorded (no timer). It calls no provider, logs nothing
  * and keeps no content: texts cross only from the server reader into the check. Each new exclusion gets one content-free
  * decision record (best effort; the exclusion itself is the binding).
  */

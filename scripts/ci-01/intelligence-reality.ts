@@ -171,7 +171,7 @@ const AUTHENTICATED_RPC_ALLOWLIST = new Set(['pending_memory_clarification_v1', 
   // INTEL-TM-01 (migration 0151): the reasoning context's evidence-reliance read, issued after the active-Hypothesis list.
   'hypothesis_evidence_reliance_v1']);
 // MEM-AR-01C (migration 0152): the Memory command is v2; v1's EXECUTE is revoked from service_role.
-const SERVICE_ROLE_RPC_ALLOWLIST = new Set(['server_finalize_memory_control_turn_v2', 'claim_conversation_turn', 'finalize_conversation_turn_v2',
+const SERVICE_ROLE_RPC_ALLOWLIST = new Set(['server_finalize_memory_control_turn_v3', 'server_open_memory_question_v1', 'claim_conversation_turn', 'finalize_conversation_turn_v2',
   'fail_conversation_turn',
   // What the FINAL request carried, recorded for the open turn (0215, 0293), and the reads of the ONE Personal request builder.
   'record_turn_reading_supply_v2', 'record_turn_memory_supply_v1', ...PERSONAL_REPLY_SERVICE_ROLE_RPCS]);

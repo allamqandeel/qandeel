@@ -1,3 +1,4 @@
+import { providerFetch } from '../../ai-usage/provider-departure';
 import {
   SpeechSynthesisFailure, type SpeechSynthesisAdapter, type SpeechSynthesisFailureKind, type SpeechSynthesisRequest,
   type SpeechSynthesisResult, type SpeechSynthesisSession, type SpeechSynthesisUsage, type SynthesizedChunk,
@@ -32,7 +33,7 @@ export class VertexSpeechAdapter implements SpeechSynthesisAdapter {
     config: VertexSpeechConfig & { readonly projectId: string },
     private readonly tokens: AccessTokenSource,
     private readonly limits: { readonly firstByteTimeoutMs: number; readonly maxAudioBytes: number; readonly credentialWaitMs?: number } = { firstByteTimeoutMs: VERTEX_SPEECH_LIMITS.firstByteTimeoutMs, maxAudioBytes: 3_145_728 },
-    private readonly fetchImpl: typeof fetch = fetch,
+    private readonly fetchImpl: typeof fetch = providerFetch,
   ) {
     this.endpoint = vertexSpeechEndpoint(config);
   }

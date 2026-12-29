@@ -22,6 +22,7 @@
 //   8. Export My Data carries the record in readable words (all "automatic" without a row), no identifier;
 //   9. the governed Personal erasure (0130) leaves no row of the erased account, and another account untouched.
 // Every stage but 7 runs inside a transaction that is rolled back; 7 commits its two fixture accounts and removes them.
+import { before0318, EXPORT_0318 } from './pmc-0318-anchor.mjs'; // RE-ANCHORED by Protection & Memory Control (0318, 2026-12-28; declared): the pinned body plus exactly 0318's edits
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -195,7 +196,7 @@ async function verifyCatalog() {
   };
   const defined0130 = body(migrationText('0130_personal_privacy_export_account_deletion_v1.sql'), 'CREATE FUNCTION personal_data_private.build_personal_export_v1(');
   const defined0153 = body(migrationText('0153_interaction_preferences_v1.sql'), 'CREATE OR REPLACE FUNCTION personal_data_private.build_personal_export_v1(');
-  const liveBuilder = (await one("SELECT prosrc FROM pg_proc WHERE oid = 'personal_data_private.build_personal_export_v1(uuid)'::regprocedure")).prosrc.replace(/\r\n/gu, '\n');
+  const liveBuilder = before0318(EXPORT_0318, (await one("SELECT prosrc FROM pg_proc WHERE oid = 'personal_data_private.build_personal_export_v1(uuid)'::regprocedure")).prosrc.replace(/\r\n/gu, '\n'));
   // RE-ANCHORED by S8B-02 CP1 (migration 0183, 2026-10-30): once 0183 is applied the live builder is its 0183 body, the
   // 0180 body with exactly the two declared D-7 edits (voice-foundation-0183-substitutions.mjs). Every claim below is
   // then made of the 0180 body that body is derived from.

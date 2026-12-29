@@ -1,3 +1,4 @@
+import { personCachePurge } from '../cognition/person-cache-purge';
 // S8B-04 (CP1, items B and C) — the orchestrator's voice-note speech channel.
 //
 // A deterministic Model Router double returns a scripted candidate; the REAL Behavioral Runtime policy, the REAL QIR-004
@@ -33,6 +34,7 @@ import {
   VOICE_PRONUNCIATION_HINT_GUIDANCE_TM_03, VOICE_SELF_HEARING_GUIDANCE_TM_06, VOICE_SPOKEN_REPLY_GUIDANCE_TM_02, withSpokenCallReply, withVoiceNoteChannel,
 } from './behavioral-response-policy.service';
 import type { SafetyResponseGate, SafetyResponseGateResult } from './safety-response-gate.types';
+import { markKnowledgeChanged, runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
 import type { InteractionPreferencesRepository } from '../interaction-preferences/interaction-preferences.repository';
 import type { ReplySpeechRepository } from '../voice-media/reply-speech.repository';
@@ -60,6 +62,7 @@ describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
   let replySpeech: { recordChannel: jest.Mock };
   let orchestrator: ConversationOrchestratorService;
   let openConfirmation: jest.Mock;
+  let memory: { plan: jest.Mock; openQuestion: jest.Mock; planAnswer: jest.Mock; openConfirmation: jest.Mock };
 
   const dispatched = (): ModelRouterRequest => router.generate.mock.calls[0][0] as ModelRouterRequest;
   const reply = (content: string) => router.generate.mockResolvedValue({ content, routingMetadata: { path: 'FAST' }, usage: { inputTokens: 1, outputTokens: 1 } } as never);
@@ -71,7 +74,7 @@ describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
   beforeEach(() => {
     repository = {
       claimTurn: jest.fn().mockImplementation(() => Promise.resolve({ ...turnOf('x'), status: 'GENERATING', processing_path: 'FAST', routing_reason: 'RUNTIME_ROUTING_V2_FAST_DEFAULT' })),
-      finalizeTurn: jest.fn().mockResolvedValue({ userTurn: turnOf('x'), assistantTurn: turnOf('response', ASSISTANT) }),
+      recordGivenNothing: jest.fn().mockResolvedValue(true), finalizeTurn: jest.fn().mockResolvedValue({ userTurn: turnOf('x'), assistantTurn: turnOf('response', ASSISTANT) }),
       finalizeInteractionPreferenceTurn: jest.fn(),
       finalizeMemoryControlTurn: jest.fn(),
       failTurn: jest.fn().mockResolvedValue(undefined),
@@ -90,6 +93,7 @@ describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
     const preferences = new InteractionPreferencesService({ read: jest.fn().mockResolvedValue([]) } as unknown as InteractionPreferencesRepository);
     openConfirmation = jest.fn().mockResolvedValue('OPENED');
     replySpeech = { recordChannel: jest.fn().mockResolvedValue({ outcome: 'RECORDED' }) };
+    memory = { plan: jest.fn().mockResolvedValue(null), openQuestion: jest.fn().mockResolvedValue(null), planAnswer: jest.fn(), openConfirmation };
     orchestrator = new ConversationOrchestratorService(
       repository, contextBuilder, safety as unknown as SafetyResponseGate,
       new HimTurnContextSelectionService(),
@@ -100,7 +104,7 @@ describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
       { read: jest.fn().mockRejectedValue(new Error('none')) } as unknown as HimCrossContextForegroundAggregationService,
       { read: jest.fn().mockResolvedValue(undefined), consumeSourceRows: jest.fn() } as unknown as HimBrainContextService,
       personalReplyRequest({ telemetry, correlation }),
-      router, correlation, telemetry, { plan: jest.fn().mockResolvedValue(null), openConfirmation } as never, preferences,
+      router, correlation, telemetry, memory as never, preferences,
       undefined, replySpeech as unknown as ReplySpeechRepository,
     );
   });
@@ -223,6 +227,89 @@ describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
     });
   });
 
+  // Protection & Memory Control (0320): the person's answer to an open question, as Luna read it; what is said of it is what was really done.
+  describe('an answer to an open memory question', () => {
+    const QUESTION = { commandId: 'c0a80101-0000-4000-8000-000000000001', kind: 'FORGET', options: [{ number: 1, memoryId: 'm1', text: null }], askedFor: 'انسى ده', given: true, wording: null };
+    const ANSWER = { question: 'c0a80101', act: 'CONFIRM', items: 'ALL', said: 'اه' };
+    const LINE = '[[mem:ANSWER | question: c0a80101 | confirm: all | said: اه]]';
+    const plan = { kind: 'FORGET', outcome: 'FORGOTTEN', candidateMemoryIds: [], targetMemoryId: 'm1', reply: 'تم.', saysForgotten: true };
+    const intents = { action: null, preferences: [], answer: ANSWER };
+    const speech = { performance: { language: null, directions: [], sensitive: false }, hints: [] };
+    const sink = () => {
+      const heard: string[] = []; const ends: unknown[] = [];
+      return { heard, ends, live: { replyId: 'r', signal: new AbortController().signal, release: (piece: string) => heard.push(piece), end: (e: unknown) => ends.push(e) } as never };
+    };
+    const stream = (pieces: string[], result: Record<string, unknown>) => {
+      (router as unknown as { stream: jest.Mock }).stream = jest.fn().mockImplementation(async (_r: unknown, o: { onRelease: (p: string, s: unknown) => void }) => {
+        for (const piece of pieces) o.onRelease(piece, speech);
+        return { kind: 'COMPLETE', routingMetadata: { path: 'FAST' }, usage: { inputTokens: 1, outputTokens: 1 }, intents, ...speech, ...result };
+      });
+    };
+    beforeEach(() => {
+      memory.openQuestion.mockResolvedValue(QUESTION);
+      memory.planAnswer.mockResolvedValue(plan);
+      repository.finalizeMemoryControlTurn.mockResolvedValue({ outcome: 'FORGOTTEN', userTurn: turnOf('اه'), assistantTurn: turnOf('تم. وإيه أخبارك؟', ASSISTANT) });
+    });
+
+    it('typed: the command and what she wrote beside it are saved together; no ordinary reply is', async () => {
+      reply(`${LINE}\nوإيه أخبارك؟`);
+      const result = await orchestrator.orchestrate('token', 'user', turnOf('اه'));
+      expect(memory.planAnswer).toHaveBeenCalledWith(expect.objectContaining({ content: 'اه' }), QUESTION, ANSWER, 'وإيه أخبارك؟', false);
+      expect(repository.finalizeMemoryControlTurn).toHaveBeenCalledWith(expect.objectContaining({ plan, generated: true }));
+      expect(repository.finalizeTurn).not.toHaveBeenCalled();
+      expect(result.assistantTurn?.content).toBe('تم. وإيه أخبارك؟');
+    });
+
+    it('an answer that settles nothing leaves her words as the reply, and says nothing of the app\'s', async () => {
+      memory.planAnswer.mockResolvedValue(null);
+      reply(`${LINE}\nتقصد أنهي واحدة؟`);
+      await orchestrator.orchestrate('token', 'user', turnOf('اه'));
+      expect(repository.finalizeMemoryControlTurn).not.toHaveBeenCalled();
+      expect(storedContent()).toBe('تقصد أنهي واحدة؟');
+    });
+
+    it('a voice note: nothing is heard before it is done, then what was done with her words, whole', async () => {
+      const { heard, ends, live } = sink();
+      repository.finalizeMemoryControlTurn.mockImplementation(async () => { expect(heard).toEqual([]); return { outcome: 'FORGOTTEN', userTurn: turnOf('اه'), assistantTurn: turnOf('تم. وإيه أخبارك؟', ASSISTANT) }; });
+      stream([], { text: 'وإيه أخبارك؟', tail: 'وإيه أخبارك؟' });
+      await orchestrator.orchestrate('token', 'user', turnOf('اه'), { ...voice, liveReply: live });
+      expect(heard).toEqual(['تم. وإيه أخبارك؟']);
+      expect(ends).toEqual([{ kind: 'COMPLETE', assistantTurnId: ASSISTANT }]);
+      expect(repository.finalizeTurn).not.toHaveBeenCalled();
+    });
+
+    it('a voice note whose answer came after heard words: they stay, and the result is told after them', async () => {
+      const { heard, live } = sink();
+      repository.finalizeMemoryControlTurn.mockResolvedValue({ outcome: 'FORGOTTEN', userTurn: turnOf('اه'), assistantTurn: turnOf('ماشي. تم.', ASSISTANT) });
+      stream(['ماشي.'], { text: 'ماشي.', tail: '' });
+      await orchestrator.orchestrate('token', 'user', turnOf('اه'), { ...voice, liveReply: live });
+      expect(memory.planAnswer).toHaveBeenCalledWith(expect.anything(), QUESTION, ANSWER, 'ماشي.', true);
+      expect(heard).toEqual(['ماشي.', ' تم.']);
+    });
+
+    it('the same, and it could not be carried out: only what was heard is saved, and nothing claims a result', async () => {
+      const { heard, live } = sink();
+      repository.finalizeMemoryControlTurn.mockRejectedValue(new Error('down'));
+      stream(['ماشي.'], { text: 'ماشي.', tail: '' });
+      await orchestrator.orchestrate('token', 'user', turnOf('اه'), { ...voice, liveReply: live });
+      expect(heard).toEqual(['ماشي.']);
+      expect(storedContent()).toBe('ماشي.');
+    });
+
+    it('what she was given changed before it was saved: read again once, and only then carried out', async () => {
+      const USER = '11111111-1111-4111-8111-111111111111';
+      repository.finalizeMemoryControlTurn.mockImplementationOnce(async () => { markKnowledgeChanged(9); throw new Error('refused'); });
+      reply(`${LINE}\nوإيه أخبارك؟`);
+      const source = { ...turnOf('اه'), id: '33333333-3333-4333-8333-333333333333', session_id: '22222222-2222-4222-8222-222222222222' };
+      repository.claimTurn.mockResolvedValue({ ...source, status: 'GENERATING', processing_path: 'FAST', routing_reason: 'RUNTIME_ROUTING_V2_FAST_DEFAULT' } as never);
+      const result = await runWithAiUsageAttribution({ userId: USER }, () => orchestrator.orchestrate('token', USER, source as never));
+      expect(router.generate).toHaveBeenCalledTimes(2);
+      expect(repository.finalizeMemoryControlTurn).toHaveBeenCalledTimes(2);
+      expect(result.assistantTurn?.content).toBe('تم. وإيه أخبارك؟');
+      expect(repository.failTurn).not.toHaveBeenCalled();
+    });
+  });
+
   // S8B-04 (CP2, Fast Voice Path, D-S2): the same turn, streamed into the automatic voice reply.
   describe('a VOICE_NOTE turn with an automatic voice reply (CP2, D-S2)', () => {
     type Released = { piece: string; performance: unknown };
@@ -265,6 +352,26 @@ describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
       expect(repository.finalizeVoiceNoteWithheldTail).toHaveBeenCalledWith(expect.objectContaining({ content: 'أفهمك تمامًا.', reason: 'GUIDANCE_ECHO', safetyDisposition: 'ALLOW' }));
       expect(replySpeech.recordChannel).not.toHaveBeenCalled();
       expect(live.ends).toEqual([{ kind: 'WITHHELD_TAIL', assistantTurnId: ASSISTANT }]);
+    });
+
+    it('0317: they take something back while it is being spoken: what was given to the voice is kept, nothing new is said; before any word the turn fails', async () => {
+      for (const before of [['أفهمك تمامًا.'], []]) {
+        const live = liveSink();
+        repository.finalizeVoiceNoteWithheldTail = jest.fn().mockResolvedValue({ userTurn: turnOf('x'), assistantTurn: turnOf('أفهمك تمامًا.', ASSISTANT) });
+        repository.finalizeTurn.mockClear();
+        (router as unknown as { stream: jest.Mock }).stream = jest.fn().mockImplementation(async (_req: unknown, options: { onRelease: (p: string, s: unknown) => void }) => {
+          const speech = { performance: { language: 'ar-EG', directions: [], sensitive: false }, hints: [] };
+          for (const piece of before) options.onRelease(piece, speech);
+          personCachePurge.endUse('user');
+          expect(() => options.onRelease('كلام جديد.', speech)).toThrow();
+          return { kind: 'WITHHELD_TAIL', released: 'x', reason: 'PROVIDER_FAILED', routingMetadata: { path: 'FAST' }, usage: {} };
+        });
+        const turn = orchestrator.orchestrate('token', 'user', turnOf('hello'), { ...voice, liveReply: live.sink as never });
+        if (before.length > 0) await turn; else await expect(turn).rejects.toThrow();
+        expect(live.released.map(({ piece }) => piece)).toEqual(before);
+        expect((repository.finalizeVoiceNoteWithheldTail as jest.Mock).mock.calls.map(([one]) => one.content)).toEqual(before);
+        expect(repository.finalizeTurn).not.toHaveBeenCalled();
+      }
     });
 
     it('nothing released and no complete reply: the turn fails exactly as today and the voice reply ends FAILED', async () => {

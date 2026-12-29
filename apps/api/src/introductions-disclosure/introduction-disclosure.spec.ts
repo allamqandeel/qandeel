@@ -239,6 +239,18 @@ describe('S6-06 IntroductionMediaErasureWorker (correction 2, conditions 1 and 2
     expect(r.deferErasure).not.toHaveBeenCalled();
   });
 
+  // QAN-BL-MATCH-07 (0316): a kind whose store is not here is not taken, so it neither holds a photo up nor grows its attempts.
+  it('takes only the kinds whose store this process has', async () => {
+    const taken = async (audio?: { isConfigured(): boolean }) => {
+      const r = repo();
+      await new IntroductionMediaErasureWorker(r, fakeStore(), undefined, audio as never).runOnce();
+      return (r.claimErasures as jest.Mock).mock.calls[0][2];
+    };
+    expect(await taken()).toEqual(['intro-media']);
+    expect(await taken({ isConfigured: () => false })).toEqual(['intro-media']);
+    expect(await taken({ isConfigured: () => true })).toEqual(['intro-media', 'voice-note', 'voice-call', 'voice-reply']);
+  });
+
   it('an object still present after the delete, or a store failure, defers - never confirms, never drops', async () => {
     for (const store of [fakeStore({ exists: async () => true }), fakeStore({ remove: async () => { throw new Error('down'); } }),
       fakeStore({ exists: async () => { throw new Error('timeout'); } })]) {

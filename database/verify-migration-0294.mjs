@@ -39,7 +39,23 @@ const committed = [];
 async function installOld() {
   await q(`CREATE SCHEMA ${S}`);
   await q('SET LOCAL check_function_bodies = off');
-  await q(oldPendingText().replace('cognition_private.memories_pending_review_v1(', `${S}.memories_pending_review_v1(`));
+  // RE-ANCHORED by Protection & Memory Control (0319, 2026-12-28; declared): what rests on something that waits waits with it. The old query is 0290's word for word; its
+  // chain is written here on its own, over that query.
+  await q(oldPendingText().replace('cognition_private.memories_pending_review_v1(', `${S}.waiting_0290(`));
+  await q(`CREATE FUNCTION ${S}.memories_pending_review_v1(p uuid) RETURNS SETOF uuid LANGUAGE plpgsql STABLE AS $$
+    DECLARE v uuid[] := ARRAY(SELECT x FROM ${S}.waiting_0290(p) x); n integer; gone uuid[];
+    BEGIN
+      IF to_regprocedure('cognition_private.held_for_review_v1(uuid)') IS NULL THEN RETURN QUERY SELECT unnest(v); RETURN; END IF;
+      gone := cognition_private.memories_resting_on_barred_v1(p);
+      LOOP
+        n := cardinality(v);
+        v := ARRAY(SELECT unnest(v) UNION SELECT s.memory_id FROM cognition_private.memory_evidence_sources s JOIN public.memories m ON m.id = s.memory_id AND m.user_id = p AND m.status = 'ACTIVE'
+          WHERE s.user_id = p AND s.source_memory_id = ANY (v) AND s.reviewed_at IS NULL AND NOT cognition_private.memory_source_independent_v1(p, m.id)
+            AND NOT m.id = ANY (gone) AND NOT EXISTS (SELECT 1 FROM cognition_private.suppression_marks k WHERE k.user_id = p AND k.subject_kind = 'MEMORY' AND k.subject_id = m.id));
+        EXIT WHEN cardinality(v) = n;
+      END LOOP;
+      RETURN QUERY SELECT unnest(v);
+    END$$`);
   const def = async (fn) => lf((await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d);
   const move = (text) => ['barred_subjects_v1', 'subject_barred_v1', 'memories_pending_review_v1', 'readings_resting_on_barred_memories_v1', 'barred_set_v1']
     .reduce((t, n) => t.replaceAll(`cognition_private.${n}(`, `${S}.${n}(`), text);

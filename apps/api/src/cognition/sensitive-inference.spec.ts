@@ -209,6 +209,8 @@ describe('ISR-01 G2 §2: discussing ethnic origin, gender identity or a criminal
     // before anything is stored. Both are knowledge-forming writers; no reply writer is added.
     'knowledge-formation/knowledge-formation.verifier.ts',
     'live-attention/brain-attention-evaluator.ts',
+    // RE-ANCHORED by Protection & Memory Control (QAN-BL-INTEL-22, 2026-12-28; declared): the same lane counts what its evaluator dropped. No reply writer.
+    'live-attention/live-attention.provider.ts',
     // RE-ANCHORED by ISR-01 ARC 2 Stage 5 (Steps 2-3, 2026-12-23; declared): Reflect forms facts, Readings, contexts and the opening
     // note in one answer, so its instructions carry the sentence and its validator runs the check. A knowledge-forming writer.
     'reflection/reflection.request.ts',

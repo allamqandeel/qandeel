@@ -23,6 +23,9 @@
  * withheld understanding shows IN PLACE OF its statement. The Arabic is the Product Owner's, byte-for-byte; the English
  * is the WP0R2 natural equivalent, with the product name in its established «ANDEEL» form. Both describe a state, never
  * a process in progress, and neither names, quotes or hints at any Memory.
+ *
+ * PROTECTION & MEMORY CONTROL, PART 6 (Product Owner, 2026-12-28): `facts` is APPROVED in Arabic and English, byte-for-byte.
+ * Leaving a correction reuses the approved «إلغاء» / "Cancel" (the conversation catalogue's).
  */
 import type { ChromeLanguage } from '../orientation-chrome';
 import type { UnderstandingConfidence, UnderstandingEvidenceChange, UnderstandingEvolutionKind, UnderstandingTheme } from '../runtime-entry';
@@ -55,6 +58,8 @@ export interface UnderstandingCopy {
   readonly underReviewNote: string;
   /** INTEL-TM-01: shown, and announced, instead of a withheld statement. */
   readonly evidenceChange: Readonly<Record<Exclude<UnderstandingEvidenceChange, 'NONE'>, string>>;
+  /** 0321: the facts ANDEEL keeps, and the reader's correction of one. */
+  readonly facts: Readonly<Record<'title' | 'correct' | 'field' | 'confirm' | 'saved' | 'changed' | 'failed' | 'empty', string>>;
 }
 
 const AR: UnderstandingCopy = Object.freeze({
@@ -109,6 +114,16 @@ const AR: UnderstandingCopy = Object.freeze({
     REVIEW_PENDING: 'هذا الاستنتاج يحتاج إلى مراجعة بعد تغيير معلومات كان يعتمد عليها.',
     NO_REMAINING_SUPPORT: 'لا توجد حاليًا معلومات مؤهلة تدعم هذا الاستنتاج، ولذلك لن يعتمد عليه أنديل.',
   }),
+  facts: Object.freeze({
+    title: 'ما يتذكره أنديل',
+    correct: 'تصحيح',
+    field: 'اكتب المعلومة الصحيحة',
+    confirm: 'تأكيد',
+    saved: 'تم حفظ التصحيح.',
+    changed: 'تغيرت هذه المعلومة للتو. راجعها مرة أخرى.',
+    failed: 'لم يُحفظ التصحيح. حاول مرة أخرى.',
+    empty: 'لا توجد معلومات محفوظة لعرضها.',
+  }),
 });
 
 const EN: UnderstandingCopy = Object.freeze({
@@ -162,6 +177,16 @@ const EN: UnderstandingCopy = Object.freeze({
   evidenceChange: Object.freeze({
     REVIEW_PENDING: 'This conclusion needs review after a change to information it relied on.',
     NO_REMAINING_SUPPORT: "No eligible information currently supports this conclusion, so ANDEEL won't rely on it.",
+  }),
+  facts: Object.freeze({
+    title: 'What ANDEEL remembers',
+    correct: 'Correct',
+    field: 'Enter the correct information',
+    confirm: 'Confirm',
+    saved: 'Correction saved.',
+    changed: 'This information has changed. Please review it again.',
+    failed: "Couldn't save the correction. Please try again.",
+    empty: 'No saved information to display.',
   }),
 });
 

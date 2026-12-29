@@ -53,7 +53,7 @@ import { DEEPSEEK_MAX_OUTPUT_TOKENS } from '../model-router/providers/deepseek/d
 import { resolveDeepSeekModel } from '../model-router/model-profile.registry';
 import { accountedDeepSeekChatCompletionsClient } from '../ai-usage/accounted-provider-clients';
 import { AiProviderCallAccounting, type AiProviderCallBeginRecord, type AiProviderCallSettleRecord } from '../ai-usage/ai-provider-call-accounting';
-import { runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
+import { currentAiUsageAttribution, currentKnowledgeEpoch, markKnowledgeChanged, runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { DEFAULT_INTERACTION_PREFERENCES } from '../interaction-preferences/interaction-preferences.types';
 import { renderModelRequest } from '../model-router/personal-request';
 import { PERSONAL_ALWAYS_TRUE, PERSONAL_IDENTITY } from './personal-reply-instructions';
@@ -89,7 +89,7 @@ describe('ConversationOrchestratorService', () => {
   let correlation: CorrelationService;
   let telemetry: TelemetryService;
   // W3-MEGA-M: the Memory-control boundary answers "not a Memory request" unless a test says otherwise.
-  let memoryControl: { plan: jest.Mock };
+  let memoryControl: { plan: jest.Mock; openQuestion: jest.Mock };
   let interactionPreferences: { readForTurn: jest.Mock; planCommand: jest.Mock };
   let orchestrator: ConversationOrchestratorService;
   const userTurn: ConversationTurn = {
@@ -239,7 +239,7 @@ describe('ConversationOrchestratorService', () => {
     repository = {
       claimTurn: jest.fn(), finalizeTurn: jest.fn(), failTurn: jest.fn(), findTurn: jest.fn(),
       findAssistantForSource: jest.fn(), recoverExpiredGeneratingTurn: jest.fn(), finalizeMemoryControlTurn: jest.fn(),
-      recordReadingSupply: jest.fn().mockResolvedValue(true), recordMemorySupply: jest.fn().mockResolvedValue(true),
+      recordReadingSupply: jest.fn().mockResolvedValue(true), recordMemorySupply: jest.fn().mockResolvedValue(true), recordGivenNothing: jest.fn().mockResolvedValue(true),
     } as unknown as jest.Mocked<ConversationRepository>;
     router = { generate: jest.fn().mockResolvedValue({ content: 'response', routingMetadata: { path: 'FAST' }, usage: { inputTokens: 1, outputTokens: 1 } }) };
     // QIR-004 retired ContextBuilder.assemble: the builder now owns canonical
@@ -272,7 +272,7 @@ describe('ConversationOrchestratorService', () => {
     himReflectionConsumption = { consume: jest.fn().mockReturnValue(noneReflectionGuidance) } as unknown as jest.Mocked<HimSessionReflectionConsumptionService>;
     himCrossContextForeground = { read: jest.fn().mockResolvedValue(crossContextGuidance(noneSituationStressGuidance, noneDecisionAttentionGuidance)) } as unknown as jest.Mocked<HimCrossContextForegroundAggregationService>;
     himBrainContext = { read: jest.fn().mockResolvedValue(undefined), consumeSourceRows: jest.fn() } as unknown as jest.Mocked<HimBrainContextService>;
-    memoryControl = { plan: jest.fn().mockResolvedValue(null) };
+    memoryControl = { plan: jest.fn().mockResolvedValue(null), openQuestion: jest.fn().mockResolvedValue(null) };
     // IP-IMP-01: the canonical record answers "no durable declaration" unless a test says otherwise.
     interactionPreferences = { readForTurn: jest.fn().mockResolvedValue({ preferences: DEFAULT_INTERACTION_PREFERENCES, version: 0 }), planCommand: jest.fn() };
     hypothesisEligibility = { evaluateWithContext: jest.fn().mockResolvedValue({ eligibility: { status: 'NOT_ELIGIBLE', reason: 'NO_TRIGGER' } }) } as unknown as jest.Mocked<HypothesisGenerationEligibilityService>;
@@ -1761,6 +1761,60 @@ describe('ConversationOrchestratorService', () => {
     expect(JSON.stringify(router.generate.mock.calls[0][0])).not.toMatch(/readingId|memoryId|reading-a|reading-b|memory-a/u);
   });
 
+  describe('0317: the person withdrew, deleted or forgot something while the reply was being prepared', () => {
+    const USER = '11111111-1111-4111-8111-111111111111', TURN = '33333333-3333-4333-8333-333333333333', SESSION = '22222222-2222-4222-8222-222222222222';
+    const ask = () => runWithAiUsageAttribution({ userId: USER }, () => orchestrator.orchestrate('token', USER, userTurn));
+    beforeEach(() => {
+      repository.claimTurn.mockResolvedValue({ ...claimed, id: TURN, session_id: SESSION });
+      repository.finalizeTurn.mockResolvedValue({ userTurn: completedUser, assistantTurn: assistant });
+    });
+    const refuse = async () => { markKnowledgeChanged(7); throw new Error('refused'); };
+
+    it('everything is read again under the new number, once, and that reply is the one saved', async () => {
+      const under: unknown[] = [];
+      router.generate.mockImplementationOnce(refuse).mockImplementationOnce(async () => { under.push(currentKnowledgeEpoch(), currentAiUsageAttribution()); return { content: 'the second', routingMetadata: { path: 'FAST' }, usage: { inputTokens: 1, outputTokens: 1 } } as never; });
+      const purge = jest.spyOn(personCachePurge, 'purgePerson');
+      await expect(ask()).resolves.toEqual({ userTurn: completedUser, assistantTurn: assistant });
+      expect(contextBuilder.build).toHaveBeenCalledTimes(2);
+      expect(knowledge.supply).toHaveBeenCalledTimes(2);
+      expect(purge).toHaveBeenCalledWith(USER);
+      expect(under).toEqual([7, { userId: USER, sessionId: SESSION, sourceTurnId: TURN }]);
+      expect(repository.finalizeTurn).toHaveBeenCalledTimes(1);
+      expect(repository.finalizeTurn.mock.calls[0][0]).toMatchObject({ content: 'the second', generated: true });
+      purge.mockRestore();
+    });
+
+    it('a second change ends the turn: nothing is saved', async () => {
+      router.generate.mockImplementation(refuse);
+      await expect(ask()).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(router.generate).toHaveBeenCalledTimes(2);
+      expect(repository.finalizeTurn).not.toHaveBeenCalled();
+      expect(repository.failTurn).toHaveBeenCalledTimes(1);
+    });
+
+    it('a change found when the reply is saved: it is prepared again; an ordinary failure is not', async () => {
+      repository.finalizeTurn.mockImplementationOnce(refuse as never);
+      await expect(ask()).resolves.toEqual({ userTurn: completedUser, assistantTurn: assistant });
+      expect(router.generate).toHaveBeenCalledTimes(2);
+      router.generate.mockReset().mockRejectedValue(new Error('down'));
+      await expect(ask()).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(router.generate).toHaveBeenCalledTimes(1);
+    });
+
+    it('a reply is put on record as given nothing only when nothing stored was in its request', async () => {
+      await ask();
+      // (what is held about the person's state counts as well)
+      expect(repository.recordGivenNothing).not.toHaveBeenCalled();
+      himSnapshot.getSnapshot.mockRejectedValue(new ServiceUnavailableException());
+      await ask();
+      expect(repository.recordGivenNothing).toHaveBeenCalledWith(USER, 'user-turn');
+      repository.recordGivenNothing.mockClear();
+      knowledge.supply.mockResolvedValue({ knowledge: { aboutThisPerson: [], inPlay: [statedItem('m1', 'fact')] }, overflow: [], handles: [{ h: 'm1', memoryId: 'memory-a' }] });
+      await ask();
+      expect(repository.recordGivenNothing).not.toHaveBeenCalled();
+    });
+  });
+
   it('sends no knowledge block when nothing is held, and fails closed before the provider on a query or invariant failure', async () => {
     repository.claimTurn.mockResolvedValue(claimed); repository.finalizeTurn.mockResolvedValue({ userTurn: completedUser, assistantTurn: assistant });
     await orchestrator.orchestrate('token', 'user', userTurn);
@@ -2962,7 +3016,8 @@ describe('ConversationOrchestratorService', () => {
         telemetry,
       );
       deepSeekOrchestrator = new ConversationOrchestratorService(repository, contextBuilder, safetyGate, himSelector, himSnapshot, himBridge, himConsumptionPolicy, himAdaptation, himContextualCurrent, himReflectionConsumption, himCrossContextForeground, himBrainContext, personalReply, deepSeek, correlation, telemetry, memoryControl as never, interactionPreferences as never);
-      repository.claimTurn.mockResolvedValue(claimed);
+      // (identities as production has them: every request of the turn names it, 0317)
+      repository.claimTurn.mockResolvedValue({ ...claimed, id: '00000000-0000-4000-8000-0000000005a2', session_id: '00000000-0000-4000-8000-0000000005a3' });
     });
 
     it('records the attempt before the request, sends the server guidance, and persists only the released reply', async () => {

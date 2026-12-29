@@ -139,7 +139,7 @@ class PgServiceRoleRpc {
   constructor(private readonly pool: PgPool) {}
 
   async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
-    if (!/^(?:server_[a-z0-9_]+|begin_ai_provider_call_v[12]|settle_ai_provider_call_v3)$/u.test(name)) throw new Error('S8B05_CP2_PROOF_RPC_NAME');
+    if (!/^(?:server_[a-z0-9_]+|begin_ai_provider_call_v[124]|settle_ai_provider_call_v[34])$/u.test(name)) throw new Error('S8B05_CP2_PROOF_RPC_NAME');
     const entries = Object.entries(body);
     const args = entries.map(([key], i) => `${key} => $${i + 1}`).join(', ');
     const client = await this.pool.connect();
@@ -450,7 +450,7 @@ async function teardown(pool: PgPool, humans: string[], gates: Array<Record<stri
     await client.query(`DELETE FROM voice_private.recording_objects WHERE recording_id IN (${recordings})`, [humans]);
     await client.query('DELETE FROM public.runtime_event_outbox WHERE subject_user_id = ANY($1::uuid[])', [humans]);
     const owned = await client.query(`SELECT table_schema, table_name FROM information_schema.columns
-      WHERE column_name = 'user_id' AND table_schema IN ('voice_private', 'public', 'private') AND table_name NOT IN ('users')
+      WHERE column_name = 'user_id' AND table_schema IN ('voice_private', 'public', 'private', 'cognition_private') AND table_name NOT IN ('users')
         AND table_name IN (SELECT table_name FROM information_schema.tables t WHERE t.table_schema = columns.table_schema AND t.table_type = 'BASE TABLE')`);
     for (const row of owned.rows) {
       await client.query(`DELETE FROM "${String(row.table_schema)}"."${String(row.table_name)}" WHERE user_id = ANY($1::uuid[])`, [humans]);

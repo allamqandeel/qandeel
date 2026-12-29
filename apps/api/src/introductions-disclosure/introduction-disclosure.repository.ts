@@ -136,8 +136,9 @@ export class IntroductionDisclosureRepository {
     return this.serverApi.rpc('server_sweep_introduction_media_v1', { p_limit: limit });
   }
 
-  claimErasures(limit: number, leaseSeconds: number): Promise<ClaimRow[]> {
-    return this.serverApi.rpc('server_claim_introduction_media_erasures_v1', { p_limit: limit, p_lease_seconds: leaseSeconds });
+  /** 0316: each kind has its share of a turn; `kinds` are those whose store this process has. */
+  claimErasures(limit: number, leaseSeconds: number, kinds: readonly string[]): Promise<ClaimRow[]> {
+    return this.serverApi.rpc('server_claim_media_erasures_v2', { p_limit: limit, p_lease_seconds: leaseSeconds, p_kinds: [...kinds] });
   }
 
   confirmErased(key: string, leaseId: string): Promise<OutcomeRow[]> {

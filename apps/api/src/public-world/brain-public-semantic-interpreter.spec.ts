@@ -46,8 +46,8 @@ const USER = '20000000-0000-4000-8000-000000000001';
 function ledgered() {
   const recorded: Array<Record<string, unknown>> = [];
   const ledger = {
-    begin: jest.fn(async (record: Record<string, unknown>) => { recorded.push(record); return { outcome: 'BEGUN' as const, attemptNumber: 1 }; }),
-    settle: jest.fn(async () => ({ outcome: 'SETTLED' as const })),
+    begin: jest.fn(async (record: Record<string, unknown>) => { recorded.push(record); return { outcome: 'BEGUN' as const, attemptNumber: 1, stands: true, knowledgeEpoch: 1 }; }),
+    settle: jest.fn(async () => ({ outcome: 'SETTLED' as const, stands: true, knowledgeEpoch: 1 })),
   };
   return { recorded, accounting: new AiProviderCallAccounting(ledger as never) };
 }

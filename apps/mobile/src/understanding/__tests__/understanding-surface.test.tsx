@@ -42,6 +42,9 @@ const detailOf = (base: UnderstandingItemView, overrides: Partial<UnderstandingD
   unresolved: [], evolution: [{ kind: 'SUPPORT_ADDED', at: '2026-09-29T10:00:00Z' }, { kind: 'FIRST_SEEN', at: '2026-09-28T10:00:00Z' }], ...overrides,
 });
 
+/** 0321: the facts ANDEEL keeps stand after the understanding on the first view (understanding-facts.test.tsx); none here. */
+const noFacts = (copy: ReturnType<typeof understandingCopy>) => [copy.facts.title, copy.facts.empty];
+
 function server(initial: { list?: UnderstandingListOutcome; detail?: UnderstandingDetailOutcome } = {}) {
   let list: UnderstandingListOutcome = initial.list ?? { kind: 'READ', items: [item(REF_A), item(REF_B, { theme: 'GOALS', confidence: 'MIXED', summary: 'Finishing the course matters to you.' })] };
   let detail: UnderstandingDetailOutcome = initial.detail ?? { kind: 'READ', view: detailOf(item(REF_A)) };
@@ -68,6 +71,7 @@ function server(initial: { list?: UnderstandingListOutcome; detail?: Understandi
     answer(value: UnderstandingDiscussionOutcome) { answers.push(value); },
     transport: {
       readItems: async () => list,
+    readFacts: async () => ({ kind: 'READ' as const, facts: [] }), correctFact: async () => ({ kind: 'FAILED' as const }),
       readItem: async () => detail,
       openDiscussion: async (ref: string, revision: string) => {
         discussions.push({ ref, revision });
@@ -135,6 +139,7 @@ describe.each(['ar', 'en'] as const)('%s — ANDEEL Understanding', (language) =
       copy.name,
       copy.theme.WORK, 'You prepare well before big deadlines.', copy.confidenceName(copy.confidence.TAKING_SHAPE),
       copy.theme.GOALS, 'Finishing the course matters to you.', copy.confidenceName(copy.confidence.MIXED),
+      ...noFacts(copy),
     ]);
     // The approved confidence words, exactly.
     expect(copy.confidence).toEqual(language === 'ar'
@@ -164,13 +169,13 @@ describe.each(['ar', 'en'] as const)('%s — ANDEEL Understanding', (language) =
 
   it('is honestly empty: one sentence, no invented item and no category tabs', async () => {
     const { view } = await surface(language, server({ list: { kind: 'READ', items: [] } }));
-    expect(words(view)).toEqual([copy.name, copy.empty]);
+    expect(words(view)).toEqual([copy.name, copy.empty, ...noFacts(copy)]);
   });
 
   it('an unavailable read says so and asks again only when the reader does', async () => {
     const fake = server({ list: { kind: 'UNAVAILABLE' } });
     const { view } = await surface(language, fake);
-    expect(words(view)).toEqual([copy.name, copy.unavailable, copy.tryAgain]);
+    expect(words(view)).toEqual([copy.name, copy.unavailable, copy.tryAgain, ...noFacts(copy)]);
     fake.setList({ kind: 'READ', items: [item(REF_A)] });
     await press(view, 'andeel-understanding-retry');
     expect(view.getByTestId(`andeel-understanding-item-${REF_A}`)).toBeTruthy();
@@ -470,6 +475,7 @@ describe.each(['ar', 'en'] as const)('%s — INTEL-TM-01 withheld understanding'
       copy.name,
       copy.theme.WORK, copy.evidenceChange.REVIEW_PENDING, copy.confidenceName(copy.confidence.NEEDS_MORE),
       copy.theme.GOALS, copy.evidenceChange.NO_REMAINING_SUPPORT, copy.confidenceName(copy.confidence.MIXED), copy.underReview,
+      ...noFacts(copy),
     ]);
     expect(view.getByTestId(`andeel-understanding-item-${REF_A}`).props.accessibilityLabel)
       .toBe(`${copy.theme.WORK}, ${copy.evidenceChange.REVIEW_PENDING}, ${copy.confidenceName(copy.confidence.NEEDS_MORE)}`);

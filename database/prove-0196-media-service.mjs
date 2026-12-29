@@ -944,7 +944,8 @@ async function resumableRead(link, statusInstance, person, artifact, size, { rat
   let refusedConnections = 0;
   const contentRanges = [];
   for (let attempt = 0; offset < size && attempt < 200; attempt += 1) {
-    const r = await slowGet(link, artifact, person.token, { range: `bytes=${offset}-`, rate, onFirstByte: during ? () => during(answered) : null });
+    const pace = typeof rate === 'function' ? rate(size - offset) : rate;
+    const r = await slowGet(link, artifact, person.token, { range: `bytes=${offset}-`, rate: pace, onFirstByte: during ? () => during(answered) : null });
     if (r.status === 0) {
       refusedConnections += 1;
       await sleep(200);
@@ -1023,11 +1024,20 @@ async function s07Resume(report, ctx) {
       const reads = L.counter.reads;
       // Read at 512 KiB/s: each response then carries more than a paced link buffers, so the cap, not the file's
       // end, ends every response but the last.
-      const t = await resumableRead(L.link, () => A, S, sArtifact, file.size, { rate: 8 * FAST_READ });
+      // The last one is read at full speed (QAN-BL-CI-17). Paced like the others, it could end in the very instant the cap falls due, and which of the two the
+      // server then names is a matter of milliseconds, though every byte had arrived. What is left when it begins is more than a paced response can carry in
+      // one second, so no paced response reaches the end.
+      const TAIL = 2 * 1024 * 1024;
+      const paced = [];
+      const t = await resumableRead(L.link, () => A, S, sArtifact, file.size, { rate: (left) => { paced.push(left > TAIL); return left > TAIL ? 8 * FAST_READ : Infinity; } });
+      assert.deepEqual([paced.filter((slow) => !slow).length, paced.at(-1)], [1, false], 'one response, the last, was read at full speed');
       assert.equal(sha(t.bytes), file.digest, 'byte-identical');
       assert.ok(t.answered >= 6, `≥ 6 bounded responses (${t.answered})`);
       assert.equal(L.counter.reads - reads, t.answered, 'every response re-ran the read');
+      // The service writes a response's report after the response ended, so a reader at full speed is here before the last one: every response has its report first.
+      await reportAfter(L, t.answered - 1);
       const outcomes = L.reports.map((x) => x.outcome);
+      assert.equal(outcomes.length, t.answered, 'one report for each response');
       assert.ok(outcomes.slice(0, -1).every((o) => o === 'LIFETIME') && outcomes.at(-1) === 'COMPLETE', `each cut by the cap, the last complete (${outcomes.join(',')})`);
       measured.push({ case: 'V-35 (5) 60-min file, lifetime cap 1 s', responses: t.answered, size: file.size });
     } finally {
