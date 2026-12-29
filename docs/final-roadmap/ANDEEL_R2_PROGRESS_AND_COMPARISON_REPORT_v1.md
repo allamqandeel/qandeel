@@ -51,7 +51,7 @@ correction (52610213436), took **35.5 min**. Both WP2 runs lost no step and chan
 | Cell | Result | Not tested |
 |---|---|---|
 | iPhone 17 English | **passed**, every case | none |
-| iPhone 17 Arabic | red | five Personal Analysis cases: the first launch used up the step's 150 s (27.5 s for one simulator permission, 30.6 s to start the app). The cell alone was started again: GitHub gave it no machine and cancelled it after 15 min, so it stays NOT TESTED. A second and last retry was started on 2026-12-30 |
+| iPhone 17 Arabic | red | five Personal Analysis cases: the first launch used up the step's 150 s (27.5 s for one simulator permission, 30.6 s to start the app). The cell alone was started again twice: GitHub gave it no machine either time and cancelled it after 15 min, so the five cases stay NOT TESTED. No further retry |
 | iPhone SE and 16e English | red | one case, the drag while zoomed in (`X-PAN-ZOOMED`), recorded repeatedly since Task 11 (2026-12-14) |
 
 - **The SE case will not pass by repeating it.** The screenshots show the drag working: the beads move together by exactly 0, −44. Task 11 dimmed some beads below the size the measuring tool accepts, and the fixed depth rail covers
