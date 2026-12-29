@@ -106,9 +106,6 @@ const shipped = () => ({
   entryCopy: read(ENTRY_COPY),
   compositeCopy: read(COMPOSITE_COPY),
   record: readIfPresent(RECORD) ?? '',
-  state: readIfPresent('ANDEEL_CURRENT_STATE.md'),
-  map: readIfPresent('ANDEEL_PROJECT_MAP.md'),
-  roadmap: readIfPresent('ANDEEL_PRODUCT_ROADMAP.md'),
   pkg: read('package.json'),
   mobilePkg: read('apps/mobile/package.json'),
   selector: read('apps/mobile/scripts/select-s705-proof-entry.mjs'),
@@ -184,10 +181,6 @@ const DETECTORS = {
     for (const decision of ['D1', 'D2', 'D3', 'D4', 'D5']) if (!w.record.includes(decision)) out.push(`the record carries decision ${decision}`);
     if (!w.record.includes('f9bc3947d840646385c618ea8db400914ca5aac4')) out.push('the record names its base');
     if (/\bMERGED\b(?! \/)/u.test(w.record.split('\n').find((line) => line.startsWith('**Status:**')) ?? '')) out.push('the record never claims its own merge');
-    for (const [name, text] of [['Current State', w.state], ['the Project Map', w.map], ['the Roadmap', w.roadmap]]) {
-      // A checkout without the root locators (the forward-safety mirror) has nothing to check here.
-      if (text !== null && !text.includes('QANDEEL_S7_05_IMPLEMENTATION_RECORD_v1.md')) out.push(`${name} names the S7-05 record`);
-    }
     return out;
   },
 
@@ -256,10 +249,6 @@ const PLANTED = [
   ['an English row back to PROPOSED', 'copyViolations', edit('compositeCopy', "enStatus: 'APPROVED', source:", "enStatus: 'PROPOSED', source:")],
   ['the English approval unrecorded', 'copyViolations', edit('entryCopy', "englishApproval: 'S7-05 ENGLISH COPY APPROVAL", "englishApproval: 'PENDING")],
   ['a record without its lifecycle', 'recordViolations', edit('record', '**Status:** ', '**State:** ')],
-  ['a locator without the record', 'recordViolations', () => {
-    const w = shipped();
-    return { ...w, map: (w.map ?? '').replaceAll('QANDEEL_S7_05_IMPLEMENTATION_RECORD_v1.md', 'ANDEEL_S7_05.md') };
-  }],
   ['the Product entry replaced', 'proofViolations', edit('mobilePkg', '"main": "expo-router/entry"', '"main": "src/integration/__validation__/s705-proof-entry.tsx"')],
   ['an ungated selector', 'proofViolations', edit('selector', "process.env.S705_DEVICE_PROOF !== '1'", 'false')],
   ['an invented Replay answer', 'proofViolations', edit('proofWorld', 'return answer(200, withdrawn.version);', "return answer(200, { outcome: 'FOUND' });")],

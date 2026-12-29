@@ -134,7 +134,7 @@ test('the proofs are free and touch no graphics: no paid provider, no map module
 test('the record and the backlog say what was decided (BG-08 / BG-09)', () => {
   const record = read(RECORD);
   assert.match(record, /^\*\*Status:\*\* `INTEL-04 — CLOSED \/ READY FOR PO MERGE DECISION`/mu, 'the record carries its final state');
-  const backlog = read('docs/qandeel-canonical-backlog-v1.md');
+  const backlog = read('docs/archive/2026-12-reconciliation/BACKLOG_UNTIL_2026-12-29.md');
   assert.match(backlog, /^\| `QAN-BL-INTEL-04` \|[^\n]*\| `INTEL-04 — Thread Lifecycle Derivation Correction` \| `HIGH` \| `CLOSED — TOMBSTONE` \|$/mu,
     'QAN-BL-INTEL-04 is tombstoned in the index');
   const entry = backlog.slice(backlog.indexOf('### `QAN-BL-INTEL-04`'));

@@ -215,7 +215,7 @@ test('the repository fixtures are device recordings of silence, pinned with the 
 });
 
 test('the backlog carries S8B-03\'s closure: VOICE-01 worked, four admissions with their owners (BG-08)', () => {
-  const backlog = read('docs/qandeel-canonical-backlog-v1.md');
+  const backlog = read('docs/archive/2026-12-reconciliation/BACKLOG_UNTIL_2026-12-29.md');
   const row = (id) => backlog.split('\n').find((line) => line.startsWith(`| \`${id}\` |`));
   assert.match(row('QAN-BL-VOICE-01'), /\| `Stage 8B — Voice Runtime` \| `HIGH` \| `DEFERRED — OWNED` \|$/u);
   for (const id of ['QAN-BL-VOICE-02', 'QAN-BL-VOICE-03', 'QAN-BL-VOICE-04']) {

@@ -184,7 +184,7 @@ test('7 — governance: the record, E2E-H-08 and QAN-BL-CW-01 owned by S5-02 wit
   assert.doesNotMatch(record, /E2E-H-08[^\n]*closes on merge/u);
   assert.match(record, /Orphan gaps = 0/u);
   assert.match(record, /5cf98a267d9eed7e9019f0ca5ed93bd8884a1b36/u);
-  const backlog = read('docs/qandeel-canonical-backlog-v1.md');
+  const backlog = read('docs/archive/2026-12-reconciliation/BACKLOG_UNTIL_2026-12-29.md');
   assert.match(backlog, /\| `QAN-BL-CW-01` \| Owner Deletion Does Not Reach the Public DRAFT Source-Content Derivative \(`ASSURE-F05`\) \| `S5-02 — Publishing \+ Rights \+ Draft\/Review \+ Privacy Closure` \| `HIGH` \| `CLOSED — TOMBSTONE` \|/u,
     'RE-ANCHORED by S5-02: the owner S5-01 designated closed the item (tombstone effective from the S5-02 merge)');
   // RE-ANCHORED by ACCT-DEL-01 (2026-10-17): the Product Owner re-owned QAN-BL-ACCT-01 to ACCT-DEL-01 (DEFERRED — OWNED);

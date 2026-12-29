@@ -43,7 +43,7 @@ const shipped = {
   pkg: read('package.json'),
   runtime: read('docs/matching-introduction-runtime-v1.md'),
   record: read('docs/e2e/QANDEEL_ACCT_DEL_01_IMPLEMENTATION_RECORD_v1.md'),
-  backlog: read('docs/qandeel-canonical-backlog-v1.md'),
+  backlog: read('docs/archive/2026-12-reconciliation/BACKLOG_UNTIL_2026-12-29.md'),
 };
 
 function migrationViolations(w) {

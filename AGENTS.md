@@ -12,11 +12,11 @@ These instructions apply to coding agents working in this repository.
 
 ## 1. Read before coding
 Before any task-specific work, read in this order:
-1. `QANDEEL_CURRENT_STATE.md` — current lifecycle per domain, what is implemented as opposed to only
-   decided, and the open register.
-2. `QANDEEL_PROJECT_MAP.md` — where authority lives, what binds over what, and the historical traps.
-3. `QANDEEL_PRODUCT_ROADMAP.md` — the Product Owner's current sequencing. It does not authorize implementation.
-4. `docs/qandeel-canonical-backlog-v1.md` — in full, for the items your task inherits (BG-05).
+1. `QANDEEL_CURRENT_STATE.md` — what is true now, per domain, and the current step.
+2. `QANDEEL_PROJECT_MAP.md` — structure, core rules, where authority lives, what binds over what, and the historical traps.
+3. `QANDEEL_PRODUCT_ROADMAP.md` — the one approved plan and its order. It does not authorize implementation.
+4. `docs/qandeel-canonical-backlog-v1.md` — the rules, the whole index, and the entries of your step with the archived lines
+   they name (BG-05).
 5. The task-relevant current canonical record(s) that `QANDEEL_CURRENT_STATE.md` and
    `QANDEEL_PROJECT_MAP.md` point to, including the later amendments that bind over them.
 6. Where implementation work requires them, the foundation documents under `docs/implementation-foundation/`,
@@ -30,6 +30,11 @@ Before any task-specific work, read in this order:
 
 Historical documents may describe themselves as "current" relative to their original date. Current
 repository orientation comes from `QANDEEL_CURRENT_STATE.md` plus the later authority it cites.
+
+**One role per document (the Product Owner, 2026-12-29):** Project Map = structure and core rules; Current State = the actual
+state; Roadmap = plan, order and dependencies; Backlog = obligations, defects and risks; Future Improvements log = approved later
+improvements only; task records = history. State a fact in its one place and link to it. Rewrite the present in place: never append
+dated notes to a governing document. `docs/archive/` is history, not the present state; a backlog entry's archived lines stay in force.
 
 Current State and Project Map are locators. The Product Roadmap records Product Owner sequencing but creates no
 Product/runtime semantics and does not authorize coding. The task you were given, under its own Task Contract,
@@ -134,7 +139,10 @@ Before claiming a task is `CLOSED / FROZEN`, or preparing the change that closes
 6. Leave no successor task responsible for finishing any of the above. Repairing a predecessor's
    closure record is a governance task, not ordinary inheritance.
 7. Run `npm run test:task-closure-governance-contract`, which enforces 4 and 5 and the continued
-   existence of the rules behind 1–3.
+   existence of the rules behind 1–3, and with it the governance-registers contract: index and entries agree, every open
+   item has one open owner, nothing is lost or repeated, and the governing documents stay small.
+8. Never move required work to the Future Improvements log without the Product Owner's approval of that item, and re-own
+   every item your step still holds (BG-12).
 
 ## 11. Default engineering bias
 When more than one valid implementation exists, prefer:

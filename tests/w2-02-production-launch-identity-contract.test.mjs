@@ -289,7 +289,7 @@ test('the Lantern is untouched: W2-02 adds no Lantern asset, component, route, a
   // W2-02's own mention is its non-scope statement, and only in a comment.
   assert.match(pluginText, /QAN-BL-LANTERN-01 and the W3 appearance setting are untouched/u);
   assert.deepEqual(readdirSync(new URL('apps/mobile/src/app', root)).sort(), ['_layout.tsx', 'index.tsx'], 'no launch or Lantern route');
-  const backlog = read('docs/qandeel-canonical-backlog-v1.md');
+  const backlog = read('docs/archive/2026-12-reconciliation/BACKLOG_UNTIL_2026-12-29.md');
   assert.match(backlog, /\| `QAN-BL-LANTERN-01` \| Lantern Gateway Identity Moment v1 — Creative \/ Motion \/ Interaction Realization \| `QANDEEL — Lantern Gateway Identity Moment v1` \| `HIGH` \| `DEFERRED — OWNED` \|/u);
 });
 

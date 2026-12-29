@@ -164,7 +164,7 @@ test('7 — lifecycle and backlog truth: Stage 5 DONE / MERGED; SHARED-VIS-01 me
   assert.match(record, /^\*\*Status before the merge \(historical, kept verbatim\):\*\* `ACTIVE — IMPLEMENTED ON feat\/shared-vis-01-shared-living-analysis — NOT MERGED; NOT CLOSED`\.$/mu,
     'the pre-merge banner is kept as history');
   assert.match(record, /^## 15\. Post-merge Governance Reconciliation \(GOV-REC-01, 2026-10-12\)$/mu, 'the post-merge facts are a dated section');
-  const backlog = read('docs/qandeel-canonical-backlog-v1.md');
+  const backlog = read('docs/archive/2026-12-reconciliation/BACKLOG_UNTIL_2026-12-29.md');
   assert.equal((backlog.match(/^\| `QAN-BL-CW-03` \|/gmu) ?? []).length, 1, 'QAN-BL-CW-03 is one item');
   assert.match(backlog, /^\| `QAN-BL-CW-03` \| Shared World Living Analysis Map \/ Semantic Geography Product Integration \| `SHARED-VIS-01 — Shared World Living Analysis Map Product Integration` \| `HIGH` \| `CLOSED — TOMBSTONE` \|$/mu);
   const tombstones = backlog.slice(backlog.indexOf('## 6. Tombstones'), backlog.indexOf('## 7. Counts at this baseline'));
@@ -183,23 +183,4 @@ test('7 — lifecycle and backlog truth: Stage 5 DONE / MERGED; SHARED-VIS-01 me
   assert.match(cw03Item, /^### `QAN-BL-CW-03` — [^*]*\*\*Historical pre-closure schema\.\*\* .*? the current state is the `CLOSED — TOMBSTONE` record in §6 below \(SHARED-VIS-01, closed retroactively by GOV-REC-01\)\./u,
     'the §5 block is kept, labelled as the historical pre-closure schema');
   for (const id of ['QAN-BL-CW-05', 'QAN-BL-CW-06', 'QAN-BL-CW-07']) assert.match(backlog, new RegExp(`\\| \`${id}\` \\|`, 'u'), `${id} is admitted`);
-  if (existsSync(new URL('ANDEEL_CURRENT_STATE.md', root))) {
-    const state = read('ANDEEL_CURRENT_STATE.md');
-    assert.match(state, /Stage 5 \(Public World Product Integration\) is \*\*DONE \/ MERGED\*\*/u);
-    assert.match(state, new RegExp(`^\\| SHARED-VIS-01 — Shared World Living Analysis Map Product Integration \\(migration \`0148\`\\) \\| \\*\\*\`CLOSED / MERGED\` through PR #321 as \`${MERGE}\` \\(2026-10-09\\); NOT DEPLOYED\\.\\*\\* [^\\n]*\\*\\*GitHub Issue #322 — [^\\n]*stays \`OPEN / NOT PROVEN / RELEASE BLOCKER\`\\*\\*`, 'mu'),
-      'Current State §3.7 records SHARED-VIS-01 merged, and Issue #322 open');
-    assert.match(state, /\*\*SHARED-VIS-01 is DONE \/ MERGED\*\* through PR #321 as `5973123153e26494d702a4a859a79631ede225cd`/u, 'Current State §7: Stage 4 records the merge');
-    assert.match(state, /^\| `Stage 9 — Economy \+ Launch Closure` \(release-readiness gate\)[^\n]*\[Issue #322\][^\n]*`OPEN \/ NOT PROVEN \/ RELEASE BLOCKER`/mu, 'the release gate keeps Issue #322 open');
-    // RE-ANCHORED by S6-01 (2026-10-13, validation only): the Product Owner's S6-01 Final Implementation Authorization
-    // started Stage 6. Every line that calls Stage 6 ACTIVE must name S6-01 as the task that started it.
-    for (const line of state.split('\n').filter((l) => /Stage 6[^\n]*\*\*ACTIVE/u.test(l))) {
-      assert.match(line, /S6-01/u, 'Stage 6 is ACTIVE only through S6-01');
-    }
-  }
-  if (existsSync(new URL('ANDEEL_PROJECT_MAP.md', root))) {
-    const map = read('ANDEEL_PROJECT_MAP.md');
-    assert.match(map, /^\| \*\*4 — Shared World Product Integration\*\* \|[^\n]*\*\*SHARED-VIS-01 is DONE \/ MERGED\*\* through PR #321 as `5973123153e26494d702a4a859a79631ede225cd`/mu, 'the map records the merge');
-    assert.doesNotMatch(map, /> \*\*CURRENT IMPLEMENTATION TASK: SHARED-VIS-01/u, 'SHARED-VIS-01 is no longer the current task');
-    assert.match(map, /^\*\(Historical, SHARED-VIS-01:\)\* \*\*SHARED-VIS-01 — Shared World Living Analysis Map Product Integration\*\*/mu, 'its old current-task paragraph is kept, labelled historical');
-  }
 });

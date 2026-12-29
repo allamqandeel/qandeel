@@ -326,7 +326,7 @@ test('the record states exactly the D-17 truth, never a wider claim, and the bac
   assert.match(record, /MERGED \/ CLOSED as its bounded Personal Controls & Settings integration slice/u);
   const overClaim = (text) => /E2E-D-17[^\n|]*\|\s*(?:CLOSED|COMPLETE)\b/u.test(text) || /account deletion is (?:complete|production-ready)/iu.test(text);
   guards('no-d17-overclaim', record, (text) => !overClaim(text), '| `E2E-D-17` | CLOSED |');
-  const backlog = read('docs/qandeel-canonical-backlog-v1.md');
+  const backlog = read('docs/archive/2026-12-reconciliation/BACKLOG_UNTIL_2026-12-29.md');
   // RE-ANCHORED by ACCT-DEL-01 (2026-10-17): the Product Owner re-owned the item to ACCT-DEL-01 (DEFERRED — OWNED). It is
   // still an OPEN blocker of full account deletion — owned, never tombstoned by assignment (P-1). ACCT-DEL-01's closing
   // change (CP2) re-owns it, still open, to ACCT-DEL-02 for the Shared STANDARD / Public residue.

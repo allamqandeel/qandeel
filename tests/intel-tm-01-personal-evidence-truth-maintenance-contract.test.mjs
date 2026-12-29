@@ -23,7 +23,6 @@ import test from 'node:test';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (path) => readFileSync(join(root, path), 'utf8').replace(/\r\n/gu, '\n');
-const readIfPresent = (path) => (existsSync(join(root, path)) ? read(path) : null);
 const MIGRATIONS = 'database/migrations';
 const M0151 = '0151_personal_evidence_truth_maintenance_v1.sql';
 const M0152 = '0152_memory_subject_identity_atomicity_v1.sql';
@@ -135,9 +134,7 @@ const shipped = Object.freeze({
   packageJson: read('package.json'),
   apiCi: read('.github/workflows/api-ci.yml'),
   record: read(RECORD),
-  backlog: read('docs/qandeel-canonical-backlog-v1.md'),
-  currentState: readIfPresent('ANDEEL_CURRENT_STATE.md'),
-  projectMap: readIfPresent('ANDEEL_PROJECT_MAP.md'),
+  backlog: read('docs/archive/2026-12-reconciliation/BACKLOG_UNTIL_2026-12-29.md'),
 });
 const api = (world, file) => world.api[`apps/api/src/${file}`] ?? '';
 const code = (text) => text.replace(/--[^\n]*/gu, '');
@@ -357,8 +354,6 @@ function recordViolations(world) {
   if (!/\| `QAN-BL-INTEL-01` \| Personal Evidence Invalidation/u.test(world.backlog)) out.push('QAN-BL-INTEL-01 left the backlog index');
   if (!world.backlog.includes('- **Current truth (INTEL-TM-01, 2026-10-10;')) out.push('the backlog does not record the repository resolution of QAN-BL-INTEL-01');
   if (!world.backlog.includes('- **Triggered check (INTEL-TM-01, 2026-10-10):**')) out.push('the backlog does not record the QAN-BL-INTEL-02 triggered check');
-  if (world.currentState !== null && !world.currentState.includes('| INTEL-TM-01 — Personal Evidence Truth Maintenance (PG-02) (migration `0151`) |')) out.push('Current State has no INTEL-TM-01 row');
-  if (world.projectMap !== null && !world.projectMap.includes('### INTEL-TM-01 implementation checkpoint')) out.push('the Project Map has no INTEL-TM-01 checkpoint');
   return out;
 }
 

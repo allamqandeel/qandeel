@@ -478,6 +478,7 @@
     "test:w3-mega-m-conversational-memory-control-contract": "node --test tests/w3-mega-m-conversational-memory-control-contract.test.mjs",
     "test:isr-01-stage5-cognitive-freedom-census-contract": "node --test tests/isr-01-stage5-cognitive-freedom-census-contract.test.mjs",
     "test:task-closure-governance-contract": "node --test tests/task-closure-governance-contract.test.mjs",
+    "test:governance-registers-contract": "node --test tests/governance-registers-contract.test.mjs",
     "test:ci-01-intelligence-evidence-baseline-contract": "node --test tests/ci-01-intelligence-evidence-baseline-contract.test.mjs",
     "test:ace-01-adaptive-conversational-expression-contract": "node --test tests/ace-01-adaptive-conversational-expression-contract.test.mjs",
     "test:ace-sp-01-shared-public-personality-core-contract": "node --test tests/ace-sp-01-shared-public-personality-core-contract.test.mjs",

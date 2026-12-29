@@ -502,7 +502,7 @@ test('§28.27–28 — the inherited set is exactly the canonical TEN, and QAN-B
   for (const id of INHERITED) assert.ok(doc.includes(id), `the integration document must disposition ${id}`);
   assert.match(doc, /T-12 backlog inheritance: 10 items/u);
   // The canonical register agrees, and it is the authority.
-  const backlog = read('docs/qandeel-canonical-backlog-v1.md');
+  const backlog = read('docs/archive/2026-12-reconciliation/BACKLOG_UNTIL_2026-12-29.md');
   for (const id of INHERITED) assert.ok(backlog.includes(id), `${id} is a canonical backlog item`);
   // T-13's item stays T-13's: named as a boundary, never claimed as work.
   assert.equal(layerCode.includes('QAN-BL-T13-01'), false, 'T-12 claims no T-13 item in production code');
