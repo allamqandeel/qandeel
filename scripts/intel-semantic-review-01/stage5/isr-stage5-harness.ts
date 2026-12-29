@@ -148,7 +148,7 @@ export async function installStage5(options: { readonly app: Json; readonly theC
       for (const { kind, request } of variants.get(turn) ?? []) {
         const row: Json = { turn, withhold: kind, reply: null };
         try {
-          const answer = await run(() => app.get(MODEL_ROUTER, { strict: false }).generate({ ...request, answerTokens: request.answerTokens ?? 2_800, latencyBudgetMs: 25_000 }));
+          const answer = (await run(() => app.get(MODEL_ROUTER, { strict: false }).generate({ ...request, answerTokens: request.answerTokens ?? 2_800, latencyBudgetMs: 25_000 }))) as { content: string };
           const intents = stripReplyIntentMarkup(answer.content, { final: true });
           const spoken = intents.kind === 'OK' ? stripSpeechMarkup(intents.text, { safetyGuided: false }) : intents;
           row.reply = spoken.kind === 'OK' ? spoken.text.trim() : null;

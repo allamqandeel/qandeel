@@ -1,3 +1,4 @@
+// RETIRED by R2 WP4 (QAN-BL-CI-08): it needs product modules or types that were removed since, so it cannot run. Kept as the record of what was measured.
 // CTKL-01 Task 6 workstream M — the SYNTHETIC people, their conversations and the deterministic capture answers
 // (operator-only; never a CI step; never imported by production code). Every name, place and fact here is invented.
 //

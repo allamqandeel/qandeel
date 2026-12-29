@@ -1,3 +1,4 @@
+// RETIRED by R2 WP4 (QAN-BL-CI-08): it needs product modules or types that were removed since, so it cannot run. Kept as the record of what was measured.
 // S8A-05 CP3 — Tier S / Tier P: the preregistered quality evaluation of the Public semantic interpretation (Controlled
 // Amendment A-4; PREREGISTRATION.md). Operator-only: never a CI step, never imported by production code. Launched only by
 // launch.mjs under scripts/s8a-02/network-guard.cjs (round 25).

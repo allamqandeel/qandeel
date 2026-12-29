@@ -178,8 +178,9 @@ if (theCase.schema !== 'ISR01_CASE_V1' || !Array.isArray(theCase.conversations))
 
 // ------------------------------------------------------------------------------------------------ the guard (required)
 interface GuardAttempt { n: number; reservationUsd: number; actualUsd: number | null; settled: boolean; usage: Json; httpStatus: number | null; totalMs: number | null }
-const guard = (globalThis as Json).__CTKL01_OPENAI_GUARD__ as { mode: 'paid' | 'simulated'; disposableDb: Json; capUsd: number; spend: () => { attempts: GuardAttempt[]; settledUsd: number }; selfTest: () => Promise<Json>; run: { blocked: string[] } } | undefined;
-if (!guard || !(globalThis as Json).__ISR01_GUARD__) throw new Error('NOT RUN: scripts/intel-semantic-review-01/isr-guard.cjs is not loaded');
+const loadedGuard = (globalThis as Json).__CTKL01_OPENAI_GUARD__ as { mode: 'paid' | 'simulated'; disposableDb: Json; capUsd: number; spend: () => { attempts: GuardAttempt[]; settledUsd: number }; selfTest: () => Promise<Json>; run: { blocked: string[] } } | undefined;
+if (!loadedGuard || !(globalThis as Json).__ISR01_GUARD__) throw new Error('NOT RUN: scripts/intel-semantic-review-01/isr-guard.cjs is not loaded');
+const guard = loadedGuard;
 if (!guard.disposableDb || guard.disposableDb.port !== PORT) throw new Error('NOT RUN: the guard was not given the ISR-01 disposable database');
 
 Object.assign(process.env, {

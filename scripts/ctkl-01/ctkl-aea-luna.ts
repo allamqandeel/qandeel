@@ -1,3 +1,4 @@
+// RETIRED by R2 WP4 (QAN-BL-CI-08): it needs product modules or types that were removed since, so it cannot run. Kept as the record of what was measured.
 // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (CTKL-01) / QAN-BL-INTEL-13 — the bounded REAL-LUNA check of migration 0223 (the personal
 // capture acts in the person's SOURCE-EVENT order), the KEY-FREE database half (operator-only; never a CI step; never
 // imported by production code). No provider, no key, no guard: the loopback disposable database only (127.0.0.1:55561;

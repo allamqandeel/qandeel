@@ -189,6 +189,7 @@ jobs:
       - {name: Verify the database static contracts (every migration), run: npm run test:database}
       - {name: Type-check the API, run: npm run typecheck:api}
       - {name: Type-check the API scripts and proofs, run: npm run typecheck:api-scripts}
+      - {name: "Type-check the operator scripts still in use (R2 WP4; a retired one says so on its first line)", run: npm run typecheck:operator-scripts}
       - &build-api {name: Build the API, run: npm run build:api}
       - {name: Verify Foundation integration / regression gate, run: npm run verify:foundation-integration-gate}
 

@@ -1,3 +1,4 @@
+// RETIRED by R2 WP4 (QAN-BL-CI-08): it needs product modules or types that were removed since, so it cannot run. Kept as the record of what was measured.
 // CROSS-TOPIC-KNOWLEDGE-LINKS-01 (CTKL-01) — the real-provider verification DRIVER for GPT-6 Luna and text-embedding-3-small
 // (operator-only; never a CI step; never imported by production code). Launched only by scripts/ctkl-01/ctkl-launch.mjs
 // under scripts/ctkl-01/openai-guard.cjs (and, for the zero-cost proof, scripts/ctkl-01/simulated-openai.cjs below it).

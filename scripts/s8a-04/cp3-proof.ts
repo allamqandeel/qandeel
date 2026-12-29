@@ -1,3 +1,4 @@
+// RETIRED by R2 WP4 (QAN-BL-CI-08): it needs product modules or types that were removed since, so it cannot run. Kept as the record of what was measured.
 // S8A-04 CP3 — the FREE integrated proof of Personal Knowledge in a Shared World (Controlled Amendment §8; Product Owner
 // Final Implementation Authorization of 2026-10-25, §8: "synthetic data only; no paid DeepSeek call without a new
 // approval"). Operator-only: never a CI step, never imported by production code. Launched only by cp3-launch.mjs under
