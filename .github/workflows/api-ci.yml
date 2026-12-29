@@ -25,7 +25,7 @@ permissions:
 jobs:
   plan:
     name: Change-aware plan (VAL-01)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
       api_heavy: ${{ steps.plan.outputs.api_heavy }}
@@ -42,163 +42,24 @@ jobs:
         env: {GH_TOKEN: '${{ github.token }}'}
         run: node scripts/validation/plan-validation.mjs plan --workflow api-ci
 
-  verify-api:
+  # R2 WP2 — one gate, five jobs side by side. Until 2026-12-29 this was ONE job of 454 steps in a row (111 to 122
+  # minutes). Whole steps were moved and none was rewritten or dropped (tests/r2-no-repeat-contract.test.mjs holds the list):
+  # the database verifiers keep one database and their order; each group of proofs that cleans up after itself has its own
+  # freshly migrated database. The gate is green only when ALL FIVE are. `&name` / `*name` is one step written once.
+  verify-api-contracts:
+    name: API static contracts
     needs: [plan]
     if: ${{ !cancelled() && needs.plan.outputs.api_heavy != 'CARRY_FORWARD' }}
-    # PostgreSQL and Redis are NOT service containers. Every registry that served the pinned images refused them in
-    # "Initialize containers", before any step ran: Docker Hub's anonymous pull limit, then Amazon ECR Public's
-    # anonymous data quota (`toomanyrequests: Data limit exceeded`, both attempts on one head; ACCT-DEL-01). Both are
-    # installed instead as packages from each project's own signed apt repository, at the exact versions the images
-    # carried (PostgreSQL 17.11, Redis 7.4.11; PostgreSQL since 17.12, see PG_PACKAGE_VERSION), on the Ubuntu 24.04 runner those packages are built for - so the runner
-    # is pinned rather than `ubuntu-latest`. Each repository's signing key is refused unless its fingerprint is the one
-    # pinned in the install step; apt then refuses any index or package that key did not sign. A newer version is a
-    # deliberate edit. DATABASE_URL, REDIS_URL, the database, the superuser, its password and the authentication are
-    # what the images provided.
     runs-on: ubuntu-24.04
-    env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/qandeel_test
-      PGPASSWORD: postgres
-      REDIS_URL: redis://localhost:6379
+    outputs: {toolchain: '${{ steps.toolchain.outputs.toolchain }}'}
     steps:
-      - {name: Checkout, uses: actions/checkout@v4}
-      - name: Install PostgreSQL 17 (with pgvector) and Redis 7.4 from their official signed apt repositories
-        env:
-          # PGDG (the PostgreSQL project's apt repository). Its archive suite keeps every build it ever published, so
-          # this exact pin does not disappear when a later 17.x minor replaces it in the main suite.
-          PG_APT_URL: https://apt-archive.postgresql.org/pub/repos/apt
-          PG_APT_SUITE: noble-pgdg-archive
-          PG_KEY_URL: https://www.postgresql.org/media/keys/ACCC4CF8.asc
-          PG_KEY_FINGERPRINT: B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
-          # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (CI provisioning correction, 2026-12-05): 17.12, not 17.11. The signed suite's
-          # index (InRelease signed by the pinned key; Packages sha256 as listed) says pgvector 0.8.7-2.pgdg24.04+1 Depends:
-          # postgresql-17 (>> 17.12); under dpkg's version order 17.11-1.pgdg24.04+2 is below 17.12 and
-          # 17.12-1.pgdg24.04+1 is above it (a revision sorts above none). Run 47542880214 failed on exactly that pair. The
-          # step re-checks the constraint from the signed index with dpkg itself before installing anything.
-          PG_PACKAGE_VERSION: '17.12-1.pgdg24.04+1'
-          # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0216, the Product Owner's decision of 2026-12-05): pgvector, built by
-          # PGDG for this PostgreSQL 17 from the same signed archive suite, at an exact version.
-          PGVECTOR_PACKAGE_VERSION: '0.8.7-2.pgdg24.04+1'
-          # Redis Ltd.'s own apt repository (packages.redis.io), which keeps every 7.4 build it published.
-          REDIS_APT_URL: https://packages.redis.io/deb
-          REDIS_APT_SUITE: noble
-          # ISR-01 Stage 1 (PR #435, 2026-12-17): Redis rotated its repository signing key. The index is signed since
-          # 2026-12-16 by 7D18B311…1DAFBC586C45B649, which Redis's apt install documentation (redis.io) names as THE repository
-          # signing key, served at packages.redis.io/keys/deb ("replace https://packages.redis.io/gpg with
-          # https://packages.redis.io/keys/deb"); the old /gpg answers HTTP 403. Same check as before: one primary key, this
-          # fingerprint, and apt verifies the index with it.
-          REDIS_KEY_URL: https://packages.redis.io/keys/deb
-          REDIS_KEY_FINGERPRINT: 7D18B3118601AE8E7164060C1DAFBC586C45B649
-          REDIS_PACKAGE_VERSION: '6:7.4.11-1rl1~noble1'
-        run: |
-          set -euo pipefail
-          fail() { echo "::error title=API CI database provisioning::$1"; exit 1; }
-          . /etc/os-release
-          [ "$VERSION_CODENAME" = noble ] || fail "the pinned packages are built for Ubuntu 24.04 (noble); this runner is $PRETTY_NAME"
-          # A key file is accepted only if it holds exactly one primary key and that key is the pinned one.
-          trust_key() { # name url fingerprint
-            local file="$RUNNER_TEMP/$1.asc" primaries fingerprint
-            curl -fsSL --retry 3 -o "$file" "$2" || fail "could not download the $1 signing key from $2"
-            primaries="$(gpg --show-keys --with-colons "$file" | grep -c '^pub:' || true)"
-            fingerprint="$(gpg --show-keys --with-colons "$file" | awk -F: '$1 == "pub" { primary = 1; next } primary && $1 == "fpr" { print $10; exit }')"
-            [ "$primaries" = 1 ] && [ "$fingerprint" = "$3" ] ||
-              fail "the $1 signing key at $2 is ${primaries} key(s) with fingerprint '${fingerprint:-none}', not the one pinned key $3"
-            sudo install -D -m 0644 "$file" "/etc/apt/keyrings/andeel-ci-$1.asc"
-          }
-          trust_key pgdg "$PG_KEY_URL" "$PG_KEY_FINGERPRINT"
-          trust_key redis "$REDIS_KEY_URL" "$REDIS_KEY_FINGERPRINT"
-          echo "deb [signed-by=/etc/apt/keyrings/andeel-ci-pgdg.asc] $PG_APT_URL $PG_APT_SUITE main" | sudo tee /etc/apt/sources.list.d/andeel-ci-pgdg.list
-          echo "deb [signed-by=/etc/apt/keyrings/andeel-ci-redis.asc] $REDIS_APT_URL $REDIS_APT_SUITE main" | sudo tee /etc/apt/sources.list.d/andeel-ci-redis.list
-          # Install only. No packaged cluster is created and no packaged service is started; the next step starts both,
-          # so the servers the tests reach are the ones this job configured and nothing the runner image left behind.
-          sudo mkdir -p /etc/postgresql-common
-          echo 'create_main_cluster = false' | sudo tee -a /etc/postgresql-common/createcluster.conf >/dev/null
-          printf '#!/bin/sh\nexit 101\n' | sudo tee /usr/sbin/policy-rc.d >/dev/null
-          sudo chmod 0755 /usr/sbin/policy-rc.d
-          sudo apt-get update -q -o Acquire::Retries=3 ||
-            fail "apt-get update failed: a repository did not answer, or an index is not signed by its pinned key"
-          # The pinned pgvector build's own postgresql-17 constraint, read from the signed index, must hold for the pinned
-          # server version under dpkg's own comparison before anything is installed (fail closed; a newer pin re-checks).
-          pgvector_depends="$(apt-cache show "postgresql-17-pgvector=$PGVECTOR_PACKAGE_VERSION" 2>/dev/null | awk -F': ' '$1 == "Depends" { print $2; exit }')"
-          [ -n "$pgvector_depends" ] || fail "the signed index has no postgresql-17-pgvector $PGVECTOR_PACKAGE_VERSION"
-          pg_constraint="$(printf '%s\n' "$pgvector_depends" | tr ',' '\n' | sed -n 's/^ *postgresql-17 *(\([<>=]*\) *\([^)]*\)).*/\1 \2/p')"
-          if [ -n "$pg_constraint" ]; then
-            pg_op="${pg_constraint%% *}"; pg_bound="${pg_constraint#* }"
-            case "$pg_op" in '>>') dpkg_op=gt;; '>='|'>') dpkg_op=ge;; '='|'==') dpkg_op=eq;; '<='|'<') dpkg_op=le;; '<<') dpkg_op=lt;; *) fail "unknown dependency operator '$pg_op' in '$pgvector_depends'";; esac
-            dpkg --compare-versions "$PG_PACKAGE_VERSION" "$dpkg_op" "$pg_bound" ||
-              fail "postgresql-17-pgvector $PGVECTOR_PACKAGE_VERSION requires postgresql-17 ($pg_op $pg_bound); the pinned $PG_PACKAGE_VERSION does not satisfy it"
-            echo "postgresql-17-pgvector $PGVECTOR_PACKAGE_VERSION requires postgresql-17 ($pg_op $pg_bound): $PG_PACKAGE_VERSION satisfies it"
-          else
-            echo "postgresql-17-pgvector $PGVECTOR_PACKAGE_VERSION carries no version bound on postgresql-17 ($pgvector_depends)"
-          fi
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends -o Acquire::Retries=3 -o Dpkg::Options::=--force-confold \
-            "postgresql-17=$PG_PACKAGE_VERSION" "postgresql-client-17=$PG_PACKAGE_VERSION" \
-            "postgresql-17-pgvector=$PGVECTOR_PACKAGE_VERSION" \
-            "redis-server=$REDIS_PACKAGE_VERSION" "redis-tools=$REDIS_PACKAGE_VERSION" ||
-            fail "apt-get could not install postgresql-17 $PG_PACKAGE_VERSION, postgresql-17-pgvector $PGVECTOR_PACKAGE_VERSION and redis-server $REDIS_PACKAGE_VERSION from the signed repositories"
-          sudo rm -f /usr/sbin/policy-rc.d
-          for pin in "postgresql-17=$PG_PACKAGE_VERSION" "postgresql-client-17=$PG_PACKAGE_VERSION" \
-            "postgresql-17-pgvector=$PGVECTOR_PACKAGE_VERSION" \
-            "redis-server=$REDIS_PACKAGE_VERSION" "redis-tools=$REDIS_PACKAGE_VERSION"; do
-            installed="$(dpkg-query -W -f='${Version}' "${pin%%=*}" 2>/dev/null || true)"
-            [ "$installed" = "${pin#*=}" ] || fail "${pin%%=*} is '${installed:-not installed}', not the pinned ${pin#*=}"
-            echo "${pin%%=*} $installed"
-          done
-          printf '### API CI databases\n- PostgreSQL `postgresql-17=%s` with `postgresql-17-pgvector=%s` from %s %s (key %s)\n- Redis `redis-server=%s` from %s %s (key %s)\n' \
-            "$PG_PACKAGE_VERSION" "$PGVECTOR_PACKAGE_VERSION" "$PG_APT_URL" "$PG_APT_SUITE" "$PG_KEY_FINGERPRINT" \
-            "$REDIS_PACKAGE_VERSION" "$REDIS_APT_URL" "$REDIS_APT_SUITE" "$REDIS_KEY_FINGERPRINT" >> "$GITHUB_STEP_SUMMARY"
-      - name: Start PostgreSQL 17 and Redis 7.4 and prove both ready before any test
-        run: |
-          set -euo pipefail
-          fail() { echo "::error title=API CI database start::$1"; exit 1; }
-          for port in 5432 6379; do
-            if ss -Hltn "sport = :$port" | grep -q .; then
-              sudo ss -ltnp "sport = :$port" || true
-              fail "port $port is already taken on this runner, so what answers there would not be the server installed above"
-            fi
-          done
-          # PostgreSQL as the official image initialized it: superuser `postgres` with the job's password, UTF8 with the
-          # en_US.UTF-8 locale, UTC, trust on the local socket and scram-sha-256 over TCP, then the database DATABASE_URL names.
-          pg_bin=/usr/lib/postgresql/17/bin
-          pg_data="$RUNNER_TEMP/postgresql-17"
-          pg_log="$RUNNER_TEMP/postgresql-17.log"
-          database="${DATABASE_URL##*/}"
-          locale -a | grep -qix 'en_us\.utf-\?8' || sudo locale-gen en_US.UTF-8 >/dev/null
-          printf '%s\n' "$PGPASSWORD" > "$RUNNER_TEMP/postgres-password"
-          TZ=Etc/UTC "$pg_bin/initdb" -D "$pg_data" --username=postgres --pwfile="$RUNNER_TEMP/postgres-password" \
-            --encoding=UTF8 --locale=en_US.UTF-8 --auth-local=trust --auth-host=scram-sha-256 >/dev/null ||
-            fail "initdb could not create the PostgreSQL 17 data directory"
-          rm -f "$RUNNER_TEMP/postgres-password"
-          "$pg_bin/pg_ctl" -D "$pg_data" -l "$pg_log" -w -t 60 \
-            -o "-c listen_addresses=localhost -c port=5432 -c unix_socket_directories=$RUNNER_TEMP" start ||
-            { cat "$pg_log"; fail "PostgreSQL 17 did not start within 60 s; its log is printed above"; }
-          psql "${DATABASE_URL%/*}/postgres" -X -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$database\"" ||
-            fail "could not create the database $database"
-          pg_isready -d "$DATABASE_URL" -t 30 || fail "PostgreSQL is not accepting connections at DATABASE_URL"
-          server="$(psql "$DATABASE_URL" -X -A -t -q -c 'SHOW server_version')" || fail "could not query PostgreSQL at DATABASE_URL"
-          expected="$(dpkg-query -W -f='${Version}' postgresql-17)"; expected="${expected%%-*}"
-          case "$server" in "$expected"|"$expected "*) ;; *) fail "DATABASE_URL answers PostgreSQL '$server', not the installed $expected";; esac
-          case "$expected" in 17.*) ;; *) fail "the installed PostgreSQL is $expected, not 17";; esac
-          echo "PostgreSQL ready at DATABASE_URL: $server; $(psql --version)"
-          # Redis as the official image runs it: the server's defaults and no configuration file, on the loopback.
-          redis_log="$RUNNER_TEMP/redis.log"
-          redis-server --port 6379 --bind 127.0.0.1 -::1 --daemonize yes --dir "$RUNNER_TEMP" --logfile "$redis_log" ||
-            fail "redis-server did not start"
-          for _ in $(seq 1 30); do
-            [ "$(redis-cli -u "$REDIS_URL" ping 2>/dev/null)" = PONG ] && break
-            sleep 1
-          done
-          [ "$(redis-cli -u "$REDIS_URL" ping 2>/dev/null)" = PONG ] ||
-            { cat "$redis_log"; fail "Redis did not answer PING at REDIS_URL within 30 s; its log is printed above"; }
-          redis_version="$(redis-cli -u "$REDIS_URL" info server | tr -d '\r' | sed -n 's/^redis_version://p')"
-          expected="$(dpkg-query -W -f='${Version}' redis-server)"; expected="${expected#*:}"; expected="${expected%%-*}"
-          [ "$redis_version" = "$expected" ] || fail "REDIS_URL answers Redis '${redis_version:-unknown}', not the installed $expected"
-          case "$expected" in 7.4.*) ;; *) fail "the installed Redis is $expected, not 7.4";; esac
-          echo "Redis ready at REDIS_URL: $redis_version"
-          printf -- '- PostgreSQL ready: %s\n- Redis ready: %s\n' "$server" "$redis_version" >> "$GITHUB_STEP_SUMMARY"
-      - name: Setup Node.js
+      - &checkout {name: Checkout, uses: actions/checkout@v4}
+      - &node
+        name: Setup Node.js
         uses: actions/setup-node@v4
         with: {node-version: '22', cache: npm}
-      - {name: Install dependencies, run: npm ci}
+      - &npm-ci {name: Install dependencies, run: npm ci}
+      - &toolchain {name: Name the tools this job ran with, id: toolchain, run: node scripts/validation/plan-validation.mjs toolchain}
       - {name: Verify npm-only toolchain contract, run: npm run test:toolchain}
       - {name: Verify A2 E2E runtime smoke static contract, run: npm run test:a2-e2e-smoke-contract}
       - {name: Verify Full Intelligence E2E runtime static contract, run: npm run test:full-intelligence-e2e-runtime-contract}
@@ -309,6 +170,18 @@ jobs:
       - {name: Verify repository forward-safety gate (no static contract is a mutable-global ceiling), run: npm run test:forward-safety-contract}
       - {name: Verify harness temp-mirror cleanup (ANDEEL_TMP override + child cwd outside the mirror + bounded retry), run: npm run test:qan-inf-02-windows-temp-harness-cleanup-contract}
       - {name: Verify HIM generic application write authority retirement static contract, run: npm run test:him-generic-write-authority-retirement-contract}
+
+  verify-api-preflight:
+    name: API unit suites, types and build
+    needs: [plan]
+    if: ${{ !cancelled() && needs.plan.outputs.api_heavy != 'CARRY_FORWARD' }}
+    runs-on: ubuntu-24.04
+    outputs: {toolchain: '${{ steps.toolchain.outputs.toolchain }}'}
+    steps:
+      - *checkout
+      - *node
+      - *npm-ci
+      - *toolchain
       # R2 WP1: these six ran as ONE step named after the first of them, so a unit-test, type or build failure read as a HIM one.
       # Locally, `npm run verify:api-preflight` runs them all in this order.
       - {name: Verify HIM structured-measurement contract, run: npm run test:him-structured-measurement-preflight-contract}
@@ -316,15 +189,178 @@ jobs:
       - {name: Verify the database static contracts (every migration), run: npm run test:database}
       - {name: Type-check the API, run: npm run typecheck:api}
       - {name: Type-check the API scripts and proofs, run: npm run typecheck:api-scripts}
-      - {name: Build the API, run: npm run build:api}
+      - &build-api {name: Build the API, run: npm run build:api}
       - {name: Verify Foundation integration / regression gate, run: npm run verify:foundation-integration-gate}
+
+  verify-api:
+    needs: [plan]
+    if: ${{ !cancelled() && needs.plan.outputs.api_heavy != 'CARRY_FORWARD' }}
+    # PostgreSQL and Redis are NOT service containers. Every registry that served the pinned images refused them in
+    # "Initialize containers", before any step ran: Docker Hub's anonymous pull limit, then Amazon ECR Public's
+    # anonymous data quota (`toomanyrequests: Data limit exceeded`, both attempts on one head; ACCT-DEL-01). Both are
+    # installed instead as packages from each project's own signed apt repository, at the exact versions the images
+    # carried (PostgreSQL 17.11, Redis 7.4.11; PostgreSQL since 17.12, see PG_PACKAGE_VERSION), on the Ubuntu 24.04 runner those packages are built for - so the runner
+    # is pinned rather than `ubuntu-latest`. Each repository's signing key is refused unless its fingerprint is the one
+    # pinned in the install step; apt then refuses any index or package that key did not sign. A newer version is a
+    # deliberate edit. DATABASE_URL, REDIS_URL, the database, the superuser, its password and the authentication are
+    # what the images provided.
+    runs-on: ubuntu-24.04
+    env: &database-env
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/qandeel_test
+      PGPASSWORD: postgres
+      REDIS_URL: redis://localhost:6379
+    outputs: {toolchain: '${{ steps.toolchain.outputs.toolchain }}'}
+    steps:
+      - *checkout
+      - &install-databases
+        name: Install PostgreSQL 17 (with pgvector) and Redis 7.4 from their official signed apt repositories
+        env:
+          # PGDG (the PostgreSQL project's apt repository). Its archive suite keeps every build it ever published, so
+          # this exact pin does not disappear when a later 17.x minor replaces it in the main suite.
+          PG_APT_URL: https://apt-archive.postgresql.org/pub/repos/apt
+          PG_APT_SUITE: noble-pgdg-archive
+          PG_KEY_URL: https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          PG_KEY_FINGERPRINT: B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
+          # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (CI provisioning correction, 2026-12-05): 17.12, not 17.11. The signed suite's
+          # index (InRelease signed by the pinned key; Packages sha256 as listed) says pgvector 0.8.7-2.pgdg24.04+1 Depends:
+          # postgresql-17 (>> 17.12); under dpkg's version order 17.11-1.pgdg24.04+2 is below 17.12 and
+          # 17.12-1.pgdg24.04+1 is above it (a revision sorts above none). Run 47542880214 failed on exactly that pair. The
+          # step re-checks the constraint from the signed index with dpkg itself before installing anything.
+          PG_PACKAGE_VERSION: '17.12-1.pgdg24.04+1'
+          # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (migration 0216, the Product Owner's decision of 2026-12-05): pgvector, built by
+          # PGDG for this PostgreSQL 17 from the same signed archive suite, at an exact version.
+          PGVECTOR_PACKAGE_VERSION: '0.8.7-2.pgdg24.04+1'
+          # Redis Ltd.'s own apt repository (packages.redis.io), which keeps every 7.4 build it published.
+          REDIS_APT_URL: https://packages.redis.io/deb
+          REDIS_APT_SUITE: noble
+          # ISR-01 Stage 1 (PR #435, 2026-12-17): Redis rotated its repository signing key. The index is signed since
+          # 2026-12-16 by 7D18B311…1DAFBC586C45B649, which Redis's apt install documentation (redis.io) names as THE repository
+          # signing key, served at packages.redis.io/keys/deb ("replace https://packages.redis.io/gpg with
+          # https://packages.redis.io/keys/deb"); the old /gpg answers HTTP 403. Same check as before: one primary key, this
+          # fingerprint, and apt verifies the index with it.
+          REDIS_KEY_URL: https://packages.redis.io/keys/deb
+          REDIS_KEY_FINGERPRINT: 7D18B3118601AE8E7164060C1DAFBC586C45B649
+          REDIS_PACKAGE_VERSION: '6:7.4.11-1rl1~noble1'
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=API CI database provisioning::$1"; exit 1; }
+          . /etc/os-release
+          [ "$VERSION_CODENAME" = noble ] || fail "the pinned packages are built for Ubuntu 24.04 (noble); this runner is $PRETTY_NAME"
+          # A key file is accepted only if it holds exactly one primary key and that key is the pinned one.
+          trust_key() { # name url fingerprint
+            local file="$RUNNER_TEMP/$1.asc" primaries fingerprint
+            curl -fsSL --retry 3 -o "$file" "$2" || fail "could not download the $1 signing key from $2"
+            primaries="$(gpg --show-keys --with-colons "$file" | grep -c '^pub:' || true)"
+            fingerprint="$(gpg --show-keys --with-colons "$file" | awk -F: '$1 == "pub" { primary = 1; next } primary && $1 == "fpr" { print $10; exit }')"
+            [ "$primaries" = 1 ] && [ "$fingerprint" = "$3" ] ||
+              fail "the $1 signing key at $2 is ${primaries} key(s) with fingerprint '${fingerprint:-none}', not the one pinned key $3"
+            sudo install -D -m 0644 "$file" "/etc/apt/keyrings/andeel-ci-$1.asc"
+          }
+          trust_key pgdg "$PG_KEY_URL" "$PG_KEY_FINGERPRINT"
+          trust_key redis "$REDIS_KEY_URL" "$REDIS_KEY_FINGERPRINT"
+          echo "deb [signed-by=/etc/apt/keyrings/andeel-ci-pgdg.asc] $PG_APT_URL $PG_APT_SUITE main" | sudo tee /etc/apt/sources.list.d/andeel-ci-pgdg.list
+          echo "deb [signed-by=/etc/apt/keyrings/andeel-ci-redis.asc] $REDIS_APT_URL $REDIS_APT_SUITE main" | sudo tee /etc/apt/sources.list.d/andeel-ci-redis.list
+          # Install only. No packaged cluster is created and no packaged service is started; the next step starts both,
+          # so the servers the tests reach are the ones this job configured and nothing the runner image left behind.
+          sudo mkdir -p /etc/postgresql-common
+          echo 'create_main_cluster = false' | sudo tee -a /etc/postgresql-common/createcluster.conf >/dev/null
+          printf '#!/bin/sh\nexit 101\n' | sudo tee /usr/sbin/policy-rc.d >/dev/null
+          sudo chmod 0755 /usr/sbin/policy-rc.d
+          sudo apt-get update -q -o Acquire::Retries=3 ||
+            fail "apt-get update failed: a repository did not answer, or an index is not signed by its pinned key"
+          # The pinned pgvector build's own postgresql-17 constraint, read from the signed index, must hold for the pinned
+          # server version under dpkg's own comparison before anything is installed (fail closed; a newer pin re-checks).
+          pgvector_depends="$(apt-cache show "postgresql-17-pgvector=$PGVECTOR_PACKAGE_VERSION" 2>/dev/null | awk -F': ' '$1 == "Depends" { print $2; exit }')"
+          [ -n "$pgvector_depends" ] || fail "the signed index has no postgresql-17-pgvector $PGVECTOR_PACKAGE_VERSION"
+          pg_constraint="$(printf '%s\n' "$pgvector_depends" | tr ',' '\n' | sed -n 's/^ *postgresql-17 *(\([<>=]*\) *\([^)]*\)).*/\1 \2/p')"
+          if [ -n "$pg_constraint" ]; then
+            pg_op="${pg_constraint%% *}"; pg_bound="${pg_constraint#* }"
+            case "$pg_op" in '>>') dpkg_op=gt;; '>='|'>') dpkg_op=ge;; '='|'==') dpkg_op=eq;; '<='|'<') dpkg_op=le;; '<<') dpkg_op=lt;; *) fail "unknown dependency operator '$pg_op' in '$pgvector_depends'";; esac
+            dpkg --compare-versions "$PG_PACKAGE_VERSION" "$dpkg_op" "$pg_bound" ||
+              fail "postgresql-17-pgvector $PGVECTOR_PACKAGE_VERSION requires postgresql-17 ($pg_op $pg_bound); the pinned $PG_PACKAGE_VERSION does not satisfy it"
+            echo "postgresql-17-pgvector $PGVECTOR_PACKAGE_VERSION requires postgresql-17 ($pg_op $pg_bound): $PG_PACKAGE_VERSION satisfies it"
+          else
+            echo "postgresql-17-pgvector $PGVECTOR_PACKAGE_VERSION carries no version bound on postgresql-17 ($pgvector_depends)"
+          fi
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends -o Acquire::Retries=3 -o Dpkg::Options::=--force-confold \
+            "postgresql-17=$PG_PACKAGE_VERSION" "postgresql-client-17=$PG_PACKAGE_VERSION" \
+            "postgresql-17-pgvector=$PGVECTOR_PACKAGE_VERSION" \
+            "redis-server=$REDIS_PACKAGE_VERSION" "redis-tools=$REDIS_PACKAGE_VERSION" ||
+            fail "apt-get could not install postgresql-17 $PG_PACKAGE_VERSION, postgresql-17-pgvector $PGVECTOR_PACKAGE_VERSION and redis-server $REDIS_PACKAGE_VERSION from the signed repositories"
+          sudo rm -f /usr/sbin/policy-rc.d
+          for pin in "postgresql-17=$PG_PACKAGE_VERSION" "postgresql-client-17=$PG_PACKAGE_VERSION" \
+            "postgresql-17-pgvector=$PGVECTOR_PACKAGE_VERSION" \
+            "redis-server=$REDIS_PACKAGE_VERSION" "redis-tools=$REDIS_PACKAGE_VERSION"; do
+            installed="$(dpkg-query -W -f='${Version}' "${pin%%=*}" 2>/dev/null || true)"
+            [ "$installed" = "${pin#*=}" ] || fail "${pin%%=*} is '${installed:-not installed}', not the pinned ${pin#*=}"
+            echo "${pin%%=*} $installed"
+          done
+          printf '### API CI databases\n- PostgreSQL `postgresql-17=%s` with `postgresql-17-pgvector=%s` from %s %s (key %s)\n- Redis `redis-server=%s` from %s %s (key %s)\n' \
+            "$PG_PACKAGE_VERSION" "$PGVECTOR_PACKAGE_VERSION" "$PG_APT_URL" "$PG_APT_SUITE" "$PG_KEY_FINGERPRINT" \
+            "$REDIS_PACKAGE_VERSION" "$REDIS_APT_URL" "$REDIS_APT_SUITE" "$REDIS_KEY_FINGERPRINT" >> "$GITHUB_STEP_SUMMARY"
+      - &start-databases
+        name: Start PostgreSQL 17 and Redis 7.4 and prove both ready before any test
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=API CI database start::$1"; exit 1; }
+          for port in 5432 6379; do
+            if ss -Hltn "sport = :$port" | grep -q .; then
+              sudo ss -ltnp "sport = :$port" || true
+              fail "port $port is already taken on this runner, so what answers there would not be the server installed above"
+            fi
+          done
+          # PostgreSQL as the official image initialized it: superuser `postgres` with the job's password, UTF8 with the
+          # en_US.UTF-8 locale, UTC, trust on the local socket and scram-sha-256 over TCP, then the database DATABASE_URL names.
+          pg_bin=/usr/lib/postgresql/17/bin
+          pg_data="$RUNNER_TEMP/postgresql-17"
+          pg_log="$RUNNER_TEMP/postgresql-17.log"
+          database="${DATABASE_URL##*/}"
+          locale -a | grep -qix 'en_us\.utf-\?8' || sudo locale-gen en_US.UTF-8 >/dev/null
+          printf '%s\n' "$PGPASSWORD" > "$RUNNER_TEMP/postgres-password"
+          TZ=Etc/UTC "$pg_bin/initdb" -D "$pg_data" --username=postgres --pwfile="$RUNNER_TEMP/postgres-password" \
+            --encoding=UTF8 --locale=en_US.UTF-8 --auth-local=trust --auth-host=scram-sha-256 >/dev/null ||
+            fail "initdb could not create the PostgreSQL 17 data directory"
+          rm -f "$RUNNER_TEMP/postgres-password"
+          "$pg_bin/pg_ctl" -D "$pg_data" -l "$pg_log" -w -t 60 \
+            -o "-c listen_addresses=localhost -c port=5432 -c unix_socket_directories=$RUNNER_TEMP" start ||
+            { cat "$pg_log"; fail "PostgreSQL 17 did not start within 60 s; its log is printed above"; }
+          psql "${DATABASE_URL%/*}/postgres" -X -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$database\"" ||
+            fail "could not create the database $database"
+          pg_isready -d "$DATABASE_URL" -t 30 || fail "PostgreSQL is not accepting connections at DATABASE_URL"
+          server="$(psql "$DATABASE_URL" -X -A -t -q -c 'SHOW server_version')" || fail "could not query PostgreSQL at DATABASE_URL"
+          expected="$(dpkg-query -W -f='${Version}' postgresql-17)"; expected="${expected%%-*}"
+          case "$server" in "$expected"|"$expected "*) ;; *) fail "DATABASE_URL answers PostgreSQL '$server', not the installed $expected";; esac
+          case "$expected" in 17.*) ;; *) fail "the installed PostgreSQL is $expected, not 17";; esac
+          echo "PostgreSQL ready at DATABASE_URL: $server; $(psql --version)"
+          # Redis as the official image runs it: the server's defaults and no configuration file, on the loopback.
+          redis_log="$RUNNER_TEMP/redis.log"
+          redis-server --port 6379 --bind 127.0.0.1 -::1 --daemonize yes --dir "$RUNNER_TEMP" --logfile "$redis_log" ||
+            fail "redis-server did not start"
+          for _ in $(seq 1 30); do
+            [ "$(redis-cli -u "$REDIS_URL" ping 2>/dev/null)" = PONG ] && break
+            sleep 1
+          done
+          [ "$(redis-cli -u "$REDIS_URL" ping 2>/dev/null)" = PONG ] ||
+            { cat "$redis_log"; fail "Redis did not answer PING at REDIS_URL within 30 s; its log is printed above"; }
+          redis_version="$(redis-cli -u "$REDIS_URL" info server | tr -d '\r' | sed -n 's/^redis_version://p')"
+          expected="$(dpkg-query -W -f='${Version}' redis-server)"; expected="${expected#*:}"; expected="${expected%%-*}"
+          [ "$redis_version" = "$expected" ] || fail "REDIS_URL answers Redis '${redis_version:-unknown}', not the installed $expected"
+          case "$expected" in 7.4.*) ;; *) fail "the installed Redis is $expected, not 7.4";; esac
+          echo "Redis ready at REDIS_URL: $redis_version"
+          printf -- '- PostgreSQL ready: %s\n- Redis ready: %s\n' "$server" "$redis_version" >> "$GITHUB_STEP_SUMMARY"
+      - *node
+      - *npm-ci
+      - *toolchain
+      - *build-api
       # The ONE canonical bootstrap artifact, shared with the focused database gate.
       # It used to be duplicated here as inline SQL, which made parity a comparison of
       # two texts that could drift apart in either direction. A single file cannot:
       # whatever this gate bootstraps, the focused gate bootstraps identically.
-      - name: Bootstrap fresh Supabase-compatible PostgreSQL roles
+      - &bootstrap-roles
+        name: Bootstrap fresh Supabase-compatible PostgreSQL roles
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/supabase-compatible-bootstrap.sql
-      - name: Apply all migrations to fresh PostgreSQL
+      - &apply-migrations
+        name: Apply all migrations to fresh PostgreSQL
         run: for migration in database/migrations/*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"; done
       - name: Verify Supabase keep-alive database contract
         run: |
@@ -1390,76 +1426,6 @@ jobs:
       # the completed event v2 / the export / the history, the call ledger per attempt and the commit / close / text races.
       - name: Verify S8B-05 CP2 live call spoken turn (0190) against real PostgreSQL
         run: npm run verify:live-call-spoken-turn:integration
-      # S8B-05 CP1: the synthetic live call - the compiled gateway, connection, repository, media service and USER track writer
-      # over this database, two instances, a synthetic client on a real WebSocket with real libopus packets of a generated
-      # signal. No provider, no paid call, no real person. It restores the gates and the policy and removes its fixtures.
-      - name: Prove S8B-05 CP1 synthetic live call against real PostgreSQL (free)
-        run: npm run prove:live-call-synthetic:integration
-      # S8B-05 CP2: the synthetic spoken turn - a whole scripted call (16 spoken turns, the five delivery cases, in-call
-      # retrieval) through the compiled gateway, the call turn engine, the REALTIME reply service and the real DeepSeek router,
-      # over this database with 0190; fake Speechmatics / DeepSeek / Gemini with the contract's measured delays, a synthetic
-      # phone with real libopus packets. Then the same call with a window of 4 (the D-05-08 comparison). No provider, no paid
-      # call, no real person. It restores the gates and removes its fixtures.
-      - name: Prove S8B-05 CP2 synthetic spoken turn against real PostgreSQL (free)
-        run: npm run prove:live-call-spoken-turn-synthetic:integration
-      # R2 WP1 (QAN-BL-CI-05): the one cleanup the live-call proofs share, with a planted leak that it must name. One rolled-back transaction.
-      - name: Prove the shared proof cleanup (a planted leak is named) against real PostgreSQL
-        run: npm run prove:proof-teardown:integration
-      # S8B-05 CP3: migration 0191 (the ordered half-exchange establishment) - the queue states and their order by
-      # call_turn_index (pre-call exchanges first, O3b), the ASSISTANT half queued at the close, the half coordinator (no
-      # out-of-order, no duplicate commit), the claim / lease / retry / PARKED / ABANDONED_INTEGRITY paths, the shared session
-      # semantic lease, the shared background permits with L2's critical window, S3 after the END, erasure and the ACL.
-      - name: Verify S8B-05 CP3 ordered half establishment (0191) against real PostgreSQL
-        run: npm run verify:live-call-ordered-halves:integration
-      # S8B-05 CP3: Fast Live Analysis - the real analysis worker (two instances), the real half establishment and the shared
-      # permits over this database, synthetic live calls through 0189 / 0190's commands, fake providers over one shared
-      # capacity: M0 / M1 / M1' measured, the analysis order, crash replay with zero provider calls, a retried outage and S3
-      # after the END, and S3's recovery across a real process restart (R4). CI runs all three permit profiles, so the shipped
-      # (16/2/2), the full-capacity (8/2/2) and the conservative (4/1/1) results stay visible in every run; it enforces the voice
-      # limit only for M1 under CONSERVATIVE, a test profile and not a launch setting (the Product Owner, DEC-R1-3: the values
-      # are settled by the real-provider calibration before launch); the others print REPORTED when they exceed it.
-      # No provider, no paid call, no real person, no audio. It restores the gates and the policies and removes its fixtures,
-      # the runtime outbox included (the A2 smoke below shares this database).
-      - name: Prove S8B-05 CP3 Fast Live Analysis against real PostgreSQL (free)
-        env:
-          S8B05_CP3_PROFILES: SHIPPED,CALIBRATED,CONSERVATIVE
-        run: npm run prove:live-analysis-synthetic:integration
-      # S8B-05 CP4: migration 0192 (barge-in and the typed turn in a call) - the barge-in onset (the first one kept, late after
-      # the close), a barge-in followed by N1 closing INTERRUPTED with what was heard (never FAILED), the typed exchange closed
-      # TEXT_REPLIED with its text through the ONE close, N1 or the call's end closing it INTERRUPTED, the REST text turn
-      # refused while a call of the session is live (the 0131 race), the open-exchange read after a resume, and the lock races.
-      - name: Verify S8B-05 CP4 barge-in and typed turn in a call (0192) against real PostgreSQL
-        run: npm run verify:live-call-barge-in-text-turn:integration
-      # S8B-05 CP4: the synthetic live call closure - two instances of the compiled gateway, connection, call turn engine and
-      # REALTIME reply service over this database: BARGE_IN with residual echo, TEXT_TURN during ANDEEL's voice, a drop on
-      # the same instance mid-reply and mid-utterance, a drop during generation resumed on the other instance, the #38
-      # injected faults, the 60 minutes ending during a reply, retrieval / export, F-01 (a generated tone, not the F-01 voice)
-      # installed and not installed, and the account erasure. No provider, no paid call, no real person.
-      - name: Prove S8B-05 CP4 synthetic live call closure against real PostgreSQL (free)
-        run: npm run prove:live-call-closure-synthetic:integration
-      # S8B-06 CP3 R3: migration 0193 (the finished-call record from durable truth) - the one service-role read of a Session's
-      # finished calls: a zero-turn call and a call with turns with the server's instants and end reason, never a call that
-      # did not become ACTIVE nor the live call, the person's and the Session's isolation, the window, no client role.
-      - name: Verify S8B-06 CP3 finished-call record read (0193) against real PostgreSQL
-        run: npm run verify:session-finished-calls:integration
-      # INTEL-04: migration 0194 (QAN-BL-INTEL-04) - the Thread lifecycle relation counts the CU that establishes or binds a
-      # Thread as ON it, so one departure right after an establishment is never SUSTAINED_DEPARTURE. The verifier proves
-      # T1 - T4 through 0070's own coordinator and the T6 counter-test (0070's relation put back inside a rolled-back
-      # transaction refuses the reducer's payload again); verify-migration-0070 above already runs unchanged on top of 0194.
-      - name: Verify INTEL-04 Thread lifecycle relation (0194) against real PostgreSQL
-        run: npm run verify:intel-04-lifecycle-relation:integration
-      # INTEL-04: the integrated proof - the REAL establishment service, call analysis worker, queue, permits and the map's
-      # read controllers, written and in a call whose reply is cut before a word is heard; fake layer providers, no paid
-      # call. It runs on a throwaway clone of this database, dropped afterwards, so none of its fixtures reach a later step.
-      - name: Prove INTEL-04 Thread lifecycle continuity, written and in a call, against real PostgreSQL (free)
-        run: |
-          base="${DATABASE_URL%/*}"
-          clone="intel04_proof_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}"
-          psql "$base/postgres" -X -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$clone\" TEMPLATE \"${DATABASE_URL##*/}\""
-          status=0
-          DATABASE_URL="$base/$clone" npm run prove:intel-04-lifecycle-synthetic:integration || status=$?
-          psql "$base/postgres" -X -v ON_ERROR_STOP=1 -q -c "DROP DATABASE \"$clone\" WITH (FORCE)"
-          exit "$status"
       # S8B-07 CP1-A: migration 0195 (Original Audio Source Truth) - Render Contract V2 and the Source Window Binding: the
       # binding CHECK refuses a NULL or malformed V2 binding and any V1 binding (real INSERTs); an all-text selection is V1
       # exactly as before; an original-audio selection is V2 only when every window resolves (whole turn, readable, its own
@@ -2181,10 +2147,107 @@ jobs:
       # governed account erasure.
       - name: Verify CROSS-TOPIC-KNOWLEDGE-LINKS-01 analysis execution integrity (S1-S8) against real PostgreSQL
         run: npm run verify:cross-topic-knowledge-links-01:aea-integrity
+      - {name: Verify Redis Streams dispatch runtime, run: npm run verify:post-response-dispatch:integration}
+      - {name: Verify A2 end-to-end runtime smoke, run: npm run verify:a2-e2e-runtime-smoke}
+      # MEM-AR-01C (RC-C1): the foreground smoke transport's table-read translation - the pinned Memory subject embed, the
+      # shapes it still refuses, and the subject read from real PostgreSQL under the authenticated role and its RLS.
+      - {name: Verify Full Intelligence smoke transport adapters, run: npm run test:full-intelligence-e2e-smoke-adapters}
+      - {name: Verify Full Intelligence end-to-end runtime smoke, run: npm run verify:full-intelligence-e2e-runtime}
+      - {name: Verify Integrated Brain end-to-end hardening v2, run: npm run verify:integrated-brain:e2e-hardening-v2}
+
+  # The synthetic live calls, with the verifiers that sit between them (their order is unchanged), and the Replay media proofs (in-memory store), on their own freshly migrated database.
+  prove-live-call-and-media:
+    name: Live call and Replay media proofs
+    needs: [plan]
+    if: ${{ !cancelled() && needs.plan.outputs.api_heavy != 'CARRY_FORWARD' }}
+    runs-on: ubuntu-24.04
+    env: *database-env
+    outputs: {toolchain: '${{ steps.toolchain.outputs.toolchain }}'}
+    steps:
+      - *checkout
+      - *install-databases
+      - *start-databases
+      - *node
+      - *npm-ci
+      - *toolchain
+      - *build-api
+      - *bootstrap-roles
+      - *apply-migrations
+      # S8B-05 CP1: the synthetic live call - the compiled gateway, connection, repository, media service and USER track writer
+      # over this database, two instances, a synthetic client on a real WebSocket with real libopus packets of a generated
+      # signal. No provider, no paid call, no real person. It restores the gates and the policy and removes its fixtures.
+      - name: Prove S8B-05 CP1 synthetic live call against real PostgreSQL (free)
+        run: npm run prove:live-call-synthetic:integration
+      # S8B-05 CP2: the synthetic spoken turn - a whole scripted call (16 spoken turns, the five delivery cases, in-call
+      # retrieval) through the compiled gateway, the call turn engine, the REALTIME reply service and the real DeepSeek router,
+      # over this database with 0190; fake Speechmatics / DeepSeek / Gemini with the contract's measured delays, a synthetic
+      # phone with real libopus packets. Then the same call with a window of 4 (the D-05-08 comparison). No provider, no paid
+      # call, no real person. It restores the gates and removes its fixtures.
+      - name: Prove S8B-05 CP2 synthetic spoken turn against real PostgreSQL (free)
+        run: npm run prove:live-call-spoken-turn-synthetic:integration
+      # R2 WP1 (QAN-BL-CI-05): the one cleanup the live-call proofs share, with a planted leak that it must name. One rolled-back transaction.
+      - name: Prove the shared proof cleanup (a planted leak is named) against real PostgreSQL
+        run: npm run prove:proof-teardown:integration
+      # S8B-05 CP3: migration 0191 (the ordered half-exchange establishment) - the queue states and their order by
+      # call_turn_index (pre-call exchanges first, O3b), the ASSISTANT half queued at the close, the half coordinator (no
+      # out-of-order, no duplicate commit), the claim / lease / retry / PARKED / ABANDONED_INTEGRITY paths, the shared session
+      # semantic lease, the shared background permits with L2's critical window, S3 after the END, erasure and the ACL.
+      - name: Verify S8B-05 CP3 ordered half establishment (0191) against real PostgreSQL
+        run: npm run verify:live-call-ordered-halves:integration
+      # S8B-05 CP3: Fast Live Analysis - the real analysis worker (two instances), the real half establishment and the shared
+      # permits over this database, synthetic live calls through 0189 / 0190's commands, fake providers over one shared
+      # capacity: M0 / M1 / M1' measured, the analysis order, crash replay with zero provider calls, a retried outage and S3
+      # after the END, and S3's recovery across a real process restart (R4). CI runs all three permit profiles, so the shipped
+      # (16/2/2), the full-capacity (8/2/2) and the conservative (4/1/1) results stay visible in every run; it enforces the voice
+      # limit only for M1 under CONSERVATIVE, a test profile and not a launch setting (the Product Owner, DEC-R1-3: the values
+      # are settled by the real-provider calibration before launch); the others print REPORTED when they exceed it.
+      # No provider, no paid call, no real person, no audio. It restores the gates and the policies and removes its fixtures,
+      # the runtime outbox included (the A2 smoke below shares this database).
+      - name: Prove S8B-05 CP3 Fast Live Analysis against real PostgreSQL (free)
+        env:
+          S8B05_CP3_PROFILES: SHIPPED,CALIBRATED,CONSERVATIVE
+        run: npm run prove:live-analysis-synthetic:integration
+      # S8B-05 CP4: migration 0192 (barge-in and the typed turn in a call) - the barge-in onset (the first one kept, late after
+      # the close), a barge-in followed by N1 closing INTERRUPTED with what was heard (never FAILED), the typed exchange closed
+      # TEXT_REPLIED with its text through the ONE close, N1 or the call's end closing it INTERRUPTED, the REST text turn
+      # refused while a call of the session is live (the 0131 race), the open-exchange read after a resume, and the lock races.
+      - name: Verify S8B-05 CP4 barge-in and typed turn in a call (0192) against real PostgreSQL
+        run: npm run verify:live-call-barge-in-text-turn:integration
+      # S8B-05 CP4: the synthetic live call closure - two instances of the compiled gateway, connection, call turn engine and
+      # REALTIME reply service over this database: BARGE_IN with residual echo, TEXT_TURN during ANDEEL's voice, a drop on
+      # the same instance mid-reply and mid-utterance, a drop during generation resumed on the other instance, the #38
+      # injected faults, the 60 minutes ending during a reply, retrieval / export, F-01 (a generated tone, not the F-01 voice)
+      # installed and not installed, and the account erasure. No provider, no paid call, no real person.
+      - name: Prove S8B-05 CP4 synthetic live call closure against real PostgreSQL (free)
+        run: npm run prove:live-call-closure-synthetic:integration
+      # S8B-06 CP3 R3: migration 0193 (the finished-call record from durable truth) - the one service-role read of a Session's
+      # finished calls: a zero-turn call and a call with turns with the server's instants and end reason, never a call that
+      # did not become ACTIVE nor the live call, the person's and the Session's isolation, the window, no client role.
+      - name: Verify S8B-06 CP3 finished-call record read (0193) against real PostgreSQL
+        run: npm run verify:session-finished-calls:integration
+      # INTEL-04: migration 0194 (QAN-BL-INTEL-04) - the Thread lifecycle relation counts the CU that establishes or binds a
+      # Thread as ON it, so one departure right after an establishment is never SUSTAINED_DEPARTURE. The verifier proves
+      # T1 - T4 through 0070's own coordinator and the T6 counter-test (0070's relation put back inside a rolled-back
+      # transaction refuses the reducer's payload again); verify-migration-0070 above already runs unchanged on top of 0194.
+      - name: Verify INTEL-04 Thread lifecycle relation (0194) against real PostgreSQL
+        run: npm run verify:intel-04-lifecycle-relation:integration
+      # INTEL-04: the integrated proof - the REAL establishment service, call analysis worker, queue, permits and the map's
+      # read controllers, written and in a call whose reply is cut before a word is heard; fake layer providers, no paid
+      # call. It runs on a throwaway clone of this database, dropped afterwards, so none of its fixtures reach a later step.
+      - name: Prove INTEL-04 Thread lifecycle continuity, written and in a call, against real PostgreSQL (free)
+        run: |
+          base="${DATABASE_URL%/*}"
+          clone="intel04_proof_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}"
+          psql "$base/postgres" -X -v ON_ERROR_STOP=1 -q -c "CREATE DATABASE \"$clone\" TEMPLATE \"${DATABASE_URL##*/}\""
+          status=0
+          DATABASE_URL="$base/$clone" npm run prove:intel-04-lifecycle-synthetic:integration || status=$?
+          psql "$base/postgres" -X -v ON_ERROR_STOP=1 -q -c "DROP DATABASE \"$clone\" WITH (FORCE)"
+          exit "$status"
       # S8B-07 CP1-B (D-06.6): the Replay pool's ffmpeg - BtbN's 9.0.2 LGPL build, from its own release asset at a pinned
       # autobuild tag, refused unless its sha256 is the one pinned here (the rclone and PostgREST pattern: no registry, no
       # image, no package manager). FFMPEG_BIN / FFPROBE_BIN name it for the media proofs; nothing else uses it.
-      - name: Install the pinned ffmpeg 9.0.2 (BtbN LGPL, sha256-checked) for the Replay media proofs
+      - &install-ffmpeg
+        name: Install the pinned ffmpeg 9.0.2 (BtbN LGPL, sha256-checked) for the Replay media proofs
         run: |
           set -euo pipefail
           ffmpeg_tag=autobuild-2026-10-31-12-59
@@ -2211,13 +2274,26 @@ jobs:
       # responses, no-store and no id out. Synthetic tones only; the Replay role's LOGIN is granted for the run, revoked after.
       - name: Prove S8B-07 CP1-B Replay Media Service against real PostgreSQL (in-memory store)
         run: npm run prove:s8b-07-media-service:integration
-      - {name: Verify Redis Streams dispatch runtime, run: npm run verify:post-response-dispatch:integration}
-      - {name: Verify A2 end-to-end runtime smoke, run: npm run verify:a2-e2e-runtime-smoke}
-      # MEM-AR-01C (RC-C1): the foreground smoke transport's table-read translation - the pinned Memory subject embed, the
-      # shapes it still refuses, and the subject read from real PostgreSQL under the authenticated role and its RLS.
-      - {name: Verify Full Intelligence smoke transport adapters, run: npm run test:full-intelligence-e2e-smoke-adapters}
-      - {name: Verify Full Intelligence end-to-end runtime smoke, run: npm run verify:full-intelligence-e2e-runtime}
-      - {name: Verify Integrated Brain end-to-end hardening v2, run: npm run verify:integrated-brain:e2e-hardening-v2}
+
+  # Everything that needs the S3 stand-in or the real PostgREST engines, on its own freshly migrated database.
+  prove-api-wire:
+    name: PostgREST and object storage proofs
+    needs: [plan]
+    if: ${{ !cancelled() && needs.plan.outputs.api_heavy != 'CARRY_FORWARD' }}
+    runs-on: ubuntu-24.04
+    env: *database-env
+    outputs: {toolchain: '${{ steps.toolchain.outputs.toolchain }}'}
+    steps:
+      - *checkout
+      - *install-databases
+      - *start-databases
+      - *node
+      - *npm-ci
+      - *toolchain
+      - *build-api
+      - *bootstrap-roles
+      - *apply-migrations
+      - *install-ffmpeg
       # PROD-SEC-02: the refusal contract on the WIRE. The verifier above proves the SQLSTATE; this starts the real
       # PostgREST engine Supabase runs - every currently supported release line - against the same migrated database
       # and proves the bounded admission is HTTP 429 {code PT429, message TURN_ADMISSION_LIMITED}, the replay stays
@@ -2394,12 +2470,28 @@ jobs:
           for contract in $CONTRACTS; do echo "- \`$contract\`" >> "$GITHUB_STEP_SUMMARY"; done
           node --test $CONTRACTS
 
+  # R2 WP2 — a merge whose content is exactly what its green pull request tested is not tested again in full. This short check runs
+  # instead, on the merged commit itself. Any difference, an expired record or doubt never reaches here: the full gate runs.
+  main-health:
+    name: Health check of an unchanged merge
+    needs: [plan]
+    if: ${{ github.event_name == 'push' && needs.plan.outputs.api_heavy == 'CARRY_FORWARD' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - {name: Checkout, uses: actions/checkout@v4}
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with: {node-version: '22', cache: npm}
+      - {name: Install dependencies, run: npm ci}
+      - {name: Type-check and build the API, run: npm run typecheck:api && npm run build:api}
+
   # VAL-01 — the gate's verdict for THIS head, recorded only when it is green: executed here, or carried forward
   # from a proven-green predecessor with its bound contracts green. The next PR head reads this record (and this
   # job's conclusion in the run's LATEST attempt) before it may carry anything forward.
   evidence:
     name: Validation evidence (VAL-01)
-    needs: [plan, verify-api, api-bound-contracts]
+    needs: [plan, verify-api-contracts, verify-api-preflight, verify-api, prove-live-call-and-media, prove-api-wire, api-bound-contracts, main-health]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -2412,9 +2504,10 @@ jobs:
         run: >-
           node scripts/validation/plan-validation.mjs record --workflow api-ci --gate API_HEAVY
           --decision "${{ needs.plan.outputs.api_heavy || 'RUN' }}"
-          --gate-result "${{ needs.verify-api.result }}"
-          --bound-result "${{ needs.api-bound-contracts.result }}"
-          --contracts "${{ needs.plan.outputs.api_heavy_contracts }}"
+          --gate-result "${{ needs.verify-api-contracts.result == 'success' && needs.verify-api-preflight.result == 'success' && needs.verify-api.result == 'success' && needs.prove-live-call-and-media.result == 'success' && needs.prove-api-wire.result == 'success' && 'success' || 'failure' }}"
+          --toolchains "${{ needs.verify-api-contracts.outputs.toolchain }}|${{ needs.verify-api-preflight.outputs.toolchain }}|${{ needs.verify-api.outputs.toolchain }}|${{ needs.prove-live-call-and-media.outputs.toolchain }}|${{ needs.prove-api-wire.outputs.toolchain }}"
+          --bound-result "${{ github.event_name == 'push' && needs.main-health.result || needs.api-bound-contracts.result }}"
+          --contracts "${{ github.event_name == 'push' && 'main-health' || needs.plan.outputs.api_heavy_contracts }}"
           --source-run-id "${{ needs.plan.outputs.api_heavy_source_run_id }}"
           --source-head-sha "${{ needs.plan.outputs.api_heavy_source_head_sha }}"
           --out "$RUNNER_TEMP/val01-evidence"

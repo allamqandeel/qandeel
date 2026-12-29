@@ -48,7 +48,7 @@ name: Mobile CI
 #   DEVICE_PROOF_FLOW     a Maestro flow is native-relevant here only if this gate's consumers run it.
 #
 # A gate is skipped ONLY on the literal plan outputs CARRY_FORWARD / NOT_RELEVANT; a failed or silent planner
-# makes it run. `main` is never carried forward. Device consumers carry the retry budget (one classified
+# makes it run. `main` accepts the contract gate only from its own green pull request, with exactly the same content and tools (R2 WP2). Device consumers carry the retry budget (one classified
 # rerun) and a bounded driver-readiness probe, so a dead simulator fails in minutes, classified.
 on:
   pull_request:
@@ -101,6 +101,7 @@ jobs:
     if: ${{ !cancelled() && needs.plan.outputs.mobile_contract != 'CARRY_FORWARD' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs: {toolchain: '${{ steps.toolchain.outputs.toolchain }}'}
     steps:
       - {name: Checkout, uses: actions/checkout@v4}
       - name: Setup Node.js 22
@@ -109,6 +110,7 @@ jobs:
       # No JDK is set up here on purpose: every gate in this job is Node-only.
       # Gradle and the Maestro tooling path live in the native jobs below.
       - {name: Install dependencies from the root lockfile, run: npm ci}
+      - {name: Name the tools this job ran with, id: toolchain, run: node scripts/validation/plan-validation.mjs toolchain}
       - {name: Verify repository preflight (Node >=22.13.0), run: npm run preflight}
       - {name: Verify npm-only toolchain contract, run: npm run test:toolchain}
       - {name: Verify mobile foundation toolchain contract, run: npm run test:mobile-foundation-contract}
@@ -825,11 +827,27 @@ jobs:
           for contract in $CONTRACTS; do echo "- \`$contract\`" >> "$GITHUB_STEP_SUMMARY"; done
           node --test $CONTRACTS
 
+  # R2 WP2 — a merge whose content is exactly what its green pull request tested gets this short check instead of the contract gate
+  # again. Any difference, an expired record or doubt runs the full gate. The phone builds are never taken from the pull request here.
+  main-health:
+    name: Health check of an unchanged merge
+    needs: [plan]
+    if: ${{ github.event_name == 'push' && needs.plan.outputs.mobile_contract == 'CARRY_FORWARD' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - {name: Checkout, uses: actions/checkout@v4}
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with: {node-version: '22', cache: npm}
+      - {name: Install dependencies from the root lockfile, run: npm ci}
+      - {name: Type-check mobile, run: npm run typecheck:mobile}
+
   # The verdict of each gate for THIS head, recorded only when green; read by the next PR head before it may
   # carry anything forward (scripts/validation/change-planner.mjs `validateEvidence`).
   evidence:
     name: Validation evidence (VAL-01)
-    needs: [plan, verify-mobile-contracts, mobile-bound-contracts, verify-android, verify-ios]
+    needs: [plan, verify-mobile-contracts, mobile-bound-contracts, main-health, verify-android, verify-ios]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -843,8 +861,9 @@ jobs:
           node scripts/validation/plan-validation.mjs record --workflow mobile-ci --gate MOBILE_CONTRACT
           --decision "${{ needs.plan.outputs.mobile_contract || 'RUN' }}"
           --gate-result "${{ needs.verify-mobile-contracts.result }}"
-          --bound-result "${{ needs.mobile-bound-contracts.result }}"
-          --contracts "${{ needs.plan.outputs.mobile_contract_contracts }}"
+          --toolchains "${{ needs.verify-mobile-contracts.outputs.toolchain }}"
+          --bound-result "${{ github.event_name == 'push' && needs.main-health.result || needs.mobile-bound-contracts.result }}"
+          --contracts "${{ github.event_name == 'push' && 'main-health' || needs.plan.outputs.mobile_contract_contracts }}"
           --source-run-id "${{ needs.plan.outputs.mobile_contract_source_run_id }}"
           --source-head-sha "${{ needs.plan.outputs.mobile_contract_source_head_sha }}"
           --out "$RUNNER_TEMP/val01-evidence"

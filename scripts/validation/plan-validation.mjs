@@ -16,11 +16,15 @@
  *          GITHUB_OUTPUT: <gate>=RUN|CARRY_FORWARD|NOT_RELEVANT, <gate>_contracts, <gate>_source_run_id,
  *          <gate>_source_head_sha, for each gate of that workflow.
  *
+ *          On a push to `main` (R2 WP2) CARRY_FORWARD means the merged content is exactly what its green pull request tested.
+ *
+ *   toolchain   GITHUB_OUTPUT: toolchain=<Node, npm and runner image of this job>.
+ *
  *   legs   --suite a3 [--since <sha>]
  *          GITHUB_OUTPUT: <platform>_legs (a JSON array, possibly empty) for each platform of the suite.
  *
  *   record --workflow W --gate G --decision D --gate-result R --bound-result B --contracts "<list>"
- *          [--source-run-id N --source-head-sha S] --out <dir>
+ *          [--source-run-id N --source-head-sha S] [--toolchains "<a>|<b>"] --out <dir>
  *          Writes <dir>/evidence.json when, and only when, the gate is green in THIS run; exits 1 when a
  *          gate that was due is not green.
  */
@@ -40,10 +44,14 @@ import {
   analyzeLightPaths,
   authorityDigest,
   classifyPath,
+  commonToolchain,
   evidenceArtifactName,
   planGate,
+  mergedHead,
+  planMerge,
   selectPredecessorRun,
   validateEvidence,
+  validateMergeEvidence,
   workflowContracts,
 } from './change-planner.mjs';
 import { assertSimulatorMatrix, buildPlatformGraph, flowClosure, selectPlatformLegs } from './proof-legs.mjs';
@@ -175,6 +183,43 @@ export function workflowFlows(workflowText) {
   return [...flowClosure(names, (name) => readRepoFile(`apps/mobile/.maestro/${name}`))].map((name) => `apps/mobile/.maestro/${name}`);
 }
 
+const treeOf = (ref) => git(['rev-parse', `${ref}^{tree}`])?.trim() ?? '';
+
+/** Node, npm and the runner image of THIS job, or '' when any is unknown. */
+export function currentToolchain(env = process.env) {
+  const npm = spawnSync('npm --version', { shell: true, encoding: 'utf8' });
+  const parts = [process.version, npm.status === 0 ? npm.stdout.trim() : '', env.ImageOS ?? '', env.ImageVersion ?? '', process.arch];
+  return parts.every(Boolean) ? `node-${parts[0]} npm-${parts[1]} ${parts[2]}-${parts[3]} ${parts[4]}` : '';
+}
+
+/** Reads what the pull request merged by this commit proved for one gate. Every gap is a refusal. */
+export function lookupMergeEvidence({ repository, workflowKey, gate, digest, toolchain }) {
+  const workflow = WORKFLOWS[workflowKey];
+  const no = (code) => ({ verdict: { ok: false, refusals: [code] }, run: null });
+  const headSha = mergedHead(git(['show', '--no-patch', '--format=%P', 'HEAD']));
+  if (headSha === null) return no('NOT_A_MERGE_COMMIT');
+  const runs = ghJson(`repos/${repository}/actions/workflows/${workflow.file.split('/').at(-1)}/runs?head_sha=${headSha}&event=pull_request&per_page=30`);
+  const run = selectPredecessorRun((runs?.workflow_runs ?? []).filter((r) => r.head_repository?.full_name === repository), headSha);
+  if (run === null) return no('PULL_REQUEST_NEVER_RAN_THIS_WORKFLOW');
+  if (run.status !== 'completed') return no(`PULL_REQUEST_RUN_NOT_COMPLETE: ${run.status}`);
+  const jobs = ghJson(`repos/${repository}/actions/runs/${run.id}/jobs?filter=latest&per_page=100`);
+  const evidenceJob = (jobs?.jobs ?? []).find((job) => job.name === EVIDENCE_JOB_NAME);
+  const dir = mkdtempSync(join(tmpdir(), 'val01-merge-'));
+  let record = null;
+  if (gh(['run', 'download', String(run.id), '--repo', repository, '--name', evidenceArtifactName(workflowKey, gate), '--dir', dir]) !== null) {
+    try {
+      record = JSON.parse(readFileSync(join(dir, 'evidence.json'), 'utf8'));
+    } catch {
+      record = null;
+    }
+  }
+  const verdict = validateMergeEvidence(record, {
+    workflow: workflowKey, gate, headSha, treeSha: treeOf('HEAD'), toolchain, authorityDigest: digest, runId: run.id, latestAttempt: run.run_attempt,
+    runConclusion: run.conclusion, evidenceJobConclusion: evidenceJob?.conclusion ?? null, now: Date.now(),
+  });
+  return { verdict, run, record };
+}
+
 function planWorkflow(workflowKey) {
   const workflow = WORKFLOWS[workflowKey];
   if (workflow === undefined) throw new Error(`unknown workflow ${workflowKey}`);
@@ -216,6 +261,16 @@ function planWorkflow(workflowKey) {
       });
       plan = planGate({ gate, context, delta, analysis, suite, nativeConsumerFlows, evidence: looked.verdict });
     }
+    if (eventName === 'push') {
+      const merge = { event: eventName, ref: process.env.GITHUB_REF };
+      plan = planMerge({ gate, context: merge, evidence: null });
+      if (plan.reason === 'MERGED_CONTENT_NOT_PROVEN') {
+        looked = lookupMergeEvidence({
+          repository: process.env.GITHUB_REPOSITORY, workflowKey, gate, digest, toolchain: currentToolchain(),
+        });
+        plan = planMerge({ gate, context: merge, evidence: looked.verdict });
+      }
+    }
     outputs[key] = plan.decision;
     outputs[`${key}_contracts`] = plan.contracts.join(' ');
     outputs[`${key}_source_run_id`] = plan.decision === 'CARRY_FORWARD' ? looked.record.sourceRunId : '';
@@ -223,7 +278,7 @@ function planWorkflow(workflowKey) {
     const why = [plan.reason, ...(plan.relevant ?? []).slice(0, 8), ...(plan.refusals ?? [])].join('<br>');
     rows.push(`| ${gate} | ${plan.decision} | ${why} |`);
     if (plan.decision === 'CARRY_FORWARD') {
-      rows.push(`| ↳ prior successful run used | | run \`${looked.record.sourceRunId}\` at \`${looked.record.sourceHeadSha}\` (via predecessor run \`${looked.run.id}\`, ${looked.record.disposition}) |`);
+      rows.push(`| ↳ prior successful run used | | run \`${looked.record.sourceRunId}\` at \`${looked.record.sourceHeadSha}\` (via run \`${looked.run.id}\`, ${looked.record.disposition}) |`);
       rows.push(`| ↳ contracts re-run at this head | | ${plan.contracts.length > 0 ? plan.contracts.map((c) => `\`${c}\``).join(' ') : 'none — no root contract reads the changed paths'} |`);
     }
   }
@@ -310,6 +365,9 @@ function record(flags) {
     headSha,
     baseSha: event.pull_request?.base?.sha,
     authorityDigest: authorityDigest(readTreeEntries('HEAD', root), workflow.file),
+    // R2 WP2: the exact content and tools, which a merge of this pull request must match before it may rely on this record.
+    treeSha: treeOf('HEAD'),
+    toolchain: commonToolchain(String(flags.toolchains ?? '').split('|')),
     runId: process.env.GITHUB_RUN_ID,
     runAttempt: Number(process.env.GITHUB_RUN_ATTEMPT),
     sourceRunId: executed ? process.env.GITHUB_RUN_ID : flags['source-run-id'],
@@ -336,6 +394,10 @@ function main() {
     }
     return;
   }
+  if (command === 'toolchain') {
+    writeOutputs({ toolchain: currentToolchain() });
+    return;
+  }
   if (command === 'legs') {
     planLegs(flags.suite, flags.since);
     return;
@@ -344,7 +406,7 @@ function main() {
     record(flags);
     return;
   }
-  process.stderr.write('usage: plan-validation.mjs plan|legs|record …\n');
+  process.stderr.write('usage: plan-validation.mjs plan|toolchain|legs|record …\n');
   process.exit(2);
 }
 
