@@ -16,7 +16,7 @@ threshold in the first acceptance test.
 - **Licences:** webrtc-audio-processing is BSD-3-Clause (`COPYING`, copied next to the built library); abseil-cpp is
   Apache-2.0. A distributed build must carry both notices (the app's third-party notices: owed by the release work, not
   by this task).
-- **ANDEEL's own file:** `qandeel_aec3.cc`, the four-function C surface (`qandeel_aec3_create / _render / _capture /
+- **ANDEEL's own file:** `andeel_aec3.cc`, the four-function C surface (`qandeel_aec3_create / _render / _capture /
   _destroy`). Not part of the library.
 - **Built by:** `build-ios-device.sh` (macOS, Xcode, meson, ninja) into `build/libandeelaec3.a`, iOS arm64 device only.
   Nothing binary is committed.

@@ -93,8 +93,10 @@ interface Timed {
 /** One proof call: the production session, every event it emits, and waits over them. */
 class ProofCall {
   readonly events: Timed[] = [];
-  /** The newest capture instant sent (uplink events are not kept: 50 a second). */
-  lastUplinkMs = -20;
+  /** The newest capture instant the native uplink took (its packets do not cross into JavaScript). */
+  get lastUplinkMs(): number {
+    return this.session.client.nextCaptureMs - 20;
+  }
   readonly session: LiveCallSession;
   readonly engine = loadVoiceCallEngine();
   private waiters: { pred: (t: Timed) => boolean; resolve: (t: Timed | null) => void }[] = [];
@@ -106,10 +108,6 @@ class ProofCall {
       insecureLoopbackForProof: true, engine: this.engine, engineOptions: options,
       onEvent: (e) => {
         const t = { at: clock(), e };
-        if (e.source === 'engine' && e.event.type === 'uplink') {
-          this.lastUplinkMs = e.event.captureMs;
-          return;
-        }
         this.events.push(t);
         for (const w of [...this.waiters]) if (w.pred(t)) {
           this.waiters.splice(this.waiters.indexOf(w), 1);

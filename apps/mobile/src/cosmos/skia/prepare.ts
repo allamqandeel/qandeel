@@ -22,7 +22,7 @@ import { FilterMode, MipmapMode, Skia, type SkColor, type SkPath, type SkPathBui
 
 import { ATLAS_RECTS } from '../assets/atlas';
 import { TINTS } from '../core/atmosphere';
-import { SPRITE, SPRITE_STRIDE, TINT, rungScale, type Stage, type StageSpan } from '../core/stage';
+import { SPRITE, SPRITE_STRIDE, TINT, layerDigest, rungScale, type Stage, type StageSpan } from '../core/stage';
 
 export interface PreparedAtlas { readonly sprites: SkRect[]; readonly transforms: SkRSXform[]; readonly colors: SkColor[] }
 export interface PreparedLines { readonly key: string; readonly path: SkPath; readonly color: string; readonly alpha: number; /** World units: points at the rung / 8^rung. */ readonly width: number }
@@ -51,13 +51,16 @@ export interface PreparedRung {
   readonly horizon: PreparedHorizon | null;
   /** LIVE-KNOWLEDGE-MOTION-01: the marks prepared on their own at this rung (none unless the host names movers). */
   readonly movers: readonly PreparedMover[];
+  readonly instanceCount: number;
+  /** What this rung was prepared from: the same key prepares the same rung. */
+  readonly key: string;
+  /** Every Skia object this rung's preparation made, for `disposeRung`. */
+  readonly owned: readonly { dispose?: () => void }[];
 }
 export interface PreparedStage {
   readonly digest: string;
   readonly rungs: readonly PreparedRung[];
   readonly instanceCount: number;
-  /** Every Skia object this preparation made, for `disposePrepared`. */
-  readonly owned: readonly { dispose?: () => void }[];
 }
 
 const WHITE_HOT = { size: 0.45, alpha: 0.9 } as const;
@@ -111,14 +114,22 @@ const joined = (bodies: PreparedAtlas, lights: PreparedAtlas): PreparedAtlas => 
   sprites: [...bodies.sprites, ...lights.sprites], transforms: [...bodies.transforms, ...lights.transforms], colors: [...bodies.colors, ...lights.colors],
 });
 
-export function prepareStage(stage: Stage, movers: readonly StageMover[] = []): PreparedStage {
-  const owned: { dispose?: () => void }[] = [];
-  const keep = <T extends { dispose?: () => void }>(made: T): T => { owned.push(made); return made; };
-  // One source rect per sprite id, shared by every instance of it.
-  const rects = ATLAS_RECTS.map((r) => keep(Skia.XYWHRect(r[0], r[1], r[2], r[3])));
-  let instanceCount = 0;
-
+/**
+ * Prepares every rung, or (R3 WP1) only those that differ from `previous`'s: a rung with the same drawing (its layer's
+ * digest), the same horizon and the same movers is carried over as it is, natives included.
+ */
+export function prepareStage(stage: Stage, movers: readonly StageMover[] = [], previous: PreparedStage | null = null): PreparedStage {
+  const horizonKey = stage.horizon === null ? '' : `${stage.horizon.cx},${stage.horizon.cy},${stage.horizon.r}`;
+  const moversKey = movers.map((m) => `${m.key}:${m.id}:${m.below ?? ''}`).join('|');
   const rungs = stage.layers.map((layer): PreparedRung => {
+    const key = `${layer.rung}#${layerDigest(layer)}#${horizonKey}#${moversKey}`;
+    const same = previous?.rungs.find((rung) => rung.key === key);
+    if (same !== undefined) return same;
+    const owned: { dispose?: () => void }[] = [];
+    const keep = <T extends { dispose?: () => void }>(made: T): T => { owned.push(made); return made; };
+    // One source rect per sprite id, shared by every instance of it.
+    const rects = ATLAS_RECTS.map((r) => keep(Skia.XYWHRect(r[0], r[1], r[2], r[3])));
+    let instanceCount = 0;
     const bodies: PreparedAtlas = { sprites: [], transforms: [], colors: [] };
     const lights: PreparedAtlas = { sprites: [], transforms: [], colors: [] };
     const put = (into: PreparedAtlas, sprite: number, x: number, y: number, diameter: number, rotation: number, color: SkColor) => {
@@ -187,7 +198,7 @@ export function prepareStage(stage: Stage, movers: readonly StageMover[] = []): 
       keep(horizon.ring); keep(horizon.outer); keep(horizon.ticks);
     }
     return {
-      rung: layer.rung,
+      rung: layer.rung, key, owned, instanceCount,
       // Bodies first, lights after: with an additive blend the order changes nothing, and the split costs no second
       // set of native objects (the arrays share the same rects and transforms).
       full: joined(bodies, lights),
@@ -195,11 +206,14 @@ export function prepareStage(stage: Stage, movers: readonly StageMover[] = []): 
       movers: chosen.map((c, m) => ({ key: c.mover.key, id: c.mover.id, full: joined(c.bodies, c.lights), lights: c.lights, lines: moverLines[m], x: c.span.x, y: c.span.y, host: c.span.host })),
     };
   });
-  return { digest: stage.digest, rungs, instanceCount, owned };
+  return { digest: stage.digest, rungs, instanceCount: rungs.reduce((sum, rung) => sum + rung.instanceCount, 0) };
 }
 
 export function disposePrepared(prepared: PreparedStage): void {
-  for (const made of prepared.owned) { try { made.dispose?.(); } catch { /* already released with its runtime */ } }
+  for (const rung of prepared.rungs) disposeRung(rung);
+}
+export function disposeRung(rung: PreparedRung): void {
+  for (const made of rung.owned) { try { made.dispose?.(); } catch { /* already released with its runtime */ } }
 }
 
 export const ATLAS_SAMPLING = { filter: FilterMode.Linear, mipmap: MipmapMode.Linear } as const;

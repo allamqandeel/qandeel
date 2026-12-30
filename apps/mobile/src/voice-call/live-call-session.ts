@@ -3,11 +3,16 @@
  *
  *   - The engine starts once the server has begun the call (the first STATE), so its capture clock's 0 is the call's first
  *     packet; it stops when the call ends or the session is disposed.
- *   - Every uplink packet goes to the client as produced (the engine never waits on the network).
+ *   - The engine sends every uplink packet itself, through its own uplink and socket (R3 WP1, `live-call-uplink.ts`), so
+ *     neither this thread nor the network ever holds the microphone back.
  *   - REPLY_AUDIO the client accepted (current connection epoch) goes to the engine, whose gate refuses a cut, stale,
  *     repeated or reordered-late packet.
  *   - PLAYOUT is sent ONLY from the engine's heard marks (frames the platform PRESENTED), at most every
  *     `playoutIntervalMs` while a reply plays, and at once when a reply drains or is cut. Never from what was enqueued.
+ *   - R3 WP1 (QAN-BL-VOICE-24): the call now lives through a stop of the app's thread, so what waited in it arrives here all
+ *     at once. The reports that a later one replaces (a periodic PLAYOUT, a MARK_ECHO) are spent from a small allowance
+ *     (`REPORT_BURST`, refilled at `REPORTS_PER_SECOND`), well inside the server's 20 controls a second; a turn's own
+ *     messages (drained, cut, BARGE_IN, MUTE, END, typed text) never wait for it. At the ordinary pace it is never spent.
  *   - At a local barge-in the final heard mark goes first (PLAYOUT), then BARGE_IN with the instant the person started
  *     speaking, on the same ordered connection — the order the frozen protocol allows (contract A3.2 P4).
  *
@@ -55,6 +60,10 @@ export interface LiveCallSessionOptions extends Omit<LiveCallClientOptions, 'onE
   readonly playoutIntervalMs?: number;
 }
 
+/** What a woken app may report at once, and how fast that comes back (the server admits 20 controls a second, all kinds). */
+const REPORT_BURST = 6;
+const REPORTS_PER_SECOND = 10;
+
 interface Mark {
   readonly callTurnIndex: number;
   readonly chunkSeq: number;
@@ -65,13 +74,15 @@ export class LiveCallSession {
   readonly client: LiveCallClient;
   private readonly engine: VoiceCallEngine;
   private readonly playoutIntervalMs: number;
+  private readonly now: () => number;
+  private reports = REPORT_BURST;
+  private reportsAt = 0;
   private unsubscribe: (() => void) | null = null;
   private engineStarting = false;
   private engineRunning = false;
   private disposed = false;
   private latest: Mark | null = null;
   private sent: Mark | null = null;
-  private lastCaptureMs = -20;
   private personMuted = false;
   private held = false;
   private endSent = false;
@@ -102,8 +113,10 @@ export class LiveCallSession {
   constructor(private readonly options: LiveCallSessionOptions) {
     this.engine = options.engine;
     this.playoutIntervalMs = options.playoutIntervalMs ?? 200;
+    this.now = options.timers ? () => options.timers!.now() : () => Date.now();
     // RB-2 / M-2: v2 (clock marks) is offered only when the engine can resolve a certified capture position (Android).
-    this.client = new LiveCallClient({ ...options, offerClockMarks: typeof options.engine.clockMark === 'function',
+    const transport = options.engine.openTransport?.();
+    this.client = new LiveCallClient({ ...options, ...(transport ? { transport } : {}), offerClockMarks: typeof options.engine.clockMark === 'function',
       // RECOVERY-01 Task 10: v4 (REPLY_RESUME) only when the engine can lift its own cut.
       offerReplyResume: typeof options.engine.resumeReply === 'function', onEvent: (event) => this.onClient(event) });
   }
@@ -119,7 +132,7 @@ export class LiveCallSession {
     if (this.ended || this.client.callState !== 'ACTIVE' || muted === this.personMuted) return false;
     this.personMuted = muted;
     this.engine.setMuted(muted);
-    this.syncMute(this.lastCaptureMs + 20, 'PERSON');
+    this.syncMute(null, 'PERSON');
     return true;
   }
 
@@ -155,10 +168,11 @@ export class LiveCallSession {
   }
 
   /** The connection is muted while the person muted OR the call is held. */
-  private syncMute(captureMs: number, cause: 'PERSON' | 'HOLD'): void {
+  private syncMute(at: number | null, cause: 'PERSON' | 'HOLD'): void {
     const desired = this.personMuted || this.held;
     if (this.client.isMuted === desired) return;
-    if (this.client.setMuted(desired, captureMs)) this.emit({ source: 'session', event: { type: 'muteSent', muted: desired, captureMs, cause } });
+    const captureMs = this.client.setMuted(desired, at ?? undefined);
+    if (captureMs !== null) this.emit({ source: 'session', event: { type: 'muteSent', muted: desired, captureMs, cause } });
   }
 
   /** Sends END once (the person, the platform and an engine failure may all ask). */
@@ -230,6 +244,8 @@ export class LiveCallSession {
         }
         return;
       case 'clockMark': {
+        // A mark past the allowance is one of many that waited: unanswered, it only makes a certification later.
+        if (!this.mayReport()) return;
         // Resolved natively against the capture clock, or NOCLOCK at once when the engine cannot (not running, iOS).
         this.markToken += 1;
         const token = this.markToken;
@@ -272,7 +288,7 @@ export class LiveCallSession {
     this.emit({ source: 'engine', event });
     switch (event.type) {
       case 'uplink':
-        this.lastCaptureMs = event.captureMs;
+        // Only an engine without its own uplink (tests, fakes) hands its packets over here.
         this.client.sendAudio(event.captureMs, event.packet);
         return;
       case 'playout':
@@ -281,7 +297,7 @@ export class LiveCallSession {
         if (event.callTurnIndex > this.cutThrough && event.callTurnIndex >= this.closedBelow) this.audibleTurn = event.callTurnIndex;
         this.latest = { callTurnIndex: event.callTurnIndex, chunkSeq: event.chunkSeq, playedMs: event.playedMs };
         if (!this.sent || this.sent.callTurnIndex !== event.callTurnIndex || event.playedMs - this.sent.playedMs >= this.playoutIntervalMs) {
-          this.flushPlayout('PERIODIC');
+          if (this.mayReport()) this.flushPlayout('PERIODIC');
         }
         return;
       case 'replyDrained':
@@ -310,6 +326,7 @@ export class LiveCallSession {
           return;
         }
         this.syncMute(event.captureMs, 'HOLD');
+        this.client.holdBracketed();
         return;
       case 'resume':
         this.held = false;
@@ -358,6 +375,16 @@ export class LiveCallSession {
     this.flushPlayout('CUT');
     this.client.sendBargeIn(event.callTurnIndex, event.onsetCaptureMs);
     this.emit({ source: 'session', event: { type: 'bargeInSent', callTurnIndex: event.callTurnIndex, captureMs: event.onsetCaptureMs } });
+  }
+
+  /** One report from the allowance. A report refused here is lost to nothing: the next one says as much and more. */
+  private mayReport(): boolean {
+    const now = this.now();
+    this.reports = Math.min(REPORT_BURST, this.reports + (Math.max(0, now - this.reportsAt) * REPORTS_PER_SECOND) / 1000);
+    this.reportsAt = now;
+    if (this.reports < 1) return false;
+    this.reports -= 1;
+    return true;
   }
 
   /** Sends the latest heard mark if it moves the last one sent forward (the server keeps the highest only, P1). */

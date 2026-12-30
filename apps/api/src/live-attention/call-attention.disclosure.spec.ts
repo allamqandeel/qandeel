@@ -157,6 +157,34 @@ describe('INTEL-LIVE-01 CP2: the attention disclosure (protocol v3)', () => {
     expect(h.told.at(-1)).toEqual({ kind: 'STATE', seq: 2, entries: [] });
   });
 
+  it('QAN-BL-INTEL-55: a correction understood after its turn settled is told at once, in order, at the position it was understood', async () => {
+    const evaluator = new FakeAttentionEvaluator('MANUAL');
+    const h = harness({ evaluator });
+    await h.tracker.start();
+    h.tracker.evidence('USER', 'أ', 0, 400);
+    await flush();
+    evaluator.answer(set('a', 1));
+    await flush();
+    // The correction is being understood while the turn settles: the phone is told the settled state first ...
+    h.tracker.evidence('USER', 'ب', 400, 800);
+    await flush();
+    h.store.settle('USER', 'EXPIRED');
+    h.tracker.settled();
+    await flush();
+    expect(h.told.at(-1)).toEqual({ kind: 'STATE', seq: 2, entries: [] });
+    // ... then the correction, numbered after the settlement and carrying the instant it was understood, never an earlier one.
+    h.setClock(5_000);
+    evaluator.answer(set('b', 2));
+    await flush();
+    expect(h.told.at(-1)).toMatchObject({ kind: 'EVENT', seq: 3, op: 'SET', producedClockMs: 5_000, subject: { subjectKey: 'b' } });
+    // The turn that comes after it closes it, as any open subject.
+    h.store.settle('USER', 'CONFIRMED');
+    h.tracker.settled();
+    await flush();
+    expect(h.told.at(-1)).toEqual({ kind: 'STATE', seq: 4, entries: [] });
+    expect(evaluator.inputs).toHaveLength(2);
+  });
+
   it('a settlement on another instance reaches the phone by the bounded watch after a commit, and the watch stops', async () => {
     const h = harness({ evaluator: new FakeAttentionEvaluator(() => set('a', 1)) });
     await h.tracker.start();

@@ -35,9 +35,13 @@
 //            another Thread of the person, is EXPIRED; a SET anchored past the window (+ slack) stays open; idempotent
 //      S-03  a COMPLETE ASSISTANT half settles the ANDEEL track only
 //      S-04  an ABANDONED_INTEGRITY half expires even a matching Thread
-//      S-05  a success wholly inside a settled region is STALE_AFTER_SETTLEMENT
+//      S-05  RE-ANCHORED by 0325 (R3 WP1, QAN-BL-INTEL-55; was: such a success is refused, STALE_AFTER_SETTLEMENT): a success
+//            wholly inside a settled region is recorded with its events, at the position it was produced
 //      S-06  the sweep: a terminal half of a call with events and no marker (a crash between completion and settlement)
 //            is settled once; a call without attention is not touched
+//      S-07  0325: a late correction (WITHDRAW and SET) opens after the settlement's events, numbered after them and never dated
+//            back; the next settlement compares it with the durable reading of its OWN turn, and names the turn that closed it
+//      S-08  0325, NEGATIVE CONTROLS: 0204's writer refuses the correction; 0271's settlement expires the right one
 //   E  erasure: the account erasure removes every attention row (cascade)
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -538,11 +542,14 @@ async function verifySettlement(report, w) {
         FROM voice_private.call_attention_settlements WHERE call_id = $1 AND track = 'USER' AND call_turn_index = 2`, [call]);
     assert.deepEqual(m, { half_state: 'ABANDONED_INTEGRITY', a: 15000, b: 20000, t: 21000 });
   });
-  await report.section('S-05 a success wholly inside a settled region is STALE_AFTER_SETTLEMENT', async () => {
+  await report.section('S-05 a success wholly inside a settled region is recorded with its events (0325)', async () => {
     // ANDEEL accounted to 14000 and settled through 15000: a result covering (14000, 15000] arrived after settlement.
-    const r = await record(success({ ...base, track: 'QANDEEL' }, 14000, 15000, [ev('SET', 'too-late', 14200, 15000)]));
-    assert.deepEqual([r.outcome, r.accounted], ['STALE_AFTER_SETTLEMENT', 14000]);
-    const after = await record(success({ ...base, track: 'QANDEEL' }, 14000, 17000, null));
+    const r = await record(success({ ...base, track: 'QANDEEL' }, 14000, 15000, [ev('SET', 'late', 14200, 15000)]));
+    assert.deepEqual([r.outcome, r.accounted, r.last - r.first], ['RECORDED', 15000, 0]);
+    assert.deepEqual((await state(user, call)).QANDEEL.open, ['late'], 'the call holds it open');
+    const overlapping = await record(success({ ...base, track: 'QANDEEL' }, 14500, 15500, [ev('SET', 'again', 14600, 15000)]));
+    assert.equal(overlapping.outcome, 'STALE_RESULT', 'what is accounted for is still never written twice');
+    const after = await record(success({ ...base, track: 'QANDEEL' }, 15000, 17000, null));
     assert.deepEqual([after.outcome, after.accounted], ['RECORDED', 17000], 'a span reaching past the settled region is accepted');
   });
   await report.section('S-06 the sweep settles a terminal half left without a marker, once; a call without attention is untouched', async () => {
@@ -559,6 +566,64 @@ async function verifySettlement(report, w) {
     assert.deepEqual((await sweep()).filter((r) => [call, quiet.call].includes(r.call_id)), [], 'a second sweep finds nothing');
     await refusedTx(() => asRoleLocal('service_role', () => q('SELECT * FROM public.server_settle_due_call_attention_v1(0)')), ['22023']);
   });
+
+  // Turn 4 [30000, 34000] binds Thread `right`; its last words correct its first ones and are understood after it settled.
+  const turn4 = await commitTurn(user, session, 'USER', { recording, a: 30000, b: 34000 });
+  const right = await seedThread(user, session, turn4.unit, turn4.sp);
+  const correction = success(base, 32000, 34000, [ev('WITHDRAW', 'first-idea', 33000, 34000, { threadRef: otherThread }),
+    ev('SET', 'corrected', 33000, 34000, { threadRef: right }), ev('SET', 'unfounded', 33500, 34000)], 36500);
+  const turn5 = await commitTurn(user, session, 'USER', { recording, a: 40000, b: 44000 });
+  await seedThread(user, session, turn5.unit, turn5.sp);
+  await report.section('S-07 a late correction shows during the call, at its own time, and is settled against its own turn', async () => {
+    await record(success(base, 26000, 32000, [ev('SET', 'first-idea', 30500, 32000, { threadRef: otherThread })]));
+    await queueHalf(call, 4, 'USER', user, session, turn4.turn, 'COMPLETE');
+    assert.deepEqual(await settle(user, call, 4, 'USER'), ['SETTLED', 0, 1]);
+    const before = (await eventsOf(call)).at(-1);
+    await planted(WRITER_0204, async () => {
+      const refused = await recordIn(correction);
+      assert.deepEqual([refused.outcome, refused.first], ['STALE_AFTER_SETTLEMENT', null], 'S-08 NEGATIVE CONTROL: as 0204 wrote it');
+    });
+    const r = await record(correction);
+    assert.deepEqual([r.outcome, r.accounted, r.first, r.last], ['RECORDED', 34000, before.seq + 1, before.seq + 3], 'numbered after the settlement');
+    const told = (await eventsOf(call)).slice(-3);
+    assert.deepEqual(told.map((e) => [e.op, e.key, e.anchor, e.produced]),
+      [['WITHDRAW', 'first-idea', 33000, 36500], ['SET', 'corrected', 33000, 36500], ['SET', 'unfounded', 33500, 36500]],
+      'the instant it was understood is the event\'s own, never the turn\'s');
+    assert.deepEqual((await state(user, call)).USER.open, ['corrected', 'unfounded'], 'the live map shows it now');
+    assert.equal((await record(correction)).outcome, 'ALREADY_COVERED', 'a resend writes nothing');
+    assert.deepEqual(await settle(user, call, 4, 'USER'), ['ALREADY_SETTLED', 0, 0], 'its own turn is not settled again');
+
+    await queueHalf(call, 5, 'USER', user, session, turn5.turn, 'COMPLETE');
+    await planted(SETTLEMENT_0271, async () => {
+      const [x] = await rows('SELECT confirmed, expired FROM voice_private.settle_call_attention_half_v1($1, 5, $2)', [call, 'USER']);
+      assert.deepEqual([x.confirmed, x.expired], [0, 2], 'S-08 NEGATIVE CONTROL: compared with the later turn, the right correction expires');
+    });
+    assert.deepEqual(await settle(user, call, 5, 'USER'), ['SETTLED', 1, 1]);
+    assert.deepEqual((await eventsOf(call)).slice(-2).map((e) => [e.op, e.key, e.idx]), [['CONFIRMED', 'corrected', 5], ['EXPIRED', 'unfounded', 5]],
+      'confirmed by its own turn\'s reading; closed, for its position, by the turn that closed it');
+    assert.deepEqual((await state(user, call)).USER.open, []);
+  });
+}
+
+/** One of 0325's functions as it was before it (its own edits taken back), inside a transaction that is rolled back. */
+const [WRITER_0204, SETTLEMENT_0271] = [[1], [2, 3, 4]];
+async function planted(edits, work) {
+  const sql = readFileSync(new URL('./migrations/0325_r3_late_correction_during_the_call_v1.sql', import.meta.url), 'utf8').replaceAll('\r', '');
+  const texts = [...sql.matchAll(/\((\d), '([^']+)',\s*\$e\$([\s\S]*?)\$e\$,\s*\$e\$([\s\S]*?)\$e\$\)/gu)];
+  assert.equal(texts.length, 4, 'four edits, each from and to');
+  await q('BEGIN');
+  try {
+    for (const [, n, fn, was, becomes] of texts.reverse()) {
+      if (!edits.includes(Number(n))) continue;
+      const [{ def }] = await rows("SELECT replace(pg_get_functiondef($1::regprocedure), E'\\r', '') AS def", [fn]);
+      const parts = def.split(becomes);
+      assert.equal(parts.length, 2, `edit ${n} is there once`);
+      await q(parts.join(was));
+    }
+    await work();
+  } finally {
+    await q('ROLLBACK');
+  }
 }
 
 // ------------------------------------------------------------------ E: erasure

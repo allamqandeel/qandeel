@@ -16,6 +16,8 @@ import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 
 import { decodeBase64 } from './base64';
+import type { LiveCallSocket, LiveCallSocketFactory } from './live-call-client';
+import type { LiveCallTransport, UplinkControl, UplinkCounters, UplinkResume } from './live-call-uplink';
 
 export type EngineRoute = 'EARPIECE' | 'SPEAKER';
 /**
@@ -83,6 +85,7 @@ export interface EngineBargeIn {
 }
 
 export type EngineEvent =
+  /** An engine WITHOUT its own uplink only (tests, fakes): the native engines send their packets themselves (R3 WP1). */
   | { readonly type: 'uplink'; readonly captureMs: number; readonly packet: Uint8Array }
   | ({ readonly type: 'playout' } & EnginePlayout)
   | ({ readonly type: 'bargeIn' } & EngineBargeIn)
@@ -122,6 +125,11 @@ export interface VoiceCallEngine {
   enqueueReply(callTurnIndex: number, chunkSeq: number, offsetMs: number, packet: Uint8Array): ReplyAdmission;
   describe(): EngineDescription | null;
   subscribe(listener: (event: EngineEvent) => void): () => void;
+  /**
+   * R3 WP1 (QAN-BL-VOICE-24): one call's own socket and uplink, beside the capture thread, so the microphone never waits
+   * for this thread. Called once per call. Absent only in a fake.
+   */
+  openTransport?(): LiveCallTransport<LiveCallSocketFactory>;
   /** CP2: queue a warning cue now (`notificationText`: the call notification's line from then, Android). */
   playCue?(id: string, kind: CueKind, forceAfterMs: number, notificationText: string | null): CueRequest;
   /** CP2: queue it `dueInMs` from now, on the engine's own clock (the local trigger). */
@@ -221,11 +229,25 @@ interface NativeVoiceCall {
   moveToBackground?(): boolean;
   /** RB-2 / M-2, Android only. */
   clockMark?(token: number): boolean;
+  /** R3 WP1: the call's native link. `linkReset` starts a new call's (empty) uplink. */
+  linkReset(): void;
+  linkOpen(id: number, url: string, protocols: readonly string[], headers: Readonly<Record<string, string>>): void;
+  linkClose(id: number, code: number, reason: string): void;
+  uplinkControl(msgId: number, text: string, ownAckOnly: boolean, playoutOf: number | null): void;
+  uplinkSettle(msgId: number): void;
+  uplinkRaw(text: string): void;
+  uplinkResume(epoch: number, lastMsgId: number, resuming: boolean, fromCaptureMs: number | null): { readonly controls: number; readonly audio: number };
+  uplinkNextCaptureMs(): number;
+  uplinkSetMuted(muted: boolean): void;
+  uplinkHoldBracketed(): void;
+  uplinkStartHeartbeat(): void;
+  uplinkAlive(): void;
+  uplinkCounters(): UplinkCounters;
+  uplinkClear(): void;
   addListener(event: string, listener: (payload: Record<string, unknown>) => void): Subscription;
 }
 
 const NATIVE_EVENTS: readonly [string, (p: Record<string, unknown>) => EngineEvent][] = [
-  ['onUplink', (p) => ({ type: 'uplink', captureMs: p.captureMs as number, packet: decodeBase64(p.packet as string) })],
   ['onPlayout', (p) => ({ type: 'playout', ...(p as unknown as EnginePlayout) })],
   ['onBargeIn', (p) => ({ type: 'bargeIn', ...(p as unknown as EngineBargeIn) })],
   ['onBargeInTrace', (p) => ({ type: 'bargeInTrace', report: p })],
@@ -245,6 +267,64 @@ const NATIVE_EVENTS: readonly [string, (p: Record<string, unknown>) => EngineEve
 const MARK_ECHO_EVENT: [string, (p: Record<string, unknown>) => EngineEvent] =
   ['onMarkEcho', (p) => ({ type: 'markEcho', token: p.token as number, captureMs: typeof p.captureMs === 'number' ? p.captureMs : null })];
 
+/** RFC 6455: the connection closed without a close frame. */
+const ABNORMAL_CLOSURE = 1006;
+
+/** R3 WP1: the native link of one call. Its sockets carry no `send`: only the uplink writes, so nothing can overtake it. */
+function openNativeTransport(native: NativeVoiceCall): LiveCallTransport<LiveCallSocketFactory> {
+  native.linkReset();
+  latestTransport += 1;
+  const own = latestTransport;
+  let current: { readonly id: number; readonly socket: LiveCallSocket & { protocol: string | null } } | null = null;
+  const of = (payload: Record<string, unknown>) => (current !== null && payload.id === current.id ? current.socket : null);
+  const subscriptions = [
+    native.addListener('onLinkOpen', (p) => {
+      const socket = of(p);
+      if (!socket) return;
+      socket.protocol = (p.protocol as string | null) ?? null;
+      socket.onopen?.();
+    }),
+    native.addListener('onLinkMessage', (p) => {
+      const data = typeof p.text === 'string' ? p.text : decodeBase64(p.data as string).buffer;
+      of(p)?.onmessage?.({ data });
+    }),
+    native.addListener('onLinkClose', (p) => of(p)?.onclose?.({ code: typeof p.code === 'number' ? p.code : ABNORMAL_CLOSURE })),
+  ];
+  return {
+    openSocket: (url, protocol, headers) => {
+      nextLinkId += 1;
+      const id = nextLinkId;
+      const socket: LiveCallSocket & { protocol: string | null } = {
+        binaryType: 'arraybuffer', protocol: null, onopen: null, onmessage: null, onclose: null, onerror: null,
+        send: () => { throw new Error('LIVE_CALL_UPLINK_ONLY'); },
+        close: (code, reason) => native.linkClose(id, code ?? 1000, reason ?? ''),
+      };
+      current = { id, socket };
+      native.linkOpen(id, url, typeof protocol === 'string' ? [protocol] : [...protocol], headers);
+      return socket;
+    },
+    uplink: {
+      control: ({ msgId, text, ownAckOnly, playoutOf }: UplinkControl) => native.uplinkControl(msgId, text, ownAckOnly, playoutOf),
+      settle: (msgId) => native.uplinkSettle(msgId),
+      raw: (text) => native.uplinkRaw(text),
+      resume: ({ epoch, lastMsgId, resuming, fromCaptureMs }: UplinkResume) => native.uplinkResume(epoch, lastMsgId, resuming, fromCaptureMs),
+      nextCaptureMs: () => native.uplinkNextCaptureMs(),
+      setMuted: (muted) => native.uplinkSetMuted(muted),
+      holdBracketed: () => native.uplinkHoldBracketed(),
+      startHeartbeat: () => native.uplinkStartHeartbeat(),
+      alive: () => native.uplinkAlive(),
+      counters: () => native.uplinkCounters(),
+      clear: () => {
+        subscriptions.splice(0).forEach((s) => s.remove());
+        if (own === latestTransport) native.uplinkClear(); // never a later call's link
+      },
+    },
+  };
+}
+/** Never reused in this process: an event of an earlier socket is told apart by it. */
+let nextLinkId = 0;
+let latestTransport = 0;
+
 function bind(native: NativeVoiceCall): VoiceCallEngine & { forceBargeIn(): boolean } {
   // RB-2 / M-2: only Android's engine certifies a capture position; iOS stays fail-closed (no clockMark, so no v2 offer).
   const clockMark = Platform.OS === 'android' && typeof native.clockMark === 'function' ? native.clockMark.bind(native) : undefined;
@@ -257,6 +337,7 @@ function bind(native: NativeVoiceCall): VoiceCallEngine & { forceBargeIn(): bool
     setMuted: (muted) => native.setMuted(muted),
     enqueueReply: (callTurnIndex, chunkSeq, offsetMs, packet) => native.enqueueReply(callTurnIndex, chunkSeq, offsetMs, packet),
     describe: () => native.describe(),
+    openTransport: () => openNativeTransport(native),
     forceBargeIn: () => native.forceBargeIn(),
     cutReply: () => native.forceBargeIn(),
     playCue: (id, kind, forceAfterMs, notificationText) => native.playCue(id, kind, forceAfterMs, notificationText),

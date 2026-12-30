@@ -305,7 +305,8 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
   // RE-ANCHORED by ISR-01 Stage 7, the refinement (2026-12-26; declared): 0314 follows 0313 (125 -> 126).
   // RE-ANCHORED by ISR-01, the final focused package (2026-12-27; declared): 0315 follows 0314 (126 -> 127).
   // RE-ANCHORED by Protection & Memory Control (2026-12-28; declared): 0316 follows 0315 (127 -> 128); 0317 follows 0316 (128 -> 129); 0318 follows 0317 (129 -> 130); 0319 follows 0318 (130 -> 131); 0320 follows 0319 (131 -> 132); 0321 follows 0320 (132 -> 133); 0322 follows 0321 (133 -> 134); 0323 follows 0322 (134 -> 135); 0324 follows 0323 (135 -> 136).
-  assert.deepEqual(migrations.slice(-136), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
+  // RE-ANCHORED by R3 WP1 (QAN-BL-INTEL-55; the Product Owner's authorization of WP1, 2026-12-30; declared): 0325 follows 0324 (136 -> 137).
+  assert.deepEqual(migrations.slice(-137), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
     '0191_s8b_05_live_call_ordered_halves_v1.sql', '0192_s8b_05_live_call_barge_in_text_turn_v1.sql',
     '0193_s8b_06_session_finished_calls_read_v1.sql', '0194_intel_04_lifecycle_relation_at_binding_sp_v1.sql',
     '0195_s8b_07_replay_original_audio_source_truth_v1.sql', '0196_s8b_07_transient_media_v1.sql',
@@ -409,7 +410,7 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
       '0319_protection_memory_control_held_knowledge_v1.sql', '0320_protection_memory_control_natural_answers_v1.sql',
       '0321_protection_memory_control_direct_correction_v1.sql',
       '0322_protection_memory_control_older_knowledge_review_v1.sql', '0323_protection_memory_control_leaving_boundary_v1.sql',
-      '0324_protection_memory_control_unread_messages_v1.sql'],
+      '0324_protection_memory_control_unread_messages_v1.sql', '0325_r3_late_correction_during_the_call_v1.sql'],
   'CP2 adds exactly 0190 after 0189, CP3 exactly 0191 after 0190, CP4 exactly 0192 after 0191, S8B-06 CP3 R3 exactly 0193 after 0192, INTEL-04 exactly 0194 after 0193, S8B-07 CP1-A exactly 0195 after 0194, S8B-07 CP1-B exactly 0196 after 0195, COSMOS E-2 Slice B exactly 0197 after 0196');
   const scripts = JSON.parse(read('package.json')).scripts;
   assert.equal(scripts['verify:live-call-authority:integration'], 'node --env-file-if-exists=.env database/verify-migration-0189.mjs');

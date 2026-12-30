@@ -197,7 +197,7 @@ const PLANTED = [
   ['the index and the entries hold the same open items, with the same owner, severity and status', 'an entry deleted', swap('backlog', /\n### `QAN-BL-INTEL-47`[\s\S]*?(?=\n### `)/u, '')],
   ['the index and the entries hold the same open items, with the same owner, severity and status', 'a severity changed in one place', swap('backlog', /(\| `QAN-BL-INTEL-47` \|.*\| )`HIGH`/u, '$1`LOW`')],
   ['an ID appears once in the index and once in the items', 'a row repeated', (d) => swap('backlog', OPEN_ROW, (row) => row + row)(d)],
-  ['every open item is owned by one open step of the Roadmap', 'an owner that closed', swap('roadmap', /^### R3 — Functional Corrections & Core Readiness$/mu, '### R3 — Functional Corrections & Core Readiness — CLOSED')],
+  ['every open item is owned by one open step of the Roadmap', 'an owner that closed', swap('roadmap', /^### R3 — Functional Corrections & COSMOS Completion$/mu, '### R3 — Functional Corrections & COSMOS Completion — CLOSED')],
   ['every open item is owned by one open step of the Roadmap', 'an owner that is not a step', swap('backlog', /(\| `QAN-BL-INTEL-47` \|.*\| )`R3 [^`]+`( \| `HIGH`)/u, '$1`Stage 9`$2')],
   ['every ID of the archived register is still in the index, and nothing closed is reopened silently', 'an item dropped', swap('backlog', OPEN_ROW, '')],
   ['every ID of the archived register is still in the index, and nothing closed is reopened silently', 'a closed item reopened', swap('backlog', /(\| `QAN-BL-INTEL-01` \|.*\| )`CLOSED — TOMBSTONE`/u, '$1`VALIDATION — OPEN`')],

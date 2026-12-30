@@ -770,10 +770,11 @@ async function reconciliation(report) {
     }
   });
 
+  // RE-ANCHORED by 0325 (R3 WP1, QAN-BL-INTEL-55): the comparison names the turn the subject's words belong to (v_own; v_q unless they arrived late).
   await report.section('R3 LEGACY and HELD: the edited settlement writes exactly what the pre-edit definition writes', async () => {
     const ADDED = `      -- ISR-01 (0271, WP2.3): a person whose RECONCILIATION is SHADOW or ACTIVE has the closed subject compared with the
       -- durable reading (nothing for anyone else: the function returns on the person's one mode row).
-      PERFORM cognition_private.reconcile_settled_subject_v1(v_q, v_open, v_confirm);
+      PERFORM cognition_private.reconcile_settled_subject_v1(v_own, v_open, v_confirm);
 `;
     for (const [mode, agree] of [[null, true], [null, false], ['HELD', true]]) {
       const { x, t } = await settleable(mode, agree);
@@ -1018,7 +1019,7 @@ async function controls(report) {
   await report.section('N3 NEGATIVE CONTROL: the settlement without its call - a disagreement under ACTIVE is settled by expiry alone', async () => {
     const d = await settleable('ACTIVE', false);
     await control(async () => {
-      await rewrite(SETTLE, '      PERFORM cognition_private.reconcile_settled_subject_v1(v_q, v_open, v_confirm);\n', '');
+      await rewrite(SETTLE, '      PERFORM cognition_private.reconcile_settled_subject_v1(v_own, v_open, v_confirm);\n', '');
       const r = await one(`SELECT outcome, expired FROM voice_private.settle_call_attention_half_v1($1, $2, 'USER')`, [d.x.call, d.t.idx]);
       assert.deepEqual([r.outcome, r.expired, await itemRows(d.x.u)], ['SETTLED', 1, 0], 'expired, and nothing to reconcile');
     });

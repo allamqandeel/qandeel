@@ -379,8 +379,10 @@ const KOTLIN = `${MODULE}/android/src/main/java/expo/modules/andeelvoicecall`;
 
 test('the one live-call socket lives in src/voice-call; ws:// and the forced cut are the device proof’s alone', () => {
   const mobile = walk('apps/mobile/src').filter((f) => /\.(ts|tsx)$/u.test(f));
+  // RE-ANCHORED by R3 WP1 (QAN-BL-VOICE-24; was: the one JavaScript socket is live-call-client.ts's): the call's socket is
+  // native, beside the capture thread, so no JavaScript of the app opens one at all.
   const sockets = mobile.filter((f) => /\bnew WebSocket\b|\bWebSocket as\b/u.test(strip(read(f))));
-  assert.deepEqual(sockets, ['apps/mobile/src/voice-call/live-call-client.ts']);
+  assert.deepEqual(sockets, []);
   // RE-ANCHORED by S8B-06 CP3 (was: no file of runtime-entry/ or integration/ names the live call): CP3's composition test
   // drives the PRODUCTION phase surface with a call on CP1's fakes, and T-12 keeps every integration test inside the layer
   // (no deep import from outside it). A TEST (`__tests__/`) may import CP1's call FIXTURES (`voice-call/__fixtures__/`) and
@@ -411,7 +413,9 @@ test('the one live-call socket lives in src/voice-call; ws:// and the forced cut
 // S8B-06 CP2 RE-ANCHOR (A6 06-CP2): the module now has an iOS engine and the call lifecycle, owned and pinned by
 // tests/s8b-06-native-call-lifecycle-contract.test.mjs (the exact config, both platforms, the second dependency, which
 // files may speak Telecom). What CP1 pinned here still holds: the CP1 audio ENGINE files carry no call lifecycle, the
-// module logs nothing, writes no file and opens no network, and its audio rules are unchanged.
+// module logs nothing, writes no file, and its audio rules are unchanged.
+// R3 WP1 RE-ANCHOR (QAN-BL-VOICE-24): the module opens ONE network connection, the live call's own socket, in ONE file
+// (LiveCallLink.kt); every other file still opens none, and that file reaches no address of its own.
 test('the native audio engine: a pinned codec, no call lifecycle in the engine, no logging, and VAD after AEC', () => {
   const config = JSON.parse(read(`${MODULE}/expo-module.config.json`));
   assert.deepEqual(config.android, { modules: ['expo.modules.andeelvoicecall.AndeelVoiceCallModule'] });
@@ -420,10 +424,13 @@ test('the native audio engine: a pinned codec, no call lifecycle in the engine, 
   assert.match(gradle, /implementation 'io\.github\.jaredmdobson:concentus:1\.0\.2'/u);
   const kotlin = walk(`${MODULE}/android/src/main/java`).filter((f) => f.endsWith('.kt')).map((f) => strip(read(f))).join('\n');
   for (const forbidden of [/android\.util\.Log\b/u, /\bLog\.[dviwe]\(/u, /println\(/u,
-    /notifee/iu, /expo\.modules\.audio/u, /FileOutputStream|openFileOutput|cacheDir|filesDir/u, /java\.net\.|okhttp/iu]) {
+    /notifee/iu, /expo\.modules\.audio/u, /FileOutputStream|openFileOutput|cacheDir|filesDir/u, /java\.net\./u]) {
     assert.doesNotMatch(kotlin, forbidden, `the native module: ${forbidden}`);
   }
-  for (const file of ['CallAudioEngine.kt', 'OpusCodecs.kt', 'ReplyLedger.kt', 'SpeechOnsetDetector.kt', 'CuePlayer.kt', 'CueSchedule.kt']) {
+  const network = walk(`${MODULE}/android/src/main/java`).filter((f) => f.endsWith('.kt') && /okhttp|okio|Socket\b/u.test(strip(read(f)).replace(/^package .*$/mu, '')));
+  assert.deepEqual(network, [`${KOTLIN}/LiveCallLink.kt`], 'one file holds the call’s socket');
+  assert.doesNotMatch(strip(read(network[0])), /["']\s*(?:https?|wss?):/u, 'the address is the client’s decision, never the module’s');
+  for (const file of ['LiveCallLink.kt', 'LiveCallUplink.kt', 'CallAudioEngine.kt', 'OpusCodecs.kt', 'ReplyLedger.kt', 'SpeechOnsetDetector.kt', 'CuePlayer.kt', 'CueSchedule.kt']) {
     assert.doesNotMatch(strip(read(`${KOTLIN}/${file}`)), /core\.telecom|ConnectionService|MANAGE_OWN_CALLS|startForeground|FOREGROUND_SERVICE|CallStyle|Notification/u, `${file}: the engine has no call lifecycle`);
   }
   const engine = read(`${KOTLIN}/CallAudioEngine.kt`);
