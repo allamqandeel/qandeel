@@ -72,7 +72,6 @@ const W2_02_OWNED_FILES = Object.freeze([
   'scripts/w2/run-w2-02-android-proof.sh',
   'scripts/w2/run-w2-02-ios-proof.sh',
   'scripts/w2/w2-02-ios-home-screen.yaml',
-  '.github/workflows/w2-02-native-launch-proof.yml',
 ]);
 
 const manifest = readJson(MANIFEST_PATH);

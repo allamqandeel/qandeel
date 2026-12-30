@@ -339,7 +339,7 @@ test('§9 — ended versus unknown is the auth owner’s evidence, and no clock 
 // §16 — proof: W2's own, and the W1B proof untouched; §8 the external Email gate; the record
 // ---------------------------------------------------------------------------------------------
 
-test('§16 — the W2 proof is its own: own script, own flows, own workflow, own selector; nothing sources the W1B script', () => {
+test('§16 — the W2 proof is its own: own script, own flows, own selector; nothing sources the W1B script', () => {
   assert.ok(existsSync(new URL('scripts/w2/run-w2-01-proof.sh', root)));
   const script = read('scripts/w2/run-w2-01-proof.sh');
   assert.doesNotMatch(script.replace(/^#[^\n]*$/gmu, ''), /run-w1b-proof\.sh/u, 'the W2 proof does not source or run the W1B script');
@@ -347,9 +347,6 @@ test('§16 — the W2 proof is its own: own script, own flows, own workflow, own
     assert.ok(existsSync(new URL(`apps/mobile/.maestro/${flow}`, root)), `${flow} exists`);
     assert.ok(script.includes(flow) || flow === 'w2-01-choose.yaml', `${flow} is driven`);
   }
-  const workflow = read('.github/workflows/w2-01-visual-proof.yml');
-  assert.match(workflow, /branches: \['feat\/w2-01-final-account-access'\]/u, 'scoped to the W2-01 branch');
-  assert.match(workflow, /script: bash scripts\/w2\/run-w2-01-proof\.sh/u);
   assert.match(read('apps/mobile/scripts/select-w2-proof-entry.mjs'), /process\.env\.W201_VISUAL_PROOF !== '1'/u);
   // The proof root is validation only: no Product module imports it.
   for (const file of MOBILE_PRODUCTION) assert.doesNotMatch(code(read(file)), /__validation__/u, `${file} imports validation tooling`);
