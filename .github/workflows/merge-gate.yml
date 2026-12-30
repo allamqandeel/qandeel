@@ -1,0 +1,32 @@
+name: merge-gate
+# R2 WP5 — the one check that `main` can require. It runs no test: it waits for the gates this change needs, on this exact head, and
+# gives one result (scripts/validation/merge-gate.mjs). It has no path filter on purpose: a required check that never starts would leave a
+# pull request waiting for ever. After the Product Owner's exception is written on the pull request, re-run this workflow only.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+concurrency:
+  group: merge-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+jobs:
+  merge-gate:
+    name: merge-gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - {name: Checkout, uses: actions/checkout@v4, with: {fetch-depth: 0}}
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with: {node-version: '22', cache: npm}
+      - {name: Install dependencies from the root lockfile, run: npm ci --ignore-scripts --no-audit --no-fund}
+      - name: Read the gates of this pull request and give one result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/validation/merge-gate.mjs --pr "$PR" --head "$HEAD" --base "$BASE"

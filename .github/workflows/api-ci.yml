@@ -98,6 +98,7 @@ jobs:
       - {name: Verify the iOS World gate composition (no deferred first-tap case in the mandatory gate), run: npm run test:cosmos-ios-world-gate-composition-contract}
       - {name: Verify the iOS World gate Maestro evidence (QAN-BL-CI-04; no-answer steps are never FAIL), run: npm run test:ci-04-maestro-evidence-contract}
       - {name: "Verify that CI results mean what they say (R2 WP1; one proof cleanup, three results, the named preflight)", run: npm run test:r2-trust-contract}
+      - {name: "Verify merge-gate (R2 WP5; four honest results, no general exception, a gate it cannot read blocks)", run: npm run test:r2-merge-gate-contract}
       - {name: Verify W3-MEGA-U U1 ANDEEL Understanding projection authority static contract, run: npm run test:w3-mega-u1-understanding-projection-contract}
       - {name: Verify W3-MEGA-U U2 exact-revision discussion focus (API side of the U2 surface contract), run: npm run test:w3-mega-u2-understanding-surface-contract}
       - {name: Verify W3-MEGA-U U3 Contested / Under Review runtime static contract, run: npm run test:w3-mega-u3-contested-runtime-contract}

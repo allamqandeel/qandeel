@@ -12,11 +12,13 @@ const run = (name) => JSON.parse(read(`tests/fixtures/ci-verdict/${name}.json`))
 const known = JSON.parse(read('scripts/validation/known-main-failures.json')).failures;
 
 test('the three real runs of main 491785e4: a missing machine is NOT TESTED, the app defect is PRODUCT FAILED', () => {
-  const mobile = judgeRun(run('mobile-ci'), { known });
+  // What was known when these three ran; the live list has moved on since.
+  const then = [{ workflow: 'Mobile CI', job: 'iOS Release simulator app — BUILD PRODUCER' }, { workflow: 'iOS World gate (COSMOS stages, touch)', job: 'iOS World gate — iPhone SE (3rd generation)|iPhone 16e en' }];
+  const mobile = judgeRun(run('mobile-ci'), { known: then });
   assert.equal(mobile.result, 'ENVIRONMENT FAILED');
   assert.deepEqual(mobile.notTested, ['iOS Release simulator app — BUILD PRODUCER']);
   assert.equal(mobile.jobs.find((j) => j.name === 'Validation evidence (VAL-01)').result, 'FOLLOWS');
-  const world = judgeRun(run('world-gate'), { known });
+  const world = judgeRun(run('world-gate'), { known: then });
   assert.equal(world.result, 'ENVIRONMENT FAILED');
   assert.equal(world.jobs.filter((j) => j.result === 'PASSED').length, 3);
   const call = judgeRun(run('live-call-gate'), { cases: readCases('case\tresult\tdetail\nITG-01\tPASS\tx\nITG-03\tFAIL\tlost\nITG-07\tNOT TESTED\tnot reached\n'), known });
@@ -41,7 +43,8 @@ test('nothing red reads as a pass, and doubt reads as a product failure', () => 
   const gate = job('failure', [{ name: 'Prove', conclusion: 'failure' }]);
   assert.equal(judgeJob(gate, [{ name: 'A', result: 'NOT TESTED', detail: 'INFRASTRUCTURE: no driver' }]).result, 'ENVIRONMENT FAILED');
   assert.equal(judgeJob(gate, [{ name: 'A', result: 'NOT TESTED', detail: 'INFRASTRUCTURE: no driver' }, { name: 'B', result: 'FAIL', detail: '' }]).result, 'PRODUCT FAILED');
-  assert.equal(judgeJob(gate, [{ name: 'A', result: 'NOT TESTED', detail: 'not reached' }]).result, 'PRODUCT FAILED');
+  assert.equal(judgeJob(gate, [{ name: 'A', result: 'NOT TESTED', detail: 'not reached' }]).result, 'NOT TESTED', 'its own name, and it still blocks');
+  assert.equal(judgeJob(gate, [{ name: 'A', result: 'NOT TESTED', detail: 'INFRASTRUCTURE: no driver' }, { name: 'B', result: 'NOT TESTED', detail: 'did not open' }]).result, 'NOT TESTED', 'one unexplained case is not excused by the others');
 });
 
 test('every known failure names an open item, its owner and what removes it, and points at a real workflow', () => {
