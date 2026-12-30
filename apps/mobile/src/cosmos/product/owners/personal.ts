@@ -46,7 +46,7 @@ import type { CameraIntent } from '../../../state';
 import { createPersonalLayers, PERSONAL_DEPTHS, personalDrawList, personalScene, personalStageWords, rungWordsOf } from '../../core/adapters';
 import type { NasijView } from '../../core/camera';
 import { attentionFieldOf, lightReachOf, rungScale, type AttentionField, type AttentionMark, type SceneInput, type Stage, type StageWords } from '../../core/stage';
-import type { ProvisionalAttentionLayer } from '../../../call/provisional-attention';
+import { EMPTY_ATTENTION_LAYER, type ProvisionalAttentionLayer } from '../../../call/provisional-attention';
 import type { HistoricalDisclosure } from '../../../projection';
 import { KNOWLEDGE_MOTION_RETAINED, createKnowledgeObserver, knowledgeMotionOf, type KnowledgeMotionItem } from '../knowledge-motion';
 import {
@@ -245,12 +245,18 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
   };
   const layersOf = createPersonalLayers();
 
+  /**
+   * R3 WP1: the call's provisional attention belongs to NOW. At a pinned moment the map shows only what was known there, so
+   * the layer is empty (no hindsight); it returns with Follow Live.
+   */
+  const attentionHere = (): ProvisionalAttentionLayer => (store.getState().temporal.kind === 'FOLLOW_LIVE' ? call.getAttention() : EMPTY_ATTENTION_LAYER);
+
   const compiled = memo<readonly unknown[], { list: Stage; held: boolean[]; inputs: (SceneInput | null)[]; unplaced: CosmosUnplaced[] }>(() => {
     const { request, byRung } = contexts();
     const track = motion.length === 0 ? undefined : new Set(motion.map((item) => item.id));
     const ref = decodeInspectionRef(store.getState().inspection);
     const inspected = ref === null ? null : `${ref.family}:${ref.id}${ref.appearance === null ? '' : `@${ref.appearance.bindingId}`}`;
-    const attention = attentionMarksOf(call.getAttention());
+    const attention = attentionMarksOf(attentionHere());
     // QRE-02 correction round 01: in a close view the unassociated marks keep their own field of the view (the stage's
     // `attentionFieldOf`, the rule Replay and the video use); at WORLD, and with no mark, nothing changes.
     const field = attention === undefined ? null : fieldOf();
@@ -280,7 +286,7 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
     const decoded = currentCamera(store);
     if (request === null || !decoded.ok) return loading('LOADING');
     const entry = bundle.projection.lookup(request.sessionId, request.tc, request.depth);
-    const { list, held, inputs, unplaced } = compiled([projection.revision(), state.inspection, request.sessionId, request.tc, request.depth, call.getAttention().marks, motion, call.getAttention().marks.length === 0 ? '' : fieldOf()?.id ?? '']);
+    const { list, held, inputs, unplaced } = compiled([projection.revision(), state.inspection, request.sessionId, request.tc, request.depth, attentionHere().marks, motion, attentionHere().marks.length === 0 ? '' : fieldOf()?.id ?? '']);
     const rung = PERSONAL_DEPTHS.indexOf(request.depth);
     // A read not held is LOADING to the stage, which says nothing for it either way: the production chrome (T-08) is
     // what tells a reader that a read failed, exactly as before. MAP-RECOVERY-01 (M2): a read on its way while the rung
