@@ -14,6 +14,8 @@
 WP4 was first pointed at `main`, after WP3. Each of the two can be reverted alone; both reverts were tried on `main` and apply cleanly.
 After each merge, API CI and Mobile CI on `main` accepted the identical content and repeated no test.
 
+**One red run after the merges:** the live-call gate that WP3 started on `main` by itself (run 52660720755) is ENVIRONMENT FAILED. GitHub gave it no iPhone machine and not one step ran. It proves nothing either way and was not started again. The last real result of that gate on `main` is the pass on `af4412b0`.
+
 ## 2. The gain
 
 | | Before | Now |
@@ -46,7 +48,7 @@ Merges 449 and 450 were made on the Product Owner's written exceptions. With `me
 
 | No. | Criterion | State |
 |---|---|---|
-| 1 | An identical merge is not repeated | met, on three real merges |
+| 1 | An identical merge is not repeated | met, on three real merges (API CI and Mobile CI) |
 | 2 | Any difference brings the full cycle back | met by contract |
 | 3 | One full real API CI run in the new structure | met |
 | 4 | Every earlier proof still runs | met |
