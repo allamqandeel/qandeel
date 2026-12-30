@@ -190,6 +190,7 @@ jobs:
       - {name: Type-check the API, run: npm run typecheck:api}
       - {name: Type-check the API scripts and proofs, run: npm run typecheck:api-scripts}
       - {name: "Type-check the operator scripts still in use (R2 WP4; a retired one says so on its first line)", run: npm run typecheck:operator-scripts}
+      - {name: "Verify the upkeep rules (R2 WP4; accepted Expo differences, operator scripts, the Expo check under a quiet npm)", run: npm run test:r2-upkeep-contract}
       - &build-api {name: Build the API, run: npm run build:api}
       - {name: Verify Foundation integration / regression gate, run: npm run verify:foundation-integration-gate}
 

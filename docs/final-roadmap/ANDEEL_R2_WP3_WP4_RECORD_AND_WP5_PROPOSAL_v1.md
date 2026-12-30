@@ -1,6 +1,6 @@
 # ANDEEL — R2 WP3 and WP4 Record, and WP5 Proposal, v1 (2026-12-29)
 
-**Status:** implemented locally on `ci/r2-wp3-impact` and `ci/r2-wp4-upkeep`, on top of WP2. Not accepted until CI proves them.
+**Status:** on `ci/r2-wp3-impact` and `ci/r2-wp4-upkeep`, on top of WP1 and WP2, which are merged as `af4412b0`. Push approved on 2026-12-30. Not accepted until CI proves them and the Product Owner approves their merge. Each package has its own pull request and can be reverted alone.
 **Contract:** [R2](ANDEEL_R2_CI_ENGINEERING_EFFICIENCY_EXECUTION_CONTRACT_v1.md). **Cost:** USD 0.00. No product code or migration changed.
 
 ## 1. WP3 — Tests by impact
@@ -58,18 +58,6 @@ Each was planted in place, run against the suite that owns the area, and put bac
 
 These ran locally, one suite each. They do not show a whole CI cycle turning red.
 
-## 5. WP5 — Proposal for the protection of `main`
+## 5. WP5
 
-**Not applied. It changes a repository setting and needs its own approval.**
-
-Today the rule on `main` refuses deletion and forced pushes and asks for a pull request. It requires no check, so a red pull request can be merged.
-
-**Proposed:** require one check, `merge-gate`, that always runs and reads the plan and the result of every gate. GitHub leaves a required check waiting for
-ever when a path filter keeps its workflow from starting, and our gates have such filters. So the gates themselves must not be required directly.
-
-- It is green only when every gate that the change needs passed, or was kept or skipped with a named reason.
-- A product failure, an environment failure and a missing result all block.
-- No one bypasses it silently. An exception is the Product Owner's recorded decision for one pull request.
-
-**When:** after WP1 to WP3 are merged and have been stable for a period the Product Owner accepts. While `ITG-03` (`VOICE-24`) is open, the live-call gate stays red
-whenever it runs, so R3's correction should come first, or that gate should join later.
+The proposal, with its two separate decisions, is in [its own document](ANDEEL_R2_WP5_PROPOSAL_v1.md). Nothing of it is applied.

@@ -1,6 +1,6 @@
 # ANDEEL — R2 WP2: No Repeated Work, Record v1 (2026-12-29)
 
-**Status:** pushed as pull request 449, not merged. API CI passed on it in the new structure ([report](ANDEEL_R2_PROGRESS_AND_COMPARISON_REPORT_v1.md)).
+**Status:** merged with WP1 through pull request 449 as `af4412b0` (2026-12-30). The merge was the first accepted identical one: API CI on `main` took 2.3 min and repeated no test. API CI passed on it in the new structure ([report](ANDEEL_R2_PROGRESS_AND_COMPARISON_REPORT_v1.md)).
 **Contract:** [R2](ANDEEL_R2_CI_ENGINEERING_EFFICIENCY_EXECUTION_CONTRACT_v1.md) WP2. **Cost:** USD 0.00. No product code or migration changed.
 
 ## 1. API CI is five jobs side by side
