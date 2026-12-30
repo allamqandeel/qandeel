@@ -19,7 +19,7 @@
   behind closed gates. Plans, Credits, payment, reporting and blocking do not exist yet.
 - **R1 and R2 are closed and merged** ([R2 record](docs/final-roadmap/ANDEEL_R2_CLOSURE_RECORD_v1.md)). **Current step:** the R3 scope is approved with
   amendments ([decision](docs/final-roadmap/ANDEEL_R3_SCOPE_APPROVAL_AND_WP0_AUTHORIZATION_PO_DECISION_2026-12-30.md)). Its diagnosis WP0 and [contract V2](docs/final-roadmap/ANDEEL_R3_EXECUTION_CONTRACT_v2.md) are approved ([decision](docs/final-roadmap/ANDEEL_R3_V2_APPROVAL_AND_WP1_AUTHORIZATION_PO_DECISION_2026-12-30.md)).
-  WP1 (calls and the live map) is built **locally only** and waits for the Product Owner's review ([report](docs/final-roadmap/ANDEEL_R3_WP1_REPORT_v1.md)); its iPhone part is not compiled and no phone has run it. No later package is authorised. COSMOS is completed, not redesigned.
+  WP1 (calls and the live map) is built **locally only** and waits for the Product Owner's review ([report](docs/final-roadmap/ANDEEL_R3_WP1_REPORT_v1.md)); its device round is authorised ([decision](docs/final-roadmap/ANDEEL_R3_WP1_DEVICE_VALIDATION_PO_DECISION_2026-12-30.md)): HONOR passed with two notes, the iPhone has not run it. No later package is authorised. COSMOS is completed, not redesigned.
   The comprehensive engineering review E1 comes after R11 and before R12 ([decision](docs/final-roadmap/ANDEEL_R3_DIRECTION_AND_E1_POSTPONEMENT_PO_DECISION_2026-12-30.md)).
 - **None of the five core capabilities is accepted yet** ([matrix](QANDEEL_PRODUCT_ROADMAP.md) §8). Matching has no judgement of fit so far.
 - **Open obligations:** 121, of which 57 block launch.
