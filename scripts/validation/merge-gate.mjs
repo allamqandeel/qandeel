@@ -95,7 +95,7 @@ export function decide({ gates, exceptions, finished = true, rebased = null }) {
         why: skipped.length > 0 ? `its plan found that the change cannot reach these, or kept their earlier result: ${skipped.join('; ')}` : '' };
     }
     const lost = lostOf(verdict, run.casesOf, run.jobs);
-    return { name, run: run.id, result: verdict.result, blocks: true, lost, why: verdict.jobs.filter((j) => BLOCKING.includes(j.result)).map((j) => `${j.name}: ${j.why}`).join('; ') + `. Not passed: ${lost.join('; ')}` };
+    return { name, run: run.id, result: verdict.result, blocks: true, lost, why: verdict.jobs.filter((j) => BLOCKING.includes(j.result)).map((j) => `${j.name}: ${j.why}`).join('; ') + `. Not passed: ${lost.join('; ')}${run.aside ? `. ${run.aside}` : ''}` };
   });
   for (const row of rows) {
     if (!row.blocks || row.result === 'RUNNING' || !row.run) continue; // a gate that never started has nothing to accept
@@ -128,7 +128,7 @@ const api = (path) => JSON.parse(call('gh', ['api', path]));
 const CASE_TABLES = {
   '.github/workflows/cosmos-ios-world-gate.yml': { steps: /^(World gate \(|Native gestures \(|Results$)/u, table: /[\\/]gate[\\/]results\.tsv$/u,
     artifact: (job) => (/iPhone 17 en$/u.test(job) ? 'ios-world-gate-i17-en' : /iPhone 17 ar$/u.test(job) ? 'ios-world-gate-i17-ar' : /16e en$/u.test(job) ? 'ios-world-gate-small-en' : null) },
-  '.github/workflows/ios-targeted-gate.yml': { steps: /^Prove the live call/u, table: /[\\/]results\.tsv$/u, artifact: (job, names) => (/live call/u.test(job) ? names.find((n) => n.startsWith('ios-targeted-gate-live-call-')) ?? null : null) },
+  '.github/workflows/ios-targeted-gate.yml': { steps: /^Prove the live call/u, table: /[\\/]results\.tsv$/u, aside: /[\\/]ui-touch\.tsv$/u, artifact: (job, names) => (/live call/u.test(job) ? names.find((n) => n.startsWith('ios-targeted-gate-live-call-')) ?? null : null) },
 };
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
 
@@ -148,6 +148,8 @@ export function readRun(file, r) {
     try {
       call('gh', ['run', 'download', String(r.id), '-R', REPO, '-n', artifact, '-D', dir]);
       const found = walk(dir).filter((f) => rule.table.test(f));
+      const aside = walk(dir).filter((f) => rule.aside?.test(f)).flatMap((f) => readCases(readFileSync(f, 'utf8').replace(/\r\n/gu, '\n'))).filter((c) => c.result !== 'PASS');
+      if (aside.length > 0) run.aside = `Reported apart by the gate, not deciding: ${aside.map((c) => `${c.name} ${c.result}`).join('; ')}`;
       if (found.length === 1) tables.set(job.name, readCases(readFileSync(found[0], 'utf8').replace(/\r\n/gu, '\n')));
     } catch { /* no table: the job is judged without one, which is the stricter answer */ } finally { rmSync(dir, { recursive: true, force: true }); }
   }

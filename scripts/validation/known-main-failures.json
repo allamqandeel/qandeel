@@ -43,9 +43,9 @@
       "job": "iOS World gate — iPhone 17 ar",
       "case": "S-TAP",
       "kind": "TEST",
-      "item": "QAN-BL-CI-04",
-      "owner": "R2",
-      "what": "NOT TESTED on af4412b0 with S-EXPANDED, S-SOURCES and S-CONV-ENTRY: the Shared World did not open again. They passed on the same content in run 52610201093. The cause is not established.",
+      "item": "QAN-BL-NAV-07",
+      "owner": "R3",
+      "what": "NOT TESTED on af4412b0 with S-EXPANDED, S-SOURCES and S-CONV-ENTRY: the Shared World did not open again. They passed on the same content in run 52610201093. After the tap on its tab the app stayed in the Personal conversation; the cause is not established.",
       "removedBy": "one clean run of the cell, or the cause found and corrected"
     },
     {
@@ -53,9 +53,9 @@
       "job": "iOS World gate — iPhone 17 en",
       "case": "X:testPublicSearchExecutedWhileTheSectionListIsOpenShowsItsAnswer",
       "kind": "PRODUCT",
-      "item": "QAN-BL-CI-04",
-      "owner": "R2",
-      "what": "FAIL on af4412b0: the Public World did not open. It passed on the same content in run 52610201093. The cause is not established, so it is not called an environment failure.",
+      "item": "QAN-BL-NAV-07",
+      "owner": "R3",
+      "what": "FAIL on af4412b0: the Public World did not open. It passed on the same content in run 52610201093. After the tap on its tab the app stayed in the Personal conversation; the cause is not established, so it is not called an environment failure.",
       "removedBy": "the cause found and corrected, then a passing run"
     }
   ]

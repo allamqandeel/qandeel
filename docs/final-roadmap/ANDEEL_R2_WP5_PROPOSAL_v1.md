@@ -1,6 +1,6 @@
 # ANDEEL — R2 WP5 Proposal, v1 (2026-12-30)
 
-**Status:** PROPOSED. Nothing in it is applied. It holds **two separate decisions** for the Product Owner; either can be approved without the other.
+**Status:** APPROVED by the Product Owner with conditions ([decision](ANDEEL_R2_FINAL_INTEGRATION_WP5_PO_DECISION_2026-12-30.md)); carried out in [the closure report](ANDEEL_R2_CLOSURE_REPORT_v1.md). One part was dropped: letting the iPhone gates through in general. The settings of `main` still wait for approval. It holds **two separate decisions** for the Product Owner; either can be approved without the other.
 **Cost:** USD 0.00. No product code or migration changes.
 
 ## Decision A — Protection of `main`
