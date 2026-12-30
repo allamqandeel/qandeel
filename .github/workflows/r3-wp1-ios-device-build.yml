@@ -17,7 +17,7 @@ on:
     branches: ['qre/r3-wp1-ios-device-build']
 concurrency:
   group: r3-wp1-ios-device-build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 permissions:
   contents: read
 env:
