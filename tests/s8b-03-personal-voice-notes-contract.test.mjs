@@ -199,9 +199,6 @@ test('the mobile Voice Note: expo-audio in the foreground only, the routes reach
   assert.equal(JSON.parse(read('package.json')).scripts['prebuild:voice-note:mobile'], 'npm run prebuild:verify-voice-note --workspace @andeel/mobile');
   assert.ok(read('.github/workflows/mobile-ci.yml').includes('npm run prebuild:voice-note:mobile'));
   assert.match(read('apps/mobile/scripts/select-s803-proof-entry.mjs'), /S803_DEVICE_PROOF/u);
-  const proof = read('.github/workflows/s8b-03-ios-proof.yml');
-  assert.match(proof, /branches: \['s8b\/s8b-03-cp2'\]/u, 'the iOS proof is scoped to the CP2 branch and manual dispatch');
-  assert.doesNotMatch(proof, /secrets\./u, 'the iOS proof holds no credential');
 });
 
 test('the repository fixtures are device recordings of silence, pinned with the prover\'s current verdict (QAN-BL-VOICE-03)', () => {

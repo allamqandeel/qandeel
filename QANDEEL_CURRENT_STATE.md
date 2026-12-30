@@ -13,14 +13,14 @@
 ## 1. In short
 
 - **ANDEEL is a large, working product in development. It is not hosted, not released and not cleared for real personal data.**
-- `main` is `c56b70f8` (pull request 446, 2026-12-29): R1, documents and their tests only. The code is that of `491785e4` (pull request 445).
+- `main` is `5f8a8f19` (pull request 451, 2026-12-30): R1 and R2 WP1 to WP4, that is documents, checks and CI only. The product code is that of `491785e4` (pull request 445).
 - Database migrations `0001` to `0324` are on `main`. **Next migration: `0325`.** None of the later ones is hosted.
 - Personal is the most complete part. Shared, Public, Introductions, voice, calls and Replay are built to a large extent and stand
   behind closed gates. Plans, Credits, payment, reporting and blocking do not exist yet.
-- **R1 is closed and merged.** **Current steps:** R2 (authorized, in progress) and, beside it, the
+- **R1 is closed and merged.** **Current steps:** R2 (WP1 to WP4 merged; [final report](docs/final-roadmap/ANDEEL_R2_CLOSURE_REPORT_v1.md) with the Product Owner) and, beside it, the
   Knowledge World Vision Review, a discussion with no change of code. **R3 and R4 are on hold** until that review is decided.
 - **None of the five core capabilities is accepted yet** ([matrix](QANDEEL_PRODUCT_ROADMAP.md) §8). Matching has no judgement of fit so far.
-- **Open obligations:** 123, of which 57 block launch.
+- **Open obligations:** 122, of which 57 block launch.
 
 ---
 
@@ -81,7 +81,9 @@ final product. *Gated* means built, but switched off or not qualified for real u
 
 Pull request 445 was merged with **documented exceptions for engineering integration only**. Its iPhone live-call gate failed on two
 cases (`ITG-T9`, `UT-1`) and its World gate did not complete, although no case in it failed. They are not passes, and those cases are
-mandatory in R4. `main` has no required checks today (`QAN-BL-CI-19`, R2).
+mandatory in R4. `main` has no required checks today; `merge-gate` is proposed for it (`QAN-BL-CI-19`, R2).
+
+**Newer runs on `af4412b0` (2026-12-30), the same product code:** API CI and Mobile CI passed; the live-call gate passed every case; the World gate failed one case and left five NOT TESTED (`QAN-BL-NAV-07`, `QAN-BL-CI-04`).
 
 ---
 

@@ -69,7 +69,7 @@ Closed locally on 2026-12-29 with the Product Owner's approval; it reaches `main
 - **Scope:** reuse evidence on identical content, remove repeated cycles, split long paths safely, fix test-data leakage, tell a product failure from an environment failure, choose tests by impact with a fallback to the full set, repair old or disconnected tests, accept real-device evidence for equivalent cases. Full verification before release stays.
 - **Can start when:** **authorized 2026-12-29** under its [execution contract](docs/final-roadmap/ANDEEL_R2_CI_ENGINEERING_EFFICIENCY_EXECUTION_CONTRACT_v1.md). Pushing, merging and repository settings need their own approval.
 - **Complete when:** the contract's criteria are met, with no check weakened and no unrun test counted as passed.
-- **Backlog items (8).** Release blockers: `CI-04`, `CI-12`. Others: `CI-02`, `CI-03`, `CI-05`, `CI-08`, `CI-18`, `CI-19`.
+- **Backlog items (6).** Release blockers: `CI-04`, `CI-12`. Others: `CI-02`, `CI-03`, `CI-18`, `CI-19`.
 
 ### Decision point — Knowledge World Vision Review
 
@@ -84,7 +84,7 @@ re-scopes R4, and may touch R8 and R10. [Reference](docs/final-roadmap/ANDEEL_KN
 - **Scope:** the remaining core functions; integrity of knowledge, correction and forgetting; ambiguous approvals that could delete by mistake; correct activation of the approved architecture (§4); defects people feel; the core Map problems (§5); the obligations restored from Future Improvements.
 - **Can start when:** the Vision Review is decided and a revised contract is approved. **On hold until then.** It is best run after the parts of R2 that make its results trustworthy.
 - **Complete when:** every item below is closed on evidence, and the running app is proven to use the one approved path.
-- **Backlog items (22).** Release blockers: `MOB-01`, `INTEL-22`, `INTEL-47`, `INTEL-52`, `VOICE-24`, `INTEL-55`, `INTEL-53`. Others: `VIS-01`, `NOTIF-03`, `VOICE-03`, `MOB-02`, `VIS-04`, `AI-10`, `VIS-06`, `MOB-07`, `INTEL-38`, `INTEL-42`, `INTEL-44`, `INTEL-46`, `CONV-01`, `INTEL-54`, `REPLAY-SEL-01`.
+- **Backlog items (23).** Release blockers: `MOB-01`, `INTEL-22`, `INTEL-47`, `INTEL-52`, `VOICE-24`, `INTEL-55`, `INTEL-53`. Others: `VIS-01`, `NOTIF-03`, `VOICE-03`, `MOB-02`, `VIS-04`, `AI-10`, `VIS-06`, `MOB-07`, `INTEL-38`, `INTEL-42`, `INTEL-44`, `INTEL-46`, `CONV-01`, `INTEL-54`, `REPLAY-SEL-01`, `NAV-07`.
 
 ### R4 — Final Integrated Real Experience
 

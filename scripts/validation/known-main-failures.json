@@ -1,5 +1,5 @@
 {
-  "about": "What is known to fail, or was not tested, on main at 491785e4 (2026-12-29). R2 WP1. An entry never turns a red result green; it says who owns it and what removes it. Delete the entry in the change that removes the failure.",
+  "about": "What is known to fail, or was not tested, on main. First read at 491785e4 (2026-12-29), last at af4412b0 (2026-12-30). R2. An entry never turns a red result green; it says who owns it and what removes it. Delete the entry in the change that removes the failure.",
   "failures": [
     {
       "workflow": "iOS Targeted Gate (live call)",
@@ -7,7 +7,7 @@
       "kind": "PRODUCT",
       "item": "QAN-BL-VOICE-24",
       "owner": "R3",
-      "what": "The app stops sending the microphone when the first understanding reaches the map; past 3 seconds the server ends the connection. The test is right and stays as it is.",
+      "what": "The app stops sending the microphone when the first understanding reaches the map; past 3 seconds the server ends the connection. The test is right and stays as it is. It passed on af4412b0; the cause is not corrected.",
       "removedBy": "the correction of the app in R3, then a passing run"
     },
     {
@@ -16,7 +16,7 @@
       "kind": "PRODUCT",
       "item": "QAN-BL-INTEL-55",
       "owner": "R3",
-      "what": "A correction that arrives after its turn settles is not shown on the live map. The Product Owner decided on 2026-12-29 that it must be. The test stays as it is. Not reached on 491785e4.",
+      "what": "A correction that arrives after its turn settles is not shown on the live map. The Product Owner decided on 2026-12-29 that it must be. The test stays as it is. It passed on af4412b0, which does not prove the correction.",
       "removedBy": "the correction of the app in R3, then a passing run"
     },
     {
@@ -25,26 +25,38 @@
       "kind": "TEST",
       "item": "QAN-BL-CI-12",
       "owner": "R2",
-      "what": "The flow read Arabic only on an English simulator, and the simulator can drop its one tap during a call. Corrected in R2 WP1, not yet proven on an iPhone run.",
-      "removedBy": "one run that shows ITG-T9 passing in its three phases"
+      "what": "Corrected in R2 WP1. It passed on main at af4412b0 (run 52645834410) and failed on WP3 (run 52653233570): on an overloaded machine (load 161) the first capability read of the call did not finish in time, so the action was not prepared. CI-12 stays open.",
+      "removedBy": "the evidence that closes CI-12"
     },
     {
       "workflow": "iOS World gate (COSMOS stages, touch)",
       "job": "iOS World gate — iPhone SE (3rd generation)|iPhone 16e en",
-      "kind": "ENVIRONMENT",
+      "case": "X-PAN-ZOOMED",
+      "kind": "TEST",
       "item": "QAN-BL-CI-04",
       "owner": "R2",
-      "what": "No machine took the job. The small iPhone was not tested.",
-      "removedBy": "one clean run, or the equivalent evidence from a real device named in the R2 contract"
+      "what": "NOT TESTED: dimmed beads fall under the measuring tool's size floor, and the fixed depth rail covers two of the five.",
+      "removedBy": "equivalent evidence from a real device named in the R2 contract, or a correction with the Map work"
     },
     {
-      "workflow": "Mobile CI",
-      "job": "iOS Release simulator app — BUILD PRODUCER",
-      "kind": "ENVIRONMENT",
-      "item": "QAN-BL-CI-04",
-      "owner": "R2",
-      "what": "No machine took the build, so the iPhone start-up check did not run either.",
-      "removedBy": "one run in which the build is given a machine"
+      "workflow": "iOS World gate (COSMOS stages, touch)",
+      "job": "iOS World gate — iPhone 17 ar",
+      "case": "S-TAP",
+      "kind": "TEST",
+      "item": "QAN-BL-NAV-07",
+      "owner": "R3",
+      "what": "NOT TESTED on af4412b0 with S-EXPANDED, S-SOURCES and S-CONV-ENTRY: the Shared World did not open again. They passed on the same content in run 52610201093. After the tap on its tab the app stayed in the Personal conversation; the cause is not established.",
+      "removedBy": "one clean run of the cell, or the cause found and corrected"
+    },
+    {
+      "workflow": "iOS World gate (COSMOS stages, touch)",
+      "job": "iOS World gate — iPhone 17 en",
+      "case": "X:testPublicSearchExecutedWhileTheSectionListIsOpenShowsItsAnswer",
+      "kind": "PRODUCT",
+      "item": "QAN-BL-NAV-07",
+      "owner": "R3",
+      "what": "FAIL on af4412b0: the Public World did not open. It passed on the same content in run 52610201093. After the tap on its tab the app stayed in the Personal conversation; the cause is not established, so it is not called an environment failure.",
+      "removedBy": "the cause found and corrected, then a passing run"
     }
   ]
 }
