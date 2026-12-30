@@ -85,6 +85,11 @@ export class LiveCallSession {
   private sent: Mark | null = null;
   private personMuted = false;
   private held = false;
+  /**
+   * R3 WP1: a REPLY_RESUME that came while another call has the audio. The server resumes a cut reply at the MUTE a hold
+   * sends, and the engine plays nothing while held: the resume and its packets wait here and are played once it ends.
+   */
+  private heldResume: { readonly callTurnIndex: number; readonly fromChunkSeq: number; readonly packets: Array<{ chunkSeq: number; offsetMs: number; packet: Uint8Array }> } | null = null;
   private endSent = false;
   /** CP3: the reply the engine last reported heard, until it drains or is cut (ANDEEL is audible). */
   private audibleTurn: number | null = null;
@@ -204,15 +209,7 @@ export class LiveCallSession {
         return;
       case 'replyAudio': {
         const { callTurnIndex, chunkSeq, offsetMs, packet } = event.frame;
-        if (callTurnIndex < this.closedBelow) {
-          this.emit({ source: 'session', event: { type: 'replyAdmission', callTurnIndex, chunkSeq, admission: 'LATE_AFTER_CUT' } });
-          return;
-        }
-        // A newer reply exists only after its commit closed every older one: what is still queued of those is not played.
-        if (this.queuedTurn !== null && callTurnIndex > this.queuedTurn) this.cutClosed(this.queuedTurn, 'NEWER_REPLY');
-        const admission = this.engine.enqueueReply(callTurnIndex, chunkSeq, offsetMs, packet);
-        if (admission === 'ACCEPT') this.queuedTurn = Math.max(this.queuedTurn ?? -1, callTurnIndex);
-        this.emit({ source: 'session', event: { type: 'replyAdmission', callTurnIndex, chunkSeq, admission } });
+        this.replyAudio(callTurnIndex, chunkSeq, offsetMs, packet);
         return;
       }
       case 'turnCommitted':
@@ -231,10 +228,11 @@ export class LiveCallSession {
         // RECOVERY-01 Task 10 (v4): no turn followed the onset that cut this reply, so it plays on. Only the reply cut here
         // by the person's onset, and only while the server has not closed it: a superseded reply never comes back.
         const { callTurnIndex, fromChunkSeq } = event.message;
-        const resumed = callTurnIndex >= this.closedBelow && callTurnIndex === this.cutThrough && !this.held
-          && this.engine.resumeReply?.(callTurnIndex, fromChunkSeq) === true;
-        if (resumed) this.cutThrough = callTurnIndex - 1;
-        this.emit({ source: 'session', event: { type: 'replyResume', callTurnIndex, fromChunkSeq, resumed } });
+        if (this.held && callTurnIndex >= this.closedBelow && callTurnIndex === this.cutThrough) {
+          this.heldResume = { callTurnIndex, fromChunkSeq, packets: [] };
+          return;
+        }
+        this.resumeReply(callTurnIndex, fromChunkSeq);
         return;
       }
       case 'connection':
@@ -331,6 +329,7 @@ export class LiveCallSession {
       case 'resume':
         this.held = false;
         this.syncMute(event.captureMs, 'HOLD');
+        this.resumeAfterHold();
         return;
       case 'markEcho': {
         const mark = this.marks.get(event.token);
@@ -375,6 +374,39 @@ export class LiveCallSession {
     this.flushPlayout('CUT');
     this.client.sendBargeIn(event.callTurnIndex, event.onsetCaptureMs);
     this.emit({ source: 'session', event: { type: 'bargeInSent', callTurnIndex: event.callTurnIndex, captureMs: event.onsetCaptureMs } });
+  }
+
+  /** One reply packet towards the engine. */
+  private replyAudio(callTurnIndex: number, chunkSeq: number, offsetMs: number, packet: Uint8Array): void {
+    if (callTurnIndex < this.closedBelow) {
+      this.emit({ source: 'session', event: { type: 'replyAdmission', callTurnIndex, chunkSeq, admission: 'LATE_AFTER_CUT' } });
+      return;
+    }
+    if (this.heldResume?.callTurnIndex === callTurnIndex) {
+      this.heldResume.packets.push({ chunkSeq, offsetMs, packet });
+      return;
+    }
+    // A newer reply exists only after its commit closed every older one: what is still queued of those is not played.
+    if (this.queuedTurn !== null && callTurnIndex > this.queuedTurn) this.cutClosed(this.queuedTurn, 'NEWER_REPLY');
+    const admission = this.engine.enqueueReply(callTurnIndex, chunkSeq, offsetMs, packet);
+    if (admission === 'ACCEPT') this.queuedTurn = Math.max(this.queuedTurn ?? -1, callTurnIndex);
+    this.emit({ source: 'session', event: { type: 'replyAdmission', callTurnIndex, chunkSeq, admission } });
+  }
+
+  private resumeReply(callTurnIndex: number, fromChunkSeq: number): void {
+    const resumed = callTurnIndex >= this.closedBelow && callTurnIndex === this.cutThrough && !this.held
+      && this.engine.resumeReply?.(callTurnIndex, fromChunkSeq) === true;
+    if (resumed) this.cutThrough = callTurnIndex - 1;
+    this.emit({ source: 'session', event: { type: 'replyResume', callTurnIndex, fromChunkSeq, resumed } });
+  }
+
+  /** R3 WP1: the resume kept during a hold and its packets, in order, as if they came now (a closed reply's are refused). */
+  private resumeAfterHold(): void {
+    const kept = this.heldResume;
+    this.heldResume = null;
+    if (!kept) return;
+    this.resumeReply(kept.callTurnIndex, kept.fromChunkSeq);
+    for (const p of kept.packets) this.replyAudio(kept.callTurnIndex, p.chunkSeq, p.offsetMs, p.packet);
   }
 
   /** One report from the allowance. A report refused here is lost to nothing: the next one says as much and more. */

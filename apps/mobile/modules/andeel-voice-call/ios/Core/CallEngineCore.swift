@@ -181,7 +181,7 @@ final class CallEngineCore {
     let cueRef = maxLevel(&recentCueWrites, nowNs)
     let replyRef = audible ? maxLevel(&recentWrites, nowNs) : nil
     let ref: Double? = [cueRef, replyRef].compactMap { $0 }.max()
-    let decision = detector.push(frameDb: level, refDb: ref, captureMs: captureMs)
+    let decision = detector.push(frameDb: level, refDb: ref, captureMs: captureMs, muted: isMuted || muted)
     if decision.speechFrame { lastSpeechNs = nowNs }
     frameIndex += 1
     framesCaptured += 1

@@ -440,8 +440,10 @@ test('the native audio engine: a pinned codec, no call lifecycle in the engine, 
   assert.match(engine, /AudioAttributes\.USAGE_VOICE_COMMUNICATION/u);
   assert.match(engine, /audioManager\.mode = savedMode/u, 'the previous audio mode is restored');
   assert.match(engine, /abandonAudioFocusRequest/u);
-  assert.match(engine, /val packet = encoder\.encode\(frame\)[\s\S]*?sink\.uplink\(captureMs, packet\)[\s\S]*?detector\.push\(level, ref, captureMs\)/u,
+  assert.match(engine, /val packet = encoder\.encode\(frame\)[\s\S]*?sink\.uplink\(captureMs, packet\)[\s\S]*?detector\.push\(level, ref, captureMs, isMuted \|\| muted\)/u,
     'the uplink is sent before the detector judges the frame: it never waits for and never stops at a barge-in');
+  // R3 WP1 (Product Owner, 2026-12-30): a muted phone never pauses ANDEEL's reply, on both phones.
+  assert.match(read(`${MODULE}/ios/Core/CallEngineCore.swift`), /detector\.push\(frameDb: level, refDb: ref, captureMs: captureMs, muted: isMuted \|\| muted\)/u);
   assert.match(engine, /mark = ledger\.advance\(presented\)/u, 'PLAYOUT comes from the presented position');
   assert.match(engine, /if \(hasStamp\) stamp\.framePosition else/u);
   const detector = read(`${KOTLIN}/SpeechOnsetDetector.kt`);

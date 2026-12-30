@@ -8,7 +8,10 @@ import Foundation
 /// A frame is speech when it is above the tracked noise floor by `floorMarginDb`, above `absoluteMinDb`, and — while
 /// ANDEEL is audible — within `echoGuardDb` of the loudest reply audio rendered in the recent echo window (a residual echo
 /// the canceller left is far below the reference; a person talking into the phone is not). Ending the person's turn is the
-/// server's VAD (contract §5.1). Pure: no AVFoundation, no clock.
+/// server's VAD (contract §5.1).
+///
+/// R3 WP1: a MUTED frame moves the floor and never counts toward an onset, so a muted person never cuts ANDEEL's reply;
+/// unmuted, an onset needs its own 200 ms, and speech that goes on across the unmute is still heard. Pure: no AVFoundation, no clock.
 struct VadConfig: Equatable {
   var onsetFrames: Int = 10
   var floorMarginDb: Double = 10.0
@@ -39,16 +42,16 @@ final class SpeechOnsetDetector {
     floorDb = config.floorInitialDb
   }
 
-  func push(frameDb: Double, refDb: Double?, captureMs: Int64) -> Decision {
+  func push(frameDb: Double, refDb: Double?, captureMs: Int64, muted: Bool = false) -> Decision {
     let aboveFloor = frameDb >= floorDb + config.floorMarginDb
     let aboveAbsolute = frameDb >= config.absoluteMinDb
     let aboveEcho = refDb.map { frameDb >= $0 + config.echoGuardDb } ?? true
     let speech = aboveFloor && aboveAbsolute && aboveEcho
     if frameDb < floorDb { floorDb = frameDb } else if !speech { floorDb = min(frameDb, floorDb + config.floorRisePerFrameDb) }
-    if !speech {
+    if !speech || muted {
       run = 0
       declared = false
-      return Decision(kind: .none, onsetCaptureMs: -1, speechFrame: false)
+      return Decision(kind: .none, onsetCaptureMs: -1, speechFrame: speech)
     }
     if run == 0 { runStartMs = captureMs }
     run += 1

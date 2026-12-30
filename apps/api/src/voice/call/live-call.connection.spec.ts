@@ -60,6 +60,8 @@ interface Harness {
   texts: Array<{ clientTurnId: string; text: string }>;
   textVerdict: { value: TextTurnVerdict };
   drains: string[];
+  /** R3 WP1: every MUTE (true) / UNMUTE (false) the stream was told. */
+  mutes: boolean[];
   /** CTKL-01 (D-CTKL-05): every channel the speech sink was opened with. */
   channels: LiveCallTurnChannel[];
   connect: (opts?: { userId?: string; tokenExpiresAt?: number; registry?: LiveCallRegistry; timeZone?: string; warmProvider?: () => void }) => { connection: LiveCallConnection; transport: FakeTransport };
@@ -79,6 +81,7 @@ function harness(authenticate: (authorization: string) => Promise<{ userId: stri
   const texts: Harness['texts'] = [];
   const textVerdict: Harness['textVerdict'] = { value: { kind: 'COMMITTED' } };
   const drains: string[] = [];
+  const mutes: boolean[] = [];
   const channels: LiveCallTurnChannel[] = [];
   const speech: LiveCallSpeechSink = {
     open: (channel) => (channels.push(channel), {
@@ -90,13 +93,14 @@ function harness(authenticate: (authorization: string) => Promise<{ userId: stri
       },
       playout: async (input) => { playouts.push(input); return verdict.value; },
       bargeIn: async (input) => { bargeIns.push(input); return 'APPLIED'; },
+      uplinkMuted: (muted) => void mutes.push(muted),
       textTurn: async (input) => { texts.push(input); return textVerdict.value; },
       drain: async () => void drains.push(authority.calls.get(CALL)?.state ?? 'NONE'),
       close: () => undefined,
     }),
   };
   return {
-    authority, clock, registry, signals, kicks, pushed, pushedBy, playouts, verdict, bargeIns, texts, textVerdict, drains, channels,
+    authority, clock, registry, signals, kicks, pushed, pushedBy, playouts, verdict, bargeIns, texts, textVerdict, drains, mutes, channels,
     connect: (opts = {}) => {
       const transport = new FakeTransport();
       const connection = new LiveCallConnection(transport, opts.userId ?? USER, opts.tokenExpiresAt ?? clock.now() + 3_600_000, {
@@ -191,6 +195,26 @@ describe('S8B-05 CP1 one live call connection (protocol v1 over the call authori
     expect(h.kicks).toEqual([SESSION]);
     await audio(h, connection, 1, 1, 50, 1, 20);
     expect(h.kicks).toEqual([SESSION]);
+  });
+
+  it('R3 WP1: while muted the call clock runs on (what ANDEEL says then is placed when it is heard), the stream is told, and the first packet takes it back', async () => {
+    const h = harness();
+    const { connection } = h.connect();
+    connection.onText(hello());
+    await settle();
+    await audio(h, connection, 1, 0, 50, 0, 0);
+    const channel = h.channels[0]!;
+    expect(channel.latestCaptureMs()).toBe(980);
+    connection.onText(JSON.stringify({ type: 'MUTE', msgId: 1, captureMs: 1000 }));
+    await settle();
+    h.clock.advance(1_530);
+    expect(channel.latestCaptureMs()).toBe(980 + 1_520);
+    connection.onText(JSON.stringify({ type: 'UNMUTE', msgId: 2, captureMs: 2540 }));
+    await settle();
+    expect(channel.latestCaptureMs()).toBe(2520);
+    await audio(h, connection, 1, 0, 1, 50, 2540);
+    expect(channel.latestCaptureMs()).toBe(2540);
+    expect(h.mutes).toEqual([true, false]);
   });
 
   it('records a MUTED gap for the muted span; audio while muted is a violation', async () => {

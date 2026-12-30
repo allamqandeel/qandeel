@@ -223,6 +223,31 @@ final class CallEngineCoreSimulationTests: XCTestCase {
     XCTAssertEqual(room.core.cutGeneration, 0)
   }
 
+  /// R3 WP1 (the real iPhone call of 2026-12-30): a muted person's voice cut ANDEEL's reply.
+  func testAMutedPersonNeverCutsAndeelAndIsHeardAgainAfterTheUnmute() throws {
+    let room = try Room()
+    room.enqueueReply(turn: 1, packets: 300)
+    room.run(50)
+    room.core.setMuted(true)
+    room.person = { Self.vowel(step: $0) }
+    room.run(100)
+    XCTAssertEqual(room.sink.bargeIns.count, 0, "muted: the reply plays on")
+    XCTAssertEqual(room.sink.uplinks.count, 50)
+    room.core.setMuted(false)
+    room.run(20)
+    XCTAssertEqual(room.sink.bargeIns.count, 1, "speech that goes on across the unmute interrupts as always")
+    XCTAssertEqual(room.sink.bargeIns[0]["onsetCaptureMs"] as? Int64, 3000)
+  }
+
+  func testATypedMessageStillCutsAndeelWhileMuted() throws {
+    let room = try Room()
+    room.enqueueReply(turn: 1, packets: 100)
+    room.run(50)
+    room.core.setMuted(true)
+    XCTAssertTrue(room.core.forceBargeIn(nowNs: room.nowNs))
+    XCTAssertEqual(room.sink.bargeIns.count, 1)
+  }
+
   func testMuteSendsNothingAndAFreshEncoderFollows() throws {
     let room = try Room()
     room.person = { Self.vowel(step: $0) }

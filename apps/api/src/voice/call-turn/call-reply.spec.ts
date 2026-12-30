@@ -606,6 +606,50 @@ describe('RECOVERY-01 Task 9.1 closure — speech is asked for at the pace it is
     expect(h.adapter.requests).toHaveLength(SENTENCES.length);
   });
 
+  // The real call of 2026-12-30, reply 5: the time the reply was held counted as heard, so its last sentence waited 8 s
+  // for the instance's rate, and became the recovery line with 24 s of audio still to be played.
+  it('R3 WP1: the time a reply is held is not heard: a segment waits for the rate as long as the audio really ahead lasts, and nothing is lost', async () => {
+    let t = 0;
+    const waits: Array<{ aheadMs: number; waitMs: number }> = [];
+    const real = new SpeechAdmissionGuard({ maxInFlight: 4, maxQueued: 8, maxQueueWaitMs: 1_000, breakerErrors: 5, breakerWindowMs: 60_000, breakerOpenMs: 30_000 });
+    let reply: CallReply | null = null;
+    const admission = Object.assign(Object.create(real), {
+      enter: async (o: Parameters<SpeechAdmissionGuard['enter']>[0]) => {
+        waits.push({ aheadMs: o!.neededInMs!, waitMs: o!.maxRateWaitMs! });
+        // The third segment: held again while it waits, and the wait it was given runs out.
+        if (waits.length === 3) {
+          reply!.hold(9_000);
+          t += o!.maxRateWaitMs! + 1;
+          throw new SpeechAdmissionRefused('RATE_LIMITED');
+        }
+        return real.enter(o);
+      },
+    }) as SpeechAdmissionGuard;
+    const lines: string[] = [];
+    const h = await exchange({ charsPerChunk: 0.25 }, { now: () => t, sleep: () => new Promise(() => undefined), failureLine: (cause) => { lines.push(cause); return null; } }, { admission });
+    h.channel.reversible = true;
+    reply = h.reply;
+    h.reply.release(SENTENCES[0]!, CALM);
+    h.reply.release(SENTENCES[1]!, CALM);
+    await until(() => h.signals.filter((s) => s === 'synthesis:success').length === 2);
+    const produced = h.reply.producedMs;
+    // 1 s heard, then held for 4 s.
+    t = 1_000;
+    await h.play(0, 50);
+    h.reply.hold(5_000);
+    t = 5_000;
+    expect(h.reply.resume()).toBe(true);
+    h.reply.release(SENTENCES[2]!, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(() => waits.length >= 3);
+    expect(waits[2]).toEqual({ aheadMs: produced - 1_000, waitMs: Math.max(7_000, produced - 1_000 - CALL_SPEECH_PACING.rateMarginMs) });
+    await until(() => h.adapter.requests.length === 3);
+    expect(h.reply.resume()).toBe(true);
+    await until(h.finished);
+    expect(lines).toEqual([]);
+    expect(h.reply.producedMs).toBeGreaterThan(produced);
+  });
+
   it('interrupted while paced: no segment is asked for after the barge-in (no audio made for nothing)', async () => {
     const clock = virtualClock();
     const h = await exchange({ charsPerChunk: 0.25 }, { now: clock.now });

@@ -35,7 +35,10 @@ export interface LiveCallTurnChannel {
   readonly timeZone?: string;
   /** The person's current access token (refreshed by TOKEN_REFRESH): owner-scoped reads only, never logged. */
   accessToken(): string;
-  /** The capture instant of the latest uplink packet received (the call's clock). */
+  /**
+   * The call's clock now: the capture instant of the latest uplink packet received; while the phone is muted (it captures
+   * on, but sends nothing) that instant carried on by the time that passed, so what is heard meanwhile is placed truly.
+   */
   latestCaptureMs(): number;
   /** Writes what the USER track has taken and answers its durable end; null when the track can no longer be written. */
   settleUserTrack(): Promise<number | null>;
@@ -110,6 +113,12 @@ export interface LiveCallSpeechStream {
   playout(input: { readonly callTurnIndex: number; readonly chunkSeq: number; readonly playedMs: number }): Promise<PlayoutVerdict>;
   /** S8B-05 CP4 (P4): the person began to speak over ANDEEL's reply `callTurnIndex` at `captureMs` (the call's clock). */
   bargeIn(input: { readonly callTurnIndex: number; readonly captureMs: number }): Promise<'APPLIED' | 'IGNORED'>;
+  /**
+   * R3 WP1: the phone said MUTE (true) or UNMUTE (false). While muted no `push` comes, so a reply that waits for the
+   * person's sound (held for an onset, or its start withheld) is decided at once from what was already heard: their turn,
+   * or nothing and the reply plays on. Synchronous, never awaited.
+   */
+  uplinkMuted?(muted: boolean): void;
   /** S8B-05 CP4 (D-05-07, P4): a message typed during the call; settles once its USER turn is committed, or refused. */
   textTurn(input: { readonly clientTurnId: string; readonly text: string }): Promise<TextTurnVerdict>;
   /**

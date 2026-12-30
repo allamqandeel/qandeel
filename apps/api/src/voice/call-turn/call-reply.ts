@@ -644,11 +644,15 @@ export class CallReply {
   }
 
   /**
-   * Audio produced and not yet played (CALL_SPEECH_PACING), by the clock since the first packet was sent: the phone plays
-   * in real time, so this never counts less as played than was (a late or paused playout only makes synthesis earlier).
+   * Audio produced and not yet played (CALL_SPEECH_PACING). The phone plays in real time from the instant the downlink's
+   * pace is counted from (`paceBase`: the first packet, a resume, or a packet that came too late).
+   * R3 WP1 (the real call of 2026-12-30): the time a reply is held plays nothing, so while it is held only what the phone
+   * confirmed is played. Counted as played before, it shortened how long the next segment could wait for the instance's
+   * rate, and the reply's last sentence was replaced by the recovery line with 24 s of its audio still to be heard.
    */
   private unplayedMs(): number {
-    const played = this.firstSentAt === null ? 0 : this.deps.now() - this.firstSentAt;
+    const base = this.paceBase;
+    const played = this.held ? this.markMs : base === null ? 0 : base.chunk * AUDIO_PACKET_MS + this.deps.now() - base.at;
     return Math.max(0, this.producedMs - played);
   }
 
@@ -769,6 +773,14 @@ export class CallReply {
         // (no cost); the segment waits and asks again inside its budget, like any other admission wait, instead of ending
         // the reply's audio there while the earlier audio is still playing.
         this.deps.signal('synthesis', this.signal.aborted || unneeded() ? 'aborted' : 'overloaded');
+        // R3 WP1: the wait was set by the audio ahead when it began. If the reply was held meanwhile, that audio is still
+        // to be heard: the segment waits on for it. Nothing was asked of the provider, so no attempt and no budget is used.
+        if (error.refusal === 'RATE_LIMITED' && production.index > 0 && !this.signal.aborted && !unneeded()
+          && (this.held || this.unplayedMs() > CALL_SPEECH_PACING.rateMarginMs)) {
+          startedAt += this.deps.now() - asked;
+          attempt -= 1;
+          continue;
+        }
         const openForMs = error.refusal === 'CIRCUIT_OPEN' ? route.admission.openForMs : null;
         if (await backOff(attempt, openForMs, 'admission_wait')) continue;
         if (retried && !this.signal.aborted) this.deps.signal('synthesis_retry', 'exhausted');

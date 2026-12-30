@@ -110,7 +110,7 @@ export type CallTurnObservation =
  * (final call reliability): RESUMED `no_words` (a sound the server heard ended, and a recognizer that gives words as it
  * hears them gave none for it, so the reply plays on without waiting for the commit silence and the final).
  */
-export type InterruptionCause = 'no_turn' | 'no_speech' | 'no_words' | 'false_numeric' | 'turn' | 'text' | 'closing' | 'cannot_resume';
+export type InterruptionCause = 'no_turn' | 'no_speech' | 'no_words' | 'muted' | 'false_numeric' | 'turn' | 'text' | 'closing' | 'cannot_resume';
 
 /** Task 10: a reply held for a speech onset whose turn is not yet known. */
 type HeldReply = { readonly callTurnIndex: number; readonly reply: CallReply; readonly onsetMs: number };
@@ -400,6 +400,8 @@ class CallTurnSession implements LiveCallSpeechStream {
    */
   private wordsAtMs: number | null = null;
   private releaseQueued = false;
+  /** R3 WP1: the phone is muted: no uplink comes, so nothing may wait for it (see `decideWithoutUplink`). */
+  private muted = false;
 
   constructor(private readonly channel: LiveCallTurnChannel, private readonly deps: SessionDeps) {
     let attention: LiveCallAttentionSession | null = null;
@@ -493,15 +495,56 @@ class CallTurnSession implements LiveCallSpeechStream {
         this.forceEnd();
         await this.finalAccepted;
         if (!still()) return;
-        const words = this.finals;
-        const turnStart = words.length === 0 ? null : Math.max(held.onsetMs, Math.min(...words.map((w) => this.captureOf(w.startMs))));
-        const speechEnd = words.length === 0 ? 0 : Math.max(...words.map((w) => this.captureOf(w.endMs)));
         this.deps.signal('commit', 'held_words');
-        this.takeUtterance(turnStart === null ? null : { turnStart, speechEnd: Math.max(turnStart, speechEnd) });
+        this.takeHeldWords(held.onsetMs);
         await this.flush();
       } finally {
         this.resolvingHeld = false;
       }
+    });
+  }
+
+  /** The words heard since a held reply's onset with no utterance open, as the person's turn (none: nothing was said). */
+  private takeHeldWords(onsetMs: number): void {
+    const words = this.finals;
+    const turnStart = words.length === 0 ? null : Math.max(onsetMs, Math.min(...words.map((w) => this.captureOf(w.startMs))));
+    const speechEnd = words.length === 0 ? 0 : Math.max(...words.map((w) => this.captureOf(w.endMs)));
+    this.takeUtterance(turnStart === null ? null : { turnStart, speechEnd: Math.max(turnStart, speechEnd) });
+  }
+
+  /** R3 WP1: MUTE / UNMUTE. Unmuted, the uplink decides again as always. */
+  uplinkMuted(muted: boolean): void {
+    if (this.closed || this.draining) return;
+    this.muted = muted;
+    if (muted) this.decideWithoutUplink();
+  }
+
+  /**
+   * R3 WP1 (the real call of 2026-12-30: replies stayed silent 2.3 – 3.3 s until the person unmuted): every decision about
+   * a reply waiting for the person's sound was taken on an uplink frame, and a muted phone sends none. At the MUTE (or at
+   * an onset that reaches the server after it) the sound is over: what was already sent is finalized by the recognizer
+   * (its own bound), and it is the person's turn, as at any commit, or nothing and the reply plays on. An interruption
+   * already made final (a turn, a typed message, the end) holds no reply any more, so it is never undone here.
+   */
+  private decideWithoutUplink(): void {
+    const waiting = () => this.provisional !== null || (this.reply instanceof CallReply && this.reply.hearing.withheld && !this.reply.closed);
+    if (!waiting()) return;
+    void this.chain(async () => {
+      const still = () => this.muted && !this.closed && !this.draining && waiting();
+      if (!still()) return;
+      const onsetMs = this.provisional?.onsetMs ?? null;
+      const state = this.endpointer.state;
+      // Nothing of the sound was sent (it began after the MUTE): there is nothing to wait for.
+      const heardSome = state !== 'IDLE' || this.finals.length > 0 || (onsetMs !== null && onsetMs < this.uplinkMs);
+      if (heardSome) {
+        if (state === 'IDLE' || state === 'SPEAKING') this.forceEnd();
+        await this.finalAccepted;
+        if (!still()) return;
+      }
+      if (this.endpointer.state !== 'IDLE') this.takeUtterance();
+      else if (this.finals.length > 0 && onsetMs !== null) this.takeHeldWords(onsetMs);
+      else if (this.backlog.length === 0) this.resumeProvisional('muted');
+      await this.flush();
     });
   }
 
@@ -1137,7 +1180,7 @@ class CallTurnSession implements LiveCallSpeechStream {
    * Task 10 (reversible interruption): no turn followed the onset, so the held reply plays on from what was heard. When it
    * cannot (the reply stopped meanwhile, or the phone cannot resume), the interruption is made final, as it always was.
    */
-  private resumeProvisional(cause: 'no_turn' | 'no_speech' | 'no_words' | 'false_numeric'): boolean {
+  private resumeProvisional(cause: 'no_turn' | 'no_speech' | 'no_words' | 'muted' | 'false_numeric'): boolean {
     const held = this.provisional;
     if (!held || this.closed || this.draining) return false;
     if (held.reply.resume()) {
@@ -1156,7 +1199,7 @@ class CallTurnSession implements LiveCallSpeechStream {
    * Task 10 (reversible interruption): the interruption is real (the person's turn, a typed message, the call going) or
    * cannot be undone. The reply stops for good exactly as a barge-in always stopped it, and the onset is recorded.
    */
-  private async confirmProvisional(cause: Exclude<InterruptionCause, 'no_turn' | 'no_speech' | 'no_words' | 'false_numeric'>): Promise<void> {
+  private async confirmProvisional(cause: Exclude<InterruptionCause, 'no_turn' | 'no_speech' | 'no_words' | 'muted' | 'false_numeric'>): Promise<void> {
     const held = this.provisional;
     if (!held) return;
     this.provisional = null;
@@ -1395,6 +1438,7 @@ class CallTurnSession implements LiveCallSpeechStream {
         this.watchBargeInFollow(input.callTurnIndex, reply);
         this.deps.observe({ kind: 'INTERRUPTION', callTurnIndex: input.callTurnIndex, phase: 'PROVISIONAL', cause: null, at: Date.now() });
         this.deps.signal('interruption', 'provisional');
+        if (this.muted) this.decideWithoutUplink();
         return 'APPLIED';
       }
     }

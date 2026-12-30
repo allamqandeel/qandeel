@@ -73,6 +73,29 @@ class SpeechOnsetDetectorTest {
     assertEquals("detected on the 10th frame", onset!!.onsetCaptureMs + 180, at)
   }
 
+  // R3 WP1 (the real iPhone call of 2026-12-30): a muted person's voice cut ANDEEL's reply.
+  @Test
+  fun aMutedPersonNeverCutsAndeel() {
+    val d = SpeechOnsetDetector()
+    var ms = quiet(d, 50)
+    repeat(200) {
+      assertEquals(SpeechOnsetDetector.Kind.NONE, d.push(-22.0, -12.0, ms, muted = true).kind)
+      ms += 20
+    }
+  }
+
+  @Test
+  fun speechThatGoesOnAcrossTheUnmuteIsHeardAfterItsOwn200ms() {
+    val d = SpeechOnsetDetector()
+    var ms = quiet(d, 50)
+    repeat(50) { d.push(-22.0, -12.0, ms, muted = true); ms += 20 }
+    val unmutedAt = ms
+    repeat(9) { assertEquals(SpeechOnsetDetector.Kind.NONE, d.push(-22.0, -12.0, ms).kind); ms += 20 }
+    val tenth = d.push(-22.0, -12.0, ms)
+    assertEquals(SpeechOnsetDetector.Kind.ONSET, tenth.kind)
+    assertEquals(unmutedAt, tenth.onsetCaptureMs)
+  }
+
   @Test
   fun hissBelowTheAbsoluteLevelIsNeverSpeech() {
     val d = SpeechOnsetDetector()
