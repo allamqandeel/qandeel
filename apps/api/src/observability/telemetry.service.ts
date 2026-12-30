@@ -139,7 +139,7 @@ const OPERATIONAL_OUTCOMES:ReadonlyMap<string,ReadonlyMap<string,ReadonlySet<str
    // Task 10 (reversible interruption): an onset over a reply held it; it was resumed (no turn / no speech) or confirmed.
    ['false_numeric',new Set(['resumed','reply_continued','kept_turn'])],
    // RECOVERY-01 Task 11 (final call reliability): `resumed_no_words` = a sound ended and the recognizer gave no word for it.
-   ['interruption',new Set(['provisional','resumed_no_turn','resumed_no_speech','resumed_no_words','resumed_false_numeric','confirmed_turn','confirmed_text','confirmed_closing','confirmed_cannot_resume'])],
+   ['interruption',new Set(['provisional','resumed_no_turn','resumed_no_speech','resumed_no_words','resumed_muted','resumed_false_numeric','confirmed_turn','confirmed_text','confirmed_closing','confirmed_cannot_resume'])],
    // Task 11: whether a reply's audio left the server at least at the pace it plays (`continuous`) or fell behind it (`starved`).
    ['downlink',new Set(['continuous','starved'])],
    ['reply_unheard',new Set(['person_continued','next_turn_before_audio','next_turn_before_heard','barge_in_no_turn','withheld_person_speaking'])],

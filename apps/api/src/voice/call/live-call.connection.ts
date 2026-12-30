@@ -216,6 +216,8 @@ export class LiveCallConnection {
   private lastSeq: number | null = null;
   private lastMsgId = 0;
   private muted = false;
+  /** R3 WP1: while muted, where the phone's capture clock stood at the MUTE and when (it runs on, and sends nothing). */
+  private mutedClock: { readonly captureMs: number; readonly at: number } | null = null;
   private muteSeen = false;
   private resumedGap = false;
   /** A newer connection of the same phone is taking the call on this instance: what was received is being written. */
@@ -356,6 +358,10 @@ export class LiveCallConnection {
         if (this.repeated(message.msgId)) return;
         this.muted = message.type === 'MUTE';
         if (this.muted) this.muteSeen = true;
+        // R3 WP1: `captureMs` is the first instant the change covers, so the packet before it is the clock's position.
+        this.latestCaptureMs = Math.max(this.latestCaptureMs, message.captureMs - AUDIO_PACKET_MS);
+        this.mutedClock = this.muted ? { captureMs: this.latestCaptureMs, at: this.deps.clock.now() } : null;
+        this.speech?.uplinkMuted?.(this.muted);
         return this.ack(message.msgId);
       case 'END':
         if (this.repeated(message.msgId)) return;
@@ -656,7 +662,7 @@ export class LiveCallConnection {
       protocolVersion: this.v4 ? 4 : this.v3 ? 3 : this.v2 ? 2 : 1,
       ...(this.timeZone !== undefined ? { timeZone: this.timeZone } : {}),
       accessToken: () => this.accessToken,
-      latestCaptureMs: () => this.latestCaptureMs,
+      latestCaptureMs: () => this.captureClock(),
       settleUserTrack: () => settle(this.writer),
       andeelEndMs: () => this.andeel?.expectedCaptureMs ?? 0,
       andeelSilence: (endMs) => this.andeel?.gap('NOT_SPEAKING', endMs),
@@ -670,6 +676,14 @@ export class LiveCallConnection {
       conversationActivity: () => this.conversationActivity(),
       recognitionLost: () => this.recognitionLost(),
     };
+  }
+
+  /** The call's clock (see the port): the latest packet's instant, carried on while the phone is muted. */
+  private captureClock(): number {
+    const muted = this.mutedClock;
+    if (muted === null) return this.latestCaptureMs;
+    const passed = Math.max(0, this.deps.clock.now() - muted.at);
+    return muted.captureMs + passed - (passed % AUDIO_PACKET_MS);
   }
 
   /** Both tracks write what they took (USER first: it is the person's audio). */

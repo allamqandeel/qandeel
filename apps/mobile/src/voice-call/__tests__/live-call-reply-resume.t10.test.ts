@@ -21,6 +21,7 @@ class LedgerEngine implements VoiceCallEngine {
   private readonly pending: { callTurnIndex: number; chunkSeq: number; offsetMs: number }[] = [];
   readonly heard: string[] = [];
   running = false;
+  private held = false;
 
   async start(_options: EngineStartOptions): Promise<EngineDescription> {
     this.running = true;
@@ -46,6 +47,7 @@ class LedgerEngine implements VoiceCallEngine {
 
   enqueueReply(callTurnIndex: number, chunkSeq: number, offsetMs: number): ReplyAdmission {
     if (!this.running) return 'NOT_RUNNING';
+    if (this.held) return 'HELD';
     if (callTurnIndex <= this.cutThrough) return 'LATE_AFTER_CUT';
     if (callTurnIndex < this.currentTurn) return 'STALE_REPLY';
     if (callTurnIndex > this.currentTurn) {
@@ -80,8 +82,19 @@ class LedgerEngine implements VoiceCallEngine {
     this.cut(false, captureMs);
   }
 
+  /** Another call takes the audio: the native engine plays and admits nothing until it ends. */
+  hold(captureMs: number): void {
+    this.held = true;
+    this.listener?.({ type: 'hold', captureMs, cause: 'INTERRUPTION' });
+  }
+
+  unhold(captureMs: number): void {
+    this.held = false;
+    this.listener?.({ type: 'resume', captureMs });
+  }
+
   resumeReply(callTurnIndex: number, fromChunkSeq: number): boolean {
-    if (!this.running || callTurnIndex !== this.cutThrough || callTurnIndex !== this.currentTurn) return false;
+    if (this.held || !this.running || callTurnIndex !== this.cutThrough || callTurnIndex !== this.currentTurn) return false;
     this.cutThrough = callTurnIndex - 1;
     this.lastChunk = fromChunkSeq - 1;
     return true;
@@ -123,8 +136,9 @@ async function setup(options: { engine?: VoiceCallEngine; select?: string } = {}
     for (let c = from; c < to; c += 1) socket.serverBinary(reply(1, turn, c));
   };
   const resume = (callTurnIndex: number, fromChunkSeq: number) => socket.serverText(JSON.stringify({ type: 'REPLY_RESUME', callTurnIndex, fromChunkSeq }));
+  const commit = (callTurnIndex: number) => socket.serverText(JSON.stringify({ type: 'TURN_COMMITTED', role: 'USER', callTurnIndex, turnId: TURN_ID, clientTurnId: null }));
   const resumes = () => events.flatMap((e) => (e.source === 'session' && e.event.type === 'replyResume' ? [e.event] : []));
-  return { engine, socket, events, session, send, resume, resumes };
+  return { engine, socket, events, session, send, resume, resumes, commit };
 }
 
 describe('RECOVERY-01 Task 10 — REPLY_RESUME on the phone (protocol v4)', () => {
@@ -137,6 +151,36 @@ describe('RECOVERY-01 Task 10 — REPLY_RESUME on the phone (protocol v4)', () =
     const old = await setup({ engine: plain, select: LIVE_CALL_PROTOCOL_V3 });
     expect(old.socket.offered).toEqual([LIVE_CALL_PROTOCOL_V3, LIVE_CALL_PROTOCOL]);
     expect(old.socket.texts()[0]).toMatchObject({ type: 'HELLO', v: 3 });
+  });
+
+  it('R3 WP1: a resume that comes while another call has the audio waits for it to end: nothing of the reply is lost or repeated', async () => {
+    const { engine, socket, send, resume, resumes } = await setup();
+    send(2, 0, 30);
+    engine.play(10);
+    engine.onset(5_000);
+    engine.hold(5_200);
+    expect(socket.controls().at(-1)).toMatchObject({ type: 'MUTE' });
+    resume(2, 10); // the server decides at the MUTE
+    send(2, 10, 40);
+    expect(resumes()).toEqual([]);
+    engine.unhold(9_000);
+    expect(resumes()).toEqual([expect.objectContaining({ callTurnIndex: 2, fromChunkSeq: 10, resumed: true })]);
+    engine.play(30);
+    expect(engine.heard).toEqual(Array.from({ length: 40 }, (_, i) => `2:${i}`));
+  });
+
+  it('R3 WP1: the answer to what was said before a hold comes during it (the MUTE ends the turn): it is heard whole once the hold ends', async () => {
+    const { engine, send, commit } = await setup();
+    send(2, 0, 10);
+    engine.play(10);
+    engine.hold(5_200);
+    commit(4);
+    send(4, 0, 20);
+    send(2, 10, 20); // the reply that was playing at the hold stays struck, as always
+    engine.unhold(9_000);
+    send(4, 20, 30);
+    engine.play(40);
+    expect(engine.heard.slice(10)).toEqual(Array.from({ length: 30 }, (_, i) => `4:${i}`));
   });
 
   it('a cut reply the server resumes plays on from the chunk named: nothing heard twice, PLAYOUT keeps rising, and a second onset is a new BARGE_IN', async () => {

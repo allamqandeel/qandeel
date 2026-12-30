@@ -748,7 +748,7 @@ class CallAudioEngine(
         val replyRef = if (audible) referenceLocked(now) else null
         ref = if (cueRef == null) replyRef else if (replyRef == null) cueRef else maxOf(cueRef, replyRef)
       }
-      val decision = detector.push(level, ref, captureMs)
+      val decision = detector.push(level, ref, captureMs, isMuted || muted)
       if (decision.speechFrame) lastSpeechNs = now
       if (options.trace) {
         synchronized(lock) {

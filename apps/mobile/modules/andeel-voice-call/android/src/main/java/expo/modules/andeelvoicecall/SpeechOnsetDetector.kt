@@ -18,6 +18,9 @@ import kotlin.math.min
  *      the recent echo window): a residual echo that the canceller left is far below the reference, a person talking into
  *      the phone is not. This is the "controlled tuning" the execution task allows, and it is a configuration, not a law.
  *
+ * R3 WP1: a MUTED frame moves the floor and never counts toward an onset, so a muted person never cuts ANDEEL's reply;
+ * unmuted, an onset needs its own 200 ms, and speech that goes on across the unmute is still heard.
+ *
  * Ending the person's turn is NOT this detector's: the server's VAD owns that (contract §5.1). Pure: no Android, no clock.
  */
 data class VadConfig(
@@ -45,18 +48,19 @@ class SpeechOnsetDetector(private val config: VadConfig = VadConfig()) {
    * @param frameDb the frame's RMS level in dBFS (post-AEC capture)
    * @param refDb the reference level in dBFS while ANDEEL is audible, or null when it is not
    * @param captureMs the frame's capture-clock instant (a multiple of 20)
+   * @param muted the person muted the microphone
    */
-  fun push(frameDb: Double, refDb: Double?, captureMs: Long): Decision {
+  fun push(frameDb: Double, refDb: Double?, captureMs: Long, muted: Boolean = false): Decision {
     val aboveFloor = frameDb >= floorDb + config.floorMarginDb
     val aboveAbsolute = frameDb >= config.absoluteMinDb
     val aboveEcho = refDb == null || frameDb >= refDb + config.echoGuardDb
     val speech = aboveFloor && aboveAbsolute && aboveEcho
     // The floor follows the quiet frames only: down at once, up slowly.
     floorDb = if (frameDb < floorDb) frameDb else if (!speech) min(frameDb, floorDb + config.floorRisePerFrameDb) else floorDb
-    if (!speech) {
+    if (!speech || muted) {
       run = 0
       declared = false
-      return Decision(Kind.NONE, -1, false)
+      return Decision(Kind.NONE, -1, speech)
     }
     if (run == 0) runStartMs = captureMs
     run += 1

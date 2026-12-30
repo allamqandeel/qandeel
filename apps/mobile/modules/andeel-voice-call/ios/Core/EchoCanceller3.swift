@@ -52,6 +52,8 @@ final class EchoCanceller3 {
   private var level = MicrophoneLevel()
   private var far = [Int16](repeating: 0, count: 160)
   private var source = [Float](repeating: 0, count: 244)
+  /// ANDEEL's audio given to the canceller for the frame just processed (the capture thread's; `EchoWitness` reads it).
+  private(set) var reference = [Int16](repeating: 0, count: 320)
 
   private init(handle: UnsafeMutableRawPointer) {
     self.handle = handle
@@ -98,6 +100,7 @@ final class EchoCanceller3 {
         let b = 0.25 * source[i + 1] + 0.5 * source[i + 2] + 0.25 * source[i + 3]
         far[n] = Int16(max(-1, min(1, a + (b - a) * frac)) * 32767)
       }
+      for n in 0..<160 { reference[half * 160 + n] = far[n] }
       far.withUnsafeBufferPointer { qandeel_aec3_render(h, $0.baseAddress!) }
       out.withUnsafeMutableBufferPointer { qandeel_aec3_capture(h, $0.baseAddress! + half * 160) }
       micSamples += 160
