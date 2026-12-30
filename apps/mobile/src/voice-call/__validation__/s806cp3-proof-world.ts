@@ -46,6 +46,7 @@ const REPLY_ACTION_ROUTE = /^\/andeel-actions\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{
 function served(path: string, method: string): boolean {
   if (path.startsWith('/voice/')) return true;
   if (method === 'POST' && REPLY_ACTION_ROUTE.test(path)) return true;
+  if (method === 'PATCH' && /^\/conversation\/threads\/(?!c800000)[^/]+\/alias$/u.test(path)) return true;
   const session = `/conversation/sessions/${S806CP3_PROOF_SESSION}`;
   if (method === 'GET' && (path === `${session}/temporal` || path.startsWith(`${session}/temporal/`) || path === `${session}/historical-projection`)) return true;
   return path === `${session}/turns` && (method === 'GET' || method === 'POST');
@@ -71,6 +72,26 @@ export function createS806Cp3ProofWorld(): S806Cp3ProofWorld {
     }
     if (method === 'POST' && path === '/conversation/sessions') {
       return respond(201, { id: S806CP3_PROOF_SESSION, status: 'ACTIVE', channel: 'TEXT', created_at: 'now', updated_at: 'now', last_activity_at: 'now', closed_at: null });
+    }
+    const named = /^\/conversation\/threads\/(c800000[^/]+)\/alias$/u.exec(path);
+    if (method === 'PATCH' && named) {
+      const alias = (JSON.parse(String(init?.body)) as { alias: string }).alias.trim(); const g = globalThis as any; (g.__names ??= {})[named[1]!] = alias;
+      return respond(200, { thread_id: named[1], alias });
+    }
+    if (path.endsWith('/conversation/personal-world')) {
+      const g = globalThis as any; g.__reads = (g.__reads ?? 0) + 1;
+      const names = ['سفر الصيف مع العائلة', 'الشغل الجديد', 'الدراسة'];
+      const threads = Array.from({ length: 3 + g.__reads }, (_, i) => ({ id: `c800000${i % 10}-0000-4000-8000-0000000000${String(i).padStart(2, '0')}`, home: { x: String((i % 4) * 700000), y: String(Math.floor(i / 4) * 700000) }, name: { text: (g.__rename && i === 0 ? `سفر الصيف ${g.__reads}` : names[i]) ?? `موضوع ${i}`, source: g.__rename && i === 0 ? 'QANDEEL_NAME' : 'GROUNDING_WORDING' }, origin: { sessionId: S806CP3_PROOF_SESSION, sp: 1 } }));
+      for (const t of threads as any[]) { const n = (globalThis as any).__names?.[t.id]; if (n) t.name = { text: n, source: 'USER_ALIAS' }; }
+      return respond(200, { asOf: '2026-12-30T10:00:00.000Z', threads, relations: [] });
+    }
+    if (/\/personal-world\/threads\/[^/]+\/conversations$/u.test(path)) return respond(200, { conversations: [{ sessionId: S806CP3_PROOF_SESSION, latestSp: 1, latestAt: '2026-12-30T10:00:00.000Z', title: 'رحلة', opening: null, covered: true }], next: null });
+    const topic = /\/conversation\/threads\/([^/]+)\/knowledge$/u.exec(path);
+    if (topic) {
+      const n = (globalThis as any).__reads ?? 1;
+      const at = '2026-12-30T10:00:00.000Z';
+      const readings = Array.from({ length: Math.min(8, n) }, (_, i) => ({ id: `d8000000-0000-4000-8000-0000000000${String(10 + i)}`, type: 'INFERENCE', domain: 'PERSONAL', origin: 'CONVERSATION', scope: 'USER', status: 'ACTIVE', version: 1, firstFormed: at, lastRevised: at, evidenceChange: 'NONE', statement: `استنتاج رقم ${i + 1} عن السفر مع العائلة`, assumptions: [], disconfirmingConditions: [], appearances: [], lineage: [], evidence: [], contests: [], confidence: null, openGaps: [], competingReadingIds: null, relatedReadingIds: null }));
+      return respond(200, { as_of: at, thread: { id: topic[1], name: { text: 'x', source: 'GROUNDING_WORDING' }, origin: { sessionId: S806CP3_PROOF_SESSION, sp: 1 } }, sessions: [], relations: [], reading_count: readings.length, readings, next_after: null });
     }
     if (path.endsWith('/account/first-use')) {
       return respond(200, { displayName: null, welcomePending: false, firstConversationOpening: false });

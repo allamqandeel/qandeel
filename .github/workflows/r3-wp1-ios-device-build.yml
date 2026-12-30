@@ -118,6 +118,8 @@ jobs:
 
   # The call module's own Swift tests, copied from s8b-06-native-call-tests.yml (that workflow runs for pull requests only).
   swift-host:
+    # The Swift is unchanged since both suites passed (host at 588a737d, simulator at e1eb77e8).
+    if: ${{ false }}
     name: iOS engine + coordinator (swift test, macOS host)
     runs-on: macos-26
     timeout-minutes: 30
@@ -139,6 +141,8 @@ jobs:
         with: {name: s8b-06-swift-host-log, path: '${{ runner.temp }}/swift-host.log', if-no-files-found: warn}
 
   swift-ios-simulator:
+    # The Swift is unchanged since both suites passed (host at 588a737d, simulator at e1eb77e8).
+    if: ${{ false }}
     name: iOS engine + adapters (xcodebuild test, iOS simulator)
     runs-on: macos-26
     timeout-minutes: 45

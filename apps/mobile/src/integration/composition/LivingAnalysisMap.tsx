@@ -83,11 +83,11 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
 
 import { analysisCopy } from '../../analysis-language';
 import {
-  COSMOS_OVERVIEW_ACT_TEST_ID, COSMOS_PEEK_PLACEHOLDER_INK, CosmosContextualActs, CosmosDetailSheet, CosmosPeekWords, CosmosSheetStage, CosmosTimelineRail, CosmosWorldView, RAIL_ACTS, SHEET_HANDLE_HEIGHT, SHEET_PEEK_MAX, createPersonalCosmosOwner, cosmosPeekChipStyles,
+  COSMOS_OVERVIEW_ACT_TEST_ID, COSMOS_PEEK_PLACEHOLDER_INK, CosmosContextualActs, CosmosDetailSheet, CosmosPeekScroll, CosmosPeekWords, CosmosSheetStage, CosmosTimelineRail, CosmosWorldView, RAIL_ACTS, SHEET_HANDLE_HEIGHT, SHEET_PEEK_MAX, createPersonalCosmosOwner, cosmosPeekChipStyles,
   createCurrentPersonalCosmosOwner, reopeningOwner, useDetailSheet, type CosmosWorldOwner, type PeekDetail, type SheetContent,
 } from '../../cosmos/product';
 import { sceneWordsOf } from '../../cosmos/core/reading-words';
@@ -906,9 +906,7 @@ function PersonalPeek({ store, chrome, context, language, bottomInset, cover, ch
   return (
     // keyboardShouldPersistTaps (COSMOS E-2 HONOR acceptance DEFECT-4): with the topic-name keyboard open, a tap on Save
     // reaches Save; without it the first tap only dismissed the keyboard.
-    <>
-    <ScrollView style={{ maxHeight: room }} scrollEnabled={overflows} nestedScrollEnabled showsVerticalScrollIndicator={overflows} indicatorStyle="white"
-      alwaysBounceVertical={false} keyboardShouldPersistTaps="handled" onContentSizeChange={(_width: number, height: number) => setContentHeight(Math.round(height))}>
+    <CosmosPeekScroll room={room} inset={bottomInset} insetTestID={PERSONAL_PEEK_INSET_TEST_ID} onContentHeight={setContentHeight}>
       <CosmosPeekWords testID={PERSONAL_PEEK_TEST_ID} language={language} family={family} name={name} statement={inspectionSentence(language, render)}
         reading={reading} details={readingDetails} lineage={lineage} choice={choice} go={goTarget === null ? null : { label: copy.goToPlace, onPress: goNow }} minHeight={minHeight} bottomInset={0}
         extra={actsThread === null ? null : (
@@ -916,9 +914,7 @@ function PersonalPeek({ store, chrome, context, language, bottomInset, cover, ch
             onAlias={onAlias === undefined ? null : async (alias: string) => onAlias(actsThread.id, alias)}
             onOpenSource={openSource} declined={busy === actsThread.id} />
         )} />
-    </ScrollView>
-    <View testID={PERSONAL_PEEK_INSET_TEST_ID} pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ height: bottomInset }} />
-    </>
+    </CosmosPeekScroll>
   );
 }
 
@@ -1006,9 +1002,7 @@ function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips,
       <CosmosDetailSheet phase={sheet.phase} onSettle={sheet.settle} glass={glass} language={language} allowExpanded={false}
         bodyDrags={!overflows} subject={content?.group ?? null} accent>
         {thread === null ? null : (
-          <>
-          <ScrollView style={{ maxHeight: room }} scrollEnabled={overflows} nestedScrollEnabled showsVerticalScrollIndicator={overflows} indicatorStyle="white"
-            alwaysBounceVertical={false} keyboardShouldPersistTaps="handled" onContentSizeChange={(_width: number, height: number) => setContentHeight(Math.round(height))}>
+          <CosmosPeekScroll room={room} inset={glass.insetBottom} insetTestID={PERSONAL_CURRENT_PEEK_INSET_TEST_ID} onContentHeight={setContentHeight}>
             <CosmosPeekWords testID={PERSONAL_CURRENT_PEEK_TEST_ID} language={language} family={copy.family.THREAD} name={name}
               statement={copy.currentWorldNote} lineage={null} go={null} minHeight={0} bottomInset={0}
               extra={(
@@ -1035,9 +1029,7 @@ function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips,
             {/* CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 E-C: the topic's Readings across conversations, after Task 5's list. */}
             <TopicKnowledgeList key={`knowledge:${thread.id}`} world={world} threadId={thread.id} language={language} knowledge={knowledge}
               testID={PERSONAL_CURRENT_PEEK_KNOWLEDGE_TEST_ID} onDeleteReading={onDeleteReading} />
-          </ScrollView>
-          <View testID={PERSONAL_CURRENT_PEEK_INSET_TEST_ID} pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ height: glass.insetBottom }} />
-          </>
+          </CosmosPeekScroll>
         )}
       </CosmosDetailSheet>
     </>
