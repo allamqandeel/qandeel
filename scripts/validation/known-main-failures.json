@@ -24,7 +24,7 @@
       "case": "ITG-T9",
       "kind": "TEST",
       "item": "QAN-BL-CI-12",
-      "owner": "R2",
+      "owner": "R3",
       "what": "Corrected in R2 WP1. It passed on main at af4412b0 (run 52645834410) and failed on WP3 (run 52653233570): on an overloaded machine (load 161) the first capability read of the call did not finish in time, so the action was not prepared. CI-12 stays open.",
       "removedBy": "the evidence that closes CI-12"
     },
@@ -34,7 +34,7 @@
       "case": "X-PAN-ZOOMED",
       "kind": "TEST",
       "item": "QAN-BL-CI-04",
-      "owner": "R2",
+      "owner": "R3",
       "what": "NOT TESTED: dimmed beads fall under the measuring tool's size floor, and the fixed depth rail covers two of the five.",
       "removedBy": "equivalent evidence from a real device named in the R2 contract, or a correction with the Map work"
     },

@@ -1,6 +1,6 @@
 # ANDEEL — R2 Closure Report, v1 (2026-12-30)
 
-**Status:** for the Product Owner's review. R2 closes when the Product Owner accepts this report and the settings of `main` are decided.
+**Status:** accepted by the Product Owner on 2026-12-30. The final state, after WP5 was merged and `main` protected, is in the [closure record](ANDEEL_R2_CLOSURE_RECORD_v1.md).
 **Decision followed:** [2026-12-30, final integration and WP5](ANDEEL_R2_FINAL_INTEGRATION_WP5_PO_DECISION_2026-12-30.md). **Cost:** USD 0.00. No product code or migration changed.
 
 ## 1. What was merged

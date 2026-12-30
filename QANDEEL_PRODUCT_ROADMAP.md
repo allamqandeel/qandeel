@@ -63,17 +63,15 @@ defect, a gap in privacy, security, data integrity or reliability, and a missing
 Closed locally on 2026-12-29 with the Product Owner's approval; it reaches `main` when its pull request is approved and merged.
 [Closure record](docs/final-roadmap/ANDEEL_R1_CLOSURE_RECORD_v1.md).
 
-### R2 — CI & Engineering Efficiency
+### R2 — CI & Engineering Efficiency — CLOSED
 
-- **Size:** medium
-- **Scope:** reuse evidence on identical content, remove repeated cycles, split long paths safely, fix test-data leakage, tell a product failure from an environment failure, choose tests by impact with a fallback to the full set, repair old or disconnected tests, accept real-device evidence for equivalent cases. Full verification before release stays.
-- **Can start when:** **authorized 2026-12-29** under its [execution contract](docs/final-roadmap/ANDEEL_R2_CI_ENGINEERING_EFFICIENCY_EXECUTION_CONTRACT_v1.md). Pushing, merging and repository settings need their own approval.
-- **Complete when:** the contract's criteria are met, with no check weakened and no unrun test counted as passed.
-- **Backlog items (6).** Release blockers: `CI-04`, `CI-12`. Others: `CI-02`, `CI-03`, `CI-18`, `CI-19`.
+**ENGINEERING CLOSED — DELIVERED, INTEGRATED & MEASURED** on 2026-12-30 by the Product Owner. Not a claim that every test passed: its
+criterion 8, both iPhone gates on the final version, is NOT MET and continues in `CI-04` (R3).
+[Closure record](docs/final-roadmap/ANDEEL_R2_CLOSURE_RECORD_v1.md).
 
 ### Decision point — Knowledge World Vision Review
 
-The next product step, beside R2. It is a discussion and a set of decisions, not a new programme, and it authorizes no change of
+The next product step. It is a discussion and a set of decisions, not a new programme, and it authorizes no change of
 code. It decides what the map shows and how it expresses ANDEEL's growing understanding, in all three Worlds, with Replay fully
 kept. It does not assume a new architecture, a replaced map or a reopened intelligence programme. Its outcome revises R3 and
 re-scopes R4, and may touch R8 and R10. [Reference](docs/final-roadmap/ANDEEL_KNOWLEDGE_WORLD_VISION_REVIEW_REFERENCE_v1.md).
@@ -82,9 +80,9 @@ re-scopes R4, and may touch R8 and R10. [Reference](docs/final-roadmap/ANDEEL_KN
 
 - **Size:** long
 - **Scope:** the remaining core functions; integrity of knowledge, correction and forgetting; ambiguous approvals that could delete by mistake; correct activation of the approved architecture (§4); defects people feel; the core Map problems (§5); the obligations restored from Future Improvements.
-- **Can start when:** the Vision Review is decided and a revised contract is approved. **On hold until then.** It is best run after the parts of R2 that make its results trustworthy.
+- **Can start when:** the Vision Review is decided and a revised contract is approved. **On hold until then.**
 - **Complete when:** every item below is closed on evidence, and the running app is proven to use the one approved path.
-- **Backlog items (23).** Release blockers: `MOB-01`, `INTEL-22`, `INTEL-47`, `INTEL-52`, `VOICE-24`, `INTEL-55`, `INTEL-53`. Others: `VIS-01`, `NOTIF-03`, `VOICE-03`, `MOB-02`, `VIS-04`, `AI-10`, `VIS-06`, `MOB-07`, `INTEL-38`, `INTEL-42`, `INTEL-44`, `INTEL-46`, `CONV-01`, `INTEL-54`, `REPLAY-SEL-01`, `NAV-07`.
+- **Backlog items (25).** Release blockers: `CI-04`, `CI-12`, `MOB-01`, `INTEL-22`, `INTEL-47`, `INTEL-52`, `VOICE-24`, `INTEL-55`, `INTEL-53`. Others: `VIS-01`, `NOTIF-03`, `VOICE-03`, `MOB-02`, `VIS-04`, `AI-10`, `VIS-06`, `MOB-07`, `INTEL-38`, `INTEL-42`, `INTEL-44`, `INTEL-46`, `CONV-01`, `INTEL-54`, `REPLAY-SEL-01`, `NAV-07`.
 
 ### R4 — Final Integrated Real Experience
 
@@ -178,7 +176,7 @@ re-scopes R4, and may touch R8 and R10. [Reference](docs/final-roadmap/ANDEEL_KN
 
 - **Size:** long
 - **Scope:** all Worlds and functions together, every approved journey, protection, privacy, stability, economy and payment, the final build on real phones, a suitable closed test, proof that nothing accepted has regressed, and every release blocker.
-- **Can start when:** R2 to R11 are complete.
+- **Can start when:** R3 to R11 are complete.
 - **Complete when:** all five capabilities are accepted and proven together (§8), the final design is approved and in the build, and the Product Owner explicitly decides to launch. Closing the engineering work never launches it.
 - **Backlog items (1).** Release blockers: `ACT-01`. Others: none.
 
@@ -188,7 +186,7 @@ re-scopes R4, and may touch R8 and R10. [Reference](docs/final-roadmap/ANDEEL_KN
 - **Scope:** remove old and duplicate paths once their replacement is proven and nothing uses them. No rewrite.
 - **Can start when:** each removal's replacement is proven.
 - **Complete when:** the listed paths are gone with no change in behaviour. Anything needed for a function, stability or protection moves to its step.
-- **Backlog items (4).** Release blockers: none. Others: `MOB-03`, `INTEL-24`, `INTEL-30`, `ENG-01`.
+- **Backlog items (6).** Release blockers: none. Others: `MOB-03`, `INTEL-24`, `INTEL-30`, `ENG-01`, `CI-10`, `CI-18`.
 
 ---
 
@@ -243,11 +241,11 @@ priority. A regression blocks R8b and R12 until it is fixed or the Product Owner
 ## 7. Order and parallel work
 
 - **Product stream:** R1 → Knowledge World Vision Review → R3 contract revision → R3 → R4 → R8a, R8b and R8c → R12.
-- **Engineering stream:** R2, R5, R6, R7, R9a, R9b, R10, R11, by real dependencies.
+- **Engineering stream:** R5, R6, R7, R9a, R9b, R10, R11, by real dependencies.
 
 | Step | Needs first | May be prepared early |
 |---|---|---|
-| R3 | the Vision Review and a revised contract; the trust repairs of R2 are strongly preferred | — |
+| R3 | the Vision Review and a revised contract | — |
 | R4 | R3, and a new scope after the Vision Review | synthetic lives and device plan |
 | R7 | the Worlds it covers | policy choices with R5 |
 | R8a, R8b, R8c | R4; for real people also R5, R6, R7 | journeys and copy |
