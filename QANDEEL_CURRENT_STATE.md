@@ -13,14 +13,14 @@
 ## 1. In short
 
 - **ANDEEL is a large, working product in development. It is not hosted, not released and not cleared for real personal data.**
-- `main` is `5f8a8f19` (pull request 451, 2026-12-30): R1 and R2 WP1 to WP4, that is documents, checks and CI only. The product code is that of `491785e4` (pull request 445).
+- `main` is `52e2404e` (pull request 452, 2026-12-30), or a later change of documents only: R1 and R2, that is documents, checks and CI. The product code is that of `491785e4` (pull request 445).
 - Database migrations `0001` to `0324` are on `main`. **Next migration: `0325`.** None of the later ones is hosted.
 - Personal is the most complete part. Shared, Public, Introductions, voice, calls and Replay are built to a large extent and stand
   behind closed gates. Plans, Credits, payment, reporting and blocking do not exist yet.
-- **R1 is closed and merged.** **Current steps:** R2 (WP1 to WP4 merged; [final report](docs/final-roadmap/ANDEEL_R2_CLOSURE_REPORT_v1.md) with the Product Owner) and, beside it, the
+- **R1 and R2 are closed and merged** ([R2 record](docs/final-roadmap/ANDEEL_R2_CLOSURE_RECORD_v1.md)). **Current step:** the
   Knowledge World Vision Review, a discussion with no change of code. **R3 and R4 are on hold** until that review is decided.
 - **None of the five core capabilities is accepted yet** ([matrix](QANDEEL_PRODUCT_ROADMAP.md) §8). Matching has no judgement of fit so far.
-- **Open obligations:** 122, of which 57 block launch.
+- **Open obligations:** 120, of which 57 block launch.
 
 ---
 
@@ -81,7 +81,11 @@ final product. *Gated* means built, but switched off or not qualified for real u
 
 Pull request 445 was merged with **documented exceptions for engineering integration only**. Its iPhone live-call gate failed on two
 cases (`ITG-T9`, `UT-1`) and its World gate did not complete, although no case in it failed. They are not passes, and those cases are
-mandatory in R4. `main` has no required checks today; `merge-gate` is proposed for it (`QAN-BL-CI-19`, R2).
+mandatory in R4. Since 2026-12-30 **`main` requires the check `merge-gate`**; every earlier protection stays. The Product Owner's rules for it:
+
+- No general exception. A failed check is passed over only with the Product Owner's explicit approval for that pull request.
+- If `main` moved after the tests, the content to be merged is no longer the tested one: bring the branch up to date and let the checks run before merging. GitHub does not enforce this by itself.
+- Any change of `merge-gate` or of the protection rules needs its own approval.
 
 **Newer runs on `af4412b0` (2026-12-30), the same product code:** API CI and Mobile CI passed; the live-call gate passed every case; the World gate failed one case and left five NOT TESTED (`QAN-BL-NAV-07`, `QAN-BL-CI-04`).
 

@@ -1,6 +1,6 @@
 # ANDEEL — R2: CI & Engineering Efficiency, Execution Contract v1
 
-**Status:** APPROVED by the Product Owner on 2026-12-29, with the added controls of §5.1. Execution authorized; pushing, merging and
+**Status:** ENGINEERING CLOSED on 2026-12-30 ([closure record](ANDEEL_R2_CLOSURE_RECORD_v1.md)). APPROVED by the Product Owner on 2026-12-29, with the added controls of §5.1. Execution authorized; pushing, merging and
 repository settings each still need approval (§7).
 **Authority:** the [Product Owner's decision of 2026-12-29](ANDEEL_FINAL_ROADMAP_PO_DECISIONS_2026-12-29.md) §9 approved the direction, and the
 [R1 final approval](ANDEEL_R1_FINAL_APPROVAL_PO_DECISIONS_2026-12-29.md) §3 approved this contract. **Size:** medium. **Spending:** USD 0.00; no paid provider call.

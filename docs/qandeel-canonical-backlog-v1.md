@@ -289,7 +289,7 @@ as a side effect of another task.
 | `QAN-BL-INTEL-01` | Personal Evidence Invalidation → Derived Understanding Re-evaluation (PG-02) | `INTEL-TM-01 — Personal Evidence Truth Maintenance (PG-02)` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-QIR-01` | General Question Bind-Time Version and Lifecycle Recheck (R3-G) | `QAN-BL-INTEL-30` | `MEDIUM` | `MERGED — CARRIED` |
 | `QAN-BL-INTEL-02` | Post-Response Intelligence Ledger Content (`0029` Intent Span, `0033` Candidate Plan): Retention and Reuse After Forget / Do-Not-Rely | `R7 — Data Rights & User Protection` | `HIGH` | `VALIDATION — OPEN` |
-| `QAN-BL-CI-02` | Forward-Safety Mirror: the `QAN-INF-03` Expo Dependency-Validation Leg Fails Intermittently on Some Local Hosts | `R2 — CI & Engineering Efficiency` | `MEDIUM` | `VALIDATION — OPEN` |
+| `QAN-BL-CI-02` | Forward-Safety Mirror: the `QAN-INF-03` Expo Dependency-Validation Leg Fails Intermittently on Some Local Hosts | `R2 — CI & Engineering Efficiency` | `MEDIUM` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-INTEL-03` | Hypothesis Semantic Support: Legacy Never-Supported Hypotheses (R-G1a) and Support by Unrelated Eligible Evidence (R-G1b) | `QAN-BL-INTEL-30` | `MEDIUM` | `MERGED — CARRIED` |
 | `QAN-BL-PRIV-03` | Export My Data Omits Whom Each Memory Is About (the Subject `about` Field) | `QAN-BL-PRIV-01` | `MEDIUM` | `MERGED — CARRIED` |
 | `QAN-BL-IP-01` | Personal Interaction Preferences Do Not Shape Public World QANDEEL Replies | `R1 — Project Control Reset` | `MEDIUM` | `CLOSED — TOMBSTONE` |
@@ -321,7 +321,7 @@ as a side effect of another task.
 | `QAN-BL-AI-07` | Shared World Participants Without a Name All Reach the Model as One "A participant" | `S8A-02 — QANDEEL Conversational Personality & DeepSeek Real-Model Quality` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-AI-08` | QANDEEL's Earlier Shared Replies Reach the Model Without the Person They Answered | `R8a — Shared World Completion` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-AI-09` | Text Inside One Participant's Shared Message Can Pose as Another Participant Speaking | `S8A-02 — QANDEEL Conversational Personality & DeepSeek Real-Model Quality` | `HIGH` | `CLOSED — TOMBSTONE` |
-| `QAN-BL-CI-03` | Android API 36 Emulator Boot Smoke: GitHub Runner Emulator Infrastructure (PO-WAIVED) | `R2 — CI & Engineering Efficiency` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-CI-03` | Android API 36 Emulator Boot Smoke: GitHub Runner Emulator Infrastructure (PO-WAIVED) | `R2 — CI & Engineering Efficiency` | `MEDIUM` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-PUB-REV-01` | Published Topic Revisions and Version-Continuous Public Discussion (PRE-LAUNCH BLOCKER) | `R8b — Public World & Replay Publishing Completion` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-VOICE-02` | Personal Voice Note Gate-Opening Conditions: the Open External Proof Conditions PC-S1 … PC-S7 and PC-D | `R5 — Legal, Consent, Safety & Providers` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-VOICE-03` | A Real Android Recording Refused by the Voice Note Duration Proof (First AAC Frame of 1792 Ticks) | `R3 — Functional Corrections & Core Readiness` | `HIGH` | `DEFERRED — OWNED` |
@@ -346,7 +346,7 @@ as a side effect of another task.
 | `QAN-BL-CW-08` | Shared World: No Navigation From a Semantic Place's Source to Its Position in the World's Conversation | `R1 — Project Control Reset` | `MEDIUM` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-VIS-02` | Replay's Personal Map Still Draws With the Pre-COSMOS Renderer (REPLAY-COSMOS-01) | `R4 — Final Integrated Real Experience` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-NAV-04` | No Full Personal Detail Surface Beyond the PEEK (PERSONAL-DETAIL-01) | `R1 — Project Control Reset` | `MEDIUM` | `CLOSED — TOMBSTONE` |
-| `QAN-BL-CI-04` | iOS World Gate (BG-10): Maestro Hangs Leave Cases NOT TESTED, Evidence Is Lost When the Job Is Cancelled, and the iPhone SE Cell Exceeds Its Time Budget | `R2 — CI & Engineering Efficiency` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-CI-04` | iOS World Gate (BG-10): Maestro Hangs Leave Cases NOT TESTED, Evidence Is Lost When the Job Is Cancelled, and the iPhone SE Cell Exceeds Its Time Budget | `R3 — Functional Corrections & Core Readiness` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-CI-05` | Test-Fixture Cleanup / CI Hygiene: the S8B-05 CP2 Spoken-Turn Proof Leaves Orphaned Ledger Usage and Rating Rows in the Shared CI Database | `R2 — CI & Engineering Efficiency` | `LOW` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-INTEL-07` | Semantic Understanding & Knowledge Formation Review: Topics Are Lost or Fragmented, and an Earlier Unanswered Turn Is Merged Into the Current Intent (H-3, O-2) — CRITICAL, Mandatory Release Blocker | `R4 — Final Integrated Real Experience` | `HIGH` | `VALIDATION — OPEN` |
 | `QAN-BL-VOICE-10` | Live-Call Spoken Reply Capacity: Vertex TTS Answers 429 Under Load and a Failed Reply Is Silent (F-01 Not Installed) (H-TTS) — Mandatory Release-Readiness Blocker | `QAN-BL-CAP-01` | `HIGH` | `MERGED — CARRIED` |
@@ -381,7 +381,7 @@ as a side effect of another task.
 | `QAN-BL-PROD-13` | Analysis Capacity Sizing: Fair Only While Offered Load per Slot Is at Most About 0.67; K × Instances Must Be Sized Within the 16 Shared Permits Before Launch | `QAN-BL-CAP-01` | `HIGH` | `MERGED — CARRIED` |
 | `QAN-BL-CI-08` | Operator Harness Adapter Drift No CI Step Type-checks (`scripts/ci-01/intelligence-reality.ts` Composes the Orchestrator With 21 of 22 Arguments; `scripts/s8a-03/cp3-memory-acceptance.ts` Lacks Two Capture Reads; a Latent List) | `R2 — CI & Engineering Efficiency` | `MEDIUM` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-CI-09` | verify-migration-0130`'s "Grace ≤ 7 Days" Check Flakes When the Database Clock Is Ahead of the Host Clock by Up to About 2 ms | `R1 — Project Control Reset` | `LOW` | `CLOSED — TOMBSTONE` |
-| `QAN-BL-CI-10` | Interrupted `forward-safety-contract` Mirrors in `%TEMP%` Hold Junctions to the Shared `node_modules`; Removing Them Naively Can Delete the Shared Tree | `QAN-BL-CI-02` | `LOW` | `MERGED — CARRIED` |
+| `QAN-BL-CI-10` | Interrupted `forward-safety-contract` Mirrors in `%TEMP%` Hold Junctions to the Shared `node_modules`; Removing Them Naively Can Delete the Shared Tree | `E1 — Controlled Engineering Cleanup` | `LOW` | `DEFERRED — OWNED` |
 | `QAN-BL-VOICE-12` | Live Call: A Reply Closed by the Next Commit Without a Phone Barge-In Keeps Playing, and Later Replies Queue Behind It | `R4 — Final Integrated Real Experience` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-VOICE-13` | iOS Call Start: When the Server Closes the First Socket Before HELLO (`4008 SILENCE`), the App Ends the Call Instead of Reconnecting | `R4 — Final Integrated Real Experience` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-CI-11` | iOS Targeted Gate ITG-09: the Cleanup Check Accepts a Database Removal Only as the Database's Latest Event, So a Legitimate Earlier Settlement Expiry Fails When Later Events Opened and Closed During ITG-08's Withheld Frames | `CALL-RELIABILITY-CLOSURE-01` | `MEDIUM` | `CLOSED — TOMBSTONE` |
@@ -389,7 +389,7 @@ as a side effect of another task.
 | `QAN-BL-VOICE-15` | Live Call: the 160-Token Answer Bound Cuts the Person's Meaning and Prepared Actions; a Malformed Tail Discards a Valid Earlier Action | `CALL-RELIABILITY-CLOSURE-01` | `MEDIUM` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-VOICE-16` | Live Call: a Resumed Connection Is Closed `4005 OVERLOADED` When the Phone's Resend Burst Queues Behind a Slow Database Answer | `CALL-RELIABILITY-CLOSURE-01` | `MEDIUM` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-AI-10` | Replay / Video Action Field Shapes the Real Model Writes Are Refused: `part: recent with exchanges: N` as One Value, and `said` on `part: choose`; the Reply Announces a Replay That Is Not Prepared | `R3 — Functional Corrections & Core Readiness` | `MEDIUM` | `DEFERRED — OWNED` |
-| `QAN-BL-CI-12` | iOS Targeted Gate `ITG-T9`: the Flow Reads Arabic Only on an English Simulator, Its In-Call Return to the Conversation Is a Synthetic Touch the Simulator Drops, and `UT-3` Waits for What J3 Never Draws | `R2 — CI & Engineering Efficiency` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-CI-12` | iOS Targeted Gate `ITG-T9`: the Flow Reads Arabic Only on an English Simulator, Its In-Call Return to the Conversation Is a Synthetic Touch the Simulator Drops, and `UT-3` Waits for What J3 Never Draws | `R3 — Functional Corrections & Core Readiness` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-VOICE-17` | Live Call Reversible Interruption (Protocol v4, `REPLY_RESUME`) on iOS: the Swift Engine Changes and Their Tests Were Never Compiled or Run, and Resumption Was Never Shown on an iPhone | `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE` | `MEDIUM` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-VOICE-18` | Live Call Interruption: Resumption of a Held Reply Was Never Demonstrated on a Real Android Phone, and Its Documented Limits Remain (a False Numeral While QANDEEL Is Silent, an Acknowledgment Written as Letters, a Short Real Numeral Set Aside, the Stored Anchor of a Resumed Reply) | `QAN-BL-VOICE-08` | `MEDIUM` | `MERGED — CARRIED` |
 | `QAN-BL-VIS-06` | Personal World: Topic Names Crowd Each Other Where Topics Gather, and Choosing a Topic or Moving Between Topics Is Hard | `R3 — Functional Corrections & Core Readiness` | `MEDIUM` | `DEFERRED — OWNED` |
@@ -481,8 +481,8 @@ as a side effect of another task.
 | `QAN-BL-STORE-01` | Signed Builds, Store Accounts, Listings, Privacy Answers and Web Links | `R11 — Brand, Complete Product Experience & Store Readiness` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-A11Y-02` | System Accessibility Settings: Bold Text and Reduce Transparency | `R11 — Brand, Complete Product Experience & Store Readiness` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-ACT-01` | Every Approved Function Is Activated and Qualified, Not Only Merged | `R12 — Final Integrated Product Acceptance & Launch` | `HIGH` | `DEFERRED — OWNED` |
-| `QAN-BL-CI-18` | The Expo Dependency Check Has Failed for Over Twelve Weeks | `R2 — CI & Engineering Efficiency` | `MEDIUM` | `DEFERRED — OWNED` |
-| `QAN-BL-CI-19` | Repeated Full Cycles, One Long Path, and No Required Checks on main | `R2 — CI & Engineering Efficiency` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-CI-18` | The Expo Dependency Check Has Failed for Over Twelve Weeks | `E1 — Controlled Engineering Cleanup` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-CI-19` | Repeated Full Cycles, One Long Path, and No Required Checks on main | `R2 — CI & Engineering Efficiency` | `MEDIUM` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-NAV-07` | iPhone: a Tap on a World Tab Leaves the App in the Personal Conversation | `R3 — Functional Corrections & Core Readiness` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-ENG-01` | The Previous Map Renderer Is Still in the Code | `E1 — Controlled Engineering Cleanup` | `LOW` | `DEFERRED — OWNED` |
 
@@ -492,29 +492,12 @@ as a side effect of another task.
 
 Open items by step. *Archive* gives the lines of the earlier register that stay in force.
 
-## 5.R2 — CI & Engineering Efficiency
-
-### `QAN-BL-CI-02` — Forward-Safety Mirror: the `QAN-INF-03` Expo Dependency-Validation Leg Fails Intermittently on Some Local Hosts
-
-- **Owner:** `R2 — CI & Engineering Efficiency` · **Class:** 5 — Parallel engineering improvement · **Severity:** `MEDIUM` · **Release blocker:** no
-- **Present truth:** Local-only: with the network closed the forward-safety gate gives 25 of 35 locally and 35 of 35 on GitHub. **R2 WP4 (local, 2026-12-29):** the cause is `npm run --silent`, not the network; reproduced, corrected and merged as `5f8a8f19` ([R2 WP3 and WP4 record](final-roadmap/ANDEEL_R2_WP3_WP4_RECORD_AND_WP5_PROPOSAL_v1.md)). What keeps it open is the carried `QAN-BL-CI-10`.
-- **Remaining work:** Only `QAN-BL-CI-10`: remove the links first when the check is interrupted, and one safe clean-up
-- **Carries:** `QAN-BL-CI-10` (§6.1)
-- **Done when:** the exit condition of the archived entry is met, and that of each carried item. **Archive:** lines 2025–2054.
-- **Status:** `VALIDATION — OPEN`
-
-### `QAN-BL-CI-03` — Android API 36 Emulator Boot Smoke: GitHub Runner Emulator Infrastructure (PO-WAIVED)
-
-- **Owner:** `R2 — CI & Engineering Efficiency` · **Class:** 5 — Parallel engineering improvement · **Severity:** `MEDIUM` · **Release blocker:** no
-- **Present truth:** The disk cause was fixed in PR 371; the later intermittent Maestro launch stop has diagnostics but no proven cause. Recent Android smokes passed. **R2 WP4 (2026-12-29):** 25 of 25 completed smokes found in the last 60 runs passed; closing it at R2's closure is proposed ([R2 WP3 and WP4 record](final-roadmap/ANDEEL_R2_WP3_WP4_RECORD_AND_WP5_PROPOSAL_v1.md)).
-- **Remaining work:** Observe; tombstone under its own disposition rule
-- **Done when:** the exit condition of the archived entry is met. **Archive:** lines 3764–3819.
-- **Status:** `DEFERRED — OWNED`
+## 5.R3 — Functional Corrections & Core Readiness
 
 ### `QAN-BL-CI-04` — iOS World Gate (BG-10): Maestro Hangs Leave Cases NOT TESTED, Evidence Is Lost When the Job Is Cancelled, and the iPhone SE Cell Exceeds Its Time Budget
 
-- **Owner:** `R2 — CI & Engineering Efficiency` · **Class:** 4 — Required verification & acceptance · **Severity:** `MEDIUM` · **Release blocker:** yes
-- **Present truth:** The iPhone World gate has no full pass on the merged head: no case failed, several were not tested because a machine was not given. Evidence is lost when a job is cancelled. **R2 WP1 (local, 2026-12-29):** the evidence change is on current code and also covers the short case list added since; no iPhone run has exercised it. **Run 52610201093 (2026-12-30):** no case failed; iPhone 17 English passed; `X-PAN-ZOOMED` on the SE stays NOT TESTED because dimmed beads fall under the tool's size floor and the fixed rail covers two of five ([report](final-roadmap/ANDEEL_R2_PROGRESS_AND_COMPARISON_REPORT_v1.md) §3). **Run 52645834439 on `main` (2026-12-30): one FAIL and four more cases NOT TESTED, owned by `QAN-BL-NAV-07` (R3);** the five Arabic cases open before passed. R2 criterion 8 is NOT MET.
+- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 4 — Required verification & acceptance · **Severity:** `MEDIUM` · **Release blocker:** yes
+- **Present truth:** The iPhone World gate has no full pass on the merged head: no case failed, several were not tested because a machine was not given. Evidence is lost when a job is cancelled. **R2 WP1 (local, 2026-12-29):** the evidence change is on current code and also covers the short case list added since; no iPhone run has exercised it. **Run 52610201093 (2026-12-30):** no case failed; iPhone 17 English passed; `X-PAN-ZOOMED` on the SE stays NOT TESTED because dimmed beads fall under the tool's size floor and the fixed rail covers two of five ([report](final-roadmap/ANDEEL_R2_PROGRESS_AND_COMPARISON_REPORT_v1.md) §3). **Run 52645834439 on `main` (2026-12-30): one FAIL and four more cases NOT TESTED, owned by `QAN-BL-NAV-07` (R3);** the five Arabic cases open before passed. R2 criterion 8 is NOT MET. Moved from R2 to R3 by the Product Owner on 2026-12-30, still a release blocker.
 - **Remaining work:** Keep evidence on cancellation (PR #406), correct the identity rule of one case, then one clean result. The Product Owner accepted on 2026-12-29 that real-device evidence may stand for an equivalent case; the R2 contract names which.
 - **Carries:** `QAN-BL-CI-01`, `QAN-BL-CI-06` (§6.1)
 - **Done when:** the exit condition of the archived entry is met, and that of each carried item. **Archive:** lines 4548–4707.
@@ -522,32 +505,12 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 ### `QAN-BL-CI-12` — iOS Targeted Gate `ITG-T9`: the Flow Reads Arabic Only on an English Simulator, Its In-Call Return to the Conversation Is a Synthetic Touch the Simulator Drops, and `UT-3` Waits for What J3 Never Draws
 
-- **Owner:** `R2 — CI & Engineering Efficiency` · **Class:** 4 — Required verification & acceptance · **Severity:** `MEDIUM` · **Release blocker:** yes
-- **Present truth:** ITG-T9 and UT-1 failed again on the merged head; the flow still waits for Arabic only on an English simulator. The prepared correction is on an old branch that conflicts widely; its own commit is three files. On `main` (run 52527151624, 2026-12-29) the gate stopped earlier, at `ITG-03`, and seven later cases were not reached. It is traced to the app and owned as `QAN-BL-VOICE-24` (R3); the overloaded test machine makes it worse. **R2 WP1 (local, 2026-12-29):** language, first request, hold across a reconnection, the dropped tap and `UT-3` are corrected; no iPhone run has exercised them. `ITG-07` stays as it is: the Product Owner decided on 2026-12-29 that a late correction must show live, so a failure there is the app's, `QAN-BL-INTEL-55` (R3). **After WP1:** every case passed on `main` (run 52645834410); on WP3 (run 52653233570) `ITG-T9` and `UT-1` failed and `UT-2`, `UT-3` were NOT TESTED, on a machine at load 161. It stays open.
+- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 4 — Required verification & acceptance · **Severity:** `MEDIUM` · **Release blocker:** yes
+- **Present truth:** ITG-T9 and UT-1 failed again on the merged head; the flow still waits for Arabic only on an English simulator. The prepared correction is on an old branch that conflicts widely; its own commit is three files. On `main` (run 52527151624, 2026-12-29) the gate stopped earlier, at `ITG-03`, and seven later cases were not reached. It is traced to the app and owned as `QAN-BL-VOICE-24` (R3); the overloaded test machine makes it worse. **R2 WP1 (local, 2026-12-29):** language, first request, hold across a reconnection, the dropped tap and `UT-3` are corrected; no iPhone run has exercised them. `ITG-07` stays as it is: the Product Owner decided on 2026-12-29 that a late correction must show live, so a failure there is the app's, `QAN-BL-INTEL-55` (R3). **After WP1:** every case passed on `main` (run 52645834410); on WP3 (run 52653233570) `ITG-T9` and `UT-1` failed and `UT-2`, `UT-3` were NOT TESTED, on a machine at load 161. It stays open, moved from R2 to R3 by the Product Owner on 2026-12-30, still a release blocker.
 - **Remaining work:** One change to one script for the four cases (language, first request, order of the correction, hold across a reconnection), then one passing run. `ITG-03` is not changed to hide `QAN-BL-VOICE-24`: until R3 corrects it, a failure there is recorded as that defect.
 - **Carries:** `QAN-BL-CI-13`, `QAN-BL-CI-15`, `QAN-BL-CI-16` (§6.1)
 - **Done when:** the exit condition of the archived entry is met, and that of each carried item. **Archive:** lines 7734–7808.
 - **Status:** `DEFERRED — OWNED`
-
-### `QAN-BL-CI-18` — The Expo Dependency Check Has Failed for Over Twelve Weeks
-
-- **Owner:** `R2 — CI & Engineering Efficiency` · **Class:** 5 — Parallel engineering improvement · **Severity:** `MEDIUM` · **Release blocker:** no
-- **Present truth:** An advisory that always fails informs nobody. **R2 WP4 (local, 2026-12-29):** the check fails only on a new difference; 12 are accepted until 2027-03-01 ([R2 WP3 and WP4 record](final-roadmap/ANDEEL_R2_WP3_WP4_RECORD_AND_WP5_PROPOSAL_v1.md)). Closes on the first green weekly run on `main`.
-- **Remaining work:** Reconcile the versions or state the accepted difference.
-- **Done when:** The check is green, or fails only on a new difference.
-- **Source:** CI history (run 52321675337). Admitted by R1 (2026-12-29).
-- **Status:** `DEFERRED — OWNED`
-
-### `QAN-BL-CI-19` — Repeated Full Cycles, One Long Path, and No Required Checks on main
-
-- **Owner:** `R2 — CI & Engineering Efficiency` · **Class:** 5 — Parallel engineering improvement · **Severity:** `MEDIUM` · **Release blocker:** no
-- **Present truth:** An identical merge is no longer repeated (three real merges) and the long path is split (111.7 to about 34 minutes). `merge-gate` exists; `main` does not require it yet ([proposed settings](final-roadmap/ANDEEL_R2_MAIN_PROTECTION_SETTINGS_PROPOSAL_v1.md)).
-- **Remaining work:** The Product Owner approves the settings, then they are applied and read back.
-- **Done when:** See the R2 contract.
-- **Source:** Decision §9; v1 section H. Admitted by R1 (2026-12-29).
-- **Status:** `DEFERRED — OWNED`
-
-## 5.R3 — Functional Corrections & Core Readiness
 
 ### `QAN-BL-VIS-01` — Heavy-History / Long-Term Living Analysis World Density + LOD Stress Proof
 
@@ -1523,6 +1486,23 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 ## 5.E1 — Controlled Engineering Cleanup
 
+### `QAN-BL-CI-18` — The Expo Dependency Check Has Failed for Over Twelve Weeks
+
+- **Owner:** `E1 — Controlled Engineering Cleanup` · **Class:** 5 — Parallel engineering improvement · **Severity:** `MEDIUM` · **Release blocker:** no
+- **Present truth:** An advisory that always fails informs nobody. **R2 WP4 (local, 2026-12-29):** the check fails only on a new difference; 12 are accepted until 2027-03-01 ([R2 WP3 and WP4 record](final-roadmap/ANDEEL_R2_WP3_WP4_RECORD_AND_WP5_PROPOSAL_v1.md)). Closes on the first green weekly run on `main`.
+- **Remaining work:** Reconcile the versions or state the accepted difference.
+- **Done when:** The check is green, or fails only on a new difference.
+- **Source:** CI history (run 52321675337). Admitted by R1 (2026-12-29).
+- **Status:** `DEFERRED — OWNED`
+
+### `QAN-BL-CI-10` — Interrupted `forward-safety-contract` Mirrors in `%TEMP%` Hold Junctions to the Shared `node_modules`; Removing Them Naively Can Delete the Shared Tree
+
+- **Owner:** `E1 — Controlled Engineering Cleanup` · **Class:** 5 — Parallel engineering improvement · **Severity:** `LOW` · **Release blocker:** no
+- **Present truth:** Not changed by R2. An interrupted run leaves its copy of the repository on the computer, with links to the shared libraries. Its carrier `QAN-BL-CI-02` is closed, so it stands on its own.
+- **Remaining work:** On interruption, remove the links first and then the copy; one safe clean-up of the copies already left. Until then, never delete such a folder in a way that follows links.
+- **Done when:** An interrupted run leaves nothing, and the old copies are gone with the shared libraries intact. **Archive:** lines 5930–5947.
+- **Status:** `DEFERRED — OWNED`
+
 ### `QAN-BL-MOB-03` — Conversation History Order on an Equal Timestamp: Two Exchanges Whose User Turns Share One `createdAt` Are Ordered by Their Random Id, Not by Write Order
 
 - **Owner:** `E1 — Controlled Engineering Cleanup` · **Class:** 5 — Parallel engineering improvement · **Severity:** `MEDIUM` · **Release blocker:** no
@@ -1594,7 +1574,6 @@ NOT MET.
 | `QAN-BL-INTEL-15` | `QAN-BL-INTEL-30` | None on the adopted path | 5772–5796 |
 | `QAN-BL-INTEL-20` | `QAN-BL-INTEL-51` | Measure once at scale with INTEL-51 | 5827–5868 |
 | `QAN-BL-PROD-13` | `QAN-BL-CAP-01` | Measure the present load per person; write workers x instances rule | 5869–5889 |
-| `QAN-BL-CI-10` | `QAN-BL-CI-02` | Remove links first on interruption; a one-time safe clean-up of the 218 | 5930–5947 |
 | `QAN-BL-VOICE-18` | `QAN-BL-VOICE-08` | Watch it once in the integrated Android call | 7851–7884 |
 | `QAN-BL-VOICE-19` | `QAN-BL-VOICE-08` | Test calls on two more iPhone models | 7908–7941 |
 | `QAN-BL-CI-13` | `QAN-BL-CI-12` | After the PO decision, make the check accept either order without weakening it | 8017–8064 |
@@ -1619,6 +1598,9 @@ NOT MET.
 
 - **`QAN-BL-CI-05`** — Completed by R2 WP1, merged as `af4412b0`: one teardown for all five spoken-turn proofs, with a check that fails when a row is left. **Archive:** lines 4708–4743. **Status:** `CLOSED — TOMBSTONE`
 - **`QAN-BL-CI-08`** — Completed by R2 WP4, merged as `5f8a8f19`: API CI type-checks the operator scripts in use; 20 retired ones are marked. **Archive:** lines 5890–5911. **Status:** `CLOSED — TOMBSTONE`
+- **`QAN-BL-CI-02`** — Completed by R2 WP4, merged as `5f8a8f19`: the cause was `npm run --silent`, not the network. The gate passes 35 of 35 on the computer where it failed. The item it carried, `QAN-BL-CI-10`, is open on its own (E1). **Archive:** lines 2025–2054. **Status:** `CLOSED — TOMBSTONE`
+- **`QAN-BL-CI-03`** — Closed by the Product Owner on the evidence (2026-12-30): 25 of 25 completed Android start checks found in the last 60 runs passed. A new failure of that kind is a new item. **Archive:** lines 3764–3819. **Status:** `CLOSED — TOMBSTONE`
+- **`QAN-BL-CI-19`** — Completed by R2: an identical merge is not repeated, the long path is split, and `main` requires `merge-gate`, read back from GitHub on 2026-12-30 ([closure record](final-roadmap/ANDEEL_R2_CLOSURE_RECORD_v1.md) §3). **Status:** `CLOSED — TOMBSTONE`
 - **`OPEN-19`** — Closed by the Product Owner (D-01, 2026-12-29): the freeze record finds no first-release failure without a notice that nothing changed. ANDEEL stays truthful about whether an action was carried out. **Archive:** lines 508–524. **Status:** `CLOSED — TOMBSTONE`
 - **`QAN-BL-IP-01`** — Closed by the Product Owner (D-01, 2026-12-29): CW2-04 §21 forbids Personal context in the Public World. The privacy of personal knowledge there is unchanged. **Archive:** lines 2286–2318. **Status:** `CLOSED — TOMBSTONE`
 - **`QAN-BL-AI-02`** — Superseded. Every structured role and the reply go through one provider selection (`apps/api/src/model-router/brain-provider.ts`, `reply-router.factory.ts`), as the Product Owner's OpenAI Intelligence Adoption decided (2026-12-04). No per-adapter binding is left; the data-terms half stays in `QAN-BL-AI-01`. **Archive:** lines 3495–3520. **Status:** `CLOSED — TOMBSTONE`
@@ -1726,11 +1708,11 @@ Two closures explain rules of this register, so their sentence stays here:
 Generated from the index; the governance check recomputes them.
 
 - **Index:** 251 items.
-- `DEFERRED — OWNED`: 118
-- `VALIDATION — OPEN`: 4
+- `DEFERRED — OWNED`: 117
+- `VALIDATION — OPEN`: 3
 - `OPEN — UNASSIGNED`: 0
-- `MERGED — CARRIED`: 46
-- `CLOSED — TOMBSTONE`: 83
+- `MERGED — CARRIED`: 45
+- `CLOSED — TOMBSTONE`: 86
 - **Open release blockers:** 57
 - **Next database migration:** `0325`
 

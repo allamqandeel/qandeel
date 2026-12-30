@@ -124,7 +124,7 @@ The rules below are the repository's own, each cited to where it is stated.
 | [`tests/`](tests/) | root static contract gates (`*-contract.test.mjs`), including `task-closure-governance-contract.test.mjs` and `forward-safety-contract.test.mjs` |
 | [`scripts/`](scripts/) | `preflight.mjs`, integration diagnostics, and the T-12 / T-13 Phase-M device-validation helpers |
 | [`infra/`](infra/README.md) | placeholder for deployment configuration |
-| [`.github/workflows/`](.github/workflows/) | API CI, Mobile CI, the iOS World and targeted gates, focused database verification and older proof workflows (R2 reviews them) |
+| [`.github/workflows/`](.github/workflows/) | API CI, Mobile CI, the iOS World and targeted gates, focused database verification, and `merge-gate`, the check `main` requires; the finished one-time workflows were removed in R2 |
 | [`docs/`](docs/README.md) | implementation-facing specifications and records, and the docs index |
 | [`docs/final-roadmap/`](docs/final-roadmap/) | the Product Owner's three decisions of 2026-12-29, the final reconciliation, the R1 closure and step contracts |
 | [`docs/archive/`](docs/archive/2026-12-reconciliation/README.md) | earlier versions of the governing documents, byte for byte. History, not the present state |
@@ -272,7 +272,7 @@ historical and are not edited. Only the entry points that pointed at them were c
 | The P3-A package's own wording: "P3 remains NOT CLOSED / NOT FROZEN", `P3-A FINAL MICRO-REFINEMENT — READY FOR PRODUCT OWNER + INDEPENDENT REVIEW`, each spec's `NOT FROZEN` banner; the roadmap's former "P3 — CURRENT / NEXT" | P3 open | superseded by the P3 closure; the package bytes are not edited. Its comparison glyphs (Quiet Bell, At the Door, the two-opening Introductions drawing), the rejected ordinary Analysis strip (planted defect D24), its exit tie-break "oldest waited first", its timings and its `PROOF` / `OPEN` / `FIXTURE` copy are evidence only, not frozen (P3 §8, §16–§18) |
 | Preserved proofs, boards, prototypes, assurance "remediation direction" | look like decisions | they are evidence. Only a closure record decides (§1, rule 5) |
 | Any "CURRENT TASK", "NEXT" or "not merged" note in the archived governing documents or a task record | work in progress | true on its own date only. The state is in Current State, the order in the Roadmap |
-| "Stage 9", "Stage 8B" or a task name as the owner of open work | a live owner | replaced by the steps R2 to R12 and E1; the Backlog index names the present owner |
+| "Stage 9", "Stage 8B" or a task name as the owner of open work | a live owner | replaced by the steps R3 to R12 and E1; the Backlog index names the present owner |
 
 ---
 

@@ -1,6 +1,6 @@
 # ANDEEL — Protection Settings for `main`, v1 (2026-12-30)
 
-**Status:** PROPOSED, not applied. The Product Owner approves these settings before anything changes on GitHub.
+**Status:** APPROVED and applied on 2026-12-30; read back from GitHub in the [closure record](ANDEEL_R2_CLOSURE_RECORD_v1.md) §3.
 **Where:** ruleset 21528685, "QANDEEL Main Protection". Everything in it today stays.
 
 | Setting | Today | Proposed |
