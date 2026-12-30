@@ -1,3 +1,4 @@
+// RETIRED by R2 WP4 (QAN-BL-CI-08): it needs product modules or types that were removed since, so it cannot run. Kept as the record of what was measured.
 // S8A-04 CP3-D V2 — the FREE pre-flight of both preregistered sets (operator-only; never a CI step; sends NOTHING: no
 // database, no network). Run before the sets are fixed, and again by anyone checking them:
 //

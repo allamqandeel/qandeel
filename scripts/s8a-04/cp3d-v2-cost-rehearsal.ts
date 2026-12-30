@@ -1,3 +1,4 @@
+// RETIRED by R2 WP4 (QAN-BL-CI-08): it needs product modules or types that were removed since, so it cannot run. Kept as the record of what was measured.
 // S8A-04 CP3-D V2 — the FREE cost rehearsal for the proposed paid acceptance (Product Owner CP3-D V2 Final Implementation
 // Contract, §9: "an exact free cost rehearsal for both tiers"; the earlier USD 0.03 and USD 0.15 – 0.25 are not approvals).
 // Operator-only: never a CI step, never imported by production code, and it sends NOTHING: the real check adapter and the

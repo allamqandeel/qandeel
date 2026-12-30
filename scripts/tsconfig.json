@@ -1,0 +1,32 @@
+{
+  "extends": "../apps/api/tsconfig.scripts.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "incremental": false
+  },
+  "include": [
+    "**/*.ts"
+  ],
+  "exclude": [
+    "ctkl-01/ctkl-aea-luna.ts",
+    "ctkl-01/ctkl-eval.ts",
+    "ctkl-01/memory/ctkl-memory-e2e.ts",
+    "ctkl-01/memory/memory-scenarios.ts",
+    "ctkl-01/recovery/ctkl-recovery-kill.ts",
+    "intel-semantic-review-01/isr-stewardship-run.ts",
+    "s8a-04/cp2-binding-proof.ts",
+    "s8a-04/cp2-driver.ts",
+    "s8a-04/cp3-proof.ts",
+    "s8a-04/cp3d-eval.ts",
+    "s8a-04/cp3d-v2-cost-rehearsal.ts",
+    "s8a-04/cp3d-v2/preflight.ts",
+    "s8a-04/cp3d-v2/tier1-eval.ts",
+    "s8a-04/cp3d-v2/tier2-e2e.ts",
+    "s8a-04/social-reading-driver.ts",
+    "s8a-05/cp3/budget.ts",
+    "s8a-05/cp3/tier-s-eval.ts",
+    "s8a-05/cp4/budget.ts",
+    "s8a-05/cp4/rows.ts",
+    "s8a-05/cp4/tier-q-eval.ts"
+  ]
+}

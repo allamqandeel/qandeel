@@ -210,6 +210,8 @@
     "verify:explicit-session-context-activation:integration": "node --env-file-if-exists=.env node_modules/ts-node/dist/bin.js --project apps/api/tsconfig.scripts.json apps/api/scripts/verify-explicit-session-context-activation-runtime.ts",
     "test:him-structured-measurement-preflight-contract": "node --test tests/him-structured-measurement-preflight.test.mjs",
     "typecheck:api": "node node_modules/typescript/bin/tsc -p apps/api/tsconfig.json --noEmit",
+    "typecheck:operator-scripts": "node node_modules/typescript/bin/tsc -p scripts/tsconfig.json",
+    "test:r2-upkeep-contract": "node --test tests/r2-upkeep-contract.test.mjs",
     "typecheck:api-scripts": "node node_modules/typescript/bin/tsc -p apps/api/tsconfig.scripts.json --noEmit",
     "verify:api-preflight": "npm run test:him-structured-measurement-preflight-contract && npm run test:api && npm run test:database && npm run typecheck:api && npm run typecheck:api-scripts && npm run build:api",
     "test:ci-04-maestro-evidence-contract": "node --test tests/ci-04-maestro-evidence-contract.test.mjs",

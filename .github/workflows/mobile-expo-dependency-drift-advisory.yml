@@ -33,15 +33,13 @@ jobs:
         uses: actions/setup-node@v4
         with: {node-version: '22', cache: npm}
       - {name: Install dependencies from the root lockfile, run: npm ci}
-      - name: Live Expo dependency validation (queries the mutable Expo registry on purpose)
-        if: always()
-        run: npm run deps:check:mobile
-      - name: Live Expo Doctor (queries the mutable Expo registry on purpose)
-        if: always()
-        run: npm run doctor:mobile
+      # R2 WP4: both live checks run and print everything. Only a difference that scripts/validation/expo-accepted-drift.json does not
+      # hold fails, so a red run again means something new.
+      - name: Live Expo dependency check and Expo Doctor (fails only on a new difference)
+        run: node scripts/validation/expo-drift.mjs
       - name: Summarize
         if: always()
         run: |
           echo '### Live Expo SDK 57 dependency drift advisory' >> "$GITHUB_STEP_SUMMARY"
           echo 'This workflow is advisory-only and never gates a pull request merge.' >> "$GITHUB_STEP_SUMMARY"
-          echo 'A failing step above means the live Expo registry currently recommends newer patches than the committed baseline. Open a narrow infrastructure task to review and, if warranted, bump the minimum required patch versions.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'A failing step above names what is NEW against the accepted list, or that the list is due for review. Raise the versions in their own task, or have the difference accepted.' >> "$GITHUB_STEP_SUMMARY"

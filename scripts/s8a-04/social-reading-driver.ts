@@ -1,3 +1,4 @@
+// RETIRED by R2 WP4 (QAN-BL-CI-08): it needs product modules or types that were removed since, so it cannot run. Kept as the record of what was measured.
 // S8A-04 CP1 — the isolated real DeepSeek Flash Shared semantic reading (Product Owner D4 / D5, 2026-10-24). Operator-only:
 // never a CI step, never imported by production code. Launched only by social-reading-launch.mjs under
 // scripts/s8a-02/network-guard.cjs, round 18 (64 calls, USD 0.15 — a ceiling, not a target; one spend-state file for every

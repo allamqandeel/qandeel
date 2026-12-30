@@ -1,3 +1,4 @@
+// RETIRED by R2 WP4 (QAN-BL-CI-08): it needs product modules or types that were removed since, so it cannot run. Kept as the record of what was measured.
 // CTKL-01 Task 6 workstream M — PERSONAL MEMORY END TO END across conversations with Luna (operator-only; never a CI step;
 // never imported by production code). No provider, no key, no network: the loopback disposable database only
 // (127.0.0.1:55561/<prefix>*, t6m_ unless --prefix names another stream's own; never :55492). SYNTHETIC people only (memory-scenarios.ts).

@@ -1,3 +1,4 @@
+// RETIRED by R2 WP4 (QAN-BL-CI-08): it needs product modules or types that were removed since, so it cannot run. Kept as the record of what was measured.
 // CTKL-01 Task 6 Outcome Correction, stream A — AUTOMATIC RECOVERY UNDER REAL PROCESS DEATH (operator-only; never a CI step;
 // never imported by production code). No provider, no key, no network: the loopback disposable database only
 // (127.0.0.1:55561/oca_*; never :55492). Synthetic people and words only.

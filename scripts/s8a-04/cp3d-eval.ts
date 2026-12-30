@@ -1,3 +1,4 @@
+// RETIRED by R2 WP4 (QAN-BL-CI-08): it needs product modules or types that were removed since, so it cannot run. Kept as the record of what was measured.
 // S8A-04 CP3-D — the preregistered evaluation of the Shared disclosure judge (Controlled Amendment §4; Task Contract §5
 // T-D; Product Owner CP3-D Final Evaluation Authorization of 2026-10-25: ONE run of the 120 cases, USD 0.05 at most,
 // no retry). Operator-only: never a CI step, never imported by production code. Launched only by cp3d-launch.mjs under

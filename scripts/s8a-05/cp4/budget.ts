@@ -1,3 +1,4 @@
+// RETIRED by R2 WP4 (QAN-BL-CI-08): it needs product modules or types that were removed since, so it cannot run. Kept as the record of what was measured.
 // S8A-05 CP4 — the Tier Q budget, computed (operator-only; no network; never a CI step).
 //
 //   node node_modules/ts-node/dist/bin.js --transpile-only --project apps/api/tsconfig.json scripts/s8a-05/cp4/budget.ts

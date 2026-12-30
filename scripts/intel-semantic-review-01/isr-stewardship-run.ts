@@ -1,3 +1,4 @@
+// RETIRED by ISR-01 (its own guard below refuses to run) and not type-checked: kept as the record of what was measured.
 // INTEL-SEMANTIC-REVIEW-01 (ISR-01) ARC 1 Stage 3 - STEWARDSHIP ONLY, in process, on ONE disposable copy (operator-only;
 // never a CI step; never imported by production code). Launched only by isr-w-dryrun.mjs, under isr-guard.cjs (and, in
 // simulated mode, scripts/ctkl-01/simulated-openai.cjs); it refuses to start without the guard and never reads a key.

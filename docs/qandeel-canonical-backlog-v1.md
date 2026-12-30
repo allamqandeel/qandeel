@@ -496,7 +496,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-CI-02` — Forward-Safety Mirror: the `QAN-INF-03` Expo Dependency-Validation Leg Fails Intermittently on Some Local Hosts
 
 - **Owner:** `R2 — CI & Engineering Efficiency` · **Class:** 5 — Parallel engineering improvement · **Severity:** `MEDIUM` · **Release blocker:** no
-- **Present truth:** Local-only: with the network closed the forward-safety gate gives 25 of 35 locally and 35 of 35 on GitHub.
+- **Present truth:** Local-only: with the network closed the forward-safety gate gives 25 of 35 locally and 35 of 35 on GitHub. **R2 WP4 (local, 2026-12-29):** the cause is `npm run --silent`, not the network; reproduced and corrected ([R2 WP3 and WP4 record](final-roadmap/ANDEEL_R2_WP3_WP4_RECORD_AND_WP5_PROPOSAL_v1.md)). Closes when WP4 is merged.
 - **Remaining work:** State the host requirement in the gate or make the Expo leg deterministic in the mirror
 - **Carries:** `QAN-BL-CI-10` (§6.1)
 - **Done when:** the exit condition of the archived entry is met, and that of each carried item. **Archive:** lines 2025–2054.
@@ -505,7 +505,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-CI-03` — Android API 36 Emulator Boot Smoke: GitHub Runner Emulator Infrastructure (PO-WAIVED)
 
 - **Owner:** `R2 — CI & Engineering Efficiency` · **Class:** 5 — Parallel engineering improvement · **Severity:** `MEDIUM` · **Release blocker:** no
-- **Present truth:** The disk cause was fixed in PR 371; the later intermittent Maestro launch stop has diagnostics but no proven cause. Recent Android smokes passed.
+- **Present truth:** The disk cause was fixed in PR 371; the later intermittent Maestro launch stop has diagnostics but no proven cause. Recent Android smokes passed. **R2 WP4 (2026-12-29):** 25 of 25 completed smokes found in the last 60 runs passed; closing it at R2's closure is proposed ([R2 WP3 and WP4 record](final-roadmap/ANDEEL_R2_WP3_WP4_RECORD_AND_WP5_PROPOSAL_v1.md)).
 - **Remaining work:** Observe; tombstone under its own disposition rule
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 3764–3819.
 - **Status:** `DEFERRED — OWNED`
@@ -513,7 +513,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-CI-04` — iOS World Gate (BG-10): Maestro Hangs Leave Cases NOT TESTED, Evidence Is Lost When the Job Is Cancelled, and the iPhone SE Cell Exceeds Its Time Budget
 
 - **Owner:** `R2 — CI & Engineering Efficiency` · **Class:** 4 — Required verification & acceptance · **Severity:** `MEDIUM` · **Release blocker:** yes
-- **Present truth:** The iPhone World gate has no full pass on the merged head: no case failed, several were not tested because a machine was not given. Evidence is lost when a job is cancelled. **R2 WP1 (local, 2026-12-29):** the evidence change is on current code and also covers the short case list added since; no iPhone run has exercised it.
+- **Present truth:** The iPhone World gate has no full pass on the merged head: no case failed, several were not tested because a machine was not given. Evidence is lost when a job is cancelled. **R2 WP1 (local, 2026-12-29):** the evidence change is on current code and also covers the short case list added since; no iPhone run has exercised it. **Run 52610201093 (2026-12-30):** no case failed; iPhone 17 English passed; `X-PAN-ZOOMED` on the SE stays NOT TESTED because dimmed beads fall under the tool's size floor and the fixed rail covers two of five ([report](final-roadmap/ANDEEL_R2_PROGRESS_AND_COMPARISON_REPORT_v1.md) §3).
 - **Remaining work:** Keep evidence on cancellation (PR #406), correct the identity rule of one case, then one clean result. The Product Owner accepted on 2026-12-29 that real-device evidence may stand for an equivalent case; the R2 contract names which.
 - **Carries:** `QAN-BL-CI-01`, `QAN-BL-CI-06` (§6.1)
 - **Done when:** the exit condition of the archived entry is met, and that of each carried item. **Archive:** lines 4548–4707.
@@ -530,7 +530,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-CI-08` — Operator Harness Adapter Drift No CI Step Type-checks (`scripts/ci-01/intelligence-reality.ts` Composes the Orchestrator With 21 of 22 Arguments; `scripts/s8a-03/cp3-memory-acceptance.ts` Lacks Two Capture Reads; a Latent List)
 
 - **Owner:** `R2 — CI & Engineering Efficiency` · **Class:** 5 — Parallel engineering improvement · **Severity:** `MEDIUM` · **Release blocker:** no
-- **Present truth:** Both named drifts are gone: the orchestrator call now passes every required argument, and the memory-acceptance script is marked RETIRED. What remains: no CI step type-checks the root scripts folder.
+- **Present truth:** Both named drifts are gone: the orchestrator call now passes every required argument, and the memory-acceptance script is marked RETIRED. What remains: no CI step type-checks the root scripts folder. **R2 WP4 (local, 2026-12-29):** the type-check step exists and 20 scripts are marked retired ([R2 WP3 and WP4 record](final-roadmap/ANDEEL_R2_WP3_WP4_RECORD_AND_WP5_PROPOSAL_v1.md)). Closes when WP4 is merged.
 - **Remaining work:** Add a type-check for the operator scripts still in use; delete or mark the retired ones
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 5890–5911.
 - **Status:** `DEFERRED — OWNED`
@@ -547,7 +547,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-CI-18` — The Expo Dependency Check Has Failed for Over Twelve Weeks
 
 - **Owner:** `R2 — CI & Engineering Efficiency` · **Class:** 5 — Parallel engineering improvement · **Severity:** `MEDIUM` · **Release blocker:** no
-- **Present truth:** An advisory that always fails informs nobody.
+- **Present truth:** An advisory that always fails informs nobody. **R2 WP4 (local, 2026-12-29):** the check fails only on a new difference; 12 are accepted until 2027-03-01 ([R2 WP3 and WP4 record](final-roadmap/ANDEEL_R2_WP3_WP4_RECORD_AND_WP5_PROPOSAL_v1.md)). Closes on the first green weekly run on `main`.
 - **Remaining work:** Reconcile the versions or state the accepted difference.
 - **Done when:** The check is green, or fails only on a new difference.
 - **Source:** CI history (run 52321675337). Admitted by R1 (2026-12-29).

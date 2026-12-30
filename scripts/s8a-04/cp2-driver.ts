@@ -1,3 +1,4 @@
+// RETIRED by R2 WP4 (QAN-BL-CI-08): it needs product modules or types that were removed since, so it cannot run. Kept as the record of what was measured.
 // S8A-04 CP2 — the paid stages of the Shared Social Memory Controlled Amendment §11 (guard round 19: 80 calls, USD 0.08 at
 // peak, a ceiling and not a target; synthetic data only; no automatic retry). Operator-only: never a CI step, never imported
 // by production code. Launched only by cp2-launch.mjs under scripts/s8a-02/network-guard.cjs.

@@ -1,3 +1,4 @@
+// RETIRED by R2 WP4 (QAN-BL-CI-08): it needs product modules or types that were removed since, so it cannot run. Kept as the record of what was measured.
 // S8A-05 CP4 — Tier Q: the preregistered quality evaluation of the Public @qandeel answer over a discussion thread
 // (Controlled Amendment A-5(c); PREREGISTRATION.md). Operator-only: never a CI step, never imported by production code.
 // Launched only by launch.mjs under scripts/s8a-02/network-guard.cjs (round 26).

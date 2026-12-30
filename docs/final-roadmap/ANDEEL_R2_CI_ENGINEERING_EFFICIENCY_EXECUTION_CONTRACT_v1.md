@@ -112,7 +112,7 @@ The full verification before a release stays. BG-10 and BG-11 stay in force.
 |---|---|---|
 | 1 | A merge identical to its passed pull request does not repeat the full cycle | a real merge, with its record |
 | 2 | One changed byte, one changed tool version, or a failed source run brings the full cycle back | three planted cases |
-| 3 | API CI time on an ordinary pull request, against a target of about 45 minutes | three consecutive real runs, reported as measured |
+| 3 | API CI time on an ordinary pull request, against a target of about 45 minutes | one full real run in the new structure, reported as measured. The next two are measured in later tasks' ordinary runs and do not hold R2's closure (Product Owner's [amendment](ANDEEL_R2_ACCEPTANCE_CRITERION_3_AMENDMENT_PO_DECISION_2026-12-29.md), 2026-12-29) |
 | 4 | Every proof that ran before still runs somewhere, or has a named replacement | a before-and-after list with no gap |
 | 5 | Faults planted in the API, database, mobile app, Map and call flow are each caught | five planted faults, never merged |
 | 6 | A proof that leaves data behind fails | one planted leak |

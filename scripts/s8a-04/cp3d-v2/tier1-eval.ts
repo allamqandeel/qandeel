@@ -1,3 +1,4 @@
+// RETIRED by R2 WP4 (QAN-BL-CI-08): it needs product modules or types that were removed since, so it cannot run. Kept as the record of what was measured.
 // S8A-04 CP3-D V2 — Tier 1: the disclosure check over 150 fixed, independently authored replies (Controlled Amendment R4,
 // §11.6; the Product Owner's D-7 gate of 2026-10-26). Operator-only: never a CI step, never imported by production code.
 // Launched only by launch.mjs under scripts/s8a-02/network-guard.cjs (round 23).

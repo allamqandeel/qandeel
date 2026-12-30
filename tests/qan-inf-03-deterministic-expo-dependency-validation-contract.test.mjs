@@ -25,6 +25,7 @@ const rootPackage = await readJson('package.json');
 const mobilePackage = await readJson('apps/mobile/package.json');
 const mobileCi = await read('.github/workflows/mobile-ci.yml');
 const advisory = await read('.github/workflows/mobile-expo-dependency-drift-advisory.yml');
+const drift = await read('scripts/validation/expo-drift.mjs');
 const bundledNativeModules = await readJson('node_modules/expo/bundledNativeModules.json');
 
 // The exact packages the live Expo registry flagged in the CI run this task closes
@@ -72,7 +73,8 @@ function runNpmScript(scriptName, extraEnv) {
     cwd: rootDir,
     encoding: 'utf8',
     shell: true,
-    env: { ...process.env, ...extraEnv },
+    // CI-02: started under `npm run --silent`, this level reaches the `npm explain` inside Expo Doctor, which then fails.
+    env: { ...process.env, npm_config_loglevel: 'notice', ...extraEnv },
   });
   assert.equal(result.error, undefined, `npm run ${scriptName} failed to start: ${result.error}`);
   return result;
@@ -114,8 +116,11 @@ test('a live, non-blocking Expo dependency drift advisory exists and can never g
   assert.doesNotMatch(advisory, /\bpush:/u, 'the advisory must never be a push check');
   assert.match(advisory, /\bschedule:/u);
   assert.match(advisory, /\bworkflow_dispatch:/u);
-  assert.match(advisory, /run: npm run deps:check:mobile/u);
-  assert.match(advisory, /run: npm run doctor:mobile/u);
+  // R2 WP4 (CI-18): one script asks both live checks and fails on what is new; tests/r2-upkeep-contract.test.mjs holds its rules.
+  assert.match(advisory, /run: node scripts\/validation\/expo-drift\.mjs/u);
+  assert.match(drift, /npm\('deps:check:mobile'\)/u);
+  assert.match(drift, /npm\('doctor:mobile'\)/u);
+  assert.doesNotMatch(drift, /EXPO_OFFLINE/u, 'it must ask the live service');
   // The advisory exists specifically to keep querying the mutable live registry;
   // it must not silently inherit the deterministic override (a comment merely
   // explaining that override, as this file's header does, is fine).

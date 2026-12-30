@@ -1,0 +1,19 @@
+{
+  "note": "Patch versions the live Expo service recommends and the project has not taken. A new difference fails the weekly check. Raising a version changes the app and needs its own task.",
+  "owner": "R3",
+  "reviewBy": "2027-03-01",
+  "packages": {
+    "expo": { "installed": "57.0.21", "line": "57.0" },
+    "expo-constants": { "installed": "57.0.20", "line": "57.0" },
+    "expo-dev-client": { "installed": "57.0.18", "line": "57.0" },
+    "expo-file-system": { "installed": "57.0.6", "line": "57.0" },
+    "expo-font": { "installed": "57.0.3", "line": "57.0" },
+    "expo-image-picker": { "installed": "57.0.20", "line": "57.0" },
+    "expo-keep-awake": { "installed": "57.0.1", "line": "57.0" },
+    "expo-linking": { "installed": "57.0.9", "line": "57.0" },
+    "expo-notifications": { "installed": "57.0.21", "line": "57.0" },
+    "expo-router": { "installed": "57.0.20", "line": "57.0" },
+    "expo-sqlite": { "installed": "57.0.2", "line": "57.0" },
+    "jest-expo": { "installed": "57.0.5", "line": "57.0" }
+  }
+}
