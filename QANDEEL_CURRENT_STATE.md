@@ -17,8 +17,9 @@
 - Database migrations `0001` to `0324` are on `main`. **Next migration: `0325`.** None of the later ones is hosted.
 - Personal is the most complete part. Shared, Public, Introductions, voice, calls and Replay are built to a large extent and stand
   behind closed gates. Plans, Credits, payment, reporting and blocking do not exist yet.
-- **R1 and R2 are closed and merged** ([R2 record](docs/final-roadmap/ANDEEL_R2_CLOSURE_RECORD_v1.md)). **Current step:** R3 is prepared,
-  not started: its [contract proposal](docs/final-roadmap/ANDEEL_R3_SCOPE_RECONCILIATION_AND_EXECUTION_CONTRACT_PROPOSAL_v1.md) waits for the Product Owner. COSMOS is completed, not redesigned.
+- **R1 and R2 are closed and merged** ([R2 record](docs/final-roadmap/ANDEEL_R2_CLOSURE_RECORD_v1.md)). **Current step:** the R3 scope is approved with
+  amendments ([decision](docs/final-roadmap/ANDEEL_R3_SCOPE_APPROVAL_AND_WP0_AUTHORIZATION_PO_DECISION_2026-12-30.md)). Its diagnosis WP0 is delivered ([report](docs/final-roadmap/ANDEEL_R3_WP0_DIAGNOSTIC_REPORT_v1.md));
+  no correction is started: [contract V2](docs/final-roadmap/ANDEEL_R3_EXECUTION_CONTRACT_v2.md) waits for the Product Owner. COSMOS is completed, not redesigned.
   The comprehensive engineering review E1 comes after R11 and before R12 ([decision](docs/final-roadmap/ANDEEL_R3_DIRECTION_AND_E1_POSTPONEMENT_PO_DECISION_2026-12-30.md)).
 - **None of the five core capabilities is accepted yet** ([matrix](QANDEEL_PRODUCT_ROADMAP.md) §8). Matching has no judgement of fit so far.
 - **Open obligations:** 121, of which 57 block launch.
