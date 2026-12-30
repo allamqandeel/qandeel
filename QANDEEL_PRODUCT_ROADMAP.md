@@ -69,26 +69,26 @@ Closed locally on 2026-12-29 with the Product Owner's approval; it reaches `main
 criterion 8, both iPhone gates on the final version, is NOT MET and continues in `CI-04` (R3).
 [Closure record](docs/final-roadmap/ANDEEL_R2_CLOSURE_RECORD_v1.md).
 
-### Decision point — Knowledge World Vision Review
+### Decision — COSMOS is completed, not redesigned
 
-The next product step. It is a discussion and a set of decisions, not a new programme, and it authorizes no change of
-code. It decides what the map shows and how it expresses ANDEEL's growing understanding, in all three Worlds, with Replay fully
-kept. It does not assume a new architecture, a replaced map or a reopened intelligence programme. Its outcome revises R3 and
-re-scopes R4, and may touch R8 and R10. [Reference](docs/final-roadmap/ANDEEL_KNOWLEDGE_WORLD_VISION_REVIEW_REFERENCE_v1.md).
+The Product Owner [decided](docs/final-roadmap/ANDEEL_R3_DIRECTION_AND_E1_POSTPONEMENT_PO_DECISION_2026-12-30.md) on 2026-12-30 to go straight to R3. The Map keeps its cosmic identity, its five zoom
+levels, the Timeline, the history of knowledge, its link with Replay and the one unified architecture; R3 completes it by its original vision.
+This replaces the Knowledge World Vision Review as the step before R3. Its [reference](docs/final-roadmap/ANDEEL_KNOWLEDGE_WORLD_VISION_REVIEW_REFERENCE_v1.md)
+stays a description of the code.
 
 ### R3 — Functional Corrections & Core Readiness
 
 - **Size:** long
-- **Scope:** the remaining core functions; integrity of knowledge, correction and forgetting; ambiguous approvals that could delete by mistake; correct activation of the approved architecture (§4); defects people feel; the core Map problems (§5); the obligations restored from Future Improvements.
-- **Can start when:** the Vision Review is decided and a revised contract is approved. **On hold until then.**
+- **Scope:** the remaining core functions; integrity of knowledge, correction and forgetting; ambiguous approvals that could delete by mistake; correct activation of the approved architecture (§4); defects people feel; the core Map problems (§5) and the completion of COSMOS; how conversations open; the obligations restored from Future Improvements.
+- **Can start when:** the Product Owner approves its contract. The [proposal](docs/final-roadmap/ANDEEL_R3_SCOPE_RECONCILIATION_AND_EXECUTION_CONTRACT_PROPOSAL_v1.md) is delivered; **nothing is started before that**. The decision of 2026-12-30 names this step "Functional Corrections & COSMOS Completion"; the title here changes with its first package.
 - **Complete when:** every item below is closed on evidence, and the running app is proven to use the one approved path.
-- **Backlog items (25).** Release blockers: `CI-04`, `CI-12`, `MOB-01`, `INTEL-22`, `INTEL-47`, `INTEL-52`, `VOICE-24`, `INTEL-55`, `INTEL-53`. Others: `VIS-01`, `NOTIF-03`, `VOICE-03`, `MOB-02`, `VIS-04`, `AI-10`, `VIS-06`, `MOB-07`, `INTEL-38`, `INTEL-42`, `INTEL-44`, `INTEL-46`, `CONV-01`, `INTEL-54`, `REPLAY-SEL-01`, `NAV-07`.
+- **Backlog items (26).** Release blockers: `CI-04`, `CI-12`, `MOB-01`, `INTEL-22`, `INTEL-47`, `INTEL-52`, `VOICE-24`, `INTEL-55`, `INTEL-53`. Others: `VIS-01`, `NOTIF-03`, `VOICE-03`, `MOB-02`, `VIS-04`, `AI-10`, `VIS-06`, `MOB-07`, `INTEL-38`, `INTEL-42`, `INTEL-44`, `INTEL-46`, `CONV-01`, `CONV-02`, `INTEL-54`, `REPLAY-SEL-01`, `NAV-07`.
 
 ### R4 — Final Integrated Real Experience
 
 - **Size:** long; depends on what the experience shows
 - **Scope:** the complete Personal ANDEEL on Android and iPhone: conversation, intelligence, preferences, knowledge, Map, initiative, voice, calls, Replay, settings and personal functions. Synthetic or authorized data first.
-- **Can start when:** R3 is complete and R4 is re-scoped after the Vision Review. **On hold until then:** no full phone experience and no paid evaluation; exact engineering tests that prove a correction or a protection may continue. Real personal data also needs `INTEL-47`, `INTEL-52`, `INTEL-22` and the R5 consent and provider conditions.
+- **Can start when:** R3 is complete and R4 is re-scoped on its result. **On hold until then:** no full phone experience and no paid evaluation; exact engineering tests that prove a correction or a protection may continue. Real personal data also needs `INTEL-47`, `INTEL-52`, `INTEL-22` and the R5 consent and provider conditions.
 - **Complete when:** the Product Owner accepts Personal Understanding & Personality Analysis, and Replay on the phones (§8). This is not the acceptance of all ANDEEL.
 - **Backlog items (18).** Release blockers: `LAUNCH-04`, `INTEL-07`, `MOT-05`, `INTEL-32`, `INTEL-45`. Others: `NOTIF-02`, `RSP-03`, `AI-04`, `VOICE-04`, `VOICE-08`, `VIS-02`, `MOB-06`, `NAV-05`, `VIS-05`, `VOICE-12`, `VOICE-13`, `VOICE-21`, `INTEL-50`.
 
@@ -176,15 +176,15 @@ re-scopes R4, and may touch R8 and R10. [Reference](docs/final-roadmap/ANDEEL_KN
 
 - **Size:** long
 - **Scope:** all Worlds and functions together, every approved journey, protection, privacy, stability, economy and payment, the final build on real phones, a suitable closed test, proof that nothing accepted has regressed, and every release blocker.
-- **Can start when:** R3 to R11 are complete.
+- **Can start when:** R3 to R11 and then E1 are complete.
 - **Complete when:** all five capabilities are accepted and proven together (§8), the final design is approved and in the build, and the Product Owner explicitly decides to launch. Closing the engineering work never launches it.
 - **Backlog items (1).** Release blockers: `ACT-01`. Others: none.
 
 ### E1 — Controlled Engineering Cleanup
 
-- **Size:** limited to medium; in parallel
-- **Scope:** remove old and duplicate paths once their replacement is proven and nothing uses them. No rewrite.
-- **Can start when:** each removal's replacement is proven.
+- **Size:** limited to medium
+- **Scope:** the comprehensive engineering review, and removal of old and duplicate paths once their replacement is proven and nothing uses them. No rewrite.
+- **Can start when:** R11 is complete; it ends before R12 ([decision of 2026-12-30](docs/final-roadmap/ANDEEL_R3_DIRECTION_AND_E1_POSTPONEMENT_PO_DECISION_2026-12-30.md)). There is no earlier engineering review as a separate stop, and it does not run in parallel. A material engineering, architectural or security problem found before then is corrected inside the step where it appears.
 - **Complete when:** the listed paths are gone with no change in behaviour. Anything needed for a function, stability or protection moves to its step.
 - **Backlog items (6).** Release blockers: none. Others: `MOB-03`, `INTEL-24`, `INTEL-30`, `ENG-01`, `CI-10`, `CI-18`.
 
@@ -240,19 +240,20 @@ priority. A regression blocks R8b and R12 until it is fixed or the Product Owner
 
 ## 7. Order and parallel work
 
-- **Product stream:** R1 → Knowledge World Vision Review → R3 contract revision → R3 → R4 → R8a, R8b and R8c → R12.
+- **Product stream:** R1 → R2 → R3 → R4 → R8a, R8b and R8c → R11 → E1 → R12.
 - **Engineering stream:** R5, R6, R7, R9a, R9b, R10, R11, by real dependencies.
 
 | Step | Needs first | May be prepared early |
 |---|---|---|
-| R3 | the Vision Review and a revised contract | — |
-| R4 | R3, and a new scope after the Vision Review | synthetic lives and device plan |
+| R3 | its contract approved | — |
+| R4 | R3, and a new scope on its result | synthetic lives and device plan |
 | R7 | the Worlds it covers | policy choices with R5 |
 | R8a, R8b, R8c | R4; for real people also R5, R6, R7 | journeys and copy |
 | R9b | R9a | store billing accounts |
 | R10 | R6; ends after R8 | provider capacity requests |
 | R11 | ends after R8 and R9b | logo, Lantern, store accounts |
-| R12 | everything | closed-test plan |
+| E1 | R3 to R11 | — |
+| R12 | everything, E1 last | closed-test plan |
 
 **Limits on parallel work.** Two streams never change the same code in conflict. One stream at a time holds the next
 migration number, now `0325`. One stream at a time edits the governing documents. Any two of R8a, R8b and R8c run together
@@ -296,7 +297,7 @@ when a capability fails its purpose, find the cause, correct it, verify that cor
   Extracted topics, stored facts or a beautiful map are not enough.
 - **Evidence today:** the engineering is merged. Formal intelligence acceptance is **NOT MET**; the final evaluation answered "not enough
   evidence" twice ([Stage 7 record](docs/e2e/intel-semantic-review-01/ANDEEL_STAGE7_RECORD.md) §28).
-- **Remaining:** the Vision Review, all of R3, then `INTEL-32` and `INTEL-07`. The phone experience waits for the Vision Review.
+- **Remaining:** all of R3, then `INTEL-32` and `INTEL-07`.
 
 ### 02 Shared World
 

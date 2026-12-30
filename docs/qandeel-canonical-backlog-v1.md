@@ -451,6 +451,7 @@ as a side effect of another task.
 | `QAN-BL-MATCH-09` | Matching: Proven Quality of Fit, Reasons and Restraint | `R8c — Matching & Introductions Completion` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-DESIGN-01` | Final UI/UX and Visual Design Review of the Whole App | `R11 — Brand, Complete Product Experience & Store Readiness` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-CONV-01` | Stop a Reply While It Is Being Written | `R3 — Functional Corrections & Core Readiness` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-CONV-02` | A New Visit Opens the Last Conversation, and an Empty Conversation Is Recorded Before Any Interaction | `R3 — Functional Corrections & Core Readiness` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-LEGAL-03` | Legal Classification of ANDEEL's Voice Services in Egypt (NTRA) | `R5 — Legal, Consent, Safety & Providers` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-53` | The Official Architecture Serves the Person: Installed Consent, No Older Path, No Human Model Step in the Reply | `R3 — Functional Corrections & Core Readiness` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-54` | Personal Obligations Restored From Future Improvements: Preferences, State and Time, Address and Names, Lost Knowledge | `R3 — Functional Corrections & Core Readiness` | `HIGH` | `DEFERRED — OWNED` |
@@ -653,7 +654,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 - **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 1 — Mandatory functional completion · **Severity:** `HIGH` · **Release blocker:** yes
 - **Present truth:** When a correction arrives after its turn settles, it is understood, but migration 0204's writer refuses its live events (`STALE_AFTER_SETTLEMENT`), so the map keeps showing the earlier understanding during the call. What is kept for good is corrected. Seen in two iPhone gate runs (49271506665 and 51916530778), about 0.6 s late in both.
-- **Remaining work:** The Product Owner decided on 2026-12-29 ([decision](final-roadmap/ANDEEL_R1_INTEGRATION_AND_R2_CONTINUATION_PO_DECISION_2026-12-29.md), point 4): the effect of a correction shows on the live map as soon as it is understood and accepted, without waiting for the call to end or the map to be reopened. Keep knowledge, history and Replay intact, and add no needless provider cost. The Vision Review decides how it looks. Not started; `ITG-07` is not weakened.
+- **Remaining work:** The Product Owner decided on 2026-12-29 ([decision](final-roadmap/ANDEEL_R1_INTEGRATION_AND_R2_CONTINUATION_PO_DECISION_2026-12-29.md), point 4): the effect of a correction shows on the live map as soon as it is understood and accepted, without waiting for the call to end or the map to be reopened. Keep knowledge, history and Replay intact, and add no needless provider cost. R3 decides how it looks, within the present design. Not started; `ITG-07` is not weakened.
 - **Done when:** On a real Android phone and a real iPhone, a correction spoken before or after its turn settles changes the live map during the call; the kept knowledge, the history and Replay agree with it; the added cost is measured; and `ITG-07` passes unchanged or stronger.
 - **Source:** `QAN-BL-CI-13` (carried by `QAN-BL-CI-12`) and the Product Owner's decision of 2026-12-29.
 - **Status:** `DEFERRED — OWNED`
@@ -674,6 +675,15 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Remaining work:** The control in the conversation, and a truthful state for the partial reply: what stays, and what is learned from it.
 - **Done when:** A person stops a reply on both phones; nothing continues in the background and nothing is claimed as said.
 - **Source:** Decision D-05 (2026-12-29); `conversation.controller.ts:70-73`. Admitted by R1 (2026-12-29).
+- **Status:** `DEFERRED — OWNED`
+
+### `QAN-BL-CONV-02` — A New Visit Opens the Last Conversation, and an Empty Conversation Is Recorded Before Any Interaction
+
+- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 1 — Mandatory functional completion · **Severity:** `MEDIUM` · **Release blocker:** no
+- **Present truth:** A cold start resumes the last conversation (T-13, decision D-2 of 2026-11-20). Each new conversation is written to the database before the person says anything. A typed draft lives in memory only and is lost when the app is closed.
+- **Remaining work:** On a new visit the default is a new, empty conversation, with earlier ones easy to reach and resume and a new one possible at any time. No empty record without real interaction. No active conversation or draft is lost on return from the background, permissions, a temporary interruption or a call. One personal knowledge across conversations, the history and Replay stay as they are. This amends T-13 and D-2 under the R3 contract, which also defines a new visit.
+- **Done when:** On both phones a new visit opens an empty conversation, repeated visits without interaction create no record, and no conversation or draft is lost in the cases above.
+- **Source:** [Decision of 2026-12-30](final-roadmap/ANDEEL_R3_DIRECTION_AND_E1_POSTPONEMENT_PO_DECISION_2026-12-30.md) §4.
 - **Status:** `DEFERRED — OWNED`
 
 ### `QAN-BL-INTEL-53` — The Official Architecture Serves the Person: Installed Consent, No Older Path, No Human Model Step in the Reply
@@ -831,7 +841,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 - **Owner:** `R4 — Final Integrated Real Experience` · **Class:** 4 — Required verification & acceptance · **Severity:** `HIGH` · **Release blocker:** yes
 - **Present truth:** The one personal acceptance on the Product Owner's devices. It has not started and is not passed. Every merged result below stays recorded as it was measured; none becomes a pass here.
-- **Remaining work:** Run the integrated personal experience on Android and iPhone on the official architecture (`QAN-BL-INTEL-53` first), with synthetic or authorized data. Record a verdict for each carried item. The unresolved iPhone live-call cases and the unfinished World gate cases accepted for PR #445 as engineering exceptions are mandatory here. This is the acceptance of Personal Understanding & Personality Analysis, and of Replay on the phones (Roadmap §8): that ANDEEL really understands the person, and that it shows in talk, behaviour and the analysis screen, not only in stored facts or a good-looking map. Also judged here: memory of the person and of how their life develops across time and absence (D-11, a core ability), and whether a topic's present detail sheet is enough (condition of log 027). **Suspended (decision of 2026-12-29, §4):** the experience does not start, and no paid evaluation runs for it, before the Knowledge World Vision Review is decided and R4 is re-scoped.
+- **Remaining work:** Run the integrated personal experience on Android and iPhone on the official architecture (`QAN-BL-INTEL-53` first), with synthetic or authorized data. Record a verdict for each carried item. The unresolved iPhone live-call cases and the unfinished World gate cases accepted for PR #445 as engineering exceptions are mandatory here. This is the acceptance of Personal Understanding & Personality Analysis, and of Replay on the phones (Roadmap §8): that ANDEEL really understands the person, and that it shows in talk, behaviour and the analysis screen, not only in stored facts or a good-looking map. Also judged here: memory of the person and of how their life develops across time and absence (D-11, a core ability), and whether a topic's present detail sheet is enough (condition of log 027). **Suspended (decision of 2026-12-29, §4):** the experience does not start, and no paid evaluation runs for it, before R3 is complete and R4 is re-scoped.
 - **Carries:** `QAN-BL-INTEL-05`, `QAN-BL-INTEL-06`, `QAN-BL-INTEL-29`, `QAN-BL-INTEL-33`, `QAN-BL-INTEL-34`, `QAN-BL-INTEL-35`, `QAN-BL-INTEL-36`, `QAN-BL-INTEL-37`, `QAN-BL-INTEL-39`, `QAN-BL-INTEL-40`, `QAN-BL-INTEL-41`, `QAN-BL-IP-02`, `QAN-BL-ACE-02`, `QAN-BL-BRAND-02` (§6.1)
 - **Done when:** the exit condition of the archived entry is met, and that of each carried item. **Archive:** lines 8871–8904.
 - **Status:** `DEFERRED — OWNED`
@@ -1093,7 +1103,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 - **Owner:** `R8a — Shared World Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `MEDIUM` · **Release blocker:** no
 - **Present truth:** By frozen design a Shared place cannot rest on ANDEEL output; it fails closed. The Product Owner decided the principle (D-04): members' words and positions, ANDEEL's evidence-based understanding, and ANDEEL's suggestions are three separate things. ANDEEL's words never become personal knowledge about a member, a position given to them, or a group decision they did not take. The map is not an archive of what people said: it shows ANDEEL's real understanding of the group, its topics, positions, relations and developments.
-- **Remaining work:** Decide how this is shown, in the Knowledge World Vision Review; then build it in R8a. Closing this item in a way that narrows ANDEEL's understanding or drops this ability is not allowed.
+- **Remaining work:** Decide how this is shown, with the Product Owner in the R8a contract; then build it in R8a. Closing this item in a way that narrows ANDEEL's understanding or drops this ability is not allowed.
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 1584–1611.
 - **Status:** `DEFERRED — OWNED`
 
@@ -1486,6 +1496,8 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 ## 5.E1 — Controlled Engineering Cleanup
 
+After R11 and before R12 ([decision of 2026-12-30](final-roadmap/ANDEEL_R3_DIRECTION_AND_E1_POSTPONEMENT_PO_DECISION_2026-12-30.md)). "Parallel" below is the name of class 5, not the timing.
+
 ### `QAN-BL-CI-18` — The Expo Dependency Check Has Failed for Over Twelve Weeks
 
 - **Owner:** `E1 — Controlled Engineering Cleanup` · **Class:** 5 — Parallel engineering improvement · **Severity:** `MEDIUM` · **Release blocker:** no
@@ -1618,7 +1630,7 @@ condition names is still required before launch.
 - **`QAN-BL-CTX-01`** — Moved to the Future Improvements log, no. 030, by the Product Owner's decision D-01 (2026-12-29). What waits: automatic rearrangement of the map around the present talk. Condition: only that. Live understanding during talks and calls stays in `QAN-BL-MOT-05` and `QAN-BL-INTEL-46`; limb (b) stays in `QAN-BL-ACT-01`. **Archive:** lines 780–869. **Status:** `CLOSED — TOMBSTONE`
 - **`QAN-BL-CW-06`** — Moved to the Future Improvements log, no. 028, by the Product Owner's decision D-01 (2026-12-29). What waits: the read-only map of an ended shared world. Condition: access to the history and to the approved knowledge of an ended World stays: checked in `QAN-BL-SHARED-01`. **Archive:** lines 1612–1631. **Status:** `CLOSED — TOMBSTONE`
 - **`QAN-BL-CW-08`** — Moved to the Future Improvements log, no. 029, by the Product Owner's decision D-01 (2026-12-29). What waits: a jump from a source to its message in the conversation. Condition: none; every source stays shown in full. **Archive:** lines 4335–4362. **Status:** `CLOSED — TOMBSTONE`
-- **`QAN-BL-NAV-04`** — Moved to the Future Improvements log, no. 027, by the Product Owner's decision D-01 (2026-12-29). What waits: a full detail page for a topic. Condition: the present details must be enough: judged in the Vision Review and in R4 (`QAN-BL-INTEL-32`). **Archive:** lines 4524–4547. **Status:** `CLOSED — TOMBSTONE`
+- **`QAN-BL-NAV-04`** — Moved to the Future Improvements log, no. 027, by the Product Owner's decision D-01 (2026-12-29). What waits: a full detail page for a topic. Condition: the present details must be enough: judged in R4 (`QAN-BL-INTEL-32`). **Archive:** lines 4524–4547. **Status:** `CLOSED — TOMBSTONE`
 - **`QAN-BL-VOICE-20`** — Moved to the Future Improvements log, no. 031, by the Product Owner's decision D-01 (2026-12-29). What waits: catching whispers and extremely low speech. Condition: only that. Losing normal speech stays a defect, checked in `QAN-BL-VOICE-08`. **Archive:** lines 7942–7960. **Status:** `CLOSED — TOMBSTONE`
 
 ### 6.3 Earlier tombstones
@@ -1707,8 +1719,8 @@ Two closures explain rules of this register, so their sentence stays here:
 
 Generated from the index; the governance check recomputes them.
 
-- **Index:** 251 items.
-- `DEFERRED — OWNED`: 117
+- **Index:** 252 items.
+- `DEFERRED — OWNED`: 118
 - `VALIDATION — OPEN`: 3
 - `OPEN — UNASSIGNED`: 0
 - `MERGED — CARRIED`: 45
