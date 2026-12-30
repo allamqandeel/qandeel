@@ -568,9 +568,9 @@ async function runScenario(pools: { a: PgPool; b: PgPool }, s: Scenario, evaluat
       check(JSON.stringify(settlement).includes('SETTLED'), '(g) the tail\'s events, written before the settlement, are settled by it');
       check(events.some((e) => e.op === 'EXPIRED' && keyIs(e, 'back-surgery')), '(g) the tail subject without a Thread reference EXPIRES at settlement');
     } else {
-      const stale = (await pools.a.query("SELECT count(*)::int n FROM voice_private.call_attention_evaluations WHERE call_id = $1 AND outcome IN ('DEVELOPMENTS', 'NONE')", [w.call])).rows;
-      check(!producer.some((e) => segmentOf(e) === s.segments.at(-1)), '(g2 / A12) a tail result after the settlement writes no event (STALE_AFTER_SETTLEMENT)');
-      void stale;
+      // R3 WP1 (0325, QAN-BL-INTEL-55): was refused STALE_AFTER_SETTLEMENT; now told, after the settlement, at its real instant.
+      const closed = Math.max(0, ...events.filter((e) => e.op === 'EXPIRED' || e.op === 'CONFIRMED').map((e) => e.seq));
+      check(producer.some((e) => segmentOf(e) === s.segments.at(-1) && e.seq > closed), '(g2) a tail result after the settlement writes its events, numbered after it (0325)');
     }
   }
   if (s.id === 'e') {

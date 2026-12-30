@@ -39,12 +39,15 @@ function personalInputs(inspected: string | null = null, rtl = false): SceneInpu
 /** The scenes whose stages the golden holds (recorded from the stage BEFORE the amendment). */
 function goldenScenes(): Record<string, () => Stage> {
   return {
-    personal: () => personalDrawList(personalInputs()).list,
-    personalInspected: () => personalDrawList(personalInputs('THREAD:p-thread-1', true)).list,
+    personal: () => asCompiledWhole(personalInputs()),
+    personalInspected: () => asCompiledWhole(personalInputs('THREAD:p-thread-1', true)),
     publicField: () => compileStage(publicScene({ entries: entries(64), focusId: 'fixture-7', relatedIds: ['fixture-9'], section: null, rtl: false }, ORIGIN)),
     shared: () => compileStage(sharedScene(sharedEntries(), 'fixture-3', true, ORIGIN)),
   };
 }
+// DECLARED RE-ANCHOR (R3 WP1): a Personal rung compiles only its own layer, so its digest is that layer's. The drawing is
+// pinned as it was: with the digest the five whole compilations gave put back, the previous pins are produced unchanged.
+const asCompiledWhole = (inputs: SceneInput[]): Stage => ({ ...personalDrawList(inputs).list, digest: inputs.map((input) => compileStage(input).digest).join('') });
 const sha = (stage: Stage) => createHash('sha256').update(JSON.stringify(stage)).digest('hex');
 // DECLARED RE-ANCHOR (SEMANTIC-ZOOM-RICHNESS-01, continuation round 2026-12-04 §2): a Personal topic's and Reading's name now
 // carries its own mark's point (`ax`, `ay`), for its leader. With only that reverted in stage.ts the previous pins
@@ -74,7 +77,7 @@ describe('INTEL-LIVE-01 CP2 attention marks on the stage', () => {
     expect(existsSync(GOLDEN)).toBe(true);
     expect(produced).toEqual(JSON.parse(readFileSync(GOLDEN, 'utf8')));
     const empty = personalDrawList(withAttention(personalInputs(), []));
-    expect(sha(empty.list)).toBe(produced.personal!.sha256);
+    expect(sha(empty.list)).toBe(sha(personalDrawList(personalInputs()).list));
   });
 
   it('a subject on one of the person\'s Threads is a glow of that body: one PUFF in its own dye, alpha 0.28, 1.6× its halo, no gold, no hit', () => {

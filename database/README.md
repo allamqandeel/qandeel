@@ -5405,6 +5405,14 @@ npm run verify:live-call-attention:integration
 npm run test:live-call-attention-contract
 ```
 
+**Amended by 0325** (`0325_r3_late_correction_during_the_call_v1.sql`, R3 WP1, `QAN-BL-INTEL-55`; the Product Owner's decision
+of 2026-12-29 and authorization of 2026-12-30). A result understood after its turn settled is no longer refused while the call
+is active: it is recorded with its events, numbered after the settlement and at the position it was produced, so the live map
+shows a correction at once and Replay never shows it earlier. `STALE_AFTER_SETTLEMENT` is not written any more; old rows keep
+it. The next settlement of the track closes such a subject and compares it with the durable reading of its **own** turn. Two
+functions edited, nothing else; the same verifier proves it (S-05, S-07) with two negative controls (S-08). **Deployment:** not
+deployed. **The next migration is 0326.**
+
 The verifier needs `DATABASE_URL` pointing at a FULLY migrated database. It proves the writer's coverage, fencing,
 idempotency, staleness and atomicity, the readers, settlement by identity, the permit kind and erasure.
 

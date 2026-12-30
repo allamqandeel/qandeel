@@ -135,7 +135,9 @@ test('COSMOS D-5: the attention marks are the approved amendment and no more', (
   assert.doesNotMatch(attend, /hits\.push|line\(|strand|nebula|TINT\.GOLD|SPRITE\.HALO|SPRITE\.FIBRE|emphasis: true|major: true/u, 'no hit, no line, no body, no gold, no title');
   assert.match(attend, /put\(body\.x, body\.y, body\.halo \* 1\.6, SPRITE\.PUFF, entity\.dye, 0\.28\);/u, 'the glow: the body\'s own dye');
   assert.match(attend, /put\(x, y, 14, SPRITE\.SPARK, TINT\.WARM, 0\.6\);/u, 'the ember');
-  assert.match(stage, /if \(input\.attention !== undefined && input\.attention\.length > 0\) attend\(/u, 'undefined or empty: byte-identical');
+  // R3 WP1 (QAN-BL-VOICE-24): the marks are laid over an already built rung; with none, the very same rung is returned.
+  assert.match(stage, /export function attendLayer\([^)]*\): StageLayer \{\r?\n\s+if \(input\.attention === undefined \|\| input\.attention\.length === 0\) return base;/u, 'undefined or empty: byte-identical');
+  assert.equal(stage.match(/(?<!function )\battend\(/gu)?.length, 1, 'and nothing else draws them');
   // Prompt v5 is not touched by the visual work (F-4): the evaluator's prompt keeps its version.
   assert.match(read('apps/api/src/live-attention/brain-attention-evaluator.ts'), /v5/u);
 });

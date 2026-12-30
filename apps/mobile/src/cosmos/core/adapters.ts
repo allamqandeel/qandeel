@@ -11,7 +11,7 @@ import type { DisclosedThreadRelation } from '@andeel/runtime';
 import type { MapScene } from '../../map/projection/map-scene';
 import type { PublicFieldEntry, PublicTopicSection, SharedFieldEntry } from '../../runtime-entry';
 import { sceneWordsOf, type ReadingWordsCopy, type WordsDisclosure, type WordsLanguage } from './reading-words';
-import { compileStage, dyeOfId, type Entity, type SceneInput, type Stage, type StageLayer, type StageWords, type Tie } from './stage';
+import { attendLayer, boundsOf, buildBaseLayer, dyeOfId, layerDigest, type Entity, type SceneInput, type Stage, type StageLayer, type StageWords, type Tie } from './stage';
 
 /** Canonical world units per point at the first rung (the Map's frozen default scale). */
 export const FAR_UNITS_PER_POINT = 8192;
@@ -134,16 +134,42 @@ const EMPTY_LAYER = (rung: number): StageLayer => ({ rung, sprites: [], lines: [
  * The Personal stage across rungs. Each rung is its own authorised read; a rung the client does not hold contributes
  * no layer and is reported as unheld, so the camera shows its held neighbour instead of guessing.
  */
-export function personalDrawList(byRung: ReadonlyArray<SceneInput | null>): { list: Stage; held: boolean[] } {
-  const compiled = byRung.map((input) => (input === null ? null : compileStage(input)));
-  const layers = compiled.map((list, rung) => list?.layers[rung] ?? EMPTY_LAYER(rung));
-  const widest = compiled.find((list) => list !== null) ?? null;
-  const deepest = [...compiled].reverse().find((list) => list !== null) ?? null;
+export function personalDrawList(byRung: ReadonlyArray<SceneInput | null>, base: (scene: SceneInput, rung: number) => StageLayer = buildBaseLayer): { list: Stage; held: boolean[] } {
+  const layers = byRung.map((input, rung) => (input === null ? EMPTY_LAYER(rung) : attendLayer(base(input, rung), input, rung)));
+  const widest = byRung.find((input) => input !== null) ?? null;
+  const deepest = [...byRung].reverse().find((input) => input !== null) ?? null;
   return {
     list: {
-      world: 'PERSONAL', layers, bounds: widest?.bounds ?? null, horizon: null, fringe: deepest?.fringe ?? 0,
-      digest: compiled.map((list) => list?.digest ?? '--------').join(''),
+      world: 'PERSONAL', layers, bounds: widest === null ? null : boundsOf(widest.entities), horizon: null, fringe: deepest?.fringe ?? 0,
+      digest: byRung.map((input, rung) => (input === null ? '--------' : layerDigest(layers[rung]))).join(''),
     },
-    held: compiled.map((list) => list !== null),
+    held: byRung.map((input) => input !== null),
+  };
+}
+
+/**
+ * R3 WP1 (QAN-BL-VOICE-24): one Personal owner's layers, kept while what they draw is unchanged. A rung draws ONE layer, its
+ * own (each read used to be compiled at all five rungs, on every change); it is built again only when its own scene is
+ * another one. `source` is what the scene was made from: the same source is the same scene. The call's attention is laid
+ * over the kept layer, and a motion that ended only drops its spans, so neither rebuilds the world.
+ */
+export function createPersonalLayers(): (source: (rung: number) => readonly unknown[]) => (scene: SceneInput, rung: number) => StageLayer {
+  const kept: ({ readonly source: readonly unknown[]; readonly track: ReadonlySet<string> | undefined; readonly layer: StageLayer } | null)[] = [];
+  return (source) => (scene, rung) => {
+    const from = source(rung);
+    const last = kept[rung] ?? null;
+    if (last !== null && last.source.length === from.length && last.source.every((part, i) => part === from[i])) {
+      if (last.track === scene.track) return last.layer;
+      const tracked = last.track;
+      if (scene.track === undefined || (tracked !== undefined && [...scene.track].every((id) => tracked.has(id)))) {
+        const { spans, ...rest } = last.layer;
+        const layer: StageLayer = scene.track === undefined ? rest : { ...rest, spans: (spans ?? []).filter((span) => scene.track!.has(span.id)) };
+        kept[rung] = { source: from, track: scene.track, layer };
+        return layer;
+      }
+    }
+    const layer = buildBaseLayer(scene, rung);
+    kept[rung] = { source: from, track: scene.track, layer };
+    return layer;
   };
 }

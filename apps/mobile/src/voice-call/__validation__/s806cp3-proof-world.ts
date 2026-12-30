@@ -25,7 +25,7 @@ const PROOF_BEARER = 's806cp3-proof-bearer';
 
 /** The phone's loopback, forwarded by `adb reverse` to the proof server on the host. Never a hosted origin. */
 export const S806CP3_PROOF_CONFIG: MobilePublicConfig = Object.freeze({
-  apiBaseUrl: 'http://127.0.0.1:8806',
+  apiBaseUrl: ((globalThis as { __andeelProofBase?: string }).__andeelProofBase ?? 'http://127.0.0.1:8806'),
   supabaseUrl: 'https://s806cp3-proof.invalid',
   supabasePublishableKey: 'sb_publishable_s806cp3proofs806cp3pr_proofkey',
 });

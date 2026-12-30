@@ -83,10 +83,10 @@ describe('S8B-06 CP1 — the live-call client over the frozen protocol', () => {
     sockets[0]!.server(state({ state: 'ACTIVE', epoch: 1, resumeFromCaptureMs: 0 }));
     client.sendAudio(0, packet(0));
     client.sendAudio(20, packet(1));
-    expect(client.setMuted(true, 40)).toBe(true);
+    expect(client.setMuted(true, 40)).toBe(40);
     client.sendAudio(40, packet(2));
     client.sendAudio(60, packet(3));
-    expect(client.setMuted(false, 80)).toBe(true);
+    expect(client.setMuted(false, 80)).toBe(80);
     client.sendAudio(80, packet(4));
     expect(sockets[0]!.order()).toEqual(['HELLO', 'A0@0', 'A1@20', 'MUTE#1', 'UNMUTE#2', 'A2@80']);
   });

@@ -6,6 +6,8 @@ import ExpoModulesCore
 ///
 ///   engine  `start` / `stop` / `setMuted` / `enqueueReply` / `forceBargeIn` / `describe` / `playCue` / `scheduleCue` —
 ///           `IOSCallEngine` (AVAudioEngine voice processing + libopus + the shared decisions of `CallEngineCore`).
+///   link    `linkReset` / `linkOpen` / `linkClose` / `uplink…` — one call's `LiveCallLink` (its socket) and `LiveCallUplink` (R3
+///           WP1). The microphone's packets go from the capture thread straight to it: they never cross into JavaScript.
 ///   call    `callCapability` / `startCall` / `endCall` / `resumeCall` / `requestRoute` / `updateCallNotification` —
 ///           `CallCoordinator` on CallKit (a device) or the audio session alone (the simulator only).
 ///
@@ -13,6 +15,23 @@ import ExpoModulesCore
 /// `updateCallNotification` answers false. Nothing is logged; no audio leaves except the uplink packets.
 public class AndeelVoiceCallModule: Module {
   private var engine: IOSCallEngine?
+  private let linkLock = NSLock()
+  private var currentLink: LiveCallLink?
+  /// Read by the capture thread, replaced by JavaScript's.
+  fileprivate var link: LiveCallLink? {
+    linkLock.lock()
+    defer { linkLock.unlock() }
+    return currentLink
+  }
+  private lazy var linkEvents = ModuleLinkEvents(module: self)
+
+  private func replaceLink(_ next: LiveCallLink?) {
+    linkLock.lock()
+    let previous = currentLink
+    currentLink = next
+    linkLock.unlock()
+    previous?.dispose()
+  }
   private lazy var coordinator: CallCoordinator = makeCoordinator()
   private var sessionObserver: CallAudioSessionObserver?
 
@@ -46,7 +65,7 @@ public class AndeelVoiceCallModule: Module {
     Name("AndeelVoiceCall")
 
     Events(
-      "onUplink", "onPlayout", "onBargeIn", "onBargeInTrace", "onLevels", "onSpeech", "onReplyDrained",
+      "onLinkOpen", "onLinkMessage", "onLinkClose", "onPlayout", "onBargeIn", "onBargeInTrace", "onLevels", "onSpeech", "onReplyDrained",
       "onEngineState", "onFault", "onFocus", "onRoute", "onHold", "onResume", "onCue", "onCallLifecycle", "onTick"
     )
 
@@ -91,6 +110,68 @@ public class AndeelVoiceCallModule: Module {
     AsyncFunction("stop") {
       self.engine?.stop("STOPPED_BY_CLIENT")
       self.engine = nil
+    }
+
+    // ------------------------------------------------------------------ the link (R3 WP1)
+
+    Function("linkReset") {
+      let link = LiveCallLink(events: self.linkEvents)
+      link.uplink.engine(running: self.engine?.core.isRunning == true)
+      self.replaceLink(link)
+    }
+
+    Function("linkOpen") { (id: Double, url: String, protocols: [String], headers: [String: String]) in
+      self.link?.open(id: Int64(id), url: url, protocols: protocols, headers: headers)
+    }
+
+    Function("linkClose") { (id: Double, code: Double, reason: String) in
+      self.link?.close(id: Int64(id), code: Int(code), reason: reason)
+    }
+
+    Function("uplinkControl") { (msgId: Double, text: String, ownAckOnly: Bool, playoutOf: Double?) in
+      self.link?.uplink.control(msgId: Int64(msgId), text: text, ownAckOnly: ownAckOnly, playoutOf: playoutOf.map { Int64($0) })
+    }
+
+    Function("uplinkSettle") { (msgId: Double) in
+      self.link?.uplink.settle(Int64(msgId))
+    }
+
+    Function("uplinkRaw") { (text: String) in
+      self.link?.uplink.raw(text)
+    }
+
+    Function("uplinkResume") { (epoch: Double, lastMsgId: Double, resuming: Bool, fromCaptureMs: Double?) -> [String: Double] in
+      let resent = self.link?.uplink.resume(epoch: UInt32(epoch), lastMsgId: Int64(lastMsgId), resuming: resuming, fromCaptureMs: fromCaptureMs.map { Int64($0) })
+      return ["controls": Double(resent?.controls ?? 0), "audio": Double(resent?.audio ?? 0)]
+    }
+
+    Function("uplinkNextCaptureMs") { () -> Double in
+      Double(self.link?.uplink.nextCaptureMs() ?? 0)
+    }
+
+    Function("uplinkSetMuted") { (muted: Bool) in
+      self.link?.uplink.setMuted(muted)
+    }
+
+    Function("uplinkHoldBracketed") {
+      self.link?.uplink.holdBracketed()
+    }
+
+    Function("uplinkStartHeartbeat") {
+      self.link?.uplink.startHeartbeat(nowMs: LiveCallLink.nowMs())
+    }
+
+    Function("uplinkAlive") {
+      self.link?.uplink.alive(nowMs: LiveCallLink.nowMs())
+    }
+
+    Function("uplinkCounters") { () -> [String: Double] in
+      let counters = self.link?.uplink.counters()
+      return ["audioSent": Double(counters?.audioSent ?? 0), "audioBuffered": Double(counters?.audioBuffered ?? 0)]
+    }
+
+    Function("uplinkClear") {
+      self.replaceLink(nil)
     }
 
     Function("setMuted") { (muted: Bool) in
@@ -164,6 +245,7 @@ public class AndeelVoiceCallModule: Module {
     OnDestroy {
       self.engine?.stop("MODULE_DESTROYED")
       self.engine = nil
+      self.replaceLink(nil)
       self.coordinator.endCall(.APP_GONE, detail: nil)
       self.coordinator.listener = nil
     }
@@ -188,6 +270,16 @@ public class AndeelVoiceCallModule: Module {
     }
   }
 
+  private final class ModuleLinkEvents: LiveCallLinkEvents {
+    private weak var module: AndeelVoiceCallModule?
+    init(module: AndeelVoiceCallModule) { self.module = module }
+
+    func linkOpened(_ id: Int64, protocolName: String?) { module?.sendEvent("onLinkOpen", ["id": Double(id), "protocol": protocolName]) }
+    func linkText(_ id: Int64, _ text: String) { module?.sendEvent("onLinkMessage", ["id": Double(id), "text": text]) }
+    func linkBinary(_ id: Int64, _ bytes: Data) { module?.sendEvent("onLinkMessage", ["id": Double(id), "data": bytes.base64EncodedString()]) }
+    func linkClosed(_ id: Int64, code: Int) { module?.sendEvent("onLinkClose", ["id": Double(id), "code": Double(code)]) }
+  }
+
   private final class ModuleSink: EngineSink {
     private weak var module: AndeelVoiceCallModule?
     init(module: AndeelVoiceCallModule) { self.module = module }
@@ -197,7 +289,7 @@ public class AndeelVoiceCallModule: Module {
     }
 
     func uplink(captureMs: Int64, packet: [UInt8]) {
-      send("onUplink", ["captureMs": captureMs, "packet": Data(packet).base64EncodedString()])
+      module?.link?.uplink.audio(captureMs: captureMs, packet: packet)
     }
 
     func playout(_ mark: ReplyLedger.Mark, presentedFrame: Int64, source: String) {
@@ -207,10 +299,16 @@ public class AndeelVoiceCallModule: Module {
     func bargeIn(_ report: [String: Any?]) { send("onBargeIn", report) }
     func speech(onsetCaptureMs: Int64, detectCaptureMs: Int64) { send("onSpeech", ["onsetCaptureMs": onsetCaptureMs, "detectCaptureMs": detectCaptureMs]) }
     func replyDrained(callTurnIndex: Int64, chunkSeq: Int64) { send("onReplyDrained", ["callTurnIndex": callTurnIndex, "chunkSeq": chunkSeq]) }
-    func state(_ state: String, reason: String?) { send("onEngineState", ["state": state, "reason": reason]) }
+    func state(_ state: String, reason: String?) {
+      module?.link?.uplink.engine(running: state == "RUNNING")
+      send("onEngineState", ["state": state, "reason": reason])
+    }
     func fault(_ code: String) { send("onFault", ["code": code]) }
     func route(change: String, devices: [String]) { send("onRoute", ["change": change, "devices": devices]) }
-    func held(captureMs: Int64, cause: String) { send("onHold", ["captureMs": captureMs, "cause": cause]) }
+    func held(captureMs: Int64, cause: String) {
+      module?.link?.uplink.held() // the gate closes here, not when JavaScript hears of it
+      send("onHold", ["captureMs": captureMs, "cause": cause])
+    }
     func resumed(captureMs: Int64) { send("onResume", ["captureMs": captureMs]) }
     func cue(event: String, id: String, forced: Bool, source: String?) { send("onCue", ["event": event, "id": id, "forced": forced, "source": source]) }
     func tick(nowMs: Int64) { send("onTick", ["nowMs": nowMs]) }

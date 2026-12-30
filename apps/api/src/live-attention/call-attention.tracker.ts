@@ -516,6 +516,7 @@ export class CallAttentionTracker {
       this.later(this.config.permitRetryMs);
       return;
     }
+    // R3 (0325, QAN-BL-INTEL-55): also when the turn these words belong to has settled already - a correction shows at once.
     if (written.outcome === 'RECORDED' && events !== null && written.firstEventSeq !== null) {
       this.discloseEvents(ledger.track, events, written.firstEventSeq, produced);
     }
@@ -546,10 +547,6 @@ export class CallAttentionTracker {
         // Another write already covered this position (a lost acknowledgement, another connection): adopt the database.
         await this.resync();
         this.reread(); // CP2: what that write committed reaches the phone as the database's state
-        return;
-      case 'STALE_AFTER_SETTLEMENT':
-        // A late result for evidence whose turn is already settled: recorded, its events refused; it is not re-admitted.
-        this.cover(ledger, w.units, w.to);
         return;
       case 'RECORDED':
         break;

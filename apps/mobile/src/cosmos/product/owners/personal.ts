@@ -43,9 +43,9 @@ import { decodeInspectionRef, inspectObject, mapInspectionContext, type MapInspe
 import type { MapActionOutcome } from '../../../map/outcome';
 import { mapProjectionRequest } from '../../../map/projection';
 import type { CameraIntent } from '../../../state';
-import { PERSONAL_DEPTHS, personalDrawList, personalScene, personalStageWords, rungWordsOf } from '../../core/adapters';
+import { createPersonalLayers, PERSONAL_DEPTHS, personalDrawList, personalScene, personalStageWords, rungWordsOf } from '../../core/adapters';
 import type { NasijView } from '../../core/camera';
-import { attentionFieldOf, lightReachOf, rungScale, type AttentionField, type AttentionMark, type SceneInput, type Stage } from '../../core/stage';
+import { attentionFieldOf, lightReachOf, rungScale, type AttentionField, type AttentionMark, type SceneInput, type Stage, type StageWords } from '../../core/stage';
 import type { ProvisionalAttentionLayer } from '../../../call/provisional-attention';
 import type { HistoricalDisclosure } from '../../../projection';
 import { KNOWLEDGE_MOTION_RETAINED, createKnowledgeObserver, knowledgeMotionOf, type KnowledgeMotionItem } from '../knowledge-motion';
@@ -236,6 +236,15 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
     return decoded.ok ? attentionFieldOf(cosmosCameraOf(decoded.camera)) : null;
   };
 
+  /** R3 WP1: the words of one held disclosure, resolved once (the copy and the language are this owner's for life). */
+  const wordsByContext = new WeakMap<MapInspectionContext, StageWords | null>();
+  const stageWordsOf = (context: MapInspectionContext): StageWords | null => {
+    let held = wordsByContext.get(context);
+    if (held === undefined) { held = personalStageWords(context.disclosure, copy.readingWords, language); wordsByContext.set(context, held); }
+    return held;
+  };
+  const layersOf = createPersonalLayers();
+
   const compiled = memo<readonly unknown[], { list: Stage; held: boolean[]; inputs: (SceneInput | null)[]; unplaced: CosmosUnplaced[] }>(() => {
     const { request, byRung } = contexts();
     const track = motion.length === 0 ? undefined : new Set(motion.map((item) => item.id));
@@ -247,7 +256,7 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
     const field = attention === undefined ? null : fieldOf();
     // SEMANTIC-ZOOM-RICHNESS-01 CP-1: the words this rung's own disclosure carries, under the present gate (0200); the
     // Session rung's blooms come from the Analytical Object read of the same position (directive 2026-12-04 §10).
-    const words = rungWordsOf(byRung.map((context) => (context === null ? null : personalStageWords(context.disclosure, copy.readingWords, language))));
+    const words = rungWordsOf(byRung.map((context) => (context === null ? null : stageWordsOf(context))));
     const inputs = byRung.map((context, rung) => {
       if (context === null) return null;
       // MAP-RECOVERY-01 FIX-2 (0211): the topics' established relations, as the same read knew them at its position.
@@ -257,7 +266,7 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
     });
     const here = request === null ? null : byRung[PERSONAL_DEPTHS.indexOf(request.depth)];
     const unplaced: CosmosUnplaced[] = here === null ? [] : here.scene.objects.filter((object) => object.loci.length === 0).map((object) => ({ id: object.key, family: object.family }));
-    return { ...personalDrawList(inputs), inputs, unplaced };
+    return { ...personalDrawList(inputs, layersOf((rung) => [byRung[rung], inspected, words[rung]])), inputs, unplaced };
   });
 
   const loading = (status: CosmosWorldSnapshot['status']): CosmosWorldSnapshot => ({

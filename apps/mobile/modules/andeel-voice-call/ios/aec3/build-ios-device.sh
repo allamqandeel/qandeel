@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # RECOVERY-01 Task 11 — builds aec3/build/libandeelaec3.a (iOS arm64 device) from the pinned webrtc-audio-processing
-# v1.3 source and ANDEEL's qandeel_aec3.cc. Run on macOS with Xcode, meson and ninja, BEFORE `pod install`: the pod
+# v1.3 source and ANDEEL's andeel_aec3.cc. Run on macOS with Xcode, meson and ninja, BEFORE `pod install`: the pod
 # links the library, and compiles the call's AEC3 path, only when this file exists (AndeelVoiceCall.podspec). No binary
 # is committed; the source is fetched by tag and checked against its commit.
 set -euo pipefail

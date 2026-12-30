@@ -51,16 +51,17 @@ function setup() {
   const engine = new FakeEngine();
   const { factory, sockets } = socketRecorder();
   const events: LiveCallSessionEvent[] = [];
+  const timers = new ManualTimers();
   const session = new LiveCallSession({
     url: 'wss://api.example.test/voice/calls/connect', accessToken: () => 't', callId: CALL_ID, sessionId: SESSION_ID, clientInstanceId: CLIENT_ID,
-    socketFactory: factory, timers: new ManualTimers(), engine,
+    socketFactory: factory, timers, engine,
     engineOptions: { route: 'EARPIECE', capture: 'VOICE_COMMUNICATION', aec: true, bargeIn: 'STOP' },
     onEvent: (e) => events.push(e),
   });
   session.start();
   sockets[0]!.open();
   sockets[0]!.server(state({ state: 'CONNECTING', epoch: 1 }));
-  return { engine, sockets, events, session, socket: sockets[0]! };
+  return { engine, sockets, events, session, timers, socket: sockets[0]! };
 }
 
 const playout = (callTurnIndex: number, chunkSeq: number): EngineEvent => ({
@@ -94,6 +95,25 @@ describe('S8B-06 CP1 — one live call: engine and client joined', () => {
     engine.emit({ type: 'replyDrained', callTurnIndex: 4, chunkSeq: 29 });
     const marks = socket.controls().filter((m) => m.type === 'PLAYOUT').map((m) => m.playedMs);
     expect(marks).toEqual([20, 220, 420, 600]);
+  });
+
+  it('R3 WP1: what waited in a stopped app is reported within the allowance, and the messages of the turn itself never wait', async () => {
+    const { engine, socket, timers } = setup();
+    await flush();
+    socket.server(state({ state: 'ACTIVE', epoch: 1, resumeFromCaptureMs: 0 }));
+    // Six seconds of heard marks and of clock marks, delivered in one go when the app's thread wakes up.
+    for (let c = 0; c < 300; c += 1) engine.emit(playout(4, c));
+    for (let seq = 1; seq <= 20; seq += 1) socket.server({ type: 'CLOCK_MARK', seq } as never);
+    const sent = () => socket.controls().filter((m) => m.type === 'PLAYOUT' || m.type === 'MARK_ECHO').length;
+    expect(sent()).toBe(6);
+    // The cut goes out at once, with the last mark heard: nothing of the turn is lost.
+    engine.emit({ type: 'bargeIn', action: 'STOP', callTurnIndex: 4, onsetCaptureMs: 1020, detectCaptureMs: 1200, detectedAtNs: 1, forced: false, finalChunkSeq: 299, finalPlayedMs: 6000 });
+    expect(socket.controls().slice(-2).map((m) => [m.type, m.playedMs ?? null])).toEqual([['PLAYOUT', 6000], ['BARGE_IN', null]]);
+    // The ordinary pace (five marks a second) is never refused afterwards.
+    timers.advance(1000);
+    const before = sent();
+    for (let c = 0; c < 100; c += 1) { timers.advance(20); engine.emit(playout(5, c)); }
+    expect(sent() - before).toBe(10);
   });
 
   it('at a local cut sends the final heard mark, then BARGE_IN with the instant the person started, on the same connection', async () => {

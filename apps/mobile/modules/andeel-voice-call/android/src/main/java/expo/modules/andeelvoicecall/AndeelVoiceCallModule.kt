@@ -1,5 +1,6 @@
 package expo.modules.andeelvoicecall
 
+import android.os.SystemClock
 import android.util.Base64
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.functions.Coroutine
@@ -18,11 +19,16 @@ import expo.modules.kotlin.typedarray.Uint8Array
  * resumed and stopped by the call; `playCue` queues the 60-minute warning in the call's own audio now, `scheduleCue` at a
  * time the engine's own thread keeps (the local trigger, which runs with the screen locked).
  *
+ * Link (R3 WP1): `linkReset` starts one call's [LiveCallLink] (its socket and its [LiveCallUplink]); `linkOpen` / `linkClose`
+ * open and close its connections; `uplink…` hand it what JavaScript decides to send. The microphone's packets go from the
+ * capture thread straight to it: they never cross into JavaScript.
+ *
  * Call (CP2): `callCapability`, `startCall` (the one call, from the foreground), `endCall`, `resumeCall`, `requestRoute`
  * (Telecom endpoints only), `updateCallNotification`. Lifecycle events: `onCallLifecycle`.
  */
 class AndeelVoiceCallModule : Module() {
   private var engine: CallAudioEngine? = null
+  @Volatile private var link: LiveCallLink? = null
   /** The notification line each warning cue brings (the controller's copy rows), applied natively when the cue is queued. */
   private val cueTexts = java.util.concurrent.ConcurrentHashMap<String, String>()
 
@@ -32,7 +38,7 @@ class AndeelVoiceCallModule : Module() {
     Name("AndeelVoiceCall")
 
     Events(
-      "onUplink", "onPlayout", "onBargeIn", "onBargeInTrace", "onLevels", "onSpeech", "onReplyDrained",
+      "onLinkOpen", "onLinkMessage", "onLinkClose", "onPlayout", "onBargeIn", "onBargeInTrace", "onLevels", "onSpeech", "onReplyDrained",
       "onEngineState", "onFault", "onFocus", "onRoute", "onHold", "onResume", "onCue", "onCallLifecycle", "onTick",
       "onMarkEcho",
     )
@@ -69,6 +75,68 @@ class AndeelVoiceCallModule : Module() {
     AsyncFunction("stop") {
       engine?.stop("STOPPED_BY_CLIENT")
       engine = null
+    }
+
+    // ------------------------------------------------------------------ the link (R3 WP1)
+
+    Function("linkReset") {
+      link?.dispose()
+      link = LiveCallLink(linkEvents()).also { it.uplink.engine(engine?.isRunning() == true) }
+    }
+
+    Function("linkOpen") { id: Double, url: String, protocols: List<String>, headers: Map<String, String> ->
+      link?.open(id.toLong(), url, protocols, headers)
+    }
+
+    Function("linkClose") { id: Double, code: Double, reason: String ->
+      link?.close(id.toLong(), code.toInt(), reason)
+    }
+
+    Function("uplinkControl") { msgId: Double, text: String, ownAckOnly: Boolean, playoutOf: Double? ->
+      link?.uplink?.control(msgId.toLong(), text, ownAckOnly, playoutOf?.toLong())
+    }
+
+    Function("uplinkSettle") { msgId: Double ->
+      link?.uplink?.settle(msgId.toLong())
+    }
+
+    Function("uplinkRaw") { text: String ->
+      link?.uplink?.raw(text)
+    }
+
+    Function("uplinkResume") { epoch: Double, lastMsgId: Double, resuming: Boolean, fromCaptureMs: Double? ->
+      val resent = link?.uplink?.resume(epoch.toLong(), lastMsgId.toLong(), resuming, fromCaptureMs?.toLong())
+      mapOf("controls" to (resent?.controls ?: 0).toDouble(), "audio" to (resent?.audio ?: 0).toDouble())
+    }
+
+    Function("uplinkNextCaptureMs") {
+      (link?.uplink?.nextCaptureMs() ?: 0L).toDouble()
+    }
+
+    Function("uplinkSetMuted") { muted: Boolean ->
+      link?.uplink?.setMuted(muted)
+    }
+
+    Function("uplinkHoldBracketed") {
+      link?.uplink?.holdBracketed()
+    }
+
+    Function("uplinkStartHeartbeat") {
+      link?.uplink?.startHeartbeat(SystemClock.elapsedRealtime())
+    }
+
+    Function("uplinkAlive") {
+      link?.uplink?.alive(SystemClock.elapsedRealtime())
+    }
+
+    Function("uplinkCounters") {
+      val (sent, buffered) = link?.uplink?.counters() ?: (0L to 0L)
+      mapOf("audioSent" to sent.toDouble(), "audioBuffered" to buffered.toDouble())
+    }
+
+    Function("uplinkClear") {
+      link?.dispose()
+      link = null
     }
 
     Function("setMuted") { muted: Boolean ->
@@ -163,6 +231,8 @@ class AndeelVoiceCallModule : Module() {
     OnDestroy {
       engine?.stop("MODULE_DESTROYED")
       engine = null
+      link?.dispose()
+      link = null
       LiveCallRegistry.endCall(CallLifecycleMachine.EndSource.APP_GONE, null)
       LiveCallRegistry.listener = null
     }
@@ -195,9 +265,18 @@ class AndeelVoiceCallModule : Module() {
     )
   }
 
+  private fun linkEvents() = object : LiveCallLink.Events {
+    override fun opened(id: Long, protocol: String?) = sendEvent("onLinkOpen", mapOf("id" to id.toDouble(), "protocol" to protocol))
+    override fun text(id: Long, text: String) = sendEvent("onLinkMessage", mapOf("id" to id.toDouble(), "text" to text))
+    override fun binary(id: Long, bytes: ByteArray) =
+      sendEvent("onLinkMessage", mapOf("id" to id.toDouble(), "data" to Base64.encodeToString(bytes, Base64.NO_WRAP)))
+    override fun closed(id: Long, code: Int) = sendEvent("onLinkClose", mapOf("id" to id.toDouble(), "code" to code.toDouble()))
+  }
+
   private fun sink() = object : CallAudioEngine.EngineSink {
-    override fun uplink(captureMs: Long, packet: ByteArray) =
-      sendEvent("onUplink", mapOf("captureMs" to captureMs.toDouble(), "packet" to Base64.encodeToString(packet, Base64.NO_WRAP)))
+    override fun uplink(captureMs: Long, packet: ByteArray) {
+      link?.uplink?.audio(captureMs, packet)
+    }
 
     override fun playout(mark: ReplyLedger.Mark, presentedFrame: Long, source: String) = sendEvent(
       "onPlayout",
@@ -217,6 +296,7 @@ class AndeelVoiceCallModule : Module() {
       sendEvent("onReplyDrained", mapOf("callTurnIndex" to callTurnIndex.toDouble(), "chunkSeq" to chunkSeq.toDouble()))
 
     override fun state(state: String, reason: String?) {
+      link?.uplink?.engine(state == "RUNNING")
       sendEvent("onEngineState", mapOf("state" to state, "reason" to reason))
       val current = engine
       if (state == "STOPPED" && current != null) LiveCallRegistry.engineStopped(current, reason)
@@ -225,7 +305,10 @@ class AndeelVoiceCallModule : Module() {
     override fun fault(code: String) = sendEvent("onFault", mapOf("code" to code))
     override fun focus(state: String) = sendEvent("onFocus", mapOf("state" to state))
     override fun route(change: String, devices: List<String>) = sendEvent("onRoute", mapOf("change" to change, "devices" to devices))
-    override fun held(captureMs: Long, cause: String) = sendEvent("onHold", mapOf("captureMs" to captureMs.toDouble(), "cause" to cause))
+    override fun held(captureMs: Long, cause: String) {
+      link?.uplink?.held() // the gate closes here, not when JavaScript hears of it
+      sendEvent("onHold", mapOf("captureMs" to captureMs.toDouble(), "cause" to cause))
+    }
     override fun resumed(captureMs: Long) = sendEvent("onResume", mapOf("captureMs" to captureMs.toDouble()))
     override fun tick(nowMs: Long) = sendEvent("onTick", mapOf("nowMs" to nowMs.toDouble()))
     override fun markEcho(token: Long, captureMs: Long?) =

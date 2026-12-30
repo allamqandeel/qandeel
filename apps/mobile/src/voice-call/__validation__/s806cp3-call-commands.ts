@@ -15,7 +15,7 @@
 import type { CallOwner } from '../../call';
 
 /** The proof server on the simulator's own loopback; nothing else is ever asked. */
-export const PROOF_CALL_COMMANDS_BASE = 'http://127.0.0.1:8806';
+export const PROOF_CALL_COMMANDS_BASE = ((globalThis as { __andeelProofBase?: string }).__andeelProofBase ?? 'http://127.0.0.1:8806');
 
 export type ProofCallCommand = 'start' | 'end';
 export type ProofCallOutcome = 'STARTED' | 'BUSY' | 'ENDED' | 'NO_SESSION';
