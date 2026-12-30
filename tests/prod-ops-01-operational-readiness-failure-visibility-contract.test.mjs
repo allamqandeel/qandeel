@@ -174,5 +174,5 @@ test('the verifier, the wire proof and this contract are registered in API CI', 
   assert.equal((ci.match(/run: npm run verify:operational-readiness-failure-visibility:integration\b/gu) ?? []).length, 1);
   assert.match(ci, /npm run --silent prove:operational-readiness:postgrest/u);
   assert.ok(ci.indexOf('run: npm run test:prod-ops-01-operational-readiness-failure-visibility-contract}') < ci.indexOf('Apply all migrations to fresh PostgreSQL'), 'the static gate runs before the database');
-  assert.ok(ci.indexOf('npm run verify:him-measurement-preflight') < ci.indexOf('prove:operational-readiness:postgrest'), 'the API is built (by the preflight) before the wire proof loads it');
+  assert.ok(ci.includes('run: npm run build:api}') && ci.indexOf('run: npm run build:api}') < ci.indexOf('prove:operational-readiness:postgrest'), 'the API is built (by its own step) before the wire proof loads it');
 });

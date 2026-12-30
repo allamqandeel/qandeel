@@ -67,6 +67,7 @@ import { FakeCallRecognizer, type FakeCallLine } from '../src/voice/call-turn/te
 import { pcmToWav } from '../src/voice/listen/wav';
 import type { RealtimeRecognition } from '../src/voice/live-note/live-voice-note.service';
 import { productionPersonalReply } from './personal-reply/production-personal-reply';
+import { eraseFixtureHumans, residueOf, tableCounts } from './support/proof-teardown';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { Pool } = require('pg') as { Pool: new (config: { connectionString: string; max: number }) => PgPool };
@@ -418,26 +419,13 @@ function temporaryToneFailureLine(): { line: CallFailureLine; dispose: () => voi
   return { line, dispose: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
-async function teardown(pool: PgPool, humans: string[], gates: Array<Record<string, unknown>>, erasedKeys: readonly string[]): Promise<void> {
+async function teardown(pool: PgPool, humans: string[], gates: Array<Record<string, unknown>>, erasedKeys: readonly string[], retiredDigests: readonly string[]): Promise<void> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     await client.query("SET LOCAL session_replication_role = 'replica'");
-    const recordings = 'SELECT id FROM voice_private.recordings WHERE user_id = ANY($1::uuid[])';
-    const keys = (await client.query(`SELECT storage_key FROM voice_private.recording_objects WHERE recording_id IN (${recordings})`, [humans])).rows.map((r) => r.storage_key).concat(erasedKeys);
-    await client.query('DELETE FROM introduction_sharing_private.media_erasure_queue WHERE storage_key = ANY($1::text[])', [keys]);
-    await client.query('DELETE FROM account_erasure_private.media_pending WHERE storage_key = ANY($1::text[])', [keys]);
-    await client.query(`DELETE FROM voice_private.recording_gaps WHERE recording_id IN (${recordings})`, [humans]);
-    await client.query(`DELETE FROM voice_private.recording_objects WHERE recording_id IN (${recordings})`, [humans]);
-    await client.query('DELETE FROM public.runtime_event_outbox WHERE subject_user_id = ANY($1::uuid[])', [humans]);
-    const owned = await client.query(`SELECT table_schema, table_name FROM information_schema.columns
-      WHERE column_name = 'user_id' AND table_schema IN ('voice_private', 'public', 'private', 'personal_data_private', 'cognition_private') AND table_name NOT IN ('users')
-        AND table_name IN (SELECT table_name FROM information_schema.tables t WHERE t.table_schema = columns.table_schema AND t.table_type = 'BASE TABLE')`);
-    for (const row of owned.rows) {
-      await client.query(`DELETE FROM "${String(row.table_schema)}"."${String(row.table_name)}" WHERE user_id = ANY($1::uuid[])`, [humans]);
-    }
-    await client.query('DELETE FROM public.users WHERE id = ANY($1::uuid[])', [humans]);
-    await client.query('DELETE FROM auth.users WHERE id = ANY($1::uuid[])', [humans]);
+    await eraseFixtureHumans(client, humans, erasedKeys);
+    await client.query('DELETE FROM personal_data_private.retired_account_identifiers WHERE digest = ANY($1::text[])', [retiredDigests]);
     for (const gate of gates) {
       await client.query(`UPDATE voice_private.voice_launch_capability_states SET feature_flag_state = $2, launch_requirements_state = $3,
           restriction_version = $4, decided_by = $5, policy_basis = $6, decided_at = $7 WHERE capability_scope = $1`,
@@ -528,6 +516,9 @@ async function main(): Promise<void> {
 `);
   };
   const erasedKeys: string[] = [];
+  const retiredDigests: string[] = [];
+  const countsBefore = await tableCounts(pool);
+  let residue: string[] = ['not compared'];
   const gatesBefore = await sql('SELECT * FROM voice_private.voice_launch_capability_states WHERE capability_scope = ANY($1::text[])', [SCOPES]);
   const gatesEnabledBefore = Number((await sql("SELECT count(*) AS n FROM voice_private.voice_launch_capability_states WHERE feature_flag_state = 'ENABLED'"))[0]!.n);
   for (const scope of SCOPES) {
@@ -894,6 +885,9 @@ async function main(): Promise<void> {
           VALUES ($1, gen_random_uuid(), 'SCHEDULED', clock_timestamp() - interval '8 days', clock_timestamp() - interval '1 day') RETURNING id`, [p.user]);
       // QAN-BL-MATCH-07: the erasure takes the rows that name these files; their keys wait in the one media erasure queue, for the teardown to take out again.
       for (const row of await sql(`SELECT o.storage_key AS key FROM voice_private.recording_objects o JOIN voice_private.recordings r ON r.id = o.recording_id WHERE r.user_id = $1`, [p.user])) erasedKeys.push(String(row.key));
+      // The erasure keeps a one-way digest of each identifier it retires, which names nobody: read before it, taken out by the teardown.
+      for (const row of await sql(`SELECT d.digest FROM public.users u, LATERAL (VALUES (personal_data_private.identifier_digest_v1('lid1', u.login_id)),
+          (personal_data_private.identifier_digest_v1('pid1', u.public_id))) AS d(digest) WHERE u.id = $1 AND d.digest IS NOT NULL`, [p.user])) retiredDigests.push(String(row.digest));
       const [erased] = await sql('SELECT public.server_erase_account_v1($1) AS outcome', [del!.id]);
       const [left] = await sql(`SELECT (SELECT count(*) FROM voice_private.call_exchanges WHERE user_id = $1)::int AS exchanges,
           (SELECT count(*) FROM public.conversation_call_turns WHERE user_id = $1)::int AS call_turns,
@@ -910,7 +904,8 @@ async function main(): Promise<void> {
     tone.dispose();
     await A.app.close();
     await B.app.close();
-    await teardown(pool, humans, gatesBefore, erasedKeys);
+    await teardown(pool, humans, gatesBefore, erasedKeys, retiredDigests);
+    residue = residueOf(countsBefore, await tableCounts(pool));
     await pool.end();
   }
   const check = new Pool({ connectionString: loopbackUrl(), max: 1 });
@@ -924,7 +919,7 @@ async function main(): Promise<void> {
         (SELECT count(*) FROM public.users WHERE id = ANY($1::uuid[]))::int AS users,
         (SELECT count(*) FROM introduction_sharing_private.media_erasure_queue WHERE storage_key = ANY($3::text[]))::int AS erasure_queue_keys,
         ((SELECT count(*) FROM voice_private.voice_launch_capability_states WHERE feature_flag_state = 'ENABLED') - $2)::int AS gates_enabled_beyond_before`, [humans, gatesEnabledBefore, erasedKeys])).rows;
-    record('X10 teardown: no fixture row left, every voice gate as it was', Object.values(left!).every((n) => n === 0), left!);
+    record('X10 teardown: no fixture row left, every voice gate as it was', Object.values(left!).every((n) => n === 0) && residue.length === 0, { ...left!, residue });
   } finally {
     await check.end();
   }

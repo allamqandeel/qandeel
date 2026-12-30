@@ -445,6 +445,7 @@ as a side effect of another task.
 | `QAN-BL-INTEL-51` | ANDEEL — A Very Large Vault: the Reply's Read Nears Its Time Limit at 15,000 Items, and a Reflection Finds Four of Six Long Stories and Is Sent the Name of Every Open Part of the Person's Life | `R10 — Capacity, Performance & Reliability` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-52` | ANDEEL — An Ordinary Sentence Is Taken as a Memory Correction by a Fixed Text Rule, and a True Memory Is Overwritten; a Confirmed "Forget It" With Two Matches Is Left Unfinished | `R3 — Functional Corrections & Core Readiness` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-VOICE-24` | The First Live Understanding on the Map Freezes the App, and the Call's Microphone Audio Stops With It | `R3 — Functional Corrections & Core Readiness` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-55` | A Correction Understood During a Call Does Not Show on the Live Map When Its Turn Has Already Settled | `R3 — Functional Corrections & Core Readiness` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-SHARED-02` | Shared World: Proven Social Understanding and Useful Participation | `R8a — Shared World Completion` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-PUB-EXP-01` | Public World: The Whole Experience Proven, With ANDEEL's Understanding of the Content | `R8b — Public World & Replay Publishing Completion` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-MATCH-09` | Matching: Proven Quality of Fit, Reasons and Restraint | `R8c — Matching & Introductions Completion` | `HIGH` | `DEFERRED — OWNED` |
@@ -512,7 +513,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-CI-04` — iOS World Gate (BG-10): Maestro Hangs Leave Cases NOT TESTED, Evidence Is Lost When the Job Is Cancelled, and the iPhone SE Cell Exceeds Its Time Budget
 
 - **Owner:** `R2 — CI & Engineering Efficiency` · **Class:** 4 — Required verification & acceptance · **Severity:** `MEDIUM` · **Release blocker:** yes
-- **Present truth:** The iPhone World gate has no full pass on the merged head: no case failed, several were not tested because a machine was not given. Evidence is lost when a job is cancelled.
+- **Present truth:** The iPhone World gate has no full pass on the merged head: no case failed, several were not tested because a machine was not given. Evidence is lost when a job is cancelled. **R2 WP1 (local, 2026-12-29):** the evidence change is on current code and also covers the short case list added since; no iPhone run has exercised it.
 - **Remaining work:** Keep evidence on cancellation (PR #406), correct the identity rule of one case, then one clean result. The Product Owner accepted on 2026-12-29 that real-device evidence may stand for an equivalent case; the R2 contract names which.
 - **Carries:** `QAN-BL-CI-01`, `QAN-BL-CI-06` (§6.1)
 - **Done when:** the exit condition of the archived entry is met, and that of each carried item. **Archive:** lines 4548–4707.
@@ -521,7 +522,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-CI-05` — Test-Fixture Cleanup / CI Hygiene: the S8B-05 CP2 Spoken-Turn Proof Leaves Orphaned Ledger Usage and Rating Rows in the Shared CI Database
 
 - **Owner:** `R2 — CI & Engineering Efficiency` · **Class:** 5 — Parallel engineering improvement · **Severity:** `LOW` · **Release blocker:** no
-- **Present truth:** Still true: the teardown deletes rows by user_id only, so usage and rating rows keyed by provider call stay; its own check does not count them. The PR 445 correction only added a schema to the list.
+- **Present truth:** Still true: the teardown deletes rows by user_id only, so usage and rating rows keyed by provider call stay; its own check does not count them. The PR 445 correction only added a schema to the list. **R2 WP1 (local, 2026-12-29):** done and proven on a real database for all five proofs; one more leftover was found and removed. It closes when it lands.
 - **Remaining work:** One shared teardown helper for all proofs that derives its tables from the catalog, with a residue check
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 4708–4743.
 - **Status:** `DEFERRED — OWNED`
@@ -537,7 +538,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-CI-12` — iOS Targeted Gate `ITG-T9`: the Flow Reads Arabic Only on an English Simulator, Its In-Call Return to the Conversation Is a Synthetic Touch the Simulator Drops, and `UT-3` Waits for What J3 Never Draws
 
 - **Owner:** `R2 — CI & Engineering Efficiency` · **Class:** 4 — Required verification & acceptance · **Severity:** `MEDIUM` · **Release blocker:** yes
-- **Present truth:** ITG-T9 and UT-1 failed again on the merged head; the flow still waits for Arabic only on an English simulator. The prepared correction is on an old branch that conflicts widely; its own commit is three files. On `main` (run 52527151624, 2026-12-29) the gate stopped earlier, at `ITG-03`, and seven later cases were not reached. It is traced to the app and owned as `QAN-BL-VOICE-24` (R3); the overloaded test machine makes it worse.
+- **Present truth:** ITG-T9 and UT-1 failed again on the merged head; the flow still waits for Arabic only on an English simulator. The prepared correction is on an old branch that conflicts widely; its own commit is three files. On `main` (run 52527151624, 2026-12-29) the gate stopped earlier, at `ITG-03`, and seven later cases were not reached. It is traced to the app and owned as `QAN-BL-VOICE-24` (R3); the overloaded test machine makes it worse. **R2 WP1 (local, 2026-12-29):** language, first request, hold across a reconnection, the dropped tap and `UT-3` are corrected; no iPhone run has exercised them. `ITG-07` stays as it is: the Product Owner decided on 2026-12-29 that a late correction must show live, so a failure there is the app's, `QAN-BL-INTEL-55` (R3).
 - **Remaining work:** One change to one script for the four cases (language, first request, order of the correction, hold across a reconnection), then one passing run. `ITG-03` is not changed to hide `QAN-BL-VOICE-24`: until R3 corrects it, a failure there is recorded as that defect.
 - **Carries:** `QAN-BL-CI-13`, `QAN-BL-CI-15`, `QAN-BL-CI-16` (§6.1)
 - **Done when:** the exit condition of the archived entry is met, and that of each carried item. **Archive:** lines 7734–7808.
@@ -698,6 +699,15 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Remaining work:** Find what runs when the first mark arrives and take it off the call's path, or make sending the microphone independent of drawing. Do not raise the 3 s limit to hide it. Measure on a real Android phone and a real iPhone.
 - **Done when:** On both phones, live understanding appears during speech with no audio gap a person could lose words in, and `ITG-03` passes without its repeat.
 - **Source:** R2 diagnosis of `ITG-03` (2026-12-29); runs 52527151624, 52505948275, 52423230713, 52222613434, 52163316044; `live-call-session.ts:274`, `live-call-client.ts:523`. Admitted by R1 (2026-12-29).
+- **Status:** `DEFERRED — OWNED`
+
+### `QAN-BL-INTEL-55` — A Correction Understood During a Call Does Not Show on the Live Map When Its Turn Has Already Settled
+
+- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 1 — Mandatory functional completion · **Severity:** `HIGH` · **Release blocker:** yes
+- **Present truth:** When a correction arrives after its turn settles, it is understood, but migration 0204's writer refuses its live events (`STALE_AFTER_SETTLEMENT`), so the map keeps showing the earlier understanding during the call. What is kept for good is corrected. Seen in two iPhone gate runs (49271506665 and 51916530778), about 0.6 s late in both.
+- **Remaining work:** The Product Owner decided on 2026-12-29 ([decision](final-roadmap/ANDEEL_R1_INTEGRATION_AND_R2_CONTINUATION_PO_DECISION_2026-12-29.md), point 4): the effect of a correction shows on the live map as soon as it is understood and accepted, without waiting for the call to end or the map to be reopened. Keep knowledge, history and Replay intact, and add no needless provider cost. The Vision Review decides how it looks. Not started; `ITG-07` is not weakened.
+- **Done when:** On a real Android phone and a real iPhone, a correction spoken before or after its turn settles changes the live map during the call; the kept knowledge, the history and Replay agree with it; the added cost is measured; and `ITG-07` passes unchanged or stronger.
+- **Source:** `QAN-BL-CI-13` (carried by `QAN-BL-CI-12`) and the Product Owner's decision of 2026-12-29.
 - **Status:** `DEFERRED — OWNED`
 
 ### `QAN-BL-CONV-01` — Stop a Reply While It Is Being Written
@@ -1719,13 +1729,13 @@ Two closures explain rules of this register, so their sentence stays here:
 
 Generated from the index; the governance check recomputes them.
 
-- **Index:** 249 items.
-- `DEFERRED — OWNED`: 118
+- **Index:** 250 items.
+- `DEFERRED — OWNED`: 119
 - `VALIDATION — OPEN`: 4
 - `OPEN — UNASSIGNED`: 0
 - `MERGED — CARRIED`: 46
 - `CLOSED — TOMBSTONE`: 81
-- **Open release blockers:** 56
+- **Open release blockers:** 57
 - **Next database migration:** `0325`
 
 ---

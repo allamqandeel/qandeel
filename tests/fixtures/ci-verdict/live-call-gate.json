@@ -1,0 +1,105 @@
+{
+ "databaseId": 52527151624,
+ "workflowName": "iOS Targeted Gate (live call)",
+ "conclusion": "failure",
+ "jobs": [
+  {
+   "conclusion": "failure",
+   "name": "iOS Targeted Gate — live call (iPhone 17, iOS 26.5)",
+   "steps": [
+    {
+     "conclusion": "success",
+     "name": "Set up job"
+    },
+    {
+     "conclusion": "success",
+     "name": "Checkout"
+    },
+    {
+     "conclusion": "success",
+     "name": "Stop Spotlight indexing on this ephemeral runner (it competed with the cases)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Select Xcode 26.6 explicitly (never the runner default)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Setup Node.js 22"
+    },
+    {
+     "conclusion": "success",
+     "name": "Setup Temurin JDK 17 (Maestro tooling path)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Install dependencies from the root lockfile"
+    },
+    {
+     "conclusion": "success",
+     "name": "Type-check the proof server (the gate runs it transpile-only)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Start a throwaway PostgreSQL 17 (with pgvector) and apply the canonical bootstrap and every migration"
+    },
+    {
+     "conclusion": "success",
+     "name": "Select the S8B-06 CP3 proof entry (validation build only; recorded)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Generate the iOS project (CNG)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Allow the loopback proof server (proof build only)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Install CocoaPods dependencies"
+    },
+    {
+     "conclusion": "success",
+     "name": "Build the proof Release simulator app"
+    },
+    {
+     "conclusion": "success",
+     "name": "Boot the authorized simulator (iPhone 17 on iOS 26.5)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Install Maestro cli-2.10.0 (pinned; SHA-256 verified before extraction)"
+    },
+    {
+     "conclusion": "failure",
+     "name": "Prove the live call on the iOS simulator"
+    },
+    {
+     "conclusion": "success",
+     "name": "Summarize"
+    },
+    {
+     "conclusion": "success",
+     "name": "Upload the gate evidence"
+    },
+    {
+     "conclusion": "success",
+     "name": "Post Setup Temurin JDK 17 (Maestro tooling path)"
+    },
+    {
+     "conclusion": "skipped",
+     "name": "Post Setup Node.js 22"
+    },
+    {
+     "conclusion": "success",
+     "name": "Post Checkout"
+    },
+    {
+     "conclusion": "success",
+     "name": "Complete job"
+    }
+   ]
+  }
+ ]
+}

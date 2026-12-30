@@ -1,0 +1,50 @@
+{
+  "about": "What is known to fail, or was not tested, on main at 491785e4 (2026-12-29). R2 WP1. An entry never turns a red result green; it says who owns it and what removes it. Delete the entry in the change that removes the failure.",
+  "failures": [
+    {
+      "workflow": "iOS Targeted Gate (live call)",
+      "case": "ITG-03",
+      "kind": "PRODUCT",
+      "item": "QAN-BL-VOICE-24",
+      "owner": "R3",
+      "what": "The app stops sending the microphone when the first understanding reaches the map; past 3 seconds the server ends the connection. The test is right and stays as it is.",
+      "removedBy": "the correction of the app in R3, then a passing run"
+    },
+    {
+      "workflow": "iOS Targeted Gate (live call)",
+      "case": "ITG-07",
+      "kind": "PRODUCT",
+      "item": "QAN-BL-INTEL-55",
+      "owner": "R3",
+      "what": "A correction that arrives after its turn settles is not shown on the live map. The Product Owner decided on 2026-12-29 that it must be. The test stays as it is. Not reached on 491785e4.",
+      "removedBy": "the correction of the app in R3, then a passing run"
+    },
+    {
+      "workflow": "iOS Targeted Gate (live call)",
+      "case": "ITG-T9",
+      "kind": "TEST",
+      "item": "QAN-BL-CI-12",
+      "owner": "R2",
+      "what": "The flow read Arabic only on an English simulator, and the simulator can drop its one tap during a call. Corrected in R2 WP1, not yet proven on an iPhone run.",
+      "removedBy": "one run that shows ITG-T9 passing in its three phases"
+    },
+    {
+      "workflow": "iOS World gate (COSMOS stages, touch)",
+      "job": "iOS World gate — iPhone SE (3rd generation)|iPhone 16e en",
+      "kind": "ENVIRONMENT",
+      "item": "QAN-BL-CI-04",
+      "owner": "R2",
+      "what": "No machine took the job. The small iPhone was not tested.",
+      "removedBy": "one clean run, or the equivalent evidence from a real device named in the R2 contract"
+    },
+    {
+      "workflow": "Mobile CI",
+      "job": "iOS Release simulator app — BUILD PRODUCER",
+      "kind": "ENVIRONMENT",
+      "item": "QAN-BL-CI-04",
+      "owner": "R2",
+      "what": "No machine took the build, so the iPhone start-up check did not run either.",
+      "removedBy": "one run in which the build is given a machine"
+    }
+  ]
+}

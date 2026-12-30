@@ -37,6 +37,7 @@ import { encodeAudioFrame, LIVE_CALL_PATH, LIVE_CALL_PROTOCOL } from '../src/voi
 import { LIVE_CALL_STORE } from '../src/voice/call/live-call.store';
 import { syntheticUplinkPackets } from '../src/voice/call/testing/synthetic-voice';
 import { LiveVoiceNoteRepository } from '../src/voice/live-note/live-voice-note.repository';
+import { eraseFixtureHumans, residueOf, tableCounts } from './support/proof-teardown';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { Pool } = require('pg') as { Pool: new (config: { connectionString: string; max: number }) => PgPool };
@@ -184,18 +185,7 @@ async function teardown(pool: PgPool, humans: string[], gates: Array<Record<stri
   try {
     await client.query('BEGIN');
     await client.query("SET LOCAL session_replication_role = 'replica'");
-    const recordings = 'SELECT id FROM voice_private.recordings WHERE user_id = ANY($1::uuid[])';
-    await client.query(`DELETE FROM voice_private.recording_gaps WHERE recording_id IN (${recordings})`, [humans]);
-    await client.query(`DELETE FROM voice_private.recording_objects WHERE recording_id IN (${recordings})`, [humans]);
-    const owned = await client.query(`SELECT table_schema, table_name FROM information_schema.columns
-      WHERE column_name = 'user_id' AND table_schema IN ('voice_private', 'public', 'private') AND table_name NOT IN ('users')
-        AND table_name IN (SELECT table_name FROM information_schema.tables t WHERE t.table_schema = columns.table_schema AND t.table_type = 'BASE TABLE')`);
-    // Children before parents: repeat until nothing more goes (no FK is checked under the replica role, so one pass suffices).
-    for (const row of owned.rows) {
-      await client.query(`DELETE FROM "${String(row.table_schema)}"."${String(row.table_name)}" WHERE user_id = ANY($1::uuid[])`, [humans]);
-    }
-    await client.query('DELETE FROM public.users WHERE id = ANY($1::uuid[])', [humans]);
-    await client.query('DELETE FROM auth.users WHERE id = ANY($1::uuid[])', [humans]);
+    await eraseFixtureHumans(client, humans);
     for (const gate of gates) {
       await client.query(`UPDATE voice_private.voice_launch_capability_states SET feature_flag_state = $2, launch_requirements_state = $3,
           restriction_version = $4, decided_by = $5, policy_basis = $6, decided_at = $7 WHERE capability_scope = $1`,
@@ -280,6 +270,8 @@ async function main(): Promise<void> {
   // ---------------------------------------------------------------- fixtures, snapshotted first and restored at the end
   const SCOPES = ['PERSONAL_LIVE_CALL', 'PERSONAL_VOICE_NOTE'];
   const humans: string[] = [];
+  const countsBefore = await tableCounts(pool);
+  let residue: string[] = ['not compared'];
   const gatesBefore = await sql('SELECT * FROM voice_private.voice_launch_capability_states WHERE capability_scope = ANY($1::text[])', [SCOPES]);
   const policyBefore = (await sql('SELECT * FROM voice_private.live_call_policy'))[0]!;
   const gatesEnabledBefore = Number((await sql("SELECT count(*) AS n FROM voice_private.voice_launch_capability_states WHERE feature_flag_state = 'ENABLED'"))[0]!.n);
@@ -600,6 +592,7 @@ async function main(): Promise<void> {
     await instance.app.close();
     await second.app.close();
     await teardown(pool, humans, gatesBefore, policyBefore);
+    residue = residueOf(countsBefore, await tableCounts(pool));
     await pool.end();
     if (restGateway) await new Promise((resolve) => restGateway!.close(resolve));
   }
@@ -615,7 +608,7 @@ async function main(): Promise<void> {
       await check.end();
     }
   })();
-  record('P8 teardown: no fixture row left, every voice gate as it was', Object.values(left).every((n) => n === 0), left);
+  record('P8 teardown: no fixture row left, every voice gate as it was', Object.values(left).every((n) => n === 0) && residue.length === 0, { ...left, residue });
   const passed = Object.values(results).every((r) => r.pass);
   process.stdout.write(`${JSON.stringify({ proof: 'S8B-05 CP1 synthetic live call', passed, results }, null, 1)}\n`);
   process.exitCode = passed ? 0 : 1;

@@ -13,7 +13,9 @@
 # (energy, never speech) so the endpointer can end a turn. Nothing paid, no provider, no account, no credential.
 #
 # Cases, each PASS / FAIL / NOT TESTED in <out-dir>/results.tsv. A case after a failure is NOT TESTED, never PASS; the
-# script exits non-zero unless every case passed. Nothing retries, with ONE exception (PO, 2026-11-25, option 1): ITG-03 repeats its
+# script exits non-zero unless every case passed. Nothing retries, with TWO exceptions, each recorded and never a plain PASS.
+# ITG-T9's one tap DURING a call is repeated once, only when the flow's own simulator log proves that the simulator dropped it
+# (touch-drop.mjs; QAN-BL-CI-12; the R2 contract's section 5, PO 2026-12-29). And (PO, 2026-11-25, option 1) ITG-03 repeats its
 # spoken turn exactly once, and only after the server itself recorded the call's connection lost before PLAYED_OUT (the frozen
 # 3 s silence rule ended it, run 45586185915). The first attempt's evidence is kept; the repeat is made only once the call is
 # ACTIVE again at a later epoch; a repeat that plays out is recorded PASS AFTER RECOVERY, never PASS; a second loss fails it.
@@ -40,7 +42,7 @@
 # changes the exit status and never counts as functional evidence; nothing repeats):
 #   UT-1 the door back to the Conversation, by a tap: the call entry is drawn again
 #   UT-2 a tap on the call entry opens a second call the server holds ACTIVE; the call line's End is drawn
-#   UT-3 a tap on End ends that call USER_ENDED; the call entry is drawn again
+#   UT-3 a tap on End ends that call USER_ENDED; the call line goes and the Analysis stays (J3, as ITG-04)
 #   ITG-07 v3         INTEL-LIVE-01 CP2 (protocol v3, D-3): the iOS phone negotiated v3 (the lane SENT it an
 #                     ATTENTION_STATE on the call's connection, which only a v3 connection ACTIVE on that call is sent) and
 #                     answered v2's clock marks inside v3 with null (NOCLOCK); corpus scenario (d)'s segments 2–6 (a SET,
@@ -49,7 +51,7 @@
 #                     with the mark (a new digest)
 #   ITG-08 restore    with the connection's attention frames withheld (as if lost in transit), segments 7–10 (a SET, then
 #                     its negation: WITHDRAW and a new SET) are written while the phone stays behind; the live-call
-#                     sockets are cut, the phone resumes on a new connection, which is sent an ATTENTION_STATE, and the
+#                     sockets are cut (the hold follows the call until that cut, QAN-BL-CI-16), the phone resumes on a new connection, which is sent an ATTENTION_STATE, and the
 #                     phone again holds exactly the database's open subjects at its latest event
 #   ITG-09 cleanup    after the end, the phone holds no mark (any still shown at the end dropped with the call no longer
 #                     ACTIVE) and the stage it compiles has none
@@ -349,7 +351,14 @@ record ITG-02 PASS "the start command (the call entry's own owner.start(), no to
 # ITG-03 — one turn: the synthetic voiced signal, the endpointer's commit, the reply, played out by the iOS engine.
 RECOVERED=""
 BEFORE="$(losses)"
-curl -s -m 5 -f -X POST "$SERVER/proof/speak?ms=1500" > "$OUT/host/03-speak.json" || fail ITG-03 "the server refused /proof/speak (no open uplink)"
+# QAN-BL-CI-15: End is drawn before the call's uplink is open, and the server refuses (409, nothing armed) until it is. The
+# same bounded wait as the repeat's and ITG-T9's: the stimulus is still armed exactly once.
+SPOKE=1
+for _ in $(seq 1 15); do
+  if curl -s -m 5 -f -X POST "$SERVER/proof/speak?ms=1500" > "$OUT/host/03-speak.json"; then SPOKE=0; break; fi
+  sleep 2
+done
+[ "$SPOKE" -eq 0 ] || fail ITG-03 "no uplink opened on the call within 30 s"
 wait_turn 120 03-attempt-1 "$BEFORE"
 TURN=$?
 if [ "$TURN" -eq 2 ]; then
@@ -426,6 +435,12 @@ done
 [ "$NEGATED" -eq 0 ] || fail ITG-08 "the lane did not write the scenario's negation within 120 s (host/08-written.json)"
 node "$ATT_CHECKS" "$EVENTS" "$OUT/host/08-written.json" behind > "$OUT/host/08-behind.txt" 2>&1 \
   || fail ITG-08 "the phone applied the withheld events: nothing was withheld ($(cat "$OUT/host/08-behind.txt"))"
+# QAN-BL-CI-16: the hold follows the call. A connection lost by itself during the hold (4008 SILENCE) resumed on one that was
+# held too, so the restore is proven past the connection that is open NOW, never past one that had already gone.
+HELD_EPOCH="$(active_epoch)"
+[ -n "$HELD_EPOCH" ] || fail ITG-08 "the server holds no ACTIVE call connection to cut (the hold began on epoch $EPOCH)"
+[ "$HELD_EPOCH" = "$EPOCH" ] || note "ITG-08: the connection held at epoch $EPOCH was lost by itself and resumed, still held, at epoch $HELD_EPOCH"
+EPOCH="$HELD_EPOCH"
 DROP_AT="$(now_ms)"
 curl -s -m 5 -f -X POST "$SERVER/proof/drop" > "$OUT/host/08-drop.json" || fail ITG-08 "the server refused /proof/drop"
 wait_json 60 read_state 08-resumed "s => s.call != null && s.call.state === \"ACTIVE\" && s.call.epoch > $EPOCH" \
@@ -491,11 +506,14 @@ ui_touch() {
   wait_json 60 read_state ut-2-call-active "s => s.call != null && s.call.id !== \"$FIRST_CALL\" && s.call.state === \"ACTIVE\"" \
     || { ut UT-2 FAIL "the call line's End was drawn, but the server holds no second ACTIVE call (host/ut-2-call-active.json)"; ut_untested UT-3; return 0; }
   ut UT-2 PASS "a tap on the call entry opened a second call the server holds ACTIVE; the call line's End is drawn"
-  FLOW_SECONDS=120 flow itg-call-tap.yaml ut-3 -e ID=andeel-call-rail:end -e WAIT_ID=andeel-call-entry -e SHOT=ut-3-ended \
-    || { ut UT-3 FAIL "a tap on End did not draw the call entry again"; return 0; }
+  # J3 (ITG-04's own expectation): the person's End leaves them on the Analysis, where the call entry is never drawn. So the
+  # call line's End goes and the Analysis's door back stays.
+  FLOW_SECONDS=120 flow itg-call-tap.yaml ut-3 -e ID=andeel-call-rail:end -e WAIT_ID=andeel-depth-to-conversation -e SHOT=ut-3-tapped \
+    && FLOW_SECONDS=120 flow itg-call-gone.yaml ut-3-gone -e ID=andeel-call-rail:end -e STAY_ID=andeel-depth-to-conversation -e SHOT=ut-3-ended \
+    || { ut UT-3 FAIL "a tap on End did not take the call line away and leave the Analysis"; return 0; }
   wait_json 60 read_state ut-3-call-ended "s => s.call != null && s.call.id !== \"$FIRST_CALL\" && s.call.state === \"ENDED\" && s.call.end_reason === \"USER_ENDED\"" \
-    || { ut UT-3 FAIL "the call entry is drawn again, but the server did not end the second call USER_ENDED (host/ut-3-call-ended.json)"; return 0; }
-  ut UT-3 PASS "a tap on End ended the second call USER_ENDED; the call entry is drawn again"
+    || { ut UT-3 FAIL "the call line is gone, but the server did not end the second call USER_ENDED (host/ut-3-call-ended.json)"; return 0; }
+  ut UT-3 PASS "a tap on End ended the second call USER_ENDED; the call line is gone and the Analysis stays (J3)"
 }
 ui_touch
 note "UI touch (separate; not functional evidence): $(tail -n +2 "$UI_TOUCH" | cut -f1,2 | tr '\t' ' ' | paste -sd ',' - | sed 's/,/, /g')"
@@ -543,8 +561,20 @@ T9_PROPOSED='JSON.stringify(s.rows[0].preferences) === JSON.stringify([{ field: 
 wait_json 30 read_intents t9-07-recorded "s => Array.isArray(s.rows) && s.rows.length === 1 && s.rows[0].callId === \"$T9_CALL\" && $T9_ROW && s.rows[0].actionState === \"PROPOSED\" && $T9_PROPOSED && s.preferences === null" \
   || fail ITG-T9 "0233 did not record exactly the marked reply's part to choose and its proposed preference, unsaved, for this call (host/t9-07-recorded.json)"
 T9_TURN="$(json_at "$OUT/host/t9-07-recorded.json" 's.rows[0].sourceTurnId')"
-FLOW_SECONDS=180 flow itg-t9-reply-line.yaml t9-in-call -e PHASE=in-call -e TURN="$T9_TURN" -e SHOT=t9-1-in-call \
-  || fail ITG-T9 "during the call, after the door back to the Conversation, the quiet in-call line naming the part was not drawn (or a control was)"
+# The door back is a synthetic touch during a call. QAN-BL-CI-12: it is repeated ONCE, only when this flow's own simulator log
+# proves that the SIMULATOR dropped it (touch-drop.mjs). Everything else, a tap that was delivered included, stays FAIL. The
+# first attempt is kept, and the case is then recorded PASS AFTER RECOVERY, never PASS.
+T9_RECOVERED=""
+if ! FLOW_SECONDS=180 flow itg-t9-reply-line.yaml t9-in-call -e PHASE=in-call -e TURN="$T9_TURN" -e SHOT=t9-1-in-call; then
+  T9_LOG="$(ls -t "$OUT"/shots/*/itg-t9-reply-line/logs/device-simulator.log 2>/dev/null | head -n 1)"
+  node "$REPO/scripts/ios-targeted-gate/touch-drop.mjs" "${T9_LOG:-none}" > "$OUT/host/t9-07-touch.json" \
+    || fail ITG-T9 "during the call, after the door back to the Conversation, the quiet in-call line naming the part was not drawn (or a control was); not the simulator's proven touch drop ($(cat "$OUT/host/t9-07-touch.json"))"
+  T9_RECOVERED="$(json_at "$OUT/host/t9-07-touch.json" 's.detail')"
+  cp "$T9_LOG" "$OUT/host/t9-07-touch-simulator.log"
+  note "ITG-T9: the door's tap never reached the app: $T9_RECOVERED (kept: host/t9-07-touch.json, host/t9-07-touch-simulator.log); it is repeated once"
+  FLOW_SECONDS=180 flow itg-t9-reply-line.yaml t9-in-call-again -e PHASE=in-call -e TURN="$T9_TURN" -e SHOT=t9-1-in-call \
+    || fail ITG-T9 "the ONE repeat of the door's tap, after the simulator dropped the first ($T9_RECOVERED), did not show the quiet in-call line naming the part"
+fi
 call_command end t9-08-command \
   || fail ITG-T9 "the app did not take and execute ITG-T9's end command within 30 s (host/t9-08-command.jsonl)"
 wait_json 60 read_state t9-09-call-ended "s => s.call != null && s.call.id === \"$T9_CALL\" && s.call.state === \"ENDED\" && s.call.end_reason === \"USER_ENDED\"" \
@@ -565,5 +595,10 @@ grep '"kind":"http"' "$EVENTS" | grep "$T9_CONFIRM" > "$OUT/host/t9-11-confirm.j
   || fail ITG-T9 "the confirmation did not reach the server exactly once, answered 200 (host/t9-11-confirm.jsonl)"
 wait_json 30 read_intents t9-12-saved "s => s.rows.length === 1 && s.rows[0].sourceTurnId === \"$T9_TURN\" && $T9_ROW && s.rows[0].actionState === \"PROPOSED\" && JSON.stringify(s.rows[0].preferences) === JSON.stringify([{ field: \"REPLY_LENGTH\", value: \"ALWAYS_BRIEF\", outcome: \"SAVED\" }]) && s.preferences !== null && s.preferences.replyLength === \"ALWAYS_BRIEF\"" \
   || fail ITG-T9 "after the server's answer, the database row does not say SAVED with the record holding ALWAYS_BRIEF (host/t9-12-saved.json)"
-record ITG-T9 PASS "a marked call reply was recorded by the REAL 0233 writer (a part to choose, UNRESOLVED; REPLY_LENGTH ALWAYS_BRIEF PROPOSED, grounded; nothing saved); once it played out the quiet in-call line named the part; after End the reply line offered «اختيار الجزء لإعادة العرض» and the proposal with «حفظ»; the tap's one confirmation was answered 200, «حُفظ في تفضيلات التعامل:» was drawn, and the row says SAVED (host/t9-*, shots/itg-t9-*)"
+T9_PASS="a marked call reply was recorded by the REAL 0233 writer (a part to choose, UNRESOLVED; REPLY_LENGTH ALWAYS_BRIEF PROPOSED, grounded; nothing saved); once it played out the quiet in-call line named the part; after End the reply line offered «اختيار الجزء لإعادة العرض» and the proposal with «حفظ»; the tap's one confirmation was answered 200, «حُفظ في تفضيلات التعامل:» was drawn, and the row says SAVED (host/t9-*, shots/itg-t9-*)"
+if [ -n "$T9_RECOVERED" ]; then
+  record ITG-T9 "PASS AFTER RECOVERY" "the first tap on the door back was dropped by the simulator ($T9_RECOVERED) and repeated once; $T9_PASS"
+else
+  record ITG-T9 PASS "$T9_PASS"
+fi
 exit 0

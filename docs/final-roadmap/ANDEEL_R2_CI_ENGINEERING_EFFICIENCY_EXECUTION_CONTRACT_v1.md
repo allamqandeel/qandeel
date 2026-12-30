@@ -17,7 +17,7 @@ Less waiting and fewer false failures, with evidence at least as strong as today
 | Finding | Evidence |
 |---|---|
 | Merges repeat finished work | all 14 merges checked had content identical to their tested pull request, and repeated the full cycle |
-| One long queue | API CI is one job of 454 steps; a successful run took 122 minutes, 33 of them repeating the same proofs on four PostgREST versions |
+| One long queue | API CI is one job of 454 steps; a successful run took 122 minutes. Corrected on 2026-12-29: of the 31 to 33 minutes first counted as four PostgREST versions, only about 9 are; the rest are storage and first-audio proofs |
 | Many red runs | API CI failed in 58 of 88 pull-request runs; the iPhone Map gate in 46 of 90; the iPhone call gate in 48 of 85 |
 | Environment counted as failure | 68 iPhone jobs in failed runs never received a machine |
 | A misleading name | the step "HIM structured-measurement preflight" runs the whole API test suite and build; it failed 17 times and hid the real causes |
@@ -48,7 +48,8 @@ Each package lands on its own and can be undone on its own.
    check. Same means the same source tree, lockfile, workflow files, tool versions and test settings. Any difference, an expired
    record or doubt runs the full cycle. A failed, cancelled or unrun check is never reused.
 2. API CI is split into parallel jobs. Proofs that share a database stay together and keep their order.
-3. An ordinary pull request uses one PostgREST version. All four run for a change in database access, once a week, and before release.
+3. ~~An ordinary pull request uses one PostgREST version.~~ **Not done, on purpose:** the four versions take about 9 minutes, not 33, and now
+   run beside longer work, so dropping three would save no waiting. All four keep running on every pull request.
 
 ### WP3 — Tests by impact
 

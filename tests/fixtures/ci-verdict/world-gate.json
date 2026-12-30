@@ -1,0 +1,258 @@
+{
+ "databaseId": 52527151818,
+ "workflowName": "iOS World gate (COSMOS stages, touch)",
+ "conclusion": "failure",
+ "jobs": [
+  {
+   "conclusion": "success",
+   "name": "World gate impact plan",
+   "steps": [
+    {
+     "conclusion": "success",
+     "name": "Set up job"
+    },
+    {
+     "conclusion": "success",
+     "name": "Checkout"
+    },
+    {
+     "conclusion": "success",
+     "name": "Setup Node.js 22"
+    },
+    {
+     "conclusion": "success",
+     "name": "Decide from the change (RUN unless every changed file provably cannot reach this gate)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Post Setup Node.js 22"
+    },
+    {
+     "conclusion": "success",
+     "name": "Post Checkout"
+    },
+    {
+     "conclusion": "success",
+     "name": "Complete job"
+    }
+   ]
+  },
+  {
+   "conclusion": "cancelled",
+   "name": "iOS World gate — iPhone SE (3rd generation)|iPhone 16e en",
+   "steps": []
+  },
+  {
+   "conclusion": "success",
+   "name": "iOS World gate — iPhone 17 ar",
+   "steps": [
+    {
+     "conclusion": "success",
+     "name": "Set up job"
+    },
+    {
+     "conclusion": "success",
+     "name": "Checkout"
+    },
+    {
+     "conclusion": "success",
+     "name": "Select Xcode 26.6 explicitly"
+    },
+    {
+     "conclusion": "success",
+     "name": "Setup Node.js 22"
+    },
+    {
+     "conclusion": "success",
+     "name": "Gate composition contract (no deferred first-tap case)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Install dependencies from the root lockfile"
+    },
+    {
+     "conclusion": "success",
+     "name": "Select the S401 proof entry (this ephemeral checkout only; recorded)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Generate the iOS project (CNG)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Install CocoaPods dependencies"
+    },
+    {
+     "conclusion": "success",
+     "name": "Add the native UI-test target (this ephemeral checkout only)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Build the proof Release simulator app and its native UI tests (one build)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Setup Temurin JDK 17 (Maestro)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Boot the simulator"
+    },
+    {
+     "conclusion": "success",
+     "name": "Install the proof app"
+    },
+    {
+     "conclusion": "success",
+     "name": "Install Maestro cli-2.10.0 (pinned; SHA-256 verified)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Set the simulator language and prove the driver"
+    },
+    {
+     "conclusion": "success",
+     "name": "World gate (Personal, Shared, Public; real touch; assertions)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Native gestures (XCUITest; double tap, pinch, the current depth bead, focal anchoring, pan; D-3 overlays and layout)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Classify the native runs"
+    },
+    {
+     "conclusion": "success",
+     "name": "Results"
+    },
+    {
+     "conclusion": "success",
+     "name": "Run actions/upload-artifact@v4"
+    },
+    {
+     "conclusion": "success",
+     "name": "Post Setup Temurin JDK 17 (Maestro)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Post Setup Node.js 22"
+    },
+    {
+     "conclusion": "success",
+     "name": "Post Checkout"
+    },
+    {
+     "conclusion": "success",
+     "name": "Complete job"
+    }
+   ]
+  },
+  {
+   "conclusion": "success",
+   "name": "iOS World gate — iPhone 17 en",
+   "steps": [
+    {
+     "conclusion": "success",
+     "name": "Set up job"
+    },
+    {
+     "conclusion": "success",
+     "name": "Checkout"
+    },
+    {
+     "conclusion": "success",
+     "name": "Select Xcode 26.6 explicitly"
+    },
+    {
+     "conclusion": "success",
+     "name": "Setup Node.js 22"
+    },
+    {
+     "conclusion": "success",
+     "name": "Gate composition contract (no deferred first-tap case)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Install dependencies from the root lockfile"
+    },
+    {
+     "conclusion": "success",
+     "name": "Select the S401 proof entry (this ephemeral checkout only; recorded)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Generate the iOS project (CNG)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Install CocoaPods dependencies"
+    },
+    {
+     "conclusion": "success",
+     "name": "Add the native UI-test target (this ephemeral checkout only)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Build the proof Release simulator app and its native UI tests (one build)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Setup Temurin JDK 17 (Maestro)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Boot the simulator"
+    },
+    {
+     "conclusion": "success",
+     "name": "Install the proof app"
+    },
+    {
+     "conclusion": "success",
+     "name": "Install Maestro cli-2.10.0 (pinned; SHA-256 verified)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Set the simulator language and prove the driver"
+    },
+    {
+     "conclusion": "success",
+     "name": "World gate (Personal, Shared, Public; real touch; assertions)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Native gestures (XCUITest; double tap, pinch, the current depth bead, focal anchoring, pan; D-3 overlays and layout)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Classify the native runs"
+    },
+    {
+     "conclusion": "success",
+     "name": "Results"
+    },
+    {
+     "conclusion": "success",
+     "name": "Run actions/upload-artifact@v4"
+    },
+    {
+     "conclusion": "success",
+     "name": "Post Setup Temurin JDK 17 (Maestro)"
+    },
+    {
+     "conclusion": "success",
+     "name": "Post Setup Node.js 22"
+    },
+    {
+     "conclusion": "success",
+     "name": "Post Checkout"
+    },
+    {
+     "conclusion": "success",
+     "name": "Complete job"
+    }
+   ]
+  }
+ ]
+}

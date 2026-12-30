@@ -79,6 +79,7 @@ import { createStructuredBrain } from '../src/model-router/structured-brain.fact
 import { LiveCallConversationBinding } from '../src/voice/call-turn/live-call-conversation.port';
 import { LiveCallAnalysisSignal } from '../src/voice/call-turn/live-call-analysis.signal';
 import type { LiveCallAttentionChannel } from '../src/voice/call-turn/live-call-attention.port';
+import { eraseFixtureHumans, residueOf, tableCounts } from './support/proof-teardown';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { Pool } = require('pg') as { Pool: new (config: { connectionString: string; max: number }) => PgPool };
@@ -269,15 +270,6 @@ function check(name: string, ok: boolean, detail: unknown = ''): void {
 
 type Rows = (text: string, values?: unknown[]) => Promise<Array<Record<string, unknown>>>;
 
-/** Every base table's row count: the witness that the teardown left the shared CI database exactly as it found it. */
-async function tableCounts(sql: Rows): Promise<Record<string, number>> {
-  const tables = await sql(`SELECT table_schema AS s, table_name AS t FROM information_schema.tables WHERE table_type = 'BASE TABLE'
-    AND table_schema NOT IN ('pg_catalog', 'information_schema') ORDER BY 1, 2`);
-  const counts: Record<string, number> = {};
-  for (const { s, t } of tables) counts[`${String(s)}.${String(t)}`] = Number((await sql(`SELECT count(*) AS n FROM "${String(s)}"."${String(t)}"`))[0]!.n);
-  return counts;
-}
-
 /**
  * Leaves the database as it was before the proof (the S8B-05 CP3 proof's teardown): every fixture human's rows under
  * replica mode, the ledger's usage and ratings (keyed by the provider call, so the user_id sweep never reaches them), and
@@ -289,24 +281,7 @@ async function teardown(pool: PgPool, humans: string[], gates: Array<Record<stri
   try {
     await client.query('BEGIN');
     await client.query("SET LOCAL session_replication_role = 'replica'");
-    const recordings = 'SELECT id FROM voice_private.recordings WHERE user_id = ANY($1::uuid[])';
-    await client.query(`DELETE FROM voice_private.recording_gaps WHERE recording_id IN (${recordings})`, [humans]);
-    // A call's end seals its recording, which queues every never-uploaded segment's key for erasure (keyed on storage_key).
-    await client.query(`DELETE FROM introduction_sharing_private.media_erasure_queue WHERE storage_key IN
-      (SELECT o.storage_key FROM voice_private.recording_objects o WHERE o.recording_id IN (${recordings}))`, [humans]);
-    await client.query(`DELETE FROM voice_private.recording_objects WHERE recording_id IN (${recordings})`, [humans]);
-    await client.query('DELETE FROM public.runtime_event_outbox WHERE subject_user_id = ANY($1::uuid[])', [humans]);
-    const providerCalls = 'SELECT id FROM public.ai_provider_calls WHERE user_id = ANY($1::uuid[])';
-    await client.query(`DELETE FROM public.ai_provider_call_usage WHERE provider_call_id IN (${providerCalls})`, [humans]);
-    await client.query(`DELETE FROM public.ai_cost_ratings WHERE provider_call_id IN (${providerCalls})`, [humans]);
-    const owned = await client.query(`SELECT table_schema, table_name FROM information_schema.columns
-      WHERE column_name = 'user_id' AND table_schema IN ('voice_private', 'public', 'private', 'cognition_private') AND table_name NOT IN ('users')
-        AND table_name IN (SELECT table_name FROM information_schema.tables t WHERE t.table_schema = columns.table_schema AND t.table_type = 'BASE TABLE')`);
-    for (const row of owned.rows) {
-      await client.query(`DELETE FROM "${String(row.table_schema)}"."${String(row.table_name)}" WHERE user_id = ANY($1::uuid[])`, [humans]);
-    }
-    await client.query('DELETE FROM public.users WHERE id = ANY($1::uuid[])', [humans]);
-    await client.query('DELETE FROM auth.users WHERE id = ANY($1::uuid[])', [humans]);
+    await eraseFixtureHumans(client, humans);
     // The capability events after the snapshot are this proof's own (the CI steps run one at a time); anything else is refused.
     const foreign = await client.query("SELECT id, decided_by FROM voice_private.voice_launch_capability_events WHERE id > $1 AND decided_by <> 'call-attr-01-proof'", [lastEvent]);
     if (foreign.rows.length > 0) throw new Error(`CALL_ATTR_01_TEARDOWN_REFUSED: capability events not written by this proof: ${JSON.stringify(foreign.rows)}`);
@@ -354,7 +329,7 @@ async function main(): Promise<void> {
   // What the teardown restores and is checked against: every capability row, the last capability event, every table's count.
   const gatesBefore = await sql('SELECT * FROM voice_private.voice_launch_capability_states ORDER BY capability_scope');
   const lastEventBefore = Number((await sql('SELECT coalesce(max(id), 0) AS id FROM voice_private.voice_launch_capability_events'))[0]!.id);
-  const countsBefore = await tableCounts(sql);
+  const countsBefore = await tableCounts(pool);
   const trackers: Array<{ close(): void }> = [];
   const workers: CallAnalysisWorker[] = [];
 
@@ -693,9 +668,8 @@ async function main(): Promise<void> {
     check('T1 every voice capability row is exactly as before the proof, and no capability event of the proof remains',
       JSON.stringify(gatesAfter) === JSON.stringify(gatesBefore) && lastEventAfter === lastEventBefore,
       { scopes: gatesAfter.map((g) => `${String(g.capability_scope)}=${String(g.feature_flag_state)}/${String(g.launch_requirements_state)} v${String(g.restriction_version)}`), lastEventBefore, lastEventAfter });
-    const countsAfter = await tableCounts(sql);
-    const changed = Object.keys({ ...countsBefore, ...countsAfter }).filter((key) => countsBefore[key] !== countsAfter[key])
-      .map((key) => `${key} ${countsBefore[key] ?? 'absent'} -> ${countsAfter[key] ?? 'absent'}`);
+    const countsAfter = await tableCounts(pool);
+    const changed = residueOf(countsBefore, countsAfter);
     check(`T2 no fixture residue: every base table's row count is exactly as before the proof (${Object.keys(countsAfter).length} tables)`, changed.length === 0, changed);
     const [left] = await sql(`SELECT (SELECT count(*) FROM public.users WHERE id = ANY($1::uuid[]))::int AS users,
         (SELECT count(*) FROM auth.users WHERE id = ANY($1::uuid[]))::int AS auth_users,

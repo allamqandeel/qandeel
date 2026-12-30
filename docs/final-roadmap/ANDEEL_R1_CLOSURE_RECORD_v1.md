@@ -1,7 +1,8 @@
 # ANDEEL — R1 closure record v1
 
-**Task:** R1 — Project Control Reset. **Status:** CLOSED LOCALLY on 2026-12-29 with the Product Owner's approval. It reaches `main` only
-when its pull request is approved and merged. **Branch:** `docs/r1-project-control-reset`, from `main` at `491785e4`.
+**Task:** R1 — Project Control Reset. **Status:** CLOSED and MERGED on 2026-12-29 with the Product Owner's approval: pull request 446, head
+`ba0c6cb9`, merge `c56b70f8`. Both have the same tree, `d4c5825f`, so what was tested is what was merged. API CI (run 52565122635) and the mobile
+contract gate passed. Phone builds and the Map gate were out of the change's scope: **not run, and not passes**. **Branch:** `docs/r1-project-control-reset`, from `main` at `491785e4`.
 **Changed:** documents and their tests only. No product code, migration, workflow or paid call.
 
 ## 1. What R1 delivered

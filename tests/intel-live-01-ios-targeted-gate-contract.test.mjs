@@ -89,6 +89,8 @@ export function violations({ gate, runner, world, server, flows, commands, root,
   const t9At = runner.indexOf('\n# ITG-T9 — RECOVERY-01');
   const itgT9 = t9At >= 0 ? runner.slice(t9At) : '';
   if (speaks(itg03) !== 2 || speaks(runner) !== 3) out.push('ITG-03 arms the stimulus other than once plus the one recovery repeat');
+  // R2 WP1 (QAN-BL-CI-15): both stimuli of ITG-03 wait, bounded, for the uplink; the server arms nothing while it refuses.
+  if ((itg03.match(/for _ in \$\(seq 1 15\); do\n\s+if curl -s -m 5 -f -X POST "\$SERVER\/proof\/speak\?ms=1500"[^\n]*then SPOKE=0; break; fi/gu) ?? []).length !== 2) out.push('ITG-03 speaks without waiting for the uplink');
   if (speaks(itgT9) !== 1) out.push('ITG-T9 arms the stimulus other than once');
   const lossAt = r.indexOf('if [ "$TURN" -eq 2 ]; then');
   const repeatAt = r.indexOf('wait_turn 120 03-repeat "$BEFORE"');
@@ -134,8 +136,12 @@ export function violations({ gate, runner, world, server, flows, commands, root,
     if (!r.includes('grep -q "\\"outcome\\":\\"$want\\"" "$OUT/host/$saved.jsonl"') || !r.includes('-X POST "$SERVER/proof/call?do=$op"')) {
       out.push("a call command does not wait for the app's own acknowledgement of executing it");
     }
-    if (/touch-drop|TAP_RECOVERED|connect-repeat/u.test(r)) out.push('the removed ITG-02 touch-drop recovery is still in the runner');
+    // R2 WP1 (QAN-BL-CI-12): no FUNCTIONAL case recovers from a dropped touch, for none makes one; ITG-T9's one tap may (below).
+    if (/touch-drop|TAP_RECOVERED|connect-repeat/u.test(functional)) out.push('the removed ITG-02 touch-drop recovery is still in the runner');
     const ui = r.slice(r.indexOf('ui_touch() {'), r.indexOf('\nui_touch\n'));
+    if (!/flow itg-call-tap\.yaml ut-3 [^\n]*WAIT_ID=andeel-depth-to-conversation [^\n]*\\\n\s+&& [^\n]*flow itg-call-gone\.yaml ut-3-gone -e ID=andeel-call-rail:end -e STAY_ID=andeel-depth-to-conversation /u.test(ui)) {
+      out.push('UT-3 does not see the call line go and the Analysis stay (J3)');
+    }
     if (!ui || /\b(fail|record|exit)\b/u.test(ui)) out.push('a UI touch check can change the functional results or the exit status');
     if (['ut-1', 'ut-2', 'ut-3'].some((l) => ui.split('flow itg-call-tap.yaml ' + l + ' ').length !== 2)) out.push('a UI touch check is not made exactly once');
     if (!r.includes('ut "$c" "NOT TESTED" "not reached') || /ut "\$c" PASS/u.test(r)) out.push('an unreached UI touch check is not NOT TESTED');
@@ -180,17 +186,27 @@ export function violations({ gate, runner, world, server, flows, commands, root,
     if (!pr.includes('call.subscribeAttention(') || !pr.includes('createPersonalCosmosOwner({ runtime, language })')) out.push('the probe does not watch the production layer and the production Personal owner');
     if (!(root ?? '').includes('const stopProbe = followAttentionProbe({')) out.push('the proof root does not mount the probe');
     if (!s.includes("return { on: process.env.PROOF_PROBE === 'ON',")) out.push('the proof server turns the probe on by default');
-    if (!s.includes('if (heldEpochs.has(channel.epoch)) {') || !s.includes('else for (const epoch of openEpochs) heldEpochs.add(epoch);')) out.push('the hold is not limited to the connections open when it was asked');
+    if (!s.includes('if (heldEpochs.has(channel.epoch)) {') || !s.includes('else for (const epoch of openEpochs) heldEpochs.add(epoch);')) out.push('the hold does not cover the connections open when it was asked');
+    // R2 WP1 (QAN-BL-CI-16): a connection that replaces a lost one is held too; only the gate's own cut frees the next one.
+    if (!s.includes('if (holdFollowsCall) {\n        heldEpochs.add(channel.epoch);') || !s.includes("holdFollowsCall = on === '1';") || !/drop\(\) \{\n\s+holdFollowsCall = false;/u.test(s)) {
+      out.push('the hold does not follow the call until the cut');
+    }
+    if (!/HELD_EPOCH="\$\(active_epoch\)"\n\[ -n "\$HELD_EPOCH" \] \|\| fail ITG-08 [^\n]*\n[^\n]*\nEPOCH="\$HELD_EPOCH"\nDROP_AT=/u.test(r)) out.push('ITG-08 does not cut and compare with the connection open at the cut');
   }
   // RECOVERY-01 Task 9 (ITG-T9; Task 9 record §18.5, Task 9.1 record §19.9): the reply line on iOS against the REAL 0233
   // writer, on a call of its own after every other verdict (it needs two taps), recorded among the cases, read from the
   // database before the call, before the tap and after it, with each flow phase run once and never repeated.
   {
     const t = code(itgT9);
-    if (!/^CASES="[^"\n]* ITG-T9"$/mu.test(r) || !/record ITG-T9 PASS /u.test(t)) out.push('ITG-T9 is not recorded among the cases');
+    if (!/^CASES="[^"\n]* ITG-T9"$/mu.test(r) || !/^\s*record ITG-T9 PASS /mu.test(t)) out.push('ITG-T9 is not recorded among the cases');
     if (t9At < 0 || t9At < runner.indexOf('\nui_touch\n') || r.lastIndexOf('\nexit 0\n') < r.indexOf('record ITG-T9 PASS ')) out.push('ITG-T9 does not run after every other verdict');
     const phases = ['in-call', 'after-end', 'save'].map((p) => t.indexOf(`flow itg-t9-reply-line.yaml t9-${p} -e PHASE=${p} `));
-    if (phases.some((at, i) => at < 0 || (i > 0 && at < phases[i - 1])) || t.split('flow itg-t9-reply-line.yaml ').length !== 4) out.push('ITG-T9 does not run its three phases once each, in order');
+    if (phases.some((at, i) => at < 0 || (i > 0 && at < phases[i - 1])) || t.split('flow itg-t9-reply-line.yaml ').length !== 5) out.push('ITG-T9 does not run its three phases once each, in order');
+    // R2 WP1 (QAN-BL-CI-12): the fourth is the ONE repeat of the in-call tap, behind the detector's proof, and never a plain PASS.
+    const proof = t.indexOf('node "$REPO/scripts/ios-targeted-gate/touch-drop.mjs" "${T9_LOG:-none}"');
+    const again = t.indexOf('flow itg-t9-reply-line.yaml t9-in-call-again -e PHASE=in-call ');
+    if (proof < 0 || again < proof || !/touch-drop\.mjs" [^\n]*\\\n\s+\|\| fail ITG-T9 /u.test(t) || !/t9-in-call-again [^\n]*\\\n\s+\|\| fail ITG-T9 /u.test(t)) out.push('ITG-T9 repeats its tap without the simulator proven to have dropped it');
+    if (!/if \[ -n "\$T9_RECOVERED" \]; then\n\s+record ITG-T9 "PASS AFTER RECOVERY"/u.test(t)) out.push('a recovered ITG-T9 is not recorded PASS AFTER RECOVERY');
     const at = (s) => t.indexOf(s);
     const steps = [at('wait_json 10 read_intents t9-01-before '), at('call_command start t9-02-command'), at('-X POST "$SERVER/proof/reply-marker"'),
       at('wait_json 30 read_intents t9-07-recorded '), at('call_command end t9-08-command'), at('read_intents > "$OUT/host/t9-10-before-tap.json"'),
@@ -304,10 +320,14 @@ test("ITG-T9's flow reads the reply line's own testIDs and words, and the proof 
     assert.ok(line.includes(`testID={\`${id}\${id}\`}`) || line.includes(`\`${id}\${id}\``), `the reply line draws ${id}`);
     assert.ok(flow.includes(`id: ${id}\${TURN}`), `the flow reads ${id}`);
   }
-  for (const [key, words] of [['choosePart', 'اختيار الجزء لإعادة العرض'], ['savePreference', 'حفظ'], ['preferenceSaved', 'حُفظ في تفضيلات التعامل:'], ['preferenceProposed', 'اقتراح لتفضيلات التعامل:']]) {
-    assert.ok(copy.includes(`${key}: { id: '`) && copy.includes(`ar: '${words}'`), `${key} is «${words}» in the reply line's copy`);
-    assert.ok(code(flow).includes(words), `the flow reads «${words}»`);
+  // Run 48054846756 (d5bd6c87): the simulator's UI was English and the flow read Arabic only, so ITG-T9 failed on the
+  // language, not on the line. Each phase accepts the line's own words in EITHER language, both from its copy, each as one
+  // alternation of the same element's text — never a looser pattern.
+  for (const [key, words, english] of [['choosePart', 'اختيار الجزء لإعادة العرض', 'Choose the part to replay'], ['savePreference', 'حفظ', 'Save'], ['preferenceSaved', 'حُفظ في تفضيلات التعامل:', 'Saved to Interaction Preferences:'], ['preferenceProposed', 'اقتراح لتفضيلات التعامل:', 'Suggested for Interaction Preferences:']]) {
+    assert.ok(copy.includes(`${key}: { id: '`) && copy.includes(`ar: '${words}', en: '${english}'`), `${key} is «${words}» / '${english}' in the reply line's copy`);
+    assert.ok(code(flow).includes(`(${words}|${english})`), `the flow reads «${words}» or '${english}', as one alternation`);
   }
+  assert.ok(!/text: "\.[*+]"/u.test(code(flow)), 'no text pattern matches anything');
   assert.match(read('apps/mobile/src/conversation/AnalysisReturnBar.tsx'), /testID="andeel-depth-to-conversation"/u);
   assert.ok(!/clearState|retry:|hideKeyboard/u.test(code(flow)), 'the flow clears, retries or hides nothing');
   assert.match(code(flow), /assertTrue: \$\{PHASE == 'in-call' \|\| PHASE == 'after-end' \|\| PHASE == 'save'\}/u, 'an unknown phase fails instead of passing empty');
@@ -329,8 +349,7 @@ test('ITG-04 asserts the approved end (S8B-06 CP3 J3): the call line goes and th
   const r = read(RUNNER);
   assert.match(r, /s\.call\.state === "ENDED" && s\.call\.end_reason === "USER_ENDED"/u, 'the server still must end the call USER_ENDED');
   assert.match(r, /flow itg-call-tap\.yaml ut-1 -e ID=andeel-depth-to-conversation -e WAIT_ID=andeel-call-entry/u, 'the door back to the entry is a UI touch check');
-  assert.ok(!existsSync(new URL('../apps/mobile/.maestro/itg-call-end.yaml', import.meta.url)) && !existsSync(new URL('../scripts/ios-targeted-gate/touch-drop.mjs', import.meta.url)),
-    'the touch-driven end flow and the touch-drop verifier are gone');
+  assert.ok(!existsSync(new URL('../apps/mobile/.maestro/itg-call-end.yaml', import.meta.url)), 'the touch-driven end flow is gone');
   assert.match(read('docs/e2e/QANDEEL_S8B_06_CALL_UI_LIVE_MAP_DEVICE_CLOSURE_RECORD_v1.md'), /the person's own End \(app, notification, system UI\) does not move them/u,
     'the behaviour asserted is the approved one');
 });
@@ -434,6 +453,14 @@ test('each refusal is real: planted regressions are caught', () => {
     ['ITG-T9 not requiring the row SAVED', plant('runner', 'outcome: \\"SAVED\\" }])', 'outcome: \\"PROPOSED\\" }])')],
     ['ITG-T9 repeating its turn after a loss', plant('runner', '[ "$T9_PLAYED" -ne 2 ] || fail ITG-T9 ', '[ "$T9_PLAYED" -ne 2 ] || true || fail ITG-T9 ')],
     ['ITG-T9 a phase repeated', plant('runner', 'FLOW_SECONDS=180 flow itg-t9-reply-line.yaml t9-save ', 'FLOW_SECONDS=180 flow itg-t9-reply-line.yaml t9-save -e PHASE=save || FLOW_SECONDS=180 flow itg-t9-reply-line.yaml t9-save ')],
+    ['ITG-T9 repeating its tap without proof of a drop', plant('runner', 'node "$REPO/scripts/ios-targeted-gate/touch-drop.mjs" "${T9_LOG:-none}"', 'true "${T9_LOG:-none}"')],
+    ['ITG-T9 a proof that does not decide', plant('runner', '"$OUT/host/t9-07-touch.json" \\\n    || fail ITG-T9', '"$OUT/host/t9-07-touch.json" \\\n    || true || fail ITG-T9')],
+    ['ITG-T9 a recovery recorded as PASS', plant('runner', 'record ITG-T9 "PASS AFTER RECOVERY"', 'record ITG-T9 PASS')],
+    ['ITG-03 not waiting for the uplink', plant('runner', '> "$OUT/host/03-speak.json"; then SPOKE=0; break; fi', '> "$OUT/host/03-speak.json"; then SPOKE=0; fi; break')],
+    ['the hold lost at a resume', plant('server', 'if (holdFollowsCall) {', 'if (false) {')],
+    ['the hold kept after the cut', plant('server', '      holdFollowsCall = false;\n      const n', '      const n')],
+    ['ITG-08 comparing with a connection that had already gone', plant('runner', 'EPOCH="$HELD_EPOCH"\n', '')],
+    ['UT-3 waiting for the entry again', plant('runner', 'ut-3 -e ID=andeel-call-rail:end -e WAIT_ID=andeel-depth-to-conversation', 'ut-3 -e ID=andeel-call-rail:end -e WAIT_ID=andeel-call-entry')],
     ['ITG-T9 speaking twice', plant('runner', '  if curl -s -m 5 -f -X POST "$SERVER/proof/speak?ms=1500" > "$OUT/host/t9-05-speak.json"', '  curl -s -X POST "$SERVER/proof/speak?ms=1500"\n  if curl -s -m 5 -f -X POST "$SERVER/proof/speak?ms=1500" > "$OUT/host/t9-05-speak.json"')],
     ['the call reply without the real reply intents service', plant('server', 'router, null, replyIntents);', 'router);')],
     ['the reply intents controller not served', plant('server', 'ConversationHistoricalProjectionController, ReplyIntentsController]', 'ConversationHistoricalProjectionController]')],

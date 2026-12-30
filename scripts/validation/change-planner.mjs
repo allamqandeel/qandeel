@@ -340,6 +340,65 @@ export function validateEvidence(record, expected) {
   return { ok: refusals.length === 0, refusals };
 }
 
+/** The gates a merge may take from its pull request. A phone build is not one: its Mac cannot be compared from the plan job. */
+export const MERGE_REUSE_GATES = Object.freeze([DOMAINS.API_HEAVY, DOMAINS.MOBILE_CONTRACT]);
+export const MERGE_EVIDENCE_MAX_AGE_DAYS = 14;
+
+/**
+ * R2 WP2 — may a push to `main` accept what its pull request already proved? Only when the content is EXACTLY the same: one Git tree
+ * (source, lockfile, workflows, settings, tests), one set of tools (Node, npm, runner image), EXECUTED there and not itself carried
+ * forward, from a run that was green as a whole in its latest attempt, and not older than the limit. Every gap is a refusal, and a
+ * refusal runs the full cycle. `expected` is what this run knows for itself, never what the record says.
+ */
+export function validateMergeEvidence(record, expected) {
+  const refusals = [];
+  const refuse = (code, detail) => refusals.push(`${code}: ${detail}`);
+  if (record === null || typeof record !== 'object' || Array.isArray(record)) {
+    refuse('EVIDENCE_MISSING', 'no evidence record from the merged pull request');
+    return { ok: false, refusals };
+  }
+  if (!MERGE_REUSE_GATES.includes(expected.gate)) refuse('GATE_NOT_REUSABLE', String(expected.gate));
+  if (record.schema !== EVIDENCE_SCHEMA) refuse('EVIDENCE_SCHEMA_MISMATCH', String(record.schema));
+  if (record.workflow !== expected.workflow) refuse('EVIDENCE_WORKFLOW_MISMATCH', `${record.workflow} ≠ ${expected.workflow}`);
+  if (record.gate !== expected.gate) refuse('EVIDENCE_GATE_MISMATCH', `${record.gate} ≠ ${expected.gate}`);
+  if (record.outcome !== 'SUCCESS') refuse('PULL_REQUEST_NOT_GREEN', `outcome ${JSON.stringify(record.outcome)}`);
+  if (record.disposition !== 'EXECUTED') refuse('EVIDENCE_NOT_EXECUTED_ON_THIS_CONTENT', String(record.disposition));
+  if (!SHA.test(String(expected.treeSha)) || record.treeSha !== expected.treeSha) refuse('CONTENT_DIFFERS', `tested tree ${record.treeSha}, merged tree ${expected.treeSha}`);
+  if (typeof expected.toolchain !== 'string' || expected.toolchain === '' || record.toolchain !== expected.toolchain) {
+    refuse('TOOLS_DIFFER', `tested with ${record.toolchain}, now ${expected.toolchain}`);
+  }
+  if (!SHA.test(String(expected.headSha)) || record.headSha !== expected.headSha) refuse('NOT_THE_MERGED_HEAD', `${record.headSha} ≠ ${expected.headSha}`);
+  if (record.authorityDigest !== expected.authorityDigest) refuse('AUTHORITY_CHANGED', 'the rules governing this gate differ from the evidence');
+  if (String(record.runId) !== String(expected.runId)) refuse('EVIDENCE_RUN_MISMATCH', `${record.runId} ≠ ${expected.runId}`);
+  if (Number(record.runAttempt) !== Number(expected.latestAttempt)) refuse('EVIDENCE_NOT_FROM_LATEST_ATTEMPT', `${record.runAttempt} ≠ ${expected.latestAttempt}`);
+  if (expected.runConclusion !== 'success') refuse('SOURCE_RUN_NOT_GREEN', `the pull request's run concluded ${JSON.stringify(expected.runConclusion)}`);
+  if (expected.evidenceJobConclusion !== 'success') refuse('EVIDENCE_JOB_NOT_GREEN', JSON.stringify(expected.evidenceJobConclusion));
+  const age = (Number(expected.now) - Date.parse(record.recordedAt)) / 86_400_000;
+  if (!(age >= 0 && age <= MERGE_EVIDENCE_MAX_AGE_DAYS)) refuse('EVIDENCE_EXPIRED', `recorded at ${record.recordedAt}`);
+  return { ok: refusals.length === 0, refusals };
+}
+
+/** The one tool set every job of a gate ran with, or '' when they differ or one is missing: an unknown never matches. */
+export function commonToolchain(values) {
+  const list = Array.isArray(values) ? values.map((v) => String(v ?? '').trim()) : [];
+  return list.length > 0 && list[0] !== '' && list.every((v) => v === list[0]) ? list[0] : '';
+}
+
+/** The head a merge commit brought in: its second parent of exactly two. A direct push, a squash or an octopus merge has none. */
+export function mergedHead(parentsLine) {
+  const parents = String(parentsLine ?? '').trim().split(/\s+/u).filter(Boolean);
+  return parents.length === 2 && parents.every((p) => SHA.test(p)) ? parents[1] : null;
+}
+
+/** Plans one gate for a push to `main`. */
+export function planMerge({ gate, context, evidence }) {
+  const run = (reason, extra = {}) => ({ decision: 'RUN', reason, contracts: [], ...extra });
+  if (!MERGE_REUSE_GATES.includes(gate)) return run(`GATE_NOT_REUSABLE:${gate}`);
+  if (context?.event !== 'push' || context.ref !== 'refs/heads/main') return run('NOT_A_PUSH_TO_MAIN');
+  if (evidence?.ok !== true) return run('MERGED_CONTENT_NOT_PROVEN', { refusals: evidence?.refusals ?? ['EVIDENCE_NOT_EVALUATED'] });
+  return { decision: 'CARRY_FORWARD', reason: 'MERGED_CONTENT_IDENTICAL_TO_ITS_GREEN_PULL_REQUEST', contracts: [] };
+}
+
 /**
  * Plans one gate for one PR update (Task Contract §6.2). Returns `{ decision, reason, contracts }` where
  * `contracts` are the root contracts a CARRY_FORWARD must still run at this head (possibly none).
