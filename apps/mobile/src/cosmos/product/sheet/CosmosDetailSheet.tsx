@@ -40,6 +40,7 @@ import type { ViewportEnvelope } from '../../../map/camera';
 import type { ChromeLanguage } from '../../../orientation-chrome';
 import { cosmosProductCopy } from '../copy';
 import type { CosmosWorldOwner } from '../owner-core';
+import { SheetLift } from './CosmosPeekScroll';
 import { SHEET_HANDLE_HEIGHT, dragOffset, keyboardLift, keyboardOverlap, sheetGeometry, sheetOffset, sheetStops, snapPhase, type SheetGeometry, type SheetPhase } from './sheet-geometry';
 
 export const COSMOS_SHEET_TEST_ID = 'cosmos-detail-sheet';
@@ -268,7 +269,7 @@ export function CosmosDetailSheet({
           <Animated.ScrollView ref={scroller} testID={COSMOS_SHEET_SCROLL_TEST_ID} scrollEnabled={expanded} style={[styles.scroller, revealing]}
             onContentSizeChange={(_width: number, height: number) => setMeasured(Math.round(height))} keyboardShouldPersistTaps="handled"
             alwaysBounceVertical={false} showsVerticalScrollIndicator={expanded} indicatorStyle="white">
-            {children}
+            <SheetLift.Provider value={lifted}>{children}</SheetLift.Provider>
           </Animated.ScrollView>
         </GestureDetector>
         {overlap > 0 ? <View style={{ height: overlap }} /> : null}

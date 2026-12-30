@@ -589,7 +589,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `LOW` · **Release blocker:** no
 - **Present truth:** Start-up phases other than sign-in still show a technical line, start-up failure offers no retry or way out, there is no app-wide offline state, and the call button is shown while calls are closed (`ProductRoot.tsx:94-111,186-215`; `call/CallViews.tsx:55-76`).
-- **Remaining work:** Approved words in simplified Modern Standard Arabic and English for starting, offline, unavailable and failed; a retry and a way out; interrupted actions (send, invite, publish) resume or say so; no call button where calls are closed. Proof on both phones.
+- **Remaining work:** Approved words in simplified Modern Standard Arabic and English for starting, offline, unavailable and failed; a retry and a way out; interrupted actions (send, invite, publish) resume or say so; no call button where calls are closed. Proof on both phones. Also (Product Owner, 2026-12-30, HONOR round; for R3 WP3): when a topic's new name is not kept, only the field's border changes (`LivingAnalysisMap.tsx`, `TopicNameActs`); it must say so in clear words.
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 8480–8500.
 - **Status:** `DEFERRED — OWNED`
 
