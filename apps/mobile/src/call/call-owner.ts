@@ -111,6 +111,12 @@ export interface CallOwnerOptions {
   readonly timeZone?: () => string | null;
   /** A turn of the call was committed, or a reply ended: the conversation reads its newest page, the Analysis catches up. */
   readonly onCallTurn: () => void;
+  /**
+   * R3 WP1 (QAN-BL-INTEL-55): the server told the call's attention again, which it does when a turn was settled. What the
+   * map showed of that turn as provisional leaves with it, and what is kept for good is readable now: the Analysis reads it
+   * at once. Left to its own five-second round, what the person had just seen understood was missing from the map meanwhile.
+   */
+  readonly onAttentionSettled: () => void;
   /** The call ended: what waited for it (attention) is read again. */
   readonly onCallEnded: () => void;
   readonly newId: () => string;
@@ -417,6 +423,7 @@ export function createCallOwner(options: CallOwnerOptions): CallOwner {
         return;
       case 'attentionState':
         if (attention?.state(event.message)) attentionChanged();
+        if (event.message.part === event.message.parts - 1) options.onAttentionSettled();
         return;
       case 'ack': {
         // A resend's ACK can arrive without its TURN_COMMITTED (that went out on the connection that was lost).

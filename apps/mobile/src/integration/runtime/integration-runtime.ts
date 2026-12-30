@@ -743,6 +743,7 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
       consent: (start) => built.voiceNotes.prepareCall(start),
       requestMicrophone: () => microphoneForCall(voiceNoteDevice),
       language: deviceProductLanguage,
+      onAttentionSettled: () => built.liveDriver.requestImmediateCatchUp(),
       onCallTurn: () => {
         built.conversation.ensureHistory();
         built.liveDriver.requestImmediateCatchUp();

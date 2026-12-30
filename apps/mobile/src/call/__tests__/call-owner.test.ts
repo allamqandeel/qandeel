@@ -56,6 +56,7 @@ function setup(given: Partial<Omit<CallOwnerOptions, 'truth'>> & { truth?: CallT
     onCallTurn: () => {
       calls.turns += 1;
     },
+    onAttentionSettled: () => undefined,
     onCallEnded: () => {
       calls.ended += 1;
     },
