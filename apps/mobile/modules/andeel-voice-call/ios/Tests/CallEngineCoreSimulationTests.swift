@@ -48,6 +48,8 @@ final class CallEngineCoreSimulationTests: XCTestCase {
     var latencyFrames: Int64 = 1440
     var person: ((Int) -> [Int16])?
     var noiseDb: Double?
+    /// The build with AEC3: ANDEEL's audio, as handed to the system, comes with every microphone frame (its echo is 60 ms later).
+    var givesReference = false
     private(set) var nowNs: UInt64 = 1_000_000_000
     private(set) var stepIndex = 0
     private(set) var rendered: [Int16] = []
@@ -86,7 +88,9 @@ final class CallEngineCoreSimulationTests: XCTestCase {
         let amplitude = 32768 * pow(10, db / 20) * 3.0.squareRoot()
         for i in 0..<320 { frame[i] += amplitude * nextUniform() }
       }
-      core.captureFrame(frame.map { Int16(clamping: Int($0.rounded())) }, nowNs: nowNs)
+      let at = rendered.count - 480
+      let reference = givesReference ? (0..<320).map { rendered[at + $0 * 3 / 2] } : nil
+      core.captureFrame(frame.map { Int16(clamping: Int($0.rounded())) }, nowNs: nowNs, reference: reference)
       stepIndex += 1
     }
 
@@ -130,6 +134,47 @@ final class CallEngineCoreSimulationTests: XCTestCase {
     XCTAssertEqual(room.sink.playouts.last?.mark.chunkSeq, 249, "the whole reply was heard")
     XCTAssertEqual(room.sink.drained.count, 1)
     for p in room.sink.playouts { XCTAssertLessThanOrEqual(p.mark.playedMs * 24, p.frame, "heard ≤ presented") }
+  }
+
+  // R3 WP1 (iPhone echo): the build with AEC3 has no level guard; an echo it lets through is as loud as the reply itself.
+
+  private func loudEchoRoom(checked: Bool) throws -> Room {
+    let room = try Room(.init(vad: VadConfig(echoGuardDb: -60)))
+    room.givesReference = checked
+    room.residual = 1
+    room.run(30) // the call before the reply
+    room.enqueueReply(turn: 1, packets: 250)
+    return room
+  }
+
+  func testAnEchoAsLoudAsTheReplyCutItBeforeAndNoLongerDoes() throws {
+    let before = try loudEchoRoom(checked: false)
+    before.run(300)
+    XCTAssertGreaterThan(before.sink.bargeIns.count, 0, "the defect: ANDEEL cuts its own reply")
+    let now = try loudEchoRoom(checked: true)
+    now.run(300)
+    XCTAssertEqual(now.sink.bargeIns.count, 0)
+    XCTAssertEqual(now.sink.playouts.last?.mark.chunkSeq, 249, "the whole reply was heard")
+    XCTAssertEqual(now.sink.uplinks.count, 330, "the uplink never waits for the check")
+  }
+
+  func testAPersonOverALoudEchoStillCutsTheReply() throws {
+    let room = try loudEchoRoom(checked: true)
+    var voice = EchoWitnessTests.Noise(999)
+    room.run(100)
+    room.person = { _ in (0..<320).map { _ in EchoWitnessTests.sample(30_000 * voice.next()) } }
+    room.run(40)
+    XCTAssertEqual(room.sink.bargeIns.count, 1)
+  }
+
+  func testAPersonOverACancelledEchoCutsTheReplyInTheSame200ms() throws {
+    let room = try loudEchoRoom(checked: true)
+    room.residual = 0.001
+    var voice = EchoWitnessTests.Noise(999)
+    room.run(100)
+    room.person = { _ in (0..<320).map { _ in EchoWitnessTests.sample(12_000 * voice.next()) } }
+    room.run(10)
+    XCTAssertEqual(room.sink.bargeIns.count, 1, "200 ms, no wait added")
   }
 
   func testSteadyRoomNoiseDuringAReplyNeverCutsIt() throws {

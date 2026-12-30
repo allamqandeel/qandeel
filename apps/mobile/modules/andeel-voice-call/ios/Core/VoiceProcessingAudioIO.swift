@@ -259,7 +259,7 @@ final class VoiceProcessingAudioIO {
       var f = Array(pending16k[0..<frame])
       pending16k.removeFirst(frame)
       if let aec = canceller { f = aec.process(f, nowNs: VoiceProcessingAudioIO.nowNs()) }
-      core.captureFrame(f, nowNs: VoiceProcessingAudioIO.nowNs())
+      core.captureFrame(f, nowNs: VoiceProcessingAudioIO.nowNs(), reference: canceller?.reference)
     }
   }
 

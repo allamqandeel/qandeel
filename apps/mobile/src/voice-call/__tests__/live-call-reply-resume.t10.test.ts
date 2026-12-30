@@ -136,8 +136,9 @@ async function setup(options: { engine?: VoiceCallEngine; select?: string } = {}
     for (let c = from; c < to; c += 1) socket.serverBinary(reply(1, turn, c));
   };
   const resume = (callTurnIndex: number, fromChunkSeq: number) => socket.serverText(JSON.stringify({ type: 'REPLY_RESUME', callTurnIndex, fromChunkSeq }));
+  const commit = (callTurnIndex: number) => socket.serverText(JSON.stringify({ type: 'TURN_COMMITTED', role: 'USER', callTurnIndex, turnId: TURN_ID, clientTurnId: null }));
   const resumes = () => events.flatMap((e) => (e.source === 'session' && e.event.type === 'replyResume' ? [e.event] : []));
-  return { engine, socket, events, session, send, resume, resumes };
+  return { engine, socket, events, session, send, resume, resumes, commit };
 }
 
 describe('RECOVERY-01 Task 10 — REPLY_RESUME on the phone (protocol v4)', () => {
@@ -166,6 +167,20 @@ describe('RECOVERY-01 Task 10 — REPLY_RESUME on the phone (protocol v4)', () =
     expect(resumes()).toEqual([expect.objectContaining({ callTurnIndex: 2, fromChunkSeq: 10, resumed: true })]);
     engine.play(30);
     expect(engine.heard).toEqual(Array.from({ length: 40 }, (_, i) => `2:${i}`));
+  });
+
+  it('R3 WP1: the answer to what was said before a hold comes during it (the MUTE ends the turn): it is heard whole once the hold ends', async () => {
+    const { engine, send, commit } = await setup();
+    send(2, 0, 10);
+    engine.play(10);
+    engine.hold(5_200);
+    commit(4);
+    send(4, 0, 20);
+    send(2, 10, 20); // the reply that was playing at the hold stays struck, as always
+    engine.unhold(9_000);
+    send(4, 20, 30);
+    engine.play(40);
+    expect(engine.heard.slice(10)).toEqual(Array.from({ length: 30 }, (_, i) => `4:${i}`));
   });
 
   it('a cut reply the server resumes plays on from the chunk named: nothing heard twice, PLAYOUT keeps rising, and a second onset is a new BARGE_IN', async () => {

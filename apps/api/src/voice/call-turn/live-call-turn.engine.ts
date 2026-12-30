@@ -399,6 +399,8 @@ class CallTurnSession implements LiveCallSpeechStream {
    * recognizer loop.
    */
   private wordsAtMs: number | null = null;
+  /** R3 WP1: the uplink instant at which words were last taken (into a turn, or as none). */
+  private takenAtMs = 0;
   private releaseQueued = false;
   /** R3 WP1: the phone is muted: no uplink comes, so nothing may wait for it (see `decideWithoutUplink`). */
   private muted = false;
@@ -525,12 +527,17 @@ class CallTurnSession implements LiveCallSpeechStream {
    * an onset that reaches the server after it) the sound is over: what was already sent is finalized by the recognizer
    * (its own bound), and it is the person's turn, as at any commit, or nothing and the reply plays on. An interruption
    * already made final (a turn, a typed message, the end) holds no reply any more, so it is never undone here.
+   *
+   * The Product Owner (2026-12-30): the MUTE is the end of what the person was saying, held reply or none: it is their turn
+   * now, not when they unmute. Sound with no words is no turn, and the reply then playing plays on. Unmuted before the
+   * recognizer's final came, the same turn goes on, as speech resumed before a commit always does (D-A1).
    */
   private decideWithoutUplink(): void {
     const waiting = () => this.provisional !== null || (this.reply instanceof CallReply && this.reply.hearing.withheld && !this.reply.closed);
-    if (!waiting()) return;
+    const said = () => this.endpointer.state !== 'IDLE' || this.quietWords();
+    if (!waiting() && !said()) return;
     void this.chain(async () => {
-      const still = () => this.muted && !this.closed && !this.draining && waiting();
+      const still = () => this.muted && !this.closed && !this.draining && (waiting() || said());
       if (!still()) return;
       const onsetMs = this.provisional?.onsetMs ?? null;
       const state = this.endpointer.state;
@@ -542,10 +549,20 @@ class CallTurnSession implements LiveCallSpeechStream {
         if (!still()) return;
       }
       if (this.endpointer.state !== 'IDLE') this.takeUtterance();
-      else if (this.finals.length > 0 && onsetMs !== null) this.takeHeldWords(onsetMs);
+      else if (this.finals.length > 0 && (onsetMs !== null || this.quietWords())) this.takeHeldWords(onsetMs ?? 0);
       else if (this.backlog.length === 0) this.resumeProvisional('muted');
       await this.flush();
     });
+  }
+
+  /**
+   * R3 WP1: words of theirs in no turn yet, said too softly for the endpointer to hold (it opens no utterance for them).
+   * Only with no reply of ANDEEL's generating or playing: over one, such words may be its own echo, and they join the
+   * person's next turn as always.
+   */
+  private quietWords(): boolean {
+    if ([...this.replies.values()].some((reply) => reply.active)) return false;
+    return this.finals.length > 0 || (this.wordsAtMs !== null && this.wordsAtMs > this.takenAtMs);
   }
 
   private chain(work: () => Promise<void>): Promise<void> {
@@ -886,6 +903,7 @@ class CallTurnSession implements LiveCallSpeechStream {
     const speechEnd = span === undefined ? this.endpointer.speechEnd : span?.speechEnd ?? 0;
     const words = this.finals;
     this.finals = [];
+    this.takenAtMs = this.uplinkMs;
     this.endpointer.reset();
     this.releaseHeldEvidence();
     const windows = [...this.replies.values()].flatMap((r) => (r instanceof CallReply && r.bargedPlayback ? [r.bargedPlayback] : []));
@@ -1376,7 +1394,7 @@ class CallTurnSession implements LiveCallSpeechStream {
    *     the VAD's silence, with nobody else active, is QUIET. The recognizer still opening stays a technical delay (ACTIVE),
    *     bounded by its own start timeout and MAX_PENDING_RECOGNITION_MS, after which it is failed;
    *   - MUTE (`reading.muted`): no uplink arrives, so what waits only on it - an open utterance, words awaiting its commit
-   *     silence, a reply held for a speech onset - cannot move on and is not activity. ANDEEL's own activity, a turn waiting
+   *     silence, a reply held for a speech onset - is not activity (R3 WP1: it is decided at the MUTE itself, at once). ANDEEL's own activity, a turn waiting
    *     for its commit and the technical delays still are;
    *   - a reply's playing is bounded in time (CallReply.active, CALL_PLAYOUT_BOUND): a lost playout-end confirmation never
    *     holds the clock.

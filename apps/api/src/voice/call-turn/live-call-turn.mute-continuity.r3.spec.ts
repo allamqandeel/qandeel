@@ -60,7 +60,8 @@ function setup(answers: Array<string | null>, reversible = true) {
   };
   binding.bind(conversation);
   const synthesis = new FakeCallSynthesis();
-  const engine = new LiveCallTurnEngine(store, binding, new FakeCallRecognizer(heardAs(answers), { finalDelayMs: 5 }), fakeCallSynthesisRoute(synthesis), undefined, undefined, null);
+  const recognizer = new FakeCallRecognizer(heardAs(answers), { finalDelayMs: 5 });
+  const engine = new LiveCallTurnEngine(store, binding, recognizer, fakeCallSynthesisRoute(synthesis), undefined, undefined, null);
   const observed: CallTurnObservation[] = [];
   engine.observe((o) => observed.push(o));
   const channel = new FakeCallTurnChannel();
@@ -97,7 +98,7 @@ function setup(answers: Array<string | null>, reversible = true) {
     await speak('loud', 100);
     return stream.bargeIn({ callTurnIndex: 1, captureMs: clock - 100 });
   };
-  return { store, channel, stream, synthesis, observed, requests, speak, utter, committed, audioOf, play, interruptions, firstReply, onset, clock: () => clock };
+  return { store, recognizer, channel, stream, synthesis, observed, requests, speak, utter, committed, audioOf, play, interruptions, firstReply, onset, clock: () => clock };
 }
 
 const packets = (channel: FakeCallTurnChannel) => channel.andeel.flatMap((q) => (q.kind === 'PACKET' ? [q.clockMs] : []));
@@ -184,6 +185,93 @@ describe('R3 WP1 — a held reply and MUTE', () => {
     await t.speak('quiet', 1_000);
     await until(() => t.committed().length === 2);
     expect(t.interruptions()).toEqual(['PROVISIONAL:', 'CONFIRMED:turn']);
+    t.stream.close();
+  });
+});
+
+describe('R3 WP1 — the MUTE ends what the person was saying (Product Owner, 2026-12-30)', () => {
+  it('they speak and mute at once, with no silence sent: their words are the turn and are answered while they are muted', async () => {
+    const t = setup(['عايز أسألك عن بكرة']);
+    await t.speak('loud', 400);
+    const said = t.clock();
+    t.stream.uplinkMuted!(true);
+    await until(() => t.committed().length === 1, 1_000);
+    expect(t.store.commits[0]).toMatchObject({ content: 'عايز أسألك عن بكرة' });
+    await until(() => t.audioOf(1).length > 0);
+    expect(t.clock()).toBe(said); // not one more frame was sent
+    t.stream.uplinkMuted!(false);
+    await t.speak('quiet', 1_000);
+    await settle();
+    expect(t.committed()).toHaveLength(1); // the same words never make a second turn
+    t.stream.close();
+  });
+
+  it('words said too softly for the VAD, with ANDEEL silent: they are the turn at the MUTE, and are not lost', async () => {
+    const t = setup([null]);
+    await t.speak('quiet', 400);
+    t.recognizer.sessions[0]!.hear({ text: 'كلام هادئ', startMs: 100, endMs: 300 });
+    await settle(20);
+    t.stream.uplinkMuted!(true);
+    await until(() => t.committed().length === 1, 1_000);
+    await settle();
+    expect(t.store.commits.map((c) => c.content)).toEqual(['كلام هادئ']);
+    t.stream.close();
+  });
+
+  it('a pause already under way when they mute: one turn, not two', async () => {
+    const t = setup(['مرحبا', 'لا يُطلب']);
+    await t.speak('loud', 400);
+    await t.speak('quiet', 600); // the recognizer was asked for its final; the commit silence has not passed
+    t.stream.uplinkMuted!(true);
+    await until(() => t.committed().length === 1, 1_000);
+    await settle();
+    expect(t.store.commits).toHaveLength(1);
+    expect(t.store.commits[0]).toMatchObject({ content: 'مرحبا' });
+    t.stream.close();
+  });
+
+  it('nothing said before the MUTE, silence or a sound with no words: no turn and no reply', async () => {
+    const t = setup([null]);
+    await t.speak('quiet', 400);
+    t.stream.uplinkMuted!(true);
+    t.stream.uplinkMuted!(false);
+    await t.speak('loud', 300);
+    t.stream.uplinkMuted!(true);
+    await settle();
+    expect(t.committed()).toEqual([]);
+    expect(t.requests).toEqual([]);
+    expect(t.channel.replyAudio).toEqual([]);
+    t.stream.close();
+  });
+
+  it('muting while ANDEEL speaks, silent or after a sound with no words: the reply plays on whole and nothing new starts', async () => {
+    const t = setup(['مرحبا', null]);
+    const total = await t.firstReply();
+    await t.play(1, 0);
+    t.stream.uplinkMuted!(true);
+    t.stream.uplinkMuted!(false);
+    await t.speak('loud', 200);
+    t.stream.uplinkMuted!(true);
+    await settle();
+    for (let i = 1; i < total; i += 1) await t.play(1, i);
+    await until(() => t.channel.of('REPLY_END').length === 1);
+    expect(t.store.exchanges[0]).toMatchObject({ closed: { deliveryState: 'COMPLETE', heardMarkMs: total * 20 } });
+    expect(t.interruptions()).toEqual([]);
+    expect(t.committed()).toHaveLength(1);
+    t.stream.close();
+  });
+
+  it('unmuted before the final came and still speaking: one turn, committed at their silence', async () => {
+    const t = setup(['أول الكلام', 'وآخره']);
+    await t.speak('loud', 400);
+    t.stream.uplinkMuted!(true);
+    t.stream.uplinkMuted!(false);
+    await t.speak('loud', 200);
+    await t.speak('quiet', 1_000);
+    await until(() => t.committed().length === 1);
+    await settle();
+    expect(t.committed()).toHaveLength(1);
+    expect(t.store.commits[0]!.content).toContain('أول الكلام');
     t.stream.close();
   });
 });
