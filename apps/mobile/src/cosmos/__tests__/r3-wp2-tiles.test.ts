@@ -3,8 +3,14 @@
  */
 // R3 WP2 (AM-01 / AM-02): the parts a large live world is drawn as are, side by side, exactly the whole layer - every light at its own strength, every line,
 // every name and every mark to tap - and a part is made again only when something in it, or near enough to change its light, changed.
-import { buildBaseLayer, layerDigest, rungScale, type Entity, type SceneInput, type StageLayer, type StageWords } from '../core/stage';
+import { buildBaseLayer, layerDigest, rungScale, strandCrowds, type Entity, type SceneInput, type StageLayer, type StageWords } from '../core/stage';
 import { createTileStore, indexOfScene, meets, reachOfTiles, tileSide, tilesIn, type Area } from '../core/tiles';
+
+/** The whole world drawn at once with the relation lines calmed as the parts of a large world calm them (`strand-calm.test.ts`). */
+const calmed = (input: SceneInput, rung: number): StageLayer => {
+  const at = new Map(input.entities.map((e) => [e.id, e] as const));
+  return buildBaseLayer(input, rung, { focus: input.focusId === null ? null : at.get(input.focusId) ?? null, around: [], crowds: strandCrowds(input.ties ?? [], (id) => at.get(id)) });
+};
 
 const WHOLE: Area = { minX: -1e5, minY: -1e5, maxX: 1e5, maxY: 1e5 };
 const rand = (seed: number) => { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; };
@@ -52,7 +58,7 @@ describe('the parts of a large world', () => {
     ['its words said', { ...plain, words: wordsOf(plain) }], ['a conclusion selected, its evidence shown', { ...plain, words: wordsOf(plain), focusId: reading }],
   ])('together are exactly the whole layer at every step: %s', (_name, input) => {
     for (let rung = 0; rung < 5; rung += 1) {
-      const whole = buildBaseLayer(input, rung); const parts = tiled(input, rung, WHOLE);
+      const whole = calmed(input, rung); const parts = tiled(input, rung, WHOLE);
       expect(lights(parts.tiles!)).toEqual(lights([whole]));
       expect(lines(parts.tiles!)).toEqual(lines([whole]));
       expect(parts.hits).toEqual(whole.hits);
@@ -63,7 +69,7 @@ describe('the parts of a large world', () => {
 
   it('nothing that reaches the glass is left out of what is prepared for it', () => {
     const input = { ...plain, words: wordsOf(plain) }; const r = rand(3); const missing: string[] = [];
-    const wholes = [0, 1, 2, 3, 4].map((rung) => buildBaseLayer(input, rung));
+    const wholes = [0, 1, 2, 3, 4].map((rung) => calmed(input, rung));
     for (let n = 0; n < 40; n += 1) {
       const rung = n % 5; const k = 1 / rungScale(rung); const near = input.entities[Math.floor(r() * input.entities.length)];
       const area: Area = { minX: near.x - 206 * k, maxX: near.x + 206 * k, minY: near.y - 457 * k, maxY: near.y + 457 * k };
@@ -95,7 +101,7 @@ describe('the parts of a large world', () => {
   it('what is drawn stays small however large the world is, and every mark can still be tapped', () => {
     const big = world(5000, {}, 11); const index = indexOfScene(big);
     const area: Area = { minX: 600, maxX: 1012, minY: 300, maxY: 1215 };
-    const near = tiled(big, 0, area); const whole = buildBaseLayer(big, 0);
+    const near = tiled(big, 0, area); const whole = calmed(big, 0);
     const count = (l: readonly StageLayer[]) => l.reduce((n, t) => n + t.sprites.length / 7, 0);
     expect(count(near.tiles!)).toBeLessThan(count([whole]) / 4);
     expect(near.hits).toHaveLength(5000);

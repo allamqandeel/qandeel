@@ -1,5 +1,6 @@
 // Real-PostgreSQL verifier for migration 0328 (R3 WP2): the live map at any size. Synthetic data only; no provider.
 //   C0  catalogue: the live map is the person's alone; the two cores are nobody's; every function 0328 rewrote keeps its own role
+//   C1  everything the map asks of the server only reads: no map read can write a row or ask for work, so none can reach a model
 //   P1  a person of 300 topics and 299 links reads all of them, now and at a position (257 used to refuse the whole map)
 //   P2  a world of 256 topics or fewer is given whole, exactly as V2 gives it
 //   P3  a large world: every topic is in the light index; a region gives what V2 gives of its topics, whole, and nothing of the others
@@ -199,6 +200,12 @@ async function scenarios(report) {
       [a1, b1, big.u, big.born, a2, b2]));
     const later = await kinds(); assert.deepEqual([later.has(`${a1}|${b1}`), later.get(`${a2}|${b2}`)], [later.has(`${a1}|${b1}`), 'RELATED'], 'understood again: it answers over a review, never over the person');
   }));
+  await section(report, 'C1 the map only reads', async () => {
+    const reads = ['get_session_live_map_v1', 'get_session_historical_projection_v2', 'get_my_thread_relations_v1', 'get_user_current_personal_world_v1', 'get_my_reading_words_v1', 'get_my_open_matters_v1', 'list_own_shared_semantic_field_v3', 'read_own_shared_semantic_place_v2'];
+    const found = await rows("SELECT p.proname, p.provolatile FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = ANY($1) ORDER BY 1", [reads]);
+    assert.deepEqual([...new Set(found.map((f) => f.proname))].sort(), [...reads].sort());
+    assert.deepEqual(found.filter((f) => f.provolatile === 'v').map((f) => f.proname), [], 'PostgreSQL itself refuses a write inside them');
+  });
   await section(report, 'P7 what is asked for wrongly is refused', async () => {
     for (const bad of ['{}', '[[1,2,3,4]]', '[["1","2","3"]]', '[["1","2","3","x"]]', JSON.stringify(Array(9).fill(['1', '2', '3', '4']))]) await refused(() => live(big, bad), '22023');
     const other = await unifiedPerson(); await assert.rejects(mine(other, LIVE_SQL, [big.s, '[]', null]), /FORBIDDEN/u);

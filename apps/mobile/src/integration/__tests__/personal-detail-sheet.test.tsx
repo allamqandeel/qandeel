@@ -152,7 +152,8 @@ function model(h: IntegrationHarness) {
   // The composition's own rule (F-1): the inspected V once held for the inspection held now, otherwise the plain V.
   return orientationModel(runtime.store, chromeProjection(heldContextEntry(runtime.bundle.projection, request, inspectionRequestOf(state.inspection)), request));
 }
-const reads = (h: IntegrationHarness) => h.http.calls.length;
+/** RE-ANCHORED by R3 WP2 (declared; AM-07): an open topic also says what is not clear yet, its own small read, counted apart. */
+const reads = (h: IntegrationHarness) => h.http.calls.filter((call) => !call.url.endsWith('/conversation/open-matters')).length;
 /** The canvas's accessible container: a host node INSIDE `CosmosCanvas`, so its identity is the canvas's mount. */
 const STEP_NODE = `${COSMOS_WORLD_VIEW_TEST_ID}${COSMOS_STEP_TEST_ID_SUFFIX}`;
 const canvasNode = (view: RenderResult) => view.getByTestId(STEP_NODE, hidden);

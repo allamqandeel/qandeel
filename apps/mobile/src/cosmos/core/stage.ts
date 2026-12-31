@@ -238,7 +238,46 @@ function buildLayer(input: SceneInput, rung: number): StageLayer {
  * entities near enough for their light to be counted in the crowd's calm. `strands`: only the relation lines are drawn (their
  * ends are the entities given).
  */
-export interface LayerPart { readonly focus: Entity | null; readonly around: readonly Entity[]; readonly strands?: boolean }
+export interface LayerPart { readonly focus: Entity | null; readonly around: readonly Entity[]; readonly strands?: boolean; readonly crowds?: ReadonlyMap<string, number> }
+
+/**
+ * R3 WP2 (AM-01: the dense places stay clear): how crowded with relation lines the places each line crosses are - how many
+ * lines cross a square of `CROWD_CELL` whole-world points there, itself included, on average along it. Of the WHOLE world,
+ * whatever part is drawn; once per list of relations.
+ */
+const CROWD_CELL = 64;
+const crowdsKnown = new WeakMap<readonly Tie[], ReadonlyMap<string, number>>();
+export function strandCrowds(ties: readonly Tie[], find: (id: string) => { readonly x: number; readonly y: number } | undefined): ReadonlyMap<string, number> {
+  const known = crowdsKnown.get(ties);
+  if (known !== undefined) return known;
+  const ink = new Map<number, number>(); const crossed: { readonly id: string; readonly cells: readonly number[] }[] = [];
+  for (const t of ties) {
+    const a = find(t.a); const b = find(t.b);
+    if (a === undefined || b === undefined) continue;
+    const length = Math.hypot(b.x - a.x, b.y - a.y); const steps = Math.max(1, Math.ceil((length * 2) / CROWD_CELL)); const cells: number[] = [];
+    for (let i = 0; i < steps; i += 1) {
+      const at = (i + 0.5) / steps;
+      const cell = Math.floor((a.x + (b.x - a.x) * at) / CROWD_CELL) * 2097152 + Math.floor((a.y + (b.y - a.y) * at) / CROWD_CELL);
+      cells.push(cell); ink.set(cell, (ink.get(cell) ?? 0) + length / steps / CROWD_CELL);
+    }
+    crossed.push({ id: tieSpanId(t.a, t.b), cells });
+  }
+  const crowds = new Map(crossed.map(({ id, cells }) => [id, cells.reduce((sum, cell) => sum + ink.get(cell)!, 0) / cells.length] as const));
+  crowdsKnown.set(ties, crowds);
+  return crowds;
+}
+/**
+ * The share of its light a relation line keeps in such a crowd: all of it up to `few` lines (an ordinary world is drawn exactly
+ * as it was), then ever less, so that the crowd's light together does not grow and the topics are what is seen. None is left
+ * out. In four steps, so that lines of one look are still painted together. Only the live map of a large world, drawn in parts
+ * (`./tiles.ts`), is calmed: a small world, every Replay and its video are drawn exactly as before (AM-05).
+ */
+const STRAND_CALM = { few: 6, steps: [1, 0.5, 0.25, 0.14] } as const;
+export function strandCalmOf(crowd: number): number {
+  if (crowd <= STRAND_CALM.few) return 1;
+  const wanted = (STRAND_CALM.few / crowd) ** 1.5;
+  return STRAND_CALM.steps.reduce((best, step) => (Math.abs(step - wanted) < Math.abs(best - wanted) ? step : best));
+}
 
 /** A Personal mark's own place at a rung and what a tap on it covers: the drawing and the tap read this one place. */
 export function personalHit(e: Entity, k: number): StageHit {
@@ -270,6 +309,11 @@ export function buildBaseLayer(input: SceneInput, rung: number, part?: LayerPart
   const put = (x: number, y: number, size: number, sprite: number, tint: number, alpha: number, rot = 0) => sprites.push(x, y, size * k, sprite, tint, alpha, rot);
   /** A luminous strand: a soft wide stroke under a fine bright one. */
   const strand = (tint: number, x0: number, y0: number, x1: number, y1: number, bow: number) => { curve(line(tint, 0.22, 5), x0, y0, x1, y1, bow); curve(line(tint, 0.95, 1.3), x0, y0, x1, y1, bow); };
+  /** A relation line among many: its fine stroke at its share of light; the soft one only while it can still be seen. */
+  const calmStrand = (tint: number, x0: number, y0: number, x1: number, y1: number, calm: number) => {
+    if (calm > 0.25) curve(line(tint, 0.22 * calm, 5), x0, y0, x1, y1, 0.16);
+    curve(line(tint, 0.95 * calm, 1.3), x0, y0, x1, y1, 0.16);
+  };
   /** A fibrous nebula body: two turned plates of the same dye, so no two bodies look alike. */
   const nebula = (id: string, x: number, y: number, size: number, tint: number, alpha: number) => {
     const turn = turnOf(id); const v = Math.floor((turn / (Math.PI * 2)) * 3) % 3;
@@ -401,9 +445,15 @@ export function buildBaseLayer(input: SceneInput, rung: number, part?: LayerPart
   if (field && rung === last && input.ties && focus) for (const t of input.ties) { const a = byId.get(t.a); const c = byId.get(t.b); if (a && c) strand(a.dye, a.x, a.y, c.x, c.y, 0.16); }
   // MAP-RECOVERY-01 FIX-2: a served, established relation of two of the person's topics, wherever both are drawn.
   if (!field && input.ties) {
+    const crowds = part?.crowds;
     for (const t of input.ties) {
       const a = byId.get(t.a); const c = byId.get(t.b);
-      if (a && c && a.fromRung <= rung && c.fromRung <= rung) own(tieSpanId(t.a, t.b), (a.x + c.x) / 2, (a.y + c.y) / 2, null, () => strand(a.dye, a.x, a.y, c.x, c.y, 0.16));
+      if (a && c && a.fromRung <= rung && c.fromRung <= rung) own(tieSpanId(t.a, t.b), (a.x + c.x) / 2, (a.y + c.y) / 2, null, () => {
+        // The chosen topic's own relations, and one ANDEEL has just understood, are always at full light.
+        const full = crowds === undefined || t.a === input.focusId || t.b === input.focusId || input.track?.has(tieSpanId(t.a, t.b)) === true;
+        const calm = full ? 1 : strandCalmOf((crowds!.get(tieSpanId(t.a, t.b)) ?? 0) * k);
+        if (calm === 1) strand(a.dye, a.x, a.y, c.x, c.y, 0.16); else calmStrand(a.dye, a.x, a.y, c.x, c.y, calm);
+      });
     }
   }
 

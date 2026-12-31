@@ -8,7 +8,7 @@
  * prepared for drawing. A tile is kept while what it was made from is the same, and made again only when it is not.
  * Pure: no clock, no host.
  */
-import { buildBaseLayer, fieldHits, layerDigest, orbitOf, personalHit, rungScale, type Entity, type SceneInput, type StageHit, type StageLabel, type StageLayer, type Tie } from './stage';
+import { buildBaseLayer, fieldHits, layerDigest, orbitOf, personalHit, rungScale, strandCrowds, type Entity, type SceneInput, type StageHit, type StageLabel, type StageLayer, type Tie } from './stage';
 
 export interface Area { readonly minX: number; readonly minY: number; readonly maxX: number; readonly maxY: number }
 export const meets = (a: Area, b: Area): boolean => a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY;
@@ -28,7 +28,18 @@ const KEPT_TILES = 480;
 
 export const tileSide = (rung: number): number => (rung === 0 ? SIDE.far : SIDE.near) / rungScale(rung);
 
-interface Curve { readonly tie: Tie; readonly area: Area }
+interface Curve { readonly tie: Tie; readonly area: Area; readonly a: { readonly x: number; readonly y: number }; readonly b: { readonly x: number; readonly y: number }; readonly slack: number }
+/** Whether a line may cross an area: the box of its ends says it may, and the area is not all on one side of it. */
+function crosses(c: Curve, area: Area): boolean {
+  if (!meets(c.area, area)) return false;
+  const dx = c.b.x - c.a.x; const dy = c.b.y - c.a.y; const length = Math.hypot(dx, dy);
+  if (length === 0) return true;
+  const nx = -dy / length; const ny = dx / length; const from = c.a.x * nx + c.a.y * ny;
+  const reach = length * 0.12 + c.slack;
+  const cx = (area.minX + area.maxX) / 2; const cy = (area.minY + area.maxY) / 2;
+  const half = (Math.abs(nx) * (area.maxX - area.minX) + Math.abs(ny) * (area.maxY - area.minY)) / 2;
+  return Math.abs(cx * nx + cy * ny - from) <= reach + half;
+}
 /** What a scene's tiles are cut from: its entities by square, its lines with the area each may cross. */
 export interface SceneIndex {
   readonly input: SceneInput;
@@ -147,7 +158,7 @@ export function createTileStore(): TileStore {
     if (held === undefined || !same(held.from, from)) {
       // A strand bows aside by at most half its bow's share of its length; its area is its ends' grown by that.
       const curve = (tie: Tie, a: { x: number; y: number }, b: { x: number; y: number }, slack: number): Curve =>
-        ({ tie, area: grown({ minX: Math.min(a.x, b.x), minY: Math.min(a.y, b.y), maxX: Math.max(a.x, b.x), maxY: Math.max(a.y, b.y) }, Math.hypot(b.x - a.x, b.y - a.y) * 0.12 + slack) });
+        ({ tie, a, b, slack, area: grown({ minX: Math.min(a.x, b.x), minY: Math.min(a.y, b.y), maxX: Math.max(a.x, b.x), maxY: Math.max(a.y, b.y) }, Math.hypot(b.x - a.x, b.y - a.y) * 0.12 + slack) });
       const first = new Map<string, Entity>();
       const { words, ties } = index.input;
       if ((words?.relations.length ?? 0) > 0) for (const e of index.input.entities) if (e.kind === 'READING') { const id = e.id.split('@')[0]; if (!first.has(id)) first.set(id, e); }
@@ -178,14 +189,17 @@ export function createTileStore(): TileStore {
     },
     strands(index, rung, area) {
       const { ties, relations } = curvesOf(index); const { words, track } = index.input;
-      const near = ties.filter((c) => meets(c.area, area)).map((c) => c.tie);
-      const said = words !== undefined && rung >= words.fromRung ? relations.filter((c) => meets(c.area, area)).map((c) => c.tie) : [];
+      const near = ties.filter((c) => crosses(c, area)).map((c) => c.tie);
+      const said = words !== undefined && rung >= words.fromRung ? relations.filter((c) => crosses(c, area)).map((c) => c.tie) : [];
       if (near.length === 0 && said.length === 0) return null;
       const ends = [...near, ...said].flatMap((t) => [index.byId.get(t.a)!, index.byId.get(t.b)!]);
-      const from = [near.length, ...ends, ...(track === undefined ? [] : near.map((t) => `TIE:${t.a}|${t.b}`).filter((id) => track.has(id)))];
+      const { focusId } = index.input;
+      const from = [near.length, index.input.ties, near.some((t) => t.a === focusId || t.b === focusId) ? focusId : null, ...ends, ...(track === undefined ? [] : near.map((t) => `TIE:${t.a}|${t.b}`).filter((id) => track.has(id)))];
       const held = strandsHeld.get(rung);
       if (held !== undefined && same(held.ends, from)) return held.layer;
-      const layer = buildBaseLayer({ ...index.input, entities: [...new Set(ends)], ties: near, ...(words === undefined ? {} : { words: { ...words, relations: said } }) }, rung, { focus: null, around: [], strands: true });
+      const layer = buildBaseLayer({ ...index.input, entities: [...new Set(ends)], ties: near, ...(words === undefined ? {} : { words: { ...words, relations: said } }) }, rung, {
+        focus: null, around: [], strands: true, crowds: strandCrowds(index.input.ties ?? [], (id) => index.byId.get(id)),
+      });
       strandsHeld.set(rung, { ends: from, layer });
       return layer;
     },
