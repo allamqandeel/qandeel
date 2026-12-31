@@ -22,7 +22,7 @@
  */
 import type { HistoricalDisclosure, HistoricalInspectionRequest, HistoricalProjectionUnavailableCode, HistoricalSemanticDepth } from '@andeel/runtime';
 import { isSemanticDepth, isSessionPosition } from '../state';
-import { atEveryDepth, isMapAnswer, regionsHeader, type MapPartStore, type MapRegion } from './map-parts';
+import { atEveryDepth, isMapAnswer, regionsHeader, withDetail, type MapPartStore, type MapRegion } from './map-parts';
 import { decodeHistoricalDisclosure, decodeUnavailableBody, type HistoricalWireRejectionReason } from './historical-projection-wire';
 
 export type HistoricalTransportFailure =
@@ -117,6 +117,8 @@ export class HistoricalProjectionApiClient {
    */
   async fetchLiveMap(sessionId: string, request: HistoricalDisclosureRequest, regions: readonly MapRegion[]): Promise<LiveMapAnswer> {
     const { disclosure, detail, recent, map } = await this.read(sessionId, request, regions);
+    // An answer about an inspection is that inspection's own depth, and no other's.
+    if (map && request.inspection !== undefined) return { disclosures: [withDetail(disclosure, detail, regions, recent)], whole: false };
     return map ? { disclosures: atEveryDepth(disclosure, detail, regions, recent), whole: true } : { disclosures: [disclosure], whole: false };
   }
 

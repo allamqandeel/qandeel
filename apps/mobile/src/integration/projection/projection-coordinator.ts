@@ -59,6 +59,7 @@ import {
   type HistoricalDisclosure,
   type HistoricalDisclosureCache,
   coversLook,
+  inspectedNow,
   createRegionPlanner,
   detailOf,
   regionsOf,
@@ -247,10 +248,13 @@ export function createProjectionCoordinator(options: ProjectionCoordinatorOption
     // Built here, immediately before the request, from the credential read one line above.
     const client = createProjectionClient(held.accessToken);
 
+    // R3 WP2 (AM-03): where the live map is read by part, a question about an inspection is too: every part is held, so opening a
+    // topic costs its answer, not the world again.
+    const about = request.inspection !== undefined && live?.parts.server === 'MAP' ? partial(request.tc) : null;
     let disclosures: readonly HistoricalDisclosure[];
     try {
       const asked = request.inspection === undefined ? { tc: request.tc, depth: request.depth } : { tc: request.tc, depth: request.depth, inspection: request.inspection };
-      disclosures = regions === null ? [await client.fetchDisclosure(request.sessionId, asked)] : (await client.fetchLiveMap(request.sessionId, asked, regions)).disclosures;
+      disclosures = regions === null && about === null ? [await client.fetchDisclosure(request.sessionId, asked)] : (await client.fetchLiveMap(request.sessionId, asked, regions ?? about ?? [])).disclosures;
     } catch (cause) {
       // The gate applies to a refusal exactly as it does to a success: a typed refusal that lost the
       // race describes a viewpoint whose answer has already been superseded, and writing it would
@@ -351,11 +355,19 @@ export function createProjectionCoordinator(options: ProjectionCoordinatorOption
   return coordinator;
 }
 
+const entries = new WeakMap<HistoricalDisclosure, ReturnType<HistoricalDisclosureCache['lookup']>>();
+function entryOf(value: HistoricalDisclosure): ReturnType<HistoricalDisclosureCache['lookup']> {
+  const held = entries.get(value) ?? Object.freeze({ status: 'FETCHED', value, sealed: value.sealed } as const);
+  entries.set(value, held);
+  return held;
+}
+
 /**
  * COSMOS-FINAL-01 F-1 — the ONE rule for what a viewpoint's inspection-reading surfaces (T-04's context, T-08's chrome)
  * read from the one cache: the inspected V when it is held for the inspection asked NOW (its key is that inspection,
  * so an answer about an earlier one is never read), otherwise the plain V. Both are the same disclosure; the inspected
- * one adds the server's answer about the inspection. Nothing is fetched here and nothing is merged.
+ * one adds the server's answer about the inspection. R3 WP2: where the map is read by region, that answer is read with the
+ * plain V of the same state of knowledge, which knows the regions read since. Nothing is fetched here.
  */
 export function heldContextEntry(
   cache: HistoricalDisclosureCache,
@@ -364,7 +376,11 @@ export function heldContextEntry(
 ): ReturnType<HistoricalDisclosureCache['lookup']> {
   if (inspection !== null && inspection !== undefined) {
     const inspected = cache.lookup(request.sessionId, request.tc, request.depth, inspection);
-    if (inspected.status === 'FETCHED') return inspected;
+    if (inspected.status === 'FETCHED') {
+      const plain = cache.lookup(request.sessionId, request.tc, request.depth);
+      const value = plain.status === 'FETCHED' ? inspectedNow(plain.value, inspected.value) : inspected.value;
+      return value === inspected.value ? inspected : entryOf(value);
+    }
   }
   return cache.lookup(request.sessionId, request.tc, request.depth);
 }

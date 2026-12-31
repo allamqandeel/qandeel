@@ -107,6 +107,29 @@ export function atEveryDepth(whole: HistoricalDisclosure, detail: ReadonlySet<st
   });
 }
 
+/** R3 WP2: one map answer about an inspection, at the depth asked: it says which topics it carries whole, like any other. */
+export function withDetail(disclosure: HistoricalDisclosure, detail: ReadonlySet<string> | null, regions: readonly MapRegion[], recent: string | null): HistoricalDisclosure {
+  details.set(disclosure, { detail, regions, recent });
+  return disclosure;
+}
+
+const asked = new WeakMap<HistoricalDisclosure, { readonly about: HistoricalDisclosure; readonly value: HistoricalDisclosure }>();
+/**
+ * The world as held now, with the server's answer about the inspection. The answer was read for the regions held when it was
+ * asked; the regions that came since stay with it. The same two disclosures give the same object. Two different states of
+ * knowledge are never put together: the answer is then returned as it came.
+ */
+export function inspectedNow(plain: HistoricalDisclosure, about: HistoricalDisclosure): HistoricalDisclosure {
+  if (detailOf(about) === null || plain.tc !== about.tc || plain.depth !== about.depth || JSON.stringify(plain.revision) !== JSON.stringify(about.revision)) return about;
+  const held = asked.get(plain);
+  if (held?.about === about) return held.value;
+  const own = details.get(plain);
+  const value: HistoricalDisclosure = { ...plain, inspection: about.inspection };
+  if (own !== undefined) details.set(value, own);
+  asked.set(plain, { about, value });
+  return value;
+}
+
 /** Whether this disclosure carries what is known in that topic. False: the topic is shown, and its knowledge is not here YET. */
 export const knowsTopic = (disclosure: HistoricalDisclosure, threadId: string): boolean => detailOf(disclosure)?.has(threadId) ?? true;
 /** The topics a disclosure carries whole, or null when it carries all of them. */

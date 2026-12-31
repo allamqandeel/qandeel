@@ -8,7 +8,7 @@ import { createKnowledgeObserver } from '../../cosmos/product/knowledge-motion';
 import {
   HistoricalDisclosureCache, HistoricalProjectionApiClient, coversLook, createMapPartStore, createRegionPlanner, detailOf, knowsTopic, type HistoricalFetchLike, type MapLook,
 } from '../../projection';
-import { createProjectionCoordinator } from '../projection/projection-coordinator';
+import { createProjectionCoordinator, heldContextEntry } from '../projection/projection-coordinator';
 
 /** The answer's shape as the API writes it (apps/api map-parts.ts, whose spec pins the same shape): long lists named by part, only the parts not held sent. */
 function packMapAnswer(value: unknown, held: ReadonlySet<string>, beside: Readonly<Record<string, unknown>>): string {
@@ -71,7 +71,8 @@ function server(w: () => World, plain = false) {
     const rank = ['WORLD', 'THREAD', 'SESSION', 'ANALYTICAL_OBJECT', 'SOURCE_PROVENANCE'].indexOf(depth);
     const text = plain
       ? JSON.stringify({ ...value, depth, thread: rank >= 1 ? value.thread : withheld, session: rank >= 2 ? value.session : withheld, analyticalObject: rank >= 3 ? value.analyticalObject : withheld, sourceProvenance: rank >= 4 ? value.sourceProvenance : withheld })
-      : packMapAnswer(value, new Set((headers['x-andeel-held'] ?? '').split(',')), { detail });
+      : packMapAnswer(/inspectId=/u.test(_url) ? { ...value, depth, thread: rank >= 1 ? value.thread : withheld, session: rank >= 2 ? value.session : withheld, analyticalObject: rank >= 3 ? value.analyticalObject : withheld, sourceProvenance: rank >= 4 ? value.sourceProvenance : withheld,
+        inspection: { knowledge: 'KNOWN_AND_CURRENT_AT_TC', noncurrent: null, context: 'NOT_REQUESTED', disclosure: 'AVAILABLE_AND_RENDERABLE', requiredDepth: 'WORLD' } } : value, new Set((headers['x-andeel-held'] ?? '').split(',')), { detail });
     asked.push({ held: (headers['x-andeel-held'] ?? '').split(',').filter((h) => h !== '').length, regions: headers['x-andeel-regions'] ?? '', bytes: text.length });
     return { ok: true, status: 200, json: async () => JSON.parse(text) as unknown };
   };
@@ -179,6 +180,27 @@ test('a camera that moves on during a read is caught up with after it, and a fai
   expect(await q.coordinator.ensure(q.ask())).toBe('NOT_FETCHED');
   await settle();
   expect(failures).toBe(1);
+});
+
+test('opening a topic asks about it alone: the world is not sent again, and what is read since stays with the answer', async () => {
+  const s = server(() => world(1600));
+  const p = phone(s, start);
+  await p.coordinator.ensure(p.ask());
+  const inspection = { family: 'THREAD', id: id(1599) } as const;
+  await p.coordinator.ensure({ ...p.ask(), inspection });
+  expect(s.asked).toHaveLength(2);
+  expect(s.asked[1].bytes).toBeLessThan(s.asked[0].bytes / 20);
+  const context = () => { const entry = heldContextEntry(p.cache, p.ask(), inspection); if (entry.status !== 'FETCHED') throw new Error(entry.status); return entry.value; };
+  expect(context().inspection).toMatchObject({ knowledge: 'KNOWN_AND_CURRENT_AT_TC' });
+  expect(context().depth).toBe('WORLD');
+  expect(context()).toBe(context());
+  expect(knowsTopic(context(), id(1599))).toBe(false);
+  // The camera reaches the topic: its knowledge joins the answer already held.
+  await p.coordinator.prepare({ x: 39 * 60, y: 39 * 60, rung: 0 });
+  expect(knowsTopic(context(), id(1599))).toBe(true);
+  expect(context().inspection).toMatchObject({ knowledge: 'KNOWN_AND_CURRENT_AT_TC' });
+  // The plain world never takes the answer of a question.
+  expect(p.held('WORLD')!.inspection).toBeNull();
 });
 
 test('a server that answers plainly is read as before, each depth by itself', async () => {
