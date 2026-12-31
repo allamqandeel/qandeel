@@ -340,7 +340,13 @@ async function catalogue(report) {
       // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 6A (0304; declared): the settlement of a call's disagreements, as 0275's own settlement does,
       // re-bases a stale one on the revisions it now rests on (service_role only). It re-points no present reader.
       ...((await rows("SELECT to_regprocedure('public.server_settle_call_reconciliations_v1(uuid,uuid,jsonb)') IS NOT NULL AS ok"))[0].ok
-        ? ['server_settle_call_reconciliations_v1(uuid,uuid,jsonb)'] : [])].sort(),
+        ? ['server_settle_call_reconciliations_v1(uuid,uuid,jsonb)'] : []),
+      // RE-ANCHORED by R3 WP2 (0328; declared): the live map's set-based reads. A corrected relation is answered from the ledger (the person's correction,
+      // or ANDEEL's own review), so the map no longer keeps what was corrected (the ledger's own fence, revision_in_view_v1, decides what is in view); the person's
+      // whole world asks the ledger once which topics were ever revised, and only those are resolved one by one. They write nothing.
+      ...((await rows("SELECT to_regprocedure('public.get_session_live_map_v1(uuid,integer,jsonb,uuid)') IS NOT NULL AS ok"))[0].ok
+        ? ['get_my_thread_relations_v1(uuid,integer)', 'get_user_current_personal_world_v1()', 'server_read_thread_relations_v1(uuid,uuid[],uuid,integer)',
+          'thread_relations_known_v1(uuid,uuid[],uuid,integer)'] : [])].sort(),
     'no present reader (Replay resolver, moment read, world, reply) is re-pointed in this slice (until 0253, by its declared list)');
     const modeReaders = (await rows(`SELECT p.oid::regprocedure::text f FROM pg_proc p WHERE p.prosrc ~ 'server_activation_mode_v1|activation_modes'
         AND p.prosrc ~ 'understanding' ORDER BY 1`)).map((r) => r.f);
