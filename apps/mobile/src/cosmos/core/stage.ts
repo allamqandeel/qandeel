@@ -274,10 +274,10 @@ export function strandCrowds(ties: readonly Tie[], find: (id: string) => { reado
  * out. In a few steps, so that lines of one look are still painted together. Only the live map of a large world, drawn in parts
  * (`./tiles.ts`), is calmed: a small world, every Replay and its video are drawn exactly as before (AM-05).
  */
-const STRAND_CALM = { few: 8, steps: [1, 0.5, 0.25, 0.14, 0.08] } as const;
+const STRAND_CALM = { few: 7, steps: [1, 0.5, 0.25, 0.14, 0.08] } as const;
 export function strandCalmOf(crowd: number): number {
   if (crowd <= STRAND_CALM.few) return 1;
-  const wanted = (STRAND_CALM.few / crowd) ** 1.5;
+  const wanted = (STRAND_CALM.few / crowd) ** 2;
   return STRAND_CALM.steps.reduce((best, step) => (Math.abs(step - wanted) < Math.abs(best - wanted) ? step : best));
 }
 
