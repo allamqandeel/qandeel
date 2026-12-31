@@ -43,8 +43,8 @@ import { decodeInspectionRef, inspectObject, mapInspectionContext, type MapInspe
 import type { MapActionOutcome } from '../../../map/outcome';
 import { mapProjectionRequest } from '../../../map/projection';
 import type { CameraIntent } from '../../../state';
-import { createPersonalLayers, PERSONAL_DEPTHS, personalDrawList, personalScene, personalStageWords, rungWordsOf } from '../../core/adapters';
-import type { NasijView } from '../../core/camera';
+import { createMarkKeeper, createPersonalLayers, focusedMark, PERSONAL_DEPTHS, personalDrawList, personalScene, personalStageWords, rungWordsOf } from '../../core/adapters';
+import type { NasijCamera, NasijView } from '../../core/camera';
 import { attentionFieldOf, lightReachOf, rungScale, type AttentionField, type AttentionMark, type SceneInput, type Stage, type StageWords } from '../../core/stage';
 import { EMPTY_ATTENTION_LAYER, type ProvisionalAttentionLayer } from '../../../call/provisional-attention';
 import type { HistoricalDisclosure } from '../../../projection';
@@ -53,6 +53,7 @@ import {
   EMPTY_LIST, HOME, ORIGIN, aimFixedPoint, cosmosCameraOf, emitter, gestureFixedPoint, memo, nearestHit, pinchTarget, viewOf,
   type CosmosPoint, type CosmosRelation, type CosmosUnplaced, type CosmosWorldOwner, type CosmosWorldSnapshot,
 } from '../owner-core';
+import { createWorldWindow } from '../world-window';
 
 export interface PersonalCosmosOwnerOptions {
   readonly runtime: IntegrationSessionRuntime;
@@ -244,6 +245,8 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
     return held;
   };
   const layersOf = createPersonalLayers();
+  /** R3 WP2: a large world is drawn as the parts of it near the camera (`../world-window`); a small one whole, as before. */
+  const world = createWorldWindow({ onGrown: invalidate });
 
   /**
    * R3 WP1: the call's provisional attention belongs to NOW. At a pinned moment the map shows only what was known there, so
@@ -251,7 +254,22 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
    */
   const attentionHere = (): ProvisionalAttentionLayer => (store.getState().temporal.kind === 'FOLLOW_LIVE' ? call.getAttention() : EMPTY_ATTENTION_LAYER);
 
-  const compiled = memo<readonly unknown[], { list: Stage; held: boolean[]; inputs: (SceneInput | null)[]; unplaced: CosmosUnplaced[] }>(() => {
+  /** R3 WP2: each rung's marks, words and relations as its disclosure gives them; a selection or a call's mark changes none. */
+  const keepMarks = createMarkKeeper();
+  const marksOf = memo<readonly unknown[], { words: (StageWords | null)[]; scenes: (SceneInput | null)[] }>(() => {
+    // SEMANTIC-ZOOM-RICHNESS-01 CP-1: the words this rung's own disclosure carries, under the present gate (0200); the
+    // Session rung's blooms come from the Analytical Object read of the same position (directive 2026-12-04 §10).
+    const byRung = held!;
+    const words = rungWordsOf(byRung.map((context) => (context === null ? null : stageWordsOf(context))));
+    // MAP-RECOVERY-01 FIX-2 (0211): the topics' established relations, as the same read knew them at its position.
+    const scenes = keepMarks(byRung.map((context, rung) => (context === null ? null
+      : personalScene(context.scene, null, rtl, ORIGIN, threadNames(context), context.disclosure.world.relations, undefined, words[rung] ?? undefined))));
+    return { words, scenes };
+  });
+  let held: readonly (MapInspectionContext | null)[] | null = null;
+
+  /** What each rung shows (R3 WP2: apart from how much of it is prepared for drawing, which changes far more often). */
+  const scenes = memo<readonly unknown[], { byRung: (MapInspectionContext | null)[]; inspected: string | null; words: (StageWords | null)[]; inputs: (SceneInput | null)[]; unplaced: CosmosUnplaced[] }>(() => {
     const { request, byRung } = contexts();
     const track = motion.length === 0 ? undefined : new Set(motion.map((item) => item.id));
     const ref = decodeInspectionRef(store.getState().inspection);
@@ -260,33 +278,41 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
     // QRE-02 correction round 01: in a close view the unassociated marks keep their own field of the view (the stage's
     // `attentionFieldOf`, the rule Replay and the video use); at WORLD, and with no mark, nothing changes.
     const field = attention === undefined ? null : fieldOf();
-    // SEMANTIC-ZOOM-RICHNESS-01 CP-1: the words this rung's own disclosure carries, under the present gate (0200); the
-    // Session rung's blooms come from the Analytical Object read of the same position (directive 2026-12-04 §10).
-    const words = rungWordsOf(byRung.map((context) => (context === null ? null : stageWordsOf(context))));
-    const inputs = byRung.map((context, rung) => {
-      if (context === null) return null;
-      // MAP-RECOVERY-01 FIX-2 (0211): the topics' established relations, as the same read knew them at its position.
-      const scene = personalScene(context.scene, inspected, rtl, ORIGIN, threadNames(context), context.disclosure.world.relations, track,
-        words[rung] ?? undefined);
+    held = byRung;
+    const { words, scenes } = marksOf(byRung);
+    const inputs = scenes.map((marks) => {
+      if (marks === null) return null;
+      const scene: SceneInput = { ...marks, focusId: focusedMark(marks.entities, inspected), ...(track === undefined ? {} : { track }) };
       return attention === undefined ? scene : field === null ? { ...scene, attention } : { ...scene, attention, attentionAbout: field };
     });
     const here = request === null ? null : byRung[PERSONAL_DEPTHS.indexOf(request.depth)];
     const unplaced: CosmosUnplaced[] = here === null ? [] : here.scene.objects.filter((object) => object.loci.length === 0).map((object) => ({ id: object.key, family: object.family }));
-    return { ...personalDrawList(inputs, layersOf((rung) => [byRung[rung], inspected, words[rung]])), inputs, unplaced };
+    return { byRung, inspected, words, inputs, unplaced };
   });
+  const drawn = memo<readonly unknown[], { list: Stage; held: boolean[] }>(() => {
+    const { byRung, inspected, words, inputs } = lastScenes!;
+    const whole = layersOf((rung) => [byRung[rung], inspected, words[rung]]);
+    return personalDrawList(inputs, (scene, rung) => world.layer(scene, rung) ?? whole(scene, rung));
+  });
+  let lastScenes: ReturnType<typeof scenes> | null = null;
 
   const loading = (status: CosmosWorldSnapshot['status']): CosmosWorldSnapshot => ({
     world: 'PERSONAL', status, list: EMPTY_LIST('PERSONAL', PERSONAL_DEPTHS.length, rtl), held: PERSONAL_DEPTHS.map(() => false), rungs: PERSONAL_DEPTHS.length, rung: 0,
     camera: HOME, focusId: null, inspectedId: null, shown: [], worldIndex: null, entityCount: 0, unplaced: [], relations: [], motion,
   });
 
+  let rested: NasijCamera | null = null;
   const build = (): CosmosWorldSnapshot => {
     const state = store.getState();
     const request = mapProjectionRequest(state);
     const decoded = currentCamera(store);
     if (request === null || !decoded.ok) return loading('LOADING');
     const entry = bundle.projection.lookup(request.sessionId, request.tc, request.depth);
-    const { list, held, inputs, unplaced } = compiled([projection.revision(), state.inspection, request.sessionId, request.tc, request.depth, attentionHere().marks, motion, attentionHere().marks.length === 0 ? '' : fieldOf()?.id ?? '']);
+    lastScenes = scenes([projection.revision(), state.inspection, request.sessionId, request.tc, request.depth, attentionHere().marks, motion, attentionHere().marks.length === 0 ? '' : fieldOf()?.id ?? '']);
+    const { inputs, unplaced } = lastScenes;
+    const camera = cosmosCameraOf(decoded.camera);
+    if (rested === null || rested.cx !== camera.cx || rested.cy !== camera.cy || rested.scale !== camera.scale) { rested = camera; world.look(camera); }
+    const { list, held } = drawn([lastScenes, world.revision()]);
     const rung = PERSONAL_DEPTHS.indexOf(request.depth);
     // A read not held is LOADING to the stage, which says nothing for it either way: the production chrome (T-08) is
     // what tells a reader that a read failed, exactly as before. MAP-RECOVERY-01 (M2): a read on its way while the rung
@@ -295,7 +321,7 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
     const points = (input: SceneInput | null): CosmosPoint[] => (input === null ? [] : input.entities.map((e) => ({ id: e.id, x: e.x, y: e.y })));
     const ref = decodeInspectionRef(state.inspection);
     return {
-      world: 'PERSONAL', status, list, held, rungs: PERSONAL_DEPTHS.length, rung, camera: cosmosCameraOf(decoded.camera),
+      world: 'PERSONAL', status, list, held, rungs: PERSONAL_DEPTHS.length, rung, camera,
       focusId: inputs[rung]?.focusId ?? null,
       inspectedId: ref === null ? null : `${ref.family}:${ref.id}`,
       shown: status === 'READY' ? points(inputs[rung]) : [],
@@ -338,7 +364,9 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
   return {
     getSnapshot: current,
     subscribe: changes.subscribe,
-    setGlass(next) { glass = next; },
+    setGlass(next) { glass = next; world.setGlass(viewOf(next)); },
+    look(camera) { if (world.look(camera)) invalidate(); },
+    cover: (cameras, ready) => world.cover(cameras, ready),
     pan(released) {
       const s = current();
       const scale = rungScale(s.rung);
@@ -401,6 +429,7 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
       return name === undefined ? copy.family.THREAD : `${copy.family.THREAD} · ${name}`;
     },
     dispose() {
+      world.dispose();
       for (const off of detach) off();
       changes.clear();
     },

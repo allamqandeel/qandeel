@@ -27,6 +27,7 @@ const MIGRATIONS = 'database/migrations';
 const M0151 = '0151_personal_evidence_truth_maintenance_v1.sql';
 const M0152 = '0152_memory_subject_identity_atomicity_v1.sql';
 const M0186 = '0186_s8b_03_personal_voice_notes_v1.sql';
+const M0328 = '0328_r3_wp2_cosmos_scalability_v1.sql';
 const M0200 = '0200_cosmos_e2_reading_reliance_gate_v1.sql';
 const M0210 = '0210_intel_recovery_01_v1.sql';
 // CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-1 (0213; the Product Owner's Final Decisions, 2026-12-03, D-CTKL-03): the topic knowledge
@@ -110,6 +111,7 @@ const shipped = Object.freeze({
   // COSMOS E-2 Reading correction (PO directive 2026-11-21; contract §31.10): 0200 is admitted to CALL the L3 core — the
   // Personal projection V2 withholds a Reading's own words exactly as every other surface does — and nothing else of L1 /
   // L3; it is held to exactly that below.
+  m0328: read(`${MIGRATIONS}/${M0328}`),
   m0200: read(`${MIGRATIONS}/${M0200}`),
   // INTEL-RECOVERY-01 completion round (C1, amendment R-8): 0210 re-states 0200's projection with one declared name edit
   // (ANDEEL's name, database/verify-migration-0210.mjs T0d), so it carries 0200's ONE call of the L3 core and nothing
@@ -124,7 +126,7 @@ const shipped = Object.freeze({
   m0247: read(`${MIGRATIONS}/${M0247}`),
   m0315: read(`${MIGRATIONS}/${M0315}`),
   m0311: read(`${MIGRATIONS}/${M0311}`),
-  otherMigrationTexts: readdirSync(join(root, MIGRATIONS)).filter((name) => name.endsWith('.sql') && name !== M0151 && name !== M0152 && name !== M0186 && name !== M0200 && name !== M0210 && name !== M0213 && name !== M0219 && name !== M0220 && name !== M0224 && name !== M0229 && name !== M0247 && name !== M0315 && name !== M0311).map((name) => read(`${MIGRATIONS}/${name}`)).join('\n'),
+  otherMigrationTexts: readdirSync(join(root, MIGRATIONS)).filter((name) => name.endsWith('.sql') && name !== M0151 && name !== M0152 && name !== M0186 && name !== M0200 && name !== M0210 && name !== M0213 && name !== M0219 && name !== M0220 && name !== M0224 && name !== M0229 && name !== M0247 && name !== M0315 && name !== M0311 && name !== M0328).map((name) => read(`${MIGRATIONS}/${name}`)).join('\n'),
   api: apiSources(),
   mobileApi: read('apps/mobile/src/runtime-entry/understanding-api.ts'),
   mobileCopy: read('apps/mobile/src/understanding/copy.ts'),
@@ -170,6 +172,9 @@ function migrationViolations(world) {
     out.push('0311 does more than let evidence whose time went by still support');
   }
   // 0200 calls the L3 core once, as a consumer: it never names L1, and it defines or replaces neither predicate.
+  // RE-ANCHORED by R3 WP2 (0328, the Product Owner's approval of 2026-12-31; declared): V2's text moved whole into its core, so the one call 0200 made is written there; neither predicate is redefined.
+  if (/personal_evidence_standing_v1/u.test(world.m0328) || (code(world.m0328).match(/public\.hypothesis_evidence_change_core_v1\(/gu) ?? []).length !== 1
+    || /\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.(?:hypothesis_evidence_change_core_v1|personal_evidence_standing_v1)\b/u.test(world.m0328)) out.push('0328 does more than call the L3 core once');
   if (/personal_evidence_standing_v1/u.test(world.m0200) || (code(world.m0200).match(/public\.hypothesis_evidence_change_core_v1\(/gu) ?? []).length !== 1
     || /\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.(?:hypothesis_evidence_change_core_v1|personal_evidence_standing_v1)\b/u.test(world.m0200)) {
     out.push('0200 does more than call the L3 core once');
@@ -400,6 +405,7 @@ const PLANTED = [
   // COSMOS E-2 Reading correction: 0200 may only CALL the L3 core.
   ['0200 names the L1 predicate', 'migrationViolations', () => plant('m0200', 'BEGIN;', 'BEGIN;\nSELECT public.personal_evidence_standing_v1(NULL, NULL, NULL);')],
   ['0200 replaces the L3 core', 'migrationViolations', () => plant('m0200', 'BEGIN;', "BEGIN;\nCREATE OR REPLACE FUNCTION public.hypothesis_evidence_change_core_v1() RETURNS text LANGUAGE sql AS 'SELECT 1';")],
+  ['0328 calls the L3 core twice', 'migrationViolations', () => ({ ...shipped, m0328: `${shipped.m0328}\nSELECT public.hypothesis_evidence_change_core_v1(NULL, NULL, NULL, NULL, NULL);` })],
   // MEM-AR-01C (K-2): 0152 may touch the predicates only through its two Controlled Changes.
   ['0152 uses the L1 predicate outside its Controlled Changes', 'migrationViolations', () => plant('m0152', 'CREATE FUNCTION public.memory_subject_v1(', 'SELECT public.personal_evidence_standing_v1(NULL, NULL, NULL);\nCREATE FUNCTION public.memory_subject_v1(')],
   ['0152 redefines the bind guard', 'migrationViolations', () => plant('m0152', 'COMMIT;', 'CREATE OR REPLACE FUNCTION public.guard_formal_question_binding_reliance_v1() RETURNS trigger AS $$ BEGIN RETURN NEW; END; $$ LANGUAGE plpgsql;\nCOMMIT;')],

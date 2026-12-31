@@ -40,7 +40,9 @@ const relative = (file) => file.slice(rootPath.length).replace(/^[\\/]/u, '').re
 
 const MIGRATION = '0072_historical_coverage_projection_disclosure_v1.sql';
 const API_DIR = 'apps/api/src/historical-projection';
-const API_FILES = ['historical-projection.types.ts', 'historical-projection-mapper.ts', 'historical-disclosure.ts', 'historical-projection.repository.ts'];
+const API_FILES = ['historical-projection.types.ts', 'historical-projection-mapper.ts', 'historical-disclosure.ts', 'historical-projection.repository.ts',
+  // RE-ANCHORED by R3 WP2 (0328, the Product Owner's approval of 2026-12-31; declared): how a map answer travels (only the parts the phone does not hold).
+  'map-parts.ts'];
 const API_SPECS = ['historical-projection.fixture.spec.ts', 'historical-projection-mapper.spec.ts', 'historical-disclosure.spec.ts', 'historical-projection.repository.spec.ts'];
 const MOBILE_DIR = 'apps/mobile/src/projection';
 const CONTROLLER = 'apps/api/src/conversation/conversation-historical-projection.controller.ts';
@@ -153,7 +155,10 @@ test('Layer A is ONE owner-scoped read and Layer B is a pure server function: no
   // RE-ANCHORED by SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-B (Product Owner directive, 2026-12-03; migration 0212): a FOURTH
   // owner-scoped read — one topic's conversations (get_my_thread_conversations_v1), a keyset page of 50 on the caller's own
   // token, never a cap. Read-only like the other three.
-  assert.equal((repository.match(/'rpc\//gu) ?? []).length, 4, 'exactly the V2 projection RPC, the 0199 current-world RPC, the 0211 relations RPC and the 0212 topic-conversations RPC');
+  // RE-ANCHORED by R3 WP2 (0328, the Product Owner's approval of 2026-12-31; declared): a FIFTH owner-scoped read - the live map (get_session_live_map_v1): V2's columns, every topic, and
+  // the knowledge of the regions asked for. Read-only like the others; the map's one read, whole or by region.
+  assert.match(repository, /'rpc\/get_session_live_map_v1'/u, 'the fifth RPC is the 0328 owner-scoped live map');
+  assert.equal((repository.match(/'rpc\//gu) ?? []).length, 5, 'the 0328 live map beside exactly the V2 projection RPC, the 0199 current-world RPC, the 0211 relations RPC and the 0212 topic-conversations RPC');
   assert.match(repository, /'rpc\/get_my_thread_conversations_v1'/u, 'the fourth RPC is the 0212 owner-scoped topic-conversations read');
   assert.match(repository, /'rpc\/get_user_current_personal_world_v1'/u, 'the second RPC is the 0199 current-world read');
   assert.match(repository, /'rpc\/get_my_thread_relations_v1'/u, 'the third RPC is the 0211 owner-scoped relations read');
@@ -247,7 +252,8 @@ test('the wire is additive and closed: K(TC) never crosses, V crosses typed per 
 test('the client seam is passive and typed: decode, fetch, hold; NOT_FETCHED / DEPTH_WITHHELD / UNKNOWN_AT_TC / UNAVAILABLE kept apart; no kernel write, no UI, no mount', () => {
   const dir = join(rootPath, MOBILE_DIR);
   const production = listFiles(dir).filter((file) => !file.includes(join(dir, '__tests__'))).map((file) => file.slice(dir.length + 1).replace(/\\/gu, '/')).sort();
-  assert.deepEqual(production, ['historical-projection-api.ts', 'historical-projection-cache.ts', 'historical-projection-wire.ts', 'index.ts']);
+  // RE-ANCHORED by R3 WP2 (0328, the Product Owner's approval of 2026-12-31; declared): the parts store and the regions around the camera; passive like the rest (they hold and name, never write).
+  assert.deepEqual(production, ['historical-projection-api.ts', 'historical-projection-cache.ts', 'historical-projection-wire.ts', 'index.ts', 'live-regions.ts', 'map-parts.ts']);
   assert.deepEqual(readdirSync(join(dir, '__tests__')).filter((file) => /\.test\.tsx?$/u.test(file)).sort(), ['historical-projection-api.test.ts', 'historical-projection-cache.test.ts', 'historical-projection-wire.test.ts']);
   assert.match(mobileWire, /import \{ exactShapeIssue, isPlainRecord, isSemanticDepth, isSessionPosition \} from '\.\.\/state';/u, 'ONE definition of exact shape on the client');
   assert.match(mobileWire, /export function decodeHistoricalDisclosure\(/u);

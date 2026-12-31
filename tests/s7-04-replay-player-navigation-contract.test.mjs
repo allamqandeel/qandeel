@@ -243,7 +243,8 @@ const FROZEN = [
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the wire admits the QANDEEL_NAME source. Previous pin f2551300.
   // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-2 - the disclosure wire decodes the WORLD rung's relations strictly (INCOHERENT_FAMILY otherwise). Previous pin a007deae.
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, 2026-12-15; a declared re-anchor): a Thread's origin may be null (a topic kept after its founding conversation was deleted, migration 0256), and only when it is not established in this Session (INCOHERENT_FAMILY otherwise); every other field keeps its meaning. Previous pin f9cfa1fa.
-  ['apps/mobile/src/projection/historical-projection-wire.ts', '71af37d640e439b0cb0b5d5b6119e47304d8f3cbb52cbd5050cca40dc6d8c0d1'],
+  // RE-ANCHORED by R3 WP2 (0328, the Product Owner's approval of 2026-12-31; declared): a topic, Reading or Moment already read and held is not read again; every check stays. Previous pin 71af37d6.
+  ['apps/mobile/src/projection/historical-projection-wire.ts', '00ed9e06e1cec33eb7b6126872cf84b74cb63e4107bdfc5c2d3a13ecafc5f1a7'],
   // COSMOS-INT-01 D-1 CONTROLLED RE-ANCHOR (Product Owner, 2026-11-15: controlled authority port of MAP-CLOSE-01 CA-Z1 / CA-O1 /
   // CA-O2, approved 2026-11-14): a pinch's step carries where the fingers were (CA-Z1: MapSurface passes them with its envelope to
   // the same ZOOM_SEMANTIC; the world view's step type gains the optional point); once the reader has acted, MapSurface holds its

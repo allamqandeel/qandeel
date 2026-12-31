@@ -25,9 +25,9 @@ export async function directPathClosed0266(rows) {
   return r?.applied === true;
 }
 
-/** Whether 0266's reader edits are applied on the database `rows(sql)` reads (its marked refusal in V2). */
+/** Whether 0266's reader edits are applied on the database `rows(sql)` reads (its marked refusal in the relations; V2's text moved to its core with 0328). */
 export async function sessionRefusal0266Applied(rows) {
-  const [r] = await rows(`SELECT coalesce(strpos((SELECT p.prosrc FROM pg_proc p WHERE p.oid = to_regprocedure('public.get_session_historical_projection_v2(uuid,integer)')),
+  const [r] = await rows(`SELECT coalesce(strpos((SELECT p.prosrc FROM pg_proc p WHERE p.oid = to_regprocedure('public.get_my_thread_relations_v1(uuid,integer)')),
       'ISR-01 (0266, QAN-BL-INTEL-25)') > 0, false) AS applied`);
   return r?.applied === true;
 }

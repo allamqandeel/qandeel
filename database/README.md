@@ -5527,8 +5527,26 @@ and status, the gate revoked mid-job; and the 20-minute grid cut and the cut ins
 - **What was retired.** `list_conversation_sessions_v1`, which stopped at one page, is executable by no role. It stays defined, so what 0197 proved stays provable.
 - **Unchanged.** The same bar as 0247: a deleted conversation leaves the list at once.
 - **Deployment order.** The API of this change reads v2 only, so the migration is applied before the API; an API of before it cannot list
-  conversations once 0327 is applied. **The next migration is 0328.**
+  conversations once 0327 is applied.
 
 ```sh
 node --env-file-if-exists=.env database/verify-migration-0327.mjs
+```
+
+## 0328 — R3 WP2: the live map at any size
+
+- **What changed.** A person's topics and links have no total: the link read refused above 256 linked topics, and the whole map failed with it.
+  `get_session_live_map_v1(p_session_id, p_tc, p_regions, p_reading_id)` gives every topic (place, name) and the knowledge of up to eight regions; a world
+  of 256 topics or fewer is given whole. `detail_thread_ids` names the topics whose knowledge is given (null: all), so a topic not yet read is never
+  taken for one without knowledge. What is asked once for each topic is asked once for the person, and the history has an index by its person.
+- **Moved, not changed.** V1's text is `session_knowledge_at_v1` and V2's is `live_map_at_v1`: private, executable by no role. V1 (Replay's authority) answers
+  exactly as before; `verify-migration-0328.mjs` runs the replaced definitions (`r3-0328-before.sql`) beside the new ones.
+- **Corrected.** A fact or a Reading the person asked to forget leaves the live map at once. A merged topic with a live link no longer refuses the current
+  world. A relation corrected in 0242's ledger is the one drawn.
+- **Retired.** Nothing. No row is changed or removed.
+- **Deployment order.** The API of this change reads the new function, so the migration is applied before the API; an API of before it keeps working.
+  **The next migration is 0329.**
+
+```sh
+node --env-file-if-exists=.env database/verify-migration-0328.mjs
 ```

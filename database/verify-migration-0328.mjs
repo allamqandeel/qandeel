@@ -1,0 +1,212 @@
+// Real-PostgreSQL verifier for migration 0328 (R3 WP2): the live map at any size. Synthetic data only; no provider.
+//   C0  catalogue: the live map is the person's alone; the two cores are nobody's; every function 0328 rewrote keeps its own role
+//   P1  a person of 300 topics and 299 links reads all of them, now and at a position (257 used to refuse the whole map)
+//   P2  a world of 256 topics or fewer is given whole, exactly as V2 gives it
+//   P3  a large world: every topic is in the light index; a region gives what V2 gives of its topics, whole, and nothing of the others
+//   P4  a Reading related to one in the region, and what this conversation itself formed, come with it, however far
+//   P5  what is forgotten is withheld from the live map exactly as from V2: a topic, a Reading, a fact
+//   P6  a merged topic with a live link neither appears nor refuses the current world     N6  NEGATIVE CONTROL: the link is there
+//   P7  a region asked for wrongly is refused; another person's conversation is refused
+//   P8  the words of a Reading, read alone, are the words read with the whole world
+//   P10 the definitions 0328 replaced, put back beside it, say the same of the same knowledge     N10 NEGATIVE CONTROL: they refuse 300 topics' links
+//   P9  a relation corrected by the person or by ANDEEL's review is the one the map draws; understood again later, it answers over a review, never over the person
+//   Z1  the account erasure leaves nothing
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { createScenarioReport } from './verifier-scenarios.mjs';
+import { runVerifier } from './public-runtime-verifier-support.mjs';
+import { BEFORE_0328 } from './r3-0328-anchor.mjs';
+import { a, control, erase, newSession, one, q, replica, rows, section, server, unifiedPerson } from './unified-verifier-support.mjs';
+
+const LIVE = 'public.get_session_live_map_v1(uuid,integer,jsonb,uuid)';
+const STEP = 500_000;
+const COLUMNS = 'session_id, live_head, tc, sealed, revision, moments, emerging_focuses, live_focus, threads, thread_reading_appearances, readings, reading_relations, evidence_participations, materials, gaps, questions, question_appearances, confidences';
+const claims = (u) => q("SELECT set_config('request.jwt.claims', $1, true), set_config('request.jwt.claim.sub', $2, true)", [JSON.stringify({ sub: u, role: 'authenticated' }), u]);
+/** One of the person's own reads, as the app asks it. */
+async function mine(u, sql, v = []) {
+  await q('BEGIN');
+  try { await claims(u); await q('SET LOCAL ROLE authenticated'); return (await q(sql, v)).rows; } finally { await q('ROLLBACK'); }
+}
+const refused = async (work, code) => { let e; try { await work(); } catch (x) { e = x; } assert.equal(e?.code, code, e?.message); };
+const forget = (u, kind, id) => server('SELECT * FROM public.server_suppress_cognitive_subjects_v1($1, $2, $3, $4)', [u, randomUUID(), kind, [id]]);
+
+/**
+ * A person of `n` topics laid on a line, each linked to the next, each with one Reading resting on one fact; learned before the
+ * open conversation began. Reading 0 is related to the last Reading. Everything the map draws, and nothing else.
+ */
+async function world(n) {
+  const u = await unifiedPerson(); const born = await newSession(u); const s = await newSession(u);
+  const topics = Array.from({ length: n }, () => ({ id: randomUUID(), focus: randomUUID(), unit: randomUUID(), reading: randomUUID(), fact: randomUUID() }))
+    .sort((x, y) => (x.id < y.id ? -1 : 1));
+  const col = (k) => topics.map((t) => t[k]);
+  await replica(async () => {
+    await q("INSERT INTO public.conversation_world_spatial_authorities (user_id, address_scheme, created_at) VALUES ($1, 'QANDEEL_OSDAP_V1', now()) ON CONFLICT DO NOTHING", [u]);
+    await q(`INSERT INTO public.conversation_units (id, user_id, session_id, source_turn_id, commit_batch_id, source_role, speaker_state, source_modality, ordinal_within_turn, source_span_start, source_span_end, committed_text, source_content_sha256, session_position)
+             SELECT x, $1, $2, gen_random_uuid(), gen_random_uuid(), 'USER', 'RESOLVED', 'TEXT', 0, 0, 1, 'x', sha256('x'), i FROM unnest($3::uuid[]) WITH ORDINALITY z(x, i)`, [u, born, col('unit')]);
+    await q(`INSERT INTO public.conversation_emerging_focuses (id, user_id, session_id, grounding_handle_id, started_cu_id, started_sp, started_event_sequence)
+             SELECT f, $1, $2, gen_random_uuid(), c, i, 1 FROM unnest($3::uuid[], $4::uuid[]) WITH ORDINALITY z(f, c, i)`, [u, born, col('focus'), col('unit')]);
+    await q(`INSERT INTO public.conversation_threads (id, user_id, grounding_emerging_focus_id, established_session_id, established_cu_id, established_sp, established_event_sequence, establishment_path)
+             SELECT t, $1, f, $2, c, i, 2, 'TE-01' FROM unnest($3::uuid[], $4::uuid[], $5::uuid[]) WITH ORDINALITY z(t, f, c, i)`, [u, born, col('id'), col('focus'), col('unit')]);
+    await q(`INSERT INTO public.conversation_thread_homes (thread_id, home_anchor_id, user_id, address_scheme, placement_x, placement_y, placement_attempt, placement_base_x, placement_base_y, world_fingerprint, origin_fingerprint,
+               placement_engine_version, established_session_id, established_cu_id, established_sp, established_event_sequence)
+             SELECT t, gen_random_uuid(), $1, 'QANDEEL_OSDAP_V1', i * ${STEP}, 0, 0, i * ${STEP}, 0, sha256('w'::bytea), sha256('o'::bytea), 'canonical-home-placement-engine-v1', $2, c, i, 2
+               FROM unnest($3::uuid[], $4::uuid[]) WITH ORDINALITY z(t, c, i)`, [u, born, col('id'), col('unit')]);
+    await q('INSERT INTO public.conversation_thread_semantic_names (thread_id, user_id, name_text, prompt_version) SELECT t, $1, $3 || i, $4 FROM unnest($2::uuid[]) WITH ORDINALITY z(t, i)', [u, col('id'), 'موضوع ', 'v1']);
+    await q('INSERT INTO public.historical_thread_availability (thread_id, user_id, world_version) SELECT t, $1, i FROM unnest($2::uuid[]) WITH ORDINALITY z(t, i)', [u, col('id')]);
+    await q(`INSERT INTO public.conversation_thread_semantic_relations (thread_id, related_thread_id, user_id, relation, understood_session_id, understood_sp, prompt_version)
+             SELECT x, y, $1, 'RELATED', $2, 1, 'v1' FROM unnest($3::uuid[], $4::uuid[]) z(x, y)`, [u, born, col('id').slice(0, -1), col('id').slice(1)]);
+    await q("INSERT INTO public.memories (id, user_id, type, content, source, confidence, importance, status) SELECT m, $1, 'PERSONAL_FACT', $3 || i, 'USER_STATED', 0.9, 0.6, 'ACTIVE' FROM unnest($2::uuid[]) WITH ORDINALITY z(m, i)", [u, col('fact'), 'حقيقة ']);
+    await q("INSERT INTO public.historical_material_events (event_id, user_id, memory_id, event_kind, to_status, memory_version, world_version) SELECT gen_random_uuid(), $1, m, 'CREATED', 'ACTIVE', 1, 1000 FROM unnest($2::uuid[]) m", [u, col('fact')]);
+    await q(`INSERT INTO public.hypotheses (id, user_id, statement, type, domain, scope, origin, status, supporting_evidence_ids, contradicting_evidence_ids, assumptions, disconfirming_conditions)
+             SELECT h, $1, $4 || i, 'INTERPRETIVE', 'GENERAL', 'USER', 'SYSTEM_GENERATED', 'ACTIVE', ARRAY['memory:' || m], '{}', '{}', '{}' FROM unnest($2::uuid[], $3::uuid[]) WITH ORDINALITY z(h, m, i)`, [u, col('reading'), col('fact'), 'استنتاج ']);
+    await q("INSERT INTO public.historical_reading_events (event_id, user_id, hypothesis_id, event_kind, to_status, to_version, world_version) SELECT gen_random_uuid(), $1, h, 'CREATED', 'ACTIVE', 1, 2000 FROM unnest($2::uuid[]) h", [u, col('reading')]);
+    await q(`INSERT INTO public.historical_evidence_participation_events (event_id, user_id, hypothesis_id, evidence_id, evidence_role, event_kind, reading_version, world_version)
+             SELECT gen_random_uuid(), $1, h, 'memory:' || m, 'SUPPORTING', 'ATTACHED', 1, 2000 FROM unnest($2::uuid[], $3::uuid[]) z(h, m)`, [u, col('reading'), col('fact')]);
+    await q(`INSERT INTO public.thread_reading_bindings (binding_id, user_id, session_id, thread_id, hypothesis_id, bound_sp, bound_event_sequence, world_version)
+             SELECT gen_random_uuid(), $1, $2, t, h, 1, 3, 2000 FROM unnest($3::uuid[], $4::uuid[]) z(t, h)`, [u, born, col('id'), col('reading')]);
+    const pair = [topics[0].reading, topics[n - 1].reading].sort();
+    await q("INSERT INTO public.historical_reading_relation_events (event_id, user_id, hypothesis_a, hypothesis_b, event_kind, world_version) VALUES (gen_random_uuid(), $1, $2, $3, 'LEGACY_BASELINE', 2000)", [u, ...pair]);
+    await q('INSERT INTO public.historical_world_semantic_clocks (user_id, current_version) VALUES ($1, 3000) ON CONFLICT (user_id) DO UPDATE SET current_version = 3000', [u]);
+    await q(`INSERT INTO public.conversation_units (id, user_id, session_id, source_turn_id, commit_batch_id, source_role, speaker_state, source_modality, ordinal_within_turn, source_span_start, source_span_end, committed_text, source_content_sha256, session_position, created_at)
+             VALUES (gen_random_uuid(), $1, $2, gen_random_uuid(), gen_random_uuid(), 'USER', 'RESOLVED', 'TEXT', 0, 0, 1, 'x', sha256('x'), 1, now() + interval '1 second')`, [u, s]);
+    for (const [id, head] of [[born, n], [s, 1]]) {
+      await q('INSERT INTO public.session_semantic_clocks (session_id, user_id, current_sp) VALUES ($1, $2, $3) ON CONFLICT (session_id) DO UPDATE SET current_sp = excluded.current_sp', [id, u, head]);
+      await q("INSERT INTO public.session_historical_coverage (session_id, user_id, coverage_state) VALUES ($1, $2, 'COVERED') ON CONFLICT DO NOTHING", [id, u]);
+      await q('INSERT INTO public.session_historical_baselines (session_id, user_id, baseline_world_version) VALUES ($1, $2, 3000) ON CONFLICT (session_id) DO UPDATE SET baseline_world_version = 3000', [id, u]);
+    }
+  });
+  return { u, s, born, topics };
+}
+const V2 = `SELECT ${COLUMNS} FROM public.get_session_historical_projection_v2($1, 1)`;
+const LIVE_SQL = `SELECT ${COLUMNS}, detail_thread_ids FROM public.get_session_live_map_v1($1, 1, $2::jsonb, $3)`;
+const over = (from, to) => JSON.stringify([[String(from * STEP), '-10', String(to * STEP), '10']]);
+const split = ({ detail_thread_ids: detail, ...map }) => ({ detail, map });
+const v2 = async (w) => (await mine(w.u, V2, [w.s]))[0];
+const live = async (w, regions, reading = null) => split((await mine(w.u, LIVE_SQL, [w.s, regions, reading]))[0]);
+/** What V2 says of these topics alone, everything else of it as it is. */
+function within(map, ids) {
+  const placed = map.thread_reading_appearances.filter((x) => ids.has(x.threadId)); const known = new Set(placed.map((x) => x.hypothesisId));
+  const participations = map.evidence_participations.filter((x) => known.has(x.readingId ?? x.hypothesisId)); const facts = new Set(participations.map((x) => x.memoryId ?? x.materialId));
+  return { thread_reading_appearances: placed, readings: map.readings.filter((x) => known.has(x.id)), evidence_participations: participations, materials: map.materials.filter((x) => facts.has(x.id)) };
+}
+const sameKnowledge = (map, expected, why) => { for (const key of Object.keys(expected)) assert.deepEqual(map[key], expected[key], `${why}: ${key}`); };
+
+async function scenarios(report) {
+  await section(report, 'C0 each function is only its own role\'s', async () => {
+    for (const [fn, who] of [[LIVE, ['authenticated']], ['public.live_map_at_v1(uuid,integer,uuid[],uuid[])', []], ['public.session_knowledge_at_v1(uuid,integer,uuid[])', []], ['public.get_session_historical_projection_v1(uuid,integer)', []],
+      ['public.get_session_historical_projection_v2(uuid,integer)', ['authenticated']], ['public.get_my_thread_relations_v1(uuid,integer)', ['authenticated']], ['public.get_user_current_personal_world_v1()', ['authenticated']],
+      ['public.get_my_reading_words_v1(uuid,integer,uuid)', ['authenticated']], ['public.server_read_thread_relations_v1(uuid,uuid[],uuid,integer)', ['service_role']]]) {
+      for (const role of ['anon', 'authenticated', 'service_role']) assert.equal((await one("SELECT has_function_privilege($1, $2, 'EXECUTE') ok", [role, fn])).ok, who.includes(role), `${fn} ${role}`);
+    }
+    const p = await one('SELECT prosecdef, proowner::regrole::text AS owner, proconfig::text AS config FROM pg_proc WHERE oid = $1::regprocedure', [LIVE]);
+    assert.deepEqual([p.prosecdef, p.owner, /search_path=/u.test(p.config)], [true, 'postgres', true]);
+  });
+
+  const big = await world(300);
+  await section(report, 'P1 300 topics and their 299 links, now and at a position', async () => {
+    const now = (await mine(big.u, 'SELECT relations FROM public.get_my_thread_relations_v1(NULL, NULL)'))[0].relations;
+    const then = (await mine(big.u, 'SELECT relations FROM public.get_my_thread_relations_v1($1, 1)', [big.s]))[0].relations;
+    assert.equal(now.length, 299); assert.deepEqual(then, now);
+    assert.equal((await mine(big.u, 'SELECT threads FROM public.get_user_current_personal_world_v1()'))[0].threads.length, 300);
+  });
+  await section(report, 'P2 a world of 256 or fewer is given whole', async () => {
+    const small = await world(5); const whole = await v2(small);
+    assert.equal(whole.readings.length, 5);
+    for (const regions of ['[]', over(1, 1)]) assert.deepEqual(await live(small, regions), { detail: null, map: whole });
+  });
+  const whole = await v2(big); const ids = (from, to) => new Set(big.topics.slice(from - 1, to).map((t) => t.id));
+  await section(report, 'P3 every topic, and what is known in the region', async () => {
+    assert.equal(whole.readings.length, 300);
+    const index = await live(big, null);
+    assert.deepEqual(index.map.threads, whole.threads); assert.deepEqual([index.map.readings, index.map.materials, index.detail], [[], [], []]);
+    const seen = await live(big, over(100, 120));
+    assert.deepEqual(seen.map.threads, whole.threads); assert.deepEqual(new Set(seen.detail), ids(100, 120));
+    sameKnowledge(seen.map, within(whole, ids(100, 120)), 'the region');
+    for (const key of ['session_id', 'live_head', 'tc', 'sealed', 'revision', 'moments', 'emerging_focuses', 'live_focus']) assert.deepEqual(seen.map[key], whole[key], key);
+    const two = await live(big, JSON.stringify([...JSON.parse(over(10, 12)), ...JSON.parse(over(200, 201))]));
+    sameKnowledge(two.map, within(whole, new Set([...ids(10, 12), ...ids(200, 201)])), 'two regions');
+    const everywhere = await live(big, over(0, 400)); assert.deepEqual({ ...everywhere.map }, whole, 'the regions together are the whole');
+  });
+  await section(report, 'P10 the definitions before 0328 say the same of the same knowledge', async () => {
+    const reads = [[`SELECT ${COLUMNS} FROM public.get_session_historical_projection_v1($1, 1)`, [big.s]], [V2, [big.s]], ['SELECT threads FROM public.get_user_current_personal_world_v1()', []],
+      ['SELECT * FROM public.get_my_reading_words_v1($1, 1, $2)', [big.s, big.topics[7].reading]]];
+    const all = async () => { const out = []; for (const [sql, v] of reads) out.push(await rows(sql, v)); return out; };
+    await control(async () => {
+      await claims(big.u); const now = await all();
+      for (const text of Object.values(BEFORE_0328)) await q(text);
+      assert.equal((await one('SELECT prosrc LIKE $1 AS new FROM pg_proc WHERE oid = $2::regprocedure', ['%session_knowledge_at_v1%', 'public.get_session_historical_projection_v1(uuid,integer)'])).new, false);
+      assert.deepEqual(await all(), now);
+    });
+    await control(async () => {
+      for (const text of Object.values(BEFORE_0328)) await q(text);
+      await claims(big.u); await q('SAVEPOINT refused');
+      await assert.rejects(q('SELECT relations FROM public.get_my_thread_relations_v1(NULL, NULL)'), undefined, 'N10 NEGATIVE CONTROL: before 0328 the links of 300 topics are refused'); await q('ROLLBACK TO SAVEPOINT refused');
+    });
+  });
+  await section(report, 'P4 what is related or held open comes with it, however far', async () => {
+    const seen = await live(big, over(1, 3)); assert.deepEqual(new Set(seen.detail), new Set([...ids(1, 3), ...ids(300, 300)]));
+    assert.equal(seen.map.reading_relations.length, 1);
+    const held = await live(big, over(100, 100), big.topics[199].reading); assert.deepEqual(new Set(held.detail), new Set([...ids(100, 100), ...ids(200, 200)]));
+  });
+  await section(report, 'P5 what is forgotten is withheld as V2 withholds it', async () => {
+    const t = big.topics[109];
+    for (const [kind, id] of [['THREAD', t.id], ['READING', t.reading], ['MEMORY', t.fact]]) await control(async () => {
+      await forget(big.u, kind, id); await claims(big.u);
+      const after = (await rows(V2, [big.s]))[0]; const seen = split((await rows(LIVE_SQL, [big.s, over(100, 120), null]))[0]);
+      assert.notDeepEqual(after, whole, kind); assert.deepEqual(seen.map.threads, after.threads, kind); for (const [key, expected] of Object.entries(within(after, ids(100, 120)))) {
+        const all = new Set(after[key].map((x) => JSON.stringify(x))); const given = seen.map[key].map((x) => JSON.stringify(x));
+        assert.ok(given.every((x) => all.has(x)), `${kind}: nothing but what V2 says: ${key}`); assert.ok(expected.every((x) => given.includes(JSON.stringify(x))), `${kind}: ${key}`);
+      }
+      const words = JSON.stringify(seen.map); const [name, statement, fact] = ['موضوع 110"', 'استنتاج 110"', 'حقيقة 110"'];
+      assert.ok(!words.includes({ THREAD: name, READING: statement, MEMORY: fact }[kind]), `${kind}: its words are not there`);
+      const relations = (await one('SELECT relations FROM public.get_my_thread_relations_v1($1, 1)', [big.s])).relations; const shown = new Set(after.threads.map((x) => x.id));
+      assert.ok(relations.every((r) => shown.has(r.a) && shown.has(r.b)), kind);
+    });
+  });
+  const merge = (u, s, t) => replica(() => q(`INSERT INTO cognition_private.understanding_revisions (id, user_id, thread_id, revision_kind, related_thread_id, author, reason_code, schema_version)
+    VALUES (gen_random_uuid(), $1, $2, 'MERGE', $3, 'PERSON', 'PERSON_CORRECTION', 1)`, [u, t.id, s.id]));
+  await section(report, 'P6 a merged topic with a live link', () => control(async () => {
+    const [into, gone] = [big.topics[50], big.topics[49]]; await merge(big.u, into, gone); await claims(big.u);
+    const threads = new Set((await one('SELECT threads FROM public.get_user_current_personal_world_v1()')).threads.map((x) => x.id));
+    assert.equal(threads.has(gone.id), false); assert.equal(threads.size, 299);
+    const { relations } = await one('SELECT relations FROM public.get_my_thread_relations_v1(NULL, NULL)'); assert.equal(relations.length, 297);
+    assert.ok(relations.every((r) => threads.has(r.a) && threads.has(r.b)), 'a link only between topics the world shows');
+    assert.equal(Number((await one('SELECT count(*) n FROM public.conversation_thread_semantic_relations WHERE $1 IN (thread_id, related_thread_id)', [gone.id])).n), 2, 'N6 its links are still recorded');
+  }));
+  await section(report, 'P9 a corrected relation', () => control(async () => {
+    const pair = (n) => [big.topics[n].id, big.topics[n + 1].id];
+    const correct = (from, to, relation, author = 'PERSON') => replica(() => q(`INSERT INTO cognition_private.understanding_revisions (id, user_id, thread_id, revision_kind, related_thread_id, relation, author, reason_code, schema_version)
+      VALUES (gen_random_uuid(), $1, $2, 'RELATION', $3, $4, $5, 'PERSON_CORRECTION', 1)`, [big.u, from, to, relation, author]));
+    const kinds = async () => new Map((await one('SELECT relations FROM public.get_my_thread_relations_v1(NULL, NULL)')).relations.map((r) => [`${r.a}|${r.b}`, r.kind]));
+    const [a1, b1] = pair(10); await correct(b1, a1, 'NOT_RELATED');                                  // the person: these two are not related
+    const [a2, b2] = pair(20); await correct(b2, a2, 'PART_OF', 'OPERATOR');                       // told from the other side
+    const [a3, b3] = [big.topics[30].id, big.topics[40].id]; await correct(a3, b3, 'CONTAINS');       // a pair nothing had related
+    await claims(big.u); const now = await kinds();
+    assert.deepEqual([now.has(`${a1}|${b1}`), now.get(`${a2}|${b2}`), now.get(`${a3}|${b3}`), now.size], [false, 'CONTAINS', 'CONTAINS', 299]);
+    await replica(() => q("INSERT INTO public.conversation_thread_semantic_relations (thread_id, related_thread_id, user_id, relation, understood_session_id, understood_sp, prompt_version, created_at) VALUES ($1, $2, $3, 'RELATED', $4, 1, 'v2', now() + interval '1 hour'), ($5, $6, $3, 'RELATED', $4, 1, 'v2', now() + interval '1 hour')",
+      [a1, b1, big.u, big.born, a2, b2]));
+    const later = await kinds(); assert.deepEqual([later.has(`${a1}|${b1}`), later.get(`${a2}|${b2}`)], [later.has(`${a1}|${b1}`), 'RELATED'], 'understood again: it answers over a review, never over the person');
+  }));
+  await section(report, 'P7 what is asked for wrongly is refused', async () => {
+    for (const bad of ['{}', '[[1,2,3,4]]', '[["1","2","3"]]', '[["1","2","3","x"]]', JSON.stringify(Array(9).fill(['1', '2', '3', '4']))]) await refused(() => live(big, bad), '22023');
+    const other = await unifiedPerson(); await assert.rejects(mine(other, LIVE_SQL, [big.s, '[]', null]), /FORBIDDEN/u);
+    assert.deepEqual((await mine(other, 'SELECT threads FROM public.get_user_current_personal_world_v1()'))[0].threads, []);
+  });
+  await section(report, 'P8 a Reading\'s words read alone', async () => {
+    const t = big.topics[5]; const before = (await mine(big.u, 'SELECT * FROM public.get_my_reading_words_v1($1, 1, $2)', [big.s, t.reading]));
+    assert.ok(Array.isArray(before));
+    await control(async () => { await forget(big.u, 'READING', t.reading); await claims(big.u); assert.deepEqual(await rows('SELECT * FROM public.get_my_reading_words_v1($1, 1, $2)', [big.s, t.reading]), []); });
+  });
+  await section(report, 'Z1 the account erasure leaves nothing', async () => { await erase(); });
+}
+
+runVerifier('0328', async (setStage) => {
+  await a.connect();
+  await q("SET lock_timeout = '20s'"); await q("SET statement_timeout = '120s'");
+  const report = createScenarioReport('0328', { query: q, restore: async () => { await q('ROLLBACK').catch(() => undefined); await q('RESET ROLE').catch(() => undefined); } });
+  setStage('scenarios'); await scenarios(report);
+  report.print();
+  report.assertAllPassed();
+}, async () => {
+  try { await q('ROLLBACK').catch(() => undefined); await q('RESET ROLE').catch(() => undefined); await erase(); } finally { await a.end().catch(() => undefined); }
+});

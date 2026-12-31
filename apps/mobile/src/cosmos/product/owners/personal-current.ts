@@ -21,9 +21,10 @@ import type { CurrentPersonalWorldController } from '../../../conversation/curre
 import { envelopeCenter, unprojectPoint, type ViewportEnvelope } from '../../../map/camera';
 import { canonicalWorldAddress, type CanonicalWorldAddress } from '../../../map/world';
 import { focusField, nearestTo, panField, wholeWorldCamera, zoomField, type PublicFieldCamera } from '../../../public-world/field/public-field-camera';
-import { ORIGIN, createFieldOwner, emitter, memo, type CosmosWorldOwner } from '../owner-core';
-import { toFarX, toFarY } from '../../core/adapters';
-import { compileStage, dyeOfId, lightReachOf, type Entity, type Stage } from '../../core/stage';
+import { ORIGIN, cosmosCameraOf, createFieldOwner, viewOf, emitter, memo, type CosmosWorldOwner } from '../owner-core';
+import { createMarkKeeper, toFarX, toFarY } from '../../core/adapters';
+import { boundsOf, buildBaseLayer, compileStage, dyeOfId, layerDigest, lightReachOf, type Entity, type SceneInput, type Stage, type Tie } from '../../core/stage';
+import { createWorldWindow } from '../world-window';
 
 export interface CurrentPersonalCosmosOwnerOptions {
   readonly world: CurrentPersonalWorldController;
@@ -80,6 +81,7 @@ export function createCurrentPersonalCosmosOwner({ world, language, onFocus, ini
   let relations: readonly DisclosedThreadRelation[] = [];
   let entries: CurrentEntry[] = [];
   let pendingInitial = initial;
+  let looked: PublicFieldCamera | null = null;
 
   const sync = () => {
     const state = world.getState();
@@ -104,16 +106,29 @@ export function createCurrentPersonalCosmosOwner({ world, language, onFocus, ini
   const unsubscribe = world.subscribe(() => { sync(); publish(); });
   sync();
 
-  const compiled = memo<readonly unknown[], Stage>(() => {
+  /** R3 WP2: a large world is drawn as the parts of it near the camera; a small one whole, as before. */
+  const window = createWorldWindow({ onGrown: publish });
+  const keepMarks = createMarkKeeper();
+  /** The marks and their relations, as served; choosing one changes none of them. */
+  const marks = memo<readonly unknown[], SceneInput>(() => {
     const entities: Entity[] = entries.map((entry) => ({
       id: entry.id, kind: 'THREAD', x: toFarX(ORIGIN, entry.address), y: toFarY(ORIGIN, entry.address), dye: dyeOfId(entry.threadId),
       label: entry.thread.name.text, fromRung: 0,
     }));
     // MAP-RECOVERY-01 FIX-2 (0211): the world's established relations, between topics it draws.
     const drawn = new Set(entities.map((e) => e.id));
-    const ties = relations.map((r) => ({ a: currentThreadMarkId(r.a), b: currentThreadMarkId(r.b) })).filter((t) => drawn.has(t.a) && drawn.has(t.b));
-    return compileStage({ world: 'PERSONAL', rungs: 3, entities, ...(ties.length > 0 ? { ties } : {}), focusId, rtl });
+    const ties: Tie[] = relations.map((r) => ({ a: currentThreadMarkId(r.a), b: currentThreadMarkId(r.b) })).filter((t) => drawn.has(t.a) && drawn.has(t.b));
+    return keepMarks([{ world: 'PERSONAL', rungs: 3, entities, ...(ties.length > 0 ? { ties } : {}), focusId: null, rtl }])[0]!;
   });
+  const scene = memo<readonly unknown[], SceneInput>(() => ({ ...marks([lastThreads, relations]), focusId }));
+  const compiled = memo<readonly unknown[], Stage>(() => {
+    const input = scene([lastThreads, relations, focusId]);
+    if (window.layer(input, 0) === null) return compileStage(input);
+    const layers = [0, 1, 2].map((rung) => window.layer(input, rung) ?? buildBaseLayer(input, rung));
+    return { world: 'PERSONAL', layers, bounds: boundsOf(input.entities), horizon: null, fringe: 0, digest: layers.map(layerDigest).join('') };
+  });
+  const byThread = memo<readonly unknown[], ReadonlyMap<string, CurrentEntry>>(() => new Map(entries.map((entry) => [entry.threadId, entry] as const)));
+  const nameOf = (threadId: string): string | null => byThread([entries]).get(threadId)?.thread.name.text ?? null;
 
   const focusOn = (id: string) => {
     const target = entries.find((entry) => entry.id === id);
@@ -137,7 +152,7 @@ export function createCurrentPersonalCosmosOwner({ world, language, onFocus, ini
       return { status, entries, camera: status === 'READY' ? camera : null, focusId };
     },
     subscribe: (listener) => changes.subscribe(listener),
-    setEnvelope: (next) => { envelope = next; },
+    setEnvelope: (next) => { envelope = next; window.setGlass(viewOf(next)); },
     pan: (tx, ty) => {
       if (camera === null) return { outcome: 'NOT_READY' };
       const moved = panField(camera, tx, ty);
@@ -182,10 +197,14 @@ export function createCurrentPersonalCosmosOwner({ world, language, onFocus, ini
       publish();
       return true;
     },
-    compile: () => compiled([lastThreads, relations, focusId]),
+    compile: () => {
+      if (camera !== null && camera !== looked) { looked = camera; window.look(cosmosCameraOf(camera)); }
+      return compiled([lastThreads, relations, focusId, window.revision()]);
+    },
     // The family word, and the served name when there is one — never an invented one.
     labelOf: (id) => {
-      const name = entries.find((entry) => entry.id === id)?.thread.name.text ?? null;
+      const threadId = currentThreadIdOf(id);
+      const name = threadId === null ? null : nameOf(threadId);
       return name === null ? copy.family.THREAD : `${copy.family.THREAD} · ${name}`;
     },
     // MAP-RECOVERY-01 FIX-2: the focused topic's established relations, each named by the OTHER topic as served (the
@@ -195,7 +214,7 @@ export function createCurrentPersonalCosmosOwner({ world, language, onFocus, ini
       if (focused === null) return [];
       return relations.filter((r) => r.a === focused || r.b === focused).map((r) => {
         const other = r.a === focused ? r.b : r.a;
-        const name = entries.find((entry) => entry.threadId === other)?.thread.name.text ?? null;
+        const name = nameOf(other);
         return { id: `${r.a}|${r.b}`, label: fill(words.relationWith, name ?? copy.family.THREAD) };
       });
     },
@@ -203,8 +222,11 @@ export function createCurrentPersonalCosmosOwner({ world, language, onFocus, ini
 
   return {
     ...owner,
+    look(camera) { if (window.look(camera)) publish(); },
+    cover: (cameras, ready) => window.cover(cameras, ready),
     held: () => ({ camera, focusThreadId: focusId === null ? null : currentThreadIdOf(focusId) }),
     dispose() {
+      window.dispose();
       unsubscribe();
       owner.dispose();
       changes.clear();

@@ -1,15 +1,34 @@
 /**
- * R3 WP2 (AM-02, AM-03): the live map between the REAL server packing and the phone's part store - one read for the five
+ * R3 WP2 (AM-02, AM-03): the live map between the server's answer and the phone's part store - one read for the five
  * depths, only what changed on the wire, nothing forgotten ever brought back, and the region ahead of the camera asked once.
  */
 import type { HistoricalDisclosure } from '@andeel/runtime';
 
-import { heldParts, packMapAnswer } from '../../../../api/src/historical-projection/map-parts';
-import { createProjectionCoordinator } from '../../integration/projection/projection-coordinator';
 import { createKnowledgeObserver } from '../../cosmos/product/knowledge-motion';
 import {
   HistoricalDisclosureCache, HistoricalProjectionApiClient, coversLook, createMapPartStore, createRegionPlanner, detailOf, knowsTopic, type HistoricalFetchLike, type MapLook,
-} from '..';
+} from '../../projection';
+import { createProjectionCoordinator } from '../projection/projection-coordinator';
+
+/** The answer's shape as the API writes it (apps/api map-parts.ts, whose spec pins the same shape): long lists named by part, only the parts not held sent. */
+function packMapAnswer(value: unknown, held: ReadonlySet<string>, beside: Readonly<Record<string, unknown>>): string {
+  const parts: Record<string, unknown[]> = {};
+  const pack = (node: unknown): unknown => {
+    if (Array.isArray(node) && node.length >= 24) {
+      const every = Math.max(32, Math.ceil(node.length / 128)); const names: string[] = [];
+      for (let i = 0; i < node.length;) { // a part ends where an entry's own words say so, as the server cuts
+        let end = i + 1; while (end < node.length && end - i < every * 4 && hash(JSON.stringify(node[end - 1])) % every !== 0) end += 1;
+        const body = node.slice(i, end); const words = JSON.stringify(body); const name = `${hash(words)}-${hash(`${words}|`)}`.padEnd(16, '_').slice(0, 16);
+        names.push(name); if (!held.has(name)) parts[name] = body; i = end;
+      }
+      return { $parts: names };
+    }
+    if (Array.isArray(node)) return node.map(pack);
+    return node !== null && typeof node === 'object' ? Object.fromEntries(Object.entries(node).map(([key, inner]) => [key, pack(inner)])) : node;
+  };
+  return JSON.stringify({ map: 1, ...beside, value: pack(value), parts });
+}
+function hash(text: string): number { let h = 2166136261; for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 16777619); return ((h ^ (h >>> 15)) >>> 0) % 9973; }
 
 const SESSION = 's-1';
 const id = (n: number) => `t-${String(n).padStart(5, '0')}`;
@@ -38,7 +57,7 @@ function disclosed(w: World, detail: (n: number) => boolean): { value: Historica
   };
 }
 
-/** The server as it answers: the real packing, and what each answer cost. */
+/** The server as it answers, and what each answer cost. */
 function server(w: () => World, plain = false) {
   const asked: { held: number; regions: string; bytes: number }[] = [];
   let hold: Promise<void> | null = null;
@@ -52,7 +71,7 @@ function server(w: () => World, plain = false) {
     const rank = ['WORLD', 'THREAD', 'SESSION', 'ANALYTICAL_OBJECT', 'SOURCE_PROVENANCE'].indexOf(depth);
     const text = plain
       ? JSON.stringify({ ...value, depth, thread: rank >= 1 ? value.thread : withheld, session: rank >= 2 ? value.session : withheld, analyticalObject: rank >= 3 ? value.analyticalObject : withheld, sourceProvenance: rank >= 4 ? value.sourceProvenance : withheld })
-      : packMapAnswer(value, heldParts(headers['x-andeel-held']), { detail });
+      : packMapAnswer(value, new Set((headers['x-andeel-held'] ?? '').split(',')), { detail });
     asked.push({ held: (headers['x-andeel-held'] ?? '').split(',').filter((h) => h !== '').length, regions: headers['x-andeel-regions'] ?? '', bytes: text.length });
     return { ok: true, status: 200, json: async () => JSON.parse(text) as unknown };
   };

@@ -277,7 +277,8 @@ test('AC-01 — every bootstrap request is authorized at the request, not at con
   assert.match(entry, /const authorized = authorizedFetchFor\(state\.authGeneration\);/u, 'one seam per attempt, bound to the identity');
   assert.match(entry, /conversation: new ConversationSessionApiClient\(\{ baseUrl: config\.apiBaseUrl, fetch: authorized \}\)/u);
   assert.match(entry, /temporal: new TemporalApiClient\(\{ baseUrl: config\.apiBaseUrl, accessToken: NO_CAPTURED_CREDENTIAL, fetch: authorized \}\)/u);
-  assert.match(entry, /projection: new HistoricalProjectionApiClient\(\{\n\s*baseUrl: config\.apiBaseUrl,\n\s*accessToken: NO_CAPTURED_CREDENTIAL,\n\s*fetch: authorized,\n\s*\}\)/u);
+  // RE-ANCHORED by R3 WP2 (0328, the Product Owner's approval of 2026-12-31; declared): and the parts it holds, one store for each identity.
+  assert.match(entry, /projection: new HistoricalProjectionApiClient\(\{\n\s*baseUrl: config\.apiBaseUrl,\n\s*accessToken: NO_CAPTURED_CREDENTIAL,\n\s*fetch: authorized,\n\s*parts: mapPartsFor\(state\.authGeneration\),\n\s*\}\)/u);
   // THE DEFECT, named exactly. `TemporalApiConfig` and `HistoricalProjectionApiConfig` read their
   // token on every request and expose no setter, so a live token captured in a CONSTRUCTOR here is
   // presented for the life of that client — and `authGeneration` is stable across a refresh, so

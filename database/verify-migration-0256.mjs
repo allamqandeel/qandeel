@@ -35,6 +35,7 @@ import { createPersonalReplayRuntime, runVerifier } from './replay-personal-veri
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { fixtureCall } from './live-call-0189-anchor.mjs';
 import { EDITED_0259, reverse0259, setBasedBar0259Applied } from './isr-01-0259-anchor.mjs';
+import { holder0328 } from './r3-0328-anchor.mjs'; // R3 WP2 (0328, declared: V1's and V2's text lives in a private core)
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
@@ -382,7 +383,7 @@ async function verifyCatalogue(report) {
       for (const mark of ['ISR-01 (0256) DEC-14 (K5)', "s.kind = k.kind || '_KEPT'", "r.state IN ('PENDING', 'EXPANDED')"]) assert.ok(closure.includes(mark), `the closure relation carries ${mark}`);
     }
     for (const [fn, marks] of Object.entries(EDITED)) {
-      const live = (await one('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [fn])).prosrc;
+      const live = (await one('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [await holder0328(rows, fn)])).prosrc;
       const src = setBased && EDITED_0259.includes(fn) ? reverse0259(live.replace(/\r\n/gu, '\n'), fn) : live;
       for (const mark of marks) assert.ok(src.includes(mark), `${fn} carries ${mark}`);
     }
@@ -728,7 +729,7 @@ async function verifyControls(report) {
     assert.deepEqual(drawn?.origin, { sessionId: w.s1, sp: 1 }, 'N4 drawn, its origin the deleted conversation');
   });
   await scenario('N5 NEGATIVE CONTROL: without the coalesce the Session-bound projection answers null for a detached topic (a non-boolean the wire refuses)', async () => {
-    await rewrite('public.get_session_historical_projection_v1(uuid,integer)', 'coalesce(t.established_session_id = p_session_id, false)', 't.established_session_id = p_session_id');
+    await rewrite(await holder0328(rows, 'public.get_session_historical_projection_v1(uuid,integer)'), 'coalesce(t.established_session_id = p_session_id, false)', 't.established_session_id = p_session_id');
     const w = await world();
     assert.equal(await del(w.u, 'SESSION', w.s1), 'DELETED');
     assert.equal(await erase((await runOf(w.u, 'SESSION', w.s1)).id), 'ERASED');

@@ -94,7 +94,7 @@ export function personalScene(scene: MapScene, inspectedKey: string | null, rtl:
       }
     }
   }
-  const focusId = inspectedKey === null ? null : entities.find((e) => e.id === inspectedKey || e.id.startsWith(`${inspectedKey}@`))?.id ?? null;
+  const focusId = focusedMark(entities, inspectedKey);
   const placed = new Set(entities.filter((e) => e.kind === 'THREAD').map((e) => e.id));
   const ties: Tie[] = relations.map((r) => ({ a: `THREAD:${r.a}`, b: `THREAD:${r.b}` })).filter((t) => placed.has(t.a) && placed.has(t.b));
   // LIVE-KNOWLEDGE-MOTION-01: the marks the owner's knowledge motion names, so that their drawing can be resolved alone.
@@ -126,6 +126,38 @@ export function personalStageWords(disclosure: WordsDisclosure, copy: ReadingWor
 export function rungWordsOf(own: readonly (StageWords | null)[]): (StageWords | null)[] {
   const session = PERSONAL_DEPTHS.indexOf('SESSION');
   return own.map((words, rung) => (rung === session ? own[PERSONAL_DEPTHS.indexOf('ANALYTICAL_OBJECT')] ?? null : words));
+}
+
+/** The mark an inspected object is: its own, or its first appearance. */
+export const focusedMark = (entities: readonly Entity[], inspectedKey: string | null): string | null =>
+  (inspectedKey === null ? null : entities.find((e) => e.id === inspectedKey || e.id.startsWith(`${inspectedKey}@`))?.id ?? null);
+
+const MARK_FACTS = ['kind', 'x', 'y', 'dye', 'label', 'hostId', 'ordinal', 'solid', 'fromRung', 'region'] as const;
+/**
+ * R3 WP2 (AM-03): one object for one mark while nothing of it changes, across the rungs that draw it and the answers that
+ * bring it again, so what was prepared from it is not prepared again. A mark no answer brings any more is not kept.
+ */
+export function createMarkKeeper(): (rungs: readonly (SceneInput | null)[]) => (SceneInput | null)[] {
+  let kept = new Map<string, Entity>();
+  let last: readonly (SceneInput | null)[] = [];
+  return (rungs) => {
+    const next = new Map<string, Entity>();
+    const out = rungs.map((scene, rung) => {
+      if (scene === null) return null;
+      const before = last[rung]?.entities;
+      let same = before?.length === scene.entities.length;
+      const entities = scene.entities.map((e, i) => {
+        const known = next.get(e.id) ?? kept.get(e.id);
+        const mark = known !== undefined && MARK_FACTS.every((fact) => known[fact] === e[fact]) ? known : e;
+        next.set(e.id, mark);
+        if (same && before![i] !== mark) same = false;
+        return mark;
+      });
+      return { ...scene, entities: same ? before! : entities };
+    });
+    kept = next; last = out;
+    return out;
+  };
 }
 
 const EMPTY_LAYER = (rung: number): StageLayer => ({ rung, sprites: [], lines: [], labels: [], hits: [] });

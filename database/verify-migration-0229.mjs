@@ -773,12 +773,14 @@ async function verifyHistory(report) {
       const fx = await historyFixture();
       const lh = fx.c.liveHead;
       const turn = await commandTurn(fx, { kind, outcome, target: fx.residence, message: 'انسى موضوع السكن ده.' });
-      assert.equal(statusIn(await known(fx.P, fx.c.session, lh), fx.residence), 'ACTIVE', `H-B ${kind}: before the establishment, ACTIVE`);
+      // RE-ANCHORED by R3 WP2 (0328 / AM-03, declared): what the person asked to forget leaves their map at once, at every position; what is only no longer used stays.
+      const forgotten = kind === 'FORGET'; const shown = (was) => (forgotten ? 'UNKNOWN' : was);
+      assert.equal(statusIn(await known(fx.P, fx.c.session, lh), fx.residence), shown('ACTIVE'), `H-B ${kind}: before the establishment, ACTIVE`);
       const positions = await establishExchange(fx, turn);
       const last = positions.user.at(-1);
-      assert.equal(statusIn(await known(fx.P, fx.c.session, last - 1), fx.residence), 'ACTIVE', `H-B ${kind}: before the end of the message, ACTIVE`);
+      assert.equal(statusIn(await known(fx.P, fx.c.session, last - 1), fx.residence), shown('ACTIVE'), `H-B ${kind}: before the end of the message, ACTIVE`);
       const k = await known(fx.P, fx.c.session, last);
-      assert.deepEqual([statusIn(k, fx.residence), statusIn(k, fx.work)], [status, 'ACTIVE'], `H-B ${kind}: ${status} from the command turn's position, the other fact untouched`);
+      assert.deepEqual([statusIn(k, fx.residence), statusIn(k, fx.work)], [shown(status), 'ACTIVE'], `H-B ${kind}: ${status} from the command turn's position, the other fact untouched`);
     }
   });
 

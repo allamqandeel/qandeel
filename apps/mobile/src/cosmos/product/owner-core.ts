@@ -87,6 +87,10 @@ export interface CosmosWorldOwner {
   /** Move the camera to a FAR-point position at the current rung (the "go to the nearest" act): one pan. */
   goTo(x: number, y: number): boolean;
   labelOf(id: string): string;
+  /** R3 WP2: the stage's own camera moved (a finger still holds it, or an overview): prepare what lies around it now. */
+  look?(camera: NasijCamera): void;
+  /** R3 WP2: the stage's camera is about to go through these views (`./world-window`). */
+  cover?(cameras: readonly NasijCamera[], ready?: () => void): 'WHOLE' | 'READY' | 'PREPARING';
   dispose(): void;
 }
 

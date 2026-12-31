@@ -26,6 +26,7 @@
 // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0294, QAN-BL-INTEL-43, 2026-12-23; declared): 0294's counted edits of the
 // derived Readings (the barred set read once) are undone before the body is compared.
 import { SESSION_MAP_0326, before0326 } from './r3-0326-anchor.mjs';
+import { before0328, holder0328 } from './r3-0328-anchor.mjs'; // R3 WP2 (0328, declared: V1's and V2's text lives in a private core)
 import { before0294 } from './isr-01-0294-anchor.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -62,7 +63,7 @@ const READERS = Object.freeze({
   'public.get_my_thread_conversations_v1(uuid,timestamp with time zone,uuid,integer)': ["subject_barred_v1(caller, 'THREAD', p_thread_id)"],
   'public.get_user_current_personal_world_v1()': ["barred_ids_v1(caller, 'THREAD')"],
   'public.get_my_thread_knowledge_v2(uuid,integer,integer,text)': ['barred_set_v1(', "subject_barred_v1(caller, 'THREAD'"],
-  'public.server_read_thread_relations_v1(uuid,uuid[],uuid,integer)': ["subject_barred_v1(p_user_id, 'THREAD'"],
+  'public.server_read_thread_relations_v1(uuid,uuid[],uuid,integer)': ["barred_ids_v1(p_user_id, 'THREAD')"], // R3 WP2 (0328, declared): the same bar, read once
   'public.get_my_reading_context_v5(uuid,text[],real[],text,integer,integer)': ["barred_ids_v1(auth.uid(), 'READING')", "barred_ids_v1(auth.uid(), 'THREAD')"],
   'public.server_unified_retrieval_v1(uuid,text,text[],real[],text,integer,text[],uuid,uuid,timestamp with time zone,integer)': ['unbarred_knowledge_items_v1(p_user_id)'],
   'public.server_cognition_read_filter_v1(uuid,text,uuid[])': ['barred_set_v1('],
@@ -295,7 +296,7 @@ async function rewriteBody(fn, body) {
   assert.ok(!(await one('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [fn])).prosrc.includes('ISR-01 (0263'), `${fn}: the control installs the pre-0263 body`);
 }
 // RE-ANCHORED by R3 WP4-A (0326, declared): what 0326 added to the session map reads 0263's bar, so it is undone first.
-const pre0263 = async (fn) => { const d = before0294((await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d); return reverse0263(fn === SESSION_MAP_0326 ? before0326(fn, d) : d, fn); };
+const pre0263 = async (fn) => { const d = before0294(before0328(fn, (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d)); return reverse0263(fn === SESSION_MAP_0326 ? before0326(fn, d) : d, fn); };
 
 // ------------------------------------------------------------------------------------------------------------ catalogue
 async function verifyCatalogue(report) {
@@ -303,7 +304,7 @@ async function verifyCatalogue(report) {
     await owner();
     assert.deepEqual(EDITED_0263, [RESTING_0263, ATTENTION_0263, RESOLVE_TOPIC_0263, SESSION_MAP_0263, CONVERSATIONS_0263], 'the declared edits are exactly these five functions');
     for (const fn of EDITED_0263) {
-      const live = before0294((await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d.replace(/\r\n/gu, '\n'));
+      const live = before0294(before0328(fn, (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d.replace(/\r\n/gu, '\n')));
       for (const e of declaredEdits0263(fn)) assert.equal(live.split(e.to).length - 1, e.count, `${fn}: carries 0263's edit`);
       assert.ok(!reverse0263(live, fn).includes('0263'), `${fn}: reverses to the pre-0263 body`);
     }
@@ -316,7 +317,7 @@ async function verifyCatalogue(report) {
       const live = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d.replace(/\r\n/gu, '\n');
       for (const e of declaredEdits0253(fn)) assert.equal(live.split(e.to).length - 1, e.count, `${fn}: 0253's edit kept verbatim`);
     }
-    const map = (await one('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [SESSION_MAP_0263])).prosrc;
+    const map = (await one('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [await holder0328(rows, SESSION_MAP_0263)])).prosrc;
     assert.ok(map.includes("'origin', CASE WHEN t.established_session_id IS NULL THEN 'null'::jsonb /* ISR-01 (0256) DEC-14 */"), 'the session map keeps 0256\'s edit');
     const pages = (await one('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [CONVERSATIONS_0263])).prosrc;
     assert.ok(pages.includes("AND NOT cognition_private.subject_barred_v1(caller, 'SESSION', l.sid) -- ISR-01 (0256) DEC-14: never a deleted conversation"), 'the page keeps 0256\'s edit');
@@ -332,8 +333,8 @@ async function verifyCatalogue(report) {
       AND NOT prosecdef AND proconfig IS NULL AND provolatile = 's' AND prolang = (SELECT oid FROM pg_language WHERE lanname = 'sql')`), 2, 'the relations stay inlinable SQL');
     // THE READER AUDIT: every reader's body reads the one bar.
     for (const [fn, marks] of Object.entries(READERS)) {
-      const src = (await one('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [fn])).prosrc;
-      for (const mark of marks) assert.ok(src.includes(mark), `${fn} reads the bar: ${mark}`);
+      const src = (await one('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [await holder0328(rows, fn)])).prosrc.replaceAll('barred_ids_v1(auth.uid(),', 'barred_ids_v1(caller,');
+      for (const mark of marks.map((m) => m.replaceAll('barred_ids_v1(auth.uid(),', 'barred_ids_v1(caller,'))) assert.ok(src.includes(mark), `${fn} reads the bar: ${mark}`);
     }
     // Every helper the readers call resolves to the one relation.
     for (const fn of ['cognition_private.subject_barred_v1(uuid,text,uuid)', 'cognition_private.barred_ids_v1(uuid,text)', 'cognition_private.reading_barred_v1(uuid,uuid)',

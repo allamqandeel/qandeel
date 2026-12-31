@@ -5,7 +5,7 @@
 // elements with CanvasKit, which is how the look is checked without a device).
 
 import { Atlas, Fill, Group, ImageShader, LinearGradient, Path, RadialGradient, Rect, type SkImage, type Transforms3d } from '@shopify/react-native-skia';
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import type { SharedValue } from 'react-native-reanimated';
 
 import { TINT } from '../core/stage';
@@ -36,6 +36,19 @@ export function Sprites({ atlas, instances }: { readonly atlas: SkImage; readonl
   );
 }
 
+/** R3 WP2: one part of a rung drawn as parts; kept as it is while its prepared drawing is. */
+const PartDraws = memo(function PartDraws({ part, atlas, mode }: { readonly part: PreparedRung; readonly atlas: SkImage | null; readonly mode: OverdrawMode }) {
+  return (
+    <>
+      {atlas === null ? null : <Sprites atlas={atlas} instances={mode === 'NO_BODIES' ? part.lights : part.full} />}
+      {part.lines.map((set) => (
+        <Path key={set.key} path={set.path} style="stroke" strokeCap="round" strokeJoin="round" strokeWidth={set.width}
+          color={set.color} opacity={set.alpha} blendMode="plus" />
+      ))}
+    </>
+  );
+});
+
 /**
  * One rung: its atlas draw(s), one stroked path per hairline set and (Shared) its horizon, under one opacity.
  * LIVE-KNOWLEDGE-MOTION-01: `children` are the rung's movers (`MoverDraws`), drawn under the same opacity.
@@ -50,7 +63,8 @@ export function RungDraws({ layer, atlas, mode, opacity, hair, children }: {
   const gold = rgbOf(TINT.GOLD);
   return (
     <Group opacity={opacity}>
-      {atlas === null ? null : <Sprites atlas={atlas} instances={mode === 'NO_BODIES' ? layer.lights : layer.full} />}
+      {layer.parts?.map((part) => <PartDraws key={part.key} part={part} atlas={atlas} mode={mode} />)}
+      {atlas === null || layer.parts !== undefined ? null : <Sprites atlas={atlas} instances={mode === 'NO_BODIES' ? layer.lights : layer.full} />}
       {layer.lines.map((set) => (
         <Path key={set.key} path={set.path} style="stroke" strokeCap="round" strokeJoin="round" strokeWidth={set.width}
           color={set.color} opacity={set.alpha} blendMode="plus" />

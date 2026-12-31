@@ -21,6 +21,7 @@ import process from 'node:process';
 import pg from 'pg';
 import { attributeFixtureSelf } from './verifier-memory-subject-fixture.mjs';
 import { asOfProjectionRole0266 } from './isr-01-0266-anchor.mjs';
+import { holder0328 } from './r3-0328-anchor.mjs'; // R3 WP2 (0328, declared: V1's and V2's text lives in a private core)
 
 const { Client } = pg;
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required. Add it to the ignored local .env file.');
@@ -134,18 +135,19 @@ try {
   await q('BEGIN');
 
   stage = 'T0 catalogue';
+  // RE-ANCHORED by R3 WP2 (0328, declared): each projection's text lives in its own private core.
   const [catalogue] = await rows(
     `SELECT p.prosecdef, r.rolname AS owner, EXISTS (SELECT 1 FROM unnest(p.proconfig) cfg WHERE cfg LIKE 'search_path=%') AS pinned,
             has_function_privilege('anon', p.oid, 'EXECUTE') AS anon_can, has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authenticated_can,
             pg_get_function_result(p.oid) = pg_get_function_result($2::text::regprocedure) AS same_shape,
-            position('hypothesis_evidence_change_core_v1' IN p.prosrc) > 0 AS gated
-       FROM pg_proc p JOIN pg_roles r ON r.oid = p.proowner WHERE p.oid = $1::text::regprocedure`, [V2, V1]);
+            (SELECT position('hypothesis_evidence_change_core_v1' IN h.prosrc) > 0 FROM pg_proc h WHERE h.oid = $3::text::regprocedure) AS gated
+       FROM pg_proc p JOIN pg_roles r ON r.oid = p.proowner WHERE p.oid = $1::text::regprocedure`, [V2, V1, await holder0328(rows, V2)]);
   assert.deepEqual(catalogue, { prosecdef: true, owner: 'postgres', pinned: true, anon_can: false, authenticated_can: true, same_shape: true, gated: true });
   if ((await rows("SELECT 1 FROM pg_roles WHERE rolname = 'service_role'")).length === 1) {
     const [{ can }] = await rows("SELECT has_function_privilege('service_role', $1::text::regprocedure, 'EXECUTE') AS can", [V2]);
     assert.equal(can, false, 'service_role does not execute V2');
   }
-  const [{ v1gated }] = await rows("SELECT position('hypothesis_evidence_change_core_v1' IN prosrc) > 0 AS v1gated FROM pg_proc WHERE oid = $1::text::regprocedure", [V1]);
+  const [{ v1gated }] = await rows("SELECT position('hypothesis_evidence_change_core_v1' IN prosrc) > 0 AS v1gated FROM pg_proc WHERE oid = $1::text::regprocedure", [await holder0328(rows, V1)]);
   assert.equal(v1gated, false, 'V1 (0072) is not replaced: the gate is V2\'s alone');
 
   stage = 'fixture';

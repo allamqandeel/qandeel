@@ -46,7 +46,9 @@ test('0198 is the last migration, forward-only, one transaction, and replaces no
   // 2026-12-15; a declared re-anchor): 0266 names V1 in a REVOKE (no application role executes it any more), which is no
   // definition; a definition is a CREATE [OR REPLACE] FUNCTION statement, and 0072 still writes the only one.
   const definitions = migrations.filter((name) => /CREATE (?:OR REPLACE )?FUNCTION public\.get_session_historical_projection_v1\(/u.test(read(`../migrations/${name}`)));
-  assert.deepEqual(definitions, ['0072_historical_coverage_projection_disclosure_v1.sql'], 'V1 is defined once, in 0072');
+  // RE-ANCHORED by R3 WP2 (0328, the Product Owner's approval of 2026-12-31; declared): V1's text moved whole into the private core session_knowledge_at_v1, and V1 is that core asked for everything.
+  assert.deepEqual(definitions, ['0072_historical_coverage_projection_disclosure_v1.sql', '0328_r3_wp2_cosmos_scalability_v1.sql'], 'V1 is defined in 0072, and restated by 0328 over its own text');
+  assert.match(read('../migrations/0328_r3_wp2_cosmos_scalability_v1.sql'), /FUNCTION public\.get_session_historical_projection_v1\([\s\S]{0,1400}?FROM public\.session_knowledge_at_v1\(p_session_id, p_tc, NULL\)/u);
 });
 
 test('A — the alias ledger is owner-scoped, append-only, client-unreachable, and leaves with its Thread', () => {
@@ -133,7 +135,8 @@ test('the API reaches V2 and the alias through the two 0198 commands only, owner
   // migration 0212; a declared re-anchor): a fourth read, 0212's owner-scoped list of ONE topic's conversations (the
   // caller's token, the topic and a keyset cursor, a page of 50 and no cap). The set stays exact. Previously: three.
   const rpcs = [...projectionRepository.matchAll(/'rpc\/([a-z0-9_]+)'/gu)].map((match) => match[1]).sort();
-  assert.deepEqual(rpcs, ['get_my_thread_conversations_v1', 'get_my_thread_relations_v1', 'get_session_historical_projection_v2', 'get_user_current_personal_world_v1'],
+  // RE-ANCHORED by R3 WP2 (0328, the Product Owner's approval of 2026-12-31; declared): a fifth read, 0328's owner-scoped live map. Previously: four.
+  assert.deepEqual(rpcs, ['get_my_thread_conversations_v1', 'get_my_thread_relations_v1', 'get_session_historical_projection_v2', 'get_session_live_map_v1', 'get_user_current_personal_world_v1'],
     'exactly the V2 projection RPC, the 0199 current-world RPC, the 0211 relations RPC and the 0212 topic-conversations RPC');
   const mapper = api('historical-projection/historical-projection-mapper.ts');
   assert.match(mapper, /const THREAD_KEYS = \['id', 'establishmentPath', 'establishedInSession', 'establishedSp', 'groundingEmergingFocusId', 'home', 'sessionLifecycle', 'name', 'origin'\] as const;/u);

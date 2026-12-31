@@ -22,7 +22,7 @@ import { FilterMode, MipmapMode, Skia, type SkColor, type SkPath, type SkPathBui
 
 import { ATLAS_RECTS } from '../assets/atlas';
 import { TINTS } from '../core/atmosphere';
-import { SPRITE, SPRITE_STRIDE, TINT, layerDigest, rungScale, type Stage, type StageSpan } from '../core/stage';
+import { SPRITE, SPRITE_STRIDE, TINT, layerDigest, rungScale, type Stage, type StageLayer, type StageSpan } from '../core/stage';
 
 export interface PreparedAtlas { readonly sprites: SkRect[]; readonly transforms: SkRSXform[]; readonly colors: SkColor[] }
 export interface PreparedLines { readonly key: string; readonly path: SkPath; readonly color: string; readonly alpha: number; /** World units: points at the rung / 8^rung. */ readonly width: number }
@@ -56,6 +56,8 @@ export interface PreparedRung {
   readonly key: string;
   /** Every Skia object this rung's preparation made, for `disposeRung`. */
   readonly owned: readonly { dispose?: () => void }[];
+  /** R3 WP2: a rung drawn as parts (`StageLayer.tiles`): each prepared, kept and released on its own; the rest here is empty. */
+  readonly parts?: readonly PreparedRung[];
 }
 export interface PreparedStage {
   readonly digest: string;
@@ -120,10 +122,13 @@ const joined = (bodies: PreparedAtlas, lights: PreparedAtlas): PreparedAtlas => 
  */
 export function prepareStage(stage: Stage, movers: readonly StageMover[] = [], previous: PreparedStage | null = null): PreparedStage {
   const horizonKey = stage.horizon === null ? '' : `${stage.horizon.cx},${stage.horizon.cy},${stage.horizon.r}`;
-  const moversKey = movers.map((m) => `${m.key}:${m.id}:${m.below ?? ''}`).join('|');
-  const rungs = stage.layers.map((layer): PreparedRung => {
-    const key = `${layer.rung}#${layerDigest(layer)}#${horizonKey}#${moversKey}`;
-    const same = previous?.rungs.find((rung) => rung.key === key);
+  const held = new Map((previous?.rungs ?? []).flatMap((rung) => [rung, ...(rung.parts ?? [])]).map((rung) => [rung.key, rung] as const));
+  const one = (layer: StageLayer): PreparedRung => {
+    // The movers this layer can draw on their own; a mover it does not hold changes nothing of it (R3 WP2).
+    const spans = new Map((layer.spans ?? []).map((span) => [span.id, span] as const));
+    const here = movers.filter((m) => spans.has(m.id) && (m.below === undefined || layer.rung < m.below));
+    const key = `${layer.rung}#${layerDigest(layer)}#${horizonKey}#${here.map((m) => `${m.key}:${m.id}`).join('|')}`;
+    const same = held.get(key);
     if (same !== undefined) return same;
     const owned: { dispose?: () => void }[] = [];
     const keep = <T extends { dispose?: () => void }>(made: T): T => { owned.push(made); return made; };
@@ -148,10 +153,8 @@ export function prepareStage(stage: Stage, movers: readonly StageMover[] = [], p
 
     // LIVE-KNOWLEDGE-MOTION-01: the movers this rung draws on their own (newest first; one per mark; a host-only mover
     // stops at its `below`), with the instances and polylines their spans own.
-    const spans = new Map((layer.spans ?? []).map((span) => [span.id, span] as const));
     const chosen: { readonly mover: StageMover; readonly span: StageSpan; readonly bodies: PreparedAtlas; readonly lights: PreparedAtlas }[] = [];
-    for (const mover of movers) {
-      if (mover.below !== undefined && layer.rung >= mover.below) continue;
+    for (const mover of here) {
       const span = spans.get(mover.id);
       if (span === undefined || chosen.some((c) => c.mover.id === mover.id)) continue;
       chosen.push({ mover, span, bodies: { sprites: [], transforms: [], colors: [] }, lights: { sprites: [], transforms: [], colors: [] } });
@@ -205,12 +208,24 @@ export function prepareStage(stage: Stage, movers: readonly StageMover[] = [], p
       lights, lines, horizon,
       movers: chosen.map((c, m) => ({ key: c.mover.key, id: c.mover.id, full: joined(c.bodies, c.lights), lights: c.lights, lines: moverLines[m], x: c.span.x, y: c.span.y, host: c.span.host })),
     };
+  };
+  const rungs = stage.layers.map((layer): PreparedRung => {
+    if (layer.tiles === undefined) return one(layer);
+    const parts = layer.tiles.map(one);
+    const key = `[${parts.map((part) => part.key).join(',')}]`;
+    const same = held.get(key);
+    if (same !== undefined) return same;
+    const none: PreparedAtlas = { sprites: [], transforms: [], colors: [] };
+    return { rung: layer.rung, key, owned: [], instanceCount: parts.reduce((sum, part) => sum + part.instanceCount, 0), full: none, lights: none, lines: [], horizon: null, movers: parts.flatMap((part) => part.movers), parts };
   });
   return { digest: stage.digest, rungs, instanceCount: rungs.reduce((sum, rung) => sum + rung.instanceCount, 0) };
 }
 
+/** The rungs that own natives: a rung drawn as parts owns none itself. */
+export const ownedRungsOf = (rungs: readonly PreparedRung[]): readonly PreparedRung[] => rungs.flatMap((rung) => rung.parts ?? [rung]);
+
 export function disposePrepared(prepared: PreparedStage): void {
-  for (const rung of prepared.rungs) disposeRung(rung);
+  for (const rung of ownedRungsOf(prepared.rungs)) disposeRung(rung);
 }
 export function disposeRung(rung: PreparedRung): void {
   for (const made of rung.owned) { try { made.dispose?.(); } catch { /* already released with its runtime */ } }

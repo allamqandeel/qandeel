@@ -54,7 +54,7 @@ import type { NasijCamera } from '../core/camera';
 import { rungScale, type Stage, type StageHit, type StageLabel, type WorldKind } from '../core/stage';
 import { Lens, MoverDraws, PlateFill, RungDraws, VOID, type OverdrawMode } from './parts';
 import { useMirrors, useQuietDerived, useQuietShared } from './quiet-shared';
-import { disposeRung, lightRgbOf, prepareStage, type PreparedMover, type PreparedRung, type PreparedStage, type StageMover } from './prepare';
+import { disposeRung, lightRgbOf, ownedRungsOf, prepareStage, type PreparedMover, type PreparedRung, type PreparedStage, type StageMover } from './prepare';
 import {
   KNOWLEDGE_SLOTS, SETTLE_BEZIER, SETTLE_MS, alongTether, clampLs, depthOfLs, knowledgeDurationMs, knowledgeGrowLift, knowledgeLook, knowledgeProgressAt, layerAlphaAt, percentileOf,
   plateMotions, plateOffsetOf, stepForLs, uiNow, unheldMaskOf, type PlateMotion,
@@ -136,6 +136,8 @@ export interface CosmosCanvasProps {
    * gesture here). The host's guided camera yields from this moment, before the gesture ends.
    */
   readonly onGestureStart?: () => void;
+  /** R3 WP2: the fingers have moved the world this far (never per frame; only while a gesture lasts). */
+  readonly onLook?: (camera: Camera3) => void;
   /**
    * One completed pinch: the step its ratio asks for (or none), the point the fingers held, and the camera at release.
    * MAP-RECOVERY-01: in the Personal world, `named` is the topic whose DRAWN name the fingers held (the same `labelBodyAt`
@@ -895,7 +897,8 @@ const LabelLayer = memo(function LabelLayer({ layout, origin, focusY, width, hei
  * canvas has committed the tree that no longer draws it; one that is current again inside that moment (carried into the next
  * preparation, or an effect replayed by React) is simply kept. On unmount everything pending is released by its timer.
  */
-function useOwnedRungs(rungs: readonly PreparedRung[]): void {
+function useOwnedRungs(drawn: readonly PreparedRung[]): void {
+  const rungs = useMemo(() => ownedRungsOf(drawn), [drawn]);
   const pending = useRef(new Map<PreparedRung, ReturnType<typeof setTimeout>>());
   useEffect(() => {
     const waiting = pending.current;
@@ -1282,6 +1285,22 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
     host.props().onViewSize?.(width, height);
   }, [host, jump, vh, vw]);
 
+  // R3 WP2: while the fingers move the world, the host is told where it has got to each time a third of a glass has gone by,
+  // so what lies ahead is prepared before it is reached. Nothing is told where the host does not ask.
+  const looking = useSharedValue(0); const toldX = useSharedValue(0); const toldY = useSharedValue(0); const toldLs = useSharedValue(0);
+  const asksLook = props.onLook !== undefined;
+  useEffect(() => { looking.set(asksLook ? 1 : 0); }, [asksLook, looking]);
+  const emitLook = useCallback((cx: number, cy: number, scale: number) => host.props().onLook?.({ cx, cy, scale }), [host]);
+  const tell = useCallback((from: boolean) => {
+    'worklet';
+    if (looking.get() === 0) return;
+    const s = Math.exp(ls.get());
+    const cx = wx.get() + (vw.get() / 2 - sx.get()) / s; const cy = wy.get() + (fyTarget.get() - sy.get()) / s;
+    if (!from && Math.abs(cx - toldX.get()) * s < vw.get() * 0.3 && Math.abs(cy - toldY.get()) * s < vh.get() * 0.3 && Math.abs(ls.get() - toldLs.get()) < 0.7) return;
+    toldX.set(cx); toldY.set(cy); toldLs.set(ls.get());
+    if (!from) scheduleOnRN(emitLook, cx, cy, s);
+  }, [emitLook, fyTarget, looking, ls, sx, sy, toldLs, toldX, toldY, vh, vw, wx, wy]);
+
   // ── gestures: worklets that only move the shared values ─────────────────────────────────────────────────────────
   const gesture = useMemo(() => {
     const begin = () => {
@@ -1297,6 +1316,7 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
         // A new measurement begins with the gesture.
         frameCount.set(0); inputCount.set(0); probeSkip.set(1); probeKind.set(0); probing.set(1);
         scheduleOnRN(beginGesture);
+        tell(true);
       }
       active.set(active.get() + 1);
       if (pendingInput.get() === 0) pendingInput.set(uiNow());
@@ -1323,6 +1343,7 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
         // from the first one; counting the pan's average here as well would move the world twice.
         if (pinching.get() === 1) return;
         sx.set(sx.get() + event.changeX); sy.set(sy.get() + event.changeY);
+        tell(false);
       })
       .onEnd(() => { 'worklet'; finish(); });
     const pinch = Gesture.Pinch().withTestId('cosmos-pinch')
@@ -1351,6 +1372,7 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
         sx.set(sx.get() + (event.focalX - focalLastX.get())); sy.set(sy.get() + (event.focalY - focalLastY.get()));
         focalLastX.set(event.focalX); focalLastY.set(event.focalY);
         if (event.scale > 0) ls.set(clampLs(lsAtPinchStart.get() + Math.log(event.scale), rungs.get()));
+        tell(false);
       })
       .onEnd(() => { 'worklet'; pinching.set(0); finish(); });
     const tap = Gesture.Tap().withTestId('cosmos-tap').maxDistance(8).maxDuration(400)
@@ -1363,7 +1385,7 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
       });
     // The first to activate wins: a drag or a pinch cancels the tap, and a completed tap never becomes a drag.
     return Gesture.Race(Gesture.Simultaneous(pan, pinch), tap);
-  }, [active, beginGesture, emitPanEnd, emitPinchEnd, emitTap, flyT, flying, focalLastX, focalLastY, frameCount, fy, fyTarget, inputCount, ls, lsAtGestureStart, lsAtPinchStart, pendingInput, pinched, pinching, probeKind, probeSkip, probing, rungs, settleT, sx, sy, vw, wx, wy]);
+  }, [active, beginGesture, emitPanEnd, emitPinchEnd, emitTap, flyT, flying, focalLastX, focalLastY, frameCount, fy, fyTarget, inputCount, ls, lsAtGestureStart, lsAtPinchStart, pendingInput, pinched, pinching, probeKind, probeSkip, probing, rungs, settleT, sx, sy, vw, wx, wy, tell]);
 
   // ── owned Skia resources ────────────────────────────────────────────────────────────────────────────────────────
   // Slice D-1 (2026-11-20): a stage object that compiles to the SAME content (its digest, over sprites, hairlines and

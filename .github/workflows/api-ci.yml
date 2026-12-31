@@ -2152,6 +2152,10 @@ jobs:
       # empty ones omitted, another person's never, a deleted one gone at once, and the unpaged v1 retired.
       - name: Verify the paged conversation list (0327) against real PostgreSQL
         run: node --env-file-if-exists=.env database/verify-migration-0327.mjs
+      # R3 WP2 (0328): the live map at any size - every topic and link of a person of 300, the knowledge of the regions asked for, what is forgotten withheld,
+      # and the definitions it replaced answering the same (negative controls).
+      - name: Verify the live map at any size (0328) against real PostgreSQL
+        run: node --env-file-if-exists=.env database/verify-migration-0328.mjs
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

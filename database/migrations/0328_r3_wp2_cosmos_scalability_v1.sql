@@ -508,11 +508,11 @@ BEGIN
    CROSS JOIN LATERAL (
      WITH reliance AS MATERIALIZED (
        SELECT DISTINCT e.value ->> 'id' AS reading_id,
-              coalesce((SELECT public.hypothesis_evidence_change_core_v1(
-                                 h.user_id, h.id, h.supporting_evidence_ids, h.contradicting_evidence_ids, CURRENT_TIMESTAMP)
+              coalesce((SELECT CASE WHEN x.change = 'NONE' AND h.id = ANY (r3_hidden_readings) THEN 'REVIEW_PENDING' ELSE x.change END /* 0328: hidden from its owner's view, hidden here */
                           FROM public.hypotheses h
+                         CROSS JOIN LATERAL (SELECT public.hypothesis_evidence_change_core_v1(h.user_id, h.id, h.supporting_evidence_ids, h.contradicting_evidence_ids, CURRENT_TIMESTAMP) AS change) x
                          WHERE h.id = (e.value ->> 'id')::uuid AND h.user_id = caller
-                           AND NOT (h.id = ANY (isr_barred_readings || r3_hidden_readings /* 0328 */))), 'REVIEW_PENDING') AS change   -- ISR-01 (0263): a barred Reading withheld
+                           AND NOT (h.id = ANY (isr_barred_readings))), 'REVIEW_PENDING') AS change   -- ISR-01 (0263): a barred Reading withheld
          FROM jsonb_array_elements(v.readings) AS e(value)
      ), said AS MATERIALIZED (
        -- 0326 (A5): the person's own words in this conversation that a Reading rests on: its supporting evidence, the message that evidence was learned from, that
@@ -650,9 +650,22 @@ BEGIN
     IF NOT FOUND THEN v_baseline := -1; END IF;
   END IF;
   RETURN QUERY
+  -- 0328: a relation corrected since (0242's ledger: the person, or ANDEEL's own review) had no reader here, so the map kept the relation it corrected. The latest
+  -- correction in view answers for its pair unless the pair was understood again after it; the person's own always answers.
+  WITH corrected AS (
+    SELECT DISTINCT ON (least(c.thread_id, c.related_thread_id), greatest(c.thread_id, c.related_thread_id))
+           least(c.thread_id, c.related_thread_id) AS a, greatest(c.thread_id, c.related_thread_id) AS b,
+           CASE WHEN c.thread_id < c.related_thread_id THEN c.relation WHEN c.relation = 'PART_OF' THEN 'CONTAINS' WHEN c.relation = 'CONTAINS' THEN 'PART_OF' ELSE c.relation END AS relation,
+           c.anchor_session_id AS at_session, c.anchor_sp AS at_sp, c.committed_at, c.author
+      FROM cognition_private.understanding_revisions c
+     WHERE c.user_id = p_user_id AND c.revision_kind = 'RELATION' AND c.thread_id = ANY (p_thread_ids) AND c.related_thread_id = ANY (p_thread_ids)
+       AND cognition_private.revision_in_view_v1(c.id, p_as_of_session_id, p_as_of_sp)
+     ORDER BY 1, 2, (c.author = 'PERSON') DESC, c.seq DESC)
   SELECT latest.thread_id, latest.related_thread_id, latest.relation, latest.understood_session_id, latest.understood_sp
-    FROM (SELECT DISTINCT ON (r.thread_id, r.related_thread_id) r.thread_id, r.related_thread_id, r.relation,
-                 r.understood_session_id, r.understood_sp
+    FROM (SELECT coalesce(c.a, u.thread_id) AS thread_id, coalesce(c.b, u.related_thread_id) AS related_thread_id, CASE WHEN x.corrected THEN c.relation ELSE u.relation END AS relation,
+                 CASE WHEN x.corrected THEN c.at_session ELSE u.understood_session_id END AS understood_session_id, CASE WHEN x.corrected THEN c.at_sp ELSE u.understood_sp END AS understood_sp
+            FROM (SELECT DISTINCT ON (r.thread_id, r.related_thread_id) r.thread_id, r.related_thread_id, r.relation,
+                 r.understood_session_id, r.understood_sp, r.created_at
             FROM public.conversation_thread_semantic_relations r
            WHERE r.user_id = p_user_id AND r.thread_id = ANY (p_thread_ids) AND r.related_thread_id = ANY (p_thread_ids)
              AND (p_as_of_session_id IS NULL
@@ -662,7 +675,9 @@ BEGIN
                   OR (r.anchor_world_version IS NOT NULL
                       AND ((r.anchor_session_id = p_as_of_session_id AND r.anchor_session_position IS NOT NULL AND r.anchor_session_position <= p_as_of_sp)
                            OR r.anchor_world_version <= v_baseline)))
-           ORDER BY r.thread_id, r.related_thread_id, r.anchor_world_version DESC NULLS LAST, r.id DESC) latest
+           ORDER BY r.thread_id, r.related_thread_id, r.anchor_world_version DESC NULLS LAST, r.id DESC) u
+            FULL JOIN corrected c ON c.a = u.thread_id AND c.b = u.related_thread_id
+           CROSS JOIN LATERAL (SELECT c.a IS NOT NULL AND (u.thread_id IS NULL OR c.author = 'PERSON' OR c.committed_at >= u.created_at) AS corrected) x) latest
    WHERE latest.relation <> 'NOT_RELATED'
      -- ISR-01 (0236): the read fence (the marks at read time; the owner's view and Replay read it, analysis is fenced at its start).
      AND NOT latest.thread_id = ANY (v_barred_threads)
@@ -670,6 +685,26 @@ BEGIN
      AND NOT coalesce(latest.understood_session_id = ANY (v_barred_sessions), false)
    ORDER BY latest.thread_id, latest.related_thread_id;
 END$function$;
+
+CREATE OR REPLACE FUNCTION public.thread_relations_known_v1(p_user_id uuid, p_thread_ids uuid[], p_as_of_session_id uuid, p_as_of_sp integer)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE
+ SET search_path TO ''
+AS $function$
+  -- 0328: a topic related by a correction alone is asked about too.
+  SELECT coalesce(jsonb_agg(jsonb_build_object('a', r.thread_id, 'b', r.related_thread_id, 'kind', r.relation)
+                            ORDER BY r.thread_id, r.related_thread_id), '[]'::jsonb)
+    FROM public.server_read_thread_relations_v1(
+           p_user_id,
+           ARRAY(SELECT x.id FROM unnest(p_thread_ids) AS x(id)
+                 INTERSECT
+                 (SELECT s.thread_id FROM public.conversation_thread_semantic_relations s WHERE s.user_id = p_user_id
+                  UNION SELECT s.related_thread_id FROM public.conversation_thread_semantic_relations s WHERE s.user_id = p_user_id
+                  UNION SELECT c.thread_id FROM cognition_private.understanding_revisions c WHERE c.user_id = p_user_id AND c.revision_kind = 'RELATION'
+                  UNION SELECT c.related_thread_id FROM cognition_private.understanding_revisions c WHERE c.user_id = p_user_id AND c.revision_kind = 'RELATION')),
+           p_as_of_session_id, p_as_of_sp) r;
+$function$;
 
 CREATE OR REPLACE FUNCTION public.get_my_thread_relations_v1(p_session_id uuid, p_tc integer)
  RETURNS TABLE(relations jsonb)

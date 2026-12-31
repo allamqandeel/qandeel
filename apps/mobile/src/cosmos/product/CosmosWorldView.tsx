@@ -43,6 +43,7 @@ import type { ChromeLanguage } from '../../orientation-chrome';
 import { GuidedCameraChip } from '../camera-motion/GuidedCameraChip';
 import type { GuidedShot } from '../camera-motion/choreography';
 import { LIVE_READING_RUNG, canonicalRungOf, comfortablyInView, createLiveCameraDirector, screenPointOf, type LiveDirectorContext } from '../camera-motion/live-director';
+import { guidedCameraAt, guidedPath } from '../camera-motion/path';
 import { absenceOf, type NasijAbsence } from '../core/absence';
 import { zoomAbout, type NasijCamera } from '../core/camera';
 import type { WorldKind } from '../core/stage';
@@ -70,6 +71,14 @@ const RAIL_CLEARANCE = 128;
 const boxOf = (event: LayoutChangeEvent): GlassBox => {
   const { x, y, width, height } = event.nativeEvent.layout;
   return [Math.floor(x), Math.floor(y), Math.ceil(x + width), Math.ceil(y + height)];
+};
+/** R3 WP2: the longest a move waits for its way to be prepared, and how many views of the way are prepared. */
+const JOURNEY_WAIT_MS = 1200;
+const WAY_VIEWS = 14;
+/** The views a guided flight passes through, its two ends included. */
+const wayOf = (view: { readonly width: number; readonly height: number }, from: NasijCamera, to: NasijCamera): NasijCamera[] => {
+  const path = guidedPath({ width: view.width, height: view.height }, from, to);
+  return Array.from({ length: WAY_VIEWS + 1 }, (_, i) => guidedCameraAt(path, view.width, i / WAY_VIEWS));
 };
 const sameBox = (a: GlassBox | null, b: GlassBox): boolean => a !== null && a.every((v, i) => v === b[i]);
 /**
@@ -183,8 +192,22 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
   const chipShown = chipState.of === director && chipState.shown;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const guide = useRef<{ sync: () => void }>({ sync: () => undefined });
+  /** R3 WP2: the move being prepared, if any: a newer one, or the person, replaces it. */
+  const journey = useRef<{ n: number; waiting: boolean }>({ n: 0, waiting: false });
+  /**
+   * R3 WP2 (AM-04): go once what will be seen on the way, and there, is prepared. A world drawn whole has nothing to prepare, and
+   * goes at once; a large one waits at most `JOURNEY_WAIT_MS` (the place itself is always prepared by the time it is shown).
+   */
+  const whenPrepared = useCallback((cameras: readonly NasijCamera[], go: () => void) => {
+    const n = journey.current.n + 1;
+    journey.current = { n, waiting: true };
+    const once = () => { if (journey.current.n !== n || !journey.current.waiting) return; journey.current = { n, waiting: false }; go(); };
+    if ((owner.cover?.(cameras, once) ?? 'WHOLE') !== 'PREPARING') once();
+    else setTimeout(once, JOURNEY_WAIT_MS);
+  }, [owner]);
   /** The person takes the camera (before their act): guidance yields until the chip. */
   const takeCamera = useCallback(() => {
+    journey.current = { n: journey.current.n + 1, waiting: false };
     if (!guided) return;
     director.onManual();
     guide.current.sync();
@@ -226,6 +249,7 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
   /** After an act: settle at once to whatever the authority now holds (also when the act moved nothing). */
   const settleNow = useCallback((aboutFingers = false) => {
     const at = owner.getSnapshot();
+    owner.look?.(at.camera);
     keepAnchor.current = aboutFingers;
     canvas.current?.settleTo(at.camera, viewOf(glassRef.current).focusY, { keepAnchor: aboutFingers });
   }, [owner]);
@@ -248,8 +272,11 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
     const framed: NasijCamera = { cx: (bounds.minX + bounds.maxX) / 2, cy: (bounds.minY + bounds.maxY) / 2, scale: Math.max(0.02, Math.min(at.camera.scale, fit)) };
     overviewRef.current = true;
     setOverviewOn(true);
-    canvas.current?.settleTo(framed, v.focusY);
-  }, [owner, takeCamera]);
+    whenPrepared([framed], () => { if (overviewRef.current) canvas.current?.settleTo(framed, v.focusY); });
+  }, [owner, takeCamera, whenPrepared]);
+  /** The stage has come to rest: the way there is no longer kept. */
+  const onSettled = useCallback(() => { if (!overviewRef.current && !journey.current.waiting) owner.cover?.([]); }, [owner]);
+  const onLook = useCallback((camera: NasijCamera) => owner.look?.(camera), [owner]);
   // A new owner starts from its own camera: no overview is carried into it.
   useEffect(() => () => { overviewRef.current = false; }, [owner]);
 
@@ -381,6 +408,16 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
     const arrived = shot.rung === null || owner.getSnapshot().rung === target;
     return { ms, arrived };
   }, [owner]);
+  /** A guided move, once its way is prepared; then the director's next instant is waited for. */
+  const play = useCallback((shot: GuidedShot | null) => {
+    if (shot === null) { guide.current.sync(); return; }
+    const v = viewOf(glassRef.current);
+    whenPrepared(wayOf(v, owner.getSnapshot().camera, shot.to), () => {
+      const run = playShot(shot);
+      director.played(shot, run.ms, run.arrived);
+      guide.current.sync();
+    });
+  }, [director, owner, playShot, whenPrepared]);
   const reducedMotion = useReducedMotion();
   const readingRef = useRef(false);
   const reducedRef = useRef(false);
@@ -396,23 +433,21 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
     };
   }, [owner]);
   useLayoutEffect(() => {
-    const play = (shot: GuidedShot | null) => { if (shot !== null) { const run = playShot(shot); director.played(shot, run.ms, run.arrived); } };
     const sync = () => {
       if (timer.current !== null) { clearTimeout(timer.current); timer.current = null; }
       setChipShown(guided && director.chipVisible);
       const due = director.dueAt;
       if (!guided || due === null) return;
-      timer.current = setTimeout(() => { timer.current = null; play(director.due(contextNow())); sync(); }, Math.max(0, due - now()));
+      timer.current = setTimeout(() => { timer.current = null; play(director.due(contextNow())); }, Math.max(0, due - now()));
     };
     guide.current = { sync };
     return () => { if (timer.current !== null) { clearTimeout(timer.current); timer.current = null; } };
-  }, [director, guided, playShot, contextNow, setChipShown]);
+  }, [director, guided, play, contextNow, setChipShown]);
   const onChip = useCallback(() => {
     leaveOverview();
     const shot = director.resume(contextNow());
-    if (shot !== null) { const run = playShot(shot); director.played(shot, run.ms, run.arrived); }
-    guide.current.sync();
-  }, [director, contextNow, leaveOverview, playShot]);
+    play(shot);
+  }, [director, contextNow, leaveOverview, play]);
   // Each snapshot's NEW knowledge (never what was there when this view, or this owner, first stood READY: the stage
   // already draws that complete), once the stage is placed.
   const seen = useRef<{ owner: CosmosWorldOwner; seq: number } | null>(null);
@@ -428,9 +463,8 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
     seen.current = { owner, seq: Math.max(known.seq, newest) };
     if (fresh.length === 0) return;
     const shot = director.deliver(fresh, contextNow());
-    if (shot !== null) { const run = playShot(shot); director.played(shot, run.ms, run.arrived); }
-    guide.current.sync();
-  }, [guided, ready, motion, owner, director, contextNow, playShot]);
+    play(shot);
+  }, [guided, ready, motion, owner, director, contextNow, play]);
 
   const unplacedCount = snapshot.unplaced.length;
   const labelReserved = useMemo(
@@ -467,6 +501,8 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
         onPanEnd={onPanEnd}
         onGestureStart={guided ? takeCamera : undefined}
         onPinchEnd={onPinchEnd}
+        onLook={owner.look === undefined ? undefined : onLook}
+        onSettled={onSettled}
         onTap={onTap}
         accessibilityLabel={`${worldLabel} · ${names[snapshot.rung] ?? ''}`}
         zoomInLabel={zoomInLabel}
