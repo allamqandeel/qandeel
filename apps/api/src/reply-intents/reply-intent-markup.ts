@@ -304,7 +304,8 @@ export function parseMemoryContent(content: string): RawMemoryIntent | null {
 const ANSWER_BEGINS = /^\s*(?:\[\[speech:[^\]]*\]\]\s*)?(?=\[\[mem:\s*ANSWER\b)/u;
 /** The line that says what became of the open question, either way: the reply follows it, so it ends nothing (rule 5b). */
 const QUESTION_LINE_BEGINS = /^\s*(?:\[\[speech:[^\]]*\]\]\s*)?(?=\[\[mem:\s*(?:ANSWER|OPEN)\b)/u;
-const LEFT_OPEN = /^\s*OPEN\s*\|\s*question\s*:[^|]*\|\s*meant\s*:\s*(OTHER|UNCLEAR)\s*$/u;
+/** What she adds after it changes nothing (R3 WP4-A, the real check: `| said: ...`): the line can only leave the question open. */
+const LEFT_OPEN = /^\s*OPEN\s*\|\s*question\s*:[^|]*\|\s*meant\s*:\s*(OTHER|UNCLEAR)\s*(?:\|[\s\S]*)?$/u;
 /** The reply begins with an answer to the open question: nothing of it is released before the app has acted (0320). */
 export const beginsWithMemoryAnswer = (raw: string): boolean => ANSWER_BEGINS.test(raw);
 

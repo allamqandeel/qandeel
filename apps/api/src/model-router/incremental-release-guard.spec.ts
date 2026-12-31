@@ -275,6 +275,7 @@ describe('R3 WP4-A: a question about what is kept of the person is open', () => 
     const open = stream(line + words, true);
     expect(open.early).toContain('مبروك لأختك يا جميل.');
     expect(open.end).toMatchObject({ kind: 'COMPLETE', intents: { leftOpen: 'OTHER' } });
+    expect(stream(line.replace(']]', ' | said: Yes!!]]') + words, true).end).toMatchObject({ kind: 'COMPLETE', intents: { leftOpen: 'OTHER' } });
     expect(stream(words, false).early).toContain('مبروك لأختك يا جميل.');
   });
 

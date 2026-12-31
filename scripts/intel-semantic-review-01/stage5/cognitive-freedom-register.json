@@ -1173,6 +1173,36 @@
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
   },
   {
+   "id": "ff8a12e0f5ae",
+   "file": "apps/api/src/memory/forgetting-consent.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "BOUNDS",
+   "text": "maxOutputTokens = 32",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "R3 WP4-A: the second judgement before a forgetting; the answer is one of two words; the thinking has its own room"
+  },
+  {
+   "id": "cc09fe504775",
+   "file": "apps/api/src/memory/forgetting-consent.service.ts",
+   "kind": "CUT",
+   "where": "{ content }",
+   "text": "question.earlier.slice(-EARLIER)",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "R3 WP4-A: the second judgement before a forgetting; only the messages right before theirs go along, the question being among them or given by its items"
+  },
+  {
+   "id": "3612b7b0c99e",
+   "file": "apps/api/src/memory/forgetting-consent.service.ts",
+   "kind": "MEANING_CHANGE",
+   "where": "{ content }",
+   "text": "role === 'USER' ? 'THEM' : 'YOU'",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "R3 WP4-A: the second judgement before a forgetting; names who wrote each message; no meaning is judged"
+  },
+  {
    "id": "3c38ac43a557",
    "file": "apps/api/src/memory/memory-control.copy.ts",
    "kind": "CUT",
@@ -2833,16 +2863,6 @@
    "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
   },
   {
-   "id": "9ad77a7d17ff",
-   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "LEFT_OPEN",
-   "text": "/^\\s*OPEN\\s*\\|\\s*question\\s*:[^|]*\\|\\s*meant\\s*:\\s*(OTHER|UNCLEAR)\\s*$/u",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser; R3 WP4-A (A3): reads only the shape of the line Luna writes for an open question (is it one; which of her two answers); the person's words are not looked at and no meaning is judged"
-  },
-  {
    "id": "be302dffaae9",
    "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
    "kind": "LANGUAGE_PATTERN",
@@ -2951,6 +2971,26 @@
    "occurrence": 1,
    "disposition": "PROTECTION",
    "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "b91b54636c95",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "LEFT_OPEN",
+   "text": "/^\\s*OPEN\\s*\\|\\s*question\\s*:[^|]*\\|\\s*meant\\s*:\\s*(OTHER|UNCLEAR)\\s*(?:\\|[\\s\\S]*)?$/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser; R3 WP4-A (A3): reads only the shape of the line Luna writes for an open question (which of her two answers; what she adds after it changes nothing); the person's words are not looked at and no meaning is judged"
+  },
+  {
+   "id": "774b423d7f91",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "CUT",
+   "where": "memoryQuestionLine",
+   "text": "start.length < 200",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "R3 WP4-A: how long an unfinished first line of a reply is waited for while a question is open; no meaning is judged"
   },
   {
    "id": "b71ab2dbfaa1",

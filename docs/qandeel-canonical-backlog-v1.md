@@ -640,7 +640,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Remaining work:** Resolve (p), an unclear "yes" that can forget a fact with no way back: the unclear answer changes nothing and stays a question. Then (k), the memory list shows only the newest 500; (n) the phone check; (r) a second conversation round; and the wrong-target residue (A10, NOT MET). (p) is due before real personal data; (k) before release.
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 9569–9623.
 - **Status:** `DEFERRED — OWNED`
-- **Progress (R3 WP4-A, 2026-12-31; local, not merged):** (p) is NOT resolved. With the amended wording Luna still took a "yes" about other news as the answer and one fact was forgotten (11 of 12, then stopped); see `docs/final-roadmap/ANDEEL_R3_WP4A_FORGETTING_STOP_REPORT_v1.md`. (q) has its code; its check did not run.
+- **Progress (R3 WP4-A, 2026-12-31; local, not merged):** (p) is NOT resolved. With the amended wording Luna still took a "yes" about other news as the answer and one fact was forgotten (11 of 12, then stopped); see `docs/final-roadmap/ANDEEL_R3_WP4A_FORGETTING_STOP_REPORT_v1.md`. A second, separate judgement before a forgetting (approved the same day) stopped two of three such mistakes and blocked no meant forgetting, but both judgements failed once on the same case (37 of 38, then stopped): still NOT resolved, see `docs/final-roadmap/ANDEEL_R3_WP4A_FORGETTING_SECOND_STOP_REPORT_v1.md`. (q) has its code; its check did not run.
 
 ### `QAN-BL-VOICE-24` — The First Live Understanding on the Map Freezes the App, and the Call's Microphone Audio Stops With It
 
