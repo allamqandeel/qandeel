@@ -247,6 +247,16 @@ export function personalHit(e: Entity, k: number): StageHit {
   return { id: e.id, x: e.x + Math.cos(o.angle) * o.radius * k, y: e.y + Math.sin(o.angle) * o.radius * k, r: 22 };
 }
 
+/** R3 WP2: where the places of a field world are touched at a rung: exactly the hits `buildBaseLayer` gives them there. */
+export function fieldHits(input: SceneInput, rung: number): StageHit[] {
+  if (rung === 0) return [];
+  const focus = rung === input.rungs - 1 && input.focusId !== null ? input.entities.find((e) => e.id === input.focusId) ?? null : null;
+  return input.entities.filter((e) => e.fromRung <= rung).map((e) => {
+    const lit = input.receded?.has(e.id) !== true && (focus === null || (e.region !== undefined && e.region === focus.region));
+    return { id: e.id, x: e.x, y: e.y, r: e.id === input.focusId ? 44 : lit ? 24 : 22 };
+  });
+}
+
 /** One rung as it is without the call's attention (R3 WP1: kept by its host while its own scene is unchanged). */
 export function buildBaseLayer(input: SceneInput, rung: number, part?: LayerPart): StageLayer {
   const k = 1 / rungScale(rung);
@@ -564,15 +574,17 @@ export function boundsOf(entities: readonly Entity[]): Stage['bounds'] {
 }
 
 /** Compile the stage. Pure and deterministic: no clock, no randomness, no host. */
+/** Shared only: the circle that encloses every served place. */
+export function horizonOf(bounds: Stage['bounds']): Stage['horizon'] {
+  if (bounds === null) return null;
+  return { cx: (bounds.minX + bounds.maxX) / 2, cy: (bounds.minY + bounds.maxY) / 2, r: Math.hypot(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY) / 2 + 58 };
+}
+
 export function compileStage(input: SceneInput): Stage {
   const layers: StageLayer[] = [];
   for (let rung = 0; rung < input.rungs; rung += 1) layers.push(buildLayer(input, rung));
   const bounds = boundsOf(input.entities);
-  let horizon: Stage['horizon'] = null;
-  if (input.world === 'SHARED' && bounds !== null) {
-    const cx = (bounds.minX + bounds.maxX) / 2; const cy = (bounds.minY + bounds.maxY) / 2;
-    horizon = { cx, cy, r: Math.hypot(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY) / 2 + 58 };
-  }
+  const horizon = input.world === 'SHARED' ? horizonOf(bounds) : null;
   return { world: input.world, layers, bounds, horizon, fringe: input.fringe ?? 0, digest: digestOf(layers) };
 }
 

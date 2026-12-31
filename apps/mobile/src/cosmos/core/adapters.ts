@@ -52,11 +52,16 @@ export function publicScene(facts: PublicSceneFacts, origin: SceneOrigin): Scene
   return { world: 'PUBLIC', rungs: 3, entities, ties, focusId: facts.focusId, receded, focusMotes: facts.focusMotes, rtl: facts.rtl };
 }
 
+/** R3 WP2: the marks of one served list, made once: choosing a place changes none of them. */
+const sharedMarks = new WeakMap<ReadonlyArray<SharedFieldEntry>, { readonly origin: SceneOrigin; readonly entities: Entity[] }>();
 export function sharedScene(entries: ReadonlyArray<SharedFieldEntry>, focusId: string | null, rtl: boolean, origin: SceneOrigin, focusMotes?: number): SceneInput {
+  const known = sharedMarks.get(entries);
+  if (known !== undefined && known.origin === origin) return { world: 'SHARED', rungs: 3, entities: known.entities, focusId, focusMotes, rtl };
   // A Shared place carries no category the client may show: its dye comes from its own identity and groups nothing.
   const entities: Entity[] = entries.map((e) => ({
     id: e.id, kind: 'PLACE', x: toFarX(origin, e.address), y: toFarY(origin, e.address), dye: dyeOfId(e.id), label: e.meaning, fromRung: 0, region: e.region,
   }));
+  sharedMarks.set(entries, { origin, entities });
   return { world: 'SHARED', rungs: 3, entities, focusId, focusMotes, rtl };
 }
 

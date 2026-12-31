@@ -45,8 +45,7 @@ export type SharedPlaceResult =
   | { readonly kind: 'DENIED' }
   | { readonly kind: 'UNAVAILABLE' };
 
-/** The server's bounds: at most 400 places per World read, 24 sources per place. */
-export const SHARED_FIELD_MAX = 400;
+/** The server's bound: 24 sources per place. A World's places have none (R3 WP2). */
 export const SHARED_PLACE_SOURCES_MAX = 24;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
@@ -85,7 +84,7 @@ function sourceOf(value: unknown): SharedPlaceSource | null {
 export function decodeSharedField(body: unknown): SharedFieldResult {
   if (!isRecord(body)) return { kind: 'UNAVAILABLE' };
   if (hasExactly(body, ['outcome']) && body.outcome === 'UNAVAILABLE') return { kind: 'DENIED' };
-  if (body.outcome !== 'ALLOW' || !hasExactly(body, ['outcome', 'places']) || !Array.isArray(body.places) || body.places.length > SHARED_FIELD_MAX) {
+  if (body.outcome !== 'ALLOW' || !hasExactly(body, ['outcome', 'places']) || !Array.isArray(body.places)) {
     return { kind: 'UNAVAILABLE' };
   }
   const entries: SharedFieldEntry[] = [];

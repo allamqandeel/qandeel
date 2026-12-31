@@ -1,5 +1,5 @@
 /**
- * R3 WP2 (AM-01 / AM-02) - a Personal world of any size, drawn as the parts of it near the camera.
+ * R3 WP2 (AM-01 / AM-02) - a Personal or Shared world of any size, drawn as the parts of it near the camera.
  *
  * The engine is `./stage.ts`, unchanged: a tile is the layer it builds for the entities standing in one square of the world,
  * told of the focused entity and of the lights around the square (the crowd's calm counts them), so tiles laid side by side
@@ -8,7 +8,7 @@
  * prepared for drawing. A tile is kept while what it was made from is the same, and made again only when it is not.
  * Pure: no clock, no host.
  */
-import { buildBaseLayer, layerDigest, orbitOf, personalHit, rungScale, type Entity, type SceneInput, type StageHit, type StageLabel, type StageLayer, type Tie } from './stage';
+import { buildBaseLayer, fieldHits, layerDigest, orbitOf, personalHit, rungScale, type Entity, type SceneInput, type StageHit, type StageLabel, type StageLayer, type Tie } from './stage';
 
 export interface Area { readonly minX: number; readonly minY: number; readonly maxX: number; readonly maxY: number }
 export const meets = (a: Area, b: Area): boolean => a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY;
@@ -20,6 +20,8 @@ const SIDE = { far: 384, near: 2048 } as const;
 const CELL = 64;
 /** The farthest a topic's own light is drawn from it (half its nebula), which is also its widest fibre's reach, in points at rest. */
 const BODY = { far: 150, near: 210 } as const;
+/** The same, for the chosen place of a field world. */
+const PLACE_NEAR = 320;
 /** How far from a Reading its evidence is drawn (its farthest mark and that mark's light), in points at rest. */
 const EVIDENCE = 200;
 const KEPT_TILES = 480;
@@ -56,6 +58,7 @@ export function indexOfScene(input: SceneInput): SceneIndex {
 /** How far from its own square a tile may draw at a rung, in whole-world points. */
 export const reachOfTiles = (index: SceneIndex, rung: number): number => {
   const words = index.input.words !== undefined && rung >= index.input.words.evidenceRung ? EVIDENCE : 48;
+  if (index.input.world !== 'PERSONAL') return rung === 0 ? BODY.far : PLACE_NEAR / rungScale(rung);
   return rung === 0 ? BODY.far : Math.max(BODY.near, index.orbit + words) / rungScale(rung);
 };
 
@@ -92,6 +95,8 @@ const same = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length
 function saidOf(index: SceneIndex, rung: number, own: readonly Entity[], focus: Entity | null): string {
   const { track, words } = index.input;
   const parts: unknown[] = [focus !== null && own.includes(focus) ? focus.id : ''];
+  // At a field's closest view what is chosen decides which places stay lit, and the chosen one counts its sources.
+  if (index.input.world !== 'PERSONAL' && rung === index.input.rungs - 1) parts.push(focus === null, focus?.region ?? '', parts[0] === '' ? 0 : index.input.focusMotes ?? 0);
   if (track !== undefined) parts.push(own.filter((e) => track.has(e.id)).map((e) => e.id));
   if (words !== undefined && rung >= words.sessionRung) {
     parts.push(words.language, focus === null, focus?.kind ?? '');
@@ -189,7 +194,7 @@ export function createTileStore(): TileStore {
       if (held !== undefined && held.index === index && same(held.parts, parts)) return held.layer;
       let all = hits.get(index); if (all === undefined) { all = []; hits.set(index, all); }
       const k = 1 / rungScale(rung);
-      const marks = all[rung] ?? (all[rung] = index.input.entities.filter((e) => e.fromRung <= rung).map((e) => personalHit(e, k)));
+      const marks = all[rung] ?? (all[rung] = index.input.world === 'PERSONAL' ? index.input.entities.filter((e) => e.fromRung <= rung).map((e) => personalHit(e, k)) : fieldHits(index.input, rung));
       const place = (l: StageLabel) => index.order.get(l.id.split('#')[0]) ?? 0;
       const labels = parts.flatMap((p) => p.labels).map((label, i) => ({ label, i, at: place(label) })).sort((a, b) => a.at - b.at || a.i - b.i).map((l) => l.label);
       const spans = index.input.track === undefined ? undefined : parts.flatMap((p) => p.spans ?? []);

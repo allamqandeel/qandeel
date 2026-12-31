@@ -852,3 +852,108 @@ BEGIN
   END LOOP;
   GRANT EXECUTE ON FUNCTION public.get_session_live_map_v1(uuid, integer, jsonb, uuid) TO authenticated;
 END$$;
+
+-- 7. ---------------------------------------------------------------------------------------------------------------------------------------------------------
+-- A Shared World's field is every place its reader may see now, however many. It was the OLDEST 400: in a longer World the newer places were
+-- never drawn. The rule of who sees what (0148, 0175) is unchanged; only the cut is gone. One answer in one row, so no reader's page size can
+-- cut it again. A server that does not know it yet keeps the read it knows, with the count it expects.
+-- Two things made it too slow to be read whole (measured: 400 places 3.8 s, 1,000 10 s, 5,000 48 s): a person's name was planned anew for every
+-- place, and every place's sources were looked for one by one among everything visible. Both say exactly what they said.
+CREATE OR REPLACE FUNCTION shared_private.shared_person_name_v1(p_world_id uuid, p_subject_user_id uuid, p_viewer_user_id uuid)
+RETURNS text
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  RETURN (
+  SELECT CASE
+           WHEN w.birth_basis = 'ACCEPTED_INVITATION' THEN
+             (SELECT u.name FROM public.users u WHERE u.id = p_subject_user_id)
+           ELSE
+             (SELECT hs.presented_first_name
+                FROM public.introduction_records r
+                JOIN public.shared_world_matching_birth_events b
+                  ON b.world_id = r.world_id AND b.introduction_record_id = r.id AND b.match_commit_id = r.match_commit_id
+                JOIN public.matching_match_commits c
+                  ON c.id = r.match_commit_id AND c.world_id = r.world_id AND c.introduction_record_id = r.id
+                JOIN public.matching_match_handoff_package_versions pv
+                  ON pv.id = c.handoff_package_version_id AND pv.match_commit_id = c.id AND pv.introduction_record_id = r.id
+                 AND pv.world_id = r.world_id AND pv.proposal_id = c.proposal_id
+                JOIN public.matching_match_handoff_subjects hs
+                  ON hs.package_version_id = pv.id AND hs.proposal_id = pv.proposal_id
+               WHERE r.world_id = w.id
+                 AND hs.subject_user_id = p_subject_user_id
+                 AND hs.presented_to_user_id = p_viewer_user_id
+                 AND ((r.lower_user_id = p_subject_user_id AND r.higher_user_id = p_viewer_user_id)
+                   OR (r.higher_user_id = p_subject_user_id AND r.lower_user_id = p_viewer_user_id)))
+         END
+    FROM public.shared_worlds w
+   WHERE w.id = p_world_id
+  );
+END$$;
+
+CREATE OR REPLACE FUNCTION shared_semantic_private.visible_places_v1(p_world_id uuid, p_user uuid)
+RETURNS TABLE (material_id uuid, meaning text, established_at timestamptz)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  RETURN QUERY
+    WITH visible AS MATERIALIZED (
+      SELECT r.material_id, r.text_body, r.established_at
+        FROM public.resolve_shared_world_material_v1(p_world_id, p_user) r
+    ), sources AS MATERIALIZED (
+      SELECT d.target_material_id, bool_and(s.material_id IS NOT NULL) AS every_source_seen
+        FROM shared_semantic_private.semantic_places p
+        JOIN public.shared_world_material_dependencies d ON d.target_material_id = p.material_id AND d.dependency_kind = 'MATERIAL_DEPENDENCY'
+        LEFT JOIN visible s ON s.material_id = d.source_material_id
+       WHERE p.world_id = p_world_id
+       GROUP BY d.target_material_id
+    )
+    SELECT p.material_id, v.text_body, v.established_at
+      FROM shared_semantic_private.semantic_places p
+      JOIN visible v ON v.material_id = p.material_id
+      JOIN sources x ON x.target_material_id = p.material_id AND x.every_source_seen
+     WHERE p.world_id = p_world_id AND v.text_body IS NOT NULL;
+END$$;
+
+CREATE OR REPLACE FUNCTION shared_semantic_private.list_own_shared_semantic_field_v2(p_world_id uuid, p_locale text)
+RETURNS TABLE (place_id uuid, world_x text, world_y text, meaning text, semantic_region text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_user uuid := (SELECT auth.uid());
+BEGIN
+  IF v_user IS NULL THEN
+    RAISE EXCEPTION 'SHARED_AUTHENTICATION_REQUIRED' USING ERRCODE = '42501';
+  END IF;
+  IF p_world_id IS NULL OR (p_locale IS NOT NULL AND p_locale NOT IN ('ar', 'en')) THEN
+    RAISE EXCEPTION 'SHARED_SEMANTIC_READ_INVALID' USING ERRCODE = '22023';
+  END IF;
+  IF NOT shared_semantic_private.is_current_member_v1(p_world_id, v_user) THEN
+    RETURN;
+  END IF;
+  RETURN QUERY
+    WITH x AS MATERIALIZED (
+            SELECT p.material_id, p.world_x::text AS world_x, p.world_y::text AS world_y, p.semantic_region, p.committed_at,
+                   shared_semantic_private.safe_meaning_v1(p.material_id, v_user, p_locale) AS meaning
+              FROM shared_semantic_private.visible_places_v2(p_world_id, v_user) v
+              JOIN shared_semantic_private.semantic_places p ON p.material_id = v.material_id)
+    SELECT x.material_id, x.world_x, x.world_y, x.meaning, x.semantic_region
+      FROM x
+     WHERE x.meaning IS NOT NULL
+     ORDER BY x.committed_at, x.material_id;
+END$$;
+
+CREATE OR REPLACE FUNCTION public.list_own_shared_semantic_field_v2(p_world_id uuid, p_locale text)
+RETURNS TABLE (place_id uuid, world_x text, world_y text, meaning text, semantic_region text)
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
+  SELECT r.place_id, r.world_x, r.world_y, r.meaning, r.semantic_region
+    FROM shared_semantic_private.list_own_shared_semantic_field_v2(p_world_id, p_locale) WITH ORDINALITY r(place_id, world_x, world_y, meaning, semantic_region, n)
+   ORDER BY r.n LIMIT 400;
+$$;
+
+CREATE FUNCTION public.list_own_shared_semantic_field_v3(p_world_id uuid, p_locale text)
+RETURNS TABLE (places jsonb)
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
+  SELECT coalesce(jsonb_agg(jsonb_build_object('place_id', r.place_id, 'world_x', r.world_x, 'world_y', r.world_y, 'meaning', r.meaning, 'semantic_region', r.semantic_region) ORDER BY r.n), '[]'::jsonb)
+    FROM shared_semantic_private.list_own_shared_semantic_field_v2(p_world_id, p_locale) WITH ORDINALITY r(place_id, world_x, world_y, meaning, semantic_region, n);
+$$;
+ALTER FUNCTION public.list_own_shared_semantic_field_v3(uuid, text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.list_own_shared_semantic_field_v3(uuid, text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.list_own_shared_semantic_field_v3(uuid, text) TO authenticated;

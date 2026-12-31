@@ -10,12 +10,15 @@
 //   P8  the words of a Reading, read alone, are the words read with the whole world
 //   P10 the definitions 0328 replaced, put back beside it, say the same of the same knowledge     N10 NEGATIVE CONTROL: they refuse 300 topics' links
 //   P9  a relation corrected by the person or by ANDEEL's review is the one the map draws; understood again later, it answers over a review, never over the person
+//   P12 a Shared World of 1,200 places: its reader has every place, the first and the last; a member without a place's message does not have the place;
+//       someone outside has none, and someone who left has none     N12 NEGATIVE CONTROL: the read 0328 replaced had the oldest 400 and never the newest
 //   Z1  the account erasure leaves nothing
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
 import { BEFORE_0328 } from './r3-0328-anchor.mjs';
+import { largeSharedWorld } from './shared-field-fixture.mjs';
 import { a, control, erase, newSession, one, q, replica, rows, section, server, unifiedPerson } from './unified-verifier-support.mjs';
 
 const LIVE = 'public.get_session_live_map_v1(uuid,integer,jsonb,uuid)';
@@ -205,6 +208,22 @@ async function scenarios(report) {
     const t = big.topics[5]; const before = (await mine(big.u, 'SELECT * FROM public.get_my_reading_words_v1($1, 1, $2)', [big.s, t.reading]));
     assert.ok(Array.isArray(before));
     await control(async () => { await forget(big.u, 'READING', t.reading); await claims(big.u); assert.deepEqual(await rows('SELECT * FROM public.get_my_reading_words_v1($1, 1, $2)', [big.s, t.reading]), []); });
+  });
+  await section(report, 'P12 a Shared World of any size', async () => {
+    const [first, second, outside] = [await unifiedPerson(), await unifiedPerson(), await unifiedPerson()];
+    await control(async () => {
+      const w = await largeSharedWorld({ q, replica, first, second, places: 1200 });
+      const read = async (u, fn = 'v3') => { await claims(u); const got = await rows(`SELECT * FROM public.list_own_shared_semantic_field_${fn}($1, NULL)`, [w]); return fn === 'v3' ? got[0].places : got; };
+      const said = (places) => places.map((p) => Number(/(\d+)$/u.exec(p.meaning)[1]));
+      const mineAll = await read(first); assert.deepEqual(said(mineAll), Array.from({ length: 1200 }, (_, i) => i + 1));
+      assert.deepEqual(Object.keys(mineAll[0]).sort(), ['meaning', 'place_id', 'semantic_region', 'world_x', 'world_y']); assert.equal(typeof mineAll[0].world_x, 'string');
+      assert.match(mineAll[1199].meaning, /Mona/u, 'the safe meaning, with whose it is');
+      assert.deepEqual(said(await read(second)), Array.from({ length: 1200 }, (_, i) => i + 1).filter((n) => n % 100 !== 4), 'a place whose message is not theirs is not theirs');
+      assert.deepEqual(await read(outside), []);
+      assert.deepEqual(said(await read(first, 'v2')), Array.from({ length: 400 }, (_, i) => i + 1), 'N12 the read before: the newest place is never in it');
+      await replica(() => q('UPDATE public.shared_world_membership_episodes SET ended_at = now() WHERE world_id = $1 AND user_id = $2', [w, second]));
+      assert.deepEqual(await read(second), []);
+    });
   });
   await section(report, 'Z1 the account erasure leaves nothing', async () => { await erase(); });
 }
