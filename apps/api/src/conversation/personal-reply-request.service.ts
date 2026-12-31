@@ -6,7 +6,6 @@ import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime
 import { PERSONAL_REPLY_ANSWER_TOKENS, type IntegratedContextAssemblyResult } from '../intelligence-runtime/integrated-context-budget-contract';
 import type { InteractionPreferences } from '../interaction-preferences/interaction-preferences.types';
 import { MemoryDataApiError } from '../memory/memory-data-api.service';
-import type { HumanIntelligenceProviderSemantics } from '../model-router/human-intelligence-provider-semantics.types';
 import type { ModelRouterContextMessage } from '../model-router/model-router.types';
 import type { SuppliedHandle } from '../model-router/personal-reply-context.types';
 import { CorrelationService } from '../observability/correlation.service';
@@ -45,7 +44,6 @@ export interface PersonalReplyAssembly {
   readonly preferences: InteractionPreferences;
   readonly safety: { readonly disposition: 'ALLOW' | 'GUIDED'; readonly guidance?: string };
   readonly capabilities: TurnCapabilities;
-  readonly humanIntelligence?: HumanIntelligenceProviderSemantics;
   /** One further instruction of this turn (an open correction to confirm). */
   readonly turnInstruction?: string;
   /** The question about what is kept of them that is open for this message (0320). */
@@ -140,7 +138,6 @@ export class PersonalReplyRequestService {
             continuity: { ...history, ...(turn.heardUnsurely ? { heardUnsurely: turn.heardUnsurely } : {}), ...(covered ? {} : { outcomes: [] }) },
             ...(openQuestion ? { openQuestion } : {}),
           }),
-          ...(input.humanIntelligence && !changed ? { humanIntelligence: input.humanIntelligence } : {}),
           locale: resolveConversationLocale({ currentUserContent: turn.content, preferences: input.preferences }),
           latencyBudgetMs: input.latencyBudgetMs,
           ...(turn.role === 'LIVE_CALL' ? {} : { answerTokens: PERSONAL_REPLY_ANSWER_TOKENS }),
@@ -150,7 +147,7 @@ export class PersonalReplyRequestService {
         // What Luna has through the conversation counts as given: the background reading of this turn must know she knew it.
         const handles = new Set([...[...sent.aboutThisPerson, ...sent.inPlay, ...placed.flatMap(({ items }) => items)].map((item) => item.h), ...assembled.inConversation.keys()]);
         const { moment: told } = assembled.request.personalReply!;
-        const givenNothing = handles.size === 0 && placed.length === 0 && turnInstruction === undefined && !(supplied.elsewhere?.length) && !assembled.request.humanIntelligence
+        const givenNothing = handles.size === 0 && placed.length === 0 && turnInstruction === undefined && !(supplied.elsewhere?.length)
           && !(told?.topics || told?.youBegan || told?.sinceYourLastReply || told?.changes || told?.notWorkedThrough || told?.openQuestion?.to || told?.openQuestion?.options?.some(({ text }) => text !== undefined));
         return { ...assembled, instructed: turnInstruction !== undefined, givenNothing, supplied: [...supplied.handles, ...(supplied.borrowed?.(handles) ?? [])].filter(({ h }) => handles.has(h)).map((handle) => {
           const said = assembled.inConversation.get(handle.h);

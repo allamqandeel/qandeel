@@ -368,15 +368,12 @@ describe('MEM-AR-01B S-2a / MEM-AR-01C S-2b — R2: a clarification answered in 
     const correlation = new CorrelationService();
     const repository = new ConversationRepository(dataApi as unknown as SupabaseDataApiService, serviceApi as unknown as SupabaseServiceRoleApiService, correlation);
     const evaluator = new MemoryWriteEvaluatorService();
-    const memoryControl = new MemoryControlService(new MemoryControlRepository(dataApi as unknown as MemoryDataApiService, undefined, serviceApi as unknown as SupabaseServiceRoleApiService), evaluator);
+    const memoryControl = new MemoryControlService(new MemoryControlRepository(dataApi as unknown as MemoryDataApiService, undefined, serviceApi as unknown as SupabaseServiceRoleApiService), evaluator, { agrees: async () => true } as never);
     const telemetry = { recordRoutingDecision: jest.fn(), recordTurnOutcome: jest.fn(), recordOperationalOutcome: jest.fn(), withEngine: jest.fn() };
     const luna = lunaReadsAnswers({ 'أنا بحب الكشري': 'confirm: 2', 2: 'confirm: 2', 'عن أختي': 'about: OTHER' },
       { personalReply: untouchable('PERSONAL_REPLY_REQUEST'), router: untouchable('MODEL_ROUTER'), preferences: untouchable('INTERACTION_PREFERENCES') });
     const orchestrator = new ConversationOrchestratorService(
-      repository, new ContextBuilderService(repository), new SafetyResponseGateService(),
-      untouchable('HIM_SELECTION'), luna.himSnapshot, untouchable('HIM_REASONING'), untouchable('HIM_FAST_DEEP'),
-      untouchable('HIM_ADAPTATION'), untouchable('HIM_CONTEXTUAL'), untouchable('HIM_REFLECTION'), untouchable('HIM_CROSS_CONTEXT'),
-      untouchable('HIM_BRAIN_CONTEXT'), luna.personalReply, luna.router, correlation, telemetry as never, memoryControl,
+      repository, new ContextBuilderService(repository), new SafetyResponseGateService(), luna.personalReply, luna.router, correlation, telemetry as never, memoryControl,
       // IP-IMP-01: a Memory command never reads or writes the Interaction Preferences record.
       luna.preferences,
     );

@@ -6,6 +6,7 @@ import { MemoryWriteEvaluatorService } from './memory-write-evaluator.service';
 import { EvidenceService } from './evidence.service';
 import { MemoryControlRepository } from './memory-control.repository';
 import { MemoryControlService } from './memory-control.service';
+import { ForgettingConsentService } from './forgetting-consent.service';
 import { CognitionModule } from '../cognition/cognition.module';
 import { SupabaseServiceRoleApiService } from '../conversation/supabase-service-role-api.service';
 import { PersonalReplyKnowledgeService } from './personal-reply-knowledge.service';
@@ -14,7 +15,7 @@ import { PersonalReplyKnowledgeService } from './personal-reply-knowledge.servic
   imports: [CognitionModule],
   providers: [
     MemoryDataApiService, MemoryRepository, MemoryRuntimeService,
-    MemoryWriteEvaluatorService, EvidenceService, MemoryControlRepository, MemoryControlService,
+    MemoryWriteEvaluatorService, EvidenceService, MemoryControlRepository, MemoryControlService, ForgettingConsentService,
     SupabaseServiceRoleApiService,
     // ISR-01 Stage 5: the Personal reply's knowledge. One instance, so a conversation's text and call turns share what is in play.
     PersonalReplyKnowledgeService,

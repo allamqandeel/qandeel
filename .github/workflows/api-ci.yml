@@ -364,7 +364,10 @@ jobs:
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/supabase-compatible-bootstrap.sql
       - &apply-migrations
         name: Apply all migrations to fresh PostgreSQL
-        run: for migration in database/migrations/*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"; done
+        # R3 WP4-A (0326): without a consent text analysis is refused; this isolated database of synthetic people is allowed it by its owner, as recovery and comparisons are.
+        run: |
+          for migration in database/migrations/*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"; done
+          node database/allow-synthetic-analysis.mjs --confirm SYNTHETIC_ONLY
       - name: Verify Supabase keep-alive database contract
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
@@ -2141,6 +2144,10 @@ jobs:
       # whether their analysis is late, interrupted or failed (negative controls).
       - name: Verify the messages that wait to be read (0324) against real PostgreSQL
         run: npm run verify:protection-memory-control:unread-messages
+      # R3 WP4-A (0326): no consent text is a refusal; learning cannot stop or be thrown away unseen; a Reading and the person's words stand on the live map in every
+      # conversation that knows it, and Replay's own projection is unchanged (negative controls).
+      - name: Verify the unified foundation (0326) against real PostgreSQL
+        run: node --env-file-if-exists=.env database/verify-migration-0326.mjs
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

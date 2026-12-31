@@ -387,14 +387,11 @@ describe('IP-IMP-01 WP2 — durable interaction-preference commands through the 
     const correlation = new CorrelationService();
     const repository = new ConversationRepository(dataApi as unknown as SupabaseDataApiService, serviceApi as unknown as SupabaseServiceRoleApiService, correlation);
     const evaluator = new MemoryWriteEvaluatorService();
-    const memoryControl = new MemoryControlService(new MemoryControlRepository(dataApi as unknown as MemoryDataApiService), evaluator);
+    const memoryControl = new MemoryControlService(new MemoryControlRepository(dataApi as unknown as MemoryDataApiService), evaluator, { agrees: async () => true } as never);
     const preferences = new InteractionPreferencesService(new InteractionPreferencesRepository(dataApi as unknown as SupabaseDataApiService));
     const telemetry = { recordRoutingDecision: jest.fn(), recordTurnOutcome: jest.fn(), withEngine: jest.fn() };
     const orchestrator = new ConversationOrchestratorService(
-      repository, new ContextBuilderService(repository), new SafetyResponseGateService(),
-      untouchable('HIM_SELECTION'), untouchable('HIM_SNAPSHOT'), untouchable('HIM_REASONING'), untouchable('HIM_FAST_DEEP'),
-      untouchable('HIM_ADAPTATION'), untouchable('HIM_CONTEXTUAL'), untouchable('HIM_REFLECTION'), untouchable('HIM_CROSS_CONTEXT'),
-      untouchable('HIM_BRAIN_CONTEXT'), untouchable('PERSONAL_REPLY_REQUEST'), untouchable('MODEL_ROUTER'), correlation, telemetry as never, memoryControl,
+      repository, new ContextBuilderService(repository), new SafetyResponseGateService(), untouchable('PERSONAL_REPLY_REQUEST'), untouchable('MODEL_ROUTER'), correlation, telemetry as never, memoryControl,
       preferences,
     );
     const semantic = { establish: (_user: string, result: unknown) => Promise.resolve(result) };

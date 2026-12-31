@@ -31,26 +31,6 @@ import { MemoryControlRepository } from '../../../apps/api/src/memory/memory-con
 import { MemoryControlService } from '../../../apps/api/src/memory/memory-control.service';
 import { PersonalReplyKnowledgeService } from '../../../apps/api/src/memory/personal-reply-knowledge.service';
 import { LivingKnowledgeService } from '../../../apps/api/src/unified/living-knowledge.service';
-import { HimTurnContextSelectionService } from '../../../apps/api/src/human-model/him-turn-context-selection.service';
-import { HimIntelligenceSnapshotService } from '../../../apps/api/src/human-model/him-intelligence-snapshot.service';
-import { HimReasoningConsumptionService } from '../../../apps/api/src/human-model/him-reasoning-consumption.service';
-import { HimFastDeepConsumptionService } from '../../../apps/api/src/human-model/him-fast-deep-consumption.service';
-import { HimInteractionAdaptationService } from '../../../apps/api/src/human-model/him-interaction-adaptation.service';
-import { HimContextualCurrentIntelligenceService } from '../../../apps/api/src/human-model/him-contextual-current-intelligence.service';
-import { HimSessionReflectionConsumptionService } from '../../../apps/api/src/human-model/him-session-reflection-consumption.service';
-import { HimSituationStressConsumptionService } from '../../../apps/api/src/human-model/him-situation-stress-consumption.service';
-import { HimSituationStressRepository } from '../../../apps/api/src/human-model/him-situation-stress.repository';
-import { HimDecisionAttentionConsumptionService } from '../../../apps/api/src/human-model/him-decision-attention-consumption.service';
-import { HimDecisionAttentionRepository } from '../../../apps/api/src/human-model/him-decision-attention.repository';
-import { HimGoalMotivationConsumptionService } from '../../../apps/api/src/human-model/him-goal-motivation-consumption.service';
-import { HimGoalMotivationRepository } from '../../../apps/api/src/human-model/him-goal-motivation.repository';
-import { HimRelationshipCommunicationConsumptionService } from '../../../apps/api/src/human-model/him-relationship-communication-consumption.service';
-import { HimRelationshipCommunicationRepository } from '../../../apps/api/src/human-model/him-relationship-communication.repository';
-import { HimCrossContextForegroundAggregationService } from '../../../apps/api/src/human-model/him-cross-context-foreground-aggregation.service';
-import { HimCrossContextForegroundRepository } from '../../../apps/api/src/human-model/him-cross-context-foreground.repository';
-import { HimBrainContextService } from '../../../apps/api/src/human-model/him-brain-context.service';
-import { HimBrainContextRepository } from '../../../apps/api/src/human-model/him-brain-context.repository';
-import { HimRepository } from '../../../apps/api/src/human-model/him.repository';
 import { InteractionPreferencesRepository } from '../../../apps/api/src/interaction-preferences/interaction-preferences.repository';
 import { InteractionPreferencesService } from '../../../apps/api/src/interaction-preferences/interaction-preferences.service';
 import type { ModelRouter, ModelRouterRequest } from '../../../apps/api/src/model-router/model-router.types';
@@ -82,7 +62,6 @@ const dataApi = new SupabaseDataApiService();
 const memoryApi = new MemoryDataApiService();
 const serviceApi = new SupabaseServiceRoleApiService();
 const conversation = new ConversationRepository(dataApi, serviceApi, correlation);
-const him = new HimRepository(memoryApi);
 const requests: ModelRouterRequest[] = [];
 let answer = 'ORDINARY-REPLY';
 const router: ModelRouter = {
@@ -98,16 +77,10 @@ const cognition = new CognitionGateService(serviceApi);
 const personalReply = new PersonalReplyRequestService(new IntegratedContextBudgetAssemblerService(telemetry), telemetry, correlation,
   new PersonalReplyKnowledgeAdapter(new PersonalReplyKnowledgeService(serviceApi), new UnifiedRetrievalService(serviceApi as never), new LivingKnowledgeService(serviceApi)),
   new ReplyContinuityRepository(serviceApi), cognition);
-const memoryControl = new MemoryControlService(new MemoryControlRepository(memoryApi, cognition, serviceApi), new MemoryWriteEvaluatorService());
+const memoryControl = new MemoryControlService(new MemoryControlRepository(memoryApi, cognition, serviceApi), new MemoryWriteEvaluatorService(), { agrees: async () => true } as never);
 const preferences = new InteractionPreferencesService(new InteractionPreferencesRepository(dataApi));
 const orchestrator = new ConversationOrchestratorService(
-  conversation, new ContextBuilderService(conversation), new SafetyResponseGateService(),
-  new HimTurnContextSelectionService(), new HimIntelligenceSnapshotService(him), new HimReasoningConsumptionService(), new HimFastDeepConsumptionService(),
-  new HimInteractionAdaptationService(), new HimContextualCurrentIntelligenceService(him), new HimSessionReflectionConsumptionService(),
-  new HimCrossContextForegroundAggregationService(new HimCrossContextForegroundRepository(memoryApi),
-    new HimSituationStressConsumptionService(new HimSituationStressRepository(memoryApi)), new HimDecisionAttentionConsumptionService(new HimDecisionAttentionRepository(memoryApi)),
-    new HimGoalMotivationConsumptionService(new HimGoalMotivationRepository(memoryApi)), new HimRelationshipCommunicationConsumptionService(new HimRelationshipCommunicationRepository(memoryApi))),
-  new HimBrainContextService(new HimBrainContextRepository(memoryApi)), personalReply, router, correlation, telemetry, memoryControl, preferences,
+  conversation, new ContextBuilderService(conversation), new SafetyResponseGateService(), personalReply, router, correlation, telemetry, memoryControl, preferences,
 );
 const calls = new LiveCallReplyService(new LiveCallConversationBinding(), dataApi, new SafetyResponseGateService(), preferences, personalReply, router, conversation, null, memoryControl, conversation);
 

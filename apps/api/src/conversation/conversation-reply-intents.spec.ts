@@ -3,17 +3,7 @@
 // The harness is IP-IMP-01's (conversation-interaction-preferences.spec.ts): a deterministic Model Router double, the REAL
 // Behavioral Runtime policy, QIR-004 assembler and InteractionPreferencesService. A ReplyIntentsService double stands for
 // the capability read and the 0233 ledger (both proven against PostgreSQL by verify-migration-0233.mjs).
-import { ServiceUnavailableException } from '@nestjs/common';
 import { DataApiError } from './supabase-data-api.service';
-import { HimIntelligenceSnapshotService } from '../human-model/him-intelligence-snapshot.service';
-import { HimReasoningConsumptionService } from '../human-model/him-reasoning-consumption.service';
-import { HimFastDeepConsumptionService } from '../human-model/him-fast-deep-consumption.service';
-import { HimInteractionAdaptationService } from '../human-model/him-interaction-adaptation.service';
-import { HimTurnContextSelectionService } from '../human-model/him-turn-context-selection.service';
-import { HimSessionReflectionConsumptionService } from '../human-model/him-session-reflection-consumption.service';
-import type { HimContextualCurrentIntelligenceService } from '../human-model/him-contextual-current-intelligence.service';
-import type { HimCrossContextForegroundAggregationService } from '../human-model/him-cross-context-foreground-aggregation.service';
-import type { HimBrainContextService } from '../human-model/him-brain-context.service';
 import type { ModelRouter, ModelRouterRequest } from '../model-router/model-router.types';
 import { CorrelationService } from '../observability/correlation.service';
 import { TelemetryService } from '../observability/telemetry.service';
@@ -87,14 +77,6 @@ describe('RECOVERY-01 Task 9 — the orchestrator separates and records what a r
     const preferences = new InteractionPreferencesService({ read: preferenceRead } as unknown as InteractionPreferencesRepository);
     build = (disclosure) => new ConversationOrchestratorService(
       repository, contextBuilder, safety as unknown as SafetyResponseGate,
-      new HimTurnContextSelectionService(),
-      // The Snapshot is legitimately unavailable here (QHIA-014A omission); Human Intelligence is not under test.
-      { getSnapshot: jest.fn().mockRejectedValue(new ServiceUnavailableException()) } as unknown as HimIntelligenceSnapshotService,
-      new HimReasoningConsumptionService(), new HimFastDeepConsumptionService(), new HimInteractionAdaptationService(),
-      { getCurrentSelection: jest.fn().mockRejectedValue(new Error('none')), getCurrentIntelligence: jest.fn() } as unknown as HimContextualCurrentIntelligenceService,
-      new HimSessionReflectionConsumptionService(),
-      { read: jest.fn().mockRejectedValue(new Error('none')) } as unknown as HimCrossContextForegroundAggregationService,
-      { read: jest.fn().mockResolvedValue(undefined), consumeSourceRows: jest.fn() } as unknown as HimBrainContextService,
       personalReplyRequest({ telemetry, correlation, disclosure, knowledge: { supply: async () => knowledge } }),
       router, correlation, telemetry, memoryControl as never, preferences, undefined, undefined, replyIntents as unknown as ReplyIntentsService,
     );

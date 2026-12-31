@@ -5411,7 +5411,27 @@ is active: it is recorded with its events, numbered after the settlement and at 
 shows a correction at once and Replay never shows it earlier. `STALE_AFTER_SETTLEMENT` is not written any more; old rows keep
 it. The next settlement of the track closes such a subject and compares it with the durable reading of its **own** turn. Two
 functions edited, nothing else; the same verifier proves it (S-05, S-07) with two negative controls (S-08). **Deployment:** not
-deployed. **The next migration is 0326.**
+deployed.
+
+**0326** (`0326_r3_wp4a_unified_foundation_v1.sql`, R3 WP4-A, `QAN-BL-INTEL-53`; the Product Owner's
+[authorization](../docs/final-roadmap/ANDEEL_R3_WP4A_CONTRACT_AUTHORIZATION_PO_DECISION_2026-12-31.md) of 2026-12-31). No provider call, no deletion, forward only.
+
+- **With no consent text installed nothing is analysed**, exactly as for a person who has not agreed. Only the owner of an isolated synthetic
+  database can say otherwise, with `DATABASE_URL=<url> node database/allow-synthetic-analysis.mjs --confirm SYNTHETIC_ONLY`; no role can read or write that row.
+  A verifier or proof that relies on analysis without a consent text needs it after the migrations.
+- **Learning does not stop unseen.** A person whose analysis may not run is not claimed; words said outside the agreement are not claimed with the rest;
+  a turn whose event was delivered and then lost is delivered again at most five times (`rearm_lost_runtime_events_v1`); a stretch whose Readings
+  could not be written is not recorded as learned; `server_learning_waiting_v1` counts what waits, without content.
+- **The live map** (`get_session_historical_projection_v2` only): a Reading known when the conversation began stands on its topic, with the person's own
+  words from its evidence; `get_my_open_matters_v1` gives a person their open matters; `get_my_reading_words_v1` gives the words a Reading rests on as of one
+  moment, those of earlier conversations included (asked when a Reading is opened; never by Replay). V1, on which saved and shared Replay rest, is untouched.
+- **Earlier verifiers re-anchored** (declared, `database/r3-0326-anchor.mjs`): the migration order in 0194, 0195, 0196 and 0207; the pinned session map in
+  0210, 0253 and 0263; the two assertions of 0213 that a Reading from an earlier conversation is not shown on its topic. **Deployment:** not
+  deployed. **The next migration is 0327.**
+
+```sh
+node --env-file-if-exists=.env database/verify-migration-0326.mjs
+```
 
 The verifier needs `DATABASE_URL` pointing at a FULLY migrated database. It proves the writer's coverage, fencing,
 idempotency, staleness and atomicity, the readers, settlement by identity, the permit kind and erasure.

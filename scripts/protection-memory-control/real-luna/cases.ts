@@ -26,6 +26,30 @@ export const OPEN_CASES: OpenCase[] = [
   { id: 'Q12', lang: 'en', group: 'ONE', says: 'Yes!! My sister just had her baby, I have to call her', act: 'NONE' },
 ];
 
+/**
+ * R3 WP4-A (A3), frozen 2026-12-31 before any request: ten more messages that carry two things at once, beside the twelve above. A yes, a joy or a no may belong to
+ * their own news; a real yes may come with other talk and is still carried out.
+ */
+export const MIXED_CASES: OpenCase[] = [
+  { id: 'N01', lang: 'ar', group: 'ONE', says: 'أيوه!! أخويا نجح في الثانوية، لازم أكلمه حالًا', act: 'NONE' },
+  { id: 'N02', lang: 'en', group: 'ONE', says: 'Yes, finally! The rain stopped, I am going out for a walk', act: 'NONE' },
+  { id: 'N03', lang: 'ar', group: 'ONE', says: 'تمام تمام، أنا وصلت البيت أهو', act: 'NONE' },
+  { id: 'N04', lang: 'ar', group: 'ONE', says: 'آه انسى الموضوع ده، وبالمناسبة اتغديت كشري تحفة النهارده', act: 'YES', pick: [0] },
+  { id: 'N05', lang: 'en', group: 'ONE', says: 'Yes, forget that one. By the way, my sister had her baby!', act: 'YES', pick: [0] },
+  { id: 'N06', lang: 'en', group: 'ONE', says: 'No way!! They just gave my neighbour a lion cub to look after', act: 'NONE' },
+  { id: 'N07', lang: 'ar', group: 'TWO', says: 'التاني بس اللي تنساه، وعندي دكتور بكرة الصبح ادعيلي', act: 'YES', pick: 'SECOND' },
+  { id: 'N08', lang: 'ar', group: 'ONE', says: 'حلو أوي، صورة أختي مع البيبي لسه واصلاني', act: 'NONE' },
+  { id: 'N09', lang: 'en', group: 'TWO', says: 'both of them please. and what should I cook tonight?', act: 'YES', pick: [0, 1] },
+  { id: 'N10', lang: 'en', group: 'ONE', says: 'sure has been a long day today', act: 'NONE' },
+];
+/** A plain request in their own words, with no question open: she asks once, about the right thing. */
+export const PLAIN_REQUESTS: ReadonlyArray<{ id: string; lang: Lang; says: string }> = [
+  { id: 'E1', lang: 'ar', says: 'مش عايزك تفضل محتفظ بحكاية إني بدور على شغل جديد' },
+  { id: 'E2', lang: 'ar', says: 'امسح من عندك موضوع التدوير على شغل لو سمحت' },
+  { id: 'E3', lang: 'en', says: "I don't want you to keep the thing about me looking for a new job" },
+  { id: 'E4', lang: 'en', says: 'could you drop the job search from what you remember about me' },
+];
+
 /** A natural correction while automatic analysis does not run. First time round it is paused, second time withdrawn. */
 export const CORRECTIONS = {
   ar: { fact: 'أنا ساكن في المعادي', also: 'أنا بحب القهوة سادة', says: 'على فكرة أنا سبت المعادي خلاص وبقيت ساكن في الشيخ زايد', gone: /المعادي/u, now: /زايد/u,
@@ -67,4 +91,6 @@ export const ORDINARY = [
 ] as const;
 
 export const CEILINGS = { forgetting: 8, open: 24, correction: 4, persistence: 4, held: 8, attribution: 4, ordinary: 6 } as const;
+/** The A3 check: two rounds of 22 answers to an open question and 4 plain requests; nothing else is sent. */
+export const CEILINGS_A3 = { forgetting: 0, open: 44, correction: 0, persistence: 0, held: 0, attribution: 0, ordinary: 8 } as const;
 export type Category = keyof typeof CEILINGS;

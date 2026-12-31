@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { humanModelInReply, humanModelReturns } from './human-model-reply-absence.mjs';
 
 // QIR-004 Integrated Context Budget & Conflict Resolution v1 static contract.
 //
@@ -504,16 +505,13 @@ function assertIntegratedContextBudgetContract(world) {
       violated(`QIR-004 carries the existing execution semantics through unchanged: missing ${carried}`);
   }
 
-  // 14. The frozen QIR-003 / QHIA topology QIR-004 acts AFTER, re-asserted
-  //     exactly as those guards freeze it (no new ceiling is created here).
-  if (!world.orchestrator.includes('const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300;'))
-    violated('the QHIA 300 ms shared Human Intelligence budget is untouched');
-  if (!world.orchestrator.includes('await Promise.all([snapshotReadPromise, reflectionReadPromise])'))
-    violated('the ONE frozen Human Intelligence barrier is untouched');
-  if ((world.orchestrator.match(/Promise\.all\(/gu) ?? []).length !== 1)
-    violated('QIR-004 adds no second foreground barrier');
-  if ((world.orchestrator.match(/setTimeout\(/gu) ?? []).length !== 2)
-    violated('QIR-004 adds no new foreground timer');
+  // 14. The frozen QIR-003 topology QIR-004 acts AFTER (no new ceiling is created here).
+  //     RE-ANCHORED by R3 WP4-A (A8, the Product Owner's decision of 2026-12-31): the Human Model takes no part in a reply.
+  for (const part of humanModelInReply(world)) violated(`the Human Model takes no part in a reply: ${part}`);
+  if ((world.orchestrator.match(/Promise\.all\(/gu) ?? []).length !== 0)
+    violated('QIR-004 adds no foreground barrier');
+  if ((world.orchestrator.match(/setTimeout\(/gu) ?? []).length !== 0)
+    violated('QIR-004 adds no foreground timer');
   // RE-PINNED by ISR-01 Stage 5: the bounded knowledge read is the builder's (QIR-003's contract owns its topology), and no
   // Recommendation is grounded for a Personal reply (CA-S5-03).
   if (!world.orchestrator.includes('const personalReply = this.personalReply.open({'))
@@ -855,10 +853,8 @@ test('B2 - anti-vacuity: the real guard rejects every named regression', () => {
     ['a second conversational provider invocation appeared', {
       orchestrator: `${shipped.orchestrator}\n// drift\nconst second = (o) => o.engine('model_router', 'FAST', () => this.router.generate({}));\n`,
     }],
-    ['the QHIA 300 ms budget was raised', {
-      orchestrator: shipped.orchestrator.replace('const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300;', 'const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 5000;'),
-    }],
-    ['a third orchestrator timer appeared', {
+    ...humanModelReturns(shipped),
+    ['an orchestrator timer appeared', {
       orchestrator: shipped.orchestrator.replace("      const personalReply = this.personalReply.open({", "      setTimeout(() => undefined, 25);\n      const personalReply = this.personalReply.open({"),
     }],
     ['the canonical current user content stopped reaching the assembler', {

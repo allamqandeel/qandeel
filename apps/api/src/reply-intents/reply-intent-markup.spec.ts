@@ -301,6 +301,24 @@ describe('reply intent markup', () => {
       expect(beginsWithMemoryAnswer('[[speech:ar-EG | calm]]\n[[mem:ANSWER |')).toBe(true);
     });
 
+    // R3 WP4-A (A3): the question stays open. Only words of an answer line are held back; this one waits for nothing.
+    it.each(['OTHER', 'UNCLEAR'])('a line that leaves the question open (%s) is removed, does nothing and holds nothing back', (meant) => {
+      const raw = `[[mem:OPEN | question: q1 | meant: ${meant}]]\nمبروك يا سيدي!\nسلملي عليها.`;
+      expect(ok(raw)).toMatchObject({ text: 'مبروك يا سيدي!\nسلملي عليها.', intents: { leftOpen: meant } });
+      expect(ok(raw).intents.answer).toBeUndefined();
+      expect(ok(raw).beyond).toBeUndefined();
+      expect(beginsWithMemoryAnswer(raw)).toBe(false);
+      const stream = new ReplyIntentStream();
+      expect([...raw].map((one) => stream.push(one)).join('')).toBe('مبروك يا سيدي!\nسلملي عليها.');
+    });
+
+    it('a reply that says both leaves the question open: nothing is forgotten on a reading that contradicts itself', () => {
+      for (const raw of ['[[mem:OPEN | question: q1 | meant: UNCLEAR]]\n[[mem:ANSWER | question: q1 | confirm: all | said: أيوه]]\nتمام', '[[mem:ANSWER | question: q1 | confirm: all | said: أيوه]]\n[[mem:OPEN | question: q1 | meant: OTHER]]\nتمام']) {
+        expect(ok(raw).intents).toMatchObject({ leftOpen: expect.any(String) });
+        expect(ok(raw).intents.answer).toBeUndefined();
+      }
+    });
+
     it('at the end of a reply it is an end line like any other marker', () => {
       const end = ok('تمام.\n[[mem:ANSWER | question: q1 | confirm: 1 | said: أيوه]]\nanalysis');
       expect(end.text.trim()).toBe('تمام.');

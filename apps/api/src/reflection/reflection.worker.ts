@@ -46,18 +46,18 @@ const knownSources = (verified: VerifiedReflection): string[] => {
 
 /** One claim, worked to its end. Never throws. */
 export async function reflectOnce(deps: ReflectionDeps, policy: ReflectionPolicy = REFLECTION_POLICY): Promise<ReflectionResult> {
-  let claim: Claim | null;
-  try {
-    claim = await deps.rpc<Claim | null>('server_claim_reflection_v1', { p_quiet_ms: policy.quietMs, p_lease_ms: policy.leaseMs, p_token_budget: policy.stretchTokens, p_text_tokens: policy.textTokens, p_call_tokens: policy.callTokens });
-  } catch {
-    return 'NONE';
-  }
-  if (claim === null || typeof claim !== 'object' || typeof claim.reflectionId !== 'string') return 'NONE';
-  const held = claim;
   const done = (result: ReflectionResult, audit: Readonly<Record<string, number>> = {}): ReflectionResult => {
     try { deps.observe?.(result, audit); } catch { /* an observer never changes the work */ }
     return result;
   };
+  let claim: Claim | null;
+  try {
+    claim = await deps.rpc<Claim | null>('server_claim_reflection_v1', { p_quiet_ms: policy.quietMs, p_lease_ms: policy.leaseMs, p_token_budget: policy.stretchTokens, p_text_tokens: policy.textTokens, p_call_tokens: policy.callTokens });
+  } catch {
+    return done('NONE', { CLAIM_FAILED: 1 }); // R3 WP4-A: not the same as nothing being due
+  }
+  if (claim === null || typeof claim !== 'object' || typeof claim.reflectionId !== 'string') return 'NONE';
+  const held = claim;
   try {
     if (held.kind === 'TOPICS') {
       const outcome = await applyTopicProposal({ ...deps.topics, gate: deps.gate }, held);

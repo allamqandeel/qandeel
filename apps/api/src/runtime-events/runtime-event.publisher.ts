@@ -12,9 +12,11 @@ const MAX_ATTEMPTS=5;
 // published with no failure. Its batch is this publisher's own claim batch; each re-arm restores exactly MAX_ATTEMPTS
 // attempts, and the database caps an event at MAX_ATTEMPTS automatic re-arms (both bounds reused, none new).
 const BATCH_SIZE=20;
+// R3 WP4-A (0326): how often, at most, the same healthy cycle asks for events the transport accepted and then lost.
+const LOST_SCAN_MS=60_000;
 @Injectable()
 export class RuntimeEventPublisher implements OnModuleInit,OnModuleDestroy{
- private timer:NodeJS.Timeout|undefined;private running=false;private stopped=false;
+ private timer:NodeJS.Timeout|undefined;private running=false;private stopped=false;private lostScannedAt=0;
  constructor(private readonly repository:RuntimeEventAdminRepository,@Inject(RUNTIME_EVENT_TRANSPORT)private readonly transport:RuntimeEventTransport,private readonly telemetry:TelemetryService){}
  get enabled():boolean{return this.repository.enabled&&Boolean(process.env.REDIS_URL)&&process.env.NODE_ENV!=='test';}
  get readinessStatus():'not_configured'|'available'|'degraded'{if(!this.repository.enabled||!process.env.REDIS_URL)return'not_configured';return this.transport instanceof Object&&'readinessStatus'in this.transport?((this.transport as RuntimeEventTransport&{readinessStatus:'not_configured'|'available'|'degraded'}).readinessStatus):'degraded';}
@@ -32,12 +34,13 @@ export class RuntimeEventPublisher implements OnModuleInit,OnModuleDestroy{
  // repository.claim — transport unavailability must never consume outbox
  // delivery attempts. A successful reconnect resumes the normal batch path in
  // the same cycle. The next scheduled cycle is the next retry opportunity.
- async superviseOnce():Promise<void>{if(this.running||this.stopped)return;this.running=true;try{if(!this.transportAvailable()){try{await this.transport.connect();this.observe('connect','success');}catch{this.observe('connect','failure');return;}if(!this.transportAvailable())return;}if(await this.processBatch()&&this.transportAvailable())await this.rearmTransportQuarantined();}finally{this.running=false;}}
+ async superviseOnce():Promise<void>{if(this.running||this.stopped)return;this.running=true;try{if(!this.transportAvailable()){try{await this.transport.connect();this.observe('connect','success');}catch{this.observe('connect','failure');return;}if(!this.transportAvailable())return;}if(await this.processBatch()&&this.transportAvailable()){await this.rearmTransportQuarantined();await this.rearmLost();}}finally{this.running=false;}}
  async processOnce():Promise<void>{if(this.running)return;this.running=true;try{await this.processBatch();}finally{this.running=false;}}
  private transportAvailable():boolean{const status=this.transport.readinessStatus;return status===undefined||status==='available';}
  // Whether the batch published cleanly (claimed, and no publish or ack failed): the "publishing works again" evidence.
  private async processBatch():Promise<boolean>{const token=randomUUID();let events:ClaimedRuntimeEvent[];try{events=await this.repository.claim(BATCH_SIZE,30,token);this.observe('claim','success');}catch{this.observe('claim','failure');return false;}let clean=true;for(const event of events)clean=await this.dispatch(event)&&clean;return clean;}
  private async rearmTransportQuarantined():Promise<void>{try{const rearmed=await this.repository.rearmTransportQuarantined(BATCH_SIZE);if(rearmed>0)this.observe('rearm','success');}catch{this.observe('rearm','failure');}}
+ private async rearmLost():Promise<void>{if(Date.now()-this.lostScannedAt<LOST_SCAN_MS)return;this.lostScannedAt=Date.now();try{if(await this.repository.rearmLost(BATCH_SIZE)>0)this.observe('rearm','success');}catch{this.observe('rearm','failure');}}
  // Poison never reaches the transport: an envelope that fails validation, or (Task 6 OC P1) that cannot be serialized, is
  // INVALID_EVENT at once, so every MAX_ATTEMPTS_EXCEEDED quarantine is a transport-class one (the class 0230 re-arms).
  private async dispatch(event:ClaimedRuntimeEvent):Promise<boolean>{if(!isValidRuntimeEvent(event)||!serializable(this.envelope(event))){await this.quarantine(event,'INVALID_EVENT');return true;}if(event.attempt_count>MAX_ATTEMPTS){await this.quarantine(event,'MAX_ATTEMPTS_EXCEEDED');return true;}let messageId:string;try{messageId=await this.transport.publish(this.envelope(event));this.observe('publish','success');}catch{this.observe('publish','failure');await this.retryOrQuarantine(event);return false;}try{const acked=await this.repository.ack(event.event_id,event.claim_token,messageId);this.observe('ack',acked?'success':'conflict');return true;}catch{this.observe('ack','failure');await this.retryOrQuarantine(event);return false;}}

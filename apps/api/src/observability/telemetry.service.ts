@@ -69,6 +69,10 @@ const OPERATIONAL_OUTCOMES:ReadonlyMap<string,ReadonlyMap<string,ReadonlySet<str
  ['ACCOUNT_DELETION',new Map([['claim',new Set(['success',...OPERATION_FAILURES])],['erase',new Set(['success','blocked_expected','superseded_expected','retry_expected',...OPERATION_FAILURES])],['provider_remove',new Set(['success','provider_unavailable'])],['complete',new Set(['success',...OPERATION_FAILURES])],['stuck_scan',new Set(['success',...OPERATION_FAILURES])]])],
  // ACCT-DEL-01 (P-3): the account erasure's recovery and visibility pass - the re-arm and its aggregate scan.
  ['ACCOUNT_ERASURE',new Map([['rearm',new Set(['success',...OPERATION_FAILURES])],['operations_scan',new Set(['success',...OPERATION_FAILURES])]])],
+ // R3 WP4-A: the second judgement before a forgetting. Never a person, a question or a word.
+ ['FORGETTING_CONSENT',new Map([['decide',new Set(['settled','open','failed'])]])],
+ // R3 WP4-A (0326): the scan of what waits to be learned, and each reflection that did not end in learning. Never a person, conversation or word.
+ ['LEARNING',new Map([['operations_scan',new Set(['success',...OPERATION_FAILURES])],['reflect',new Set(['claim_failed','left_for_retry','discarded','lost'])]])],
  ['UNDERSTANDING_CONFIDENCE',new Map([['confidence_reevaluate',new Set(['success','retry_pending'])]])],
  // INTEL-TM-01 (CC-4): the fail-soft withdrawal housekeeping step of the post-response dispatcher. Outcome classes only.
  ['PERSONAL_EVIDENCE_TRUTH_MAINTENANCE',new Map([['withdrawal_reevaluate',new Set(['success',...OPERATION_FAILURES])]])],
@@ -192,6 +196,8 @@ const PRIVACY_OPERATION_STATES:ReadonlyMap<string,ReadonlyMap<string,boolean>>=n
  // oldest), and the uncovered classes. Counts only; a person, a request or a class of a person is never a label.
  ['ACCOUNT_ERASURE',new Map([['blocked_shared_standard',false],['blocked_public',false],['blocked_replay',false],['blocked_unregistered',false],
   ['blocked_unclassified',false],['retrying',false],['integrity_holding',false],['media_pending',true],['uncovered_classes',false]])],
+ // R3 WP4-A (0326): messages waiting to be learned in a conversation silent for half an hour, by cause, with the oldest's age. Counts only.
+ ['LEARNING',new Map(['not_processed','running_long','not_analysed','ready_not_taken','retrying'].map((state):[string,boolean]=>[state,true]))],
 ]);
 // S8B-07 CP1-B (contract §18.2 / §18.3): the Replay watchdog's content-free health gauges. Ages in milliseconds and
 // counts are VALUES; the only label is the closed metric name. An absent heartbeat is not emitted, so its absence is

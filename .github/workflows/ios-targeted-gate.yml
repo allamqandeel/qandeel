@@ -171,6 +171,7 @@ jobs:
           "$PGBIN/createdb" -h 127.0.0.1 -U postgres itg
           "$PGBIN/psql" "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f database/supabase-compatible-bootstrap.sql
           for migration in database/migrations/*.sql; do "$PGBIN/psql" "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$migration" > /dev/null; done
+          node database/allow-synthetic-analysis.mjs --confirm SYNTHETIC_ONLY # R3 WP4-A (0326): a synthetic, isolated database
           "$PGBIN/psql" "$DATABASE_URL" -tA -c "SELECT version()"
       - name: Select the S8B-06 CP3 proof entry (validation build only; recorded)
         run: S806_DEVICE_PROOF=1 node apps/mobile/scripts/select-s806cp3-proof-entry.mjs --apply

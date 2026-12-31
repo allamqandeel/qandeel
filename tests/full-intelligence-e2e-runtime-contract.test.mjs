@@ -195,14 +195,17 @@ test('the QHIA-011 aggregate v3 is the smoke foreground transport and its succes
   const orchestratorStart = smokeScript.indexOf('new ConversationOrchestratorService(');
   assert.ok(orchestratorStart > 0, 'the smoke constructs the real orchestrator');
   const orchestratorArgs = smokeScript.slice(orchestratorStart, smokeScript.indexOf(');', orchestratorStart));
-  assert.ok(orchestratorArgs.includes('himCrossContextForegroundService'),
-    'the orchestrator receives the aggregate service');
-  for (const retired of ['himSituationStressService', 'himDecisionAttentionService', 'himGoalMotivationService', 'himRelationshipCommunicationService']) {
-    assert.ok(!orchestratorArgs.includes(retired),
-      `${retired} is no longer an Orchestrator dependency: it is reached only through the aggregate`);
+  // RE-ANCHORED by R3 WP4-A (A8, the Product Owner's decision of 2026-12-31): the Human Model takes no part in a reply.
+  assert.doesNotMatch(orchestratorArgs, /\b[hH]im[A-Z]/u, 'the orchestrator receives no Human Model service: they are only read directly');
+  assert.match(smokeScript, /const HUMAN_MODEL_RPC = /u, 'one pattern censuses every Human Model endpoint');
+  for (const turn of ['Turn #1 attempted no Human Model request of any kind', 'Turn #2 attempted no Human Model request of any kind before its provider call']) {
+    assert.ok(smokeScript.includes(turn), `the smoke proves: ${turn}`);
+  }
+  for (const [call, label] of [['firstCall', 'Turn #1'], ['secondCall', 'Turn #2']]) {
+    assert.ok(smokeScript.includes(`assertTurnCarriesNoHumanModel(${call}.request, ${call}.serverGuidance, '${label}');`), `${label} carries nothing of it`);
   }
 
-  // Runtime census assertions: attempted AND completed, per turn, with zero
+  // Runtime census assertions: none per turn, attempted AND completed per direct read, with zero
   // aggregate-v1, zero aggregate-v2, zero direct per-channel, and zero
   // relevance-authority requests.
   assert.match(smokeScript, /const CROSS_CONTEXT_FOREGROUND_RPC = 'read_him_session_cross_context_foreground_v3'/u);
@@ -223,8 +226,9 @@ test('the QHIA-011 aggregate v3 is the smoke foreground transport and its succes
     'the catch-all attempted-name census also covers the Relationship authority and both retired aggregate endpoints');
   for (const label of [
     "assertCrossContextForegroundTransport(0, 'before any foreground turn')",
-    "assertCrossContextForegroundTransport(1, 'after foreground Turn #1')",
-    "assertCrossContextForegroundTransport(2, 'after foreground Turn #2')",
+    "assertCrossContextForegroundTransport(0, 'after foreground Turn #1')",
+    "assertCrossContextForegroundTransport(0, 'after foreground Turn #2')",
+    "assertCrossContextForegroundTransport(2, 'after the direct aggregate transport proof')",
   ]) assert.ok(smokeScript.includes(label), `the smoke censuses the aggregate transport: ${label}`);
 
   // Success-with-legitimate-unbound is proven distinctly from degradation, and
@@ -257,8 +261,8 @@ test('the QHIA-011 aggregate v3 is the smoke foreground transport and its succes
     'the smoke asserts the one consolidated Human Intelligence provider envelope');
   assert.match(smokeScript, /the instruction set is the canonical-order union only/u,
     'an authoritatively unbound channel contributes no behavioral instruction');
-  assert.match(smokeScript, /no legacy \$\{legacy\} request field reaches Model Router/u,
-    'none of the eight retired Human Intelligence provider request fields survives');
+  assert.match(smokeScript, /no \$\{field\} request field reaches Model Router/u,
+    'neither the envelope nor any of the eight retired Human Intelligence provider request fields is sent');
 });
 
 test('QHIA-011A - Full Intelligence covers ONE deliberate explicit activation through the production application entry', () => {
@@ -312,16 +316,13 @@ test('QHIA-011A - Full Intelligence covers ONE deliberate explicit activation th
   // for the whole smoke" is a statement about every turn, not only about setup.
   for (const label of [
     "assertCrossContextForegroundTransport(0, 'before any foreground turn')",
-    "assertCrossContextForegroundTransport(2, 'after foreground Turn #2')",
+    "assertCrossContextForegroundTransport(0, 'after foreground Turn #2')",
   ]) assert.ok(smokeScript.includes(label), `the activation census is re-checked at: ${label}`);
 
   // No provider-race flakiness: the ACTIVE guidance is asserted deterministically
-  // off the Orchestrator race, and the provider-side field assertion tolerates
-  // absence while forbidding any value other than the frozen ACTIVE contract.
-  // QHIA-013 keeps the race-tolerant shape at the consolidated boundary: the
-  // instruction set is either the base set the always-active adaptation
-  // authorizes or exactly that set unioned with the Goal channel's own
-  // instructions - never a third possibility and never a duplicate.
+  // on direct reads, and the instruction set of the envelope they compile to is
+  // exactly the adaptation's unioned with the Goal channel's own instructions -
+  // never a third possibility and never a duplicate.
   assert.match(smokeScript, /const GOAL_ACTIVE_BEHAVIORAL_INSTRUCTION_IDS = /u);
   assert.match(smokeScript, /the instruction set is the canonical-order union only/u);
   assert.match(smokeScript, /no behavioral instruction ID repeats/u);
@@ -420,7 +421,8 @@ test('the first-turn pre-background intelligence proofs are present', () => {
 test('the second-turn Memory/HIM/understanding consumption assertions are present', () => {
   assert.match(smokeScript, /background-created Memory is consumed by the next real foreground orchestration/u,
     'the central acceptance condition is asserted');
-  assert.match(smokeScript, /second request still consumes the real session HIM snapshot/u);
+  // RE-ANCHORED by R3 WP4-A (A8, the Product Owner's decision of 2026-12-31): the Human Model takes no part in a reply. Its real session snapshot is read directly.
+  assert.match(smokeScript, /assert\.deepEqual\(humanEnvelope\.sessionReasoningContext, \{/u);
   // RE-PINNED by ISR-01 Stage 5 (CA-S5-03/04/07): the Confidence and Recommendation packages are not sent. The canonical state they
   // came from is still proven in the database, and what the reply receives is the generated Reading resting on the supplied Memory.
   assert.match(smokeScript, /seeded Hypothesis updated from version 1 to version 2/u);

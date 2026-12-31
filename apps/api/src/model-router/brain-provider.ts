@@ -46,7 +46,10 @@ export function selectBrainProvider(environment: NodeJS.ProcessEnv): BrainProvid
  *   SHARED_WORLD / PUBLIC_WORLD   the Shared and Public Worlds' own readings, under their own disclosure and publication
  *                       consents (S8A-04 / S8A-05), not the Personal cognitive-analysis consent; not bound here.
  *
- * The REPLY is not a role of this registry and is not cognitive analysis: it answers the person's turn and must work fully
+ *   REPLY               a part of answering the person's own message (R3 WP4-A: whether they agreed to a forgetting), under
+ *                       the reply's own disclosure; it forms no knowledge and works without the analysis consent.
+ *
+ * The REPLY itself is not a role of this registry and is not cognitive analysis: it answers the person's turn and must work fully
  * when analysis is not granted (contract §4.3); its provider is the operator's MODEL_PROVIDER (reply-router.factory.ts).
  *
  * ISR-01 ARC 1 G2 Closure (Final PO Decisions §3, 2026-12-15): each service's consent is independent, so neither the reply
@@ -58,7 +61,7 @@ export function selectBrainProvider(environment: NodeJS.ProcessEnv): BrainProvid
  * provider only when the cognitive-analysis consent in force names it (the Personal request builder's one gate,
  * CognitionGateService.replyPermission; applied by the one knowledge read, 0292).
  */
-export type BrainRoleConsent = 'COGNITIVE_ANALYSIS' | 'SHARED_WORLD' | 'PUBLIC_WORLD';
+export type BrainRoleConsent = 'COGNITIVE_ANALYSIS' | 'REPLY' | 'SHARED_WORLD' | 'PUBLIC_WORLD';
 
 export const BRAIN_ROLES = {
   CU_SEGMENTATION: { purpose: 'conversational unit segmentation', reasoningEffort: 'low', consent: 'COGNITIVE_ANALYSIS' },
@@ -85,6 +88,8 @@ export const BRAIN_ROLES = {
   STEWARDSHIP: { purpose: 'knowledge stewardship', reasoningEffort: 'medium', consent: 'COGNITIVE_ANALYSIS' },
   // ISR-01 ARC 2 Stage 6B (contract 3.4): Luna looks again at what she meant to come back to them about, from what is known of them.
   INITIATIVE: { purpose: 'the moment of an initiative', reasoningEffort: 'medium', consent: 'COGNITIVE_ANALYSIS' },
+  // R3 WP4-A: whether the person's message agrees to the forgetting they were asked about; asked only before one is carried out.
+  FORGETTING_CONSENT: { purpose: 'agreement to a forgetting', reasoningEffort: 'medium', consent: 'REPLY' },
 } as const satisfies Record<string, { purpose: string; reasoningEffort: OpenAIReasoningEffort; consent: BrainRoleConsent }>;
 export type BrainRole = keyof typeof BRAIN_ROLES;
 

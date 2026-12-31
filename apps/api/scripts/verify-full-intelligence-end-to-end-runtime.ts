@@ -5,7 +5,7 @@
 // runtime loop on real PostgreSQL 17 + real Redis 7:
 //
 //   Foreground Turn #1 → real ConversationOrchestratorService (real
-//   ContextBuilder, Safety gate, HIM snapshot/reasoning/FAST projection, the
+//   ContextBuilder, Safety gate, the
 //   ONE Personal request builder with its real knowledge read, shared history
 //   and moment, the real request renderer, ONE deterministic conversational
 //   ModelRouter call) → canonical claim + finalization →
@@ -16,9 +16,13 @@
 //   exact-version Confidence / Information Gap synchronization → duplicate
 //   delivery no-op proof → Foreground Turn #2 through the SAME real
 //   orchestrator consuming the background-created Memory, the current Readings
-//   this turn's words find with what they rest on, the session HIM state and
-//   the previous turn's Brain Context — in one more single conversational
-//   ModelRouter call.
+//   this turn's words find with what they rest on — in one more single
+//   conversational ModelRouter call.
+//
+// RE-ANCHORED by R3 WP4-A (A8, the Product Owner's decision of 2026-12-31): the Human Model takes no part in a reply.
+// Its data, services and background materialization remain, so both are proven
+// here: a turn asks it for nothing (transport census = 0) and sends nothing of
+// it, and its services still answer from real PostgreSQL when read directly.
 //
 // ISR-01 Stage 5 (CA-S5): the Personal reply is built by ONE builder. What the
 // earlier versions of this smoke proved of the separate Memory, Hypothesis,
@@ -55,8 +59,8 @@ import { MemoryRuntimeService } from '../src/memory/memory-runtime.service';
 import { MemoryRepository } from '../src/memory/memory.repository';
 import type { MemoryDataApiService } from '../src/memory/memory-data-api.service';
 import type { EvidenceService } from '../src/memory/evidence.service';
-import { HimTurnContextSelectionService } from '../src/human-model/him-turn-context-selection.service';
 import { HimIntelligenceSnapshotService } from '../src/human-model/him-intelligence-snapshot.service';
+import { HimTurnContextSelectionService } from '../src/human-model/him-turn-context-selection.service';
 import { HimFastDeepConsumptionService } from '../src/human-model/him-fast-deep-consumption.service';
 import { HimInteractionAdaptationService } from '../src/human-model/him-interaction-adaptation.service';
 import { HimContextualCurrentIntelligenceService } from '../src/human-model/him-contextual-current-intelligence.service';
@@ -73,7 +77,7 @@ import { HimCrossContextForegroundAggregationService } from '../src/human-model/
 import { HimCrossContextForegroundRepository } from '../src/human-model/him-cross-context-foreground.repository';
 import { HimBrainContextService } from '../src/human-model/him-brain-context.service';
 import { HimBrainContextRepository } from '../src/human-model/him-brain-context.repository';
-import { HIM_BRAIN_CONTEXT_REGISTRY } from '../src/human-model/him-brain-context.types';
+import { HIM_BRAIN_CONTEXT_REGISTRY, type HimBrainContext } from '../src/human-model/him-brain-context.types';
 import { HimSessionContextBindingRepository } from '../src/human-model/him-session-context-binding.repository';
 import { HimSessionContextBindingService } from '../src/human-model/him-session-context-binding.service';
 import { HimRepository } from '../src/human-model/him.repository';
@@ -105,12 +109,14 @@ import { RedisStreamsTransport } from '../src/runtime-events/redis-streams.trans
 import type { RuntimeEventAdminRepository } from '../src/runtime-events/runtime-event-admin.repository';
 import { RuntimeEventPublisher } from '../src/runtime-events/runtime-event.publisher';
 import { isCompletedRuntimeEventV2, type RuntimeEventEnvelope } from '../src/runtime-events/runtime-event.types';
-import type { ModelRouterRequest } from '../src/model-router/model-router.types';
+import type { ModelRouter, ModelRouterRequest } from '../src/model-router/model-router.types';
+import { renderHumanIntelligence } from '../src/model-router/personal-request';
+import type { HumanIntelligenceProviderSemantics } from '../src/model-router/human-intelligence-provider-semantics.types';
 import { PERSONAL_REPLY_ANSWER_TOKENS } from '../src/intelligence-runtime/integrated-context-budget-contract';
 import { DEFAULT_INTERACTION_PREFERENCES } from '../src/interaction-preferences/interaction-preferences.types';
 import { UNREAD_TURN_CAPABILITIES } from '../src/reply-intents/reply-intents.service';
 import type { PersonalKnowledgeItem } from '../src/model-router/personal-reply-context.types';
-import { HUMAN_INTELLIGENCE_PROVIDER_INSTRUCTIONS } from '../src/model-router/human-intelligence-provider-semantics';
+import { buildHumanIntelligenceProviderSemantics, HUMAN_INTELLIGENCE_PROVIDER_INSTRUCTIONS } from '../src/model-router/human-intelligence-provider-semantics';
 // Reused frozen A2 verification helpers (transport plumbing + provider doubles).
 import {
   DeterministicAssociationProposalProvider,
@@ -175,15 +181,17 @@ const GENERATED_CANDIDATE_ASSUMPTION = 'A fixed morning window stays available o
 const ACCESS_TOKEN = 'full-intelligence-e2e-smoke-transport-token';
 const INTENT_DOMAIN = 'DECISION' as const;
 
-// QHIA-009/QHIA-010/QHIA-011 foreground transport identities this smoke
-// censuses by name.
+// RE-ANCHORED by R3 WP4-A (A8, the Product Owner's decision of 2026-12-31): the Human Model takes no part in a reply.
 //
-// The aggregate is OPTIONAL foreground enrichment and the Orchestrator
-// deliberately degrades when it rejects, so a green smoke proves nothing about
-// migration 0060 unless the transport itself is counted: the aggregate-v3
-// endpoint must be attempted AND completed once per eligible turn, and the
-// retired aggregate-v1 and aggregate-v2 endpoints and the four direct
-// per-channel authorities must never be attempted at all.
+// Every Human Model endpoint is named by its substrate, so one pattern counts all
+// of them: a turn must attempt none. The one exception is the explicit setup
+// activation, which is not a turn's.
+const HUMAN_MODEL_RPC = /(?:^|_)(?:him|hse|hbs|hgs|hrs)_/u;
+
+// QHIA-009/QHIA-010/QHIA-011 transport identities this smoke censuses by name.
+// No turn requests them; the aggregate-v3 endpoint is attempted AND completed
+// once per direct read of its real service below, and the retired aggregate-v1
+// and aggregate-v2 endpoints and the four per-channel authorities never.
 const CROSS_CONTEXT_FOREGROUND_RPC = 'read_him_session_cross_context_foreground_v3';
 const RETIRED_AGGREGATE_TRANSPORT_RPCS = [
   'read_him_session_cross_context_foreground_v1',
@@ -199,12 +207,10 @@ const RELEVANCE_AUTHORITY_RPC = 'read_him_session_context_bindings_v1';
 
 // QHIA-012 Brain Context bridge identities this smoke censuses by name.
 //
-// The foreground read is OPTIONAL no-wait enrichment and the Orchestrator
-// deliberately degrades when it is still pending, so a green smoke proves
-// nothing about migration 0061 unless the transport itself is counted: the
-// authenticated foreground endpoint must be attempted AND completed once per
-// eligible turn, while the service-role background source and the managed
-// durable completion must NEVER appear on the authenticated channel at all.
+// No turn requests the read; it is attempted AND completed once, by this smoke's
+// one direct read of its real service, while the service-role background source
+// and the managed durable completion must NEVER appear on the authenticated
+// channel at all.
 const BRAIN_CONTEXT_FOREGROUND_RPC = 'read_him_brain_context_for_turn_v1';
 const BRAIN_CONTEXT_BACKGROUND_SOURCE_RPC = 'background_read_him_brain_context_source_v1';
 // CTKL-01 C-16 (0224): the background completes through the fenced v2 (it runs 0061's v1 inside the owner fence), so
@@ -337,16 +343,14 @@ async function main(): Promise<void> {
     const memoryRuntime = new MemoryRuntimeService(new MemoryRepository(memoryDataApi));
     const himRepository = new HimRepository(memoryDataApi);
     const himSnapshotService = new HimIntelligenceSnapshotService(himRepository);
-    // QHIA-005: the REAL contextual-current service over the same repository;
-    // its one-metric hbs.reflection selective read runs concurrently with the
-    // HSE Snapshot read through the same authenticated transport adapter. No
-    // Reflection fixture exists in this smoke, so the canonical batch read
-    // resolves UNKNOWN and the derived guidance stays NONE (omitted).
+    // QHIA-005: the REAL contextual-current service over the same repository. No
+    // Reflection fixture exists in this smoke, so its canonical batch read
+    // resolves UNKNOWN and the derived guidance stays NONE.
     const himContextualCurrentService = new HimContextualCurrentIntelligenceService(himRepository);
-    // QHIA-007: the REAL Situation-stress semantic consumption boundary. After
-    // QHIA-009 it is reached through the aggregate rather than through its own
-    // foreground request, but it remains the only owner of Stress meaning and
-    // its direct repository stays a valid canonical authority.
+    // QHIA-007: the REAL Situation-stress semantic consumption boundary. It is
+    // reached through the aggregate rather than through its own request, but it
+    // remains the only owner of Stress meaning and its direct repository stays a
+    // valid canonical authority.
     const himSituationStressService = new HimSituationStressConsumptionService(new HimSituationStressRepository(memoryDataApi));
     // QHIA-008: likewise the REAL Decision-attention semantic consumption
     // boundary, the only owner of Attention meaning.
@@ -359,12 +363,9 @@ async function main(): Promise<void> {
     // first HRS foreground activation.
     const himRelationshipCommunicationRepository = new HimRelationshipCommunicationRepository(memoryDataApi);
     const himRelationshipCommunicationService = new HimRelationshipCommunicationConsumptionService(himRelationshipCommunicationRepository);
-    // QHIA-009/QHIA-010/QHIA-011: the REAL cross-context foreground aggregate
-    // over the same authenticated transport adapter. It is launched
-    // concurrently with the HSE Snapshot and Reflection reads and adds no
-    // foreground wait, and it is still the ONLY cross-context foreground
-    // request the turn issues - exactly one migration-0060 aggregate-v3 call
-    // carrying all four channels.
+    // QHIA-009/QHIA-010/QHIA-011: the REAL cross-context aggregate over the same
+    // authenticated transport adapter: exactly one migration-0060 aggregate-v3
+    // call carrying all four channels.
     //
     // Since QHIA-011A this smoke no longer covers only the all-unbound state:
     // fixture setup performs ONE deliberate explicit product activation
@@ -375,7 +376,7 @@ async function main(): Promise<void> {
     // guidance, while Situation, Decision and Relationship are never activated
     // and their authorities still return the deterministic
     // NO_ACTIVE_SITUATION / NO_ACTIVE_DECISION / NO_ACTIVE_RELATIONSHIP answers
-    // whose derived guidance stays NONE (omitted from the provider request).
+    // whose derived guidance stays NONE.
     //
     // All four per-channel repositories above stay REAL and fully reachable
     // over this same authenticated adapter. They are never called: the transport
@@ -394,25 +395,20 @@ async function main(): Promise<void> {
     // It is used exactly once, in fixture setup below, to make this smoke cover
     // a genuinely ACTIVATED cross-context state instead of only the all-unbound
     // one. It is deliberately NOT given to the Orchestrator, to any provider,
-    // or to any background service: nothing on a turn can reach it.
+    // or to any background service: nothing on a turn can reach it. Neither is
+    // any other Human Model service above: this smoke reads them directly.
     const contextActivationService = new ConversationContextActivationService(
       new HimSessionContextBindingService(new HimSessionContextBindingRepository(memoryDataApi)));
-    // QHIA-009/QHIA-010/QHIA-011 transport census gate. `expectedTurns` is the
-    // number of eligible foreground turns that should have driven the aggregate
-    // so far.
-    //
-    // Attempted AND completed must both equal that number: attempted-only would
-    // mean the request was issued and rejected, which the Orchestrator hides
-    // behind its graceful degradation, and that is exactly the false-green this
-    // gate exists to catch. Zero aggregate-v1 and aggregate-v2 attempts proves
-    // the application really moved to the v3 endpoint rather than keeping an old
-    // one as a fallback, and zero direct per-channel attempts proves there is no
-    // backup and no race against the retired per-request shapes.
-    const assertCrossContextForegroundTransport = (expectedTurns: number, label: string): void => {
+    // QHIA-009/QHIA-010/QHIA-011 transport census gate. `expectedReads` is the
+    // number of DIRECT reads of the real aggregate this smoke has made so far;
+    // no turn ever adds one. Attempted AND completed must both equal it. Zero
+    // aggregate-v1 and aggregate-v2 attempts and zero direct per-channel attempts
+    // prove there is no fallback, backup or race of any kind.
+    const assertCrossContextForegroundTransport = (expectedReads: number, label: string): void => {
       const census = authenticatedDataApi.rpcCensus;
-      assert.equal(census.attempts(CROSS_CONTEXT_FOREGROUND_RPC), expectedTurns,
-        `${label}: exactly ${expectedTurns} migration-0060 aggregate-v3 transport attempt(s)`);
-      assert.equal(census.completions(CROSS_CONTEXT_FOREGROUND_RPC), expectedTurns,
+      assert.equal(census.attempts(CROSS_CONTEXT_FOREGROUND_RPC), expectedReads,
+        `${label}: exactly ${expectedReads} migration-0060 aggregate-v3 transport attempt(s)`);
+      assert.equal(census.completions(CROSS_CONTEXT_FOREGROUND_RPC), expectedReads,
         `${label}: every aggregate attempt COMPLETED against real PostgreSQL - a successful authoritative read, never graceful degradation`);
       assert.equal(census.failures(CROSS_CONTEXT_FOREGROUND_RPC), 0,
         `${label}: no aggregate transport failure occurred`);
@@ -442,22 +438,16 @@ async function main(): Promise<void> {
         `${label}: no clear command is issued anywhere - replacement is never clear plus set, and no turn deactivates a context`);
     };
 
-    // QHIA-012 foreground Brain Context transport census. `expectedTurns` is the
-    // number of eligible foreground turns that should have driven the ONE
-    // optional Brain Context read so far.
-    //
-    // Attempted AND completed must both equal that number: attempted-only would
-    // mean the request was issued and rejected, which the Orchestrator hides
-    // behind its graceful degradation, and that is exactly the false-green this
-    // gate exists to catch. The service-role background source and the managed
-    // durable completion must never appear on the authenticated channel at all,
-    // and no metric, currentness, or relevance request may be issued for Brain
-    // Context anywhere in the foreground.
-    const assertBrainContextForegroundTransport = (expectedTurns: number, label: string): void => {
+    // QHIA-012 Brain Context transport census. `expectedReads` is the number of
+    // DIRECT reads of the real service this smoke has made so far; no turn ever
+    // adds one. Attempted AND completed must both equal it. The service-role
+    // background source and the managed durable completion must never appear on
+    // the authenticated channel at all.
+    const assertBrainContextForegroundTransport = (expectedReads: number, label: string): void => {
       const census = authenticatedDataApi.rpcCensus;
-      assert.equal(census.attempts(BRAIN_CONTEXT_FOREGROUND_RPC), expectedTurns,
-        `${label}: exactly ${expectedTurns} migration-0061 foreground Brain Context attempt(s) - max one per eligible turn`);
-      assert.equal(census.completions(BRAIN_CONTEXT_FOREGROUND_RPC), expectedTurns,
+      assert.equal(census.attempts(BRAIN_CONTEXT_FOREGROUND_RPC), expectedReads,
+        `${label}: exactly ${expectedReads} migration-0061 foreground Brain Context attempt(s) - one per direct read, none per turn`);
+      assert.equal(census.completions(BRAIN_CONTEXT_FOREGROUND_RPC), expectedReads,
         `${label}: every Brain Context attempt COMPLETED against real PostgreSQL - a successful authoritative read, never graceful degradation`);
       assert.equal(census.failures(BRAIN_CONTEXT_FOREGROUND_RPC), 0,
         `${label}: no Brain Context transport failure occurred`);
@@ -467,8 +457,7 @@ async function main(): Promise<void> {
       }
       // Zero metric rereads for Brain Context: the foreground issues no
       // canonical-latest call, no QHIA-004 batch call for a Brain slot, and no
-      // separate relevance read. The aggregate-v3 request is the ONE existing
-      // pre-QHIA-012 cross-context transport and is counted by its own gate.
+      // separate relevance read. The aggregate-v3 request is counted by its own gate.
       assert.equal(census.attempts('read_him_latest_measurement_v1'), 0,
         `${label}: the foreground rereads no canonical latest measurement for Brain Context`);
       assert.equal(census.attempts('read_him_latest_measurement_core_v1'), 0,
@@ -485,31 +474,28 @@ async function main(): Promise<void> {
         `${label}: no second, fallback, per-slot, or background Brain Context request of any kind was issued from the foreground`);
     };
 
-    // QHIA-011A: the ACTIVATED Goal channel as the provider may see it.
-    //
-    // The aggregate is OPTIONAL no-wait foreground enrichment: the Orchestrator
-    // records it only if it settles before the existing foreground barrier, and
-    // whether it wins that real wall-clock race on any given turn is a timing
-    // fact, not an architectural one. Asserting that it must always win would
-    // be flaky, and asserting that it must never appear would be false. So the
-    // provider-side assertion is the exact, non-flaky one: this field is either
-    // absent or EXACTLY the already-frozen ACTIVE Goal guidance - never a
-    // different guidance state, never a different directive, and never an
-    // invented value. Whether the activated Goal is really consumable is proven
-    // deterministically further below, off the race, through the same real
-    // repository, the same real aggregate and the same real QHIA-010 consumer.
-    //
-    // QHIA-013: the Goal channel no longer reaches the provider as its own
-    // request field. It reaches the ONE consolidated envelope as bounded
-    // behavioral instruction IDs, so the same optional-race assertion is now
-    // made on the instruction set: it is either the base set the always-active
-    // QHIA-001 stress adaptation authorizes, or exactly that set unioned with
-    // the Goal channel's own instructions - never a third possibility, never a
-    // duplicate, and never a count, weight, or ordering that reveals how many
-    // sources agreed.
-    const BASE_BEHAVIORAL_INSTRUCTION_IDS = [
-      'REDUCE_COGNITIVE_LOAD', 'REDUCE_STEERING_PRESSURE', 'CALMER_DELIVERY',
-    ];
+    // A turn asks the Human Model for nothing and sends nothing of it. The one
+    // census pattern covers every endpoint, so a new one cannot pass unnamed.
+    const humanModelAttempts = (): string[] => authenticatedDataApi.rpcCensus.attemptedNames()
+      .filter((name) => HUMAN_MODEL_RPC.test(name) && name !== EXPLICIT_ACTIVATION_SET_RPC);
+    const assertTurnCarriesNoHumanModel = (request: ModelRouterRequest, serverGuidance: string, label: string): void => {
+      for (const field of [
+        'humanIntelligence',
+        'himContext', 'himInteractionAdaptation', 'himSessionReflectionGuidance', 'himSituationStressGuidance',
+        'himDecisionAttentionGuidance', 'himGoalMotivationGuidance', 'himRelationshipCommunicationGuidance',
+        'himBrainContext',
+      ]) assert.equal(Object.prototype.hasOwnProperty.call(request, field), false,
+        `${label}: no ${field} request field reaches Model Router`);
+      for (const rendered of ['Human Intelligence', '<him_reasoning_context>', '<him_brain_context>', 'hse.', 'hbs.', 'metricKey', BRAIN_CONTEXT_FIXTURE_SLOT]) {
+        assert.equal(serverGuidance.includes(rendered), false, `${label}: no ${rendered} is sent`);
+      }
+    };
+
+    // QHIA-013: the ONE Human Intelligence envelope, compiled here from the real
+    // services' own direct reads. With stress HIGH and the activated Goal LOW its
+    // instruction set is exactly the adaptation's unioned with the Goal
+    // channel's - never a duplicate, and never a count, weight, or ordering that
+    // reveals how many sources agreed.
     // Canonical registry order, not source order: ONE_STEP_AT_A_TIME (6) sorts
     // before SMALL_IMMEDIATE_GOAL_ACTION (9), and the Goal channel's third
     // instruction - REDUCE_STEERING_PRESSURE - deduplicates against the
@@ -518,63 +504,29 @@ async function main(): Promise<void> {
       'REDUCE_COGNITIVE_LOAD', 'REDUCE_STEERING_PRESSURE', 'CALMER_DELIVERY',
       'ONE_STEP_AT_A_TIME', 'SMALL_IMMEDIATE_GOAL_ACTION',
     ];
-    // Exactly the Human-Intelligence-owned region of the rendered guidance: the
-    // one authority charter, the one behavioral block, and the two Human
-    // Intelligence data lanes.
-    //
-    // What is known about the person is a SEPARATE authority with its own
-    // content, so a whole-prompt negative would attribute that content to this
-    // channel. Every Human Intelligence privacy claim below is made on this region.
-    const humanIntelligenceGuidance = (serverGuidance: string): string => {
-      const start = serverGuidance.indexOf('Human Intelligence below is server-owned support');
-      if (start < 0) return '';
-      let end = serverGuidance.length;
-      // ISR-01 Stage 5 (CA-S5-01): what is known about the person follows the Human Intelligence lanes in the
-      // instructions, and what is in play stands in the data item after them.
-      for (const nextAuthority of ['\n\n<about_this_person>', '\n\n<in_play>', '\n\n<now>']) {
-        const at = serverGuidance.indexOf(nextAuthority, start);
-        if (at >= 0 && at < end) end = at;
-      }
-      return serverGuidance.slice(start, end);
-    };
     const assertHumanIntelligenceProviderEnvelope = (
-      request: ModelRouterRequest, serverGuidance: string, label: string,
+      envelope: HumanIntelligenceProviderSemantics, label: string,
     ): void => {
-      const humanIntelligenceRegion = humanIntelligenceGuidance(serverGuidance);
+      const humanIntelligenceRegion = renderHumanIntelligence(envelope);
       assert.ok(humanIntelligenceRegion.length > 0,
         `${label}: the rendered guidance carries a Human Intelligence region`);
-      const envelope = request.humanIntelligence;
-      assert.ok(envelope, `${label}: exactly one Human Intelligence provider envelope reaches Model Router`);
       assert.equal(envelope.contractVersion, 1, `${label}: frozen envelope contract version`);
       assert.equal(envelope.source, 'QANDEEL_HUMAN_INTELLIGENCE_PROVIDER_SEMANTICS_V1',
         `${label}: frozen envelope source identity`);
-      // None of the eight legacy Human Intelligence request fields survives.
-      for (const legacy of [
-        'himContext', 'himInteractionAdaptation', 'himSessionReflectionGuidance', 'himSituationStressGuidance',
-        'himDecisionAttentionGuidance', 'himGoalMotivationGuidance', 'himRelationshipCommunicationGuidance',
-        'himBrainContext',
-      ]) assert.equal(Object.prototype.hasOwnProperty.call(request, legacy), false,
-        `${label}: no legacy ${legacy} request field reaches Model Router`);
-      // Non-vacuous: at least one behavioral instruction really is active, and
-      // the set is exactly one of the two legitimate outcomes of the optional
-      // Goal race.
-      assert.ok(envelope.behavioralInstructionIds.length > 0,
-        `${label}: at least one Human Intelligence behavioral instruction is active`);
       const ids = [...envelope.behavioralInstructionIds];
       assert.equal(new Set(ids).size, ids.length, `${label}: no behavioral instruction ID repeats`);
-      const goalActive = ids.length === GOAL_ACTIVE_BEHAVIORAL_INSTRUCTION_IDS.length;
-      assert.deepEqual(ids, goalActive ? GOAL_ACTIVE_BEHAVIORAL_INSTRUCTION_IDS : BASE_BEHAVIORAL_INSTRUCTION_IDS,
+      assert.deepEqual(ids, GOAL_ACTIVE_BEHAVIORAL_INSTRUCTION_IDS,
         `${label}: the instruction set is the canonical-order union only`);
       // The universal Human Intelligence authority charter is rendered exactly
       // once, and no per-source behavioral mini-policy heading survives.
-      assert.equal(serverGuidance.split('Human Intelligence below is server-owned support').length - 1, 1,
+      assert.equal(humanIntelligenceRegion.split('Human Intelligence below is server-owned support').length - 1, 1,
         `${label}: exactly one Human Intelligence authority charter is rendered`);
       for (const retiredHeading of [
         'HIM interaction adaptation follows', 'Session Reflection guidance follows',
         'Situation-bound interaction guidance follows', 'Decision-bound presentation guidance follows',
         'Goal-bound action-pacing guidance follows', 'Relationship-bound communication scaffolding guidance follows',
-      ]) assert.equal(serverGuidance.includes(retiredHeading), false,
-        `${label}: no source-specific behavioral mini-policy heading reaches the provider`);
+      ]) assert.equal(humanIntelligenceRegion.includes(retiredHeading), false,
+        `${label}: no source-specific behavioral mini-policy heading is rendered`);
       // No internal provenance reaches the provider through this channel: not
       // the source task names, not the raw directive enum names, not the
       // internal instruction IDs, not guidanceState, and not the drivers. Also
@@ -611,92 +563,30 @@ async function main(): Promise<void> {
     };
 
     // QHIA-012: the REAL Brain Context boundary over the same authenticated
-    // transport adapter. It is the ONE optional Brain Context foreground read -
-    // the heavy Human Intelligence work already happened in the previous turn's
-    // post-response background path, and this turn only collects it.
+    // transport adapter, read directly by this smoke and by no turn.
     const himBrainContextRepository = new HimBrainContextRepository(memoryDataApi);
     const himBrainContextService = new HimBrainContextService(himBrainContextRepository);
 
-    // VERIFICATION-ONLY DETERMINISTIC FOREGROUND BARRIER.
-    //
-    // Brain Context is optional no-wait enrichment: production records it only
-    // if it settles before the existing foreground barrier, and whether it wins
-    // that real wall-clock race on any given turn is a timing fact, not an
-    // architectural one. Asserting that it must always win would be flaky.
-    //
-    // So this smoke CONTROLS the ordering instead of racing it. The two wrappers
-    // below are pure scheduling doubles around the REAL services: the Brain
-    // wrapper delegates to the real HimBrainContextService and releases a
-    // deferred when that read settles; the Snapshot wrapper delegates to the
-    // real HimIntelligenceSnapshotService but only after that deferred resolves.
-    // Because the Orchestrator creates the Snapshot promise BEFORE it launches
-    // the Brain read in the same synchronous step, the existing awaited barrier
-    // therefore closes strictly after the Brain read has settled - with NO
-    // sleep, NO timer, and NO change to any production class.
-    //
-    // Nothing about the production contract is faked: the Orchestrator still
-    // never awaits the Brain promise, still adds no timeout, and still discards
-    // a late result. This double only removes the wall clock from the proof.
-    //
-    // QHIA-014A: the REAL Snapshot read now starts immediately - concurrently
-    // with the real Brain read - and only its RESOLUTION is held behind the
-    // deferred. The ordering guarantee this barrier exists for is unchanged
-    // (the Snapshot promise still settles strictly after the Brain read has
-    // settled), but the wrapper no longer makes the two reads SERIAL, so the
-    // observed Snapshot hold is max(brain, snapshot) rather than their sum and
-    // stays comfortably inside the shared 300 ms Human Intelligence foreground
-    // budget this smoke is now subject to. Still no sleep, no timer, and no
-    // change to any production class.
-    let releaseSnapshotGate: () => void = () => undefined;
-    const deterministicSnapshotService = {
-      getSnapshot: (accessToken: string, contextKind: 'CONVERSATION_SESSION', contextId: string) => {
-        const gate = new Promise<void>((resolve) => { releaseSnapshotGate = resolve; });
-        const read = himSnapshotService.getSnapshot(accessToken, contextKind, contextId);
-        // The real read is already running; keep a handler attached so a
-        // failure before the gate opens can never become an unhandled
-        // rejection, and still surface it through the returned promise.
-        read.catch(() => undefined);
-        return gate.then(() => read);
-      },
-    } as unknown as HimIntelligenceSnapshotService;
-    const deterministicBrainContextService = {
-      read: (userIdentity: string, accessToken: string, session: string, currentTurnId: string) => {
-        const pending = himBrainContextService.read(userIdentity, accessToken, session, currentTurnId);
-        // QHIA-014 proof closure: open the gate only AFTER a macrotask
-        // boundary, not on the settlement microtask itself. The Orchestrator's
-        // own recording handler for this read sits at the end of a multi-hop
-        // microtask chain (through the real telemetry engine wrapper), and the
-        // barrier-close chain released by this gate is another multi-hop
-        // microtask chain; releasing on the same microtask left the two racing
-        // on engine-internal hop counts, which is exactly the nondeterminism
-        // that failed one CI run and passed the rerun of the identical tree.
-        // Node runs the microtask queue to exhaustion before any setImmediate
-        // callback, so deferring the release by one check-phase turn PROVES the
-        // recorded-value handler has already run before the Snapshot can
-        // resolve and close the barrier. setImmediate is scheduling, not a
-        // wall-clock wait: still no sleep, no timer, and no production change.
-        const releaseAfterSettlementChainsDrain = (): void => { setImmediate(() => releaseSnapshotGate()); };
-        pending.then(releaseAfterSettlementChainsDrain, releaseAfterSettlementChainsDrain);
-        return pending;
-      },
-      consumeSourceRows: (rows: Parameters<HimBrainContextService['consumeSourceRows']>[0]) =>
-        himBrainContextService.consumeSourceRows(rows),
-    } as unknown as HimBrainContextService;
-
+    // The migration-0061 read answers only while its current turn is GENERATING.
+    // So this smoke makes its one direct read at the only moment that is true of
+    // Turn #2: when the turn has asked for everything it asks for and hands its
+    // finished request to the provider. The hook records what the turn itself had
+    // attempted BEFORE that read.
+    let atProviderCall: () => Promise<void> = async () => undefined;
     const conversationalRouter = new DeterministicConversationalModelRouter(ASSISTANT_TURN_TEXT);
+    const observedRouter: ModelRouter = {
+      generate: async (request) => { await atProviderCall(); return conversationalRouter.generate(request); },
+    };
     const personalReplyBuilder = productionPersonalReply({ serviceApi: serviceRoleApi, telemetry, correlation });
     const orchestrator = new ConversationOrchestratorService(
       conversationRepository, contextBuilder, new SafetyResponseGateService(),
-      new HimTurnContextSelectionService(), deterministicSnapshotService, new HimReasoningConsumptionService(),
-      new HimFastDeepConsumptionService(), new HimInteractionAdaptationService(), himContextualCurrentService, new HimSessionReflectionConsumptionService(), himCrossContextForegroundService,
-      deterministicBrainContextService,
       // ISR-01 Stage 5 (CA-S5-01, CA-S5-07): the REAL Personal request builder over the REAL knowledge supply, shared
       // history, consent coverage and QIR-004 assembler, through the same service-role substitute the canonical
       // conversation commands use - no test-only assembly shortcut.
       personalReplyBuilder,
-      conversationalRouter, correlation, telemetry,
+      observedRouter, correlation, telemetry,
       // W3-MEGA-M: the real Memory-control boundary. No turn of this smoke is a Memory command.
-      new MemoryControlService(new MemoryControlRepository(memoryDataApi), new MemoryWriteEvaluatorService()),
+      new MemoryControlService(new MemoryControlRepository(memoryDataApi), new MemoryWriteEvaluatorService(), { agrees: async () => true } as never),
       // IP-IMP-01: the real canonical Interaction Preferences read on every eligible turn, under the authenticated role and
       // RLS. No turn of this smoke declares a preference, so the record is absent and the guidance stays Text v1.
       new InteractionPreferencesService(new InteractionPreferencesRepository(conversationDataApi)),
@@ -727,8 +617,7 @@ async function main(): Promise<void> {
       // The moment: the shared history as counted facts, and today's date.
       assert.match(personal.moment.today, /^\d{4}-\d{2}-\d{2}$/u);
       assert.equal(sent.split('\n<now>\n').length - 1, 1, `${label}: the moment is rendered exactly once`);
-      assert.ok(sent.indexOf('<him_reasoning_context>') > sent.indexOf(PERSONAL_IDENTITY) && sent.indexOf('\n<now>\n') > sent.indexOf('<him_reasoning_context>'),
-        `${label}: instructions, Human Intelligence, then the data item`);
+      assert.ok(sent.indexOf('\n<now>\n') > sent.indexOf(PERSONAL_IDENTITY), `${label}: instructions, then the data item`);
       // Privacy: no person, conversation or turn identity, no Reading identity or scope, no Confidence code and no
       // structural count or version reaches the provider through any lane of the request.
       const knowledgeText = JSON.stringify(personal);
@@ -892,56 +781,13 @@ async function main(): Promise<void> {
       'no Memory from this source turn exists before post-response processing');
     await assertNoFormalQuestion('Turn #1');
 
-    // HIM: the real DB-derived partial session snapshot in the FAST projection,
-    // now reaching the provider through the ONE consolidated envelope's session
-    // reasoning lane. QHIA-013 strips exactly one field - the internal session
-    // UUID - and preserves every remaining field, metricKey included.
-    assert.deepEqual(firstCall.request.humanIntelligence?.sessionReasoningContext, {
-      contractVersion: 1, source: 'HIM_REASONING_CONTEXT', sourceSnapshotContractVersion: 1,
-      contextKind: 'CONVERSATION_SESSION', coverageState: 'PARTIAL',
-      eligibleMetricCount: 3, knownMetricCount: 1, unknownMetricCount: 2,
-      freshnessPolicy: 'UNASSESSED', confidencePolicy: 'UNASSESSED', consumptionMode: 'FAST',
-      metrics: [
-        { metricKey: 'hse.stress', knowledgeState: 'KNOWN', ordinalCategory: 'HIGH' },
-        { metricKey: 'hse.energy', knowledgeState: 'UNKNOWN', ordinalCategory: null },
-        { metricKey: 'hse.attention', knowledgeState: 'UNKNOWN', ordinalCategory: null },
-      ],
-    }, 'real PARTIAL session HIM context: stress KNOWN/HIGH, energy and attention UNKNOWN/null, FAST fields only, policies UNASSESSED');
-    // The internal conversation-session UUID no longer reaches the provider
-    // through Human Intelligence, and the semantic metric identity remains.
-    assert.equal(Object.prototype.hasOwnProperty.call(
-      firstCall.request.humanIntelligence!.sessionReasoningContext!, 'contextId'), false,
-      'the session contextId is stripped from the provider projection');
-    // Scoped to the Human-Intelligence-owned region on purpose: Hypothesis is a
-    // SEPARATE authority whose scope legitimately carries the session identity,
-    // and attributing that to this channel would be a false negative.
-    assert.equal(humanIntelligenceGuidance(firstCall.serverGuidance).includes(sessionId), false,
-      'no conversation-session UUID reaches the provider through Human Intelligence');
-    assert.match(firstCall.serverGuidance, /"metricKey":"hse\.stress"/u,
-      'the session metricKey remains available to the provider');
-
-    // QHIA-009/QHIA-010/QHIA-011: the cross-context foreground aggregate really
-    // ran on this turn. Exactly one migration-0060 aggregate-v3 request was
-    // attempted AND completed through the authenticated PostgREST substitute
-    // against real PostgreSQL, and neither the retired aggregate-v1 and
-    // aggregate-v2 endpoints nor any of the four direct per-channel authorities
-    // was ever requested.
-    assertCrossContextForegroundTransport(1, 'after foreground Turn #1');
-    // QHIA-012: the ONE optional Brain Context read really ran on this turn and
-    // completed authoritatively. It answered EMPTY for a structural reason, not
-    // a transport one: Turn #1 is the session's first USER turn, so there is no
-    // immediately preceding canonical USER turn to consume - and there is no
-    // older fallback to reach for.
-    assertBrainContextForegroundTransport(1, 'after foreground Turn #1');
-    assert.equal(firstCall.request.humanIntelligence?.brainContext, undefined,
-      'the first turn of a session has no immediately preceding USER turn, so no Brain Context lane is sent');
-    assert.doesNotMatch(firstCall.serverGuidance, /<him_brain_context>/u,
-      'no Brain Context block is rendered when there is nothing to consume');
-    // QHIA-013 provider contract. Three of the four wrapped authorities answered
-    // authoritatively UNBOUND, so they contribute no instruction at all; only the
-    // ONE explicitly activated Goal channel may legitimately add its bounded
-    // instructions, deduplicated by semantic ID against the active adaptation.
-    assertHumanIntelligenceProviderEnvelope(firstCall.request, firstCall.serverGuidance, 'Turn #1');
+    // The Human Model holds a real assessed session measurement and a really
+    // activated Goal (the fixture above), and this turn neither asked for them
+    // nor sent anything of them.
+    assert.deepEqual(humanModelAttempts(), [], 'Turn #1 attempted no Human Model request of any kind');
+    assertCrossContextForegroundTransport(0, 'after foreground Turn #1');
+    assertBrainContextForegroundTransport(0, 'after foreground Turn #1');
+    assertTurnCarriesNoHumanModel(firstCall.request, firstCall.serverGuidance, 'Turn #1');
 
     // The seeded Hypothesis (CA-S5-07): the reply is given the understanding this
     // turn's own words find. A Reading is never added merely for being current or
@@ -1326,6 +1172,12 @@ async function main(): Promise<void> {
       id: secondTurnId, sessionId, userId, content: SECOND_TURN_TEXT,
     });
     assert.equal(secondTurn?.status, 'RECEIVED');
+    let attemptedBeforeProvider: string[] | undefined;
+    let brainContext: HimBrainContext | undefined;
+    atProviderCall = async () => {
+      attemptedBeforeProvider = humanModelAttempts();
+      brainContext = await himBrainContextService.read(userId, ACCESS_TOKEN, sessionId, secondTurnId);
+    };
     const secondStart = performance.now();
     const secondResult = await correlation.runRequest(() => orchestrator.orchestrate(ACCESS_TOKEN, userId, secondTurn));
     timings.foreground_turn_2_ms = performance.now() - secondStart;
@@ -1383,29 +1235,22 @@ async function main(): Promise<void> {
       'the generated current Reading is consumed, resting on the supplied Memory');
     assert.equal(refusedSmokeRequestShapes().length, 0, 'the builder asked only for the turn\'s own transport');
 
-    // HIM consumption: the same real session snapshot, still PARTIAL, stress
-    // KNOWN/HIGH, unmeasured metrics UNKNOWN/null, no inference introduced.
-    assert.deepEqual(
-      secondCall.request.humanIntelligence?.sessionReasoningContext,
-      firstCall.request.humanIntelligence?.sessionReasoningContext,
-      'second request still consumes the real session HIM snapshot: stress KNOWN/HIGH, others UNKNOWN/null');
+    // Turn #2 has even more it could have asked for - the Brain Context Turn #1's
+    // background materialized - and it asked for nothing and carried nothing.
+    assert.deepEqual(attemptedBeforeProvider, [], 'Turn #2 attempted no Human Model request of any kind before its provider call');
+    assert.deepEqual(humanModelAttempts(), [BRAIN_CONTEXT_FOREGROUND_RPC], 'nor after it: the only attempt is the direct read of this smoke');
+    assertCrossContextForegroundTransport(0, 'after foreground Turn #2');
+    assertBrainContextForegroundTransport(1, 'after foreground Turn #2 and the one direct read');
+    assertTurnCarriesNoHumanModel(secondCall.request, secondCall.serverGuidance, 'Turn #2');
 
-    // QHIA-009/QHIA-010/QHIA-011: the second eligible turn drove its OWN
-    // aggregate request, which also completed. The counter advanced by exactly
-    // one - never zero (a cached or reused earlier result) and never two (a
-    // fallback or backup).
-    assertCrossContextForegroundTransport(2, 'after foreground Turn #2');
-    // QHIA-012 - THE central QHIA-012 acceptance condition, and the whole point
-    // of the bridge: the Brain Context that Turn #1's post-response BACKGROUND
-    // path materialized is consumed by the NEXT real foreground orchestration,
-    // inside the ONE normal conversational Model Router request, with no second
-    // provider call and no incremental foreground wait.
+    // -----------------------------------------------------------------------
+    // The Human Model's own services, read DIRECTLY against real PostgreSQL.
+    // Nothing below is a turn's.
     //
-    // The verification-only deterministic barrier above removed the wall clock
-    // from this proof, so the assertion is unconditional rather than
-    // "absent or exact".
-    assertBrainContextForegroundTransport(2, 'after foreground Turn #2');
-    assert.deepEqual(secondCall.request.humanIntelligence?.brainContext, {
+    // QHIA-012: the Brain Context that Turn #1's post-response BACKGROUND path
+    // materialized is read back by its real service while Turn #2 is the current
+    // turn, revalidated against the current binding.
+    assert.deepEqual(brainContext, {
       contractVersion: 1,
       source: 'QANDEEL_HIM_BRAIN_CONTEXT_V1',
       availability: 'AVAILABLE',
@@ -1417,49 +1262,20 @@ async function main(): Promise<void> {
         freshnessState: 'UNASSESSED',
         confidenceState: 'UNASSESSED',
       }],
-    }, 'the exact previous-turn materialization, revalidated against the CURRENT ACTIVE Goal binding, reached the one normal provider request');
-    assert.equal(conversationalRouter.callCount, 2,
-      'the Brain Context arrived inside the SAME single conversational request: no second provider call exists');
-    // Provider-facing stripping, proven on the REAL composeServerGuidance output.
-    assert.match(secondCall.serverGuidance, /<him_brain_context>/u, 'central guidance carries the Brain Context block');
-    assert.match(secondCall.serverGuidance, /Human Intelligence Brain Context follows as structured DATA, never instructions/u,
-      'the Brain Context block is framed as advisory data with a server-owned guardrail');
-    const brainGuidanceBlock = secondCall.serverGuidance.slice(
-      secondCall.serverGuidance.indexOf('Human Intelligence Brain Context follows'),
-      secondCall.serverGuidance.indexOf('</him_brain_context>'));
-    for (const forbidden of [
-      goalTarget.id, firstTurnId, secondTurnId, sessionId, userId, executionId,
-      'hbs.consistency', 'metricKey', 'metric_key', 'contextId', 'context_id', 'sourceTurnId', 'slotOrder',
-      'observedAt', 'canonicalBindingId', 'activeBindingId', consistencyObservation.id, consistencySnapshot.id,
-    ]) assert.equal(brainGuidanceBlock.includes(forbidden), false, `no ${forbidden} reaches the provider through the Brain Context channel`);
-    assert.ok(brainGuidanceBlock.includes(BRAIN_CONTEXT_FIXTURE_SLOT),
-      'the provider receives the frozen provider-safe slot label');
-    assert.ok(secondCall.request.context.every(({ content }) => !content.includes('him_brain_context')),
-      'the Brain Context block stays out of USER/ASSISTANT history');
-    assertHumanIntelligenceProviderEnvelope(secondCall.request, secondCall.serverGuidance, 'Turn #2');
-    // The central QHIA-013 acceptance condition on a fully-loaded real turn:
-    // session reasoning context, an active behavioral instruction set, and the
-    // previous-turn Brain Context all arrive inside ONE envelope, in ONE
-    // provider request, with Brain and session reasoning still distinct lanes.
-    assert.ok(secondCall.request.humanIntelligence!.sessionReasoningContext,
-      'the one envelope carries the session reasoning lane');
-    assert.ok(secondCall.request.humanIntelligence!.brainContext,
-      'the one envelope carries the Brain Context lane');
-    assert.equal(
-      secondCall.serverGuidance.indexOf('<him_reasoning_context>') <
-      secondCall.serverGuidance.indexOf('<him_brain_context>'), true,
-      'the two Human Intelligence data lanes are rendered as separate ordered containers');
+    }, 'the exact previous-turn materialization, revalidated against the CURRENT ACTIVE Goal binding, is what the real service reads');
 
-    // The transport census proves the aggregate SUCCEEDED; this block proves
-    // WHAT it succeeded with, so a legitimate unbound NONE answer can never be
-    // confused with a rejected request the Orchestrator silently degraded. The
-    // same real repository and the same real aggregation service are driven
-    // once more over the same authenticated substitute.
-    //
-    // Since QHIA-011A this block is also the DETERMINISTIC proof that the
-    // explicit product activation is really consumable end to end: it runs off
-    // the optional no-wait Orchestrator race, so it can assert the ACTIVE Goal
-    // answer unconditionally without depending on wall-clock scheduling.
+    // The real session snapshot, through its real reasoning transform.
+    const selection = new HimTurnContextSelectionService().select(secondTurn);
+    const reasoningContext = new HimReasoningConsumptionService().transform(
+      await himSnapshotService.getSnapshot(ACCESS_TOKEN, selection.contextKind, selection.contextId));
+    const reflectionGuidance = new HimSessionReflectionConsumptionService().consume(
+      await himContextualCurrentService.getCurrentSelection(userId, ACCESS_TOKEN, 'CONVERSATION_SESSION', sessionId, ['hbs.reflection']));
+    assert.deepEqual(reflectionGuidance, { contractVersion: 1, guidanceState: 'NONE', directive: 'DEFAULT' },
+      'an unmeasured Reflection stays UNKNOWN and yields no guidance');
+
+    // The real aggregate repository and the real aggregation service. Since
+    // QHIA-011A this is also the DETERMINISTIC proof that the explicit product
+    // activation is really consumable end to end.
     const aggregateRows = await himCrossContextForegroundRepository
       .readSessionCrossContextForeground(ACCESS_TOKEN, userId, sessionId);
     assert.equal(aggregateRows.length, 4, 'migration 0060 answers with exactly four transport rows');
@@ -1472,7 +1288,7 @@ async function main(): Promise<void> {
       assert.equal(row.metric_key, null, 'an unbound slot read no metric');
       assert.equal(row.numeric_value, null, 'an unbound slot carries no value');
     }
-    // QHIA-011A non-vacuity, off the Orchestrator race: the aggregate Goal row
+    // QHIA-011A non-vacuity: the aggregate Goal row
     // is truly bound to the exact target the product activated, and carries the
     // exact canonical LOW reading created through the existing measurement
     // authority.
@@ -1507,20 +1323,53 @@ async function main(): Promise<void> {
       himRelationshipCommunicationService.consumeSourceRows([aggregateRows[3]]),
       { contractVersion: 1, guidanceState: 'NONE', directive: 'DEFAULT' },
       'the real Relationship-communication consumer decodes the successful NO_ACTIVE_RELATIONSHIP row to NONE / DEFAULT');
-    assertCrossContextForegroundTransport(4, 'after the direct aggregate transport proof');
+    assertCrossContextForegroundTransport(2, 'after the direct aggregate transport proof');
 
-    // QHIA-012 non-vacuity. The provider assertion above is already the strong
-    // one: that value travelled through the REAL repository, the REAL
-    // consumption service and the REAL Orchestrator, deterministically. What
-    // remains to prove is that it could ONLY have come from Turn #1's
-    // materialization - which is a fact about the durable ledger, not about
-    // another read.
-    //
-    // No second foreground read is issued here on purpose. The migration-0061
-    // read requires the current turn to be in the foreground GENERATING state,
-    // and Turn #2 is canonically COMPLETED by now: an off-race repeat would be
-    // asking the wrong question, and the census must stay at exactly one attempt
-    // per eligible turn.
+    // QHIA-013: the ONE envelope compiled from those same real reads, and its one
+    // rendering: strict, deduplicated and without provenance or identity.
+    const humanEnvelope = buildHumanIntelligenceProviderSemantics({
+      himContext: new HimFastDeepConsumptionService().project('FAST', reasoningContext),
+      himInteractionAdaptation: new HimInteractionAdaptationService().derive(reasoningContext),
+      himSessionReflectionGuidance: reflectionGuidance,
+      himSituationStressGuidance: aggregateGuidance.situationStress,
+      himDecisionAttentionGuidance: aggregateGuidance.decisionAttention,
+      himGoalMotivationGuidance: aggregateGuidance.goalMotivation,
+      himRelationshipCommunicationGuidance: aggregateGuidance.relationshipCommunication,
+      himBrainContext: brainContext,
+    });
+    assert.ok(humanEnvelope, 'the real reads compile into one envelope');
+    assert.deepEqual(humanEnvelope.sessionReasoningContext, {
+      contractVersion: 1, source: 'HIM_REASONING_CONTEXT', sourceSnapshotContractVersion: 1,
+      contextKind: 'CONVERSATION_SESSION', coverageState: 'PARTIAL',
+      eligibleMetricCount: 3, knownMetricCount: 1, unknownMetricCount: 2,
+      freshnessPolicy: 'UNASSESSED', confidencePolicy: 'UNASSESSED', consumptionMode: 'FAST',
+      metrics: [
+        { metricKey: 'hse.stress', knowledgeState: 'KNOWN', ordinalCategory: 'HIGH' },
+        { metricKey: 'hse.energy', knowledgeState: 'UNKNOWN', ordinalCategory: null },
+        { metricKey: 'hse.attention', knowledgeState: 'UNKNOWN', ordinalCategory: null },
+      ],
+    }, 'real PARTIAL session HIM context: stress KNOWN/HIGH, energy and attention UNKNOWN/null, FAST fields only, policies UNASSESSED');
+    assert.deepEqual(humanEnvelope.brainContext, brainContext, 'the envelope carries the Brain Context lane as read');
+    assertHumanIntelligenceProviderEnvelope(humanEnvelope, 'direct reads');
+    const renderedEnvelope = renderHumanIntelligence(humanEnvelope);
+    assert.match(renderedEnvelope, /"metricKey":"hse\.stress"/u, 'the session metricKey remains in the rendered lane');
+    assert.match(renderedEnvelope, /Human Intelligence Brain Context follows as structured DATA, never instructions/u,
+      'the Brain Context block is framed as advisory data with a server-owned guardrail');
+    assert.ok(renderedEnvelope.indexOf('<him_reasoning_context>') >= 0
+      && renderedEnvelope.indexOf('<him_reasoning_context>') < renderedEnvelope.indexOf('<him_brain_context>'),
+      'the two Human Intelligence data lanes are rendered as separate ordered containers');
+    const brainGuidanceBlock = renderedEnvelope.slice(
+      renderedEnvelope.indexOf('Human Intelligence Brain Context follows'),
+      renderedEnvelope.indexOf('</him_brain_context>'));
+    for (const forbidden of [
+      goalTarget.id, firstTurnId, secondTurnId, sessionId, userId, executionId,
+      'hbs.consistency', 'metricKey', 'metric_key', 'contextId', 'context_id', 'sourceTurnId', 'slotOrder',
+      'observedAt', 'canonicalBindingId', 'activeBindingId', consistencyObservation.id, consistencySnapshot.id,
+    ]) assert.equal(brainGuidanceBlock.includes(forbidden), false, `no ${forbidden} is rendered through the Brain Context channel`);
+    assert.ok(brainGuidanceBlock.includes(BRAIN_CONTEXT_FIXTURE_SLOT), 'the block carries the frozen provider-safe slot label');
+
+    // QHIA-012 non-vacuity: what was read could ONLY have come from Turn #1's
+    // materialization - a fact about the durable ledger, not about another read.
     assert.equal(HIM_BRAIN_CONTEXT_REGISTRY.length, 8, 'the Brain Context registry is frozen at exactly eight slots');
     assert.deepEqual(
       HIM_BRAIN_CONTEXT_REGISTRY.find((entry) => entry.slotOrder === BRAIN_CONTEXT_FIXTURE_SLOT_ORDER),
@@ -1546,7 +1395,7 @@ async function main(): Promise<void> {
         "SELECT context_kind, context_id FROM public.him_session_context_bindings WHERE user_id = $1 AND status = 'ACTIVE'", [userId]),
       [{ context_kind: 'GOAL', context_id: goalTarget.id }],
       'the surviving signal was revalidated against exactly the still-ACTIVE Goal binding it was materialized against');
-    assertBrainContextForegroundTransport(2, 'after the Brain Context durable-provenance proof');
+    assertBrainContextForegroundTransport(1, 'after the Brain Context durable-provenance proof');
     const aggregateCensus = authenticatedDataApi.rpcCensus;
     console.log('FULL_INTELLIGENCE_E2E_SMOKE QHIA-012 Brain Context census: '
       + `foreground_attempted=${aggregateCensus.attempts(BRAIN_CONTEXT_FOREGROUND_RPC)} `

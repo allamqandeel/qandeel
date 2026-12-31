@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
+import { humanModelInReply, humanModelReturns } from './human-model-reply-absence.mjs';
 
 // QHIA-015 Human Intelligence Activation phase closure contract.
 //
@@ -232,19 +233,12 @@ function assertHumanIntelligenceActivationPhaseClosureContract(world) {
   if (!(closureStep > 0 && closureStep < world.ci.indexOf('Apply all migrations to fresh PostgreSQL')))
     violated('the closure contract runs in CI before the database bootstrap: a pure static guard needs no database');
 
-  // 8. The QHIA-014 300 ms proof and zero-wait topology remain live in the
-  //    orchestrator, and the latency contract still freezes them.
-  for (const [source, required, property] of [
-    ['orchestrator', 'const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300;', 'the ONE shared 300 ms Human Intelligence foreground budget'],
-    ['orchestrator', 'await Promise.all([snapshotReadPromise, reflectionReadPromise])', 'the ONE foreground barrier'],
-    ['orchestrator', 'crossContextForegroundBarrierClosed = true;', 'the aggregate-v3 zero-wait barrier flag'],
-    ['orchestrator', 'brainContextBarrierClosed = true;', 'the Brain Context zero-wait barrier flag'],
-    ['latencyContract', 'const SHARED_BUDGET_DECLARATION = \'const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300;\';', 'the latency contract freezes the 300 ms budget'],
-    ['latencyContract', 'advanceTimersByTimeAsync(299)', 'the latency contract requires the deterministic fake-timer boundary proof'],
-    ['latencyContract', 'jest.getTimerCount()', 'the latency contract requires the timer-leak proof'],
-  ]) {
-    if (!world[source].includes(required)) violated(`${property}: missing ${required}`);
-  }
+  // 8. The Human Intelligence wait left the orchestrator with its whole lane, and
+  //    the latency contract is what proves it stays gone.
+  //    RE-ANCHORED by R3 WP4-A (A8, the Product Owner's decision of 2026-12-31): the Human Model takes no part in a reply.
+  for (const part of humanModelInReply({ orchestrator: world.orchestrator })) violated(`the Human Model takes no part in a reply: ${part}`);
+  if (!world.latencyContract.includes('of humanModelInReply(world))') || !world.latencyContract.includes('...humanModelReturns(shipped)'))
+    violated('the latency contract proves the absence of the lane, and rejects its return');
   if ((world.orchestrator.match(/this\.router\.generate\(/gu) ?? []).length !== 1)
     violated('exactly one provider invocation exists on the turn path');
 
@@ -336,14 +330,12 @@ test('P2 - anti-vacuity: the real guard rejects every named regression', () => {
     ['the Full Intelligence E2E runtime step was deleted from CI', {
       ci: shipped.ci.replaceAll('verify:full-intelligence-e2e-runtime', 'echo skipped'),
     }],
-    ['the shared 300 ms budget was raised', {
-      orchestrator: shipped.orchestrator.replace('const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300;', 'const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 5000;'),
-    }],
+    ...humanModelReturns({ orchestrator: shipped.orchestrator }),
     ['a second provider invocation appeared on the turn path', {
       orchestrator: `${shipped.orchestrator}\n// drift\nconst second = (o) => o.engine('model_router', 'FAST', () => this.router.generate({}));\n`,
     }],
-    ['the deterministic fake-timer proof requirement was dropped from the latency contract', {
-      latencyContract: shipped.latencyContract.replaceAll('advanceTimersByTimeAsync(299)', 'advanceTimersByTimeAsync(0)'),
+    ['the latency contract stopped proving the absence of the lane', {
+      latencyContract: shipped.latencyContract.replaceAll('of humanModelInReply(world))', 'of [])'),
     }],
     ['a behavioral instruction ID was removed from the frozen registry', {
       providerSemanticsTypes: shipped.providerSemanticsTypes.replace("  'CLARITY_NOT_FORCED_AGREEMENT',\n", ''),

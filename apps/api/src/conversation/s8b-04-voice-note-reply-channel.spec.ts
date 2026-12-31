@@ -13,15 +13,6 @@ import { personCachePurge } from '../cognition/person-cache-purge';
 //     call, no substitute reply, the canonical failure path (failTurn + 503);
 //   - a failure to record the channel never fails the committed turn.
 import { ServiceUnavailableException } from '@nestjs/common';
-import { HimIntelligenceSnapshotService } from '../human-model/him-intelligence-snapshot.service';
-import { HimReasoningConsumptionService } from '../human-model/him-reasoning-consumption.service';
-import { HimFastDeepConsumptionService } from '../human-model/him-fast-deep-consumption.service';
-import { HimInteractionAdaptationService } from '../human-model/him-interaction-adaptation.service';
-import { HimTurnContextSelectionService } from '../human-model/him-turn-context-selection.service';
-import { HimSessionReflectionConsumptionService } from '../human-model/him-session-reflection-consumption.service';
-import type { HimContextualCurrentIntelligenceService } from '../human-model/him-contextual-current-intelligence.service';
-import type { HimCrossContextForegroundAggregationService } from '../human-model/him-cross-context-foreground-aggregation.service';
-import type { HimBrainContextService } from '../human-model/him-brain-context.service';
 import type { ModelRouter, ModelRouterRequest } from '../model-router/model-router.types';
 import { CorrelationService } from '../observability/correlation.service';
 import { TelemetryService } from '../observability/telemetry.service';
@@ -62,7 +53,7 @@ describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
   let replySpeech: { recordChannel: jest.Mock };
   let orchestrator: ConversationOrchestratorService;
   let openConfirmation: jest.Mock;
-  let memory: { plan: jest.Mock; openQuestion: jest.Mock; planAnswer: jest.Mock; openConfirmation: jest.Mock };
+  let memory: { plan: jest.Mock; openQuestion: jest.Mock; planAnswer: jest.Mock; unsettledReply: jest.Mock; openConfirmation: jest.Mock };
 
   const dispatched = (): ModelRouterRequest => router.generate.mock.calls[0][0] as ModelRouterRequest;
   const reply = (content: string) => router.generate.mockResolvedValue({ content, routingMetadata: { path: 'FAST' }, usage: { inputTokens: 1, outputTokens: 1 } } as never);
@@ -93,16 +84,9 @@ describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
     const preferences = new InteractionPreferencesService({ read: jest.fn().mockResolvedValue([]) } as unknown as InteractionPreferencesRepository);
     openConfirmation = jest.fn().mockResolvedValue('OPENED');
     replySpeech = { recordChannel: jest.fn().mockResolvedValue({ outcome: 'RECORDED' }) };
-    memory = { plan: jest.fn().mockResolvedValue(null), openQuestion: jest.fn().mockResolvedValue(null), planAnswer: jest.fn(), openConfirmation };
+    memory = { plan: jest.fn().mockResolvedValue(null), openQuestion: jest.fn().mockResolvedValue(null), planAnswer: jest.fn(), unsettledReply: jest.fn(), openConfirmation };
     orchestrator = new ConversationOrchestratorService(
       repository, contextBuilder, safety as unknown as SafetyResponseGate,
-      new HimTurnContextSelectionService(),
-      { getSnapshot: jest.fn().mockRejectedValue(new ServiceUnavailableException()) } as unknown as HimIntelligenceSnapshotService,
-      new HimReasoningConsumptionService(), new HimFastDeepConsumptionService(), new HimInteractionAdaptationService(),
-      { getCurrentSelection: jest.fn().mockRejectedValue(new Error('none')), getCurrentIntelligence: jest.fn() } as unknown as HimContextualCurrentIntelligenceService,
-      new HimSessionReflectionConsumptionService(),
-      { read: jest.fn().mockRejectedValue(new Error('none')) } as unknown as HimCrossContextForegroundAggregationService,
-      { read: jest.fn().mockResolvedValue(undefined), consumeSourceRows: jest.fn() } as unknown as HimBrainContextService,
       personalReplyRequest({ telemetry, correlation }),
       router, correlation, telemetry, memory as never, preferences,
       undefined, replySpeech as unknown as ReplySpeechRepository,
@@ -248,24 +232,45 @@ describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
     beforeEach(() => {
       memory.openQuestion.mockResolvedValue(QUESTION);
       memory.planAnswer.mockResolvedValue(plan);
+      memory.unsettledReply.mockImplementation((_t: unknown, _q: unknown, beside: string) => `لم أغيّر شيئًا. | ${beside}`);
       repository.finalizeMemoryControlTurn.mockResolvedValue({ outcome: 'FORGOTTEN', userTurn: turnOf('اه'), assistantTurn: turnOf('تم. وإيه أخبارك؟', ASSISTANT) });
     });
 
     it('typed: the command and what she wrote beside it are saved together; no ordinary reply is', async () => {
       reply(`${LINE}\nوإيه أخبارك؟`);
       const result = await orchestrator.orchestrate('token', 'user', turnOf('اه'));
-      expect(memory.planAnswer).toHaveBeenCalledWith(expect.objectContaining({ content: 'اه' }), QUESTION, ANSWER, 'وإيه أخبارك؟', false);
+      expect(memory.planAnswer).toHaveBeenCalledWith(expect.objectContaining({ content: 'اه' }), QUESTION, ANSWER, 'وإيه أخبارك؟', false, expect.any(Array));
       expect(repository.finalizeMemoryControlTurn).toHaveBeenCalledWith(expect.objectContaining({ plan, generated: true }));
       expect(repository.finalizeTurn).not.toHaveBeenCalled();
       expect(result.assistantTurn?.content).toBe('تم. وإيه أخبارك؟');
     });
 
-    it('an answer that settles nothing leaves her words as the reply, and says nothing of the app\'s', async () => {
+    it('an answer that settles nothing says first that nothing was changed, then her words (R3 WP4-A)', async () => {
       memory.planAnswer.mockResolvedValue(null);
       reply(`${LINE}\nتقصد أنهي واحدة؟`);
       await orchestrator.orchestrate('token', 'user', turnOf('اه'));
       expect(repository.finalizeMemoryControlTurn).not.toHaveBeenCalled();
-      expect(storedContent()).toBe('تقصد أنهي واحدة؟');
+      expect(storedContent()).toBe('لم أغيّر شيئًا. | تقصد أنهي واحدة؟');
+    });
+
+    it('no line for the open question: the same; the line that leaves it open: her words alone (R3 WP4-A)', async () => {
+      reply('خلاص نسيتها.');
+      await orchestrator.orchestrate('token', 'user', turnOf('اه'));
+      expect(storedContent()).toBe('لم أغيّر شيئًا. | خلاص نسيتها.');
+      repository.finalizeTurn.mockClear();
+      reply('[[mem:OPEN | question: c0a80101 | meant: OTHER]]\nمبروك!');
+      await orchestrator.orchestrate('token', 'user', turnOf('اه'));
+      expect(storedContent()).toBe('مبروك!');
+      expect(memory.planAnswer).not.toHaveBeenCalled();
+    });
+
+    it('a voice note that says nothing of the question: nothing is heard before the app\'s own words, which come first (R3 WP4-A)', async () => {
+      const { heard, live } = sink();
+      stream([], { text: 'خلاص نسيتها.', tail: 'خلاص نسيتها.', intents: { action: null, preferences: [] } });
+      await orchestrator.orchestrate('token', 'user', turnOf('اه'), { ...voice, liveReply: live });
+      expect(storedContent()).toBe('لم أغيّر شيئًا. | خلاص نسيتها.');
+      expect(heard).toEqual(['response']); // what the repository gave back as saved, once and whole
+      expect((router as unknown as { stream: jest.Mock }).stream).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ memoryQuestionOpen: true }));
     });
 
     it('a voice note: nothing is heard before it is done, then what was done with her words, whole', async () => {
@@ -283,7 +288,7 @@ describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
       repository.finalizeMemoryControlTurn.mockResolvedValue({ outcome: 'FORGOTTEN', userTurn: turnOf('اه'), assistantTurn: turnOf('ماشي. تم.', ASSISTANT) });
       stream(['ماشي.'], { text: 'ماشي.', tail: '' });
       await orchestrator.orchestrate('token', 'user', turnOf('اه'), { ...voice, liveReply: live });
-      expect(memory.planAnswer).toHaveBeenCalledWith(expect.anything(), QUESTION, ANSWER, 'ماشي.', true);
+      expect(memory.planAnswer).toHaveBeenCalledWith(expect.anything(), QUESTION, ANSWER, 'ماشي.', true, expect.any(Array));
       expect(heard).toEqual(['ماشي.', ' تم.']);
     });
 

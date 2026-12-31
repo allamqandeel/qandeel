@@ -14,6 +14,9 @@
  *   [[mem:ANSWER | question: q | refuse: all | said: words]]      (Protection & Memory Control, 0320). It BEGINS the reply, on a line of
  *   [[mem:ANSWER | question: q | about: SELF | said: words]]      its own, so nothing is heard before the app has done what was confirmed;
  *                                                                 the words after it are the rest of the reply
+ *   [[mem:OPEN | question: q | meant: OTHER or UNCLEAR]]          the question stays open (R3 WP4-A): the message is about another matter,
+ *                                                                 or could be meant either way. It begins the reply too; nothing is done,
+ *                                                                 nothing waits for it, and it overrules an answer in the same reply
  * This module is the ONE parser of that channel. It runs on EVERY Personal reply path — typed, voice note and live call —
  * and, on the spoken paths, IN FRONT of the speech parser (speech-markup.ts), so an intent marker is never shown, spoken,
  * stored with the reply, put in the model's history or read by any intelligence.
@@ -37,7 +40,7 @@
  *           Neither is ever a word of a reply; a `[[wiki]]`, a lone `[[`, a `|` or a `<` in prose stay text;
  *        b. the end block: an intent marker that ends its line is the "one line at the very end of your reply" the guidance
  *           prescribes, so after it only further intent markers may follow; the first other content ends the message (an
- *           inline marker with words after it on its own line stays inline, rule 4). A mem:ANSWER that begins the reply is no end
+ *           inline marker with words after it on its own line stays inline, rule 4). A mem:ANSWER or mem:OPEN that begins the reply is no end
  *           block: the reply follows it;
  *        c. a glued residue: a markup character (a bracket, brace, angle, pipe, backslash, caret, tilde or backtick)
  *           directly after a marker's closing `]]` (`[[act:X]]\|final`, `[[act:X]][][]`); words and punctuation after a
@@ -115,8 +118,10 @@ export interface ReplyIntents {
   readonly rejectedActions?: number;
   /** The first well-shaped Memory request (later ones are removed and ignored). */
   readonly memory?: RawMemoryIntent;
-  /** The first well-shaped answer to the open question (0320). */
+  /** The first well-shaped answer to the open question (0320). Absent when the same reply says that the question stays open. */
   readonly answer?: RawMemoryAnswer;
+  /** R3 WP4-A: she read the message as leaving the open question unsettled. Nothing is done about it. */
+  readonly leftOpen?: 'OTHER' | 'UNCLEAR';
 }
 
 export interface ReplyIntentCounts {
@@ -189,6 +194,7 @@ export function stripReplyIntentMarkup(whole: string, options: { readonly final?
   let action: RawActionIntent | null = null;
   let memory: RawMemoryIntent | undefined;
   let answer: RawMemoryAnswer | undefined;
+  let leftOpen: ReplyIntents['leftOpen'];
   const preferences: RawPreferenceIntent[] = [];
   let ignoredActions = 0;
   let ignoredPreferences = 0;
@@ -221,6 +227,7 @@ export function stripReplyIntentMarkup(whole: string, options: { readonly final?
     } else if (match[1] === 'mem') {
       memory ??= parseMemoryContent(match[2]) ?? undefined;
       answer ??= parseMemoryAnswer(match[2]) ?? undefined;
+      leftOpen ??= LEFT_OPEN.exec(match[2])?.[1] as ReplyIntents['leftOpen'];
     } else {
       const parsed = parsePreferenceContent(match[2]);
       if (parsed === null || preferences.length >= MAX_PREFERENCE_MARKERS) ignoredPreferences += 1;
@@ -247,7 +254,7 @@ export function stripReplyIntentMarkup(whole: string, options: { readonly final?
   return {
     kind: 'OK',
     text: out,
-    intents: { action, preferences, ...(ignoredActions > 0 ? { rejectedActions: ignoredActions } : {}), ...(memory ? { memory } : {}), ...(answer ? { answer } : {}) },
+    intents: { action, preferences, ...(ignoredActions > 0 ? { rejectedActions: ignoredActions } : {}), ...(memory ? { memory } : {}), ...(leftOpen ? { leftOpen } : answer ? { answer } : {}) },
     counts: { markers, ignoredActions, ignoredPreferences, truncatedTail },
     ...(messageEnd === null ? {} : { beyond: messageEnd }),
   };
@@ -270,7 +277,7 @@ export function findMessageEnd(raw: string, final = true): ReplyMessageEnd | nul
     }
     const end = match.index + match[0].length;
     if (end < limit && MARKUP_CHAR.test(raw[end])) return { boundary: 'GLUED_RESIDUE', at: end };
-    if (!block && /^[ \t]*\r?\n/u.test(raw.slice(end, limit)) && match.index !== ANSWER_BEGINS.exec(raw)?.[0].length) block = true;
+    if (!block && /^[ \t]*\r?\n/u.test(raw.slice(end, limit)) && match.index !== QUESTION_LINE_BEGINS.exec(raw)?.[0].length) block = true;
     previousEnd = end;
   }
   if (block) {
@@ -295,8 +302,23 @@ export function parseMemoryContent(content: string): RawMemoryIntent | null {
 
 /** (A spoken reply may open with its speech marker, which is not a word of it.) */
 const ANSWER_BEGINS = /^\s*(?:\[\[speech:[^\]]*\]\]\s*)?(?=\[\[mem:\s*ANSWER\b)/u;
+/** The line that says what became of the open question, either way: the reply follows it, so it ends nothing (rule 5b). */
+const QUESTION_LINE_BEGINS = /^\s*(?:\[\[speech:[^\]]*\]\]\s*)?(?=\[\[mem:\s*(?:ANSWER|OPEN)\b)/u;
+/** What she adds after it changes nothing (R3 WP4-A, the real check: `| said: ...`): the line can only leave the question open. */
+const LEFT_OPEN = /^\s*OPEN\s*\|\s*question\s*:[^|]*\|\s*meant\s*:\s*(OTHER|UNCLEAR)\s*(?:\|[\s\S]*)?$/u;
 /** The reply begins with an answer to the open question: nothing of it is released before the app has acted (0320). */
 export const beginsWithMemoryAnswer = (raw: string): boolean => ANSWER_BEGINS.test(raw);
+
+/** R3 WP4-A: the reply says nothing of the question that is open: no answer, no line that leaves it open, and no new question in its place. */
+export const saysNothingOfQuestion = (intents: ReplyIntents): boolean => !intents.answer && !intents.leftOpen && !intents.memory;
+
+/** R3 WP4-A: whether a reply that is still being written begins with the line that leaves the open question open, may still, or does not. */
+export function memoryQuestionLine(raw: string): 'LEFT_OPEN' | 'PENDING' | 'ABSENT' {
+  const start = raw.replace(/^\s*(?:\[\[speech:[^\]]*\]\]\s*)?/u, '');
+  const whole = /^\[\[mem:([^\]]*)\]\]/u.exec(start);
+  if (whole) return LEFT_OPEN.test(whole[1]!) ? 'LEFT_OPEN' : 'ABSENT';
+  return start.length < 200 && !start.includes(']]') && ['[[mem:', '[[speech:'].some((opener) => opener.startsWith(start.slice(0, opener.length)) || start.startsWith(opener)) ? 'PENDING' : 'ABSENT';
+}
 
 /** `ANSWER | question: q | confirm: 1, 2 (or all) | said: words`, or `refuse: all`, or `about: SELF` / `OTHER`; by shape. */
 export function parseMemoryAnswer(content: string): RawMemoryAnswer | null {

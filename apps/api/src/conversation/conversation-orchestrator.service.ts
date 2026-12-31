@@ -14,22 +14,6 @@ import { enterForegroundTurnWork } from './foreground-turn-work';
 import { CONTEXT_BUILDER, type ContextBuilder } from './context-builder.types';
 import { PersonalReplyRequestService, type AssembledPersonalReply } from './personal-reply-request.service';
 import { SAFETY_RESPONSE_GATE, type SafetyResponseGate } from './safety-response-gate.types';
-import { HimTurnContextSelectionService } from '../human-model/him-turn-context-selection.service';
-import { HimIntelligenceSnapshotService } from '../human-model/him-intelligence-snapshot.service';
-import type { HimIntelligenceSnapshot } from '../human-model/him-intelligence-snapshot.types';
-import { HimReasoningConsumptionService } from '../human-model/him-reasoning-consumption.service';
-import { HimFastDeepConsumptionService } from '../human-model/him-fast-deep-consumption.service';
-import type { HimModelContext } from '../human-model/him-fast-deep-consumption.types';
-import { HimInteractionAdaptationService } from '../human-model/him-interaction-adaptation.service';
-import type { HimInteractionAdaptation } from '../human-model/him-interaction-adaptation.types';
-import { HimContextualCurrentIntelligenceService } from '../human-model/him-contextual-current-intelligence.service';
-import { HimSessionReflectionConsumptionService } from '../human-model/him-session-reflection-consumption.service';
-import type { HimSessionReflectionGuidance } from '../human-model/him-session-reflection-consumption.types';
-import { HimCrossContextForegroundAggregationService } from '../human-model/him-cross-context-foreground-aggregation.service';
-import type { HimCrossContextForegroundGuidance } from '../human-model/him-cross-context-foreground.types';
-import { HimBrainContextService } from '../human-model/him-brain-context.service';
-import type { HimBrainContext } from '../human-model/him-brain-context.types';
-import { buildHumanIntelligenceProviderSemantics } from '../model-router/human-intelligence-provider-semantics';
 import { CorrelationService } from '../observability/correlation.service';
 import { TelemetryService } from '../observability/telemetry.service';
 import type { SuppliedHandle } from '../model-router/personal-reply-context.types';
@@ -39,7 +23,7 @@ import { MemoryControlService } from '../memory/memory-control.service';
 import type { MemoryControlOutcome, MemoryControlPlan } from '../memory/memory-control.types';
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
 import { interpretInteractionPreferenceCommand } from '../interaction-preferences/interaction-preference-command.interpreter';
-import { assertNoReplyIntentMarkup, ReplyIntentLeakError, stripReplyIntentMarkup, type ReplyIntents } from '../reply-intents/reply-intent-markup';
+import { saysNothingOfQuestion, assertNoReplyIntentMarkup, ReplyIntentLeakError, stripReplyIntentMarkup, type ReplyIntents } from '../reply-intents/reply-intent-markup';
 import { ReplyIntentsService, UNREAD_TURN_CAPABILITIES, type CapabilityStates, type TurnCapabilities } from '../reply-intents/reply-intents.service';
 
 /** RECOVERY-01 Task 9 v1.1: what recording a reply's intents needs from its turn (availability, the preference version read). */
@@ -53,23 +37,6 @@ import { AiKnowledgeChangedError } from '../ai-usage/ai-provider-call-accounting
 import { currentKnowledgeEpoch, currentAiUsageAttribution, renewKnowledge, runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import { personCachePurge, type PersonUse } from '../cognition/person-cache-purge';
 
-// QHIA-005 amendment (PR #164), generalized by QHIA-014A: the ONE shared
-// maximum foreground orchestration time spent waiting for OPTIONAL Human
-// Intelligence enrichment. This is not a database/provider SLA and does not
-// change the shared 5000 ms Data API transport timeout - it only stops a
-// slow-but-not-failed Human Intelligence read from holding the foreground turn
-// hostage. On expiry the foreground treats that channel as UNAVAILABLE and
-// proceeds without it.
-//
-// QHIA-014A: the HSE Snapshot budget and the QHIA-005 Session Reflection budget
-// are the SAME constant, deliberately. Both bounded reads are launched in the
-// same synchronous HIM launch step and joined by the same single barrier, so
-// the awaited Human Intelligence hold is
-//
-//   max(snapshot bounded hold, reflection bounded hold) <= 300 ms
-//
-// and never their 600 ms sum. There is no second stage, no serial Snapshot-then
-// -Reflection wait, and no 5-second fallback.
 /**
  * The Safety gate reads what it always read: the person's message and the four exchanges before it. Stage 5 gives the reply
  * more of the conversation; it does not change what Safety is decided over.
@@ -77,30 +44,6 @@ import { personCachePurge, type PersonUse } from '../cognition/person-cache-purg
 const SAFETY_CONTEXT_MESSAGES = 4 * 2 + 1;
 /** CA-S5-08: the one Personal profile's request bound, for every written turn and voice note. */
 const PERSONAL_REPLY_LATENCY_BUDGET_MS = 25_000;
-
-const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300;
-
-// QHIA-014A: the Snapshot foreground outcome is a bounded two-state answer.
-//
-// UNAVAILABLE is OMISSION, never a measurement answer: it is not an EMPTY
-// snapshot, not UNKNOWN metrics, not zero/moderate metrics, not a placeholder
-// ordinal category, not a fabricated generatedAt, and never a stale or older
-// snapshot from any previous turn. There is no cross-turn cache on this path.
-type HimSnapshotForegroundRead =
-  | { state: 'AVAILABLE'; value: HimIntelligenceSnapshot }
-  | { state: 'UNAVAILABLE' };
-
-// QHIA-014A: the module-private, structurally typed Snapshot budget expiry.
-//
-// Budget expiry is classified by CONSTRUCTOR IDENTITY, never by substring
-// matching against an arbitrary upstream error message, so no upstream failure
-// can ever impersonate it and no expiry can ever be mistaken for an authority
-// answer. It is never exported, never thrown across a service boundary, and
-// never reaches the caller: the wrapper converts it into UNAVAILABLE at the one
-// place it is created.
-class HimSnapshotForegroundWaitBudgetExceededError extends Error {
-  constructor() { super('HIM_SNAPSHOT_FOREGROUND_WAIT_BUDGET_EXCEEDED'); }
-}
 
 /** S8B-04 (CP1): how the turn reached ANDEEL. Only the Voice Note runner passes VOICE_NOTE; absent means typed. */
 export interface OrchestrateOptions {
@@ -148,15 +91,6 @@ export class ConversationOrchestratorService {
     private readonly repository: ConversationRepository,
     @Inject(CONTEXT_BUILDER) private readonly contextBuilder: ContextBuilder,
     @Inject(SAFETY_RESPONSE_GATE) private readonly safetyGate: SafetyResponseGate,
-    private readonly himContextSelector: HimTurnContextSelectionService,
-    private readonly himSnapshot: HimIntelligenceSnapshotService,
-    private readonly himReasoningConsumption: HimReasoningConsumptionService,
-    private readonly himFastDeepConsumption: HimFastDeepConsumptionService,
-    private readonly himInteractionAdaptation: HimInteractionAdaptationService,
-    private readonly himContextualCurrentIntelligence: HimContextualCurrentIntelligenceService,
-    private readonly himSessionReflectionConsumption: HimSessionReflectionConsumptionService,
-    private readonly himCrossContextForeground: HimCrossContextForegroundAggregationService,
-    private readonly himBrainContext: HimBrainContextService,
     private readonly personalReply: PersonalReplyRequestService,
     @Inject(MODEL_ROUTER) private readonly router: ModelRouter,
     private readonly correlation:CorrelationService,
@@ -299,197 +233,11 @@ export class ConversationOrchestratorService {
       const openQuestionPromise = safety.disposition === 'ALLOW' ? this.memoryControl.openQuestion(memoryTurn()) : Promise.resolve(null);
       const capabilitiesPromise: Promise<TurnCapabilities> = this.replyIntents
         ? this.replyIntents.capabilities(accessToken, userTurn.session_id) : Promise.resolve(UNREAD_TURN_CAPABILITIES);
-      // QIR-003: the frozen Human Intelligence foreground lane is LAUNCHED
-      // HERE - byte-identical inside - and is no longer awaited inline. Its
-      // ONE barrier, its shared 300 ms wait class, its zero-required-wait
-      // optional channels, its relevance/non-inference/privacy rules and its
-      // fail-closed integrity behavior are exactly as QHIA froze them; the
-      // join below simply awaits this already-running lane.
-      const himForegroundLanePromise = this.engine('him_context',selection.path,async()=>{const himSelection = this.himContextSelector.select(claimed);
-      // QHIA-005: the HSE Intelligence Snapshot read and the one-metric
-      // hbs.reflection selective read (QHIA-004 boundary, exactly one batch
-      // request) are LAUNCHED CONCURRENTLY for the same authoritative session
-      // selection - Reflection is never a serial network stage after the
-      // Snapshot, and never a second full contextual read.
-      //
-      // QHIA-014A: the Snapshot read is STARTED here, synchronously and exactly
-      // once, and is then handed to its own foreground budget boundary. The
-      // foreground never awaits the raw read again: a slow, hung, or
-      // transport-unavailable Snapshot can no longer inherit the shared 5000 ms
-      // Data API timeout, hold the turn past the shared 300 ms Human
-      // Intelligence budget, or fail the turn on a transport that simply could
-      // not answer.
-      const snapshotReadPromise = this.withSnapshotForegroundBudget(this.himSnapshot.getSnapshot(
-        accessToken,
-        himSelection.contextKind,
-        himSelection.contextId,
-      ));
-      // Reflection is optional enrichment: a failed read, or a read still
-      // pending when the foreground wait budget expires, stays visible as a
-      // rejection through its nested engine span but degrades to no guidance
-      // instead of failing the turn - fail-closed consumption, never invented
-      // fallback data.
-      const reflectionReadPromise = this.engine('him_reflection_context',selection.path,()=>this.withSessionReflectionForegroundBudget(()=>this.himContextualCurrentIntelligence.getCurrentSelection(
-        userId,
-        accessToken,
-        'CONVERSATION_SESSION',
-        himSelection.contextId,
-        ['hbs.reflection'],
-      ))).then(
-        (value) => ({ state: 'AVAILABLE' as const, value }),
-        () => ({ state: 'UNAVAILABLE' as const }),
-      );
-      // QHIA-009: the ONE cross-context foreground read is LAUNCHED HERE, in
-      // the same synchronous step as the Snapshot and Reflection reads, so it
-      // begins concurrently with them and never after either one finishes.
-      //
-      // It replaces the two independent QHIA-007 and QHIA-008 launches that
-      // preceded it. It is exactly ONE external Data API request against the
-      // migration-0060 aggregate-v3 RPC, which WRAPS the unchanged
-      // migration-0059 aggregate v2 - itself wrapping the unchanged
-      // migration-0058 aggregate v1 and the unchanged migration-0059
-      // Goal-motivation authority - plus the unchanged migration-0060
-      // Relationship-communication authority: the orchestrator calls no
-      // direct read, issues no backup request, keeps no aggregate-v1 or
-      // aggregate-v2 fallback, and never races one transport against another.
-      // QHIA-011 therefore adds ZERO external foreground requests and ZERO
-      // incremental foreground wait. All four channels share one external
-      // settlement - intentional - so a still-pending aggregate means no
-      // channel is used for this turn rather than a fallback fan-out.
-      //
-      // It carries ZERO INCREMENTAL FOREGROUND WAIT: no new timeout is
-      // introduced, the existing 300 ms QHIA-005 Reflection budget is neither
-      // reused nor extended, and the foreground never awaits this promise.
-      // The settlement handler below is attached IMMEDIATELY (so a rejection
-      // is always handled and can never become an unhandled rejection) and
-      // simply records the decoded guidance if - and only if - the read
-      // settles successfully BEFORE the existing foreground barrier closes.
-      // Anything that settles later is discarded for good: it cannot delay
-      // dispatch, mutate an in-flight provider request, be consumed by this
-      // turn, or be carried into any other turn or session, and no cross-turn
-      // cache exists anywhere on this path.
-      let crossContextForegroundSettled: HimCrossContextForegroundGuidance | undefined;
-      let crossContextForegroundBarrierClosed = false;
-      const crossContextForegroundReadPromise = this.engine('him_cross_context_foreground',selection.path,()=>this.himCrossContextForeground.read(
-        userId,
-        accessToken,
-        himSelection.contextId,
-      ));
-      crossContextForegroundReadPromise.then(
-        (value) => { if (!crossContextForegroundBarrierClosed) crossContextForegroundSettled = value; },
-        () => undefined,
-      );
-      // QHIA-012: the ONE optional Brain Context read is LAUNCHED HERE, in the
-      // same synchronous step as the Snapshot, Reflection and aggregate-v3
-      // reads, so it begins concurrently with them and never after any of them
-      // finishes.
-      //
-      // It is exactly ONE external Data API request against the migration-0061
-      // authenticated RPC, which resolves the immediately preceding canonical
-      // USER turn, that turn's durable typed Brain Context materialization, and
-      // the CURRENT QHIA-006 binding revalidation server-side, in one round
-      // trip. The heavy Human Intelligence work happened in the PREVIOUS turn's
-      // post-response background path; this turn only collects it.
-      //
-      // It carries ZERO INCREMENTAL FOREGROUND WAIT. No new timeout is
-      // introduced, the existing 300 ms QHIA-005 Reflection budget is neither
-      // reused nor extended, no sleep is added, no new barrier is created, and
-      // the foreground NEVER awaits this promise. The settlement handler below
-      // is attached IMMEDIATELY (so a rejection is always handled and can never
-      // become an unhandled rejection) and simply records the decoded context if
-      // - and only if - the read settles successfully BEFORE the existing
-      // foreground barrier closes. Anything that settles later is discarded for
-      // good: it cannot delay dispatch, mutate an in-flight provider request,
-      // trigger a second provider call, be consumed by this turn, or be carried
-      // into any other turn or session, and no cross-turn cache exists anywhere
-      // on this path.
-      let brainContextSettled: HimBrainContext | undefined;
-      let brainContextBarrierClosed = false;
-      const brainContextReadPromise = this.engine('him_brain_context',selection.path,()=>this.himBrainContext.read(
-        userId,
-        accessToken,
-        himSelection.contextId,
-        claimed.id,
-      ));
-      brainContextReadPromise.then(
-        (value) => { if (!brainContextBarrierClosed) brainContextSettled = value; },
-        () => undefined,
-      );
-      const [snapshotRead, reflectionRead] = await Promise.all([snapshotReadPromise, reflectionReadPromise]);
-      // The existing foreground barrier - and the ONLY one. Reading the
-      // recorded values here adds no await of any kind: an already-settled
-      // aggregate yields all four existing guidance contracts, an
-      // already-settled Brain Context read yields this turn's advisory Brain
-      // Context, and a still-pending or rejected one of either is simply absent
-      // for this turn.
-      crossContextForegroundBarrierClosed = true;
-      brainContextBarrierClosed = true;
-      const situationStressGuidance = crossContextForegroundSettled?.situationStress;
-      const decisionAttentionGuidance = crossContextForegroundSettled?.decisionAttention;
-      const goalMotivationGuidance = crossContextForegroundSettled?.goalMotivation;
-      const relationshipCommunicationGuidance = crossContextForegroundSettled?.relationshipCommunication;
-      // QHIA-014A: the ENTIRE Snapshot-derived lane runs only on a real
-      // canonical Snapshot. When the Snapshot is UNAVAILABLE nothing here is
-      // called on a fabricated input: no reasoning transform, no QHIA-001
-      // adaptation, no FAST/DEEP projection. The lane is simply absent for this
-      // turn, and the next turn performs its own read.
-      //
-      // The chain itself is unchanged: transform -> derive -> project, with the
-      // adaptation derived from the reasoning context BEFORE the FAST/DEEP
-      // density projection, so it stays path-independent and never selects the
-      // path. Every integrity failure inside it still propagates and fails the
-      // turn closed before provider generation.
-      let snapshotModelContext: HimModelContext | undefined;
-      let adaptation: HimInteractionAdaptation | undefined;
-      if (snapshotRead.state === 'AVAILABLE') {
-        const himReasoningContext = this.himReasoningConsumption.transform(snapshotRead.value);
-        adaptation = this.himInteractionAdaptation.derive(himReasoningContext);
-        snapshotModelContext = this.himFastDeepConsumption.project(selection.path, himReasoningContext);
-      }
-      // The pure Reflection consumption boundary fails closed on a malformed
-      // selection; on this optional enrichment path that failure also degrades
-      // to omitted guidance and never alters the HSE adaptation or the turn.
-      let reflectionGuidance: HimSessionReflectionGuidance | undefined;
-      if (reflectionRead.state === 'AVAILABLE') {
-        try { reflectionGuidance = this.himSessionReflectionConsumption.consume(reflectionRead.value); } catch { reflectionGuidance = undefined; }
-      }
-      return {himContext:snapshotModelContext,himInteractionAdaptation:adaptation,himSessionReflectionGuidance:reflectionGuidance,himSituationStressGuidance:situationStressGuidance,himDecisionAttentionGuidance:decisionAttentionGuidance,himGoalMotivationGuidance:goalMotivationGuidance,himRelationshipCommunicationGuidance:relationshipCommunicationGuidance,himBrainContext:brainContextSettled};});
       // ISR-01 Stage 5: the shared builder's reads (what is known, the shared history, consent coverage, the provider
       // disclosure) start here, beside the lanes above and only for a turn Safety let through.
       const personalReply = this.personalReply.open({
         userId, accessToken, sessionId: userTurn.session_id, turnId: userTurn.id, content: userTurn.content, role: 'REPLY',
         ...(options.timeZone !== undefined ? { timeZone: options.timeZone } : {}),
-      });
-      // The join of the Human Intelligence lane, already running.
-      const {himContext,himInteractionAdaptation,himSessionReflectionGuidance,himSituationStressGuidance,himDecisionAttentionGuidance,himGoalMotivationGuidance,himRelationshipCommunicationGuidance,himBrainContext}=await himForegroundLanePromise;
-      // QHIA-013: the ONE Human Intelligence provider boundary conversion.
-      //
-      // Every value above already exists in memory at this point - this is pure
-      // synchronous CPU-only object normalization that runs ONCE per
-      // provider-generating turn. It issues no network request, no database
-      // request, no provider call and no LLM call; it awaits nothing, creates no
-      // Promise, no timer, no sleep, no retry, no barrier and no engine span;
-      // and it reads no metric, no binding and no numeric value to derive
-      // behavior. The zero-wait topology above - the Snapshot read, the 300 ms
-      // Reflection budget, the aggregate-v3 read, the Brain Context read, the
-      // one Promise.all and the single barrier-close point - is untouched.
-      //
-      // QHIA-014A: `humanIntelligence` is NOT all-or-nothing around the
-      // Snapshot. When the Snapshot lane is absent, the compiler simply
-      // receives no session reasoning and no QHIA-001 adaptation, and the
-      // independent Reflection, aggregate-v3 and Brain Context channels still
-      // compile into the same one envelope exactly as they always did. Only if
-      // every channel is absent does the compiler return undefined and the
-      // envelope stay off the request entirely.
-      const humanIntelligence = buildHumanIntelligenceProviderSemantics({
-        ...(himContext ? { himContext } : {}),
-        ...(himInteractionAdaptation?.adaptationState === 'ACTIVE' ? { himInteractionAdaptation } : {}),
-        ...(himSessionReflectionGuidance ? { himSessionReflectionGuidance } : {}),
-        ...(himSituationStressGuidance ? { himSituationStressGuidance } : {}),
-        ...(himDecisionAttentionGuidance ? { himDecisionAttentionGuidance } : {}),
-        ...(himGoalMotivationGuidance ? { himGoalMotivationGuidance } : {}),
-        ...(himRelationshipCommunicationGuidance ? { himRelationshipCommunicationGuidance } : {}),
-        ...(himBrainContext ? { himBrainContext } : {}),
       });
       const interactionPreferences = await interactionPreferencesPromise;
       const turnCapabilities = await capabilitiesPromise;
@@ -505,7 +253,7 @@ export class ConversationOrchestratorService {
       const assembled = await personalReply.assemble({
         surface: voiceNote ? 'VOICE_NOTE' : 'TEXT', messages: context, currentUserContent: userTurn.content, preferences: interactionPreferences.preferences,
         safety: { disposition: safety.disposition, ...(safety.safetyGuidance ? { guidance: safety.safetyGuidance } : {}) }, capabilities: turnCapabilities,
-        ...(humanIntelligence ? { humanIntelligence } : {}), ...(confirmation ? { turnInstruction: confirmation.guidance } : {}), openQuestion,
+        ...(confirmation ? { turnInstruction: confirmation.guidance } : {}), openQuestion,
         readAgain: () => this.contextBuilder.build(accessToken, userId, userTurn),
         latencyBudgetMs: PERSONAL_REPLY_LATENCY_BUDGET_MS,
       });
@@ -519,9 +267,19 @@ export class ConversationOrchestratorService {
       // 0320: carries out what Luna understood the message to answer. The app's words for what was really done are saved with it, before hers.
       const use = personCachePurge.useOf(userId);
       const answered = async (intents: ReplyIntents, beside: string, alreadyHeard = false): Promise<OrchestratedTurnResult | null> => {
-        const plan = intents.answer ? await this.memoryControl.planAnswer(memoryTurn(), openQuestion, intents.answer, beside, alreadyHeard) : null;
-        if (plan === null) return null;
+        const plan = intents.answer ? await this.memoryControl.planAnswer(memoryTurn(), openQuestion, intents.answer, beside, alreadyHeard, assembled.request.context.slice(0, -1)) : null;
+        if (plan === null && (openQuestion === null || intents.leftOpen || intents.memory || alreadyHeard)) return null;
         await this.recordSupply(userId, userTurn, assembled);
+        if (plan === null) { // R3 WP4-A: nothing was settled and the reply did not say so: an ordinary reply, which first says that nothing was changed
+          const kept = await this.repository.finalizeTurn({
+            sessionId: userTurn.session_id, userId, sourceTurnId: userTurn.id, generated: true, assistantTurnId: randomUUID(),
+            content: this.memoryControl.unsettledReply(memoryTurn(), openQuestion!, beside), safetyDisposition: safety.disposition,
+          });
+          if (!kept) { options.liveReply?.end({ kind: 'FAILED' }); return this.currentResult(accessToken, userId, claimed); }
+          const replyIntents = await this.recordReplyIntents(userId, userTurn.id, intents, capabilities, false);
+          this.telemetry.recordTurnOutcome('completed', selection.path);
+          return { userTurn: kept.userTurn, assistantTurn: kept.assistantTurn, ...(replyIntents ? { replyIntents } : {}) };
+        }
         const done = await this.repository.finalizeMemoryControlTurn({
           sessionId: userTurn.session_id, userId, sourceTurnId: userTurn.id, assistantTurnId: randomUUID(), plan, generated: true,
         });
@@ -533,7 +291,7 @@ export class ConversationOrchestratorService {
       };
       const live = voiceNote && options.liveReply && this.router.stream ? options.liveReply : undefined;
       if (live) return await this.streamVoiceNoteReply(live, assembled.request, safety.disposition, selection.path, accessToken, userId, userTurn, claimed,
-        assembled, capabilities, heard, use, answered);
+        assembled, capabilities, heard, use, answered, openQuestion !== null);
       const candidate = await this.engine('model_router',selection.path,()=>this.router.generate(assembled.request));
       // S8B-04 (CP1, item C): a VOICE_NOTE reply's speech channel is separated here, and ONLY here; a typed turn's output
       // never passes through the parser and is stored exactly as generated. A reply whose markers cannot be separated
@@ -541,8 +299,8 @@ export class ConversationOrchestratorService {
       // model call, no substitute wording).
       // RECOVERY-01 Task 9: the reply's intent channel is separated FIRST, on every path (typed included), by its ONE
       // parser; a reply without markers is unchanged byte for byte. Uncertain markers fail the turn closed (no text).
-      const separated = this.separateReplyIntents(candidate.content);
-      if (separated.intents.answer) {
+      const separated = this.separateReplyIntents(candidate.content, openQuestion !== null);
+      if (separated.intents.answer || (openQuestion && saysNothingOfQuestion(separated.intents))) {
         const beside = voiceNote && separated.text.trim() !== '' ? this.separateVoiceNoteChannel(separated.text, false).text : separated.text;
         const settled = await answered(separated.intents, beside);
         if (settled) {
@@ -590,10 +348,10 @@ export class ConversationOrchestratorService {
    * failure path) when the markers cannot be separated with certainty, when nothing visible is left, or when the
    * tripwire finds an opener the parser left. Counted by class only; never the text.
    */
-  private separateReplyIntents(raw: string): { readonly text: string; readonly intents: ReplyIntents } {
+  private separateReplyIntents(raw: string, questionOpen = false): { readonly text: string; readonly intents: ReplyIntents } {
     const parsed = stripReplyIntentMarkup(raw, { final: true });
     // (0320: with an answer to the open question, the app's own words may be the whole reply)
-    if (parsed.kind !== 'OK' || (parsed.text.trim() === '' && !parsed.intents.answer)) {
+    if (parsed.kind !== 'OK' || (parsed.text.trim() === '' && !parsed.intents.answer && !(questionOpen && saysNothingOfQuestion(parsed.intents)))) {
       this.telemetry.recordOperationalOutcome('REPLY_INTENTS', 'separate', 'malformed');
       throw new ReplyIntentMalformedError();
     }
@@ -717,13 +475,13 @@ export class ConversationOrchestratorService {
   private async streamVoiceNoteReply(live: LiveReplySink, request: ModelRouterRequest, disposition: 'ALLOW' | 'GUIDED', path: ProcessingPath,
     accessToken: string, userId: string, userTurn: ConversationTurn, claimed: ConversationTurn,
     assembled: AssembledPersonalReply, capabilities: ReplyIntentTurn, heard: { any: boolean }, use: PersonUse,
-    answered: (intents: ReplyIntents, beside: string, alreadyHeard?: boolean) => Promise<OrchestratedTurnResult | null>): Promise<OrchestratedTurnResult> {
+    answered: (intents: ReplyIntents, beside: string, alreadyHeard?: boolean) => Promise<OrchestratedTurnResult | null>, questionOpen: boolean): Promise<OrchestratedTurnResult> {
     const { supplied } = assembled;
     let releasedText = '';
     // What they paused, withdrew, deleted or had forgotten while it is being written: nothing more of it is said (what was given to the voice before may have been heard).
     const speech = <T extends object>(one: T) => ({ ...one, use: { stands: use.stands, end: use.end, epoch: currentKnowledgeEpoch() } });
     const streamed = await this.engine('model_router', path, () => this.router.stream!(request, {
-      safetyGuided: disposition === 'GUIDED',
+      safetyGuided: disposition === 'GUIDED', ...(questionOpen ? { memoryQuestionOpen: true } : {}),
       onRelease: (piece, said) => {
         if (!use.stands()) throw new AiKnowledgeChangedError();
         releasedText += piece;
@@ -734,7 +492,7 @@ export class ConversationOrchestratorService {
     if (streamed.kind === 'WITHHELD_TAIL' && releasedText === '' && !use.stands()) throw new AiKnowledgeChangedError();
     let channel: VoiceReplyChannel | null = null;
     // 0320: nothing of a reply that begins with an answer was released: what was done is told first, then the rest, whole.
-    if (streamed.kind === 'COMPLETE' && streamed.intents.answer && releasedText === '') {
+    if (streamed.kind === 'COMPLETE' && (streamed.intents.answer || (questionOpen && saysNothingOfQuestion(streamed.intents))) && releasedText === '') {
       const settled = await answered(streamed.intents, streamed.text);
       if (settled) {
         if (settled.assistantTurn) { heard.any = true; this.speakWhole(live, settled.assistantTurn); }
@@ -824,83 +582,6 @@ export class ConversationOrchestratorService {
   }
 
   private engine<T>(name:string,path:ProcessingPath|undefined,work:()=>Promise<T>|T):Promise<T>{return this.correlation.current()?this.telemetry.withEngine(name,path,work):Promise.resolve().then(work);}
-
-  // QHIA-005 amendment: bounded foreground wait for the optional Reflection
-  // enrichment. Rejects INSIDE the him_reflection_context engine work when the
-  // budget expires, so telemetry records a failed enrichment rather than a
-  // false success. The timer is always cleared on the read's own settlement
-  // (no timer leak on a fast read), and the underlying Data API request keeps
-  // its handlers attached, so a late fulfillment or rejection after the budget
-  // settles into this already-settled promise as a no-op: no unhandled
-  // rejection, no late consumption, no second provider call, and no mutation
-  // of the completed turn. No transport cancellation is introduced here.
-  //
-  // QHIA-014A changes exactly one thing here: the numeric budget now comes from
-  // the ONE shared Human Intelligence constant. The exact budget-expiry error
-  // string, the engine placement, the degradation handler and every other
-  // Reflection semantic are unchanged.
-  private withSessionReflectionForegroundBudget<T>(read: () => Promise<T>): Promise<T> {
-    return new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(
-        () => reject(new Error('SESSION_REFLECTION_FOREGROUND_WAIT_BUDGET_EXCEEDED')),
-        HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS,
-      );
-      Promise.resolve().then(read).then(
-        (value) => { clearTimeout(timer); resolve(value); },
-        (error) => { clearTimeout(timer); reject(error); },
-      );
-    });
-  }
-
-  // QHIA-014A: the bounded foreground boundary for the HSE Intelligence
-  // Snapshot, structurally mirroring the QHIA-005 Reflection budget above.
-  //
-  // The read is ALREADY RUNNING when it arrives here - it is started in the
-  // same synchronous HIM launch step as Reflection, aggregate-v3 and Brain
-  // Context - and this wrapper only bounds how long the foreground is willing
-  // to wait for it. Exactly ONE Snapshot request exists per turn: there is no
-  // retry, no fallback Snapshot, no per-metric read, no second call on expiry,
-  // and no transport cancellation.
-  //
-  // It resolves rather than rejects for exactly two classified outcomes, and
-  // rethrows everything else:
-  //
-  //   UNAVAILABLE  <- the shared 300 ms budget expired (typed, module-private
-  //                   identity - never a substring match);
-  //   UNAVAILABLE  <- the Snapshot service classified the failure as transport
-  //                   unavailable and sanitized it into ServiceUnavailableException
-  //                   (missing Data API configuration, fetch/network failure,
-  //                   AbortSignal transport timeout, or an explicitly frozen
-  //                   transient 408/429/502/503/504 infrastructure status);
-  //   RETHROW      <- everything else, unchanged: UNSUPPORTED_CONTEXT,
-  //                   INVALID_OR_UNOWNED_CONTEXT, INTEGRITY_FAILURE, an
-  //                   unrecognized upstream database error, and any ordinary
-  //                   unexpected Error. Unknown stays fail-closed and still
-  //                   fails the turn through the existing outer failure path
-  //                   before any provider generation.
-  //
-  // The timer is always cleared on the read's own settlement, and the
-  // underlying read keeps its handlers attached, so a LATE fulfillment or
-  // rejection after the budget settles into this already-settled promise as a
-  // no-op: no unhandled rejection, no late consumption, no mutation of the
-  // dispatched provider request, no second provider call, no second
-  // finalization, and nothing stored for any later turn.
-  private withSnapshotForegroundBudget(read: Promise<HimIntelligenceSnapshot>): Promise<HimSnapshotForegroundRead> {
-    return new Promise<HimSnapshotForegroundRead>((resolve, reject) => {
-      const settle = (error: unknown): void => {
-        if (error instanceof HimSnapshotForegroundWaitBudgetExceededError || error instanceof ServiceUnavailableException) resolve({ state: 'UNAVAILABLE' });
-        else reject(error);
-      };
-      const timer = setTimeout(
-        () => settle(new HimSnapshotForegroundWaitBudgetExceededError()),
-        HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS,
-      );
-      read.then(
-        (value) => { clearTimeout(timer); resolve({ state: 'AVAILABLE', value }); },
-        (error) => { clearTimeout(timer); settle(error); },
-      );
-    });
-  }
 
   private async currentResult(accessToken: string, userId: string, turn: ConversationTurn): Promise<OrchestratedTurnResult> {
     const userTurn = await this.repository.findTurn(accessToken, turn.session_id, userId, turn.id) ?? turn;

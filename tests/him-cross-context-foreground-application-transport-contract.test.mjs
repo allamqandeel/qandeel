@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { humanModelInReply, humanModelReturns } from './human-model-reply-absence.mjs';
 
 // QHIA-011 application static contract.
 //
@@ -17,10 +18,8 @@ import { readFileSync } from 'node:fs';
 //   * the aggregate service delegates every channel to its REAL existing
 //     semantic consumer - including the real QHIA-011 Relationship consumer -
 //     and interprets nothing itself;
-//   * the Conversation Orchestrator launches exactly one cross-context
-//     foreground read, never a direct Relationship read, and adds no timeout,
-//     barrier, await, or Promise.all member of its own - the pre-existing 300 ms
-//     QHIA-005 Reflection budget stays the only foreground wait;
+//   * the Conversation Orchestrator launches no cross-context read of any kind:
+//     the Human Model takes no part in a reply (R3 WP4-A, A8);
 //   * the provider receives a SEPARATE optional Relationship field, rendered
 //     only when that field is ACTIVE, through the one common
 //     composeServerGuidance boundary with exact-match dedup, and never borrows
@@ -178,39 +177,13 @@ function assertCrossContextForegroundApplicationContract(sources) {
       violated(`the shared QHIA-004 projection keeps its generic semantic branches: ${generic}`);
   }
 
-  // 5. The Orchestrator: one launch, no direct Relationship read, no new wait.
-  if ((exe.orchestrator.match(/this\.himCrossContextForeground\.read\(/gu) ?? []).length !== 1)
-    violated('the Orchestrator launches exactly one cross-context foreground read');
-  for (const forbidden of [
-    'HimRelationshipCommunicationConsumptionService', 'HimRelationshipCommunicationRepository',
-    'HimGoalMotivationConsumptionService', 'HimGoalMotivationRepository',
-    'HimSituationStressConsumptionService', 'HimDecisionAttentionConsumptionService',
-    RELATIONSHIP_RPC, AGGREGATE_V2_RPC, AGGREGATE_V1_RPC,
-  ]) {
+  // 5. The Orchestrator: no cross-context read of any kind, aggregate or direct.
+  //    RE-ANCHORED by R3 WP4-A (A8, the Product Owner's decision of 2026-12-31): the Human Model takes no part in a reply.
+  for (const part of humanModelInReply({ orchestrator: sources.orchestrator })) violated(`the Human Model takes no part in a reply: ${part}`);
+  for (const forbidden of [RELATIONSHIP_RPC, AGGREGATE_V2_RPC, AGGREGATE_V1_RPC, 'cross_context_foreground']) {
     if (exe.orchestrator.includes(forbidden))
-      violated(`the Orchestrator reaches every cross-context channel through the aggregate only: found ${forbidden}`);
+      violated(`the Orchestrator reaches no cross-context channel: found ${forbidden}`);
   }
-  // QHIA-014A: the foreground owns exactly TWO bounded Human Intelligence
-  // budget timers - the pre-existing QHIA-005 Reflection budget and the
-  // QHIA-014A Snapshot budget - both driven by the SAME shared constant. The
-  // aggregate-v3 read still contributes NEITHER of them and still adds no
-  // timer, no barrier member and no awaited wait of its own.
-  if (!/const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300;/u.test(exe.orchestrator))
-    violated('the ONE shared Human Intelligence foreground wait budget stays exactly 300 ms');
-  if ((exe.orchestrator.match(/setTimeout\(/gu) ?? []).length !== 2)
-    violated('no third foreground timer exists: the aggregate adds none');
-  if ((exe.orchestrator.match(/Promise\.all\(/gu) ?? []).length !== 1)
-    violated('no second foreground barrier exists: the existing Promise.all stays the only one');
-  if (!/await Promise\.all\(\[snapshotReadPromise, reflectionReadPromise\]\)/u.test(exe.orchestrator))
-    violated('the existing barrier still awaits exactly the bounded Snapshot and Reflection promises');
-  if (/await\s+crossContextForegroundReadPromise/u.test(exe.orchestrator))
-    violated('the cross-context aggregate is never awaited: zero incremental foreground wait');
-  // The decoded Relationship guidance is handed to the ONE provider compiler and
-  // nowhere else: after QHIA-013 it is no longer its own provider request field.
-  if (!/\.\.\.\(himRelationshipCommunicationGuidance \? \{ himRelationshipCommunicationGuidance \} : \{\}\),/u.test(exe.orchestrator))
-    violated('the decoded Relationship guidance is compiled into the one provider envelope');
-  if (exe.orchestrator.includes('himRelationshipCommunicationGuidance,\n'))
-    violated('the Relationship guidance never reaches the Model Router as its own request field');
 
   // 6. The provider contract: after QHIA-013 the Relationship channel is an
   //    ACTIVE-gated source of bounded instruction IDs inside the ONE envelope,
@@ -292,10 +265,15 @@ function assertCrossContextForegroundApplicationContract(sources) {
     violated('the smoke records COMPLETION separately from attempt');
   if (!exe.smokeRuntime.includes("const CROSS_CONTEXT_FOREGROUND_RPC = 'read_him_session_cross_context_foreground_v3'"))
     violated('the smoke censuses the aggregate-v3 endpoint by name');
-  if (!/census\.completions\(CROSS_CONTEXT_FOREGROUND_RPC\), expectedTurns/u.test(exe.smokeRuntime))
-    violated('the smoke asserts one COMPLETION per eligible turn, not merely one attempt');
-  if (!/census\.attempts\(CROSS_CONTEXT_FOREGROUND_RPC\), expectedTurns/u.test(exe.smokeRuntime))
-    violated('the smoke asserts one attempt per eligible turn');
+  // RE-ANCHORED by R3 WP4-A (A8, the Product Owner's decision of 2026-12-31): the Human Model takes no part in a reply.
+  if (!/census\.completions\(CROSS_CONTEXT_FOREGROUND_RPC\), expectedReads/u.test(exe.smokeRuntime))
+    violated('the smoke asserts one COMPLETION per direct read, not merely one attempt');
+  if (!/census\.attempts\(CROSS_CONTEXT_FOREGROUND_RPC\), expectedReads/u.test(exe.smokeRuntime))
+    violated('the smoke asserts one attempt per direct read');
+  for (const turn of ['Turn #1', 'Turn #2']) {
+    if (!exe.smokeRuntime.includes(`assertCrossContextForegroundTransport(0, 'after foreground ${turn}')`))
+      violated(`the smoke proves that ${turn} asked for no aggregate`);
+  }
   if (!/census\.failures\(CROSS_CONTEXT_FOREGROUND_RPC\), 0/u.test(exe.smokeRuntime))
     violated('the smoke asserts zero aggregate transport failures: graceful degradation is never counted as success');
   for (const censused of ['read_him_session_relationship_communication_v1', 'read_him_session_goal_motivation_v1', 'read_him_session_cross_context_foreground_v2', 'read_him_session_cross_context_foreground_v1', 'read_him_session_context_bindings_v1']) {
@@ -383,48 +361,7 @@ test('A2 - anti-vacuity: the real guard rejects every named application regressi
         "export type HimRelationshipCommunicationDirective = 'DEFAULT' | 'STRUCTURE_RELATIONSHIP_COMMUNICATION' | 'STRUCTURE_RELATIONSHIP_COMMUNICATION_STRONGLY';",
       ),
     }],
-    ['the Orchestrator launches a direct Relationship read', {
-      orchestrator: shipped.orchestrator.replace(
-        '      let crossContextForegroundSettled: HimCrossContextForegroundGuidance | undefined;',
-        '      void HimRelationshipCommunicationConsumptionService;\n      let crossContextForegroundSettled: HimCrossContextForegroundGuidance | undefined;',
-      ),
-    }],
-    ['the Orchestrator races a second cross-context read', {
-      orchestrator: shipped.orchestrator.replace(
-        '      crossContextForegroundReadPromise.then(',
-        '      void this.himCrossContextForeground.read(userId, accessToken, himSelection.contextId);\n      crossContextForegroundReadPromise.then(',
-      ),
-    }],
-    ['the Orchestrator awaits the aggregate and adds a foreground wait', {
-      orchestrator: shipped.orchestrator.replace(
-        '      crossContextForegroundBarrierClosed = true;',
-        '      await crossContextForegroundReadPromise.catch(() => undefined);\n      crossContextForegroundBarrierClosed = true;',
-      ),
-    }],
-    ['the Orchestrator added a second foreground barrier', {
-      orchestrator: shipped.orchestrator.replace(
-        '      crossContextForegroundBarrierClosed = true;',
-        '      await Promise.all([crossContextForegroundReadPromise.catch(() => undefined)]);\n      crossContextForegroundBarrierClosed = true;',
-      ),
-    }],
-    ['the shared Human Intelligence foreground budget was changed', {
-      orchestrator: shipped.orchestrator.replace(
-        'const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300;',
-        'const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 500;',
-      ),
-    }],
-    ['a second foreground timer was introduced', {
-      orchestrator: shipped.orchestrator.replace(
-        '      crossContextForegroundReadPromise.then(',
-        '      setTimeout(() => undefined, 50);\n      crossContextForegroundReadPromise.then(',
-      ),
-    }],
-    ['the decoded Relationship guidance stopped reaching the provider compiler', {
-      orchestrator: shipped.orchestrator.replace(
-        '        ...(himRelationshipCommunicationGuidance ? { himRelationshipCommunicationGuidance } : {}),\n',
-        '',
-      ),
-    }],
+    ...humanModelReturns({ orchestrator: shipped.orchestrator }),
     ['the compiler maps a directive regardless of guidance state', {
       providerSemantics: shipped.providerSemantics.replace(
         "  if (guidance?.guidanceState !== 'ACTIVE') return;",
@@ -489,9 +426,12 @@ test('A2 - anti-vacuity: the real guard rejects every named application regressi
     }],
     ['the smoke counts attempts but not completions', {
       smokeRuntime: shipped.smokeRuntime.replace(
-        '      assert.equal(census.completions(CROSS_CONTEXT_FOREGROUND_RPC), expectedTurns,',
+        '      assert.equal(census.completions(CROSS_CONTEXT_FOREGROUND_RPC), expectedReads,',
         '      assert.equal(census.completions(CROSS_CONTEXT_FOREGROUND_RPC), census.completions(CROSS_CONTEXT_FOREGROUND_RPC),',
       ),
+    }],
+    ['a smoke turn is allowed to ask for the aggregate', {
+      smokeRuntime: shipped.smokeRuntime.replace("assertCrossContextForegroundTransport(0, 'after foreground Turn #2')", "assertCrossContextForegroundTransport(1, 'after foreground Turn #2')"),
     }],
     ['the smoke tolerates aggregate transport failures (graceful degradation counted as success)', {
       smokeRuntime: shipped.smokeRuntime.replace(

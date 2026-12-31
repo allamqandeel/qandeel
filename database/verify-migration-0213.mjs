@@ -42,7 +42,7 @@
 //       turn only (service_role; the turn's own person and Session; one to eight of the person's Readings; the first
 //       record is the record, an identical replay a no-op, a different one refused); they enter the Session's context
 //       only once the turn COMPLETED - never while it generates, never from a failed turn - where the Session's own
-//       execution develops them as that Session's event, with no appearance (no topic of the Session bound them)
+//       execution develops them as that Session's event, with no binding of its own (no topic of the Session bound them)
 //   C1  committed: two connections serialize on the person's World Semantic Clock in commit order; a rolled-back writer
 //       leaves no revision behind; the fixture - the Step B relations included - is removed through the account erasure
 import assert from 'node:assert/strict';
@@ -936,8 +936,9 @@ async function verifyBehaviour(report) {
       const inB = await project(A, convB.session, p3.sp);
       assert.deepEqual([readingAt(inB, rA)?.versionAtTc, inB.thread_reading_appearances.some((a) => a.hypothesisId === rA && a.threadId === X)], [2, true], 'B\'s map shows the developed Reading from here on');
       const earlierInB = await project(A, convB.session, 2);
-      assert.deepEqual([readingAt(earlierInB, rA)?.versionAtTc, earlierInB.thread_reading_appearances.some((a) => a.hypothesisId === rA)], [1, false],
-        'before that, B knew the Reading as the person did (its baseline) and its map did not show it');
+      // RE-ANCHORED by R3 WP4-A (0326, A4; the Product Owner's decision of 2026-12-31): what the person already held when a conversation began stands on its topic in that conversation too.
+      assert.deepEqual([readingAt(earlierInB, rA)?.versionAtTc, earlierInB.thread_reading_appearances.filter((a) => a.hypothesisId === rA).map((a) => a.threadId)], [1, [X]],
+        'before that, B knew the Reading as the person did (its baseline), and showed it so on its topic: the version it had then');
       for (const tc of [1, 2, headA]) assert.equal(readingAt(await project(A, convA.session, tc), rA)?.versionAtTc ?? null, tc >= 2 ? 1 : null, `A's history at ${tc} is untouched`);
       // A second execution of B whose association names a Reading of A that is NOT in B's context: rejected whole;
       // another person's Reading: rejected whole. Nothing moves.
@@ -1164,9 +1165,10 @@ async function verifyBehaviour(report) {
       assert.equal((await rows('SELECT version FROM public.hypotheses WHERE id = $1', [rX]))[0].version, 2, 'the Reading grew');
       const advanced = (await readingEvents(rX)).find((ev) => ev.event_kind === 'VERSION_ADVANCED');
       assert.deepEqual([advanced.session_id, advanced.session_position], [convB.session, pos.sp], 'as an event of B at B\'s Live Head');
-      assert.deepEqual(await rows('SELECT session_id, thread_id FROM public.thread_reading_bindings WHERE hypothesis_id = $1', [rX]), [{ session_id: convA.session, thread_id: X }], 'no topic of B bound it: no appearance in B');
+      assert.deepEqual(await rows('SELECT session_id, thread_id FROM public.thread_reading_bindings WHERE hypothesis_id = $1', [rX]), [{ session_id: convA.session, thread_id: X }], 'no topic of B bound it');
       const inB = await project(A, convB.session, pos.sp);
-      assert.deepEqual([readingAt(inB, rX)?.versionAtTc, inB.thread_reading_appearances.some((a) => a.hypothesisId === rX)], [2, false], 'B\'s projection shows the developed Reading, with no appearance');
+      // RE-ANCHORED by R3 WP4-A (0326, A4; the Product Owner's decision of 2026-12-31): what the person already held when a conversation began stands on its topic in that conversation too.
+      assert.deepEqual([readingAt(inB, rX)?.versionAtTc, inB.thread_reading_appearances.filter((a) => a.hypothesisId === rX).map((a) => a.threadId)], [2, [X]], 'B\'s projection shows the developed Reading, on the topic it has');
       assert.equal(readingAt(await project(A, convA.session, convA.liveHead), rX)?.versionAtTc, 1, 'A\'s history is untouched');
       // A failed turn supplies nothing, and takes nothing more.
       const t2 = await openTurn();

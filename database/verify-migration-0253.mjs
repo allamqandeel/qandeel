@@ -44,6 +44,7 @@ import { createPersonalReplayRuntime, runVerifier } from './replay-personal-veri
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { fixtureCall } from './live-call-0189-anchor.mjs';
 import { createSemanticWorld } from './isr-01-0253-semantic-world.mjs';
+import { SESSION_MAP_0326, before0326 } from './r3-0326-anchor.mjs';
 import { EDITED_0253, LEDGER_READERS_ADDED_0253, RETURNED_0303, declaredEdits0253, returned0303, reverse0253 } from './isr-01-0253-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
@@ -321,7 +322,8 @@ async function installPre0253() {
   await owner();
   for (const fn of EDITED_0253) {
     const live = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d;
-    const before = reverse0253(live, fn);
+    // RE-ANCHORED by R3 WP4-A (0326, declared): the pre-0253 session map is the live one without 0326's edits either.
+    const before = reverse0253(fn === SESSION_MAP_0326 ? before0326(fn, live) : live, fn);
     assert.ok(!before.includes('0253') && !/current_thread_names_v1|projected_(focus_bindings|unit_results)_v1|thread_in_force_v1|name_revision_at_v1|revision_readable_v1/u.test(before),
       `${fn}: the reversed body is the pre-0253 body`);
     await q(before);

@@ -1,18 +1,22 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { humanModelInReply } from './human-model-reply-absence.mjs';
 
 const read = (path) => readFileSync(path, 'utf8');
 const orchestrator = read('apps/api/src/conversation/conversation-orchestrator.service.ts');
+const personalReply = read('apps/api/src/conversation/personal-reply-request.service.ts');
 const router = read('apps/api/src/model-router/model-router.types.ts');
 const providerSemanticsTypes = read('apps/api/src/model-router/human-intelligence-provider-semantics.types.ts');
 const policy = read('apps/api/src/human-model/him-fast-deep-consumption.service.ts');
 const modelTypes = read('apps/api/src/human-model/him-fast-deep-consumption.types.ts');
 const selector = read('apps/api/src/human-model/him-turn-context-selection.service.ts');
 
-test('preserves Safety short-circuit and the ordered HIM pipeline before routing', () => {
-  const ordered = ['safety.disposition === \'BLOCK\'', 'himContextSelector.select(claimed)', 'himSnapshot.getSnapshot', 'himReasoningConsumption.transform', 'himFastDeepConsumption.project', 'router.generate'];
-  for (let i = 1; i < ordered.length; i += 1) assert.ok(orchestrator.indexOf(ordered[i - 1]) < orchestrator.indexOf(ordered[i]));
+// RE-ANCHORED by R3 WP4-A (A8, the Product Owner's decision of 2026-12-31): the Human Model takes no part in a reply.
+test('preserves Safety short-circuit before routing, with no HIM pipeline on the way', () => {
+  const blockAt = orchestrator.indexOf('safety.disposition === \'BLOCK\'');
+  assert.ok(blockAt > 0 && blockAt < orchestrator.indexOf('router.generate'));
+  assert.deepEqual(humanModelInReply({ orchestrator, personalReply }), []);
 });
 
 test('keeps dedicated model-facing HIM and Memory containers with no provider divergence', () => {
