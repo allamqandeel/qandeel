@@ -188,7 +188,7 @@ export const PERSONAL_CURRENT_PEEK_KNOWLEDGE_TEST_ID = `${PERSONAL_CURRENT_PEEK_
 /** R3 WP2 (AM-07): the person's words from other conversations under a Reading, and what is not clear yet under a topic. */
 export const PERSONAL_WORDS_ELSEWHERE_TEST_ID = 'andeel-personal-words-elsewhere';
 export const PERSONAL_ON_ITS_WAY_TEST_ID = 'andeel-personal-on-its-way';
-export const PERSONAL_OPEN_MATTERS_TEST_ID = 'andeel-personal-open-matters';
+export const PERSONAL_NOT_CLEAR_YET_TEST_ID = 'andeel-personal-open-matters';
 /** ISR-01 S1-D: the person's own deletion of the CURRENT topic, in its PEEK. */
 export const PERSONAL_CURRENT_PEEK_DELETE_TEST_ID = `${PERSONAL_CURRENT_PEEK_TEST_ID}:delete`;
 /** ISR-01 Stage 3 (§2.5): the person's corrections of the topic in the PEEK, and the quiet notes in the rail. */
@@ -586,7 +586,7 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
       <ReadingWords key={inspected.id} world={currentWorld} sessionId={request.sessionId} tc={request.tc} readingId={inspected.id} language={locale.language}
         knowledge={runtime.liveDriver} elsewhere testID={PERSONAL_WORDS_ELSEWHERE_TEST_ID} />
     ) : inspected.family === 'THREAD' && state.temporal.kind === 'FOLLOW_LIVE' ? (
-      <OpenMatters key={inspected.id} world={currentWorld} threadId={inspected.id} language={locale.language} knowledge={runtime.liveDriver} testID={PERSONAL_OPEN_MATTERS_TEST_ID} />
+      <OpenMatters key={inspected.id} world={currentWorld} threadId={inspected.id} language={locale.language} knowledge={runtime.liveDriver} testID={PERSONAL_NOT_CLEAR_YET_TEST_ID} />
     ) : null;
 
   /** Slice C, D-3: the stage's Back chip at the first rung is T-07's canonical Return to World, observed like every return act. */
@@ -1049,7 +1049,7 @@ function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips,
                   onAlias={onAlias === undefined ? null : async (alias: string) => onAlias(thread.id, alias)}
                   onOpenSource={openSource} declined={busy === thread.id} />
               )} />
-            <OpenMatters key={`open:${thread.id}`} world={world} threadId={thread.id} language={language} knowledge={knowledge} testID={PERSONAL_OPEN_MATTERS_TEST_ID} />
+            <OpenMatters key={`open:${thread.id}`} world={world} threadId={thread.id} language={language} knowledge={knowledge} testID={PERSONAL_NOT_CLEAR_YET_TEST_ID} />
             <CosmosRelatedTopics key={`related:${thread.id}`} owner={seam} language={language} unnamed={copy.topicUnnamed} onGo={goTo} />
             {/* ISR-01 S1-D: the person's own deletion of this topic, confirmed in place; on success the topic leaves the world. */}
             {onDeleteTopic === undefined ? null : (

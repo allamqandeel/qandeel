@@ -328,7 +328,10 @@ const FROZEN = [
   // acts and test ids are unchanged, and so is Replay. Previous pin: c24bea73.
   // R3 WP3 RE-ANCHOR (`QAN-BL-MOB-07`, 2026-12-31; a declared re-anchor): a topic name that was not kept is said in words beside its
   // field, not only by its border. Nothing else changes, and no Replay surface mounts or reads this composition. Previous pin: 58b64488.
-  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', '95f55cdd30d790862067930a100738d3407ca101ee281c3ab8d44288efdcf7d7'],
+  // R3 WP2 RE-ANCHOR (the Product Owner's approval of 2026-12-31, Q2 / AM-04 / AM-06 / AM-07; a declared re-anchor): the LIVE Personal
+  // screen gains the search for a topic, the topics related to an open one, the words said elsewhere and what is not clear yet, and
+  // moves to a known topic; Replay reaches none of them. Previous pin 95f55cdd.
+  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', 'b5aff76b4f086ea7ea543ce1eb14d69ea2e3172f1a4f387874b39f6dce28b98c'],
 ];
 
 const shipped = () => {
