@@ -5430,7 +5430,7 @@ deployed.
   deployed. **The next migration is 0327.**
 
 ```sh
-npm run verify:r3:unified-foundation
+node --env-file-if-exists=.env database/verify-migration-0326.mjs
 ```
 
 The verifier needs `DATABASE_URL` pointing at a FULLY migrated database. It proves the writer's coverage, fencing,

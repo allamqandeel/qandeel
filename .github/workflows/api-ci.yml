@@ -2147,7 +2147,7 @@ jobs:
       # R3 WP4-A (0326): no consent text is a refusal; learning cannot stop or be thrown away unseen; a Reading and the person's words stand on the live map in every
       # conversation that knows it, and Replay's own projection is unchanged (negative controls).
       - name: Verify the unified foundation (0326) against real PostgreSQL
-        run: npm run verify:r3:unified-foundation
+        run: node --env-file-if-exists=.env database/verify-migration-0326.mjs
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
