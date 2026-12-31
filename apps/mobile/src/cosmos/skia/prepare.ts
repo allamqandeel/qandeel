@@ -18,10 +18,11 @@
 // shared ones, so the host can resolve it alone. Every light and line is still prepared exactly once: drawn together
 // at rest (additive blending), the rung looks exactly as it does without the split.
 
-import { FilterMode, MipmapMode, Skia, type SkColor, type SkPath, type SkPathBuilder, type SkPicture, type SkRSXform, type SkRect } from '@shopify/react-native-skia';
+import { FilterMode, MipmapMode, Skia, type SkColor, type SkImage, type SkPath, type SkPathBuilder, type SkPicture, type SkRSXform, type SkRect } from '@shopify/react-native-skia';
 
 import { ATLAS_RECTS } from '../assets/atlas';
 import { TINTS } from '../core/atmosphere';
+import { hazeOf, type Haze } from './haze';
 import { strandMesh, strandPictures, type StrandMesh } from './strands';
 import { SPRITE, SPRITE_STRIDE, TINT, layerDigest, rungScale, type Stage, type StageLayer, type StageSpan } from '../core/stage';
 
@@ -63,6 +64,8 @@ export interface PreparedRung {
   readonly strands?: readonly SkPicture[];
   /** R3 WP2: a part that is a group of relation lines: its mesh. */
   readonly mesh?: StrandMesh;
+  /** R3 WP2: a crowded region's diffuse light as one image (`./haze.ts`); its discs are then in neither atlas draw. */
+  readonly haze?: Haze;
 }
 export interface PreparedStage {
   readonly digest: string;
@@ -70,6 +73,8 @@ export interface PreparedStage {
   readonly instanceCount: number;
 }
 
+/** From how many discs on a region's light is one image (fewer cost less drawn). */
+const HAZE_FROM = 24;
 const WHITE_HOT = { size: 0.45, alpha: 0.9 } as const;
 const isBody = (sprite: number): boolean => sprite === SPRITE.PUFF || sprite === SPRITE.FIBRE_A || sprite === SPRITE.FIBRE_B || sprite === SPRITE.FIBRE_C;
 
@@ -125,14 +130,15 @@ const joined = (bodies: PreparedAtlas, lights: PreparedAtlas): PreparedAtlas => 
  * Prepares every rung, or (R3 WP1) only those that differ from `previous`'s: a rung with the same drawing (its layer's
  * digest), the same horizon and the same movers is carried over as it is, natives included.
  */
-export function prepareStage(stage: Stage, movers: readonly StageMover[] = [], previous: PreparedStage | null = null): PreparedStage {
+export function prepareStage(stage: Stage, movers: readonly StageMover[] = [], previous: PreparedStage | null = null, atlas: SkImage | null = null): PreparedStage {
   const horizonKey = stage.horizon === null ? '' : `${stage.horizon.cx},${stage.horizon.cy},${stage.horizon.r}`;
   const held = new Map((previous?.rungs ?? []).flatMap((rung) => [rung, ...(rung.parts ?? [])]).map((rung) => [rung.key, rung] as const));
-  const one = (layer: StageLayer): PreparedRung => {
+  const one = (layer: StageLayer, region = false): PreparedRung => {
+    const hazy = region && layer.rung === 0 && atlas !== null;
     // The movers this layer can draw on their own; a mover it does not hold changes nothing of it (R3 WP2).
     const spans = new Map((layer.spans ?? []).map((span) => [span.id, span] as const));
     const here = movers.filter((m) => spans.has(m.id) && (m.below === undefined || layer.rung < m.below));
-    const key = `${layer.rung}#${layerDigest(layer)}#${horizonKey}#${here.map((m) => `${m.key}:${m.id}`).join('|')}`;
+    const key = `${layer.rung}#${layerDigest(layer)}#${horizonKey}#${here.map((m) => `${m.key}:${m.id}`).join('|')}${hazy ? '#haze' : ''}`;
     const same = held.get(key);
     if (same !== undefined) return same;
     const owned: { dispose?: () => void }[] = [];
@@ -142,6 +148,7 @@ export function prepareStage(stage: Stage, movers: readonly StageMover[] = [], p
     let instanceCount = 0;
     const bodies: PreparedAtlas = { sprites: [], transforms: [], colors: [] };
     const lights: PreparedAtlas = { sprites: [], transforms: [], colors: [] };
+    const discs: number[] = [];
     const put = (into: PreparedAtlas, sprite: number, x: number, y: number, diameter: number, rotation: number, color: SkColor) => {
       const rect = ATLAS_RECTS[sprite];
       // RSXform: p' = [scos -ssin; ssin scos]·p + t, with p in the sprite's own pixels from its top-left corner. The
@@ -173,6 +180,7 @@ export function prepareStage(stage: Stage, movers: readonly StageMover[] = [], p
       if (ATLAS_RECTS[sprite] === undefined || !(d > 0)) continue;
       const m = ownerOf[i / SPRITE_STRIDE];
       const group = m >= 0 ? chosen[m] : { bodies, lights };
+      if (m < 0 && isBody(sprite)) discs.push(x, y, d);
       put(isBody(sprite) ? group.bodies : group.lights, sprite, x, y, d, rotation, colorOf(TINTS[tint] ?? TINTS[TINT.PALE], alpha));
       if (sprite === SPRITE.CORE || sprite === SPRITE.SPARK) put(group.lights, sprite, x, y, d * WHITE_HOT.size, rotation, colorOf(null, alpha * WHITE_HOT.alpha));
     }
@@ -204,6 +212,8 @@ export function prepareStage(stage: Stage, movers: readonly StageMover[] = [], p
     });
     const mesh = layer.strands === true
       ? strandMesh(layer.lines, rungScale(layer.rung), (set, at) => cutsOf.get(set)?.some((cut) => at >= cut.from && at < cut.to) === true, keep) : null;
+    const haze = hazy && discs.length / 3 >= HAZE_FROM ? hazeOf(bodies, discs, atlas) : null;
+    if (haze !== null) keep(haze.image);
     let horizon: PreparedHorizon | null = null;
     if (stage.horizon !== null) {
       horizon = horizonAt(stage.horizon, layer.rung);
@@ -213,14 +223,14 @@ export function prepareStage(stage: Stage, movers: readonly StageMover[] = [], p
       rung: layer.rung, key, owned, instanceCount,
       // Bodies first, lights after: with an additive blend the order changes nothing, and the split costs no second
       // set of native objects (the arrays share the same rects and transforms).
-      full: joined(bodies, lights),
+      full: haze === null ? joined(bodies, lights) : lights, ...(haze === null ? {} : { haze }),
       lights, lines, horizon, ...(mesh === null ? {} : { mesh }),
       movers: chosen.map((c, m) => ({ key: c.mover.key, id: c.mover.id, full: joined(c.bodies, c.lights), lights: c.lights, lines: moverLines[m], x: c.span.x, y: c.span.y, host: c.span.host })),
     };
   };
   const rungs = stage.layers.map((layer): PreparedRung => {
     if (layer.tiles === undefined) return one(layer);
-    const parts = layer.tiles.map(one);
+    const parts = layer.tiles.map((tile) => one(tile, true));
     const key = `[${parts.map((part) => part.key).join(',')}]`;
     const same = held.get(key);
     if (same !== undefined) return same;

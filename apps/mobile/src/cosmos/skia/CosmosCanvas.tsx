@@ -942,7 +942,7 @@ function createHost(initial: CosmosCanvasProps) {
     remember(layouts: readonly LabelLayout[]) { slots = new Map(layouts.map((l) => [l.rung, new Map(l.labels.map((p) => [p.id, p.slot ?? 0]))])); },
     slotsOf: (rung: number): ReadonlyMap<string, number> | undefined => slots.get(rung),
     /** R3 WP1: a rung whose layer draws the same keeps its prepared natives; only the changed ones are made again. */
-    prepare(stage: Stage, movers: readonly StageMover[]) { prepared = prepareStage(stage, movers, prepared); return prepared; },
+    prepare(stage: Stage, movers: readonly StageMover[], atlas: SkImage | null) { prepared = prepareStage(stage, movers, prepared, atlas); return prepared; },
     /** R3 WP1: a rung whose labels, camera and glass are the ones it was last laid out with keeps that layout. */
     layout(rung: number, key: readonly unknown[], lay: () => LabelLayout): LabelLayout {
       const held = laid.get(rung);
@@ -1457,7 +1457,7 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [motionKey]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const prepared: PreparedStage = useMemo(() => host.prepare(stage, movers), [stage.digest, stage.layers.length, movers]);
+  const prepared: PreparedStage = useMemo(() => host.prepare(stage, movers, atlas), [stage.digest, stage.layers.length, movers, atlas]);
   useOwnedRungs(prepared.rungs);
 
   // The first frame after a non-empty stage and its images reached the canvas (a proxy for "first drawn": the canvas

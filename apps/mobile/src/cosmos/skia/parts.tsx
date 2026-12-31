@@ -4,7 +4,7 @@
 // thread (`./CosmosCanvas` passes derived values; the headless pixel test passes numbers and rasterises the very same
 // elements with CanvasKit, which is how the look is checked without a device).
 
-import { Atlas, Fill, Group, ImageShader, LinearGradient, Path, Picture, RadialGradient, Rect, type SkImage, type SkPicture, type Transforms3d } from '@shopify/react-native-skia';
+import { Atlas, Fill, Group, Image, ImageShader, LinearGradient, Path, Picture, RadialGradient, Rect, type SkImage, type SkPicture, type Transforms3d } from '@shopify/react-native-skia';
 import { memo, type ReactNode } from 'react';
 import type { SharedValue } from 'react-native-reanimated';
 
@@ -40,6 +40,7 @@ export function Sprites({ atlas, instances }: { readonly atlas: SkImage; readonl
 const PartDraws = memo(function PartDraws({ part, atlas, mode }: { readonly part: PreparedRung; readonly atlas: SkImage | null; readonly mode: OverdrawMode }) {
   return (
     <>
+      {part.haze === undefined || mode === 'NO_BODIES' ? null : <Image image={part.haze.image} x={part.haze.x} y={part.haze.y} width={part.haze.width} height={part.haze.height} fit="fill" blendMode="plus" sampling={PLATE_SAMPLING} />}
       {atlas === null ? null : <Sprites atlas={atlas} instances={mode === 'NO_BODIES' ? part.lights : part.full} />}
       {part.lines.map((set) => (
         <Path key={set.key} path={set.path} style="stroke" strokeCap="round" strokeJoin="round" strokeWidth={set.width}
