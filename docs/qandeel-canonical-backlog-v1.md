@@ -673,7 +673,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `MEDIUM` · **Release blocker:** no
 - **Present truth:** The server can cancel a turn; the app has no control for it. **R3 WP3 (2026-12-31, local, not merged):** The control is in the written conversation; the server ends the reply and aborts the provider request. [Record](final-roadmap/ANDEEL_R3_WP3_CONVERSATIONS_AND_CONTINUITY_RECORD_v1.md).
-- **Remaining work:** Merge; proof on the iPhone and against the real provider; decision on the spoken reply to a voice note, where only the sound stops today.
+- **Remaining work:** Merge; proof on the iPhone and against the real provider; decision on the spoken reply to a voice note, where only the sound stops today. With more than one server, only the one holding the request aborts it at the provider; the others only end the reply in the database.
 - **Done when:** A person stops a reply on both phones; nothing continues in the background and nothing is claimed as said.
 - **Source:** Decision D-05 (2026-12-29); `conversation.controller.ts:70-73`. Admitted by R1 (2026-12-29).
 - **Status:** `DEFERRED — OWNED`
@@ -1336,7 +1336,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 - **Owner:** `R9a — AI Economy & Cost Audit` · **Class:** 3 — Production & launch readiness · **Severity:** `HIGH` · **Release blocker:** yes
 - **Present truth:** No reviewed rates for the providers in use are registered in the cost ledger.
-- **Remaining work:** Rates; the measured cost of text, voice, calls, knowledge, Replay and hosting for light, normal and heavy use; cache reuse.
+- **Remaining work:** Rates; the measured cost of text, voice, calls, knowledge, Replay and hosting for light, normal and heavy use; cache reuse. From R3 WP3 (2026-12-31): after each exchange the background reading sends the whole conversation again (migration `0066`), so the cost of a long conversation grows roughly with the square of its length; measure it and propose a bound to the Product Owner.
 - **Carries:** `QAN-BL-INTEL-23` (§6.1)
 - **Done when:** A month of each use has a measured cost.
 - **Source:** Decision §10 R9a. Admitted by R1 (2026-12-29).

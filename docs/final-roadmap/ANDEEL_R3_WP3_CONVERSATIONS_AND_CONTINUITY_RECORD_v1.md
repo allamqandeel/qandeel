@@ -1,6 +1,6 @@
 # ANDEEL — R3 WP3 — Conversations & App Continuity — Record v1 (2026-12-31)
 
-**Status:** IMPLEMENTED LOCALLY — NOT PUSHED, NOT MERGED, NOT CLOSED. Product Owner authorization of 2026-12-31: parallel local work, with no
+**Status:** READY FOR CLOSURE — implemented and checked locally; not pushed, not merged. [Closure report](ANDEEL_R3_WP3_CLOSURE_REPORT_v1.md). Product Owner authorization of 2026-12-31: parallel local work, with no
 push, pull request, CI or paid test. **Contract:** [R3 V2](ANDEEL_R3_EXECUTION_CONTRACT_v2.md) WP3 and §5.1. **Branch:** `r3/wp3-conversations-continuity`.
 **Base:** the head of pull request 455, whose content equals `main` at `aa94f8a8`. **Cost:** USD 0.00. **Migration:** `0327`.
 
@@ -61,11 +61,12 @@ it; leaving by HOME; a server that never answers, then a retry with the draft ke
 once after Send: no sent word returned. Gboard was used on the emulator.
 
 **Product Owner decision (2026-12-31):** a letter typed within about 150 ms of Send is not a problem to treat. It is no defect, no future improvement and no
-condition of merging or closing WP3, and it gets no further test. Acceptance 9 is judged on the sent word not returning.
+condition of merging or closing WP3, and it gets no further test. Acceptance 9 is judged on the sent word not returning. The decision covers this
+case alone: letters lost or repeated in ordinary typing stay defects.
 
 ## 5. Not proven
 
-The iPhone, which needs a build and belongs to the two-phone round of WP7; a call, a recording and a permission visit across a closed app (automatic tests only); the stop of a reply against the real provider; and the approval of the new words (§8).
+The iPhone, which needs a build and belongs to the two-phone round of WP7; a recording and a permission visit across a closed app (automatic tests only; a call ends with the app); the stop of a reply against the real provider; and the approval of the new words (§8).
 
 ## 6. For the Product Owner's decision — not implemented
 
@@ -74,6 +75,8 @@ The iPhone, which needs a build and belongs to the two-phone round of WP7; a cal
 2. **Stopping a spoken reply to a voice note.** Today it stops the sound only. To keep only what was heard, the exchange must stay open until listening ends.
 3. **Several servers.** The database ends the reply everywhere, but only the server that holds the request aborts it at the provider. It matters when more than one runs.
 
+Owners: 1 is carried by `QAN-BL-ECON-02`, 2 and 3 by `QAN-BL-CONV-01`.
+
 **Deployment order:** migration `0327` before the API.
 
 ## 7. Final run
@@ -81,9 +84,10 @@ The iPhone, which needs a build and belongs to the two-phone round of WP7; a cal
 | Check (2026-12-31, local) | Result |
 |---|---|
 | API tests | 9,663 pass, 1 skipped. One failed in the full run (the list of in-process caches lacked the new list of replies being written); it was reviewed, listed, and its file run again |
-| Mobile tests | 4,985 pass, 3 skipped, in 415 files |
+| Mobile tests | 4,985 pass, 3 skipped, in 415 files; 3 more, for an unsent recording, were added after and pass |
 | Root and database contracts | 3,461 pass, forward safety included (35) |
-| Types and lint | No error |
+| Types and lint, the API and operator scripts included | No error |
+| Native project generation, and the backup rules of the phone | Pass; every planted defect was caught |
 | Paid requests | None |
 
 ## 8. New words, proposed
