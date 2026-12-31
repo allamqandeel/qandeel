@@ -158,6 +158,38 @@ RETURNS SETOF uuid LANGUAGE sql STABLE SET search_path = '' AS $function$
 $function$;
 REVOKE ALL ON FUNCTION cognition_private.memory_said_in_v1(uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
 
+-- A5, from any conversation (the Product Owner's decision on the wording of forgetting, section 4c): the words a Reading rests on as their owner sees it at one moment of
+-- one conversation, also those said in another. The map itself places a word only at a moment of its own conversation, so these are asked for when a Reading is opened.
+-- What may be seen is the map's own answer: a Reading it does not show, or shows as waiting for review, gives nothing; nor does anything said after that moment, in a
+-- conversation being deleted, or being forgotten. Replay never asks this: a saved or shared copy holds no words of another conversation.
+CREATE FUNCTION public.get_my_reading_words_v1(p_session_id uuid, p_tc integer, p_reading_id uuid)
+RETURNS TABLE(session_id uuid, session_position integer, said text, said_at timestamptz, this_conversation boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $function$
+DECLARE
+  caller uuid := auth.uid();
+  v_facts uuid[];
+  v_until timestamptz;
+BEGIN
+  IF caller IS NULL THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE = '42501'; END IF;
+  IF p_reading_id = ANY (cognition_private.owner_hidden_v1(caller, 'READING')) THEN RETURN; END IF;
+  SELECT ARRAY(SELECT (e.value ->> 'memoryId')::uuid FROM jsonb_array_elements(m.evidence_participations) e
+                WHERE (e.value ->> 'hypothesisId')::uuid = p_reading_id AND e.value ->> 'role' = 'SUPPORTING')
+    INTO v_facts FROM public.get_session_historical_projection_v2(p_session_id, p_tc) m
+   WHERE EXISTS (SELECT 1 FROM jsonb_array_elements(m.readings) r WHERE (r.value ->> 'id')::uuid = p_reading_id AND r.value ->> 'evidenceChange' = 'NONE');
+  IF v_facts IS NULL THEN RETURN; END IF;
+  SELECT u.created_at INTO v_until FROM public.conversation_units u WHERE u.session_id = p_session_id AND u.user_id = caller AND u.session_position = p_tc;
+  RETURN QUERY
+  SELECT u.session_id, u.session_position, u.committed_text, t.created_at, u.session_id = p_session_id
+    FROM (SELECT DISTINCT o.turn_id FROM unnest(v_facts) f(id) CROSS JOIN LATERAL cognition_private.memory_said_in_v1(caller, f.id) o(turn_id)) o
+    JOIN public.conversation_turns t ON t.id = o.turn_id AND t.user_id = caller
+    JOIN public.conversation_units u ON u.source_turn_id = t.id AND u.user_id = caller AND u.source_role = 'USER'
+   WHERE CASE WHEN u.session_id = p_session_id THEN u.session_position <= p_tc ELSE u.created_at <= v_until END
+     AND NOT cognition_private.subject_barred_v1(caller, 'SESSION', u.session_id) AND NOT cognition_private.unit_withheld_v1(caller, u.id)
+   ORDER BY t.created_at, u.session_id, u.session_position;
+END$function$;
+REVOKE ALL ON FUNCTION public.get_my_reading_words_v1(uuid, integer, uuid) FROM PUBLIC, anon, service_role;
+GRANT EXECUTE ON FUNCTION public.get_my_reading_words_v1(uuid, integer, uuid) TO authenticated;
+
 -- The edits of what stands -----------------------------------------------------------------------------------------------------------------------------------
 DO $migration$
 DECLARE

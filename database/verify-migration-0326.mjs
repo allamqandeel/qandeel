@@ -11,6 +11,7 @@
 //   M3  a deleted conversation, a barred topic and a forgotten Reading place nothing
 //   M4  a Reading formed without a new fact is recorded in its conversation   N4  NEGATIVE CONTROL
 //   M5  the matters still open, and only those
+//   M6  the words a Reading rests on, from any conversation: as of that moment, for their owner, never deleted, forgotten or waiting for review
 //   Z1  the account erasure leaves nothing
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -105,7 +106,7 @@ async function scenarios(report) {
     for (const role of ['anon', 'authenticated', 'service_role']) {
       const { any } = await one("SELECT has_table_privilege($1, 'cognition_private.synthetic_analysis_allowance', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE') AS any", [role]);
       assert.equal(any, false, role);
-      for (const [fn, who] of [['rearm_lost_runtime_events_v1(integer)', 'service_role'], ['server_learning_waiting_v1()', 'service_role'], ['get_my_open_matters_v1()', 'authenticated']]) {
+      for (const [fn, who] of [['rearm_lost_runtime_events_v1(integer)', 'service_role'], ['server_learning_waiting_v1()', 'service_role'], ['get_my_open_matters_v1()', 'authenticated'], ['get_my_reading_words_v1(uuid,integer,uuid)', 'authenticated']]) {
         assert.equal((await one('SELECT has_function_privilege($1, $2, \'EXECUTE\') AS ok', [role, `public.${fn}`])).ok, role === who, `${role} ${fn}`);
       }
     }
@@ -266,6 +267,22 @@ async function scenarios(report) {
     const [m, ...rest] = await ask(); assert.deepEqual([m.memory_id, m.content, m.thread_ids, rest.length], [w.f[0].id, w.f[0].content, [w.where.id], 0]);
     await open(w.f[1].id, ', set_aside_at = clock_timestamp()'); await open(w.f[0].id, ", passed_at = clock_timestamp() - interval '1 hour', last_stated_at = clock_timestamp() - interval '2 hours'");
     assert.deepEqual(await ask(), [], 'one was set aside, one has passed');
+  });
+  await section(report, 'M6 the words a Reading rests on, from any conversation', async () => {
+    const words = (u, s, tc, id = w.id) => mine(u, 'SELECT * FROM public.get_my_reading_words_v1($1, $2, $3)', [s, tc, id]);
+    const [x, ...rest] = await words(w.u, after, 1); assert.deepEqual([x.said, x.session_id, x.this_conversation, rest.length], ['كلام الشخص في موضوعه', w.s, false, 0]);
+    assert.deepEqual(await words(w.u, w.s, 1), [], 'before it was formed there is nothing to open'); assert.equal((await words(w.u, w.s, 2))[0].this_conversation, true);
+    await control(async () => { // the same fact told again after that moment: not known there yet
+      const t = await said(w.u, w.s, 'قيل بعد ذلك', 50); await replica(() => q('INSERT INTO cognition_private.memory_evidence_sources (memory_id, user_id, source_turn_id, created_at) VALUES ($1, $2, $3, now())', [w.f[0].id, w.u, t]));
+      await q("SELECT set_config('request.jwt.claims', $1, true), set_config('request.jwt.claim.sub', $2, true)", [JSON.stringify({ sub: w.u, role: 'authenticated' }), w.u]);
+      assert.deepEqual((await rows('SELECT said FROM public.get_my_reading_words_v1($1, 1, $2)', [after, w.id])).map((r) => r.said), ['كلام الشخص في موضوعه']);
+    });
+    const other = await unifiedPerson(); await assert.rejects(words(other, after, 1)); // a conversation that is not theirs: refused as the map refuses it
+    for (const [kind, id] of [['SESSION', w.s], ['READING', w.id], ['MEMORY', w.f[0].id]]) await control(async () => {
+      await forget(w.u, kind, id);
+      await q("SELECT set_config('request.jwt.claims', $1, true), set_config('request.jwt.claim.sub', $2, true)", [JSON.stringify({ sub: w.u, role: 'authenticated' }), w.u]);
+      assert.deepEqual(await rows('SELECT * FROM public.get_my_reading_words_v1($1, 1, $2)', [after, w.id]), [], kind);
+    });
   });
   await section(report, 'Z1 the account erasure leaves nothing', async () => { await erase(); });
 }

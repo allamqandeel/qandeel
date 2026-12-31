@@ -5417,13 +5417,14 @@ deployed.
 [authorization](../docs/final-roadmap/ANDEEL_R3_WP4A_CONTRACT_AUTHORIZATION_PO_DECISION_2026-12-31.md) of 2026-12-31). No provider call, no deletion, forward only.
 
 - **With no consent text installed nothing is analysed**, exactly as for a person who has not agreed. Only the owner of an isolated synthetic
-  database can say otherwise, with `node database/allow-synthetic-analysis.mjs --database-url <url> --confirm SYNTHETIC_ONLY`; no role can read or write that row.
+  database can say otherwise, with `DATABASE_URL=<url> node database/allow-synthetic-analysis.mjs --confirm SYNTHETIC_ONLY`; no role can read or write that row.
   A verifier or proof that relies on analysis without a consent text needs it after the migrations.
 - **Learning does not stop unseen.** A person whose analysis may not run is not claimed; words said outside the agreement are not claimed with the rest;
   a turn whose event was delivered and then lost is delivered again at most five times (`rearm_lost_runtime_events_v1`); a stretch whose Readings
   could not be written is not recorded as learned; `server_learning_waiting_v1` counts what waits, without content.
 - **The live map** (`get_session_historical_projection_v2` only): a Reading known when the conversation began stands on its topic, with the person's own
-  words from its evidence; `get_my_open_matters_v1` gives a person their open matters. V1, on which saved and shared Replay rest, is untouched.
+  words from its evidence; `get_my_open_matters_v1` gives a person their open matters; `get_my_reading_words_v1` gives the words a Reading rests on as of one
+  moment, those of earlier conversations included (asked when a Reading is opened; never by Replay). V1, on which saved and shared Replay rest, is untouched.
 - **Earlier verifiers re-anchored** (declared, `database/r3-0326-anchor.mjs`): the migration order in 0194, 0195, 0196 and 0207; the pinned session map in
   0210, 0253 and 0263; the two assertions of 0213 that a Reading from an earlier conversation is not shown on its topic. **Deployment:** not
   deployed. **The next migration is 0327.**
