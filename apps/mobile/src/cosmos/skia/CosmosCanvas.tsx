@@ -880,7 +880,7 @@ const LabelLayer = memo(function LabelLayer({ layout, origin, focusY, width, hei
     const top = Math.floor(Math.max(-height, Math.min(...ys) - UNDERLAY_REACH)); const bottom = Math.ceil(Math.min(2 * height, Math.max(...ys) + UNDERLAY_REACH));
     if (right <= left || bottom <= top) return null;
     return { left, top, width: right - left, height: bottom - top, elements: bloomUnderlayElements(veils, leaders) };
-  }, [layout.labels, width, height]);
+  }, [layout.labels, layout.many, width, height]);
   return (
     <Animated.View pointerEvents="none" style={[styles.labelLayer, { width, height }, style]}>
       {underlay === null ? null : (

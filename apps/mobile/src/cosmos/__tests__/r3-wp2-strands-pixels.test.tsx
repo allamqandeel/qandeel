@@ -60,7 +60,7 @@ async function drawn(scene: SceneInput, mesh: boolean, scale: number, opacity = 
       <RungDraws layer={rung} atlas={null} mode="FULL" opacity={opacity} hair={1} strands={rung.strands?.[strandLightOf(opacity)]} />
     </Group>
   ));
-  const pixels = image.readPixels(0, 0, { width: W, height: H, colorType: 4, alphaType: 3 }) as Uint8Array;
+  const pixels = image.readPixels(0, 0, { width: W, height: H, colorType: 4, alphaType: 2 }) as Uint8Array;
   disposePrepared(prepared);
   return pixels;
 }
@@ -73,12 +73,9 @@ it.each([[12, 1, 1], [12, 3, 1], [150, 1, 1], [150, 3, 1], [150, 2, 0.5]])('%s r
   const strokes = await drawn(scene, false, scale, opacity); const mesh = await drawn(scene, true, scale, opacity);
   const all = light(strokes);
   expect(all).toBeGreaterThan(0.5);
-  // Where lines of one colour cross, their light adds, as every other light of the world does (a stroked path counted them once):
-  // that is the only difference, so a world of many crossings is a little brighter there and never darker.
-  const more = (light(mesh) - all) / all;
-  expect(more).toBeGreaterThan(-0.05);
-  expect(more).toBeLessThan(n === 12 ? 0.1 : 0.25);
-  expect(apart(strokes, mesh) / all).toBeLessThan(n === 12 ? 0.15 : 0.27);
+  // The same light in all; what differs lies in the soft edge of lines one to three pixels wide.
+  expect(Math.abs(light(mesh) - all) / all).toBeLessThan(0.03);
+  expect(apart(strokes, mesh) / all).toBeLessThan(0.25);
 });
 
 it('a ribbon keeps as few points as still follow its curve, and one line never joins another', () => {
