@@ -25,7 +25,7 @@ push, pull request, CI or paid test. **Contract:** [R3 V2](ANDEEL_R3_EXECUTION_C
 - **`CONV-01`** «Stop» in the written conversation. The server ends the reply and aborts the request to the provider. An empty stopped reply is
   marked and nothing is learned from it as said.
 - **`MOB-01`** One shared storage opener for the five phone stores, which reopens after a failure. A lost write is said on screen.
-- **`MOB-02`** The words just sent never return to the field. See the limit in §4.
+- **`MOB-02`** The words just sent never return to the field.
 - **`MOB-07`** Words for starting, unreachable, no longer available and failed, each with a way out. The start waits 15 seconds for an answer and then says
   the server cannot be reached; before, a connection that was never answered kept the person on that screen for ever. No call button on a build or phone that cannot
   place calls. A topic name that was not saved says so.
@@ -38,9 +38,9 @@ This amends decision D-2 (2026-11-20) and [T-13](../recovery-persistence-v1.md) 
 Results of the final run are in §7. New migration `0327` was applied to a copy of the database, and its verifier and seven earlier ones pass. Verifiers `0194`,
 `0210`, `0213`, `0247` and `0253` fail with the same counts on the base without this work; CI does not run them.
 
-## 4. Android emulator, with a local stand-in server
+## 4. Android emulator and the HONOR phone, with a local stand-in server
 
-No real account, model or phone. The evidence is outside the repository.
+No real account or model. The evidence is outside the repository.
 
 | Case | Result |
 |---|---|
@@ -48,19 +48,24 @@ No real account, model or phone. The evidence is outside the repository.
 | BACK then opening again in the same process, 3 times; screen destroyed and rebuilt, 3 times | Same conversation, draft kept, no store failure |
 | Draft, app killed, opened | Same conversation, draft kept, sent once |
 | Finished conversation, cold opening | Empty conversation; the previous one opens with one tap |
-| Reply stopped | Request sent to the server; «Stopped» shown |
+| App killed while a reply was being written | Same conversation; the reply arrived once |
+| App killed with a message not confirmed | Same conversation, the message kept with «Try again»; sent once by it |
+| Reply stopped | Request sent to the server; «Stopped» shown; the message stays, no reply arrives after, and the next message is answered |
 | Server refuses, or never answers | The unreachable message with retry and a new conversation |
 | Conversation the server no longer has | It is said, and it is not offered again |
 | Sent word returning | Never, in more than 50 sends |
-| A letter typed after Send | Arabic keys of the phone's keyboard: 0.19 s or more after Send, 12 of 12 whole. At 0.14 s, 3 of 4. **At 0.09 s, 3 of 8** |
 
-**The limit of `MOB-02`.** The lost letter never reaches the app: when a field is emptied, Android restarts the keyboard's connection to it, and a key pressed
-in that moment is dropped. Acceptance 9 is therefore met for the returning word and **not fully met for the letter**. Closing it needs a change in the
-native text field, and a measurement on the two phones first, because the emulator is slower.
+**On the HONOR (final build, 2026-12-31), all as expected:** ten openings with nothing done (0 records); BACK then opening again in the same process, 3 times;
+a draft, a reply being written and an unconfirmed message, each with the app killed; the previous conversation with one tap; a stopped reply, with nothing after
+it; leaving by HOME; a server that never answers, then a retry with the draft kept; and 6 words sent with SwiftKey, the second keyboard, with typing at
+once after Send: no sent word returned. Gboard was used on the emulator.
+
+**Product Owner decision (2026-12-31):** a letter typed within about 150 ms of Send is not a problem to treat. It is no defect, no future improvement and no
+condition of merging or closing WP3, and it gets no further test. Acceptance 9 is judged on the sent word not returning.
 
 ## 5. Not proven
 
-Everything on a real phone, iPhone included; a second keyboard; the stop of a reply against the real provider; and the approval of the new words (§8).
+The iPhone, which needs a build and belongs to the two-phone round of WP7; a call, a recording and a permission visit across a closed app (automatic tests only); the stop of a reply against the real provider; and the approval of the new words (§8).
 
 ## 6. For the Product Owner's decision — not implemented
 

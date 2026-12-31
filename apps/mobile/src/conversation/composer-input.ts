@@ -1,12 +1,12 @@
 /**
- * R3 WP3 (`QAN-BL-MOB-02`) — the composer empties at once on Send, no sent word comes back, and no new letter is lost.
+ * R3 WP3 (`QAN-BL-MOB-02`) — the composer empties at once on Send, and no sent word comes back.
  *
  * Cause (R3 WP0, on a device): a letter typed between Send and the native clear makes the clear out of date, so the field
  * drops it; the next change then carries the SENT words with the new letters behind them. That change is recognised here (it
  * begins with the words just sent) and only what is new of it is kept.
  *
  * The field is given the new letters directly, never emptied again first: on Android emptying a field restarts the
- * keyboard's connection to it, and a letter typed during that restart is lost (measured, R3 WP3 record §4).
+ * keyboard's connection to it.
  */
 import { useCallback, useRef } from 'react';
 
