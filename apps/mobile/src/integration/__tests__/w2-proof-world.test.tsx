@@ -16,7 +16,7 @@ async function start(scenario: W2ProofScenario) {
     authPort: world.auth,
     httpFetch: world.fetch,
     foreground: createManualForegroundSignal('INACTIVE'),
-    recoveryStorage: createEphemeralProductRecoveryStorage(),
+    continuity: world.continuity, recoveryStorage: createEphemeralProductRecoveryStorage(),
   });
   if (!built.ok) throw new Error('the proof runtime could not be built');
   await built.runtime.start();

@@ -37,7 +37,7 @@ function buildProofRuntime(): IntegrationRuntime {
     config: world.config,
     authPort: world.auth,
     httpFetch: world.fetch,
-    recoveryStorage: createEphemeralProductRecoveryStorage(),
+    continuity: world.continuity, recoveryStorage: createEphemeralProductRecoveryStorage(),
     callDevice: { ...loadCallDevice(), insecureLoopbackForProof: true },
   });
   if (!built.ok) throw new Error(`the S8B-06 CP3 proof runtime could not be built: ${built.phase.detail}`);

@@ -103,15 +103,15 @@ describe('ConversationRepository write authority', () => {
     expect(Object.keys(body)).toEqual(['p_id', 'p_client_request_id']);
   });
 
-  it('lists the caller’s own catalog through the 0197 read with the bounded limit and nothing else', async () => {
+  it('lists the caller’s own catalog through the 0327 read with the page and nothing else', async () => {
     const dataApi = { request: jest.fn().mockResolvedValue([]) } as unknown as jest.Mocked<SupabaseDataApiService>;
     const repository = new ConversationRepository(dataApi, serviceApiMock(), new CorrelationService());
     await expect(repository.listSessions('user-token', 25)).resolves.toEqual([]);
     const [token, path, init] = dataApi.request.mock.calls[0];
     expect(token).toBe('user-token');
     // Never a direct table read: owner scope is auth.uid() inside the definer, so no user id travels in the request.
-    expect(path).toBe('rpc/list_conversation_sessions_v1');
-    expect(JSON.parse((init as RequestInit).body as string)).toEqual({ p_limit: 25 });
+    expect(path).toBe('rpc/list_conversation_sessions_v2');
+    expect(JSON.parse((init as RequestInit).body as string)).toEqual({ p_limit: 25, p_before_at: null, p_before_id: null });
   });
 
   it('appends a Thread alias through the 0198 command with the thread id and the alias only (Slice A)', async () => {
@@ -346,20 +346,5 @@ describe('ConversationRepository write authority', () => {
     await expect(repository.recoverExpiredGeneratingTurn('session', 'user', 'turn')).resolves.toBeUndefined();
   });
 
-  it('cancels through the caller-authenticated channel, not the server authority channel', async () => {
-    const cancelled: ConversationTurn = {
-      id: 'turn', session_id: 'session', role: 'USER', status: 'CANCELLED', content: 'hi',
-      processing_path: null, routing_reason: null, source_turn_id: null, idempotency_key: null,
-      created_at: 'now', updated_at: 'now', completed_at: null,
-    };
-    const dataApi = { request: jest.fn().mockResolvedValue([cancelled]) } as unknown as jest.Mocked<SupabaseDataApiService>;
-    const serviceApi = serviceApiMock();
-    const repository = new ConversationRepository(dataApi, serviceApi, new CorrelationService());
 
-    await expect(repository.cancelTurn('user-token', 'session', 'turn', 'user')).resolves.toEqual(cancelled);
-    expect(serviceApi.rpc).not.toHaveBeenCalled();
-    const [token, path] = dataApi.request.mock.calls[0];
-    expect(token).toBe('user-token');
-    expect(path).toBe('rpc/cancel_conversation_turn');
-  });
 });

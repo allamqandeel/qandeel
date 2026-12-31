@@ -12,9 +12,9 @@
  *
  * Every write goes through ONE promise chain, so two writes never interleave. No audio, transcript or key is logged.
  */
-import { SQLiteStorage } from 'expo-sqlite/kv-store';
 import { Directory, File, Paths } from 'expo-file-system';
 
+import { openDeviceStorage } from '../device-storage';
 import { excludeFromBackup } from './backup-exclusion';
 import { checkDraftFile, type DraftFileCheck } from './m4a-draft-check';
 
@@ -82,22 +82,18 @@ export function voiceDraftDatabaseFiles(databaseName: string = VOICE_DRAFTS_DATA
 }
 
 export function createVoiceDraftKeyValue(databaseName: string = VOICE_DRAFTS_DATABASE_NAME): VoiceDraftKeyValue {
-  // Opened on first use, so building a runtime opens nothing until a draft is read or written.
-  let opened: SQLiteStorage | null = null;
-  const db = () => (opened ??= new SQLiteStorage(databaseName));
+  const store = openDeviceStorage(databaseName);
   // iOS: the database's files carry the backup flag once they exist (Android: the backup rules name them).
   const excludeDatabase = () => {
     for (const file of voiceDraftDatabaseFiles(databaseName)) if (file.exists) excludeFromBackup(file.uri);
   };
   return {
-    getItem: (key) => db().getItemAsync(key),
+    getItem: (key) => store.getItemAsync(key),
     setItem: async (key, value) => {
-      await db().setItemAsync(key, value);
+      await store.setItemAsync(key, value);
       excludeDatabase();
     },
-    removeItem: async (key) => {
-      await db().removeItemAsync(key);
-    },
+    removeItem: (key) => store.removeItemAsync(key),
   };
 }
 

@@ -17,6 +17,7 @@
  * it through one recorded change of the manifest's `main`.
  */
 import type { MobilePublicConfig, RuntimeHttpFetch, SupabaseAuthPort } from '../../runtime-entry';
+import { proofContinuity, type ProofContinuity } from '../../integration/__validation__/proof-continuity';
 
 /** The proof server's synthetic person and Session (s8b-06-cp3-device-proof-server.ts). */
 export const S806CP3_PROOF_SESSION = 'a8060000-0000-4000-8000-000000000003';
@@ -55,6 +56,8 @@ export interface S806Cp3ProofWorld {
   readonly config: MobilePublicConfig;
   readonly auth: SupabaseAuthPort;
   readonly fetch: RuntimeHttpFetch;
+  /** R3 WP3: the scripted conversation this world opens in. */
+  readonly continuity: ProofContinuity;
 }
 
 export function createS806Cp3ProofWorld(): S806Cp3ProofWorld {
@@ -99,5 +102,5 @@ export function createS806Cp3ProofWorld(): S806Cp3ProofWorld {
     stopAutoRefresh: () => undefined,
   };
 
-  return { config: S806CP3_PROOF_CONFIG, auth, fetch };
+  return { config: S806CP3_PROOF_CONFIG, auth, fetch, continuity: proofContinuity(PROOF_USER, S806CP3_PROOF_SESSION) };
 }

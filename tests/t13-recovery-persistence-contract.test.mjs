@@ -90,7 +90,10 @@ const record = recoveryCode['schema/recovery-record.ts'];
 const migrations = recoveryCode['schema/recovery-migrations.ts'];
 const store = recoveryCode['store/product-recovery-store.ts'];
 const writer = recoveryCode['writer/recovery-writer.ts'];
-const decision = recoveryCode['decision/recovery-decision.ts'];
+// RE-ANCHORED by R3 WP3 (contract v2 §5.1 and MOB-01 / MOB-07; approved 2026-12-30/31; a declared re-anchor): which conversation an app entry opens is no longer decided from the
+// recovery record. `continuity/launch-decision.ts` decides it from what this phone holds unfinished; the record gives the
+// viewpoint of the conversation that decision opens, and nothing else.
+const decision = stripComments(read(`${MOBILE_SRC}/continuity/launch-decision.ts`));
 const authStorage = stripComments(read(AUTH_STORAGE));
 
 /** `predicate(corpus)` must be true, and `predicate(corpus + defect)` must be false. */
@@ -105,7 +108,6 @@ function guards(name, corpus, predicate, defect) {
 
 test('§2 — the T-13 owner is exactly its authorized production surface, with one barrel and no component', () => {
   assert.deepEqual(recoveryFiles, [
-    'decision/recovery-decision.ts',
     'index.ts',
     'schema/index.ts',
     'schema/recovery-migrations.ts',
@@ -137,8 +139,17 @@ test('§2 — Product recovery and auth persistence are two stores, two files, a
   // material, no transcript and no Product recovery truth, and a draft is deleted once the server accepts it; any sixth is
   // still refused.
   const VOICE_DRAFT_STORAGE = 'apps/mobile/src/voice-note/voice-draft-store.ts';
-  const storageUsers = mobileProduction.filter((file) => /expo-sqlite|SQLiteStorage/u.test(stripComments(read(file))));
-  assert.deepEqual(storageUsers, [`${INTEGRATION_DIR}`.replace(INTEGRATION_DIR, RECOVERY_STORAGE), AUTH_STORAGE, APPEARANCE_STORAGE, PUSH_STORAGE, VOICE_DRAFT_STORAGE].sort(), 'exactly the five storage modules');
+  // RE-ANCHORED by R3 WP3 (contract v2 §5.1 and MOB-01 / MOB-07; approved 2026-12-30/31; a declared re-anchor): the mechanism has ONE owner, which reopens a database Android closed
+  // under the app; every store reaches it through `openDeviceStorage`. The sixth store was added deliberately: what a person left
+  // unfinished in a conversation (the unsent text, per account), in its OWN database file; any seventh is still refused.
+  const CONTINUITY_STORAGE = 'apps/mobile/src/continuity/continuity-store.ts';
+  const DEVICE_STORAGE = 'apps/mobile/src/device-storage/index.ts';
+  assert.deepEqual(mobileProduction.filter((file) => /expo-sqlite|SQLiteStorage/u.test(stripComments(read(file)))), [DEVICE_STORAGE], 'one module names the storage mechanism');
+  const storageUsers = mobileProduction.filter((file) => file !== DEVICE_STORAGE && /openDeviceStorage\(/u.test(stripComments(read(file))));
+  assert.deepEqual(storageUsers, [RECOVERY_STORAGE, AUTH_STORAGE, APPEARANCE_STORAGE, PUSH_STORAGE, VOICE_DRAFT_STORAGE, CONTINUITY_STORAGE].sort(), 'exactly the six storage modules');
+  const continuityStorage = stripComments(read(CONTINUITY_STORAGE));
+  assert.doesNotMatch(continuityStorage, /accessToken|refresh_token|supabase|Bearer|Authorization|viewpoint|checkpoint/iu, 'the unfinished-work store holds no auth material and no viewpoint');
+  assert.match(continuityStorage, /'andeel-conversation-drafts\.db'/u, 'in its own database file');
   const voiceDraftStorage = stripComments(read(VOICE_DRAFT_STORAGE));
   assert.doesNotMatch(voiceDraftStorage, /accessToken|refresh_token|supabase|Bearer|Authorization|transcript|viewpoint|checkpoint/iu, 'the Voice Note draft store holds draft metadata only');
   assert.match(voiceDraftStorage, /VOICE_DRAFTS_DATABASE_NAME = 'andeel-voice-drafts\.db'/u, 'in its own database file');
@@ -170,10 +181,10 @@ test('§2 — the boundary reaches only the kernel, the Map’s encodings and th
     for (const match of text.matchAll(/from\s+'([^']+)'/gu)) if (!match[1].startsWith('.')) specifiers.add(match[1]);
     assert.doesNotMatch(text, /require\(/u);
     for (const match of text.matchAll(/from\s+'(\.\.\/\.\.\/[^']+)'/gu)) {
-      assert.ok(['../../map', '../../state'].includes(match[1]), `the boundary may reach the Map and the kernel only, through their barrels, got ${match[1]}`);
+      assert.ok(['../../map', '../../state', '../../device-storage'].includes(match[1]), `the boundary may reach the Map, the kernel and the one storage mechanism only, through their barrels, got ${match[1]}`);
     }
   }
-  assert.deepEqual([...specifiers].sort(), ['expo-sqlite/kv-store'], 'the one external import is the existing storage mechanism; no persistence library was introduced');
+  assert.deepEqual([...specifiers].sort(), [], 'no external import: the storage mechanism is reached through its one owner');
   // It never reaches the runtime entry, the integration owner or a Product surface, and nothing
   // outside it deep-imports it.
   assert.doesNotMatch(recoveryText, /runtime-entry|\/integration|orientation-chrome|return-navigation|temporal-navigation|timeline|responsive|motion/u);
@@ -235,10 +246,11 @@ test('§14 — one explicit schema version; older records migrate only through d
 test('§4 — every record is namespaced by the authenticated owner, and the owner is proven twice', () => {
   assert.match(store, /export function namespaceKeyFor\(ownerUserId: string\): string \{/u);
   assert.match(store, /if \(decoded\.record\.ownerUserId !== ownerUserId\)/u, 'the store refuses a record naming another owner');
-  assert.match(decision, /if \(loaded\.record\.ownerUserId !== ownerUserId\)/u, 'the decision refuses it again, independently');
+  assert.match(runtime, /const viewpoint = decision\.kind === 'OPEN' && record\?\.sessionId === decision\.sessionId \? record\.viewpoint : undefined;/u, 'a record serves only the conversation the decision opens');
   // The owner comes from the AUTHENTICATED identity state, never from the record or a caller.
   assert.match(runtime, /bootstrapFor\(state\.authGeneration, state\.userId\)/u, 'the load is keyed by the authenticated identity');
-  assert.match(runtime, /const loaded = await recovery\.load\(userId\);/u);
+  assert.match(runtime, /recovery\.load\(userId\),/u);
+  assert.match(runtime, /continuity\.read\(userId\),/u, 'and so is what was left unfinished');
   assert.match(runtime, /ownerUserId: bundle\.userId,/u, 'the writer records the bundle’s own identity');
   // A signed-out runtime reaches no record: the load lives inside the authenticated bootstrap only.
   assert.equal((runtime.match(/recovery\.load\(/gu) ?? []).length, 1, 'exactly one load site, inside the authenticated bootstrap');
@@ -249,18 +261,15 @@ test('§4 — every record is namespaced by the authenticated owner, and the own
 // §5 / §6 / §15 — the integration owner sequences recovery before READY, through the existing seam
 // ---------------------------------------------------------------------------------------------
 
-test('§5 — a valid record resumes through the existing seam and never creates a replacement Session', () => {
-  assert.match(runtime, /existingSessionId: decision\.record\.sessionId,/u, 'the seam carries the record’s own locator');
-  assert.match(runtime, /initialViewpoint: decision\.record\.viewpoint,/u, 'and the record’s own viewpoint');
-  // A REFUSED decision never reaches the bootstrap, so no fresh Session can be minted in its place.
-  const refused = runtime.slice(runtime.indexOf("if (decision.kind === 'REFUSED') {"), runtime.indexOf("publish({ kind: 'BOOTSTRAPPING' });"));
-  assert.ok(refused.length > 0, 'the refusal branch exists before the bootstrap');
-  assert.match(refused, /publish\(\{ kind: 'RECOVERY_FAILED', failure: decision\.refusal \}\)/u);
-  assert.match(refused, /return;/u);
-  assert.equal(refused.includes('bootstrap'), false, 'a refused recovery bootstraps nothing');
-  // A resumed Session the server refuses is a recovery failure, not a fresh bootstrap.
-  assert.match(runtime, /if \(decision\.kind === 'RESUME'\) publish\(\{ kind: 'RECOVERY_FAILED', failure: \{ kind: 'SESSION_INVALID', failure: result\.failure \} \}\);/u);
-  assert.doesNotMatch(runtime, /retry|fallback|createSession\(/u, 'no hidden fallback semantics');
+// RE-ANCHORED by R3 WP3 (contract v2 §5.1 and MOB-01 / MOB-07; approved 2026-12-30/31; a declared re-anchor): a new app entry opens an empty conversation unless
+// something was left unfinished; the conversation before it is one tap away. A conversation that cannot be opened is said to be
+// so and the reader chooses; no other conversation, and no new record, is silently put in its place.
+test('§5 — what was left unfinished decides which conversation opens; an empty one has no record; nothing is replaced silently', () => {
+  assert.match(runtime, /if \(decision\.kind === 'EMPTY'\) return entry\.bootstrap\(\{ storeDependencies, notStartedSessionId: decision\.sessionId \}\);/u, 'an empty conversation asks the server for nothing');
+  assert.match(runtime, /return entry\.bootstrap\(\{ storeDependencies, existingSessionId: decision\.sessionId, initialViewpoint: decision\.viewpoint \}\);/u, 'an earlier one is opened through the existing seam');
+  assert.doesNotMatch(decision, /fetch\(|await |createSession|recovery/u, 'the decision asks nobody and reads no recovery record');
+  assert.match(runtime, /publish\(\{ kind: 'BOOTSTRAP_FAILED', failure: result\.failure \}\);\n\s*return false;/u, 'a refused conversation ends there');
+  assert.doesNotMatch(runtime, /createSession\(/u, 'the integration owner creates no Session of its own');
 });
 
 test('§6 — READY is published exactly once, only after load, decide, and the bootstrap’s server reconciliation', () => {
@@ -271,9 +280,9 @@ test('§6 — READY is published exactly once, only after load, decide, and the 
     assert.ok(index >= 0, `bootstrapFor must contain ${needle}`);
     return index;
   };
-  assert.ok(at("publish({ kind: 'RECOVERING' })") < at('await recovery.load(userId)'), 'the technical recovery state precedes the load');
-  assert.ok(at('await recovery.load(userId)') < at('decideRecovery(userId, loaded)'), 'load, then decide');
-  assert.ok(at('decideRecovery(userId, loaded)') < at('await bootstrapWithAuthorities(entry, decision)'), 'decide, then bootstrap');
+  assert.ok(at("publish({ kind: 'RECOVERING' })") < at('recovery.load(userId)'), 'the technical recovery state precedes the load');
+  assert.ok(at('recovery.load(userId)') < at('decideLaunch({'), 'load, then decide');
+  assert.ok(at('decideLaunch({') < at('await bootstrapWithAuthorities(entry, decision)'), 'decide, then bootstrap');
   assert.ok(at('await bootstrapWithAuthorities(entry, decision)') < at("publish({ kind: 'READY'"), 'READY only after the bootstrap resolved');
   // The WORLD is rendered for exactly one phase, and it is READY.
   //
@@ -299,14 +308,14 @@ test('§6 — READY is published exactly once, only after load, decide, and the 
   assert.ok(readyAt >= 0, 'the world is rendered inside a READY guard');
   assert.equal((productRoot.slice(readyAt, worldAt).match(/if \(phase\.kind/gu) ?? []).length, 1,
     'no other phase guard stands between READY and the world');
-  // Every remaining phase still reaches the technical state view, in engineering vocabulary.
-  assert.match(productRoot, /return <RuntimeState phase=\{phase\.kind\} \/>;/u, 'the other phases are technical');
+  // RE-ANCHORED by R3 WP3 (contract v2 §5.1 and MOB-01 / MOB-07; approved 2026-12-30/31; a declared re-anchor): every remaining phase says what is happening in plain words.
+  assert.match(productRoot, /<StartPhase phase=\{phase\} recover=\{runtime\.recoverStart\} \/>/u, 'the other phases compose no world');
   // And the signed-out entry is a surface of its own: it composes no world and holds no recovery.
   assert.equal((productRoot.match(/<SignedOutEntry\b/gu) ?? []).length, 1, 'one signed-out entry');
   const entryAt = productRoot.indexOf('<SignedOutEntry');
   const signedOutAt = productRoot.lastIndexOf("if (phase.kind === 'SIGNED_OUT')", entryAt);
   assert.ok(signedOutAt >= 0, 'the signed-out entry is rendered inside a SIGNED_OUT guard');
-  assert.equal(productRoot.includes('recovery'), false, 'the Product root holds no recovery of its own');
+  assert.equal(/createProductRecovery|recovery\/|\.recovery\b/u.test(productRoot), false, 'the Product root holds no recovery of its own');
 });
 
 test('§15 — the durable snapshot advances from the ONE store on effective acts, never on a passive delivery, and never blocks it', () => {
@@ -323,8 +332,8 @@ test('§15 — the durable snapshot advances from the ONE store on effective act
   // RE-ANCHORED by COSMOS E-2 corrections, Slice B (Product Owner D-2, 2026-11-20): a conversation switch inside one
   // authentication generation continues above the retired writer's last sequence, so the new Session's locator can never be
   // superseded by a late write of the old one; a launch still starts at 0 and a RESUME above the recovered sequence.
-  assert.match(runtime, /startSequence: decision\.kind === 'RESUME' \? decision\.record\.sequence : startSequence,/u, 'writes continue above the resumed sequence');
-  assert.match(runtime, /await activate\(authGeneration, decision, 0\);/u, 'a launch starts the sequence at 0');
+  // RE-ANCHORED by R3 WP3 (declared): whichever conversation an entry opens, its writes continue above the stored record.
+  assert.match(runtime, /await activate\(authGeneration, viewpoint === undefined \? decision : \{ \.\.\.decision, kind: 'OPEN', viewpoint \}, record\?\.sequence \?\? 0\);/u, 'a launch continues above the stored record');
   assert.match(runtime, /const startSequence = session\.recovery\.writer\.status\(\)\.lastSequence;/u, 'a switch continues above the retired writer');
 });
 

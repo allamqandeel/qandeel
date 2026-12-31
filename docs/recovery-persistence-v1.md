@@ -24,6 +24,11 @@ language, any backend change
 in this contract (BG-05). `QAN-BL-AUTH-01` and `QAN-BL-SEC-01` are explicitly OUT of scope and are
 neither claimed nor touched.
 
+> **Amended by R3 WP3 (2026-12-31, contract V2 §5.1; local, not merged).** A new opening is a new, empty conversation. The last Session is opened again only
+> when the app was still running or something in it is unfinished. The decision lives in `apps/mobile/src/continuity/launch-decision.ts`; the
+> earlier `recovery-decision.ts` is removed. The durable viewpoint still applies to a Session that is opened again. Wherever §5 and §6 below say
+> that a cold start resumes the active Session, this amendment binds. [Record](final-roadmap/ANDEEL_R3_WP3_CONVERSATIONS_AND_CONTINUITY_RECORD_v1.md).
+
 ---
 
 ## 1. Authority topology

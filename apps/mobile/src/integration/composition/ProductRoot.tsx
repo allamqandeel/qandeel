@@ -36,17 +36,10 @@
  *                   bootstraps nothing. T-14 kept this phase technical because no Product decision for
  *                   it existed yet; W2-01 is that decision.
  *
- * ## Every remaining phase is technical, and says so
- *
- * `CONFIG_REFUSED`, `RESTORING`, `RECOVERING`, `BOOTSTRAPPING`, `BOOTSTRAP_FAILED` and
- * `RECOVERY_FAILED` are a failure or transient work the reader did not ask about. For each of them
- * there is no Product to show, and inventing one would be a lie of exactly the kind this file exists
- * to prevent. So they render a technical state view carrying no Product copy, no Product language and
- * no visual language — the same honesty `FoundationShell` had, for the same reason.
- *
- * The distinction is between "not signed in" and "something is loading or broken", not between
- * "before READY" and "at READY": a signed-out entry is honest because it promises nothing, while a
- * Product frame over `RECOVERING` or `RECOVERY_FAILED` would promise a world that does not exist.
+ *   starting, and not being able to — R3 WP3 (`QAN-BL-MOB-07`, contract v2): these phases used to show an engineering line
+ *                   with no way out of it. `RESTORING`, `RECOVERING` and `BOOTSTRAPPING` ask for a moment, once they last;
+ *                   `BOOTSTRAP_FAILED` says why in plain words, offers a retry, and a new conversation as the way out;
+ *                   `CONFIG_REFUSED` (a build that cannot run) says so. None of them shows a world or promises one.
  *
  * The root's test ID is present in EVERY phase, which is what makes the boot smoke honest: it proves
  * the integrated root mounts and nothing more, and it can no longer be satisfied by the old technical
@@ -66,6 +59,9 @@ import { ProductSignInGateway } from '../auth-gateway';
 import { deviceProductLocale } from '../locale/device-locale';
 import { usePresentationFacts } from '../presentation/presentation-facts';
 import { createIntegrationRuntime, type IntegrationPhase, type IntegrationRuntime } from '../runtime/integration-runtime';
+import { LostWriteNotice } from '../start/StartNotices';
+import { StartFailedSurface, StartingSurface } from '../start/StartSurface';
+import { startCopy } from '../start/start-copy';
 import { DepthComposition } from './DepthComposition';
 
 /** The one stable identifier the release boot smoke asserts. Present in every phase. */
@@ -84,31 +80,15 @@ export const RUNTIME_STATE_TEST_ID = 'andeel-runtime-state';
  */
 export type ProductRootProps = Record<never, never>;
 
-/**
- * The technical state view.
- *
- * It is deliberately not Product UI: no Product language, no Product wording, no visual language, no
- * orientation sentence and no act. It names the runtime phase in engineering vocabulary, which is
- * what it is, and it is legible to a screen reader so a reader is never faced with a silent surface.
- */
-function RuntimeState({ phase }: { readonly phase: IntegrationPhase['kind'] }) {
+/** A build without usable public configuration: there is no runtime, no theme and no typeface to draw with. */
+function BuildRefused() {
+  const { language } = deviceProductLocale();
   return (
-    <View
-      style={styles.state}
-      testID={RUNTIME_STATE_TEST_ID}
-      // Engineering vocabulary, and English, because that is what it is: this is not the Product
-      // speaking, and marking it as a Product language would be the first false note.
-      accessibilityLanguage="en"
-      // A reader waiting here is waiting for a state they cannot see change. `polite` announces the
-      // phase when it moves without interrupting anything, which is the whole of what a status
-      // surface owes a screen-reader user. It is a technical status, never a Product claim.
-      accessibilityLiveRegion="polite"
-      accessibilityRole="summary"
-    >
+    <View style={styles.state} testID={RUNTIME_STATE_TEST_ID} accessibilityLanguage={language} accessibilityLiveRegion="polite" accessibilityRole="summary">
       <Text accessibilityRole="header" style={styles.title}>
         ANDEEL
       </Text>
-      <Text style={styles.phase}>{`runtime: ${phase}`}</Text>
+      <Text style={styles.phase}>{startCopy(language).refused}</Text>
     </View>
   );
 }
@@ -139,7 +119,7 @@ export function ProductRoot() {
       */}
       <View style={styles.root} testID={PRODUCT_ROOT_TEST_ID}>
         <StatusBar style="auto" />
-        {runtime === null ? <RuntimeState phase="CONFIG_REFUSED" /> : <RuntimePhaseSurface runtime={runtime} />}
+        {runtime === null ? <BuildRefused /> : <RuntimePhaseSurface runtime={runtime} />}
       </View>
     </GestureHandlerRootView>
   );
@@ -158,19 +138,13 @@ export function ProductRoot() {
  * W2-01 adds a THIRD, `AUTH_ERROR`: the unable-to-verify-session state the Product Owner decided, which
  * promises nothing it cannot back — only that the session could not be verified, and a way to ask again.
  *
- * Every OTHER phase stays exactly what it was: a technical state, in engineering vocabulary, with no
- * Product copy and no Product claim. `RESTORING`, `RECOVERING` and `BOOTSTRAPPING` are transient work
- * the reader did not ask about, and `BOOTSTRAP_FAILED`, `RECOVERY_FAILED` and `CONFIG_REFUSED` are
- * failures. Dressing any of them as a Product state would be inventing reassurance the runtime cannot
- * back — the same lie the technical state view exists to refuse.
+ * R3 WP3 (`QAN-BL-MOB-07`): every other phase is said in plain words too (`../start`), and claims no more than it is.
  *
  * The signed-out surface calls one already-frozen capability and owns nothing else. It does not
  * bootstrap, does not navigate, and does not create a Session: when it succeeds the auth authority
  * publishes authentication, this same phase machinery moves on, and the surface is simply replaced.
  *
- * Both reader-facing phases sit inside the safe-area provider, because both are laid out against the
- * reader's real device. The technical states need no insets — they are centred — so they still render
- * above it and are visible immediately.
+ * Every phase sits inside the safe-area provider, because each is laid out against the reader's real device.
  *
  * Exported for the integration proofs, which drive it over a runtime the harness genuinely built.
  * It is not published from the layer barrel, and it offers no seam of its own: the only thing it can
@@ -190,6 +164,7 @@ function phaseSurface(runtime: IntegrationRuntime, phase: IntegrationPhase) {
   if (phase.kind === 'READY') {
     return (
       <SafeAreaProvider initialMetrics={initialWindowMetrics} style={styles.root}>
+        <ReaderNotices />
         <ComposedWorld runtime={phase.runtime} auth={runtime.auth} switchConversation={runtime.switchConversation} />
       </SafeAreaProvider>
     );
@@ -212,7 +187,23 @@ function phaseSurface(runtime: IntegrationRuntime, phase: IntegrationPhase) {
       </SafeAreaProvider>
     );
   }
-  return <RuntimeState phase={phase.kind} />;
+  return (
+    <SafeAreaProvider initialMetrics={initialWindowMetrics} style={styles.root}>
+      <StartPhase phase={phase} recover={runtime.recoverStart} />
+    </SafeAreaProvider>
+  );
+}
+
+/** The phases before a conversation is open, with the one app-level locale bound. */
+function StartPhase({ phase, recover }: { readonly phase: IntegrationPhase; readonly recover: IntegrationRuntime['recoverStart'] }) {
+  const locale = useMemo(() => deviceProductLocale(), []);
+  if (phase.kind === 'BOOTSTRAP_FAILED') return <StartFailedSurface failure={phase.failure} locale={locale} recover={recover} />;
+  return <StartingSurface locale={locale} />;
+}
+
+function ReaderNotices() {
+  const locale = useMemo(() => deviceProductLocale(), []);
+  return <LostWriteNotice language={locale.language} />;
 }
 
 /**
@@ -289,5 +280,5 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   state: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 24, fontWeight: '600' },
-  phase: { marginTop: 8, fontSize: 14 },
+  phase: { marginTop: 8, fontSize: 14, textAlign: 'center', paddingHorizontal: 24 },
 });

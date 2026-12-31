@@ -28,7 +28,7 @@ function buildProofRuntime(scenario: W2ProofScenario): IntegrationRuntime {
     authPort: world.auth,
     httpFetch: world.fetch,
     foreground: createManualForegroundSignal('INACTIVE'),
-    recoveryStorage: createEphemeralProductRecoveryStorage(),
+    continuity: world.continuity, recoveryStorage: createEphemeralProductRecoveryStorage(),
   });
   if (!built.ok) throw new Error(`the W2-01 proof runtime could not be built: ${built.phase.detail}`);
   return built.runtime;

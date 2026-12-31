@@ -58,7 +58,7 @@ async function proofApp(world: S401ProofWorld = createS401ProofWorld(deviceProdu
     authPort: world.auth,
     httpFetch: world.fetch,
     foreground: createManualForegroundSignal('INACTIVE'),
-    recoveryStorage: createEphemeralProductRecoveryStorage(),
+    continuity: world.continuity, recoveryStorage: createEphemeralProductRecoveryStorage(),
     appearanceStore: createEphemeralAppearancePreferenceStore(),
     nativeAppearance: { apply: () => undefined },
     pushPlatform: createInertPushPlatformPort(),

@@ -33,7 +33,7 @@
  * newer snapshot, whatever the storage's own timing. On crash, the last committed record is the
  * recovery source of record.
  */
-import { SQLiteStorage } from 'expo-sqlite/kv-store';
+import { openDeviceStorage } from '../../device-storage';
 
 import {
   decodeProductRecoveryRecord,
@@ -60,13 +60,11 @@ export interface ProductRecoveryStorage {
 
 /** The production adapter: three operations over the recovery database, and nothing else. */
 export function createProductRecoveryStorage(databaseName: string = PRODUCT_RECOVERY_DATABASE_NAME): ProductRecoveryStorage {
-  const store = new SQLiteStorage(databaseName);
+  const store = openDeviceStorage(databaseName);
   return {
     getItem: (key) => store.getItemAsync(key),
     setItem: (key, value) => store.setItemAsync(key, value),
-    removeItem: async (key) => {
-      await store.removeItemAsync(key);
-    },
+    removeItem: (key) => store.removeItemAsync(key),
   };
 }
 

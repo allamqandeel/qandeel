@@ -19,6 +19,8 @@
 import type { ChromeLanguage } from '../../orientation-chrome';
 import type { AuthSessionSnapshot, MobilePublicConfig, RuntimeHttpFetch, SupabaseAuthPort } from '../../runtime-entry';
 import { createW1BProofWorld } from './w1b-proof-world';
+import { W1A_PROOF_SESSION } from './w1a-proof-world';
+import { proofContinuity, type ProofContinuity } from './proof-continuity';
 
 /** Which launch the proof shows. */
 export type W2ProofScenario = 'SIGNED_OUT' | 'SESSION_ENDED' | 'UNKNOWN';
@@ -30,6 +32,8 @@ export interface W2ProofWorld {
   readonly config: MobilePublicConfig;
   readonly auth: SupabaseAuthPort;
   readonly fetch: RuntimeHttpFetch;
+  /** R3 WP3: the scripted conversation this world opens in. */
+  readonly continuity: ProofContinuity;
 }
 
 const hold = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -101,5 +105,5 @@ export function createW2ProofWorld(language: ChromeLanguage, scenario: W2ProofSc
     stopAutoRefresh: () => undefined,
   };
 
-  return { config: base.config, auth, fetch: base.fetch };
+  return { config: base.config, auth, fetch: base.fetch, continuity: proofContinuity(reader.userId, W1A_PROOF_SESSION) };
 }

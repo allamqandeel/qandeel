@@ -16,6 +16,7 @@ import { LIVE_CALL_KEY_PREFIX, type CallOwner } from './call-owner';
 export function createCallAwareConversationTransport(base: ConversationTransport, owner: Pick<CallOwner, 'carryText'>): ConversationTransport {
   return {
     readHistory: (sessionId, options) => base.readHistory(sessionId, options),
+    stopReply: (sessionId, key) => base.stopReply(sessionId, key),
     async submitTurn(sessionId, submission) {
       if (submission.idempotencyKey.startsWith(LIVE_CALL_KEY_PREFIX)) {
         const read = await base.readHistory(sessionId);

@@ -11,7 +11,7 @@ const SESSION_1 = '11111111-1111-4111-8111-111111111111';
 const SESSION_2 = '22222222-2222-4222-8222-222222222222';
 const row = (id: string, overrides: Record<string, unknown> = {}) => ({
   id, status: 'ACTIVE', channel: 'TEXT', created_at: '2026-01-02T00:00:00.000Z', updated_at: 'n', last_activity_at: 'n', closed_at: null,
-  client_request_id: null, title: null, title_at: null, opening: null, last_turn_at: null, turn_count: 0, ...overrides,
+  client_request_id: null, title: null, title_at: null, opening: null, last_turn_at: null, turn_count: 0, listed_at: '2026-12-01T00:00:00.000Z', ...overrides,
 });
 
 type Call = { url: string; method: string; body: string | null; headers: Record<string, string> };
@@ -31,13 +31,14 @@ describe('Slice B — the catalog wire client', () => {
     const h = http(() => ({ status: 200, body: [row(SESSION_1, { title: 'Named', opening: 'first words', last_turn_at: '2026-02-01T00:00:00.000Z', turn_count: 3 }), row(SESSION_2)] }));
     const client = new ConversationCatalogApiClient({ baseUrl: 'https://api.test', fetch: h.fetch });
     const outcome = await client.listSessions();
-    expect(h.calls).toEqual([expect.objectContaining({ url: 'https://api.test/conversation/sessions', method: 'GET', body: null })]);
+    expect(h.calls).toEqual([expect.objectContaining({ url: 'https://api.test/conversation/sessions?limit=50', method: 'GET', body: null })]);
     expect(outcome).toEqual({
       kind: 'LISTED',
       entries: [
-        { sessionId: SESSION_1, status: 'ACTIVE', createdAt: '2026-01-02T00:00:00.000Z', title: 'Named', opening: 'first words', lastTurnAt: '2026-02-01T00:00:00.000Z', turnCount: 3 },
-        { sessionId: SESSION_2, status: 'ACTIVE', createdAt: '2026-01-02T00:00:00.000Z', title: null, opening: null, lastTurnAt: null, turnCount: 0 },
+        { sessionId: SESSION_1, status: 'ACTIVE', createdAt: '2026-01-02T00:00:00.000Z', title: 'Named', opening: 'first words', lastTurnAt: '2026-02-01T00:00:00.000Z', turnCount: 3, listedAt: '2026-12-01T00:00:00.000Z' },
+        { sessionId: SESSION_2, status: 'ACTIVE', createdAt: '2026-01-02T00:00:00.000Z', title: null, opening: null, lastTurnAt: null, turnCount: 0, listedAt: '2026-12-01T00:00:00.000Z' },
       ],
+      hasOlder: false,
     });
   });
 
@@ -96,7 +97,7 @@ describe('Slice B — the catalog controller', () => {
     renameSession: rename ?? (async () => ({ kind: 'UNAVAILABLE' as const, detail: 'none' })),
     setThreadAlias: async (threadId: string, alias: string) => (alias === 'bad' ? { kind: 'REFUSED' as const, status: 400 } : { kind: 'ALIASED' as const, threadId, alias }),
   });
-  const entry = (sessionId: string, title: string | null = null) => ({ sessionId, status: 'ACTIVE' as const, createdAt: 'n', title, opening: null, lastTurnAt: null, turnCount: 0 });
+  const entry = (sessionId: string, title: string | null = null) => ({ sessionId, status: 'ACTIVE' as const, createdAt: 'n', title, opening: null, lastTurnAt: null, turnCount: 0, listedAt: '2026-12-01T00:00:00.000Z' });
 
   it('reads the list on refresh, marks the open Session, and never doubles a read in flight', async () => {
     let resolve: (value: Awaited<ReturnType<ConversationCatalogApiClient['listSessions']>>) => void = () => undefined;
@@ -106,12 +107,12 @@ describe('Slice B — the catalog controller', () => {
       currentSessionId: SESSION_1,
       isCurrent: () => true,
     });
-    expect(controller.getState()).toEqual({ status: 'IDLE', entries: [], currentSessionId: SESSION_1, renaming: null, renameFailed: false });
+    expect(controller.getState()).toEqual({ status: 'IDLE', entries: [], older: 'NONE', currentSessionId: SESSION_1, renaming: null, renameFailed: false });
     controller.refresh();
     controller.refresh();
     expect(reads).toBe(1);
     expect(controller.getState().status).toBe('LOADING');
-    resolve({ kind: 'LISTED', entries: [entry(SESSION_2), entry(SESSION_1)] });
+    resolve({ kind: 'LISTED', entries: [entry(SESSION_2), entry(SESSION_1)], hasOlder: false });
     await Promise.resolve(); await Promise.resolve();
     expect(controller.getState().status).toBe('READY');
     expect(controller.getState().entries.map((e) => e.sessionId)).toEqual([SESSION_2, SESSION_1]);
@@ -127,7 +128,7 @@ describe('Slice B — the catalog controller', () => {
 
   it('a rename updates the row from the server’s answer; a refused rename is reported and changes nothing', async () => {
     const controller = createConversationCatalogController({
-      transport: transport(async () => ({ kind: 'LISTED', entries: [entry(SESSION_1, 'Old')] }), async (sessionId, title) => (title === 'bad' ? { kind: 'REFUSED', status: 400 } : { kind: 'RENAMED', sessionId, title })),
+      transport: transport(async () => ({ kind: 'LISTED', entries: [entry(SESSION_1, 'Old')], hasOlder: false }), async (sessionId, title) => (title === 'bad' ? { kind: 'REFUSED', status: 400 } : { kind: 'RENAMED', sessionId, title })),
       currentSessionId: SESSION_1,
       isCurrent: () => true,
     });
@@ -144,7 +145,7 @@ describe('Slice B — the catalog controller', () => {
   });
 
   it('Slice A — a Thread alias is appended through the transport and answers true only on the server’s own ALIASED', async () => {
-    const controller = createConversationCatalogController({ transport: transport(async () => ({ kind: 'LISTED', entries: [] })), currentSessionId: SESSION_1, isCurrent: () => true });
+    const controller = createConversationCatalogController({ transport: transport(async () => ({ kind: 'LISTED', entries: [], hasOlder: false })), currentSessionId: SESSION_1, isCurrent: () => true });
     await expect(controller.renameThread('thread-1', 'My manager')).resolves.toBe(true);
     await expect(controller.renameThread('thread-1', 'bad')).resolves.toBe(false);
     controller.retire();
@@ -153,7 +154,7 @@ describe('Slice B — the catalog controller', () => {
 
   it('a retired controller applies nothing late', async () => {
     let current = true;
-    const controller = createConversationCatalogController({ transport: transport(async () => ({ kind: 'LISTED', entries: [entry(SESSION_1)] })), currentSessionId: SESSION_1, isCurrent: () => current });
+    const controller = createConversationCatalogController({ transport: transport(async () => ({ kind: 'LISTED', entries: [entry(SESSION_1)], hasOlder: false })), currentSessionId: SESSION_1, isCurrent: () => current });
     controller.refresh();
     current = false;
     controller.retire();
@@ -200,5 +201,51 @@ describe('Slice B — the copy gate', () => {
 
   it('Try again is the frozen VI-01 T03 wording, byte-identical in both languages', () => {
     for (const language of ['ar', 'en'] as const) expect(conversationCatalogCopy(language).tryAgain).toBe(conversationCopy(language).tryAgain);
+  });
+});
+
+describe('R3 WP3 (0327) — the whole list, a page at a time', () => {
+  const at = (n: number) => `2026-12-01T00:${String(59 - n).padStart(2, '0')}:00.000Z`;
+  const entry = (n: number) => ({ sessionId: `${String(n).padStart(8, '0')}-1111-4111-8111-111111111111`, status: 'IDLE' as const, createdAt: at(n), title: null, opening: null, lastTurnAt: at(n), turnCount: 2, listedAt: at(n) });
+  const ids = (c: ReturnType<typeof createConversationCatalogController>) => c.getState().entries.map((e) => Number(e.sessionId.slice(0, 8)));
+  const settle = async () => { for (let n = 0; n < 4; n += 1) await Promise.resolve(); };
+
+  it('asks for the page after the last row it holds, and says whether there is more', async () => {
+    const wire = (n: number) => ({ ...row(entry(n).sessionId), listed_at: at(n) });
+    const h = http((call) => ({ status: 200, body: call.url.includes('before=') ? [wire(50)] : Array.from({ length: 50 }, (_, n) => wire(n)) }));
+    const client = new ConversationCatalogApiClient({ baseUrl: 'https://api.test', fetch: h.fetch });
+    const first = await client.listSessions();
+    expect(first).toMatchObject({ kind: 'LISTED', hasOlder: true });
+    if (first.kind !== 'LISTED') throw new Error('unreachable');
+    expect(await client.listSessions(first.entries[49])).toMatchObject({ kind: 'LISTED', hasOlder: false });
+    expect(h.calls.map((c) => c.url)).toEqual([
+      'https://api.test/conversation/sessions?limit=50',
+      `https://api.test/conversation/sessions?limit=50&beforeAt=${encodeURIComponent(at(49))}&before=${entry(49).sessionId}`,
+    ]);
+  });
+
+  it('older pages are added below; a refresh keeps them; a failed page is said and tried again', async () => {
+    let head = [entry(1), entry(2)];
+    const answers: ('FAIL' | 'OK')[] = ['FAIL', 'OK'];
+    const controller = createConversationCatalogController({
+      transport: {
+        listSessions: async (after) => (after === undefined ? { kind: 'LISTED', entries: head, hasOlder: true }
+          : answers.shift() === 'FAIL' ? { kind: 'UNAVAILABLE', detail: 'x' } : { kind: 'LISTED', entries: [entry(3)], hasOlder: false }),
+        renameSession: async () => ({ kind: 'UNAVAILABLE', detail: 'x' }), setThreadAlias: async () => ({ kind: 'UNAVAILABLE', detail: 'x' }),
+      },
+      currentSessionId: SESSION_1, isCurrent: () => true,
+    });
+    controller.refresh(); await settle();
+    expect(controller.getState().older).toBe('MORE');
+    controller.loadOlder(); await settle();
+    expect([ids(controller), controller.getState().older, controller.getState().status]).toEqual([[1, 2], 'UNAVAILABLE', 'READY']);
+    controller.loadOlder(); await settle();
+    expect([ids(controller), controller.getState().older]).toEqual([[1, 2, 3], 'NONE']);
+    head = [entry(0), entry(1)];
+    controller.refresh(); await settle();
+    // 2 is older than the page's last row now, and is still shown once.
+    expect([ids(controller), controller.getState().older]).toEqual([[0, 1, 2, 3], 'NONE']);
+    controller.loadOlder(); await settle();
+    expect(ids(controller)).toEqual([0, 1, 2, 3]);
   });
 });

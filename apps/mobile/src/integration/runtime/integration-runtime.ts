@@ -41,13 +41,14 @@
  * every other owner is. This module holds no record, no codec, no storage and no schema; what it does
  * is sequence the frozen recovery order for one authenticated identity:
  *
- *     auth identity -> load and validate THIS identity's record -> decide
- *       -> FRESH:   the existing clean new-Session bootstrap
- *       -> RESUME:  the existing bootstrap through its `existingSessionId` seam, with the recovered
- *                   viewpoint, so the Session is validated against server authority and the fresh
- *                   authoritative snapshot is fetched before any store exists
- *       -> REFUSED: fail closed. No replacement Session is created, nothing becomes READY, and the
- *                   refusal is published as the controlled `RECOVERY_FAILED` phase.
+ *     auth identity -> read what THIS identity left unfinished on this phone -> decide (`continuity/launch-decision.ts`)
+ *       -> EMPTY:        a new conversation on this phone only; its record is created by the first act in it
+ *       -> FINISH_START: that conversation, when its record was asked for before the app closed (asked again, same id)
+ *       -> OPEN:         the existing bootstrap through its `existingSessionId` seam, validated against server
+ *                        authority; with the recovered viewpoint when this identity's T-13 record is of that Session
+ *
+ * R3 WP3 (contract v2 §5.1, 2026-12-30) amends D-2 and T-13 here: a new opening no longer resumes the last conversation, so
+ * an unusable T-13 record is no longer a refusal - it is a viewpoint nobody needs, and the conversation opens without it.
  *
  * READY is published only after that whole sequence succeeded, which is what makes the forbidden order
  * — render a stale local world, then correct it — unrepresentable: there is no store to render until the
@@ -83,11 +84,10 @@ import {
 import {
   attachRecoveryWriter,
   createProductRecoveryStore,
-  decideRecovery,
+
   type ProductRecoveryStorage,
   type ProductRecoveryStore,
-  type RecoveryDecision,
-  type RecoveryRefusal,
+  type RecoveredViewpoint,
   type RecoveryWriter,
 } from '../../recovery';
 import {
@@ -95,6 +95,11 @@ import {
   type ConversationCatalogController, type ConversationController, type ConversationSwitchOutcome, type ConversationSwitchTarget,
   type CurrentPersonalWorldController,
 } from '../../conversation';
+import {
+  EMPTY_CONTINUITY, PROCESS_MEMORY, createContinuityStorage, createContinuityStore, createWorkKeeper, decideLaunch, forgotten, leftForPermission,
+  onLeavingForSettings, opened, openedNotStarted, signedOut, startConversationFirst, startRequested, startVoiceNoteFirst, workHeld,
+  type ContinuityState, type ContinuityStorage, type ProcessMemory, type WorkKeeper,
+} from '../../continuity';
 import { createAccountController, type AccountController } from '../../account';
 import {
   createAccountIdentityController,
@@ -190,45 +195,25 @@ export const T12_STORE_DEPENDENCIES: StoreDependencies = Object.freeze({
 /**
  * The ONE place this layer bootstraps, and it cannot do so without the authorities.
  *
- * `existingSessionId` is passed in exactly one case: a RESUME decision, whose Session locator came
- * from THIS identity's validated Product recovery record. It is never a literal, never a fixture and
- * never synthesised here; a FRESH decision passes none and the bootstrap acquires a Session as before.
- * The recovered viewpoint travels beside it so the bootstrap can judge it against the fresh snapshot.
+ * `existingSessionId` is passed only for a Session the SERVER knows as this identity's (this identity's own memory of it, or
+ * its catalog): never a literal, never a fixture, never synthesised here; the snapshot GET is what admits it. A new
+ * conversation carries an id minted here, which is also its creation's request identity (idempotent on the server, 0197).
+ * A launch and a switch run this same one function.
  */
-/**
- * COSMOS E-2 corrections, Slice B (the Product Owner's D-2, 2026-11-20, the controlled T-13 / T-12P amendment): the two
- * launch decisions of T-13, and the two SWITCH decisions of the conversation catalog. NEW carries the request identity
- * minted for one New-chat tap (the create is idempotent on the server); OPEN carries a Session id the SERVER listed for
- * this identity, never a literal, never a fixture, never synthesised here. A switch runs the same one function and the
- * same server validation as a launch: the snapshot GET is what admits an opened Session.
- */
-type SwitchDecision =
-  | { readonly kind: 'NEW'; readonly clientRequestId: string }
-  | { readonly kind: 'OPEN'; readonly sessionId: string };
-type SessionDecision = Extract<RecoveryDecision, { kind: 'FRESH' | 'RESUME' }> | SwitchDecision;
+type SessionDecision =
+  | { readonly kind: 'EMPTY'; readonly sessionId: string }
+  | { readonly kind: 'FINISH_START'; readonly sessionId: string }
+  | { readonly kind: 'OPEN'; readonly sessionId: string; readonly viewpoint?: RecoveredViewpoint };
 
 function bootstrapWithAuthorities(entry: MobileRuntimeEntry, decision: SessionDecision) {
-  if (decision.kind === 'RESUME') {
-    return entry.bootstrap({
-      storeDependencies: T12_STORE_DEPENDENCIES,
-      existingSessionId: decision.record.sessionId,
-      initialViewpoint: decision.record.viewpoint,
-    });
-  }
-  if (decision.kind === 'OPEN') {
-    return entry.bootstrap({ storeDependencies: T12_STORE_DEPENDENCIES, existingSessionId: decision.sessionId });
-  }
-  if (decision.kind === 'NEW') {
-    return entry.bootstrap({ storeDependencies: T12_STORE_DEPENDENCIES, clientRequestId: decision.clientRequestId });
-  }
-  return entry.bootstrap({ storeDependencies: T12_STORE_DEPENDENCIES });
+  const storeDependencies = T12_STORE_DEPENDENCIES;
+  if (decision.kind === 'EMPTY') return entry.bootstrap({ storeDependencies, notStartedSessionId: decision.sessionId });
+  if (decision.kind === 'FINISH_START') return entry.bootstrap({ storeDependencies, clientRequestId: decision.sessionId });
+  return entry.bootstrap({ storeDependencies, existingSessionId: decision.sessionId, initialViewpoint: decision.viewpoint });
 }
 
-/**
- * How this generation's Session came to be: acquired afresh, resumed from the identity's record, or (Slice B) opened or
- * newly made through the conversation catalog.
- */
-export type SessionOrigin = 'FRESH' | 'RESUMED' | 'OPENED' | 'NEW';
+/** How this generation's Session came to be: a new one, one opened, or one opened where the reader stood in it. */
+export type SessionOrigin = 'NEW' | 'OPENED' | 'RESUMED';
 
 /**
  * RECOVERY-01 Task 9 v1.1 (D-T9-2): the Conversation layer's switch target, widened here - never in that layer, which holds
@@ -261,6 +246,11 @@ export interface IntegrationSessionRuntime {
   readonly foreground: ForegroundSignal;
   /** T-13: where this Session came from, and the writer advancing its durable snapshot. */
   readonly recovery: { readonly origin: SessionOrigin; readonly writer: RecoveryWriter };
+  /**
+   * R3 WP3 (contract v2 §5.1): the conversation before this one, one tap away while this one is empty. Null: there is none
+   * (or it was deleted since). Read when drawn.
+   */
+  readonly previousConversation: () => string | null;
   /**
    * W1A-01: the Conversation's presentation for THIS Session, over the T-12P turn transport. It
    * holds no canonical state; a committed reply reaches the Analysis world only through the live
@@ -439,11 +429,6 @@ export interface IntegrationSessionRuntime {
   readonly publicLinks: PublicLinkInbox;
 }
 
-/**
- * Why recovery failed closed. Two come from the T-13 owner (the record, or the storage); the third is
- * the bootstrap refusing the resumed Session or the recovered viewpoint against server authority.
- */
-export type RecoveryFailure = RecoveryRefusal | { readonly kind: 'SESSION_INVALID'; readonly failure: BootstrapFailure };
 
 export type IntegrationPhase =
   /** Public configuration is absent or refused. No runtime is built; nothing points anywhere. */
@@ -452,12 +437,11 @@ export type IntegrationPhase =
   /** Nobody is authenticated. A correct resting state, and not a failure. */
   | { readonly kind: 'SIGNED_OUT' }
   | { readonly kind: 'AUTH_ERROR' }
-  /** T-13: the identity's Product recovery record is being loaded and validated. Technical, never a world. */
+  /** What this identity left unfinished on this phone is being read. Never a world. */
   | { readonly kind: 'RECOVERING' }
   | { readonly kind: 'BOOTSTRAPPING' }
   | { readonly kind: 'BOOTSTRAP_FAILED'; readonly failure: BootstrapFailure }
-  /** T-13: recovery failed closed. No replacement Session was created and nothing is READY. */
-  | { readonly kind: 'RECOVERY_FAILED'; readonly failure: RecoveryFailure }
+
   | { readonly kind: 'READY'; readonly runtime: IntegrationSessionRuntime };
 
 export interface IntegrationRuntime {
@@ -493,6 +477,11 @@ export interface IntegrationRuntime {
    * conversation that was open) is what the next launch recovers.
    */
   switchConversation(target: IntegrationSwitchTarget): Promise<ConversationSwitchOutcome>;
+  /**
+   * R3 WP3 (`QAN-BL-MOB-07`): the two ways out of BOOTSTRAP_FAILED. `RETRY` opens the same conversation again; `NEW` opens a
+   * new, empty one, which asks nothing of the server. In any other phase, nothing.
+   */
+  recoverStart(how: 'RETRY' | 'NEW'): Promise<void>;
   dispose(): void;
 }
 
@@ -508,6 +497,11 @@ export interface IntegrationRuntimeOptions extends MobileRuntimeEntryOptions {
    * owner builds its own SQLite-backed one, separate from the auth store.
    */
   readonly recoveryStorage?: ProductRecoveryStorage;
+  /**
+   * R3 WP3: where unfinished writing is kept, and the memory of this running app. Production passes neither: the phone's own
+   * store, and the one process-wide memory. A test passes both; a proof names the conversation it opens in `process`.
+   */
+  readonly continuity?: { readonly storage?: ContinuityStorage; readonly process?: ProcessMemory };
   /**
    * W3-01: the appearance authority's three edges. Injected by the tests; production passes none and gets
    * the device-local per-identity store, the operating system's appearance and the platform declaration.
@@ -535,6 +529,11 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
   // The ONE Product recovery store, from the T-13 owner. Built once for the life of this runtime; it is
   // namespaced per identity inside, so identity replacement needs no second store.
   const recovery: ProductRecoveryStore = createProductRecoveryStore(options.recoveryStorage);
+  // R3 WP3 — what each account left unfinished on this phone, and the conversation open while this app runs.
+  const continuity = createContinuityStore(options.continuity?.storage ?? createContinuityStorage());
+  const processMemory = options.continuity?.process ?? PROCESS_MEMORY;
+  let keeper: WorkKeeper | null = null;
+  let previous: string | null = null;
   // W3-01 — the ONE appearance authority, from the appearance owner. It starts unbound: Dark.
   const appearance: AppearanceAuthority = createAppearanceAuthority({
     store: options.appearanceStore ?? createAppearancePreferenceStore(),
@@ -596,6 +595,9 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
   /** Tear down everything bound to the current generation. Retires; never restores. */
   function retireSession(): void {
     if (session === null) return;
+    keeper?.flush();
+    keeper = null;
+    onLeavingForSettings(null);
     session.recovery.writer.retire();
     session.catalog.retire();
     session.currentWorld.retire();
@@ -643,9 +645,27 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
     session = null;
   }
 
-  function buildSession(bundle: CanonicalRuntimeBundle, decision: SessionDecision, startSequence: number): IntegrationSessionRuntime {
+  function buildSession(bundle: CanonicalRuntimeBundle, decision: SessionDecision, startSequence: number, held: ContinuityState): IntegrationSessionRuntime {
     const generation = bundle.runtimeGeneration;
     const isCurrent = () => !disposed && entry.currentRuntimeGeneration() === generation;
+    const { sessionId, userId } = bundle;
+    const keep = (change: (now: ContinuityState) => ContinuityState) => continuity.change(userId, change);
+    // R3 WP3: the first message, recording or call creates the record. That it was asked for is written down first, so an
+    // app closed in between asks for the SAME record again.
+    const start = {
+      started: () => bundle.start.started(),
+      async ensure() {
+        if (bundle.start.started()) return true;
+        await keep(startRequested(sessionId));
+        return bundle.start.ensure();
+      },
+    };
+    const work = createWorkKeeper(held.work[sessionId] ?? null, (now) => void keep(workHeld(sessionId, now)));
+    keeper = work;
+    onLeavingForSettings(() => {
+      work.flush();
+      return keep(leftForPermission(sessionId));
+    });
     const preview = createTemporalPreviewController();
     // The Track starts empty because nothing is disclosed yet. An empty Track is a legitimate T-05
     // value and says only that no Moment has been disclosed to this reader — it is not a claim that
@@ -681,10 +701,15 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
       ownerUserId: bundle.userId,
       sessionId: bundle.sessionId,
       isCurrent,
-      startSequence: decision.kind === 'RESUME' ? decision.record.sequence : startSequence,
+      startSequence,
+      start: bundle.start,
     });
     // Slice B: the catalog of THIS identity, naming THIS Session as the open one.
-    const catalog = createConversationCatalogController({ transport: entry.conversationCatalogFor(bundle), currentSessionId: bundle.sessionId, isCurrent });
+    const catalog = createConversationCatalogController({ transport: entry.conversationCatalogFor(bundle), currentSessionId: bundle.sessionId, isCurrent,
+      onDeleted(gone) {
+        if (previous === gone) previous = null;
+        void keep(forgotten(gone));
+      } });
     // Slice C: the CURRENT Personal World of THIS identity (read when the person asks for that mode, never at launch).
     const currentWorld = createCurrentPersonalWorldController({ transport: entry.currentPersonalWorldFor(bundle), isCurrent });
 
@@ -727,9 +752,11 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
     // S8B-06 CP3: the call of THIS Session. A message typed during it goes on the call's channel (D-05-07 T1); every
     // committed call turn and reply end asks this generation's one driver to catch up and the conversation to read again.
     const calls = entry.callsFor(bundle);
-    const turns = entry.conversationTurnsFor(bundle);
+    const turns = startConversationFirst(entry.conversationTurnsFor(bundle), start);
+    const voiceNotes = entry.voiceNotesFor(bundle);
     const call = createCallOwner({
       sessionId: bundle.sessionId,
+      ensureConversation: () => start.ensure(),
       isCurrent,
       platform: callDevice.platform,
       engine: callDevice.engine,
@@ -767,6 +794,8 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
       // catches up every FOREGROUND_CATCH_UP_INTERVAL_MS (5 s, live-driver-scheduler.ts) in the foreground, so a PENDING analysis arrives through the same
       // catch-up as any other. One immediate catch-up per committed reply, pending or not.
       onReplyCommitted: () => built.liveDriver.requestImmediateCatchUp(),
+      unfinished: held.work[sessionId],
+      onUnfinishedChanged: (now) => work.changed(now),
     });
     const built: IntegrationSessionRuntime = {
       generation,
@@ -781,7 +810,8 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
       returnSurface: { store: bundle.store, preview },
       liveDriver: entry.liveDriverFor(bundle),
       foreground: entry.foreground,
-      recovery: { origin: decision.kind === 'RESUME' ? 'RESUMED' : decision.kind === 'OPEN' ? 'OPENED' : decision.kind === 'NEW' ? 'NEW' : 'FRESH', writer },
+      recovery: { origin: decision.kind !== 'OPEN' ? 'NEW' : decision.viewpoint === undefined ? 'OPENED' : 'RESUMED', writer },
+      previousConversation: () => previous,
       catalog,
       currentWorld,
       conversation,
@@ -802,7 +832,7 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
       }),
       // S8B-03: Voice Notes of THIS conversation; a committed note joins it through the conversation's own merge.
       voiceNotes: createVoiceNoteSessionRuntime({
-        owner: bundle.userId, sessionId: bundle.sessionId, transport: entry.voiceNotesFor(bundle), device: voiceNoteDevice,
+        owner: bundle.userId, sessionId: bundle.sessionId, transport: { ...voiceNotes, api: startVoiceNoteFirst(voiceNotes.api, start) }, device: voiceNoteDevice,
         foreground: entry.foreground, isCurrent, conversation, playbackOwner,
       }),
       // S7-04: the Replay player, on the same identity's transports; it never touches the conversation.
@@ -885,48 +915,95 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
   async function bootstrapFor(authGeneration: number, userId: string): Promise<void> {
     attemptedAuthGeneration = authGeneration;
 
-    // T-13 — the identity's own record, loaded and validated BEFORE any Session is acquired or resumed.
+    // Contract v2 §5.1 — what this identity left unfinished on this phone decides, BEFORE anything is asked of the server.
     publish({ kind: 'RECOVERING' });
-    const loaded = await recovery.load(userId);
+    const [held, voice, loaded] = await Promise.all([
+      continuity.read(userId),
+      voiceNoteDevice.store.list(userId).catch(() => ({ drafts: [], accepted: [] })),
+      recovery.load(userId),
+    ]);
     if (disposed) return;
     if (entry.auth.getState().kind === 'AUTHENTICATED' && attemptedAuthGeneration !== authGeneration) return;
-    const decision = decideRecovery(userId, loaded);
-    if (decision.kind === 'REFUSED') {
-      // Fail closed: no replacement Session, no store, and a controlled state the shell can name.
-      if (attemptedAuthGeneration === authGeneration) publish({ kind: 'RECOVERY_FAILED', failure: decision.refusal });
-      return;
-    }
-
-    await activate(authGeneration, decision, 0);
+    const running = processMemory.current;
+    const decision: SessionDecision = decideLaunch({
+      held, stillRunning: running?.owner === userId ? running : null, newId: mintVoiceNoteId,
+      voiceWork: new Set([...voice.drafts, ...voice.accepted].map((note) => note.sessionId)),
+    });
+    const record = loaded.kind === 'RECORD' ? loaded.record : null;
+    const viewpoint = decision.kind === 'OPEN' && record?.sessionId === decision.sessionId ? record.viewpoint : undefined;
+    await activate(authGeneration, viewpoint === undefined ? decision : { ...decision, kind: 'OPEN', viewpoint }, record?.sequence ?? 0);
   }
 
   /**
-   * The ONE place a Session runtime is built and READY is published, for a launch (a T-13 decision) and for a switch
-   * (Slice B). `startSequence` is the outgoing writer's last sequence on a switch, 0 on a launch (a RESUME takes the
-   * record's own). A result that arrived after its identity was replaced creates nothing and publishes nothing.
+   * The ONE place a Session runtime is built and READY is published, for a launch and for a switch (Slice B).
+   * `startSequence` is where the T-13 writes stand: the outgoing writer's last sequence on a switch, the stored record's on
+   * a launch. A result that arrived after its identity was replaced creates nothing and publishes nothing.
    */
   async function activate(authGeneration: number, decision: SessionDecision, startSequence: number): Promise<boolean> {
+    attempted = { decision, startSequence };
     publish({ kind: 'BOOTSTRAPPING' });
-    const result = await bootstrapWithAuthorities(entry, decision);
+    let result = await bootstrapWithAuthorities(entry, decision);
+    // A viewpoint the fresh snapshot makes impossible is only where the reader stood: the conversation opens without it.
+    if (!disposed && result.kind !== 'READY' && result.failure.kind === 'VIEWPOINT_INCOHERENT' && decision.kind === 'OPEN' && attemptedAuthGeneration === authGeneration) {
+      entry.rebind();
+      decision = { kind: 'OPEN', sessionId: decision.sessionId };
+      result = await bootstrapWithAuthorities(entry, decision);
+    }
     if (disposed) return false;
     // A result that arrived after its identity was replaced creates nothing and publishes nothing:
     // the newer identity's own attempt owns the phase.
     if (entry.auth.getState().kind === 'AUTHENTICATED' && attemptedAuthGeneration !== authGeneration) return false;
     if (result.kind !== 'READY') {
       if (attemptedAuthGeneration !== authGeneration) return false;
-      // A resumed Session the server refused, or a recovered viewpoint the snapshot made impossible,
-      // is a recovery failure: the record was not usable, and no fresh Session is minted in its place.
-      if (decision.kind === 'RESUME') publish({ kind: 'RECOVERY_FAILED', failure: { kind: 'SESSION_INVALID', failure: result.failure } });
-      else publish({ kind: 'BOOTSTRAP_FAILED', failure: result.failure });
+      // A conversation the server no longer has is not offered again as the previous one.
+      const identity = entry.auth.getState();
+      if (decision.kind === 'OPEN' && identity.kind === 'AUTHENTICATED' && result.failure.kind === 'SNAPSHOT' && result.failure.reason === 'GONE') {
+        await continuity.change(identity.userId, forgotten(decision.sessionId));
+        if (disposed || attemptedAuthGeneration !== authGeneration) return false;
+      }
+      // No other conversation is opened in its place: the reader is told, and chooses (`recoverStart`).
+      publish({ kind: 'BOOTSTRAP_FAILED', failure: result.failure });
       return false;
     }
+    const { bundle } = result;
+    const held = await continuity.read(bundle.userId).catch(() => EMPTY_CONTINUITY);
+    if (disposed || attemptedAuthGeneration !== authGeneration) return false;
     retireSession();
-    session = buildSession(result.bundle, decision, startSequence);
+    session = buildSession(bundle, decision, startSequence, held);
+    const { sessionId, userId } = bundle;
+    const remember = () => { processMemory.current = { owner: userId, sessionId, started: bundle.start.started() }; };
+    remember();
+    previous = held.previous === sessionId ? null : held.previous;
+    void continuity.change(userId, bundle.start.started() ? opened(sessionId) : openedNotStarted(sessionId));
+    const { liveDriver } = session;
+    bundle.start.onStarted(() => {
+      remember();
+      void continuity.change(userId, opened(sessionId));
+      liveDriver.requestImmediateCatchUp();
+    });
+    session.conversation.resumeUnfinished();
     session.liveDriver.start();
     session.account.start();
     session.push.start();
     publish({ kind: 'READY', runtime: session });
     return true;
+  }
+
+  /** The last opening asked for, so `recoverStart` can repeat it. */
+  let attempted: { readonly decision: SessionDecision; readonly startSequence: number } | null = null;
+
+  async function recoverStart(how: 'RETRY' | 'NEW'): Promise<void> {
+    const state = entry.auth.getState();
+    if (disposed || phase.kind !== 'BOOTSTRAP_FAILED' || attempted === null || state.kind !== 'AUTHENTICATED') return;
+    const { decision, startSequence } = attempted;
+    const next = how === 'RETRY' ? decision : await newConversation(state.userId);
+    entry.rebind();
+    await activate(state.authGeneration, next, startSequence);
+  }
+
+  /** The account's one new conversation: the one it has not begun yet, or another. */
+  async function newConversation(userId: string): Promise<SessionDecision> {
+    return decideLaunch({ held: { ...(await continuity.read(userId)), lastOpen: null }, stillRunning: null, voiceWork: new Set(), newId: mintVoiceNoteId });
   }
 
   // Slice B: one switch at a time; a second request while one runs is BUSY.
@@ -936,8 +1013,11 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
     const state = entry.auth.getState();
     if (state.kind !== 'AUTHENTICATED' || attemptedAuthGeneration !== state.authGeneration) return 'NOT_READY';
     if (target.kind === 'OPEN' && target.sessionId === session.bundle.sessionId) return 'SWITCHED';
-    // Pending-operation safety: a message still being sent or waiting its turn to be sent, or a call that is up, is finished first.
-    if (switching || session.conversation.getState().submission !== null || session.conversation.getState().outbox.length > 0 || session.call.getState().stage !== 'IDLE') return 'BUSY';
+    // R3 WP3: the open conversation is already the new one, and nothing was begun in it.
+    if (target.kind === 'NEW' && !session.bundle.start.started()) return 'SWITCHED';
+    // Pending-operation safety: a message still being sent, or a call that is up, is finished first. One that could not be
+    // confirmed is kept with its conversation on this phone (R3 WP3), so it holds nobody here.
+    if (switching || session.conversation.getState().submission?.phase === 'AWAITING' || session.call.getState().stage !== 'IDLE') return 'BUSY';
     switching = true;
     // SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-A: a topic's landing is held for the conversation it opens, before that conversation
     // is composed (its first depth is the analysis); a failed switch drops it, so it is never carried into another opening.
@@ -953,7 +1033,7 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
       // here, so the two conversations never run at once; the new one is built through the one path above.
       entry.rebind();
       retireSession();
-      ok = await activate(state.authGeneration, target, startSequence);
+      ok = await activate(state.authGeneration, target.kind === 'NEW' ? await newConversation(state.userId) : { kind: 'OPEN', sessionId: target.sessionId }, startSequence);
       // Source navigation (COSMOS E-2 Slice A): the opened conversation stands on the named moment through the frozen
       // kernel act — the same act the reader's own timeline tap performs — never by rewriting the viewpoint.
       // A landing stands on its own position itself, from the analysis it opens (the map commits it and then inspects).
@@ -982,6 +1062,14 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
       return;
     }
     attemptedAuthGeneration = null;
+    if (state.kind === 'SIGNED_OUT') {
+      const left = processMemory.current;
+      processMemory.current = null;
+      retireSession();
+      // Contract v2 §5.1: signing out deletes the unsent words of this account from this phone. A session that merely ended
+      // (nobody chose it) keeps them for the account's return.
+      if (left !== null && state.sessionEnded !== true) void continuity.change(left.owner, signedOut);
+    }
     // A3-02: a tap is never carried across accounts. Signed out (or failed), the pending entry is dropped.
     if (state.kind === 'SIGNED_OUT' || state.kind === 'ERROR') notificationEntries.drop();
     // SEMANTIC-ZOOM-RICHNESS-01: nor is a topic's landing.
@@ -993,6 +1081,12 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
     if (state.kind === 'SIGNED_OUT' || state.kind === 'ERROR') publicLinks.drop();
     retireSession();
     publish(state.kind === 'SIGNED_OUT' ? { kind: 'SIGNED_OUT' } : state.kind === 'ERROR' ? { kind: 'AUTH_ERROR' } : { kind: 'RESTORING' });
+  });
+
+  // R3 WP3: leaving the front keeps what is written at once; coming back ends an exit to the phone's settings.
+  const unsubscribeForeground = entry.foreground.subscribe((now) => {
+    if (now !== 'ACTIVE') keeper?.flush();
+    else if (session !== null) void continuity.change(session.bundle.userId, leftForPermission(null));
   });
 
   return {
@@ -1010,6 +1104,7 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
         };
       },
       switchConversation,
+      recoverStart,
       async start() {
         // A disposed runtime stays disposed. Without this a remount — React Strict Mode's
         // mount/unmount/mount in development, or any host that re-runs an effect — would call
@@ -1027,6 +1122,7 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
         if (disposed) return;
         disposed = true;
         unsubscribeAuth();
+        unsubscribeForeground();
         for (const unsubscribe of unsubscribePush.splice(0)) unsubscribe();
         retireSession();
         appearance.dispose();

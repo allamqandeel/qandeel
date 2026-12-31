@@ -57,6 +57,7 @@ import type {
   ConversationFinishedCallView,
   ConversationOpeningView,
   ConversationHistoryOutcome,
+  ConversationStopOutcome,
   ConversationSubmitOutcome,
   ConversationTurnSubmission,
 } from '../runtime-entry';
@@ -66,6 +67,8 @@ import { mergeOpenings } from './openings';
 export interface ConversationTransport {
   submitTurn(sessionId: string, submission: ConversationTurnSubmission): Promise<ConversationSubmitOutcome>;
   readHistory(sessionId: string, options?: { readonly before?: string }): Promise<ConversationHistoryOutcome>;
+  /** R3 WP3: stop the reply to the message sent under this key. */
+  stopReply(sessionId: string, idempotencyKey: string): Promise<ConversationStopOutcome>;
 }
 
 /**
@@ -88,6 +91,12 @@ export interface PendingSubmission {
 export interface QueuedSubmission {
   readonly content: string;
   readonly key: string;
+}
+
+/** R3 WP3: the words in the composer, and the messages sent and not confirmed (oldest first), each under its own key. */
+export interface UnfinishedWriting {
+  readonly draft: string;
+  readonly unsent: readonly QueuedSubmission[];
 }
 
 /** Where the first read of the conversation-so-far stands. */
@@ -117,6 +126,24 @@ export interface ConversationPresentationState {
    * are back in the composer. Cleared by the next Send, or when the reader empties the composer.
    */
   readonly refused: boolean;
+  /** R3 WP3: the message whose reply is being stopped, or could not be, by its key. */
+  readonly stop: { readonly key: string; readonly phase: 'STOPPING' | 'FAILED' } | null;
+}
+
+/**
+ * R3 WP3 (`QAN-BL-CONV-01`): the message whose written reply the reader may stop now, by its key: the one in flight, else the
+ * newest answered by no one yet. Never a spoken message: its reply is heard, and is stopped where it plays.
+ */
+export function stoppableReply(state: Pick<ConversationPresentationState, 'submission' | 'exchanges'>): string | null {
+  const newest = state.exchanges[state.exchanges.length - 1];
+  const shown = state.submission === null ? newest : state.exchanges.find((exchange) => exchange.userTurn.idempotencyKey === state.submission!.key);
+  if (shown === undefined) return state.submission?.phase === 'AWAITING' ? state.submission.key : null;
+  return shown.replyState === 'PENDING' && shown.voiceNote === undefined ? shown.userTurn.idempotencyKey : null;
+}
+
+/** R3 WP3: a written reply the person stopped: the exchange is closed and its reply has no words (a call reply says how it was heard). */
+export function replyStopped(exchange: ConversationExchangeView): boolean {
+  return exchange.reply !== null && exchange.reply.content === '' && exchange.deliveryState === undefined && exchange.voiceNote === undefined;
 }
 
 export interface ConversationController {
@@ -133,6 +160,8 @@ export interface ConversationController {
   send(): void;
   /** Re-issue the unconfirmed submission, same words and same key. Refused in any other phase. */
   retrySubmission(): void;
+  /** R3 WP3: stop the written reply `stoppableReply` names. The message stays; no reply to it arrives afterwards. */
+  stopReply(): void;
   /**
    * S8B-03 (CP2) — an exchange of THIS Session the server committed through another of its routes, answered whole: it
    * is merged exactly like any server report (the newer report of the same turn wins), a PENDING reply is re-checked by
@@ -140,6 +169,11 @@ export interface ConversationController {
    * an exchange of another Session is ignored.
    */
   adopt(exchange: ConversationExchangeView, sessionOfExchange: string): void;
+  /**
+   * R3 WP3 (contract v2 §5.1): find out what became of the messages this conversation was given back unconfirmed. It only
+   * reads; a message the server does not have stays unconfirmed, for the reader to send again under the same key.
+   */
+  resumeUnfinished(): void;
   /** Retire with the runtime generation. Every later outcome is dropped. */
   retire(): void;
 }
@@ -155,6 +189,10 @@ export interface ConversationControllerOptions {
    * so - the catch-up will not find that exchange's analysis yet, and nothing is to be sent again for it.
    */
   readonly onReplyCommitted: (reply?: { readonly analysisPending: true }) => void;
+  /** R3 WP3: what the reader had written here and not finished, as this phone kept it. */
+  readonly unfinished?: UnfinishedWriting;
+  /** R3 WP3: called whenever what is written and not finished changes, so the phone can keep it. */
+  readonly onUnfinishedChanged?: (work: UnfinishedWriting) => void;
   /** Mints a submission key. Injectable so a test can name keys; production uses the default. */
   readonly newSubmissionKey?: () => string;
   readonly setTimer?: (callback: () => void, ms: number) => unknown;
@@ -183,6 +221,10 @@ export const SUBMISSION_CONFIRMATION_WINDOW_MS = 120_000;
 /** Task 11: while a submission's request is in flight, the history is read this often, this many times at most. */
 export const EARLY_REPLY_READ_MS = 2_000;
 export const EARLY_REPLY_READS = 20;
+
+/** R3 WP3: a stop pressed before the message reached the server is asked again this often, this many times at most. */
+export const STOP_RETRY_MS = 400;
+export const STOP_RETRIES = 10;
 
 /**
  * How long a committed PENDING turn is left alone before it is re-checked: the same frozen 120 s
@@ -245,6 +287,7 @@ export function createConversationController(options: ConversationControllerOpti
   const setTimer = options.setTimer ?? ((callback: () => void, ms: number) => setTimeout(callback, ms));
   const clearTimer = options.clearTimer ?? ((handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>));
 
+  const [returned, ...behind] = options.unfinished?.unsent ?? [];
   let state: ConversationPresentationState = Object.freeze({
     history: 'LOADING',
     exchanges: Object.freeze([]),
@@ -252,10 +295,11 @@ export function createConversationController(options: ConversationControllerOpti
     openings: Object.freeze([]),
     hasOlder: false,
     loadingOlder: false,
-    draft: '',
-    submission: null,
-    outbox: Object.freeze([]),
+    draft: options.unfinished?.draft ?? '',
+    submission: returned === undefined ? null : { content: returned.content, key: returned.key, phase: 'AWAITING' as const },
+    outbox: Object.freeze(behind),
     refused: false,
+    stop: null,
   });
   const listeners = new Set<() => void>();
   let retired = false;
@@ -295,6 +339,12 @@ export function createConversationController(options: ConversationControllerOpti
     state = Object.freeze({ ...state, ...patch });
     if (patch.exchanges !== undefined) watchPending();
     if (patch.calls !== undefined) watchPreparing();
+    if (patch.draft !== undefined || patch.submission !== undefined || patch.outbox !== undefined) {
+      const { draft, submission, outbox } = state;
+      options.onUnfinishedChanged?.({
+        draft, unsent: [...(submission === null ? [] : [{ content: submission.content, key: submission.key }]), ...outbox],
+      });
+    }
     for (const listener of Array.from(listeners)) listener();
   }
 
@@ -350,6 +400,29 @@ export function createConversationController(options: ConversationControllerOpti
     });
   }
 
+  /** R3 WP3: ask the server to stop the reply to `key`; its answer is the exchange as it then stands, whatever that is. */
+  function stop(key: string, retries: number): void {
+    void transport.stopReply(sessionId, key).then((outcome) => {
+      if (!live() || state.stop?.key !== key) return;
+      if (outcome.kind === 'NOT_ADMITTED' && retries < STOP_RETRIES && owns(key)) {
+        setTimer(() => { if (live() && state.stop?.key === key) stop(key, retries + 1); }, STOP_RETRY_MS);
+        return;
+      }
+      if (outcome.kind !== 'ANSWERED') {
+        update({ stop: { key, phase: 'FAILED' } });
+        return;
+      }
+      const { exchange } = outcome;
+      if (exchange.replyState !== 'PENDING' && owns(key)) commit(key, exchange);
+      else {
+        update({ exchanges: mergeExchanges(state.exchanges, [exchange]) });
+        if (exchange.replyState === 'COMPLETED') onReplyCommitted();
+      }
+      // Still being written: a Safety reply is given whole.
+      update({ stop: null });
+    });
+  }
+
   function stopConfirmationWindow(): void {
     if (confirmationTimer !== null) clearTimer(confirmationTimer);
     confirmationTimer = null;
@@ -383,6 +456,23 @@ export function createConversationController(options: ConversationControllerOpti
     }, EARLY_REPLY_READ_MS);
   }
 
+  /**
+   * R3 WP3: the reply to a message the reader came back to is still being written, and no request of this app carries it:
+   * the history is read until it is there, as often and as long as for a message being sent.
+   */
+  function watchReturnedReply(key: string, reads: number): void {
+    if (reads >= EARLY_REPLY_READS) return;
+    earlyReadTimer = setTimer(() => {
+      earlyReadTimer = null;
+      if (!live() || state.submission !== null) return;
+      void readNewest().then(() => {
+        const now = state.exchanges.find((exchange) => exchange.userTurn.idempotencyKey === key);
+        if (now?.replyState === 'COMPLETED') onReplyCommitted();
+        else if (live() && now?.replyState === 'PENDING' && earlyReadTimer === null) watchReturnedReply(key, reads + 1);
+      });
+    }, EARLY_REPLY_READ_MS);
+  }
+
   /** Is `key` still the ISSUED submission? Every late answer is checked against this (an outbox item has no answer yet). */
   const owns = (key: string) => state.submission !== null && state.submission.key === key;
 
@@ -394,7 +484,7 @@ export function createConversationController(options: ConversationControllerOpti
   function commit(key: string, exchange: ConversationExchangeView, analysis?: ConversationAnalysisState): void {
     if (!owns(key)) return;
     stopConfirmationWindow();
-    update({ exchanges: mergeExchanges(state.exchanges, [exchange]), submission: null });
+    update({ exchanges: mergeExchanges(state.exchanges, [exchange]), submission: null, ...(state.stop?.key === key ? { stop: null } : {}) });
     if (exchange.replyState === 'COMPLETED') {
       if (analysis === 'PENDING') onReplyCommitted({ analysisPending: true });
       else onReplyCommitted();
@@ -576,10 +666,23 @@ export function createConversationController(options: ConversationControllerOpti
       const { content, key } = state.submission;
       issue(content, key);
     },
+    stopReply() {
+      const key = live() ? stoppableReply(state) : null;
+      if (key === null || state.stop?.phase === 'STOPPING') return;
+      update({ stop: { key, phase: 'STOPPING' } });
+      stop(key, 0);
+    },
     adopt(exchange, sessionOfExchange) {
       if (!live() || sessionOfExchange !== sessionId) return;
       update({ exchanges: mergeExchanges(state.exchanges, [exchange]) });
       if (exchange.replyState === 'COMPLETED') onReplyCommitted();
+    },
+    resumeUnfinished() {
+      if (!live() || returned === undefined || !owns(returned.key)) return;
+      void reconcile(returned.content, returned.key).then(() => {
+        const found = state.exchanges.find((exchange) => exchange.userTurn.idempotencyKey === returned.key);
+        if (live() && state.submission === null && found?.replyState === 'PENDING') watchReturnedReply(returned.key, 0);
+      });
     },
     retire() {
       if (retired) return;

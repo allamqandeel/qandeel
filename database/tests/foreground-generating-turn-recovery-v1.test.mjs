@@ -92,7 +92,7 @@ test('the deployment backfill is safe: only null-lease GENERATING rows, with a f
 test('the application boundary is one narrow server-authority repository method consumed before all downstream work',()=>{
  assert.match(repository,/recoverExpiredGeneratingTurn/u);
  assert.match(repository,/rpc<ConversationTurn\[\]>\('recover_expired_generating_conversation_turn_v1'/u,'the repository calls only the canonical recovery command');
- const recoveryMethod=repository.slice(repository.indexOf('async recoverExpiredGeneratingTurn'),repository.indexOf('async cancelTurn'));
+ const recoveryMethod=repository.slice(repository.indexOf('async recoverExpiredGeneratingTurn'),repository.indexOf('private eventMetadata'));
  assert.match(recoveryMethod,/this\.serviceApi\.rpc/u,'server-role channel only');
  assert.doesNotMatch(recoveryMethod,/accessToken|dataApi/u,'no user access token reaches the recovery RPC');
  assert.match(recoveryMethod,/this\.eventMetadata\(\)/u,'server-generated event/correlation/orchestration metadata');

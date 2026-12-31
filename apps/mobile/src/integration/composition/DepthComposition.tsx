@@ -93,6 +93,7 @@ import {
 import { orderThreadRows, useVoiceNoteSurface, VoiceNoteSettingsSection } from '../../voice-note';
 import { saveExportVoices } from '../../settings/export-file';
 import { ConversationOpening, FirstUseGate } from '../../account';
+import { PreviousConversationControl } from '../start/StartNotices';
 import { AnalysisAppearanceScope, AppearanceStatusBar } from '../../appearance';
 import { SettingsSurface } from '../../settings';
 import { CognitiveConsentScreen, consentScreenPlaceAllows, UnderstandingDiscussionStrip, UnderstandingEntry, UnderstandingSurface, type UnderstandingShareResult } from '../../understanding';
@@ -878,7 +879,18 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
         insets={conversationInsets}
         onOpenAnalysis={() => cross('ANALYSIS')}
         focusDepthControl={crossed && current}
-        opening={<ConversationOpening account={runtime.account} language={locale.language} />}
+        opening={(
+          <>
+            <ConversationOpening account={runtime.account} language={locale.language} />
+            {/* R3 WP3 (contract v2 §5.1): a new conversation is empty, and the one before it is one tap away. */}
+            {onSwitchConversation === undefined || runtime.bundle.start.started() || runtime.previousConversation() === null ? null : (
+              <PreviousConversationControl language={locale.language} onOpen={() => {
+                const previous = runtime.previousConversation();
+                if (previous !== null) void onSwitchConversation({ kind: 'OPEN', sessionId: previous });
+              }} />
+            )}
+          </>
+        )}
         readerName={readerName}
         onOpenSettings={onSignOut === undefined ? undefined : openSettings}
         focusSettingsEntry={returnedFromSettings && !settingsShown}
@@ -910,6 +922,7 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
           </View>
         )}
         composerEnd={composerEnd}
+        replyStoppable={!callLive}
         composerOverride={voiceSlots.composerOverride}
         threadTail={threadTail}
         followSignal={openingLandings === 0 ? voiceSlots.followSignal : `${voiceSlots.followSignal ?? ''}#${openingLandings}`}
@@ -1058,7 +1071,7 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
         ) : null}
         {conversationsShown && depth === 'CONVERSATION' && onSwitchConversation !== undefined ? (
           <View style={StyleSheet.absoluteFill} pointerEvents={settingsShown || activityShown ? 'none' : 'auto'}>
-            <ConversationCatalogSurface controller={runtime.catalog} language={locale.language} insets={edges} onBack={closeConversations} onSwitch={onSwitchConversation} mintRequestId={mintPublicCommandId} />
+            <ConversationCatalogSurface controller={runtime.catalog} language={locale.language} insets={edges} onBack={closeConversations} onSwitch={onSwitchConversation} />
           </View>
         ) : null}
         {activityShown && depth === 'CONVERSATION' && onSignOut !== undefined ? (

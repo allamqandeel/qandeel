@@ -23,6 +23,8 @@ import {
   SIGN_IN_SUBMIT_TEST_ID,
   productSignInCopy,
 } from '../auth-gateway';
+import { deviceProductLocale } from '../locale/device-locale';
+import { startCopy } from '../start/start-copy';
 import { PRODUCT_ROOT_TEST_ID, ProductRoot, RUNTIME_STATE_TEST_ID, RuntimePhaseSurface } from '../composition/ProductRoot';
 import type { IntegrationPhase, IntegrationRuntime } from '../runtime/integration-runtime';
 import { createIntegrationRuntime } from '../runtime/integration-runtime';
@@ -116,38 +118,50 @@ describe('W2-01 — AUTH_ERROR is the approved unable-to-verify-session state: n
   });
 });
 
-describe('T14-B3…T14-B7 — every other non-READY phase is still technical', () => {
-  const TECHNICAL: readonly IntegrationPhase[] = [
-    { kind: 'RESTORING' },
-    { kind: 'RECOVERING' },
-    { kind: 'BOOTSTRAPPING' },
-    // Typed in full rather than cast: a payload-bearing phase that the surface reads only the KIND of
-    // must still be a legal value of the union, or this proves nothing about the real mapping.
-    { kind: 'RECOVERY_FAILED', failure: { kind: 'SESSION_INVALID', failure: { kind: 'NOT_AUTHENTICATED' } } },
-    { kind: 'BOOTSTRAP_FAILED', failure: { kind: 'NOT_AUTHENTICATED' } },
+describe('T14-B3…T14-B7, R3 WP3 MOB-07 — before a conversation is open: plain words, no world, and never a sign-in', () => {
+  const STARTING: readonly IntegrationPhase[] = [{ kind: 'RESTORING' }, { kind: 'RECOVERING' }, { kind: 'BOOTSTRAPPING' }];
+  const FAILED: readonly (readonly [IntegrationPhase, 'offline' | 'gone' | 'failed'])[] = [
+    [{ kind: 'BOOTSTRAP_FAILED', failure: { kind: 'SNAPSHOT', reason: 'NETWORK', detail: 'd' } }, 'offline'],
+    [{ kind: 'BOOTSTRAP_FAILED', failure: { kind: 'SESSION_ACQUISITION', outcome: { kind: 'OUTCOME_UNKNOWN', reason: 'NETWORK', detail: 'd' } } }, 'offline'],
+    [{ kind: 'BOOTSTRAP_FAILED', failure: { kind: 'SNAPSHOT', reason: 'GONE', detail: 'd' } }, 'gone'],
+    [{ kind: 'BOOTSTRAP_FAILED', failure: { kind: 'SNAPSHOT', reason: 'FAILED', detail: 'd' } }, 'failed'],
+    [{ kind: 'BOOTSTRAP_FAILED', failure: { kind: 'NOT_AUTHENTICATED' } }, 'failed'],
   ];
+  const quiet = (view: Awaited<ReturnType<typeof render>>, phase: IntegrationPhase) => {
+    const tree = JSON.stringify(view.toJSON());
+    expect(tree).not.toContain(phase.kind);
+    expect(tree).not.toContain('runtime:');
+    expect(view.queryByTestId(PRODUCT_SIGN_IN_GATEWAY_TEST_ID)).toBeNull();
+    expect(view.queryByTestId('andeel-world-depth')).toBeNull();
+  };
 
-  for (const phase of TECHNICAL) {
-    it(`${phase.kind} renders the technical state, in engineering vocabulary, with no Product surface`, async () => {
-      const h = await harness({ initialSession: null });
-      const view = await render(<PhaseUnderTest phase={phase} runtime={h.runtime} />);
-      await act(async () => {
-        await settle();
-      });
-      const state = view.getByTestId(RUNTIME_STATE_TEST_ID);
-      expect(state.props.accessibilityLanguage).toBe('en');
-      expect(JSON.stringify(view.toJSON())).toContain(`runtime: ${phase.kind}`);
-      // No Product entry, and no Product word of either language.
-      expect(view.queryByTestId(PRODUCT_SIGN_IN_GATEWAY_TEST_ID)).toBeNull();
-      const tree = JSON.stringify(view.toJSON());
-      for (const language of ['ar', 'en'] as const) {
-        expect(tree).not.toContain(productSignInCopy(language).title);
-        expect(tree).not.toContain(productSignInCopy(language).submit);
-      }
-      await view.unmount();
-      h.dispose();
-    });
-  }
+  it.each(STARTING)('$kind: nothing at first, then one quiet line when it lasts', async (phase) => {
+    const h = await harness({ initialSession: null });
+    const view = await render(<PhaseUnderTest phase={phase} runtime={h.runtime} />);
+    expect(view.queryByTestId('andeel-starting-message')).toBeNull();
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 800)); });
+    expect(view.getByTestId('andeel-starting-message')).toBeTruthy();
+    quiet(view, phase);
+    await view.unmount();
+    h.dispose();
+  });
+
+  it.each(FAILED)('a conversation that could not be opened says why, with a way on (%#)', async (phase, reason) => {
+    const h = await harness({ initialSession: null });
+    const asked: string[] = [];
+    const view = await render(<PhaseUnderTest phase={phase} runtime={{ ...h.runtime, recoverStart: async (how) => { asked.push(how); } }} />);
+    await act(async () => { await settle(); });
+    const copy = startCopy(deviceProductLocale().language);
+    expect(JSON.stringify(view.toJSON())).toContain(copy[reason]);
+    quiet(view, phase);
+    // A conversation that is gone is not tried again; a new one is always there.
+    if (reason === 'gone') expect(view.queryByTestId('andeel-start-retry')).toBeNull();
+    else await act(async () => { fireEvent.press(view.getByTestId('andeel-start-retry')); await settle(); });
+    await act(async () => { fireEvent.press(view.getByTestId('andeel-start-new')); await settle(); });
+    expect(asked).toEqual(reason === 'gone' ? ['NEW'] : ['RETRY', 'NEW']);
+    await view.unmount();
+    h.dispose();
+  });
 });
 
 // W1A-01 RE-ANCHOR. T14-B8 asserted that READY renders the Living Analysis Map directly. That was a
@@ -208,8 +222,8 @@ describe('T14-B9 — a successful sign-in hands control to the existing runtime,
     expect(view.getByTestId('andeel-world-depth')).toBeTruthy();
     expect(view.getByTestId('andeel-conversation')).toBeTruthy();
 
-    // And the Session was acquired by the existing bootstrap, exactly once — not by the gateway.
-    expect(h.http.creates()).toHaveLength(1);
+    // R3 WP3: a new opening is an empty conversation on this phone: nothing was created, by the gateway or by anyone.
+    expect(h.http.creates()).toHaveLength(0);
     // The recovery read happened only AFTER authentication, under the authenticated identity, and it
     // is the trimmed email the gateway submitted that the identity was derived from.
     expect(reads.length).toBeGreaterThan(0);
@@ -259,5 +273,9 @@ describe('T14-B10, T14-B11 — no route, and no second runtime', () => {
  * runtime the harness genuinely built.
  */
 function PhaseUnderTest({ phase, runtime }: { readonly phase: IntegrationPhase; readonly runtime: IntegrationRuntime }) {
-  return <RuntimePhaseSurface runtime={{ ...runtime, getPhase: () => phase, subscribe: () => () => undefined }} />;
+  return (
+    <SafeAreaProvider initialMetrics={METRICS}>
+      <RuntimePhaseSurface runtime={{ ...runtime, getPhase: () => phase, subscribe: () => () => undefined }} />
+    </SafeAreaProvider>
+  );
 }

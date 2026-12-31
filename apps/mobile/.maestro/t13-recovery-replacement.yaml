@@ -99,7 +99,8 @@ appId: com.andeel.mobile
     id: "t1204-step-T13-R.1"
 - assertVisible:
     id: "t1204-step-T13-R.2"
+# R3 WP3 (contract v2 §5.1): signing out ends unfinished work, so A returns by opening their previous conversation, at its present.
 - assertVisible:
-    text: "(?s).*origin=RESUMED.*tm=${TM}.*"
+    text: "(?s).*origin=OPENED.*tm=FOLLOW_LIVE.*"
 - assertVisible:
     text: "RECOVERY_REPLACEMENT — allPassed=true"

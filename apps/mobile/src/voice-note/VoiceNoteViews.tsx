@@ -23,13 +23,14 @@
  * island inside Arabic. Every act is a tap; nothing needs a long press. Targets are 44 pt.
  */
 import { Fragment, isValidElement, useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
-import { Linking, ScrollView, Text, View, useWindowDimensions, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
+import { ScrollView, Text, View, useWindowDimensions, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import {
   Control, Glyph, MIN_TARGET, oppositeSide, readerDirection, readerSide, typeStyle, usePalette, type ConversationPalette, type ConversationReplyCompanion,
 } from '../conversation';
 import { Aperture, P2_SPINE } from '../iconography';
+import { openPhoneSettings } from '../continuity/device-settings';
 import type { ChromeLanguage } from '../orientation-chrome';
 import type { ConversationExchangeView, ConversationFinishedCallView, ConversationVoiceNoteView } from '../runtime-entry';
 import { formatDay } from '../settings/PrivacyDataSection';
@@ -808,7 +809,7 @@ export function VoiceNoteTail({ session, language, contentWidth, placed = NO_PLA
         <View testID="andeel-voice-note-permission-denied" style={{ marginTop: 16 }}>
           <Line text={voiceNoteText('C-21', language)} language={language} palette={palette} />
           <Acts language={language}>
-            <TextAct label={voiceNoteText('C-22', language)} onPress={() => void Linking.openSettings()} language={language} palette={palette} testID="andeel-voice-note-open-settings" />
+            <TextAct label={voiceNoteText('C-22', language)} onPress={() => void openPhoneSettings()} language={language} palette={palette} testID="andeel-voice-note-open-settings" />
           </Acts>
         </View>
       ) : null}

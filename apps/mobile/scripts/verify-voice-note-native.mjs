@@ -42,7 +42,7 @@ const require = createRequire(import.meta.url);
 const read = (file) => readFileSync(file, 'utf8');
 
 const RECORD_AUDIO = 'android.permission.RECORD_AUDIO';
-const BACKUP_EXCLUDED = ['andeel-voice-drafts/', 'Audio/', 'SQLite/andeel-voice-drafts.db'];
+const BACKUP_EXCLUDED = ['andeel-voice-drafts/', 'Audio/', 'SQLite/andeel-voice-drafts.db', 'SQLite/andeel-conversation-drafts.db'];
 const PICKER_SOURCE = 'src/introductions/photo-source.ts';
 /** The local module that ships the two backup rule resources (Android merges a library's res/ into the app). */
 const BACKUP_MODULE = 'modules/andeel-backup-exclusion';

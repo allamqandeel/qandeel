@@ -263,7 +263,8 @@ test('§7 — the signed-out entry is the Auth Gateway destination under the one
 test('§7 — first use stands before the world, and the opening is presentation shown only over an empty READ history', () => {
   const depth = code(read('apps/mobile/src/integration/composition/DepthComposition.tsx'));
   assert.match(depth, /<FirstUseGate account=\{runtime\.account\} language=\{locale\.language\} insets=\{edges\}>/u);
-  assert.match(depth, /opening=\{<ConversationOpening account=\{runtime\.account\} language=\{locale\.language\} \/>\}/u);
+  // RE-ANCHORED by R3 WP3 (contract v2 §5.1; 2026-12-31; a declared re-anchor): the same opening, with the way back to the conversation before it.
+  assert.match(depth, /opening=\{\(\s*<>\s*<ConversationOpening account=\{runtime\.account\} language=\{locale\.language\} \/>/u);
   const surface = code(read('apps/mobile/src/conversation/ConversationSurface.tsx'));
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 6B (2026-12-25; declared): unless ANDEEL began the conversation; then it is not empty.
   assert.match(surface, /ListEmptyComponent=\{state\.history !== 'READY' \? historyFailure : placed\.head\.length === 0 \? \(opening \?\? null\) : \(/u);

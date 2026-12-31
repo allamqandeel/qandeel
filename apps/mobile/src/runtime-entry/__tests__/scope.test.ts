@@ -109,6 +109,7 @@ test('§12 — the public barrel is exactly this surface, and the three private 
     'ReplayApiClient',
     'ReplayHistoryApiClient',
     'ReplyActionApiClient',
+    'SESSION_ALREADY_STARTED',
     'SIGN_UP_METADATA_KEYS',
     'SUPABASE_AUTH_OPTIONS',
     'SharedWorldApiClient',
@@ -122,6 +123,7 @@ test('§12 — the public barrel is exactly this surface, and the three private 
     'createManualForegroundSignal',
     'createMobileAuthAuthority',
     'createMobileRuntimeEntry',
+    'createSessionStart',
     'decodeCallTruth',
     'decodePreparedWorlds',
     'decodeReplyActionOpen',
@@ -195,6 +197,8 @@ test('P59 — nothing in the ready bundle offers a persistence route', async () 
     'projection',
     'runtimeGeneration',
     'sessionId',
+    // R3 WP3: starting the conversation on the first act; it stores nothing.
+    'start',
     'store',
     'userId',
   ]);

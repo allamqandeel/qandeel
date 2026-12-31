@@ -31,6 +31,7 @@ import { disclosureFixture, inspectionFromQuery, type AppearanceFixture, type Fo
 import type { ChromeLanguage } from '../../orientation-chrome';
 import type { ConversationExchangeView, RuntimeHttpFetch } from '../../runtime-entry';
 import { answerE2Understanding } from './e2-acceptance-understanding';
+import { proofContinuity } from './proof-continuity';
 import { createS401ProofWorld, type S401ProofWorld, type S401SeedPost, type S401SeedWorld } from './s401-proof-world';
 
 type Bilingual = { readonly ar: string; readonly en: string };
@@ -40,8 +41,6 @@ const SESSION = 'e2e20000-0000-4000-8000-000000000001';
 /** The earlier conversation, where the first three topics began (D-5: one World across conversations). */
 const EARLIER_SESSION = 'e2e20000-0000-4000-8000-000000000002';
 export const E2_SESSION_IDS = Object.freeze({ current: SESSION, earlier: EARLIER_SESSION });
-/** New conversations minted by "New Chat" (idempotent on the client request id), in order. */
-const NEW_SESSION_PREFIX = 'e2e20000-0000-4000-8000-0000000001';
 
 /** The fictional people. Salma Hany and Sara Hany share initials; Mariam Ali shares the reader's (Mona Adel). */
 export const E2_NAMES = Object.freeze({
@@ -326,7 +325,7 @@ export const E2_DISCUSSIONS: readonly { readonly experienceId: string; readonly 
 // ── The world ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 const respond = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
 
-export interface E2AcceptanceWorld extends Pick<S401ProofWorld, 'config' | 'auth' | 'fetch'> {
+export interface E2AcceptanceWorld extends Pick<S401ProofWorld, 'config' | 'auth' | 'fetch' | 'continuity'> {
   readonly counts: {
     readonly personalTopics: number; readonly personalExchanges: number; readonly sharedWorlds: number; readonly sharedPeople: number;
     readonly sharedMessages: number; readonly publicExperiences: number; readonly publicDiscussions: number; readonly publicPosts: number;
@@ -346,7 +345,6 @@ export function createE2AcceptanceWorld(language: ChromeLanguage): E2AcceptanceW
     [SESSION, seeded(SESSION, '2026-11-19T18:00:00.000Z', '2026-11-19T21:40:00.000Z', EXCHANGES)],
     [EARLIER_SESSION, seeded(EARLIER_SESSION, '2026-11-18T19:00:00.000Z', '2026-11-18T19:30:00.000Z', TOPICS.slice(0, 3).map((topic) => topic.exchanges[0]))],
   ]);
-  const minted = new Map<string, string>();
   const aliases = new Map<string, string>();
   const now = () => new Date().toISOString();
   const liveHeadOf = (c: E2Conversation) => (c.history.length === 0 ? null : c.history.length * 2);
@@ -377,21 +375,9 @@ export function createE2AcceptanceWorld(language: ChromeLanguage): E2AcceptanceW
     // The conversation catalog (Slice B): the list, New Chat (idempotent on the client request id), rename.
     if (path === '/conversation/sessions' && method === 'GET') return respond(200, catalog());
     if (path === '/conversation/sessions' && method === 'POST') {
-      const body = JSON.parse(init?.body ?? '{}') as { clientRequestId?: string };
-      // The LAUNCH (a FRESH bootstrap) asks for its Session WITHOUT a request id. As in every earlier proof world, the
-      // synthetic launch opens the reader's seeded current conversation; only New Chat (which always carries a request id)
-      // makes a new one. (HONOR acceptance 2026-11-20: minting here opened an empty conversation at every launch.)
-      if (body.clientRequestId === undefined) {
-        const current = conversations.get(SESSION)!;
-        return respond(201, { id: SESSION, status: 'ACTIVE', channel: 'TEXT', created_at: current.createdAt, updated_at: current.createdAt, last_activity_at: current.lastTurnAt ?? current.createdAt, closed_at: null });
-      }
-      const key = body.clientRequestId;
-      let id = minted.get(key);
-      if (id === undefined) {
-        id = `${NEW_SESSION_PREFIX}${String(minted.size + 1).padStart(2, '0')}`;
-        minted.set(key, id);
-        conversations.set(id, { id, createdAt: now(), lastTurnAt: null, title: null, history: [], order: 0 });
-      }
+      // R3 WP3: the app names the new conversation itself, and asking again for the same one finds it (as the server does).
+      const id = (JSON.parse(init?.body ?? '{}') as { clientRequestId: string }).clientRequestId;
+      if (!conversations.has(id)) conversations.set(id, { id, createdAt: now(), lastTurnAt: null, title: null, history: [], order: 0 });
       const c = conversations.get(id)!;
       return respond(201, { id, status: 'ACTIVE', channel: 'TEXT', created_at: c.createdAt, updated_at: c.createdAt, last_activity_at: c.lastTurnAt ?? c.createdAt, closed_at: null });
     }
@@ -455,6 +441,7 @@ export function createE2AcceptanceWorld(language: ChromeLanguage): E2AcceptanceW
     config: proof.config,
     auth: proof.auth,
     fetch,
+    continuity: proofContinuity(proof.continuity.process.current!.owner, SESSION),
     counts: {
       personalTopics: THREADS.length,
       personalExchanges: EXCHANGES.length,

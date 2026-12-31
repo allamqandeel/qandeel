@@ -17,6 +17,8 @@ const HOLDS = {
   'cognition/person-cache-purge.ts:changes': 'how many changes of a person this process heard of (a number; 0317)',
   'cognition/person-cache-purge.ts:endings': 'how many of them take back what was read (a number; 0317)',
   'cognition/person-cache-purge.ts:purgers': 'the purge functions the caches below registered (code; ISR-01 A1-P4)',
+  // ADDED by R3 WP3 (`QAN-BL-CONV-01`; declared): what lets a person's stop reach the provider's request. Removed when the reply ends.
+  'conversation/conversation-orchestrator.service.ts:writing': 'the abort handle of each reply being written, by its keys (no content)',
   'conversation/live-call-capability-read.ts:kept': 'a call\'s capability flags',
   'conversation/reply-continuity.repository.ts:zones': 'the clock zone last noted for a person (no content; Stage 6B)',
   'human-model/him-calculation.registry.ts:models': 'registered calculation models (code)',

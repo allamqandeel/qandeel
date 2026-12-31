@@ -30,6 +30,7 @@ function fakeOwner(initial: Partial<CallOwnerState> = {}) {
   const listeners = new Set<() => void>();
   const calls: string[] = [];
   const owner: CallOwner = {
+    offered: true,
     getState: () => state,
     subscribe: (listener) => {
       listeners.add(listener);

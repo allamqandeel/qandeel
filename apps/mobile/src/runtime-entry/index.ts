@@ -101,6 +101,7 @@ export type {
   ConversationOpeningView,
   ConversationReplyState,
   ConversationReplyView,
+  ConversationStopOutcome,
   ConversationSubmitOutcome,
   ConversationAnalysisState,
   ConversationTurnApiConfig,
@@ -329,6 +330,8 @@ export type {
 } from './bootstrap/bootstrap-types';
 export type { BootstrapClients, BootstrapIdentity, BootstrapRequest } from './bootstrap/canonical-runtime-bootstrap';
 export { bootstrapCanonicalRuntime } from './bootstrap/canonical-runtime-bootstrap';
+export type { SessionStart } from './bootstrap/session-start';
+export { SESSION_ALREADY_STARTED, createSessionStart } from './bootstrap/session-start';
 
 export type {
   ForegroundLiveDriver,

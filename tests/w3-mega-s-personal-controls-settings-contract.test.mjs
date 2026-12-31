@@ -206,7 +206,9 @@ test('the owner routes are guarded, account-free and silent; only the provider-r
 test('App language: the system’s own setting — no in-app switch, no stored language, no second locale authority', () => {
   const language = code(read(`${SETTINGS}/language-settings.ts`));
   guards('system-setting-only', language, (text) => !/AsyncStorage|SecureStore|sqlite|forceRTL|allowRTL|setItem|I18nManager/u.test(text), 'I18nManager.forceRTL(true);');
-  assert.match(language, /Linking\.openSettings\(\)/u);
+  // RE-ANCHORED by R3 WP3 (contract v2 §5.1; 2026-12-31; a declared re-anchor): through the one way out to the phone's settings, which first keeps the conversation the person returns to.
+  assert.match(language, /await openPhoneSettings\(\);/u);
+  assert.match(code(read('apps/mobile/src/continuity/device-settings.ts')), /await Linking\.openSettings\(\);/u);
   assert.match(language, /Linking\.sendIntent\('android\.settings\.LOCALE_SETTINGS'\)/u);
   const app = readJson('apps/mobile/app.json');
   assert.deepEqual(app.expo.ios.infoPlist.CFBundleLocalizations, ['ar', 'en'], 'iOS offers the per-app language');

@@ -110,7 +110,11 @@ test('the real-PostgreSQL verifier exists, covers T0–T5, is wired in package.j
   assert.match(verifier, /a new conversation never erased or replaced an existing one/u);
   assert.match(verifier, /the newest ACTIVITY first: a turn outranks a later creation/u);
   assert.match(verifier, /\['55000'\], \/append-only\/u\)/u);
-  assert.doesNotMatch(verifier, /readFile|client\.query\(migration\)|CREATE FUNCTION|GRANT EXECUTE/u, 'the verifier proves the applied database, it never re-applies the migration');
+  // RE-ANCHORED by R3 WP3 (0327; declared): the retired v1 list is opened to the test's own person inside the rolled-back
+  // transaction, so what 0197 made stays proven. That one grant is the only one.
+  assert.equal((verifier.match(/GRANT EXECUTE/gu) ?? []).length, 1);
+  assert.match(verifier, /`GRANT EXECUTE ON FUNCTION \$\{LIST\} TO authenticated`/u);
+  assert.doesNotMatch(verifier, /readFile|client\.query\(migration\)|CREATE FUNCTION/u, 'the verifier proves the applied database, it never re-applies the migration');
   assert.equal(packageJson.scripts['verify:conversation-catalog:integration'], 'node --env-file-if-exists=.env database/verify-migration-0197.mjs');
   assert.equal(packageJson.scripts['test:cosmos-e2-conversation-catalog-contract'], 'node --test database/tests/cosmos-e2-conversation-catalog-v1.test.mjs');
   assert.match(workflow, /- name: Verify COSMOS E-2 Slice B conversation catalog \(0197\) against real PostgreSQL\n\s*run: npm run verify:conversation-catalog:integration/u);
@@ -124,14 +128,17 @@ test('the API reaches the catalog through the three 0197 commands only, owner-sc
   const controller = read('../../apps/api/src/conversation/conversation.controller.ts');
   assert.match(repository, /'rpc\/create_conversation_session_v1', \{\n\s*method: 'POST',\n\s*body: JSON\.stringify\(\{ p_id: id \}\),/u, 'the 0030 creation is unchanged');
   assert.match(repository, /'rpc\/create_conversation_session_v2', \{\n\s*method: 'POST',\n\s*body: JSON\.stringify\(\{ p_id: id, p_client_request_id: clientRequestId \}\),/u);
-  assert.match(repository, /'rpc\/list_conversation_sessions_v1', \{\n\s*method: 'POST',\n\s*body: JSON\.stringify\(\{ p_limit: limit \}\),/u);
+  // RE-ANCHORED by R3 WP3 (0327; declared): the list is read a page at a time, through v2 only; v1 is retired.
+  assert.match(repository, /'rpc\/list_conversation_sessions_v2', \{\n\s*method: 'POST',\n\s*body: JSON\.stringify\(\{ p_limit: limit, p_before_at: before\?\.at \?\? null, p_before_id: before\?\.id \?\? null \}\),/u);
+  assert.doesNotMatch(repository, /list_conversation_sessions_v1/u);
   assert.match(repository, /'rpc\/set_conversation_session_title_v1', \{\n\s*method: 'POST',\n\s*body: JSON\.stringify\(\{ p_session_id: sessionId, p_title: title \}\),/u);
   assert.doesNotMatch(repository, /conversation_session_titles\?/u, 'never a direct table read of the ledger');
   assert.match(controller, /@Post\('sessions'\)\n\s*createSession\(@Req\(\) request: AuthenticatedRequest, @Body\(\) body: unknown\)/u);
   assert.match(controller, /@Get\('sessions'\)\n\s*listSessions\(/u);
   assert.match(controller, /@Patch\('sessions\/:sessionId\/title'\)\n\s*renameSession\(/u);
   assert.match(service, /const clientRequestId = this\.validateClientRequestId\(body\);/u);
-  assert.match(service, /clientRequestId === null\n\s*\? await this\.repository\.createSession\(accessToken, randomUUID\(\)\)\n\s*: await this\.repository\.createSessionForRequest\(accessToken, randomUUID\(\), clientRequestId\);/u,
+  // RE-ANCHORED by R3 WP3 (contract v2 §5.1; declared): a request named by a UUID names the conversation itself.
+  assert.match(service, /: randomUUID\(\);\n\s*const session = clientRequestId === null\n\s*\? await this\.repository\.createSession\(accessToken, id\)\n\s*: await this\.repository\.createSessionForRequest\(accessToken, id, clientRequestId\)/u,
     'without a request identity the creation is exactly the 0030 path');
   assert.match(service, /const CLIENT_REQUEST_ID_MAX = 128;\nconst SESSION_TITLE_MAX = 80;\nconst CATALOG_DEFAULT_LIMIT = 50;\nconst CATALOG_MAX_LIMIT = 100;/u);
   assert.match(service, /error instanceof DataApiError && \(error\.status === 403 \|\| error\.status === 401\)[\s\S]{0,80}NotFoundException/u, 'an unowned Session is not found, never leaked');

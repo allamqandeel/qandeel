@@ -88,7 +88,7 @@ async function start(proxy: ProxyConfiguration): Promise<Harness> {
     providers: [
       { provide: HealthService, useValue: { readiness } },
       { provide: AccountService, useValue: { checkLoginIdAvailability: availability } },
-      { provide: ConversationService, useValue: { listTurns: async () => ({ turns: [] }), resumeSession: async () => ({}), createSession: async () => ({}), createTurn: async () => ({}), cancelTurn: async () => ({}) } },
+      { provide: ConversationService, useValue: { listTurns: async () => ({ turns: [] }), resumeSession: async () => ({}), createSession: async () => ({}), createTurn: async () => ({}), stopReply: async () => ({}) } },
       { provide: LoginIdSignInRepository, useValue: { signInAddressOf: async (loginId: string) => (loginId === KNOWN_LOGIN_ID ? 'reader@example.com' : null) } },
       LoginIdSignInService,
       SupabasePasswordGrantService,
@@ -286,7 +286,7 @@ describe('SEC-A — every class is bounded per client, with one generic 429', ()
 
   it('the aggregate window bounds one client across all routes together', async () => {
     // Five distinct conversation handlers, so no route reaches its own bound before the aggregate does.
-    const routes: [string, string][] = [['GET', '/conversation/sessions/a/turns'], ['GET', '/conversation/sessions/a'], ['POST', '/conversation/sessions'], ['POST', '/conversation/sessions/a/turns'], ['PATCH', '/conversation/sessions/a/turns/t/cancel']];
+    const routes: [string, string][] = [['GET', '/conversation/sessions/a/turns'], ['GET', '/conversation/sessions/a'], ['POST', '/conversation/sessions'], ['POST', '/conversation/sessions/a/turns'], ['POST', '/conversation/sessions/a/turns/stop']];
     expect(CLIENT_LIMIT_PER_MINUTE / routes.length).toBeLessThan(RATE_LIMIT_POLICIES.CONVERSATION.perMinute);
     const statuses = await burst(CLIENT_LIMIT_PER_MINUTE, (index) => call(harness.origin, routes[index % routes.length][0], routes[index % routes.length][1], { headers: from('203.0.113.12'), ...(routes[index % routes.length][0] === 'GET' ? {} : { body: '{}' }) }));
     expect(statuses.filter((status) => status < 200 || status >= 300)).toEqual([]); // no single route reached its own bound

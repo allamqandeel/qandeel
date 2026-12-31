@@ -28,8 +28,11 @@ export {
   PREPARING_RECHECKS,
   PREPARING_RECHECK_MS,
   SUBMISSION_CONFIRMATION_WINDOW_MS,
+  STOP_RETRIES,
   createConversationController,
   mintSubmissionKey,
+  replyStopped,
+  stoppableReply,
 } from './conversation-controller';
 
 export { mergeOpenings, placeOpenings, type PlacedOpenings } from './openings';

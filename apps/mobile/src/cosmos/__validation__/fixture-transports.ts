@@ -142,5 +142,5 @@ export function createPersonalFixtureWorld({ fault, latency = 1 }: FixtureNetwor
     }
     return world.fetch(input, init);
   };
-  return { config: world.config, auth: world.auth, fetch };
+  return { config: world.config, auth: world.auth, fetch, continuity: world.continuity };
 }

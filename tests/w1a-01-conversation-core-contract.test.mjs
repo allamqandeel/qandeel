@@ -64,7 +64,9 @@ test('§2 — the copy module contains no string the Product Owner did not appro
   const copy = code(read(`${LAYER}/copy.ts`));
   // W3-01 RE-ANCHOR: the Personal Settings entry's accessible name joins this table — «الإعدادات» / Settings,
   // FROZEN (P4-C3 registry `settings`, CANON). No other string is added; W3-01's own contract pins it.
-  const approved = new Set([...APPROVED.ar, ...APPROVED.en, 'الإعدادات', 'Settings']);
+  // R3 WP3 RE-ANCHOR (contract v2 D5; declared): the stop control's three texts. All approved by the Product Owner (2026-12-31).
+  const STOP = ['إيقاف الرد', 'تم إيقاف الرد.', 'تعذّر إيقاف الرد.', 'Stop reply', 'Reply stopped.', "The reply couldn't be stopped."];
+  const approved = new Set([...APPROVED.ar, ...APPROVED.en, 'الإعدادات', 'Settings', ...STOP]);
   for (const match of copy.matchAll(/(['"`])((?:(?!\1)[^\\]|\\.)*)\1/gu)) {
     const literal = match[2];
     if (literal === 'ar' || literal.startsWith('../')) continue;
@@ -222,7 +224,9 @@ test('§3 — the words become an utterance only on the server’s confirmation'
 
 test('§4 — the mobile transport issues each request once, on the caller’s seam, and mints nothing', () => {
   const api = code(read('apps/mobile/src/runtime-entry/conversation/conversation-turn-api.ts'));
-  assert.equal((api.match(/this\.config\.fetch\(/gu) ?? []).length, 2, 'one POST site and one GET site');
+  // RE-ANCHORED by R3 WP3 (contract v2 D5; declared): a second POST site stops the reply being written; each is issued once.
+  assert.equal((api.match(/this\.config\.fetch\(/gu) ?? []).length, 3, 'two POST sites and one GET site');
+  assert.equal((api.match(/`\$\{this\.sessionPath\(sessionId\)\}\/stop`/gu) ?? []).length, 1);
   for (const forbidden of [/randomUUID/u, /Math\.random/u, /\bwhile\b/u, /setTimeout/u, /accessToken/u]) {
     assert.doesNotMatch(api, forbidden, `the transport must not ${forbidden}`);
   }
@@ -239,7 +243,7 @@ test('§4 — GET /conversation/sessions/:sessionId/turns is a guarded, owner-sc
   const body = service.slice(service.indexOf('async listTurns('), service.indexOf('private validateHistoryQuery('));
   assert.ok(body.length > 200, 'the listTurns body was located');
   assert.match(body, /await this\.resumeSession\(userId, accessToken, sessionId\);/u, 'ownership is the Session routes’ own check');
-  for (const write of ['orchestrate', 'createTurn', 'claimTurn', 'finalizeTurn', 'failTurn', 'recoverExpiredGeneratingTurn', 'cancelTurn', 'semantic.']) {
+  for (const write of ['orchestrate', 'createTurn', 'claimTurn', 'finalizeTurn', 'failTurn', 'recoverExpiredGeneratingTurn', 'orchestrator.stop', 'semantic.']) {
     assert.equal(body.includes(write), false, `reading history never reaches ${write}`);
   }
   const repository = code(read('apps/api/src/conversation/conversation.repository.ts'));
@@ -321,10 +325,11 @@ test('§6 — the Conversation belongs to the runtime generation and is retired 
   // a local so the call owner can read its history, wrapped so that a message typed during a live call is carried by the
   // call (TEXT_TURN) and every other message takes this route unchanged. Counter-test: the wrapper is built from exactly
   // that route and the generation's one call owner, and the route is obtained once.
-  assert.match(runtime, /const turns = entry\.conversationTurnsFor\(bundle\);/u);
+  // RE-ANCHORED by R3 WP3 (contract v2 §5.1; declared): the same one route, which first records an empty conversation.
+  assert.match(runtime, /const turns = startConversationFirst\(entry\.conversationTurnsFor\(bundle\), start\);/u);
   assert.equal((runtime.match(/entry\.conversationTurnsFor\(/gu) ?? []).length, 1, 'the turn route is obtained once');
   assert.equal((runtime.match(/createCallAwareConversationTransport\(/gu) ?? []).length, 1, 'one call-aware transport');
-  assert.match(runtime, /const conversation = createConversationController\(\{\n\s*sessionId: bundle\.sessionId,\n\s*transport: createCallAwareConversationTransport\(turns, call\),\n\s*isCurrent,\n\s*onReplyCommitted: \(\) => built\.liveDriver\.requestImmediateCatchUp\(\),\n\s*\}\);\n\s*const built: IntegrationSessionRuntime = \{/u);
+  assert.match(runtime, /const conversation = createConversationController\(\{\n\s*sessionId: bundle\.sessionId,\n\s*transport: createCallAwareConversationTransport\(turns, call\),\n\s*isCurrent,\n\s*onReplyCommitted: \(\) => built\.liveDriver\.requestImmediateCatchUp\(\),\n\s*unfinished: held\.work\[sessionId\],\n\s*onUnfinishedChanged: \(now\) => work\.changed\(now\),\n\s*\}\);\n\s*const built: IntegrationSessionRuntime = \{/u);
   assert.match(runtime, /\n\s*conversation,\n/u);
   assert.equal((runtime.match(/createConversationController\(/gu) ?? []).length, 1, 'one Conversation per generation');
   assert.match(runtime, /session\.conversation\.retire\(\);/u);
@@ -395,7 +400,10 @@ test('§7 — no Voice, Replay, Activity, Settings, Understanding, Global Shell,
   // Shared-world failure row by reference (the S1-D reuse above). Only these named Stage 3 identifiers are removed before the
   // scan, so any other Understanding or Shared code in this layer is still caught.
   const ISR01_S3_CORRECTIONS = /\bUnderstandingNotesOutcome\b|\bunderstandingNotes\b|\bseeUnderstandingNote\b/gu;
-  const layer = LAYER_PRODUCTION.map((file) => code(read(file)).replace(W3_01_ENTRY, '').replace(S7_02_GLYPH, '').replace(ISR01_S1D_DELETION, '').replace(ISR01_S3_CORRECTIONS, '')).join('\n').toLowerCase();
+  // RE-ANCHORED by R3 WP3 (contract v2 D5; declared): a voice note's exchange is excluded from the typed reply's stop, by its
+  // one existing neutral field. Only that comparison is removed before the scan.
+  const R3_WP3_STOP = /\b(?:shown|exchange)\.voiceNote === undefined\b/gu;
+  const layer = LAYER_PRODUCTION.map((file) => code(read(file)).replace(W3_01_ENTRY, '').replace(S7_02_GLYPH, '').replace(ISR01_S1D_DELETION, '').replace(ISR01_S3_CORRECTIONS, '').replace(R3_WP3_STOP, '')).join('\n').toLowerCase();
   for (const outside of ['replay', 'voice', 'microphone', 'activity', 'settings', 'understanding', 'switcher', 'shared', 'public', 'cancelturn', '/cancel']) {
     assert.equal(layer.includes(outside), false, `W1A-01 does not implement ${outside}`);
   }

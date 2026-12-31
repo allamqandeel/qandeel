@@ -1077,7 +1077,8 @@ export class ConversationSemanticEstablishmentService {
       sourceFrontier,
     };
     const identity = { batchId, newUnitId: (unit: { readonly index: number; readonly spanStart: number; readonly spanEnd: number }) => automaticCommitUnitId(batchId, unit) };
-    const batch = options.liveCallHalf === 'ASSISTANT' && turn.content.length === 0
+    // A reply of no words: one nobody heard in a call, or one the person stopped before any of it (R3 WP3).
+    const batch = turn.role === 'ASSISTANT' && turn.content.length === 0
       ? commitment.emptyReplyBatch(source, identity)
       : await commitment.evaluate(source, {
         ...identity,

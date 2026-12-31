@@ -7,6 +7,7 @@
 //   file      andeel-voice-drafts/                    every account's draft audio (`Paths.document` is `filesDir`)
 //   file      Audio/                                   expo-audio's in-progress recording folder (directory "document")
 //   file      SQLite/andeel-voice-drafts.db (+ -wal, -shm, -journal)   the drafts' metadata (expo-sqlite/kv-store)
+//   file      SQLite/andeel-conversation-drafts.db (+ -wal, -shm, -journal)   unsent written words (R3 WP3, contract v2 §5.1)
 //
 // Rules that only exclude keep every other file in backup exactly as before: the app-wide `allowBackup` decision is
 // QAN-BL-SEC-01's and is not touched here. The two XML resources are not written by this plugin: the local module

@@ -29,12 +29,12 @@ describe('ConversationService', () => {
       createSession: jest.fn(), findSession: jest.fn(), createTurn: jest.fn(),
       createSessionForRequest: jest.fn(), listSessions: jest.fn(), setSessionTitle: jest.fn(),
       setThreadAlias: jest.fn(), readThreadKnowledge: jest.fn(),
-      findTurnByIdempotencyKey: jest.fn(), cancelTurn: jest.fn(),
+      findTurnByIdempotencyKey: jest.fn(),
       // T-03A2 / T-03D: present so a post-finalization semantic failure can be
       // PROVEN never to reach the generation-failure lifecycle command.
       failTurn: jest.fn(), finalizeTurn: jest.fn(), claimTurn: jest.fn(),
     } as unknown as jest.Mocked<ConversationRepository>;
-    orchestrator = { orchestrate: jest.fn().mockResolvedValue({ userTurn: turn }) } as unknown as jest.Mocked<ConversationOrchestratorService>;
+    orchestrator = { orchestrate: jest.fn().mockResolvedValue({ userTurn: turn }), stop: jest.fn() } as unknown as jest.Mocked<ConversationOrchestratorService>;
     // Phase 2 is a real, separately owned collaborator: the FINAL semantic
     // chain (T-03D). The default fake is the pass-through an incomplete
     // exchange actually produces.
@@ -306,10 +306,57 @@ describe('ConversationService', () => {
     }));
   });
 
-  it('does not rewrite terminal or missing turns during cancellation', async () => {
+  // R3 WP3 (`QAN-BL-CONV-01`)
+  it('stops the reply of the message sent under the key, and hands the closed exchange to the analysis', async () => {
+    const closed = { userTurn: { ...turn, status: 'COMPLETED' as const }, assistantTurn: { ...turn, id: 'turn-b', role: 'ASSISTANT' as const, status: 'COMPLETED' as const, content: '' } };
     repository.findSession.mockResolvedValue(session);
-    repository.cancelTurn.mockResolvedValue(undefined);
-    await expect(service.cancelTurn('user-a', 'token-a', session.id, 'turn-a')).rejects.toBeInstanceOf(ConflictException);
+    repository.findTurnByIdempotencyKey.mockResolvedValue(turn);
+    orchestrator.stop.mockResolvedValue(closed);
+    await expect(service.stopReply('user-a', 'token-a', session.id, { idempotencyKey: 'client-1' })).resolves.toBe(closed);
+    expect(repository.findTurnByIdempotencyKey).toHaveBeenCalledWith('token-a', session.id, 'user-a', 'client-1');
+    expect(orchestrator.stop).toHaveBeenCalledWith('token-a', 'user-a', turn);
+    expect(semantic.establish).toHaveBeenCalledWith('user-a', closed);
+    expect(repository.createTurn).not.toHaveBeenCalled();
+  });
+
+  it('stops nothing for another person’s conversation, a message that has not arrived, a spoken message or a malformed request', async () => {
+    const stop = (body: unknown = { idempotencyKey: 'client-1' }) => service.stopReply('user-a', 'token-a', session.id, body);
+    for (const body of [null, [], {}, { idempotencyKey: '' }, { idempotencyKey: 7 }]) await expect(stop(body)).rejects.toBeInstanceOf(BadRequestException);
+    repository.findSession.mockResolvedValue(undefined);
+    await expect(stop()).rejects.toBeInstanceOf(NotFoundException);
+    repository.findSession.mockResolvedValue(session);
+    repository.findTurnByIdempotencyKey.mockResolvedValue(undefined);
+    await expect(stop()).rejects.toMatchObject({ response: { code: 'NOT_ADMITTED' } });
+    repository.findTurnByIdempotencyKey.mockResolvedValue(turn);
+    const spoken = { sessionVoiceTurns: jest.fn().mockResolvedValue([{ turn_id: turn.id }]) };
+    service = new ConversationService(repository, orchestrator, new CorrelationService(), semantic, turnWork, spoken as never);
+    await expect(stop()).rejects.toBeInstanceOf(ConflictException);
+    expect(orchestrator.stop).not.toHaveBeenCalled();
+  });
+
+  // R3 WP3 (contract v2 §5.1)
+  it('a creation named by a UUID names the conversation; twice at once is one conversation; another’s id stays a conflict', async () => {
+    const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
+    repository.createSessionForRequest.mockResolvedValue({ ...session, id });
+    await service.createSession('user-a', 'token-a', { clientRequestId: id.toUpperCase() });
+    expect(repository.createSessionForRequest).toHaveBeenLastCalledWith('token-a', id, id.toUpperCase());
+    const conflict = new DataApiError(409);
+    repository.createSessionForRequest.mockRejectedValue(conflict);
+    repository.findSession.mockResolvedValueOnce({ ...session, id });
+    await expect(service.createSession('user-a', 'token-a', { clientRequestId: id })).resolves.toMatchObject({ id });
+    expect(repository.findSession).toHaveBeenLastCalledWith('token-a', id, 'user-a');
+    repository.findSession.mockResolvedValueOnce(undefined);
+    await expect(service.createSession('user-b', 'token-b', { clientRequestId: id })).rejects.toBe(conflict);
+  });
+
+  it('pages the catalog by the last listed row, both halves of it or neither', async () => {
+    const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
+    repository.listSessions.mockResolvedValue([]);
+    await service.listSessions('user-a', 'token-a', { limit: '20', beforeAt: '2026-12-31T10:00:00.123456+00:00', before: id });
+    expect(repository.listSessions).toHaveBeenLastCalledWith('token-a', 20, { at: '2026-12-31T10:00:00.123456+00:00', id });
+    for (const query of [{ before: id }, { beforeAt: '2026-12-31T10:00:00Z' }, { beforeAt: 'x', before: id }, { beforeAt: '2026-12-31T10:00:00Z', before: 'x' }]) {
+      await expect(service.listSessions('user-a', 'token-a', query)).rejects.toBeInstanceOf(BadRequestException);
+    }
   });
 
   // T-03A2 §24 / T-03D §20.1: generation/finalization and post-finalization

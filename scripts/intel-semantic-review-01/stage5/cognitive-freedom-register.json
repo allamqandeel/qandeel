@@ -173,6 +173,16 @@
    "basis": "K-6: the window the Safety gate has always read, unchanged; it does not bound what Luna receives"
   },
   {
+   "id": "5afa61e8d912",
+   "file": "apps/api/src/conversation/conversation-orchestrator.service.ts",
+   "kind": "CUT",
+   "where": "safety",
+   "text": "context.slice(-SAFETY_CONTEXT_MESSAGES)",
+   "occurrence": 2,
+   "disposition": "PROTECTION",
+   "basis": "K-6, the same window of the same Safety gate, asked again when the person stops a reply (R3 WP3): a Safety reply is never stopped; it does not bound what Luna receives"
+  },
+  {
    "id": "1eee0368b613",
    "file": "apps/api/src/conversation/conversation-orchestrator.service.ts",
    "kind": "MEANING_CHANGE",

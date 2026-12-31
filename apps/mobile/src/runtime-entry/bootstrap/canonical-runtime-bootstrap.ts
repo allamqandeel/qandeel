@@ -46,7 +46,9 @@ import {
   type CanonicalStateInit,
   type StoreDependencies,
 } from '../../state';
-import { liveTruthFromSnapshot, type TemporalApiClient } from '../../temporal';
+import { TemporalTransportError, liveTruthFromSnapshot, type TemporalApiClient } from '../../temporal';
+import { createSessionStart, SESSION_ALREADY_STARTED } from './session-start';
+import { answerInTime } from './start-wait';
 import type { ConversationSessionApiClient } from '../conversation/conversation-session-api';
 import type {
   BootstrapFailure,
@@ -100,6 +102,12 @@ export interface BootstrapRequest {
    */
   readonly clientRequestId?: string;
   /**
+   * R3 WP3 (contract v2 §5.1): a new conversation that exists on this phone only, under the id minted for it. Nothing is
+   * asked of the server: it has no position, no history and no record until `bundle.start.ensure()`. Its id is that
+   * creation's request identity too.
+   */
+  readonly notStartedSessionId?: string;
+  /**
    * T-13 — the reader's validated durable viewpoint, constructed INTO the store in place of the fresh
    * entry laws. Judged against the fresh snapshot first; refused whole if it is incoherent with it.
    */
@@ -140,12 +148,15 @@ export async function bootstrapCanonicalRuntime(request: BootstrapRequest): Prom
   const { identity, clients, runtimeGeneration, isCurrent } = request;
   if (!isCurrent()) return failed({ kind: 'RETIRED' });
 
+  if (request.notStartedSessionId !== undefined) return emptyConversation(request, request.notStartedSessionId);
+
   // 1 — one conversation Session for this runtime generation.
   let sessionId: string;
   if (request.existingSessionId !== undefined) {
     sessionId = request.existingSessionId;
   } else {
-    const outcome = await clients.conversation.createSession(identity.accessToken, request.clientRequestId);
+    const outcome = await answerInTime(clients.conversation.createSession(identity.accessToken, request.clientRequestId),
+      () => ({ kind: 'OUTCOME_UNKNOWN', reason: 'NETWORK', detail: 'the creation was not answered in time' } as const));
     if (!isCurrent()) return failed({ kind: 'RETIRED' });
     if (outcome.kind !== 'CREATED') return failed({ kind: 'SESSION_ACQUISITION', outcome });
     sessionId = outcome.session.sessionId;
@@ -154,15 +165,16 @@ export async function bootstrapCanonicalRuntime(request: BootstrapRequest): Prom
   // 2 — the authoritative temporal snapshot. Validated by the transport before it is trusted.
   let snapshot;
   try {
-    snapshot = await clients.temporal.fetchSessionTemporalState(sessionId);
+    snapshot = await answerInTime(clients.temporal.fetchSessionTemporalState(sessionId), () => { throw new TemporalTransportError({ kind: 'NETWORK' }); });
   } catch (cause) {
     if (!isCurrent()) return failed({ kind: 'RETIRED' });
-    return failed({ kind: 'SNAPSHOT', detail: describe(cause, 'the temporal snapshot could not be read') });
+    return failed({ kind: 'SNAPSHOT', reason: snapshotReason(cause), detail: describe(cause, 'the temporal snapshot could not be read') });
   }
   if (!isCurrent()) return failed({ kind: 'RETIRED' });
   if (snapshot.sessionId !== sessionId) {
     return failed({
       kind: 'SNAPSHOT',
+      reason: 'FAILED',
       detail: `snapshot names Session ${snapshot.sessionId}, requested ${sessionId}`,
     });
   }
@@ -201,7 +213,7 @@ export async function bootstrapCanonicalRuntime(request: BootstrapRequest): Prom
   let initialDisclosure: InitialDisclosureDisposition = 'NOT_APPLICABLE';
   const initialTc = init.temporal.kind === 'PINNED' ? init.temporal.at : snapshot.liveHead;
   if (initialTc !== null) {
-    initialDisclosure = await loadInitialDisclosure(clients.projection, projection, sessionId, initialTc);
+    initialDisclosure = await answerInTime(loadInitialDisclosure(clients.projection, projection, sessionId, initialTc), () => 'NOT_FETCHED');
     if (!isCurrent()) return failed({ kind: 'RETIRED' });
   }
 
@@ -216,6 +228,7 @@ export async function bootstrapCanonicalRuntime(request: BootstrapRequest): Prom
   }
 
   const bundle: CanonicalRuntimeBundle = {
+    start: SESSION_ALREADY_STARTED,
     runtimeGeneration,
     authGeneration: identity.authGeneration,
     userId: identity.userId,
@@ -230,6 +243,37 @@ export async function bootstrapCanonicalRuntime(request: BootstrapRequest): Prom
     },
   };
   return { kind: 'READY', bundle };
+}
+
+/** R3 WP3: the runtime of a conversation nobody has begun: the entry laws, no position, and nothing asked of the server. */
+function emptyConversation(request: BootstrapRequest, sessionId: string): BootstrapResult {
+  const { identity, clients, runtimeGeneration, isCurrent } = request;
+  let store;
+  try {
+    store = createCanonicalStore({
+      session: { id: sessionId },
+      live: liveTruthFromSnapshot({ sessionId, liveHead: null, liveFocus: { kind: 'NONE' }, liveFocusAtSp: null }),
+      temporal: { kind: 'FOLLOW_LIVE' },
+      inspection: null,
+      camera: initialCameraIntent(),
+    }, request.storeDependencies ?? {});
+  } catch (cause) {
+    return failed({ kind: 'INVALID_INITIAL_STATE', detail: describe(cause, 'the canonical store refused the initial state') });
+  }
+  return {
+    kind: 'READY',
+    bundle: {
+      start: createSessionStart(sessionId, () => clients.conversation.createSession(identity.accessToken, sessionId), isCurrent),
+      runtimeGeneration,
+      authGeneration: identity.authGeneration,
+      userId: identity.userId,
+      sessionId,
+      store,
+      projection: new HistoricalDisclosureCache(),
+      initialDisclosure: 'NOT_APPLICABLE',
+      cursors: { committedAfterSp: null, liveFocusAfterSp: null },
+    },
+  };
 }
 
 /**
@@ -259,6 +303,12 @@ async function loadInitialDisclosure(
     }
     return 'NOT_FETCHED';
   }
+}
+
+function snapshotReason(cause: unknown): 'NETWORK' | 'GONE' | 'FAILED' {
+  if (!(cause instanceof TemporalTransportError)) return 'FAILED';
+  if (cause.failure.kind === 'NETWORK') return 'NETWORK';
+  return cause.failure.kind === 'HTTP' && (cause.failure.status === 403 || cause.failure.status === 404) ? 'GONE' : 'FAILED';
 }
 
 function describe(cause: unknown, fallback: string): string {

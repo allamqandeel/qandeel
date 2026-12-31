@@ -13,6 +13,7 @@ import type { ProductRecoveryStorage } from '../../recovery';
 import { createManualForegroundSignal } from '../../runtime-entry';
 import { productSignInCopy } from '../auth-gateway';
 import { RUNTIME_STATE_TEST_ID, RuntimePhaseSurface } from '../composition/ProductRoot';
+import { createEphemeralContinuityStorage } from '../../continuity';
 import { createIntegrationRuntime, type IntegrationRuntime } from '../runtime/integration-runtime';
 import { TEST_CONFIG, authPortDouble, httpDouble, serveHappyPath, settle, type AuthPortDouble, type HttpDouble } from '../__fixtures__/integration';
 import { createInertVoiceNoteDevice } from '../../voice-note';
@@ -47,6 +48,7 @@ async function build(configure?: (port: AuthPortDouble) => void, initial: { user
   serveHappyPath(http);
   const reads: string[] = [];
   const built = createIntegrationRuntime({
+    continuity: { storage: createEphemeralContinuityStorage(), process: { current: null } },
     // S8B-03: an in-memory Voice Note device: no microphone, no player, no SQLite.
     voiceNoteDevice: createInertVoiceNoteDevice(),
     config: TEST_CONFIG,
@@ -98,7 +100,7 @@ describe('recovery authority never opens the Product', () => {
     runtime.dispose();
   });
 
-  it('after recovery the reader signs in explicitly, and only then is ONE Session created', async () => {
+  it('after recovery the reader signs in explicitly, and only then is the world opened, with no Session created by it', async () => {
     const { runtime, http } = await build();
     await runtime.auth.verifyRecoveryCode('reader@example.test', '123456');
     await runtime.auth.completePasswordRecovery('new secret');
@@ -110,14 +112,14 @@ describe('recovery authority never opens the Product', () => {
       await settle();
     });
     expect(runtime.getPhase().kind).toBe('READY');
-    expect(http.creates()).toHaveLength(1);
+    expect(http.creates()).toHaveLength(0);
     await view.unmount();
     runtime.dispose();
   });
 });
 
 describe('the final sign-in by Login ID reaches the world through the existing runtime', () => {
-  it('a Login ID typed into the ONE identifier field ends READY with exactly one Session', async () => {
+  it('a Login ID typed into the ONE identifier field ends READY, creating no Session', async () => {
     const { runtime, http, port } = await build();
     const view = await surface(runtime);
     await fireEvent.changeText(view.getByTestId('andeel-sign-in-email'), 'Mona.Ali');
@@ -128,7 +130,7 @@ describe('the final sign-in by Login ID reaches the world through the existing r
     });
     expect(port.loginIdSignIns).toEqual([{ loginId: 'Mona.Ali', password: 'correct horse' }]);
     expect(runtime.getPhase().kind).toBe('READY');
-    expect(http.creates()).toHaveLength(1);
+    expect(http.creates()).toHaveLength(0);
     await view.unmount();
     runtime.dispose();
   });
@@ -196,7 +198,7 @@ describe('session end versus unknown, as the reader meets it', () => {
     runtime.dispose();
   });
 
-  it('Try again that restores the session resumes canonically with ONE Session and one runtime generation', async () => {
+  it('Try again that restores the session resumes canonically with no new Session and one runtime generation', async () => {
     const { runtime, http, port } = await build((p) => p.restoreWith({ ok: false, failure: { kind: 'NETWORK', detail: 'offline' } }));
     const view = await surface(runtime);
     port.restoreWith({ ok: true, value: { userId: 'alice', accessToken: 'token-a' } });
@@ -205,7 +207,7 @@ describe('session end versus unknown, as the reader meets it', () => {
       await settle();
     });
     expect(runtime.getPhase().kind).toBe('READY');
-    expect(http.creates()).toHaveLength(1);
+    expect(http.creates()).toHaveLength(0);
     const phase = runtime.getPhase();
     expect(phase.kind === 'READY' && phase.runtime.bundle.authGeneration).toBe(1);
     expect(view.getByTestId('andeel-world-depth')).toBeTruthy();

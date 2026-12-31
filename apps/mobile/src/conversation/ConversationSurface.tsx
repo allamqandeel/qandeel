@@ -59,7 +59,8 @@ import type { ConversationExchangeView, ConversationOpeningView } from '../runti
 import { placeOpenings } from './openings';
 import { directedParagraphs, oppositeSide, readerDirection, readerSide, withDirectionMark, type PhysicalSide } from './bidi';
 import type { ConversationController } from './conversation-controller';
-import { MAX_PENDING_SUBMISSIONS, MAX_SUBMISSION_LENGTH } from './conversation-controller';
+import { MAX_PENDING_SUBMISSIONS, MAX_SUBMISSION_LENGTH, replyStopped, stoppableReply } from './conversation-controller';
+import { useComposerInput } from './composer-input';
 import { conversationCopy, type ConversationCopy } from './copy';
 import { Control, MIN_TARGET } from './visual/Control';
 import { useConversationTypeface } from './visual/fonts';
@@ -190,6 +191,8 @@ export interface ConversationSurfaceProps {
    * never a turn, never interactive here, and answers null for every other exchange.
    */
   readonly exchangeTrailer?: ((exchange: ConversationExchangeView) => ReactElement | null) | null;
+  /** R3 WP3: false while a call is up: the call answers what is written in it, and its own controls stop it. */
+  readonly replyStoppable?: boolean;
   /** S8B-06 CP3 (G1.2): words the composition appends to the depth control's accessible name (the call continues). */
   readonly depthNameSuffix?: string | null;
   /**
@@ -345,6 +348,35 @@ function StatusLine({ text, tone, side, palette, testID, language }: {
     >
       {text}
     </Text>
+  );
+}
+
+/** R3 WP3: what the waiting line offers beside it: stopping the reply it waits for. */
+interface ReplyStop {
+  readonly phase: 'STOPPING' | 'FAILED' | null;
+  readonly onStop: () => void;
+}
+
+/** The waiting line and, where the reply can be stopped, the act that stops it. */
+function WaitingLine({ stop, copy, side, palette, language, testID }: {
+  readonly stop: ReplyStop | null;
+  readonly copy: ConversationCopy;
+  readonly side: PhysicalSide;
+  readonly palette: ConversationPalette;
+  readonly language: ChromeLanguage;
+  readonly testID: string;
+}) {
+  const line = <StatusLine text={copy.waitingForReply} tone="waiting" side={side} palette={palette} language={language} testID={testID} />;
+  if (stop === null) return line;
+  return (
+    <View>
+      {line}
+      <Control palette={palette} language={language} accessibilityLabel={copy.stopReply} accessibilityState={{ busy: stop.phase === 'STOPPING' }} onPress={stop.onStop}
+        testID="andeel-reply-stop" style={{ alignSelf: alignSelfFor(side), minHeight: 44, justifyContent: 'center', opacity: stop.phase === 'STOPPING' ? 0.5 : 1 }}>
+        <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{copy.stopReply}</Text>
+      </Control>
+      {stop.phase === 'FAILED' ? <StatusLine text={copy.stopFailed} tone="failure" side={side} palette={palette} language={language} testID="andeel-reply-stop-failed" /> : null}
+    </View>
   );
 }
 
@@ -509,7 +541,8 @@ function OpeningRows({ openings, selection, copy, palette, language, contentWidt
   );
 }
 
-function ExchangeRow({ exchange, copy, palette, language, contentWidth, selection, utteranceBody, replyCompanion, exchangeTrailer, readerName, openings }: {
+function ExchangeRow({ exchange, copy, palette, language, contentWidth, selection, utteranceBody, replyCompanion, exchangeTrailer, readerName, openings, stop }: {
+  readonly stop: ReplyStop | null;
   readonly openings: readonly ConversationOpeningView[];
   readonly exchange: ConversationExchangeView;
   readonly readerName: string | null;
@@ -575,6 +608,8 @@ function ExchangeRow({ exchange, copy, palette, language, contentWidth, selectio
             {companion!.control}
           </Attributed>
         </View>
+      ) : replyStopped(exchange) ? (
+        <StatusLine text={copy.replyStopped} tone="waiting" side={theirs} palette={palette} language={language} testID={`andeel-reply-stopped-${exchange.userTurn.id}`} />
       ) : exchange.reply !== null && !failedWithoutWords ? (
         // ANDEEL — open on the World, from the opposite edge. No surface of its own.
         <View
@@ -601,7 +636,7 @@ function ExchangeRow({ exchange, copy, palette, language, contentWidth, selectio
       ) : exchange.replyState === 'FAILED' || failedWithoutWords ? (
         <StatusLine text={copy.replyFailed} tone="failure" side={theirs} palette={palette} language={language} testID={`andeel-reply-failed-${exchange.userTurn.id}`} />
       ) : (
-        <StatusLine text={copy.waitingForReply} tone="waiting" side={theirs} palette={palette} language={language} testID={`andeel-reply-pending-${exchange.userTurn.id}`} />
+        <WaitingLine stop={stop} copy={copy} side={theirs} palette={palette} language={language} testID={`andeel-reply-pending-${exchange.userTurn.id}`} />
       )}
       {controlOnly ? null : companionControl}
       {trailer === null ? null : <View testID={`andeel-exchange-trailer-${exchange.userTurn.id}`} style={{ alignSelf: 'stretch', marginTop: 20 }}>{trailer}</View>}
@@ -633,7 +668,9 @@ function SelectingExchangeRow({ exchange, copy, palette, language, contentWidth,
           </Attributed>
         </View>
       </Selectable>
-      {exchange.reply !== null && !replyWithoutWords(exchange) ? (
+      {replyStopped(exchange) ? (
+        <StatusLine text={copy.replyStopped} tone="waiting" side={theirs} palette={palette} language={language} testID={`andeel-reply-stopped-${exchange.userTurn.id}`} />
+      ) : exchange.reply !== null && !replyWithoutWords(exchange) ? (
         <Selectable id={exchange.reply.id} label={copy.replyTurnName(exchange.reply.content)} gap={REPLY_GAP} side={theirs} selection={selection} palette={palette} language={language}>
           <View
             testID={`andeel-reply-${exchange.reply.id}`}
@@ -677,11 +714,13 @@ export function ConversationSurface({
   utteranceBody = null,
   replyCompanion = null,
   exchangeTrailer = null,
+  replyStoppable = true,
   depthNameSuffix = null,
   readerName = null,
 }: ConversationSurfaceProps) {
   const ready = useConversationTypeface();
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
+  const composer = useComposerInput({ draft: state.draft, setDraft: controller.setDraft, send: controller.send });
   const palette = usePalette();
   const reduceMotion = useReduceMotion();
   const copy = conversationCopy(language);
@@ -696,7 +735,11 @@ export function ConversationSurface({
   const contentWidth = Math.max(0, width - insets.left - insets.right - THREAD_GUTTER * 2);
   // The rows re-render when the mode or the handed body changes; both are held by reference.
   const placed = useMemo(() => placeOpenings(state.exchanges, state.openings), [state.exchanges, state.openings]);
-  const rowInputs = useMemo(() => ({ selection, utteranceBody, replyCompanion, exchangeTrailer, readerName, placed }), [selection, utteranceBody, replyCompanion, exchangeTrailer, readerName, placed]);
+  // R3 WP3: the one reply that can be stopped, and how stopping it stands. In a call the call answers, and its own controls stop it.
+  const stopKey = replyStoppable ? stoppableReply(state) : null;
+  const stopPhase = state.stop?.key === stopKey ? state.stop?.phase ?? null : null;
+  const replyStop = useMemo<ReplyStop>(() => ({ phase: stopPhase, onStop: controller.stopReply }), [stopPhase, controller]);
+  const rowInputs = useMemo(() => ({ selection, utteranceBody, replyCompanion, exchangeTrailer, readerName, placed, stopKey, replyStop }), [selection, utteranceBody, replyCompanion, exchangeTrailer, readerName, placed, stopKey, replyStop]);
 
   useEffect(() => {
     controller.ensureHistory();
@@ -723,7 +766,7 @@ export function ConversationSurface({
     if (state.refused && !seen.refused) AccessibilityInfo.announceForAccessibility(copy.sendRefused);
     for (const exchange of state.exchanges) {
       if (exchange.reply !== null && !replyWithoutWords(exchange) && !seen.replies.has(exchange.reply.id) && seen.history === 'READY') {
-        AccessibilityInfo.announceForAccessibility(copy.replyTurnName(exchange.reply.content));
+        AccessibilityInfo.announceForAccessibility(replyStopped(exchange) ? copy.replyStopped : copy.replyTurnName(exchange.reply.content));
       }
       if ((exchange.replyState === 'FAILED' || replyWithoutWords(exchange)) && !seen.failed.has(exchange.userTurn.id) && seen.history === 'READY') {
         AccessibilityInfo.announceForAccessibility(copy.replyFailed);
@@ -942,7 +985,7 @@ export function ConversationSurface({
   const issuedShown = submission !== null && state.exchanges.some((exchange) => exchange.userTurn.idempotencyKey === submission.key);
   const waitingLine =
     submission !== null && submission.phase === 'AWAITING' && !issuedShown ? (
-      <StatusLine text={copy.waitingForReply} tone="waiting" side={theirs} palette={palette} language={language} testID="andeel-conversation-awaiting" />
+      <WaitingLine stop={stopKey === submission.key ? replyStop : null} copy={copy} side={theirs} palette={palette} language={language} testID="andeel-conversation-awaiting" />
     ) : null;
   // The provisional words follow the committed thread in the order they will be answered: the issued ones, the waiting
   // line for their reply, then the ones still waiting their turn.
@@ -1110,7 +1153,7 @@ export function ConversationSurface({
         testID="andeel-conversation-thread"
         data={state.exchanges}
         keyExtractor={(exchange) => exchange.userTurn.id}
-        renderItem={({ item }) => <ExchangeRow exchange={item} openings={rowInputs.placed.after.get(item.userTurn.id) ?? NO_OPENINGS} copy={copy} palette={palette} language={language} contentWidth={contentWidth} selection={rowInputs.selection} utteranceBody={rowInputs.utteranceBody} replyCompanion={rowInputs.replyCompanion} exchangeTrailer={rowInputs.exchangeTrailer} readerName={rowInputs.readerName} />}
+        renderItem={({ item }) => <ExchangeRow exchange={item} stop={rowInputs.stopKey !== null && rowInputs.stopKey === item.userTurn.idempotencyKey ? rowInputs.replyStop : null} openings={rowInputs.placed.after.get(item.userTurn.id) ?? NO_OPENINGS} copy={copy} palette={palette} language={language} contentWidth={contentWidth} selection={rowInputs.selection} utteranceBody={rowInputs.utteranceBody} replyCompanion={rowInputs.replyCompanion} exchangeTrailer={rowInputs.exchangeTrailer} readerName={rowInputs.readerName} />}
         extraData={rowInputs}
         // RECOVERY-01 Task 11: every loaded row is drawn on opening, so the end of the list is the newest turn and not an
         // estimate past the first ten rows (the list opened in the middle on the iPhone).
@@ -1230,8 +1273,8 @@ export function ConversationSurface({
             accessibilityLanguage={language}
             placeholder={copy.composerPlaceholder}
             placeholderTextColor={palette.tertiary}
-            value={state.draft}
-            onChangeText={controller.setDraft}
+            value={composer.value}
+            onChangeText={composer.onChangeText}
             // Never locked: the reader goes on writing while a reply is awaited (Task 11 Corrective Round 01).
             editable
             multiline
@@ -1257,7 +1300,7 @@ export function ConversationSurface({
           <View style={{ height: 1, backgroundColor: palette.tertiary }} />
         </View>
         {canSend ? (
-          <Control palette={palette} language={language} accessibilityLabel={copy.sendName} onPress={controller.send} testID="andeel-conversation-send" style={{ width: MIN_TARGET, alignItems: 'center' }}>
+          <Control palette={palette} language={language} accessibilityLabel={copy.sendName} onPress={composer.onSend} testID="andeel-conversation-send" style={{ width: MIN_TARGET, alignItems: 'center' }}>
             <Glyph name="send" color={palette.primary} direction={fallback} />
           </Control>
         ) : pending === 0 && composerEnd !== null ? (

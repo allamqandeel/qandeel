@@ -405,7 +405,7 @@ async function verifyBehaviour(scenario) {
     const stranger = await human();
     assert.deepEqual(await sessionMap(stranger, w.s2), { map: '42501', relations: '42501' }, 'the same refusal as another person\'s conversation');
     assert.ok((await moments(w.u, r1)).every((m) => m.outcome !== 'AVAILABLE' && !(m.shown ?? '').includes(WORDS)), 'its Replay shows nothing (0246)');
-    const listed = await tryAs('authenticated', w.u, 'public.list_conversation_sessions_v1(integer)', [50]);
+    const listed = await tryAs('authenticated', w.u, 'public.list_conversation_sessions_v2(integer,timestamptz,uuid)', [50, null, null]);
     assert.ok(Array.isArray(listed) && listed.some((p) => p.id === w.s2) && !listed.some((p) => p.id === w.s1), 'the catalogue omits it (0247)');
     const kept = await sessionMap(w.u, w.s2);
     assert.equal(kept.map.session_id, w.s2, 'the kept conversation\'s map is served');

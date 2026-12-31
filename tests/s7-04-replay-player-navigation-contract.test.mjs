@@ -325,7 +325,9 @@ const FROZEN = [
   // R3 WP1 RE-ANCHOR (HONOR round, H-2, approved by the Product Owner on 2026-12-30; a declared re-anchor): the two Personal topic sheets
   // scroll their content in `CosmosPeekScroll`, which gives it the room kept for the call bar while the keyboard is open. Their content, words,
   // acts and test ids are unchanged, and so is Replay. Previous pin: c24bea73.
-  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', '58b64488edfa62e70277eb2d991ddf548a94fcb6a64a3d8bb6a4d33e0e70d4aa'],
+  // R3 WP3 RE-ANCHOR (`QAN-BL-MOB-07`, 2026-12-31; a declared re-anchor): a topic name that was not kept is said in words beside its
+  // field, not only by its border. Nothing else changes, and no Replay surface mounts or reads this composition. Previous pin: 58b64488.
+  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', '95f55cdd30d790862067930a100738d3407ca101ee281c3ab8d44288efdcf7d7'],
 ];
 
 const shipped = () => {

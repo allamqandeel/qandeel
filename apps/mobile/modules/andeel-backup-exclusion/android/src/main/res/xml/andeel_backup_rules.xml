@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- S8B-03 (OD-6): unsent Voice Note drafts stay on this device. Shipped by modules/andeel-backup-exclusion; wired by plugins/with-andeel-voice-backup.js. -->
+<!-- S8B-03 (OD-6): unsent Voice Note drafts, and unsent written words (R3 WP3), stay on this device. Shipped by modules/andeel-backup-exclusion; wired by plugins/with-andeel-voice-backup.js. -->
 <full-backup-content>
   <exclude domain="file" path="andeel-voice-drafts/" />
   <exclude domain="file" path="Audio/" />
@@ -7,4 +7,8 @@
   <exclude domain="file" path="SQLite/andeel-voice-drafts.db-wal" />
   <exclude domain="file" path="SQLite/andeel-voice-drafts.db-shm" />
   <exclude domain="file" path="SQLite/andeel-voice-drafts.db-journal" />
+  <exclude domain="file" path="SQLite/andeel-conversation-drafts.db" />
+  <exclude domain="file" path="SQLite/andeel-conversation-drafts.db-wal" />
+  <exclude domain="file" path="SQLite/andeel-conversation-drafts.db-shm" />
+  <exclude domain="file" path="SQLite/andeel-conversation-drafts.db-journal" />
 </full-backup-content>

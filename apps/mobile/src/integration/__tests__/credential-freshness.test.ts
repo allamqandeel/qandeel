@@ -42,6 +42,7 @@ import {
 } from '../../runtime-entry/__fixtures__/runtime-entry';
 import { createManualForegroundSignal } from '../../runtime-entry';
 import { createEphemeralProductRecoveryStorage } from '../../recovery';
+import { createEphemeralContinuityStorage, createContinuityStore, startRequested } from '../../continuity';
 import { createIntegrationRuntime, type IntegrationRuntime } from '../runtime/integration-runtime';
 
 const READER = { userId: 'reader-1', accessToken: 'token-A' };
@@ -54,12 +55,16 @@ const BEARER_B = 'Bearer token-B';
 const wire = (http: HttpDouble) =>
   http.calls.map((call) => `${call.method} ${new URL(call.url).pathname} :: ${call.authorization ?? '<none>'}`);
 
-function build(http: HttpDouble, session: typeof READER, state: 'ACTIVE' | 'INACTIVE') {
+function build(http: HttpDouble, session: typeof READER, state: 'ACTIVE' | 'INACTIVE', started = true) {
+  // R3 WP3: the app in the conversation SESSION_A; `started: false` is one whose record was asked for and not confirmed.
+  const storage = createEphemeralContinuityStorage();
+  if (!started) void createContinuityStore(storage).change(session.userId, startRequested(SESSION_A));
   const auth = authPortDouble(session);
   const foreground = createManualForegroundSignal(state);
   // T-13: the Product recovery storage is a seam like the auth port. Without it the runtime builds the
   // real SQLite adapter, which fails closed under Jest — correct on a device, not what this proves.
   const built = createIntegrationRuntime({
+    continuity: { storage, process: { current: { owner: session.userId, sessionId: SESSION_A, started } } },
     config: TEST_CONFIG,
     authPort: auth,
     foreground,
@@ -108,7 +113,7 @@ describe('AC-01 — a token refresh reaches the wire without disturbing anything
     http.on('/temporal', () => ({ status: 200, body: snapshot({ sessionId: SESSION_A, liveHead: 1 }) }));
     http.on('/historical-projection', () => ({ status: 200, body: worldDisclosure(SESSION_A, 1, 1) }));
 
-    const { auth, runtime } = build(http, READER, 'INACTIVE');
+    const { auth, runtime } = build(http, READER, 'INACTIVE', false);
     const starting = runtime.start();
     await settle();
 
@@ -193,7 +198,7 @@ describe('AC-01 — a token refresh reaches the wire without disturbing anything
     const session = ready(runtime);
 
     // Everything so far is token A, including the bootstrap snapshot and projection.
-    expect(http.calls.length).toBeGreaterThanOrEqual(3);
+    expect(http.calls.length).toBeGreaterThanOrEqual(2);
     for (const call of http.calls) expect(call.authorization).toBe(BEARER_A);
     const beforeRefresh = http.calls.length;
 
@@ -203,7 +208,7 @@ describe('AC-01 — a token refresh reaches the wire without disturbing anything
     // Nothing was retired: the same session runtime, the same store, the same Session.
     expect(ready(runtime)).toBe(session);
     expect(ready(runtime).store).toBe(session.store);
-    expect(http.creates()).toHaveLength(1);
+    expect(http.creates()).toHaveLength(0);
     expect(http.calls).toHaveLength(beforeRefresh);
 
     // Path 4 — the live driver. The Session has moved on, so it pages both streams as well as
@@ -246,8 +251,7 @@ describe('AC-01 — a token refresh reaches the wire without disturbing anything
     http.on('/conversation/sessions', (request) => ({
       status: 201,
       body: {
-        // A second create must produce a DIFFERENT Session, or the assertion below proves nothing.
-        id: request.authorization === BEARER_A ? SESSION_A : '33333333-3333-4333-8333-333333333333',
+        id: (JSON.parse(request.body ?? '{}') as { clientRequestId: string }).clientRequestId,
         user_id: 'whoever',
         status: 'ACTIVE',
         channel: 'TEXT',
@@ -275,10 +279,11 @@ describe('AC-01 — a token refresh reaches the wire without disturbing anything
     expect(second.generation).not.toBe(first.generation);
     expect(second.store).not.toBe(first.store);
     expect(second.bundle.sessionId).not.toBe(first.bundle.sessionId);
-    expect(http.creates()).toHaveLength(2);
-    // The replacement's own create carried the replacement's token, never the retired reader's.
-    expect(http.creates()[0].authorization).toBe(BEARER_A);
-    expect(http.creates()[1].authorization).toBe(BEARER_B);
+    // The replacement's own create carries the replacement's token, never the retired reader's.
+    expect(http.creates()).toHaveLength(0);
+    await expect(second.bundle.start.ensure()).resolves.toBe(true);
+    expect(http.creates()).toHaveLength(1);
+    expect(http.creates()[0].authorization).toBe(BEARER_B);
 
     runtime.dispose();
   });

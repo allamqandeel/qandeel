@@ -263,7 +263,7 @@ describe('W1A-01 — the send flow as the Product Owner approved it', () => {
 
     // Both stand provisionally, in the order sent, with the waiting line after the one that is in flight.
     const order = () => walk(view.toJSON()).map((node) => node.props.testID).filter((id): id is string => typeof id === 'string' && /^andeel-(provisional-key|conversation-awaiting|utterance-|reply-)/u.test(id));
-    expect(order()).toEqual(['andeel-provisional-key-1', 'andeel-conversation-awaiting', 'andeel-provisional-key-2']);
+    expect(order()).toEqual(['andeel-provisional-key-1', 'andeel-conversation-awaiting', 'andeel-reply-stop', 'andeel-provisional-key-2']);
 
     const first = exchange('fixture: first', { key: 'key-1', reply: 'fixture: reply one' });
     await act(async () => {
@@ -271,7 +271,7 @@ describe('W1A-01 — the send flow as the Product Owner approved it', () => {
       await flush();
     });
     // The first is the confirmed exchange now; the second is the one in flight, under its own key.
-    expect(order()).toEqual([`andeel-utterance-${first.userTurn.id}`, `andeel-reply-${first.reply!.id}`, 'andeel-provisional-key-2', 'andeel-conversation-awaiting']);
+    expect(order()).toEqual([`andeel-utterance-${first.userTurn.id}`, `andeel-reply-${first.reply!.id}`, 'andeel-provisional-key-2', 'andeel-conversation-awaiting', 'andeel-reply-stop']);
     expect(transport.submissions.map((s) => s.submission)).toEqual([
       { content: 'fixture: first', idempotencyKey: 'key-1' },
       { content: 'fixture: second', idempotencyKey: 'key-2' },

@@ -18,7 +18,7 @@ export interface ConversationSession {
 
 /**
  * COSMOS E-2 corrections, Slice B (the Product Owner's D-2, 2026-11-20): one row of the person's own conversation catalog
- * (migration 0197, `list_conversation_sessions_v1`). `title` is the current MANUAL title or null; `opening` is the
+ * (migration 0327, `list_conversation_sessions_v2`). `title` is the current MANUAL title or null; `opening` is the
  * person's own first message, excerpted (at most 120 characters), the only "suggested title" - never an AI name.
  */
 export interface ConversationSessionCatalogEntry extends ConversationSession {
@@ -28,6 +28,8 @@ export interface ConversationSessionCatalogEntry extends ConversationSession {
   opening: string | null;
   last_turn_at: string | null;
   turn_count: number;
+  /** R3 WP3 (0327): the instant the list is ordered by; with `id`, where the next page begins. */
+  listed_at: string;
 }
 
 /** The appended manual title of one owned Session (migration 0197, `set_conversation_session_title_v1`). */

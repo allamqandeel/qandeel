@@ -436,7 +436,8 @@ function assertIntegratedContextBudgetContract(world) {
     violated('the Orchestrator no longer calls the retired ContextBuilder assembly');
   // RE-PINNED by ISR-01 Stage 5 (CA-S5-01): the ONE assembly is inside the ONE Personal builder, which every surface uses.
   const assemblyAt = world.orchestrator.indexOf('const assembled = await personalReply.assemble({');
-  const generateAt = world.orchestrator.indexOf('this.router.generate(assembled.request)');
+  // RE-ANCHORED by R3 WP3 (contract v2 D5; 2026-12-31; a declared re-anchor): the one request is unchanged; the person's stop signal travels beside it.
+  const generateAt = world.orchestrator.indexOf('this.router.generate(assembled.request, { signal: stop.signal })');
   if (assemblyAt < 0) violated('the ONE QIR-004 normalized provider-request assembly exists in the Orchestrator');
   if (generateAt < 0) violated('the Orchestrator passes the ONE assembled request directly to the router');
   if (!(assemblyAt < generateAt))
@@ -841,8 +842,8 @@ test('B2 - anti-vacuity: the real guard rejects every named regression', () => {
     }],
     ['the Orchestrator rebuilt its own final request after assembly', {
       orchestrator: shipped.orchestrator.replace(
-        'this.router.generate(assembled.request)',
-        'this.router.generate({ ...assembled.request, memoryContext })',
+        'this.router.generate(assembled.request, { signal: stop.signal })',
+        'this.router.generate({ ...assembled.request, memoryContext }, { signal: stop.signal })',
       ),
     }],
     // IP-IMP-01 re-anchor (validation only): the Behavioral Runtime guidance now takes the owner's interaction
@@ -915,8 +916,8 @@ test('B2 - anti-vacuity: the real guard rejects every named regression', () => {
     }],
     ['what was received was recorded before the provider call', {
       orchestrator: shipped.orchestrator.replace(
-        "      const candidate = await this.engine('model_router',selection.path,()=>this.router.generate(assembled.request));",
-        "      await this.recordSupply(userId, userTurn, assembled);\n      const candidate = await this.engine('model_router',selection.path,()=>this.router.generate(assembled.request));",
+        "      const candidate = await this.engine('model_router',selection.path,()=>this.router.generate(assembled.request, { signal: stop.signal }));",
+        "      await this.recordSupply(userId, userTurn, assembled);\n      const candidate = await this.engine('model_router',selection.path,()=>this.router.generate(assembled.request, { signal: stop.signal }));",
       ),
     }],
     ['a failed supply record could fail the reply', {

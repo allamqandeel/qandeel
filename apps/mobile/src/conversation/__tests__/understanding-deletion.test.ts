@@ -134,9 +134,9 @@ describe('ISR-01 S1-D — the CURRENT world drops a deleted topic and never show
 });
 
 describe('ISR-01 S1-D — the conversation catalog drops a deleted conversation and never lists it again', () => {
-  const entry = (sessionId: string): ConversationCatalogEntry => ({ sessionId, status: 'IDLE', createdAt: '2026-12-01T00:00:00.000Z', title: null, opening: null, lastTurnAt: null, turnCount: 0 });
+  const entry = (sessionId: string): ConversationCatalogEntry => ({ sessionId, status: 'IDLE', createdAt: '2026-12-01T00:00:00.000Z', title: null, opening: null, lastTurnAt: null, turnCount: 0, listedAt: '2026-12-01T00:00:00.000Z' });
   const transport = (server: ReturnType<typeof endpoint>, counted: { reads: number }) => ({
-    listSessions: async () => { counted.reads += 1; return { kind: 'LISTED' as const, entries: [entry(SESSION_1), entry(SESSION_2)] }; },
+    listSessions: async () => { counted.reads += 1; return { kind: 'LISTED' as const, entries: [entry(SESSION_1), entry(SESSION_2)], hasOlder: false }; },
     renameSession: async () => ({ kind: 'UNAVAILABLE' as const, detail: 'x' }),
     setThreadAlias: async () => ({ kind: 'UNAVAILABLE' as const, detail: 'x' }),
     deleteConversation: server.send,

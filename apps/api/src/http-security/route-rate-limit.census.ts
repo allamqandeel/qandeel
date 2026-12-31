@@ -64,7 +64,7 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   'GET /conversation/sessions/:sessionId': 'CONVERSATION',
   'GET /conversation/sessions/:sessionId/turns': 'CONVERSATION',
   'POST /conversation/sessions/:sessionId/turns': 'CONVERSATION',
-  'PATCH /conversation/sessions/:sessionId/turns/:turnId/cancel': 'CONVERSATION',
+  'POST /conversation/sessions/:sessionId/turns/stop': 'CONVERSATION',
   'GET /conversation/sessions/:sessionId/temporal': 'CONVERSATION',
   'GET /conversation/sessions/:sessionId/temporal/events': 'CONVERSATION',
   'GET /conversation/sessions/:sessionId/temporal/live-focus-events': 'CONVERSATION',

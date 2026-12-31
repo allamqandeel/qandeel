@@ -206,7 +206,7 @@ function buildProofRuntime(activity: ReturnType<typeof createValidationActivity>
     httpFetch: fetch,
     // Foreground: attention reads only in the foreground. The VPORT-01 world serves the live driver's routes too.
     foreground: createManualForegroundSignal('ACTIVE'),
-    recoveryStorage: createEphemeralProductRecoveryStorage(),
+    continuity: world.continuity, recoveryStorage: createEphemeralProductRecoveryStorage(),
   });
   if (!built.ok) throw new Error(`the A3-01 proof runtime could not be built: ${built.phase.detail}`);
   return built.runtime;

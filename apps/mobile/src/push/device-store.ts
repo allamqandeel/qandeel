@@ -15,7 +15,7 @@
  * The mechanism is the officially documented `expo-sqlite/kv-store` the auth, recovery and appearance stores already use,
  * in its OWN database file, so it can never read or clobber any of theirs. The push token is never stored here.
  */
-import { SQLiteStorage } from 'expo-sqlite/kv-store';
+import { openDeviceStorage } from '../device-storage';
 
 export const PUSH_DATABASE_NAME = 'andeel-push.db';
 const INSTALLATION_KEY = 'qandeel.push.installation.v1';
@@ -50,20 +50,19 @@ export function newInstallationId(random: (bytes: Uint8Array) => Uint8Array = ra
 }
 
 export function createPushDeviceStore(databaseName: string = PUSH_DATABASE_NAME): PushDeviceStore {
-  let storage: SQLiteStorage | null = null;
-  const open = () => (storage ??= new SQLiteStorage(databaseName));
+  const store = openDeviceStorage(databaseName);
   return {
     installationId() {
-      const existing = open().getItemSync(INSTALLATION_KEY);
+      const existing = store.getItemSync(INSTALLATION_KEY);
       if (typeof existing === 'string' && UUID.test(existing)) return existing;
       const created = newInstallationId();
-      open().setItemSync(INSTALLATION_KEY, created);
+      store.setItemSync(INSTALLATION_KEY, created);
       return created;
     },
-    educationDeclined: () => open().getItemSync(EDUCATION_KEY) === 'DECLINED',
-    declineEducation: () => open().setItemSync(EDUCATION_KEY, 'DECLINED'),
-    osPromptShown: () => open().getItemSync(PROMPT_KEY) === 'SHOWN',
-    markOsPromptShown: () => open().setItemSync(PROMPT_KEY, 'SHOWN'),
+    educationDeclined: () => store.getItemSync(EDUCATION_KEY) === 'DECLINED',
+    declineEducation: () => store.setItemSync(EDUCATION_KEY, 'DECLINED'),
+    osPromptShown: () => store.getItemSync(PROMPT_KEY) === 'SHOWN',
+    markOsPromptShown: () => store.setItemSync(PROMPT_KEY, 'SHOWN'),
   };
 }
 

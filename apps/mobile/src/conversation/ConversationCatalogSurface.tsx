@@ -32,7 +32,7 @@ const HEADER_MIN_HEIGHT = 56;
 const TITLE_MAX = 80;
 
 export type ConversationSwitchTarget =
-  | { readonly kind: 'NEW'; readonly clientRequestId: string }
+  | { readonly kind: 'NEW' }
   /** `sp` (COSMOS E-2 Slice A): once the conversation is READY, stand on this Session Position (the topic's source moment). */
   | { readonly kind: 'OPEN'; readonly sessionId: string; readonly sp?: number; readonly land?: ConversationLandingRequest };
 
@@ -55,10 +55,10 @@ export interface ConversationCatalogSurfaceProps {
   readonly onBack: () => void;
   /** The integration owner's switch. A fresh request identity is minted here per New-chat tap, never reused. */
   readonly onSwitch: (target: ConversationSwitchTarget) => Promise<ConversationSwitchOutcome>;
-  readonly mintRequestId: () => string;
+
 }
 
-export function ConversationCatalogSurface({ controller, language, insets, onBack, onSwitch, mintRequestId }: ConversationCatalogSurfaceProps) {
+export function ConversationCatalogSurface({ controller, language, insets, onBack, onSwitch }: ConversationCatalogSurfaceProps) {
   const palette = usePalette();
   const copy = conversationCatalogCopy(language);
   const writing = language === 'ar' ? 'rtl' : 'ltr';
@@ -98,7 +98,7 @@ export function ConversationCatalogSurface({ controller, language, insets, onBac
     if (result !== 'DELETED') return;
     setConfirming(null);
     // DEC-15: the deleted conversation was the open one; leave it for a new one (the existing switch).
-    if (wasOpen) await switchTo({ kind: 'NEW', clientRequestId: mintRequestId() });
+    if (wasOpen) await switchTo({ kind: 'NEW' });
   };
 
   const startRename = (entry: ConversationCatalogEntry) => {
@@ -207,7 +207,7 @@ export function ConversationCatalogSurface({ controller, language, insets, onBac
         </Text>
       </View>
       <View style={{ paddingStart: startEdge, paddingEnd: endEdge, paddingBottom: 6 }}>
-        <Control palette={palette} language={language} accessibilityLabel={copy.newChat} onPress={() => void switchTo({ kind: 'NEW', clientRequestId: mintRequestId() })} testID="andeel-conversation-new" style={{ minHeight: MIN_TARGET, justifyContent: 'center' }}>
+        <Control palette={palette} language={language} accessibilityLabel={copy.newChat} onPress={() => void switchTo({ kind: 'NEW' })} testID="andeel-conversation-new" style={{ minHeight: MIN_TARGET, justifyContent: 'center' }}>
           <Text style={{ ...typeStyle('action'), color: palette.primary, writingDirection: writing }}>{`+ ${copy.newChat}`}</Text>
         </Control>
         {busy ? <Text testID="andeel-conversation-busy" style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>{copy.busy}</Text> : null}
@@ -228,6 +228,18 @@ export function ConversationCatalogSurface({ controller, language, insets, onBac
           renderItem={({ item }) => row(item)}
           contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}
           keyboardShouldPersistTaps="handled"
+          onEndReached={() => { if (state.older === 'MORE') controller.loadOlder(); }}
+          onEndReachedThreshold={1}
+          ListFooterComponent={state.older === 'LOADING' ? (
+            <Text testID="andeel-conversation-older-loading" style={{ ...typeStyle('metadata'), color: palette.tertiary, paddingStart: startEdge, paddingEnd: endEdge, writingDirection: writing }}>{copy.loading}</Text>
+          ) : state.older === 'UNAVAILABLE' ? (
+            <View style={{ paddingStart: startEdge, paddingEnd: endEdge }}>
+              <Text testID="andeel-conversation-older-unavailable" style={{ ...typeStyle('supporting'), color: palette.secondary, writingDirection: writing }}>{copy.unavailable}</Text>
+              <Control palette={palette} language={language} accessibilityLabel={copy.tryAgain} onPress={controller.loadOlder} testID="andeel-conversation-older-retry" style={{ alignSelf: 'flex-start', minHeight: MIN_TARGET, justifyContent: 'center' }}>
+                <Text style={{ ...typeStyle('action'), color: palette.primary }}>{copy.tryAgain}</Text>
+              </Control>
+            </View>
+          ) : null}
         />
       )}
     </View>

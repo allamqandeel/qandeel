@@ -47,7 +47,8 @@ export class ContextBuilderService implements ContextBuilder {
     return [
       ...authoritativeExchanges.flatMap(({ userTurn, assistantTurn }) => [
         { role: 'USER' as const, content: userTurn.content },
-        { role: 'ASSISTANT' as const, content: assistantTurn.content },
+        // R3 WP3: a reply the person stopped before any of it, or heard nothing of, has no words to give the model.
+        ...(assistantTurn.content === '' ? [] : [{ role: 'ASSISTANT' as const, content: assistantTurn.content }]),
       ]),
       { role: 'USER' as const, content: sourceTurn.content },
     ];

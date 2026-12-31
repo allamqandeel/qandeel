@@ -28,7 +28,7 @@ function buildProofRuntime(world: S704ProofWorld = createS704ProofWorld()): Inte
     httpFetch: world.fetch,
     // No live polling in the proof: the scripted world has no later deliveries to catch up on.
     foreground: createManualForegroundSignal('INACTIVE'),
-    recoveryStorage: createEphemeralProductRecoveryStorage(),
+    continuity: world.continuity, recoveryStorage: createEphemeralProductRecoveryStorage(),
   });
   if (!built.ok) throw new Error(`the S7-04 proof runtime could not be built: ${built.phase.detail}`);
   return built.runtime;

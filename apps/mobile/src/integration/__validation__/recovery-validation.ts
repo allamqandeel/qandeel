@@ -16,7 +16,11 @@
  * writes one record through the production recovery store and codec, so that a Session the SERVER
  * populated for this identity can become the active one without a Product surface to navigate to it.
  * The server then decides whether that Session is really this identity's: an adopted foreign Session
- * must produce `RECOVERY_FAILED`, never a world.
+ * must produce `BOOTSTRAP_FAILED`, never a world.
+ *
+ * R3 WP3 (contract v2 §5.1): a new opening resumes a conversation only when something in it is unfinished. So the "before"
+ * procedures leave real unsent words in the composer, and every "after" one proves both at once: the kept words brought the
+ * reader back to their conversation, and the T-13 viewpoint brought them back to where they stood in it.
  *
  * ## Evidence
  *
@@ -33,6 +37,7 @@
  */
 
 import { initialCameraIntent } from '../../map';
+import { createContinuityStorage, createContinuityStore, opened, workHeld } from '../../continuity';
 import { createProductRecoveryStore, productRecoveryRecord } from '../../recovery';
 import { sessionPosition } from '../../state';
 import {
@@ -123,12 +128,7 @@ function describeBootstrapFailure(failure: BootstrapFailureOf): string {
 
 function describePhase(phase: IntegrationPhase): string {
   if (phase.kind === 'READY') return `phase=READY ${describeSession(phase.runtime)}`;
-  if (phase.kind === 'RECOVERY_FAILED') {
-    const failure = phase.failure;
-    const detail =
-      failure.kind === 'SESSION_INVALID' ? describeBootstrapFailure(failure.failure) : failure.kind === 'RECORD_INVALID' ? failure.reason : 'storage';
-    return `phase=RECOVERY_FAILED failure=${failure.kind}/${detail}`;
-  }
+
   if (phase.kind === 'BOOTSTRAP_FAILED') return `phase=BOOTSTRAP_FAILED failure=${describeBootstrapFailure(phase.failure)}`;
   return `phase=${phase.kind}`;
 }
@@ -152,6 +152,9 @@ async function settled(runtime: IntegrationRuntime, timeoutMs = 30_000): Promise
 
 const CONFIG_REFUSED = (phase: RecoveryRunKind, detail: string): RecoveryValidationReport =>
   report(phase, [step('T13-0', 'the build carries public configuration', 'FAIL', `config refused: ${detail}`)]);
+
+/** The unsent words a procedure leaves behind. Not a person's: a constant of this harness. */
+const UNSENT = 'validation: unfinished words';
 
 /** Build and start the real runtime, or report why it could not be built. */
 async function launch(phase: RecoveryRunKind): Promise<{ ok: true; runtime: IntegrationRuntime } | { ok: false; report: RecoveryValidationReport }> {
@@ -209,6 +212,10 @@ async function before(inputs: RecoveryValidationInputs): Promise<RecoveryValidat
   const phase = await settled(runtime);
   steps.push(step('T13-B.2', 'the Product reaches READY only after the authoritative snapshot', phase.kind === 'READY' ? 'PASS' : 'FAIL', describePhase(phase)));
   if (phase.kind === 'READY') {
+    // The first act creates the record; the words then stay unfinished for the kill that follows.
+    const created = await phase.runtime.bundle.start.ensure();
+    steps.push(step('T13-B.4', 'the first act gives the new conversation its record on the server', created ? 'PASS' : 'FAIL', describeSession(phase.runtime)));
+    phase.runtime.conversation.setDraft(UNSENT);
     await phase.runtime.recovery.writer.settled();
     const writer = phase.runtime.recovery.writer.status();
     steps.push(step('T13-B.3', 'the recovery LOCATOR was committed to the separate Product recovery store', writer.committed >= 1 ? 'PASS' : 'FAIL', describeSession(phase.runtime)));
@@ -229,6 +236,8 @@ async function after(kind: 'RECOVERY_AFTER'): Promise<RecoveryValidationReport> 
   const resumed = phase.kind === 'READY' && phase.runtime.recovery.origin === 'RESUMED';
   steps.push(step('T13-A.2', 'the Product is READY through RESUME: the stored Session locator was validated against the server, and no Session was created', resumed ? 'PASS' : 'FAIL', describePhase(phase)));
   if (phase.kind === 'READY') {
+    const kept = phase.runtime.conversation.getState().draft === UNSENT;
+    steps.push(step('T13-A.5', 'the unsent words survived the restart, in their own conversation, unsent', kept ? 'PASS' : 'FAIL', `draft=${kept ? 'kept' : 'missing'}`));
     const state = phase.runtime.store.getState();
     // Fresh live truth: the record holds no Live Head, so whatever LH is here came from the server now.
     steps.push(step('T13-A.3', 'LH / LF are the fresh server mirrors, and the effective TC is derived from them and the recovered mode', 'PASS', `lh=${state.live.LH === null ? 'null' : state.live.LH} lf=${state.live.LF.value.kind} tm=${state.temporal.kind === 'PINNED' ? `PINNED(${state.temporal.at})` : 'FOLLOW_LIVE'}`));
@@ -256,8 +265,8 @@ async function afterRefused(): Promise<RecoveryValidationReport> {
   if (!launched.ok) return launched.report;
   const { runtime } = launched;
   const phase = await settled(runtime);
-  const refused = phase.kind === 'RECOVERY_FAILED' && phase.failure.kind === 'SESSION_INVALID';
-  steps.push(step('T13-F.1', 'a stored Session the server refuses fails closed: RECOVERY_FAILED, no replacement Session, no world', refused ? 'PASS' : 'FAIL', `${describeAuth(runtime)} ${describePhase(phase)}`));
+  const refused = phase.kind === 'BOOTSTRAP_FAILED' && phase.failure.kind === 'SNAPSHOT';
+  steps.push(step('T13-F.1', 'a stored Session the server refuses fails closed: BOOTSTRAP_FAILED, no replacement Session, no world', refused ? 'PASS' : 'FAIL', `${describeAuth(runtime)} ${describePhase(phase)}`));
   return report('RECOVERY_AFTER_REFUSED', steps);
 }
 
@@ -290,6 +299,9 @@ async function adopt(inputs: RecoveryValidationInputs): Promise<RecoveryValidati
     sequence,
   );
   const outcome = await store.write(record);
+  const continuity = createContinuityStore(createContinuityStorage());
+  const adopted = inputs.sessionId;
+  await continuity.change(state.userId, (held) => workHeld(adopted, { draft: UNSENT, unsent: [] })(opened(adopted)(held)));
   steps.push(
     step(
       'T13-D.1',
@@ -363,7 +375,7 @@ async function replacement(inputs: RecoveryValidationInputs): Promise<RecoveryVa
   }
   const bPhase = await settled(runtime);
   const bSession = bPhase.kind === 'READY' ? bPhase.runtime.bundle.sessionId : null;
-  steps.push(step('T13-R.1', 'identity B reaches READY through its OWN namespace: a FRESH Session, never A’s', bPhase.kind === 'READY' && bPhase.runtime.recovery.origin === 'FRESH' ? 'PASS' : 'FAIL', describePhase(bPhase)));
+  steps.push(step('T13-R.1', 'identity B reaches READY in a new conversation of its own, with nothing of A’s one tap away', bPhase.kind === 'READY' && bPhase.runtime.recovery.origin === 'NEW' ? 'PASS' : 'FAIL', describePhase(bPhase)));
   if (bPhase.kind === 'READY') await bPhase.runtime.recovery.writer.settled();
 
   await runtime.auth.signOut();
@@ -374,7 +386,11 @@ async function replacement(inputs: RecoveryValidationInputs): Promise<RecoveryVa
   }
   const aPhase = await settled(runtime);
   const aSession = aPhase.kind === 'READY' ? aPhase.runtime.bundle.sessionId : null;
-  const resumedOwn = aPhase.kind === 'READY' && aPhase.runtime.recovery.origin === 'RESUMED' && aSession !== null && aSession !== bSession;
-  steps.push(step('T13-R.2', 'identity A resumes A’s OWN record: RESUMED, and a different Session than B’s', resumedOwn ? 'PASS' : 'FAIL', `${describePhase(aPhase)} bSession=${bSession ?? 'none'}`));
+  // R3 WP3: signing out deleted A's unsent words, so A opens a new conversation too, with A's own previous one one tap away.
+  const previous = aPhase.kind === 'READY' ? aPhase.runtime.previousConversation() : null;
+  const reopened = previous === null ? 'NONE' : await runtime.switchConversation({ kind: 'OPEN', sessionId: previous });
+  const own = await settled(runtime);
+  const returned = reopened === 'SWITCHED' && own.kind === 'READY' && own.runtime.bundle.sessionId === previous && aSession !== bSession && previous !== bSession;
+  steps.push(step('T13-R.2', 'identity A returns to A’s OWN previous conversation in one act, a different Session than B’s', returned ? 'PASS' : 'FAIL', `${describePhase(own)} bSession=${bSession ?? 'none'}`));
   return report('RECOVERY_REPLACEMENT', steps);
 }

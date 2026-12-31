@@ -96,6 +96,8 @@ export interface AnalysisCopy {
   readonly topicNameField: string;
   readonly saveName: string;
   readonly cancelName: string;
+  /** R3 WP3 (`QAN-BL-MOB-07`). APPROVED (Product Owner, 2026-12-31). */
+  readonly nameNotSaved: string;
   /** The act that opens the conversation at the moment the topic began (the same conversation, or another one). */
   readonly openSource: string;
 
@@ -216,6 +218,7 @@ const AR: AnalysisCopy = Object.freeze<AnalysisCopy>({
   topicNameField: 'اسم الموضوع',
   saveName: 'حفظ',
   cancelName: 'إلغاء',
+  nameNotSaved: 'لم يُحفظ الاسم. أعد المحاولة.',
   openSource: 'فتح المحادثة الأصلية',
   // APPROVED 2026-11-21 — COSMOS E-2 Product Copy Gate (Slice C), PO decision
   worldModeThisConversation: 'هذه المحادثة',
@@ -281,6 +284,7 @@ const EN: AnalysisCopy = Object.freeze<AnalysisCopy>({
   topicNameField: 'Topic name',
   saveName: 'Save',
   cancelName: 'Cancel',
+  nameNotSaved: "The name wasn't saved. Try again.",
   openSource: 'Open the original conversation',
   // APPROVED 2026-11-21 — COSMOS E-2 Product Copy Gate (Slice C), PO decision
   worldModeThisConversation: 'This conversation',

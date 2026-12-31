@@ -90,8 +90,8 @@ export class OpenAIModelRouter implements ModelRouter {
     private readonly streamingClient?: OpenAIStreamingResponsesClient,
   ) {}
 
-  generate(request: ModelRouterRequest): Promise<ModelRouterResult> {
-    return runWithAiUsageProcessingPath(request.path, () => this.generateWithinBudget(request));
+  generate(request: ModelRouterRequest, options?: { readonly signal?: AbortSignal }): Promise<ModelRouterResult> {
+    return runWithAiUsageProcessingPath(request.path, () => this.generateWithinBudget(request, options?.signal));
   }
 
   /**
@@ -99,25 +99,29 @@ export class OpenAIModelRouter implements ModelRouter {
    * only after a TRANSIENT failure and only when the provider's retry guidance still fits. Each attempt is its own
    * accounted ledger row; a permanent, refused, timed-out or interrupted attempt is final.
    */
-  private async generateWithinBudget(request: ModelRouterRequest): Promise<ModelRouterResult> {
+  private async generateWithinBudget(request: ModelRouterRequest, signal?: AbortSignal): Promise<ModelRouterResult> {
     const deadline = Date.now() + request.latencyBudgetMs;
     for (let attempt = 1; ; attempt += 1) {
-      const outcome = await this.generateOnce(request, deadline - Date.now());
+      const outcome = await this.generateOnce(request, deadline - Date.now(), signal);
       if (outcome.kind === 'RESULT') return outcome.result;
       const decision = retryDecision({ failure: outcome.failure, attempt, answerStarted: false, remainingMs: deadline - Date.now() });
       this.telemetry?.recordOperationalOutcome('MODEL_PROVIDER_ATTEMPT', 'fail', providerFailureOutcome(outcome.failure, decision.retry));
       if (!decision.retry) throw new ModelRouterProviderError(undefined, outcome.failure.kind);
-      await pause(decision.delayMs);
+      if (!(await pause(decision.delayMs, signal))) throw new ModelRouterProviderError(undefined, 'INTERRUPTED');
     }
   }
 
-  private async generateOnce(request: ModelRouterRequest, budgetMs: number): Promise<{ kind: 'RESULT'; result: ModelRouterResult } | { kind: 'FAILED'; failure: ProviderFailure }> {
+  private async generateOnce(request: ModelRouterRequest, budgetMs: number, signal?: AbortSignal): Promise<{ kind: 'RESULT'; result: ModelRouterResult } | { kind: 'FAILED'; failure: ProviderFailure }> {
     assertForegroundProviderBudget();
     const modelConfiguration = this.config.resolveModel(request.path);
     const timeout = Math.max(1, Math.min(budgetMs, this.config.timeoutMs));
     const controller = new AbortController();
     let abortCause: ProviderAbortCause = null;
-    const timer = setTimeout(() => { abortCause = 'DEADLINE'; noteProviderAbortCause(controller.signal, 'DEADLINE'); controller.abort(); }, timeout);
+    const abortFor = (cause: Exclude<ProviderAbortCause, null>) => { abortCause ??= cause; noteProviderAbortCause(controller.signal, cause); controller.abort(); };
+    const timer = setTimeout(() => abortFor('DEADLINE'), timeout);
+    const stopped = () => abortFor('EXTERNAL');
+    if (signal?.aborted) stopped();
+    else signal?.addEventListener('abort', stopped, { once: true });
     const rendered = renderModelRequest(request);
     const serverGuidance = rendered.instructions;
 
@@ -159,6 +163,7 @@ export class OpenAIModelRouter implements ModelRouter {
     } catch {
       return { kind: 'FAILED', failure: { kind: 'UNKNOWN', retryAfterMs: null } };
     } finally {
+      signal?.removeEventListener('abort', stopped);
       clearTimeout(timer);
     }
   }

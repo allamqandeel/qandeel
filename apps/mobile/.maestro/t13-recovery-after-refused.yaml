@@ -1,6 +1,6 @@
 # T-13 recovery validation — AFTER adopting a Session the server does not attribute to this identity.
 #
-# The pass condition is RECOVERY_FAILED with SESSION_INVALID: the stored locator was validated against
+# The pass condition is BOOTSTRAP_FAILED at the SNAPSHOT (R3 WP3; RECOVERY_FAILED before it): the stored locator was validated against
 # server authority and refused, no replacement Session was minted, and no world was shown. A READY here
 # would mean a foreign Session became this identity's, which is the failure this phase exists to detect.
 appId: com.andeel.mobile
@@ -23,6 +23,6 @@ appId: com.andeel.mobile
 - assertVisible:
     id: "t1204-step-T13-F.1"
 - assertVisible:
-    text: "(?s).*phase=RECOVERY_FAILED failure=SESSION_INVALID.*"
+    text: "(?s).*phase=BOOTSTRAP_FAILED failure=SNAPSHOT.*"
 - assertVisible:
     text: "RECOVERY_AFTER_REFUSED — allPassed=true"

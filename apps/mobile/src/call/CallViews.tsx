@@ -17,8 +17,9 @@
  * Every word is a Live Call copy row (`live-call-copy.ts`), every one PROPOSED until the Copy Gate decides.
  */
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
-import { AccessibilityInfo, Linking, Text, View } from 'react-native';
+import { AccessibilityInfo, Text, View } from 'react-native';
 
+import { openPhoneSettings } from '../continuity/device-settings';
 import { Control, Glyph, MIN_TARGET, readerDirection, readerSide, typeStyle, usePalette } from '../conversation';
 import type { ConversationPalette, ConversationReplyCompanion } from '../conversation';
 import { CallRail } from '../iconography';
@@ -184,7 +185,7 @@ export function CallNoticeLine({ owner, language }: { readonly owner: CallOwner;
         {copy.notice[state.notice]}
       </Text>
       {state.notice === 'MIC_PERMISSION' ? (
-        <Control palette={palette} language={language} accessibilityLabel={copy.openSettings} onPress={() => void Linking.openSettings()} testID={`${CALL_NOTICE_TEST_ID}:settings`} style={{ paddingHorizontal: 12 }}>
+        <Control palette={palette} language={language} accessibilityLabel={copy.openSettings} onPress={() => void openPhoneSettings()} testID={`${CALL_NOTICE_TEST_ID}:settings`} style={{ paddingHorizontal: 12 }}>
           <Text style={{ ...typeStyle('action'), color: palette.restInk }}>{copy.openSettings}</Text>
         </Control>
       ) : null}
@@ -355,7 +356,7 @@ export function useCallSurface(
     return { composerEnd: null, aboveComposer: null, exchangeTrailer, replyCompanion, threadHead, threadTail, depthNameSuffix: null, live: false };
   }
   return {
-    composerEnd: live ? null : <CallEntryControl owner={owner} language={language} />,
+    composerEnd: live || !owner.offered ? null : <CallEntryControl owner={owner} language={language} />,
     aboveComposer: live ? <CallLine owner={owner} language={language} /> : <CallNoticeLine owner={owner} language={language} />,
     exchangeTrailer,
     replyCompanion,

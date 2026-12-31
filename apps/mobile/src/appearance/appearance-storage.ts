@@ -14,7 +14,7 @@
  * Every key is derived from the authenticated owner's user id, so identity B reads B's key and can never be
  * handed A's choice; signing out deletes nothing, and A's choice is there again at A's next sign-in.
  */
-import { SQLiteStorage } from 'expo-sqlite/kv-store';
+import { openDeviceStorage } from '../device-storage';
 
 import { isAppearancePreference, type AppearancePreference, type AppearancePreferenceStore } from './appearance-authority';
 
@@ -35,15 +35,14 @@ export function appearanceKeyFor(userId: string): string {
  * opened on first use, so a host that never binds an identity never opens it.
  */
 export function createAppearancePreferenceStore(databaseName: string = APPEARANCE_DATABASE_NAME): AppearancePreferenceStore {
-  let storage: SQLiteStorage | null = null;
-  const open = () => (storage ??= new SQLiteStorage(databaseName));
+  const store = openDeviceStorage(databaseName);
   return {
     read(userId) {
-      const value = open().getItemSync(appearanceKeyFor(userId));
+      const value = store.getItemSync(appearanceKeyFor(userId));
       return isAppearancePreference(value) ? value : null;
     },
     write(userId, preference) {
-      open().setItemSync(appearanceKeyFor(userId), preference);
+      store.setItemSync(appearanceKeyFor(userId), preference);
     },
   };
 }

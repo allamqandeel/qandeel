@@ -278,7 +278,9 @@ test('THE CUTOVER: ONLY the FINAL chain is wired, the temporary T-03A2-only writ
   assert.match(conversationService, /return this\.establishSemanticChain\(userId, await this\.orchestrator\.orchestrate\(/u);
   // RE-PINNED by S8B-03 CP1 (2026-10-31): 3 → 4. runCommittedTurn (a Voice Note's one committed user turn) is the fourth
   // orchestrated path, and it re-enters the same FINAL chain; there is still no temporal-only path and no fallback.
-  assert.equal((stripComments(conversationService).match(/this\.establishSemanticChain\(/gu) ?? []).length, 4);
+  // RE-ANCHORED by R3 WP3 (contract v2 D5; 2026-12-31; a declared re-anchor): 4 → 5; a stopped reply's closed exchange enters the same FINAL chain and generates nothing.
+  assert.match(conversationService, /=> this\.establishSemanticChain\(userId, await this\.orchestrator\.stop\(/u);
+  assert.equal((stripComments(conversationService).match(/this\.establishSemanticChain\(/gu) ?? []).length, 5);
   assert.equal((stripComments(conversationService).match(/this\.orchestrator\.orchestrate\(/gu) ?? []).length, 4);
   assert.doesNotMatch(stripComments(conversationService), /ConversationTemporalEstablishmentService|establishTemporal|ConversationFocusEstablishmentService|ConversationThreadEstablishmentService|ConversationThreadLifecycleEstablishmentService|ConversationUnitRepository|catch \(\w+\) \{[^}]*temporal/u,
     'no temporal-only, B1-only, B1+B2-only or B3-only path and no fallback catch');

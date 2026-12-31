@@ -164,7 +164,7 @@ export function bindModelRouterToDisclosure(
   };
   const stream = router.stream;
   return {
-    generate: async (request) => { await check(); return router.generate(request); },
+    generate: async (request, options) => { await check(); return router.generate(request, options); },
     ...(stream ? { stream: async (request, options) => { await check(); return stream.call(router, request, options); } } : {}),
   };
 }

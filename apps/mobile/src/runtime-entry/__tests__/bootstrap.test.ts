@@ -15,6 +15,7 @@ import {
   snapshot,
   worldDisclosure,
 } from '../__fixtures__/runtime-entry';
+import { START_ANSWER_LIMIT_MS } from '../bootstrap/start-wait';
 import { createManualForegroundSignal } from '../lifecycle/foreground-signal';
 
 const ALICE = { userId: 'alice', accessToken: 'token-alice-1' };
@@ -321,4 +322,26 @@ test('P59 — the bootstrap writes nothing to any persistent store', async () =>
   await built.runtime.bootstrap();
   expect(writes).toEqual([]);
   built.runtime.dispose();
+});
+
+test('R3 WP3 (MOB-07) — a start the server never answers ends as unreachable, and its late answer changes nothing', async () => {
+  const http = httpDouble();
+  const held = gate();
+  serveHappyPath(http, { snapshot: snapshot({ liveHead: 7, liveFocusAtSp: 7 }) });
+  const { runtime } = await runtimeFor({ http: { ...http, fetch: async (url, init) => { if (/\/temporal(?:\/v2)?$/u.test(url)) await held.wait(); return http.fetch(url, init); } } });
+  jest.useFakeTimers();
+  try {
+    const starting = runtime.bootstrap({ existingSessionId: SESSION_A });
+    await jest.advanceTimersByTimeAsync(START_ANSWER_LIMIT_MS - 1);
+    let ended = false;
+    void starting.then(() => { ended = true; });
+    await jest.advanceTimersByTimeAsync(0);
+    expect(ended).toBe(false);
+    await jest.advanceTimersByTimeAsync(1);
+    expect(await starting).toMatchObject({ failure: { kind: 'SNAPSHOT', reason: 'NETWORK' } });
+    held.open();
+    await jest.advanceTimersByTimeAsync(0);
+  } finally {
+    jest.useRealTimers();
+  }
 });

@@ -8,6 +8,7 @@
 import type { CameraIntent, CanonicalStore, InspectionRef, RhEntry, SessionPosition, TemporalMode } from '../../state';
 import type { HistoricalDisclosureCache } from '../../projection';
 import type { MobilePublicConfigFailure } from '../config/mobile-public-config';
+import type { SessionStart } from './session-start';
 import type { ConversationSessionOutcome } from '../conversation/conversation-session-api';
 
 /**
@@ -66,6 +67,8 @@ export interface CanonicalRuntimeBundle {
   readonly projection: HistoricalDisclosureCache;
   readonly initialDisclosure: InitialDisclosureDisposition;
   readonly cursors: LiveDeliveryCursors;
+  /** R3 WP3: whether this conversation has a record on the server yet, and the one way to create it. */
+  readonly start: SessionStart;
 }
 
 export type BootstrapFailure =
@@ -73,7 +76,8 @@ export type BootstrapFailure =
   /** The reader is not authenticated. Not an error — the runtime simply cannot start yet. */
   | { readonly kind: 'NOT_AUTHENTICATED' }
   | { readonly kind: 'SESSION_ACQUISITION'; readonly outcome: Exclude<ConversationSessionOutcome, { kind: 'CREATED' }> }
-  | { readonly kind: 'SNAPSHOT'; readonly detail: string }
+  /** `reason` (R3 WP3) is what the person can be told: no connection, a conversation that is not there, or a failure. */
+  | { readonly kind: 'SNAPSHOT'; readonly reason: 'NETWORK' | 'GONE' | 'FAILED'; readonly detail: string }
   /** The authoritative facts were internally incoherent; no store was created. */
   | { readonly kind: 'INVALID_INITIAL_STATE'; readonly detail: string }
   /**

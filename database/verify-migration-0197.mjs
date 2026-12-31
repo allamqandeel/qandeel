@@ -157,7 +157,8 @@ try {
     assert.equal(p.owner, 'postgres', `${fn} is postgres-owned`);
     assert.ok(p.proconfig.some((cfg) => cfg.startsWith('search_path=')), `${fn} pins search_path`);
     assert.equal(p.anon_exec, false, `${fn}: anon may not execute`);
-    assert.equal(p.auth_exec, true, `${fn}: the person may execute`);
+    // RE-ANCHORED by R3 WP3 (0327; declared): the list is read through v2, and v1 is retired from every role.
+    assert.equal(p.auth_exec, fn !== LIST, `${fn}: the person may execute, except the retired list`);
     if (serviceRole) {
       const [{ ok }] = await rows("SELECT has_function_privilege('service_role', $1::text, 'EXECUTE') AS ok", [fn]);
       assert.equal(ok, false, `${fn}: service_role may not execute`);
@@ -174,6 +175,11 @@ try {
   const [legacy] = await rows('SELECT * FROM public.create_conversation_session_v1($1)', [legacyId]);
   assert.equal(legacy.id, legacyId, 'the 0030 creation still answers the minted id');
   assert.equal(legacy.client_request_id, null, 'the 0030 creation carries no request identity');
+
+  // What 0197 made is proven below as it was before its retirement, inside this rolled-back transaction only.
+  await identity('postgres');
+  await q(`GRANT EXECUTE ON FUNCTION ${LIST} TO authenticated`);
+  await identity('authenticated', a);
 
   // ---------------------------------------------------------------------------------------------------------- T1
   stage = 'T1 idempotent creation';

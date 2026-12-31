@@ -23,8 +23,8 @@ describe('T12-A01…A10 — one store, and the authorities that make it executab
     const runtime = h.ready();
     expect(runtime.store).toBe(runtime.bundle.store);
     expect(runtime.bundle.sessionId).toBe(SESSION_A);
-    // Exactly one conversation Session was created for this runtime generation.
-    expect(createCalls(h)).toHaveLength(1);
+    // R3 WP3: opening a conversation creates none.
+    expect(createCalls(h)).toHaveLength(0);
     h.dispose();
   });
 
@@ -74,8 +74,8 @@ describe('T12-A01…A10 — one store, and the authorities that make it executab
     await settle();
     expect(h.ready().store).toBe(before.store);
     expect(h.ready().generation).toBe(before.generation);
-    // And no second conversation Session was acquired.
-    expect(createCalls(h)).toHaveLength(1);
+    // And no conversation Session was acquired.
+    expect(createCalls(h)).toHaveLength(0);
     h.dispose();
   });
 
@@ -120,10 +120,7 @@ describe('T12-A01…A10 — one store, and the authorities that make it executab
 
   it('T12-A45 — a snapshot naming another Session is refused and no store is built', async () => {
     const h = await harness({ serve: false });
-    h.http.on('/conversation/sessions', () => ({
-      status: 201,
-      body: { id: SESSION_A, user_id: 'user-1', status: 'ACTIVE', channel: 'TEXT', created_at: 'n', updated_at: 'n', last_activity_at: 'n', closed_at: null },
-    }));
+    h.process.current = { owner: 'user-9', sessionId: SESSION_A, started: true };
     // A wire-legal snapshot for a DIFFERENT Session.
     h.http.on('/temporal', () => ({ status: 200, body: { sessionId: SESSION_B, liveHead: 1, liveFocus: { kind: 'NONE' }, liveFocusAtSp: null } }));
     h.auth.emit({ userId: 'user-9', accessToken: 'token-9' }, 'SIGNED_IN');
