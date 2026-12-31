@@ -1,3 +1,4 @@
+import { currentAiUsageAttribution, runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
 import type { StructuredBrainClient } from '../model-router/structured-brain-client';
 import type { MemoryControlRepository } from './memory-control.repository';
 import type { OpenMemoryQuestion } from './memory-control.types';
@@ -31,6 +32,13 @@ it('it is given the question, a few messages and theirs as data, and not what th
   const body = JSON.parse(data.slice('<open_question>'.length, -'</open_question>'.length)) as Record<string, unknown>;
   expect(Object.keys(body)).toEqual(['wouldBeForgotten', 'earlier', 'theirMessage']);
   expect(body.earlier).toEqual([{ from: 'YOU', words: 'm3' }, { from: 'THEM', words: 'm4' }, { from: 'YOU', words: 'm5' }, { from: 'THEM', words: 'm6' }]);
+});
+
+it('it is booked to this turn as part of its reply: the ledger refuses a reply without its path', async () => {
+  const seen: unknown[] = [];
+  const complete = jest.fn(async () => { seen.push(currentAiUsageAttribution()); return { content: '{"decision":"SETTLED"}', usage: null }; });
+  expect(await runWithAiUsageAttribution({ userId: 'user-a', sessionId: 's', sourceTurnId: 'x' }, () => over(complete).agrees(asked))).toBe(true);
+  expect(seen).toEqual([{ userId: 'user-a', sessionId: 's', sourceTurnId: 'x', processingPath: 'FAST' }]);
 });
 
 describe('where it is asked', () => {

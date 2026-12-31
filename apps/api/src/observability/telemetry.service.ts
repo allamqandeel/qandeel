@@ -69,6 +69,8 @@ const OPERATIONAL_OUTCOMES:ReadonlyMap<string,ReadonlyMap<string,ReadonlySet<str
  ['ACCOUNT_DELETION',new Map([['claim',new Set(['success',...OPERATION_FAILURES])],['erase',new Set(['success','blocked_expected','superseded_expected','retry_expected',...OPERATION_FAILURES])],['provider_remove',new Set(['success','provider_unavailable'])],['complete',new Set(['success',...OPERATION_FAILURES])],['stuck_scan',new Set(['success',...OPERATION_FAILURES])]])],
  // ACCT-DEL-01 (P-3): the account erasure's recovery and visibility pass - the re-arm and its aggregate scan.
  ['ACCOUNT_ERASURE',new Map([['rearm',new Set(['success',...OPERATION_FAILURES])],['operations_scan',new Set(['success',...OPERATION_FAILURES])]])],
+ // R3 WP4-A: the second judgement before a forgetting. Never a person, a question or a word.
+ ['FORGETTING_CONSENT',new Map([['decide',new Set(['settled','open','failed'])]])],
  // R3 WP4-A (0326): the scan of what waits to be learned, and each reflection that did not end in learning. Never a person, conversation or word.
  ['LEARNING',new Map([['operations_scan',new Set(['success',...OPERATION_FAILURES])],['reflect',new Set(['claim_failed','left_for_retry','discarded','lost'])]])],
  ['UNDERSTANDING_CONFIDENCE',new Map([['confidence_reevaluate',new Set(['success','retry_pending'])]])],
