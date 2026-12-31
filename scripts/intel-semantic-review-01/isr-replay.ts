@@ -112,7 +112,7 @@ const CALL_CARRIER = process.env.ISR_CALL_CARRIER ?? '';
 // QAN-BL-INTEL-48: a person who has not agreed ('none'), paused, withdrew, or withdraws after a call's first turn ('withdraw-in-call').
 // Simulated mode only: it shows what the application sends for them.
 const PERMISSION = process.env.ISR_PERMISSION ?? '';
-if (!['', 'no-text', 'none', 'paused', 'withdrawn', 'withdraw-in-call'].includes(PERMISSION)) throw new Error('ISR_PERMISSION is no-text (R3 WP4-A: no consent text is installed at all), none, paused, withdrawn or withdraw-in-call, or absent');
+if (!['', 'no-text', 'old-version', 'none', 'paused', 'withdrawn', 'withdraw-in-call'].includes(PERMISSION)) throw new Error('ISR_PERMISSION is no-text (R3 WP4-A: no consent text is installed at all), old-version (they agreed to a text that a newer one replaced), none, paused, withdrawn or withdraw-in-call, or absent');
 async function endPermission(emu: PostgrestEmulator, user: string, how: string): Promise<void> {
   const rpc = how === 'paused' ? 'server_pause_cognitive_analysis_v1' : 'server_withdraw_cognitive_consent_v1';
   log(`permission: ${JSON.stringify(await emu.asService(`SELECT * FROM public.${rpc}($1, gen_random_uuid())`, [user]))}`);
@@ -696,6 +696,7 @@ async function main(): Promise<void> {
     log(`stage 4 carrier: ${Object.keys(seeded.rows ?? {}).length} earlier rows seeded`);
   }
   if (PERMISSION === 'paused' || PERMISSION === 'withdrawn') await endPermission(c.emu, user, PERMISSION);
+  if (PERMISSION === 'old-version') { await c.emu.owner("SELECT * FROM cognition_private.install_consent_text_v1('COGNITIVE_ANALYSIS_V2', 'نص أحدث اصطناعي', 'a newer synthetic text')"); log('a newer consent text replaced the one this person agreed to'); }
   const formationEpisodes: Json[] = [];
   const dayShifts: Json[] = [];
   const liveCalls: Json[] = [];

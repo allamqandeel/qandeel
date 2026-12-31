@@ -110,7 +110,7 @@ if (!['simulated', 'paid'].includes(mode)) refuse('--mode=simulated|paid');
 if (args.call !== undefined && args.call !== 'live') refuse('--call=live');
 if (args.unified !== undefined && (args.unified !== 'active' || arch !== 'stage5')) refuse('--unified=active, with --arch=stage5');
 const PAID = mode === 'paid';
-if (args.permission !== undefined && (PAID || !['no-text', 'none', 'paused', 'withdrawn', 'withdraw-in-call'].includes(args.permission))) refuse('--permission=no-text|none|paused|withdrawn|withdraw-in-call, free runs only');
+if (args.permission !== undefined && (PAID || !['no-text', 'old-version', 'none', 'paused', 'withdrawn', 'withdraw-in-call'].includes(args.permission))) refuse('--permission=no-text|old-version|none|paused|withdrawn|withdraw-in-call, free runs only');
 if (args.budget !== undefined && !['stage5', 'stage6a', 'stage6b', 'stage7'].includes(args.budget)) refuse('--budget=stage5|stage6a|stage6b|stage7');
 if (args.quiet !== undefined && args.quiet !== 'controlled') refuse('--quiet=controlled');
 const STAGE5_LANE = args.budget === 'stage5';
