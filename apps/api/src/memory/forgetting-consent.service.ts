@@ -1,5 +1,5 @@
 import { Injectable, Optional } from '@nestjs/common';
-import { currentAiUsageAttribution, runWithAiUsageAttribution } from '../ai-usage/ai-usage-attribution';
+import { runWithAiUsageProcessingPath } from '../ai-usage/ai-usage-attribution';
 import { productionAiProviderCallAccounting } from '../ai-usage/production-ai-provider-call-accounting';
 import { loadBrainRoleConfig } from '../model-router/brain-provider';
 import { escapeBrainData, type StructuredBrainClient } from '../model-router/structured-brain-client';
@@ -45,17 +45,15 @@ export class ForgettingConsentService {
     try {
       this.client ??= createStructuredBrain('FORGETTING_CONSENT', loadBrainRoleConfig(process.env, 'FORGETTING_CONSENT', BOUNDS), 'CONVERSATION_REPLY', productionAiProviderCallAccounting());
       const client = this.client;
-      const ask = () => client.complete({
+      // It is part of this turn's reply, and is booked as such: the ledger wants a reply's path.
+      const { content } = await runWithAiUsageProcessingPath('FAST', () => client.complete({
         instructions: FORGETTING_CONSENT_INSTRUCTIONS, schema: SCHEMA, maxTokens: BOUNDS.maxOutputTokens,
         data: `<open_question>${escapeBrainData({
           ...(question.items.length > 0 ? { wouldBeForgotten: question.items } : {}),
           earlier: question.earlier.slice(-EARLIER).map(({ role, content: words }) => ({ from: role === 'USER' ? 'THEM' : 'YOU', words })),
           theirMessage: question.message,
         })}</open_question>`,
-      }, { timeout: BOUNDS.timeoutMs, maxRetries: 0, signal: AbortSignal.timeout(BOUNDS.timeoutMs) });
-      // It is part of this turn's reply, and is booked as such: the ledger wants a reply's path.
-      const turn = currentAiUsageAttribution();
-      const { content } = await (turn ? runWithAiUsageAttribution({ ...turn, processingPath: turn.processingPath ?? 'FAST' }, ask) : ask());
+      }, { timeout: BOUNDS.timeoutMs, maxRetries: 0, signal: AbortSignal.timeout(BOUNDS.timeoutMs) }));
       const answer: unknown = JSON.parse(content ?? '');
       const decision = (answer as { decision?: unknown } | null)?.decision;
       outcome = decision === 'SETTLED' ? 'settled' : decision === 'OPEN' ? 'open' : 'failed';

@@ -44,7 +44,7 @@ import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { checkpointWindows } from './isr-stage4-measures.mjs';
-import { STAGE5_BUDGET, STAGE6A_BUDGET, STAGE6B_BUDGET, STAGE7_BUDGET, laneAdmission, laneHistory, requiredCeiling, stage5Admission, stage5Ceiling, stage6aAdmission, stage6bAdmission, stage7Admission, stateCharge } from './isr-stage4-lane-plan.mjs';
+import { R3WP4A_BUDGET, r3wp4aAdmission, STAGE5_BUDGET, STAGE6A_BUDGET, STAGE6B_BUDGET, STAGE7_BUDGET, laneAdmission, laneHistory, requiredCeiling, stage5Admission, stage5Ceiling, stage6aAdmission, stage6bAdmission, stage7Admission, stateCharge } from './isr-stage4-lane-plan.mjs';
 
 // ------------------------------------------------------------------------------------------------ paid limits (PO, 2026-12-22)
 const STAGE4_CAP_USD = 5.00;
@@ -111,14 +111,15 @@ if (args.call !== undefined && args.call !== 'live') refuse('--call=live');
 if (args.unified !== undefined && (args.unified !== 'active' || arch !== 'stage5')) refuse('--unified=active, with --arch=stage5');
 const PAID = mode === 'paid';
 if (args.permission !== undefined && (PAID || !['no-text', 'old-version', 'none', 'paused', 'withdrawn', 'withdraw-in-call'].includes(args.permission))) refuse('--permission=no-text|old-version|none|paused|withdrawn|withdraw-in-call, free runs only');
-if (args.budget !== undefined && !['stage5', 'stage6a', 'stage6b', 'stage7'].includes(args.budget)) refuse('--budget=stage5|stage6a|stage6b|stage7');
+if (args.budget !== undefined && !['stage5', 'stage6a', 'stage6b', 'stage7', 'r3wp4a'].includes(args.budget)) refuse('--budget=stage5|stage6a|stage6b|stage7|r3wp4a');
 if (args.quiet !== undefined && args.quiet !== 'controlled') refuse('--quiet=controlled');
 const STAGE5_LANE = args.budget === 'stage5';
 const STAGE6A_LANE = args.budget === 'stage6a';
 const STAGE6B_LANE = args.budget === 'stage6b';
 const STAGE7_LANE = args.budget === 'stage7';
-if (PAID && arch === 'stage5' && !STAGE5_LANE && !STAGE6A_LANE && !STAGE6B_LANE && !STAGE7_LANE) refuse('a paid Stage 5 lane is counted against Stage 5\'s own allocation: --budget=stage5');
-const CONFIRMED_CAP = (STAGE7_LANE ? STAGE7_BUDGET.capUsd : STAGE6B_LANE ? STAGE6B_BUDGET.capUsd : STAGE6A_LANE ? STAGE6A_BUDGET.capUsd : STAGE5_LANE ? STAGE5_BUDGET.capUsd : STAGE4_CAP_USD).toFixed(2);
+const R3WP4A_LANE = args.budget === 'r3wp4a';
+if (PAID && arch === 'stage5' && !STAGE5_LANE && !STAGE6A_LANE && !STAGE6B_LANE && !STAGE7_LANE && !R3WP4A_LANE) refuse('a paid Stage 5 lane is counted against Stage 5\'s own allocation: --budget=stage5');
+const CONFIRMED_CAP = (R3WP4A_LANE ? R3WP4A_BUDGET.capUsd : STAGE7_LANE ? STAGE7_BUDGET.capUsd : STAGE6B_LANE ? STAGE6B_BUDGET.capUsd : STAGE6A_LANE ? STAGE6A_BUDGET.capUsd : STAGE5_LANE ? STAGE5_BUDGET.capUsd : STAGE4_CAP_USD).toFixed(2);
 // --campaign=<name> --campaign-cap-usd=<USD>: a set of paid lanes under ONE cap. A lane starts only if what the campaign's
 // lanes already hold plus this lane's whole cap fits it, so a campaign cap is kept by refusing a lane, never by giving a
 // lane a cap too small to finish under (isr-stage4-lane-plan.mjs).
@@ -192,20 +193,20 @@ if (!PAID) {
   if (lanePlan.feasible && lane < lanePlan.requiredUsd) refuse(`--ceiling-usd=${ceiling} is below the USD ${lanePlan.requiredUsd.toFixed(3)} this lane needs to finish with no request refused (projected cost, requests settled at their reservation, outstanding reservations)`);
   // ONE admission rule, counted on every paid Stage 4 lane state on disk (an open lane at its whole cap, a closed one at its charge).
   const states = statesUnder(join(outRoot, 'spend', 'paid')).map((q) => JSON.parse(readFileSync(q, 'utf8')));
-  const ledger = STAGE7_LANE || STAGE6B_LANE || STAGE6A_LANE || STAGE5_LANE ? (STAGE7_LANE ? stage7Admission : STAGE6B_LANE ? stage6bAdmission : STAGE6A_LANE ? stage6aAdmission : stage5Admission)(states, { laneUsd: lane, campaign, campaignCapUsd: campaign !== undefined ? Number(campaignCap) : undefined,
+  const ledger = R3WP4A_LANE || STAGE7_LANE || STAGE6B_LANE || STAGE6A_LANE || STAGE5_LANE ? (R3WP4A_LANE ? r3wp4aAdmission : STAGE7_LANE ? stage7Admission : STAGE6B_LANE ? stage6bAdmission : STAGE6A_LANE ? stage6aAdmission : stage5Admission)(states, { laneUsd: lane, campaign, campaignCapUsd: campaign !== undefined ? Number(campaignCap) : undefined,
     cumulativeBeforeStage4Usd: OFFICIAL_ISR01_CUMULATIVE_USD + drift }) : laneAdmission(states, {
     laneUsd: lane, campaign, campaignCapUsd: campaign !== undefined ? Number(campaignCap) : undefined, stage4CapUsd: STAGE4_CAP_USD,
     nonSealedLimitUsd: STAGE4_NON_SEALED_USD, cumulativeBeforeStage4Usd: OFFICIAL_ISR01_CUMULATIVE_USD + drift, cumulativeCapUsd: CUMULATIVE_CAP_USD });
   if (ledger.refusal !== null) refuse(ledger.refusal);
   if (campaign !== undefined) log(`campaign ${campaign}: USD ${ledger.held.toFixed(6)} held of ${campaignCap}`);
-  log(`ledger: ${STAGE7_LANE ? 'Stage 7' : STAGE6B_LANE ? 'Stage 6B' : STAGE6A_LANE ? 'Stage 6A' : STAGE5_LANE ? 'Stage 5' : 'Stage 4'} USD ${ledger.total.toFixed(6)} (non-sealed ${ledger.nonSealed.toFixed(6)}, open lanes ${ledger.open}); ISR-01 ledgers ${isr01Now.toFixed(6)} (drift ${drift.toFixed(6)}); lane cap USD ${lane}`);
+  log(`ledger: ${R3WP4A_LANE ? 'R3 WP4-A' : STAGE7_LANE ? 'Stage 7' : STAGE6B_LANE ? 'Stage 6B' : STAGE6A_LANE ? 'Stage 6A' : STAGE5_LANE ? 'Stage 5' : 'Stage 4'} USD ${ledger.total.toFixed(6)} (non-sealed ${ledger.nonSealed.toFixed(6)}, open lanes ${ledger.open}); ISR-01 ledgers ${isr01Now.toFixed(6)} (drift ${drift.toFixed(6)}); lane cap USD ${lane}`);
   if (!existsSync(KEY_FILE)) refuse('the OpenAI key file is missing');
   key = readFileSync(KEY_FILE, 'utf8').trim();
   if (!/^sk-[A-Za-z0-9_-]{20,}$/u.test(key)) refuse('the key file does not hold one key');
   spendState = join(outRoot, 'spend', 'paid', 'lanes', `${stamp}-${theCase.id}-${judgeKind ?? label}`, 'spend-state.json');
   // The lane exists (at its whole cap) from this instant, so a launch started a moment later already counts it.
   mkdirSync(dirname(spendState), { recursive: true });
-  writeFileSync(spendState, JSON.stringify({ schema: 'ISR01_SPEND_STATE_V1', mode: 'paid', capUsd: lane, maxAttempts: 40000, settledUsd: 0, attempts: [], ...(STAGE5_LANE || STAGE6A_LANE || STAGE6B_LANE || STAGE7_LANE ? { budget: args.budget } : {}), ...(campaign !== undefined ? { campaign } : {}) }, null, 2));
+  writeFileSync(spendState, JSON.stringify({ schema: 'ISR01_SPEND_STATE_V1', mode: 'paid', capUsd: lane, maxAttempts: 40000, settledUsd: 0, attempts: [], ...(STAGE5_LANE || STAGE6A_LANE || STAGE6B_LANE || STAGE7_LANE || R3WP4A_LANE ? { budget: args.budget } : {}), ...(campaign !== undefined ? { campaign } : {}) }, null, 2));
 }
 mkdirSync(dirname(spendState), { recursive: true });
 const guardEnv = PAID ? { OPENAI_API_KEY: key, CTKL_CAP_USD: ceiling, CTKL_SPEND_STATE: spendState }

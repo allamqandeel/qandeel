@@ -35,10 +35,11 @@ it('it is given the question, a few messages and theirs as data, and not what th
 });
 
 it('it is booked to this turn as part of its reply: the ledger refuses a reply without its path', async () => {
+  const turn = { userId: '11111111-1111-4111-8111-111111111111', sessionId: '22222222-2222-4222-8222-222222222222', sourceTurnId: '33333333-3333-4333-8333-333333333333' };
   const seen: unknown[] = [];
   const complete = jest.fn(async () => { seen.push(currentAiUsageAttribution()); return { content: '{"decision":"SETTLED"}', usage: null }; });
-  expect(await runWithAiUsageAttribution({ userId: 'user-a', sessionId: 's', sourceTurnId: 'x' }, () => over(complete).agrees(asked))).toBe(true);
-  expect(seen).toEqual([{ userId: 'user-a', sessionId: 's', sourceTurnId: 'x', processingPath: 'FAST' }]);
+  expect(await runWithAiUsageAttribution(turn, () => over(complete).agrees(asked))).toBe(true);
+  expect(seen).toEqual([{ ...turn, processingPath: 'FAST' }]);
 });
 
 describe('where it is asked', () => {
