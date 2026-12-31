@@ -517,7 +517,8 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 4 — Required verification & acceptance · **Severity:** `HIGH` · **Release blocker:** no
 - **Present truth:** No heavy-history or dense-world stress proof was found on the current COSMOS renderer; the entry still describes the I-08B1 world, which no world draws any more. HONOR evidence: 150 emerging marks covered 60% of the width and took taps. **Measured on 2026-12-31 (local database, migrations to `0326`):** when more than 256 topics have a link, `server_read_thread_relations_v1` (`0213`) refuses, and with it both map reads: the Personal map does not open. 256 answered, 257 refused.
-- **Remaining work:** Fix a target history size with the Product Owner, seed it, measure Personal, Shared and Public on a phone, and correct what fails. Part of **Knowledge World Scalability, Navigation & Live Understanding** (Roadmap §5).
+- **Progress (R3 WP2, 2026-12-31; local, not accepted, not merged):** the target is 1,000 topics in full and 5,000 to open, move and search. `0328` removes the 256 limit and Shared's 400, the phone draws the parts near the camera, and HONOR was measured at 150 to 5,000 topics ([report](final-roadmap/ANDEEL_R3_WP2_CLOSURE_REPORT_v1.md)).
+- **Remaining work:** iPhone; a large Shared World on a phone; an answer to a touch up to 0.6 s late at 5,000 topics (R10); Public's field read gives at most 400 topics of one area, in order of place, and says nothing of the rest (Public's own stage). Part of **Knowledge World Scalability, Navigation & Live Understanding** (Roadmap §5).
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 870–913.
 - **Status:** `DEFERRED — OWNED`
 
@@ -572,8 +573,8 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-VIS-06` — Personal World: Topic Names Crowd Each Other Where Topics Gather, and Choosing a Topic or Moving Between Topics Is Hard
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `MEDIUM` · **Release blocker:** no
-- **Present truth:** Not addressed: the only commits to COSMOS since Task 11 are the brand rename.
-- **Remaining work:** A label and selection rule for crowded areas that hides no topic, on both platforms, with the Product Owner's acceptance. Part of **Knowledge World Scalability, Navigation & Live Understanding** (Roadmap §5).
+- **Present truth:** Addressed in R3 WP2 (2026-12-31; local, not merged): a drawn name opens its topic, a touch between close topics brings the map closer, topics are found by name and by relation, and relation lines calm where they crowd ([report](final-roadmap/ANDEEL_R3_WP2_CLOSURE_REPORT_v1.md)).
+- **Remaining work:** The Product Owner's acceptance on the phone, and iPhone. Part of **Knowledge World Scalability, Navigation & Live Understanding** (Roadmap §5).
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 7885–7907.
 - **Status:** `DEFERRED — OWNED`
 

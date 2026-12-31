@@ -355,13 +355,6 @@ export function createProjectionCoordinator(options: ProjectionCoordinatorOption
   return coordinator;
 }
 
-const entries = new WeakMap<HistoricalDisclosure, ReturnType<HistoricalDisclosureCache['lookup']>>();
-function entryOf(value: HistoricalDisclosure): ReturnType<HistoricalDisclosureCache['lookup']> {
-  const held = entries.get(value) ?? Object.freeze({ status: 'FETCHED', value, sealed: value.sealed } as const);
-  entries.set(value, held);
-  return held;
-}
-
 /**
  * COSMOS-FINAL-01 F-1 — the ONE rule for what a viewpoint's inspection-reading surfaces (T-04's context, T-08's chrome)
  * read from the one cache: the inspected V when it is held for the inspection asked NOW (its key is that inspection,
@@ -378,8 +371,7 @@ export function heldContextEntry(
     const inspected = cache.lookup(request.sessionId, request.tc, request.depth, inspection);
     if (inspected.status === 'FETCHED') {
       const plain = cache.lookup(request.sessionId, request.tc, request.depth);
-      const value = plain.status === 'FETCHED' ? inspectedNow(plain.value, inspected.value) : inspected.value;
-      return value === inspected.value ? inspected : entryOf(value);
+      return plain.status === 'FETCHED' ? inspectedNow(plain, inspected) : inspected;
     }
   }
   return cache.lookup(request.sessionId, request.tc, request.depth);

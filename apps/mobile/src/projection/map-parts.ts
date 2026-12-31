@@ -12,6 +12,8 @@
  */
 import type { HistoricalDisclosure, HistoricalSemanticDepth } from '@andeel/runtime';
 
+import type { HistoricalDisclosureEntry } from './historical-projection-cache';
+
 const PARTS_KEY = '$parts';
 /** The answers whose parts are kept: enough to go back to where one has just been, never a second copy of the world. */
 const KEPT_ANSWERS = 8;
@@ -113,21 +115,24 @@ export function withDetail(disclosure: HistoricalDisclosure, detail: ReadonlySet
   return disclosure;
 }
 
-const asked = new WeakMap<HistoricalDisclosure, { readonly about: HistoricalDisclosure; readonly value: HistoricalDisclosure }>();
+type Fetched = Extract<HistoricalDisclosureEntry, { status: 'FETCHED' }>;
+const asked = new WeakMap<Fetched, { readonly about: Fetched; readonly entry: Fetched }>();
 /**
  * The world as held now, with the server's answer about the inspection. The answer was read for the regions held when it was
- * asked; the regions that came since stay with it. The same two disclosures give the same object. Two different states of
+ * asked; the regions that came since stay with it. The same two entries give the same object. Two different states of
  * knowledge are never put together: the answer is then returned as it came.
  */
-export function inspectedNow(plain: HistoricalDisclosure, about: HistoricalDisclosure): HistoricalDisclosure {
-  if (detailOf(about) === null || plain.tc !== about.tc || plain.depth !== about.depth || JSON.stringify(plain.revision) !== JSON.stringify(about.revision)) return about;
+export function inspectedNow(plain: Fetched, about: Fetched): Fetched {
+  const [now, then] = [plain.value, about.value];
+  if (detailOf(then) === null || now.tc !== then.tc || now.depth !== then.depth || JSON.stringify(now.revision) !== JSON.stringify(then.revision)) return about;
   const held = asked.get(plain);
-  if (held?.about === about) return held.value;
-  const own = details.get(plain);
-  const value: HistoricalDisclosure = { ...plain, inspection: about.inspection };
+  if (held?.about === about) return held.entry;
+  const value: HistoricalDisclosure = { ...now, inspection: then.inspection };
+  const own = details.get(now);
   if (own !== undefined) details.set(value, own);
-  asked.set(plain, { about, value });
-  return value;
+  const entry: Fetched = Object.freeze({ ...plain, value });
+  asked.set(plain, { about, entry });
+  return entry;
 }
 
 /** Whether this disclosure carries what is known in that topic. False: the topic is shown, and its knowledge is not here YET. */
