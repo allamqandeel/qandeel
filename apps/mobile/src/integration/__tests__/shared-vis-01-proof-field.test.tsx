@@ -48,7 +48,7 @@ async function proofApp(world: S401ProofWorld): Promise<{ view: RenderResult; ap
     // S8B-03: an in-memory Voice Note device: no microphone, no player, no SQLite.
     voiceNoteDevice: createInertVoiceNoteDevice(),
     config: world.config, authPort: world.auth, httpFetch: world.fetch, foreground: createManualForegroundSignal('INACTIVE'),
-    recoveryStorage: createEphemeralProductRecoveryStorage(), appearanceStore: createEphemeralAppearancePreferenceStore(),
+    continuity: world.continuity, recoveryStorage: createEphemeralProductRecoveryStorage(), appearanceStore: createEphemeralAppearancePreferenceStore(),
     nativeAppearance: { apply: () => undefined }, pushPlatform: createInertPushPlatformPort(), pushDeviceStore: createEphemeralPushDeviceStore({ declined: true }),
   });
   if (!built.ok) throw new Error(built.phase.detail);

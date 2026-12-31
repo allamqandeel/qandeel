@@ -88,7 +88,7 @@ function buildProofRuntime(world: S401ProofWorld): IntegrationRuntime {
     authPort: world.auth,
     httpFetch: world.fetch,
     foreground: createManualForegroundSignal('INACTIVE'),
-    recoveryStorage: createEphemeralProductRecoveryStorage(),
+    continuity: world.continuity, recoveryStorage: createEphemeralProductRecoveryStorage(),
     // S4-04: the first legitimate Shared entry offers the notification education (proven deterministically in Jest). These
     // journeys prove Shared navigation, conversation and lifecycle, so the device's notification system is the inert one
     // and "Not now" was already chosen on this proof installation: the education never covers a World here.

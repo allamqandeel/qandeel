@@ -76,6 +76,8 @@ export type CarriedTextOutcome = ConversationSubmitOutcome | { readonly kind: 'W
 export interface CallOwner {
   getState(): CallOwnerState;
   subscribe(listener: () => void): () => void;
+  /** R3 WP3 (`QAN-BL-MOB-07`): this build and phone can place a call at all; where they cannot, no call button is drawn. */
+  readonly offered: boolean;
   /** The handset in the Conversation: the server's truth, the microphone, the consent, then the call. */
   start(): Promise<void>;
   end(): void;
@@ -95,6 +97,8 @@ export interface CallOwner {
 
 export interface CallOwnerOptions {
   readonly sessionId: string;
+  /** R3 WP3: creates the conversation's record when it has none yet; false when it could not. */
+  readonly ensureConversation?: () => Promise<boolean>;
   readonly isCurrent: () => boolean;
   /** The platform call and the engine; null where the build has none (then the call is NOT_AVAILABLE). */
   readonly platform: CallPlatform | null;
@@ -519,6 +523,13 @@ export function createCallOwner(options: CallOwnerOptions): CallOwner {
   async function begin(): Promise<void> {
     if (!live() || controller !== null) return;
     const { platform, engine, connectUrl } = options;
+    // R3 WP3: a call is a first act too: a new conversation gets its record now, before the call names it.
+    if (options.ensureConversation !== undefined && !(await options.ensureConversation())) {
+      preparing = false;
+      if (live()) publish({ stage: 'IDLE', notice: 'NOT_AVAILABLE', unchosenEnds: state.unchosenEnds + 1 });
+      return;
+    }
+    if (!live() || controller !== null) return;
     if (platform === null || engine === null || connectUrl === null) {
       preparing = false;
       publish({ stage: 'IDLE', notice: 'NOT_AVAILABLE', unchosenEnds: state.unchosenEnds + 1 });
@@ -564,6 +575,7 @@ export function createCallOwner(options: CallOwnerOptions): CallOwner {
   }
 
   return {
+    offered: options.platform !== null && options.engine !== null && options.connectUrl !== null && options.platform.capability().supported,
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener);

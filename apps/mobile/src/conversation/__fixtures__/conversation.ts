@@ -9,6 +9,7 @@ import type {
   ConversationExchangeView,
   ConversationHistoryOutcome,
   ConversationHistoryPageView,
+  ConversationStopOutcome,
   ConversationSubmitOutcome,
   ConversationTurnSubmission,
 } from '../../runtime-entry';
@@ -72,6 +73,9 @@ export interface ScriptedTransport extends ConversationTransport {
   /** Answer the NEXT submit with this outcome (FIFO). Unanswered submits stay pending. */
   answerSubmit(outcome: ConversationSubmitOutcome): void;
   answerRead(outcome: ConversationHistoryOutcome): void;
+  /** The messages whose reply was asked to stop, by key. */
+  readonly stops: string[];
+  answerStop(outcome: ConversationStopOutcome): void;
   /** How many submits / reads are still waiting for an answer. */
   pending(): { submits: number; reads: number };
 }
@@ -81,6 +85,8 @@ export function scriptedTransport(): ScriptedTransport {
   const submissions: ScriptedTransport['submissions'] = [];
   const reads: ScriptedTransport['reads'] = [];
   const waitingSubmits: ((outcome: ConversationSubmitOutcome) => void)[] = [];
+  const stops: string[] = [];
+  const waitingStops: ((outcome: ConversationStopOutcome) => void)[] = [];
   const waitingReads: ((outcome: ConversationHistoryOutcome) => void)[] = [];
   return {
     submissions,
@@ -92,6 +98,16 @@ export function scriptedTransport(): ScriptedTransport {
     readHistory(sessionId, options = {}) {
       reads.push({ sessionId, ...(options.before === undefined ? {} : { before: options.before }) });
       return new Promise((resolve) => waitingReads.push(resolve));
+    },
+    stops,
+    stopReply(_sessionId, key) {
+      stops.push(key);
+      return new Promise((resolve) => waitingStops.push(resolve));
+    },
+    answerStop(outcome) {
+      const next = waitingStops.shift();
+      if (next === undefined) throw new Error('no stop is waiting for an answer');
+      next(outcome);
     },
     answerSubmit(outcome) {
       const next = waitingSubmits.shift();

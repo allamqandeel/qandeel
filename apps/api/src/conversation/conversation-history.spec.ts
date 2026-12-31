@@ -50,7 +50,7 @@ describe('ConversationService.listTurns — the authoritative conversation-so-fa
       findUserTurnsPage: jest.fn().mockResolvedValue([]), findOpenings: jest.fn().mockResolvedValue([]),
       findCompletedAssistantsForSources: jest.fn().mockResolvedValue([]),
       createTurn: jest.fn(), claimTurn: jest.fn(), finalizeTurn: jest.fn(), failTurn: jest.fn(),
-      recoverExpiredGeneratingTurn: jest.fn(), cancelTurn: jest.fn(), findTurnByIdempotencyKey: jest.fn(),
+      recoverExpiredGeneratingTurn: jest.fn(), findTurnByIdempotencyKey: jest.fn(),
     } as unknown as jest.Mocked<ConversationRepository>;
     orchestrator = { orchestrate: jest.fn() } as unknown as jest.Mocked<ConversationOrchestratorService>;
     const semantic = { establish: jest.fn() } as unknown as jest.Mocked<ConversationSemanticEstablishmentService>;
@@ -101,7 +101,7 @@ describe('ConversationService.listTurns — the authoritative conversation-so-fa
     repository.findUserTurnsPage.mockResolvedValue([turn({ status: 'GENERATING' }), turn({ status: 'FAILED' })]);
     await service.listTurns(USER_ID, TOKEN, SESSION_ID, {});
     expect(orchestrator.orchestrate).not.toHaveBeenCalled();
-    for (const write of ['createTurn', 'claimTurn', 'finalizeTurn', 'failTurn', 'recoverExpiredGeneratingTurn', 'cancelTurn'] as const) {
+    for (const write of ['createTurn', 'claimTurn', 'finalizeTurn', 'failTurn', 'recoverExpiredGeneratingTurn'] as const) {
       expect(repository[write]).not.toHaveBeenCalled();
     }
   });

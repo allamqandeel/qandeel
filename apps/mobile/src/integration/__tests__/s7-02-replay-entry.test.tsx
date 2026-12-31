@@ -76,7 +76,7 @@ describe('S7-02 — the Replay entry in the production composition', () => {
     expect(h.ready().replayPlayer.getState().open).toMatchObject({ replayId: REPLAY });
     expect(h.http.matching(`/replay/${REPLAY}`).length).toBeGreaterThan(0);
     // No Session was created, and no conversation turn was written.
-    expect(h.http.creates()).toHaveLength(1);
+    expect(h.http.creates()).toHaveLength(0);
     expect(h.http.matching('/turns').filter((c) => c.method === 'POST')).toHaveLength(0);
     view.unmount();
     h.dispose();

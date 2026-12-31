@@ -25,6 +25,7 @@ import { exchange, historyBody } from '../../conversation/__fixtures__/conversat
 import { disclosureFixture, inspectionFromQuery, type AppearanceFixture } from '../../map/__fixtures__/disclosure';
 import type { ChromeLanguage } from '../../orientation-chrome';
 import type { ConversationExchangeView, MobilePublicConfig, RuntimeHttpFetch, SupabaseAuthPort } from '../../runtime-entry';
+import { proofContinuity, type ProofContinuity } from './proof-continuity';
 
 const SESSION = 'b0b01000-0000-4000-8000-000000000001';
 const LIVE_HEAD = 12;
@@ -93,6 +94,8 @@ export interface Vport01ProofWorld {
   readonly config: MobilePublicConfig;
   readonly auth: SupabaseAuthPort;
   readonly fetch: RuntimeHttpFetch;
+  /** R3 WP3: the scripted conversation this world opens in. */
+  readonly continuity: ProofContinuity;
 }
 
 export function createVport01ProofWorld(language: ChromeLanguage): Vport01ProofWorld {
@@ -155,5 +158,5 @@ export function createVport01ProofWorld(language: ChromeLanguage): Vport01ProofW
     stopAutoRefresh: () => undefined,
   };
 
-  return { config: VPORT01_PROOF_CONFIG, auth, fetch };
+  return { config: VPORT01_PROOF_CONFIG, auth, fetch, continuity: proofContinuity(reader.userId, SESSION) };
 }

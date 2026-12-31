@@ -1,0 +1,90 @@
+# ANDEEL — R3 WP3 — Conversations & App Continuity — Record v1 (2026-12-31)
+
+**Status:** IMPLEMENTED LOCALLY — NOT PUSHED, NOT MERGED, NOT CLOSED. Product Owner authorization of 2026-12-31: parallel local work, with no
+push, pull request, CI or paid test. **Contract:** [R3 V2](ANDEEL_R3_EXECUTION_CONTRACT_v2.md) WP3 and §5.1. **Branch:** `r3/wp3-conversations-continuity`.
+**Base:** the head of pull request 455, whose content equals `main` at `aa94f8a8`. **Cost:** USD 0.00. **Migration:** `0327`.
+
+## 1. What the review found
+
+| Question of the Product Owner | Present in the code |
+|---|---|
+| One knowledge across conversations and channels | Yes. Text, voice notes and calls use one knowledge builder |
+| The full history is not sent again with each reply | Yes for the reply: a bounded history. **No for the background reading:** see §6 |
+| Economical reuse of context | The fixed beginning of the request is stable, so the provider can reuse it |
+| No second topic only because a new conversation began | A new conversation creates no topic, and the model is shown the existing ones with a mark of likely sameness. Its judgement on a real account is still owed (`INTEL-07`, `INTEL-38`, `INTEL-46`) |
+| Links between conversations, topics, knowledge and Replay | Present. No direct link from a topic to its Replay |
+| A new visit opens a new, empty conversation | **No.** It resumed the last one. Corrected here |
+| Earlier conversations stay reachable for years | **No.** The list stopped at a fixed number. Corrected here |
+
+## 2. What changed
+
+- **`CONV-02`** A new opening is a new, empty conversation. The previous one is one tap away. The same conversation returns when the app was
+  still running, or when something in it is unfinished: a draft, an unconfirmed message, an unsent recording, a reply being written, or a visit to the
+  phone's settings. The record is created by the first message, recording or call, under an identifier the app names, so a repeated request makes one record.
+  Drafts are kept on the phone for each account, and are deleted by sending, signing out or deleting the conversation. They are excluded from phone backups.
+- **`CONV-01`** «Stop» in the written conversation. The server ends the reply and aborts the request to the provider. An empty stopped reply is
+  marked and nothing is learned from it as said.
+- **`MOB-01`** One shared storage opener for the five phone stores, which reopens after a failure. A lost write is said on screen.
+- **`MOB-02`** The words just sent never return to the field. See the limit in §4.
+- **`MOB-07`** Words for starting, unreachable, no longer available and failed, each with a way out. The start waits 15 seconds for an answer and then says
+  the server cannot be reached; before, a connection that was never answered kept the person on that screen for ever. No call button on a build or phone that cannot
+  place calls. A topic name that was not saved says so.
+- **Conversation list** Read in pages of 100, by migration `0327`.
+
+This amends decision D-2 (2026-11-20) and [T-13](../recovery-persistence-v1.md) §5, as contract §5.1 states.
+
+## 3. Free checks
+
+Results of the final run are in §7. New migration `0327` was applied to a copy of the database, and its verifier and seven earlier ones pass. Verifiers `0194`,
+`0210`, `0213`, `0247` and `0253` fail with the same counts on the base without this work; CI does not run them.
+
+## 4. Android emulator, with a local stand-in server
+
+No real account, model or phone. The evidence is outside the repository.
+
+| Case | Result |
+|---|---|
+| 11 openings with nothing done | 0 records |
+| BACK then opening again in the same process, 3 times; screen destroyed and rebuilt, 3 times | Same conversation, draft kept, no store failure |
+| Draft, app killed, opened | Same conversation, draft kept, sent once |
+| Finished conversation, cold opening | Empty conversation; the previous one opens with one tap |
+| Reply stopped | Request sent to the server; «Stopped» shown |
+| Server refuses, or never answers | The unreachable message with retry and a new conversation |
+| Conversation the server no longer has | It is said, and it is not offered again |
+| Sent word returning | Never, in more than 50 sends |
+| A letter typed after Send | Arabic keys of the phone's keyboard: 0.19 s or more after Send, 12 of 12 whole. At 0.14 s, 3 of 4. **At 0.09 s, 3 of 8** |
+
+**The limit of `MOB-02`.** The lost letter never reaches the app: when a field is emptied, Android restarts the keyboard's connection to it, and a key pressed
+in that moment is dropped. Acceptance 9 is therefore met for the returning word and **not fully met for the letter**. Closing it needs a change in the
+native text field, and a measurement on the two phones first, because the emulator is slower.
+
+## 5. Not proven
+
+Everything on a real phone, iPhone included; a second keyboard; the stop of a reply against the real provider; and the approval of the new words (§8).
+
+## 6. For the Product Owner's decision — not implemented
+
+1. **Background reading.** After each exchange the whole conversation is read again (migration `0066`). The cost of a long conversation grows roughly with the
+   square of its length. Changing it is an architectural and economic decision.
+2. **Stopping a spoken reply to a voice note.** Today it stops the sound only. To keep only what was heard, the exchange must stay open until listening ends.
+3. **Several servers.** The database ends the reply everywhere, but only the server that holds the request aborts it at the provider. It matters when more than one runs.
+
+**Deployment order:** migration `0327` before the API.
+
+## 7. Final run
+
+RESULTS
+
+## 8. New words, proposed
+
+| Place | Arabic | English |
+|---|---|---|
+| Starting | لحظة من فضلك. | One moment. |
+| Unreachable | تعذّر الوصول إلى أنديل. تحقّق من اتصالك بالإنترنت ثم أعد المحاولة. | ANDEEL can't be reached. Check your internet connection, then try again. |
+| Conversation gone | هذه المحادثة لم تعد متاحة. | This conversation is no longer available. |
+| Not opened | تعذّر فتح المحادثة. | The conversation didn't open. |
+| App could not start | تعذّر تشغيل أنديل على هذا الهاتف. حدّث التطبيق ثم أعد فتحه. | ANDEEL couldn't start on this phone. Update the app, then open it again. |
+| Buttons | إعادة المحاولة · محادثة جديدة · متابعة المحادثة السابقة · حسنًا | Try again · New conversation · Continue the previous conversation · OK |
+| Lost write | تعذّر حفظ آخر تغيير على هذا الهاتف. قد لا تجده إذا أغلقت التطبيق. | The last change couldn't be saved on this phone. It may be missing if you close the app. |
+| Topic name | لم يُحفظ الاسم. أعد المحاولة. | The name wasn't saved. Try again. |
+| Stop | إيقاف الرد · متوقف · تعذّر إيقاف الرد. | Stop reply · Stopped · The reply couldn't be stopped. |

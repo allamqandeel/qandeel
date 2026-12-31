@@ -26,10 +26,15 @@ export interface ConversationCatalogEntry {
   /** The newest turn's instant, or null for a conversation nothing was said in yet. */
   readonly lastTurnAt: string | null;
   readonly turnCount: number;
+  /** R3 WP3 (0327): the instant the server orders the list by; with the id, where the page after this row begins. */
+  readonly listedAt: string;
 }
 
+/** The rows of one page of the list. */
+export const CONVERSATION_CATALOG_PAGE = 50;
+
 export type ConversationCatalogListOutcome =
-  | { readonly kind: 'LISTED'; readonly entries: readonly ConversationCatalogEntry[] }
+  | { readonly kind: 'LISTED'; readonly entries: readonly ConversationCatalogEntry[]; readonly hasOlder: boolean }
   | { readonly kind: 'UNAUTHENTICATED' }
   | { readonly kind: 'UNAVAILABLE'; readonly detail: string };
 
@@ -68,6 +73,7 @@ function decodeEntry(value: unknown): ConversationCatalogEntry | null {
   if (typeof id !== 'string' || !UUID_PATTERN.test(id)) return null;
   if (typeof status !== 'string' || !STATUSES.has(status)) return null;
   if (typeof createdAt !== 'string') return null;
+  if (typeof row.listed_at !== 'string' || !Number.isFinite(Date.parse(row.listed_at))) return null;
   if (typeof turnCount !== 'number' || !Number.isInteger(turnCount) || turnCount < 0) return null;
   return {
     sessionId: id,
@@ -77,6 +83,7 @@ function decodeEntry(value: unknown): ConversationCatalogEntry | null {
     opening: text(row.opening),
     lastTurnAt: text(row.last_turn_at),
     turnCount,
+    listedAt: row.listed_at,
   };
 }
 
@@ -85,11 +92,12 @@ const detailOf = (cause: unknown, fallback: string): string => (cause instanceof
 export class ConversationCatalogApiClient {
   constructor(private readonly config: ConversationCatalogApiConfig) {}
 
-  /** The caller's own conversations, newest activity first (the server orders; this client reorders nothing). */
-  async listSessions(): Promise<ConversationCatalogListOutcome> {
+  /** A page of the caller's own conversations, newest activity first (the server orders; this client reorders nothing); `after`: the last row held. */
+  async listSessions(after?: Pick<ConversationCatalogEntry, 'sessionId' | 'listedAt'>): Promise<ConversationCatalogListOutcome> {
+    const from = after === undefined ? '' : `&beforeAt=${encodeURIComponent(after.listedAt)}&before=${encodeURIComponent(after.sessionId)}`;
     let response: Awaited<ReturnType<RuntimeHttpFetch>>;
     try {
-      response = await this.config.fetch(`${this.config.baseUrl}/conversation/sessions`, { method: 'GET', headers: { Accept: 'application/json' } });
+      response = await this.config.fetch(`${this.config.baseUrl}/conversation/sessions?limit=${CONVERSATION_CATALOG_PAGE}${from}`, { method: 'GET', headers: { Accept: 'application/json' } });
     } catch (cause) {
       return { kind: 'UNAVAILABLE', detail: detailOf(cause, 'the request did not complete') };
     }
@@ -109,7 +117,7 @@ export class ConversationCatalogApiClient {
       if (entry === null) return { kind: 'UNAVAILABLE', detail: 'a catalog row is malformed' };
       entries.push(entry);
     }
-    return { kind: 'LISTED', entries };
+    return { kind: 'LISTED', entries, hasOlder: entries.length >= CONVERSATION_CATALOG_PAGE };
   }
 
   /** Append a manual title to one owned Session. The words are sent as typed; the server normalises whitespace. */

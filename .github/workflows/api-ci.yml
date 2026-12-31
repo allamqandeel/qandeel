@@ -2148,6 +2148,10 @@ jobs:
       # conversation that knows it, and Replay's own projection is unchanged (negative controls).
       - name: Verify the unified foundation (0326) against real PostgreSQL
         run: node --env-file-if-exists=.env database/verify-migration-0326.mjs
+      # R3 WP3 (contract v2 §5.1, `QAN-BL-CONV-01`): the person's conversation list a page at a time (0327) - every conversation once,
+      # empty ones omitted, another person's never, a deleted one gone at once, and the unpaged v1 retired.
+      - name: Verify the paged conversation list (0327) against real PostgreSQL
+        run: node --env-file-if-exists=.env database/verify-migration-0327.mjs
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

@@ -257,9 +257,11 @@ test('§3.1 / §15 — ProductRoot maps only SIGNED_OUT to the gateway, and ever
   // that matters is kept and sharpened — every reader-facing phase is ENUMERATED here, `AUTH_ERROR`
   // renders neither the sign-in entry nor a world, and every other phase stays technical.
   const compared = [...productRoot.matchAll(/phase\.kind === '([A-Z_]+)'/gu)].map((match) => match[1]).sort();
-  assert.deepEqual(compared, ['AUTH_ERROR', 'READY', 'SIGNED_OUT'], 'exactly three reader-facing phases, and they are these three');
+  // RE-ANCHORED by R3 WP3 (MOB-07; declared): a start that failed is the fourth, and says so with what can be done.
+  assert.deepEqual(compared, ['AUTH_ERROR', 'BOOTSTRAP_FAILED', 'READY', 'SIGNED_OUT'], 'exactly four reader-facing phases, and they are these four');
+  assert.match(productRoot, /if \(phase\.kind === 'BOOTSTRAP_FAILED'\) return <StartFailedSurface /u);
   const unknownAt = productRoot.indexOf("if (phase.kind === 'AUTH_ERROR')");
-  const unknownBranch = productRoot.slice(unknownAt, productRoot.indexOf('return <RuntimeState', unknownAt));
+  const unknownBranch = productRoot.slice(unknownAt, productRoot.indexOf('<StartPhase', unknownAt));
   assert.match(unknownBranch, /<SessionUnverifiedEntry auth=\{runtime\.auth\} \/>/u, 'AUTH_ERROR is the unable-to-verify state');
   assert.doesNotMatch(unknownBranch, /SignedOutEntry|ProductSignInGateway|ComposedWorld/u, 'and never a sign-in or a world');
 
@@ -271,23 +273,22 @@ test('§3.1 / §15 — ProductRoot maps only SIGNED_OUT to the gateway, and ever
   assert.equal((productRoot.slice(guardAt, entryAt).match(/if \(phase\.kind/gu) ?? []).length, 1,
     'no other phase guard stands between SIGNED_OUT and the entry');
 
-  // Everything else falls through to the technical state view, in engineering vocabulary.
-  assert.match(productRoot, /return <RuntimeState phase=\{phase\.kind\} \/>;/u);
-  assert.match(productRoot, /accessibilityLanguage="en"/u, 'the technical state still names its own language');
-  assert.match(productRoot, /runtime: \$\{phase\}/u, 'and still names the phase in engineering vocabulary');
+  // RE-ANCHORED by R3 WP3 (contract v2 §5.1 and MOB-01 / MOB-07; approved 2026-12-30/31; a declared re-anchor): everything else says in plain words what is happening, or what can be done.
+  assert.match(productRoot, /<StartPhase phase=\{phase\} recover=\{runtime\.recoverStart\} \/>/u);
+  assert.doesNotMatch(productRoot, /runtime: \$\{phase\}/u, 'never an engineering line');
   // The root identity is still present in every phase, which is what keeps the boot smoke honest.
   assert.match(productRoot, /testID=\{PRODUCT_ROOT_TEST_ID\}/u);
 
   // The phase vocabulary itself is untouched: T-14 adds no member and redefines none.
   const runtime = stripComments(read(INTEGRATION_RUNTIME));
-  for (const kind of ['CONFIG_REFUSED', 'RESTORING', 'SIGNED_OUT', 'AUTH_ERROR', 'RECOVERING', 'BOOTSTRAPPING', 'BOOTSTRAP_FAILED', 'RECOVERY_FAILED', 'READY']) {
+  for (const kind of ['CONFIG_REFUSED', 'RESTORING', 'SIGNED_OUT', 'AUTH_ERROR', 'RECOVERING', 'BOOTSTRAPPING', 'BOOTSTRAP_FAILED', 'READY']) {
     assert.ok(runtime.includes(`kind: '${kind}'`), `${kind} is still a phase of the one integration runtime`);
   }
 
   guards(
     'no invented Product state over a technical phase',
     productRoot,
-    (text) => [...text.matchAll(/phase\.kind === '([A-Z_]+)'/gu)].every((match) => ['READY', 'SIGNED_OUT', 'AUTH_ERROR'].includes(match[1])),
+    (text) => [...text.matchAll(/phase\.kind === '([A-Z_]+)'/gu)].every((match) => ['READY', 'SIGNED_OUT', 'AUTH_ERROR', 'BOOTSTRAP_FAILED'].includes(match[1])),
     "if (phase.kind === 'RECOVERING') return <SignedOutEntry auth={runtime.auth} />;",
   );
 });

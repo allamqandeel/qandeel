@@ -37,7 +37,7 @@ it.each(['en', 'ar'] as const)('%s: the proof world walks through every captured
     authPort: world.auth,
     httpFetch: world.fetch,
     foreground: createManualForegroundSignal('INACTIVE'),
-    recoveryStorage: createEphemeralProductRecoveryStorage(),
+    continuity: world.continuity, recoveryStorage: createEphemeralProductRecoveryStorage(),
   });
   if (!built.ok) throw new Error(built.phase.detail);
   const runtime = built.runtime;

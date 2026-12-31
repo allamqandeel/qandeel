@@ -139,9 +139,9 @@ export function createForegroundLiveDriver(options: ForegroundLiveDriverOptions)
     return current !== null && current.authGeneration === bundle.authGeneration;
   }
 
-  /** May a NEW request be issued? Everything `canApply` requires, plus started and foregrounded. */
+  /** May a NEW request be issued? Everything `canApply` requires, plus started, foregrounded and a conversation with a record (R3 WP3). */
   function canRequest(): boolean {
-    return started && canApply() && foreground.current() === 'ACTIVE';
+    return started && bundle.start.started() && canApply() && foreground.current() === 'ACTIVE';
   }
 
   function clearPendingTimer(): void {

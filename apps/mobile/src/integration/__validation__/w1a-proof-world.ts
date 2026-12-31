@@ -26,8 +26,9 @@ import { exchange, historyBody, submitBody } from '../../conversation/__fixtures
 import { disclosureFixture } from '../../map/__fixtures__/disclosure';
 import type { ChromeLanguage } from '../../orientation-chrome';
 import type { ConversationExchangeView, MobilePublicConfig, RuntimeHttpFetch, SupabaseAuthPort } from '../../runtime-entry';
+import { proofContinuity, type ProofContinuity } from './proof-continuity';
 
-const SESSION = 'a1a01000-0000-4000-8000-000000000001';
+export const W1A_PROOF_SESSION = 'a1a01000-0000-4000-8000-000000000001';
 const LIVE_HEAD = 6;
 const FIRST_SEND_HOLD_MS = 6000;
 const RETRY_HOLD_MS = 1500;
@@ -72,6 +73,8 @@ export interface W1AProofWorld {
   readonly config: MobilePublicConfig;
   readonly auth: SupabaseAuthPort;
   readonly fetch: RuntimeHttpFetch;
+  /** R3 WP3: the scripted conversation this world opens in. */
+  readonly continuity: ProofContinuity;
 }
 
 export function createW1AProofWorld(
@@ -100,22 +103,22 @@ export function createW1AProofWorld(
       if (posts === 1) await hold(holds.firstSendMs);
       if (posts === 3) await hold(holds.retryMs);
       history.push(answered);
-      return respond(201, submitBody(answered, SESSION));
+      return respond(201, submitBody(answered, W1A_PROOF_SESSION));
     }
     if (path.endsWith('/historical-projection')) {
       const params = Object.fromEntries(query.split('&').filter(Boolean).map((pair) => pair.split('=') as [string, string]));
       const tc = Number(params.tc ?? LIVE_HEAD);
       const depth = (params.depth ?? 'WORLD') as HistoricalSemanticDepth;
-      return respond(200, disclosureFixture({ depth, sessionId: SESSION, tc, liveHead: LIVE_HEAD, threads: THREADS }));
+      return respond(200, disclosureFixture({ depth, sessionId: W1A_PROOF_SESSION, tc, liveHead: LIVE_HEAD, threads: THREADS }));
     }
     if (path.endsWith('/temporal/events') || path.endsWith('/temporal/live-focus-events')) {
-      return respond(200, { sessionId: SESSION, events: [] });
+      return respond(200, { sessionId: W1A_PROOF_SESSION, events: [] });
     }
     if (path.endsWith('/temporal')) {
-      return respond(200, { sessionId: SESSION, liveHead: LIVE_HEAD, liveFocus: { kind: 'NONE' }, liveFocusAtSp: null });
+      return respond(200, { sessionId: W1A_PROOF_SESSION, liveHead: LIVE_HEAD, liveFocus: { kind: 'NONE' }, liveFocusAtSp: null });
     }
     if (method === 'POST' && path.endsWith('/conversation/sessions')) {
-      return respond(201, { id: SESSION, status: 'ACTIVE', channel: 'TEXT', created_at: 'now', updated_at: 'now', last_activity_at: 'now', closed_at: null });
+      return respond(201, { id: W1A_PROOF_SESSION, status: 'ACTIVE', channel: 'TEXT', created_at: 'now', updated_at: 'now', last_activity_at: 'now', closed_at: null });
     }
     // W1B-01: the world stays closed until the account read answers. The W1A proof's reader is an
     // account from before W1B-01 — unnamed, owed no Welcome — so the Conversation is exactly W1A's.
@@ -147,5 +150,5 @@ export function createW1AProofWorld(
     stopAutoRefresh: () => undefined,
   };
 
-  return { config: W1A_PROOF_CONFIG, auth, fetch };
+  return { config: W1A_PROOF_CONFIG, auth, fetch, continuity: proofContinuity(reader.userId, W1A_PROOF_SESSION) };
 }

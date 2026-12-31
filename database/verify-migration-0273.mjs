@@ -381,7 +381,7 @@ async function verifyBehaviour(scenario) {
     const during = await realView(w);
     assert.deepEqual(during, { sessions: [w.s2], turns: [...w.t2].sort(), commands: [], memories: [w.other], readings: [w.r2, w.r3].sort(), updates: [w.update2, w.update3].sort() },
       'from the commit: the conversation, its turns, its command row, the Memory formed in it and its Reading are not read; everything kept is');
-    const listed = await readAs('authenticated', w.u, 'SELECT id FROM public.list_conversation_sessions_v1(50)');
+    const listed = await readAs('authenticated', w.u, 'SELECT id FROM public.list_conversation_sessions_v2(50)');
     assert.ok(Array.isArray(listed) && listed.some((p) => p.id === w.s2) && !listed.some((p) => p.id === w.s1), 'the API\'s own invoker reader still lists the kept conversation');
     // A Reading deleted by its own command.
     assert.equal(await del(w.u, 'READING', w.r3), 'DELETED');

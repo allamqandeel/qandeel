@@ -32,6 +32,7 @@ import { disclosureFixture } from '../../map/__fixtures__/disclosure';
 import { playerServer } from '../../replay-player/__fixtures__/player-wire';
 import type { MobilePublicConfig, RuntimeHttpFetch, SupabaseAuthPort } from '../../runtime-entry';
 import { CONVERSATIONAL_UNITS_COMMITTED } from '../../temporal';
+import { proofContinuity, type ProofContinuity } from './proof-continuity';
 
 const SESSION = 'a7040000-0000-4000-8000-000000000001';
 const LIVE_HEAD = 8;
@@ -79,6 +80,8 @@ export interface S704ProofWorld {
   readonly config: MobilePublicConfig;
   readonly auth: SupabaseAuthPort;
   readonly fetch: RuntimeHttpFetch;
+  /** R3 WP3: the scripted conversation this world opens in. */
+  readonly continuity: ProofContinuity;
   readonly openRequests: S704OpenRequests;
 }
 
@@ -156,5 +159,5 @@ export function createS704ProofWorld(): S704ProofWorld {
     stopAutoRefresh: () => undefined,
   };
 
-  return { config: S704_PROOF_CONFIG, auth, fetch, openRequests };
+  return { config: S704_PROOF_CONFIG, auth, fetch, openRequests, continuity: proofContinuity(reader.userId, SESSION) };
 }

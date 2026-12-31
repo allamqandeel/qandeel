@@ -618,7 +618,7 @@ export function createPersonalOwner({ language, fault, latency }: CosmosOwnerOpt
       const built = createIntegrationRuntime({
         config: world.config, authPort: world.auth, httpFetch: world.fetch, foreground: createManualForegroundSignal('INACTIVE'),
         // Nothing of the device is touched by the proof: no SQLite, no microphone, no push registration, no appearance write.
-        recoveryStorage: createEphemeralProductRecoveryStorage(), appearanceStore: createEphemeralAppearancePreferenceStore(),
+        continuity: world.continuity, recoveryStorage: createEphemeralProductRecoveryStorage(), appearanceStore: createEphemeralAppearancePreferenceStore(),
         nativeAppearance: { apply: () => undefined }, voiceNoteDevice: createInertVoiceNoteDevice(),
         pushPlatform: createInertPushPlatformPort(), pushDeviceStore: createEphemeralPushDeviceStore({ declined: true }),
       });
@@ -629,7 +629,7 @@ export function createPersonalOwner({ language, fault, latency }: CosmosOwnerOpt
         if (runtime !== mine) return;
         const phase = mine.getPhase();
         if (phase.kind === 'READY') { if (session !== phase.runtime) { for (const off of detach.splice(1)) off(); attach(phase.runtime); } return; }
-        if (phase.kind === 'BOOTSTRAP_FAILED' || phase.kind === 'RECOVERY_FAILED' || phase.kind === 'AUTH_ERROR' || phase.kind === 'SIGNED_OUT') { failed = true; invalidate(); }
+        if (phase.kind === 'BOOTSTRAP_FAILED' || phase.kind === 'AUTH_ERROR' || phase.kind === 'SIGNED_OUT') { failed = true; invalidate(); }
       };
       detach.push(mine.subscribe(onPhase));
       invalidate();

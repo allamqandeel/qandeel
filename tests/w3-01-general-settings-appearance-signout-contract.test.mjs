@@ -191,7 +191,8 @@ test('P1 §12 semantics are the authority’s: Dark default, System follows the 
 test('persistence is device-local, per identity, in its OWN database — no server, no migration', () => {
   const storage = code(read(STORAGE));
   assert.match(storage, /export const APPEARANCE_DATABASE_NAME = 'andeel-appearance\.db';/u);
-  assert.match(storage, /import \{ SQLiteStorage \} from 'expo-sqlite\/kv-store';/u);
+  // RE-ANCHORED by R3 WP3 (MOB-01; declared): the mechanism is reached through its one owner.
+  assert.match(storage, /databaseName: string = APPEARANCE_DATABASE_NAME\)[^{]*\{\s*const store = openDeviceStorage\(databaseName\);/u);
   assert.match(storage, /return `\$\{APPEARANCE_KEY_PREFIX\}\$\{userId\}`;/u, 'namespaced by identity');
   assert.notEqual('andeel-appearance.db', 'andeel-auth-session.db');
   assert.match(read(`${SRC}/runtime-entry/auth/auth-session-storage.ts`), /AUTH_SESSION_DATABASE_NAME = 'andeel-auth-session\.db'/u);

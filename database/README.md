@@ -5427,7 +5427,7 @@ deployed.
   moment, those of earlier conversations included (asked when a Reading is opened; never by Replay). V1, on which saved and shared Replay rest, is untouched.
 - **Earlier verifiers re-anchored** (declared, `database/r3-0326-anchor.mjs`): the migration order in 0194, 0195, 0196 and 0207; the pinned session map in
   0210, 0253 and 0263; the two assertions of 0213 that a Reading from an earlier conversation is not shown on its topic. **Deployment:** not
-  deployed. **The next migration is 0327.**
+  deployed. The migration after it is 0327.
 
 ```sh
 node --env-file-if-exists=.env database/verify-migration-0326.mjs
@@ -5518,3 +5518,17 @@ to the phone's clock recomputed independently from the plan; the ledger, reuse a
 nothing; every readability refusal (gate, PREVIEW_READY, PUBLISH, unauthorized, another person, no package, a direct 0196
 request with no layout, not CURRENT with its proven reason) and the live-call refusal; the worker's reads, completion, read
 and status, the gate revoked mid-job; and the 20-minute grid cut and the cut inside a pause. Everything is rolled back.
+
+## 0327 — R3 WP3: the conversation list, a page at a time
+
+- **What changed.** `list_conversation_sessions_v2(p_limit, p_before_at, p_before_id)` reads the signed-in person's own conversations newest first, at most
+  100 a page, continuing strictly after one place in that order (`listed_at`, then `id`). A conversation in which nothing was said, named, recorded or called
+  is left out: those are the empty records earlier builds made on every opening. No row is deleted or changed.
+- **What was retired.** `list_conversation_sessions_v1`, which stopped at one page, is executable by no role. It stays defined, so what 0197 proved stays provable.
+- **Unchanged.** The same bar as 0247: a deleted conversation leaves the list at once.
+- **Deployment order.** The API of this change reads v2 only, so the migration is applied before the API; an API of before it cannot list
+  conversations once 0327 is applied. **The next migration is 0328.**
+
+```sh
+node --env-file-if-exists=.env database/verify-migration-0327.mjs
+```

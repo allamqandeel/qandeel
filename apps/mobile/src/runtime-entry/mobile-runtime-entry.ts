@@ -112,6 +112,8 @@ export interface BootstrapOverrides {
    * once per tap by the integration owner. The create call is then idempotent on the server (migration 0197).
    */
   readonly clientRequestId?: string;
+  /** R3 WP3: open a new conversation on this phone only, under this id; its record is created by the first act in it. */
+  readonly notStartedSessionId?: string;
 }
 
 export interface MobileRuntimeEntry {
@@ -395,6 +397,7 @@ export function createMobileRuntimeEntry(options: MobileRuntimeEntryOptions = {}
         existingSessionId: overrides.existingSessionId,
         initialViewpoint: overrides.initialViewpoint,
         clientRequestId: overrides.clientRequestId,
+        notStartedSessionId: overrides.notStartedSessionId,
       });
       inFlight = attempt;
       return attempt;

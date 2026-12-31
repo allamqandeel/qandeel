@@ -59,7 +59,7 @@ function buildProofRuntime(): IntegrationRuntime {
     authPort: world.auth,
     httpFetch: world.fetch,
     foreground: createManualForegroundSignal('INACTIVE'),
-    recoveryStorage: createEphemeralProductRecoveryStorage(),
+    continuity: world.continuity, recoveryStorage: createEphemeralProductRecoveryStorage(),
   });
   if (!built.ok) throw new Error(`the VPORT-02 proof runtime could not be built: ${built.phase.detail}`);
   return built.runtime;

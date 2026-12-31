@@ -443,7 +443,7 @@ describe('S8B-06 CP3 — D-05-07 T1: typed during the call', () => {
   it('the call ended before it committed it, and the history proves it did not: written normally, once', async () => {
     // The start's own read, then the call still held by the server (its end not yet final), then no call.
     const kit = await active({ truth: [{ kind: 'NO_CALL_KNOWN' }, { kind: 'ACTIVE', callId: CALL_ID, callState: 'ACTIVE', startedAt: null }, { kind: 'NO_CALL_KNOWN' }] });
-    const base: ConversationTransport = { submitTurn: jest.fn(async () => ({ kind: 'ANSWERED' as const, exchange: exchange('w1a-k1', 'rest') })), readHistory: jest.fn(async () => ({ kind: 'PAGE' as const, page: { exchanges: [], hasOlder: false } })) };
+    const base: ConversationTransport = { stopReply: jest.fn(), submitTurn: jest.fn(async () => ({ kind: 'ANSWERED' as const, exchange: exchange('w1a-k1', 'rest') })), readHistory: jest.fn(async () => ({ kind: 'PAGE' as const, page: { exchanges: [], hasOlder: false } })) };
     const transport = createCallAwareConversationTransport(base, kit.owner);
     const pending = transport.submitTurn(SESSION_ID, submission);
     kit.socket.server(state({ state: 'ENDED', epoch: 1, endReason: 'FAILED' }));
@@ -457,7 +457,7 @@ describe('S8B-06 CP3 — D-05-07 T1: typed during the call', () => {
 
   it('the call ended after it committed it (its TURN_COMMITTED lost): the history\'s call turn, never a second write', async () => {
     const kit = await active();
-    const base: ConversationTransport = { submitTurn: jest.fn(), readHistory: jest.fn() };
+    const base: ConversationTransport = { stopReply: jest.fn(), submitTurn: jest.fn(), readHistory: jest.fn() };
     const transport = createCallAwareConversationTransport(base, kit.owner);
     const pending = transport.submitTurn(SESSION_ID, submission);
     kit.setHistory([exchange(liveCallKey(CALL_ID, TURN_A), 'u9')]);
@@ -480,7 +480,7 @@ describe('S8B-06 CP3 — D-05-07 T1: typed during the call', () => {
 
   it('the controller\'s re-check of a call turn (its live-call key) is answered from the history, never issued', async () => {
     const base: ConversationTransport = {
-      submitTurn: jest.fn(),
+      stopReply: jest.fn(), submitTurn: jest.fn(),
       readHistory: jest.fn(async () => ({ kind: 'PAGE' as const, page: { exchanges: [exchange(liveCallKey(CALL_ID, TURN_A), 'u1')], hasOlder: false } })),
     };
     const transport = createCallAwareConversationTransport(base, { carryText: () => null });

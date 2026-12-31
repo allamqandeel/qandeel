@@ -184,7 +184,8 @@ export type ModelRouterStreamResult =
 
 export const MODEL_ROUTER = Symbol('MODEL_ROUTER');
 export interface ModelRouter {
-  generate(request: ModelRouterRequest): Promise<ModelRouterResult>;
+  /** `signal` (R3 WP3): the person stopped the reply; the provider request is ended at once, and never tried again. */
+  generate(request: ModelRouterRequest, options?: { readonly signal?: AbortSignal }): Promise<ModelRouterResult>;
   /** S8B-04 CP2: optional; only a router that can stream a voice-note reply provides it. */
   stream?(request: ModelRouterRequest, options: ModelRouterStreamOptions): Promise<ModelRouterStreamResult>;
 }

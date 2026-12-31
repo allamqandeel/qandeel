@@ -49,16 +49,24 @@ function serveResume(h: IntegrationHarness, sessionId: string, liveHead: number 
 async function relaunch(storage: ProductRecoveryStorage, liveHead: number | null, sessionId = SESSION_B) {
   const h = await harness({ serve: false, recoveryStorage: storage, initialSession: null });
   serveResume(h, sessionId, liveHead);
+  // R3 WP3: the app is in this conversation (its own screen was closed), which is when a stored viewpoint is read at all.
+  h.process.current = { owner: USER_1.userId, sessionId, started: true };
   h.auth.signInWith({ ok: true, value: USER_1 });
   await h.runtime.auth.signInWithPassword('validation identity', 'validation credential');
   await settle();
   return h;
 }
 
-const recoveryFailure = (h: IntegrationHarness) => {
-  const phase = h.phase();
-  if (phase.kind !== 'RECOVERY_FAILED') throw new Error(`expected RECOVERY_FAILED, reached ${phase.kind}`);
-  return phase.failure;
+/**
+ * R3 WP3: a stored viewpoint that fresh server truth makes impossible is dropped WHOLE, never clamped or repaired: the
+ * conversation opens at its live edge. (It used to stop the app, RECOVERY_FAILED.)
+ */
+const droppedWhole = (h: IntegrationHarness) => {
+  const runtime = h.ready();
+  expect(runtime.recovery.origin).toBe('OPENED');
+  const { temporal, history, inspection, camera } = runtime.store.getState();
+  expect({ temporal, history, inspection, camera }).toEqual({ temporal: { kind: 'FOLLOW_LIVE' }, history: [], inspection: null, camera: initialCameraIntent() });
+  expect(h.http.creates()).toHaveLength(0);
 };
 
 describe('T13-S2-01…S2-04 — temporal recovery', () => {
@@ -103,24 +111,17 @@ describe('T13-S2-01…S2-04 — temporal recovery', () => {
     h.dispose();
   });
 
-  it('S2-03 — a pinned time beyond the fresh Live Head fails closed; it is never clamped', async () => {
+  it('S2-03 — a pinned time beyond the fresh Live Head is dropped; it is never clamped', async () => {
     const storage = await storageWith({ temporal: { kind: 'PINNED', at: 9 } });
     const h = await relaunch(storage, 5);
-    const failure = recoveryFailure(h);
-    expect(failure.kind).toBe('SESSION_INVALID');
-    if (failure.kind === 'SESSION_INVALID') expect(failure.failure).toEqual({ kind: 'VIEWPOINT_INCOHERENT', detail: expect.stringContaining('beyond the authoritative Live Head 5') });
-    expect(h.http.creates()).toHaveLength(0);
-    // The record was not "repaired" to 5.
-    expect((await storedFor(storage, USER_1.userId))?.viewpoint.temporal).toEqual({ kind: 'PINNED', at: 9 });
+    droppedWhole(h);
     h.dispose();
   });
 
-  it('S2-04 — a pinned time in a Session that has no Live Head is impossible, and fails closed', async () => {
+  it('S2-04 — a pinned time in a Session that has no Live Head is impossible, and is dropped', async () => {
     const storage = await storageWith({ temporal: { kind: 'PINNED', at: 1 } });
     const h = await relaunch(storage, null);
-    const failure = recoveryFailure(h);
-    expect(failure.kind).toBe('SESSION_INVALID');
-    if (failure.kind === 'SESSION_INVALID') expect(failure.failure.kind).toBe('VIEWPOINT_INCOHERENT');
+    droppedWhole(h);
     h.dispose();
   });
 });
@@ -150,13 +151,12 @@ describe('T13-S2-05…S2-07 — inspection and camera recovery', () => {
     h.dispose();
   });
 
-  it('S2-07 — an MC the Map cannot decode fails the record closed rather than being repaired', async () => {
+  it('S2-07 — an MC the Map cannot decode drops the record rather than being repaired', async () => {
     const camera = initialCameraIntent();
     const foreign = { ...camera, anchor: { kind: 'WORLD_ANCHOR', value: { scheme: 'SOMEBODY_ELSES_V9', x: '0', y: '0' } } };
     const storage = await storageWith({ camera: foreign });
     const h = await relaunch(storage, 6);
-    expect(recoveryFailure(h)).toMatchObject({ kind: 'RECORD_INVALID', reason: 'INVALID_CAMERA' });
-    expect(h.http.calls).toHaveLength(0);
+    droppedWhole(h);
     h.dispose();
   });
 });
@@ -193,18 +193,14 @@ describe('T13-S2-08…S2-10 — reversible history', () => {
     const bad = { ...good, captured: { ...good.captured, tc: 0 } } as unknown as RhEntry;
     const storage = await storageWith({ history: [good, bad] });
     const h = await relaunch(storage, 6);
-    expect(recoveryFailure(h)).toMatchObject({ kind: 'RECORD_INVALID', reason: 'INVALID_HISTORY' });
-    expect(h.http.calls).toHaveLength(0);
+    droppedWhole(h);
     h.dispose();
   });
 
-  it('S2-10 — a checkpoint beyond the fresh Live Head fails closed; no entry is dropped to make the rest fit', async () => {
+  it('S2-10 — a checkpoint beyond the fresh Live Head drops the whole viewpoint; no single entry is dropped to make the rest fit', async () => {
     const storage = await storageWith({ history: [checkpoint(2), checkpoint(9)] });
     const h = await relaunch(storage, 5);
-    const failure = recoveryFailure(h);
-    expect(failure.kind).toBe('SESSION_INVALID');
-    if (failure.kind === 'SESSION_INVALID') expect(failure.failure).toEqual({ kind: 'VIEWPOINT_INCOHERENT', detail: expect.stringContaining('history[1]') });
-    expect((await storedFor(storage, USER_1.userId))?.viewpoint.history).toHaveLength(2);
+    droppedWhole(h);
     h.dispose();
   });
 });

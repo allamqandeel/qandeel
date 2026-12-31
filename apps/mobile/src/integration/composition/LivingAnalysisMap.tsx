@@ -1071,6 +1071,8 @@ function TopicNameActs({ current, language, onAlias, onOpenSource, declined = fa
         <View style={peekStyles.editor}>
           <TextInput testID={`${PERSONAL_PEEK_TEST_ID}:name-field`} accessibilityLabel={copy.topicNameField} value={draft} onChangeText={setDraft} maxLength={60}
             editable={!busy} autoFocus style={[peekStyles.field, words, failed ? peekStyles.fieldFailed : null]} placeholder={copy.topicNameField} placeholderTextColor={COSMOS_PEEK_PLACEHOLDER_INK} />
+          {/* R3 WP3 (`QAN-BL-MOB-07`): a name that was not kept is said in words, not only by the field's border. */}
+          {failed ? <Text testID={`${PERSONAL_PEEK_TEST_ID}:name-failed`} accessibilityLiveRegion="polite" style={[peekStyles.chipText, words]}>{copy.nameNotSaved}</Text> : null}
           <Pressable testID={`${PERSONAL_PEEK_TEST_ID}:name-save`} accessibilityRole="button" accessibilityLabel={copy.saveName} disabled={busy || draft.trim() === ''} onPress={() => { void save(); }} style={peekStyles.press}>
             <View style={peekStyles.chip}><Text style={peekStyles.chipText}>{copy.saveName}</Text></View>
           </Pressable>

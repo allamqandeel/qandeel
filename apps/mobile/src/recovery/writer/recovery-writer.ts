@@ -33,6 +33,11 @@ export interface RecoveryWriterOptions {
   readonly isCurrent: () => boolean;
   /** The sequence the loaded record carried, or `0` for a fresh Session. Writes continue strictly above it. */
   readonly startSequence: number;
+  /**
+   * R3 WP3 (contract v2 §5.1): a new conversation with no record on the server yet is not a locator. Nothing is written
+   * until it has one; then the locator write happens, with the viewpoint of that moment. Absent: the Session exists.
+   */
+  readonly start?: { started(): boolean; onStarted(listener: () => void): void };
 }
 
 export interface RecoveryWriterStatus {
@@ -66,7 +71,8 @@ export function attachRecoveryWriter(options: RecoveryWriterOptions): RecoveryWr
   let failed = 0;
   const outstanding = new Set<Promise<RecoveryWriteOutcome>>();
 
-  const admit = () => attached && isCurrent();
+  const started = () => options.start === undefined || options.start.started();
+  const admit = () => attached && isCurrent() && started();
 
   function issue(viewpoint: RecoveredViewpoint): void {
     sequence += 1;
@@ -90,7 +96,14 @@ export function attachRecoveryWriter(options: RecoveryWriterOptions): RecoveryWr
 
   // The recovery locator: written at attach, before any act.
   let last = recoveredViewpointOf(store.getState());
-  issue(last);
+  if (started()) issue(last);
+  else {
+    options.start?.onStarted(() => {
+      if (!admit()) return;
+      last = recoveredViewpointOf(store.getState());
+      issue(last);
+    });
+  }
 
   const unsubscribe = store.subscribe(() => {
     if (!admit()) return;

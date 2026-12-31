@@ -25,7 +25,8 @@ import type {
   RuntimeHttpFetch,
   SupabaseAuthPort,
 } from '../../runtime-entry';
-import { createW1AProofWorld } from './w1a-proof-world';
+import { W1A_PROOF_SESSION, createW1AProofWorld } from './w1a-proof-world';
+import { proofContinuity, type ProofContinuity } from './proof-continuity';
 
 const respond = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
 const hold = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -40,6 +41,8 @@ export interface W1BProofWorld {
   readonly config: MobilePublicConfig;
   readonly auth: SupabaseAuthPort;
   readonly fetch: RuntimeHttpFetch;
+  /** R3 WP3: the scripted conversation this world opens in. */
+  readonly continuity: ProofContinuity;
 }
 
 export function createW1BProofWorld(language: ChromeLanguage): W1BProofWorld {
@@ -109,5 +112,5 @@ export function createW1BProofWorld(language: ChromeLanguage): W1BProofWorld {
     return base.fetch(input, init);
   };
 
-  return { config: base.config, auth, fetch };
+  return { config: base.config, auth, fetch, continuity: proofContinuity(reader.userId, W1A_PROOF_SESSION) };
 }

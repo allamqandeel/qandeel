@@ -44,9 +44,9 @@ export function deferredModelRouter(resolve: () => ModelRouter): ModelRouter {
     // `async` deliberately: `resolve()` can throw, and a Promise-returning method that sometimes
     // throws synchronously is a different contract from one that always rejects. Callers `await`
     // this, so the failure must arrive as a rejection whatever its origin.
-    generate: async (request) => {
+    generate: async (request, options) => {
       resolved ??= resolve();
-      return resolved.generate(request);
+      return resolved.generate(request, options);
     },
   };
 }

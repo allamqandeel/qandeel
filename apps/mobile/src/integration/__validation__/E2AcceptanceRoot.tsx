@@ -26,7 +26,7 @@ function buildRuntime(world: E2AcceptanceWorld): IntegrationRuntime {
     authPort: world.auth,
     httpFetch: world.fetch,
     foreground: createManualForegroundSignal('INACTIVE'),
-    recoveryStorage: createEphemeralProductRecoveryStorage(),
+    continuity: world.continuity, recoveryStorage: createEphemeralProductRecoveryStorage(),
     // No notification system in a synthetic build: the education is already declined, so it never covers a World.
     pushPlatform: createInertPushPlatformPort(),
     pushDeviceStore: createEphemeralPushDeviceStore({ declined: true }),

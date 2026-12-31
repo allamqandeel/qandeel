@@ -37,7 +37,8 @@ function owner(initial: Partial<CallOwnerState> = {}): { owner: CallOwner; set: 
   const listeners = new Set<() => void>();
   return {
     owner: {
-      getState: () => state,
+      offered: true,
+    getState: () => state,
       subscribe: (listener) => {
         listeners.add(listener);
         return () => listeners.delete(listener);

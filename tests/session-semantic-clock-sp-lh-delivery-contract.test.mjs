@@ -201,7 +201,10 @@ test('turn handling is two distinct technical phases', () => {
   assert.match(conversationService, /private readonly semantic: ConversationSemanticEstablishmentService/u);
   assert.match(conversationService, /return this\.establishSemanticChain\(userId, await this\.orchestrator\.orchestrate\(/u);
   // RE-PINNED by S8B-03 CP1 (2026-10-31): 3 → 4; the fourth path is runCommittedTurn, a Voice Note's one committed turn.
-  assert.equal((stripComments(conversationService).match(/this\.establishSemanticChain\(/gu) ?? []).length, 4,
+  // RE-ANCHORED by R3 WP3 (contract v2 D5; 2026-12-31; a declared re-anchor): 4 → 5; the fifth is a stopped reply's closed exchange, whose
+  // message is still understood. It generates nothing, so the orchestrated paths stay four.
+  assert.match(conversationService, /=> this\.establishSemanticChain\(userId, await this\.orchestrator\.stop\(/u);
+  assert.equal((stripComments(conversationService).match(/this\.establishSemanticChain\(/gu) ?? []).length, 5,
     'every orchestrated path - new turn, idempotency replay, the unique-violation replay and the committed voice turn - re-enters establishment');
   assert.doesNotMatch(stripComments(conversationService), /ConversationTemporalEstablishmentService|establishTemporal\(/u, 'no temporal-only fallback path exists');
   assert.equal((stripComments(conversationService).match(/this\.orchestrator\.orchestrate\(/gu) ?? []).length, 4,

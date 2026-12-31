@@ -203,6 +203,13 @@ export type ConversationSubmitOutcome =
   /** The words MAY have been committed, and this response cannot say. See the module comment. */
   | { readonly kind: 'OUTCOME_UNKNOWN'; readonly reason: ConversationUnknownReason };
 
+/** R3 WP3: what became of asking the server to stop a reply. The answer is the exchange as it then stands. */
+export type ConversationStopOutcome =
+  | { readonly kind: 'ANSWERED'; readonly exchange: ConversationExchangeView }
+  /** The message has not reached the server yet, so there is no reply to stop. */
+  | { readonly kind: 'NOT_ADMITTED' }
+  | { readonly kind: 'FAILED' };
+
 export type ConversationHistoryOutcome =
   | { readonly kind: 'PAGE'; readonly page: ConversationHistoryPageView }
   | { readonly kind: 'UNAVAILABLE'; readonly reason: 'NOT_ISSUED' | 'REFUSED' | ConversationUnknownReason };
@@ -468,6 +475,23 @@ export class ConversationTurnApiClient {
     const intents = isRecord(body) && decoded.value.reply !== null ? decodeReplyIntents(body.replyIntents) : undefined;
     const exchange = intents === undefined ? decoded.value : { ...decoded.value, replyIntents: intents };
     return analysis === undefined ? { kind: 'ANSWERED', exchange } : { kind: 'ANSWERED', exchange, analysis };
+  }
+
+  /** R3 WP3: stop the reply to the message sent under `idempotencyKey`. It admits nothing, so asking again is safe. */
+  async stopReply(sessionId: string, idempotencyKey: string): Promise<ConversationStopOutcome> {
+    try {
+      const response = await this.config.fetch(`${this.sessionPath(sessionId)}/stop`, {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idempotencyKey }),
+      });
+      const body: unknown = await response.json();
+      if (response.status === 404 && isRecord(body) && body.code === 'NOT_ADMITTED') return { kind: 'NOT_ADMITTED' };
+      const decoded = response.ok ? decodeSubmitResponse(body) : { ok: false as const };
+      return decoded.ok && decoded.value.userTurn.idempotencyKey === idempotencyKey ? { kind: 'ANSWERED', exchange: decoded.value } : { kind: 'FAILED' };
+    } catch {
+      return { kind: 'FAILED' };
+    }
   }
 
   /** Read one page of the conversation-so-far. `before` is the oldest user turn the caller holds. */

@@ -106,20 +106,37 @@ export class ConversationService {
   // userId stays in the signature for the authenticated controller contract,
   // but it is never serialized as mutation authority: the database derives the
   // session owner from auth.uid() on the caller token (migration 0030).
-  async createSession(_userId: string, accessToken: string, body: unknown = undefined): Promise<ConversationSession> {
+  async createSession(userId: string, accessToken: string, body: unknown = undefined): Promise<ConversationSession> {
     const clientRequestId = this.validateClientRequestId(body);
     // Slice B: with a client request identity the creation is idempotent (0197 v2); without one it is exactly the
     // 0030 creation, unchanged, for every client that predates the catalog.
+    // R3 WP3 (contract v2 §5.1): a request named by a UUID names the conversation itself, so the phone knows its conversation
+    // before the first message starts it, and a message kept unsent still belongs to it.
+    const id = clientRequestId !== null && UUID_PATTERN.test(clientRequestId) ? clientRequestId.toLowerCase() : randomUUID();
     const session = clientRequestId === null
-      ? await this.repository.createSession(accessToken, randomUUID())
-      : await this.repository.createSessionForRequest(accessToken, randomUUID(), clientRequestId);
+      ? await this.repository.createSession(accessToken, id)
+      : await this.repository.createSessionForRequest(accessToken, id, clientRequestId).catch(async (error: unknown) => {
+        // The same request twice at once: the other one created it. An id that is not the caller's stays a conflict.
+        const earlier = error instanceof DataApiError && error.status === 409 ? await this.repository.findSession(accessToken, id, userId) : undefined;
+        if (!earlier) throw error;
+        return earlier;
+      });
     this.correlation.bindCanonical(session.id);
     return session;
   }
 
-  /** Slice B: the caller's own conversation catalog, newest activity first; a pure read of owned rows. */
+  /**
+   * Slice B: the caller's own conversation catalog, newest activity first; a pure read of owned rows. R3 WP3 (0327): page by
+   * page - `beforeAt` and `before` are the `listed_at` and `id` of the last row the caller holds.
+   */
   async listSessions(_userId: string, accessToken: string, query: unknown): Promise<ConversationSessionCatalogEntry[]> {
-    return this.repository.listSessions(accessToken, this.validateCatalogLimit(query));
+    const limit = this.validateCatalogLimit(query);
+    const { beforeAt, before } = (query ?? {}) as { beforeAt?: unknown; before?: unknown };
+    if (beforeAt === undefined && before === undefined) return this.repository.listSessions(accessToken, limit);
+    if (typeof before !== 'string' || !UUID_PATTERN.test(before) || typeof beforeAt !== 'string' || beforeAt.length > 40 || !Number.isFinite(Date.parse(beforeAt))) {
+      throw new BadRequestException('beforeAt and before must be the last listed conversation.');
+    }
+    return this.repository.listSessions(accessToken, limit, { at: beforeAt, id: before });
   }
 
   /** Slice B: append a manual title to one owned Session. A Session the caller does not own is not found. */
@@ -327,12 +344,24 @@ export class ConversationService {
     return this.semantic.establish(userId, result);
   }
 
-  async cancelTurn(userId: string, accessToken: string, sessionId: string, turnId: string): Promise<ConversationTurn> {
+  /**
+   * R3 WP3 (`QAN-BL-CONV-01`): stop the reply to one of the caller's messages, named by the key it was sent under (the phone may
+   * not know its id yet). The answer is the exchange as it then stands. 404 `NOT_ADMITTED`: the message has not arrived, so
+   * there is nothing to stop yet. 409: a spoken message, whose reply is heard and is stopped where it is played.
+   */
+  async stopReply(userId: string, accessToken: string, sessionId: string, body: unknown): Promise<OrchestratedTurnResult> {
+    const key = typeof body === 'object' && body !== null && !Array.isArray(body) ? (body as { idempotencyKey?: unknown }).idempotencyKey : undefined;
+    if (typeof key !== 'string' || key.length < 1 || key.length > 255) throw new BadRequestException('idempotencyKey must be a string of 1-255 characters.');
+    // What is said in a call is answered, and stopped, by the call (0190: its turns carry this key).
+    if (key.startsWith('live-call:')) throw new ConflictException('A call answers its own turns.');
     await this.resumeSession(userId, accessToken, sessionId);
-    const turn = await this.repository.cancelTurn(accessToken, sessionId, turnId, userId);
-    if (!turn) throw new ConflictException('Turn is missing or already terminal.');
-    this.correlation.bindCanonical(turn.session_id,turn.id);
-    return turn;
+    const turn = await this.repository.findTurnByIdempotencyKey(accessToken, sessionId, userId, key);
+    if (!turn) throw new NotFoundException({ code: 'NOT_ADMITTED' });
+    this.correlation.bindCanonical(turn.session_id, turn.id);
+    if (this.voiceNotes && (await this.voiceNotes.sessionVoiceTurns(userId, sessionId, [turn.id])).length > 0) {
+      throw new ConflictException('A spoken message has a spoken reply.');
+    }
+    return runWithAiUsageAttribution({ userId }, async () => this.establishSemanticChain(userId, await this.orchestrator.stop(accessToken, userId, turn)));
   }
 
   /**

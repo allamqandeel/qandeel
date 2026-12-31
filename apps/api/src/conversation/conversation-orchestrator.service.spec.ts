@@ -145,7 +145,7 @@ describe('ConversationOrchestratorService', () => {
     expect(router.generate).toHaveBeenCalledWith(expect.objectContaining({
       modality: 'TEXT', path: 'FAST', behavioralGuidance: approvedInstructions(),
       context: [{ role: 'USER', content: 'hello' }],
-    }));
+    }), expect.anything());
     expect(repository.recoverExpiredGeneratingTurn).not.toHaveBeenCalled();
     expect(await orchestrator.orchestrate('token', 'user', completedUser)).toEqual({ userTurn: completedUser });
   });
@@ -155,7 +155,7 @@ describe('ConversationOrchestratorService', () => {
     repository.finalizeTurn.mockResolvedValue({ userTurn: completedUser, assistantTurn: assistant });
     await orchestrator.orchestrate('token', 'user', userTurn);
     expect(repository.claimTurn).toHaveBeenCalledWith('session', 'user', 'user-turn', { path: 'FAST', reason: 'RUNTIME_ROUTING_V2_FAST_DEFAULT' });
-    expect(router.generate).toHaveBeenCalledWith(expect.objectContaining({ path: 'FAST' }));
+    expect(router.generate).toHaveBeenCalledWith(expect.objectContaining({ path: 'FAST' }), expect.anything());
   });
 
   it('calls extraction exactly once only after a fresh eligible turn is finalized and Memory completes', async () => {
@@ -566,7 +566,7 @@ describe('ConversationOrchestratorService', () => {
     expect(router.generate).toHaveBeenCalledWith(expect.objectContaining({
       safetyGuidance: 'server safety guidance',
       context: [{ role: 'USER', content: 'hello' }],
-    }));
+    }), expect.anything());
     expect(router.generate.mock.calls[0][0].context).not.toContainEqual(
       expect.objectContaining({ content: 'server safety guidance' }),
     );
@@ -932,7 +932,7 @@ describe('ConversationOrchestratorService', () => {
         await orchestrator.orchestrate('token', 'user', { ...userTurn, content });
         expect(repository.claimTurn).toHaveBeenCalledWith('session', 'user', 'user-turn', { path: 'FAST', reason: 'RUNTIME_ROUTING_V2_FAST_DEFAULT' });
         expect(router.generate).toHaveBeenCalledTimes(1);
-        expect(router.generate).toHaveBeenCalledWith(expect.objectContaining({ path: 'FAST', latencyBudgetMs: 25_000, answerTokens: 2_800 }));
+        expect(router.generate).toHaveBeenCalledWith(expect.objectContaining({ path: 'FAST', latencyBudgetMs: 25_000, answerTokens: 2_800 }), expect.anything());
       }
     });
 

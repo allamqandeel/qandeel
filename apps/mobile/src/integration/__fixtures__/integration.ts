@@ -31,6 +31,7 @@ import {
   type Responder,
 } from '../../runtime-entry/__fixtures__/runtime-entry';
 import { createManualForegroundSignal, type ForegroundState, type ManualForegroundSignal } from '../../runtime-entry';
+import { createEphemeralContinuityStorage, type ContinuityStorage, type ProcessMemory } from '../../continuity';
 import { createEphemeralProductRecoveryStorage, type ProductRecoveryStorage } from '../../recovery';
 import { createEphemeralPushDeviceStore, createInertPushPlatformPort, type PushDeviceStore, type PushPlatformPort } from '../../push';
 import { NO_SHARED_LINKS, type SharedLinkSource } from '../../shared-world';
@@ -69,10 +70,30 @@ export interface IntegrationHarness {
   readonly foreground: ManualForegroundSignal;
   /** T-13: the in-memory Product recovery storage this runtime reads and writes. Fresh per harness unless supplied. */
   readonly recoveryStorage: ProductRecoveryStorage;
+  /** R3 WP3: what this phone keeps of unfinished writing. Fresh per harness unless supplied. */
+  readonly continuityStorage: ContinuityStorage;
+  /** R3 WP3: the memory of the running app this harness stands for. */
+  readonly process: ProcessMemory;
   /** The READY session runtime, or a thrown error naming the phase that was reached instead. */
   ready(): IntegrationSessionRuntime;
   phase(): IntegrationPhase;
   dispose(): void;
+}
+
+/** R3 WP3: a server on which a conversation exists only once it was asked for, under the id the app named. */
+export function serveConversationsOnRequest(http: HttpDouble, existing: readonly string[] = []): Set<string> {
+  const known = new Set(existing);
+  const named = (url: string) => decodeURIComponent(/\/conversation\/sessions\/([^/?]+)/u.exec(url)?.[1] ?? '');
+  http.on('/conversation/sessions', (call) => {
+    if (call.method !== 'POST') return { status: 200, body: [] };
+    const id = (JSON.parse(call.body ?? '{}') as { clientRequestId: string }).clientRequestId;
+    known.add(id);
+    return { status: 201, body: { id, status: 'ACTIVE' } };
+  });
+  http.on('/temporal', ({ url }) => (known.has(named(url)) ? { status: 200, body: snapshot({ sessionId: named(url), liveHead: null }) } : { status: 404, body: {} }));
+  http.on('/temporal/events', ({ url }) => ({ status: 200, body: { sessionId: named(url), events: [] } }));
+  http.on('/temporal/live-focus-events', ({ url }) => ({ status: 200, body: { sessionId: named(url), events: [] } }));
+  return known;
 }
 
 export interface HarnessOptions {
@@ -84,6 +105,13 @@ export interface HarnessOptions {
   readonly liveHead?: number | null;
   /** T-13: a storage carried across two harnesses stands in for a storage that survived a process death. */
   readonly recoveryStorage?: ProductRecoveryStorage;
+  /** R3 WP3: likewise for the unfinished writing. */
+  readonly continuityStorage?: ContinuityStorage;
+  /**
+   * R3 WP3: the memory of the running app. By default the harness is an app already in the conversation `sessionId`, since
+   * most proofs are about a conversation that exists; `{ current: null }` is a NEW opening of the app.
+   */
+  readonly process?: ProcessMemory;
   /** W3-01: the appearance edges. The store defaults to a fresh in-memory one; a shared one survives a "restart". */
   readonly appearanceStore?: AppearancePreferenceStore;
   readonly systemAppearance?: SystemAppearanceSource;
@@ -118,7 +146,12 @@ export async function harness(options: HarnessOptions = {}): Promise<Integration
   const foreground = createManualForegroundSignal(options.foreground ?? 'INACTIVE');
   const recoveryStorage = options.recoveryStorage ?? createEphemeralProductRecoveryStorage();
 
+  const continuityStorage = options.continuityStorage ?? createEphemeralContinuityStorage();
+  const owner = options.initialSession === undefined ? 'user-1' : options.initialSession?.userId ?? null;
+  const process: ProcessMemory = options.process ?? { current: owner === null ? null : { owner, sessionId, started: true } };
+
   const built = createIntegrationRuntime({
+    continuity: { storage: continuityStorage, process },
     config: TEST_CONFIG,
     authPort: auth,
     foreground,
@@ -147,6 +180,8 @@ export async function harness(options: HarnessOptions = {}): Promise<Integration
     http,
     foreground,
     recoveryStorage,
+    continuityStorage,
+    process,
     phase: () => runtime.getPhase(),
     ready() {
       const phase = runtime.getPhase();

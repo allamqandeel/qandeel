@@ -58,11 +58,11 @@ export class ConversationRepository {
     return rows[0];
   }
 
-  // Slice B: the caller's own catalog, newest activity first (0197). Owner scope is auth.uid() inside the definer.
-  async listSessions(accessToken: string, limit: number): Promise<ConversationSessionCatalogEntry[]> {
-    return this.dataApi.request<ConversationSessionCatalogEntry[]>(accessToken, 'rpc/list_conversation_sessions_v1', {
+  // Slice B: the caller's own catalog, newest activity first; R3 WP3: a page of it (0327). Owner scope is auth.uid() inside the definer.
+  async listSessions(accessToken: string, limit: number, before: { at: string; id: string } | null = null): Promise<ConversationSessionCatalogEntry[]> {
+    return this.dataApi.request<ConversationSessionCatalogEntry[]>(accessToken, 'rpc/list_conversation_sessions_v2', {
       method: 'POST',
-      body: JSON.stringify({ p_limit: limit }),
+      body: JSON.stringify({ p_limit: limit, p_before_at: before?.at ?? null, p_before_id: before?.id ?? null }),
     });
   }
 
@@ -377,10 +377,7 @@ export class ConversationRepository {
     return rows[0];
   }
 
-  async cancelTurn(accessToken: string, sessionId: string, turnId: string, userId: string): Promise<ConversationTurn | undefined> {
-    const rows=await this.dataApi.request<ConversationTurn[]>(accessToken,'rpc/cancel_conversation_turn',{method:'POST',body:JSON.stringify({p_session_id:sessionId,p_user_id:userId,p_source_turn_id:turnId,...this.eventMetadata()})});
-    return rows[0];
-  }
+
 
   private eventMetadata():{p_event_id:string;p_correlation_id:string|null;p_orchestration_id:string|null}{const current=this.correlation.current();return{p_event_id:randomUUID(),p_correlation_id:current?.request_id??null,p_orchestration_id:current?.orchestration_id??null};}
 }

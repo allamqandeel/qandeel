@@ -11,6 +11,7 @@ import { Linking, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 
+import { openPhoneSettings } from '../continuity/device-settings';
 import { tapFromPayload, type ChannelSpec, type NotificationTap, type OsPermissionState, type PushPlatformPort } from './platform-port';
 
 function permissionOf(answer: Notifications.NotificationPermissionsStatus): OsPermissionState {
@@ -103,7 +104,7 @@ export function createExpoPushPlatformPort(): PushPlatformPort {
           // An OEM without the notification-settings screen: the app's own settings page is the hand-off.
         }
       }
-      await Linking.openSettings();
+      await openPhoneSettings();
     },
   };
 }

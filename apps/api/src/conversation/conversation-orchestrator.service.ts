@@ -87,6 +87,9 @@ export class SpeechMarkupMalformedError extends Error {
 
 @Injectable()
 export class ConversationOrchestratorService {
+  /** R3 WP3 (`QAN-BL-CONV-01`): the written replies this process is generating now, by the message they answer. */
+  private readonly writing = new Map<string, AbortController>();
+
   constructor(
     private readonly repository: ConversationRepository,
     @Inject(CONTEXT_BUILDER) private readonly contextBuilder: ContextBuilder,
@@ -158,6 +161,8 @@ export class ConversationOrchestratorService {
     // 0317: what is refused because the person withdrew, deleted or forgot something meanwhile is prepared once more, from its first read;
     // never when words of the reply were already heard.
     const heard = { any: false };
+    const stop = new AbortController();
+    if (options.modality !== 'VOICE_NOTE') this.writing.set(userTurn.id, stop);
     const answer = async (): Promise<OrchestratedTurnResult> => {
       // S8B-03 (E8): the voice source is read only once a Memory command is planned; the database re-checks the band under its locks.
       const memoryTurn = (previousUserContent?: string) => ({
@@ -292,7 +297,8 @@ export class ConversationOrchestratorService {
       const live = voiceNote && options.liveReply && this.router.stream ? options.liveReply : undefined;
       if (live) return await this.streamVoiceNoteReply(live, assembled.request, safety.disposition, selection.path, accessToken, userId, userTurn, claimed,
         assembled, capabilities, heard, use, answered, openQuestion !== null);
-      const candidate = await this.engine('model_router',selection.path,()=>this.router.generate(assembled.request));
+      if (stop.signal.aborted) throw new Error('REPLY_STOPPED');
+      const candidate = await this.engine('model_router',selection.path,()=>this.router.generate(assembled.request, { signal: stop.signal }));
       // S8B-04 (CP1, item C): a VOICE_NOTE reply's speech channel is separated here, and ONLY here; a typed turn's output
       // never passes through the parser and is stored exactly as generated. A reply whose markers cannot be separated
       // with certainty throws into the existing failure path below (the turn fails, nothing is stored or shown, no extra
@@ -326,20 +332,48 @@ export class ConversationOrchestratorService {
       try {
         return await answer();
       } catch (error) {
-        if (heard.any || !renewKnowledge()) throw error;
+        if (stop.signal.aborted || heard.any || !renewKnowledge()) throw error;
         personCachePurge.purgePerson(userId);
         return await answer();
       }
     } catch {
+      // The person stopped it: the exchange is already closed, and this request answers what is stored.
+      if (stop.signal.aborted) return this.currentResult(accessToken, userId, claimed);
       options.liveReply?.end({ kind: 'FAILED' });
       this.telemetry.recordTurnOutcome('failed',selection.path);
       await this.repository.failTurn(userTurn.session_id, userId, userTurn.id);
       throw new ServiceUnavailableException('Conversation generation failed.');
+    } finally {
+      this.writing.delete(userTurn.id);
     }};
     // Every request of this turn names the turn, so its permission is asked under the turn's own stamp.
     const attributed = currentAiUsageAttribution();
     const run = () => (attributed ? runWithAiUsageAttribution({ ...attributed, sessionId: claimed.session_id, sourceTurnId: claimed.id }, execute) : execute());
     if(!this.correlation.current())return run();this.correlation.bindCanonical(claimed.session_id,claimed.id);return this.correlation.withOrchestration(run);
+  }
+
+  /**
+   * R3 WP3 (`QAN-BL-CONV-01`; contract v2, D5): the person stopped a written reply before it was shown. The exchange is closed
+   * with a reply of no words - as a call reply nobody heard is (0190) - by the ONE finalization, so a reply finished later
+   * is refused by the database, wherever it was being written, and the person's message is learned from as any other. The
+   * provider request of this process is then ended. A reply that is already there stays, and a Safety reply is never stopped.
+   */
+  async stop(accessToken: string, userId: string, userTurn: ConversationTurn): Promise<OrchestratedTurnResult> {
+    const claimed = userTurn.status !== 'RECEIVED' ? undefined : await this.repository.claimTurn(userTurn.session_id, userId, userTurn.id,
+      { path: PERSONAL_REPLY_ROUTE.path, reason: PERSONAL_REPLY_ROUTE.reason });
+    const context = await this.contextBuilder.build(accessToken, userId, userTurn);
+    const safety = this.safetyGate.evaluate(userTurn.content, context.slice(-SAFETY_CONTEXT_MESSAGES));
+    if (safety.disposition !== 'BLOCK' || claimed) {
+      const closed = await this.repository.finalizeTurn({
+        sessionId: userTurn.session_id, userId, sourceTurnId: userTurn.id, assistantTurnId: randomUUID(),
+        content: safety.disposition === 'BLOCK' ? safety.deterministicResponse! : '', safetyDisposition: safety.disposition,
+      });
+      if (closed) {
+        this.writing.get(userTurn.id)?.abort();
+        return { userTurn: closed.userTurn, assistantTurn: closed.assistantTurn };
+      }
+    }
+    return this.currentResult(accessToken, userId, userTurn);
   }
 
   /**

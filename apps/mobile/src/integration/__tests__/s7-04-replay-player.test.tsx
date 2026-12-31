@@ -209,7 +209,7 @@ describe('REPLAY-RECOVERY-01 — Replay → the whole conversation → watch →
     expect(h.ready()).toBe(runtime);
     expect(h.ready().generation).toBe(generation);
     expect(h.ready().bundle.authGeneration).toBe(authGeneration);
-    expect(h.http.creates()).toHaveLength(1);
+    expect(h.http.creates()).toHaveLength(0);
     // Nothing was sent to the conversation: D-02 / D-03, no additional message is ever needed.
     expect(h.http.matching('/turns').filter((call) => call.method === 'POST')).toHaveLength(0);
     for (const call of h.http.matching('/replay')) expect(call.authorization).toBe('Bearer token-1');
@@ -375,6 +375,7 @@ describe('S7-05 D5 — an account switch after a sign-out shows nothing of the p
     expect(h.phase().kind).toBe('SIGNED_OUT');
     expect(view.queryByTestId(REPLAY_PLAYER_TEST_ID, HIDDEN)).toBeNull();
     const signedOutAt = h.http.calls.length;
+    h.process.current = { owner: USER_2.userId, sessionId: SESSION_B, started: true };
 
     await act(async () => {
       h.auth.signInWith({ ok: true, value: USER_2 });

@@ -179,9 +179,10 @@ test('§28.6 — the T-12P runtime entry is consumed through its barrel, and the
   // same one function. The server still validates it by snapshot before any store exists, and no literal, fixture or
   // synthesised id reaches it. The count is therefore exactly two, both inside `bootstrapWithAuthorities`.
   const uses = [...layerCode.matchAll(/existingSessionId/gu)];
-  assert.equal(uses.length, 2, `the existing-Session seam is passed from exactly two places, found ${uses.length}`);
-  assert.match(layerCode, /if \(decision\.kind === 'OPEN'\) \{\s*return entry\.bootstrap\(\{ storeDependencies: T12_STORE_DEPENDENCIES, existingSessionId: decision\.sessionId \}\);/u, 'the OPEN branch carries the chosen catalog Session, with the authorities');
-  assert.match(layerCode, /existingSessionId: decision\.record\.sessionId,/u, 'the seam carries the validated record’s own Session locator');
+  // RE-ANCHORED by R3 WP3 (contract v2 §5.1; declared): one OPEN decision serves both uses, so the seam is passed from ONE
+  // place. An empty conversation goes through its own seam, which asks the server for nothing.
+  assert.equal(uses.length, 1, `the existing-Session seam is passed from exactly one place, found ${uses.length}`);
+  assert.match(layerCode, /existingSessionId: decision\.sessionId, initialViewpoint: decision\.viewpoint \}/u, 'the OPEN decision’s own Session, with the viewpoint this phone holds for it');
   for (const fabricated of ["existingSessionId: '", 'existingSessionId: "', 'existingSessionId: SESSION', 'existingSessionId: randomUUID']) {
     assert.equal(layerCode.includes(fabricated), false, `no literal or synthesised Session may reach the seam: ${fabricated}`);
   }
@@ -201,17 +202,25 @@ test('§28.6 — the bootstrap is called in exactly ONE place, and it cannot be 
   // SessionDecision — the FRESH / RESUME recovery decision, or a switch decision (NEW with its request identity, OPEN with
   // the chosen catalog Session). Four branches, every one of them carrying the authorities by name; still ONE function,
   // still nothing a caller could pass that omits them.
-  assert.match(runtime, /type SessionDecision = Extract<RecoveryDecision, \{ kind: 'FRESH' \| 'RESUME' \}> \| SwitchDecision;/u, 'the decision is the recovery decision or a switch decision, nothing wider');
+  // RE-ANCHORED by R3 WP3 (contract v2 §5.1 and MOB-01 / MOB-07; approved 2026-12-30/31; a declared re-anchor): three decisions - an empty conversation, finishing the start of one,
+  // and opening an earlier one - at launch and at a switch alike; still ONE function, every branch carrying the authorities.
+  assert.match(runtime, /type SessionDecision =\s*\| \{ readonly kind: 'EMPTY'; readonly sessionId: string \}\s*\| \{ readonly kind: 'FINISH_START'; readonly sessionId: string \}\s*\| \{ readonly kind: 'OPEN'; readonly sessionId: string; readonly viewpoint\?: RecoveredViewpoint \};/u);
   assert.match(
     runtime,
     /function bootstrapWithAuthorities\(entry: MobileRuntimeEntry, decision: SessionDecision\) \{/u,
     'the one bootstrap function takes the entry and the Session decision, and nothing that could omit the authorities',
   );
-  assert.equal((runtime.match(/storeDependencies: T12_STORE_DEPENDENCIES/gu) ?? []).length, 4, 'all four branches carry the authorities by name');
-  assert.match(runtime, /return entry\.bootstrap\(\{ storeDependencies: T12_STORE_DEPENDENCIES \}\);/u, 'the FRESH branch is the unchanged clean bootstrap');
+  const branches = runtime.slice(runtime.indexOf('function bootstrapWithAuthorities('), runtime.indexOf('\n}', runtime.indexOf('function bootstrapWithAuthorities(')));
+  assert.match(branches, /const storeDependencies = T12_STORE_DEPENDENCIES;/u);
+  assert.equal((branches.match(/entry\.bootstrap\(/gu) ?? []).length, 3);
+  assert.equal((branches.match(/entry\.bootstrap\(\{ storeDependencies, /gu) ?? []).length, 3, 'every branch carries the authorities');
   const calls = [...stripComments(layerText).matchAll(/\.bootstrap\(/gu)];
-  assert.equal(calls.length, 4, `exactly one bootstrap function with its four branches, found ${calls.length} call expressions`);
-  assert.equal((stripComments(layerText).match(/bootstrapWithAuthorities\(entry, decision\)/gu) ?? []).length, 1, 'the function is invoked from exactly one place');
+  assert.equal(calls.length, 3, `exactly one bootstrap function with its three branches, found ${calls.length} call expressions`);
+  // RE-ANCHORED by R3 WP3 (declared): `activate` alone invokes it, and once more only without a viewpoint the server found impossible.
+  const activate = runtime.slice(runtime.indexOf('async function activate('), runtime.indexOf("publish({ kind: 'READY'"));
+  assert.equal((activate.match(/bootstrapWithAuthorities\(entry, decision\)/gu) ?? []).length, 2);
+  assert.match(activate, /failure\.kind === 'VIEWPOINT_INCOHERENT' && decision\.kind === 'OPEN'/u);
+  assert.equal((stripComments(layerText).match(/bootstrapWithAuthorities\(entry, decision\)/gu) ?? []).length, 2, 'the function is invoked from exactly one owner');
   // And the runtime entry is never published, so nothing outside this module can start a second one.
   assert.doesNotMatch(stripComments(code['runtime/integration-runtime.ts']), /^\s*entry,$/mu, 'the runtime entry is not exposed');
   assert.equal(code['index.ts'].includes('bootstrap'), false, 'the barrel exposes no bootstrap seam');
@@ -248,7 +257,7 @@ test('§28.7–9 — no credential is hardcoded, and none reaches the public Exp
 
 test('§28.8 — no fixture Session, and no synthesised Session id, reaches the production path', () => {
   for (const fixture of ['SESSION_A', 'SESSION_B', 'test-session', 'randomUUID', 'crypto.randomUUID']) {
-    assert.equal(layerCode.includes(fixture), false, `no fabricated Session in production: ${fixture}`);
+    assert.doesNotMatch(layerCode, new RegExp(`\\b${fixture.replace('.', '\\.')}\\b`, 'u'), `no fabricated Session in production: ${fixture}`);
   }
 });
 
@@ -261,7 +270,9 @@ test('§28.10–11 — T-12 invents no cadence, no socket and no background loop
     assert.equal(layerCode.includes(invented), false, `live delivery is T-12P's: ${invented}`);
   }
   // No timer at all, so there is no magic number to argue about.
-  assert.equal(layerCode.includes('setTimeout'), false, 'the integration owner schedules nothing');
+  // RE-ANCHORED by R3 WP3 (MOB-07; declared): the start surface alone waits a moment before it speaks, so a quick start
+  // shows no words. It is presentation only; no other module of the layer schedules anything.
+  for (const [name, text] of Object.entries(code)) assert.equal(stripComments(text).includes('setTimeout'), name === 'start/StartSurface.tsx', `the integration owner schedules nothing: ${name}`);
   // The driver is OBTAINED, never built: T-12P owns at most one per generation.
   assert.match(code['runtime/integration-runtime.ts'], /liveDriver: entry\.liveDriverFor\(bundle\)/u);
   assert.equal(layerCode.includes('createForegroundLiveDriver'), false, 'T-12 builds no driver of its own');
@@ -562,6 +573,12 @@ test('the barrel is an allowlist, and the deep modules are not a second public s
         `${relative} reaches the phase surface and the runtime only`);
       continue;
     }
+    // RE-ANCHORED by R3 WP3 (declared): the same proof's world also reads the proof-only seeded unfinished work, and nothing else.
+    if (relative === 'voice-call/__validation__/s806cp3-proof-world.ts') {
+      const deep = [...stripComments(readFileSync(file, 'utf8')).matchAll(/from\s+'([^']*\/integration\/[^']+)'/gu)].map((m) => m[1]);
+      assert.deepEqual(deep, ['../../integration/__validation__/proof-continuity'], `${relative} reaches the proof-only seed only`);
+      continue;
+    }
     // The leading `/` is load-bearing: without it this fires on T-06's own
     // `../timeline-integration/…`, which is a different owner's internal directory and none of this
     // guard's business. A guard that fails on unrelated correct code is a guard nobody keeps.
@@ -581,11 +598,12 @@ test('the integration layer is composition, and holds no Product truth of its ow
   assert.doesNotMatch(composition, /["'][A-Z][a-z]+ [a-z]+[^"']*["']/u, 'the composition writes no Product sentence');
 });
 
-test('the technical state view is technical: no Product copy, no Product language, no visual language', () => {
+// RE-ANCHORED by R3 WP3 (contract v2 §5.1 and MOB-01 / MOB-07; approved 2026-12-30/31; a declared re-anchor): a reader is never shown an engineering line. The words live in one
+// copy file, and the root itself still writes no Product sentence.
+test('before a conversation is open the root shows plain words from their one copy file, and never an engineering phase', () => {
   const root = stripComments(code['composition/ProductRoot.tsx']);
-  // It names the runtime phase in engineering vocabulary, which is what it is.
-  assert.match(root, /runtime: \$\{phase\}/u);
-  assert.equal(root.includes('ChromeLanguage'), false, 'the technical state speaks no Product language');
+  assert.doesNotMatch(root, /runtime: \$\{phase\}/u);
+  assert.match(root, /startCopy\(language\)\.refused/u);
   for (const productCopy of ['Moment', 'Thread', 'Reading', 'inspection', 'Live edge', 'conversation']) {
     assert.equal(root.includes(productCopy), false, `the technical state must not use Product vocabulary: ${productCopy}`);
   }

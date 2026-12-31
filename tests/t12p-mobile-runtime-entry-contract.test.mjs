@@ -399,7 +399,10 @@ test('no WebSocket, no SSE, and no background polling path exists', () => {
   // Every timer in the layer is injected behind a seam so a caller can prove the lifecycle. The one
   // default binding lives in the driver, and the driver stops it on background and on disposal.
   const timerFiles = entryFiles.filter((file) => /\bsetInterval\b|\bsetTimeout\b/u.test(entryCode[file]));
-  assert.deepEqual(timerFiles, ['live/foreground-live-driver.ts'], 'exactly one module may own a timer');
+  // RE-ANCHORED by R3 WP3 (`QAN-BL-MOB-07`, 2026-12-31; a declared re-anchor): the start waits for one answer a limited time, so an
+  // unanswered connection is said to be unreachable. It repeats nothing and clears its timer with the answer.
+  assert.deepEqual(timerFiles, ['bootstrap/start-wait.ts', 'live/foreground-live-driver.ts'], 'exactly two modules may own a timer');
+  assert.match(entryCode['bootstrap/start-wait.ts'], /finally \{\s*clearTimeout\(timer\);/u);
   const driver = entryCode['live/foreground-live-driver.ts'];
   assert.match(driver, /options\.setTimer\s*\?\?/u, 'the timer is injectable');
   assert.match(driver, /options\.clearTimer\s*\?\?/u, 'the timer teardown is injectable');
@@ -426,7 +429,8 @@ test('the cadence has exactly one owner and is not scattered as a magic number',
 test('no module in the layer persists Product truth', () => {
   // T-13 owns restart, recovery and persistence. The ONE thing this layer may persist is
   // authentication material, and only through the single storage module.
-  const storageUsers = entryFiles.filter((file) => /expo-sqlite|SQLiteStorage/u.test(entryCode[file]));
+  // RE-ANCHORED by R3 WP3 (MOB-01; declared): the mechanism is reached through its one owner, `openDeviceStorage`.
+  const storageUsers = entryFiles.filter((file) => /expo-sqlite|SQLiteStorage|openDeviceStorage/u.test(entryCode[file]));
   assert.deepEqual(storageUsers, ['auth/auth-session-storage.ts'], 'the auth store is the only storage module');
 
   for (const file of entryFiles) {

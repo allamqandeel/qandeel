@@ -152,6 +152,13 @@ export async function validateBeforeRestart(credentials: ValidationCredentials):
         describePhase(phase),
       ),
     );
+    if (phase.kind === 'READY') {
+      // R3 WP3 (contract v2 §5.1): a launch returns to a conversation only when something in it is unfinished.
+      const created = await phase.runtime.bundle.start.ensure();
+      steps.push(step('T12-04.1c', 'the first act gives the conversation its record', created ? 'PASS' : 'FAIL', describePhase(phase)));
+      phase.runtime.conversation.setDraft('validation: unfinished words');
+      await phase.runtime.recovery.writer.settled();
+    }
     return Object.freeze({ phase: 'BEFORE_RESTART' as const, steps, allPassed: steps.every((s) => s.outcome === 'PASS') });
   } finally {
     // Deliberately NOT disposed: disposing would tear the auth authority down before the process is

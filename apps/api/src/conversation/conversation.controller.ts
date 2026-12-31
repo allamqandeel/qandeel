@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
 import { ConversationService } from './conversation.service';
@@ -67,9 +67,12 @@ export class ConversationController {
     return this.conversations.createTurn(userId, accessToken, sessionId, body, personTimeZone(timeZone));
   }
 
-  @Patch('sessions/:sessionId/turns/:turnId/cancel')
-  cancelTurn(@Req() request: AuthenticatedRequest, @Param('sessionId') sessionId: string, @Param('turnId') turnId: string) {
+  // R3 WP3 (`QAN-BL-CONV-01`): stop the reply to the message sent under this key. It replaces the cancel of a turn, which made
+  // the person's own message disappear.
+  @Post('sessions/:sessionId/turns/stop')
+  @HttpCode(200)
+  stopReply(@Req() request: AuthenticatedRequest, @Param('sessionId') sessionId: string, @Body() body: unknown) {
     const { userId, accessToken } = request.authenticatedUser;
-    return this.conversations.cancelTurn(userId, accessToken, sessionId, turnId);
+    return this.conversations.stopReply(userId, accessToken, sessionId, body);
   }
 }

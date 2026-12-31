@@ -104,6 +104,7 @@ import type { MobilePublicConfig, RuntimeHttpFetch, SupabaseAuthPort } from '../
 import { S401_ACCOUNT_IDENTITY, S401_ACCOUNT_PUBLIC_ID } from '../__fixtures__/s401-account-identity';
 import { FIXTURE_OWN_EXPERIENCE_ID, fixtureEntry, fixtureExperience, fixtureField, fixtureSearch } from './s503b-visual-field';
 import { SHARED_VIS_WORLD_A, SHARED_VIS_WORLD_B, pick, type SharedVisFixtureWorld } from './shared-vis-proof-field';
+import type { ProofContinuity } from './proof-continuity';
 import { createVport01ProofWorld } from './vport01-proof-world';
 import { createS601ProofIntroductions } from './s601-proof-introductions';
 import { createS604ProofProposals } from './s604-proof-proposals';
@@ -254,6 +255,8 @@ export interface S401ProofWorld {
   readonly config: MobilePublicConfig;
   readonly auth: SupabaseAuthPort;
   readonly fetch: RuntimeHttpFetch;
+  /** R3 WP3: the scripted conversation this world opens in. */
+  readonly continuity: ProofContinuity;
   /** Another person (synthetic) invites the reader. */
   arrive(): void;
   /** The reader already shares one World, whose entries are held before ALLOW until `allow()`. */
@@ -888,6 +891,7 @@ export function createS401ProofWorld(language: ChromeLanguage, options: S401Proo
     config: base.config,
     auth: base.auth,
     fetch,
+    continuity: base.continuity,
     arrive: () => { invitations.push({ invitationId: uuid() }); },
     seed: () => {
       const worldId = uuid();

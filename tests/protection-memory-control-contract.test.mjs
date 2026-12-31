@@ -65,7 +65,8 @@ function sendingViolations(world) {
   const orchestrator = world.get('conversation/conversation-orchestrator.service.ts');
   // (typed, a voice note, the words beside an answer to an open question: 0320, and beside one that was not carried out: R3 WP4-A)
   if ((orchestrator.match(/generated: true/gu) ?? []).length !== 4) out.push('a reply a model wrote is saved without the check');
-  if (!orchestrator.includes('if (heard.any || !renewKnowledge()) throw error;')) out.push('a reply whose words were heard may be prepared again');
+  // RE-ANCHORED by R3 WP3 (contract v2 D5; 2026-12-31; a declared re-anchor): a reply the person stopped is never prepared again either.
+  if (!orchestrator.includes('if (stop.signal.aborted || heard.any || !renewKnowledge()) throw error;')) out.push('a reply whose words were heard may be prepared again');
   if (!/if \(first\.kind !== 'FAILED' \|\| heard \|\| request\.signal\.aborted \|\| !renewKnowledge\(\)\) return first;/u.test(world.get('conversation/live-call-reply.service.ts'))) out.push('a call reply whose words were heard may be prepared again');
   return out;
 }

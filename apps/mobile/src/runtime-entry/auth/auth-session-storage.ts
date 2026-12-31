@@ -36,7 +36,7 @@
  * disposition and the physical-device validation of this adapter. Every use of this module goes
  * through the single adapter below, so changing the mechanism is a one-file change.
  */
-import { SQLiteStorage } from 'expo-sqlite/kv-store';
+import { openDeviceStorage } from '../../device-storage';
 
 /**
  * The auth store gets its OWN database file rather than sharing a general-purpose one, so nothing
@@ -61,13 +61,11 @@ export interface AuthSessionStorage {
  * anywhere in the app through this seam.
  */
 export function createAuthSessionStorage(databaseName: string = AUTH_SESSION_DATABASE_NAME): AuthSessionStorage {
-  const store = new SQLiteStorage(databaseName);
+  const store = openDeviceStorage(databaseName);
   return {
     getItem: (key) => store.getItemAsync(key),
     setItem: (key, value) => store.setItemAsync(key, value),
-    removeItem: async (key) => {
-      await store.removeItemAsync(key);
-    },
+    removeItem: (key) => store.removeItemAsync(key),
   };
 }
 

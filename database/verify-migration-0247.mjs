@@ -222,7 +222,8 @@ async function topicPage(u, thread) {
   }
 }
 const world = async (u) => ((await asPerson(u, 'SELECT threads FROM public.get_user_current_personal_world_v1()'))[0]?.threads ?? []).map((t) => t.id);
-const catalog = async (u) => (await asPerson(u, 'SELECT id FROM public.list_conversation_sessions_v1(100)')).map((r) => r.id);
+// RE-ANCHORED by R3 WP3 (0327; declared): the person's list is read through v2 (the same bar); v1 is retired.
+const catalog = async (u) => (await asPerson(u, 'SELECT id FROM public.list_conversation_sessions_v2(100)')).map((r) => r.id);
 
 /** A person with two conversations: A (to delete) and B (kept), each with a topic, a Reading, a Memory. */
 async function twoConversations() {
@@ -522,9 +523,9 @@ async function controls(report) {
   });
 
   await report.section('N4 NEGATIVE CONTROL: without the catalog edit a deleted conversation is still listed', async () => {
-    const fn = 'public.list_conversation_sessions_v1(integer)';
+    const fn = 'public.list_conversation_sessions_v2(integer,timestamptz,uuid)';
     const live = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d;
-    await without(fn, live.replace("       AND NOT cognition_private.subject_barred_v1(u, 'SESSION', s.id)  -- ISR-01 (0247): a deleted conversation is gone at once\n", ''), async () => {
+    await without(fn, live.replace("         AND NOT cognition_private.subject_barred_v1(u, 'SESSION', s.id)\n", ''), async () => {
       const x = await twoConversations();
       assert.equal(await del(x.u, 'SESSION', x.A), 'DELETED');
       assert.deepEqual((await catalog(x.u)).sort(), [x.A, x.B].sort(), 'N4 still listed');

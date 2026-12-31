@@ -11,6 +11,8 @@ import { render } from '@testing-library/react-native';
 
 import IndexRoute from '../../app/index';
 import { PRODUCT_ROOT_TEST_ID, ProductRoot, RUNTIME_STATE_TEST_ID } from '../composition/ProductRoot';
+import { deviceProductLocale } from '../locale/device-locale';
+import { startCopy } from '../start/start-copy';
 
 describe('T12-A46 — the route renders the integrated Product root', () => {
   it('the route output IS the integrated root, and the technical shell is nowhere in the tree', async () => {
@@ -34,7 +36,8 @@ describe('T12-A46 — the route renders the integrated Product root', () => {
     // No Product surface, and no Product claim: a runtime that could not be built must not produce a
     // Session, a viewpoint, a world or an act to look at.
     const tree = JSON.stringify(view.toJSON());
-    expect(tree).toContain('runtime: CONFIG_REFUSED');
+    // R3 WP3 (`QAN-BL-MOB-07`): it says so in the person's words, not in an engineering line.
+    expect(tree).toContain(startCopy(deviceProductLocale().language).refused);
     for (const surface of ['andeel-map-surface', 'andeel-orientation-chrome', 'andeel-responsive-surface']) {
       expect(view.queryByTestId(surface)).toBeNull();
     }
@@ -51,7 +54,7 @@ describe('T12-A46 — the route renders the integrated Product root', () => {
     // language it is actually written in.
     const state = view.getByTestId(RUNTIME_STATE_TEST_ID);
     expect(state.props.accessibilityLiveRegion).toBe('polite');
-    expect(state.props.accessibilityLanguage).toBe('en');
+    expect(state.props.accessibilityLanguage).toBe(deviceProductLocale().language);
     view.unmount();
   });
 

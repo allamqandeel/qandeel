@@ -3,7 +3,7 @@
 # The Product build carries no surface that navigates to a populated Session, so a Session the server
 # populated for identity A is made the active one by writing ONE record through the real store and the
 # real codec, under A's own namespace. Whether that Session is really A's is then decided by the SERVER
-# on the next launch — an adopted foreign Session must yield RECOVERY_FAILED, never a world — which is
+# on the next launch — an adopted foreign Session must yield BOOTSTRAP_FAILED, never a world — which is
 # exactly the ownership boundary this validation exists to observe.
 #
 # The locator is not a credential and is shown in the report on purpose.

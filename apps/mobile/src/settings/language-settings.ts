@@ -15,13 +15,15 @@
  */
 import { Linking, Platform } from 'react-native';
 
+import { openPhoneSettings } from '../continuity/device-settings';
+
 export async function openLanguageSettings(): Promise<boolean> {
   try {
     if (Platform.OS === 'android') {
       await Linking.sendIntent('android.settings.LOCALE_SETTINGS');
       return true;
     }
-    await Linking.openSettings();
+    await openPhoneSettings();
     return true;
   } catch {
     return false;

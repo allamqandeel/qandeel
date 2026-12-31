@@ -540,16 +540,16 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-MOB-01` — Local `expo-sqlite` Stores Fail After BACK and a Relaunch in the Same Process (`NullPointerException`)
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 2 — Mandatory safety, privacy & reliability · **Severity:** `HIGH` · **Release blocker:** yes
-- **Present truth:** Still present in pattern: five stores hold one SQLiteStorage handle for the process and none reopens it.
-- **Remaining work:** One shared reopen-on-failure wrapper, a visible failure for a lost write, proof on a phone (BACK then relaunch) for each store
+- **Present truth:** Still present in pattern: five stores hold one SQLiteStorage handle for the process and none reopens it. **R3 WP3 (2026-12-31, local, not merged):** One shared opener now serves the five stores, reopens after a failure, and a lost write is said on screen. Shown on an Android emulator (BACK then relaunch). [Record](final-roadmap/ANDEEL_R3_WP3_CONVERSATIONS_AND_CONTINUITY_RECORD_v1.md).
+- **Remaining work:** Merge; proof on a phone for each store.
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 3930–3949.
 - **Status:** `DEFERRED — OWNED`
 
 ### `QAN-BL-MOB-02` — Written Composer on Android: the Last Composing Word Returns at the Start of the Next Message
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 2 — Mandatory safety, privacy & reliability · **Severity:** `MEDIUM` · **Release blocker:** no
-- **Present truth:** Not corrected: the composer is a plain controlled TextInput cleared through its value; nothing ends the keyboard composition. **R3 WP0 (2026-12-30):** cause shown on an Android emulator: text typed before the app clears the field brings the old word back, or loses the first typed letters ([report](final-roadmap/ANDEEL_R3_WP0_DIAGNOSTIC_REPORT_v1.md)).
-- **Remaining work:** End the composition on send; prove with two keyboards on a phone
+- **Present truth:** Not corrected: the composer is a plain controlled TextInput cleared through its value; nothing ends the keyboard composition. **R3 WP0 (2026-12-30):** cause shown on an Android emulator: text typed before the app clears the field brings the old word back, or loses the first typed letters ([report](final-roadmap/ANDEEL_R3_WP0_DIAGNOSTIC_REPORT_v1.md)). **R3 WP3 (2026-12-31, local, not merged):** The sent word no longer returns, in more than 50 sends on an Android emulator. A letter typed within about 0.15 s of Send can still be lost: Android restarts the keyboard when the field is emptied, and the letter never reaches the app. [Record](final-roadmap/ANDEEL_R3_WP3_CONVERSATIONS_AND_CONTINUITY_RECORD_v1.md).
+- **Remaining work:** Merge; measure on a phone with two keyboards; if the loss is seen there, a change in the native text field.
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 4032–4052.
 - **Status:** `DEFERRED — OWNED`
 
@@ -588,8 +588,8 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-MOB-07` — iOS: the First Screen Says Nothing When the Server Is Unreachable or Its Certificate Is Not Trusted
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `LOW` · **Release blocker:** no
-- **Present truth:** Start-up phases other than sign-in still show a technical line, start-up failure offers no retry or way out, there is no app-wide offline state, and the call button is shown while calls are closed (`ProductRoot.tsx:94-111,186-215`; `call/CallViews.tsx:55-76`).
-- **Remaining work:** Approved words in simplified Modern Standard Arabic and English for starting, offline, unavailable and failed; a retry and a way out; interrupted actions (send, invite, publish) resume or say so; no call button where calls are closed. Proof on both phones. Also (Product Owner, 2026-12-30, HONOR round; for R3 WP3): when a topic's new name is not kept, only the field's border changes (`LivingAnalysisMap.tsx`, `TopicNameActs`); it must say so in clear words. Seen again on the iPhone 11 Pro Max on 2026-12-30 (first on 2026-12-10): at the first launch iOS asks for the local network, the start-up read fails and is never repeated, so the app stays on the technical screen until it is closed and reopened. No correction of it was ever made.
+- **Present truth:** Start-up phases other than sign-in still show a technical line, start-up failure offers no retry or way out, there is no app-wide offline state, and the call button is shown while calls are closed (`ProductRoot.tsx:94-111,186-215`; `call/CallViews.tsx:55-76`). **R3 WP3 (2026-12-31, local, not merged):** Words, a retry and a way out for starting, unreachable, gone and failed; a 15-second limit on an unanswered start; no call button where the build or phone cannot call; a topic name that was not saved says so. [Record](final-roadmap/ANDEEL_R3_WP3_CONVERSATIONS_AND_CONTINUITY_RECORD_v1.md).
+- **Remaining work:** Product Owner approval of the words; merge; proof on both phones, the first launch on iPhone with the local-network question included.
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 8480–8500.
 - **Status:** `DEFERRED — OWNED`
 
@@ -672,8 +672,8 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-CONV-01` — Stop a Reply While It Is Being Written
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `MEDIUM` · **Release blocker:** no
-- **Present truth:** The server can cancel a turn; the app has no control for it.
-- **Remaining work:** The control in the conversation, and a truthful state for the partial reply: what stays, and what is learned from it.
+- **Present truth:** The server can cancel a turn; the app has no control for it. **R3 WP3 (2026-12-31, local, not merged):** The control is in the written conversation; the server ends the reply and aborts the provider request. [Record](final-roadmap/ANDEEL_R3_WP3_CONVERSATIONS_AND_CONTINUITY_RECORD_v1.md).
+- **Remaining work:** Merge; proof on both phones and against the real provider; decision on the spoken reply to a voice note, where only the sound stops today.
 - **Done when:** A person stops a reply on both phones; nothing continues in the background and nothing is claimed as said.
 - **Source:** Decision D-05 (2026-12-29); `conversation.controller.ts:70-73`. Admitted by R1 (2026-12-29).
 - **Status:** `DEFERRED — OWNED`
@@ -681,8 +681,8 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-CONV-02` — A New Visit Opens the Last Conversation, and an Empty Conversation Is Recorded Before Any Interaction
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `MEDIUM` · **Release blocker:** no
-- **Present truth:** A cold start resumes the last conversation (T-13, decision D-2 of 2026-11-20). Each new conversation is written to the database before the person says anything. A typed draft lives in memory only and is lost when the app is closed.
-- **Remaining work:** On a new visit the default is a new, empty conversation, with earlier ones easy to reach and resume and a new one possible at any time. No empty record without real interaction. No active conversation or draft is lost on return from the background, permissions, a temporary interruption or a call. One personal knowledge across conversations, the history and Replay stay as they are. This amends T-13 and D-2 under the R3 contract, which also defines a new visit.
+- **Present truth:** A cold start resumes the last conversation (T-13, decision D-2 of 2026-11-20). Each new conversation is written to the database before the person says anything. A typed draft lives in memory only and is lost when the app is closed. **R3 WP3 (2026-12-31, local, not merged):** Implemented as contract V2 §5.1 states, with migration `0327`; ten openings make no record on an Android emulator, and drafts survive a closed app. [Record](final-roadmap/ANDEEL_R3_WP3_CONVERSATIONS_AND_CONTINUITY_RECORD_v1.md).
+- **Remaining work:** Merge; proof on both phones.
 - **Done when:** On both phones a new visit opens an empty conversation, repeated visits without interaction create no record, and no conversation or draft is lost in the cases above.
 - **Source:** [Decision of 2026-12-30](final-roadmap/ANDEEL_R3_DIRECTION_AND_E1_POSTPONEMENT_PO_DECISION_2026-12-30.md) §4.
 - **Status:** `DEFERRED — OWNED`
@@ -1728,7 +1728,7 @@ Generated from the index; the governance check recomputes them.
 - `MERGED — CARRIED`: 45
 - `CLOSED — TOMBSTONE`: 86
 - **Open release blockers:** 57
-- **Next database migration:** `0327` (`0326` is written, local, not merged)
+- **Next database migration:** `0328` (`0326` is on `main`; `0327`, R3 WP3, is written, local, not merged)
 
 ---
 
