@@ -25,6 +25,7 @@
 //       it, the session map names it and shows its Reading, the conversations page lists its conversation
 // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0294, QAN-BL-INTEL-43, 2026-12-23; declared): 0294's counted edits of the
 // derived Readings (the barred set read once) are undone before the body is compared.
+import { SESSION_MAP_0326, before0326 } from './r3-0326-anchor.mjs';
 import { before0294 } from './isr-01-0294-anchor.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -293,7 +294,8 @@ async function rewriteBody(fn, body) {
   await q(body);
   assert.ok(!(await one('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [fn])).prosrc.includes('ISR-01 (0263'), `${fn}: the control installs the pre-0263 body`);
 }
-const pre0263 = async (fn) => reverse0263(before0294((await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d), fn);
+// RE-ANCHORED by R3 WP4-A (0326, declared): what 0326 added to the session map reads 0263's bar, so it is undone first.
+const pre0263 = async (fn) => { const d = before0294((await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d); return reverse0263(fn === SESSION_MAP_0326 ? before0326(fn, d) : d, fn); };
 
 // ------------------------------------------------------------------------------------------------------------ catalogue
 async function verifyCatalogue(report) {

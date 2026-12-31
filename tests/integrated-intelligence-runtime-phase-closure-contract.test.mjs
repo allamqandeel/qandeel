@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { humanModelInReply, humanModelReturns } from './human-model-reply-absence.mjs';
 
 // QIR-008 Integrated Intelligence Runtime phase closure contract.
 //
@@ -267,7 +268,6 @@ const LIVE_CONSTITUTION = Object.freeze([
   // RE-PINNED by ISR-01 Stage 5 (CA-S5-04): no reply selects a formal Question, so its 300 ms ceiling left with the selection;
   // the QIR-006 guard proves that nothing in the application calls the selection command.
   ['questionGuard', "if (world.selectionCallers.length !== 0) violated(", 'no application code selects a formal Question, and the QIR-006 guard proves it'],
-  ['orchestrator', 'const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300;', 'the QHIA shared Human Intelligence wait class stays 300 ms'],
   ['providerBudget', "export const POST_RESPONSE_PROVIDER_EFFECTS_V1 = [\n  'ASSOCIATION_PROVIDER',\n  'INTENT_PROVIDER',\n  'CANDIDATE_PROVIDER',\n] as const;", 'the provider-backed registry stays exactly the three frozen effects'],
   ['providerBudget', 'export const POST_RESPONSE_PROVIDER_CALL_BUDGET_V1 = 3;', 'the hard lifecycle provider-call budget stays exactly 3'],
   ['capacityProof', 'export const CANONICAL_ALL_ACTIVE_HUMAN_INTELLIGENCE_BYTES = 6427;', 'the canonical all-active QHIA-013 fixture footprint stays 6427'],
@@ -483,6 +483,8 @@ function assertIntegratedIntelligenceRuntimePhaseClosureContract(input) {
   // No Question provider, and exactly one conversational provider call.
   if (/QUESTION_PROVIDER/u.test(world.providerBudget))
     violated('no QUESTION_PROVIDER exists in the frozen provider-effect registry');
+  // RE-ANCHORED by R3 WP4-A (A8, the Product Owner's decision of 2026-12-31): the Human Model takes no part in a reply.
+  for (const part of humanModelInReply(world)) violated(`the Human Model takes no part in a reply: ${part}`);
   if ((world.orchestrator.match(/this\.router\.generate\(/gu) ?? []).length !== 1)
     violated('exactly one conversational provider invocation exists on the turn path');
   // Migration 0063 exists in the real listing - the terminal migration of the
@@ -682,10 +684,7 @@ test('C2 - anti-vacuity: the real guard rejects every named regression', () => {
     ['the QIR-006 guard stopped proving that no formal Question is selected', {
       questionGuard: shipped.questionGuard.replace('if (world.selectionCallers.length !== 0) violated(', 'if (false) violated('),
     }],
-    ['the shared Human Intelligence wait class was raised', {
-      orchestrator: shipped.orchestrator.replace('const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300;',
-        'const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 5000;'),
-    }],
+    ...humanModelReturns(shipped),
     ['a second conversational provider invocation appeared on the turn path', {
       orchestrator: `${shipped.orchestrator}\n// drift\nconst second = () => this.router.generate({});\n`,
     }],

@@ -39,7 +39,7 @@ describe('RuntimeEventPublisher',()=>{
   const supervised=(claimed:ClaimedRuntimeEvent[]=[])=>{
    const transport={readinessStatus:'degraded' as Readiness,connect:jest.fn(),publish:jest.fn().mockResolvedValue('1-0'),close:jest.fn().mockResolvedValue(undefined)};
    transport.connect.mockImplementation(async()=>{transport.readinessStatus='available';});
-   const repository={enabled:true,claim:jest.fn().mockResolvedValue(claimed),ack:jest.fn().mockResolvedValue(true),retry:jest.fn().mockResolvedValue(true),quarantine:jest.fn().mockResolvedValue(true),rearmTransportQuarantined:jest.fn().mockResolvedValue(0)}as unknown as jest.Mocked<RuntimeEventAdminRepository>;
+   const repository={enabled:true,claim:jest.fn().mockResolvedValue(claimed),ack:jest.fn().mockResolvedValue(true),retry:jest.fn().mockResolvedValue(true),quarantine:jest.fn().mockResolvedValue(true),rearmTransportQuarantined:jest.fn().mockResolvedValue(0),rearmLost:jest.fn().mockResolvedValue(0)}as unknown as jest.Mocked<RuntimeEventAdminRepository>;
    const telemetry={recordPublisherOperation:jest.fn()};
    const publisher=new RuntimeEventPublisher(repository,transport as unknown as RuntimeEventTransport,telemetry as unknown as TelemetryService);
    return{transport,repository,telemetry,publisher};
@@ -166,6 +166,17 @@ describe('RuntimeEventPublisher',()=>{
    await claimFailed.publisher.onModuleInit();await jest.advanceTimersByTimeAsync(1000);
    expect(claimFailed.repository.rearmTransportQuarantined).not.toHaveBeenCalled();
    await claimFailed.publisher.onModuleDestroy();
+  });
+  it('R3 WP4-A - asks for lost events at most once a minute, only after a clean batch, and fails soft',async()=>{
+   const s=supervised();s.repository.rearmLost.mockResolvedValueOnce(1).mockRejectedValueOnce(new Error('raw db detail'));
+   await s.publisher.onModuleInit();await jest.advanceTimersByTimeAsync(30_000);
+   expect(s.repository.rearmLost).toHaveBeenCalledTimes(1);expect(s.repository.rearmLost).toHaveBeenCalledWith(20);
+   expect(s.telemetry.recordPublisherOperation).toHaveBeenCalledWith('rearm','success');
+   await jest.advanceTimersByTimeAsync(31_000);expect(s.repository.rearmLost).toHaveBeenCalledTimes(2);
+   expect(s.telemetry.recordPublisherOperation).toHaveBeenCalledWith('rearm','failure');
+   s.repository.claim.mockRejectedValue(new Error('db down'));await jest.advanceTimersByTimeAsync(120_000);
+   expect(s.repository.rearmLost).toHaveBeenCalledTimes(2);
+   await s.publisher.onModuleDestroy();
   });
   it('Task 6 P1 - a failed re-arm is fail-soft: one content-free failure, supervision continues',async()=>{
    const s=supervised();s.repository.rearmTransportQuarantined.mockRejectedValue(new Error('raw db detail'));

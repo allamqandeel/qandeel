@@ -242,10 +242,11 @@ function assertQuestionClosedLoopContract(world) {
     if (/questionForegroundSelection|QuestionForegroundSelection|questionContext|questionBindingId|QUESTION_FOREGROUND/u.test(source))
       violated(`a Personal reply selects and carries no formal Question (CA-S5-04): found in the ${name}`);
   }
-  if ((world.orchestrator.match(/Promise\.all\(/gu) ?? []).length !== 1)
-    violated('no second foreground barrier');
-  if ((world.orchestrator.match(/setTimeout\(/gu) ?? []).length !== 2)
-    violated('no new orchestrator timer');
+  // RE-ANCHORED by R3 WP4-A (A8, the Product Owner's decision of 2026-12-31): the Human Model takes no part in a reply. Its barrier and timers went with it.
+  if ((world.orchestrator.match(/Promise\.all\(/gu) ?? []).length !== 0)
+    violated('no foreground barrier');
+  if ((world.orchestrator.match(/setTimeout\(/gu) ?? []).length !== 0)
+    violated('no orchestrator timer');
 
   // 8. Exactly ONE conversational provider invocation, and no Question
   //    provider anywhere: the QIR-005 registry and hard cap stay EXACT.

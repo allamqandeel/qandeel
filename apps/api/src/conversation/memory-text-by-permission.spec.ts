@@ -44,7 +44,8 @@ const line = (request: ModelRouterRequest) => request.behavioralGuidance!.split(
 describe('INTEL-52: the Memory text a reply is given', () => {
   it.each([
     ['authorized, analysis running', permission('GRANTED_CURRENT', true), A],
-    ['no consent gate installed', permission('GATE_NOT_INSTALLED', true), A],
+    ['no consent text installed, on an isolated synthetic database that allows it', permission('GATE_NOT_INSTALLED', true), A],
+    ['no consent text installed: its absence is never consent (0326)', permission('GATE_NOT_INSTALLED', false), B],
     ['agreed, but not to the provider in use: nothing is analysed', permission('GRANTED_CURRENT', false), B],
     ['never authorized', permission('NOT_GRANTED'), B],
     ['paused', permission('PAUSED', true), B],

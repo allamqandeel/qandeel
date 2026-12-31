@@ -15,6 +15,8 @@ import type { BackgroundPermitGate } from '../live-analysis/background-permits';
 import { loadBrainRole } from '../model-router/brain-provider';
 import type { StructuredBrainClient } from '../model-router/structured-brain-client';
 import { createStructuredBrain } from '../model-router/structured-brain.factory';
+import { classifyOperationalFailure } from '../observability/operational-failure';
+import { TelemetryService } from '../observability/telemetry.service';
 import { loadPersonalUnderstandingCaptureBrainConfig } from '../personal-understanding/personal-understanding-capture-provider.config';
 import { INITIATIVE_POLICY, initiativeOnce, type InitiativeResult } from '../initiative/initiative.worker';
 import { reflectOnce, REFLECTION_POLICY, type ReflectionDeps, type ReflectionResult } from '../reflection/reflection.worker';
@@ -31,6 +33,11 @@ export function reflectionQuietMs(environment: NodeJS.ProcessEnv = process.env):
 /** The largest answers of these calls (one transaction over a whole stretch) need longer than the channel's five seconds. */
 const DATABASE_TIMEOUT_MS = 20_000;
 
+/** R3 WP4-A (0326): how often an operator is told what waits to be learned, and the closed list of its causes. */
+const WAITING_SCAN_MS = 5 * 60_000;
+export const LEARNING_WAITING_CAUSES = ['NOT_PROCESSED', 'RUNNING_LONG', 'NOT_ANALYSED', 'READY_NOT_TAKEN', 'RETRYING'] as const;
+const NOT_LEARNED: Partial<Record<ReflectionResult, string>> = { LEFT_FOR_RETRY: 'left_for_retry', DISCARDED: 'discarded', LOST: 'lost' };
+
 @Injectable()
 export class UnifiedWorkerHost implements OnModuleInit, OnModuleDestroy {
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -38,6 +45,8 @@ export class UnifiedWorkerHost implements OnModuleInit, OnModuleDestroy {
   private initiating: Promise<void> | null = null;
   private forgetting: Promise<void> | null = null;
   private again = false;
+  private scanned = 0;
+  private scanning: Promise<void> | null = null;
   private unlisten: (() => void) | null = null;
   private reflecting: StructuredBrainClient | undefined;
   private moment: StructuredBrainClient | undefined;
@@ -51,6 +60,7 @@ export class UnifiedWorkerHost implements OnModuleInit, OnModuleDestroy {
     private readonly gate: CognitionGateService,
     private readonly episodes: ConversationEpisodeRepository,
     @Inject(BACKGROUND_PERMIT_GATE) private readonly permits: BackgroundPermitGate,
+    private readonly telemetry: TelemetryService,
   ) {}
 
   onModuleInit(): void {
@@ -60,6 +70,7 @@ export class UnifiedWorkerHost implements OnModuleInit, OnModuleDestroy {
       void this.forget();
       this.running ??= this.reflect().finally(() => { this.running = null; });
       this.initiating ??= this.initiate().finally(() => { this.initiating = null; });
+      if (Date.now() - this.scanned >= WAITING_SCAN_MS) { this.scanned = Date.now(); this.scanning ??= this.reportWaiting().finally(() => { this.scanning = null; }); }
     }, REFLECTION_POLICY.intervalMs);
     this.timer.unref?.();
   }
@@ -68,7 +79,7 @@ export class UnifiedWorkerHost implements OnModuleInit, OnModuleDestroy {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     this.unlisten?.();
-    await Promise.all([this.running, this.initiating, this.forgetting]);
+    await Promise.all([this.running, this.initiating, this.forgetting, this.scanning]);
   }
 
   /** Finds the words of every request that waits. A request asked for while this runs is found by the round after it. */
@@ -92,6 +103,22 @@ export class UnifiedWorkerHost implements OnModuleInit, OnModuleDestroy {
     for (let taken = 0; taken < policy.perAsk; taken += 1) {
       const result = await reflectOnce(this.deps(), policy);
       if (result === 'NONE' || result === 'NOT_NOW') return;
+    }
+  }
+
+  /** What waits to be learned longer than it should, by cause: counts and ages for an operator, nobody's name, id or word. Never throws. */
+  async reportWaiting(): Promise<void> {
+    try {
+      const rows = await this.serviceApi.rpc<unknown>('server_learning_waiting_v1', {}, { timeoutMs: DATABASE_TIMEOUT_MS });
+      if (!Array.isArray(rows)) throw new Error('LEARNING_WAITING_ANSWER_INVALID');
+      const found = new Map((rows as { cause?: unknown; turns?: unknown; oldest_seconds?: unknown }[]).map((row) => [row.cause, row]));
+      for (const cause of LEARNING_WAITING_CAUSES) {
+        const row = found.get(cause);
+        this.telemetry.recordPrivacyOperationState('LEARNING', cause.toLowerCase(), Number(row?.turns ?? 0), Number(row?.oldest_seconds ?? 0));
+      }
+      this.telemetry.recordOperationalOutcome('LEARNING', 'operations_scan', 'success');
+    } catch (error) {
+      this.telemetry.recordOperationalOutcome('LEARNING', 'operations_scan', classifyOperationalFailure(error) === 'TRANSPORT' ? 'transport_failure' : 'integrity_failure');
     }
   }
 
@@ -125,7 +152,11 @@ export class UnifiedWorkerHost implements OnModuleInit, OnModuleDestroy {
         },
         brain: { providerName: config.provider, providerModel: config.model, reasoningEffort: config.reasoningEffort },
       },
-      observe: (result, audit) => this.observe?.(result, audit),
+      observe: (result, audit) => {
+        const outcome = audit.CLAIM_FAILED ? 'claim_failed' : NOT_LEARNED[result];
+        if (outcome !== undefined) this.telemetry.recordOperationalOutcome('LEARNING', 'reflect', outcome);
+        this.observe?.(result, audit);
+      },
     };
   }
 

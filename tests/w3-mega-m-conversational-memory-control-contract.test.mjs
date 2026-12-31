@@ -70,8 +70,9 @@ function routeViolations(w) {
   const allow = o.indexOf("if (safety.disposition === 'ALLOW') {\n        const previousUserContent");
   const plan = o.indexOf("this.engine('memory_control',selection.path,()=>this.memoryControl.plan(");
   const finalize = o.indexOf('this.repository.finalizeMemoryControlTurn(');
-  const him = o.indexOf("const himForegroundLanePromise = this.engine('him_context'");
-  if (!(block > 0 && block < allow && allow < plan && plan < finalize && finalize < him)) out.push('the Memory boundary is not Safety-gated, ALLOW-only and ahead of every other lane');
+  // RE-ANCHORED by R3 WP4-A (A8, the Product Owner's decision of 2026-12-31): the Human Model takes no part in a reply. The next lane is the reply's own request.
+  const reply = o.indexOf('const personalReply = this.personalReply.open({');
+  if (!(block > 0 && block < allow && allow < plan && plan < finalize && finalize < reply)) out.push('the Memory boundary is not Safety-gated, ALLOW-only and ahead of every other lane');
   if ((o.match(/this\.memoryControl\.plan\(/gu) ?? []).length !== 1) out.push('more than one Memory-control entry on the turn path');
   // RE-ANCHORED by S8B-03 CP1 (2026-10-31, E8): exactly one content-free line may follow a finalized turn - the
   // VOICE_MEMORY_COMMAND_NOT_HEARD count of a LOW spoken command (C-54); nothing else is added and the turn still ends here.
@@ -203,7 +204,7 @@ const PLANTED = [
   ['resolution imports a non-pure module', 'authorityViolations', () => ({ ...src, resolution: `import { x } from './memory-control.repository';\n${src.resolution}` })],
   ['a second provider call', 'authorityViolations', () => ({ ...src, orchestrator: `${src.orchestrator}\nthis.router.generate({});` })],
   ['GUIDED turns reach the boundary', 'routeViolations', () => ({ ...src, orchestrator: src.orchestrator.replace("if (safety.disposition === 'ALLOW') {\n        const previousUserContent", "if (safety.disposition !== 'BLOCK') {\n        const previousUserContent") })],
-  ['Human Intelligence launched before the Memory boundary', 'routeViolations', () => ({ ...src, orchestrator: src.orchestrator.replace("if (safety.disposition === 'ALLOW') {\n        const previousUserContent", "const himForegroundLanePromise = this.engine('him_context', selection.path, work);\n      if (safety.disposition === 'ALLOW') {\n        const previousUserContent") })],
+  ['the reply request opened before the Memory boundary', 'routeViolations', () => ({ ...src, orchestrator: src.orchestrator.replace("if (safety.disposition === 'ALLOW') {\n        const previousUserContent", "const personalReply = this.personalReply.open({});\n      if (safety.disposition === 'ALLOW') {\n        const previousUserContent") })],
   ['the command runs with the caller token', 'routeViolations', () => ({ ...src, conversationRepository: src.conversationRepository.replace("this.serviceApi.rpc<Array<{ outcome: MemoryControlOutcome | null; user_turn: ConversationTurn; assistant_turn: ConversationTurn; changed_epoch: number | string | null }>>('server_finalize_memory_control_turn_v3'", "this.dataApi.request(token, 'rpc/server_finalize_memory_control_turn_v3'") })],
   ['a stale turn still writes', 'atomicViolations', () => ({ ...src, migration: src.migration.replace("t.role='USER' AND t.status='GENERATING'\n    FOR UPDATE;\n  IF NOT FOUND THEN RETURN; END IF;", "t.role='USER'\n    FOR UPDATE;") })],
   ['the reply is the requested one whatever happened', 'atomicViolations', () => ({ ...src, migration: src.migration.replace("IF applied='TARGET_CHANGED' THEN reply := p_reply_if_changed; END IF;", '') })],

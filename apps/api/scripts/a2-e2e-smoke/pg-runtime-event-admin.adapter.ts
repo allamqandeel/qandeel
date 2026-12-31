@@ -45,6 +45,12 @@ export class PgRuntimeEventAdminRepositoryAdapter implements A2Port<RuntimeEvent
     return Number(rows[0]?.value ?? 0);
   }
 
+  // R3 WP4-A (0326): events the transport accepted and then lost, through the same canonical function.
+  async rearmLost(batchSize: number): Promise<number> {
+    const rows = await this.db.asRole<{ value: number }>('service_role', 'SELECT public.rearm_lost_runtime_events_v1($1) AS value', [batchSize]);
+    return Number(rows[0]?.value ?? 0);
+  }
+
   private async booleanRpc(text: string, values: readonly unknown[]): Promise<boolean> {
     const rows = await this.db.asRole<{ value: boolean }>('service_role', text, values);
     return rows[0]?.value === true;

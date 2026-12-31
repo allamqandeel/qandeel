@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
+import { humanModelInReply, humanModelReturns } from './human-model-reply-absence.mjs';
 
 // QHIA-012 static anti-vacuity contract.
 //
@@ -24,8 +25,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 //     immediate predecessor WITHOUT filtering status first, and has no older
 //     fallback, while the foreground APPLICATION performs no separate relevance
 //     read;
-//   * the Orchestrator never awaits Brain Context, adds no timeout, sleep,
-//     barrier or Promise.all member, and triggers no second provider call;
+//   * the Orchestrator reads no Brain Context and sends none: the Human Model
+//     takes no part in a reply (R3 WP4-A, A8);
 //   * `himBrainContext` is a SEPARATE provider channel that is never merged into
 //     an existing HIM guidance field, exposes no context id, metric key,
 //     timestamp or internal contract, and keeps confidence and freshness
@@ -248,37 +249,14 @@ function assertBrainContextBridgeContract(sources) {
   if (!exe.dispatcher.includes("try{result=await this.enrichment.readHimBrainContextMaterialization(context,execution.id);}catch{return'FAILED';}"))
     violated('a source-read failure writes no effect row and leaves the execution retryable');
 
-  // 11. The Orchestrator: one launch, no await, no new wait, no second provider
-  //     call.
-  if ((exe.orchestrator.match(/this\.himBrainContext\.read\(/gu) ?? []).length !== 1)
-    violated('the Orchestrator launches exactly one Brain Context read');
-  if (/await\s+brainContextReadPromise/u.test(exe.orchestrator))
-    violated('the Brain Context promise is never awaited: zero incremental foreground wait');
-  if (!/await Promise\.all\(\[snapshotReadPromise, reflectionReadPromise\]\)/u.test(exe.orchestrator))
-    violated('the existing barrier still awaits exactly the bounded Snapshot and Reflection promises');
-  if ((exe.orchestrator.match(/Promise\.all\(/gu) ?? []).length !== 1)
-    violated('no second foreground barrier exists: the existing Promise.all stays the only one');
-  // QHIA-014A: the foreground owns exactly TWO bounded Human Intelligence
-  // budget timers - the pre-existing QHIA-005 Reflection budget and the
-  // QHIA-014A Snapshot budget - both driven by the SAME shared constant. Brain
-  // Context still contributes NEITHER of them and still adds no timer at all.
-  if ((exe.orchestrator.match(/setTimeout\(/gu) ?? []).length !== 2)
-    violated('no third foreground timer exists: Brain Context adds none');
-  if (!/const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300;/u.test(exe.orchestrator))
-    violated('the ONE shared Human Intelligence foreground wait budget stays exactly 300 ms');
-  if (/setInterval\(|sleep\(|delay\(/u.test(exe.orchestrator)) violated('no sleep or interval is added to the foreground');
+  // 11. The Orchestrator reads no Brain Context at all: its one foreground read
+  //     stays a callable authority, driven directly by the smoke below.
+  //     RE-ANCHORED by R3 WP4-A (A8, the Product Owner's decision of 2026-12-31): the Human Model takes no part in a reply.
+  for (const part of humanModelInReply({ orchestrator: sources.orchestrator })) violated(`the Human Model takes no part in a reply: ${part}`);
   if ((exe.orchestrator.match(/this\.router\.generate\(/gu) ?? []).length !== 1)
-    violated('exactly one Model Router invocation exists: Brain Context adds no second provider call');
-  if (!/brainContextReadPromise\.then\(\s*\(value\) => \{ if \(!brainContextBarrierClosed\) brainContextSettled = value; \},\s*\(\) => undefined,\s*\);/u.test(exe.orchestrator))
-    violated('the settlement handler is attached immediately and records only a pre-barrier result');
-  if (!/\.\.\.\(himBrainContext \? \{ himBrainContext \} : \{\}\),/u.test(exe.orchestrator))
-    violated('the Brain lane is compiled only when a non-empty Brain Context settled before the barrier');
-  if (!/\.\.\.\(humanIntelligence \? \{ humanIntelligence \} : \{\}\),/u.test(exe.orchestrator))
-    violated('the one Human Intelligence provider envelope is what reaches the Model Router');
-  if ((exe.orchestrator.match(/buildHumanIntelligenceProviderSemantics\(/gu) ?? []).length !== 1)
-    violated('the provider envelope is compiled exactly once per provider-generating turn');
-  for (const forbidden of ['HimBrainContextRepository', FOREGROUND_RPC, BACKGROUND_SOURCE_RPC, 'HimSessionContextBindingRepository']) {
-    if (exe.orchestrator.includes(forbidden)) violated(`the Orchestrator reaches Brain Context through its one service only: found ${forbidden}`);
+    violated('exactly one Model Router invocation exists');
+  for (const forbidden of [FOREGROUND_RPC, BACKGROUND_SOURCE_RPC]) {
+    if (exe.orchestrator.includes(forbidden)) violated(`the Orchestrator reaches no Brain Context endpoint: found ${forbidden}`);
   }
 
   // 12. The provider contract: after QHIA-013 Brain Context is a SEPARATE data
@@ -384,16 +362,21 @@ function assertBrainContextBridgeContract(sources) {
   }
   if (!exe.smokeRuntime.includes("const BRAIN_CONTEXT_FOREGROUND_RPC = 'read_him_brain_context_for_turn_v1'"))
     violated('the smoke censuses the foreground Brain Context endpoint by name');
-  if (!/census\.completions\(BRAIN_CONTEXT_FOREGROUND_RPC\), expectedTurns/u.test(exe.smokeRuntime))
-    violated('the smoke asserts one COMPLETION per eligible turn, not merely one attempt');
+  // RE-ANCHORED by R3 WP4-A (A8, the Product Owner's decision of 2026-12-31): the Human Model takes no part in a reply.
+  if (!/census\.completions\(BRAIN_CONTEXT_FOREGROUND_RPC\), expectedReads/u.test(exe.smokeRuntime))
+    violated('the smoke asserts one COMPLETION per direct read, not merely one attempt');
+  if (!exe.smokeRuntime.includes("assertBrainContextForegroundTransport(0, 'after foreground Turn #1')")
+    || !exe.smokeRuntime.includes("assert.deepEqual(attemptedBeforeProvider, [], "))
+    violated('the smoke proves that a turn reads no Brain Context');
   if (!/census\.failures\(BRAIN_CONTEXT_FOREGROUND_RPC\), 0/u.test(exe.smokeRuntime))
     violated('the smoke asserts zero Brain Context transport failures: graceful degradation is never counted as success');
-  if (!exe.smokeRuntime.includes('assert.deepEqual(secondCall.request.humanIntelligence?.brainContext, {'))
-    violated('the smoke proves the previous turn\'s materialization reached the one normal provider request');
-  if (!exe.smokeRuntime.includes('const deterministicBrainContextService = {') || !exe.smokeRuntime.includes('const deterministicSnapshotService = {'))
-    violated('the smoke uses a controlled deterministic barrier rather than winning a wall-clock race');
-  if (/setTimeout|sleep\(/u.test(slice(exe.smokeRuntime, 'let releaseSnapshotGate', 'const conversationalRouter =')))
-    violated('the smoke deterministic barrier uses no sleep or timer');
+  if (!exe.smokeRuntime.includes('brainContext = await himBrainContextService.read(userId, ACCESS_TOKEN, sessionId, secondTurnId);')
+    || !exe.smokeRuntime.includes('assert.deepEqual(brainContext, {'))
+    violated('the smoke proves the previous turn\'s materialization answers a direct read of the real service');
+  if (!exe.smokeRuntime.includes("assertTurnCarriesNoHumanModel(secondCall.request, secondCall.serverGuidance, 'Turn #2');"))
+    violated('the smoke proves that materialization reaches no provider request');
+  if (/setTimeout|sleep\(/u.test(exe.smokeRuntime))
+    violated('the smoke uses no sleep or timer');
   if (!exe.smokeRuntime.includes('pgDataAdapter.himBrainContextSourceReadCount, 1'))
     violated('the smoke proves exactly one execution-bound background source request');
   if (!exe.smokeRuntime.includes('pgLedgerAdapter.himBrainContextCompletionCount, 1'))
@@ -584,48 +567,7 @@ test('B2 - anti-vacuity: the real guard rejects every named regression', () => {
         "  try{result=await this.enrichment.readHimBrainContextMaterialization(context,execution.id);}catch{result={code:'NO_HIM_BRAIN_CONTEXT'};}",
       ),
     }],
-    ['the Orchestrator awaited the Brain Context read', {
-      orchestrator: shipped.orchestrator.replace(
-        '      crossContextForegroundBarrierClosed = true;\n      brainContextBarrierClosed = true;',
-        '      await brainContextReadPromise.catch(() => undefined);\n      crossContextForegroundBarrierClosed = true;\n      brainContextBarrierClosed = true;',
-      ),
-    }],
-    ['the Orchestrator added a second barrier', {
-      orchestrator: shipped.orchestrator.replace(
-        '      brainContextBarrierClosed = true;',
-        '      await Promise.all([brainContextReadPromise.catch(() => undefined)]);\n      brainContextBarrierClosed = true;',
-      ),
-    }],
-    ['the Orchestrator added a second timer', {
-      orchestrator: shipped.orchestrator.replace(
-        '      brainContextReadPromise.then(',
-        '      setTimeout(() => undefined, 25);\n      brainContextReadPromise.then(',
-      ),
-    }],
-    ['the shared Human Intelligence foreground budget was changed', {
-      orchestrator: shipped.orchestrator.replace(
-        'const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300;',
-        'const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 450;',
-      ),
-    }],
-    ['the Orchestrator launched a second Brain Context read', {
-      orchestrator: shipped.orchestrator.replace(
-        '      brainContextReadPromise.then(',
-        '      void this.himBrainContext.read(userId, accessToken, himSelection.contextId, claimed.id);\n      brainContextReadPromise.then(',
-      ),
-    }],
-    ['a late Brain Context result can still mutate the turn', {
-      orchestrator: shipped.orchestrator.replace(
-        '      brainContextReadPromise.then(\n        (value) => { if (!brainContextBarrierClosed) brainContextSettled = value; },\n        () => undefined,\n      );',
-        '      brainContextReadPromise.then(\n        (value) => { brainContextSettled = value; },\n        () => undefined,\n      );',
-      ),
-    }],
-    ['the provider field bypasses the settled-and-non-empty gate', {
-      orchestrator: shipped.orchestrator.replace(
-        '        ...(himBrainContext ? { himBrainContext } : {}),',
-        '        himBrainContext,',
-      ),
-    }],
+    ...humanModelReturns({ orchestrator: shipped.orchestrator }),
     ['Brain Context was merged back into the session reasoning lane', {
       providerSemanticsTypes: shipped.providerSemanticsTypes.replace(
         '  brainContext?: HimBrainContext;',
@@ -685,18 +627,6 @@ test('B2 - anti-vacuity: the real guard rejects every named regression', () => {
     ['a metric key leaked into the provider block', {
       modelRouter: shipped.modelRouter.replace('<him_brain_context>\\n${escapeStructuredData(humanIntelligence.brainContext)}', '<him_brain_context metric="hbs.consistency">\\n${escapeStructuredData(humanIntelligence.brainContext)}'),
     }],
-    ['the Orchestrator compiled the provider envelope more than once', {
-      orchestrator: shipped.orchestrator.replace(
-        '      const humanIntelligence = buildHumanIntelligenceProviderSemantics({',
-        '      void buildHumanIntelligenceProviderSemantics({ himContext });\n      const humanIntelligence = buildHumanIntelligenceProviderSemantics({',
-      ),
-    }],
-    ['the one envelope stopped reaching the Model Router', {
-      orchestrator: shipped.orchestrator.replace(
-        '        ...(humanIntelligence ? { humanIntelligence } : {}),',
-        '        humanIntelligence,',
-      ),
-    }],
     ['the Brain boundaries were dropped from the HIM module', {
       himModule: shipped.himModule.replaceAll('HimBrainContextService', 'HimGoalMotivationConsumptionService'),
     }],
@@ -708,7 +638,7 @@ test('B2 - anti-vacuity: the real guard rejects every named regression', () => {
     }],
     ['the smoke counts attempts but not completions', {
       smokeRuntime: shipped.smokeRuntime.replace(
-        'assert.equal(census.completions(BRAIN_CONTEXT_FOREGROUND_RPC), expectedTurns,',
+        'assert.equal(census.completions(BRAIN_CONTEXT_FOREGROUND_RPC), expectedReads,',
         'assert.equal(census.completions(BRAIN_CONTEXT_FOREGROUND_RPC), census.completions(BRAIN_CONTEXT_FOREGROUND_RPC),',
       ),
     }],
@@ -718,11 +648,14 @@ test('B2 - anti-vacuity: the real guard rejects every named regression', () => {
         'assert.equal(census.failures(BRAIN_CONTEXT_FOREGROUND_RPC), census.failures(BRAIN_CONTEXT_FOREGROUND_RPC),',
       ),
     }],
-    ['the smoke stopped proving the provider received the previous turn materialization', {
-      smokeRuntime: shipped.smokeRuntime.replace('assert.deepEqual(secondCall.request.humanIntelligence?.brainContext, {', 'assert.ok(true || secondCall.request.humanIntelligence?.brainContext === undefined, JSON.stringify({'),
+    ['the smoke stopped proving the previous turn materialization answers a direct read', {
+      smokeRuntime: shipped.smokeRuntime.replace('assert.deepEqual(brainContext, {', 'void ({'),
     }],
-    ['the smoke replaced its deterministic barrier with a race', {
-      smokeRuntime: shipped.smokeRuntime.replace('const deterministicBrainContextService = {', 'const racingBrainContextService = {'),
+    ['the smoke stopped proving that a turn carries nothing of the Human Model', {
+      smokeRuntime: shipped.smokeRuntime.replace("assertTurnCarriesNoHumanModel(secondCall.request, secondCall.serverGuidance, 'Turn #2');", ''),
+    }],
+    ['a smoke turn is allowed to read Brain Context', {
+      smokeRuntime: shipped.smokeRuntime.replace("assertBrainContextForegroundTransport(0, 'after foreground Turn #1')", "assertBrainContextForegroundTransport(1, 'after foreground Turn #1')"),
     }],
     ['the smoke stopped proving one background source request', {
       smokeRuntime: shipped.smokeRuntime.replaceAll('pgDataAdapter.himBrainContextSourceReadCount, 1', 'pgDataAdapter.himBrainContextSourceReadCount, pgDataAdapter.himBrainContextSourceReadCount'),

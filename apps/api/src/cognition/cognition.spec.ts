@@ -204,6 +204,11 @@ describe('INTEL-SEMANTIC-REVIEW-01 cognitive consent', () => {
     expect(JSON.stringify(s)).not.toMatch(/epoch|deferred/u);
   });
 
+  it('R3 WP4-A (0326): with no text to agree to nothing is analysed; it says so, and asks nobody', async () => {
+    const s = await new CognitiveConsentService(api(() => [{ ...EMPTY, analysis_permitted: false }]) as never, NOTHING_OLDER).state(U);
+    expect(s).toEqual(expect.objectContaining({ consentState: 'GATE_NOT_INSTALLED', understandingActive: false, askNow: false, text: null }));
+  });
+
   it('state (0250 view): the installed text exactly as stored, with its digests; askNow as the database says', async () => {
     const s = await new CognitiveConsentService(api(() => [INSTALLED]) as never, NOTHING_OLDER).state(U);
     expect(s.text).toEqual({ version: 'COGNITIVE_ANALYSIS_V1', ar: AR, en: EN, arSha256: digest(AR), enSha256: digest(EN) });

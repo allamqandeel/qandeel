@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { humanModelInReply, humanModelReturns } from './human-model-reply-absence.mjs';
 
 // QIR-003 Bounded Foreground Intelligence Gatherer v1 static contract.
 //
@@ -244,17 +245,17 @@ function assertBoundedForegroundIntelligenceGathererContract(world) {
     violated('a barred person is supplied nothing and nothing stays held for them');
 
   // 8. RE-PINNED by ISR-01 Stage 5 (CA-S5-01/03): what QIR-003 protects on the live turn is unchanged - Safety short-circuit,
-  //    then the Human Intelligence lane and the knowledge read launched before either is awaited - but the knowledge read is
-  //    now the ONE supply of the one Personal builder (personalReply.open), used by text, voice notes and calls alike.
+  //    then the knowledge read launched before it is awaited - and that read is the ONE supply of the one Personal builder
+  //    (personalReply.open), used by text, voice notes and calls alike.
+  //    RE-ANCHORED by R3 WP4-A (A8, the Product Owner's decision of 2026-12-31): the Human Model takes no part in a reply.
   const blockAt = world.orchestrator.indexOf("safety.disposition === 'BLOCK'");
-  const himLaunchAt = world.orchestrator.indexOf("const himForegroundLanePromise = this.engine('him_context'");
   const knowledgeLaunchAt = world.orchestrator.indexOf('const personalReply = this.personalReply.open({');
-  const himJoinAt = world.orchestrator.indexOf('await himForegroundLanePromise');
   const knowledgeJoinAt = world.orchestrator.indexOf('await personalReply.assemble({');
-  if (blockAt < 0 || himLaunchAt < 0 || knowledgeLaunchAt < 0 || himJoinAt < 0 || knowledgeJoinAt < 0)
-    violated('the post-Safety launch/join topology exists: BLOCK short-circuit, two launches, two joins');
-  if (!(blockAt < himLaunchAt && himLaunchAt < knowledgeLaunchAt && knowledgeLaunchAt < himJoinAt && himJoinAt < knowledgeJoinAt))
-    violated('Safety precedes both launches, and both launches precede both joins');
+  if (blockAt < 0 || knowledgeLaunchAt < 0 || knowledgeJoinAt < 0)
+    violated('the post-Safety launch/join topology exists: BLOCK short-circuit, one launch, one join');
+  if (!(blockAt < knowledgeLaunchAt && knowledgeLaunchAt < knowledgeJoinAt))
+    violated('Safety precedes the launch, and the launch precedes the join');
+  for (const part of humanModelInReply(world)) violated(`the Human Model takes no part in a reply: ${part}`);
   if ((world.orchestrator.match(/this\.personalReply\.open\(/gu) ?? []).length !== 1 || (world.personalReply.match(/source\.supply\(/gu) ?? []).length !== 1)
     violated('exactly one knowledge read per turn: no backup read and no second read path');
   for (const retired of ["this.engine('memory_retrieval'", "this.engine('hypothesis_context'", 'this.memoryRetriever', 'this.hypothesisReasoningContext', 'foregroundIntelligenceGatherer', 'recommendationGrounding']) {
@@ -290,22 +291,16 @@ function assertBoundedForegroundIntelligenceGathererContract(world) {
   if (!exe.personalReply.includes("try { this.telemetry.recordForegroundIntelligenceSource('MEMORY', outcome, 'FAST'); } catch"))
     violated('the source outcome is recorded, fail-soft');
 
-  // 10. The frozen QHIA lane and the one-provider-call invariant, re-asserted
-  //     exactly as the QHIA closure guards freeze them (no new ceiling).
-  if (!world.orchestrator.includes('const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300;'))
-    violated('the QHIA 300 ms shared Human Intelligence budget is untouched');
-  if (!world.orchestrator.includes('await Promise.all([snapshotReadPromise, reflectionReadPromise])'))
-    violated('the ONE frozen Human Intelligence barrier is untouched');
-  if ((world.orchestrator.match(/Promise\.all\(/gu) ?? []).length !== 1)
-    violated('the orchestrator gains no second barrier construct: the frozen Human Intelligence Promise.all stays the only one');
-  if ((world.orchestrator.match(/setTimeout\(/gu) ?? []).length !== 2)
-    violated('the orchestrator gains no new timer: exactly the two frozen Human Intelligence budgets remain');
+  // 10. The one-provider-call invariant, and no wait of the orchestrator's own.
+  //     RE-ANCHORED by R3 WP4-A (A8, the Product Owner's decision of 2026-12-31): the Human Model takes no part in a reply.
+  if ((world.orchestrator.match(/Promise\.all\(/gu) ?? []).length !== 0)
+    violated('the orchestrator gains no barrier construct');
+  if ((world.orchestrator.match(/setTimeout\(/gu) ?? []).length !== 0)
+    violated('the orchestrator gains no timer: the one bounded wait is the builder\'s');
   if ((world.orchestrator.match(/this\.router\.generate\(/gu) ?? []).length !== 1)
     violated('exactly one conversational provider invocation exists on the turn path');
-  if ((world.orchestrator.match(/buildHumanIntelligenceProviderSemantics\(/gu) ?? []).length !== 1)
-    violated('the one Human Intelligence provider envelope is compiled exactly once');
-  if (/FOREGROUND_WAIT_BUDGET_MS = (?!300;)/u.test(exe.orchestrator))
-    violated('no foreground wait budget other than the frozen 300 ms constant is declared in the orchestrator');
+  if (/FOREGROUND_WAIT_BUDGET_MS/u.test(exe.orchestrator))
+    violated('no foreground wait budget is declared in the orchestrator');
 
   // 11. Bounded fail-soft source-outcome telemetry over finite registries.
   if (!world.telemetry.includes("createCounter('qandeel.foreground.intelligence.source')"))
@@ -356,8 +351,9 @@ function assertBoundedForegroundIntelligenceGathererContract(world) {
   for (const proof of [
     // RE-PINNED by ISR-01 Stage 5: the same proofs on the one knowledge read (no Recommendation: CA-S5-03).
     'QIR-003 - what is known about the person, joined within one bounded wait',
-    'before awaiting either',
-    'never their sum',
+    // RE-ANCHORED by R3 WP4-A (A8, the Product Owner's decision of 2026-12-31): the Human Model takes no part in a reply.
+    'starts the knowledge read after Safety and dispatches only when it is in',
+    'waits for nothing else once the knowledge is in',
     'bounds the wait to ONE 5000 ms deadline, leaves the late knowledge out, and discards every late settlement',
     'fails CLOSED on a non-approved failure',
   ]) {
@@ -469,15 +465,13 @@ test('G2 - anti-vacuity: the real guard rejects every named regression', () => {
     ['a Recommendation stage came back on the Personal turn (CA-S5-03)', {
       orchestrator: shipped.orchestrator.replace("      const assembled = await personalReply.assemble({", "      const recommendationGrounding = this.recommendationGrounding.ground(undefined);\n      const assembled = await personalReply.assemble({"),
     }],
-    ['a second foreground barrier appeared in the orchestrator', {
+    ['a foreground barrier appeared in the orchestrator', {
       orchestrator: shipped.orchestrator.replace("const interactionPreferences = await interactionPreferencesPromise;", "const [interactionPreferences] = await Promise.all([interactionPreferencesPromise]);"),
     }],
-    ['a third orchestrator timer appeared', {
+    ['an orchestrator timer appeared', {
       orchestrator: shipped.orchestrator.replace("      const personalReply = this.personalReply.open({", "      setTimeout(() => undefined, 25);\n      const personalReply = this.personalReply.open({"),
     }],
-    ['the QHIA 300 ms budget was raised', {
-      orchestrator: shipped.orchestrator.replace('const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300;', 'const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 5000;'),
-    }],
+    ...humanModelReturns(shipped),
     ['a second conversational provider invocation appeared', {
       orchestrator: `${shipped.orchestrator}\n// drift\nconst second = (o) => o.engine('model_router', 'FAST', () => this.router.generate({}));\n`,
     }],

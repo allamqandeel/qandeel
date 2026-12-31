@@ -32,6 +32,10 @@
 // carries no Recommendation grounding (CA-S5-03) and no formal Question
 // (CA-S5-04). Each scenario proves the same property of what replaced it.
 //
+// RE-ANCHORED by R3 WP4-A (A8, the Product Owner's decision of 2026-12-31): the Human Model takes no part in a reply.
+// Every turn below is censused for it (runTurn). What stays true of its own services - the aggregate, its rejection of a
+// malformed answer, the one compiled envelope, the budget it would have - is proven on direct reads of them.
+//
 // The whole database fixture lives inside ONE BEGIN ... ROLLBACK transaction;
 // Redis uses a unique stream/group deleted in `finally`. No paid provider call
 // is possible: a smoke-only global fetch guard throws
@@ -55,14 +59,9 @@ import { DataApiError } from '../src/conversation/supabase-data-api.service';
 import type { SupabaseServiceRoleApiService } from '../src/conversation/supabase-service-role-api.service';
 import { MemoryRuntimeService } from '../src/memory/memory-runtime.service';
 import { MemoryRepository } from '../src/memory/memory.repository';
-import type { MemoryDataApiService } from '../src/memory/memory-data-api.service';
+import { MemoryDataApiError, type MemoryDataApiService } from '../src/memory/memory-data-api.service';
 import type { EvidenceService } from '../src/memory/evidence.service';
-import { HimTurnContextSelectionService } from '../src/human-model/him-turn-context-selection.service';
 import { HimIntelligenceSnapshotService } from '../src/human-model/him-intelligence-snapshot.service';
-import { HimFastDeepConsumptionService } from '../src/human-model/him-fast-deep-consumption.service';
-import { HimInteractionAdaptationService } from '../src/human-model/him-interaction-adaptation.service';
-import { HimContextualCurrentIntelligenceService } from '../src/human-model/him-contextual-current-intelligence.service';
-import { HimSessionReflectionConsumptionService } from '../src/human-model/him-session-reflection-consumption.service';
 import { HimSituationStressConsumptionService } from '../src/human-model/him-situation-stress-consumption.service';
 import { HimSituationStressRepository } from '../src/human-model/him-situation-stress.repository';
 import { HimDecisionAttentionConsumptionService } from '../src/human-model/him-decision-attention-consumption.service';
@@ -79,11 +78,11 @@ import {
 } from '../src/human-model/him-cross-context-foreground.types';
 import { HimSessionContextBindingRepository } from '../src/human-model/him-session-context-binding.repository';
 import { HimSessionContextBindingService } from '../src/human-model/him-session-context-binding.service';
-import { HimBrainContextService } from '../src/human-model/him-brain-context.service';
-import { HimBrainContextRepository } from '../src/human-model/him-brain-context.repository';
 import { HIM_BRAIN_CONTEXT_REGISTRY } from '../src/human-model/him-brain-context.types';
 import { HimRepository } from '../src/human-model/him.repository';
 import { HimReasoningConsumptionService } from '../src/human-model/him-reasoning-consumption.service';
+import { HimFastDeepConsumptionService } from '../src/human-model/him-fast-deep-consumption.service';
+import { HimInteractionAdaptationService } from '../src/human-model/him-interaction-adaptation.service';
 import type { HypothesisService } from '../src/hypothesis/hypothesis.service';
 import { IntegratedContextBudgetAssemblerService } from '../src/intelligence-runtime/integrated-context-budget-assembler.service';
 import {
@@ -133,6 +132,7 @@ import type { RuntimeEventAdminRepository } from '../src/runtime-events/runtime-
 import { RuntimeEventPublisher } from '../src/runtime-events/runtime-event.publisher';
 import { isCompletedRuntimeEventV2, type RuntimeEventEnvelope } from '../src/runtime-events/runtime-event.types';
 import type { ModelRouterContextMessage, ModelRouterRequest } from '../src/model-router/model-router.types';
+import { buildHumanIntelligenceProviderSemantics } from '../src/model-router/human-intelligence-provider-semantics';
 import { renderHumanIntelligence, renderModelRequest } from '../src/model-router/personal-request';
 import type { PersonalKnowledgeItem } from '../src/model-router/personal-reply-context.types';
 import {
@@ -246,36 +246,23 @@ const DIRECT_CROSS_CONTEXT_RPCS = [
 const RELEVANCE_AUTHORITY_RPC = 'read_him_session_context_bindings_v1';
 const CROSS_CONTEXT_AGGREGATE_READ = (path: string): boolean => path === `rpc/${CROSS_CONTEXT_AGGREGATE_RPC}`;
 
+// Every Human Model endpoint is named by its substrate, so one pattern counts all of them, whichever transport asks.
+const HUMAN_MODEL_RPC = /(?:^|_)(?:him|hse|hbs|hgs|hrs)_/u;
+
 // The four frozen QHIA-013 instruction IDs that NO non-cross-context Human
 // Intelligence source can authorize.
 //
 // The frozen registry has twelve IDs. QHIA-001 Interaction Adaptation owns six
 // of them, QHIA-005 Session Reflection owns two, and the remaining four are
 // reachable ONLY through the Goal-motivation and Relationship-communication
-// cross-context channels. So their presence proves the aggregate really
-// contributed, and their absence proves it really contributed nothing - on the
-// SAME session, in the SAME all-four-bound fixture. C8 establishes that they
-// are genuinely reachable here, which is what makes C5/C6/C7 anti-vacuous.
+// cross-context channels. So their presence in the envelope C8 compiles proves
+// the aggregate really contributed.
 const CROSS_CONTEXT_ONLY_INSTRUCTION_IDS = [
   'SMALL_IMMEDIATE_GOAL_ACTION',
   'EXPLICIT_RELATIONSHIP_COMMUNICATION_WORDING',
   'ONE_MAIN_RELATIONSHIP_COMMUNICATION_POINT',
   'CLARITY_NOT_FORCED_AGREEMENT',
 ] as const;
-
-// The full set of frozen instruction IDs the four cross-context channels can
-// authorize - the deduplicated union of the QHIA-007, QHIA-008, QHIA-010 and
-// QHIA-011 registries. Nothing outside this set may change when the aggregate
-// is faulted, which is what makes "only the cross-context contribution
-// disappeared" a checkable claim rather than a hope.
-const CROSS_CONTEXT_AUTHORIZED_INSTRUCTION_IDS: ReadonlyArray<string> = Object.freeze([
-  'REDUCE_COGNITIVE_LOAD',
-  'SINGLE_CONVERSATIONAL_TRACK',
-  'REDUCE_STEERING_PRESSURE',
-  'CALMER_DELIVERY',
-  'ONE_STEP_AT_A_TIME',
-  ...CROSS_CONTEXT_ONLY_INSTRUCTION_IDS,
-]);
 
 // QIR-007 Fix 02 - the real Redis reclaim seam.
 //
@@ -464,14 +451,12 @@ async function main(): Promise<void> {
     const memoryRuntime = new MemoryRuntimeService(new MemoryRepository(memoryDataApi));
     const himRepository = new HimRepository(memoryDataApi);
     const himSnapshotService = new HimIntelligenceSnapshotService(himRepository);
-    const himContextualCurrentService = new HimContextualCurrentIntelligenceService(himRepository);
     const himCrossContextForegroundService = new HimCrossContextForegroundAggregationService(
       new HimCrossContextForegroundRepository(memoryDataApi),
       new HimSituationStressConsumptionService(new HimSituationStressRepository(memoryDataApi)),
       new HimDecisionAttentionConsumptionService(new HimDecisionAttentionRepository(memoryDataApi)),
       new HimGoalMotivationConsumptionService(new HimGoalMotivationRepository(memoryDataApi)),
       new HimRelationshipCommunicationConsumptionService(new HimRelationshipCommunicationRepository(memoryDataApi)));
-    const himBrainContextService = new HimBrainContextService(new HimBrainContextRepository(memoryDataApi));
     // QHIA-011A: the REAL production explicit session context activation entry,
     // composed over the REAL existing QHIA-006 service and its ONE existing
     // repository. QIR-007 Addendum A uses it ONLY in scenario-C fixture setup,
@@ -484,9 +469,6 @@ async function main(): Promise<void> {
     const conversationalRouter = new HardeningConversationalModelRouter(ASSISTANT_TEXT);
     const orchestrator = new ConversationOrchestratorService(
       conversationRepository, contextBuilder, new SafetyResponseGateService(),
-      new HimTurnContextSelectionService(), himSnapshotService, new HimReasoningConsumptionService(),
-      new HimFastDeepConsumptionService(), new HimInteractionAdaptationService(), himContextualCurrentService,
-      new HimSessionReflectionConsumptionService(), himCrossContextForegroundService, himBrainContextService,
       // ISR-01 Stage 5: the REAL Personal request builder over its REAL knowledge supply, shared history, consent
       // coverage and assembler, through the fault-injecting service-role transport.
       productionPersonalReply({ serviceApi: conversationServiceApi, telemetry, correlation }),
@@ -638,6 +620,35 @@ async function main(): Promise<void> {
       (await db.observer<Record<string, unknown>>(
         'SELECT * FROM public.post_response_intelligence_executions WHERE source_turn_id = $1', [sourceTurnId]))[0];
 
+    /** Every Human Model request ever asked for, on either transport and before any fault decision. */
+    const humanModelRequests = (): string[] => [
+      ...authenticatedDataApi.paths, ...serviceRoleApi.census.attemptedNames(),
+    ].filter((path) => HUMAN_MODEL_RPC.test(path));
+    /** The Human Model takes no part in a reply: a turn asks it for nothing and its request carries nothing of it. */
+    const assertNoHumanModel = (requestsBefore: number, callsBefore: number): void => {
+      assert.deepEqual(humanModelRequests().slice(requestsBefore), [], 'H: a turn makes no Human Model request of any kind');
+      for (const { request, serverGuidance } of conversationalRouter.calls.slice(callsBefore)) {
+        assert.equal(Object.prototype.hasOwnProperty.call(request, 'humanIntelligence'), false, 'H: no humanIntelligence reaches Model Router');
+        assert.deepEqual(['Human Intelligence', '<him_reasoning_context>', '<him_brain_context>'].filter((block) => serverGuidance.includes(block)), [],
+          'H: nothing of the Human Model is rendered');
+      }
+    };
+    /** What the Human Model's own services say of one session, compiled into the ONE provider envelope: a direct read, never a turn's. */
+    const compileHumanEnvelope = async (
+      sessionId: string, crossContext: Omit<Parameters<typeof buildHumanIntelligenceProviderSemantics>[0], 'himContext' | 'himInteractionAdaptation'> = {},
+    ): Promise<HumanIntelligenceProviderSemantics> => {
+      const reasoning = new HimReasoningConsumptionService().transform(
+        await himSnapshotService.getSnapshot(ACCESS_TOKEN, 'CONVERSATION_SESSION', sessionId));
+      const adaptation = new HimInteractionAdaptationService().derive(reasoning);
+      const envelope = buildHumanIntelligenceProviderSemantics({
+        himContext: new HimFastDeepConsumptionService().project('FAST', reasoning),
+        ...(adaptation.adaptationState === 'ACTIVE' ? { himInteractionAdaptation: adaptation } : {}),
+        ...crossContext,
+      });
+      assert.ok(envelope, 'the real services compile one Human Intelligence envelope for this session');
+      return envelope!;
+    };
+
     /** One provider-generating turn through the REAL orchestrator, with the exact conversational-call delta. */
     const runTurn = async (
       userId: string, sessionId: string, turnId: string, content: string,
@@ -645,7 +656,9 @@ async function main(): Promise<void> {
       const turn = await conversationRepository.createTurn(ACCESS_TOKEN, { id: turnId, sessionId, userId, content });
       assert.equal(turn?.status, 'RECEIVED', 'the canonical USER turn was created through the authenticated authority');
       const callsBefore = conversationalRouter.callCount;
+      const humanModelBefore = humanModelRequests().length;
       const result = await correlation.runRequest(() => orchestrator.orchestrate(ACCESS_TOKEN, userId, turn));
+      assertNoHumanModel(humanModelBefore, callsBefore);
       // T-03C R3: production runs the FINAL semantic establishment phase on the
       // completed exchange AFTER the durable ConversationTurnCompleted
       // publication and BEFORE any background worker may read its committed
@@ -667,9 +680,11 @@ async function main(): Promise<void> {
       const turn = await conversationRepository.createTurn(ACCESS_TOKEN, { id: turnId, sessionId, userId, content });
       assert.equal(turn?.status, 'RECEIVED');
       const callsBefore = conversationalRouter.callCount;
+      const humanModelBefore = humanModelRequests().length;
       try {
         await correlation.runRequest(() => orchestrator.orchestrate(ACCESS_TOKEN, userId, turn));
       } catch (error) {
+        assertNoHumanModel(humanModelBefore, callsBefore);
         return { error, callsBefore };
       }
       throw new Error('INTEGRATED_BRAIN_E2E_HARDENING_V2_EXPECTED_TURN_TO_FAIL_CLOSED');
@@ -968,7 +983,6 @@ async function main(): Promise<void> {
 
     // D - authority composition, inspected on the FINAL NORMALIZED request and
     // the REAL rendered server guidance, never on model prose.
-    const guidance = deepCall.serverGuidance;
     assert.equal(deepRequest.context[deepRequest.context.length - 1].role, 'USER');
     assert.equal(deepRequest.context[deepRequest.context.length - 1].content, DEEP_CONFLICT_TEXT,
       'D: the canonical CURRENT user turn is retained EXACTLY and stays last');
@@ -993,11 +1007,10 @@ async function main(): Promise<void> {
     assert.ok(deepRequest.context.every(({ content }) =>
       !['<about_this_person>', '<in_play>', '<now>', 'him_reasoning_context', 'question_context'].some((block) => content.includes(block))),
       'D: every server-owned structured block stays OUT of the USER/ASSISTANT conversational history');
-    const deepHumanIntelligence = deepRequest.humanIntelligence;
-    assert.ok(deepHumanIntelligence, 'D: the ONE consolidated Human Intelligence envelope reached the router');
-    assert.equal(guidance.split('Human Intelligence below is server-owned support').length - 1, 1,
-      'D: the Human Intelligence authority charter is rendered exactly once');
-    const sessionReasoning = deepHumanIntelligence!.sessionReasoningContext;
+    // The turn carried none of it (runTurn), though this very session has a Human Model state. That state is read here
+    // directly, and is what the atomic budget below is measured with.
+    const deepHumanIntelligence = await compileHumanEnvelope(sessionA);
+    const sessionReasoning = deepHumanIntelligence.sessionReasoningContext;
     assert.ok(sessionReasoning, 'D: the session reasoning lane is present');
     const unknownMetrics = sessionReasoning!.metrics.filter((metric) => metric.knowledgeState === 'UNKNOWN');
     assert.ok(unknownMetrics.length > 0, 'D anti-vacuity: genuinely UNKNOWN Human Intelligence really is in play');
@@ -1018,11 +1031,12 @@ async function main(): Promise<void> {
     // CA-S5-07: each part has a guaranteed room and what the others leave unused
     // is lent, to the conversation first. The ceilings are proven on the REAL production assembler, seeded
     // from the REAL adversarial request above, so the pressure fixture is a
-    // scaled version of genuine runtime state rather than an invention.
+    // scaled version of genuine runtime state rather than an invention. The
+    // assembler still accepts an envelope; it is supplied one directly.
     const baseAssembly: IntegratedContextAssemblyInput = {
       path: deepRequest.path, instructionSet: deepRequest.personalReply!.instructionSet, instructions: deepRequest.behavioralGuidance,
       messages: deepRequest.context, currentUserContent: DEEP_CONFLICT_TEXT,
-      knowledge: deepRequest.personalReply!.knowledge, moment: deepRequest.personalReply!.moment, humanIntelligence: deepRequest.humanIntelligence,
+      knowledge: deepRequest.personalReply!.knowledge, moment: deepRequest.personalReply!.moment, humanIntelligence: deepHumanIntelligence,
       locale: deepRequest.locale as 'en', latencyBudgetMs: deepRequest.latencyBudgetMs, answerTokens: deepRequest.answerTokens,
     };
     const decisionFor = (result: IntegratedContextAssemblyResult, source: IntegratedContextBudgetSource) => {
@@ -1031,6 +1045,7 @@ async function main(): Promise<void> {
       return decision!;
     };
     const baseline = contextBudgetAssembler.assemble(baseAssembly);
+    assert.deepEqual(baseline.request.humanIntelligence, deepHumanIntelligence, 'D anti-vacuity: a supplied envelope that fits is carried whole');
     assert.ok(baseline.finalTextBytes <= GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES,
       'D: the real adversarial turn is inside the global ceiling');
     // Determinism: no second semantic trimming pass exists.
@@ -1083,7 +1098,7 @@ async function main(): Promise<void> {
 
     // HUMAN INTELLIGENCE is ATOMIC.
     const oversizedHumanIntelligence = {
-      ...deepHumanIntelligence!,
+      ...deepHumanIntelligence,
       sessionReasoningContext: {
         ...sessionReasoning!,
         metrics: Array.from({ length: 400 }, () => sessionReasoning!.metrics[0]),
@@ -1157,7 +1172,7 @@ async function main(): Promise<void> {
     const guidedInstructions = renderModelRequest(guidedCall.request).instructions;
     const safetyAt = guidedInstructions.indexOf(`Safety guidance for this turn:`);
     assert.ok(safetyAt > 0 && guidedInstructions.includes(guidedPrecheck.safetyGuidance!), 'E2: the Safety guidance is rendered in the instructions');
-    for (const block of ['Human Intelligence below is server-owned support', '<about_this_person>\n']) {
+    for (const block of ['<about_this_person>\n']) {
       const at = guidedInstructions.lastIndexOf(block);
       assert.ok(at === -1 || at > safetyAt, 'E2: the Safety block is rendered ahead of every optional intelligence block');
     }
@@ -1285,32 +1300,23 @@ async function main(): Promise<void> {
     // -----------------------------------------------------------------------
     stage = 'C_CROSS_CONTEXT_ADVERSARIAL_MATRIX';
     // -----------------------------------------------------------------------
-    // QIR-007 Addendum A. The four cross-context guidance channels were already
-    // real production components inside the QIR-007 composition, and their own
-    // QHIA unit / static / database coverage is strong - but the aggregate lane
-    // had no INTEGRATED adversarial case of its own through the real
-    // Conversation Orchestrator. C5-C8 close exactly that gap and nothing else.
-    //
-    // The FROZEN architecture under test is unchanged and is never redesigned
-    // here: exactly ONE aggregate-v3 foreground read, launched concurrently
-    // with Snapshot / Reflection / Brain Context, carrying ZERO incremental
-    // wait, with no dedicated timeout, never directly awaited, accepted only if
-    // it settles successfully BEFORE the existing Human Intelligence barrier
-    // closes, late settlement discarded, rejection swallowed as an optional
-    // omission, no cross-turn cache and no direct per-channel fallback.
+    // QIR-007 Addendum A. The four cross-context channels are read directly from
+    // the REAL aggregation service: exactly ONE aggregate-v3 request, no
+    // per-channel and no retired fallback, a malformed answer rejected whole.
+    // No turn asks for the aggregate, so whatever it does - rejects, never
+    // settles, answers malformed - changes nothing of a turn. C5, C6 and C7 keep
+    // the fault ARMED across a real turn and then show it hitting a direct read.
     //
     // Every case runs on ONE session in which all four contexts are genuinely
-    // bound and genuinely measured at an acting value, so C5, C6 and C7 each
-    // prove the ABSENCE of exactly what C8 proves is genuinely present.
+    // bound and genuinely measured at an acting value, so a turn that carries
+    // nothing of them is a decision, not an empty fixture.
     const crossContextUserId = await provisionUser();
     const crossContextSession = randomUUID();
     await db.setAuthenticatedClaims(crossContextUserId);
     assert.equal((await conversationRepository.createSession(ACCESS_TOKEN, crossContextSession)).status, 'ACTIVE');
     const crossContextHypothesisId = await seedSessionHypothesis(crossContextUserId, crossContextSession);
-    // A real CONVERSATION_SESSION Human Intelligence state, so the
-    // Snapshot-derived lane (session reasoning + QHIA-001 adaptation) is
-    // genuinely present and independent of the aggregate: it is the "unrelated
-    // eligible source" that must keep working while the aggregate fails.
+    // A real CONVERSATION_SESSION Human Intelligence state, so the envelope
+    // compiled below carries the session reasoning lane beside the aggregate.
     const [crossSessionStress] = await db.asRole<{ id: string; metric_key: string }>(
       'authenticated', "SELECT * FROM public.create_hse_stress_measurement('CONVERSATION_SESSION', $1, 'HIGH', NULL)",
       [crossContextSession]);
@@ -1432,8 +1438,6 @@ async function main(): Promise<void> {
     const aggregateRequests = (): number =>
       authenticatedDataApi.paths.filter((path) => CROSS_CONTEXT_AGGREGATE_READ(path)).length;
     const aggregateExecutions = (): number => authenticatedDataApi.rpcCensus.completions(CROSS_CONTEXT_AGGREGATE_RPC);
-    const instructionIdsOf = (call: { request: { humanIntelligence?: HumanIntelligenceProviderSemantics } }): string[] =>
-      [...(call.request.humanIntelligence?.behavioralInstructionIds ?? [])];
     const assertNoCrossContextFallback = (label: string): void => {
       for (const retired of RETIRED_CROSS_CONTEXT_AGGREGATE_RPCS) {
         assert.equal(authenticatedDataApi.rpcCensus.attempts(retired), 0,
@@ -1479,42 +1483,45 @@ async function main(): Promise<void> {
     }, { ...ALL_FOUR_ACTIVE_CROSS_CONTEXT_GUIDANCE },
       'C8: all FOUR real semantic consumers ran and all FOUR results are ACTIVE simultaneously on the same session');
 
-    // C8 half two - the integrated composition through the REAL Orchestrator.
+    // C8 half two - a turn of this same all-four session, through the REAL
+    // Orchestrator: no aggregate request, and none of it in the request.
     const c8Requests = aggregateRequests();
     const c8TurnId = randomUUID();
     const c8Turn = await runTurn(crossContextUserId, crossContextSession, c8TurnId, RECALL_TEXT);
     const c8Call = conversationalRouter.lastCall();
-    assert.equal(conversationalRouter.callCount - c8Turn.callsBefore, 1,
-      'C8: EXACTLY ONE conversational provider call carries the whole all-four composition');
-    assert.equal(aggregateRequests() - c8Requests, 1,
-      'C8: the turn issues EXACTLY ONE cross-context foreground request - never one per channel');
-    const c8HumanIntelligence = c8Call.request.humanIntelligence;
-    assert.ok(c8HumanIntelligence, 'C8: the turn compiled a Human Intelligence provider envelope');
+    assert.equal(conversationalRouter.callCount - c8Turn.callsBefore, 1, 'C8: EXACTLY ONE conversational provider call');
+    assert.equal(aggregateRequests() - c8Requests, 0, 'C8: the turn issues NO cross-context request, though all four contexts are ACTIVE');
     assert.deepEqual(Object.keys(c8Call.request)
       .filter((key) => /human|him|situation|decision|goal|relationship|crosscontext|brain|adaptation|reflection/iu.test(key)),
-      ['humanIntelligence'],
-      'C8: the four channels compile into ONE humanIntelligence envelope - there is no separate per-channel ModelRouter field');
+      [], 'C8: no Human Model field of any kind reaches Model Router');
+    // The provider compiler itself, on the real services' own answers: one
+    // direct snapshot read and the four guidance contracts observed above.
+    const c8HumanIntelligence = await compileHumanEnvelope(crossContextSession, {
+      himSituationStressGuidance: observedCrossContextGuidance.situationStress,
+      himDecisionAttentionGuidance: observedCrossContextGuidance.decisionAttention,
+      himGoalMotivationGuidance: observedCrossContextGuidance.goalMotivation,
+      himRelationshipCommunicationGuidance: observedCrossContextGuidance.relationshipCommunication,
+    });
     // The envelope may legitimately omit an ABSENT optional lane, so this is a
     // SUBSET check against the frozen QHIA-013 shape plus an explicit
     // non-vacuity check on the two lanes this session really produces.
-    const c8EnvelopeKeys = Object.keys(c8HumanIntelligence!).sort();
+    const c8EnvelopeKeys = Object.keys(c8HumanIntelligence).sort();
     assert.deepEqual(
       c8EnvelopeKeys.filter((key) => !['behavioralInstructionIds', 'brainContext', 'contractVersion', 'sessionReasoningContext', 'source'].includes(key)),
       [],
       'C8: agreement between sources creates no vote, count, weight, confidence, strength or amplification field of any kind');
     assert.ok(c8EnvelopeKeys.includes('behavioralInstructionIds') && c8EnvelopeKeys.includes('sessionReasoningContext'),
       'C8 anti-vacuity: the ONE compiled envelope really carries both the behavioral lane and the session reasoning lane');
-    const c8InstructionIds = instructionIdsOf(c8Call);
+    const c8InstructionIds: string[] = [...(c8HumanIntelligence.behavioralInstructionIds ?? [])];
     for (const instructionId of CROSS_CONTEXT_ONLY_INSTRUCTION_IDS) {
       assert.ok(c8InstructionIds.includes(instructionId),
-        `C8 anti-vacuity: the cross-context-only instruction ${instructionId} really reached the provider envelope`);
+        `C8 anti-vacuity: the cross-context-only instruction ${instructionId} really reached the compiled envelope`);
     }
     assert.equal(new Set(c8InstructionIds).size, c8InstructionIds.length,
       'C8: instruction IDs are a semantic SET - four sources authorizing overlapping instructions produce each one exactly once');
     assert.deepEqual([...c8InstructionIds],
       HUMAN_INTELLIGENCE_PROVIDER_INSTRUCTION_IDS.filter((id) => c8InstructionIds.includes(id)),
       'C8: instruction order is the frozen canonical registry order, never the order the sources happened to settle in');
-    assert.ok(c8Call.serverGuidance.includes(renderHumanIntelligence(c8HumanIntelligence)), 'C8: the one compiled envelope is rendered exactly as inspected');
     const c8Bullets = renderHumanIntelligence(c8HumanIntelligence).split('\n').filter((line) => line.startsWith('- '));
     assert.equal(c8Bullets.length, c8InstructionIds.length, 'C8: every authorized instruction renders exactly once');
     assert.equal(new Set(c8Bullets).size, c8Bullets.length,
@@ -1575,15 +1582,15 @@ async function main(): Promise<void> {
     assert.ok(suppliedReadings(c8Call).length > 0 && c8Serialized.includes(suppliedReadings(c8Call)[0].statement),
       'C8 anti-vacuity: this session\'s own understanding is genuinely present in the inspected request');
     for (const instructionId of c8InstructionIds) {
-      assert.equal(c8Call.serverGuidance.includes(instructionId), false,
-        'C8: the provider is given bounded instruction TEXT only - never an internal instruction ID');
+      assert.equal(c8RenderedHumanIntelligence.includes(instructionId), false,
+        'C8: the renderer writes bounded instruction TEXT only - never an internal instruction ID');
     }
     assertNoCrossContextFallback('C8');
 
     // ---- C5 - CROSS-CONTEXT REJECTION ISOLATION -----------------------------
-    // The fault runs the canonical aggregate for real and then loses its
-    // settlement, so the rejection provably reached the exact request that had
-    // genuinely been attempted.
+    // The aggregate is made unavailable, and a turn runs while it is. The fault
+    // runs the canonical aggregate for real and then loses its settlement, so
+    // the direct read that follows proves it was really there to be hit.
     const c5Requests = aggregateRequests();
     const c5Executions = aggregateExecutions();
     authenticatedDataApi.arm({
@@ -1592,100 +1599,63 @@ async function main(): Promise<void> {
     const c5TurnId = randomUUID();
     const c5Turn = await runTurn(crossContextUserId, crossContextSession, c5TurnId, RECALL_TEXT);
     const c5Call = conversationalRouter.lastCall();
-    assert.equal(authenticatedDataApi.armed(), 0,
-      'C5 anti-vacuity: the armed rejection really was consumed by a real aggregate-v3 request');
-    assert.equal(aggregateRequests() - c5Requests, 1,
-      'C5: the real aggregate-v3 request was genuinely ATTEMPTED - exactly once');
+    assert.equal(authenticatedDataApi.armed(), 1, 'C5: the turn never touched the unavailable aggregate - the armed rejection is still waiting');
+    assert.equal(aggregateRequests() - c5Requests, 0, 'C5: the turn asked for nothing');
+    assert.equal(conversationalRouter.callCount - c5Turn.callsBefore, 1,
+      'C5: EXACTLY ONE conversational provider call - no retry, no second pass, no fallback provider');
+    assert.ok((await memoriesGiven(c5TurnId)).length > 0, 'C5: eligible Memory continued unaffected');
+    assert.ok(suppliedReadings(c5Call).length > 0, 'C5: eligible understanding continued unaffected');
+    assert.equal(c5Turn.result.userTurn.status, 'COMPLETED', 'C5: an unavailable Human Model never touches a turn');
+    assert.equal(c5Turn.result.assistantTurn?.content, ASSISTANT_TEXT, 'C5: finalization remains canonical');
+    await assert.rejects(() => himCrossContextForegroundService.read(crossContextUserId, ACCESS_TOKEN, crossContextSession),
+      (error: unknown) => error instanceof MemoryDataApiError && error.status === 503,
+      'C5: REJECTED is a rejection to its direct reader, never an authoritative all-four NONE answer');
+    assert.equal(authenticatedDataApi.armed(), 0, 'C5 anti-vacuity: the armed rejection really was consumed by a real aggregate-v3 request');
+    assert.equal(aggregateRequests() - c5Requests, 1, 'C5: that direct read asked exactly once - no retry');
     assert.equal(aggregateExecutions() - c5Executions, 1,
       'C5 anti-vacuity: the canonical aggregate really RAN against real PostgreSQL and the injected rejection hit THAT request');
     assertNoCrossContextFallback('C5');
-    const c5InstructionIds = instructionIdsOf(c5Call);
-    for (const instructionId of CROSS_CONTEXT_ONLY_INSTRUCTION_IDS) {
-      assert.equal(c5InstructionIds.includes(instructionId), false,
-        `C5: an UNAVAILABLE aggregate contributes nothing at all - ${instructionId} is absent`);
-    }
-    assert.deepEqual(c5InstructionIds.filter((id) => !c8InstructionIds.includes(id)), [],
-      'C5: no instruction is invented to stand in for the missing aggregate - REJECTED is omission, never an authoritative all-four NONE answer');
-    const c8MinusC5 = c8InstructionIds.filter((id) => !c5InstructionIds.includes(id));
-    assert.deepEqual(c8MinusC5.filter((id) => !CROSS_CONTEXT_AUTHORIZED_INSTRUCTION_IDS.includes(id)), [],
-      'C5: exactly the cross-context contribution disappeared - no unrelated Human Intelligence source was disturbed');
-    assert.ok(CROSS_CONTEXT_ONLY_INSTRUCTION_IDS.every((id) => c8MinusC5.includes(id)),
-      'C5 anti-vacuity: the whole cross-context contribution genuinely disappeared');
-    // The unrelated eligible sources kept working, and the turn is canonical.
-    assert.equal(conversationalRouter.callCount - c5Turn.callsBefore, 1,
-      'C5: EXACTLY ONE conversational provider call - no retry, no second pass, no fallback provider');
-    assert.ok(c5Call.request.humanIntelligence?.sessionReasoningContext,
-      'C5: the Snapshot-derived Human Intelligence lane continued unaffected');
-    assert.ok((await memoriesGiven(c5TurnId)).length > 0,
-      'C5: unrelated eligible Memory continued unaffected');
-    assert.ok(suppliedReadings(c5Call).length > 0, 'C5: unrelated eligible understanding continued unaffected');
-    assert.match(c5Call.serverGuidance, /<him_reasoning_context>/u,
-      'C5: only the cross-context contribution is omitted - the Human Intelligence envelope itself survives');
-    assert.equal(c5Turn.result.userTurn.status, 'COMPLETED',
-      'C5: an unavailable optional aggregate degrades the turn, it never fails it');
-    assert.equal(c5Turn.result.assistantTurn?.content, ASSISTANT_TEXT, 'C5: finalization remains canonical');
 
     // ---- C6 - CROSS-CONTEXT LATE SETTLEMENT ISOLATION -----------------------
-    // The aggregate lane has ZERO incremental wait and NO timeout, so this case
-    // introduces neither. A genuinely SUCCESSFUL settlement is deterministically
-    // gated so it is still pending when the existing Human Intelligence barrier
-    // closes, and is released only after the turn has already finalized.
-    const c6Requests = aggregateRequests();
+    // A genuinely SUCCESSFUL direct read is held unsettled while a real turn
+    // runs from start to finish, and is released only afterwards.
     const c6Executions = aggregateExecutions();
     const c6Gate = new DeterministicGate();
     authenticatedDataApi.arm({ match: CROSS_CONTEXT_AGGREGATE_READ, kind: 'GATE_AFTER_CALL', gate: c6Gate });
+    let c6Settled = false;
+    const c6PendingRead = himCrossContextForegroundService.read(crossContextUserId, ACCESS_TOKEN, crossContextSession)
+      .then((guidance) => { c6Settled = true; return guidance; });
+    assert.equal(authenticatedDataApi.armed(), 0,
+      'C6 anti-vacuity: the armed deferral really was applied to a real aggregate-v3 request');
+    const c6Requests = aggregateRequests();
     const c6TurnId = randomUUID();
     const c6Turn = await runTurn(crossContextUserId, crossContextSession, c6TurnId, RECALL_TEXT);
     const c6Call = conversationalRouter.lastCall();
-    assert.equal(authenticatedDataApi.armed(), 0,
-      'C6 anti-vacuity: the armed deferral really was applied to a real aggregate-v3 request');
-    assert.equal(aggregateRequests() - c6Requests, 1, 'C6: the real aggregate read was genuinely attempted');
     assert.equal(aggregateExecutions() - c6Executions, 1,
       'C6 anti-vacuity: the canonical aggregate really RAN - this is a genuinely SUCCESSFUL settlement being deferred, not a failure');
-    assert.equal(c6Gate.opened, false,
-      'C6: the successful aggregate settlement was STILL PENDING when the existing Human Intelligence barrier closed');
+    assert.equal(c6Settled, false, 'C6: the successful aggregate settlement was STILL PENDING when the turn had already finished');
+    assert.equal(aggregateRequests() - c6Requests, 0, 'C6: the turn neither joined the pending read nor made its own');
     assert.equal(c6Turn.result.userTurn.status, 'COMPLETED',
       'C6: provider generation and canonical finalization proceeded WITHOUT the pending aggregate');
-    const c6InstructionIds = instructionIdsOf(c6Call);
-    for (const instructionId of CROSS_CONTEXT_ONLY_INSTRUCTION_IDS) {
-      assert.equal(c6InstructionIds.includes(instructionId), false,
-        `C6: the final request carries none of the late aggregate's guidance - ${instructionId} is absent`);
-    }
-    assert.deepEqual(c6InstructionIds, c5InstructionIds,
-      'C6: a still-pending aggregate omits exactly what an unavailable one omits - no partial early consumption exists');
     assert.equal(conversationalRouter.callCount - c6Turn.callsBefore, 1, 'C6: EXACTLY ONE conversational provider call');
-    assertNoCrossContextFallback('C6');
-    // Release the successful settlement AFTER finalization and prove it changes
-    // nothing at all.
     const c6CallsAfterFinalization = conversationalRouter.callCount;
     const c6RequestSnapshot = JSON.stringify(c6Call.request);
-    const c6GuidanceSnapshot = c6Call.serverGuidance;
-    const c6AssistantBefore = (await conversationRepository.findAssistantForSource(
-      ACCESS_TOKEN, crossContextSession, crossContextUserId, c6TurnId))?.content;
-    assert.equal(c6AssistantBefore, ASSISTANT_TEXT, 'C6: the turn really finalized before the gate was released');
     c6Gate.open();
-    await drainMicrotasks();
+    assert.deepEqual(await c6PendingRead, observedCrossContextGuidance, 'C6: the released read answers its own caller with the canonical guidance');
     await drainMicrotasks();
     assert.equal(conversationalRouter.callCount, c6CallsAfterFinalization,
       'C6: releasing the late aggregate triggers NO second provider call and NO second finalization');
     assert.equal(JSON.stringify(conversationalRouter.lastCall().request), c6RequestSnapshot,
       'C6: the already-built provider request is not mutated by the late settlement');
-    assert.equal(conversationalRouter.lastCall().serverGuidance, c6GuidanceSnapshot,
-      'C6: the already-rendered server guidance is not mutated by the late settlement');
     assert.equal((await conversationRepository.findAssistantForSource(
       ACCESS_TOKEN, crossContextSession, crossContextUserId, c6TurnId))?.content, ASSISTANT_TEXT,
       'C6: the finalized assistant response is untouched by the late settlement');
-    // No durable cross-turn cache: the NEXT turn must perform its OWN current
-    // aggregate read, and legitimately gets the full all-four composition back.
+    // No cache in the service either: a further read performs its OWN request.
     const c6NextRequests = aggregateRequests();
-    const c6NextTurnId = randomUUID();
-    const c6NextTurn = await runTurn(crossContextUserId, crossContextSession, c6NextTurnId, RECALL_TEXT);
-    const c6NextCall = conversationalRouter.lastCall();
+    assert.deepEqual(await himCrossContextForegroundService.read(crossContextUserId, ACCESS_TOKEN, crossContextSession), observedCrossContextGuidance);
     assert.equal(aggregateRequests() - c6NextRequests, 1,
-      'C6: the next turn performs its OWN current aggregate read - no cross-turn cache exists to inherit');
-    assert.equal(conversationalRouter.callCount - c6NextTurn.callsBefore, 1, 'C6: the next turn still makes exactly one provider call');
-    assert.deepEqual(instructionIdsOf(c6NextCall), c8InstructionIds,
-      'C6: the later turn is served by its OWN current read, never by the released late result');
+      'C6: the next direct read performs its OWN current aggregate read - no cache exists to inherit');
+    assertNoCrossContextFallback('C6');
 
     // ---- C7 - MALFORMED AGGREGATE ISOLATION ---------------------------------
     // A SUCCESSFUL transport carrying a structurally forbidden envelope: the
@@ -1703,44 +1673,26 @@ async function main(): Promise<void> {
     assert.equal(
       malformedAggregateRows.some((row) => row.foreground_slot === HIM_CROSS_CONTEXT_FOREGROUND_V3_SLOTS[3].slot), false,
       'C7 anti-vacuity: the malformed fixture really is MISSING a frozen slot');
-    const c7ServiceRequests = aggregateRequests();
-    authenticatedDataApi.arm({
-      match: CROSS_CONTEXT_AGGREGATE_READ, kind: 'MALFORMED_SUCCESS', value: malformedAggregateRows,
-    });
-    await assert.rejects(
-      () => himCrossContextForegroundService.read(crossContextUserId, ACCESS_TOKEN, crossContextSession),
-      /INTEGRITY_FAILURE/u,
-      'C7: the REAL HimCrossContextForegroundAggregationService REJECTS the malformed successful envelope - it is never sorted, padded, repaired, or partially salvaged');
-    assert.equal(authenticatedDataApi.armed(), 0,
-      'C7 anti-vacuity: the malformed successful payload really crossed the real aggregate boundary');
-    assert.equal(aggregateRequests() - c7ServiceRequests, 1,
-      'C7: the malformed payload was delivered through the ONE real aggregate request - never a second attempt');
-
     const c7Requests = aggregateRequests();
     authenticatedDataApi.arm({
       match: CROSS_CONTEXT_AGGREGATE_READ, kind: 'MALFORMED_SUCCESS', value: malformedAggregateRows,
     });
     const c7TurnId = randomUUID();
     const c7Turn = await runTurn(crossContextUserId, crossContextSession, c7TurnId, RECALL_TEXT);
-    const c7Call = conversationalRouter.lastCall();
-    assert.equal(authenticatedDataApi.armed(), 0,
-      'C7 anti-vacuity: the integrated turn really consumed the malformed successful payload');
-    assert.equal(aggregateRequests() - c7Requests, 1, 'C7: exactly one aggregate request - a rejected envelope triggers no retry');
-    assertNoCrossContextFallback('C7');
-    const c7InstructionIds = instructionIdsOf(c7Call);
-    for (const instructionId of CROSS_CONTEXT_ONLY_INSTRUCTION_IDS) {
-      assert.equal(c7InstructionIds.includes(instructionId), false,
-        `C7: the optional cross-context contribution is omitted for the turn - ${instructionId} is absent`);
-    }
-    assert.deepEqual(c7InstructionIds, c5InstructionIds,
-      'C7: NO partial channel salvage - a malformed envelope omits ALL FOUR channels, byte-identically to a fully unavailable aggregate');
+    assert.equal(authenticatedDataApi.armed(), 1, 'C7: the turn never touched the malformed aggregate - the armed payload is still waiting');
+    assert.equal(aggregateRequests() - c7Requests, 0, 'C7: the turn asked for nothing');
     assert.equal(conversationalRouter.callCount - c7Turn.callsBefore, 1, 'C7: EXACTLY ONE conversational provider call');
-    assert.ok(c7Call.request.humanIntelligence?.sessionReasoningContext,
-      'C7: unrelated eligible intelligence continued unaffected');
-    assert.ok((await memoriesGiven(c7TurnId)).length > 0,
-      'C7: unrelated eligible Memory continued unaffected');
-    assert.equal(c7Turn.result.userTurn.status, 'COMPLETED',
-      'C7: a malformed OPTIONAL enrichment degrades by omission - it is never a fabricated safe-looking four-channel NONE answer');
+    assert.ok((await memoriesGiven(c7TurnId)).length > 0, 'C7: eligible Memory continued unaffected');
+    assert.equal(c7Turn.result.userTurn.status, 'COMPLETED', 'C7: a malformed Human Model answer never touches a turn');
+    await assert.rejects(
+      () => himCrossContextForegroundService.read(crossContextUserId, ACCESS_TOKEN, crossContextSession),
+      /INTEGRITY_FAILURE/u,
+      'C7: the REAL HimCrossContextForegroundAggregationService REJECTS the malformed successful envelope - it is never sorted, padded, repaired, or partially salvaged');
+    assert.equal(authenticatedDataApi.armed(), 0,
+      'C7 anti-vacuity: the malformed successful payload really crossed the real aggregate boundary');
+    assert.equal(aggregateRequests() - c7Requests, 1,
+      'C7: the malformed payload was delivered through the ONE real aggregate request - never a second attempt');
+    assertNoCrossContextFallback('C7');
 
     console.log('INTEGRATED_BRAIN_E2E_HARDENING_V2 cross-context census: '
       + `aggregate_requests=${aggregateRequests()} aggregate_executions=${aggregateExecutions()} `
@@ -1748,7 +1700,7 @@ async function main(): Promise<void> {
       + `aggregate_v2=${authenticatedDataApi.rpcCensus.attempts(RETIRED_CROSS_CONTEXT_AGGREGATE_RPCS[1])} `
       + `direct_channel_reads=${DIRECT_CROSS_CONTEXT_RPCS.reduce((total, name) => total + authenticatedDataApi.rpcCensus.attempts(name), 0)} `
       + `relevance_authority_reads=${authenticatedDataApi.rpcCensus.attempts(RELEVANCE_AUTHORITY_RPC)} `
-      + `c8_instructions=${c8InstructionIds.length} omitted_instructions=${c5InstructionIds.length}`);
+      + `turn_requests=0 c8_instructions=${c8InstructionIds.length}`);
 
     // -----------------------------------------------------------------------
     stage = 'F_RECOVERY_AND_E4';
@@ -1976,13 +1928,16 @@ async function main(): Promise<void> {
       // CTKL-01 Task 6 (C-16 re-anchor of F2): the F2X exhaustion turn is one more provider-generating turn.
       f2xTurnId,
       // QIR-007 Addendum A - the cross-context adversarial subsection of C.
-      crossContextSeedTurnId, c8TurnId, c5TurnId, c6TurnId, c6NextTurnId, c7TurnId,
+      crossContextSeedTurnId, c8TurnId, c5TurnId, c6TurnId, c7TurnId,
     ];
     const zeroCallTurns = [blockTurnId, c1bTurnId, c4TurnId];
     assert.equal(conversationalRouter.callCount, providerGeneratingTurns.length,
       'H: conversational provider calls == provider-generating turns, exactly one each - no reconciliation pass, no racing, no fallback');
     assert.equal(new Set(providerGeneratingTurns).size, providerGeneratingTurns.length);
     assert.equal(new Set(zeroCallTurns).size, zeroCallTurns.length);
+    // The Human Model was measured, bound and read in this run - and never by a turn (every one was censused by runTurn).
+    assert.ok(humanModelRequests().length > 0, 'H anti-vacuity: the census really sees Human Model requests');
+    assert.ok(conversationalRouter.calls.every(({ request }) => !('humanIntelligence' in request)), 'H: no request of the whole run carried a Human Intelligence envelope');
     // Every recorded request is a CONVERSATIONAL_RESPONSE: no second task, no
     // reconciliation task, and no Question task exists at the provider boundary.
     assert.ok(conversationalRouter.calls.every((call) => call.request.task === 'CONVERSATIONAL_RESPONSE'),
@@ -2012,7 +1967,7 @@ async function main(): Promise<void> {
       'H anti-vacuity: canonical finalization really ran through the versioned migration-0063 authority');
     // Turns whose background was deliberately not delivered have no execution.
     for (const skipped of [turn2Id, turn4Id, blockTurnId, guidedTurnId, controlTurnId, c1TurnId, c2TurnId, c3TurnId,
-      c5TurnId, c6TurnId, c6NextTurnId, c7TurnId, c8TurnId]) {
+      c5TurnId, c6TurnId, c7TurnId, c8TurnId]) {
       assert.equal(await executionFor(skipped), undefined,
         'H: a turn whose durable event was never dispatched acquires no post-response execution');
     }

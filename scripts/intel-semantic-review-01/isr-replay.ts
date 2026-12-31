@@ -112,7 +112,7 @@ const CALL_CARRIER = process.env.ISR_CALL_CARRIER ?? '';
 // QAN-BL-INTEL-48: a person who has not agreed ('none'), paused, withdrew, or withdraws after a call's first turn ('withdraw-in-call').
 // Simulated mode only: it shows what the application sends for them.
 const PERMISSION = process.env.ISR_PERMISSION ?? '';
-if (!['', 'none', 'paused', 'withdrawn', 'withdraw-in-call'].includes(PERMISSION)) throw new Error('ISR_PERMISSION is none, paused, withdrawn or withdraw-in-call, or absent');
+if (!['', 'no-text', 'none', 'paused', 'withdrawn', 'withdraw-in-call'].includes(PERMISSION)) throw new Error('ISR_PERMISSION is no-text (R3 WP4-A: no consent text is installed at all), none, paused, withdrawn or withdraw-in-call, or absent');
 async function endPermission(emu: PostgrestEmulator, user: string, how: string): Promise<void> {
   const rpc = how === 'paused' ? 'server_pause_cognitive_analysis_v1' : 'server_withdraw_cognitive_consent_v1';
   log(`permission: ${JSON.stringify(await emu.asService(`SELECT * FROM public.${rpc}($1, gen_random_uuid())`, [user]))}`);
@@ -666,7 +666,8 @@ async function main(): Promise<void> {
     ...(EPISODE_CLOSE ? { episodeClose: EPISODE_CLOSE, episodeSilenceMs: EPISODE_SILENCE_MS } : {}), ...(CONTINUATION ? { continuation: true } : {}) }, null, 1));
   const user = CONTINUATION?.user ?? randomUUID();
   if (!CONTINUATION) await c.emu.owner('INSERT INTO auth.users(id) VALUES ($1)', [user]);
-  if (STAGE2 === 'active' && DRAIN === '' && !CONTINUATION) { await activateStage2(c.emu, user); log(PERMISSION === 'none' ? 'this person has NOT agreed' : 'agreed: the one path has started'); }
+  if (PERMISSION === 'no-text') log('no consent text is installed: nobody could agree');
+  else if (STAGE2 === 'active' && DRAIN === '' && !CONTINUATION) { await activateStage2(c.emu, user); log(PERMISSION === 'none' ? 'this person has NOT agreed' : 'agreed: the one path has started'); }
   if (PERMISSION !== '' && guard!.mode !== 'simulated') throw new Error('NOT RUN: ISR_PERMISSION is for simulated mode only');
   if (!CONTINUATION) {
     // The scenario's days are controlled timestamps before now: everything the run says is of this path.

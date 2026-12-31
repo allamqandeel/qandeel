@@ -56,26 +56,7 @@ import { MemoryDataApiService } from '../../../apps/api/src/memory/memory-data-a
 import { MemoryWriteEvaluatorService } from '../../../apps/api/src/memory/memory-write-evaluator.service';
 import { MemoryControlRepository } from '../../../apps/api/src/memory/memory-control.repository';
 import { MemoryControlService } from '../../../apps/api/src/memory/memory-control.service';
-import { HimTurnContextSelectionService } from '../../../apps/api/src/human-model/him-turn-context-selection.service';
-import { HimIntelligenceSnapshotService } from '../../../apps/api/src/human-model/him-intelligence-snapshot.service';
 import { HimReasoningConsumptionService } from '../../../apps/api/src/human-model/him-reasoning-consumption.service';
-import { HimFastDeepConsumptionService } from '../../../apps/api/src/human-model/him-fast-deep-consumption.service';
-import { HimInteractionAdaptationService } from '../../../apps/api/src/human-model/him-interaction-adaptation.service';
-import { HimContextualCurrentIntelligenceService } from '../../../apps/api/src/human-model/him-contextual-current-intelligence.service';
-import { HimSessionReflectionConsumptionService } from '../../../apps/api/src/human-model/him-session-reflection-consumption.service';
-import { HimSituationStressConsumptionService } from '../../../apps/api/src/human-model/him-situation-stress-consumption.service';
-import { HimSituationStressRepository } from '../../../apps/api/src/human-model/him-situation-stress.repository';
-import { HimDecisionAttentionConsumptionService } from '../../../apps/api/src/human-model/him-decision-attention-consumption.service';
-import { HimDecisionAttentionRepository } from '../../../apps/api/src/human-model/him-decision-attention.repository';
-import { HimGoalMotivationConsumptionService } from '../../../apps/api/src/human-model/him-goal-motivation-consumption.service';
-import { HimGoalMotivationRepository } from '../../../apps/api/src/human-model/him-goal-motivation.repository';
-import { HimRelationshipCommunicationConsumptionService } from '../../../apps/api/src/human-model/him-relationship-communication-consumption.service';
-import { HimRelationshipCommunicationRepository } from '../../../apps/api/src/human-model/him-relationship-communication.repository';
-import { HimCrossContextForegroundAggregationService } from '../../../apps/api/src/human-model/him-cross-context-foreground-aggregation.service';
-import { HimCrossContextForegroundRepository } from '../../../apps/api/src/human-model/him-cross-context-foreground.repository';
-import { HimBrainContextService } from '../../../apps/api/src/human-model/him-brain-context.service';
-import { HimBrainContextRepository } from '../../../apps/api/src/human-model/him-brain-context.repository';
-import { HimRepository } from '../../../apps/api/src/human-model/him.repository';
 import { HypothesisGenerationIntentAuthorityService } from '../../../apps/api/src/hypothesis/hypothesis-generation-intent-authority.service';
 import { HypothesisGenerationIntentExtractionService } from '../../../apps/api/src/hypothesis/hypothesis-generation-intent-extraction.service';
 import { HypothesisGenerationRequestAssemblerService } from '../../../apps/api/src/hypothesis/hypothesis-generation-request-assembler.service';
@@ -153,16 +134,9 @@ function compose(emu: PostgrestEmulator) {
   const memoryDataApi = new MemoryDataApiService();
   const serviceApi = new SupabaseServiceRoleApiService();
   const conversation = new ConversationRepository(dataApi, serviceApi, correlation);
-  const him = new HimRepository(memoryDataApi);
   const router = new RecordingRouter();
   const orchestrator = new ConversationOrchestratorService(
     conversation, new ContextBuilderService(conversation), new SafetyResponseGateService(),
-    new HimTurnContextSelectionService(), new HimIntelligenceSnapshotService(him), new HimReasoningConsumptionService(),
-    new HimFastDeepConsumptionService(), new HimInteractionAdaptationService(), new HimContextualCurrentIntelligenceService(him), new HimSessionReflectionConsumptionService(),
-    new HimCrossContextForegroundAggregationService(new HimCrossContextForegroundRepository(memoryDataApi),
-      new HimSituationStressConsumptionService(new HimSituationStressRepository(memoryDataApi)), new HimDecisionAttentionConsumptionService(new HimDecisionAttentionRepository(memoryDataApi)),
-      new HimGoalMotivationConsumptionService(new HimGoalMotivationRepository(memoryDataApi)), new HimRelationshipCommunicationConsumptionService(new HimRelationshipCommunicationRepository(memoryDataApi))),
-    new HimBrainContextService(new HimBrainContextRepository(memoryDataApi)),
     productionPersonalReply({ serviceApi, telemetry, correlation }), router, correlation, telemetry,
     new MemoryControlService(new MemoryControlRepository(memoryDataApi), new MemoryWriteEvaluatorService()),
     new InteractionPreferencesService(new InteractionPreferencesRepository(dataApi)),

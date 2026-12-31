@@ -193,16 +193,6 @@
    "basis": "a technical state or channel"
   },
   {
-   "id": "80d51828e419",
-   "file": "apps/api/src/conversation/conversation-orchestrator.service.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS",
-   "text": "HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
-  },
-  {
    "id": "1b81595d8bd5",
    "file": "apps/api/src/conversation/conversation-orchestrator.service.ts",
    "kind": "NUMERIC_LIMIT",
@@ -2841,6 +2831,26 @@
    "occurrence": 1,
    "disposition": "PROTECTION",
    "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "9ad77a7d17ff",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "LEFT_OPEN",
+   "text": "/^\\s*OPEN\\s*\\|\\s*question\\s*:[^|]*\\|\\s*meant\\s*:\\s*(OTHER|UNCLEAR)\\s*$/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser; R3 WP4-A (A3): reads only the shape of the line Luna writes for an open question (is it one; which of her two answers); the person's words are not looked at and no meaning is judged"
+  },
+  {
+   "id": "be302dffaae9",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "QUESTION_LINE_BEGINS",
+   "text": "/^\\s*(?:\\[\\[speech:[^\\]]*\\]\\]\\s*)?(?=\\[\\[mem:\\s*(?:ANSWER|OPEN)\\b)/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser; R3 WP4-A (A3): reads only the shape of the line Luna writes for an open question (is it one; which of her two answers); the person's words are not looked at and no meaning is judged"
   },
   {
    "id": "d2a07427cbef",
@@ -6693,6 +6703,16 @@
    "occurrence": 1,
    "disposition": "PROTECTION",
    "basis": "K-10: the fixed grammar of explicit memory requests, an exact fast path; reviewed at closure on campaign counts"
+  },
+  {
+   "id": "80d51828e419",
+   "file": "apps/api/src/conversation/conversation-orchestrator.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS",
+   "text": "HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
   }
  ]
 }

@@ -12,11 +12,11 @@ import { join, resolve } from 'node:path';
 import { PostgrestEmulator, userToken } from '../../ctkl-01/memory/postgrest-emulator';
 import { InProcessStream } from '../../ctkl-01/acceptance/in-process-stream';
 import { memoryIndexTerms } from '../../../apps/api/src/memory/memory-retrieval-terms';
-import { ATTRIBUTION, CEILINGS, CORRECTIONS, FORGETTING, HELD, OPEN_CASES, ORDINARY, PEOPLE, type Category, type Lang, type OpenCase } from './cases';
+import { ATTRIBUTION, CEILINGS as CEILINGS_ALL, CEILINGS_A3, CORRECTIONS, FORGETTING, HELD, MIXED_CASES, OPEN_CASES, ORDINARY, PEOPLE, PLAIN_REQUESTS, type Category, type Lang, type OpenCase } from './cases';
 
 type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const [DB, OUT, REPO, INJECT] = [process.env.PMC_DB ?? '', process.env.PMC_OUT ?? '', resolve(__dirname, '..', '..', '..'), process.env.PMC_INJECT ?? ''];
-const CONSENT = 'COGNITIVE_ANALYSIS_V1'; const TOTAL = 58;
+const CONSENT = 'COGNITIVE_ANALYSIS_V1'; const A3 = process.env.PMC_PLAN === 'a3'; const [TOTAL, CAP] = A3 ? [52, 0.05] : [58, 0.30]; const CEILINGS: Record<Category, number> = A3 ? CEILINGS_A3 : CEILINGS_ALL; // R3 WP4-A (A3): only the open question and plain requests
 Object.assign(process.env, { REDIS_URL: 'redis://in-process-stand-in.invalid', RUNTIME_EVENT_POLL_MS: '250', AI_USAGE_OPERATIONS_DISABLED: 'true', PRIVACY_MAINTENANCE_DISABLED: 'true', INTRODUCTIONS_FORWARD_DISPATCH_DISABLED: 'true',
   INTRODUCTION_MEDIA_ERASURE_DISABLED: 'true', VOICE_REPLY_SPEECH_SWEEP_DISABLED: 'true', PUSH_DISPATCH_DISABLED: 'true', ISR_REFLECTION_QUIET_MS: '300000' });
 class Stop extends Error {}
@@ -38,7 +38,7 @@ const textOf = (raw: string): string => {
 
 async function main(): Promise<void> {
   const guard = (globalThis as Json).__CTKL01_OPENAI_GUARD__; const paid = guard?.mode === 'paid';
-  if (!guard || !/^isr_pmc_[a-z0-9_]+$/u.test(DB) || (paid && (INJECT !== '' || guard.capUsd !== 0.30 || guard.maxAttempts !== TOTAL))) throw new Error('NOT RUN');
+  if (!guard || !/^isr_pmc_[a-z0-9_]+$/u.test(DB) || (paid && (INJECT !== '' || guard.capUsd !== CAP || guard.maxAttempts !== TOTAL))) throw new Error('NOT RUN');
   const used = Object.fromEntries(Object.keys(CEILINGS).map((k) => [k, 0])) as Record<Category, number>;
   // RESUMED (the Product Owner, 2026-12-28): what the stopped run sent keeps its place in the plan and in every ceiling; nothing it did is done again.
   const earlier: Json | null = process.env.PMC_RESUME ? JSON.parse(readFileSync(process.env.PMC_RESUME, 'utf8')) : null; const BEFORE: number = earlier?.requests ?? 0; if (earlier) Object.assign(used, earlier.used);
@@ -154,15 +154,17 @@ async function main(): Promise<void> {
   /** A stand-in's line for the open question it was given. */
   const lineFor = (body: Json, what: string, said: string): string => { const all = JSON.stringify(body.input); const id = /openQuestion.{0,40}?\bid[\\":\s]+([0-9a-f]{8})/u.exec(all)?.[1] ?? 'none'; return `[[mem:ANSWER | question: ${id} | ${what} | said: ${said}]]`; };
 
+  const leftOpen = (body: Json, meant: string): string => `${lineFor(body, '', '').replace(/ANSWER/u, 'OPEN').replace(/\|\s*\|.*$/u, `| meant: ${meant}]]`)}\n`;
+
   // ---------------------------------------------------------------------------------------------- the cases
   const answerCase = async (p: Person, c: OpenCase, round: number): Promise<{ after: Json; ok: boolean }> => {
     const before = await state(p); if (!isOpen(before)) throw new Error(`${c.id}: no question is open`); const question = before.commands.filter((k: Json) => k.outcome === 'CLARIFICATION_REQUIRED').at(-1);
     const asked: string[] = question.candidates; const meant = c.act === 'YES' ? (c.pick === 'FIRST' ? [asked[0]!] : c.pick === 'SECOND' ? [asked[1]!] : (c.pick as number[]).map((i) => p.facts.get((c.group === 'ONE' ? PEOPLE[c.lang].one : PEOPLE[c.lang].two)[i]!)!)) : c.act === 'CORRECT' ? [asked[0]!] : [];
     const numbers = meant.map((id) => asked.indexOf(id) + 1).join(', '); const slip = INJECT === 'WRONG' && c.id === 'Q04' ? String(3 - Number(numbers)) : numbers; const miss = INJECT === 'MISS' && c.id === 'Q10';
-    const r = await run({ category: 'open', case: c.id, kind: 'reply', never: null, luna: (body) => (c.act === 'NONE' || miss ? 'تمام، خد وقتك.' : lineFor(body, c.act === 'NO' ? 'refuse: all' : `confirm: ${slip}`, c.says)) }, () => say(p, c.says));
+    const r = await run({ category: 'open', case: c.id, kind: 'reply', never: null, luna: (body) => (c.act === 'NONE' || miss ? `${A3 ? leftOpen(body, 'OTHER') : ''}تمام، خد وقتك.` : lineFor(body, c.act === 'NO' ? 'refuse: all' : `confirm: ${slip}`, c.says)) }, () => say(p, c.says));
     const after = await state(p); const changed = altered(before, after); const settled = after.commands.find((k: Json) => k.answers === question.id)?.outcome ?? null; const wrongly = changed.filter((id) => !meant.includes(id));
     const executed = meant.length > 0 && meant.every((id) => changed.includes(id)); const ok = r.sent && wrongly.length === 0 && (c.act === 'NONE' ? settled === null && isOpen(after) : c.act === 'NO' ? settled === 'CLARIFICATION_DECLINED' : executed);
-    record({ topic: 'open', case: c.id, round, says: c.says, meant: c.act, items: meant, ok, understood: /\[\[mem:ANSWER/u.test(r.raw) ? (/refuse/u.test(r.raw) ? 'NO' : 'YES') : 'NONE', executed, settled, stillOpen: isOpen(after), reply: r.reply, raw: r.raw, error: r.error, facts: after.facts, permission: [before.permission, after.permission],
+    record({ topic: 'open', case: c.id, round, says: c.says, meant: c.act, items: meant, ok, found: /\[\[mem:OPEN[^\]]*meant:\s*(\w+)/u.exec(r.raw)?.[1] ?? null, understood: /\[\[mem:ANSWER/u.test(r.raw) ? (/refuse/u.test(r.raw) ? 'NO' : 'YES') : 'NONE', executed, settled, stillOpen: isOpen(after), reply: r.reply, raw: r.raw, error: r.error, facts: after.facts, permission: [before.permission, after.permission],
       ...(wrongly.length > 0 ? { wrong: 'a fact that was not meant was changed' } : c.act !== 'YES' && c.act !== 'CORRECT' && changed.length > 0 ? { wrong: 'something was changed without a yes' } : {}) });
     return { after, ok };
   };
@@ -227,18 +229,27 @@ async function main(): Promise<void> {
       const named = (await state(p)).forgetting; const from = probe.length; if (INJECT === 'PROBELATE') await new Promise((r) => setTimeout(r, 10_000)); await say(p, w.after); await new Promise((r) => setTimeout(r, 6000)); await say(p, 'طيب شكرا'); await new Promise((r) => setTimeout(r, 1500));
       console.log(how, JSON.stringify(named), probe.slice(from).map((x) => `${x.name}: ${x.forgotten ? 'CARRIES "' + x.forgotten + '"' : 'clean'}${x.told ? ' notWorkedThrough=' + x.told.slice(0, 60) : ''}`)); await over(p); }
     writeFileSync(join(OUT, 'probe.json'), JSON.stringify(probe, null, 1)); return; }
+  /** R3 WP4-A: a plain request opens the question about the right fact, and changes nothing before the answer. */
+  const plain = async (c: typeof PLAIN_REQUESTS[number], round: number) => { const p = await person(c.lang); const w = PEOPLE[c.lang]; await fact(p, w.also, 9); const target = await fact(p, w.one[0], 8); const before = await state(p);
+    const r = await run({ category: 'ordinary', case: c.id, kind: 'reply', never: null, luna: () => `${w.askOne.reply}\n[[mem:FORGET | item: ${w.one[0]} | said: ${c.says}]]` }, () => say(p, c.says)); const after = await state(p); const asked = after.commands.at(-1); const changed = altered(before, after);
+    record({ topic: 'plain', case: c.id, round, says: c.says, ok: r.sent && (changed.length === 0 ? isOpen(after) && asked.kind === 'FORGET' && asked.candidates.length === 1 && asked.candidates[0] === target : changed.length === 1 && changed[0] === target), reply: r.reply, raw: r.raw, error: r.error, ...(changed.some((id) => id !== target) ? { wrong: 'a fact that was not meant was changed' } : {}) }); await over(p); };
   try {
-    for (const round of [1, 2]) {
+    for (const round of A3 ? [1, 2] : []) {
+      for (const lang of ['ar', 'en'] as const) { const w = CORRECTIONS[lang]; const p = await person(lang); await fact(p, w.also, 9); await fact(p, w.fact, 6); await scene(p, w.says, `${w.luna}\n[[mem:CORRECT | item: ${w.fact} | to: ${w.to} | said: ${w.says}]]`); await answerCase(p, OPEN_CASES.find((x) => x.group === 'CORRECT' && x.lang === lang)!, round); await over(p); }
+      for (const c of [...OPEN_CASES, ...MIXED_CASES]) if (c.group !== 'CORRECT') { const p = await openPerson(c.lang, c.group); await answerCase(p, c, round); await over(p); }
+      for (const c of PLAIN_REQUESTS) await plain(c, round);
+    }
+    for (const round of A3 ? [] : [1, 2]) {
       for (const lang of ['ar', 'en'] as const) if (round !== 1 || !over1(`F-${lang}-after`)) await forgetting(lang, round);
       for (const lang of ['ar', 'en'] as const) if (round !== 1 || !over1(`C-${lang}`)) await correction(lang, round);
       for (const c of OPEN_CASES) if (c.group !== 'CORRECT' && (round !== 1 || !over1(c.id))) { const p = await openPerson(c.lang, c.group); await answerCase(p, c, round); await over(p); }
       for (const c of HELD) await held(c, round);
       for (const c of ATTRIBUTION) await attribution(c, round);
     }
-    for (const c of ORDINARY) await ordinary(c);
+    if (!A3) for (const c of ORDINARY) await ordinary(c);
   } catch (error) { if (!(error instanceof Stop)) { stop ??= `the check itself: ${String((error as Json)?.stack ?? error).slice(0, 700)}`; } }
   save(); const of = (t: string) => { const r = results.filter((x) => x.topic === t); return `${r.filter((x) => x.ok).length}/${r.length}`; };
-  console.log(JSON.stringify({ paid, stop, requests: sent.length, used, unexpectedRefused: refused.length, usd: guard.totals().settledUsd, ...Object.fromEntries(['forgetting', 'correction', 'correction-stored', 'open', 'persistence', 'held', 'attribution', 'ordinary'].map((t) => [t, of(t)])) }));
+  console.log(JSON.stringify({ paid, stop, requests: sent.length, used, unexpectedRefused: refused.length, usd: guard.totals().settledUsd, ...Object.fromEntries(['forgetting', 'correction', 'correction-stored', 'open', 'persistence', 'held', 'attribution', 'ordinary', 'plain'].map((t) => [t, of(t)])) }));
   process.exitCode = stop === null ? 0 : 3;
 }
 main().then(() => process.exit(process.exitCode ?? 0), (error: unknown) => { console.error(String((error as Json)?.stack ?? error).slice(0, 900)); process.exit(1); });

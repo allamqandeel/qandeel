@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
+import { humanModelInReply, humanModelReturns } from './human-model-reply-absence.mjs';
 
 // QHIA-013 Human Intelligence Provider Semantics Consolidation - static
 // anti-vacuity contract.
@@ -379,62 +380,37 @@ function assertProviderSemanticsConsolidationContract(sources) {
   if (exe.fakeRouter.includes('humanIntelligence'))
     violated('the fake router stays Human-Intelligence-blind too');
 
-  // 11. The Orchestrator: ONE synchronous compilation, zero topology change.
-  if ((exe.orchestrator.match(/buildHumanIntelligenceProviderSemantics\(/gu) ?? []).length !== 1)
-    violated('the provider envelope is compiled exactly once per provider-generating turn');
-  if (/await\s+buildHumanIntelligenceProviderSemantics/u.test(exe.orchestrator))
-    violated('the compiler is never awaited: it adds no Promise dependency');
-  if (/this\.engine\('human_intelligence|this\.engine\('him_provider/u.test(exe.orchestrator))
-    violated('the compiler needs no engine span: it performs no I/O');
-  if (!/\.\.\.\(humanIntelligence \? \{ humanIntelligence \} : \{\}\),/u.test(exe.orchestrator))
-    violated('the one envelope is passed only when provider-ready Human Intelligence exists');
-  // The compiled envelope is what the router receives - never a legacy field.
-  //
-  // QIR-004 moved the provider-request field enumeration out of the router-call
-  // literal and into the ONE Integrated Context Budget Assembler input, so the
-  // region in which a legacy Human Intelligence field could still reach the
-  // Model Router is exactly "assembler input through the router invocation".
-  // The rule is unchanged; only the region it is checked over follows the
-  // request-construction surface.
+  // 11. The Orchestrator compiles and sends no envelope: the compiler and the
+  //     renderer stay, and no reply hands them anything.
+  //     RE-ANCHORED by R3 WP4-A (A8, the Product Owner's decision of 2026-12-31): the Human Model takes no part in a reply.
+  for (const part of humanModelInReply({ orchestrator: sources.orchestrator })) violated(`the Human Model takes no part in a reply: ${part}`);
   const routerCallStart = exe.orchestrator.indexOf("this.engine('model_router'");
   if (routerCallStart < 0) violated('the Model Router invocation exists');
   const requestAssemblyStart = exe.orchestrator.indexOf('await personalReply.assemble({'); // RE-ANCHORED by ISR-01 Stage 5 (CA-S5-01): the one builder
   if (requestAssemblyStart < 0 || requestAssemblyStart > routerCallStart)
     violated('the ONE normalized provider-request assembly precedes the Model Router invocation');
-  const routerCall = exe.orchestrator.slice(requestAssemblyStart, exe.orchestrator.indexOf('\n', routerCallStart));
   for (const [field] of RETIRED_PROVIDER_FIELDS) {
-    if (routerCall.includes(field))
+    if (exe.orchestrator.includes(field))
       violated(`no legacy Human Intelligence field reaches the Model Router: found ${field}`);
   }
-  // Zero topology change: the pre-existing waits are the only ones.
-  if ((exe.orchestrator.match(/Promise\.all\(/gu) ?? []).length !== 1)
-    violated('no new foreground barrier exists: the existing Promise.all stays the only one');
-  // QHIA-014A amended exactly this line and the two below it: the foreground
-  // now owns TWO bounded Human Intelligence budget timers - the pre-existing
-  // QHIA-005 Reflection budget and the QHIA-014A Snapshot budget - both driven
-  // by the SAME shared 300 ms constant and both settled by the SAME single
-  // barrier. A third timer, or a budget that is no longer the shared constant,
-  // still fails here.
-  if ((exe.orchestrator.match(/setTimeout\(/gu) ?? []).length !== 2)
-    violated('exactly the two bounded Human Intelligence foreground budgets exist: no third foreground timer');
-  if (!/const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300;/u.test(exe.orchestrator))
-    violated('the ONE shared Human Intelligence foreground wait budget stays exactly 300 ms');
+  if ((exe.orchestrator.match(/Promise\.all\(/gu) ?? []).length !== 0)
+    violated('no foreground barrier exists');
+  if ((exe.orchestrator.match(/setTimeout\(/gu) ?? []).length !== 0)
+    violated('no foreground timer exists');
   if (/setInterval\(|sleep\(|delay\(|retry\(/u.test(exe.orchestrator))
     violated('no sleep, interval or retry is added to the foreground');
   if ((exe.orchestrator.match(/this\.router\.generate\(/gu) ?? []).length !== 1)
     violated('exactly one Model Router invocation exists: consolidation adds no second provider call');
-  if (!/await Promise\.all\(\[snapshotReadPromise, reflectionReadPromise\]\)/u.test(exe.orchestrator))
-    violated('the existing barrier still awaits exactly the bounded Snapshot and Reflection promises');
-  if (/await\s+brainContextReadPromise|await\s+crossContextForegroundReadPromise/u.test(exe.orchestrator))
-    violated('the existing zero-wait optional reads are still never awaited');
 
   // 12. The Full Intelligence proof consumes the consolidated boundary.
   if (!exe.smokeRuntime.includes('assertHumanIntelligenceProviderEnvelope('))
     violated('the Full Intelligence proof asserts the one consolidated provider envelope');
-  if (!exe.smokeRuntime.includes('humanIntelligence?.brainContext'))
-    violated('the Full Intelligence proof still proves Brain Context reaches the provider');
-  if (!exe.smokeRuntime.includes('humanIntelligence?.sessionReasoningContext'))
-    violated('the Full Intelligence proof still proves session reasoning reaches the provider');
+  if (!exe.smokeRuntime.includes('assert.deepEqual(humanEnvelope.brainContext, brainContext,'))
+    violated('the Full Intelligence proof still proves the envelope carries the real Brain Context read');
+  if (!exe.smokeRuntime.includes('assert.deepEqual(humanEnvelope.sessionReasoningContext, {'))
+    violated('the Full Intelligence proof still proves the envelope carries the real session reasoning');
+  if (!exe.smokeRuntime.includes('assertTurnCarriesNoHumanModel('))
+    violated('the Full Intelligence proof proves that no turn carries the envelope');
 
   // 13. This task changed NO database file and added NO migration - a
   //     historical fact of the frozen QHIA v1 baseline, recorded in the phase
@@ -589,35 +565,21 @@ test('C2 - anti-vacuity: the real guard rejects every named regression', () => {
         '    const serverGuidance = `${rendered.instructions}${request.humanIntelligence ? \'HI\' : \'\'}`;',
       ),
     }],
-    ['the Orchestrator compiled the envelope more than once', {
-      orchestrator: shipped.orchestrator.replace(
-        '      const humanIntelligence = buildHumanIntelligenceProviderSemantics({',
-        '      void buildHumanIntelligenceProviderSemantics({ himContext });\n      const humanIntelligence = buildHumanIntelligenceProviderSemantics({',
-      ),
-    }],
-    ['the Orchestrator gained a Human-Intelligence-specific await', {
-      orchestrator: shipped.orchestrator.replace(
-        '      const humanIntelligence = buildHumanIntelligenceProviderSemantics({',
-        '      await buildHumanIntelligenceProviderSemantics({',
-      ),
-    }],
-    ['the Orchestrator gained a second foreground barrier', {
+    ...humanModelReturns({ orchestrator: shipped.orchestrator }),
+    ['the Orchestrator gained a foreground barrier', {
       orchestrator: shipped.orchestrator.replace(
         '      const interactionPreferences = await interactionPreferencesPromise;',
-        '      await Promise.all([brainContextReadPromise.catch(() => undefined)]);\n      const interactionPreferences = await interactionPreferencesPromise;',
+        '      await Promise.all([Promise.resolve()]);\n      const interactionPreferences = await interactionPreferencesPromise;',
       ),
     }],
-    ['the Orchestrator gained a second foreground timer', {
+    ['the Orchestrator gained a foreground timer', {
       orchestrator: shipped.orchestrator.replace(
-        '      brainContextReadPromise.then(',
-        '      setTimeout(() => undefined, 25);\n      brainContextReadPromise.then(',
+        '      const interactionPreferences = await interactionPreferencesPromise;',
+        '      setTimeout(() => undefined, 25);\n      const interactionPreferences = await interactionPreferencesPromise;',
       ),
     }],
     ['a legacy field reached the Model Router again', {
-      orchestrator: shipped.orchestrator.replace(
-        '        ...(humanIntelligence ? { humanIntelligence } : {}),',
-        '        ...(humanIntelligence ? { humanIntelligence } : {}),\n        himContext,',
-      ),
+      orchestrator: shipped.orchestrator.replace('await personalReply.assemble({', 'await personalReply.assemble({ himContext,'),
     }],
     ['the Full Intelligence proof stopped asserting the consolidated envelope', {
       smokeRuntime: shipped.smokeRuntime.replaceAll('assertHumanIntelligenceProviderEnvelope(', 'void 0 || ((...a: unknown[]) => a)('),

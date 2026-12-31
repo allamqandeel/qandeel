@@ -36,6 +36,7 @@ import { fences0236Applied, reanchored0236 } from './isr-01-0236-anchor.mjs';
 import { readers0253Applied, reanchored0253 } from './isr-01-0253-anchor.mjs';
 import { knowledgeIdentity0256Applied, reanchored0256 } from './isr-01-0256-anchor.mjs';
 import { reanchored0263, topicBar0263Applied } from './isr-01-0263-anchor.mjs';
+import { before0326 } from './r3-0326-anchor.mjs';
 import { reanchored0266, sessionRefusal0266Applied } from './isr-01-0266-anchor.mjs';
 import { forgottenEvidence0301Applied, withholding } from './isr-01-0301-anchor.mjs';
 import { before0318 } from './pmc-0318-anchor.mjs';
@@ -268,7 +269,8 @@ async function verifyCatalogue(report) {
       // body above plus exactly the declared withholding edits; a reader they do not edit is unchanged.
       const derived = (await forgottenEvidence0301Applied(rows)) ? withholding(refusedBody, name) : refusedBody;
       // RE-ANCHORED by 0318 (Protection & Memory Control, declared): what the person asked to forget is not shown in the world - the body with exactly 0318's edits undone.
-      assert.equal(before0318(`${name}()`, deployed[0].src), derived, `the deployed ${name} is the derived body`);
+      // RE-ANCHORED by R3 WP4-A (0326, declared): the session map also gives what is held from other conversations and the person's words - exactly 0326's edits undone.
+      assert.equal(before0326(name, before0318(`${name}()`, deployed[0].src)), derived, `the deployed ${name} is the derived body`);
       assert.ok(deployed[0].src.includes('QANDEEL_NAME') || deployed[0].src.includes('qn.name_text'), name);
       assert.ok(deployed[0].src.includes(TAG), name);
     }

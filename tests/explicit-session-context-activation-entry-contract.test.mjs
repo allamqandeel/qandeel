@@ -395,10 +395,12 @@ function assertExplicitSessionContextActivationContract(world) {
     violated('the smoke decodes the activated Goal row through the REAL QHIA-010 consumer');
   if (!exe.smokeRuntime.includes("goalMotivation: { contractVersion: 1, guidanceState: 'ACTIVE', directive: 'REDUCE_GOAL_ACTION_BURDEN' }"))
     violated('the smoke proves the activated Goal decodes to its already-frozen ACTIVE guidance');
-  // Foreground transport is unchanged: still exactly one aggregate request per
-  // eligible turn and zero application binding reads.
-  if (!/census\.attempts\(CROSS_CONTEXT_FOREGROUND_RPC\), expectedTurns/u.test(exe.smokeRuntime))
-    violated('the foreground still issues exactly one aggregate request per eligible turn');
+  // A turn makes no aggregate request and no application binding read.
+  // RE-ANCHORED by R3 WP4-A (A8, the Product Owner's decision of 2026-12-31): the Human Model takes no part in a reply.
+  if (!/census\.attempts\(CROSS_CONTEXT_FOREGROUND_RPC\), expectedReads/u.test(exe.smokeRuntime)
+    || !exe.smokeRuntime.includes("assertCrossContextForegroundTransport(0, 'after foreground Turn #1')")
+    || !exe.smokeRuntime.includes("assertCrossContextForegroundTransport(0, 'after foreground Turn #2')"))
+    violated('no turn issues an aggregate request: every one is a direct read of the smoke');
   if (!/census\.attempts\(RELEVANCE_AUTHORITY_RPC\), 0/u.test(exe.smokeRuntime))
     violated('the foreground still never reads the QHIA-006 relevance authority from the application');
 
@@ -716,8 +718,8 @@ test('A2 - anti-vacuity: the real guard rejects every named regression', () => {
     ['the projection stopped stripping internal metadata', withFile('activationService',
       shipped.files.activationService.replace('    return { contextKind: binding.contextKind, contextId: binding.contextId };', '    return binding;'))],
     ['the Orchestrator started activating contexts', withFile('orchestrator',
-      shipped.files.orchestrator.replace('      let crossContextForegroundSettled: HimCrossContextForegroundGuidance | undefined;',
-        '      void this.himCrossContextForeground.setBinding();\n      let crossContextForegroundSettled: HimCrossContextForegroundGuidance | undefined;'))],
+      shipped.files.orchestrator.replace('      const interactionPreferences = await interactionPreferencesPromise;',
+        '      void this.contexts.setBinding();\n      const interactionPreferences = await interactionPreferencesPromise;'))],
     ['createTurn started activating contexts', withFile('conversationService',
       shipped.files.conversationService.replace('    const input = this.validateTurnInput(body);',
         '    const input = this.validateTurnInput(body);\n    void ConversationContextActivationService;'))],
@@ -783,7 +785,7 @@ test('A2 - anti-vacuity: the real guard rejects every named regression', () => {
     ['the smoke transport substitute started accepting a foreground binding read', withFile('smokeAdapters',
       shipped.files.smokeAdapters.replace("  'set_him_session_context_binding_v1',", "  'set_him_session_context_binding_v1',\n  'read_him_session_context_bindings_v1',"))],
     ['the foreground gained a per-turn binding read', withFile('smokeRuntime',
-      shipped.files.smokeRuntime.replace('census.attempts(RELEVANCE_AUTHORITY_RPC), 0', 'census.attempts(RELEVANCE_AUTHORITY_RPC), expectedTurns'))],
+      shipped.files.smokeRuntime.replace('census.attempts(RELEVANCE_AUTHORITY_RPC), 0', 'census.attempts(RELEVANCE_AUTHORITY_RPC), expectedReads'))],
     ['the focused proof stopped driving the production controller', withFile('activationVerifier',
       shipped.files.activationVerifier.replace('new ConversationContextActivationController(activationService)', 'activationService'))],
     ['the focused proof stopped proving cross-user isolation', withFile('activationVerifier',

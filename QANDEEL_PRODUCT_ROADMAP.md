@@ -80,7 +80,7 @@ stays a description of the code.
 
 - **Size:** long
 - **Scope:** the remaining core functions; integrity of knowledge, correction and forgetting; ambiguous approvals that could delete by mistake; correct activation of the approved architecture (§4); defects people feel; the core Map problems (§5) and the completion of COSMOS; how conversations open; the obligations restored from Future Improvements.
-- **State:** the [contract V2](docs/final-roadmap/ANDEEL_R3_EXECUTION_CONTRACT_v2.md) is [approved](docs/final-roadmap/ANDEEL_R3_V2_APPROVAL_AND_WP1_AUTHORIZATION_PO_DECISION_2026-12-30.md) and WP1 is [accepted conditionally](docs/final-roadmap/ANDEEL_R3_WP1_CONDITIONAL_CLOSURE_v1.md) and merged (pull request 454). The scope is [approved with amendments](docs/final-roadmap/ANDEEL_R3_SCOPE_APPROVAL_AND_WP0_AUTHORIZATION_PO_DECISION_2026-12-30.md) and the diagnosis WP0 is [delivered](docs/final-roadmap/ANDEEL_R3_WP0_DIAGNOSTIC_REPORT_v1.md). **WP4-A does not start before the merge of WP1 is approved.** The decision of 2026-12-30 names this step "Functional Corrections & COSMOS Completion"; the title here changes with its first package.
+- **State:** the [contract V2](docs/final-roadmap/ANDEEL_R3_EXECUTION_CONTRACT_v2.md) is [approved](docs/final-roadmap/ANDEEL_R3_V2_APPROVAL_AND_WP1_AUTHORIZATION_PO_DECISION_2026-12-30.md) and WP1 is [accepted conditionally](docs/final-roadmap/ANDEEL_R3_WP1_CONDITIONAL_CLOSURE_v1.md) and merged (pull request 454). The scope is [approved with amendments](docs/final-roadmap/ANDEEL_R3_SCOPE_APPROVAL_AND_WP0_AUTHORIZATION_PO_DECISION_2026-12-30.md) and the diagnosis WP0 is [delivered](docs/final-roadmap/ANDEEL_R3_WP0_DIAGNOSTIC_REPORT_v1.md). WP4-A (the unified foundation) is [approved with amendments](docs/final-roadmap/ANDEEL_R3_WP4A_CONTRACT_AUTHORIZATION_PO_DECISION_2026-12-31.md) and is being built locally. The decision of 2026-12-30 names this step "Functional Corrections & COSMOS Completion"; the title here changes with its first package.
 - **Complete when:** every item below is closed on evidence, and the running app is proven to use the one approved path.
 - **Backlog items (26).** Release blockers: `CI-04`, `CI-12`, `MOB-01`, `INTEL-22`, `INTEL-47`, `INTEL-52`, `VOICE-24`, `INTEL-55`, `INTEL-53`. Others: `VIS-01`, `NOTIF-03`, `VOICE-03`, `MOB-02`, `VIS-04`, `AI-10`, `VIS-06`, `MOB-07`, `INTEL-38`, `INTEL-42`, `INTEL-44`, `INTEL-46`, `CONV-01`, `CONV-02`, `INTEL-54`, `REPLAY-SEL-01`, `NAV-07`.
 
@@ -256,7 +256,7 @@ priority. A regression blocks R8b and R12 until it is fixed or the Product Owner
 | R12 | everything, E1 last | closed-test plan |
 
 **Limits on parallel work.** Two streams never change the same code in conflict. One stream at a time holds the next
-migration number, now `0326`. One stream at a time edits the governing documents. Any two of R8a, R8b and R8c run together
+migration number, now `0327` (`0326` is R3 WP4-A, local). One stream at a time edits the governing documents. Any two of R8a, R8b and R8c run together
 only if their contracts show separate files.
 
 ---

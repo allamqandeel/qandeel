@@ -249,6 +249,11 @@ if (options.migrate) {
       fail(`migration ${migration} failed to apply. Nothing was verified.`);
     }
   }
+  // R3 WP4-A (0326), as api-ci.yml does: without a consent text analysis is refused, and this isolated database is allowed it by its owner. A ref before 0326 has no such file.
+  if (existsSync(join(options.repo, 'database', 'allow-synthetic-analysis.mjs'))) {
+    const allowed = run(process.execPath, [join(options.repo, 'database', 'allow-synthetic-analysis.mjs'), '--confirm', 'SYNTHETIC_ONLY'], { env: { ...childEnv, DATABASE_URL: options.databaseUrl }, label: 'allowance' });
+    if (!allowed.ok) fail('synthetic analysis could not be allowed on this database.');
+  }
   artifact('migrations.log', log.join('\n'));
   console.log(`  migrate    ${migrations.length} migration(s) applied from zero, ${migrations[0]} .. ${migrations[migrations.length - 1]}`);
 }

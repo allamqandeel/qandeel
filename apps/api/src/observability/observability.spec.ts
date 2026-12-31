@@ -205,6 +205,16 @@ describe('PROD-OPS-01 operational telemetry',()=>{
   Object.assign(t as any,{operationalOutcomes:{},privacyOperationStateCounts:{},privacyOperationOldestAges:{},privacyExportRecentFailures:{}});
   expect(()=>t.recordOperationalOutcome('ACCOUNT_DELETION','erase','success')).not.toThrow();expect(()=>t.recordPrivacyOperationState('ACCOUNT_DELETION','stuck_due',1,60)).not.toThrow();});
 
+// R3 WP4-A (0326): learning that waits or does not end in learning is visible, by closed codes only.
+describe('R3 WP4-A learning telemetry',()=>{
+ it('emits exactly the scan, the four endings and the five waiting causes; nothing else',()=>{const t=new TelemetryService(new CorrelationService()),add=jest.fn(),state=jest.fn(),age=jest.fn();Object.assign(t as any,{operationalOutcomes:{add},privacyOperationStateCounts:{record:state},privacyOperationOldestAges:{record:age}});
+  for(const outcome of ['claim_failed','left_for_retry','discarded','lost','learned','a sentence'])t.recordOperationalOutcome('LEARNING','reflect',outcome);
+  for(const outcome of ['success','transport_failure','integrity_failure','lost'])t.recordOperationalOutcome('LEARNING','operations_scan',outcome);
+  for(const cause of ['not_processed','running_long','not_analysed','ready_not_taken','retrying','a person'])t.recordPrivacyOperationState('LEARNING',cause,0,0);
+  expect(add.mock.calls.map(([,l])=>l.outcome)).toEqual(['claim_failed','left_for_retry','discarded','lost','success','transport_failure','integrity_failure']);
+  expect(state).toHaveBeenCalledTimes(5);expect(age).toHaveBeenCalledTimes(5);});
+});
+
 // CTKL-01 T6-B (B4): the call analysis worker's settlements by the queue state they left, and its stopped claim heartbeats.
 describe('CTKL-01 T6-B call analysis telemetry',()=>{
  it('emits exactly the six queue states for settle, lost / bound_reached for claim_heartbeat, woken for recovery_wake and budget_deferred for claim; nothing else, never a failure class',()=>{const t=new TelemetryService(new CorrelationService()),add=jest.fn();Object.assign(t as any,{operationalOutcomes:{add}});

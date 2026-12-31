@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { humanModelInReply, humanModelReturns } from './human-model-reply-absence.mjs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 
@@ -50,9 +51,11 @@ import { join } from 'node:path';
 // Recommendation grounding (CA-S5-03) and no formal Question (CA-S5-04). Points
 // 7, 8 and 10 and the composed classes are therefore pinned on what enforces
 // the same protection now: no Question source, provider or slice exists; the
-// waits are the knowledge read's 5000 ms, the shared history's 500 ms and the
-// Human Intelligence barrier's 300 ms; the verifier drives the real builder and
+// waits are the knowledge read's 5000 ms, the shared history's 500 ms; the verifier drives the real builder and
 // the real supply. The statements of the normative document stay as history.
+//
+// RE-ANCHORED by R3 WP4-A (A8, the Product Owner's decision of 2026-12-31): the Human Model takes no part in a reply.
+// C5-C8 prove it: a turn asks for none of it whatever state it is in, and its own services keep their guarantees.
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 
@@ -224,7 +227,7 @@ const REQUIRED_PRODUCTION_CLASSES = Object.freeze([
   'HimCrossContextForegroundAggregationService', 'HimCrossContextForegroundRepository',
   'HimSituationStressConsumptionService', 'HimDecisionAttentionConsumptionService',
   'HimGoalMotivationConsumptionService', 'HimRelationshipCommunicationConsumptionService',
-  'HimBrainContextService', 'ConversationContextActivationService', 'HimSessionContextBindingService',
+  'HimIntelligenceSnapshotService', 'ConversationContextActivationService', 'HimSessionContextBindingService',
 ]);
 
 // CA-S5-01 / CA-S5-07: what the retired foreground classes became, composed for the verifier from the production classes.
@@ -236,27 +239,32 @@ const REQUIRED_COMPOSITION_CLASSES = Object.freeze([
 // service/fault/census INVOCATION in the dynamic verifier - never a comment -
 // so deleting the proof, not merely renaming a heading, breaks this guard.
 const ADDENDUM_A_VERIFIER_PROOFS = Object.freeze([
+  // Every turn of the run is censused, successful or failing.
+  'H: a turn makes no Human Model request of any kind',
+  'H: no humanIntelligence reaches Model Router',
+  'H anti-vacuity: the census really sees Human Model requests',
   // C5 - rejection isolation.
+  'the turn never touched the unavailable aggregate - the armed rejection is still waiting',
   'the canonical aggregate really RAN against real PostgreSQL and the injected rejection hit THAT request',
   'no direct per-channel fallback read was issued',
   'no retired aggregate fallback was issued',
-  'REJECTED is omission, never an authoritative all-four NONE answer',
-  'the Snapshot-derived Human Intelligence lane continued unaffected',
-  // C6 - zero-incremental-wait late settlement isolation.
-  'the successful aggregate settlement was STILL PENDING when the existing Human Intelligence barrier closed',
+  'REJECTED is a rejection to its direct reader, never an authoritative all-four NONE answer',
+  // C6 - late settlement isolation.
+  'the successful aggregate settlement was STILL PENDING when the turn had already finished',
   'provider generation and canonical finalization proceeded WITHOUT the pending aggregate',
   'releasing the late aggregate triggers NO second provider call and NO second finalization',
   'the already-built provider request is not mutated by the late settlement',
   'the finalized assistant response is untouched by the late settlement',
-  'the next turn performs its OWN current aggregate read - no cross-turn cache exists to inherit',
+  'the next direct read performs its OWN current aggregate read - no cache exists to inherit',
   // C7 - malformed aggregate isolation.
+  'the turn never touched the malformed aggregate - the armed payload is still waiting',
   'REJECTS the malformed successful envelope - it is never sorted, padded, repaired, or partially salvaged',
   'the malformed successful payload really crossed the real aggregate boundary',
-  'NO partial channel salvage',
-  // C8 - all four ACTIVE together, compiled into ONE envelope.
+  // C8 - all four ACTIVE together: none of it in the turn, and ONE envelope compiled from the direct reads.
+  'the turn issues NO cross-context request, though all four contexts are ACTIVE',
+  'no Human Model field of any kind reaches Model Router',
   'ALL FOUR context bindings are genuinely ACTIVE on the SAME session at the same time',
   'all FOUR real semantic consumers ran and all FOUR results are ACTIVE simultaneously on the same session',
-  'the four channels compile into ONE humanIntelligence envelope - there is no separate per-channel ModelRouter field',
   'agreement between sources creates no vote, count, weight, confidence, strength or amplification field of any kind',
   'instruction order is the frozen canonical registry order',
   'no internal context, binding, metric, slot or directive identity reaches the provider through the cross-context behavioral path',
@@ -431,8 +439,6 @@ function assertIntegratedBrainHardeningContract(world) {
     violated('the QIR-003 ceiling on waiting for what is known remains exactly 5000 ms');
   if (!world.personalReply.includes('export const REPLY_CONTINUITY_WAIT_MS = 500;'))
     violated('the shared history never holds a reply longer than 500 ms');
-  if (!world.orchestrator.includes('const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300;'))
-    violated('the shared QHIA Human Intelligence foreground wait budget remains exactly 300 ms');
   for (const constant of ['assert.equal(REPLY_KNOWLEDGE_WAIT_MS, 5000,', 'assert.equal(REPLY_CONTINUITY_WAIT_MS, 500,']) {
     if (!exeVerifier.includes(constant))
       violated(`the verifier asserts the frozen ceiling from production, never a restated literal: ${constant}`);
@@ -581,18 +587,9 @@ function assertIntegratedBrainHardeningContract(world) {
       violated(`the verifier censuses the forbidden cross-context transport by name: ${census}`);
   }
 
-  // 13c. The FROZEN zero-incremental-wait aggregate architecture in production
-  //      wiring: launched concurrently, recorded through a non-blocking
-  //      settlement handler, never directly awaited, no dedicated timer, and
-  //      accepted only before the ONE existing Human Intelligence barrier.
-  if (!world.orchestrator.includes('crossContextForegroundReadPromise.then('))
-    violated('the cross-context aggregate is recorded through a non-blocking settlement handler');
-  if (/await\s+(?:this\.)?crossContextForegroundReadPromise/u.test(world.orchestrator))
-    violated('the cross-context aggregate lane is never directly awaited');
-  if (!world.orchestrator.includes('crossContextForegroundBarrierClosed = true'))
-    violated('the cross-context aggregate is accepted only before the existing Human Intelligence barrier closes');
-  if (/CROSS_CONTEXT[A-Z_]*(?:WAIT|TIMEOUT|DEADLINE|BUDGET)[A-Z_]*_MS|withCrossContext[A-Za-z]*(?:Budget|Timeout|Deadline)/u.test(world.orchestrator))
-    violated('the cross-context aggregate lane gains no dedicated timer, timeout, or incremental wait budget');
+  // 13c. The orchestrator has no Human Model lane, so there is nothing of it to
+  //      wait for, bound, or isolate.
+  for (const part of humanModelInReply(world)) violated(`the Human Model takes no part in a reply: ${part}`);
 
   // 13d. CURRENT_MAX_HUMAN_INTELLIGENCE is measured through the REAL canonical
   //      renderer and decided against the FROZEN production slice.
@@ -766,9 +763,7 @@ test('QIR7-2 - anti-vacuity: the real guard rejects every named regression', () 
     ['the composition replaced the real knowledge supply', {
       composition: shipped.composition.replaceAll('new PersonalReplyKnowledgeService(', 'new FakeKnowledge('),
     }],
-    ['the shared Human Intelligence wait budget was raised', {
-      orchestrator: shipped.orchestrator.replace('const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 300;', 'const HUMAN_INTELLIGENCE_FOREGROUND_WAIT_BUDGET_MS = 5000;'),
-    }],
+    ...humanModelReturns(shipped),
     ['the global context ceiling moved', {
       budgetContract: shipped.budgetContract.replace("GLOBAL_MODEL_INPUT_TOKEN_BUDGET = 32768;", "GLOBAL_MODEL_INPUT_TOKEN_BUDGET = 34816;"),
     }],
@@ -862,25 +857,28 @@ test('QIR7-2 - anti-vacuity: the real guard rejects every named regression', () 
         'the canonical aggregate really RAN against real PostgreSQL and the injected rejection hit THAT request', 'skipped'),
     }],
     ['the C5 no-fabricated-NONE proof was gutted', {
-      verifier: shipped.verifier.replaceAll('REJECTED is omission, never an authoritative all-four NONE answer', 'skipped'),
+      verifier: shipped.verifier.replaceAll('REJECTED is a rejection to its direct reader, never an authoritative all-four NONE answer', 'skipped'),
     }],
-    ['the C6 still-pending-at-the-barrier proof was gutted', {
+    ['the C6 still-pending proof was gutted', {
       verifier: shipped.verifier.replaceAll(
-        'the successful aggregate settlement was STILL PENDING when the existing Human Intelligence barrier closed', 'skipped'),
+        'the successful aggregate settlement was STILL PENDING when the turn had already finished', 'skipped'),
     }],
     ['the C6 no-late-mutation proof was gutted', {
       verifier: shipped.verifier.replaceAll('the already-built provider request is not mutated by the late settlement', 'skipped'),
     }],
-    ['the C6 no-cross-turn-cache proof was gutted', {
+    ['the C6 no-cache proof was gutted', {
       verifier: shipped.verifier.replaceAll(
-        'the next turn performs its OWN current aggregate read - no cross-turn cache exists to inherit', 'skipped'),
+        'the next direct read performs its OWN current aggregate read - no cache exists to inherit', 'skipped'),
     }],
     ['the C7 real-aggregate-rejection proof was gutted', {
       verifier: shipped.verifier.replaceAll(
         'REJECTS the malformed successful envelope - it is never sorted, padded, repaired, or partially salvaged', 'skipped'),
     }],
-    ['the C7 no-partial-salvage proof was gutted', {
-      verifier: shipped.verifier.replaceAll('NO partial channel salvage', 'skipped'),
+    ['the C7 turn-never-touches-it proof was gutted', {
+      verifier: shipped.verifier.replaceAll('the turn never touched the malformed aggregate - the armed payload is still waiting', 'skipped'),
+    }],
+    ['the whole-run zero-request census was gutted', {
+      verifier: shipped.verifier.replaceAll('H: a turn makes no Human Model request of any kind', 'skipped'),
     }],
     ['the C8 all-four-bindings proof was gutted', {
       verifier: shipped.verifier.replaceAll('ALL FOUR context bindings are genuinely ACTIVE on the SAME session at the same time', 'skipped'),
@@ -889,9 +887,8 @@ test('QIR7-2 - anti-vacuity: the real guard rejects every named regression', () 
       verifier: shipped.verifier.replaceAll(
         'all FOUR real semantic consumers ran and all FOUR results are ACTIVE simultaneously on the same session', 'skipped'),
     }],
-    ['the C8 one-envelope proof was gutted', {
-      verifier: shipped.verifier.replaceAll(
-        'the four channels compile into ONE humanIntelligence envelope - there is no separate per-channel ModelRouter field', 'skipped'),
+    ['the C8 no-field-in-the-request proof was gutted', {
+      verifier: shipped.verifier.replaceAll('no Human Model field of any kind reaches Model Router', 'skipped'),
     }],
     ['the C8 no-voting/no-amplification proof was gutted', {
       verifier: shipped.verifier.replaceAll(
@@ -923,19 +920,6 @@ test('QIR7-2 - anti-vacuity: the real guard rejects every named regression', () 
     }],
     ['the cross-context aggregate disappeared from the QIR-007 composition', {
       verifier: shipped.verifier.replaceAll('HimCrossContextForegroundAggregationService', 'FakeAggregateStub'),
-    }],
-    ['a dedicated timer was introduced on the zero-wait aggregate lane', {
-      orchestrator: `${shipped.orchestrator}\nconst CROSS_CONTEXT_FOREGROUND_WAIT_BUDGET_MS = 300;\n`,
-    }],
-    ['the aggregate lane became directly awaited', {
-      orchestrator: shipped.orchestrator.replace(
-        'crossContextForegroundReadPromise.then(', 'await crossContextForegroundReadPromise;\n      crossContextForegroundReadPromise.then('),
-    }],
-    ['the non-blocking aggregate settlement handler disappeared', {
-      orchestrator: shipped.orchestrator.replaceAll('crossContextForegroundReadPromise.then(', 'crossContextForegroundReadPromise.finally('),
-    }],
-    ['the aggregate stopped being bounded by the existing Human Intelligence barrier', {
-      orchestrator: shipped.orchestrator.replaceAll('crossContextForegroundBarrierClosed = true', 'crossContextForegroundBarrierClosed = false'),
     }],
     ['the capacity proof stopped using the real canonical renderer', {
       capacity: shipped.capacity.replaceAll('composeServerGuidance(', 'approximateServerGuidance('),

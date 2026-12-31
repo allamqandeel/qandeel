@@ -13,15 +13,6 @@ import { personCachePurge } from '../cognition/person-cache-purge';
 //     call, no substitute reply, the canonical failure path (failTurn + 503);
 //   - a failure to record the channel never fails the committed turn.
 import { ServiceUnavailableException } from '@nestjs/common';
-import { HimIntelligenceSnapshotService } from '../human-model/him-intelligence-snapshot.service';
-import { HimReasoningConsumptionService } from '../human-model/him-reasoning-consumption.service';
-import { HimFastDeepConsumptionService } from '../human-model/him-fast-deep-consumption.service';
-import { HimInteractionAdaptationService } from '../human-model/him-interaction-adaptation.service';
-import { HimTurnContextSelectionService } from '../human-model/him-turn-context-selection.service';
-import { HimSessionReflectionConsumptionService } from '../human-model/him-session-reflection-consumption.service';
-import type { HimContextualCurrentIntelligenceService } from '../human-model/him-contextual-current-intelligence.service';
-import type { HimCrossContextForegroundAggregationService } from '../human-model/him-cross-context-foreground-aggregation.service';
-import type { HimBrainContextService } from '../human-model/him-brain-context.service';
 import type { ModelRouter, ModelRouterRequest } from '../model-router/model-router.types';
 import { CorrelationService } from '../observability/correlation.service';
 import { TelemetryService } from '../observability/telemetry.service';
@@ -96,13 +87,6 @@ describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
     memory = { plan: jest.fn().mockResolvedValue(null), openQuestion: jest.fn().mockResolvedValue(null), planAnswer: jest.fn(), openConfirmation };
     orchestrator = new ConversationOrchestratorService(
       repository, contextBuilder, safety as unknown as SafetyResponseGate,
-      new HimTurnContextSelectionService(),
-      { getSnapshot: jest.fn().mockRejectedValue(new ServiceUnavailableException()) } as unknown as HimIntelligenceSnapshotService,
-      new HimReasoningConsumptionService(), new HimFastDeepConsumptionService(), new HimInteractionAdaptationService(),
-      { getCurrentSelection: jest.fn().mockRejectedValue(new Error('none')), getCurrentIntelligence: jest.fn() } as unknown as HimContextualCurrentIntelligenceService,
-      new HimSessionReflectionConsumptionService(),
-      { read: jest.fn().mockRejectedValue(new Error('none')) } as unknown as HimCrossContextForegroundAggregationService,
-      { read: jest.fn().mockResolvedValue(undefined), consumeSourceRows: jest.fn() } as unknown as HimBrainContextService,
       personalReplyRequest({ telemetry, correlation }),
       router, correlation, telemetry, memory as never, preferences,
       undefined, replySpeech as unknown as ReplySpeechRepository,
