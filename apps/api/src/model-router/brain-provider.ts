@@ -89,7 +89,7 @@ export const BRAIN_ROLES = {
   // ISR-01 ARC 2 Stage 6B (contract 3.4): Luna looks again at what she meant to come back to them about, from what is known of them.
   INITIATIVE: { purpose: 'the moment of an initiative', reasoningEffort: 'medium', consent: 'COGNITIVE_ANALYSIS' },
   // R3 WP4-A: whether the person's message agrees to the forgetting they were asked about; asked only before one is carried out.
-  FORGETTING_CONSENT: { purpose: 'agreement to a forgetting', reasoningEffort: 'low', consent: 'REPLY' },
+  FORGETTING_CONSENT: { purpose: 'agreement to a forgetting', reasoningEffort: 'medium', consent: 'REPLY' },
 } as const satisfies Record<string, { purpose: string; reasoningEffort: OpenAIReasoningEffort; consent: BrainRoleConsent }>;
 export type BrainRole = keyof typeof BRAIN_ROLES;
 

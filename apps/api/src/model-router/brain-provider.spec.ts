@@ -57,7 +57,7 @@ describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 the brain role registry', () => {
       CONSOLIDATION: 'medium',
       STEWARDSHIP: 'medium',
       INITIATIVE: 'medium',
-      FORGETTING_CONSENT: 'low',
+      FORGETTING_CONSENT: 'medium',
     });
     for (const role of ROLES) {
       expect(BRAIN_ROLES[role].purpose.length).toBeGreaterThan(0);
