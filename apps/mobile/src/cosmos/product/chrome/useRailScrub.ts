@@ -14,8 +14,9 @@
  *   - the geometry GENERATION advances when the mapping is replaced — the width, the direction or the pitch — and a
  *     finger that is down at that moment is interrupted through T-06's own route, `settle(epoch, false)` (T-11). The
  *     window start is read live, like T-05's offset: paging the window under a finger retargets nothing by itself;
- *   - exactly three `scheduleOnRN` sites: the derived segment index when it CHANGES, the end, and a non-successful
- *     finalize. Nothing is scheduled per frame.
+ *   - exactly four `scheduleOnRN` sites: the derived segment index when it CHANGES, the end, a non-successful finalize, and
+ *     the interruption of a finger whose mapping was replaced (R3 WP1: asked on the UI runtime, so the app's thread never
+ *     waits for it). Nothing is scheduled per frame.
  *
  * The gesture activates at zero distance, so a tap and a drag are one interaction: a tap previews its segment and
  * commits it on release; a drag previews each segment it crosses and commits the last one on release; cancellation,
@@ -24,7 +25,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Gesture } from 'react-native-gesture-handler';
 import { useAnimatedReaction, useSharedValue, type SharedValue } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
+import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
 import { createScrubCoordinator, createScrubForwarder, type ScrubDependencies, type ScrubHandlers, type ScrubObservers } from '../../../temporal-navigation';
 
@@ -108,9 +109,13 @@ export function useRailScrub(options: RailScrubOptions): RailScrubBinding {
     const previous = mapping.current;
     mapping.current = { width: geometry.width, pitch: geometry.pitch, rtl: geometry.rtl };
     if (previous === null || (previous.width === geometry.width && previous.pitch === geometry.pitch && previous.rtl === geometry.rtl)) return;
-    geometryGeneration.set(geometryGeneration.get() + 1);
-    // A finger that is down right now points through a mapping that no longer exists: interrupted, never converted.
-    if (tracking.get() === 1) handlers.settle(epoch.get(), false);
+    // A finger that is down right now points through a mapping that no longer exists: interrupted, never converted. Asked
+    // on the UI thread, where the finger is (R3 WP1): this thread never waits for it, and the timeline grows on every turn.
+    scheduleOnUI(() => {
+      'worklet';
+      geometryGeneration.set(geometryGeneration.get() + 1);
+      if (tracking.get() === 1) scheduleOnRN(handlers.settle, epoch.get(), false);
+    });
   }, [geometry.width, geometry.pitch, geometry.start, geometry.count, geometry.rtl, width, pitch, start, count, rtl, geometryGeneration, tracking, handlers, epoch]);
 
   useAnimatedReaction(

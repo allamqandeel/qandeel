@@ -569,7 +569,7 @@ async function verifyCatalogue(report) {
       '0321_protection_memory_control_direct_correction_v1.sql',
       '0322_protection_memory_control_older_knowledge_review_v1.sql',
       '0323_protection_memory_control_leaving_boundary_v1.sql',
-      '0324_protection_memory_control_unread_messages_v1.sql'], 'after 0196 exactly the four COSMOS E-2 migrations, then 0201, then 0202, then 0203, then 0204, then 0205, then 0206, then 0207, then 0208, then 0209, then 0210, then 0211, then 0212, then 0213, then 0214, then 0215 .. 0223');
+      '0324_protection_memory_control_unread_messages_v1.sql', '0325_r3_late_correction_during_the_call_v1.sql'], 'after 0196 exactly the four COSMOS E-2 migrations, then 0201, then 0202, then 0203, then 0204, then 0205, then 0206, then 0207, then 0208, then 0209, then 0210, then 0211, then 0212, then 0213, then 0214, then 0215 .. 0223');
     const sql = readFileSync(new URL(`./migrations/${M0196}`, import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
     const code = sql.replace(/^\s*--.*$/gmu, '').replace(/\$\$[\s\S]*?\$\$/gu, '$$$$');
     assert.equal((code.match(/^BEGIN;$/gmu) ?? []).length, 1);

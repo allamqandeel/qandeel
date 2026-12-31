@@ -335,6 +335,8 @@ function watchedSink(sink: LiveCallSpeechSink): LiveCallSpeechSink {
           }
           stream.push(pcm, captureMs);
         },
+        // R3 WP1: a class instance's methods are not spread: without this the engine never heard the MUTE.
+        uplinkMuted: (muted) => stream.uplinkMuted?.(muted),
         bargeIn: (input) => stream.bargeIn(input), textTurn: (input) => stream.textTurn(input),
         drain: () => stream.drain(),
         close: () => {

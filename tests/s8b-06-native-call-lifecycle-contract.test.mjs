@@ -52,10 +52,10 @@ test('the module is linked on both platforms: two iOS pods, one Swift module', (
   assert.match(pkg, /\.target\(name: "AndeelCallCore", dependencies: \["COpus"\], path: "Core"\)/u, 'the package tests the same Core the pod links');
 });
 
-test('Android: Core-Telecom 1.0.1 is the one added dependency; the CP1 codec stays pinned', () => {
+test('Android: Core-Telecom and the call socket’s OkHttp are the added dependencies; the CP1 codec stays pinned', () => {
   const gradle = read(`${MODULE}/android/build.gradle`);
   const deps = [...gradle.matchAll(/^\s*implementation '([^']+)'/gmu)].map((m) => m[1]);
-  assert.deepEqual(deps, ['io.github.jaredmdobson:concentus:1.0.2', 'androidx.core:core-telecom:1.0.1']);
+  assert.deepEqual(deps, ['io.github.jaredmdobson:concentus:1.0.2', 'androidx.core:core-telecom:1.0.1', 'com.squareup.okhttp3:okhttp:4.9.2']);
   assert.doesNotMatch(gradle, /alpha|beta|-rc|\+'/u, 'a stable, exact version');
 });
 
@@ -114,7 +114,11 @@ test('iOS: CallKit outgoing only, the voice-chat session, audio only after didAc
   const all = swift.map((f) => strip(read(f))).join('\n');
   assert.doesNotMatch(all, /import PushKit|PKPushRegistry|reportNewIncomingCall|CXAnswerCallAction|"voip"/u, 'outgoing calls only');
   assert.doesNotMatch(all, /\bprint\(|NSLog\(|os_log\(|Logger\(|debugPrint\(/u, 'nothing is logged');
-  assert.doesNotMatch(all, /URLSession|FileManager|\.write\(to:|FileHandle|UserDefaults/u, 'no network, no file, no storage');
+  assert.doesNotMatch(all, /FileManager|\.write\(to:|FileHandle|UserDefaults/u, 'no file, no storage');
+  // R3 WP1 RE-ANCHOR (QAN-BL-VOICE-24; was: no network at all): one file holds the call's one socket.
+  const network = swift.filter((f) => /URLSession|URLRequest|NWConnection|import Network/u.test(strip(read(f))));
+  assert.deepEqual(network, [`${IOS}/Core/LiveCallLink.swift`], 'one file holds the call’s socket');
+  assert.doesNotMatch(strip(read(network[0])), /"(?:https?|wss?):|dataTask|uploadTask|downloadTask/u, 'a socket only, to the address the client gives');
   const kit = strip(read(`${IOS}/Core/CallKitBackend.swift`));
   assert.match(kit, /configuration\.includesCallsInRecents = false/u);
   assert.match(kit, /configuration\.maximumCallsPerCallGroup = 1/u);
@@ -161,6 +165,9 @@ test('iOS (Task 11): AEC3 on the microphone alone, the default mode only with it
   for (const f of walk(IOS).filter((p) => p.endsWith('.swift'))) assert.doesNotMatch(read(f), /T11Variant|T11Rec|T11Aec\b/u, `${f}: no evaluation hook`);
   const podspec = read(`${IOS}/AndeelVoiceCall.podspec`);
   assert.match(podspec, /if File\.exist\?\(File\.join\(__dir__, 'aec3', 'build', 'libandeelaec3\.a'\)\)\s*s\.vendored_libraries = 'aec3\/build\/libandeelaec3\.a'/u);
+  // R3 WP1: the library's build names its own source by the name the file really has (the rename to ANDEEL had moved the file only).
+  const surface = /static_library\('andeelaec3surface', '([^']+)'/u.exec(read(`${IOS}/aec3/meson.build`))?.[1];
+  assert.ok(surface !== undefined && walk(`${IOS}/aec3`).some((file) => file.replaceAll('\\', '/').endsWith(`/aec3/${surface}`)), 'the AEC3 surface the build compiles exists');
   const script = read(`${IOS}/aec3/build-ios-device.sh`);
   assert.match(script, /WAP_TAG=v1\.3\nWAP_COMMIT=8e258a1933d405073c9e6465628a69ac7d2a1f13/u);
   assert.match(script, /test "\$\(git -C subprojects\/webrtc-audio-processing rev-parse HEAD\)" = "\$WAP_COMMIT"/u);
@@ -203,6 +210,35 @@ test('iOS: the engine is complete — libopus with FEC, the onset rules, the led
     assert.match(tests, new RegExp(`func ${name}\\(`, 'u'), name);
   }
   assert.equal(read(`${IOS}/Tests/Fixtures/s806-libopus-downlink-hybrid.txt`), read(`${MODULE}/android/src/test/resources/s806-libopus-downlink-hybrid.txt`), 'the same real libopus packets on both platforms');
+});
+
+// R3 WP1 (QAN-BL-VOICE-24): what the separation rests on, on both platforms.
+test('the microphone reaches the socket without JavaScript: one uplink per platform, the same cases on both, nothing after the call', () => {
+  const kt = strip(read(`${KOTLIN}/AndeelVoiceCallModule.kt`));
+  const swift = strip(read(`${IOS}/Expo/AndeelVoiceCallModule.swift`));
+  for (const [name, code] of [['Kotlin', kt], ['Swift', swift]]) {
+    assert.doesNotMatch(code, /"onUplink"/u, `${name}: no packet crosses into JavaScript`);
+    assert.match(code, /uplink\??\.audio\(/u, `${name}: the sink hands the packet to the uplink`);
+    assert.match(code, /uplink\??\.held\(\)[\s\S]{0,40}?(?:sendEvent|send)\("onHold"/u, `${name}: a hold closes the gate before JavaScript hears of it`);
+    for (const fn of ['linkReset', 'linkOpen', 'linkClose', 'uplinkControl', 'uplinkSettle', 'uplinkRaw', 'uplinkResume', 'uplinkNextCaptureMs', 'uplinkSetMuted', 'uplinkHoldBracketed',
+      'uplinkStartHeartbeat', 'uplinkAlive', 'uplinkCounters', 'uplinkClear']) assert.match(code, new RegExp(`Function\\("${fn}"\\)`, 'u'), `${name}: ${fn}`);
+  }
+  assert.match(kt, /OnDestroy \{[\s\S]*?link\?\.dispose\(\)/u, 'Kotlin: the socket ends with the module');
+  assert.match(swift, /OnDestroy \{[\s\S]*?replaceLink\(nil\)/u, 'Swift: the socket ends with the module');
+  // The bounds: the server's 3 s is stated, never raised, and an app whose logic is gone keeps no call.
+  const uplinkKt = strip(read(`${KOTLIN}/LiveCallUplink.kt`));
+  const uplinkSwift = strip(read(`${IOS}/Core/LiveCallUplink.swift`));
+  assert.match(uplinkKt, /SILENCE_MS = 3000L/u);
+  assert.match(uplinkSwift, /silenceMs: Int64 = 3000/u);
+  assert.match(uplinkKt, /OWNER_BOUND_MS = 30_000L/u);
+  assert.match(uplinkSwift, /ownerBoundMs: Int64 = 30_000/u);
+  assert.match(read('apps/api/src/voice/call/live-call.protocol.ts'), /silenceTimeoutMs: 3000/u);
+  // The two platforms hold the same cases (the Kotlin file adds one with two real threads).
+  const names = (text, pattern) => [...text.matchAll(pattern)].map((m) => m[1].toLowerCase()).sort();
+  const kotlinCases = names(read(`${MODULE}/android/src/test/java/expo/modules/andeelvoicecall/LiveCallUplinkTest.kt`), /@Test fun (\w+)/gu);
+  const swiftCases = names(read(`${IOS}/Tests/LiveCallUplinkTests.swift`), /func test(\w+)/gu);
+  assert.deepEqual(kotlinCases.filter((n) => n !== 'theorderholdsacrossthreads'), swiftCases);
+  assert.ok(swiftCases.length >= 11);
 });
 
 test('JS: one controller over the existing session and client; the warning is the engine’s; nothing paid or approved', () => {

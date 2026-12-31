@@ -221,6 +221,11 @@ function curve(out: number[], x0: number, y0: number, x1: number, y1: number, bo
 }
 
 function buildLayer(input: SceneInput, rung: number): StageLayer {
+  return attendLayer(buildBaseLayer(input, rung), input, rung);
+}
+
+/** One rung as it is without the call's attention (R3 WP1: kept by its host while its own scene is unchanged). */
+export function buildBaseLayer(input: SceneInput, rung: number): StageLayer {
   const k = 1 / rungScale(rung);
   const sprites: Sprites = []; const labels: StageLabel[] = []; const hits: StageHit[] = [];
   const lineSets = new Map<string, Hairlines>();
@@ -449,9 +454,17 @@ function buildLayer(input: SceneInput, rung: number): StageLayer {
   // RECOVERY-01 Task 11: the Personal world's light is calmed where its nebulae crowd, BEFORE the call's attention is
   // added (a live attention glow keeps its full light).
   if (input.world === 'PERSONAL') calmCrowdedLight(sprites);
-  if (input.attention !== undefined && input.attention.length > 0) attend(input, rung, k, put, labels);
   const layer: StageLayer = { rung, sprites, lines: [...lineSets.values()].filter((l) => l.data.length > 0), labels, hits };
   return input.track === undefined ? layer : { ...layer, spans };
+}
+
+/** The rung with the scene's attention laid over it: a new layer, or `base` itself when there is none. */
+export function attendLayer(base: StageLayer, input: SceneInput, rung: number): StageLayer {
+  if (input.attention === undefined || input.attention.length === 0) return base;
+  const k = 1 / rungScale(rung);
+  const sprites = base.sprites.slice(); const labels = [...base.labels];
+  attend(input, rung, k, (x, y, size, sprite, tint, alpha) => sprites.push(x, y, size * k, sprite, tint, alpha, 0), labels);
+  return { ...base, sprites, labels };
 }
 
 /** Where a body's light is drawn at a rung, and its halo's size (the glow is 1.6× it); null when the rung does not draw it. */
@@ -505,12 +518,25 @@ function digestOf(layers: readonly StageLayer[]): string {
   return (h >>> 0).toString(16).padStart(8, '0');
 }
 
+const digests = new WeakMap<StageLayer, string>();
+/** One layer's own digest (its hairlines' look included), computed once per layer. */
+export function layerDigest(layer: StageLayer): string {
+  let digest = digests.get(layer);
+  if (digest === undefined) { digest = `${digestOf([layer])}${layer.lines.map((l) => `.${l.tint}:${l.alpha}:${l.width}`).join('')}`; digests.set(layer, digest); }
+  return digest;
+}
+
+export function boundsOf(entities: readonly Entity[]): Stage['bounds'] {
+  let bounds: Stage['bounds'] = null;
+  for (const e of entities) bounds = bounds === null ? { minX: e.x, minY: e.y, maxX: e.x, maxY: e.y } : { minX: Math.min(bounds.minX, e.x), minY: Math.min(bounds.minY, e.y), maxX: Math.max(bounds.maxX, e.x), maxY: Math.max(bounds.maxY, e.y) };
+  return bounds;
+}
+
 /** Compile the stage. Pure and deterministic: no clock, no randomness, no host. */
 export function compileStage(input: SceneInput): Stage {
   const layers: StageLayer[] = [];
   for (let rung = 0; rung < input.rungs; rung += 1) layers.push(buildLayer(input, rung));
-  let bounds: Stage['bounds'] = null;
-  for (const e of input.entities) bounds = bounds === null ? { minX: e.x, minY: e.y, maxX: e.x, maxY: e.y } : { minX: Math.min(bounds.minX, e.x), minY: Math.min(bounds.minY, e.y), maxX: Math.max(bounds.maxX, e.x), maxY: Math.max(bounds.maxY, e.y) };
+  const bounds = boundsOf(input.entities);
   let horizon: Stage['horizon'] = null;
   if (input.world === 'SHARED' && bounds !== null) {
     const cx = (bounds.minX + bounds.maxX) / 2; const cy = (bounds.minY + bounds.maxY) / 2;

@@ -10,12 +10,15 @@
  *     the device proof's local fake gateway only; there is no production fallback to cleartext.
  *   - **HELLO** first and once per connection: `resume: false` until the server has begun the call (a STATE CONNECTING or
  *     ACTIVE reached the phone), `true` on every connection after that, with the same `callId` and `clientInstanceId`.
- *     HEARTBEAT every `heartbeatIntervalMs` while the socket is open. (QAN-BL-VOICE-13: a socket lost before any STATE is
+ *     HEARTBEAT every `heartbeatIntervalMs` while the socket is open (kept by the uplink). (QAN-BL-VOICE-13: a socket lost before any STATE is
  *     retried as a begin, which the call authority makes idempotent for the same call, never as a resume of a call the
  *     server may never have begun, which it refuses NOT_FOUND.)
  *   - **AUDIO:** each packet the engine produces gets the next `seq` (per call, +1 per packet produced) and keeps its
  *     capture-clock instant; muted audio is not produced at all (no seq). Packets are sent with the connection epoch the
  *     latest STATE named.
+ *   - **What sends (R3 WP1, QAN-BL-VOICE-24):** the log below, the audio numbering, the HEARTBEAT and the socket are the
+ *     {@link LiveCallUplink}'s. On a phone it is native, so the microphone does not depend on the app's JavaScript thread;
+ *     this client decides what every message means and hands it over.
  *   - **Replay log (P5):** the last `resendBufferMs` of produced audio and every unacknowledged state-changing control
  *     message, in the order they were produced. After a resume the STATE's `lastMsgId` settles what the server applied and
  *     `resumeFromCaptureMs` says where its USER track ends; the client then resends, in the original order, the controls
@@ -29,7 +32,7 @@
  * Nothing here logs, stores or inspects audio.
  */
 import {
-  AUDIO_PACKET_MS, type CallEndReason, type ClientMessage, decodeReplyAudioFrame, encodeAudioFrame, encodeClientMessage, isValidClientMessage,
+  type CallEndReason, type ClientMessage, decodeReplyAudioFrame, encodeClientMessage, isValidClientMessage,
   LIVE_CALL_CLOSE, LIVE_CALL_LIMITS, LIVE_CALL_PATH, LIVE_CALL_PROTOCOL, parseServerMessage, type RefusalReason, type ReplyAudioFrame,
   type ServerMessage,
 } from './live-call-protocol';
@@ -37,6 +40,7 @@ import { encodeMarkEcho, LIVE_CALL_PROTOCOL_V2, LIVE_CALL_PROTOCOL_V2_VERSION, p
 import {
   LIVE_CALL_PROTOCOL_V3, LIVE_CALL_PROTOCOL_V3_VERSION, parseServerMessageV3, type AttentionMessage, type AttentionStateMessage,
 } from './live-call-protocol-v3';
+import { JsLiveCallUplink, type LiveCallTransport, type LiveCallUplink } from './live-call-uplink';
 import { LIVE_CALL_PROTOCOL_V4, LIVE_CALL_PROTOCOL_V4_VERSION, parseServerMessageV4, type ReplyResumeMessage } from './live-call-protocol-v4';
 
 /** The subset of the React Native / WHATWG WebSocket the client uses (a fake implements it in tests). */
@@ -93,6 +97,8 @@ export interface LiveCallClientOptions {
   readonly clientInstanceId: string;
   readonly onEvent: (event: LiveCallClientEvent) => void;
   readonly socketFactory?: LiveCallSocketFactory;
+  /** The engine's own socket and uplink (the phone). Absent: `socketFactory` with the JS uplink (tests, fakes). */
+  readonly transport?: LiveCallTransport<LiveCallSocketFactory>;
   readonly timers?: LiveCallTimers;
   /** The device proof's local fake gateway only: allows `ws://127.0.0.1` / `ws://localhost`. */
   readonly insecureLoopbackForProof?: boolean;
@@ -117,10 +123,6 @@ export interface LiveCallClientOptions {
   readonly timeZone?: string;
 }
 
-type LogItem =
-  | { readonly kind: 'audio'; readonly seq: number; readonly captureMs: number; readonly packet: Uint8Array }
-  | { readonly kind: 'control'; readonly msgId: number; readonly message: ClientMessage };
-
 const BACKOFF_MS = [250, 500, 1000, 2000];
 const DEFAULT_GRACE_MS = 30_000;
 
@@ -132,13 +134,6 @@ export function isAllowedLiveCallUrl(url: string, insecureLoopbackForProof: bool
   if (scheme === 'wss') return true;
   return insecureLoopbackForProof && /^(127\.0\.0\.1|localhost)(:\d+)?$/u.test(authority!);
 }
-
-const defaultSocketFactory: LiveCallSocketFactory = (url, protocol, headers) => {
-  const Socket = WebSocket as unknown as new (url: string, protocols: string | string[], options: { headers: Record<string, string> }) => LiveCallSocket;
-  const socket = new Socket(url, typeof protocol === 'string' ? protocol : [...protocol], { headers: { ...headers } });
-  socket.binaryType = 'arraybuffer';
-  return socket;
-};
 
 const defaultTimers: LiveCallTimers = {
   setTimeout: (fn, ms) => setTimeout(fn, ms),
@@ -152,8 +147,12 @@ export class LiveCallClient {
   private readonly factory: LiveCallSocketFactory;
   private readonly timers: LiveCallTimers;
   private readonly graceMs: number;
+  private readonly uplink: LiveCallUplink;
+  /** The JS uplink, when no native transport is given: it is told of each socket and fed the packets here. */
+  private readonly jsUplink: JsLiveCallUplink | null;
   private socket: LiveCallSocket | null = null;
-  private heartbeat: unknown = null;
+  /** Tells the native uplink once a second that the app's logic is alive. */
+  private pulse: unknown = null;
   private retry: unknown = null;
   private attempt = 0;
   /** QAN-BL-VOICE-13: the server has begun this call (a STATE CONNECTING / ACTIVE arrived), so a new connection resumes. */
@@ -165,13 +164,9 @@ export class LiveCallClient {
   private awaitingState = false;
   private resuming = false;
   private ended = false;
-  private nextSeq = 0;
   private nextMsgId = 1;
-  private heartbeatN = 0;
   private muted = false;
   private lastRefusal: RefusalReason | null = null;
-  private readonly log: LogItem[] = [];
-  private newestCaptureMs = -AUDIO_PACKET_MS;
   /** RB-2 / M-2: this connection runs v2 (the server selected it). */
   private v2 = false;
   /** INTEL-LIVE-01 CP2: this connection runs v3 (the server selected it): v2's clock marks plus attention. */
@@ -179,12 +174,17 @@ export class LiveCallClient {
   private v4 = false;
   /** The call's state as the server last stated it. */
   callState: 'NONE' | 'CONNECTING' | 'ACTIVE' | 'ENDED' = 'NONE';
-  readonly counters = { audioSent: 0, audioBuffered: 0, audioResent: 0, controlsResent: 0, replyFrames: 0, replyWrongEpoch: 0, replyMalformed: 0, reconnects: 0 };
+  readonly counters = { audioResent: 0, controlsResent: 0, replyFrames: 0, replyWrongEpoch: 0, replyMalformed: 0, reconnects: 0 };
 
   constructor(private readonly options: LiveCallClientOptions) {
     if (!isAllowedLiveCallUrl(options.url, options.insecureLoopbackForProof === true)) throw new Error('LIVE_CALL_URL_REFUSED');
-    this.factory = options.socketFactory ?? defaultSocketFactory;
+    // The app opens no socket of its own: the engine's transport does (R3 WP1), or a test's factory.
+    const factory = options.transport?.openSocket ?? options.socketFactory;
+    if (!factory) throw new Error('LIVE_CALL_TRANSPORT_REQUIRED');
+    this.factory = factory;
     this.timers = options.timers ?? defaultTimers;
+    this.jsUplink = options.transport ? null : new JsLiveCallUplink(this.timers);
+    this.uplink = options.transport?.uplink ?? this.jsUplink!;
     this.graceMs = options.reconnectGraceMs ?? DEFAULT_GRACE_MS;
   }
 
@@ -193,25 +193,39 @@ export class LiveCallClient {
     this.open();
   }
 
-  /** One packet the engine produced at `captureMs`. Dropped (never produced) while muted. */
+  /** One packet the engine produced at `captureMs` (without a native transport). Dropped (never produced) while muted. */
   sendAudio(captureMs: number, packet: Uint8Array): void {
-    if (this.ended || this.muted) return;
-    if (captureMs % AUDIO_PACKET_MS !== 0) return;
-    const item: LogItem = { kind: 'audio', seq: this.nextSeq, captureMs, packet };
-    this.nextSeq = (this.nextSeq + 1) >>> 0;
-    this.newestCaptureMs = captureMs;
-    this.log.push(item);
-    this.trim();
-    if (this.canSendLive()) this.sendItem(item);
-    else this.counters.audioBuffered += 1;
+    if (!this.ended) this.jsUplink?.audio(captureMs, packet);
   }
 
-  /** MUTE / UNMUTE at the capture instant where the change takes effect. Only an ACTIVE call can be muted. */
-  setMuted(muted: boolean, captureMs: number): boolean {
-    if (this.ended || this.callState !== 'ACTIVE' || muted === this.muted) return false;
+  /** The capture instant of the next packet, on the uplink's clock. */
+  get nextCaptureMs(): number {
+    return this.uplink.nextCaptureMs();
+  }
+
+  /** Audio the uplink sent and kept back (content-free). */
+  get audioCounters(): { readonly audioSent: number; readonly audioBuffered: number } {
+    return this.uplink.counters();
+  }
+
+  /**
+   * MUTE / UNMUTE at the capture instant where the change takes effect (`captureMs`: a hold's own; absent: the next
+   * packet's). Only an ACTIVE call can be muted. The uplink's gate closes BEFORE the MUTE is written and opens AFTER the
+   * UNMUTE, so no packet can stand on the wrong side of either, whatever thread produces it.
+   */
+  setMuted(muted: boolean, captureMs?: number): number | null {
+    if (this.ended || this.callState !== 'ACTIVE' || muted === this.muted) return null;
     this.muted = muted;
-    this.control({ type: muted ? 'MUTE' : 'UNMUTE', msgId: this.takeMsgId(), captureMs });
-    return true;
+    if (muted) this.uplink.setMuted(true);
+    const at = captureMs ?? this.uplink.nextCaptureMs();
+    this.control({ type: muted ? 'MUTE' : 'UNMUTE', msgId: this.takeMsgId(), captureMs: at });
+    if (!muted) this.uplink.setMuted(false);
+    return at;
+  }
+
+  /** The hold the engine reported stands in the log now (its MUTE is written, or the person had muted before it). */
+  holdBracketed(): void {
+    this.uplink.holdBracketed();
   }
 
   /** The heard position of reply `callTurnIndex` (from the engine's presented frames only). */
@@ -221,10 +235,7 @@ export class LiveCallClient {
     // one of the same reply still in the log. Without this, a reply that kept playing through an outage left one PLAYOUT
     // per confirmation in the log (about ten a second), the resume resent them all at once, the server's control budget
     // refused the connection (OVERLOADED) before applying any, and every later resume was refused the same way.
-    for (let i = this.log.length - 1; i >= 0; i -= 1) {
-      const item = this.log[i]!;
-      if (item.kind === 'control' && item.message.type === 'PLAYOUT' && item.message.callTurnIndex === callTurnIndex) this.log.splice(i, 1);
-    }
+    // The uplink does the replacing (`playoutOf`).
     this.control({ type: 'PLAYOUT', msgId: this.takeMsgId(), callTurnIndex, chunkSeq, playedMs });
   }
 
@@ -300,6 +311,7 @@ export class LiveCallClient {
       return;
     }
     this.socket = socket;
+    this.jsUplink?.attach(socket);
     const resume = this.begun;
     socket.onopen = () => {
       if (this.socket !== socket) return;
@@ -311,14 +323,12 @@ export class LiveCallClient {
       if (this.v4) this.v3 = true;
       this.options.onEvent({ type: 'connection', phase: 'OPEN', attempt: this.attempt });
       const hello = { type: 'HELLO' as const, v: 1 as const, callId: this.options.callId, sessionId: this.options.sessionId, clientInstanceId: this.options.clientInstanceId, resume };
-      if (this.v4) this.writeRaw(JSON.stringify({ ...hello, v: LIVE_CALL_PROTOCOL_V4_VERSION }));
-      else if (this.v3) this.writeRaw(JSON.stringify({ ...hello, v: LIVE_CALL_PROTOCOL_V3_VERSION }));
-      else if (this.v2) this.writeRaw(JSON.stringify({ ...hello, v: LIVE_CALL_PROTOCOL_V2_VERSION }));
-      else this.write(hello);
-      this.heartbeat = this.timers.setInterval(() => {
-        this.write({ type: 'HEARTBEAT', n: this.heartbeatN });
-        this.heartbeatN = (this.heartbeatN + 1) >>> 0;
-      }, LIVE_CALL_LIMITS.heartbeatIntervalMs);
+      if (this.v4) this.uplink.raw(JSON.stringify({ ...hello, v: LIVE_CALL_PROTOCOL_V4_VERSION }));
+      else if (this.v3) this.uplink.raw(JSON.stringify({ ...hello, v: LIVE_CALL_PROTOCOL_V3_VERSION }));
+      else if (this.v2) this.uplink.raw(JSON.stringify({ ...hello, v: LIVE_CALL_PROTOCOL_V2_VERSION }));
+      else this.uplink.raw(encodeClientMessage(hello));
+      this.uplink.startHeartbeat();
+      if (!this.jsUplink) this.pulse = this.timers.setInterval(() => this.uplink.alive(), LIVE_CALL_LIMITS.heartbeatIntervalMs);
     };
     socket.onmessage = (event) => {
       if (this.socket !== socket) return;
@@ -343,11 +353,11 @@ export class LiveCallClient {
       case 'STATE':
         return this.onState(message);
       case 'ACK':
-        this.settle(message.msgId);
+        this.uplink.settle(message.msgId);
         this.options.onEvent({ type: 'ack', msgId: message.msgId });
         return;
       case 'REFUSED':
-        if (message.msgId !== null) this.settle(message.msgId);
+        if (message.msgId !== null) this.uplink.settle(message.msgId);
         else this.lastRefusal = message.reason;
         this.options.onEvent({ type: 'refused', reason: message.reason, msgId: message.msgId });
         return;
@@ -381,7 +391,7 @@ export class LiveCallClient {
    */
   sendMarkEcho(seq: number, captureMs: number | null): void {
     if (!(this.v2 || this.v3) || this.ended || !this.canSendLive()) return;
-    this.writeRaw(encodeMarkEcho(seq, captureMs));
+    this.uplink.raw(encodeMarkEcho(seq, captureMs));
   }
 
   private onState(message: Extract<ServerMessage, { type: 'STATE' }>): void {
@@ -408,29 +418,11 @@ export class LiveCallClient {
    * did not apply and the audio from `fromCaptureMs` (null: none is owed).
    */
   private replay(lastMsgId: number, fromCaptureMs: number | null): void {
-    let controls = 0;
-    let audio = 0;
-    for (let i = 0; i < this.log.length; i += 1) {
-      const item = this.log[i]!;
-      // A TEXT_TURN's ACK does not move `lastMsgId` and its msgId is never compared with it (protocol §0 CP4): it stays in
-      // the log until its own ACK or REFUSED, so a message typed before a later applied control is still resent.
-      if (item.kind === 'control' && item.message.type !== 'TEXT_TURN' && item.msgId <= lastMsgId && this.resuming) {
-        this.log.splice(i, 1);
-        i -= 1;
-      }
-    }
-    for (const item of this.log) {
-      if (item.kind === 'control') {
-        this.write(item.message);
-        if (this.resuming) controls += 1;
-      } else if (fromCaptureMs !== null && item.captureMs >= fromCaptureMs) {
-        this.sendItem(item);
-        if (this.resuming) audio += 1;
-      }
-    }
+    const { controls, audio } = this.uplink.resume({ epoch: this.epoch!, lastMsgId, resuming: this.resuming, fromCaptureMs });
+    if (!this.resuming) return;
     this.counters.controlsResent += controls;
     this.counters.audioResent += audio;
-    if (this.resuming) this.options.onEvent({ type: 'resent', controls, audio, fromCaptureMs });
+    this.options.onEvent({ type: 'resent', controls, audio, fromCaptureMs });
   }
 
   private onBinary(bytes: Uint8Array): void {
@@ -450,8 +442,9 @@ export class LiveCallClient {
   }
 
   private lost(code: number): void {
-    this.stopHeartbeat();
+    this.stopPulse();
     this.socket = null;
+    this.jsUplink?.detach();
     this.epoch = null;
     if (this.ended) return;
     this.options.onEvent({ type: 'connection', phase: 'LOST', closeCode: code, attempt: this.attempt });
@@ -472,7 +465,7 @@ export class LiveCallClient {
   private finish(reason: LiveCallEnd | null): void {
     if (this.ended) return;
     this.ended = true;
-    this.stopHeartbeat();
+    this.stopPulse();
     if (this.retry !== null) this.timers.clearTimeout(this.retry);
     this.retry = null;
     const socket = this.socket;
@@ -486,13 +479,13 @@ export class LiveCallClient {
         // already closed
       }
     }
-    this.log.length = 0;
+    this.uplink.clear();
     if (reason !== null) this.options.onEvent({ type: 'ended', reason });
   }
 
-  private stopHeartbeat(): void {
-    if (this.heartbeat !== null) this.timers.clearInterval(this.heartbeat);
-    this.heartbeat = null;
+  private stopPulse(): void {
+    if (this.pulse !== null) this.timers.clearInterval(this.pulse);
+    this.pulse = null;
   }
 
   // ------------------------------------------------------------------ sending
@@ -509,41 +502,9 @@ export class LiveCallClient {
 
   private control(message: ClientMessage): void {
     if (!isValidClientMessage(message)) throw new RangeError('LIVE_CALL_MESSAGE_INVALID');
-    this.log.push({ kind: 'control', msgId: (message as { msgId: number }).msgId, message });
-    if (this.canSendLive()) this.write(message);
-  }
-
-  private settle(msgId: number): void {
-    const index = this.log.findIndex((item) => item.kind === 'control' && item.msgId === msgId);
-    if (index >= 0) this.log.splice(index, 1);
-  }
-
-  private sendItem(item: Extract<LogItem, { kind: 'audio' }>): void {
-    const frame = encodeAudioFrame({ epoch: this.epoch!, seq: item.seq, captureMs: item.captureMs, packet: item.packet });
-    this.socket!.send(frame.buffer as ArrayBuffer);
-    this.counters.audioSent += 1;
-  }
-
-  private write(message: ClientMessage): void {
-    this.writeRaw(encodeClientMessage(message));
-  }
-
-  private writeRaw(text: string): void {
-    try {
-      this.socket?.send(text);
-    } catch {
-      // the close event follows
-    }
-  }
-
-  /** Keeps the last `resendBufferMs` of audio; controls stay until the server settles them. */
-  private trim(): void {
-    const oldest = this.newestCaptureMs - LIVE_CALL_LIMITS.resendBufferMs + AUDIO_PACKET_MS;
-    let i = 0;
-    while (i < this.log.length) {
-      const item = this.log[i]!;
-      if (item.kind === 'audio' && item.captureMs < oldest) this.log.splice(i, 1);
-      else i += 1;
-    }
+    this.uplink.control({
+      msgId: (message as { msgId: number }).msgId, text: encodeClientMessage(message),
+      ownAckOnly: message.type === 'TEXT_TURN', playoutOf: message.type === 'PLAYOUT' ? message.callTurnIndex : null,
+    });
   }
 }

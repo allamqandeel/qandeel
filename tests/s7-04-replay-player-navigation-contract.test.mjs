@@ -322,7 +322,10 @@ const FROZEN = [
   // The copy is PROPOSED (one file, the Product Copy Gate). No Replay surface mounts or reads this composition. Previous pin 95c6da28.
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, 2026-12-15; a declared re-anchor): the Personal PEEK offers no «where it began» source for a topic kept after its founding conversation was deleted (its origin is null, migration 0256); nothing else changes, and no Replay surface mounts or reads this composition. Previous pin 6c666008.
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Stage 3 (contract §2.5, migration 0282, 2026-12-20; a declared re-anchor): in «all my topics now» (CURRENT) only, and only when the server says the person's corrections exist (flag ANDEEL_KNOWLEDGE_CORRECTIONS, off by default), the PEEK offers «not a topic» and «same as another topic» (confirmed in place, TopicCorrectionActs) and the mode's rail shows the person's removals with their undo and ANDEEL's unseen quiet notes (QuietNotesStrip). The copy is PROVISIONAL (one file, the Stage 3 Copy Gate). No Replay surface mounts or reads this composition. Previous pin 9c5fcbf9.
-  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', 'c24bea7338fabbfe31664130e2e8f09c8699a6950d20863dcc504ab31a7db654'],
+  // R3 WP1 RE-ANCHOR (HONOR round, H-2, approved by the Product Owner on 2026-12-30; a declared re-anchor): the two Personal topic sheets
+  // scroll their content in `CosmosPeekScroll`, which gives it the room kept for the call bar while the keyboard is open. Their content, words,
+  // acts and test ids are unchanged, and so is Replay. Previous pin: c24bea73.
+  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', '58b64488edfa62e70277eb2d991ddf548a94fcb6a64a3d8bb6a4d33e0e70d4aa'],
 ];
 
 const shipped = () => {

@@ -44675,7 +44675,12 @@
                "keyboardShouldPersistTaps": "handled",
                "nestedScrollEnabled": true,
                "onContentSizeChange": "[fn]",
+               "onLayout": "[fn]",
+               "onMomentumScrollEnd": "[fn]",
+               "onScroll": "[fn]",
+               "onScrollEndDrag": "[fn]",
                "scrollEnabled": false,
+               "scrollEventThrottle": 16,
                "showsVerticalScrollIndicator": false,
                "style": {
                 "maxHeight": 128
@@ -44689,239 +44694,247 @@
                  {
                   "type": "View",
                   "props": {
-                   "accessibilityLanguage": "en",
-                   "style": [
-                    {
-                     "paddingHorizontal": 20,
-                     "rowGap": 2
-                    },
-                    {
-                     "minHeight": 0,
-                     "paddingBottom": 8
-                    }
-                   ],
-                   "testID": "andeel-personal-peek"
+                   "collapsable": false
                   },
                   "children": [
                    {
-                    "type": "Text",
-                    "props": {
-                     "accessibilityRole": "header",
-                     "style": [
-                      {
-                       "fontFamily": "Estedad-Regular",
-                       "fontSize": 14,
-                       "includeFontPadding": false,
-                       "lineHeight": 22
-                      },
-                      {
-                       "color": "#ECCC8A"
-                      },
-                      {
-                       "textAlign": "left",
-                       "writingDirection": "ltr"
-                      }
-                     ],
-                     "testID": "andeel-personal-peek:family"
-                    },
-                    "children": [
-                     "Thread"
-                    ]
-                   },
-                   {
-                    "type": "Text",
-                    "props": {
-                     "style": [
-                      {
-                       "fontFamily": "Estedad-Regular",
-                       "fontSize": 12,
-                       "includeFontPadding": false,
-                       "lineHeight": 18
-                      },
-                      {
-                       "color": "#9A9DB4"
-                      },
-                      {
-                       "textAlign": "left",
-                       "writingDirection": "ltr"
-                      }
-                     ],
-                     "testID": "andeel-personal-peek:name"
-                    },
-                    "children": [
-                     "Unnamed topic"
-                    ]
-                   },
-                   {
-                    "type": "Text",
-                    "props": {
-                     "style": [
-                      {
-                       "fontFamily": "Estedad-Regular",
-                       "fontSize": 14,
-                       "includeFontPadding": false,
-                       "lineHeight": 22
-                      },
-                      {
-                       "color": "#E9EAF4"
-                      },
-                      {
-                       "textAlign": "left",
-                       "writingDirection": "ltr"
-                      }
-                     ],
-                     "testID": "andeel-personal-peek:statement"
-                    },
-                    "children": [
-                     "This view does not cover what you are inspecting."
-                    ]
-                   },
-                   {
                     "type": "View",
                     "props": {
-                     "pointerEvents": "box-none",
-                     "style": {
-                      "alignItems": "center",
-                      "flexDirection": "row",
-                      "flexWrap": "wrap",
-                      "gap": 6,
-                      "paddingTop": 2
-                     }
+                     "accessibilityLanguage": "en",
+                     "style": [
+                      {
+                       "paddingHorizontal": 20,
+                       "rowGap": 2
+                      },
+                      {
+                       "minHeight": 0,
+                       "paddingBottom": 8
+                      }
+                     ],
+                     "testID": "andeel-personal-peek"
                     },
                     "children": [
                      {
+                      "type": "Text",
+                      "props": {
+                       "accessibilityRole": "header",
+                       "style": [
+                        {
+                         "fontFamily": "Estedad-Regular",
+                         "fontSize": 14,
+                         "includeFontPadding": false,
+                         "lineHeight": 22
+                        },
+                        {
+                         "color": "#ECCC8A"
+                        },
+                        {
+                         "textAlign": "left",
+                         "writingDirection": "ltr"
+                        }
+                       ],
+                       "testID": "andeel-personal-peek:family"
+                      },
+                      "children": [
+                       "Thread"
+                      ]
+                     },
+                     {
+                      "type": "Text",
+                      "props": {
+                       "style": [
+                        {
+                         "fontFamily": "Estedad-Regular",
+                         "fontSize": 12,
+                         "includeFontPadding": false,
+                         "lineHeight": 18
+                        },
+                        {
+                         "color": "#9A9DB4"
+                        },
+                        {
+                         "textAlign": "left",
+                         "writingDirection": "ltr"
+                        }
+                       ],
+                       "testID": "andeel-personal-peek:name"
+                      },
+                      "children": [
+                       "Unnamed topic"
+                      ]
+                     },
+                     {
+                      "type": "Text",
+                      "props": {
+                       "style": [
+                        {
+                         "fontFamily": "Estedad-Regular",
+                         "fontSize": 14,
+                         "includeFontPadding": false,
+                         "lineHeight": 22
+                        },
+                        {
+                         "color": "#E9EAF4"
+                        },
+                        {
+                         "textAlign": "left",
+                         "writingDirection": "ltr"
+                        }
+                       ],
+                       "testID": "andeel-personal-peek:statement"
+                      },
+                      "children": [
+                       "This view does not cover what you are inspecting."
+                      ]
+                     },
+                     {
                       "type": "View",
                       "props": {
-                       "accessibilityLabel": "Go to this place",
-                       "accessibilityLanguage": "en",
-                       "accessibilityRole": "button",
-                       "accessibilityState": {},
-                       "accessibilityValue": {},
-                       "accessible": true,
-                       "collapsable": false,
-                       "focusable": true,
-                       "onBlur": "[fn]",
-                       "onClick": "[fn]",
-                       "onFocus": "[fn]",
-                       "onResponderGrant": "[fn]",
-                       "onResponderMove": "[fn]",
-                       "onResponderRelease": "[fn]",
-                       "onResponderTerminate": "[fn]",
-                       "onResponderTerminationRequest": "[fn]",
-                       "onStartShouldSetResponder": "[fn]",
+                       "pointerEvents": "box-none",
                        "style": {
-                        "justifyContent": "center",
-                        "maxWidth": "100%",
-                        "minHeight": 44,
-                        "minWidth": 44
-                       },
-                       "testID": "andeel-personal-peek:go"
+                        "alignItems": "center",
+                        "flexDirection": "row",
+                        "flexWrap": "wrap",
+                        "gap": 6,
+                        "paddingTop": 2
+                       }
                       },
                       "children": [
                        {
                         "type": "View",
                         "props": {
+                         "accessibilityLabel": "Go to this place",
+                         "accessibilityLanguage": "en",
+                         "accessibilityRole": "button",
+                         "accessibilityState": {},
+                         "accessibilityValue": {},
+                         "accessible": true,
+                         "collapsable": false,
+                         "focusable": true,
+                         "onBlur": "[fn]",
+                         "onClick": "[fn]",
+                         "onFocus": "[fn]",
+                         "onResponderGrant": "[fn]",
+                         "onResponderMove": "[fn]",
+                         "onResponderRelease": "[fn]",
+                         "onResponderTerminate": "[fn]",
+                         "onResponderTerminationRequest": "[fn]",
+                         "onStartShouldSetResponder": "[fn]",
                          "style": {
-                          "alignItems": "center",
-                          "backgroundColor": "rgba(11, 13, 26, 0.62)",
-                          "borderColor": "rgba(233, 234, 244, 0.16)",
-                          "borderRadius": 16,
-                          "borderWidth": 0.5,
                           "justifyContent": "center",
-                          "minHeight": 32,
-                          "paddingHorizontal": 12
-                         }
+                          "maxWidth": "100%",
+                          "minHeight": 44,
+                          "minWidth": 44
+                         },
+                         "testID": "andeel-personal-peek:go"
                         },
                         "children": [
                          {
-                          "type": "Text",
+                          "type": "View",
                           "props": {
                            "style": {
-                            "color": "#E9EAF4",
-                            "fontSize": 12,
-                            "lineHeight": 18,
-                            "textAlign": "center"
+                            "alignItems": "center",
+                            "backgroundColor": "rgba(11, 13, 26, 0.62)",
+                            "borderColor": "rgba(233, 234, 244, 0.16)",
+                            "borderRadius": 16,
+                            "borderWidth": 0.5,
+                            "justifyContent": "center",
+                            "minHeight": 32,
+                            "paddingHorizontal": 12
                            }
                           },
                           "children": [
-                           "Go to this place"
+                           {
+                            "type": "Text",
+                            "props": {
+                             "style": {
+                              "color": "#E9EAF4",
+                              "fontSize": 12,
+                              "lineHeight": 18,
+                              "textAlign": "center"
+                             }
+                            },
+                            "children": [
+                             "Go to this place"
+                            ]
+                           }
                           ]
                          }
                         ]
                        }
                       ]
-                     }
-                    ]
-                   },
-                   {
-                    "type": "View",
-                    "props": {
-                     "pointerEvents": "box-none",
-                     "style": {
-                      "alignItems": "center",
-                      "flexDirection": "row",
-                      "flexWrap": "wrap",
-                      "gap": 6,
-                      "paddingTop": 2
                      },
-                     "testID": "andeel-personal-peek:name-acts"
-                    },
-                    "children": [
                      {
                       "type": "View",
                       "props": {
-                       "accessibilityLabel": "Open the original conversation",
-                       "accessibilityRole": "button",
-                       "accessibilityState": {},
-                       "accessibilityValue": {},
-                       "accessible": true,
-                       "collapsable": false,
-                       "focusable": true,
-                       "onBlur": "[fn]",
-                       "onClick": "[fn]",
-                       "onFocus": "[fn]",
-                       "onResponderGrant": "[fn]",
-                       "onResponderMove": "[fn]",
-                       "onResponderRelease": "[fn]",
-                       "onResponderTerminate": "[fn]",
-                       "onResponderTerminationRequest": "[fn]",
-                       "onStartShouldSetResponder": "[fn]",
+                       "pointerEvents": "box-none",
                        "style": {
-                        "justifyContent": "center",
-                        "maxWidth": "100%",
-                        "minHeight": 44,
-                        "minWidth": 44
+                        "alignItems": "center",
+                        "flexDirection": "row",
+                        "flexWrap": "wrap",
+                        "gap": 6,
+                        "paddingTop": 2
                        },
-                       "testID": "andeel-personal-peek:source"
+                       "testID": "andeel-personal-peek:name-acts"
                       },
                       "children": [
                        {
                         "type": "View",
                         "props": {
+                         "accessibilityLabel": "Open the original conversation",
+                         "accessibilityRole": "button",
+                         "accessibilityState": {},
+                         "accessibilityValue": {},
+                         "accessible": true,
+                         "collapsable": false,
+                         "focusable": true,
+                         "onBlur": "[fn]",
+                         "onClick": "[fn]",
+                         "onFocus": "[fn]",
+                         "onResponderGrant": "[fn]",
+                         "onResponderMove": "[fn]",
+                         "onResponderRelease": "[fn]",
+                         "onResponderTerminate": "[fn]",
+                         "onResponderTerminationRequest": "[fn]",
+                         "onStartShouldSetResponder": "[fn]",
                          "style": {
-                          "alignItems": "center",
-                          "backgroundColor": "rgba(11, 13, 26, 0.62)",
-                          "borderColor": "rgba(233, 234, 244, 0.16)",
-                          "borderRadius": 16,
-                          "borderWidth": 0.5,
                           "justifyContent": "center",
-                          "minHeight": 32,
-                          "paddingHorizontal": 12
-                         }
+                          "maxWidth": "100%",
+                          "minHeight": 44,
+                          "minWidth": 44
+                         },
+                         "testID": "andeel-personal-peek:source"
                         },
                         "children": [
                          {
-                          "type": "Text",
+                          "type": "View",
                           "props": {
                            "style": {
-                            "color": "#E9EAF4",
-                            "fontSize": 12,
-                            "lineHeight": 18,
-                            "textAlign": "center"
+                            "alignItems": "center",
+                            "backgroundColor": "rgba(11, 13, 26, 0.62)",
+                            "borderColor": "rgba(233, 234, 244, 0.16)",
+                            "borderRadius": 16,
+                            "borderWidth": 0.5,
+                            "justifyContent": "center",
+                            "minHeight": 32,
+                            "paddingHorizontal": 12
                            }
                           },
                           "children": [
-                           "Open the original conversation"
+                           {
+                            "type": "Text",
+                            "props": {
+                             "style": {
+                              "color": "#E9EAF4",
+                              "fontSize": 12,
+                              "lineHeight": 18,
+                              "textAlign": "center"
+                             }
+                            },
+                            "children": [
+                             "Open the original conversation"
+                            ]
+                           }
                           ]
                          }
                         ]

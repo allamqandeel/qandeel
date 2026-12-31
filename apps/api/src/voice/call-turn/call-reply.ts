@@ -644,11 +644,15 @@ export class CallReply {
   }
 
   /**
-   * Audio produced and not yet played (CALL_SPEECH_PACING), by the clock since the first packet was sent: the phone plays
-   * in real time, so this never counts less as played than was (a late or paused playout only makes synthesis earlier).
+   * Audio produced and not yet played (CALL_SPEECH_PACING). The phone plays in real time from the instant the downlink's
+   * pace is counted from (`paceBase`: the first packet, a resume, or a packet that came too late).
+   * R3 WP1 (the real call of 2026-12-30): the time a reply is held plays nothing, so while it is held only what the phone
+   * confirmed is played. Counted as played before, it shortened how long the next segment could wait for the instance's
+   * rate, and the reply's last sentence was replaced by the recovery line with 24 s of its audio still to be heard.
    */
   private unplayedMs(): number {
-    const played = this.firstSentAt === null ? 0 : this.deps.now() - this.firstSentAt;
+    const base = this.paceBase;
+    const played = this.held ? this.markMs : base === null ? 0 : base.chunk * AUDIO_PACKET_MS + this.deps.now() - base.at;
     return Math.max(0, this.producedMs - played);
   }
 
@@ -706,6 +710,8 @@ export class CallReply {
     let startedAt = this.deps.now();
     const budgetMs = production.index === 0 ? CALL_SPEECH_RETRY.firstSegmentBudgetMs : CALL_SPEECH_RETRY.laterSegmentBudgetMs;
     let retried = false;
+    // R3 WP1: the one request made for a segment the instance's own pace held past its budget (below).
+    let lastAsk = false;
     // RECOVERY-01 Task 9.1 (R-3): a segment at or past the audio's end (an earlier segment failed) can never be spoken, so
     // it is never attempted again: no paid retry for audio nobody will hear. Its attempt already running is left to end.
     const unneeded = () => production.index >= this.stopAt || takenBack();
@@ -751,7 +757,7 @@ export class CallReply {
         this.signal.addEventListener('abort', leaveWhenUnneeded, { once: true });
         try {
           release = await route.admission.enter({
-            first, neededInMs: first ? 0 : this.unplayedMs(), signal: admissionWait.signal,
+            first: first || lastAsk, neededInMs: first || lastAsk ? 0 : this.unplayedMs(), signal: admissionWait.signal,
             maxRateWaitMs: first ? remaining : Math.max(remaining, this.unplayedMs() - CALL_SPEECH_PACING.rateMarginMs),
           });
         } finally {
@@ -769,8 +775,28 @@ export class CallReply {
         // (no cost); the segment waits and asks again inside its budget, like any other admission wait, instead of ending
         // the reply's audio there while the earlier audio is still playing.
         this.deps.signal('synthesis', this.signal.aborted || unneeded() ? 'aborted' : 'overloaded');
+        // R3 WP1: the wait was set by the audio ahead when it began. If the reply was held meanwhile, that audio is still
+        // to be heard: the segment waits on for it. Nothing was asked of the provider, so no attempt and no budget is used.
+        if (error.refusal === 'RATE_LIMITED' && production.index > 0 && !this.signal.aborted && !unneeded()
+          && (this.held || this.unplayedMs() > CALL_SPEECH_PACING.rateMarginMs)) {
+          startedAt += this.deps.now() - asked;
+          attempt -= 1;
+          continue;
+        }
         const openForMs = error.refusal === 'CIRCUIT_OPEN' ? route.admission.openForMs : null;
         if (await backOff(attempt, openForMs, 'admission_wait')) continue;
+        // R3 WP1 (the real call of 2026-12-30, replies 7 and 8): only the instance's own pace, lowered by an earlier turn's 429,
+        // holds this segment, and nothing was ever asked of the provider for it. Before the reply is given up it is asked for
+        // ONCE, as a first segment is (the person waits in silence): it borrows its token and waits only for a cooldown. A
+        // refusal by the provider is then final, so a real lack of capacity gets one more request and no retries.
+        if (error.refusal === 'RATE_LIMITED' && production.index > 0 && !lastAsk && !this.signal.aborted && !unneeded()) {
+          lastAsk = true;
+          retried = true;
+          startedAt = this.deps.now();
+          attempt = CALL_SPEECH_RETRY.maxAttempts - 1;
+          this.deps.signal('synthesis_retry', 'admission_wait');
+          continue;
+        }
         if (retried && !this.signal.aborted) this.deps.signal('synthesis_retry', 'exhausted');
         return fail(error.refusal === 'RATE_LIMITED');
       }

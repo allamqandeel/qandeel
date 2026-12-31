@@ -606,6 +606,95 @@ describe('RECOVERY-01 Task 9.1 closure — speech is asked for at the pace it is
     expect(h.adapter.requests).toHaveLength(SENTENCES.length);
   });
 
+  // The real call of 2026-12-30, reply 5: the time the reply was held counted as heard, so its last sentence waited 8 s
+  // for the instance's rate, and became the recovery line with 24 s of audio still to be played.
+  it('R3 WP1: the time a reply is held is not heard: a segment waits for the rate as long as the audio really ahead lasts, and nothing is lost', async () => {
+    let t = 0;
+    const waits: Array<{ aheadMs: number; waitMs: number }> = [];
+    const real = new SpeechAdmissionGuard({ maxInFlight: 4, maxQueued: 8, maxQueueWaitMs: 1_000, breakerErrors: 5, breakerWindowMs: 60_000, breakerOpenMs: 30_000 });
+    let reply: CallReply | null = null;
+    const admission = Object.assign(Object.create(real), {
+      enter: async (o: Parameters<SpeechAdmissionGuard['enter']>[0]) => {
+        waits.push({ aheadMs: o!.neededInMs!, waitMs: o!.maxRateWaitMs! });
+        // The third segment: held again while it waits, and the wait it was given runs out.
+        if (waits.length === 3) {
+          reply!.hold(9_000);
+          t += o!.maxRateWaitMs! + 1;
+          throw new SpeechAdmissionRefused('RATE_LIMITED');
+        }
+        return real.enter(o);
+      },
+    }) as SpeechAdmissionGuard;
+    const lines: string[] = [];
+    const h = await exchange({ charsPerChunk: 0.25 }, { now: () => t, sleep: () => new Promise(() => undefined), failureLine: (cause) => { lines.push(cause); return null; } }, { admission });
+    h.channel.reversible = true;
+    reply = h.reply;
+    h.reply.release(SENTENCES[0]!, CALM);
+    h.reply.release(SENTENCES[1]!, CALM);
+    await until(() => h.signals.filter((s) => s === 'synthesis:success').length === 2);
+    const produced = h.reply.producedMs;
+    // 1 s heard, then held for 4 s.
+    t = 1_000;
+    await h.play(0, 50);
+    h.reply.hold(5_000);
+    t = 5_000;
+    expect(h.reply.resume()).toBe(true);
+    h.reply.release(SENTENCES[2]!, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(() => waits.length >= 3);
+    expect(waits[2]).toEqual({ aheadMs: produced - 1_000, waitMs: Math.max(7_000, produced - 1_000 - CALL_SPEECH_PACING.rateMarginMs) });
+    await until(() => h.adapter.requests.length === 3);
+    expect(h.reply.resume()).toBe(true);
+    await until(h.finished);
+    expect(lines).toEqual([]);
+    expect(h.reply.producedMs).toBeGreaterThan(produced);
+  });
+
+  // The real call of 2026-12-30 (second), replies 7 and 8: after two refusals of an EARLIER turn the instance's own pace fell to
+  // 7 a minute. The voice service accepted everything it was asked from then on, yet both replies ended with the recovery
+  // line, because the server gave the last segment up without asking for it.
+  const paceRefuses = (clock: ReturnType<typeof virtualClock>) => {
+    const asks: Array<boolean> = [];
+    const real = new SpeechAdmissionGuard({ maxInFlight: 4, maxQueued: 8, maxQueueWaitMs: 1_000, breakerErrors: 5, breakerWindowMs: 60_000, breakerOpenMs: 30_000 });
+    const admission = Object.assign(Object.create(real), {
+      enter: async (o: Parameters<SpeechAdmissionGuard['enter']>[0]) => {
+        asks.push(o!.first === true);
+        // The pace has no room for a later segment: its whole wait passes.
+        if (!o!.first) { await clock.extra.sleep(o!.maxRateWaitMs! + 1); throw new SpeechAdmissionRefused('RATE_LIMITED'); }
+        return real.enter(o);
+      },
+    }) as SpeechAdmissionGuard;
+    return { asks, admission };
+  };
+
+  it('R3 WP1: a segment the instance’s own pace held past its budget is asked for once before the reply is given up: the reply is whole', async () => {
+    const clock = virtualClock();
+    const { asks, admission } = paceRefuses(clock);
+    const lines: string[] = [];
+    const h = await exchange({}, { ...clock.extra, failureLine: (cause) => { lines.push(cause); return null; } }, { admission });
+    h.reply.release(SENTENCES[0]!, CALM);
+    h.reply.release(SENTENCES[1]!, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(h.finished);
+    expect(lines).toEqual([]);
+    expect(h.adapter.requests).toHaveLength(2);
+    expect(asks.filter((first) => first)).toHaveLength(2);
+    expect(h.signals).toEqual(expect.arrayContaining(['synthesis_retry:recovered']));
+  });
+
+  it('R3 WP1: that one request is the last: refused by the voice service, the temporary line follows and nothing more is asked', async () => {
+    const clock = virtualClock();
+    const { admission } = paceRefuses(clock);
+    const lines: string[] = [];
+    const h = await exchange({ script: [null, ...Array.from({ length: 3 }, () => new SpeechSynthesisFailure('OVERLOADED', false, true))] }, { ...clock.extra, failureLine: (cause) => { lines.push(cause); return null; } }, { admission });
+    h.reply.release(SENTENCES[0]!, CALM);
+    h.reply.release(SENTENCES[1]!, CALM);
+    h.reply.generationEnded('COMPLETE');
+    await until(h.finished);
+    expect(lines).toEqual(['SPEECH_BUSY']);
+    expect(h.adapter.requests).toHaveLength(2);
+  });
+
   it('interrupted while paced: no segment is asked for after the barge-in (no audio made for nothing)', async () => {
     const clock = virtualClock();
     const h = await exchange({ charsPerChunk: 0.25 }, { now: clock.now });

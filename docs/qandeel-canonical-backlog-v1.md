@@ -254,7 +254,7 @@ as a side effect of another task.
 | `QAN-BL-NAV-02` | Analysis Replay | `S7-05 — Replay Final Integration, Device Proof & Stage Closure` | `MEDIUM` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-VOICE-01` | Personal Voice / Live Call Runtime + Durable Audio Source | `QAN-BL-CW-09` | `HIGH` | `MERGED — CARRIED` |
 | `QAN-BL-AUTH-01` | Mobile Product Sign-In Gateway | `T-14 — Mobile Product Sign-In Gateway v1` | `HIGH` | `CLOSED — TOMBSTONE` |
-| `QAN-BL-VIS-01` | Heavy-History / Long-Term Living Analysis World Density + LOD Stress Proof | `R3 — Functional Corrections & Core Readiness` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-VIS-01` | Heavy-History / Long-Term Living Analysis World Density + LOD Stress Proof | `R3 — Functional Corrections & COSMOS Completion` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-CTX-01` | Runtime-backed Conversational Relevance | `R1 — Project Control Reset` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-CW-01` | Owner Deletion Does Not Reach the Public DRAFT Source-Content Derivative (`ASSURE-F05`) | `S5-02 — Publishing + Rights + Draft/Review + Privacy Closure` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-LANTERN-01` | Lantern Gateway Identity Moment v1 — Creative / Motion / Interaction Realization | `R11 — Brand, Complete Product Experience & Store Readiness` | `HIGH` | `DEFERRED — OWNED` |
@@ -270,7 +270,7 @@ as a side effect of another task.
 | `QAN-BL-A11Y-01` | Reduce Motion Read Only at Launch by the T-10 Camera / Temporal Motion Hooks | `VPORT-02 — Timeline + Orientation Chrome + P2 Final Coherence` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-NOTIF-01` | Native Push, OS Permission and Platform Delivery for the A3-01 Activity Spine | `A3-02 — Native Push, Permission & Platform Delivery Integration` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-NOTIF-02` | No Proactive QANDEEL Gate and No Proactive Event Producer | `R4 — Final Integrated Real Experience` | `HIGH` | `DEFERRED — OWNED` |
-| `QAN-BL-NOTIF-03` | No User-Requested Exact-Time Reminder Runtime and No Reminder Event Producer | `R3 — Functional Corrections & Core Readiness` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-NOTIF-03` | No User-Requested Exact-Time Reminder Runtime and No Reminder Event Producer | `R3 — Functional Corrections & COSMOS Completion` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-NOTIF-04` | No Security / Sign-in / Account Event Source for Activity | `R7 — Data Rights & User Protection` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-PRIV-02` | Export My Data Omits the Reader's Notifications & Activity Preferences and Context Mutes | `QAN-BL-PRIV-01` | `MEDIUM` | `MERGED — CARRIED` |
 | `QAN-BL-NOTIF-05` | Native Push Physical-Device Exit Gates (PD-01 … PD-09) | `R11 — Brand, Complete Product Experience & Store Readiness` | `HIGH` | `DEFERRED — OWNED` |
@@ -324,15 +324,15 @@ as a side effect of another task.
 | `QAN-BL-CI-03` | Android API 36 Emulator Boot Smoke: GitHub Runner Emulator Infrastructure (PO-WAIVED) | `R2 — CI & Engineering Efficiency` | `MEDIUM` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-PUB-REV-01` | Published Topic Revisions and Version-Continuous Public Discussion (PRE-LAUNCH BLOCKER) | `R8b — Public World & Replay Publishing Completion` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-VOICE-02` | Personal Voice Note Gate-Opening Conditions: the Open External Proof Conditions PC-S1 … PC-S7 and PC-D | `R5 — Legal, Consent, Safety & Providers` | `HIGH` | `DEFERRED — OWNED` |
-| `QAN-BL-VOICE-03` | A Real Android Recording Refused by the Voice Note Duration Proof (First AAC Frame of 1792 Ticks) | `R3 — Functional Corrections & Core Readiness` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-VOICE-03` | A Real Android Recording Refused by the Voice Note Duration Proof (First AAC Frame of 1792 Ticks) | `R3 — Functional Corrections & COSMOS Completion` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-VOICE-04` | Personal Voice Note Physical-Device Proof List (Call, Headset, TalkBack / VoiceOver, Sign-out Cycle, Backup Run, C-53, iOS Device) | `R4 — Final Integrated Real Experience` | `HIGH` | `DEFERRED — OWNED` |
-| `QAN-BL-MOB-01` | Local `expo-sqlite` Stores Fail After BACK and a Relaunch in the Same Process (`NullPointerException`) | `R3 — Functional Corrections & Core Readiness` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-MOB-01` | Local `expo-sqlite` Stores Fail After BACK and a Relaunch in the Same Process (`NullPointerException`) | `R3 — Functional Corrections & COSMOS Completion` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-VOICE-05` | QANDEEL's Voice Paid Evidence Not Run: Real Speed, Live-Transcript Quality, Voice Quality (D-S5, Speechmatics Realtime, P-1) and Their Preconditions | `QAN-BL-VOICE-02` | `HIGH` | `MERGED — CARRIED` |
 | `QAN-BL-VOICE-06` | Live Call Resume Residue on the Phone: a Drained Turn Not Answered, No REPLY_END for an Inherited Exchange, a Resent PLAYOUT Bounded by the Close | `S8B-06 — Native Call (CP3: the call UI and device acceptance)` | `MEDIUM` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-VOICE-07` | Live Call Launch Capacity Residue: an Instance Crash Loses an Uncommitted Utterance's Transcript; Cross-User First Audio Contention (#34 under SHIPPED) and the ≤ 2 s Live Focus P95 Target | `R10 — Capacity, Performance & Reliability` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-VOICE-08` | Live Call Endpointer on Real Speech: Room Sound on the Speaker Route Arms Utterance Ends | `R4 — Final Integrated Real Experience` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-04` | Thread Lifecycle Derivation Disagreement (`0070`): the Establishing CU Counts as Away From Its Own Thread, a Canonical Payload Is Refused and the Session's Analysis Stalls | `INTEL-04 — Thread Lifecycle Derivation Correction` | `HIGH` | `CLOSED — TOMBSTONE` |
-| `QAN-BL-MOB-02` | Written Composer on Android: the Last Composing Word Returns at the Start of the Next Message | `R3 — Functional Corrections & Core Readiness` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-MOB-02` | Written Composer on Android: the Last Composing Word Returns at the Start of the Next Message | `R3 — Functional Corrections & COSMOS Completion` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-VOICE-09` | Live Call 60-Minute Notice After a Late Rejoin: No CALL_ENDING Is Repeated on a Connection That Resumes Inside the Last Minute | `CALL-RELIABILITY-CLOSURE-01` | `LOW` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-INTEL-05` | Analysis Refusal Handling: a Deterministic Semantic-Establishment Refusal Is Treated as Transient (a Call Item Parks and Retries With No Terminal State; a Written Exchange's Chain Is Silently Skipped) | `QAN-BL-INTEL-32` | `MEDIUM` | `MERGED — CARRIED` |
 | `QAN-BL-INTEL-06` | In-Speech Incremental Understanding: long continuous speech receives no semantic/map updates before the call turn commits | `QAN-BL-INTEL-32` | `HIGH` | `MERGED — CARRIED` |
@@ -346,7 +346,7 @@ as a side effect of another task.
 | `QAN-BL-CW-08` | Shared World: No Navigation From a Semantic Place's Source to Its Position in the World's Conversation | `R1 — Project Control Reset` | `MEDIUM` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-VIS-02` | Replay's Personal Map Still Draws With the Pre-COSMOS Renderer (REPLAY-COSMOS-01) | `R4 — Final Integrated Real Experience` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-NAV-04` | No Full Personal Detail Surface Beyond the PEEK (PERSONAL-DETAIL-01) | `R1 — Project Control Reset` | `MEDIUM` | `CLOSED — TOMBSTONE` |
-| `QAN-BL-CI-04` | iOS World Gate (BG-10): Maestro Hangs Leave Cases NOT TESTED, Evidence Is Lost When the Job Is Cancelled, and the iPhone SE Cell Exceeds Its Time Budget | `R3 — Functional Corrections & Core Readiness` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-CI-04` | iOS World Gate (BG-10): Maestro Hangs Leave Cases NOT TESTED, Evidence Is Lost When the Job Is Cancelled, and the iPhone SE Cell Exceeds Its Time Budget | `R3 — Functional Corrections & COSMOS Completion` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-CI-05` | Test-Fixture Cleanup / CI Hygiene: the S8B-05 CP2 Spoken-Turn Proof Leaves Orphaned Ledger Usage and Rating Rows in the Shared CI Database | `R2 — CI & Engineering Efficiency` | `LOW` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-INTEL-07` | Semantic Understanding & Knowledge Formation Review: Topics Are Lost or Fragmented, and an Earlier Unanswered Turn Is Merged Into the Current Intent (H-3, O-2) — CRITICAL, Mandatory Release Blocker | `R4 — Final Integrated Real Experience` | `HIGH` | `VALIDATION — OPEN` |
 | `QAN-BL-VOICE-10` | Live-Call Spoken Reply Capacity: Vertex TTS Answers 429 Under Load and a Failed Reply Is Silent (F-01 Not Installed) (H-TTS) — Mandatory Release-Readiness Blocker | `QAN-BL-CAP-01` | `HIGH` | `MERGED — CARRIED` |
@@ -361,7 +361,7 @@ as a side effect of another task.
 | `QAN-BL-CI-07` | INTEL-RECOVERY-01`'s Merge-Time Exception EX-5: the Live-Call First-Audio Isolation Overlap (L2 `M1_SHIPPED`) Is Unexplained, the Later L2 Checks and the CALL-ATTR-01 Proof Were Never Run on GitHub | `QAN-BL-CAP-01` | `HIGH` | `MERGED — CARRIED` |
 | `QAN-BL-VIS-03` | Topic Relations (`0210`) Are Not Drawn on the Personal Map or in Replay | `MAP-RECOVERY-01 — Living Knowledge Map & Historical Replay Fidelity` | `MEDIUM` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-REPLAY-EXPORT-01` | Video Creation on the HONOR Proof Build Returned to «إنشاء فيديو» Without a File (Package Prepared, Export Audio Served, No Video Encoder Started; Cause Not Established) | `MAP-RECOVERY-01 — Living Knowledge Map & Historical Replay Fidelity` | `HIGH` | `CLOSED — TOMBSTONE` |
-| `QAN-BL-VIS-04` | During a Call, Each Live Turn Scrolls the Current World's Topic Sheet Back to the Top (the Rename Editor Survives, Its Buttons Slide Under the Call Box) | `R3 — Functional Corrections & Core Readiness` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-VIS-04` | During a Call, Each Live Turn Scrolls the Current World's Topic Sheet Back to the Top (the Rename Editor Survives, Its Buttons Slide Under the Call Box) | `R3 — Functional Corrections & COSMOS Completion` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-MOT-05` | Live Knowledge Motion: the Personal Map Does Not Show QANDEEL's Understanding Developing During a Call | `R4 — Final Integrated Real Experience` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-NAV-05` | «Go to this place» Does Nothing When a Knowledge Change Rebuilds the Map Under the Open PEEK (Freshness Race) | `R4 — Final Integrated Real Experience` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-VOICE-11` | Live Call Stalls After a Barge-In: the USER Half Is CLAIMED but Never PERMITted, and No Turn Commits Until a Server Restart — Production-Release Blocker | `VOICE-RECOVERY` | `HIGH` | `CLOSED — TOMBSTONE` |
@@ -388,11 +388,11 @@ as a side effect of another task.
 | `QAN-BL-VOICE-14` | Live Call: the Release Guard Releases the Provider's Internal-Channel Text (`[[/assistant]] (analysis: …`, `|final`), Which Is Then Spoken | `CALL-RELIABILITY-CLOSURE-01` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-VOICE-15` | Live Call: the 160-Token Answer Bound Cuts the Person's Meaning and Prepared Actions; a Malformed Tail Discards a Valid Earlier Action | `CALL-RELIABILITY-CLOSURE-01` | `MEDIUM` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-VOICE-16` | Live Call: a Resumed Connection Is Closed `4005 OVERLOADED` When the Phone's Resend Burst Queues Behind a Slow Database Answer | `CALL-RELIABILITY-CLOSURE-01` | `MEDIUM` | `CLOSED — TOMBSTONE` |
-| `QAN-BL-AI-10` | Replay / Video Action Field Shapes the Real Model Writes Are Refused: `part: recent with exchanges: N` as One Value, and `said` on `part: choose`; the Reply Announces a Replay That Is Not Prepared | `R3 — Functional Corrections & Core Readiness` | `MEDIUM` | `DEFERRED — OWNED` |
-| `QAN-BL-CI-12` | iOS Targeted Gate `ITG-T9`: the Flow Reads Arabic Only on an English Simulator, Its In-Call Return to the Conversation Is a Synthetic Touch the Simulator Drops, and `UT-3` Waits for What J3 Never Draws | `R3 — Functional Corrections & Core Readiness` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-AI-10` | Replay / Video Action Field Shapes the Real Model Writes Are Refused: `part: recent with exchanges: N` as One Value, and `said` on `part: choose`; the Reply Announces a Replay That Is Not Prepared | `R3 — Functional Corrections & COSMOS Completion` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-CI-12` | iOS Targeted Gate `ITG-T9`: the Flow Reads Arabic Only on an English Simulator, Its In-Call Return to the Conversation Is a Synthetic Touch the Simulator Drops, and `UT-3` Waits for What J3 Never Draws | `R3 — Functional Corrections & COSMOS Completion` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-VOICE-17` | Live Call Reversible Interruption (Protocol v4, `REPLY_RESUME`) on iOS: the Swift Engine Changes and Their Tests Were Never Compiled or Run, and Resumption Was Never Shown on an iPhone | `RECOVERY-01` Task 11 — QANDEEL iOS REAL EXPERIENCE` | `MEDIUM` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-VOICE-18` | Live Call Interruption: Resumption of a Held Reply Was Never Demonstrated on a Real Android Phone, and Its Documented Limits Remain (a False Numeral While QANDEEL Is Silent, an Acknowledgment Written as Letters, a Short Real Numeral Set Aside, the Stored Anchor of a Resumed Reply) | `QAN-BL-VOICE-08` | `MEDIUM` | `MERGED — CARRIED` |
-| `QAN-BL-VIS-06` | Personal World: Topic Names Crowd Each Other Where Topics Gather, and Choosing a Topic or Moving Between Topics Is Hard | `R3 — Functional Corrections & Core Readiness` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-VIS-06` | Personal World: Topic Names Crowd Each Other Where Topics Gather, and Choosing a Topic or Moving Between Topics Is Hard | `R3 — Functional Corrections & COSMOS Completion` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-VOICE-19` | Live Call Interruption on the iPhone Loudspeaker: Short Sounds Cut QANDEEL's Reply (Resumed by the Server) and a Person's Voice Over It Is Not Reliably Detected on the iPhone 11 Pro Max; Other iPhone Models Never Tried | `QAN-BL-VOICE-08` | `MEDIUM` | `MERGED — CARRIED` |
 | `QAN-BL-VOICE-20` | Live Call: Words the Recognizer Hears Below the Endpointer's Level While No Reply Is Held Wait for the Person's Next Loud Utterance | `R1 — Project Control Reset` | `LOW` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-VOICE-21` | Live Call Latency: Speech End to QANDEEL's First Audio 2.3 – 4.0 s, and a Call's First Reply About 0.9 s Slower (the First Provider Requests After an Idle Period) | `R4 — Final Integrated Real Experience` | `MEDIUM` | `DEFERRED — OWNED` |
@@ -401,7 +401,7 @@ as a side effect of another task.
 | `QAN-BL-CI-13` | iOS Targeted Gate `ITG-07` Requires the Person's Correction Before the Turn Settles, an Order the Live Attention Contract Does Not Promise; a Correction That Arrives After the Settlement Is Not Shown Live | `QAN-BL-CI-12` | `MEDIUM` | `MERGED — CARRIED` |
 | `QAN-BL-INTEL-21` | ISR-01 Retrieval: Secondary Performance and the Remaining Per-Item Read-Bar Paths (the Conversations Page, the Topic Page's Own Topic, `evidence_fence_v1`, `revision_readable_v1`, the Topic-Name Item's First-Name Read; the 50k Hybrid Query About 1.2 s; `verify-migration-0259` About 40 Minutes in CI) — Performance Only | `QAN-BL-INTEL-51` | `MEDIUM` | `MERGED — CARRIED` |
 | `QAN-BL-PUB-ERASE-01` | A Real Public World Publication Resting on a Deleted Conversation (a Published Replay's Public Experience) Is Held, Not Erased: the Product Behaviour Is Undecided (ISR-01 B-5) — Mandatory Before the Public World Launches | `R8b — Public World & Replay Publishing Completion` | `HIGH` | `DEFERRED — OWNED` |
-| `QAN-BL-INTEL-22` | ISR-01 Sensitive Inference Residue (B-4, `0255`): the Check Cannot Tell a Self-Disclosure From a Statement About Another Person, Re-evaluation of Already-Formed Knowledge Is Not Scheduled, Historical Replay Names Are Not Re-checked — PRIVACY, Activation Blocker | `R3 — Functional Corrections & Core Readiness` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-22` | ISR-01 Sensitive Inference Residue (B-4, `0255`): the Check Cannot Tell a Self-Disclosure From a Statement About Another Person, Re-evaluation of Already-Formed Knowledge Is Not Scheduled, Historical Replay Names Are Not Re-checked — PRIVACY, Activation Blocker | `R3 — Functional Corrections & COSMOS Completion` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-23` | ISR-01 Live Attention: an Evaluation Already in Flight at a Mode Change May Still Be Paid Once Before the Next Committed Turn Stops the Lane (Its Result Is Refused by the Commit Fence) — Cost Only | `QAN-BL-ECON-02` | `LOW` | `MERGED — CARRIED` |
 | `QAN-BL-PROD-15` | ISR-01 ARC 1 Deploy Order: the API Requires Migrations `0258` and Later Applied First; Without Them Its Checks Fail Closed | `QAN-BL-PROD-06` | `LOW` | `MERGED — CARRIED` |
 | `QAN-BL-INTEL-24` | ISR-01 Provider Refusal Classification Residue (`0260`): the LEGACY Semantic Chain Records a Consent Refusal as `PROVIDER_REJECTED`, and Live Attention Backs Off on It as `PROVIDER_FAILED | `E1 — Controlled Engineering Cleanup` | `MEDIUM` | `DEFERRED — OWNED` |
@@ -409,7 +409,7 @@ as a side effect of another task.
 | `QAN-BL-VOICE-22` | ISR-01 `VOICE_RECORDING_V5` Residue (`0261`): Resuming a Call Already `ACTIVE` When V5 Becomes Current Does Not Re-check the Voice Consent (Segment Writes Do) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `LOW` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-INTEL-26` | ISR-01 Bar Residue (`0266`): the Person's Own Tables Are Readable by Row-Level Security Through the Data API, Without the Bar (a Deleted Conversation's Turns Until Its Run Erases Them; a Barred, Never-Erased Item for Good) — PRIVACY, Activation Blocker | `PROTECTION-MEMORY-CONTROL-01 — Protection & Memory Control Completion` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-INTEL-27` | ISR-01 `verify-migration-0259` Does Not Finish Within 20 Minutes on the Development PC (It Stalls After Scenario E2, With and Without `0268`); a Killed Run Leaves a Backend Holding Locks | `R1 — Project Control Reset` | `MEDIUM` | `CLOSED — TOMBSTONE` |
-| `QAN-BL-MOB-07` | iOS: the First Screen Says Nothing When the Server Is Unreachable or Its Certificate Is Not Trusted | `R3 — Functional Corrections & Core Readiness` | `LOW` | `DEFERRED — OWNED` |
+| `QAN-BL-MOB-07` | iOS: the First Screen Says Nothing When the Server Is Unreachable or Its Certificate Is Not Trusted | `R3 — Functional Corrections & COSMOS Completion` | `LOW` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-28` | ISR-01 `verify-migration-0266.mjs:402` Asserts a Literal Row Count (4) That the Static Verifier-Hazard Contract Refuses (H4) | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `LOW` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-INTEL-29` | ISR-01 Stage 2 Interpretation Residue: What Must Be Settled Before `INTERPRETATION` / `CONSOLIDATION` / `RECONCILIATION` Is Switched to `ACTIVE` for Anyone — Activation Blocker | `QAN-BL-INTEL-32` | `HIGH` | `MERGED — CARRIED` |
 | `QAN-BL-INTEL-30` | ISR-01 Future Engineering Review of the Semantic Path (Verification Cost, Source-Text Contract Censuses, Retired-Chain Removal) — Non-Blocking | `E1 — Controlled Engineering Cleanup` | `MEDIUM` | `DEFERRED — OWNED` |
@@ -425,7 +425,7 @@ as a side effect of another task.
 | `QAN-BL-INTEL-35` | ISR-01 Attribution Quality (A1-A1) Below the Baseline at the Stage 3 Hybrid — Not Passed | `QAN-BL-INTEL-32` | `MEDIUM` | `MERGED — CARRIED` |
 | `QAN-BL-INTEL-36` | ISR-01 Late Live Corrections (A1-L2) Not Applied During Calls — Not Passed | `QAN-BL-INTEL-32` | `MEDIUM` | `MERGED — CARRIED` |
 | `QAN-BL-INTEL-37` | ISR-01 Automatic Knowledge Repair (A1-C4) Far Below the ≥ 90 % Target — Not Passed | `QAN-BL-INTEL-32` | `MEDIUM` | `MERGED — CARRIED` |
-| `QAN-BL-INTEL-38` | ISR-01 Interpretation Decision Auditability: Request Payloads (Topics Shown, possiblySame Marks) Are Not Retained | `R3 — Functional Corrections & Core Readiness` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-38` | ISR-01 Interpretation Decision Auditability: Request Payloads (Topics Shown, possiblySame Marks) Are Not Retained | `R3 — Functional Corrections & COSMOS Completion` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-39` | ISR-01 ARC 1 Independent Acceptance (G4-E) Incomplete — Environmentally Interrupted — Not Passed | `QAN-BL-INTEL-32` | `HIGH` | `MERGED — CARRIED` |
 | `QAN-BL-BRAND-01` | ANDEEL Brand Migration: Database-Versioned Consent and Disclosure Texts Still Name «قنديل» / QANDEEL (a Brand-Only Re-Version Would Ask Every Person Again) | `R5 — Legal, Consent, Safety & Providers` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-BRAND-02` | ANDEEL Brand Migration: Real-Model Self-Identification and the Spoken «أنديل» Are Proven Only Deterministically (No Paid Check Run) | `QAN-BL-INTEL-32` | `MEDIUM` | `MERGED — CARRIED` |
@@ -433,28 +433,29 @@ as a side effect of another task.
 | `QAN-BL-BRAND-04` | ANDEEL Brand Migration: the Public World Is Invoked Only by `@qandeel` (the Database Rule of `0147`); No `@andeel | `R8b — Public World & Replay Publishing Completion` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-40` | ISR-01 Stage 4 Formal Acceptance: Original Thresholds Not Met, Sealed Acceptance Not Run, Production Activation Not Authorized — Not Passed | `QAN-BL-INTEL-32` | `HIGH` | `MERGED — CARRIED` |
 | `QAN-BL-INTEL-41` | ISR-01 Stage 5 Pre-Launch Carry-Forward: Efficient Use of the Knowledge Vault and the Conversational Benefit of Readings, the Personal Picture and Pending Matters Are Not Demonstrated | `QAN-BL-INTEL-32` | `HIGH` | `MERGED — CARRIED` |
-| `QAN-BL-INTEL-42` | ISR-01 Knowledge Integrity Findings Open at the Stage 4 Development Closure: Grouped-Knowledge Detail Loss, Dependent Review, Transient Knowledge, Stale Pending Matters, Context Capacity, Attribution | `R3 — Functional Corrections & Core Readiness` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-42` | ISR-01 Knowledge Integrity Findings Open at the Stage 4 Development Closure: Grouped-Knowledge Detail Loss, Dependent Review, Transient Knowledge, Stale Pending Matters, Context Capacity, Attribution | `R3 — Functional Corrections & COSMOS Completion` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-43` | ISR-01 Migration 0290 Makes Every Fenced Knowledge Write Cost More: the Widened "Barred" Definition Is Evaluated per Row (Verifier 0218's 20,000-Row Statement 118 s to 214 s Against a 300 s Limit on the Development PC) | `QAN-BL-INTEL-51` | `MEDIUM` | `MERGED — CARRIED` |
-| `QAN-BL-INTEL-44` | ISR-01 Shared Disclosure Check: the Request Declares an Empty List Without Its Items When a Reply Has No Claim Span (the Shape the Provider Refused in the Personal Capture) | `R3 — Functional Corrections & Core Readiness` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-44` | ISR-01 Shared Disclosure Check: the Request Declares an Empty List Without Its Items When a Reply Has No Claim Span (the Shape the Provider Refused in the Personal Capture) | `R3 — Functional Corrections & COSMOS Completion` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-45` | ANDEEL — Intelligent Knowledge Retention & Evolution: Low-Value Information Is Kept as Durable Personal Knowledge (K6 2/12, then 5/12, Now 7/12) — Blocks General Production Activation and Public Release | `R4 — Final Integrated Real Experience` | `HIGH` | `DEFERRED — OWNED` |
-| `QAN-BL-INTEL-46` | ANDEEL — What the Person Asks of Their Topics Is Understood and Not Carried Out: a Join Refused for One Extra Field, a Confirmation Refused Because It Came Before the Question, Luna's Own Joins Refused Within 24 Hours; and a Corrected Ended Fact Becomes Current Again | `R3 — Functional Corrections & Core Readiness` | `HIGH` | `DEFERRED — OWNED` |
-| `QAN-BL-INTEL-47` | ANDEEL — A Reading Still Tells What the Person Asked to Be Forgotten When It Also Rests on Something Else — Blocks General Production Activation and Public Release | `R3 — Functional Corrections & Core Readiness` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-46` | ANDEEL — What the Person Asks of Their Topics Is Understood and Not Carried Out: a Join Refused for One Extra Field, a Confirmation Refused Because It Came Before the Question, Luna's Own Joins Refused Within 24 Hours; and a Corrected Ended Fact Becomes Current Again | `R3 — Functional Corrections & COSMOS Completion` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-47` | ANDEEL — A Reading Still Tells What the Person Asked to Be Forgotten When It Also Rests on Something Else — Blocks General Production Activation and Public Release | `R3 — Functional Corrections & COSMOS Completion` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-48` | ANDEEL — Two Completed Intelligence Capabilities Are Off When a Setting Is Missing, and Nothing Says So (Live-Call Attention, the Person's Topic Corrections) — Before Stage 6B Implementation | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-INTEL-49` | ANDEEL — A Confirmed Forgetting Is Answered "I Have Forgotten That" While the Memory Stays Active and Is Used Again — Blocks General Production Activation and Public Release | `INTEL-SEMANTIC-REVIEW-01 — Semantic Understanding & Knowledge Formation Review` | `HIGH` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-INTEL-50` | ANDEEL — Proactive Intelligence: Luna Is Not Told Whether She Chose a Day or an Hour, and the Operational Limits Stay Reviewable From Real Experience | `R4 — Final Integrated Real Experience` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-INTEL-51` | ANDEEL — A Very Large Vault: the Reply's Read Nears Its Time Limit at 15,000 Items, and a Reflection Finds Four of Six Long Stories and Is Sent the Name of Every Open Part of the Person's Life | `R10 — Capacity, Performance & Reliability` | `MEDIUM` | `DEFERRED — OWNED` |
-| `QAN-BL-INTEL-52` | ANDEEL — An Ordinary Sentence Is Taken as a Memory Correction by a Fixed Text Rule, and a True Memory Is Overwritten; a Confirmed "Forget It" With Two Matches Is Left Unfinished | `R3 — Functional Corrections & Core Readiness` | `HIGH` | `DEFERRED — OWNED` |
-| `QAN-BL-VOICE-24` | The First Live Understanding on the Map Freezes the App, and the Call's Microphone Audio Stops With It | `R3 — Functional Corrections & Core Readiness` | `HIGH` | `DEFERRED — OWNED` |
-| `QAN-BL-INTEL-55` | A Correction Understood During a Call Does Not Show on the Live Map When Its Turn Has Already Settled | `R3 — Functional Corrections & Core Readiness` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-52` | ANDEEL — An Ordinary Sentence Is Taken as a Memory Correction by a Fixed Text Rule, and a True Memory Is Overwritten; a Confirmed "Forget It" With Two Matches Is Left Unfinished | `R3 — Functional Corrections & COSMOS Completion` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-VOICE-24` | The First Live Understanding on the Map Freezes the App, and the Call's Microphone Audio Stops With It | `R3 — Functional Corrections & COSMOS Completion` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-55` | A Correction Understood During a Call Does Not Show on the Live Map When Its Turn Has Already Settled | `R3 — Functional Corrections & COSMOS Completion` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-SHARED-02` | Shared World: Proven Social Understanding and Useful Participation | `R8a — Shared World Completion` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-PUB-EXP-01` | Public World: The Whole Experience Proven, With ANDEEL's Understanding of the Content | `R8b — Public World & Replay Publishing Completion` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-MATCH-09` | Matching: Proven Quality of Fit, Reasons and Restraint | `R8c — Matching & Introductions Completion` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-DESIGN-01` | Final UI/UX and Visual Design Review of the Whole App | `R11 — Brand, Complete Product Experience & Store Readiness` | `HIGH` | `DEFERRED — OWNED` |
-| `QAN-BL-CONV-01` | Stop a Reply While It Is Being Written | `R3 — Functional Corrections & Core Readiness` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-CONV-01` | Stop a Reply While It Is Being Written | `R3 — Functional Corrections & COSMOS Completion` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-CONV-02` | A New Visit Opens the Last Conversation, and an Empty Conversation Is Recorded Before Any Interaction | `R3 — Functional Corrections & COSMOS Completion` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-LEGAL-03` | Legal Classification of ANDEEL's Voice Services in Egypt (NTRA) | `R5 — Legal, Consent, Safety & Providers` | `HIGH` | `DEFERRED — OWNED` |
-| `QAN-BL-INTEL-53` | The Official Architecture Serves the Person: Installed Consent, No Older Path, No Human Model Step in the Reply | `R3 — Functional Corrections & Core Readiness` | `HIGH` | `DEFERRED — OWNED` |
-| `QAN-BL-INTEL-54` | Personal Obligations Restored From Future Improvements: Preferences, State and Time, Address and Names, Lost Knowledge | `R3 — Functional Corrections & Core Readiness` | `HIGH` | `DEFERRED — OWNED` |
-| `QAN-BL-REPLAY-SEL-01` | Replay Selection: Leave a Part Out, Join Separate Parts, and Edit by Speaking | `R3 — Functional Corrections & Core Readiness` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-53` | The Official Architecture Serves the Person: Installed Consent, No Older Path, No Human Model Step in the Reply | `R3 — Functional Corrections & COSMOS Completion` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-INTEL-54` | Personal Obligations Restored From Future Improvements: Preferences, State and Time, Address and Names, Lost Knowledge | `R3 — Functional Corrections & COSMOS Completion` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-REPLAY-SEL-01` | Replay Selection: Leave a Part Out, Join Separate Parts, and Edit by Speaking | `R3 — Functional Corrections & COSMOS Completion` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-LEGAL-01` | Terms, Privacy Policy, Support and Contact, Version, and the Public Repository's Licence | `R5 — Legal, Consent, Safety & Providers` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-LEGAL-02` | Age Rule and Launch Countries | `R5 — Legal, Consent, Safety & Providers` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-SAFE-02` | Six Safety Replies: Language, Independent Review and a Crisis Policy | `R5 — Legal, Consent, Safety & Providers` | `HIGH` | `DEFERRED — OWNED` |
@@ -483,7 +484,7 @@ as a side effect of another task.
 | `QAN-BL-ACT-01` | Every Approved Function Is Activated and Qualified, Not Only Merged | `R12 — Final Integrated Product Acceptance & Launch` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-CI-18` | The Expo Dependency Check Has Failed for Over Twelve Weeks | `E1 — Controlled Engineering Cleanup` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-CI-19` | Repeated Full Cycles, One Long Path, and No Required Checks on main | `R2 — CI & Engineering Efficiency` | `MEDIUM` | `CLOSED — TOMBSTONE` |
-| `QAN-BL-NAV-07` | iPhone: a Tap on a World Tab Leaves the App in the Personal Conversation | `R3 — Functional Corrections & Core Readiness` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-NAV-07` | iPhone: a Tap on a World Tab Leaves the App in the Personal Conversation | `R3 — Functional Corrections & COSMOS Completion` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-ENG-01` | The Previous Map Renderer Is Still in the Code | `E1 — Controlled Engineering Cleanup` | `LOW` | `DEFERRED — OWNED` |
 
 ---
@@ -492,11 +493,11 @@ as a side effect of another task.
 
 Open items by step. *Archive* gives the lines of the earlier register that stay in force.
 
-## 5.R3 — Functional Corrections & Core Readiness
+## 5.R3 — Functional Corrections & COSMOS Completion
 
 ### `QAN-BL-CI-04` — iOS World Gate (BG-10): Maestro Hangs Leave Cases NOT TESTED, Evidence Is Lost When the Job Is Cancelled, and the iPhone SE Cell Exceeds Its Time Budget
 
-- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 4 — Required verification & acceptance · **Severity:** `MEDIUM` · **Release blocker:** yes
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 4 — Required verification & acceptance · **Severity:** `MEDIUM` · **Release blocker:** yes
 - **Present truth:** The iPhone World gate has no full pass on the merged head: no case failed, several were not tested because a machine was not given. Evidence is lost when a job is cancelled. **R2 WP1 (local, 2026-12-29):** the evidence change is on current code and also covers the short case list added since; no iPhone run has exercised it. **Run 52610201093 (2026-12-30):** no case failed; iPhone 17 English passed; `X-PAN-ZOOMED` on the SE stays NOT TESTED because dimmed beads fall under the tool's size floor and the fixed rail covers two of five ([report](final-roadmap/ANDEEL_R2_PROGRESS_AND_COMPARISON_REPORT_v1.md) §3). **Run 52645834439 on `main` (2026-12-30): one FAIL and four more cases NOT TESTED, owned by `QAN-BL-NAV-07` (R3);** the five Arabic cases open before passed. R2 criterion 8 is NOT MET. Moved from R2 to R3 by the Product Owner on 2026-12-30, still a release blocker.
 - **Remaining work:** Keep evidence on cancellation (PR #406), correct the identity rule of one case, then one clean result. The Product Owner accepted on 2026-12-29 that real-device evidence may stand for an equivalent case; the R2 contract names which.
 - **Carries:** `QAN-BL-CI-01`, `QAN-BL-CI-06` (§6.1)
@@ -505,7 +506,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 ### `QAN-BL-CI-12` — iOS Targeted Gate `ITG-T9`: the Flow Reads Arabic Only on an English Simulator, Its In-Call Return to the Conversation Is a Synthetic Touch the Simulator Drops, and `UT-3` Waits for What J3 Never Draws
 
-- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 4 — Required verification & acceptance · **Severity:** `MEDIUM` · **Release blocker:** yes
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 4 — Required verification & acceptance · **Severity:** `MEDIUM` · **Release blocker:** yes
 - **Present truth:** ITG-T9 and UT-1 failed again on the merged head; the flow still waits for Arabic only on an English simulator. The prepared correction is on an old branch that conflicts widely; its own commit is three files. On `main` (run 52527151624, 2026-12-29) the gate stopped earlier, at `ITG-03`, and seven later cases were not reached. It is traced to the app and owned as `QAN-BL-VOICE-24` (R3); the overloaded test machine makes it worse. **R2 WP1 (local, 2026-12-29):** language, first request, hold across a reconnection, the dropped tap and `UT-3` are corrected; no iPhone run has exercised them. `ITG-07` stays as it is: the Product Owner decided on 2026-12-29 that a late correction must show live, so a failure there is the app's, `QAN-BL-INTEL-55` (R3). **After WP1:** every case passed on `main` (run 52645834410); on WP3 (run 52653233570) `ITG-T9` and `UT-1` failed and `UT-2`, `UT-3` were NOT TESTED, on a machine at load 161. It stays open, moved from R2 to R3 by the Product Owner on 2026-12-30, still a release blocker.
 - **Remaining work:** One change to one script for the four cases (language, first request, order of the correction, hold across a reconnection), then one passing run. `ITG-03` is not changed to hide `QAN-BL-VOICE-24`: until R3 corrects it, a failure there is recorded as that defect.
 - **Carries:** `QAN-BL-CI-13`, `QAN-BL-CI-15`, `QAN-BL-CI-16` (§6.1)
@@ -514,7 +515,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 ### `QAN-BL-VIS-01` — Heavy-History / Long-Term Living Analysis World Density + LOD Stress Proof
 
-- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 4 — Required verification & acceptance · **Severity:** `HIGH` · **Release blocker:** no
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 4 — Required verification & acceptance · **Severity:** `HIGH` · **Release blocker:** no
 - **Present truth:** No heavy-history or dense-world stress proof was found on the current COSMOS renderer; the entry still describes the I-08B1 world, which no world draws any more. HONOR evidence: 150 emerging marks covered 60% of the width and took taps.
 - **Remaining work:** Fix a target history size with the Product Owner, seed it, measure Personal, Shared and Public on a phone, and correct what fails. Part of **Knowledge World Scalability, Navigation & Live Understanding** (Roadmap §5).
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 870–913.
@@ -522,7 +523,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 ### `QAN-BL-NOTIF-03` — No User-Requested Exact-Time Reminder Runtime and No Reminder Event Producer
 
-- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 1 — Mandatory functional completion · **Severity:** `MEDIUM` · **Release blocker:** no
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `MEDIUM` · **Release blocker:** no
 - **Present truth:** No reminder runtime or producer exists; the app tells the model it cannot promise an exact time. It is part of the first release (D-02).
 - **Remaining work:** Capture, schedule, change and cancel a reminder, deliver it at its time, with approved words. No promise of an exact time is made before this works.
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 2163–2179.
@@ -530,7 +531,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 ### `QAN-BL-VOICE-03` — A Real Android Recording Refused by the Voice Note Duration Proof (First AAC Frame of 1792 Ticks)
 
-- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 2 — Mandatory safety, privacy & reliability · **Severity:** `HIGH` · **Release blocker:** no
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 2 — Mandatory safety, privacy & reliability · **Severity:** `HIGH` · **Release blocker:** no
 - **Present truth:** Still open in code: the server refuses any recording whose first sound frame is not exactly 1024 ticks. Some Android encoders write 1792, so on those phones every voice note would fail for good.
 - **Remaining work:** Approve the first-frame rule, change the check, flip the fixtures
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 3883–3905.
@@ -538,7 +539,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 ### `QAN-BL-MOB-01` — Local `expo-sqlite` Stores Fail After BACK and a Relaunch in the Same Process (`NullPointerException`)
 
-- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 2 — Mandatory safety, privacy & reliability · **Severity:** `HIGH` · **Release blocker:** yes
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 2 — Mandatory safety, privacy & reliability · **Severity:** `HIGH` · **Release blocker:** yes
 - **Present truth:** Still present in pattern: five stores hold one SQLiteStorage handle for the process and none reopens it.
 - **Remaining work:** One shared reopen-on-failure wrapper, a visible failure for a lost write, proof on a phone (BACK then relaunch) for each store
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 3930–3949.
@@ -546,23 +547,23 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 ### `QAN-BL-MOB-02` — Written Composer on Android: the Last Composing Word Returns at the Start of the Next Message
 
-- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 2 — Mandatory safety, privacy & reliability · **Severity:** `MEDIUM` · **Release blocker:** no
-- **Present truth:** Not corrected: the composer is a plain controlled TextInput cleared through its value; nothing ends the keyboard composition.
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 2 — Mandatory safety, privacy & reliability · **Severity:** `MEDIUM` · **Release blocker:** no
+- **Present truth:** Not corrected: the composer is a plain controlled TextInput cleared through its value; nothing ends the keyboard composition. **R3 WP0 (2026-12-30):** cause shown on an Android emulator: text typed before the app clears the field brings the old word back, or loses the first typed letters ([report](final-roadmap/ANDEEL_R3_WP0_DIAGNOSTIC_REPORT_v1.md)).
 - **Remaining work:** End the composition on send; prove with two keyboards on a phone
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 4032–4052.
 - **Status:** `DEFERRED — OWNED`
 
 ### `QAN-BL-VIS-04` — During a Call, Each Live Turn Scrolls the Current World's Topic Sheet Back to the Top (the Rename Editor Survives, Its Buttons Slide Under the Call Box)
 
-- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 1 — Mandatory functional completion · **Severity:** `MEDIUM` · **Release blocker:** no
-- **Present truth:** No correction found: the sheet keeps the same scroll window and no commit since names this fault. Renaming during a call needs a scroll after each turn.
-- **Remaining work:** Find what remounts or resizes the sheet on each turn, correct it, and prove it in a live call. Part of **Knowledge World Scalability, Navigation & Live Understanding** (Roadmap §5).
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `MEDIUM` · **Release blocker:** no
+- **Present truth:** No correction found: the sheet keeps the same scroll window and no commit since names this fault. Renaming during a call needs a scroll after each turn. **R3 WP0 (2026-12-30):** not reproduced and its cause is still open; the earlier evidence rules out a remount of the sheet ([report](final-roadmap/ANDEEL_R3_WP0_DIAGNOSTIC_REPORT_v1.md)). **R3 WP1 (2026-12-30):** still not reproduced on the present code: on the Android emulator, in Arabic and at the HONOR's screen width, the sheet kept its place through live turns, a renamed topic, a re-read of the world, a lost connection and a change in the call box's height. No cause is proven, so nothing was changed ([report](final-roadmap/ANDEEL_R3_WP1_REPORT_v1.md)).
+- **Remaining work:** The steps were repeated on the HONOR on 2026-12-30 (three turns, a re-read, a rename from the server, a lost connection): the sheet did not move, so nothing was changed. The entry stays open until its exit condition is met. Part of **Knowledge World Scalability, Navigation & Live Understanding** (Roadmap §5).
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 5520–5537.
 - **Status:** `DEFERRED — OWNED`
 
 ### `QAN-BL-AI-10` — Replay / Video Action Field Shapes the Real Model Writes Are Refused: `part: recent with exchanges: N` as One Value, and `said` on `part: choose`; the Reply Announces a Replay That Is Not Prepared
 
-- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 1 — Mandatory functional completion · **Severity:** `MEDIUM` · **Release blocker:** no
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `MEDIUM` · **Release blocker:** no
 - **Present truth:** Half changed: Stage 5 reworded the instruction that caused the first bad shape. The validator still refuses person's words with "choose". Not re-run on the real model after the rewording, so a reply may still announce a Replay that is not prepared.
 - **Remaining work:** Accept the extra field harmlessly; re-run the Replay requests
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 7699–7733.
@@ -570,7 +571,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 ### `QAN-BL-VIS-06` — Personal World: Topic Names Crowd Each Other Where Topics Gather, and Choosing a Topic or Moving Between Topics Is Hard
 
-- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 1 — Mandatory functional completion · **Severity:** `MEDIUM` · **Release blocker:** no
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `MEDIUM` · **Release blocker:** no
 - **Present truth:** Not addressed: the only commits to COSMOS since Task 11 are the brand rename.
 - **Remaining work:** A label and selection rule for crowded areas that hides no topic, on both platforms, with the Product Owner's acceptance. Part of **Knowledge World Scalability, Navigation & Live Understanding** (Roadmap §5).
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 7885–7907.
@@ -578,7 +579,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 ### `QAN-BL-INTEL-22` — ISR-01 Sensitive Inference Residue (B-4, `0255`): the Check Cannot Tell a Self-Disclosure From a Statement About Another Person, Re-evaluation of Already-Formed Knowledge Is Not Scheduled, Historical Replay Names Are Not Re-checked — PRIVACY, Activation Blocker
 
-- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 2 — Mandatory safety, privacy & reliability · **Severity:** `HIGH` · **Release blocker:** yes
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 2 — Mandatory safety, privacy & reliability · **Severity:** `HIGH` · **Release blocker:** yes
 - **Present truth:** Only point 1 is still open: telling a statement about oneself from one about another person (second round of the attribution text). It is due before consent activation.
 - **Remaining work:** One attribution check round on the current Read text
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 8170–8219.
@@ -586,15 +587,15 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 ### `QAN-BL-MOB-07` — iOS: the First Screen Says Nothing When the Server Is Unreachable or Its Certificate Is Not Trusted
 
-- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 1 — Mandatory functional completion · **Severity:** `LOW` · **Release blocker:** no
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `LOW` · **Release blocker:** no
 - **Present truth:** Start-up phases other than sign-in still show a technical line, start-up failure offers no retry or way out, there is no app-wide offline state, and the call button is shown while calls are closed (`ProductRoot.tsx:94-111,186-215`; `call/CallViews.tsx:55-76`).
-- **Remaining work:** Approved words in simplified Modern Standard Arabic and English for starting, offline, unavailable and failed; a retry and a way out; interrupted actions (send, invite, publish) resume or say so; no call button where calls are closed. Proof on both phones.
+- **Remaining work:** Approved words in simplified Modern Standard Arabic and English for starting, offline, unavailable and failed; a retry and a way out; interrupted actions (send, invite, publish) resume or say so; no call button where calls are closed. Proof on both phones. Also (Product Owner, 2026-12-30, HONOR round; for R3 WP3): when a topic's new name is not kept, only the field's border changes (`LivingAnalysisMap.tsx`, `TopicNameActs`); it must say so in clear words. Seen again on the iPhone 11 Pro Max on 2026-12-30 (first on 2026-12-10): at the first launch iOS asks for the local network, the start-up read fails and is never repeated, so the app stays on the technical screen until it is closed and reopened. No correction of it was ever made.
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 8480–8500.
 - **Status:** `DEFERRED — OWNED`
 
 ### `QAN-BL-INTEL-38` — ISR-01 Interpretation Decision Auditability: Request Payloads (Topics Shown, possiblySame Marks) Are Not Retained
 
-- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 5 — Parallel engineering improvement · **Severity:** `MEDIUM` · **Release blocker:** no
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 5 — Parallel engineering improvement · **Severity:** `MEDIUM` · **Release blocker:** no
 - **Present truth:** An observability finding of Stage 3; due with the others before the final experience.
 - **Remaining work:** Add or accept the missing visibility
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 9008–9025.
@@ -602,7 +603,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 ### `QAN-BL-INTEL-42` — ISR-01 Knowledge Integrity Findings Open at the Stage 4 Development Closure: Grouped-Knowledge Detail Loss, Dependent Review, Transient Knowledge, Stale Pending Matters, Context Capacity, Attribution
 
-- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 2 — Mandatory safety, privacy & reliability · **Severity:** `HIGH` · **Release blocker:** no
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 2 — Mandatory safety, privacy & reliability · **Severity:** `HIGH` · **Release blocker:** no
 - **Present truth:** Knowledge integrity faults, partly corrected by 0311 and 0319; the rest is open.
 - **Remaining work:** List what is left on current main, correct it, prove it
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 9302–9325.
@@ -610,7 +611,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 ### `QAN-BL-INTEL-44` — ISR-01 Shared Disclosure Check: the Request Declares an Empty List Without Its Items When a Reply Has No Claim Span (the Shape the Provider Refused in the Personal Capture)
 
-- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 2 — Mandatory safety, privacy & reliability · **Severity:** `HIGH` · **Release blocker:** no
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 2 — Mandatory safety, privacy & reliability · **Severity:** `HIGH` · **Release blocker:** no
 - **Present truth:** The Shared disclosure check sends a list without an item type when a reply states none of the offered facts (`brain-shared-disclosure-judge.ts:48-49`). The provider refused the same shape 8 of 8 times in the Personal capture, so the expected effect is a Shared reply that is withheld. It has not been observed in Shared.
 - **Remaining work:** Correct the schema before any Shared privacy measurement (`QAN-BL-SHARED-01` depends on it); one provider check.
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 9353–9370.
@@ -618,7 +619,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 ### `QAN-BL-INTEL-46` — ANDEEL — What the Person Asks of Their Topics Is Understood and Not Carried Out: a Join Refused for One Extra Field, a Confirmation Refused Because It Came Before the Question, Luna's Own Joins Refused Within 24 Hours; and a Corrected Ended Fact Becomes Current Again
 
-- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 1 — Mandatory functional completion · **Severity:** `HIGH` · **Release blocker:** no
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `HIGH` · **Release blocker:** no
 - **Present truth:** Findings 1 to 4 are fixed (0303, 0306, 24-hour window removed); small leftovers.
 - **Remaining work:** Confirm and close leftovers
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 9401–9421.
@@ -626,7 +627,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 ### `QAN-BL-INTEL-47` — ANDEEL — A Reading Still Tells What the Person Asked to Be Forgotten When It Also Rests on Something Else — Blocks General Production Activation and Public Release
 
-- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 2 — Mandatory safety, privacy & reliability · **Severity:** `HIGH` · **Release blocker:** yes
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 2 — Mandatory safety, privacy & reliability · **Severity:** `HIGH` · **Release blocker:** yes
 - **Present truth:** Corrected at the database level through `0324`; the PR #445 record reports criterion A3 as met (8 of 8 forgotten facts absent from later requests, synthetic). This entry's own exit condition is not yet reconciled with that result.
 - **Remaining work:** Reconcile this exit condition with the `0324` evidence. If one case is not covered, run only that case.
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 9422–9461.
@@ -634,7 +635,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 ### `QAN-BL-INTEL-52` — ANDEEL — An Ordinary Sentence Is Taken as a Memory Correction by a Fixed Text Rule, and a True Memory Is Overwritten; a Confirmed "Forget It" With Two Matches Is Left Unfinished
 
-- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 2 — Mandatory safety, privacy & reliability · **Severity:** `HIGH` · **Release blocker:** yes
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 2 — Mandatory safety, privacy & reliability · **Severity:** `HIGH` · **Release blocker:** yes
 - **Present truth:** Most letters are corrected on main (0315, 0317, 0319, 0320, 0321, 0323). Open: (p) an unclear yes can forget a fact with no undo; (k) the list shows only the newest 500; also l, m, n, q, r.
 - **Remaining work:** Resolve (p), an unclear "yes" that can forget a fact with no way back: the unclear answer changes nothing and stays a question. Then (k), the memory list shows only the newest 500; (n) the phone check; (r) a second conversation round; and the wrong-target residue (A10, NOT MET). (p) is due before real personal data; (k) before release.
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 9569–9623.
@@ -642,26 +643,26 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 ### `QAN-BL-VOICE-24` — The First Live Understanding on the Map Freezes the App, and the Call's Microphone Audio Stops With It
 
-- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 2 — Mandatory safety, privacy & reliability · **Severity:** `HIGH` · **Release blocker:** yes
-- **Present truth:** Microphone packets pass through the app's JavaScript thread. In all five iPhone simulator runs with kept evidence, that audio stopped just after the first mark of understanding reached the map: 0.8 to 1.8 s in three runs, over 3 s in two. Past 3 s the server ends the connection (`4008 SILENCE`) and the call reconnects. The test machine was heavily overloaded, and the longest stops came under the heaviest load. What the app does at that moment to block itself is not yet identified, and the stop has not been measured on a real phone; an unexplained 2.36 s frame was seen once in a call on a real Android phone (`INTEL-LIVE-01`, V-8), and a link to it is not shown.
-- **Remaining work:** Find what runs when the first mark arrives and take it off the call's path, or make sending the microphone independent of drawing. Do not raise the 3 s limit to hide it. Measure on a real Android phone and a real iPhone.
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 2 — Mandatory safety, privacy & reliability · **Severity:** `HIGH` · **Release blocker:** yes
+- **Present truth:** Microphone packets pass through the app's JavaScript thread. In all five iPhone simulator runs with kept evidence, that audio stopped just after the first mark of understanding reached the map: 0.8 to 1.8 s in three runs, over 3 s in two. Past 3 s the server ends the connection (`4008 SILENCE`) and the call reconnects. The test machine was heavily overloaded, and the longest stops came under the heaviest load. What the app does at that moment to block itself is not yet identified, and the stop has not been measured on a real phone; an unexplained 2.36 s frame was seen once in a call on a real Android phone (`INTEL-LIVE-01`, V-8), and a link to it is not shown. **R3 WP0 (2026-12-30):** any stop of the app's own thread over 3 s ends the connection, with or without the map: reproduced on a loaded Android emulator before any mark. In three of the four long iPhone stops with a processor reading, the app's processor use fell, which fits waiting more than computing. Why the first iPhone mark starts it is not proven, and no phone has been measured ([report](final-roadmap/ANDEEL_R3_WP0_DIAGNOSTIC_REPORT_v1.md)). **R3 WP1 (local, 2026-12-30):** the microphone is sent by the native call module, not by the app's own thread, and the map no longer makes that thread wait for the render thread. On the Android emulator the app was stopped for 5 s inside a live call: the voice kept reaching the server and the call stayed on one connection. The iPhone part is written and has not been compiled or run ([report](final-roadmap/ANDEEL_R3_WP1_REPORT_v1.md)).
+- **Remaining work:** Compile and test the iPhone part; measure both phones; find what stops the iPhone's app at the first mark (the separate sending of the voice does not prove that the freeze itself is gone). Also found on the iPhone on 2026-12-30: a reply the phone paused while the microphone sent nothing stayed paused for 7.4 s, because the server resumes it only when microphone audio arrives. The real call of 2026-12-30 confirmed it: four of five mutes paused the reply for 2.3 – 3.3 s, because the muted phone still detects speech (iPhone; the Android code does the same). Corrected locally on 2026-12-30: a muted phone no longer pauses the reply, the server decides a paused reply at the mute, and the mute ends what the person was saying: it is answered without waiting for the unmute. Tried on both phones on 2026-12-30 with a stand-in recognizer: every reply went on whole through a mute, and on the iPhone three of three spoken-then-muted turns were answered while muted. The 3 s limit is unchanged. **A second, separate defect, seen in the real iPhone call of 2026-12-30:** the mute and every other button stopped answering during the call while both of the app's threads kept running (no stop over 0.14 s until second 161), so it is not this freeze. No mute reached the server before second 165.8; the mute, the unmute and the end worked after that. Its cause is not known: the free call whose buttons worked had begun in an empty conversation too, and neither an Android emulator told the same live understanding nor two more free iPhone calls (85 s and 96 s, 32 mute presses, all answered) reproduced it; both were shorter than the failed call ([report](final-roadmap/ANDEEL_R3_WP1_REPORT_v1.md) §10, `I-5`). Reproduce it, find the cause, and prove on the iPhone that the call's buttons answer throughout. **Product Owner, 2026-12-30:** the buttons defect stays open and blocks release. The first suitable build of the coming work records each touch, the buttons' state and the layer that received it, and the defect is checked before the final acceptance ([closure](final-roadmap/ANDEEL_R3_WP1_CONDITIONAL_CLOSURE_v1.md)).
 - **Done when:** On both phones, live understanding appears during speech with no audio gap a person could lose words in, and `ITG-03` passes without its repeat.
 - **Source:** R2 diagnosis of `ITG-03` (2026-12-29); runs 52527151624, 52505948275, 52423230713, 52222613434, 52163316044; `live-call-session.ts:274`, `live-call-client.ts:523`. Admitted by R1 (2026-12-29).
 - **Status:** `DEFERRED — OWNED`
 
 ### `QAN-BL-INTEL-55` — A Correction Understood During a Call Does Not Show on the Live Map When Its Turn Has Already Settled
 
-- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 1 — Mandatory functional completion · **Severity:** `HIGH` · **Release blocker:** yes
-- **Present truth:** When a correction arrives after its turn settles, it is understood, but migration 0204's writer refuses its live events (`STALE_AFTER_SETTLEMENT`), so the map keeps showing the earlier understanding during the call. What is kept for good is corrected. Seen in two iPhone gate runs (49271506665 and 51916530778), about 0.6 s late in both.
-- **Remaining work:** The Product Owner decided on 2026-12-29 ([decision](final-roadmap/ANDEEL_R1_INTEGRATION_AND_R2_CONTINUATION_PO_DECISION_2026-12-29.md), point 4): the effect of a correction shows on the live map as soon as it is understood and accepted, without waiting for the call to end or the map to be reopened. Keep knowledge, history and Replay intact, and add no needless provider cost. The Vision Review decides how it looks. Not started; `ITG-07` is not weakened.
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `HIGH` · **Release blocker:** yes
+- **Present truth:** When a correction arrives after its turn settles, it is understood, but migration 0204's writer refuses its live events (`STALE_AFTER_SETTLEMENT`), so the map keeps showing the earlier understanding during the call. What is kept for good is corrected. Seen in two iPhone gate runs (49271506665 and 51916530778), about 0.6 s late in both. **R3 WP1 (local, 2026-12-30):** migration 0325 records such a result with its events at the time it was understood. On the Android emulator, in a live call with free stand-in providers, a correction that came 1.8 s after its turn settled changed the map during the call ([report](final-roadmap/ANDEEL_R3_WP1_REPORT_v1.md)).
+- **Remaining work:** The Product Owner decided on 2026-12-29 ([decision](final-roadmap/ANDEEL_R1_INTEGRATION_AND_R2_CONTINUATION_PO_DECISION_2026-12-29.md), point 4): the effect of a correction shows on the live map as soon as it is understood and accepted, without waiting for the call to end or the map to be reopened. Keep knowledge, history and Replay intact, and add no needless provider cost. R3 decides how it looks, within the present design. The correction is built locally; both phones and `ITG-07` on iPhone remain. `ITG-07` is not weakened.
 - **Done when:** On a real Android phone and a real iPhone, a correction spoken before or after its turn settles changes the live map during the call; the kept knowledge, the history and Replay agree with it; the added cost is measured; and `ITG-07` passes unchanged or stronger.
 - **Source:** `QAN-BL-CI-13` (carried by `QAN-BL-CI-12`) and the Product Owner's decision of 2026-12-29.
 - **Status:** `DEFERRED — OWNED`
 
 ### `QAN-BL-NAV-07` — iPhone: a Tap on a World Tab Leaves the App in the Personal Conversation
 
-- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 4 — Required verification & acceptance · **Severity:** `MEDIUM` · **Release blocker:** no
-- **Present truth:** Seen twice on `main` `af4412b0` (run 52645834439, 2026-12-30), on iPhone 17 simulators. **Public World, English: FAIL** (`testPublicSearchExecutedWhileTheSectionListIsOpenShowsItsAnswer`). **Shared World, Arabic: `S-TAP` and, after it, `S-EXPANDED`, `S-SOURCES` and `S-CONV-ENTRY` NOT TESTED.** In both, the last picture shows the app working, still in the Personal conversation, after a tap on the World's tab. The same cases passed on the same content in run 52610201093. **The cause is not established:** the tap may not have reached the app, or the app may have ignored it. It is not recorded as an environment failure.
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 4 — Required verification & acceptance · **Severity:** `MEDIUM` · **Release blocker:** no
+- **Present truth:** Seen twice on `main` `af4412b0` (run 52645834439, 2026-12-30), on iPhone 17 simulators. **Public World, English: FAIL** (`testPublicSearchExecutedWhileTheSectionListIsOpenShowsItsAnswer`). **Shared World, Arabic: `S-TAP` and, after it, `S-EXPANDED`, `S-SOURCES` and `S-CONV-ENTRY` NOT TESTED.** In both, the last picture shows the app working, still in the Personal conversation, after a tap on the World's tab. The same cases passed on the same content in run 52610201093. **The cause is not established:** the tap may not have reached the app, or the app may have ignored it. It is not recorded as an environment failure. **R3 WP0 (2026-12-30):** Arabic: the simulator dropped the touch before the app. English: the tap was aimed correctly and nothing changed; the gate keeps no touch record for it, so its cause is still open ([report](final-roadmap/ANDEEL_R3_WP0_DIAGNOSTIC_REPORT_v1.md)).
 - **Remaining work:** Find out whether the tap reached the app. If it did, correct the app; if not, correct the way the gate taps, without removing or loosening a case.
 - **Done when:** The cause is written with its evidence, and the five cases pass in one run of each cell. Until then `QAN-BL-CI-04` holds the release.
 - **Source:** Decision of 2026-12-30 (R2 final integration, "الالتزامات المتبقية"). Admitted by R2 (2026-12-30).
@@ -669,17 +670,26 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 ### `QAN-BL-CONV-01` — Stop a Reply While It Is Being Written
 
-- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 1 — Mandatory functional completion · **Severity:** `MEDIUM` · **Release blocker:** no
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `MEDIUM` · **Release blocker:** no
 - **Present truth:** The server can cancel a turn; the app has no control for it.
 - **Remaining work:** The control in the conversation, and a truthful state for the partial reply: what stays, and what is learned from it.
 - **Done when:** A person stops a reply on both phones; nothing continues in the background and nothing is claimed as said.
 - **Source:** Decision D-05 (2026-12-29); `conversation.controller.ts:70-73`. Admitted by R1 (2026-12-29).
 - **Status:** `DEFERRED — OWNED`
 
+### `QAN-BL-CONV-02` — A New Visit Opens the Last Conversation, and an Empty Conversation Is Recorded Before Any Interaction
+
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `MEDIUM` · **Release blocker:** no
+- **Present truth:** A cold start resumes the last conversation (T-13, decision D-2 of 2026-11-20). Each new conversation is written to the database before the person says anything. A typed draft lives in memory only and is lost when the app is closed.
+- **Remaining work:** On a new visit the default is a new, empty conversation, with earlier ones easy to reach and resume and a new one possible at any time. No empty record without real interaction. No active conversation or draft is lost on return from the background, permissions, a temporary interruption or a call. One personal knowledge across conversations, the history and Replay stay as they are. This amends T-13 and D-2 under the R3 contract, which also defines a new visit.
+- **Done when:** On both phones a new visit opens an empty conversation, repeated visits without interaction create no record, and no conversation or draft is lost in the cases above.
+- **Source:** [Decision of 2026-12-30](final-roadmap/ANDEEL_R3_DIRECTION_AND_E1_POSTPONEMENT_PO_DECISION_2026-12-30.md) §4.
+- **Status:** `DEFERRED — OWNED`
+
 ### `QAN-BL-INTEL-53` — The Official Architecture Serves the Person: Installed Consent, No Older Path, No Human Model Step in the Reply
 
-- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 1 — Mandatory functional completion · **Severity:** `HIGH` · **Release blocker:** yes
-- **Present truth:** Where no consent text is installed, the older knowledge path serves the reply and Reflect does nothing. The installer refuses every database except a local test clone. The Human Model step still runs in ordinary turns, waits before the reply, can fail the turn, and appears to feed nothing.
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `HIGH` · **Release blocker:** yes
+- **Present truth:** Where no consent text is installed, the older knowledge path serves the reply and Reflect does nothing. The installer refuses every database except a local test clone. The Human Model step still runs in ordinary turns, waits before the reply, can fail the turn, and appears to feed nothing. **R3 WP0 (2026-12-30):** a Reading formed without a new fact is stored without its conversation and is absent from that conversation's Map (reproduced on a local database). The person's words on the Map have no writer in the new path, and no decision retiring them was found ([report](final-roadmap/ANDEEL_R3_WP0_DIAGNOSTIC_REPORT_v1.md)).
 - **Remaining work:** A reviewed way to install the approved consent text; proof that a consenting person is served by Reply / Read / Reflect and by nothing older; the Human Model step out of the reply path if the proof confirms it feeds nothing. Check that new Readings still carry the person's words, ANDEEL's question and what is not yet clear on the Map: the only writer found for them belongs to the older path, which stops when the new one is active (read in the code, not observed). No new engine, memory system or extra model call.
 - **Done when:** A recorded run shows the official path end to end for text, voice note and call, with correct consent and correct refusal without it. Required before R4.
 - **Source:** Decision §5; `0235:297-319`; `personal-reply-knowledge.adapter.ts:19-32`; `conversation-orchestrator.service.ts:308-508`. Admitted by R1 (2026-12-29).
@@ -687,7 +697,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 ### `QAN-BL-INTEL-54` — Personal Obligations Restored From Future Improvements: Preferences, State and Time, Address and Names, Lost Knowledge
 
-- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 4 — Required verification & acceptance · **Severity:** `HIGH` · **Release blocker:** no
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 4 — Required verification & acceptance · **Severity:** `HIGH` · **Release blocker:** no
 - **Present truth:** Each function is built on the present architecture. None has a sufficient result on the present reply text: preferences were 39 of 40 before it, and no test aims at a future event stored as current, at a corrected form of address, or at an unknown name.
 - **Remaining work:** One small agreed check on the selected model: a preference kept in a long conversation; a future employer not stored as current; a corrected gender and an unknown name; no systematic loss of an important fact. Correct only what fails.
 - **Done when:** Each of the six core obligations has a recorded result. The final judgement of naturalness is in R4.
@@ -696,8 +706,8 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 ### `QAN-BL-REPLAY-SEL-01` — Replay Selection: Leave a Part Out, Join Separate Parts, and Edit by Speaking
 
-- **Owner:** `R3 — Functional Corrections & Core Readiness` · **Class:** 1 — Mandatory functional completion · **Severity:** `HIGH` · **Release blocker:** no
-- **Present truth:** Only a whole conversation or one continuous part is accepted. S7-01 narrowed it for that task; no later decision was found, and nothing tracked it.
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `HIGH` · **Release blocker:** no
+- **Present truth:** Only a whole conversation or one continuous part is accepted. S7-01 narrowed it for that task; no later decision was found, and nothing tracked it. **R3 WP0 (2026-12-30, read in the code):** a selection filters only the spoken turns. The Map in the player and the video is read from the whole conversation, so a shared part can reveal names, Readings and sources from what was left out. Sharing a part stays closed until this is corrected ([report](final-roadmap/ANDEEL_R3_WP0_DIAGNOSTIC_REPORT_v1.md)).
 - **Remaining work:** Selection of several parts, exclusion of a part, and the natural spoken edits, on the existing engine and without weakening any Replay contract.
 - **Done when:** Each form works in the app and in the exported video on both phones, with historical truth and original audio unchanged.
 - **Source:** Replay definition §10–§11 («استبعاد جزء», «ربط أكثر من جزء غير متجاور»; "a basic part of the product's value"); `replay.types.ts:26`. Admitted by R1 (2026-12-29).
@@ -749,8 +759,8 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-VOICE-08` — Live Call Endpointer on Real Speech: Room Sound on the Speaker Route Arms Utterance Ends
 
 - **Owner:** `R4 — Final Integrated Real Experience` · **Class:** 4 — Required verification & acceptance · **Severity:** `MEDIUM` · **Release blocker:** no
-- **Present truth:** Four open checks on how a call listens: room sound on the loudspeaker, resuming a paused reply on a real Android phone, iPhone models other than the one accepted, and soft but normal speech.
-- **Remaining work:** One listening session per phone in the integrated experience. In it, words spoken at a normal soft level must become the person's turn without waiting for a louder sentence: only whispering was deferred (log 031). If normal speech is lost, it is a defect, corrected before launch. Two other iPhone models before a production iOS release.
+- **Present truth:** Four open checks on how a call listens: room sound on the loudspeaker, resuming a paused reply on a real Android phone, iPhone models other than the one accepted, and soft but normal speech. **iPhone echo (2026-12-30):** the Product Owner does not accept the phone pausing ANDEEL's reply on its own echo as an old limit. Cause found on recordings: the loudspeaker lifts the quiet opening of a reply by about 35 dB and the echo canceller lets it through. Corrected locally on 2026-12-30, on the iPhone only: before the phone pauses a reply it asks whether the sound is ANDEEL's own voice, again every 20 ms. On this phone's recordings false pauses at the start of a reply fell from 28 to 3, and in the middle from 24 to 8. **On the iPhone (2026-12-30, free stand-in recognizer):** no false pause after the first reply of either call, and all five interruptions at medium volume stopped the reply in about 0.2 s. **Open:** the first reply of each call paused at its opening, and in the medium-volume call it was then ended early by a sound the stand-in recognizer counted as speech. The Product Owner heard it: not a person, not speech. A distorted remainder of the echo before the canceller adapts is likely, not proven. In the earlier real call the real recognizer found no words in such sounds and all nine false pauses resumed. **Still a limit, not solved:** hearing a person over a reply at the highest volume (3 of 6 heard) ([report](final-roadmap/ANDEEL_R3_WP1_REPORT_v1.md) §10).
+- **Remaining work:** One listening session per phone in the integrated experience. In it, words spoken at a normal soft level must become the person's turn without waiting for a louder sentence: only whispering was deferred (log 031). If normal speech is lost, it is a defect, corrected before launch. Two other iPhone models before a production iOS release. The known limit of interrupting on the iPhone (`QAN-BL-VOICE-19`, carried here) is not reopened for improvement, by the Task 11 decision, unless a material regression is shown (Product Owner, 2026-12-30).
 - **Carries:** `QAN-BL-VOICE-18`, `QAN-BL-VOICE-19` (§6.1)
 - **Done when:** the exit condition of the archived entry is met, and that of each carried item. **Archive:** lines 4009–4031.
 - **Status:** `DEFERRED — OWNED`
@@ -831,7 +841,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 - **Owner:** `R4 — Final Integrated Real Experience` · **Class:** 4 — Required verification & acceptance · **Severity:** `HIGH` · **Release blocker:** yes
 - **Present truth:** The one personal acceptance on the Product Owner's devices. It has not started and is not passed. Every merged result below stays recorded as it was measured; none becomes a pass here.
-- **Remaining work:** Run the integrated personal experience on Android and iPhone on the official architecture (`QAN-BL-INTEL-53` first), with synthetic or authorized data. Record a verdict for each carried item. The unresolved iPhone live-call cases and the unfinished World gate cases accepted for PR #445 as engineering exceptions are mandatory here. This is the acceptance of Personal Understanding & Personality Analysis, and of Replay on the phones (Roadmap §8): that ANDEEL really understands the person, and that it shows in talk, behaviour and the analysis screen, not only in stored facts or a good-looking map. Also judged here: memory of the person and of how their life develops across time and absence (D-11, a core ability), and whether a topic's present detail sheet is enough (condition of log 027). **Suspended (decision of 2026-12-29, §4):** the experience does not start, and no paid evaluation runs for it, before the Knowledge World Vision Review is decided and R4 is re-scoped.
+- **Remaining work:** Run the integrated personal experience on Android and iPhone on the official architecture (`QAN-BL-INTEL-53` first), with synthetic or authorized data. Record a verdict for each carried item. The unresolved iPhone live-call cases and the unfinished World gate cases accepted for PR #445 as engineering exceptions are mandatory here. This is the acceptance of Personal Understanding & Personality Analysis, and of Replay on the phones (Roadmap §8): that ANDEEL really understands the person, and that it shows in talk, behaviour and the analysis screen, not only in stored facts or a good-looking map. Also judged here: memory of the person and of how their life develops across time and absence (D-11, a core ability), and whether a topic's present detail sheet is enough (condition of log 027). **Suspended (decision of 2026-12-29, §4):** the experience does not start, and no paid evaluation runs for it, before R3 is complete and R4 is re-scoped.
 - **Carries:** `QAN-BL-INTEL-05`, `QAN-BL-INTEL-06`, `QAN-BL-INTEL-29`, `QAN-BL-INTEL-33`, `QAN-BL-INTEL-34`, `QAN-BL-INTEL-35`, `QAN-BL-INTEL-36`, `QAN-BL-INTEL-37`, `QAN-BL-INTEL-39`, `QAN-BL-INTEL-40`, `QAN-BL-INTEL-41`, `QAN-BL-IP-02`, `QAN-BL-ACE-02`, `QAN-BL-BRAND-02` (§6.1)
 - **Done when:** the exit condition of the archived entry is met, and that of each carried item. **Archive:** lines 8871–8904.
 - **Status:** `DEFERRED — OWNED`
@@ -1093,7 +1103,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 - **Owner:** `R8a — Shared World Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `MEDIUM` · **Release blocker:** no
 - **Present truth:** By frozen design a Shared place cannot rest on ANDEEL output; it fails closed. The Product Owner decided the principle (D-04): members' words and positions, ANDEEL's evidence-based understanding, and ANDEEL's suggestions are three separate things. ANDEEL's words never become personal knowledge about a member, a position given to them, or a group decision they did not take. The map is not an archive of what people said: it shows ANDEEL's real understanding of the group, its topics, positions, relations and developments.
-- **Remaining work:** Decide how this is shown, in the Knowledge World Vision Review; then build it in R8a. Closing this item in a way that narrows ANDEEL's understanding or drops this ability is not allowed.
+- **Remaining work:** Decide how this is shown, with the Product Owner in the R8a contract; then build it in R8a. Closing this item in a way that narrows ANDEEL's understanding or drops this ability is not allowed.
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 1584–1611.
 - **Status:** `DEFERRED — OWNED`
 
@@ -1379,7 +1389,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-CAP-01` — Growth and Capacity Readiness (GCR-01): Proven Users and Simultaneous Calls
 
 - **Owner:** `R10 — Capacity, Performance & Reliability` · **Class:** 3 — Production & launch readiness · **Severity:** `HIGH` · **Release blocker:** yes
-- **Present truth:** The binding target is 1,000 people, including 1,000 simultaneous calls. The speech provider allowed about 12 replies a minute, enough for one call. The sizing figures predate the present architecture.
+- **Present truth:** The binding target is 1,000 people, including 1,000 simultaneous calls. The speech provider allowed about 12 replies a minute, enough for one call. On 2026-12-30 one real call met two refusals (429) and two of its six replies ended with the recovery line; the server also counted a reply's paused time as played, which shortened its wait (corrected locally in R3 WP1, 2026-12-30; the provider's capacity itself is unchanged). The sizing figures predate the present architecture. In the second real call (2026-12-30) the provider refused two requests again, and two replies ended with the recovery line. An internal defect had part in both: the server, slowed by those refusals, gave a reply's last segment up without ever asking for it. Corrected locally: it asks once before giving up; not yet tried in a real call ([closure](final-roadmap/ANDEEL_R3_WP1_CONDITIONAL_CLOSURE_v1.md)).
 - **Remaining work:** First a costed capacity mechanism and operating limits for the Product Owner. Then provider capacity, measured load per person, isolation read from the database, and a proof that grows in steps.
 - **Carries:** `QAN-BL-VOICE-10`, `QAN-BL-PROD-13`, `QAN-BL-CI-07` (§6.1)
 - **Done when:** The approved number is demonstrated, not estimated, within the GCR-01-A speed limits.
@@ -1485,6 +1495,8 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Status:** `DEFERRED — OWNED`
 
 ## 5.E1 — Controlled Engineering Cleanup
+
+After R11 and before R12 ([decision of 2026-12-30](final-roadmap/ANDEEL_R3_DIRECTION_AND_E1_POSTPONEMENT_PO_DECISION_2026-12-30.md)). "Parallel" below is the name of class 5, not the timing.
 
 ### `QAN-BL-CI-18` — The Expo Dependency Check Has Failed for Over Twelve Weeks
 
@@ -1618,7 +1630,7 @@ condition names is still required before launch.
 - **`QAN-BL-CTX-01`** — Moved to the Future Improvements log, no. 030, by the Product Owner's decision D-01 (2026-12-29). What waits: automatic rearrangement of the map around the present talk. Condition: only that. Live understanding during talks and calls stays in `QAN-BL-MOT-05` and `QAN-BL-INTEL-46`; limb (b) stays in `QAN-BL-ACT-01`. **Archive:** lines 780–869. **Status:** `CLOSED — TOMBSTONE`
 - **`QAN-BL-CW-06`** — Moved to the Future Improvements log, no. 028, by the Product Owner's decision D-01 (2026-12-29). What waits: the read-only map of an ended shared world. Condition: access to the history and to the approved knowledge of an ended World stays: checked in `QAN-BL-SHARED-01`. **Archive:** lines 1612–1631. **Status:** `CLOSED — TOMBSTONE`
 - **`QAN-BL-CW-08`** — Moved to the Future Improvements log, no. 029, by the Product Owner's decision D-01 (2026-12-29). What waits: a jump from a source to its message in the conversation. Condition: none; every source stays shown in full. **Archive:** lines 4335–4362. **Status:** `CLOSED — TOMBSTONE`
-- **`QAN-BL-NAV-04`** — Moved to the Future Improvements log, no. 027, by the Product Owner's decision D-01 (2026-12-29). What waits: a full detail page for a topic. Condition: the present details must be enough: judged in the Vision Review and in R4 (`QAN-BL-INTEL-32`). **Archive:** lines 4524–4547. **Status:** `CLOSED — TOMBSTONE`
+- **`QAN-BL-NAV-04`** — Moved to the Future Improvements log, no. 027, by the Product Owner's decision D-01 (2026-12-29). What waits: a full detail page for a topic. Condition: the present details must be enough: judged in R4 (`QAN-BL-INTEL-32`). **Archive:** lines 4524–4547. **Status:** `CLOSED — TOMBSTONE`
 - **`QAN-BL-VOICE-20`** — Moved to the Future Improvements log, no. 031, by the Product Owner's decision D-01 (2026-12-29). What waits: catching whispers and extremely low speech. Condition: only that. Losing normal speech stays a defect, checked in `QAN-BL-VOICE-08`. **Archive:** lines 7942–7960. **Status:** `CLOSED — TOMBSTONE`
 
 ### 6.3 Earlier tombstones
@@ -1707,14 +1719,14 @@ Two closures explain rules of this register, so their sentence stays here:
 
 Generated from the index; the governance check recomputes them.
 
-- **Index:** 251 items.
-- `DEFERRED — OWNED`: 117
+- **Index:** 252 items.
+- `DEFERRED — OWNED`: 118
 - `VALIDATION — OPEN`: 3
 - `OPEN — UNASSIGNED`: 0
 - `MERGED — CARRIED`: 45
 - `CLOSED — TOMBSTONE`: 86
 - **Open release blockers:** 57
-- **Next database migration:** `0325`
+- **Next database migration:** `0326`
 
 ---
 

@@ -23,5 +23,7 @@ dependencies {
   // Pinned exactly. Maven Central sha1 of the jar: 3658ef53df76c1fb635617c03320cd56dfdd49f3.
   implementation 'io.github.jaredmdobson:concentus:1.0.2'
   implementation 'androidx.core:core-telecom:1.0.1'
+  // R3 WP1: the call's own socket. The version React Native's WebSocket already resolves to; nothing new ships.
+  implementation 'com.squareup.okhttp3:okhttp:4.9.2'
   testImplementation 'junit:junit:4.13.2'
 }

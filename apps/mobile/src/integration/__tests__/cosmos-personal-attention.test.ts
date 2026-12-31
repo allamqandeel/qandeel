@@ -5,6 +5,7 @@
  */
 import { harness, settle, SESSION_A } from '../__fixtures__/integration';
 import { mapProjectionRequest } from '../../map';
+import { sessionPosition } from '../../state';
 import { viewportEnvelope } from '../../map/camera';
 import { disclosureFixture } from '../../map/__fixtures__/disclosure';
 import type { HistoricalSemanticDepth } from '../../projection';
@@ -95,6 +96,29 @@ describe('INTEL-LIVE-01 CP2: the Personal owner shows the call\'s provisional at
     live.end();
     expect(owner.getSnapshot().list).toEqual(base.list);
     expect(changes).toBe(5);
+    owner.dispose();
+  });
+
+  it('R3 WP1: a pinned moment never shows what the call is saying now; Follow Live shows it again', async () => {
+    const h = await harness({ liveHead: LIVE_HEAD, projection });
+    const runtime = h.ready();
+    const live = callWithLayer(runtime.call);
+    const owner = createPersonalCosmosOwner({ runtime: { ...runtime, call: live.call }, language: 'ar' });
+    owner.setGlass(GLASS);
+    const ensure = async () => { const request = mapProjectionRequest(runtime.store.getState()); if (request !== null) await runtime.projection.ensure(request); await settle(); };
+    const shown = () => owner.getSnapshot().list.layers.flatMap((layer) => layer.labels.map((l) => l.id)).filter((id) => id.startsWith('ATTENTION:'));
+    await ensure();
+    live.set(1, 'trip', null);
+    expect(shown()).toContain('ATTENTION:USER:trip');
+    runtime.store.dispatch({ type: 'COMMIT_MOMENT', moment: sessionPosition(3) });
+    await ensure();
+    expect(owner.getSnapshot().status).toBe('READY');
+    expect(shown()).toEqual([]);
+    live.set(2, 'later', null);
+    expect(shown()).toEqual([]);
+    runtime.store.dispatch({ type: 'COMMIT_LIVE_EDGE' });
+    await ensure();
+    expect(shown()).toEqual(expect.arrayContaining(['ATTENTION:USER:trip', 'ATTENTION:USER:later']));
     owner.dispose();
   });
 

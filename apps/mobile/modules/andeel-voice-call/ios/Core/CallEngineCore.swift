@@ -65,6 +65,8 @@ final class CallEngineCore {
   private let encoder: UplinkOpusEncoder
   private let decoder: DownlinkOpusDecoder
   private let detector: SpeechOnsetDetector
+  /// Used by the capture thread only.
+  private let echoWitness = EchoWitness()
   private let ledger = ReplyLedger()
   private let cuePlayer = CuePlayer()
   private let cueSchedule = CueSchedule()
@@ -148,8 +150,9 @@ final class CallEngineCore {
   // ------------------------------------------------------------------ capture
 
   /// One 20 ms frame of the post-AEC capture. Ignored while held (the microphone is released; a frame cut by the hold is
-  /// never sent).
-  func captureFrame(_ frame: [Int16], nowNs: UInt64) {
+  /// never sent). `reference`: ANDEEL's own audio for the same instants (320 samples, 16 kHz), where the platform has it (the
+  /// build with AEC3): the detector then asks whether a sound that would cut the reply is that audio (`EchoWitness`).
+  func captureFrame(_ frame: [Int16], nowNs: UInt64, reference: [Int16]? = nil) {
     precondition(frame.count == UplinkOpusEncoder.frameSamples, "frame")
     lock.lock()
     if !running || held {
@@ -175,13 +178,16 @@ final class CallEngineCore {
       }
     }
 
+    if let own = reference { echoWitness.push(mic: frame, reference: own) }
     let level = SpeechOnsetDetector.levelDb(frame)
     lock.lock()
     let audible = audibleLocked(nowNs)
     let cueRef = maxLevel(&recentCueWrites, nowNs)
     let replyRef = audible ? maxLevel(&recentWrites, nowNs) : nil
     let ref: Double? = [cueRef, replyRef].compactMap { $0 }.max()
-    let decision = detector.push(frameDb: level, refDb: ref, captureMs: captureMs)
+    let witness = echoWitness
+    let ownVoice: (() -> Bool)? = audible && reference != nil ? { witness.share() >= EchoWitness.threshold } : nil
+    let decision = detector.push(frameDb: level, refDb: ref, captureMs: captureMs, muted: isMuted || muted, ownVoice: ownVoice)
     if decision.speechFrame { lastSpeechNs = nowNs }
     frameIndex += 1
     framesCaptured += 1
@@ -462,7 +468,7 @@ final class CallEngineCore {
       "silenceChunks": silenceChunks, "framesCaptured": framesCaptured, "framesDroppedHeld": framesDroppedHeld,
       "admitted": ledger.admitted, "refusedLate": ledger.refusedLate, "refusedStale": ledger.refusedStale,
       "refusedRepeated": ledger.refusedRepeated, "cutGeneration": cutGeneration, "cuePending": cuePlayer.pendingId,
-      "cuePlaying": cuePlayer.playingId, "floorDb": detector.floorDb,
+      "cuePlaying": cuePlayer.playingId, "floorDb": detector.floorDb, "ownVoiceRuns": detector.ownVoiceRuns,
     ]
   }
 }

@@ -38,6 +38,10 @@ jest.mock('react-native-worklets', () => ({
   scheduleOnRN: (fn, ...args) => fn(...args),
   scheduleOnUI: (fn, ...args) => fn(...args),
   createSerializable: (value) => value,
+  createSynchronizable: (initial) => {
+    let value = initial;
+    return { getDirty: () => value, getBlocking: () => value, setBlocking: (next) => { value = typeof next === 'function' ? next(value) : next; } };
+  },
 }));
 
 jest.mock('react-native-reanimated', () => {

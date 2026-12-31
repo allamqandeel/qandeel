@@ -40,7 +40,7 @@ export interface AttentionRecordInput {
 }
 
 export type AttentionWriteOutcome =
-  | 'RECORDED' | 'ALREADY_COVERED' | 'STALE_RESULT' | 'STALE_AFTER_SETTLEMENT' | 'STALE_AFTER_END' | 'FENCED' | 'NOT_FOUND';
+  | 'RECORDED' | 'ALREADY_COVERED' | 'STALE_RESULT' | 'STALE_AFTER_END' | 'FENCED' | 'NOT_FOUND';
 
 export interface AttentionRecordResult {
   readonly outcome: AttentionWriteOutcome;
@@ -85,7 +85,7 @@ export interface SettledDueHalf {
 }
 
 const WRITE_OUTCOMES: ReadonlySet<string> = new Set<AttentionWriteOutcome>([
-  'RECORDED', 'ALREADY_COVERED', 'STALE_RESULT', 'STALE_AFTER_SETTLEMENT', 'STALE_AFTER_END', 'FENCED', 'NOT_FOUND',
+  'RECORDED', 'ALREADY_COVERED', 'STALE_RESULT', 'STALE_AFTER_END', 'FENCED', 'NOT_FOUND',
 ]);
 const first = <T>(rows: unknown): T | undefined => (Array.isArray(rows) ? (rows[0] as T | undefined) : undefined);
 const num = (value: unknown): number | null => {

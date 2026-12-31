@@ -170,16 +170,17 @@ describe('INTEL-LIVE-01 CP2 — the call owner holds the layer for one call', ()
     const timers = new ManualTimers();
     const { factory, sockets } = socketRecorder();
     let n = 0;
+    let settled = 0;
     const owner = createCallOwner({
       sessionId: SESSION_ID, isCurrent: () => true, platform, engine, socketFactory: factory,
       connectUrl: 'wss://api.example.test/voice/calls/connect', authorization: () => ({ Authorization: 'Bearer token-1' }),
       truth: async () => ({ kind: 'NO_CALL_KNOWN' }), readHistory: async (): Promise<ConversationHistoryOutcome> => ({ kind: 'PAGE', page: { exchanges: [], hasOlder: false } }),
-      consent: async () => 'READY', requestMicrophone: async () => true, language: () => 'ar', onCallTurn: () => undefined, onCallEnded: () => undefined,
+      consent: async () => 'READY', requestMicrophone: async () => true, language: () => 'ar', onCallTurn: () => undefined, onAttentionSettled: () => { settled += 1; }, onCallEnded: () => undefined,
       newId: () => `cccccccc-cccc-4ccc-8ccc-${String(++n).padStart(12, '0')}`, timers,
     });
     let changes = 0;
     owner.subscribeAttention(() => { changes += 1; });
-    return { owner, timers, sockets, changes: () => changes };
+    return { owner, timers, sockets, changes: () => changes, settled: () => settled };
   }
   async function activeOn(k: ReturnType<typeof kit>, index: number, epoch = 1) {
     const socket = k.sockets[index]!;
@@ -204,6 +205,20 @@ describe('INTEL-LIVE-01 CP2 — the call owner holds the layer for one call', ()
     socket.serverText(JSON.stringify(snap(4, [])));       // the settlement, as the database's state
     expect(k.owner.getAttention().marks).toEqual([]);
     expect(k.changes()).toBe(4);
+  });
+
+  it('R3 WP1: each complete snapshot asks for what is kept for good at once; an event alone does not', async () => {
+    const k = kit();
+    await k.owner.start();
+    await flush();
+    const socket = await activeOn(k, 0);
+    socket.serverText(JSON.stringify(snap(0, [])));
+    const before = k.settled();
+    socket.serverText(JSON.stringify(ev(1, 'SET', subject('a'))));
+    expect(k.settled()).toBe(before);
+    socket.serverText(JSON.stringify(snap(2, []))); // the turn was settled: what was provisional leaves the map
+    expect(k.owner.getAttention().marks).toEqual([]);
+    expect(k.settled()).toBe(before + 1);
   });
 
   it('a reconnection restores from the snapshot (it replaces the layer), then only newer events apply', async () => {

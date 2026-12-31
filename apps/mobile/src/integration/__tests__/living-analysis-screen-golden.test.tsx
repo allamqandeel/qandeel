@@ -116,6 +116,12 @@
  * sha256 3a3c4b76…, new 756a6995…). Its diff is exactly 20 lines in 10 cases: the back chip's text and
  * accessibility label, "the whole world" -> "The whole world" (9) and "← the whole world" -> "← The whole world" (1). The
  * rail beads, every sentence and all Arabic are unchanged.
+ *
+ * R3 WP1 (HONOR round, H-2, approved by the Product Owner on 2026-12-30) — DECLARED RE-ANCHOR: the topic sheet's content
+ * takes the room kept for the call bar while the keyboard is open (`CosmosPeekScroll`). The golden was regenerated ONCE
+ * (old sha256 a5e11475…, new fc699f4d…). A structural comparison proved the difference: the `inspection` case only; one
+ * View (`collapsable: false`) around the scroller's content and five scroll props on the scroller; with those removed the
+ * two recordings are identical.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

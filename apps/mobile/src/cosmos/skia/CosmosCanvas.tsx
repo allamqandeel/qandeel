@@ -44,7 +44,7 @@ import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayou
 import { AccessibilityInfo, PixelRatio, Pressable, StyleSheet, Text, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
-  Easing, cancelAnimation, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue, withTiming, type SharedValue,
+  Easing, cancelAnimation, useAnimatedReaction, useAnimatedStyle, useFrameCallback, useReducedMotion, useSharedValue, withTiming, type SharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
@@ -53,7 +53,8 @@ import { easeInOutCubic, guidedCameraAt, guidedDurationFor, guidedPath, type Gui
 import type { NasijCamera } from '../core/camera';
 import { rungScale, type Stage, type StageHit, type StageLabel, type WorldKind } from '../core/stage';
 import { Lens, MoverDraws, PlateFill, RungDraws, VOID, type OverdrawMode } from './parts';
-import { disposePrepared, lightRgbOf, prepareStage, type PreparedMover, type PreparedRung, type PreparedStage, type StageMover } from './prepare';
+import { useMirrors, useQuietDerived, useQuietShared } from './quiet-shared';
+import { disposeRung, lightRgbOf, prepareStage, type PreparedMover, type PreparedRung, type PreparedStage, type StageMover } from './prepare';
 import {
   KNOWLEDGE_SLOTS, SETTLE_BEZIER, SETTLE_MS, alongTether, clampLs, depthOfLs, knowledgeDurationMs, knowledgeGrowLift, knowledgeLook, knowledgeProgressAt, layerAlphaAt, percentileOf,
   plateMotions, plateOffsetOf, stepForLs, uiNow, unheldMaskOf, type PlateMotion,
@@ -220,7 +221,8 @@ function Plate({ image, motion, additive, alpha, wx, wy, sx, sy, ls, fy, vw, clo
 } & CameraValues) {
   const pixels = image.width();
   const { zExp, pan, driftX, driftY } = motion;
-  const transform = useDerivedValue<Transforms3d>(() => {
+  const transform = useQuietDerived<Transforms3d>(() => {
+    'worklet';
     const s = Math.exp(ls.get());
     // The camera's centre: the world point drawn at the view focus (vw / 2, fy).
     const cx = wx.get() + (vw.get() / 2 - sx.get()) / s;
@@ -256,10 +258,10 @@ const RungLayer = memo(function RungLayer({ layer, atlas, mode, ls, rungs, unhel
   readonly layer: PreparedRung; readonly atlas: SkImage | null; readonly mode: OverdrawMode; readonly motion: MotionValues;
 } & Pick<CameraValues, 'ls'> & RungValues) {
   const rung = layer.rung;
-  const opacity = useDerivedValue(() => layerAlphaAt(depthOfLs(ls.get()), rungs.get(), unheld.get(), rung));
-  const clip = useDerivedValue(() => rungClipOf(opacity.get()));
+  const opacity = useQuietDerived(() => { 'worklet'; return layerAlphaAt(depthOfLs(ls.get()), rungs.get(), unheld.get(), rung); });
+  const clip = useQuietDerived(() => { 'worklet'; return rungClipOf(opacity.get()); });
   // The horizon is a hairline at every depth: one point wide whatever the scale.
-  const hair = useDerivedValue(() => 1 / Math.exp(ls.get()));
+  const hair = useQuietDerived(() => { 'worklet'; return 1 / Math.exp(ls.get()); });
   return (
     <Group clip={clip}>
       <RungDraws layer={layer} atlas={atlas} mode={mode} opacity={opacity} hair={hair}>
@@ -292,10 +294,11 @@ function Mover({ mover, atlas, mode, seq, treatment, reduced, clock, seqs, ats }
   const ms = knowledgeDurationMs(resolve, reduced);
   const { x, y, host } = mover;
   // D-MOTION-01: a growing topic keeps its rest look (opacity 1, identity) and only adds its own light.
-  const look = useDerivedValue(() => (grow ? { opacity: 1, scale: 1, along: 1 } : knowledgeLook(resolve, knowledgeProgressAt(clock.get(), seqs.get(), ats.get(), seq, ms), reduced)));
-  const lift = useDerivedValue(() => (grow ? knowledgeGrowLift(knowledgeProgressAt(clock.get(), seqs.get(), ats.get(), seq, ms)) : 0));
-  const opacity = useDerivedValue(() => look.get().opacity);
-  const matrix = useDerivedValue(() => {
+  const look = useQuietDerived(() => { 'worklet'; return grow ? { opacity: 1, scale: 1, along: 1 } : knowledgeLook(resolve, knowledgeProgressAt(clock.get(), seqs.get(), ats.get(), seq, ms), reduced); });
+  const lift = useQuietDerived(() => { 'worklet'; return grow ? knowledgeGrowLift(knowledgeProgressAt(clock.get(), seqs.get(), ats.get(), seq, ms)) : 0; });
+  const opacity = useQuietDerived(() => { 'worklet'; return look.get().opacity; });
+  const matrix = useQuietDerived(() => {
+    'worklet';
     const { scale: k, along } = look.get();
     let tx = 0; let ty = 0;
     if (host !== null && along < 1) { const at = alongTether(host.x, host.y, x, y, host.bow, along); tx = at.x - x; ty = at.y - y; }
@@ -888,21 +891,22 @@ const LabelLayer = memo(function LabelLayer({ layout, origin, focusY, width, hei
 // ── ownership: every Skia object made here is released here ───────────────────────────────────────────────────────
 
 /**
- * Owns a Skia resource for as long as it is the current one. It is released a moment AFTER it stops being current, so
- * the canvas has committed the tree that no longer draws it; a resource that becomes current again inside that moment
- * (an effect replayed by React) is simply kept. On unmount everything still pending is released by its timer.
+ * Owns the prepared rungs for as long as they are current. A rung is released a moment AFTER it stops being current, so the
+ * canvas has committed the tree that no longer draws it; one that is current again inside that moment (carried into the next
+ * preparation, or an effect replayed by React) is simply kept. On unmount everything pending is released by its timer.
  */
-function useOwned<T extends object>(value: T | null, release: (value: T) => void): void {
-  const pending = useRef(new Map<T, ReturnType<typeof setTimeout>>());
+function useOwnedRungs(rungs: readonly PreparedRung[]): void {
+  const pending = useRef(new Map<PreparedRung, ReturnType<typeof setTimeout>>());
   useEffect(() => {
-    if (value === null) return undefined;
     const waiting = pending.current;
-    const timer = waiting.get(value);
-    if (timer !== undefined) { clearTimeout(timer); waiting.delete(value); }
+    for (const rung of rungs) {
+      const timer = waiting.get(rung);
+      if (timer !== undefined) { clearTimeout(timer); waiting.delete(rung); }
+    }
     return () => {
-      waiting.set(value, setTimeout(() => { waiting.delete(value); release(value); }, 1200));
+      for (const rung of rungs) waiting.set(rung, setTimeout(() => { waiting.delete(rung); disposeRung(rung); }, 1200));
     };
-  }, [value, release]);
+  }, [rungs]);
 }
 
 /** The host's call-time state: the latest props and the settle's target and sequence. */
@@ -916,10 +920,22 @@ function createHost(initial: CosmosCanvasProps) {
   let firstFrame = false;
   let route: TapRoute | null = null;
   let slots = new Map<number, ReadonlyMap<string, number>>();
+  let prepared: PreparedStage | null = null;
+  const laid = new Map<number, { readonly key: readonly unknown[]; readonly layout: LabelLayout }>();
   return {
     /** Knowledge Bloom: each rung's slots as last laid out, so the next layout keeps a still-valid label in its place. */
     remember(layouts: readonly LabelLayout[]) { slots = new Map(layouts.map((l) => [l.rung, new Map(l.labels.map((p) => [p.id, p.slot ?? 0]))])); },
     slotsOf: (rung: number): ReadonlyMap<string, number> | undefined => slots.get(rung),
+    /** R3 WP1: a rung whose layer draws the same keeps its prepared natives; only the changed ones are made again. */
+    prepare(stage: Stage, movers: readonly StageMover[]) { prepared = prepareStage(stage, movers, prepared); return prepared; },
+    /** R3 WP1: a rung whose labels, camera and glass are the ones it was last laid out with keeps that layout. */
+    layout(rung: number, key: readonly unknown[], lay: () => LabelLayout): LabelLayout {
+      const held = laid.get(rung);
+      if (held !== undefined && held.key.length === key.length && held.key.every((part, i) => part === key[i])) return held.layout;
+      const layout = lay();
+      laid.set(rung, { key, layout });
+      return layout;
+    },
     bind(next: CosmosCanvasProps) { props = next; },
     props: () => props,
     /** COSMOS E-2 final corrections (§4): the labels as last laid out at rest, for re-aiming a tap on a drawn name. */
@@ -955,19 +971,19 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
   const reduceMotion = useReducedMotion();
 
   // The camera, on the UI thread.
-  const wx = useSharedValue(initialCamera.cx);
-  const wy = useSharedValue(initialCamera.cy);
-  const sx = useSharedValue(0);
-  const sy = useSharedValue(0);
-  const ls = useSharedValue(Math.log(initialCamera.scale));
+  const wxQ = useQuietShared(initialCamera.cx); const wx = wxQ.shared;
+  const wyQ = useQuietShared(initialCamera.cy); const wy = wyQ.shared;
+  const sxQ = useQuietShared(0); const sx = sxQ.shared;
+  const syQ = useQuietShared(0); const sy = syQ.shared;
+  const lsQ = useQuietShared(Math.log(initialCamera.scale)); const ls = lsQ.shared;
   /** Where the camera's centre is drawn (it travels in the same animation as the camera). */
-  const fy = useSharedValue(0);
+  const fyQ = useQuietShared(0); const fy = fyQ.shared;
   /** Where it is drawn once settled: what "the camera" means when the fingers lift. */
   const fyTarget = useSharedValue(0);
-  const vw = useSharedValue(0);
-  const vh = useSharedValue(0);
-  const rungs = useSharedValue(stage.layers.length);
-  const unheld = useSharedValue(unheldMaskOf(held));
+  const vwQ = useQuietShared(0); const vw = vwQ.shared;
+  const vhQ = useQuietShared(0); const vh = vhQ.shared;
+  const rungsQ = useQuietShared(stage.layers.length); const rungs = rungsQ.shared;
+  const unheldQ = useQuietShared(unheldMaskOf(held)); const unheld = unheldQ.shared;
   /** 0 → 1 over each settle; its completion is the settle's. */
   const settleT = useSharedValue(1);
   // Gesture bookkeeping, on the UI thread.
@@ -980,7 +996,7 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
   const lsAtGestureStart = useSharedValue(0);
   const lsAtPinchStart = useSharedValue(0);
   // The atmosphere's clock (seconds), advanced per frame while the drift is on.
-  const clock = useSharedValue(0);
+  const clockQ = useQuietShared(0); const clock = clockQ.shared;
   const driftOn = useSharedValue(0);
   // The probe, on the UI thread.
   const probing = useSharedValue(0);
@@ -993,21 +1009,23 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
   const pendingInput = useSharedValue(0);
   const firstArm = useSharedValue(0);
   // LIVE-KNOWLEDGE-MOTION-01: the motion clock (ms), advanced only while an item plays, and the playback slots.
-  const motionClock = useSharedValue(0);
+  const motionClockQ = useQuietShared(0); const motionClock = motionClockQ.shared;
   const motionUntil = useSharedValue(0);
   /** The newest item registered: when the clock reaches `motionUntil`, every item up to it has finished. */
   const motionLast = useSharedValue(0);
-  const motionSeqs = useSharedValue<number[]>(new Array<number>(KNOWLEDGE_SLOTS).fill(-1));
-  const motionAts = useSharedValue<number[]>(new Array<number>(KNOWLEDGE_SLOTS).fill(0));
+  const motionSeqsQ = useQuietShared<number[]>(new Array<number>(KNOWLEDGE_SLOTS).fill(-1)); const motionSeqs = motionSeqsQ.shared;
+  const motionAtsQ = useQuietShared<number[]>(new Array<number>(KNOWLEDGE_SLOTS).fill(0)); const motionAts = motionAtsQ.shared;
   // COSMOS-CAMERA-MOTION-UNIFICATION-01: the guided fly — its linear progress (0 → 1), the fly in flight (its host
   // sequence number; 0: none), its path and where the camera's centre is drawn at its two ends.
   const flyT = useSharedValue(1);
-  const flying = useSharedValue(0);
+  const flyingQ = useQuietShared(0); const flying = flyingQ.shared;
   const flyPath = useSharedValue<GuidedPath | null>(null);
   const flyFyFrom = useSharedValue(0);
   const flyFyTo = useSharedValue(0);
   const camera: CameraValues = useMemo(() => ({ wx, wy, sx, sy, ls }), [wx, wy, sx, sy, ls]);
 
+  // R3 WP1: this thread reads these without waiting for the UI thread (`quiet-shared.ts`).
+  useMirrors([wxQ, wyQ, sxQ, syQ, lsQ, fyQ, vwQ, vhQ, rungsQ, unheldQ, clockQ, motionClockQ, flyingQ]);
   useEffect(() => { rungs.set(stage.layers.length); unheld.set(unheldMaskOf(held)); }, [stage.layers.length, held, rungs, unheld]);
   useEffect(() => { driftOn.set(drift && !reduceMotion ? 1 : 0); }, [drift, reduceMotion, driftOn]);
 
@@ -1383,6 +1401,7 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
   // after the rungs in its tree: it is queued to the UI thread after the movers' mappers of the same commit. Started
   // from this component's layout effect, then from its passive effect, the clock ran 230 – 395 ms before a mover's look
   // was first evaluated, and the first half of every pass was never drawn.
+  const motionSeqsM = motionSeqsQ.mirror; const motionAtsM = motionAtsQ.mirror;
   const startMotion = useCallback(() => {
     const playing = new Set(items.map((item) => item.seq));
     registered.current = new Set([...registered.current].filter((seq) => playing.has(seq)));
@@ -1397,14 +1416,15 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
       for (let j = 0; j < seqs.length; j += 1) until = Math.max(until, now + durations[j]);
       motionSeqs.modify((values) => { 'worklet'; for (let j = 0; j < seqs.length; j += 1) values[seqs[j] % KNOWLEDGE_SLOTS] = seqs[j]; return values; });
       motionAts.modify((values) => { 'worklet'; for (let j = 0; j < seqs.length; j += 1) values[seqs[j] % KNOWLEDGE_SLOTS] = now; return values; });
+      motionSeqsM.setBlocking(motionSeqs.get().slice()); motionAtsM.setBlocking(motionAts.get().slice());
       motionUntil.set(until);
       for (let j = 0; j < seqs.length; j += 1) motionLast.set(Math.max(motionLast.get(), seqs[j]));
     }, fresh.map((item) => item.seq), fresh.map((item) => knowledgeDurationMs(item.treatment === 'RESOLVE', reduceMotion)));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [motionKey]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const prepared: PreparedStage = useMemo(() => prepareStage(stage, movers), [stage.digest, stage.layers.length, movers]);
-  useOwned(prepared, disposePrepared);
+  const prepared: PreparedStage = useMemo(() => host.prepare(stage, movers), [stage.digest, stage.layers.length, movers]);
+  useOwnedRungs(prepared.rungs);
 
   // The first frame after a non-empty stage and its images reached the canvas (a proxy for "first drawn": the canvas
   // paints the committed tree on a UI frame, and two frame callbacks are let pass).
@@ -1415,7 +1435,8 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
   }, [stageReady, firstArm]);
 
   // ── derived drawing values (UI thread) ──────────────────────────────────────────────────────────────────────────
-  const matrix = useDerivedValue(() => {
+  const matrix = useQuietDerived(() => {
+    'worklet';
     const s = Math.exp(ls.get());
     return [s, 0, sx.get() - wx.get() * s, 0, s, sy.get() - wy.get() * s, 0, 0, 1];
   });
@@ -1432,9 +1453,11 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
       // The rung at rest is laid out at the settled camera's own scale (which differs from the rung's only in the
       // presentation-only overview); the others at their own rung's scale, where they are seen in a cross-fade.
       const scale = layer.rung === resting ? settled.camera.scale : rungScale(layer.rung);
+      return host.layout(layer.rung, [layer, scale, settled, size, fontScale, rtl, placement, labelReserved], () => {
       const options = labelReserved === undefined ? placement
         : { ...placement, bloom: { reserved: labelReserved, focus: { x: size.width / 2, y: settled.focusY }, previous: host.slotsOf(layer.rung), bright: layer.hits } };
       return { rung: layer.rung, scale, labels: placeLabels(layer.labels, layer.rung, scale, settled.camera, size.width, size.height, settled.focusY, fontScale, rtl, options) };
+      });
     }).filter((layout) => layout.labels.length > 0);
   }, [stage, settled, size, fontScale, rtl, mode, placement, labelReserved, host]);
   useLayoutEffect(() => { host.remember(labelLayouts); }, [host, labelLayouts]);
@@ -1466,6 +1489,34 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
     return out;
   }, [screenReader, stage, rung, settled, size, standIn]);
 
+  /**
+   * What the canvas draws. Skia records the whole drawing again whenever these elements are given anew, so they are kept
+   * while nothing of the drawing changed (R3 WP1): a settle being aimed, a label or a chrome change draws nothing new here.
+   */
+  const width = size?.width ?? null; const height = size?.height ?? null;
+  const drawing = useMemo(() => (
+    <>
+    {/* (1) DEEP, opaque; until it has decoded, the void. */}
+    {deep === null ? <Fill color={VOID} /> : <Plate image={deep} motion={motions.deep} additive={false} alpha={1} {...camera} fy={fy} vw={vw} clock={clock} />}
+    {/* (2) GAS, additive. */}
+    {gas === null ? null : <Plate image={gas} motion={motions.gas} additive alpha={0.9} {...camera} fy={fy} vw={vw} clock={clock} />}
+    {/* (3) The world, under ONE camera matrix. */}
+    {mode === 'PLATES_ONLY' ? null : (
+      <Group matrix={matrix}>
+        {prepared.rungs.map((layer) => (
+          <RungLayer key={layer.rung} layer={layer} atlas={atlas} mode={mode} ls={ls} rungs={rungs} unheld={unheld} motion={motion} />
+        ))}
+      </Group>
+    )}
+    {/* LIVE-KNOWLEDGE-MOTION-01 (F4): after the rungs, in the Canvas's own root; it draws nothing. */}
+    <MotionStart start={startMotion} />
+    {/* (4) The VEIL passes in FRONT of the world: the sense of being inside the medium. */}
+    {veil === null ? null : <Plate image={veil} motion={motions.veil} additive alpha={1} {...camera} fy={fy} vw={vw} clock={clock} />}
+    {/* (5) The lens. */}
+    {width === null || height === null ? null : <Lens width={width} height={height} />}
+    </>
+  ), [deep, gas, veil, atlas, motions, camera, fy, vw, clock, mode, prepared, matrix, ls, rungs, unheld, motion, startMotion, width, height]);
+
   const onAccessibilityAction = useCallback((event: AccessibilityActionEvent) => {
     if (event.nativeEvent.actionName === 'zoom-in') host.props().onZoomIn();
     else if (event.nativeEvent.actionName === 'zoom-out') host.props().onZoomOut();
@@ -1485,26 +1536,7 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
           accessibilityActions={standIn ? undefined : actions}
           onAccessibilityAction={standIn ? undefined : onAccessibilityAction}
         >
-          <Canvas style={StyleSheet.absoluteFill} opaque={props.opaqueSurface === true}>
-            {/* (1) DEEP, opaque; until it has decoded, the void. */}
-            {deep === null ? <Fill color={VOID} /> : <Plate image={deep} motion={motions.deep} additive={false} alpha={1} {...camera} fy={fy} vw={vw} clock={clock} />}
-            {/* (2) GAS, additive. */}
-            {gas === null ? null : <Plate image={gas} motion={motions.gas} additive alpha={0.9} {...camera} fy={fy} vw={vw} clock={clock} />}
-            {/* (3) The world, under ONE camera matrix. */}
-            {mode === 'PLATES_ONLY' ? null : (
-              <Group matrix={matrix}>
-                {prepared.rungs.map((layer) => (
-                  <RungLayer key={layer.rung} layer={layer} atlas={atlas} mode={mode} ls={ls} rungs={rungs} unheld={unheld} motion={motion} />
-                ))}
-              </Group>
-            )}
-            {/* LIVE-KNOWLEDGE-MOTION-01 (F4): after the rungs, in the Canvas's own root; it draws nothing. */}
-            <MotionStart start={startMotion} />
-            {/* (4) The VEIL passes in FRONT of the world: the sense of being inside the medium. */}
-            {veil === null ? null : <Plate image={veil} motion={motions.veil} additive alpha={1} {...camera} fy={fy} vw={vw} clock={clock} />}
-            {/* (5) The lens. */}
-            {size === null ? null : <Lens width={size.width} height={size.height} />}
-          </Canvas>
+          <Canvas style={StyleSheet.absoluteFill} opaque={props.opaqueSurface === true}>{drawing}</Canvas>
           {size === null ? null : labelLayouts.map((layout) => (
             <LabelLayer key={layout.rung} layout={layout} origin={settled.camera} focusY={settled.focusY} width={size.width} height={size.height}
               {...camera} rungs={rungs} unheld={unheld} motion={motion} arriving={arriving[layout.rung] ?? NO_ARRIVALS} flying={flying} />

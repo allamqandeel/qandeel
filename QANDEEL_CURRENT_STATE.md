@@ -1,6 +1,6 @@
 # ANDEEL — Current State
 
-**As of 2026-12-29.** This file states what is true now and is rewritten in place, never appended to. The plan is in the
+**As of 2026-12-30.** This file states what is true now and is rewritten in place, never appended to. The plan is in the
 [Roadmap](QANDEEL_PRODUCT_ROADMAP.md), obligations in the [Backlog](docs/qandeel-canonical-backlog-v1.md), structure in the
 [Project Map](QANDEEL_PROJECT_MAP.md), history in the task records and the
 [archive](docs/archive/2026-12-reconciliation/README.md).
@@ -13,14 +13,16 @@
 ## 1. In short
 
 - **ANDEEL is a large, working product in development. It is not hosted, not released and not cleared for real personal data.**
-- `main` is `52e2404e` (pull request 452, 2026-12-30), or a later change of documents only: R1 and R2, that is documents, checks and CI. The product code is that of `491785e4` (pull request 445).
-- Database migrations `0001` to `0324` are on `main`. **Next migration: `0325`.** None of the later ones is hosted.
+- `main` is `66104b39` (pull request 453, 2026-12-30), or a later change of documents only: R1 and R2, that is documents, checks and CI. The product code is that of `491785e4` (pull request 445).
+- Database migrations `0001` to `0324` are on `main`; `0325` (R3 WP1) is local. **Next migration: `0326`.** None of the later ones is hosted.
 - Personal is the most complete part. Shared, Public, Introductions, voice, calls and Replay are built to a large extent and stand
   behind closed gates. Plans, Credits, payment, reporting and blocking do not exist yet.
-- **R1 and R2 are closed and merged** ([R2 record](docs/final-roadmap/ANDEEL_R2_CLOSURE_RECORD_v1.md)). **Current step:** the
-  Knowledge World Vision Review, a discussion with no change of code. **R3 and R4 are on hold** until that review is decided.
+- **R1 and R2 are closed and merged** ([R2 record](docs/final-roadmap/ANDEEL_R2_CLOSURE_RECORD_v1.md)). **Current step:** the R3 scope is approved with
+  amendments ([decision](docs/final-roadmap/ANDEEL_R3_SCOPE_APPROVAL_AND_WP0_AUTHORIZATION_PO_DECISION_2026-12-30.md)). Its diagnosis WP0 and [contract V2](docs/final-roadmap/ANDEEL_R3_EXECUTION_CONTRACT_v2.md) are approved ([decision](docs/final-roadmap/ANDEEL_R3_V2_APPROVAL_AND_WP1_AUTHORIZATION_PO_DECISION_2026-12-30.md)).
+  WP1 (calls and the live map) is **accepted conditionally as engineering, not as the final experience of calls** ([decision](docs/final-roadmap/ANDEEL_R3_WP1_DEVICE_VALIDATION_PO_DECISION_2026-12-30.md), [closure and merge plan](docs/final-roadmap/ANDEEL_R3_WP1_CONDITIONAL_CLOSURE_v1.md)). Its push, one pull request and the required checks are approved; the merge needs its own approval, and WP4-A does not start before that. Its three real calls did not use Reply / Read / Reflect (`QAN-BL-INTEL-53`), so they prove nothing about ANDEEL's intelligence. Open: the call buttons that stopped answering once on the iPhone (`QAN-BL-VOICE-24`, blocks release, cause unknown), the speech provider's capacity (`QAN-BL-CAP-01`), Replay playback on both phones (WP6, WP7). COSMOS is completed, not redesigned.
+  The comprehensive engineering review E1 comes after R11 and before R12 ([decision](docs/final-roadmap/ANDEEL_R3_DIRECTION_AND_E1_POSTPONEMENT_PO_DECISION_2026-12-30.md)).
 - **None of the five core capabilities is accepted yet** ([matrix](QANDEEL_PRODUCT_ROADMAP.md) §8). Matching has no judgement of fit so far.
-- **Open obligations:** 120, of which 57 block launch.
+- **Open obligations:** 121, of which 57 block launch.
 
 ---
 
