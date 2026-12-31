@@ -94,7 +94,10 @@ describe('the CURRENT Personal World owner (Slice C, D-5 Option U)', () => {
     const p = projectAddress(wholeWorldCamera(), GLASS, decoded.address)!;
     expect(owner.tap(p.x, p.y, owner.getSnapshot().camera)).toBe('FOCUS');
     const said = language === 'ar' ? ['علاقة مع My plan', `علاقة مع ${copy.family.THREAD}`] : ['Relation with My plan', `Relation with ${copy.family.THREAD}`];
-    expect(owner.getSnapshot().relations).toEqual([{ id: 'thread-1|thread-2', label: said[0] }, { id: 'thread-1|thread-3', label: said[1] }]);
+    expect(owner.getSnapshot().relations).toEqual([
+      // R3 WP2 (declared): each also names the other topic itself, to go to.
+      { id: 'thread-1|thread-2', label: said[0], to: { id: currentThreadMarkId('thread-2'), name: 'My plan' } }, { id: 'thread-1|thread-3', label: said[1], to: { id: currentThreadMarkId('thread-3'), name: null } },
+    ]);
     // A relation withdrawn by the next read leaves the map and the focused topic's words with it.
     relate([{ a: 'thread-1', b: 'thread-2', kind: 'PART_OF' }]);
     world.refresh();

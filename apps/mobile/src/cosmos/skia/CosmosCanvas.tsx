@@ -792,13 +792,13 @@ export function leaderOf(label: PlacedLabel): readonly [number, number, number, 
  * centre on the UI thread so that every label follows its world point exactly.
  */
 /**
- * COSMOS E-2 final corrections (§4): the topic whose DRAWN name holds the world point (tx, ty), or null. A tap within a
- * body's own reach is the body's (null here), so a name never takes a tap from a body. The layout's boxes are glass
+ * COSMOS E-2 final corrections (§4): the topic whose DRAWN name holds the world point (tx, ty), or null. R3 WP2 (AM-06, the
+ * Product Owner, 2026-12-31; declared): what is touched is the name that is SEEN there. Before it, a name lying within the
+ * reach of another body gave the touch to that other body, and the wrong topic opened. The layout's boxes are glass
  * rectangles at its own camera (`origin`, its scale, `focusY`); they are taken back to the world to meet the tap.
  * Exported for its tests only.
  */
-export function labelBodyAt(layout: LabelLayout, origin: Camera3, focusY: number, width: number, hits: readonly StageHit[], scale: number, tx: number, ty: number): string | null {
-  if (hits.some((h) => Math.hypot(h.x - tx, h.y - ty) * scale <= h.r)) return null;
+export function labelBodyAt(layout: LabelLayout, origin: Camera3, focusY: number, width: number, hits: readonly StageHit[], tx: number, ty: number): string | null {
   const gx = (tx - origin.cx) * layout.scale + width / 2;
   const gy = (ty - origin.cy) * layout.scale + focusY;
   for (const label of layout.labels) {
@@ -1100,7 +1100,7 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
     const route = host.route();
     const hits = props.stage.layers[props.rung]?.hits ?? [];
     const named = props.world === 'PERSONAL' && route !== null && route.layout !== undefined
-      ? labelBodyAt(route.layout, route.origin, route.focusY, route.width, hits, route.origin.scale, tx, ty) : null;
+      ? labelBodyAt(route.layout, route.origin, route.focusY, route.width, hits, tx, ty) : null;
     props.onPinchEnd(step > 0 ? 'IN' : step < 0 ? 'OUT' : null, fx, fyAt, { cx, cy, scale }, named);
   }, [host]);
   // COSMOS E-2 final corrections (PO directive 2026-11-21, §4): in the Personal world a tap that meets no body but lands
@@ -1111,7 +1111,7 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
     const route = host.route();
     const hits = props.stage.layers[props.rung]?.hits ?? [];
     const id = props.world === 'PERSONAL' && route !== null && route.layout !== undefined
-      ? labelBodyAt(route.layout, route.origin, route.focusY, route.width, hits, scale, tx, ty) : null;
+      ? labelBodyAt(route.layout, route.origin, route.focusY, route.width, hits, tx, ty) : null;
     const body = id === null ? undefined : hits.find((h) => h.id === id);
     if (body === undefined) { props.onTap(x, y, { cx, cy, scale }); return; }
     props.onTap(x + (body.x - tx) * scale, y + (body.y - ty) * scale, { cx, cy, scale });

@@ -87,7 +87,7 @@ import { Keyboard, Pressable, StyleSheet, Text, TextInput, View, type LayoutChan
 
 import { analysisCopy } from '../../analysis-language';
 import {
-  COSMOS_OVERVIEW_ACT_TEST_ID, COSMOS_PEEK_PLACEHOLDER_INK, CosmosContextualActs, CosmosDetailSheet, CosmosPeekScroll, CosmosPeekWords, CosmosSheetStage, CosmosTimelineRail, CosmosWorldView, RAIL_ACTS, SHEET_HANDLE_HEIGHT, SHEET_PEEK_MAX, createPersonalCosmosOwner, cosmosPeekChipStyles,
+  COSMOS_OVERVIEW_ACT_TEST_ID, COSMOS_PEEK_PLACEHOLDER_INK, CosmosContextualActs, CosmosDetailSheet, CosmosPeekScroll, CosmosPeekWords, CosmosRelatedTopics, CosmosSheetStage, CosmosTimelineRail, CosmosWorldView, RAIL_ACTS, SHEET_HANDLE_HEIGHT, SHEET_PEEK_MAX, createPersonalCosmosOwner, cosmosPeekChipStyles,
   createCurrentPersonalCosmosOwner, reopeningOwner, useDetailSheet, type CosmosWorldOwner, type PeekDetail, type SheetContent,
 } from '../../cosmos/product';
 import { sceneWordsOf } from '../../cosmos/core/reading-words';
@@ -733,6 +733,10 @@ function PersonalStage({ owner: seam, glass, store, context, language, driftPaus
   const reopen = sheet.open;
   const owner = useMemo(() => reopeningOwner(seam, reopen), [seam, reopen]);
   const open = sheet.phase !== 'CLOSED';
+  // R3 WP2 (AM-06): the view's way to a topic, for the sheet's related topics.
+  const go = useRef<((id: string) => void) | null>(null);
+  const registerGo = useCallback((next: ((id: string) => void) | null) => { go.current = next; }, []);
+  const goTo = useCallback((id: string) => go.current?.(id), []);
 
   // The rail's height, measured where it is laid (its holder): the PEEK reaches at least the rail's top, so it covers it.
   const [railHeight, setRailHeight] = useState(0);
@@ -753,7 +757,7 @@ function PersonalStage({ owner: seam, glass, store, context, language, driftPaus
       <CosmosSheetStage expanded={false}>
         <CosmosWorldView owner={owner} world="PERSONAL" language={language} glass={steady} drift={!driftPaused}
           worldLabel={copy.map} zoomInLabel={copy.moreDetail} zoomOutLabel={copy.lessDetail} accessibleMarks={false}
-          home={home} rail={held} overviewAct={overviewAct} guided reading={open}>
+          home={home} rail={held} overviewAct={overviewAct} guided reading={open} registerGo={registerGo}>
           {context === null || camera === null ? null : (
             <MapAccessibilityLayer store={store} context={context} camera={camera} envelope={steady} onOutcome={onOutcome} language={language} />
           )}
@@ -765,7 +769,8 @@ function PersonalStage({ owner: seam, glass, store, context, language, driftPaus
         {content === null || chrome === null ? null : (
           <PersonalPeek store={store} chrome={chrome} context={context} language={language} bottomInset={glass.insetBottom}
             cover={railHeight === 0 ? 0 : railHeight + RAIL_BOTTOM_GAP} choice={choice} onOutcome={onOutcome} onOverflow={setOverflows}
-            onAlias={onAlias} onOpenTopic={onOpenTopic} busy={busy} />
+            onAlias={onAlias} onOpenTopic={onOpenTopic} busy={busy}
+            related={<CosmosRelatedTopics key={content.group} owner={seam} language={language} unnamed={copy.topicUnnamed} onGo={goTo} />} />
         )}
       </CosmosDetailSheet>
     </>
@@ -796,7 +801,9 @@ function personalSheetContent(inspection: ReturnType<CanonicalStore['getState']>
  * It fits the PEEK at the accepted size; where larger text would not, it scrolls inside the PEEK (the handle still drags),
  * so nothing is cut off and no act becomes unreachable.
  */
-function PersonalPeek({ store, chrome, context, language, bottomInset, cover, choice, onOutcome, onOverflow, onAlias, onOpenTopic, busy }: {
+function PersonalPeek({ store, chrome, context, language, bottomInset, cover, choice, onOutcome, onOverflow, onAlias, onOpenTopic, busy, related }: {
+  /** R3 WP2 (AM-06): the inspected topic's related topics (nothing for anything else). */
+  readonly related: ReactNode;
   readonly store: CanonicalStore; readonly chrome: ChromeProjection; readonly context: MapInspectionContext | null;
   readonly language: ProductLocale['language']; readonly bottomInset: number; readonly cover: number; readonly choice: ReactNode;
   readonly onOutcome: (outcome: MapActionOutcome | { readonly outcome: string }) => void;
@@ -914,6 +921,7 @@ function PersonalPeek({ store, chrome, context, language, bottomInset, cover, ch
             onAlias={onAlias === undefined ? null : async (alias: string) => onAlias(actsThread.id, alias)}
             onOpenSource={openSource} declined={busy === actsThread.id} />
         )} />
+      {related}
     </CosmosPeekScroll>
   );
 }
@@ -976,6 +984,9 @@ function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips,
   }, [registerSheetBack, sheetBack]);
   const reopen = sheet.open;
   const owner = useMemo(() => reopeningOwner(seam, reopen), [seam, reopen]);
+  const go = useRef<((id: string) => void) | null>(null);
+  const registerGo = useCallback((next: ((id: string) => void) | null) => { go.current = next; }, []);
+  const goTo = useCallback((id: string) => go.current?.(id), []);
   const note = state.status === 'UNAVAILABLE' ? copy.currentWorldUnavailable
     : state.status === 'READY' && state.threads.length === 0 ? copy.currentWorldEmpty : copy.currentWorldNote;
   const name = thread === null ? null
@@ -995,7 +1006,7 @@ function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips,
       <CosmosSheetStage expanded={false}>
         <CosmosWorldView owner={owner} world="PERSONAL" language={language} glass={glass} drift={!driftPaused}
           worldLabel={copy.worldModeAllTopics} zoomInLabel={copy.moreDetail} zoomOutLabel={copy.lessDetail} accessibleMarks={false}
-          home={home} rail={<View pointerEvents="box-none">{chips}<Text testID={PERSONAL_WORLD_MODE_NOTE_TEST_ID} style={peekStyles.chipText}>{note}</Text>
+          home={home} registerGo={registerGo} rail={<View pointerEvents="box-none">{chips}<Text testID={PERSONAL_WORLD_MODE_NOTE_TEST_ID} style={peekStyles.chipText}>{note}</Text>
             {corrections.on ? <QuietNotesStrip world={world} language={language} testID={PERSONAL_WORLD_NOTES_TEST_ID} notes={corrections.notes} onChanged={corrections.reread} /> : null}
           </View>} />
       </CosmosSheetStage>
@@ -1010,6 +1021,7 @@ function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips,
                   onAlias={onAlias === undefined ? null : async (alias: string) => onAlias(thread.id, alias)}
                   onOpenSource={openSource} declined={busy === thread.id} />
               )} />
+            <CosmosRelatedTopics key={`related:${thread.id}`} owner={seam} language={language} unnamed={copy.topicUnnamed} onGo={goTo} />
             {/* ISR-01 S1-D: the person's own deletion of this topic, confirmed in place; on success the topic leaves the world. */}
             {onDeleteTopic === undefined ? null : (
               <View style={peekStyles.inset} pointerEvents="box-none">

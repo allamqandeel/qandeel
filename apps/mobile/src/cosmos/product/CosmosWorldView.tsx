@@ -38,6 +38,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
+import { analysisCopy } from '../../analysis-language';
 import { envelopeCenter, type ScreenPoint, type ViewportEnvelope } from '../../map/camera';
 import type { ChromeLanguage } from '../../orientation-chrome';
 import { GuidedCameraChip } from '../camera-motion/GuidedCameraChip';
@@ -45,15 +46,19 @@ import type { GuidedShot } from '../camera-motion/choreography';
 import { LIVE_READING_RUNG, canonicalRungOf, comfortablyInView, createLiveCameraDirector, screenPointOf, type LiveDirectorContext } from '../camera-motion/live-director';
 import { guidedCameraAt, guidedPath } from '../camera-motion/path';
 import { absenceOf, type NasijAbsence } from '../core/absence';
-import { zoomAbout, type NasijCamera } from '../core/camera';
-import type { WorldKind } from '../core/stage';
+import { unproject, zoomAbout, type NasijCamera } from '../core/camera';
+import type { StageHit, WorldKind } from '../core/stage';
 import { CosmosCanvas, type CosmosCanvasHandle, type GlassBox } from '../skia/CosmosCanvas';
 import { cosmosProductCopy } from './copy';
 import { viewOf, type CosmosWorldOwner } from './owner-core';
+import { r3Wp2Copy } from './r3-wp2-copy';
+import { TopicFinder } from './TopicFinder';
 
 export const COSMOS_WORLD_VIEW_TEST_ID = 'andeel-cosmos-world';
 export const COSMOS_BACK_TEST_ID = 'andeel-cosmos-back';
 export const COSMOS_OVERVIEW_TEST_ID = 'andeel-cosmos-overview';
+/** R3 WP2: the search of the world's topics by name (Personal). */
+export const COSMOS_FIND_TEST_ID = 'andeel-cosmos-find';
 export const COSMOS_RAIL_TEST_ID = 'andeel-cosmos-rail';
 export const COSMOS_REGISTER_TEST_ID = 'andeel-cosmos-register';
 /** F-SZR-02: the register's one sideways-scrolling row. */
@@ -74,7 +79,24 @@ const boxOf = (event: LayoutChangeEvent): GlassBox => {
 };
 /** R3 WP2: the longest a move waits for its way to be prepared, and how many views of the way are prepared. */
 const JOURNEY_WAIT_MS = 1200;
+/** R3 WP2: a move farther than this many glasses, in a world drawn by its parts, is flown (its way prepared), not swept. */
+const FAR_GLASSES = 1.5;
+/**
+ * R3 WP2 (D2, the Product Owner; the contract's §3-B.2): the reading stop INSIDE the first depth. Where topics stand close, a
+ * small pinch rests here, near enough for their names to part, and the next one goes on to the second depth. It is a
+ * presentation camera only (as Overview is): no sixth depth, no canonical scale and no topic moved. It stands before the
+ * second depth's layer begins to show (`layerAlphaAt`: from 8^0.3 on), so what is drawn is the first depth, alone.
+ */
+export const READING_STOP = 1.85;
+const SMALL_PINCH = 1.7;
+/** Topics nearer than this at rest are read more easily from the stop; looked for within this far of the fingers. */
+const CROWDED = 48; const AROUND_FINGERS = 130;
 const WAY_VIEWS = 14;
+/** Whether two bodies stand too close, about a world point of the first depth, for their names to be read apart. */
+function crowdedAt(hits: readonly StageHit[], at: { readonly x: number; readonly y: number }): boolean {
+  const near = hits.filter((h) => Math.abs(h.x - at.x) < AROUND_FINGERS && Math.abs(h.y - at.y) < AROUND_FINGERS);
+  return near.some((a, i) => near.some((b, j) => j > i && Math.hypot(a.x - b.x, a.y - b.y) < CROWDED));
+}
 /** The views a guided flight passes through, its two ends included. */
 const wayOf = (view: { readonly width: number; readonly height: number }, from: NasijCamera, to: NasijCamera): NasijCamera[] => {
   const path = guidedPath({ width: view.width, height: view.height }, from, to);
@@ -163,10 +185,12 @@ export interface CosmosWorldViewProps {
   readonly guided?: boolean;
   /** With `guided`: the person is reading (the host's open PEEK). Absent: an inspected object is reading. */
   readonly reading?: boolean;
+  /** R3 WP2: the host's way to a topic of this world by its mark (a related topic in its sheet), given while the view stands. */
+  readonly registerGo?: (go: ((id: string) => void) | null) => void;
   readonly testID?: string;
 }
 
-export function CosmosWorldView({ owner, world, language, glass, drift = true, worldLabel, zoomInLabel, zoomOutLabel, accessibleMarks = true, children, rail = null, overviewAct = null, home, guided = false, reading, testID = COSMOS_WORLD_VIEW_TEST_ID }: CosmosWorldViewProps) {
+export function CosmosWorldView({ owner, world, language, glass, drift = true, worldLabel, zoomInLabel, zoomOutLabel, accessibleMarks = true, children, rail = null, overviewAct = null, home, guided = false, reading, registerGo, testID = COSMOS_WORLD_VIEW_TEST_ID }: CosmosWorldViewProps) {
   const snapshot = useSyncExternalStore(owner.subscribe, owner.getSnapshot);
   const copy = useMemo(() => cosmosProductCopy(language), [language]);
   const rtl = language === 'ar';
@@ -205,9 +229,36 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
     if ((owner.cover?.(cameras, once) ?? 'WHOLE') !== 'PREPARING') once();
     else setTimeout(once, JOURNEY_WAIT_MS);
   }, [owner]);
+  /** The camera the stage was last sent to (or left at by the fingers), and the far one it is about to leave for. */
+  const sentTo = useRef<NasijCamera | null>(null);
+  const leavingFor = useRef<NasijCamera | null>(null);
+  // The reading stop inside the first depth (`READING_STOP`).
+  const [stopped, setStopped] = useState<CosmosWorldOwner | null>(null);
+  const stop = useRef(false);
+  const setStop = useCallback((on: boolean) => { stop.current = on; setStopped(on ? owner : null); }, [owner]);
+  const presented = useCallback((camera: NasijCamera): NasijCamera => (stop.current && camera.scale === 1 ? { ...camera, scale: READING_STOP } : camera), []);
+  /**
+   * Ease the stage to a camera. R3 WP2 (AM-04): in a world drawn by its parts, a place several glasses away is flown to once
+   * its way is prepared: a settle would sweep across what is not drawn yet. Everywhere else, the settle, as before.
+   */
+  const easeTo = useCallback((camera: NasijCamera, focusY: number, aboutFingers: boolean) => {
+    const to = presented(camera); const from = sentTo.current;
+    const waiting = leavingFor.current;
+    if (waiting !== null && waiting.cx === to.cx && waiting.cy === to.cy && waiting.scale === to.scale) return;
+    leavingFor.current = null;
+    const far = !aboutFingers && from !== null && Math.hypot(to.cx - from.cx, to.cy - from.cy) * Math.min(to.scale, from.scale) > FAR_GLASSES * glassRef.current.width;
+    if (far && (owner.cover?.([to]) ?? 'WHOLE') !== 'WHOLE') {
+      leavingFor.current = to;
+      whenPrepared(wayOf(viewOf(glassRef.current), from, to), () => { leavingFor.current = null; sentTo.current = to; canvas.current?.flyTo(to, viewOf(glassRef.current).focusY); });
+      return;
+    }
+    sentTo.current = to;
+    canvas.current?.settleTo(to, focusY, { keepAnchor: aboutFingers });
+  }, [owner, presented, whenPrepared]);
   /** The person takes the camera (before their act): guidance yields until the chip. */
   const takeCamera = useCallback(() => {
     journey.current = { n: journey.current.n + 1, waiting: false };
+    leavingFor.current = null;
     if (!guided) return;
     director.onManual();
     guide.current.sync();
@@ -218,6 +269,7 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
   useEffect(() => {
     if (snapshot.status !== 'READY' || placed.current === owner) return;
     placed.current = owner;
+    sentTo.current = snapshot.camera; leavingFor.current = null; stop.current = false;
     canvas.current?.jumpTo(snapshot.camera, focusY);
   }, [snapshot, owner, focusY]);
 
@@ -242,17 +294,19 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
     if (overviewRef.current) return;
     // A guided move's own change: the stage is already flying there; a plain settle would cut the flight short.
     if (ours) { keepAnchor.current = false; return; }
-    canvas.current?.settleTo({ cx, cy, scale }, focusY, { keepAnchor: keepAnchor.current });
+    if (scale !== 1 && stop.current) setStop(false);
+    easeTo({ cx, cy, scale }, focusY, keepAnchor.current);
     keepAnchor.current = false;
-  }, [cx, cy, scale, focusY, owner, takeCamera]);
+  }, [cx, cy, scale, focusY, owner, takeCamera, easeTo, setStop]);
 
   /** After an act: settle at once to whatever the authority now holds (also when the act moved nothing). */
   const settleNow = useCallback((aboutFingers = false) => {
     const at = owner.getSnapshot();
     owner.look?.(at.camera);
     keepAnchor.current = aboutFingers;
-    canvas.current?.settleTo(at.camera, viewOf(glassRef.current).focusY, { keepAnchor: aboutFingers });
-  }, [owner]);
+    if (at.rung !== 0 && stop.current) setStop(false);
+    easeTo(at.camera, viewOf(glassRef.current).focusY, aboutFingers);
+  }, [owner, easeTo, setStop]);
 
   const leaveOverview = useCallback(() => {
     if (!overviewRef.current) return false;
@@ -272,8 +326,9 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
     const framed: NasijCamera = { cx: (bounds.minX + bounds.maxX) / 2, cy: (bounds.minY + bounds.maxY) / 2, scale: Math.max(0.02, Math.min(at.camera.scale, fit)) };
     overviewRef.current = true;
     setOverviewOn(true);
-    whenPrepared([framed], () => { if (overviewRef.current) canvas.current?.settleTo(framed, v.focusY); });
-  }, [owner, takeCamera, whenPrepared]);
+    if (stop.current) setStop(false);
+    whenPrepared([framed], () => { if (overviewRef.current) { sentTo.current = framed; canvas.current?.settleTo(framed, v.focusY); } });
+  }, [owner, setStop, takeCamera, whenPrepared]);
   /** The stage has come to rest: the way there is no longer kept. */
   const onSettled = useCallback(() => { if (!overviewRef.current && !journey.current.waiting) owner.cover?.([]); }, [owner]);
   const onLook = useCallback((camera: NasijCamera) => owner.look?.(camera), [owner]);
@@ -282,6 +337,7 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
 
   const onPanEnd = useCallback((released: NasijCamera) => {
     takeCamera();
+    sentTo.current = released;
     if (leaveOverview()) return;
     owner.pan(released);
     settleNow();
@@ -314,8 +370,19 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
   const onRegisterLayout = useCallback((event: LayoutChangeEvent) => { const next = boxOf(event); setRegisterBox((current) => (sameBox(current, next) ? current : next)); }, []);
   const onPinchEnd = useCallback((direction: 'IN' | 'OUT' | null, fx: number, fy: number, released: NasijCamera, named: string | null = null) => {
     takeCamera();
+    sentTo.current = released;
     if (leaveOverview()) return;
     const at = owner.getSnapshot();
+    if (world === 'PERSONAL' && at.rung === 0) {
+      if (stop.current) { if (direction !== null) setStop(false); }
+      else if (direction === 'IN' && released.scale < SMALL_PINCH && crowdedAt(at.list.layers[0]?.hits ?? [], unproject(released, viewOf(glassRef.current), fx, fy))) {
+        setStop(true);
+        owner.pan(zoomAbout(released, viewOf(glassRef.current), fx, fy, READING_STOP));
+        settleNow(true);
+        return;
+      }
+      if (stop.current) { owner.pan(zoomAbout(released, viewOf(glassRef.current), fx, fy, READING_STOP)); settleNow(true); return; }
+    }
     const atRung = zoomAbout(released, viewOf(glassRef.current), fx, fy, at.camera.scale);
     owner.pan(atRung);
     if (direction === null) { settleNow(true); return; }
@@ -323,20 +390,29 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
     const aim = usableCentre(glassRef.current, controlsBottom.current, railTop.current);
     const result = owner.step(direction, { x: fx, y: fy }, atRung, aim, named);
     settleNow(result.applied ? result.aboutFingers : true);
-  }, [leaveOverview, owner, settleNow, takeCamera]);
+  }, [leaveOverview, owner, setStop, settleNow, takeCamera, world]);
   const lastTap = useRef(0);
   const onTap = useCallback((x: number, y: number, released: NasijCamera) => {
     if (leaveOverview()) return; // entity taps are disabled in the overview: the tap only returns
     const result = owner.tap(x, y, released);
+    if (result === 'BETWEEN') {
+      // R3 WP2 (the contract's Q3): the map comes closer about the touch until the topics part; nothing is opened by a guess.
+      lastTap.current = 0;
+      takeCamera();
+      if (owner.getSnapshot().rung === 0 && !stop.current) { setStop(true); owner.pan(zoomAbout(released, viewOf(glassRef.current), x, y, READING_STOP)); settleNow(true); return; }
+      setStop(false);
+      settleNow(owner.step('IN', { x, y }, released).aboutFingers);
+      return;
+    }
     if (result === 'NONE') {
       const at = now();
       if (at - lastTap.current < DOUBLE_TAP_MS) { lastTap.current = 0; takeCamera(); const stepped = owner.step('IN', { x, y }, released); settleNow(stepped.aboutFingers); return; }
       lastTap.current = at;
     } else lastTap.current = 0;
     settleNow();
-  }, [leaveOverview, owner, settleNow, takeCamera]);
+  }, [leaveOverview, owner, setStop, settleNow, takeCamera]);
 
-  const stepBy = useCallback((direction: 'IN' | 'OUT') => { takeCamera(); leaveOverview(); owner.step(direction, null, null); settleNow(); }, [leaveOverview, owner, settleNow, takeCamera]);
+  const stepBy = useCallback((direction: 'IN' | 'OUT') => { takeCamera(); leaveOverview(); if (stop.current) setStop(false); owner.step(direction, null, null); settleNow(); }, [leaveOverview, owner, setStop, settleNow, takeCamera]);
   const zoomIn = useCallback(() => stepBy('IN'), [stepBy]);
   const zoomOut = useCallback(() => stepBy('OUT'), [stepBy]);
   const activate = useCallback((id: string) => { if (leaveOverview()) return; owner.focus(id); settleNow(); }, [leaveOverview, owner, settleNow]);
@@ -346,13 +422,14 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
   const back = useCallback(() => {
     takeCamera();
     if (leaveOverview()) return;
+    if (stop.current) { setStop(false); settleNow(); return; }
     const at = owner.getSnapshot();
     if (!owner.back() && at.rung === 0) {
       if (home !== undefined) home();
       else owner.goTo(0, 0);
     }
     settleNow();
-  }, [leaveOverview, owner, settleNow, home, takeCamera]);
+  }, [leaveOverview, owner, setStop, settleNow, home, takeCamera]);
   const toRung = useCallback((rung: number) => {
     takeCamera();
     leaveOverview();
@@ -365,11 +442,38 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
     }
     settleNow();
   }, [leaveOverview, owner, settleNow, takeCamera]);
+  /**
+   * R3 WP2 (AM-04 / AM-06): go to a topic by its mark, from the search or from its related topics: its real place, flown to once
+   * the way is prepared, and the topic opened there exactly as a tap on it opens it. The person's own act.
+   */
+  const goToTopic = useCallback((id: string) => {
+    const topic = owner.topics?.().find((candidate) => candidate.id === id);
+    if (topic === undefined) return;
+    takeCamera();
+    leaveOverview();
+    if (stop.current) setStop(false);
+    const from = sentTo.current ?? owner.getSnapshot().camera;
+    const v = viewOf(glassRef.current);
+    whenPrepared(wayOf(v, from, { cx: topic.x, cy: topic.y, scale: owner.getSnapshot().camera.scale }), () => {
+      const before = owner.getSnapshot().camera;
+      owner.goTo(topic.x, topic.y);
+      owner.focus(id);
+      const landed = owner.getSnapshot().camera;
+      flown.current = landed.cx === before.cx && landed.cy === before.cy && landed.scale === before.scale ? null : landed;
+      // The person's own move, seen as such: the effect that eases to canonical moves leaves this one to the flight.
+      sentTo.current = landed;
+      canvas.current?.flyTo(landed, viewOf(glassRef.current).focusY);
+    });
+  }, [leaveOverview, owner, setStop, takeCamera, whenPrepared]);
+  useEffect(() => { registerGo?.(goToTopic); return () => registerGo?.(null); }, [registerGo, goToTopic]);
+  const [finding, setFinding] = useState(false);
+  const canFind = owner.topics !== undefined && snapshot.status === 'READY' && snapshot.entityCount > 0;
   const toNearest = useCallback((x: number, y: number) => { takeCamera(); leaveOverview(); owner.goTo(x, y); settleNow(); }, [leaveOverview, owner, settleNow, takeCamera]);
 
   // ── COSMOS-CAMERA-MOTION-UNIFICATION-01: the live guided camera (only with `guided`; see the header) ────────────────
   /** One guided move: the owner's own canonical acts decide where the camera rests; the stage then flies there. */
   const playShot = useCallback((shot: GuidedShot) => {
+    if (stop.current) setStop(false);
     const v = viewOf(glassRef.current);
     const target = canonicalRungOf(shot);
     const subject = shot.aims ?? shot.ids[0] ?? null;
@@ -403,11 +507,12 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
     const landed = owner.getSnapshot().camera;
     // Only a camera the acts changed reaches the effect above (which must then not settle over the flight).
     flown.current = landed.cx === startCamera.cx && landed.cy === startCamera.cy && landed.scale === startCamera.scale ? null : landed;
+    sentTo.current = landed;
     const ms = canvas.current?.flyTo(landed, v.focusY, shot.fixedMs === undefined ? undefined : { durationMs: shot.fixedMs }) ?? 0;
     // Arrived: the canonical camera rests at the shot's depth (a framing has none); a refused step leaves nothing aimed.
     const arrived = shot.rung === null || owner.getSnapshot().rung === target;
     return { ms, arrived };
-  }, [owner]);
+  }, [owner, setStop]);
   /** A guided move, once its way is prepared; then the director's next instant is waited for. */
   const play = useCallback((shot: GuidedShot | null) => {
     if (shot === null) { guide.current.sync(); return; }
@@ -472,11 +577,12 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
     [world, controlsEnd, depthRailBox, registerBox, unplacedCount, glass.width, snapshot.rung],
   );
 
-  const absence: NasijAbsence = absenceOf({ status: snapshot.status, shown: snapshot.shown, worldIndex: snapshot.worldIndex }, snapshot.camera, view);
+  const atStop = stopped === owner && snapshot.rung === 0;
+  const absence: NasijAbsence = absenceOf({ status: snapshot.status, shown: snapshot.shown, worldIndex: snapshot.worldIndex }, atStop ? { ...snapshot.camera, scale: READING_STOP } : snapshot.camera, view);
   const names = copy.rungs[snapshot.world];
   // The pill names where it returns to: the shallower rung, or the world's centre at the first rung. It stands down at
   // home, and in the overview (where the selected Overview chip, any tap or any gesture is the way back).
-  const atHome = overview || (snapshot.rung === 0 && snapshot.camera.cx === 0 && snapshot.camera.cy === 0);
+  const atHome = overview || (!atStop && snapshot.rung === 0 && snapshot.camera.cx === 0 && snapshot.camera.cy === 0);
   // U-9: the Back chip stands at the left in both languages, so its arrow points the one way it leads.
   const backText = snapshot.rung > 0 ? `← ${copy.chip(names[snapshot.rung - 1])}` : copy.wholeWorld;
   const bearing = absence.kind === 'REGION_EMPTY' ? absence.bearing : null;
@@ -537,6 +643,11 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
         <View style={styles.spacer} />
         {/* COSMOS-CAMERA-MOTION-UNIFICATION-01: the one way back to the guided camera, shown only while a move waits for the person. */}
         {guided && chipShown ? <GuidedCameraChip language={language} onPress={onChip} style={styles.overviewPress} /> : null}
+        {canFind ? (
+          <Pressable testID={COSMOS_FIND_TEST_ID} accessibilityRole="button" accessibilityLabel={r3Wp2Copy(language).searchTopics} onPress={() => setFinding(true)} style={[styles.press, styles.overviewPress]}>
+            <View style={[styles.chip, styles.findChip]}><View style={styles.lens} /><View style={styles.lensHandle} /></View>
+          </Pressable>
+        ) : null}
         <Pressable testID={COSMOS_OVERVIEW_TEST_ID} accessibilityRole="button" accessibilityLabel={copy.overview} accessibilityState={{ selected: overview }}
           onPress={() => { if (!leaveOverview()) enterOverview(); }} style={[styles.press, styles.overviewPress]}>
           <View style={[styles.chip, overview && styles.chipOn]}><Text style={[styles.pillText, overview && styles.goldText]}>{copy.overview}</Text></View>
@@ -632,6 +743,11 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
           {rail}
         </View>
       )}
+
+      {finding && canFind ? (
+        <TopicFinder topics={owner.topics?.() ?? []} language={language} glass={glass} unnamed={analysisCopy(language).topicUnnamed}
+          onClose={() => setFinding(false)} onGo={(id) => { setFinding(false); goToTopic(id); }} />
+      ) : null}
     </View>
   );
 }
@@ -652,6 +768,10 @@ const styles = StyleSheet.create({
   chip: { minHeight: 40, minWidth: 44, paddingHorizontal: 14, borderRadius: 20, backgroundColor: C.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: C.hair, alignItems: 'center', justifyContent: 'center' },
   chipOn: { borderColor: C.gold },
   goldText: { fontSize: 13, color: C.gold },
+  // R3 WP2: the search chip's glass, drawn (no icon font): the lens and its handle.
+  findChip: { paddingHorizontal: 0 },
+  lens: { width: 13, height: 13, borderRadius: 7, borderWidth: 1.6, borderColor: C.ink, marginRight: 4, marginBottom: 4 },
+  lensHandle: { position: 'absolute', width: 7, height: 1.6, borderRadius: 1, backgroundColor: C.ink, transform: [{ translateX: 4 }, { translateY: 4 }, { rotate: '45deg' }] },
   rail: { position: 'absolute' },
   railLine: { position: 'absolute', top: 22, bottom: 22, width: 1, backgroundColor: C.goldDim },
   // Slice E D-1 (iOS): a bead is as wide as what it draws, at the rail's right edge (`alignSelf`), not stretched to the

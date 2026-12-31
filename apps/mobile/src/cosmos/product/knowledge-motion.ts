@@ -81,21 +81,31 @@ interface ReadingFacts { readonly at: Revision; readonly byId: ReadonlyMap<strin
 
 const pairKey = (a: string, b: string): string => `${a}|${b}`;
 
+/** R3 WP2: the facts of one list, read once however many depths and answers carry that very list. */
+const facts = new WeakMap<object, ReadonlyMap<string, unknown>>();
+function factsOf<L extends object, V>(list: L, read: () => ReadonlyMap<string, V>): ReadonlyMap<string, V> {
+  let known = facts.get(list) as ReadonlyMap<string, V> | undefined;
+  if (known === undefined) { known = read(); facts.set(list, known); }
+  return known;
+}
+
 function worldOf(d: HistoricalDisclosure): WorldFacts {
   return {
     at: revisionOf(d),
-    threads: new Map(d.world.threads.map((t) => [t.id, { inSession: t.establishedInSession && t.establishedSp !== null }] as const)),
-    relations: new Map(d.world.relations.map((r) => [pairKey(r.a, r.b), r.kind] as const)),
+    threads: factsOf(d.world.threads, () => new Map(d.world.threads.map((t) => [t.id, { inSession: t.establishedInSession && t.establishedSp !== null }] as const))),
+    relations: factsOf(d.world.relations, () => new Map(d.world.relations.map((r) => [pairKey(r.a, r.b), r.kind] as const))),
   };
 }
 function appearancesOf(d: HistoricalDisclosure): AppearanceFacts | null {
   if (d.thread.status !== 'DISCLOSED') return null;
-  return { at: revisionOf(d), detail: detailOf(d), byBinding: new Map(d.thread.value.threadReadingAppearances.map((a) => [a.bindingId, { threadId: a.threadId, readingId: a.readingId, current: a.current, boundSp: a.boundSp }] as const)) };
+  const { threadReadingAppearances } = d.thread.value;
+  return { at: revisionOf(d), detail: detailOf(d), byBinding: factsOf(threadReadingAppearances, () => new Map(threadReadingAppearances.map((a) => [a.bindingId, { threadId: a.threadId, readingId: a.readingId, current: a.current, boundSp: a.boundSp }] as const))) };
 }
 function readingsOf(d: HistoricalDisclosure): ReadingFacts | null {
   if (d.analyticalObject.status !== 'DISCLOSED') return null;
   // A Reading's state as its own lineage states it: the then-current version and status. Its words are not compared.
-  return { at: revisionOf(d), byId: new Map(d.analyticalObject.value.readings.map((r) => [r.id, `${r.versionAtTc}:${r.statusAtTc}`] as const)) };
+  const { readings } = d.analyticalObject.value;
+  return { at: revisionOf(d), byId: factsOf(readings, () => new Map(readings.map((r) => [r.id, `${r.versionAtTc}:${r.statusAtTc}`] as const))) };
 }
 
 export interface KnowledgeObserver {
@@ -117,10 +127,12 @@ export function createKnowledgeObserver(): KnowledgeObserver {
   let world: WorldFacts | null = null;
   let appearances: AppearanceFacts | null = null;
   let readings: ReadingFacts | null = null;
+  /** R3 WP2: what was last learned beside them at the same revision: the same lists again teach nothing. */
+  let joined: unknown = null; let beside: unknown = null;
   /** Disclosures read before the last break: never a baseline. Held weakly: the cache owns them. */
   let before = new WeakSet<HistoricalDisclosure>();
 
-  const forget = () => { session = null; world = null; appearances = null; readings = null; };
+  const forget = () => { session = null; world = null; appearances = null; readings = null; joined = null; beside = null; };
 
   return {
     interrupt(heldNow) {
@@ -159,7 +171,7 @@ export function createKnowledgeObserver(): KnowledgeObserver {
             if (!nextWorld.relations.has(key) && nextWorld.threads.has(a) && nextWorld.threads.has(b)) changes.push({ kind: 'RELATION_WITHDRAWN', a, b });
           }
           world = nextWorld;
-        } else if (same(at, world.at)) {
+        } else if (same(at, world.at) && nextWorld.relations !== world.relations && nextWorld.relations !== joined) {
           // K-1.2 (relations): the 0210 writer records a relation AFTER the canonical commit and advances neither the Live
           // Head nor the World Semantic Clock, and the 0211 read is its own read beside the projection's. So a relation can
           // reach a later read of the SAME revision (another depth, a re-read), which draws it. It is learned there, never
@@ -167,7 +179,7 @@ export function createKnowledgeObserver(): KnowledgeObserver {
           // next revision. Only what a read adds is learned; a pair missing from one of them is not taken as a withdrawal.
           const relations = new Map(world.relations);
           for (const [key, kind] of nextWorld.relations) relations.set(key, kind);
-          world = { ...world, relations };
+          world = { ...world, relations }; joined = nextWorld.relations;
         }
 
         const nextAppearances = appearancesOf(d);
@@ -184,7 +196,8 @@ export function createKnowledgeObserver(): KnowledgeObserver {
               else if (known.current !== next.current) changes.push({ kind: 'KNOWLEDGE_REVISED', threadId: next.threadId, readingId: next.readingId, bindingId });
             }
             appearances = nextAppearances;
-          } else if (same(at, appearances.at) && nextAppearances.detail !== null && appearances.detail !== null) {
+          } else if (same(at, appearances.at) && nextAppearances.detail !== null && appearances.detail !== null && nextAppearances.byBinding !== appearances.byBinding && nextAppearances.byBinding !== beside) {
+            beside = nextAppearances.byBinding;
             // Another region of the same revision: what it holds is learned beside what was held.
             appearances = { at: appearances.at, detail: new Set([...appearances.detail, ...nextAppearances.detail]), byBinding: new Map([...appearances.byBinding, ...nextAppearances.byBinding]) };
           }

@@ -116,7 +116,8 @@ export interface TileStore {
 
 export function createTileStore(): TileStore {
   const tiles = new Map<string, Made>();
-  const curves = new WeakMap<SceneIndex, { readonly ties: readonly Curve[]; readonly relations: readonly Curve[] }>();
+  /** By the marks they join (one index's, whatever is selected or said) and the very lists of relations. */
+  const curves = new WeakMap<object, { readonly from: readonly unknown[]; readonly ties: readonly Curve[]; readonly relations: readonly Curve[] }>();
   const strandsHeld = new Map<number, { readonly ends: readonly unknown[]; readonly layer: StageLayer }>();
   const layers = new Map<number, { readonly index: SceneIndex; readonly parts: readonly StageLayer[]; readonly layer: StageLayer }>();
   const hits = new WeakMap<SceneIndex, StageHit[][]>();
@@ -136,8 +137,9 @@ export function createTileStore(): TileStore {
     return made !== undefined && made.said === from.said && same(made.own, from.own) && same(made.around, from.around) ? made : null;
   };
   const curvesOf = (index: SceneIndex) => {
-    let held = curves.get(index);
-    if (held === undefined) {
+    const from = [index.input.ties, index.input.words?.relations];
+    let held = curves.get(index.byId);
+    if (held === undefined || !same(held.from, from)) {
       // A strand bows aside by at most half its bow's share of its length; its area is its ends' grown by that.
       const curve = (tie: Tie, a: { x: number; y: number }, b: { x: number; y: number }, slack: number): Curve =>
         ({ tie, area: grown({ minX: Math.min(a.x, b.x), minY: Math.min(a.y, b.y), maxX: Math.max(a.x, b.x), maxY: Math.max(a.y, b.y) }, Math.hypot(b.x - a.x, b.y - a.y) * 0.12 + slack) });
@@ -146,8 +148,8 @@ export function createTileStore(): TileStore {
       if ((words?.relations.length ?? 0) > 0) for (const e of index.input.entities) if (e.kind === 'READING') { const id = e.id.split('@')[0]; if (!first.has(id)) first.set(id, e); }
       const of = (list: readonly Tie[] | undefined, find: (id: string) => Entity | undefined, slack: number) =>
         (list ?? []).flatMap((tie) => { const a = find(tie.a); const b = find(tie.b); return a === undefined || b === undefined ? [] : [curve({ a: a.id, b: b.id }, a, b, slack)]; });
-      held = { ties: of(ties, (id) => index.byId.get(id), 1), relations: of(words?.relations, (id) => first.get(id), index.orbit + 1) };
-      curves.set(index, held);
+      held = { from, ties: of(ties, (id) => index.byId.get(id), 1), relations: of(words?.relations, (id) => first.get(id), index.orbit + 1) };
+      curves.set(index.byId, held);
     }
     return held;
   };

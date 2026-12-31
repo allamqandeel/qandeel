@@ -24,6 +24,7 @@ import { focusField, nearestTo, panField, wholeWorldCamera, zoomField, type Publ
 import { ORIGIN, cosmosCameraOf, createFieldOwner, viewOf, emitter, memo, type CosmosWorldOwner } from '../owner-core';
 import { createMarkKeeper, toFarX, toFarY } from '../../core/adapters';
 import { boundsOf, buildBaseLayer, compileStage, dyeOfId, layerDigest, lightReachOf, type Entity, type SceneInput, type Stage, type Tie } from '../../core/stage';
+import type { CosmosTopic } from '../topics';
 import { createWorldWindow } from '../world-window';
 
 export interface CurrentPersonalCosmosOwnerOptions {
@@ -130,6 +131,8 @@ export function createCurrentPersonalCosmosOwner({ world, language, onFocus, ini
   const byThread = memo<readonly unknown[], ReadonlyMap<string, CurrentEntry>>(() => new Map(entries.map((entry) => [entry.threadId, entry] as const)));
   const nameOf = (threadId: string): string | null => byThread([entries]).get(threadId)?.thread.name.text ?? null;
 
+  const topicsOf = memo<readonly unknown[], readonly CosmosTopic[]>(() => entries.map((entry) => ({ id: entry.id, name: entry.thread.name.text, x: toFarX(ORIGIN, entry.address), y: toFarY(ORIGIN, entry.address) })));
+
   const focusOn = (id: string) => {
     const target = entries.find((entry) => entry.id === id);
     if (target === undefined) return;
@@ -215,7 +218,7 @@ export function createCurrentPersonalCosmosOwner({ world, language, onFocus, ini
       return relations.filter((r) => r.a === focused || r.b === focused).map((r) => {
         const other = r.a === focused ? r.b : r.a;
         const name = nameOf(other);
-        return { id: `${r.a}|${r.b}`, label: fill(words.relationWith, name ?? copy.family.THREAD) };
+        return { id: `${r.a}|${r.b}`, label: fill(words.relationWith, name ?? copy.family.THREAD), to: { id: currentThreadMarkId(other), name } };
       });
     },
   }, rtl, { centring: { reachOf: (id, rung) => (id.startsWith(CURRENT_THREAD_MARK_PREFIX) ? lightReachOf('THREAD', rung) : 0) } });
@@ -224,6 +227,7 @@ export function createCurrentPersonalCosmosOwner({ world, language, onFocus, ini
     ...owner,
     look(camera) { if (window.look(camera)) publish(); },
     cover: (cameras, ready) => window.cover(cameras, ready),
+    topics: () => (world.getState().status === 'READY' ? topicsOf([entries]) : []),
     held: () => ({ camera, focusThreadId: focusId === null ? null : currentThreadIdOf(focusId) }),
     dispose() {
       window.dispose();

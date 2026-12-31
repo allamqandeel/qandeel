@@ -63,6 +63,21 @@ export function sharedScene(entries: ReadonlyArray<SharedFieldEntry>, focusId: s
 export const PERSONAL_DEPTHS = ['WORLD', 'THREAD', 'SESSION', 'ANALYTICAL_OBJECT', 'SOURCE_PROVENANCE'] as const;
 export type PersonalDepth = (typeof PERSONAL_DEPTHS)[number];
 
+/** R3 WP2: the ties of one list of relations between the topics of one scene, made once for the depths that share both. */
+const tiesMade = new WeakMap<readonly DisclosedThreadRelation[], { readonly homes: MapScene['homes']; readonly ties: readonly Tie[] }>();
+function tiesOf(relations: readonly DisclosedThreadRelation[], homes: MapScene['homes']): readonly Tie[] {
+  if (relations.length === 0) return [];
+  const known = tiesMade.get(relations);
+  if (known !== undefined && known.homes === homes) return known.ties;
+  const placed = new Set(homes.map((home) => home.id));
+  const ties = relations.filter((r) => placed.has(r.a) && placed.has(r.b)).map((r) => ({ a: `THREAD:${r.a}`, b: `THREAD:${r.b}` }));
+  tiesMade.set(relations, { homes, ties });
+  return ties;
+}
+
+/** R3 WP2: the marks of a scene object that has not changed (`../../map/projection` gives the same object), made once. */
+const marksMade = new WeakMap<MapScene['objects'][number], { readonly origin: SceneOrigin; readonly label: string | null; readonly marks: readonly Entity[] }>();
+
 /**
  * One Personal scene, as the production derivation disclosed it at ONE depth and ONE time. Threads sit at their Homes;
  * a Reading is drawn once per contextual appearance, tied to the Thread that hosts it (the one relation the Personal
@@ -83,20 +98,25 @@ export function personalScene(scene: MapScene, inspectedKey: string | null, rtl:
   for (const object of scene.objects) {
     const fromRung = PERSONAL_DEPTHS.indexOf(object.disclosedAtDepth as PersonalDepth);
     if (object.loci.length === 0) { fringe += 1; continue; }
+    const label = object.family === 'THREAD' ? names?.get(object.id) ?? null : null;
+    const made = marksMade.get(object);
+    if (made !== undefined && made.origin === origin && made.label === label) { for (const mark of made.marks) entities.push(mark); continue; }
+    const marks: Entity[] = [];
     for (const locus of object.loci) {
       if (locus.kind === 'THREAD_HOME') {
-        entities.push({ id: object.key, kind: 'THREAD', x: toFarX(origin, locus.address), y: toFarY(origin, locus.address), dye: dyeOfId(object.id), label: names?.get(object.id) ?? null, fromRung });
+        marks.push({ id: object.key, kind: 'THREAD', x: toFarX(origin, locus.address), y: toFarY(origin, locus.address), dye: dyeOfId(object.id), label, fromRung });
       } else {
-        entities.push({
+        marks.push({
           id: `${object.key}@${locus.bindingId}`, kind: 'READING', x: toFarX(origin, locus.hostAddress), y: toFarY(origin, locus.hostAddress), dye: dyeOfId(locus.threadId), label: null,
           hostId: `THREAD:${locus.threadId}`, ordinal: locus.ordinal, solid: locus.current, fromRung,
         });
       }
     }
+    marksMade.set(object, { origin, label, marks });
+    for (const mark of marks) entities.push(mark);
   }
   const focusId = focusedMark(entities, inspectedKey);
-  const placed = new Set(entities.filter((e) => e.kind === 'THREAD').map((e) => e.id));
-  const ties: Tie[] = relations.map((r) => ({ a: `THREAD:${r.a}`, b: `THREAD:${r.b}` })).filter((t) => placed.has(t.a) && placed.has(t.b));
+  const ties = tiesOf(relations, scene.homes);
   // LIVE-KNOWLEDGE-MOTION-01: the marks the owner's knowledge motion names, so that their drawing can be resolved alone.
   // SEMANTIC-ZOOM-RICHNESS-01 CP-1: the words this disclosure carries (undefined: the scene is exactly as before).
   return { world: 'PERSONAL', rungs: PERSONAL_DEPTHS.length, entities, ...(ties.length > 0 ? { ties } : {}), focusId, fringe, rtl, ...(track === undefined || track.size === 0 ? {} : { track }),
@@ -137,14 +157,21 @@ const MARK_FACTS = ['kind', 'x', 'y', 'dye', 'label', 'hostId', 'ordinal', 'soli
  * R3 WP2 (AM-03): one object for one mark while nothing of it changes, across the rungs that draw it and the answers that
  * bring it again, so what was prepared from it is not prepared again. A mark no answer brings any more is not kept.
  */
+const alike = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((v, i) => v === b[i]);
 export function createMarkKeeper(): (rungs: readonly (SceneInput | null)[]) => (SceneInput | null)[] {
   let kept = new Map<string, Entity>();
   let last: readonly (SceneInput | null)[] = [];
+  let lastGiven: readonly (SceneInput | null)[] = [];
   return (rungs) => {
     const next = new Map<string, Entity>();
-    const out = rungs.map((scene, rung) => {
-      if (scene === null) return null;
+    const out: (SceneInput | null)[] = [];
+    rungs.forEach((scene, rung) => {
+      if (scene === null) { out.push(null); return; }
       const before = last[rung]?.entities;
+      // The rungs below the topics' own draw the same marks: they are looked at once.
+      const above = rung > 0 ? rungs[rung - 1] : null; const given = lastGiven[rung];
+      if (above != null && out[rung - 1] != null && alike(above.entities, scene.entities)) { out.push({ ...scene, entities: out[rung - 1]!.entities }); return; }
+      if (before !== undefined && given != null && alike(given.entities, scene.entities)) { for (const e of before) next.set(e.id, e); out.push({ ...scene, entities: before }); return; }
       let same = before?.length === scene.entities.length;
       const entities = scene.entities.map((e, i) => {
         const known = next.get(e.id) ?? kept.get(e.id);
@@ -153,9 +180,9 @@ export function createMarkKeeper(): (rungs: readonly (SceneInput | null)[]) => (
         if (same && before![i] !== mark) same = false;
         return mark;
       });
-      return { ...scene, entities: same ? before! : entities };
+      out.push({ ...scene, entities: same ? before! : entities });
     });
-    kept = next; last = out;
+    kept = next; last = out; lastGiven = rungs;
     return out;
   };
 }

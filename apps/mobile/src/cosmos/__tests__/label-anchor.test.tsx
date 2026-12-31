@@ -250,13 +250,15 @@ describe("COSMOS E-2 final corrections — Personal topic names in Public's labe
     // The world point under the middle of the drawn name (the layout's camera is HOME at scale 1).
     const [l, t, r, b] = wedding.box;
     const tx = (l + r) / 2 - W / 2; const ty = (t + b) / 2 - FOCUS_Y;
-    expect(labelBodyAt(layout, HOME, FOCUS_Y, W, layer.hits, 1, tx, ty)).toBe('wedding');
+    expect(labelBodyAt(layout, HOME, FOCUS_Y, W, layer.hits, tx, ty)).toBe('wedding');
     // On a body: the body's own tap, never re-aimed.
-    expect(labelBodyAt(layout, HOME, FOCUS_Y, W, layer.hits, 1, 0, 0)).toBeNull();
+    expect(labelBodyAt(layout, HOME, FOCUS_Y, W, layer.hits, 0, 0)).toBeNull();
+    // R3 WP2 (AM-06): the same name, with ANOTHER body's reach lying under its words: still the topic whose name is seen there.
+    expect(labelBodyAt(layout, HOME, FOCUS_Y, W, [{ id: 'other', x: tx, y: ty, r: 26 }, ...layer.hits], tx, ty)).toBe('wedding');
     // Empty space, far from every name and body.
-    expect(labelBodyAt(layout, HOME, FOCUS_Y, W, layer.hits, 1, 150, -350)).toBeNull();
+    expect(labelBodyAt(layout, HOME, FOCUS_Y, W, layer.hits, 150, -350)).toBeNull();
     // A drawn name whose body is not a hit of this rung resolves to nothing.
-    expect(labelBodyAt(layout, HOME, FOCUS_Y, W, layer.hits.filter((h) => h.id !== 'wedding'), 1, tx, ty)).toBeNull();
+    expect(labelBodyAt(layout, HOME, FOCUS_Y, W, layer.hits.filter((h) => h.id !== 'wedding'), tx, ty)).toBeNull();
   });
 
   it('Shared and Public are untouched: every major label there is the selected subject, and only Personal fits and routes', () => {

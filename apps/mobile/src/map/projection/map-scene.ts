@@ -150,11 +150,75 @@ function compareObjects(a: MapSceneObject, b: MapSceneObject): number {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-interface DraftObject {
-  family: MapObjectFamily;
-  id: string;
-  disclosedAtDepth: SemanticDepth;
-  loci: MapSceneLocus[];
+const objectOf = (family: MapObjectFamily, id: string, disclosedAtDepth: SemanticDepth, loci: readonly MapSceneLocus[]): MapSceneObject =>
+  ({ family, id, key: objectKey(family, id), disclosedAtDepth, loci: Object.freeze(loci) });
+
+// R3 WP2 (AM-01 / AM-03): one position is read at five depths and again on every change, and what did not change is the very
+// same list (or the very same topic). What is derived from it is therefore derived once, and stays the same object, so what is
+// drawn from it is not made again. Disclosures are immutable; nothing is remembered once the list itself is let go.
+interface Topics { readonly ok: true; readonly objects: readonly MapSceneObject[]; readonly homeOf: ReadonlyMap<string, CanonicalWorldAddress> }
+interface Readings { readonly ok: true; readonly objects: readonly MapSceneObject[]; readonly ids: ReadonlySet<string> }
+type Malformed = { readonly ok: false; readonly detail: string };
+const NO_READINGS: Readings = { ok: true, objects: [], ids: new Set() };
+const topicLists = new WeakMap<readonly DisclosedThread[], Topics | Malformed>();
+const topicObjects = new WeakMap<DisclosedThread, { readonly address: CanonicalWorldAddress; readonly placement: string; readonly object: MapSceneObject }>();
+const appearanceLists = new WeakMap<object, { readonly topics: Topics; readonly readings: Readings | Malformed }>();
+
+function deriveTopics(threads: readonly DisclosedThread[]): Topics | Malformed {
+  const homeOf = new Map<string, CanonicalWorldAddress>();
+  const placements = new Set<string>();
+  const objects: MapSceneObject[] = [];
+  for (const thread of threads) {
+    let known = topicObjects.get(thread);
+    if (known === undefined) {
+      const decoded = decodeDisclosedHome(thread.home, `world.threads[${thread.id}].home`);
+      if (!decoded.ok) return { ok: false, detail: decoded.detail };
+      known = { address: decoded.address, placement: worldAddressKey(decoded.address), object: objectOf('THREAD', thread.id, 'WORLD', [{ kind: 'THREAD_HOME', threadId: thread.id, address: decoded.address }]) };
+      topicObjects.set(thread, known);
+    }
+    if (placements.has(known.placement)) return { ok: false, detail: `world.threads[${thread.id}]: two Established Threads share one canonical placement` };
+    placements.add(known.placement);
+    if (homeOf.has(thread.id)) return { ok: false, detail: `world.threads[${thread.id}]: the same Thread is disclosed twice` };
+    homeOf.set(thread.id, known.address);
+    objects.push(known.object);
+  }
+  return { ok: true, objects: Object.freeze(objects.sort(compareObjects)), homeOf };
+}
+function topicsOf(threads: readonly DisclosedThread[]): Topics | Malformed {
+  let known = topicLists.get(threads);
+  if (known === undefined) { known = deriveTopics(threads); topicLists.set(threads, known); }
+  return known;
+}
+
+type Appearance = Extract<HistoricalDisclosure['thread'], { status: 'DISCLOSED' }>['value']['threadReadingAppearances'][number];
+function deriveAppearances(appearances: readonly Appearance[], topics: Topics): Readings | Malformed {
+  // Two passes: the disclosed appearances are grouped by host Thread and ordered first, then
+  // the ordinal is assigned per host Home over that host's own appearances only, so a Thread
+  // appearing elsewhere in the world never renumbers an existing Thread's contextual slots.
+  const perThread = new Map<string, { readingId: string; locus: MapSceneAppearanceLocus }[]>();
+  for (const appearance of appearances) {
+    const hostAddress = topics.homeOf.get(appearance.threadId);
+    if (hostAddress === undefined) return { ok: false, detail: `thread.threadReadingAppearances[${appearance.bindingId}]: the host Thread is not known at TC` };
+    const entry = { readingId: appearance.readingId, locus: { kind: 'CONTEXTUAL_APPEARANCE' as const, bindingId: appearance.bindingId, threadId: appearance.threadId, hostAddress, boundSp: appearance.boundSp, current: appearance.current, ordinal: 0 } };
+    const bucket = perThread.get(appearance.threadId);
+    if (bucket === undefined) perThread.set(appearance.threadId, [entry]); else bucket.push(entry);
+  }
+  const loci = new Map<string, MapSceneAppearanceLocus[]>();
+  for (const bucket of perThread.values()) {
+    bucket.sort((a, b) => compareAppearances(a.locus, b.locus)).forEach((entry, ordinal) => {
+      const locus = { ...entry.locus, ordinal }; const known = loci.get(entry.readingId);
+      if (known === undefined) loci.set(entry.readingId, [locus]); else known.push(locus);
+    });
+  }
+  const objects = [...loci].map(([id, own]) => objectOf('READING', id, 'THREAD', own.sort(compareAppearances))).sort(compareObjects);
+  return { ok: true, objects: Object.freeze(objects), ids: new Set(loci.keys()) };
+}
+function appearancesOf(appearances: readonly Appearance[], topics: Topics): Readings | Malformed {
+  const known = appearanceLists.get(appearances);
+  if (known !== undefined && known.topics === topics) return known.readings;
+  const readings = deriveAppearances(appearances, topics);
+  appearanceLists.set(appearances, { topics, readings });
+  return readings;
 }
 
 /**
@@ -173,92 +237,30 @@ export function deriveMapSceneFromDisclosure(disclosure: HistoricalDisclosure, r
     return reject('PROJECTION_DEPTH_MISMATCH', `the disclosure was made at depth ${disclosure.depth}, not ${request.depth}`);
   }
 
-  const drafts = new Map<string, DraftObject>();
-  const homeOf = new Map<string, CanonicalWorldAddress>();
-  const placements = new Set<string>();
-
-  for (const thread of disclosure.world.threads as readonly DisclosedThread[]) {
-    const decoded = decodeDisclosedHome(thread.home, `world.threads[${thread.id}].home`);
-    if (!decoded.ok) return reject('MALFORMED_WORLD', decoded.detail);
-    const placement = worldAddressKey(decoded.address);
-    if (placements.has(placement)) {
-      return reject('MALFORMED_WORLD', `world.threads[${thread.id}]: two Established Threads share one canonical placement`);
-    }
-    placements.add(placement);
-    const key = objectKey('THREAD', thread.id);
-    if (drafts.has(key)) return reject('MALFORMED_WORLD', `world.threads[${thread.id}]: the same Thread is disclosed twice`);
-    homeOf.set(thread.id, decoded.address);
-    drafts.set(key, {
-      family: 'THREAD',
-      id: thread.id,
-      disclosedAtDepth: 'WORLD',
-      loci: [{ kind: 'THREAD_HOME', threadId: thread.id, address: decoded.address }],
-    });
-  }
-
+  const topics = topicsOf(disclosure.world.threads as readonly DisclosedThread[]);
+  if (!topics.ok) return reject('MALFORMED_WORLD', topics.detail);
+  let readings: Readings = NO_READINGS;
   if (disclosure.thread.status === 'DISCLOSED') {
-    // Two passes: the disclosed appearances are grouped by host Thread and ordered first, then
-    // the ordinal is assigned per host Home over that host's own appearances only, so a Thread
-    // appearing elsewhere in the world never renumbers an existing Thread's contextual slots.
-    const perThread = new Map<string, { readingId: string; locus: Omit<MapSceneAppearanceLocus, 'ordinal'> }[]>();
-    for (const appearance of disclosure.thread.value.threadReadingAppearances) {
-      const hostAddress = homeOf.get(appearance.threadId);
-      if (hostAddress === undefined) {
-        return reject('MALFORMED_WORLD', `thread.threadReadingAppearances[${appearance.bindingId}]: the host Thread is not known at TC`);
-      }
-      const bucket = perThread.get(appearance.threadId) ?? [];
-      bucket.push({
-        readingId: appearance.readingId,
-        locus: {
-          kind: 'CONTEXTUAL_APPEARANCE',
-          bindingId: appearance.bindingId,
-          threadId: appearance.threadId,
-          hostAddress,
-          boundSp: appearance.boundSp,
-          current: appearance.current,
-        },
-      });
-      perThread.set(appearance.threadId, bucket);
-    }
-    for (const bucket of perThread.values()) {
-      const ordered = [...bucket].sort((a, b) => compareAppearances({ ...a.locus, ordinal: 0 }, { ...b.locus, ordinal: 0 }));
-      ordered.forEach((entry, index) => {
-        const locus: MapSceneAppearanceLocus = { ...entry.locus, ordinal: index };
-        const key = objectKey('READING', entry.readingId);
-        const draft = drafts.get(key);
-        if (draft === undefined) drafts.set(key, { family: 'READING', id: entry.readingId, disclosedAtDepth: 'THREAD', loci: [locus] });
-        else draft.loci.push(locus);
-      });
-    }
+    const placed = appearancesOf(disclosure.thread.value.threadReadingAppearances, topics);
+    if (!placed.ok) return reject('MALFORMED_WORLD', placed.detail);
+    readings = placed;
   }
-
+  const foci: MapSceneObject[] = [];
   if (disclosure.session.status === 'DISCLOSED') {
-    for (const focus of disclosure.session.value.emergingFocuses) {
-      const key = objectKey('EMERGING_FOCUS', focus.id);
-      // Deliberately no locus: an Emerging Focus is pregeographic, and the Thread it may have
-      // been promoted to is a different canonical identity with a different geography.
-      if (!drafts.has(key)) drafts.set(key, { family: 'EMERGING_FOCUS', id: focus.id, disclosedAtDepth: 'SESSION', loci: [] });
-    }
+    // Deliberately no locus: an Emerging Focus is pregeographic, and the Thread it may have
+    // been promoted to is a different canonical identity with a different geography.
+    for (const id of new Set(disclosure.session.value.emergingFocuses.map((focus) => focus.id))) foci.push(objectOf('EMERGING_FOCUS', id, 'SESSION', []));
+    foci.sort(compareObjects);
   }
-
   if (disclosure.analyticalObject.status === 'DISCLOSED') {
-    for (const reading of disclosure.analyticalObject.value.readings) {
-      const key = objectKey('READING', reading.id);
-      // A Reading with no disclosed Thread appearance is entitled and ungeographic: an
-      // ungrounded Reading has no Thread, and no Thread means no Home to be hosted by.
-      if (!drafts.has(key)) drafts.set(key, { family: 'READING', id: reading.id, disclosedAtDepth: 'ANALYTICAL_OBJECT', loci: [] });
-    }
+    // A Reading with no disclosed Thread appearance is entitled and ungeographic: an
+    // ungrounded Reading has no Thread, and no Thread means no Home to be hosted by.
+    const unplaced = [...new Set(disclosure.analyticalObject.value.readings.map((reading) => reading.id))].filter((id) => !readings.ids.has(id));
+    if (unplaced.length > 0) readings = { ...readings, objects: [...readings.objects, ...unplaced.map((id) => objectOf('READING', id, 'ANALYTICAL_OBJECT', []))].sort(compareObjects) };
   }
-
-  const objects: MapSceneObject[] = [...drafts.values()]
-    .map((draft) => ({
-      family: draft.family,
-      id: draft.id,
-      key: objectKey(draft.family, draft.id),
-      disclosedAtDepth: draft.disclosedAtDepth,
-      loci: Object.freeze([...draft.loci].sort((a, b) => (a.kind === 'THREAD_HOME' ? -1 : b.kind === 'THREAD_HOME' ? 1 : compareAppearances(a, b)))),
-    }))
-    .sort(compareObjects);
+  // In `compareObjects`' order: the families in theirs, each family's identities in theirs.
+  const objects: readonly MapSceneObject[] = readings.objects.length + foci.length === 0 ? topics.objects : Object.freeze([...topics.objects, ...readings.objects, ...foci]);
+  let keys: ReadonlySet<string> | null = null;
 
   const scene: MapScene = Object.freeze({
     sessionId: disclosure.sessionId,
@@ -272,10 +274,10 @@ export function deriveMapSceneFromDisclosure(disclosure: HistoricalDisclosure, r
       analyticalObject: disclosure.analyticalObject.status === 'DISCLOSED',
       sourceProvenance: disclosure.sourceProvenance.status === 'DISCLOSED',
     }),
-    objects: Object.freeze(objects),
-    homes: Object.freeze(objects.filter((object) => object.family === 'THREAD')),
+    objects,
+    homes: topics.objects,
     ungeographic: Object.freeze(objects.filter((object) => object.loci.length === 0)),
-    keys: new Set(objects.map((object) => object.key)),
+    get keys() { return (keys ??= new Set(objects.map((object) => object.key))); },
   });
   return { status: 'SCENE', scene };
 }

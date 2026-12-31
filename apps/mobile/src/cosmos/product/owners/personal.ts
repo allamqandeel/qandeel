@@ -50,9 +50,10 @@ import { EMPTY_ATTENTION_LAYER, type ProvisionalAttentionLayer } from '../../../
 import type { HistoricalDisclosure } from '../../../projection';
 import { KNOWLEDGE_MOTION_RETAINED, createKnowledgeObserver, knowledgeMotionOf, type KnowledgeMotionItem } from '../knowledge-motion';
 import {
-  EMPTY_LIST, HOME, ORIGIN, aimFixedPoint, cosmosCameraOf, emitter, gestureFixedPoint, memo, nearestHit, pinchTarget, viewOf,
+  EMPTY_LIST, HOME, ORIGIN, aimFixedPoint, betweenHits, cosmosCameraOf, emitter, gestureFixedPoint, memo, nearestHit, pinchTarget, viewOf,
   type CosmosPoint, type CosmosRelation, type CosmosUnplaced, type CosmosWorldOwner, type CosmosWorldSnapshot,
 } from '../owner-core';
+import type { CosmosTopic } from '../topics';
 import { createWorldWindow } from '../world-window';
 
 export interface PersonalCosmosOwnerOptions {
@@ -97,8 +98,13 @@ export function reachOf(markId: string, rung: number): number {
   return 0;
 }
 
+/** R3 WP2: read once for the depths and the asks that share one list of topics. */
+const namesRead = new WeakMap<object, ReadonlyMap<string, string>>();
 function threadNames(context: MapInspectionContext): ReadonlyMap<string, string> {
+  const known = namesRead.get(context.disclosure.world.threads);
+  if (known !== undefined) return known;
   const names = new Map<string, string>();
+  namesRead.set(context.disclosure.world.threads, names);
   for (const thread of context.disclosure.world.threads) if (thread.name.text !== null) names.set(thread.id, thread.name.text);
   return names;
 }
@@ -344,10 +350,16 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
     const names = threadNames(context);
     return context.disclosure.world.relations.filter((r) => r.a === ref.id || r.b === ref.id).map((r) => {
       const other = r.a === ref.id ? r.b : r.a;
-      return { id: `${r.a}|${r.b}`, label: fill(words.relationWith, names.get(other) ?? copy.family.THREAD) };
+      return { id: `${r.a}|${r.b}`, label: fill(words.relationWith, names.get(other) ?? copy.family.THREAD), to: { id: `THREAD:${other}`, name: names.get(other) ?? null } };
     });
   };
   const current = () => { snapshot ??= build(); return snapshot; };
+  const topicsOf = memo<readonly unknown[], readonly CosmosTopic[]>(() => {
+    const at = topicScene!;
+    const names = threadNames(at.context);
+    return at.input.entities.filter((e) => e.kind === 'THREAD').map((e) => ({ id: e.id, name: names.get(e.id.slice('THREAD:'.length)) ?? null, x: e.x, y: e.y }));
+  });
+  let topicScene: { readonly context: MapInspectionContext; readonly input: SceneInput } | null = null;
   const viewNow = (): NasijView | null => (glass === null ? null : viewOf(glass));
 
   const inspect = (markId: string): boolean => {
@@ -400,6 +412,7 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
       const s = current();
       const view = viewNow();
       if (view === null || s.status !== 'READY') return 'NONE';
+      if (betweenHits(s.list, s.rung, released, view, x, y)) return 'BETWEEN';
       const hit = nearestHit(s.list, s.rung, released, view, x, y);
       if (hit === null) return 'NONE';
       inspect(hit);
@@ -416,6 +429,14 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
       const s = current();
       const scale = rungScale(s.rung);
       return report(panByTranslation(store, (s.camera.cx - x) * scale, (s.camera.cy - y) * scale));
+    },
+    topics() {
+      if (current().status !== 'READY' || lastScenes === null) return [];
+      const rung = lastScenes.inputs.findIndex((input) => input !== null);
+      const context = lastScenes.byRung[rung]; const input = lastScenes.inputs[rung];
+      if (context == null || input == null) return [];
+      topicScene = { context, input };
+      return topicsOf([input.entities, context.disclosure.world.threads]);
     },
     // The accessible label is the T-08 family word; a Thread the SERVER named (COSMOS E-2 Slice A, D-3 / D-4: the person's
     // alias, else their grounding wording) carries that name after it. Nothing is invented here (N4 is not authorised).

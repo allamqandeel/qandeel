@@ -13,11 +13,14 @@ export { KNOWLEDGE_MOTION_RETAINED, createKnowledgeObserver, knowledgeMotionOf }
 // COSMOS E-2 corrections, Slice C (D-5, Option U): the CURRENT Personal World's owner, beside the Session-bound one.
 export type { CurrentPersonalCosmosOwnerOptions } from './owners/personal-current';
 export { createCurrentPersonalCosmosOwner, currentThreadIdOf, currentThreadMarkId } from './owners/personal-current';
+export type { CosmosTopic } from './topics';
+export { R3_WP2_COPY_GATE, r3Wp2Copy } from './r3-wp2-copy';
+export { COSMOS_FINDER_TEST_ID } from './TopicFinder';
 export type { CosmosProductCopy } from './copy';
 export { COSMOS_ACT_LABELS_APPROVED, COSMOS_PRODUCT_COPY_GATE, cosmosProductCopy } from './copy';
 export type { CosmosWorldViewProps } from './CosmosWorldView';
 export {
-  COSMOS_WORLD_VIEW_TEST_ID, COSMOS_BACK_TEST_ID, COSMOS_OVERVIEW_TEST_ID, COSMOS_RAIL_TEST_ID, COSMOS_REGISTER_TEST_ID, COSMOS_REGISTER_ROW_TEST_ID, COSMOS_NEAREST_TEST_ID,
+  COSMOS_FIND_TEST_ID, COSMOS_WORLD_VIEW_TEST_ID, COSMOS_BACK_TEST_ID, COSMOS_OVERVIEW_TEST_ID, COSMOS_RAIL_TEST_ID, COSMOS_REGISTER_TEST_ID, COSMOS_REGISTER_ROW_TEST_ID, COSMOS_NEAREST_TEST_ID,
   COSMOS_STEP_TEST_ID_SUFFIX, COSMOS_MARK_TEST_ID_INFIX, COSMOS_RELATION_TEST_ID_INFIX, COSMOS_OVERVIEW_COMPANION_TEST_ID, CosmosWorldView, labelReservedOf, railTopOf, usableCentre,
 } from './CosmosWorldView';
 // Slice C (Contract v1.3 §15): the accepted bottom rail and the compact contextual controls of the Personal stage.
@@ -41,6 +44,7 @@ export type { DetailSheet, SheetContent } from './sheet/useDetailSheet';
 export { useDetailSheet } from './sheet/useDetailSheet';
 export type { CosmosDetailSheetProps } from './sheet/CosmosDetailSheet';
 export type { CosmosPeekWordsProps, PeekDetail } from './sheet/CosmosPeekWords';
+export { COSMOS_RELATED_TEST_ID, CosmosRelatedTopics } from './sheet/CosmosRelatedTopics';
 export { CosmosPeekScroll } from './sheet/CosmosPeekScroll';
 export { COSMOS_PEEK_PLACEHOLDER_INK, CosmosPeekWords, cosmosPeekChipStyles } from './sheet/CosmosPeekWords';
 export {
