@@ -11,7 +11,7 @@ import type {
   ConversationSessionCatalogEntry,
   ConversationSessionTitle,
   ConversationThreadAlias,
-  ConversationThreadKnowledge,
+  ConversationOpenMatter, ConversationReadingWord, ConversationThreadKnowledge,
   ConversationTurn,
   OrchestratedTurnResult,
 } from './conversation.types';
@@ -181,6 +181,25 @@ export class ConversationService {
       if (error instanceof DataApiError && error.status === 400) throw new BadRequestException('The requested page is out of bounds.');
       throw error;
     }
+  }
+
+  /** R3 WP2 (AM-07): the person's own words a Reading rests on. The database decides what may be seen; nothing visible: no rows. */
+  async readingWords(_userId: string, accessToken: string, sessionId: string, readingId: string, tc: unknown): Promise<ConversationReadingWord[]> {
+    if (!UUID_PATTERN.test(sessionId) || !UUID_PATTERN.test(readingId)) throw new NotFoundException('Reading was not found.');
+    const at = pageNumber(tc, 0, 1, 2147483647, 'tc');
+    if (at === 0) throw new BadRequestException('tc is required.');
+    try {
+      return await this.repository.readReadingWords(accessToken, sessionId, at, readingId);
+    } catch (error) {
+      if (error instanceof DataApiError && (error.status === 403 || error.status === 401)) throw new NotFoundException('Reading was not found.');
+      if (error instanceof DataApiError && error.status === 400) throw new BadRequestException('The requested moment is out of bounds.');
+      throw error;
+    }
+  }
+
+  /** R3 WP2 (AM-07): what is not clear yet to ANDEEL, on the topics it was said under. */
+  async openMatters(_userId: string, accessToken: string): Promise<ConversationOpenMatter[]> {
+    return this.repository.readOpenMatters(accessToken);
   }
 
   async renameThread(_userId: string, accessToken: string, threadId: string, body: unknown): Promise<ConversationThreadAlias> {

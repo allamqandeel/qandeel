@@ -46,6 +46,20 @@ export class ConversationController {
     return this.conversations.topicKnowledge(userId, accessToken, threadId, query ?? {});
   }
 
+  // R3 WP2 (AM-07; WP4-A's readers, migrations 0326 / 0328): what the person said that a Reading rests on, as they see it at one
+  // moment of one conversation, also in their other conversations; and what is not clear yet, by topic. Both their own, read-only.
+  @Get('sessions/:sessionId/readings/:readingId/words')
+  readingWords(@Req() request: AuthenticatedRequest, @Param('sessionId') sessionId: string, @Param('readingId') readingId: string, @Query('tc') tc: unknown) {
+    const { userId, accessToken } = request.authenticatedUser;
+    return this.conversations.readingWords(userId, accessToken, sessionId, readingId, tc);
+  }
+
+  @Get('open-matters')
+  openMatters(@Req() request: AuthenticatedRequest) {
+    const { userId, accessToken } = request.authenticatedUser;
+    return this.conversations.openMatters(userId, accessToken);
+  }
+
   @Get('sessions/:sessionId')
   resumeSession(@Req() request: AuthenticatedRequest, @Param('sessionId') sessionId: string) {
     const { userId, accessToken } = request.authenticatedUser;

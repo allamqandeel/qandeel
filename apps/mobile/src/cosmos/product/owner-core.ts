@@ -66,6 +66,10 @@ export interface CosmosWorldSnapshot {
    * stage resolves each one once, locally. Absent or empty: nothing moves. It never changes what is drawn at rest.
    */
   readonly motion?: readonly KnowledgeMotionItem[];
+  /** R3 WP2 (AM-04; Personal, live only): the topic the conversation is at, as the server's Live Focus names it; null: none. */
+  readonly attended?: string | null;
+  /** R3 WP2 (AM-02; Personal, live only): the topic this world opens at, the one spoken of last; null: its own origin. */
+  readonly opensAt?: string | null;
 }
 
 /** `BETWEEN` (R3 WP2, Personal): the touch lies between bodies too near one another to tell which was meant; nothing was opened. */
@@ -264,6 +268,8 @@ export interface FieldAuthority {
   tapField(x: number, y: number): void;
   focus(id: string): void;
   back(): boolean;
+  /** R3 WP2 (AM-02; CURRENT Personal only): the topic a world with nothing to restore opens at. */
+  readonly opensAt?: () => string | null;
   compile(): Stage;
   labelOf(id: string): string;
   /** The focused entity's served explicit relations at NEAR, with their accessible names; none when the authority has none. */
@@ -327,6 +333,7 @@ export function createFieldOwner(authority: FieldAuthority, rtl: boolean, option
       entityCount: ready ? read.entries.length : 0,
       unplaced: [],
       relations: ready ? (authority.relations?.() ?? []) : [],
+      ...(ready && authority.opensAt !== undefined ? { opensAt: authority.opensAt() } : {}),
     };
   };
   const current = () => { snapshot ??= build(); return snapshot; };

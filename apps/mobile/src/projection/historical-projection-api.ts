@@ -116,11 +116,11 @@ export class HistoricalProjectionApiClient {
    * server that does not know map answers gives the plain disclosure of the depth asked for.
    */
   async fetchLiveMap(sessionId: string, request: HistoricalDisclosureRequest, regions: readonly MapRegion[]): Promise<LiveMapAnswer> {
-    const { disclosure, detail, map } = await this.read(sessionId, request, regions);
-    return map ? { disclosures: atEveryDepth(disclosure, detail, regions), whole: true } : { disclosures: [disclosure], whole: false };
+    const { disclosure, detail, recent, map } = await this.read(sessionId, request, regions);
+    return map ? { disclosures: atEveryDepth(disclosure, detail, regions, recent), whole: true } : { disclosures: [disclosure], whole: false };
   }
 
-  private async read(sessionId: string, request: HistoricalDisclosureRequest, regions: readonly MapRegion[] | null): Promise<{ readonly disclosure: HistoricalDisclosure; readonly detail: ReadonlySet<string> | null; readonly map: boolean }> {
+  private async read(sessionId: string, request: HistoricalDisclosureRequest, regions: readonly MapRegion[] | null): Promise<{ readonly disclosure: HistoricalDisclosure; readonly detail: ReadonlySet<string> | null; readonly recent: string | null; readonly map: boolean }> {
     const parts = regions === null ? undefined : this.config.parts;
     const offered = parts?.offer();
     const url = `${this.config.baseUrl}/conversation/sessions/${encodeURIComponent(sessionId)}/historical-projection${query(request)}`;
@@ -164,6 +164,8 @@ export class HistoricalProjectionApiClient {
     if (decoded.value.depth !== (map && request.inspection === undefined ? 'SOURCE_PROVENANCE' : request.depth ?? 'WORLD')) {
       throw new HistoricalTransportError({ kind: 'INVALID_PAYLOAD', reason: 'INVALID_DEPTH', detail: `disclosure.depth: requested ${request.depth ?? 'WORLD'}, received ${decoded.value.depth}` });
     }
-    return { disclosure: decoded.value, detail, map };
+    const spoken = answer?.beside.recent;
+    const recent = Array.isArray(spoken) && typeof spoken[0] === 'string' ? spoken[0] : null;
+    return { disclosure: decoded.value, detail, recent, map };
   }
 }

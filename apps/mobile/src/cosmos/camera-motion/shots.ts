@@ -10,7 +10,9 @@ import { rungScale } from '../core/stage';
 import type { GuidedView } from './path';
 
 /** PROPOSED (VG-CP2A) vocabulary of REPLAY-COSMOS-01, now COSMOS's: what a guided move is for. */
-export type ShotKind = 'APPROACH_TOPIC' | 'FRAME_ESTABLISHED_TOPICS' | 'REVEAL_CONNECTION' | 'FOLLOW_CONNECTION' | 'CLOSING_OVERVIEW';
+export type ShotKind = 'APPROACH_TOPIC' | 'FRAME_ESTABLISHED_TOPICS' | 'REVEAL_CONNECTION' | 'FOLLOW_CONNECTION' | 'CLOSING_OVERVIEW'
+  /** R3 WP2 (AM-04): the live camera arrives where the understanding is: the person's words, the conclusion, its sources. */
+  | 'APPROACH_KNOWLEDGE';
 
 export const GUIDED_RUNGS = 5;
 export const SHOT_MARGIN = 56;
@@ -28,6 +30,12 @@ export function frameCamera(view: GuidedView, points: readonly GuidedPoint[], ma
   const w = Math.max(1e-6, maxX - minX); const h = Math.max(1e-6, maxY - minY);
   const s = Math.min(maxScale, (view.width - 2 * SHOT_MARGIN) / w, (view.height - 2 * SHOT_MARGIN - 80) / h);
   return { cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 + 12 / s, scale: clampScale(s, GUIDED_RUNGS) };
+}
+
+/** R3 WP2 (AM-04): whether one glass can hold `points` at all: in a wide world two topics may lie too far apart for any framing. */
+export function frameHolds(view: GuidedView, points: readonly GuidedPoint[]): boolean {
+  const xs = points.map((p) => p.x); const ys = points.map((p) => p.y); const { scale } = frameCamera(view, points, 1);
+  return (Math.max(...xs) - Math.min(...xs)) * scale <= view.width && (Math.max(...ys) - Math.min(...ys)) * scale <= view.height;
 }
 
 /** The camera at `rung`'s scale on `p`, the point drawn `yShift` points above the centre (the plan's `at`). */

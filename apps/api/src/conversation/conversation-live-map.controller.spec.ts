@@ -13,7 +13,7 @@ const REQUEST = { authenticatedUser: { accessToken: 'token' } } as unknown as Au
 const whole = mapHistoricalProjectionRow(projectionRow());
 
 function harness(detail: string[] | null = null, near = whole) {
-  const projection = { project: jest.fn(async () => whole), relations: jest.fn(async () => []), liveMap: jest.fn(async () => ({ knowledge: near, detail })),
+  const projection = { project: jest.fn(async () => whole), relations: jest.fn(async () => []), liveMap: jest.fn(async () => ({ knowledge: near, detail, recent: [THREAD] })),
     currentPersonalWorld: jest.fn(async () => ({ asOf: '2026-12-31T00:00:00Z', threads: [], relations: [] })) };
   const headers = new Map<string, string>();
   const response = { setHeader: (name: string, value: string) => { headers.set(name, value); } } as unknown as ServerResponse;
@@ -38,7 +38,7 @@ describe('the live map as a map answer', () => {
     const { read, projection, headers } = harness([THREAD]);
     const answer = await said(await read({ regions: '-10,0,10,5;1,2,3,4' }));
     expect(projection.liveMap).toHaveBeenCalledWith('token', SESSION, 2, [['-10', '0', '10', '5'], ['1', '2', '3', '4']], null);
-    expect(answer).toMatchObject({ map: 1, detail: [THREAD], value: { depth: 'SOURCE_PROVENANCE' } });
+    expect(answer).toMatchObject({ map: 1, detail: [THREAD], recent: [THREAD], value: { depth: 'SOURCE_PROVENANCE' } });
     expect(headers.get('Vary')).toBe('Accept-Encoding, x-andeel-map');
   });
 

@@ -38,6 +38,8 @@ export interface CurrentPersonalCosmosOwnerOptions {
    * world still serves it (authorised now); a topic no longer served is not focused and the whole world is shown.
    */
   readonly initial?: CurrentReturnPoint | null;
+  /** R3 WP2 (AM-02): the mark of the topic spoken of last, as the live map names it: where a world with nothing to restore opens. */
+  readonly opensAt?: () => string | null;
 }
 
 /** SEMANTIC-ZOOM-RICHNESS-01 CP-2: a CURRENT context - the field camera (position and zoom) and the focused topic. */
@@ -70,7 +72,7 @@ const entriesOf = (threads: readonly CurrentPersonalThread[]): CurrentEntry[] =>
     return address === null ? [] : [{ id: currentThreadMarkId(thread.id), threadId: thread.id, address, thread }];
   });
 
-export function createCurrentPersonalCosmosOwner({ world, language, onFocus, initial = null }: CurrentPersonalCosmosOwnerOptions): CurrentPersonalCosmosOwner {
+export function createCurrentPersonalCosmosOwner({ world, language, onFocus, initial = null, opensAt }: CurrentPersonalCosmosOwnerOptions): CurrentPersonalCosmosOwner {
   const copy = analysisCopy(language);
   const words = publicRelationCopy(language);
   const rtl = language === 'ar';
@@ -200,6 +202,7 @@ export function createCurrentPersonalCosmosOwner({ world, language, onFocus, ini
       publish();
       return true;
     },
+    opensAt,
     compile: () => {
       if (camera !== null && camera !== looked) { looked = camera; window.look(cosmosCameraOf(camera)); }
       return compiled([lastThreads, relations, focusId, window.revision()]);

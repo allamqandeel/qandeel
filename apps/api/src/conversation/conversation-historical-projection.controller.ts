@@ -99,7 +99,7 @@ export class ConversationHistoricalProjectionController {
    */
   private async liveMap(accessToken: string, sessionId: string, tc: number, depth: HistoricalSemanticDepth, inspection: HistoricalInspectionRequest | null,
     regions: readonly MapRegion[], held: ReadonlySet<string>, acceptEncoding: string | undefined, response: ServerResponse): Promise<StreamableFile> {
-    const { knowledge, detail } = await this.projection.liveMap(accessToken, sessionId, tc, regions,
+    const { knowledge, detail, recent } = await this.projection.liveMap(accessToken, sessionId, tc, regions,
       inspection !== null && inspection.family === 'READING' && UUID.test(inspection.id) ? inspection.id : null);
     const relations = await this.projection.relations(accessToken, { sessionId, tc }, knowledge.threads.map((thread) => thread.id));
     let disclosure = disclose(knowledge, inspection === null ? 'SOURCE_PROVENANCE' : depth, inspection, relations);
@@ -108,7 +108,7 @@ export class ConversationHistoricalProjectionController {
       && (said.knowledge === 'UNKNOWN_AT_TC' ? inspection.family !== 'THREAD' : said.context === 'CONTEXT_UNAVAILABLE_AT_TC')) {
       disclosure = { ...disclosure, inspection: resolveInspection(await this.projection.project(accessToken, sessionId, tc), depth, inspection) };
     }
-    return answer(packMapAnswer(disclosure, held, { detail }), acceptEncoding, response);
+    return answer(packMapAnswer(disclosure, held, { detail, recent }), acceptEncoding, response);
   }
 
   /**

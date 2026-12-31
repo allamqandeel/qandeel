@@ -89,20 +89,20 @@ export const regionsHeader = (regions: readonly MapRegion[]): string => regions.
 
 const DEPTHS: readonly HistoricalSemanticDepth[] = ['WORLD', 'THREAD', 'SESSION', 'ANALYTICAL_OBJECT', 'SOURCE_PROVENANCE'];
 const WITHHELD = Object.freeze({ status: 'DEPTH_WITHHELD' } as const);
-const details = new WeakMap<HistoricalDisclosure, { readonly detail: ReadonlySet<string> | null; readonly regions: readonly MapRegion[] }>();
+const details = new WeakMap<HistoricalDisclosure, { readonly detail: ReadonlySet<string> | null; readonly regions: readonly MapRegion[]; readonly recent: string | null }>();
 
 /**
  * One deepest disclosure as each of the five depths: the depth law is monotonic (a depth discloses exactly the rungs at or
  * above it), so each is the server's own answer with its deeper rungs withheld, and nothing is asked five times.
  */
-export function atEveryDepth(whole: HistoricalDisclosure, detail: ReadonlySet<string> | null, regions: readonly MapRegion[]): readonly HistoricalDisclosure[] {
+export function atEveryDepth(whole: HistoricalDisclosure, detail: ReadonlySet<string> | null, regions: readonly MapRegion[], recent: string | null = null): readonly HistoricalDisclosure[] {
   return DEPTHS.map((depth, rank) => {
     const at: HistoricalDisclosure = depth === whole.depth ? whole : {
       ...whole, depth,
       thread: rank >= 1 ? whole.thread : WITHHELD, session: rank >= 2 ? whole.session : WITHHELD,
       analyticalObject: rank >= 3 ? whole.analyticalObject : WITHHELD, sourceProvenance: rank >= 4 ? whole.sourceProvenance : WITHHELD,
     };
-    details.set(at, { detail, regions });
+    details.set(at, { detail, regions, recent });
     return at;
   });
 }
@@ -111,5 +111,7 @@ export function atEveryDepth(whole: HistoricalDisclosure, detail: ReadonlySet<st
 export const knowsTopic = (disclosure: HistoricalDisclosure, threadId: string): boolean => detailOf(disclosure)?.has(threadId) ?? true;
 /** The topics a disclosure carries whole, or null when it carries all of them. */
 export const detailOf = (disclosure: HistoricalDisclosure): ReadonlySet<string> | null => details.get(disclosure)?.detail ?? null;
+/** The topic spoken of last, as the map answer names it (the topic the map opens at); null when it names none. */
+export const recentOf = (disclosure: HistoricalDisclosure): string | null => details.get(disclosure)?.recent ?? null;
 /** The regions a map answer was asked for, or null for a disclosure that was read plainly (whole). */
 export const regionsOf = (disclosure: HistoricalDisclosure): readonly MapRegion[] | null => details.get(disclosure)?.regions ?? null;

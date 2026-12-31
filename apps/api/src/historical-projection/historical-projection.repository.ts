@@ -66,9 +66,9 @@ export class HistoricalProjectionRepository {
   /**
    * R3 WP2 (AM-02; migration 0328): the live map of ONE Session at ONE position for the phone - every topic's place and name, and the knowledge of
    * the topics in `regions` (each whole), of this conversation itself, and of the Reading the person holds open. `regions` null: the index alone. A small
-   * world is answered whole, and `detail` is then null: every topic's knowledge is here.
+   * world is answered whole, and `detail` is then null: every topic's knowledge is here. `recent`: the topics spoken of last.
    */
-  async liveMap(accessToken: string, sessionId: string, tc: number, regions: readonly MapRegion[] | null, readingId: string | null): Promise<{ readonly knowledge: HistoricalKnowledge; readonly detail: readonly string[] | null }> {
+  async liveMap(accessToken: string, sessionId: string, tc: number, regions: readonly MapRegion[] | null, readingId: string | null): Promise<{ readonly knowledge: HistoricalKnowledge; readonly detail: readonly string[] | null; readonly recent: readonly string[] }> {
     if (!Number.isSafeInteger(tc) || tc < 1) throw new HistoricalProjectionUnavailableError('SESSION_POSITION_NOT_ADDRESSABLE');
     let rows: unknown;
     try {
@@ -80,13 +80,17 @@ export class HistoricalProjectionRepository {
       throw classifyProjectionFailure(error) ?? error;
     }
     if (!Array.isArray(rows) || rows.length !== 1 || rows[0] === null || typeof rows[0] !== 'object') throw new HistoricalProjectionUnavailableError('SESSION_NOT_VISIBLE');
-    const { detail_thread_ids: detail, ...row } = rows[0] as Record<string, unknown>;
+    const { detail_thread_ids: detail, recent_thread_ids: recentIds, ...row } = rows[0] as Record<string, unknown>;
     const knowledge = mapHistoricalProjectionRow(row);
     if (knowledge.sessionId !== sessionId || knowledge.tc !== tc) throw new HistoricalProjectionUnavailableError('SESSION_NOT_VISIBLE');
     if (detail !== null && !(Array.isArray(detail) && detail.every((id) => typeof id === 'string'))) throw new HistoricalProjectionIntegrityError('HISTORICAL_PROJECTION_ROW_MALFORMED', 'detail_thread_ids');
-    if (detail === null) return { knowledge, detail };
+    if (!(Array.isArray(recentIds) && recentIds.every((id) => typeof id === 'string'))) throw new HistoricalProjectionIntegrityError('HISTORICAL_PROJECTION_ROW_MALFORMED', 'recent_thread_ids');
+    // Only a topic this very answer shows: a hidden, merged or retired one is no place to open at.
+    const shown = new Set(knowledge.threads.map((thread) => thread.id));
+    const recent = (recentIds as string[]).filter((id) => shown.has(id));
+    if (detail === null) return { knowledge, detail, recent };
     const whole = new Set(detail as string[]);
-    return { knowledge, detail: knowledge.threads.map((thread) => thread.id).filter((id) => whole.has(id)) };
+    return { knowledge, detail: knowledge.threads.map((thread) => thread.id).filter((id) => whole.has(id)), recent };
   }
 
   /**

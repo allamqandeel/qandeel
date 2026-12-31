@@ -58,7 +58,7 @@ export { HistoricalProjectionApiClient, HistoricalTransportError } from './histo
 
 export type { LiveMapAnswer } from './historical-projection-api';
 export type { MapPartStore, MapRegion } from './map-parts';
-export { createMapPartStore, detailOf, isMapAnswer, knowsTopic, regionsOf } from './map-parts';
+export { createMapPartStore, detailOf, isMapAnswer, knowsTopic, recentOf, regionsOf } from './map-parts';
 export type { MapLook, RegionPlanner } from './live-regions';
 export { coversLook, createRegionPlanner, lookOf } from './live-regions';
 

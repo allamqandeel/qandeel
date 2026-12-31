@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type {
   ConversationExchange, ConversationSession, ConversationSessionCatalogEntry, ConversationSessionTitle,
-  ConversationThreadAlias, ConversationThreadKnowledge, ConversationTurn,
+  ConversationThreadAlias, ConversationOpenMatter, ConversationReadingWord, ConversationThreadKnowledge, ConversationTurn,
 } from './conversation.types';
 import { isOpening } from './conversation.types';
 import { DataApiError, readDataApiUpstreamIdentity, SupabaseDataApiService } from './supabase-data-api.service';
@@ -90,6 +90,17 @@ export class ConversationRepository {
     return this.dataApi.request<ConversationThreadKnowledge[]>(accessToken, 'rpc/get_my_thread_knowledge_v2', {
       method: 'POST', body: JSON.stringify({ p_thread_id: threadId, p_limit: limit, p_offset: page.offset, p_after: page.after }),
     });
+  }
+
+  // R3 WP2 (AM-07): WP4-A's two readers (0326; 0328 reads one Reading's own knowledge). The database derives the caller.
+  readReadingWords(accessToken: string, sessionId: string, tc: number, readingId: string): Promise<ConversationReadingWord[]> {
+    return this.dataApi.request<ConversationReadingWord[]>(accessToken, 'rpc/get_my_reading_words_v1', {
+      method: 'POST', body: JSON.stringify({ p_session_id: sessionId, p_tc: tc, p_reading_id: readingId }),
+    });
+  }
+
+  readOpenMatters(accessToken: string): Promise<ConversationOpenMatter[]> {
+    return this.dataApi.request<ConversationOpenMatter[]>(accessToken, 'rpc/get_my_open_matters_v1', { method: 'POST', body: '{}' });
   }
 
   async setThreadAlias(accessToken: string, threadId: string, alias: string): Promise<ConversationThreadAlias> {

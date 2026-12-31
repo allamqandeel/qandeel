@@ -17,6 +17,7 @@ import {
   requestTopicCorrection, requestTopicParts, requestUnderstandingNotes, requestUnderstandingNoteSeen, requestUnitsMove,
   type KnowledgeCorrectionOutcome, type TopicCorrectionAct, type TopicPartsOutcome, type UnderstandingNotesOutcome,
 } from './knowledge-corrections-wire';
+import { requestOpenMatters, requestReadingWords, type KnowledgeWordsOutcome, type OpenMatter, type ReadingWord } from './knowledge-words-wire';
 import { isMapAnswer, type MapPartStore } from '../../projection';
 import { requestUnderstandingDeletion, type UnderstandingDeletionOutcome } from './understanding-deletion-wire';
 
@@ -257,6 +258,16 @@ export class CurrentPersonalWorldApiClient {
     }
     const page = decodeTopicKnowledgePage(body, threadId, TOPIC_KNOWLEDGE_PAGE_SIZE);
     return page === null ? { kind: 'UNAVAILABLE', detail: 'a topic-knowledge page is malformed' } : { kind: 'READ', page };
+  }
+
+  /** R3 WP2 (AM-07): what the person said that this Reading rests on, as seen at one moment of one conversation. */
+  async readingWords(sessionId: string, tc: number, readingId: string): Promise<KnowledgeWordsOutcome<ReadingWord>> {
+    return requestReadingWords(this.config, sessionId, tc, readingId);
+  }
+
+  /** R3 WP2 (AM-07): what is not clear yet, with the topics it was said under. */
+  async openMatters(): Promise<KnowledgeWordsOutcome<OpenMatter>> {
+    return requestOpenMatters(this.config);
   }
 
   /** ISR-01 S1-D: delete one of the caller's own topics (`POST /understanding/deletions/topics/:topicId`), by command. */

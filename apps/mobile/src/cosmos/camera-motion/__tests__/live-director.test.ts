@@ -5,7 +5,7 @@
 import type { NasijCamera, NasijView } from '../../core/camera';
 import { compileStage, rungScale, type Entity, type Stage } from '../../core/stage';
 import { knowledgeMotionOf, type KnowledgeChange, type KnowledgeMotionItem } from '../../product/knowledge-motion';
-import { FOLLOW_HOLD_MS, shotsForCue } from '../choreography';
+import { FOLLOW_HOLD_MS, KNOWLEDGE_DEPTH, shotsForCue } from '../choreography';
 import {
   LIVE_CALM_GAP_MS, createLiveCameraDirector, cueOfDelivery, liveSituation, tiePairOf, type LiveDirectorContext,
 } from '../live-director';
@@ -50,7 +50,7 @@ describe('the cue of one delivery — read from the ids knowledgeMotionOf writes
     expect(cueOfDelivery(items({ kind: 'TOPIC_ESTABLISHED', threadId: 't2' }), stage)).toEqual({ kind: 'TOPIC_ESTABLISHED', topic: 'THREAD:t2', topicCount: 4 });
     expect(cueOfDelivery(items({ kind: 'KNOWLEDGE_ADDED', threadId: 't3', readingId: 'r3', bindingId: 'b-r3' }), stage))
       .toEqual({ kind: 'KNOWLEDGE_ADDED', topic: 'THREAD:t3', mark: 'READING:r3@b-r3' });
-    expect(cueOfDelivery(items({ kind: 'KNOWLEDGE_REVISED', threadId: 't3', readingId: 'r3', bindingId: 'b-r3' }), stage)).toEqual({ kind: 'KNOWLEDGE_REVISED', topic: 'THREAD:t3' });
+    expect(cueOfDelivery(items({ kind: 'KNOWLEDGE_REVISED', threadId: 't3', readingId: 'r3', bindingId: 'b-r3' }), stage)).toEqual({ kind: 'KNOWLEDGE_REVISED', topic: 'THREAD:t3', mark: 'READING:r3@b-r3' });
     expect(cueOfDelivery(items({ kind: 'RELATION_ESTABLISHED', a: 't1', b: 't2', relation: 'RELATED' as never }), stage))
       .toEqual({ kind: 'RELATION_CHANGED', pairs: [{ a: 'THREAD:t1', b: 'THREAD:t2', established: true }] });
     expect(cueOfDelivery(items({ kind: 'RELATION_REVISED', a: 't1', b: 't2', from: 'A' as never, to: 'B' as never }), stage))
@@ -69,7 +69,7 @@ describe('the cue of one delivery — read from the ids knowledgeMotionOf writes
     ];
     expect(cueOfDelivery(items(...all), stage)?.kind).toBe('RELATION_CHANGED');
     expect(cueOfDelivery(items(...all.slice(0, 3)), stage)).toMatchObject({ kind: 'TOPIC_ESTABLISHED', topic: 'THREAD:t4' });
-    expect(cueOfDelivery(items(...all.slice(0, 2)), stage)).toEqual({ kind: 'KNOWLEDGE_REVISED', topic: 'THREAD:t2' });
+    expect(cueOfDelivery(items(...all.slice(0, 2)), stage)).toMatchObject({ kind: 'KNOWLEDGE_REVISED', topic: 'THREAD:t2' });
     expect(cueOfDelivery(items(all[0], { kind: 'RELATION_REVISED', a: 't1', b: 't2', from: 'A' as never, to: 'B' as never }), stage)?.kind).toBe('KNOWLEDGE_ADDED');
   });
 });
@@ -83,20 +83,21 @@ describe('the live director — proportionate, calm, and always yielding to the 
     expect(d.chipVisible).toBe(false);
   });
 
+  // RE-ANCHORED by R3 WP2 (AM-04; declared): knowledge off the glass is approached at the depth it is understood at.
   it('development of a topic already comfortably in view HOLDS (its GROW shows it); the same development off the glass is approached', () => {
     const d = director();
     expect(d.deliver(items({ kind: 'KNOWLEDGE_ADDED', threadId: 't2', readingId: 'r2', bindingId: 'b-r2' }), context())).toBeNull();
     expect(d.dueAt).toBeNull();
     expect(d.chipVisible).toBe(false);
     const shot = d.deliver(items({ kind: 'KNOWLEDGE_ADDED', threadId: 't3', readingId: 'r3', bindingId: 'b-r3' }), context());
-    expect(shot).toMatchObject({ kind: 'APPROACH_TOPIC', ids: ['THREAD:t3'], rung: 1 });
+    expect(shot).toMatchObject({ kind: 'APPROACH_KNOWLEDGE', ids: ['READING:r3'], subject: 'READING:r3@b-r3', aims: 'THREAD:t3', rung: 3 });
   });
 
   it('a correction: approached when off the glass, held when its topic is in view', () => {
     const d = director();
     expect(d.deliver(items({ kind: 'KNOWLEDGE_REVISED', threadId: 't2', readingId: 'r2', bindingId: 'b-r2' }), context())).toBeNull();
     expect(d.deliver(items({ kind: 'KNOWLEDGE_REVISED', threadId: 't3', readingId: 'r3', bindingId: 'b-r3' }), context()))
-      .toMatchObject({ kind: 'APPROACH_TOPIC', ids: ['THREAD:t3'], rung: 1 });
+      .toMatchObject({ kind: 'APPROACH_KNOWLEDGE', aims: 'THREAD:t3', rung: 3 });
   });
 
   it('a relation newly established from the aimed topic: reveal (WORLD framing), then, after the hold, follow to the related topic', () => {
@@ -130,7 +131,7 @@ describe('the live director — proportionate, calm, and always yielding to the 
     clock += LIVE_CALM_GAP_MS;
     // A correction of t3 is not mistaken as already shown: it is approached again.
     expect(d.deliver(items({ kind: 'KNOWLEDGE_REVISED', threadId: 't3', readingId: 'r3', bindingId: 'b-r3' }), context()))
-      .toMatchObject({ kind: 'APPROACH_TOPIC', ids: ['THREAD:t3'] });
+      .toMatchObject({ kind: 'APPROACH_KNOWLEDGE', aims: 'THREAD:t3' });
   });
 
   it('an event that must not move the camera: a relation withdrawn between two topics already in view, or knowledge merely visible', () => {
@@ -224,10 +225,76 @@ describe('the live director — proportionate, calm, and always yielding to the 
 
   it('every third topic frames the established topics (WORLD); held when they are all comfortably in view already', () => {
     const d = director();
-    const three = stageOf(['t1', 't2', 't3']);
+    const three = compileStage({ world: 'PERSONAL', rungs: 5, focusId: null, rtl: false, entities: [topic('t1', 0, 0), topic('t2', 60, 40), topic('t3', 500, 0)] });
     expect(d.deliver(items({ kind: 'TOPIC_ESTABLISHED', threadId: 't3' }), context({ stage: three }))).toMatchObject({ kind: 'FRAME_ESTABLISHED_TOPICS', rung: null });
+    // R3 WP2: topics no one glass can hold are not framed (every one would lie off it): the new one is approached.
+    expect(director().deliver(items({ kind: 'TOPIC_ESTABLISHED', threadId: 't3' }), context({ stage: stageOf(['t1', 't2', 't3']) }))).toMatchObject({ kind: 'APPROACH_TOPIC', aims: 'THREAD:t3' });
     const near = compileStage({ world: 'PERSONAL', rungs: 5, focusId: null, rtl: false, entities: [topic('t1', 0, 0), topic('t2', 60, 40), topic('t4', -40, 70)] });
     clock += 60_000;
     expect(director().deliver(items({ kind: 'TOPIC_ESTABLISHED', threadId: 't4' }), context({ stage: near }))).toBeNull();
+  });
+});
+
+describe('R3 WP2 (AM-04) — the depth understanding is met at, and the return to a known topic', () => {
+  const at = (id: string) => ({ rung: 1, camera: { cx: id === 't3' ? 900 : 0, cy: 0, scale: 8 } });
+  const added: KnowledgeChange = { kind: 'KNOWLEDGE_ADDED', threadId: 't3', readingId: 'r3', bindingId: 'b-r3' };
+  const evidence: KnowledgeChange = { kind: 'EVIDENCE_CHANGED', threadId: 't3', readingId: 'r3', bindingId: 'b-r3' };
+  const arrivedAtT3 = () => { const d = director(); d.played(d.deliver([], context(), 'THREAD:t3')!, 2000); clock += 2000 + LIVE_CALM_GAP_MS; return d; };
+
+  it('a known topic returned to is gone to, with nothing new about it; the same topic again holds; none is none', () => {
+    const d = director();
+    expect(d.deliver([], context(), null)).toBeNull();
+    const back = d.deliver([], context(), 'THREAD:t3');
+    expect(back).toMatchObject({ kind: 'APPROACH_TOPIC', ids: ['THREAD:t3'], rung: 1 });
+    d.played(back!, 2000);
+    clock += 60_000;
+    expect(d.deliver([], context(at('t3')), 'THREAD:t3')).toBeNull();
+    expect(d.deliver([], context(), 'THREAD:not-drawn')).toBeNull();
+  });
+
+  it('the understanding of the present topic is followed to its own depth: the conclusion, then its sources at the fifth', () => {
+    const d = arrivedAtT3();
+    const conclusion = d.deliver(items(added), context(at('t3')));
+    expect(conclusion).toMatchObject({ rung: KNOWLEDGE_DEPTH.CONCLUSION, subject: 'READING:r3@b-r3' });
+    d.played(conclusion!, 2000);
+    clock += 2000 + LIVE_CALM_GAP_MS;
+    // The depth guidance itself brought the camera to is not the person's reading: the next move still plays.
+    const source = d.deliver(items(evidence), context({ rung: 3, camera: conclusion!.to }));
+    expect(source).toMatchObject({ rung: KNOWLEDGE_DEPTH.EVIDENCE, to: { scale: rungScale(4) } });
+    d.played(source!, 2000);
+    clock += 2000 + LIVE_CALM_GAP_MS;
+    // And a new topic is met at its own depth again.
+    expect(d.deliver(items({ kind: 'TOPIC_ESTABLISHED', threadId: 't2' }), context({ rung: 4, camera: source!.to }))).toMatchObject({ rung: 1, aims: 'THREAD:t2' });
+  });
+
+  it('a known conclusion in new words is met at the words; a depth not drawn yields the one above it', () => {
+    const again = { ...reading('r3', 't3', 902, 0), id: 'READING:r3@b-again' };
+    const stage = compileStage({ world: 'PERSONAL', rungs: 5, focusId: null, rtl: false, entities: [topic('t3', 900, 0), reading('r3', 't3', 900, 0), again] });
+    expect(arrivedAtT3().deliver(items({ ...added, bindingId: 'b-again' } as KnowledgeChange), context({ ...at('t3'), stage }))).toMatchObject({ rung: KNOWLEDGE_DEPTH.WORDS });
+    const shallow = { ...stageOf(), layers: stageOf().layers.map((layer, rung) => (rung > 2 ? { ...layer, hits: [] } : layer)) } as Stage;
+    expect(arrivedAtT3().deliver(items(evidence), context({ ...at('t3'), stage: shallow }))).toMatchObject({ rung: 2 });
+  });
+
+  it('a touch ends it: at any depth the next move waits, and only the chip plays it; a depth the person entered is theirs', () => {
+    const d = arrivedAtT3();
+    d.played(d.deliver(items(added), context(at('t3')))!, 2000);
+    d.onManual();
+    clock += 60_000;
+    expect(d.deliver([], context({ rung: 3 }), 'THREAD:t1')).toBeNull();
+    expect([d.dueAt, d.chipVisible]).toEqual([null, true]);
+    expect(d.due(context())).toBeNull();
+    expect(d.resume(context())).toMatchObject({ aims: 'THREAD:t1' });
+    const reader = director();
+    expect(reader.deliver([], context({ rung: 3 }), 'THREAD:t1')).toBeNull();
+    expect(reader.chipVisible).toBe(true);
+  });
+
+  it('two related topics no one glass can hold: the camera goes to the related one', () => {
+    const stage = compileStage({ world: 'PERSONAL', rungs: 5, focusId: null, rtl: false, entities: [topic('t1', 0, 0), topic('t3', 3600, 900)] });
+    const d = director();
+    d.played(d.deliver([], context({ stage }), 'THREAD:t1')!, 0);
+    clock += LIVE_CALM_GAP_MS;
+    expect(d.deliver(items({ kind: 'RELATION_ESTABLISHED', a: 't1', b: 't3', relation: 'RELATED' as never }), context({ stage, rung: 1, camera: { cx: 0, cy: 0, scale: 8 } })))
+      .toMatchObject({ kind: 'APPROACH_TOPIC', aims: 'THREAD:t3' });
   });
 });

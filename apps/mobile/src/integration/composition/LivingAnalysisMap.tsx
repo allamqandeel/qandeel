@@ -88,7 +88,7 @@ import { Keyboard, Pressable, StyleSheet, Text, TextInput, View, type LayoutChan
 import { analysisCopy } from '../../analysis-language';
 import {
   COSMOS_OVERVIEW_ACT_TEST_ID, COSMOS_PEEK_PLACEHOLDER_INK, CosmosContextualActs, CosmosDetailSheet, CosmosPeekScroll, CosmosPeekWords, CosmosRelatedTopics, CosmosSheetStage, CosmosTimelineRail, CosmosWorldView, RAIL_ACTS, SHEET_HANDLE_HEIGHT, SHEET_PEEK_MAX, createPersonalCosmosOwner, cosmosPeekChipStyles,
-  createCurrentPersonalCosmosOwner, reopeningOwner, useDetailSheet, type CosmosWorldOwner, type PeekDetail, type SheetContent,
+  createCurrentPersonalCosmosOwner, r3Wp2Copy, reopeningOwner, useDetailSheet, type CosmosWorldOwner, type PeekDetail, type SheetContent,
 } from '../../cosmos/product';
 import { sceneWordsOf } from '../../cosmos/core/reading-words';
 import { LivingAnalysisSurface, type LivingAnalysisTopBand } from '../../living-analysis';
@@ -96,6 +96,7 @@ import {
   MapAccessibilityLayer, decodeCameraIntent, decodeInspectionRef, directJump, inspectObject, mapContextFreshness, mapInspectionContext, mapProjectionRequest, useSteadyEnvelope,
   type MapActionOutcome, type MapInspectionContext, type ViewportEnvelope,
 } from '../../map';
+import { knowsTopic } from '../../projection';
 import { chromeProjection, contextPathSentence, inspectionSentence, orientationModel, type ChromeProjection } from '../../orientation-chrome';
 import { understandingCopy } from '../../understanding';
 import { returnMapContext, returnWorld } from '../../return-navigation';
@@ -109,6 +110,7 @@ import {
 } from '../../conversation';
 import { heldContextEntry, inspectionRequestOf } from '../projection/projection-coordinator';
 import { knowledgeAhead, type KnowledgeRevisionSource } from '../../temporal';
+import { OpenMatters, ReadingWords } from './KnowledgeWords';
 import { PeekDeleteAct } from './PeekDeleteAct';
 import { TopicCorrectionActs, QuietNotesStrip, useKnowledgeCorrections } from './TopicCorrectionActs';
 import { TopicKnowledgeList } from './TopicKnowledgeList';
@@ -183,6 +185,10 @@ export const PERSONAL_CURRENT_PEEK_TEST_ID = 'andeel-personal-current-peek';
 export const PERSONAL_CURRENT_PEEK_INSET_TEST_ID = `${PERSONAL_CURRENT_PEEK_TEST_ID}:inset`;
 /** CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2: the CURRENT topic's knowledge across conversations (E-C) in its PEEK. */
 export const PERSONAL_CURRENT_PEEK_KNOWLEDGE_TEST_ID = `${PERSONAL_CURRENT_PEEK_TEST_ID}:knowledge`;
+/** R3 WP2 (AM-07): the person's words from other conversations under a Reading, and what is not clear yet under a topic. */
+export const PERSONAL_WORDS_ELSEWHERE_TEST_ID = 'andeel-personal-words-elsewhere';
+export const PERSONAL_ON_ITS_WAY_TEST_ID = 'andeel-personal-on-its-way';
+export const PERSONAL_OPEN_MATTERS_TEST_ID = 'andeel-personal-open-matters';
 /** ISR-01 S1-D: the person's own deletion of the CURRENT topic, in its PEEK. */
 export const PERSONAL_CURRENT_PEEK_DELETE_TEST_ID = `${PERSONAL_CURRENT_PEEK_TEST_ID}:delete`;
 /** ISR-01 Stage 3 (§2.5): the person's corrections of the topic in the PEEK, and the quiet notes in the rail. */
@@ -412,10 +418,10 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
   const [focusedCurrent, setFocusedCurrent] = useState<string | null>(null);
   const [currentOwner, setCurrentOwner] = useState(() => ({
     runtime, language: locale.language,
-    it: createCurrentPersonalCosmosOwner({ world: currentWorld, language: locale.language, onFocus: setFocusedCurrent, initial: arrival?.back ?? null }),
+    it: createCurrentPersonalCosmosOwner({ world: currentWorld, language: locale.language, onFocus: setFocusedCurrent, initial: arrival?.back ?? null, opensAt: () => owner.it.getSnapshot().opensAt ?? null }),
   }));
   if (currentOwner.runtime !== runtime || currentOwner.language !== locale.language) {
-    setCurrentOwner({ runtime, language: locale.language, it: createCurrentPersonalCosmosOwner({ world: currentWorld, language: locale.language, onFocus: setFocusedCurrent }) });
+    setCurrentOwner({ runtime, language: locale.language, it: createCurrentPersonalCosmosOwner({ world: currentWorld, language: locale.language, onFocus: setFocusedCurrent, opensAt: () => owner.it.getSnapshot().opensAt ?? null }) });
   }
   useEffect(() => () => currentOwner.it.dispose(), [currentOwner]);
   // The current world is read when the person asks for it (and again each time they come back to it), never at launch.
@@ -570,6 +576,19 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
   const settledWithoutMap =
     request === null || fetchEndedUnanswered || (entry !== null && entry.status !== 'NOT_FETCHED' && (mapContext === null || !mapContext.ok));
 
+  // R3 WP2 (AM-07): WP4-A's readers, for the sheet that is open. A Reading's words are asked as it is seen from the viewpoint's own
+  // moment (never what was said after it); what is not clear YET belongs to now, so a pinned moment does not show it.
+  const live = state.live.LH;
+  const standing = useMemo(() => (live === null ? null : { sessionId: bundle.sessionId, tc: live }), [bundle.sessionId, live]);
+  const inspected = decodeInspectionRef(state.inspection);
+  const words = inspected === null || request === null ? null
+    : inspected.family === 'READING' ? (
+      <ReadingWords key={inspected.id} world={currentWorld} sessionId={request.sessionId} tc={request.tc} readingId={inspected.id} language={locale.language}
+        knowledge={runtime.liveDriver} elsewhere testID={PERSONAL_WORDS_ELSEWHERE_TEST_ID} />
+    ) : inspected.family === 'THREAD' && state.temporal.kind === 'FOLLOW_LIVE' ? (
+      <OpenMatters key={inspected.id} world={currentWorld} threadId={inspected.id} language={locale.language} knowledge={runtime.liveDriver} testID={PERSONAL_OPEN_MATTERS_TEST_ID} />
+    ) : null;
+
   /** Slice C, D-3: the stage's Back chip at the first rung is T-07's canonical Return to World, observed like every return act. */
   const home = useCallback(() => {
     observeReturnOutcome('RETURN_WORLD', returnWorld(returnSurface));
@@ -596,6 +615,7 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
           home={toSession}
           focused={focusedCurrent}
           currentSessionId={bundle.sessionId}
+          standing={standing}
           knowledge={runtime.liveDriver}
           registerSheetBack={registerStageBack}
           onAlias={aliasThenPropagate}
@@ -662,6 +682,7 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
               />
             )
           }
+          words={words}
           chrome={chrome}
           registerSheetBack={registerStageBack}
           // §16 A-2: the canonical Return to World at a deeper rung, as Overview's one companion chip (at the first rung,
@@ -702,7 +723,9 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
  * (`guided`): the knowledge ANDEEL commits may guide the camera, yielding to the person at every moment; the open PEEK is
  * reading (`reading`), so nothing moves the camera under it. The CURRENT stage below keeps its field camera, unguided.
  */
-function PersonalStage({ owner: seam, glass, store, context, language, driftPaused, onOutcome, composed, home, rail, overviewAct, choice, chrome, registerSheetBack, onAlias, onOpenTopic, busy }: {
+function PersonalStage({ owner: seam, glass, store, context, language, driftPaused, onOutcome, composed, home, rail, overviewAct, choice, words, chrome, registerSheetBack, onAlias, onOpenTopic, busy }: {
+  /** R3 WP2 (AM-07): the person's words from other conversations, or what is not clear yet, about what is inspected. */
+  readonly words: ReactNode;
   readonly owner: CosmosWorldOwner; readonly glass: ViewportEnvelope; readonly store: CanonicalStore;
   readonly context: MapInspectionContext | null; readonly language: ProductLocale['language']; readonly driftPaused: boolean;
   readonly onOutcome: (outcome: MapActionOutcome | { readonly outcome: string }) => void; readonly composed: ReactNode;
@@ -737,6 +760,9 @@ function PersonalStage({ owner: seam, glass, store, context, language, driftPaus
   const go = useRef<((id: string) => void) | null>(null);
   const registerGo = useCallback((next: ((id: string) => void) | null) => { go.current = next; }, []);
   const goTo = useCallback((id: string) => go.current?.(id), []);
+  // AM-02: the open topic is shown before what is known in it has reached the phone; it says so, never that nothing is known.
+  const inspected = decodeInspectionRef(state.inspection);
+  const onItsWay = context !== null && inspected?.family === 'THREAD' && !knowsTopic(context.disclosure, inspected.id);
 
   // The rail's height, measured where it is laid (its holder): the PEEK reaches at least the rail's top, so it covers it.
   const [railHeight, setRailHeight] = useState(0);
@@ -770,7 +796,7 @@ function PersonalStage({ owner: seam, glass, store, context, language, driftPaus
           <PersonalPeek store={store} chrome={chrome} context={context} language={language} bottomInset={glass.insetBottom}
             cover={railHeight === 0 ? 0 : railHeight + RAIL_BOTTOM_GAP} choice={choice} onOutcome={onOutcome} onOverflow={setOverflows}
             onAlias={onAlias} onOpenTopic={onOpenTopic} busy={busy}
-            related={<CosmosRelatedTopics key={content.group} owner={seam} language={language} unnamed={copy.topicUnnamed} onGo={goTo} />} />
+            related={<>{onItsWay ? <Text testID={PERSONAL_ON_ITS_WAY_TEST_ID} style={[cosmosPeekChipStyles.chipText, cosmosPeekChipStyles.inset]}>{r3Wp2Copy(language).onItsWay}</Text> : null}{words}<CosmosRelatedTopics key={content.group} owner={seam} language={language} unnamed={copy.topicUnnamed} onGo={goTo} /></>} />
         )}
       </CosmosDetailSheet>
     </>
@@ -953,10 +979,12 @@ function WorldModeChips({ mode, language, onMode }: { readonly mode: PersonalWor
  * The Back chip at the first rung returns to this conversation's world. The PEEK is about the focused Thread: its served
  * name and hint, Slice A's acts (name it; open where it began), and nothing about a Session Position it does not have.
  */
-function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips, home, focused, currentSessionId, knowledge, registerSheetBack, onAlias, onDeleteTopic, onDeleteReading, onOpenTopic, onOpenPlain, busy }: {
+function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips, home, focused, currentSessionId, standing, knowledge, registerSheetBack, onAlias, onDeleteTopic, onDeleteReading, onOpenTopic, onOpenPlain, busy }: {
   readonly owner: CosmosWorldOwner; readonly world: CurrentPersonalWorldController; readonly glass: ViewportEnvelope;
   readonly language: ProductLocale['language']; readonly driftPaused: boolean; readonly chips: ReactNode; readonly home: () => void;
   readonly focused: string | null; readonly currentSessionId: string;
+  /** R3 WP2 (AM-07): this conversation at its live head, from which an opened Reading's words are seen. */
+  readonly standing: { readonly sessionId: string; readonly tc: number } | null;
   /** CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2: the live driver's knowledge revision, which re-reads the topic's knowledge. */
   readonly knowledge: KnowledgeRevisionSource;
   readonly registerSheetBack?: (back: (() => boolean) | null) => void;
@@ -1021,6 +1049,7 @@ function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips,
                   onAlias={onAlias === undefined ? null : async (alias: string) => onAlias(thread.id, alias)}
                   onOpenSource={openSource} declined={busy === thread.id} />
               )} />
+            <OpenMatters key={`open:${thread.id}`} world={world} threadId={thread.id} language={language} knowledge={knowledge} testID={PERSONAL_OPEN_MATTERS_TEST_ID} />
             <CosmosRelatedTopics key={`related:${thread.id}`} owner={seam} language={language} unnamed={copy.topicUnnamed} onGo={goTo} />
             {/* ISR-01 S1-D: the person's own deletion of this topic, confirmed in place; on success the topic leaves the world. */}
             {onDeleteTopic === undefined ? null : (
@@ -1039,7 +1068,7 @@ function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips,
             <TopicConversationsList key={thread.id} world={world} threadId={thread.id} language={language} currentSessionId={currentSessionId}
               onOpen={(conversation) => (conversation.covered ? onOpenTopic(thread.id, conversation.sessionId, conversation.latestSp) : onOpenPlain(conversation.sessionId))} />
             {/* CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2 E-C: the topic's Readings across conversations, after Task 5's list. */}
-            <TopicKnowledgeList key={`knowledge:${thread.id}`} world={world} threadId={thread.id} language={language} knowledge={knowledge}
+            <TopicKnowledgeList key={`knowledge:${thread.id}`} world={world} threadId={thread.id} language={language} knowledge={knowledge} standing={standing}
               testID={PERSONAL_CURRENT_PEEK_KNOWLEDGE_TEST_ID} onDeleteReading={onDeleteReading} />
           </CosmosPeekScroll>
         )}

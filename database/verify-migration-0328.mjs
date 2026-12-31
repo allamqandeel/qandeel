@@ -78,9 +78,9 @@ async function world(n) {
   return { u, s, born, topics };
 }
 const V2 = `SELECT ${COLUMNS} FROM public.get_session_historical_projection_v2($1, 1)`;
-const LIVE_SQL = `SELECT ${COLUMNS}, detail_thread_ids FROM public.get_session_live_map_v1($1, 1, $2::jsonb, $3)`;
+const LIVE_SQL = `SELECT ${COLUMNS}, detail_thread_ids, recent_thread_ids FROM public.get_session_live_map_v1($1, 1, $2::jsonb, $3)`;
 const over = (from, to) => JSON.stringify([[String(from * STEP), '-10', String(to * STEP), '10']]);
-const split = ({ detail_thread_ids: detail, ...map }) => ({ detail, map });
+const split = ({ detail_thread_ids: detail, recent_thread_ids: _recent, ...map }) => ({ detail, map });
 const v2 = async (w) => (await mine(w.u, V2, [w.s]))[0];
 const live = async (w, regions, reading = null) => split((await mine(w.u, LIVE_SQL, [w.s, regions, reading]))[0]);
 /** What V2 says of these topics alone, everything else of it as it is. */
@@ -148,6 +148,15 @@ async function scenarios(report) {
     assert.equal(seen.map.reading_relations.length, 1);
     const held = await live(big, over(100, 100), big.topics[199].reading); assert.deepEqual(new Set(held.detail), new Set([...ids(100, 100), ...ids(200, 200)]));
   });
+  await section(report, 'P11 the topics spoken of last, this conversation\'s first', () => control(async () => {
+    const speak = (t, session, days) => replica(() => q(`INSERT INTO public.conversation_thread_focus_bindings (emerging_focus_id, binding_id, thread_id, user_id, session_id, bound_cu_id, bound_sp, same_sp_event_sequence, binding_kind, created_at)
+      VALUES (gen_random_uuid(), gen_random_uuid(), $1, $2, $3, $4, 1, 2, 'SESSION_CONTINUITY', now() - make_interval(days => $5))`, [t.id, big.u, session, t.unit, days]));
+    const [today, lastWeek, here] = [big.topics[60], big.topics[61], big.topics[250]];
+    await speak(lastWeek, big.born, 7); await speak(today, big.born, 0); await speak(here, big.s, 30); await claims(big.u);
+    const seen = await one(LIVE_SQL, [big.s, over(1, 1), null]);
+    assert.deepEqual(seen.recent_thread_ids, [here.id, today.id, lastWeek.id]);
+    for (const t of [today, lastWeek, here]) assert.ok(seen.detail_thread_ids.includes(t.id), 'what is known in them is ready with the map');
+  }));
   await section(report, 'P5 what is forgotten is withheld as V2 withholds it', async () => {
     const t = big.topics[109];
     for (const [kind, id] of [['THREAD', t.id], ['READING', t.reading], ['MEMORY', t.fact]]) await control(async () => {

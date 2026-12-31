@@ -84,6 +84,7 @@ export { ConversationCatalogApiClient } from './conversation/conversation-catalo
 export type { CurrentPersonalWorldApiConfig, CurrentPersonalWorldOutcome, TopicConversationsOutcome, TopicKnowledgeOutcome } from './conversation/current-personal-world-api';
 export { CurrentPersonalWorldApiClient, TOPIC_CONVERSATIONS_PAGE_SIZE } from './conversation/current-personal-world-api';
 // CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-2: E-C, one topic's knowledge across conversations (0213 / 0219).
+export type { KnowledgeWordsOutcome, OpenMatter, ReadingWord } from './conversation/knowledge-words-wire';
 export type { TopicKnowledgeName, TopicKnowledgePage, TopicKnowledgePageRequest, TopicKnowledgeReading } from './conversation/topic-knowledge-wire';
 // ISR-01 S1-D: the person's own deletion of a topic, a Reading or a conversation.
 export type { UnderstandingDeletionOutcome, UnderstandingDeletionTarget, UnderstandingDeletionWireConfig } from './conversation/understanding-deletion-wire';

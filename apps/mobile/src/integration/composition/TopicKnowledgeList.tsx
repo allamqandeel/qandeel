@@ -39,6 +39,7 @@ import type { TopicKnowledgePageRequest, TopicKnowledgeReading } from '../../run
 import { knowledgeAhead, type KnowledgeRevisionSource } from '../../temporal';
 import { understandingCopy } from '../../understanding';
 import type { ProductLocale } from '../locale/product-locale';
+import { ReadingWords } from './KnowledgeWords';
 import { PeekDeleteAct } from './PeekDeleteAct';
 
 type Language = ProductLocale['language'];
@@ -64,9 +65,11 @@ export function topicKnowledgeRowWords(reading: TopicKnowledgeReading, language:
 
 const labelOf = (words: TopicKnowledgeRowWords) => [words.family, words.text, words.qualifier].filter((part): part is string => part !== null).join(' · ');
 
-export function TopicKnowledgeList({ world, threadId, language, knowledge, testID, onDeleteReading }: {
+export function TopicKnowledgeList({ world, threadId, language, knowledge, testID, standing, onDeleteReading }: {
   readonly world: CurrentPersonalWorldController; readonly threadId: string; readonly language: Language;
   readonly knowledge: KnowledgeRevisionSource; readonly testID: string;
+  /** R3 WP2 (AM-07): where the person stands now, whose view of an opened Reading's words is asked for; none before a first moment. */
+  readonly standing: { readonly sessionId: string; readonly tc: number } | null;
   /**
    * ISR-01 S1-D: the person's confirmed deletion of an opened Reading (offered only when given). Once it is gone it is not
    * drawn again (`world.readingDeleted`), its row and every related row naming it leave the list, and the walk is read again.
@@ -175,6 +178,10 @@ export function TopicKnowledgeList({ world, threadId, language, knowledge, testI
           <View key={reading.id} style={styles.opened} pointerEvents="box-none">
             {item}
             {shown && reading.openGapCount > 0 ? <Text testID={`${testID}:unclear:${reading.id}`} style={[peekStyles.chipText, direction]}>{unclear}</Text> : null}
+            {shown && standing !== null ? (
+              <ReadingWords key={`words:${reading.id}`} world={world} sessionId={standing.sessionId} tc={standing.tc} readingId={reading.id} language={language} knowledge={knowledge}
+                elsewhere={false} testID={`${testID}:said:${reading.id}`} />
+            ) : null}
             {related.held.length === 0 ? null : (
               <View testID={`${testID}:related:${reading.id}`} style={[peekStyles.acts, styles.related]} pointerEvents="box-none">
                 {related.held.map((other) => row(other, `${testID}:related:${reading.id}:${other.id}`, () => setOpen(other.id), null))}

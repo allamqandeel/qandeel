@@ -568,7 +568,7 @@ AS $function$
 $function$;
 
 CREATE FUNCTION public.get_session_live_map_v1(p_session_id uuid, p_tc integer, p_regions jsonb, p_reading_id uuid DEFAULT NULL)
- RETURNS TABLE(session_id uuid, live_head integer, tc integer, sealed boolean, revision jsonb, moments jsonb, emerging_focuses jsonb, live_focus jsonb, threads jsonb, thread_reading_appearances jsonb, readings jsonb, reading_relations jsonb, evidence_participations jsonb, materials jsonb, gaps jsonb, questions jsonb, question_appearances jsonb, confidences jsonb, detail_thread_ids jsonb)
+ RETURNS TABLE(session_id uuid, live_head integer, tc integer, sealed boolean, revision jsonb, moments jsonb, emerging_focuses jsonb, live_focus jsonb, threads jsonb, thread_reading_appearances jsonb, readings jsonb, reading_relations jsonb, evidence_participations jsonb, materials jsonb, gaps jsonb, questions jsonb, question_appearances jsonb, confidences jsonb, detail_thread_ids jsonb, recent_thread_ids jsonb)
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO ''
@@ -578,6 +578,7 @@ DECLARE
   v_threads uuid[] := '{}';
   v_readings uuid[] := '{}';
   v_own uuid[];
+  v_recent uuid[];
 BEGIN
   -- p_regions NULL: the light index alone. Otherwise up to eight rectangles [min x, min y, max x, max y] in canonical world units (exact integers as text).
   IF p_regions IS NOT NULL AND (jsonb_typeof(p_regions) <> 'array' OR jsonb_array_length(p_regions) > 8
@@ -587,6 +588,10 @@ BEGIN
                             ELSE true END)) THEN
     RAISE EXCEPTION 'LIVE_MAP_REGION_INVALID' USING ERRCODE = '22023';
   END IF;
+  -- The topics spoken of last, this conversation's first: where the phone opens the map, and what it prepares first (AM-02).
+  v_recent := ARRAY(
+    SELECT b.thread_id FROM public.conversation_threads t JOIN public.conversation_thread_focus_bindings b ON b.thread_id = t.id AND b.user_id = caller
+     WHERE t.user_id = caller GROUP BY b.thread_id ORDER BY bool_or(b.session_id = p_session_id) DESC, max(b.created_at) DESC, b.thread_id LIMIT 8);
   IF p_regions IS NOT NULL THEN
     IF (SELECT count(*) FROM (SELECT 1 FROM public.conversation_threads t WHERE t.user_id = caller LIMIT 257) few) <= 256 THEN
       -- A world this size is given whole, exactly as V2 gives it.
@@ -603,6 +608,7 @@ BEGIN
         SELECT h.thread_id FROM jsonb_array_elements(p_regions) r(value)
           JOIN public.conversation_thread_homes h ON h.user_id = caller AND h.placement_x BETWEEN (r.value ->> 0)::bigint AND (r.value ->> 2)::bigint
                                                  AND h.placement_y BETWEEN (r.value ->> 1)::bigint AND (r.value ->> 3)::bigint
+        UNION SELECT unnest(v_recent)
         UNION SELECT t.id FROM public.conversation_threads t WHERE t.user_id = caller AND t.established_session_id = p_session_id
         UNION SELECT f.thread_id FROM public.conversation_thread_focus_bindings f WHERE f.session_id = p_session_id AND f.user_id = caller
         UNION SELECT b.thread_id FROM public.thread_reading_bindings b WHERE b.hypothesis_id = ANY (v_own) AND b.user_id = caller);
@@ -620,7 +626,7 @@ BEGIN
         UNION SELECT h.id FROM public.hypotheses h WHERE h.user_id = caller AND NOT EXISTS (SELECT 1 FROM public.thread_reading_bindings b WHERE b.hypothesis_id = h.id));
     END IF;
   END IF;
-  RETURN QUERY SELECT k.*, CASE WHEN v_threads IS NOT NULL THEN to_jsonb(v_threads) END FROM public.live_map_at_v1(p_session_id, p_tc, v_readings, v_threads) k;
+  RETURN QUERY SELECT k.*, CASE WHEN v_threads IS NOT NULL THEN to_jsonb(v_threads) END, to_jsonb(v_recent) FROM public.live_map_at_v1(p_session_id, p_tc, v_readings, v_threads) k;
 END$function$;
 
 -- 1. ---------------------------------------------------------------------------------------------------------------------------------------------------------

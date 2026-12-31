@@ -43,7 +43,7 @@ import { envelopeCenter, type ScreenPoint, type ViewportEnvelope } from '../../m
 import type { ChromeLanguage } from '../../orientation-chrome';
 import { GuidedCameraChip } from '../camera-motion/GuidedCameraChip';
 import type { GuidedShot } from '../camera-motion/choreography';
-import { LIVE_READING_RUNG, canonicalRungOf, comfortablyInView, createLiveCameraDirector, screenPointOf, type LiveDirectorContext } from '../camera-motion/live-director';
+import { canonicalRungOf, comfortablyInView, createLiveCameraDirector, screenPointOf, type LiveDirectorContext } from '../camera-motion/live-director';
 import { guidedCameraAt, guidedPath } from '../camera-motion/path';
 import { absenceOf, type NasijAbsence } from '../core/absence';
 import { unproject, zoomAbout, type NasijCamera } from '../core/camera';
@@ -266,8 +266,17 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
 
   // A world's first READY stage: the camera is placed, not animated.
   const placed = useRef<CosmosWorldOwner | null>(null);
+  /** R3 WP2 (AM-02): the owner whose world was opened at the topic spoken of last (once, and never over a camera already held). */
+  const opened = useRef<CosmosWorldOwner | null>(null);
   useEffect(() => {
     if (snapshot.status !== 'READY' || placed.current === owner) return;
+    if (opened.current !== owner) {
+      opened.current = owner;
+      const at = snapshot.camera; const v = viewOf(glassRef.current);
+      const last = at.cx === 0 && at.cy === 0 && at.scale === 1 ? snapshot.list.layers[0]?.hits.find((hit) => hit.id === snapshot.opensAt) : undefined;
+      // A topic already on the glass needs no move. The camera's own change places the stage, below.
+      if (last !== undefined && (Math.abs(last.x) > v.width * 0.4 || Math.abs(last.y) > v.height * 0.25) && owner.goTo(last.x, last.y)) return;
+    }
     placed.current = owner;
     sentTo.current = snapshot.camera; leavingFor.current = null; stop.current = false;
     canvas.current?.jumpTo(snapshot.camera, focusY);
@@ -476,13 +485,13 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
     if (stop.current) setStop(false);
     const v = viewOf(glassRef.current);
     const target = canonicalRungOf(shot);
-    const subject = shot.aims ?? shot.ids[0] ?? null;
+    const subject = shot.subject ?? shot.aims ?? shot.ids[0] ?? null;
     let at = owner.getSnapshot();
     const startRung = at.rung;
     const startCamera = at.camera;
     // Deeper: one step IN at a time, toward the subject as drawn now (the owner's own target centring, PO 2026-11-16 §18).
     while (at.rung < target) {
-      const p = subject === null ? null : screenPointOf(at.list, at.rung, subject, at.camera, v);
+      const p = (subject === null ? null : screenPointOf(at.list, at.rung, subject, at.camera, v)) ?? (shot.aims === null ? null : screenPointOf(at.list, at.rung, shot.aims, at.camera, v));
       const aim = usableCentre(glassRef.current, controlsBottom.current, railTop.current);
       const stepped = owner.step('IN', p ?? aim, at.camera, aim, subject);
       const next = owner.getSnapshot();
@@ -534,7 +543,7 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
     return {
       stage: at.list, rung: at.rung, camera: at.camera, view: viewOf(g),
       band: { top: controlsBottom.current ?? g.insetTop, bottom: railTop.current ?? g.height - g.insetBottom },
-      reading: readingRef.current || at.rung >= LIVE_READING_RUNG, reducedMotion: reducedRef.current,
+      reading: readingRef.current, reducedMotion: reducedRef.current,
     };
   }, [owner]);
   useLayoutEffect(() => {
@@ -555,21 +564,28 @@ export function CosmosWorldView({ owner, world, language, glass, drift = true, w
   }, [director, contextNow, leaveOverview, play]);
   // Each snapshot's NEW knowledge (never what was there when this view, or this owner, first stood READY: the stage
   // already draws that complete), once the stage is placed.
-  const seen = useRef<{ owner: CosmosWorldOwner; seq: number } | null>(null);
+  const seen = useRef<{ owner: CosmosWorldOwner; seq: number; attended: string | null } | null>(null);
   const motion = snapshot.motion;
+  const attended = snapshot.attended ?? null;
   const ready = snapshot.status === 'READY';
   useEffect(() => {
     if (!guided || !ready || placed.current !== owner) return;
     const items = motion ?? [];
     const newest = items.reduce((m, item) => Math.max(m, item.seq), 0);
     const known = seen.current;
-    if (known === null || known.owner !== owner) { seen.current = { owner, seq: newest }; return; }
+    if (known === null || known.owner !== owner) { seen.current = { owner, seq: newest, attended }; return; }
     const fresh = items.filter((item) => item.seq > known.seq);
-    seen.current = { owner, seq: Math.max(known.seq, newest) };
-    if (fresh.length === 0) return;
-    const shot = director.deliver(fresh, contextNow());
+    // R3 WP2 (AM-04): the conversation turned to another topic. One not drawn yet is waited for (its read is on its way).
+    const context = contextNow();
+    const turned = attended !== known.attended;
+    const waits = turned && attended !== null && context.stage.layers[1]?.hits.some((h) => h.id === attended) !== true;
+    const returned = turned && !waits ? attended : null;
+    seen.current = { owner, seq: Math.max(known.seq, newest), attended: waits ? known.attended : attended };
+    if (fresh.length === 0 && returned === null) return;
+    const shot = director.deliver(fresh, context, returned);
     play(shot);
-  }, [guided, ready, motion, owner, director, contextNow, play]);
+    // `cx`, `cy`: a world opened at its last topic is placed one camera later, and what it holds then is its baseline.
+  }, [guided, ready, motion, attended, snapshot.list, cx, cy, owner, director, contextNow, play]);
 
   const unplacedCount = snapshot.unplaced.length;
   const labelReserved = useMemo(

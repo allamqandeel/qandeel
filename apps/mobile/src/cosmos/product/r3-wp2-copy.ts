@@ -12,9 +12,13 @@ export interface R3Wp2Copy {
   readonly searchNone: string;
   readonly searchClose: string;
   readonly relatedTopics: string;
+  /** Over the person's own words, said in another of their conversations, that a Reading rests on. */
+  readonly wordsElsewhere: string;
+  /** In an open topic whose own knowledge is still on its way to the phone: never read as 'nothing is known'. */
+  readonly onItsWay: string;
 }
 const WORDS: Readonly<Record<ChromeLanguage, R3Wp2Copy>> = {
-  ar: { searchTopics: 'البحث في الموضوعات', searchField: 'اكتب اسم الموضوع', searchNone: 'لا يوجد موضوع بهذا الاسم.', searchClose: 'إغلاق البحث', relatedTopics: 'موضوعات مرتبطة' },
-  en: { searchTopics: 'Search topics', searchField: 'Type a topic name', searchNone: 'No topic has this name.', searchClose: 'Close search', relatedTopics: 'Related topics' },
+  ar: { searchTopics: 'البحث في الموضوعات', searchField: 'اكتب اسم الموضوع', searchNone: 'لا يوجد موضوع بهذا الاسم.', searchClose: 'إغلاق البحث', relatedTopics: 'موضوعات مرتبطة', wordsElsewhere: 'من كلامك في محادثات أخرى', onItsWay: 'جارٍ تحميل ما يخص هذا الموضوع…' },
+  en: { searchTopics: 'Search topics', searchField: 'Type a topic name', searchNone: 'No topic has this name.', searchClose: 'Close search', relatedTopics: 'Related topics', wordsElsewhere: 'From your words in other conversations', onItsWay: 'Loading what belongs to this topic…' },
 };
 export const r3Wp2Copy = (language: ChromeLanguage): R3Wp2Copy => WORDS[language];

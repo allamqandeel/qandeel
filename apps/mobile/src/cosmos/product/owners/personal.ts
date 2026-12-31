@@ -47,7 +47,7 @@ import { createMarkKeeper, createPersonalLayers, focusedMark, PERSONAL_DEPTHS, p
 import type { NasijCamera, NasijView } from '../../core/camera';
 import { attentionFieldOf, lightReachOf, rungScale, type AttentionField, type AttentionMark, type SceneInput, type Stage, type StageWords } from '../../core/stage';
 import { EMPTY_ATTENTION_LAYER, type ProvisionalAttentionLayer } from '../../../call/provisional-attention';
-import type { HistoricalDisclosure } from '../../../projection';
+import { recentOf, type HistoricalDisclosure } from '../../../projection';
 import { KNOWLEDGE_MOTION_RETAINED, createKnowledgeObserver, knowledgeMotionOf, type KnowledgeMotionItem } from '../knowledge-motion';
 import {
   EMPTY_LIST, HOME, ORIGIN, aimFixedPoint, betweenHits, cosmosCameraOf, emitter, gestureFixedPoint, memo, nearestHit, pinchTarget, viewOf,
@@ -307,6 +307,7 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
     camera: HOME, focusId: null, inspectedId: null, shown: [], worldIndex: null, entityCount: 0, unplaced: [], relations: [], motion,
   });
 
+  const opensAtOf = (threadId: string | null) => (threadId === null ? null : `THREAD:${threadId}`);
   let rested: NasijCamera | null = null;
   const build = (): CosmosWorldSnapshot => {
     const state = store.getState();
@@ -337,6 +338,8 @@ export function createPersonalCosmosOwner({ runtime, language, onOutcome, spatia
       unplaced: status === 'READY' ? unplaced : [],
       relations: status === 'READY' ? relationsOf(ref, inputs[rung] === null ? null : here(request)) : [],
       motion,
+      attended: state.temporal.kind === 'FOLLOW_LIVE' && state.live.LF.value.kind === 'ESTABLISHED_THREAD' ? `THREAD:${state.live.LF.value.threadId}` : null,
+      opensAt: state.temporal.kind === 'FOLLOW_LIVE' && entry.status === 'FETCHED' ? opensAtOf(state.live.LF.value.kind === 'ESTABLISHED_THREAD' ? state.live.LF.value.threadId : recentOf(entry.value)) : null,
     };
   };
   /** The viewpoint's own context (or the one its rung still draws, M2): what the snapshot names relations from. */
