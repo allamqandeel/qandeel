@@ -373,6 +373,8 @@ export type GlassBox = readonly [number, number, number, number];
  * keeps that place and is laid first among its equals (absent in a Replay, whose frames are a function of their inputs).
  */
 export interface BloomPlacement {
+  /** R3 WP2: the live map's: among more names than are laid at once, those on the glass come first. Absent (the Replay and its video): as before. */
+  readonly glassFirst?: boolean;
   readonly reserved: readonly GlassBox[];
   readonly focus?: { readonly x: number; readonly y: number };
   readonly previous?: ReadonlyMap<string, number>;
@@ -569,6 +571,13 @@ function placeBloom(labels: readonly StageLabel[], rung: number, scale: number, 
     && Math.abs(gx(l.x) - width / 2) <= 2 * width && Math.abs(gy(l.y) - height / 2) <= 2 * height)
     .map((l) => ({ l, w: weight(l), names: l.words === true ? 0 : 1, fresh: previous?.has(l.id) === true ? 0 : 1, rank: l.rank ?? 0, d: Math.hypot(gx(l.x) - fx, gy(l.y) - fy) }));
   keyed.sort((a, b) => b.w - a.w || a.names - b.names || a.fresh - b.fresh || a.rank - b.rank || a.d - b.d || (a.l.id < b.l.id ? -1 : a.l.id > b.l.id ? 1 : 0));
+  // R3 WP2 (AM-06): with more names than are laid at once, those on the glass come first, then the nearest to it (kept for a
+  // pan); names beyond the glass never use up the room of the ones a person sees. With fewer, the order is as it was.
+  const beyond = (l: StageLabel) => { const x = gx(l.x); const y = gy(l.y); return Math.hypot(x - clamp(x, 0, width), y - clamp(y, 0, height)); };
+  if (bloom.glassFirst === true && keyed.reduce((n, k) => n + k.names, 0) > MAX_LABELS_PER_RUNG) {
+    const away = new Map(keyed.map((k) => [k.l, beyond(k.l)] as const));
+    keyed.sort((a, b) => b.w - a.w || a.names - b.names || away.get(a.l)! - away.get(b.l)!);
+  }
   const order = keyed.map((k) => k.l);
   const clearOfChrome = (box: GlassBox) => !bloom.reserved.some((q) => overlaps(box, q));
   const clearOfLabels = (box: GlassBox) => !taken.some((q) => overlaps(box, q));
@@ -1477,7 +1486,7 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
       const scale = layer.rung === resting ? settled.camera.scale : rungScale(layer.rung);
       return host.layout(layer.rung, [layer, scale, settled, size, fontScale, rtl, placement, labelReserved], () => {
       const options = labelReserved === undefined ? placement
-        : { ...placement, bloom: { reserved: labelReserved, focus: { x: size.width / 2, y: settled.focusY }, previous: host.slotsOf(layer.rung), bright: layer.hits } };
+        : { ...placement, bloom: { glassFirst: true, reserved: labelReserved, focus: { x: size.width / 2, y: settled.focusY }, previous: host.slotsOf(layer.rung), bright: layer.hits } };
       return { rung: layer.rung, scale, labels: placeLabels(layer.labels, layer.rung, scale, settled.camera, size.width, size.height, settled.focusY, fontScale, rtl, options) };
       });
     }).filter((layout) => layout.labels.length > 0);

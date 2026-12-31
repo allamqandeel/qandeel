@@ -318,3 +318,23 @@ describe('Knowledge Bloom clarification (2026-12-04) — a calm reading space be
     expect(place([statement()], W, { fit: true, floor: H - 120 }).every((l) => l.veil === undefined)).toBe(true);
   });
 });
+
+describe('R3 WP2 (AM-06) — a world of thousands: the names on the glass come first', () => {
+  const W = 360;
+  // 300 names beyond the glass, all of them older (a lower rank), and four on it.
+  const away = Array.from({ length: 300 }, (_, i) => name(`THREAD:away${i}`, 180 + ((i % 3) - 1) * 170, H + 60 + i * 2.2, W, { rank: i }));
+  const here = [0, 1, 2, 3].map((i) => name(`THREAD:here${i}`, 160, 200 + i * 90, W, { rank: 900 + i }));
+  const shown = (placed: readonly PlacedLabel[]) => placed.filter((l) => l.id.startsWith('THREAD:here')).length;
+
+  it('every name with room on the glass is laid, whatever lies beyond it', () => {
+    const placed = place([...away, ...here], W, bloom([], { glassFirst: true }));
+    expect(shown(placed)).toBe(4);
+    expect(placed.length).toBeLessThanOrEqual(60);
+    // A video's frames keep their own order.
+    expect(shown(place([...away, ...here], W, bloom()))).toBe(0);
+  });
+  it('few names are laid exactly as before', () => {
+    const few = [...away.slice(0, 40), ...here];
+    expect(place(few, W, bloom([], { glassFirst: true }))).toEqual(place(few, W, bloom()));
+  });
+});
