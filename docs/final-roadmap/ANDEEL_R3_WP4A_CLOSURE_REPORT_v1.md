@@ -2,7 +2,7 @@
 
 31 ديسمبر 2026. الفرع `r3/wp4a-unified-foundation` محلي، على `16905e74`. الفحصان المدفوعان على `e434a4d6`؛ وما بعده وثائق ونقل أمر فحص واحد. لا Push ولا PR ولا CI.
 
-> **القرار (2026-12-31): إغلاق هندسي مشروط** ([النص](ANDEEL_R3_WP4A_CONDITIONAL_CLOSURE_AND_INTEGRATION_PO_DECISION_2026-12-31.md)). Engineering: CONDITIONALLY ACCEPTED. Unified runtime: DEMONSTRATED WITH REAL LUNA. Cognitive: **NOT PASSED**. Production: **NOT AUTHORIZED**. **دُمج في 2026-12-31** بطلب الدمج 455 على الرأس `8a655c0a`، وأصبح `main` على `aa94f8a8` ([التفويض](ANDEEL_R3_WP4A_FINAL_MERGE_AUTHORIZATION_PO_DECISION_2026-12-31.md)). نجحت كل الفحوص المطلوبة وMerge Gate من أول تشغيل، دون استثناء. لا تعديل معرفيًا آخر لـA3.
+> **القرار (2026-12-31): إغلاق هندسي مشروط** ([النص](ANDEEL_R3_WP4A_CONDITIONAL_CLOSURE_AND_INTEGRATION_PO_DECISION_2026-12-31.md)). Engineering: CONDITIONALLY ACCEPTED. Unified runtime: DEMONSTRATED WITH REAL LUNA. Cognitive: **NOT PASSED**. Production: **NOT AUTHORIZED**. **دُمج في 2026-12-31** بطلب الدمج 455 على الرأس `8a655c0a`، وأصبح `main` على `aa94f8a8` ([التفويض](ANDEEL_R3_WP4A_FINAL_MERGE_AUTHORIZATION_PO_DECISION_2026-12-31.md)). نجحت كل الفحوص المطلوبة وMerge Gate من أول تشغيل، دون استثناء. **بعد الدمج:** نجح API CI وMobile CI. وبوابة المكالمة على iPhone **حمراء**: نجحت `ITG-01` إلى `ITG-09`، وفشلت `UT-1` و`ITG-T9` لأن المحاكي أسقط اللمستين قبل التطبيق (`CI-12`). لا تعديل معرفيًا آخر لـA3.
 
 > **التوصية:** قبول هندسي مشروط لـWP4-A، ودمجه بطلب واحد، مع بقاء النسيان غير المقصود **مانع إطلاق مفتوحًا**. لا قبول معرفي هنا.
 
