@@ -28,7 +28,9 @@ const KEPT_TILES = 480;
 
 export const tileSide = (rung: number): number => (rung === 0 ? SIDE.far : SIDE.near) / rungScale(rung);
 
-interface Curve { readonly tie: Tie; readonly area: Area; readonly a: { readonly x: number; readonly y: number }; readonly b: { readonly x: number; readonly y: number }; readonly slack: number }
+interface Curve { readonly tie: Tie; readonly area: Area; readonly a: { readonly x: number; readonly y: number }; readonly b: { readonly x: number; readonly y: number }; readonly slack: number; /** The square of the world its middle is in: lines of one square are prepared together. */ readonly group: string }
+/** The side (whole-world points) of the squares the lines are grouped by. */
+const GROUP = 512;
 /** Whether a line may cross an area: the box of its ends says it may, and the area is not all on one side of it. */
 function crosses(c: Curve, area: Area): boolean {
   if (!meets(c.area, area)) return false;
@@ -124,8 +126,8 @@ export interface TileStore {
   /** The tile, if what it was made from is unchanged; null when it has to be made. */
   held(index: SceneIndex, key: TileKey): StageLayer | null;
   make(index: SceneIndex, key: TileKey): StageLayer;
-  /** The relation lines that may cross an area, as one part (null: none). */
-  strands(index: SceneIndex, rung: number, area: Area): StageLayer | null;
+  /** The relation lines that may cross an area, by the group they always belong to: one part a group, kept while it is as it was. */
+  strands(index: SceneIndex, rung: number, area: Area): readonly StageLayer[];
   /** The layer a rung draws: these parts, their labels in the scene's order, and every mark of the world to tap. */
   layer(index: SceneIndex, rung: number, parts: readonly StageLayer[]): StageLayer;
 }
@@ -134,7 +136,7 @@ export function createTileStore(): TileStore {
   const tiles = new Map<string, Made>();
   /** By the marks they join (one index's, whatever is selected or said) and the very lists of relations. */
   const curves = new WeakMap<object, { readonly from: readonly unknown[]; readonly ties: readonly Curve[]; readonly relations: readonly Curve[] }>();
-  const strandsHeld = new Map<number, { readonly ends: readonly unknown[]; readonly layer: StageLayer }>();
+  const strandsHeld = new Map<number, Map<string, { readonly ends: readonly unknown[]; readonly layer: StageLayer }>>();
   const layers = new Map<number, { readonly index: SceneIndex; readonly parts: readonly StageLayer[]; readonly layer: StageLayer }>();
   const hits = new WeakMap<SceneIndex, StageHit[][]>();
   let clock = 0;
@@ -158,7 +160,7 @@ export function createTileStore(): TileStore {
     if (held === undefined || !same(held.from, from)) {
       // A strand bows aside by at most half its bow's share of its length; its area is its ends' grown by that.
       const curve = (tie: Tie, a: { x: number; y: number }, b: { x: number; y: number }, slack: number): Curve =>
-        ({ tie, a, b, slack, area: grown({ minX: Math.min(a.x, b.x), minY: Math.min(a.y, b.y), maxX: Math.max(a.x, b.x), maxY: Math.max(a.y, b.y) }, Math.hypot(b.x - a.x, b.y - a.y) * 0.12 + slack) });
+        ({ tie, a, b, slack, group: `${Math.floor((a.x + b.x) / 2 / GROUP)}|${Math.floor((a.y + b.y) / 2 / GROUP)}`, area: grown({ minX: Math.min(a.x, b.x), minY: Math.min(a.y, b.y), maxX: Math.max(a.x, b.x), maxY: Math.max(a.y, b.y) }, Math.hypot(b.x - a.x, b.y - a.y) * 0.12 + slack) });
       const first = new Map<string, Entity>();
       const { words, ties } = index.input;
       if ((words?.relations.length ?? 0) > 0) for (const e of index.input.entities) if (e.kind === 'READING') { const id = e.id.split('@')[0]; if (!first.has(id)) first.set(id, e); }
@@ -189,19 +191,25 @@ export function createTileStore(): TileStore {
     },
     strands(index, rung, area) {
       const { ties, relations } = curvesOf(index); const { words, track } = index.input;
-      const near = ties.filter((c) => crosses(c, area)).map((c) => c.tie);
-      const said = words !== undefined && rung >= words.fromRung ? relations.filter((c) => crosses(c, area)).map((c) => c.tie) : [];
-      if (near.length === 0 && said.length === 0) return null;
-      const ends = [...near, ...said].flatMap((t) => [index.byId.get(t.a)!, index.byId.get(t.b)!]);
+      const spoken = words !== undefined && rung >= words.fromRung ? relations : [];
+      const wanted = new Set([...ties, ...spoken].filter((c) => crosses(c, area)).map((c) => c.group));
       const { focusId } = index.input;
-      const from = [near.length, index.input.ties, near.some((t) => t.a === focusId || t.b === focusId) ? focusId : null, ...ends, ...(track === undefined ? [] : near.map((t) => `TIE:${t.a}|${t.b}`).filter((id) => track.has(id)))];
-      const held = strandsHeld.get(rung);
-      if (held !== undefined && same(held.ends, from)) return held.layer;
-      const layer = buildBaseLayer({ ...index.input, entities: [...new Set(ends)], ties: near, ...(words === undefined ? {} : { words: { ...words, relations: said } }) }, rung, {
-        focus: null, around: [], strands: true, crowds: strandCrowds(index.input.ties ?? [], (id) => index.byId.get(id)),
-      });
-      strandsHeld.set(rung, { ends: from, layer });
-      return layer;
+      const groups = new Map([...wanted].sort().map((name) => [name, { near: [] as Tie[], said: [] as Tie[] }] as const));
+      for (const c of ties) groups.get(c.group)?.near.push(c.tie);
+      for (const c of spoken) groups.get(c.group)?.said.push(c.tie);
+      const kept = strandsHeld.get(rung); const now = new Map<string, { readonly ends: readonly unknown[]; readonly layer: StageLayer }>();
+      strandsHeld.set(rung, now);
+      for (const [name, { near, said }] of groups) {
+        const ends = [...near, ...said].flatMap((t) => [index.byId.get(t.a)!, index.byId.get(t.b)!]);
+        const from = [near.length, index.input.ties, near.some((t) => t.a === focusId || t.b === focusId) ? focusId : null, ...ends, ...(track === undefined ? [] : near.map((t) => `TIE:${t.a}|${t.b}`).filter((id) => track.has(id)))];
+        const held = kept?.get(name);
+        if (held !== undefined && same(held.ends, from)) { now.set(name, held); continue; }
+        const layer: StageLayer = { ...buildBaseLayer({ ...index.input, entities: [...new Set(ends)], ties: near, ...(words === undefined ? {} : { words: { ...words, relations: said } }) }, rung, {
+          focus: null, around: [], strands: true, crowds: strandCrowds(index.input.ties ?? [], (id) => index.byId.get(id)),
+        }), strands: true };
+        now.set(name, { ends: from, layer });
+      }
+      return [...now.values()].map((made) => made.layer);
     },
     layer(index, rung, parts) {
       const held = layers.get(rung);

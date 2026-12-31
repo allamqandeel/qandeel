@@ -47,7 +47,7 @@ const lines = (layers: readonly StageLayer[]) => layers.flatMap((l) => l.lines.f
 const tiled = (input: SceneInput, rung: number, area: Area, store = createTileStore()) => {
   const index = indexOfScene(input);
   const strands = store.strands(index, rung, area);
-  return store.layer(index, rung, [...(strands === null ? [] : [strands]), ...tilesIn(index, rung, area).map((key) => store.make(index, key))]);
+  return store.layer(index, rung, [...strands, ...tilesIn(index, rung, area).map((key) => store.make(index, key))]);
 };
 
 describe('the parts of a large world', () => {

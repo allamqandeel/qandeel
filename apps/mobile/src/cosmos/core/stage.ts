@@ -160,6 +160,8 @@ export interface StageLayer {
    * always is in the Replay and its video.
    */
   readonly tiles?: readonly StageLayer[];
+  /** R3 WP2: this part is the relation lines of a rung drawn as parts; the canvas draws them as one mesh. */
+  readonly strands?: true;
 }
 export interface Stage {
   readonly world: WorldKind; readonly layers: readonly StageLayer[];

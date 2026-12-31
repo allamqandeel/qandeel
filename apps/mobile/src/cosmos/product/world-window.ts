@@ -180,8 +180,7 @@ export function createWorldWindow({ onGrown, now = () => performance.now(), late
       if (waiting) schedule();
       const areas = [...now, ...next];
       if (areas.length > 0) {
-        const strands = store.strands(index, rung, areas.reduce((a, b) => ({ minX: Math.min(a.minX, b.minX), minY: Math.min(a.minY, b.minY), maxX: Math.max(a.maxX, b.maxX), maxY: Math.max(a.maxY, b.maxY) })));
-        if (strands !== null) parts.push(strands);
+        parts.push(...store.strands(index, rung, areas.reduce((a, b) => ({ minX: Math.min(a.minX, b.minX), minY: Math.min(a.minY, b.minY), maxX: Math.max(a.maxX, b.maxX), maxY: Math.max(a.maxY, b.maxY) }))));
       }
       return store.layer(index, rung, parts);
     },

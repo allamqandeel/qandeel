@@ -39,7 +39,7 @@
 // where it is, exactly as it stops a settle; a settle (any act of the person's) replaces it; Reduce Motion makes it a
 // jump. The knowledge motion above is untouched: the fly moves only the camera's values, the motion clock never.
 
-import { BlurMask, Canvas, Fill, Group, Line, RoundedRect, useImage, type SkImage, type Transforms3d } from '@shopify/react-native-skia';
+import { BlurMask, Canvas, Fill, Group, Line, RoundedRect, useImage, type SkImage, type SkPicture, type Transforms3d } from '@shopify/react-native-skia';
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { AccessibilityInfo, PixelRatio, Pressable, StyleSheet, Text, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -54,6 +54,7 @@ import type { NasijCamera } from '../core/camera';
 import { rungScale, type Stage, type StageHit, type StageLabel, type WorldKind } from '../core/stage';
 import { Lens, MoverDraws, PlateFill, RungDraws, VOID, type OverdrawMode } from './parts';
 import { useMirrors, useQuietDerived, useQuietShared } from './quiet-shared';
+import { strandLightOf } from './strands';
 import { disposeRung, lightRgbOf, ownedRungsOf, prepareStage, type PreparedMover, type PreparedRung, type PreparedStage, type StageMover } from './prepare';
 import {
   KNOWLEDGE_SLOTS, SETTLE_BEZIER, SETTLE_MS, alongTether, clampLs, depthOfLs, knowledgeDurationMs, knowledgeGrowLift, knowledgeLook, knowledgeProgressAt, layerAlphaAt, percentileOf,
@@ -264,9 +265,11 @@ const RungLayer = memo(function RungLayer({ layer, atlas, mode, ls, rungs, unhel
   const clip = useQuietDerived(() => { 'worklet'; return rungClipOf(opacity.get()); });
   // The horizon is a hairline at every depth: one point wide whatever the scale.
   const hair = useQuietDerived(() => { 'worklet'; return 1 / Math.exp(ls.get()); });
+  const lit = layer.strands;
+  const strands = useQuietDerived(() => { 'worklet'; return lit === undefined ? null : lit[strandLightOf(opacity.get())]; });
   return (
     <Group clip={clip}>
-      <RungDraws layer={layer} atlas={atlas} mode={mode} opacity={opacity} hair={hair}>
+      <RungDraws layer={layer} atlas={atlas} mode={mode} opacity={opacity} hair={hair} strands={lit === undefined ? undefined : strands as SharedValue<SkPicture>}>
         {layer.movers.map((mover) => {
           const play = motion.plan.get(mover.key);
           return play === undefined ? null : (

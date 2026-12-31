@@ -13,7 +13,7 @@ const world = (n: number, gap: number, focusId: string | null = null): SceneInpu
   return { world: 'PERSONAL', rungs: 5, entities, ties, focusId, rtl: true };
 };
 const ALL = { minX: -9e3, minY: -9e3, maxX: 9e3, maxY: 9e3 };
-const fine = (s: SceneInput, rung = 0) => createTileStore().strands(indexOfScene(s), rung, ALL)!.lines.filter((l) => l.width === 1.3);
+const fine = (s: SceneInput, rung = 0) => createTileStore().strands(indexOfScene(s), rung, ALL).flatMap((part) => part.lines).filter((l) => l.width === 1.3);
 const curves = (lines: readonly { readonly data: readonly number[] }[]) => lines.reduce((sum, l) => sum + l.data.length / 39, 0);
 
 it('few lines keep all their light; more of them share it, and every one is drawn', () => {
@@ -40,10 +40,13 @@ it('the crowd is the whole world\'s, whatever part is drawn; a line that passes 
   const s = world(200, 2); const index = indexOfScene(s);
   const crowds = strandCrowds(s.ties!, (id) => index.byId.get(id));
   expect(crowds.get(tieSpanId('a100', 'b100'))).toBeGreaterThan(20);
-  const part = createTileStore().strands(index, 0, { minX: 300, minY: 0, maxX: 310, maxY: 4 })!;
-  expect(part.lines.every((l) => l.alpha < 0.5)).toBe(true);
-  expect(curves(part.lines.filter((l) => l.width === 1.3))).toBeLessThan(60);
+  const store = createTileStore();
+  const part = store.strands(index, 0, { minX: 300, minY: 0, maxX: 310, maxY: 4 });
+  expect(part).toHaveLength(1);
+  expect(part[0].lines.every((l) => l.alpha < 0.5)).toBe(true);
+  // The groups near a place are kept as they are when the camera goes on: nothing of them is made again.
+  expect(store.strands(index, 0, { minX: 300, minY: 40, maxX: 330, maxY: 60 })[0]).toBe(part[0]);
   // a long slope whose box covers the area, but which never comes near it
   const slope = indexOfScene({ ...s, entities: [topic('p', 0, 0), topic('q', 4000, 4000)], ties: [{ a: 'p', b: 'q' }] });
-  expect(createTileStore().strands(slope, 0, { minX: 3000, minY: 100, maxX: 3100, maxY: 200 })).toBeNull();
+  expect(createTileStore().strands(slope, 0, { minX: 3000, minY: 100, maxX: 3100, maxY: 200 })).toEqual([]);
 });
