@@ -516,7 +516,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-VIS-01` — Heavy-History / Long-Term Living Analysis World Density + LOD Stress Proof
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 4 — Required verification & acceptance · **Severity:** `HIGH` · **Release blocker:** no
-- **Present truth:** No heavy-history or dense-world stress proof was found on the current COSMOS renderer; the entry still describes the I-08B1 world, which no world draws any more. HONOR evidence: 150 emerging marks covered 60% of the width and took taps.
+- **Present truth:** No heavy-history or dense-world stress proof was found on the current COSMOS renderer; the entry still describes the I-08B1 world, which no world draws any more. HONOR evidence: 150 emerging marks covered 60% of the width and took taps. **Measured on 2026-12-31 (local database, migrations to `0326`):** when more than 256 topics have a link, `server_read_thread_relations_v1` (`0213`) refuses, and with it both map reads: the Personal map does not open. 256 answered, 257 refused.
 - **Remaining work:** Fix a target history size with the Product Owner, seed it, measure Personal, Shared and Public on a phone, and correct what fails. Part of **Knowledge World Scalability, Navigation & Live Understanding** (Roadmap §5).
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 870–913.
 - **Status:** `DEFERRED — OWNED`
@@ -589,7 +589,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `LOW` · **Release blocker:** no
 - **Present truth:** Start-up phases other than sign-in still show a technical line, start-up failure offers no retry or way out, there is no app-wide offline state, and the call button is shown while calls are closed (`ProductRoot.tsx:94-111,186-215`; `call/CallViews.tsx:55-76`). **R3 WP3 (2026-12-31, local, not merged):** Words, a retry and a way out for starting, unreachable, gone and failed; a 15-second limit on an unanswered start; no call button where the build or phone cannot call; a topic name that was not saved says so. [Record](final-roadmap/ANDEEL_R3_WP3_CONVERSATIONS_AND_CONTINUITY_RECORD_v1.md).
-- **Remaining work:** Product Owner approval of the words; merge; proof on the iPhone, its first launch with the local-network question included.
+- **Remaining work:** Merge; proof on the iPhone, its first launch with the local-network question included.
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 8480–8500.
 - **Status:** `DEFERRED — OWNED`
 
@@ -671,9 +671,9 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 ### `QAN-BL-CONV-01` — Stop a Reply While It Is Being Written
 
-- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `MEDIUM` · **Release blocker:** no
+- **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `MEDIUM` · **Release blocker:** yes
 - **Present truth:** The server can cancel a turn; the app has no control for it. **R3 WP3 (2026-12-31, local, not merged):** The control is in the written conversation; the server ends the reply and aborts the provider request. [Record](final-roadmap/ANDEEL_R3_WP3_CONVERSATIONS_AND_CONTINUITY_RECORD_v1.md).
-- **Remaining work:** Merge; proof on the iPhone and against the real provider; decision on the spoken reply to a voice note, where only the sound stops today. With more than one server, only the one holding the request aborts it at the provider; the others only end the reply in the database.
+- **Remaining work:** Merge; proof on the iPhone (WP7); proof that the real provider stops generating, where it supports that; a study of stopping a spoken reply (stopping the sound is not stopping the generation) before any change. Several servers: `QAN-BL-CAP-01`. All before launch ([decision](final-roadmap/ANDEEL_R3_WP3_COPY_APPROVAL_AND_OUTSTANDING_DECISIONS_PO_DECISION_2026-12-31.md) §3).
 - **Done when:** A person stops a reply on both phones; nothing continues in the background and nothing is claimed as said.
 - **Source:** Decision D-05 (2026-12-29); `conversation.controller.ts:70-73`. Admitted by R1 (2026-12-29).
 - **Status:** `DEFERRED — OWNED`
@@ -1336,7 +1336,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 - **Owner:** `R9a — AI Economy & Cost Audit` · **Class:** 3 — Production & launch readiness · **Severity:** `HIGH` · **Release blocker:** yes
 - **Present truth:** No reviewed rates for the providers in use are registered in the cost ledger.
-- **Remaining work:** Rates; the measured cost of text, voice, calls, knowledge, Replay and hosting for light, normal and heavy use; cache reuse. From R3 WP3 (2026-12-31): after each exchange the background reading sends the whole conversation again (migration `0066`), so the cost of a long conversation grows roughly with the square of its length; measure it and propose a bound to the Product Owner.
+- **Remaining work:** Rates; the measured cost of text, voice, calls, knowledge, Replay and hosting for light, normal and heavy use; cache reuse. **Mandatory in R3 WP4-B, before launch ([decision](final-roadmap/ANDEEL_R3_WP3_COPY_APPROVAL_AND_OUTSTANDING_DECISIONS_PO_DECISION_2026-12-31.md) §2):** after each exchange the background reading sends the whole conversation again (migration `0066`), so the cost of a long conversation grows roughly with the square of its length. WP4-B measures and corrects it with no limit on length, no summary that loses meaning or evidence and no second knowledge store, and compares quality, cost and speed before and after. The full audit stays in R9a.
 - **Carries:** `QAN-BL-INTEL-23` (§6.1)
 - **Done when:** A month of each use has a measured cost.
 - **Source:** Decision §10 R9a. Admitted by R1 (2026-12-29).
@@ -1392,7 +1392,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 - **Owner:** `R10 — Capacity, Performance & Reliability` · **Class:** 3 — Production & launch readiness · **Severity:** `HIGH` · **Release blocker:** yes
 - **Present truth:** The binding target is 1,000 people, including 1,000 simultaneous calls. The speech provider allowed about 12 replies a minute, enough for one call. On 2026-12-30 one real call met two refusals (429) and two of its six replies ended with the recovery line; the server also counted a reply's paused time as played, which shortened its wait (corrected locally in R3 WP1, 2026-12-30; the provider's capacity itself is unchanged). The sizing figures predate the present architecture. In the second real call (2026-12-30) the provider refused two requests again, and two replies ended with the recovery line. An internal defect had part in both: the server, slowed by those refusals, gave a reply's last segment up without ever asking for it. Corrected locally: it asks once before giving up; not yet tried in a real call ([closure](final-roadmap/ANDEEL_R3_WP1_CONDITIONAL_CLOSURE_v1.md)).
-- **Remaining work:** First a costed capacity mechanism and operating limits for the Product Owner. Then provider capacity, measured load per person, isolation read from the database, and a proof that grows in steps.
+- **Remaining work:** First a costed capacity mechanism and operating limits for the Product Owner. Then provider capacity, measured load per person, isolation read from the database, and a proof that grows in steps. With several servers, a stopped reply must also be aborted at the provider by the server that holds the request (R3 WP3; today the others only end it in the database).
 - **Carries:** `QAN-BL-VOICE-10`, `QAN-BL-PROD-13`, `QAN-BL-CI-07` (§6.1)
 - **Done when:** The approved number is demonstrated, not estimated, within the GCR-01-A speed limits.
 - **Source:** GCR-01 and GCR-01-A (Project Map §5); Decision §10 R10. Admitted by R1 (2026-12-29).
@@ -1727,7 +1727,7 @@ Generated from the index; the governance check recomputes them.
 - `OPEN — UNASSIGNED`: 0
 - `MERGED — CARRIED`: 45
 - `CLOSED — TOMBSTONE`: 86
-- **Open release blockers:** 57
+- **Open release blockers:** 58
 - **Next database migration:** `0328` (`0326` is on `main`; `0327`, R3 WP3, is written, local, not merged)
 
 ---

@@ -64,9 +64,8 @@ test('§2 — the copy module contains no string the Product Owner did not appro
   const copy = code(read(`${LAYER}/copy.ts`));
   // W3-01 RE-ANCHOR: the Personal Settings entry's accessible name joins this table — «الإعدادات» / Settings,
   // FROZEN (P4-C3 registry `settings`, CANON). No other string is added; W3-01's own contract pins it.
-  // R3 WP3 RE-ANCHOR (contract v2 D5; declared): the stop control's three texts. «متوقف» is the Product Owner's own word; the
-  // other two are PROPOSED and wait for the Product Owner's one copy approval of WP3.
-  const STOP = ['إيقاف الرد', 'متوقف', 'تعذّر إيقاف الرد.', 'Stop reply', 'Stopped', "The reply couldn't be stopped."];
+  // R3 WP3 RE-ANCHOR (contract v2 D5; declared): the stop control's three texts. All approved by the Product Owner (2026-12-31).
+  const STOP = ['إيقاف الرد', 'تم إيقاف الرد.', 'تعذّر إيقاف الرد.', 'Stop reply', 'Reply stopped.', "The reply couldn't be stopped."];
   const approved = new Set([...APPROVED.ar, ...APPROVED.en, 'الإعدادات', 'Settings', ...STOP]);
   for (const match of copy.matchAll(/(['"`])((?:(?!\1)[^\\]|\\.)*)\1/gu)) {
     const literal = match[2];

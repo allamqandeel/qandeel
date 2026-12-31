@@ -46,7 +46,7 @@ export interface ConversationCopy {
   readonly sendRefused: string;
   /** A committed turn whose reply terminated without one. PO-approved in the W1A-01 gate. */
   readonly replyFailed: string;
-  /** R3 WP3: stop ANDEEL's reply; the mark of one that was stopped; and a stop that did not happen. PROPOSED (the mark is the PO's own word). */
+  /** R3 WP3: stop ANDEEL's reply; the mark of one that was stopped; and a stop that did not happen. APPROVED (Product Owner, 2026-12-31). */
   readonly stopReply: string;
   readonly replyStopped: string;
   readonly stopFailed: string;
@@ -76,9 +76,9 @@ const AR: ConversationCopy = Object.freeze({
   sendUnconfirmed: 'تعذّر التأكد من إرسال الرسالة.',
   sendRefused: 'تعذّر إرسال الرسالة.',
   replyFailed: 'تعذّر إكمال رد أنديل.',
-  stopReply: 'إيقاف الرد', // PROPOSED — R3 WP3
-  replyStopped: 'متوقف', // the Product Owner's word (contract v2, D5)
-  stopFailed: 'تعذّر إيقاف الرد.', // PROPOSED — R3 WP3
+  stopReply: 'إيقاف الرد', // APPROVED — R3 WP3
+  replyStopped: 'تم إيقاف الرد.', // APPROVED — R3 WP3
+  stopFailed: 'تعذّر إيقاف الرد.', // APPROVED — R3 WP3
   historyUnavailable: 'تعذّر تحميل المحادثة.',
   settingsName: 'الإعدادات',
 });
@@ -100,9 +100,9 @@ const EN: ConversationCopy = Object.freeze({
   sendUnconfirmed: "It couldn't be confirmed that the message was sent.",
   sendRefused: "The message wasn't sent.",
   replyFailed: "ANDEEL's reply couldn't be completed.",
-  stopReply: 'Stop reply', // PROPOSED — R3 WP3
-  replyStopped: 'Stopped', // PROPOSED — R3 WP3
-  stopFailed: "The reply couldn't be stopped.", // PROPOSED — R3 WP3
+  stopReply: 'Stop reply', // APPROVED — R3 WP3
+  replyStopped: 'Reply stopped.', // APPROVED — R3 WP3
+  stopFailed: "The reply couldn't be stopped.", // APPROVED — R3 WP3
   historyUnavailable: "The conversation didn't load.",
   settingsName: 'Settings',
 });

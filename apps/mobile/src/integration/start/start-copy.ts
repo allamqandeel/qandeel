@@ -1,6 +1,6 @@
 /**
  * R3 WP3 (`QAN-BL-MOB-07`, `QAN-BL-CONV-02`) — the words of starting, of not being able to, and of coming back.
- * PROPOSED: simplified Modern Standard Arabic and English, presented to the Product Owner as one batch; not yet approved.
+ * APPROVED by the Product Owner (2026-12-31): simplified Modern Standard Arabic and English.
  */
 import type { ChromeLanguage } from '../../orientation-chrome';
 
@@ -10,7 +10,7 @@ const COPY = {
     offline: 'تعذّر الوصول إلى أنديل. تحقّق من اتصالك بالإنترنت ثم أعد المحاولة.',
     gone: 'هذه المحادثة لم تعد متاحة.',
     failed: 'تعذّر فتح المحادثة.',
-    refused: 'تعذّر تشغيل أنديل على هذا الهاتف. حدّث التطبيق ثم أعد فتحه.',
+    refused: 'تعذّر تشغيل أنديل. أعد فتح التطبيق، وإذا استمرت المشكلة، تحقّق من توفر تحديث.',
     tryAgain: 'إعادة المحاولة',
     newConversation: 'محادثة جديدة',
     previous: 'متابعة المحادثة السابقة',
@@ -22,7 +22,7 @@ const COPY = {
     offline: "ANDEEL can't be reached. Check your internet connection, then try again.",
     gone: 'This conversation is no longer available.',
     failed: "The conversation didn't open.",
-    refused: "ANDEEL couldn't start on this phone. Update the app, then open it again.",
+    refused: "ANDEEL couldn't start. Reopen the app. If the problem persists, check for an update.",
     tryAgain: 'Try again',
     newConversation: 'New conversation',
     previous: 'Continue the previous conversation',

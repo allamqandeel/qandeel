@@ -66,16 +66,16 @@ case alone: letters lost or repeated in ordinary typing stay defects.
 
 ## 5. Not proven
 
-The iPhone, which needs a build and belongs to the two-phone round of WP7; a recording and a permission visit across a closed app (automatic tests only; a call ends with the app); the stop of a reply against the real provider; and the approval of the new words (§8).
+The iPhone, which needs a build and belongs to the two-phone round of WP7; a recording and a permission visit across a closed app (automatic tests only; a call ends with the app); and the stop of a reply against the real provider.
 
-## 6. For the Product Owner's decision — not implemented
+## 6. Found, decided on 2026-12-31, not implemented here
 
 1. **Background reading.** After each exchange the whole conversation is read again (migration `0066`). The cost of a long conversation grows roughly with the
-   square of its length. Changing it is an architectural and economic decision.
+   square of its length. **Decided:** corrected in WP4-B, mandatory before launch.
 2. **Stopping a spoken reply to a voice note.** Today it stops the sound only. To keep only what was heard, the exchange must stay open until listening ends.
 3. **Several servers.** The database ends the reply everywhere, but only the server that holds the request aborts it at the provider. It matters when more than one runs.
 
-Owners: 1 is carried by `QAN-BL-ECON-02`, 2 and 3 by `QAN-BL-CONV-01`.
+Owners: 1 `QAN-BL-ECON-02` (WP4-B, then the full audit in R9a), 2 `QAN-BL-CONV-01`, 3 `QAN-BL-CAP-01` (R10).
 
 **Deployment order:** migration `0327` before the API.
 
@@ -90,7 +90,7 @@ Owners: 1 is carried by `QAN-BL-ECON-02`, 2 and 3 by `QAN-BL-CONV-01`.
 | Native project generation, and the backup rules of the phone | Pass; every planted defect was caught |
 | Paid requests | None |
 
-## 8. New words, proposed
+## 8. New words, approved by the Product Owner on 2026-12-31 ([decision](ANDEEL_R3_WP3_COPY_APPROVAL_AND_OUTSTANDING_DECISIONS_PO_DECISION_2026-12-31.md))
 
 | Place | Arabic | English |
 |---|---|---|
@@ -98,8 +98,8 @@ Owners: 1 is carried by `QAN-BL-ECON-02`, 2 and 3 by `QAN-BL-CONV-01`.
 | Unreachable | تعذّر الوصول إلى أنديل. تحقّق من اتصالك بالإنترنت ثم أعد المحاولة. | ANDEEL can't be reached. Check your internet connection, then try again. |
 | Conversation gone | هذه المحادثة لم تعد متاحة. | This conversation is no longer available. |
 | Not opened | تعذّر فتح المحادثة. | The conversation didn't open. |
-| App could not start | تعذّر تشغيل أنديل على هذا الهاتف. حدّث التطبيق ثم أعد فتحه. | ANDEEL couldn't start on this phone. Update the app, then open it again. |
+| App could not start | تعذّر تشغيل أنديل. أعد فتح التطبيق، وإذا استمرت المشكلة، تحقّق من توفر تحديث. | ANDEEL couldn't start. Reopen the app. If the problem persists, check for an update. |
 | Buttons | إعادة المحاولة · محادثة جديدة · متابعة المحادثة السابقة · حسنًا | Try again · New conversation · Continue the previous conversation · OK |
 | Lost write | تعذّر حفظ آخر تغيير على هذا الهاتف. قد لا تجده إذا أغلقت التطبيق. | The last change couldn't be saved on this phone. It may be missing if you close the app. |
 | Topic name | لم يُحفظ الاسم. أعد المحاولة. | The name wasn't saved. Try again. |
-| Stop | إيقاف الرد · متوقف · تعذّر إيقاف الرد. | Stop reply · Stopped · The reply couldn't be stopped. |
+| Stop | إيقاف الرد · تم إيقاف الرد. · تعذّر إيقاف الرد. | Stop reply · Reply stopped. · The reply couldn't be stopped. |

@@ -96,7 +96,7 @@ export interface AnalysisCopy {
   readonly topicNameField: string;
   readonly saveName: string;
   readonly cancelName: string;
-  /** R3 WP3 (`QAN-BL-MOB-07`). PROPOSED: in the WP3 copy batch, awaiting the Product Owner. */
+  /** R3 WP3 (`QAN-BL-MOB-07`). APPROVED (Product Owner, 2026-12-31). */
   readonly nameNotSaved: string;
   /** The act that opens the conversation at the moment the topic began (the same conversation, or another one). */
   readonly openSource: string;
