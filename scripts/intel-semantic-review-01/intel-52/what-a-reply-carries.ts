@@ -77,7 +77,7 @@ const cognition = new CognitionGateService(serviceApi);
 const personalReply = new PersonalReplyRequestService(new IntegratedContextBudgetAssemblerService(telemetry), telemetry, correlation,
   new PersonalReplyKnowledgeAdapter(new PersonalReplyKnowledgeService(serviceApi), new UnifiedRetrievalService(serviceApi as never), new LivingKnowledgeService(serviceApi)),
   new ReplyContinuityRepository(serviceApi), cognition);
-const memoryControl = new MemoryControlService(new MemoryControlRepository(memoryApi, cognition, serviceApi), new MemoryWriteEvaluatorService());
+const memoryControl = new MemoryControlService(new MemoryControlRepository(memoryApi, cognition, serviceApi), new MemoryWriteEvaluatorService(), { agrees: async () => true } as never);
 const preferences = new InteractionPreferencesService(new InteractionPreferencesRepository(dataApi));
 const orchestrator = new ConversationOrchestratorService(
   conversation, new ContextBuilderService(conversation), new SafetyResponseGateService(), personalReply, router, correlation, telemetry, memoryControl, preferences,

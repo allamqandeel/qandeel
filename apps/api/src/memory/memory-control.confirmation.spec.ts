@@ -37,7 +37,7 @@ function setup(rows: MemoryRecord[], question: OpenMemoryQuestion | null = null)
     openConfirmation: jest.fn().mockResolvedValue('CLARIFICATION_REQUIRED'),
     forgettingState: jest.fn().mockResolvedValue('UNFINISHED'),
   } as unknown as jest.Mocked<MemoryControlRepository>;
-  const service = new MemoryControlService(repository, new MemoryWriteEvaluatorService());
+  const service = new MemoryControlService(repository, new MemoryWriteEvaluatorService(), { agrees: async () => true } as never);
   const open = async (intent: RawMemoryIntent, supplied: readonly SuppliedHandle[] = []) => {
     const outcome = await service.openConfirmation({ accessToken: 'token', userId: USER, sourceTurnId: TURN, intent, supplied }, NOW);
     return { outcome, sent: repository.openConfirmation.mock.calls[0][0] };
@@ -46,7 +46,7 @@ function setup(rows: MemoryRecord[], question: OpenMemoryQuestion | null = null)
   const answer = (content: string, read: Partial<RawMemoryAnswer> = {}, source?: MemoryCommandVoiceSource, beside = '', heard = false) => service.planAnswer({
     accessToken: 'token', userId: USER, sessionId: SESSION, sourceTurnId: TURN, content,
     ...(source ? { readVoiceSource: jest.fn().mockResolvedValue(source) } : {}),
-  }, question, { question: COMMAND.slice(0, 8), act: 'CONFIRM', items: 'ALL', said: content, ...read }, beside, heard, NOW);
+  }, question, { question: COMMAND.slice(0, 8), act: 'CONFIRM', items: 'ALL', said: content, ...read }, beside, heard, [], NOW);
   return { repository, service, open, answer };
 }
 const forget = (item: string, said = 'انساها'): RawMemoryIntent => ({ operation: 'FORGET', item, said });

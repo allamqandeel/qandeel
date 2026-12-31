@@ -138,7 +138,7 @@ function compose(emu: PostgrestEmulator) {
   const orchestrator = new ConversationOrchestratorService(
     conversation, new ContextBuilderService(conversation), new SafetyResponseGateService(),
     productionPersonalReply({ serviceApi, telemetry, correlation }), router, correlation, telemetry,
-    new MemoryControlService(new MemoryControlRepository(memoryDataApi), new MemoryWriteEvaluatorService()),
+    new MemoryControlService(new MemoryControlRepository(memoryDataApi), new MemoryWriteEvaluatorService(), { agrees: async () => true } as never),
     new InteractionPreferencesService(new InteractionPreferencesRepository(dataApi)),
   );
   // Background, as PostResponseIntelligenceModule composes it.

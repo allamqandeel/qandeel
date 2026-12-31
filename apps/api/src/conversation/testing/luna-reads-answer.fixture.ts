@@ -26,7 +26,7 @@ export function lunaReadsAnswers(readings: Readonly<Record<string, string>>, ord
             if (!openQuestion) return lane('personalReply', 'open')();
             read += 1;
             written = `[[mem:ANSWER | question: ${openQuestion.commandId.slice(0, 8)} | ${readings[current]} | said: ${current}]]`;
-            return { request: {}, supplied: [], givenNothing: false, instructed: false };
+            return { request: { context: [] }, supplied: [], givenNothing: false, instructed: false };
           },
         };
       },

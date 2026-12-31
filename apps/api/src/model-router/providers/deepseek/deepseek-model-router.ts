@@ -236,7 +236,7 @@ export class DeepSeekModelRouter implements ModelRouter {
     else options.signal?.addEventListener('abort', abortOnExternal, { once: true });
     const rendered = renderModelRequest(request);
     const serverGuidance = rendered.instructions;
-    const guard = new IncrementalReleaseGuard({ serverGuidance, safetyGuided: options.safetyGuided });
+    const guard = new IncrementalReleaseGuard({ serverGuidance, safetyGuided: options.safetyGuided, ...(options.memoryQuestionOpen ? { memoryQuestionOpen: true } : {}) });
     const routingMetadata = { path: request.path };
     let answerStarted = false;
 

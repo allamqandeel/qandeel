@@ -32,7 +32,7 @@
 // Deterministic, provider-neutral, log-free; it keeps nothing after the turn. Not a content classifier.
 import { SENTENCE_END } from '../speech-rendering/arabic-text';
 import { SpeechMarkupStream, type SpeechHintCandidate } from '../speech-rendering/speech-markup';
-import { beginsWithMemoryAnswer, ReplyIntentStream, stripReplyIntentMarkup, type ReplyIntents } from '../reply-intents/reply-intent-markup';
+import { beginsWithMemoryAnswer, memoryQuestionLine, ReplyIntentStream, stripReplyIntentMarkup, type ReplyIntents } from '../reply-intents/reply-intent-markup';
 import type { SpeechPerformance } from '../speech-rendering/speech-performance';
 import {
   collapse,
@@ -77,6 +77,8 @@ export type IncrementalReleaseOutcome =
 export interface IncrementalReleaseOptions {
   readonly serverGuidance: string;
   readonly safetyGuided: boolean;
+  /** R3 WP4-A: a question about what is kept of the person is open. Nothing leaves before the reply has said, on its first line, what became of it. */
+  readonly memoryQuestionOpen?: boolean;
 }
 
 export class IncrementalReleaseGuard {
@@ -160,6 +162,12 @@ export class IncrementalReleaseGuard {
     if (this.stopped !== null) return '';
     // 0320: what the person confirmed is done, and told, before any other word of this reply: it is released whole at the end.
     if (this.released === 0 && beginsWithMemoryAnswer(this.raw)) return this.stop('MEMORY_ANSWER');
+    // R3 WP4-A: a reply that does not begin with that line is held whole as well: what it says of the question is decided at the end, before anything is heard.
+    if (this.options.memoryQuestionOpen && this.released === 0) {
+      const line = memoryQuestionLine(this.raw);
+      if (line === 'PENDING') return '';
+      if (line === 'ABSENT') return this.stop('MEMORY_ANSWER');
+    }
     if (this.markup.overHold || this.intents.overHold) return this.stop('MARKUP_HELD');
     if (UNREADABLE.test(this.visible) || INTERNAL_CONTAINER_HINT.test(this.visible)) return this.stop('CHECK_FAILED');
 

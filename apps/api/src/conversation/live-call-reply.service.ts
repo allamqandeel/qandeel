@@ -390,7 +390,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       request.release(piece, { ...speech, performance: inEffectPerformance(speech.performance, languageInEffect), use: { stands: use.stands, end: use.end, epoch: currentKnowledgeEpoch() } });
     };
     try {
-      const streamed = await router.stream(assembled.request, { safetyGuided: safety.disposition === 'GUIDED', onRelease: releaseWritten, signal: request.signal });
+      const streamed = await router.stream(assembled.request, { safetyGuided: safety.disposition === 'GUIDED', ...(openQuestion ? { memoryQuestionOpen: true } : {}), onRelease: releaseWritten, signal: request.signal });
       mark('generation_end');
       if (streamed.kind === 'WITHHELD_TAIL' && first && !use.stands()) return { kind: 'FAILED', failure: 'UNKNOWN', stages, context };
       if (streamed.kind === 'WITHHELD_TAIL') return { kind: 'WITHHELD_TAIL', stages, context };
@@ -401,9 +401,14 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
           release(told, { performance: plainPerformance(true), hints: [] });
           return { kind: 'COMPLETE', stages, context };
         }
-        if (streamed.text.trim() === '') return { kind: 'FAILED', failure: 'UNKNOWN', stages, context };
+        if (streamed.text.trim() === '' && !openQuestion) return { kind: 'FAILED', failure: 'UNKNOWN', stages, context };
       }
-      if (streamed.tail.trim() !== '' && !request.signal.aborted) {
+      // R3 WP4-A: nothing was settled and the reply did not say so: it first says that nothing was changed, and the question waits.
+      const unsettled = openQuestion !== null && this.memoryControl !== null && first && !request.signal.aborted && !streamed.intents.leftOpen && !streamed.intents.memory;
+      if (unsettled) {
+        release(this.memoryControl!.unsettledReply(request, openQuestion!, streamed.text), { performance: plainPerformance(true), hints: [] });
+      }
+      if (!unsettled && streamed.tail.trim() !== '' && !request.signal.aborted) {
         const tailStart = streamed.text.length - streamed.tail.length;
         release(streamed.tail, {
           performance: slicePerformance(streamed.performance, tailStart, streamed.text.length),
@@ -411,7 +416,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
         });
       }
       // 0320: written after words that were heard already, it is carried out all the same, and its result said after them.
-      if (streamed.intents.answer && !first && !request.signal.aborted) {
+      if (streamed.intents.answer && !unsettled && !first && !request.signal.aborted) {
         const told = await this.answerMemoryQuestion(request, openQuestion, streamed.intents.answer, '', assembled, use).catch(() => null);
         if (told !== null) {
           release(`\n${told}`, { performance: plainPerformance(true), hints: [] });
@@ -451,7 +456,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     const plan = await this.memoryControl.planAnswer({
       accessToken: request.accessToken, userId: request.userId, sessionId: request.sessionId, sourceTurnId: request.userTurnId, content: request.content,
       ...(this.voiceNotes ? { readVoiceSource: (answersCommandId: string | undefined) => this.voiceNotes!.memoryCommandVoice(request.userId, request.sessionId, request.userTurnId, answersCommandId) } : {}),
-    }, question, answer, beside);
+    }, question, answer, beside, false, assembled.request.context.slice(0, -1));
     if (!plan || request.signal.aborted) return null;
     await this.recordSupply(request, assembled);
     const done = await this.memoryExecutor.finalizeMemoryControlTurn({

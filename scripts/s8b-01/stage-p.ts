@@ -176,7 +176,7 @@ async function main(): Promise<void> {
     // ISR-01 Stage 5 (CA-S5): the ONE Personal request builder over its real knowledge supply and shared history.
     productionPersonalReply({ serviceApi: serviceRoleApi, telemetry, correlation }),
     router as Json, correlation, telemetry,
-    new MemoryControlService(new MemoryControlRepository(api), new MemoryWriteEvaluatorService()),
+    new MemoryControlService(new MemoryControlRepository(api), new MemoryWriteEvaluatorService(), { agrees: async () => true } as never),
     new InteractionPreferencesService(new InteractionPreferencesRepository(api)));
   // The post-response pipeline, as CI-01 composes it, so that Memory and HIM rows accumulate between turns.
   const pending: Json[] = [];

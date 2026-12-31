@@ -137,6 +137,8 @@ export interface ModelRouterReleasedSpeech {
 export interface ModelRouterStreamOptions {
   /** The turn's Safety disposition is GUIDED: early release is off (the guard's own rule). */
   readonly safetyGuided: boolean;
+  /** R3 WP4-A: a question about what is kept of the person is open (the guard's own rule). */
+  readonly memoryQuestionOpen?: boolean;
   /**
    * `speech`: the performance and the hint candidates of the released text so far, with offsets in THIS piece (a hint of
    * an earlier piece is not repeated), so a piece spoken early carries its sentences' hints.

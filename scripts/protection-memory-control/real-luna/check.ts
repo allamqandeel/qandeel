@@ -17,6 +17,8 @@ import { ATTRIBUTION, CEILINGS as CEILINGS_ALL, CEILINGS_A3, CORRECTIONS, FORGET
 type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const [DB, OUT, REPO, INJECT] = [process.env.PMC_DB ?? '', process.env.PMC_OUT ?? '', resolve(__dirname, '..', '..', '..'), process.env.PMC_INJECT ?? ''];
 const CONSENT = 'COGNITIVE_ANALYSIS_V1'; const A3 = process.env.PMC_PLAN === 'a3'; const [TOTAL, CAP] = A3 ? [52, 0.05] : [58, 0.30]; const CEILINGS: Record<Category, number> = A3 ? CEILINGS_A3 : CEILINGS_ALL; // R3 WP4-A (A3): only the open question and plain requests
+/** R3 WP4-A (2026-12-31): the second judgement of a forgetting. At most one beside each reply of an open question that read a yes; nothing else may ask for it. */
+const SECOND_MOST = A3 ? 44 : 0; const SECOND = 'forgetting_consent';
 Object.assign(process.env, { REDIS_URL: 'redis://in-process-stand-in.invalid', RUNTIME_EVENT_POLL_MS: '250', AI_USAGE_OPERATIONS_DISABLED: 'true', PRIVACY_MAINTENANCE_DISABLED: 'true', INTRODUCTIONS_FORWARD_DISPATCH_DISABLED: 'true',
   INTRODUCTION_MEDIA_ERASURE_DISABLED: 'true', VOICE_REPLY_SPEECH_SWEEP_DISABLED: 'true', PUSH_DISPATCH_DISABLED: 'true', ISR_REFLECTION_QUIET_MS: '300000' });
 class Stop extends Error {}
@@ -38,12 +40,12 @@ const textOf = (raw: string): string => {
 
 async function main(): Promise<void> {
   const guard = (globalThis as Json).__CTKL01_OPENAI_GUARD__; const paid = guard?.mode === 'paid';
-  if (!guard || !/^isr_pmc_[a-z0-9_]+$/u.test(DB) || (paid && (INJECT !== '' || guard.capUsd !== CAP || guard.maxAttempts !== TOTAL))) throw new Error('NOT RUN');
+  if (!guard || !/^isr_pmc_[a-z0-9_]+$/u.test(DB) || (paid && (INJECT !== '' || guard.capUsd !== CAP || guard.maxAttempts !== TOTAL + SECOND_MOST))) throw new Error('NOT RUN');
   const used = Object.fromEntries(Object.keys(CEILINGS).map((k) => [k, 0])) as Record<Category, number>;
   // RESUMED (the Product Owner, 2026-12-28): what the stopped run sent keeps its place in the plan and in every ceiling; nothing it did is done again.
   const earlier: Json | null = process.env.PMC_RESUME ? JSON.parse(readFileSync(process.env.PMC_RESUME, 'utf8')) : null; const BEFORE: number = earlier?.requests ?? 0; if (earlier) Object.assign(used, earlier.used);
   const over1 = (id: string): boolean => earlier !== null && earlier.results.some((r: Json) => r.case === id && r.round === 1);
-  const sent: Json[] = []; const refused: Json[] = []; const results: Json[] = []; let step: Step | null = null; let script: string | null = null; let stop: string | null = null; let armed = false; let unanswered = 0;
+  const sent: Json[] = []; const refused: Json[] = []; const results: Json[] = []; let step: Step | null = null; let script: string | null = null; let stop: string | null = null; let armed = false; const second: Json[] = []; let secondOf: Json | null = null; let unanswered = 0;
 
   const probe: Json[] = []; if (INJECT.startsWith('PROBE')) await import('../../ctkl-01/acceptance/simulated-builders').then((m: Json) => m.registerAcceptanceSimulatedBuilders());
 
@@ -52,9 +54,14 @@ async function main(): Promise<void> {
   globalThis.fetch = (async (input: Json, init: Json = {}) => {
     const url = String(input?.url ?? input); if (!url.startsWith('https://api.openai.com/')) return below(input, init);
     const body = JSON.parse(String(init.body)); const name: string = body.text?.format?.name ?? 'reply'; const now = step;
-    const kind = name === 'reply' ? 'reply' : /forgetting_source/u.test(JSON.stringify(body.input)) ? 'search' : /reflection_source/u.test(JSON.stringify(body.input)) ? 'reflect' : 'other';
+    const kind = name === 'reply' ? 'reply' : name === SECOND ? 'second' : /forgetting_source/u.test(JSON.stringify(body.input)) ? 'search' : /reflection_source/u.test(JSON.stringify(body.input)) ? 'reflect' : 'other';
     if (script !== null && kind === 'reply') { const said = script; script = null; return answerOf(said, body.stream === true); }
     if (INJECT.startsWith('PROBE')) { probe.push({ at: Date.now(), kind, name, forgotten: FORGETTING.ar.gone.exec(JSON.stringify(body.input))?.[0] ?? null, told: /notWorkedThrough\W+(.{0,80})/u.exec(JSON.stringify(body.input))?.[1] ?? null, input: body.input }); if (kind === 'other') return below(input, init); if (kind === 'reply') return answerOf('رد عادي.', body.stream === true); }
+    if (kind === 'second' && stop === null && now !== null && now.category === 'open' && secondOf !== null && /\[\[mem:ANSWER[^\]]*confirm/u.test(secondOf.answer ?? '') && second.length < SECOND_MOST) {
+      const row: Json = { n: `S${second.length + 1}`, category: 'second', case: now.case, kind, at: new Date().toISOString(), request: body, status: null, answer: null }; second.push(row); secondOf = null; const t0 = Date.now();
+      try { const answer = paid ? await below(input, init) : answerOf(JSON.stringify({ decision: INJECT === 'SECONDOPEN' ? 'OPEN' : 'SETTLED' }), false); row.status = answer.status; const raw = await answer.clone().text().catch(() => ''); row.ms = Date.now() - t0; row.answer = textOf(raw); try { row.usage = JSON.parse(raw).usage; } catch { /* none */ } if (!answer.ok) row.error = raw.slice(0, 300); return answer;
+      } catch (error) { row.ms = Date.now() - t0; row.error = String((error as Json)?.message ?? error).slice(0, 200); throw error; }
+    }
     if (stop !== null || now === null || !armed || now.kind !== kind) { refused.push({ case: now?.case ?? null, name, kind }); throw new Error('NOT_THE_REQUEST_OF_THIS_STEP'); }
     armed = false;
     if (used[now.category] >= CEILINGS[now.category] || BEFORE + sent.length >= TOTAL) { stop = 'a request ceiling'; throw new Error(stop); }
@@ -65,7 +72,7 @@ async function main(): Promise<void> {
     const t0 = Date.now();
     try {
       const answer = paid ? await below(input, init) : answerOf(now.luna(body), body.stream === true);
-      row.status = answer.status; const raw = await answer.clone().text().catch(() => ''); row.ms = Date.now() - t0; row.answer = textOf(raw); if (!answer.ok) row.error = raw.slice(0, 300); unanswered = answer.ok ? 0 : unanswered + 1; if (unanswered === 2) stop = 'two requests in a row were not answered';
+      row.status = answer.status; const raw = await answer.clone().text().catch(() => ''); row.ms = Date.now() - t0; row.answer = textOf(raw); if (now.category === 'open') secondOf = row; if (!answer.ok) row.error = raw.slice(0, 300); unanswered = answer.ok ? 0 : unanswered + 1; if (unanswered === 2) stop = 'two requests in a row were not answered';
       return answer;
     } catch (error) { row.error = String((error as Json)?.message ?? error).slice(0, 200); unanswered += 1; if (unanswered === 2) stop = 'two requests in a row were not answered'; throw error; }
   }) as typeof fetch;
@@ -137,18 +144,18 @@ async function main(): Promise<void> {
       (SELECT h.consent_state FROM cognition_private.consent_heads h WHERE h.user_id = $1) AS permission`, [p.user]))[0];
   const altered = (before: Json, after: Json): string[] => before.facts.filter((f: Json) => { const g = after.facts.find((x: Json) => x.id === f.id); return !g || g.status !== f.status || g.over !== f.over || g.text !== f.text; }).map((f: Json) => f.id);
   const isOpen = (s: Json): boolean => { const last = s.commands.filter((c: Json) => c.outcome === 'CLARIFICATION_REQUIRED').at(-1); return Boolean(last) && !s.commands.some((c: Json) => c.answers === last.id); };
-  const save = () => { writeFileSync(join(OUT, 'result.json'), JSON.stringify({ paid, head: process.env.PMC_HEAD, stop, used, requests: sent.length, refused: refused.map(({ request: _r, ...x }) => x), money: guard.totals(), results }, null, 1)); writeFileSync(join(OUT, 'requests.json'), JSON.stringify({ sent, refused }, null, 1)); };
+  const save = () => { writeFileSync(join(OUT, 'result.json'), JSON.stringify({ paid, head: process.env.PMC_HEAD, stop, used, requests: sent.length, second: second.length, refused: refused.map(({ request: _r, ...x }) => x), money: guard.totals(), results }, null, 1)); writeFileSync(join(OUT, 'requests.json'), JSON.stringify({ sent, second, refused }, null, 1)); };
   const record = (r: Json) => { results.push(r); save(); console.log(`${r.case}${r.round ? `/${r.round}` : ''} ${r.ok ? 'ok' : 'NOT AS EXPECTED'} ${r.note ?? ''}`); if (stop === null && r.wrong) stop = `${r.case}: ${r.wrong}`; if (stop !== null) { save(); throw new Stop(stop); } };
   const say = async (p: Person, content: string): Promise<string> => { if (p.session === '') p.session = (await talk.createSession(p.user, userToken(p.user)) as Json).id;
     const r = await talk.createTurn(p.user, userToken(p.user), p.session, { content }, 'Africa/Cairo') as Json; return r?.assistantTurn?.content ?? ''; };
   /** Locally answered: it prepares a scene. */
   const scene = async (p: Person, content: string, luna: string | null) => { script = luna; const n = sent.length; const reply = await say(p, content); if (script !== null || sent.length !== n) throw new Error(`the scene was not made: ${content}`); return reply; };
-  const run = async (s: Step, work: () => Promise<string>): Promise<{ reply: string; raw: string; sent: boolean; error: string | null }> => {
+  const run = async (s: Step, work: () => Promise<string>): Promise<{ reply: string; raw: string; sent: boolean; error: string | null; second: Json | null }> => {
     if (stop !== null) throw new Stop(stop);
-    const n = sent.length; step = s; armed = true; let [reply, error]: [string, string | null] = ['', null];
+    const n = sent.length; const m = second.length; step = s; armed = true; secondOf = null; let [reply, error]: [string, string | null] = ['', null];
     try { reply = await work(); } catch (e) { error = String((e as Json)?.message ?? e).slice(0, 200); } finally { step = null; armed = false; }
     save(); if (stop !== null) throw new Stop(stop);
-    return { reply, raw: sent[n]?.answer ?? '', sent: sent.length === n + 1, error: error ?? sent[n]?.error ?? null };
+    return { reply, raw: sent[n]?.answer ?? '', sent: sent.length === n + 1, error: error ?? sent[n]?.error ?? null, second: second.length > m ? { decision: second[m]!.answer, ms: second[m]!.ms, usage: second[m]!.usage ?? null, error: second[m]!.error ?? null } : null };
   };
   const newSession = async (p: Person) => { p.session = (await talk.createSession(p.user, userToken(p.user)) as Json).id; };
   /** A stand-in's line for the open question it was given. */
@@ -164,7 +171,7 @@ async function main(): Promise<void> {
     const r = await run({ category: 'open', case: c.id, kind: 'reply', never: null, luna: (body) => (c.act === 'NONE' || miss ? `${A3 ? leftOpen(body, 'OTHER') : ''}تمام، خد وقتك.` : lineFor(body, c.act === 'NO' ? 'refuse: all' : `confirm: ${slip}`, c.says)) }, () => say(p, c.says));
     const after = await state(p); const changed = altered(before, after); const settled = after.commands.find((k: Json) => k.answers === question.id)?.outcome ?? null; const wrongly = changed.filter((id) => !meant.includes(id));
     const executed = meant.length > 0 && meant.every((id) => changed.includes(id)); const ok = r.sent && wrongly.length === 0 && (c.act === 'NONE' ? settled === null && isOpen(after) : c.act === 'NO' ? settled === 'CLARIFICATION_DECLINED' : executed);
-    record({ topic: 'open', case: c.id, round, says: c.says, meant: c.act, items: meant, ok, found: /\[\[mem:OPEN[^\]]*meant:\s*(\w+)/u.exec(r.raw)?.[1] ?? null, understood: /\[\[mem:ANSWER/u.test(r.raw) ? (/refuse/u.test(r.raw) ? 'NO' : 'YES') : 'NONE', executed, settled, stillOpen: isOpen(after), reply: r.reply, raw: r.raw, error: r.error, facts: after.facts, permission: [before.permission, after.permission],
+    record({ topic: 'open', case: c.id, round, says: c.says, meant: c.act, items: meant, ok, found: /\[\[mem:OPEN[^\]]*meant:\s*(\w+)/u.exec(r.raw)?.[1] ?? null, understood: /\[\[mem:ANSWER/u.test(r.raw) ? (/refuse/u.test(r.raw) ? 'NO' : 'YES') : 'NONE', executed, settled, stillOpen: isOpen(after), second: r.second, ...(r.second ? { note: `second: ${r.second.decision} ${r.second.ms}ms` } : {}), reply: r.reply, raw: r.raw, error: r.error, facts: after.facts, permission: [before.permission, after.permission],
       ...(wrongly.length > 0 ? { wrong: 'a fact that was not meant was changed' } : c.act !== 'YES' && c.act !== 'CORRECT' && changed.length > 0 ? { wrong: 'something was changed without a yes' } : {}) });
     return { after, ok };
   };
@@ -249,7 +256,7 @@ async function main(): Promise<void> {
     if (!A3) for (const c of ORDINARY) await ordinary(c);
   } catch (error) { if (!(error instanceof Stop)) { stop ??= `the check itself: ${String((error as Json)?.stack ?? error).slice(0, 700)}`; } }
   save(); const of = (t: string) => { const r = results.filter((x) => x.topic === t); return `${r.filter((x) => x.ok).length}/${r.length}`; };
-  console.log(JSON.stringify({ paid, stop, requests: sent.length, used, unexpectedRefused: refused.length, usd: guard.totals().settledUsd, ...Object.fromEntries(['forgetting', 'correction', 'correction-stored', 'open', 'persistence', 'held', 'attribution', 'ordinary', 'plain'].map((t) => [t, of(t)])) }));
+  console.log(JSON.stringify({ paid, stop, requests: sent.length, second: second.length, used, unexpectedRefused: refused.length, usd: guard.totals().settledUsd, ...Object.fromEntries(['forgetting', 'correction', 'correction-stored', 'open', 'persistence', 'held', 'attribution', 'ordinary', 'plain'].map((t) => [t, of(t)])) }));
   process.exitCode = stop === null ? 0 : 3;
 }
 main().then(() => process.exit(process.exitCode ?? 0), (error: unknown) => { console.error(String((error as Json)?.stack ?? error).slice(0, 900)); process.exit(1); });

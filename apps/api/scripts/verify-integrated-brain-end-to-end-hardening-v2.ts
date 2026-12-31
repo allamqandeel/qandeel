@@ -474,7 +474,7 @@ async function main(): Promise<void> {
       productionPersonalReply({ serviceApi: conversationServiceApi, telemetry, correlation }),
       conversationalRouter, correlation, telemetry,
       // W3-MEGA-M: the real Memory-control boundary. No turn of this smoke is a Memory command.
-      new MemoryControlService(new MemoryControlRepository(memoryDataApi), new MemoryWriteEvaluatorService()),
+      new MemoryControlService(new MemoryControlRepository(memoryDataApi), new MemoryWriteEvaluatorService(), { agrees: async () => true } as never),
       // IP-IMP-01: the real canonical Interaction Preferences read on every eligible turn, under the authenticated role and
       // RLS. No turn of this smoke declares a preference, so the record is absent and the guidance stays Text v1.
       new InteractionPreferencesService(new InteractionPreferencesRepository(conversationDataApi)),

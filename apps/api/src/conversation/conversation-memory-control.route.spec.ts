@@ -406,7 +406,7 @@ describe('W3-MEGA-M conversational Memory control through the production turn ro
     const serviceApi = { rpc: (name: string, body: Row) => store.rpc(name, body) };
     const correlation = new CorrelationService();
     const repository = new ConversationRepository(dataApi as unknown as SupabaseDataApiService, serviceApi as unknown as SupabaseServiceRoleApiService, correlation);
-    const memoryControl = new MemoryControlService(new MemoryControlRepository(dataApi as unknown as MemoryDataApiService, undefined, serviceApi as unknown as SupabaseServiceRoleApiService), new MemoryWriteEvaluatorService());
+    const memoryControl = new MemoryControlService(new MemoryControlRepository(dataApi as unknown as MemoryDataApiService, undefined, serviceApi as unknown as SupabaseServiceRoleApiService), new MemoryWriteEvaluatorService(), { agrees: async () => true } as never);
     const telemetry = { recordRoutingDecision: jest.fn(), recordTurnOutcome: jest.fn(), recordOperationalOutcome: jest.fn(), withEngine: jest.fn() };
     luna = lunaReadsAnswers(READINGS, { personalReply: untouchable('PERSONAL_REPLY_REQUEST'), router: untouchable('MODEL_ROUTER'), preferences: untouchable('INTERACTION_PREFERENCES') });
     const orchestrator = new ConversationOrchestratorService(

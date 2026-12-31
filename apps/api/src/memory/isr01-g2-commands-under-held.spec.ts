@@ -27,7 +27,7 @@ function service(rows: MemoryRecord[]) {
     listControllable: jest.fn().mockResolvedValue(rows),
     findOwned: jest.fn().mockImplementation(async (_t: string, _u: string, ids: readonly string[]) => rows.filter((row) => ids.includes(row.id))),
   } as unknown as jest.Mocked<MemoryControlRepository>;
-  return new MemoryControlService(repository, new MemoryWriteEvaluatorService());
+  return new MemoryControlService(repository, new MemoryWriteEvaluatorService(), { agrees: async () => true } as never);
 }
 const plan = (rows: MemoryRecord[], content: string) => service(rows).plan({
   accessToken: 'token', userId: USER, sessionId: '5e55a000-0000-4000-8000-000000000001', sourceTurnId: 'cccccccc-0000-4000-8000-000000000001', content,

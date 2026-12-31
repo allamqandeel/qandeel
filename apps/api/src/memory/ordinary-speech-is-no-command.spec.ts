@@ -47,10 +47,10 @@ function setup(rows: MemoryRecord[], question: OpenMemoryQuestion | null = null)
     findOwned: jest.fn(async (_t: string, _u: string, ids: readonly string[]) => rows.filter((row) => ids.includes(row.id))),
     findCompoundCoverage: jest.fn().mockResolvedValue(new Map()), findOpenQuestion: jest.fn().mockResolvedValue(question),
   };
-  const service = new MemoryControlService(repository as unknown as MemoryControlRepository, new MemoryWriteEvaluatorService());
+  const service = new MemoryControlService(repository as unknown as MemoryControlRepository, new MemoryWriteEvaluatorService(), { agrees: async () => true } as never);
   const turn = (content: string) => ({ accessToken: 'token', userId: USER, sessionId: SESSION, sourceTurnId: TURN, content });
   const read = (content: string, act: 'CONFIRM' | 'REFUSE') => service.planAnswer(turn(content), question,
-    { question: COMMAND.slice(0, 8), act, ...(act === 'CONFIRM' ? { items: 'ALL' as const } : {}), said: content }, '', false, NOW);
+    { question: COMMAND.slice(0, 8), act, ...(act === 'CONFIRM' ? { items: 'ALL' as const } : {}), said: content }, '', false, [], NOW);
   return { repository, typed: (content: string) => service.plan(turn(content), NOW), read };
 }
 

@@ -68,8 +68,8 @@ const shared = (userId: string): AiUsageAttribution => ({ userId, sourceWorldId:
 const WORLD_ROLES = (Object.keys(BRAIN_ROLES) as BrainRole[]).filter((role) => BRAIN_ROLES[role].consent !== 'COGNITIVE_ANALYSIS');
 
 describe('ISR-01 AI-01: the Shared and Public roles are bound to their own disclosure', () => {
-  it('every Shared / Public role is bound to ITS service: not agreed - refused, PROVIDER_NOT_COVERED, no ledger row, no request', async () => {
-    expect(WORLD_ROLES).toHaveLength(5);
+  it('every Shared / Public role (and R3 WP4-A: the agreement to a forgetting, under the reply\'s own) is bound to ITS service: not agreed - refused, PROVIDER_NOT_COVERED, no ledger row, no request', async () => {
+    expect(WORLD_ROLES).toHaveLength(6);
     for (const role of WORLD_ROLES) {
       const service = BRAIN_ROLES[role].consent;
       const asked: Asked = [];

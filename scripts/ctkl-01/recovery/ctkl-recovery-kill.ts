@@ -95,7 +95,7 @@ function compose(emu: PostgrestEmulator, behaviour: Behaviour = {}) {
     conversation, new ContextBuilderService(conversation), new SafetyResponseGateService(),
     // ISR-01 Stage 5 (CA-S5): the ONE Personal request builder over its real knowledge supply and shared history.
     productionPersonalReply({ serviceApi, telemetry, correlation }), new FixedRouter(), correlation, telemetry,
-    new MemoryControlService(new MemoryControlRepository(memoryDataApi), new MemoryWriteEvaluatorService()),
+    new MemoryControlService(new MemoryControlRepository(memoryDataApi), new MemoryWriteEvaluatorService(), { agrees: async () => true } as never),
     new InteractionPreferencesService(new InteractionPreferencesRepository(dataApi)),
   );
   // The model stand-ins: each request is logged (durably, before anything else) and then answered / hung / stalled / failed.

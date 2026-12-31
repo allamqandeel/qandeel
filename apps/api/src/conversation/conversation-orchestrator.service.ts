@@ -23,7 +23,7 @@ import { MemoryControlService } from '../memory/memory-control.service';
 import type { MemoryControlOutcome, MemoryControlPlan } from '../memory/memory-control.types';
 import { InteractionPreferencesService } from '../interaction-preferences/interaction-preferences.service';
 import { interpretInteractionPreferenceCommand } from '../interaction-preferences/interaction-preference-command.interpreter';
-import { assertNoReplyIntentMarkup, ReplyIntentLeakError, stripReplyIntentMarkup, type ReplyIntents } from '../reply-intents/reply-intent-markup';
+import { saysNothingOfQuestion, assertNoReplyIntentMarkup, ReplyIntentLeakError, stripReplyIntentMarkup, type ReplyIntents } from '../reply-intents/reply-intent-markup';
 import { ReplyIntentsService, UNREAD_TURN_CAPABILITIES, type CapabilityStates, type TurnCapabilities } from '../reply-intents/reply-intents.service';
 
 /** RECOVERY-01 Task 9 v1.1: what recording a reply's intents needs from its turn (availability, the preference version read). */
@@ -267,9 +267,19 @@ export class ConversationOrchestratorService {
       // 0320: carries out what Luna understood the message to answer. The app's words for what was really done are saved with it, before hers.
       const use = personCachePurge.useOf(userId);
       const answered = async (intents: ReplyIntents, beside: string, alreadyHeard = false): Promise<OrchestratedTurnResult | null> => {
-        const plan = intents.answer ? await this.memoryControl.planAnswer(memoryTurn(), openQuestion, intents.answer, beside, alreadyHeard) : null;
-        if (plan === null) return null;
+        const plan = intents.answer ? await this.memoryControl.planAnswer(memoryTurn(), openQuestion, intents.answer, beside, alreadyHeard, assembled.request.context.slice(0, -1)) : null;
+        if (plan === null && (openQuestion === null || intents.leftOpen || intents.memory || alreadyHeard)) return null;
         await this.recordSupply(userId, userTurn, assembled);
+        if (plan === null) { // R3 WP4-A: nothing was settled and the reply did not say so: an ordinary reply, which first says that nothing was changed
+          const kept = await this.repository.finalizeTurn({
+            sessionId: userTurn.session_id, userId, sourceTurnId: userTurn.id, generated: true, assistantTurnId: randomUUID(),
+            content: this.memoryControl.unsettledReply(memoryTurn(), openQuestion!, beside), safetyDisposition: safety.disposition,
+          });
+          if (!kept) { options.liveReply?.end({ kind: 'FAILED' }); return this.currentResult(accessToken, userId, claimed); }
+          const replyIntents = await this.recordReplyIntents(userId, userTurn.id, intents, capabilities, false);
+          this.telemetry.recordTurnOutcome('completed', selection.path);
+          return { userTurn: kept.userTurn, assistantTurn: kept.assistantTurn, ...(replyIntents ? { replyIntents } : {}) };
+        }
         const done = await this.repository.finalizeMemoryControlTurn({
           sessionId: userTurn.session_id, userId, sourceTurnId: userTurn.id, assistantTurnId: randomUUID(), plan, generated: true,
         });
@@ -281,7 +291,7 @@ export class ConversationOrchestratorService {
       };
       const live = voiceNote && options.liveReply && this.router.stream ? options.liveReply : undefined;
       if (live) return await this.streamVoiceNoteReply(live, assembled.request, safety.disposition, selection.path, accessToken, userId, userTurn, claimed,
-        assembled, capabilities, heard, use, answered);
+        assembled, capabilities, heard, use, answered, openQuestion !== null);
       const candidate = await this.engine('model_router',selection.path,()=>this.router.generate(assembled.request));
       // S8B-04 (CP1, item C): a VOICE_NOTE reply's speech channel is separated here, and ONLY here; a typed turn's output
       // never passes through the parser and is stored exactly as generated. A reply whose markers cannot be separated
@@ -289,8 +299,8 @@ export class ConversationOrchestratorService {
       // model call, no substitute wording).
       // RECOVERY-01 Task 9: the reply's intent channel is separated FIRST, on every path (typed included), by its ONE
       // parser; a reply without markers is unchanged byte for byte. Uncertain markers fail the turn closed (no text).
-      const separated = this.separateReplyIntents(candidate.content);
-      if (separated.intents.answer) {
+      const separated = this.separateReplyIntents(candidate.content, openQuestion !== null);
+      if (separated.intents.answer || (openQuestion && saysNothingOfQuestion(separated.intents))) {
         const beside = voiceNote && separated.text.trim() !== '' ? this.separateVoiceNoteChannel(separated.text, false).text : separated.text;
         const settled = await answered(separated.intents, beside);
         if (settled) {
@@ -338,10 +348,10 @@ export class ConversationOrchestratorService {
    * failure path) when the markers cannot be separated with certainty, when nothing visible is left, or when the
    * tripwire finds an opener the parser left. Counted by class only; never the text.
    */
-  private separateReplyIntents(raw: string): { readonly text: string; readonly intents: ReplyIntents } {
+  private separateReplyIntents(raw: string, questionOpen = false): { readonly text: string; readonly intents: ReplyIntents } {
     const parsed = stripReplyIntentMarkup(raw, { final: true });
     // (0320: with an answer to the open question, the app's own words may be the whole reply)
-    if (parsed.kind !== 'OK' || (parsed.text.trim() === '' && !parsed.intents.answer)) {
+    if (parsed.kind !== 'OK' || (parsed.text.trim() === '' && !parsed.intents.answer && !(questionOpen && saysNothingOfQuestion(parsed.intents)))) {
       this.telemetry.recordOperationalOutcome('REPLY_INTENTS', 'separate', 'malformed');
       throw new ReplyIntentMalformedError();
     }
@@ -465,13 +475,13 @@ export class ConversationOrchestratorService {
   private async streamVoiceNoteReply(live: LiveReplySink, request: ModelRouterRequest, disposition: 'ALLOW' | 'GUIDED', path: ProcessingPath,
     accessToken: string, userId: string, userTurn: ConversationTurn, claimed: ConversationTurn,
     assembled: AssembledPersonalReply, capabilities: ReplyIntentTurn, heard: { any: boolean }, use: PersonUse,
-    answered: (intents: ReplyIntents, beside: string, alreadyHeard?: boolean) => Promise<OrchestratedTurnResult | null>): Promise<OrchestratedTurnResult> {
+    answered: (intents: ReplyIntents, beside: string, alreadyHeard?: boolean) => Promise<OrchestratedTurnResult | null>, questionOpen: boolean): Promise<OrchestratedTurnResult> {
     const { supplied } = assembled;
     let releasedText = '';
     // What they paused, withdrew, deleted or had forgotten while it is being written: nothing more of it is said (what was given to the voice before may have been heard).
     const speech = <T extends object>(one: T) => ({ ...one, use: { stands: use.stands, end: use.end, epoch: currentKnowledgeEpoch() } });
     const streamed = await this.engine('model_router', path, () => this.router.stream!(request, {
-      safetyGuided: disposition === 'GUIDED',
+      safetyGuided: disposition === 'GUIDED', ...(questionOpen ? { memoryQuestionOpen: true } : {}),
       onRelease: (piece, said) => {
         if (!use.stands()) throw new AiKnowledgeChangedError();
         releasedText += piece;
@@ -482,7 +492,7 @@ export class ConversationOrchestratorService {
     if (streamed.kind === 'WITHHELD_TAIL' && releasedText === '' && !use.stands()) throw new AiKnowledgeChangedError();
     let channel: VoiceReplyChannel | null = null;
     // 0320: nothing of a reply that begins with an answer was released: what was done is told first, then the rest, whole.
-    if (streamed.kind === 'COMPLETE' && streamed.intents.answer && releasedText === '') {
+    if (streamed.kind === 'COMPLETE' && (streamed.intents.answer || (questionOpen && saysNothingOfQuestion(streamed.intents))) && releasedText === '') {
       const settled = await answered(streamed.intents, streamed.text);
       if (settled) {
         if (settled.assistantTurn) { heard.any = true; this.speakWhole(live, settled.assistantTurn); }

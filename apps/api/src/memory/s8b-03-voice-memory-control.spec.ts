@@ -35,7 +35,7 @@ function setup(rows: MemoryRecord[], question: OpenMemoryQuestion | null = null)
     findOwned: jest.fn().mockImplementation(async (_t: string, _u: string, ids: readonly string[]) => rows.filter((row) => ids.includes(row.id))),
     findOpenQuestion: jest.fn().mockResolvedValue(question),
   } as unknown as jest.Mocked<MemoryControlRepository>;
-  const service = new MemoryControlService(repository, new MemoryWriteEvaluatorService());
+  const service = new MemoryControlService(repository, new MemoryWriteEvaluatorService(), { agrees: async () => true } as never);
   const read = (t: ReturnType<typeof turn>['turn'], act: RawMemoryAnswer['act']) => service.planAnswer(t, question, { question: COMMAND.slice(0, 8), act, ...(act === 'CONFIRM' ? { items: 'ALL' as const } : {}), said: t.content });
   return { repository, service, read };
 }

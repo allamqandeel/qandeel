@@ -308,6 +308,17 @@ const LEFT_OPEN = /^\s*OPEN\s*\|\s*question\s*:[^|]*\|\s*meant\s*:\s*(OTHER|UNCL
 /** The reply begins with an answer to the open question: nothing of it is released before the app has acted (0320). */
 export const beginsWithMemoryAnswer = (raw: string): boolean => ANSWER_BEGINS.test(raw);
 
+/** R3 WP4-A: the reply says nothing of the question that is open: no answer, no line that leaves it open, and no new question in its place. */
+export const saysNothingOfQuestion = (intents: ReplyIntents): boolean => !intents.answer && !intents.leftOpen && !intents.memory;
+
+/** R3 WP4-A: whether a reply that is still being written begins with the line that leaves the open question open, may still, or does not. */
+export function memoryQuestionLine(raw: string): 'LEFT_OPEN' | 'PENDING' | 'ABSENT' {
+  const start = raw.replace(/^\s*(?:\[\[speech:[^\]]*\]\]\s*)?/u, '');
+  const whole = /^\[\[mem:([^\]]*)\]\]/u.exec(start);
+  if (whole) return LEFT_OPEN.test(whole[1]!) ? 'LEFT_OPEN' : 'ABSENT';
+  return start.length < 200 && !start.includes(']]') && ['[[mem:', '[[speech:'].some((opener) => opener.startsWith(start.slice(0, opener.length)) || start.startsWith(opener)) ? 'PENDING' : 'ABSENT';
+}
+
 /** `ANSWER | question: q | confirm: 1, 2 (or all) | said: words`, or `refuse: all`, or `about: SELF` / `OTHER`; by shape. */
 export function parseMemoryAnswer(content: string): RawMemoryAnswer | null {
   const shape = /^\s*ANSWER\s*\|\s*question\s*:([^|]*)\|\s*(confirm|refuse|about)\s*:([^|]*)\|\s*said\s*:([\s\S]*)$/u.exec(content);

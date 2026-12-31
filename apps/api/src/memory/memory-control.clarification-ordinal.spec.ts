@@ -41,7 +41,7 @@ function setup(remaining: MemoryRecord[], kind: OpenMemoryQuestion['kind'] = 'FO
     findOwned: jest.fn().mockImplementation(async (_t: string, _u: string, ids: readonly string[]) => remaining.filter((row) => ids.includes(row.id))),
     findCompoundCoverage: jest.fn().mockResolvedValue(new Map()),
   } as unknown as jest.Mocked<MemoryControlRepository>;
-  const service = new MemoryControlService(repository, new MemoryWriteEvaluatorService());
+  const service = new MemoryControlService(repository, new MemoryWriteEvaluatorService(), { agrees: async () => true } as never);
   const read = (act: 'CONFIRM' | 'REFUSE', items?: readonly number[] | 'ALL') => service.planAnswer(
     { accessToken: 'token', userId: USER, sessionId: SESSION, sourceTurnId: TURN, content: 'دي اللي قصدي' }, question,
     { question: COMMAND.slice(0, 8), act, ...(items ? { items } : {}), said: 'دي اللي قصدي' });

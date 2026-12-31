@@ -249,3 +249,38 @@ describe('IncrementalReleaseGuard — the reply intent channel (RECOVERY-01 Task
     expect(outcome).toEqual(expect.objectContaining({ kind: 'COMPLETE', text: 'تمام، ده المطلوب.', intents: { action: null, preferences: [], rejectedActions: 1 } }));
   });
 });
+
+describe('R3 WP4-A: a question about what is kept of the person is open', () => {
+  const stream = (text: string, memoryQuestionOpen: boolean, size = 3) => {
+    const guard = new IncrementalReleaseGuard({ serverGuidance: GUIDANCE, safetyGuided: false, memoryQuestionOpen });
+    let early = '';
+    for (let i = 0; i < text.length; i += size) early += guard.push(text.slice(i, i + size));
+    return { early, end: guard.end() };
+  };
+  const line = '[[mem:OPEN | question: a1b2c3d4 | meant: OTHER]]\n';
+  const words = 'مبروك لأختك يا جميل. ربنا يخليهم لبعض دايمًا. كلمها حالًا.';
+
+  it('words before the line, or no line, are never heard early, at any chunk size; the line itself never at all', () => {
+    for (const size of [1, 3, 7, 500]) {
+      for (const text of [`تمام، نسيتها خلاص. كله تمام.\n[[mem:ANSWER | question: a1b2c3d4 | confirm: 1 | said: أيوه]]\n${words}`, `خلاص نسيتها. ${words}`,
+        `[[mem:ANSWER | question: a1b2c3d4 | confirm: 1 | said: أيوه]]\n${words}`, `[[mem:OPEN | question: a1b2c3d4 | meant: MAYBE]]\n${words}`]) {
+        const { early, end } = stream(text, true, size);
+        expect(early).toBe('');
+        expect(JSON.stringify(end.kind === 'COMPLETE' ? [end.text, end.tail] : '')).not.toMatch(/\[\[|mem:|a1b2c3d4/u);
+      }
+    }
+  });
+
+  it('after the line that leaves it open the words stream as ever; with no question open nothing waits', () => {
+    const open = stream(line + words, true);
+    expect(open.early).toContain('مبروك لأختك يا جميل.');
+    expect(open.end).toMatchObject({ kind: 'COMPLETE', intents: { leftOpen: 'OTHER' } });
+    expect(stream(words, false).early).toContain('مبروك لأختك يا جميل.');
+  });
+
+  it('a line that was cut never reaches the person and settles nothing', () => {
+    const { early, end } = stream('[[mem:ANSWER | question: a1b2c3d4 | conf', true);
+    expect(early).toBe('');
+    if (end.kind === 'COMPLETE') { expect(end.text.trim()).toBe(''); expect(end.intents.answer).toBeUndefined(); }
+  });
+});

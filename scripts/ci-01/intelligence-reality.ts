@@ -410,7 +410,7 @@ async function main(): Promise<void> {
     // ISR-01 Stage 5 (CA-S5): the ONE Personal request builder over its real knowledge supply and shared history.
     productionPersonalReply({ serviceApi: serviceRoleApi, telemetry, correlation }),
     router as Json, correlation, telemetry,
-    new MemoryControlService(new MemoryControlRepository(api), new MemoryWriteEvaluatorService()),
+    new MemoryControlService(new MemoryControlRepository(api), new MemoryWriteEvaluatorService(), { agrees: async () => true } as never),
     new InteractionPreferencesService(new InteractionPreferencesRepository(api)));
   const transport = new InProcessTransport();
   const publisher = new RuntimeEventPublisher(new PgRuntimeEventAdminRepositoryAdapter(adb) as Json, transport as Json, telemetry);

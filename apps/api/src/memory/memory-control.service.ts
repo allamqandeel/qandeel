@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import type { SuppliedHandle } from '../model-router/personal-reply-context.types';
 import type { RawMemoryAnswer, RawMemoryIntent } from '../reply-intents/reply-intent-markup';
 import type { CreateMemoryInput, MemoryRecord, MemorySubject, MemoryType } from './memory.types';
+import { ForgettingConsentService, type ForgettingConsentQuestion } from './forgetting-consent.service';
 import { MemoryControlRepository } from './memory-control.repository';
 import {
   MemoryWriteEvaluatorService, loadMachineAsrMemoryConfidence, memoryDuplicateKeys, normalizeMemoryContent,
@@ -63,6 +64,7 @@ export class MemoryControlService {
   constructor(
     private readonly repository: MemoryControlRepository,
     private readonly evaluator: MemoryWriteEvaluatorService,
+    private readonly consent: ForgettingConsentService,
   ) {}
 
   /** S8B-03 (E13): the P-1 band confidences, read once; the startup check proves they equal the database constants. */
@@ -84,10 +86,22 @@ export class MemoryControlService {
    * `beside`: what else she wrote; it is saved with the result and stands beside it, never in its place. `heard`: it was spoken already, so it
    * stands first, as it was heard, whatever the outcome.
    */
-  async planAnswer(turn: MemoryControlTurn, question: OpenMemoryQuestion | null, answer: RawMemoryAnswer, beside = '', heard = false, now = new Date()): Promise<MemoryControlPlan | null> {
+  async planAnswer(turn: MemoryControlTurn, question: OpenMemoryQuestion | null, answer: RawMemoryAnswer, beside = '', heard = false, earlier: ForgettingConsentQuestion['earlier'] = [], now = new Date()): Promise<MemoryControlPlan | null> {
     if (question === null || answer.question !== questionId(question)) return null;
     const plan = await this.heard(turn, saidIn(answer.said, turn.content) ? await this.planAnswered(turn, question, answer, now) : await this.askAgain(turn, question));
+    // R3 WP4-A: a yes that would forget something is carried out only when a second, separate reading agrees that it answers this question.
+    if (plan && question.kind === 'FORGET' && answer.act === 'CONFIRM' && (plan.outcome === 'FORGOTTEN' || plan.outcome === 'TARGET_NOT_FOUND')
+      && !await this.consent.agrees({ items: question.given ? question.options.flatMap(({ text }) => (text === null ? [] : [text])) : [], earlier, message: turn.content })) return null;
     return plan && withBeside(plan, beside.trim(), heard);
+  }
+
+  /**
+   * R3 WP4-A: the reply to a message that left the question as it was without saying so (no line for it, one that cannot be read, or an answer that was not carried
+   * out). Whatever she wrote beside it, the app first says what is true: nothing was changed. The question stays open and is not asked again.
+   */
+  unsettledReply(turn: Pick<MemoryControlTurn, 'content'>, question: OpenMemoryQuestion, beside: string): string {
+    const line = plainReply(memoryControlLanguage(turn.content, question.askedFor), 'CLARIFICATION_DECLINED');
+    return beside.trim() === '' ? line : `${line}\n\n${beside.trim()}`;
   }
 
   /**
