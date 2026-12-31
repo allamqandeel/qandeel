@@ -1,6 +1,6 @@
 # ANDEEL — R3 WP4-B — مقترح العقد v1: استكمال الذكاء واقتصاديات المحادثات الطويلة (2026-12-31)
 
-**الحالة:** مقترح للمراجعة. لم يُكتب كود، ولم يُرسل أي طلب مدفوع.
+**الحالة:** معتمد بإضافات ملزمة ([القرار](ANDEEL_R3_WP3_MERGE_WP2_INTEGRATION_AND_WP4B_AUTHORIZATION_PO_DECISION_2026-12-31.md)، AM-01 إلى AM-07). التنفيذ المحلي المجاني بعد دمج WP2. **الإنفاق غير مفوض:** يحتاج إلى اعتماد مستقل بعد عرض النتائج المجانية. عند أي اختلاف يحكم القرار.
 **الأساس:** [توجيه 2026-12-31](ANDEEL_R3_WP3_WP2_INTEGRATION_AND_WP4B_PREPARATION_PO_DECISION_2026-12-31.md) §7–§9، و[عقد R3](ANDEEL_R3_EXECUTION_CONTRACT_v2.md)، و[إغلاق WP4-A](ANDEEL_R3_WP4A_CLOSURE_REPORT_v1.md)، والكود الحالي. **الترحيل التالي:** `0329`.
 
 ## 1. الخلاصة
@@ -80,15 +80,15 @@
 - القرار لـLuna وحده. لا مقارنة نصوص، ولا درجة تشابه، ولا حد لعدد الاستنتاجات.
 - الخريطة وReplay يعرضان التاريخ كما كان في وقته.
 
-النص المقترح في Reflect: «absorbs: known readings whose whole meaning now lives in this fuller one. They stay in the history of how you came to understand; they were not wrong. Leave a reading out when it still says something of its own.»
+النص المعتمد في Reflect: «absorbs: known readings whose whole meaning now lives in this fuller one. They stay in the history of how you came to understand; they were not wrong. Leave a reading out when it still says something of its own.»
 
 ## 5. طبيعية الرد
 
 **السبب المحتمل:** عندما أزيلت من تعليمات الرد عبارة «لا تنهِ الردود بسؤال من باب العادة» في المرحلة الخامسة، ارتفعت النهايات بسؤال من 17 إلى 57 من 90. هذا تزامن قوي، وليس إثباتًا قاطعًا. وإضافة أن الرد «يمكن أن ينتهي حيث يكتمل» لم تغيّر النتيجة، لذلك يشرح النص المقترح متى يفيد السؤال بدل الاكتفاء بالسماح بعدم طرحه.
 
-**النص المقترح**، ويضاف إلى وصف الشخصية القائم:
+**النص المعتمد (AM-03)**، ويضاف إلى وصف الشخصية القائم:
 
-> «Ask when you want to know or when the question would help them, not to keep the conversation going; leaving them room is also a way of being with them. What you have already suggested stands; return to it when something new gives a reason.»
+> «Ask when you want to know or when the question would help them, not to keep the conversation going; leaving them room is also a way of being with them. Build on what you have already suggested rather than repeating it, and revisit or revise it naturally when your understanding or their circumstances change.»
 
 لا نسبة مستهدفة، ولا منع للأسئلة أو النصائح. ولا تعديل آخر في الصياغة: إذا لم ينجح النص، تُعرض النتيجة ولا تبدأ دورات ضبط.
 
@@ -158,4 +158,4 @@
 
 ## نقطة التوقف
 
-لا كود، ولا طلب مدفوع، ولا Push قبل اعتماد هذا العقد.
+لا كود قبل دمج WP2، ولا طلب مدفوع قبل اعتماد مستقل، ولا Push أو PR قبل اعتماد التكامل.
