@@ -187,6 +187,11 @@ const LABEL_WIDTH = 240;
 const LABEL_MAX_CHARS = 34;
 const MAX_LABELS_PER_RUNG = 60;
 /**
+ * R3 WP2: the names laid at once in a large world. The glass holds some thirty at the most and has them first; the rest are
+ * its nearest neighbours, for a pan. Each name laid costs the screen's own thread time when a movement ends.
+ */
+const MANY_NAMES = 40;
+/**
  * COSMOS E-2 corrections, Slice D-1 (PO directive 2026-11-20 §7): how far an ordinary label may be moved inward from
  * its body so that it is drawn whole near a side of the glass. Beyond this it is left out (whole or not at all), never
  * displaced: a name must stay on its body through a pan, so it is never pushed into another region.
@@ -378,6 +383,8 @@ export type GlassBox = readonly [number, number, number, number];
 export interface BloomPlacement {
   /** R3 WP2: the live map's: among more names than are laid at once, those on the glass come first. Absent (the Replay and its video): as before. */
   readonly glassFirst?: boolean;
+  /** R3 WP2: how many names are laid at most (absent: `MAX_LABELS_PER_RUNG`). */
+  readonly most?: number;
   readonly reserved: readonly GlassBox[];
   readonly focus?: { readonly x: number; readonly y: number };
   readonly previous?: ReadonlyMap<string, number>;
@@ -389,7 +396,9 @@ export interface BloomPlacement {
 }
 /** COSMOS E-2 final corrections (PO, 2026-11-21): `floor`, the glass y no label may reach (a host rail's top); `fit`, shorten an edge name instead of leaving it out (Personal). `bloom`: Knowledge Bloom (absent: the frozen placement, unchanged). */
 export interface LabelPlacementOptions { readonly floor?: number; readonly fit?: boolean; readonly bloom?: BloomPlacement }
-export interface LabelLayout { readonly rung: number; /** The scale this rung's labels were laid out at. */ readonly scale: number; readonly labels: readonly PlacedLabel[] }
+export interface LabelLayout {
+  /** R3 WP2: a rung of a large world (drawn as parts): many names, close together. */
+  readonly many?: boolean; readonly rung: number; /** The scale this rung's labels were laid out at. */ readonly scale: number; readonly labels: readonly PlacedLabel[] }
 
 const ARABIC = /[\u0600-\u06FF]/u;
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -607,7 +616,7 @@ function placeBloom(labels: readonly StageLabel[], rung: number, scale: number, 
   let names = 0;
   for (const label of order) {
     const words = label.words === true;
-    if (!words && names >= MAX_LABELS_PER_RUNG) continue;
+    if (!words && names >= (bloom.most ?? MAX_LABELS_PER_RUNG)) continue;
     const m = measureLabel(label, k, fontScale);
     if (m === null) continue;
     const follower = followers.get(label.id);
@@ -790,6 +799,8 @@ export function bloomUnderlayElements(veils: readonly BloomVeil[], leaders: read
 }
 /** How far the underlay reaches beyond its rects: the blur's three sigmas. */
 const UNDERLAY_REACH = 3 * BLOOM_VEIL.sigma;
+/** R3 WP2: how far beyond the glass the underlay of many names reaches, as a share of it. */
+const UNDERLAY_BEYOND = { x: 0.15, y: 0.08 } as const;
 
 /** Knowledge Bloom: the faint leader of a label laid away from its mark - from the mark to the nearest point of its words. */
 export function leaderOf(label: PlacedLabel): readonly [number, number, number, number] | null {
@@ -857,6 +868,12 @@ const LabelLayer = memo(function LabelLayer({ layout, origin, focusY, width, hei
   const underlay = useMemo(() => {
     const { veils, leaders } = bloomUnderlayOf(layout.labels);
     if (veils.length + leaders.length === 0) return null;
+    // R3 WP2 (AM-08): where names are many they reach three glasses each way, and a surface that large, of a new size for every
+    // layout, held the glass for over a tenth of a second (HONOR, 1,000 topics). It is then one size, a little beyond the glass.
+    if (layout.many === true) {
+      const left = -Math.ceil(width * UNDERLAY_BEYOND.x); const top = -Math.ceil(height * UNDERLAY_BEYOND.y);
+      return { left, top, width: Math.ceil(width) - 2 * left, height: Math.ceil(height) - 2 * top, elements: bloomUnderlayElements(veils, leaders) };
+    }
     const xs = [...veils.flatMap((v) => [v.l, v.r]), ...leaders.flatMap((l) => [l.x0, l.x1])];
     const ys = [...veils.flatMap((v) => [v.t, v.b]), ...leaders.flatMap((l) => [l.y0, l.y1])];
     const left = Math.floor(Math.max(-width, Math.min(...xs) - UNDERLAY_REACH)); const right = Math.ceil(Math.min(2 * width, Math.max(...xs) + UNDERLAY_REACH));
@@ -1489,8 +1506,8 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
       const scale = layer.rung === resting ? settled.camera.scale : rungScale(layer.rung);
       return host.layout(layer.rung, [layer, scale, settled, size, fontScale, rtl, placement, labelReserved], () => {
       const options = labelReserved === undefined ? placement
-        : { ...placement, bloom: { glassFirst: true, reserved: labelReserved, focus: { x: size.width / 2, y: settled.focusY }, previous: host.slotsOf(layer.rung), bright: layer.hits } };
-      return { rung: layer.rung, scale, labels: placeLabels(layer.labels, layer.rung, scale, settled.camera, size.width, size.height, settled.focusY, fontScale, rtl, options) };
+        : { ...placement, bloom: { glassFirst: true, ...(layer.tiles === undefined ? {} : { most: MANY_NAMES }), reserved: labelReserved, focus: { x: size.width / 2, y: settled.focusY }, previous: host.slotsOf(layer.rung), bright: layer.hits } };
+      return { rung: layer.rung, scale, many: layer.tiles !== undefined, labels: placeLabels(layer.labels, layer.rung, scale, settled.camera, size.width, size.height, settled.focusY, fontScale, rtl, options) };
       });
     }).filter((layout) => layout.labels.length > 0);
   }, [stage, settled, size, fontScale, rtl, mode, placement, labelReserved, host]);

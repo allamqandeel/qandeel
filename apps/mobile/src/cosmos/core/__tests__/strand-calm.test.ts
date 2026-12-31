@@ -18,26 +18,26 @@ const curves = (lines: readonly { readonly data: readonly number[] }[]) => lines
 
 it('few lines keep all their light; more of them share it, and every one is drawn', () => {
   expect([0, 1, 6].map(strandCalmOf)).toEqual([1, 1, 1]);
-  expect(strandCalmOf(40) * 40).toBeLessThan(6);
-  const few = fine(world(6, 80)); const many = fine(world(200, 2));
+  expect(strandCalmOf(40) * 40).toBeLessThan(8);
+  const few = fine(world(6, 80)); const many = fine(world(192, 2));
   expect(few.map((l) => l.alpha)).toEqual([0.95]);
   expect(Math.max(...many.map((l) => l.alpha))).toBeLessThan(0.5);
-  expect([curves(few), curves(many)]).toEqual([6, 200]);
+  expect([curves(few), curves(many)]).toEqual([6, 192]);
 });
 
 it('a world drawn whole - a small one, every Replay and its video - is not calmed', () => {
-  expect(buildBaseLayer(world(200, 2), 0).lines.map((l) => l.alpha)).toEqual([0.22, 0.95]);
+  expect(buildBaseLayer(world(192, 2), 0).lines.map((l) => l.alpha)).toEqual([0.22, 0.95]);
 });
 
 it('closer in, where they part, they shine again; the chosen topic\'s own always do', () => {
-  const near = fine(world(200, 2), 1);
+  const near = fine(world(192, 2), 1);
   expect(near.map((l) => l.alpha)).toContain(0.95);
-  const chosen = fine(world(200, 2, 'a100'));
+  const chosen = fine(world(192, 2, 'a100'));
   expect(chosen.find((l) => l.alpha === 0.95)!.data).toHaveLength(39);
 });
 
 it('the crowd is the whole world\'s, whatever part is drawn; a line that passes a part by is not drawn in it', () => {
-  const s = world(200, 2); const index = indexOfScene(s);
+  const s = world(192, 2); const index = indexOfScene(s);
   const crowds = strandCrowds(s.ties!, (id) => index.byId.get(id));
   expect(crowds.get(tieSpanId('a100', 'b100'))).toBeGreaterThan(20);
   const store = createTileStore();

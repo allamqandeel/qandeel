@@ -13,13 +13,15 @@ import { rungScale, type SceneInput, type StageLayer } from '../core/stage';
 import { createTileStore, indexOfScene, meets, tilesIn, tileSide, reachOfTiles, grown, type Area, type SceneIndex, type TileKey } from '../core/tiles';
 
 /** Above this many topics and conclusions a rung is drawn as parts. */
-export const WHOLE_UP_TO = 420;
+export const WHOLE_UP_TO = 120;
 /** The window about the camera, and how far the camera may go from its middle before it is moved: in glasses, each way. */
 const WINDOW = 1.25;
 const SLACK = 0.4;
 const LEAD = 0.3;
 /** One slice of preparing ahead, in ms; the rest of the phone's work goes between two slices. */
 const SLICE_MS = 8;
+/** The longest that parts made ahead wait to be added together. */
+const TOGETHER_MS = 400;
 
 export interface WindowGlass { readonly width: number; readonly height: number; readonly focusX: number; readonly focusY: number }
 export interface WorldWindowPorts {
@@ -114,6 +116,7 @@ export function createWorldWindow({ onGrown, now = () => performance.now(), late
     }
   };
   const arrived: (() => void)[] = [];
+  let unsaid = false; let lastGrown = 0;
   const step = () => {
     cancel = null;
     if (disposed) return;
@@ -122,7 +125,10 @@ export function createWorldWindow({ onGrown, now = () => performance.now(), late
       if (made > 0 && now() >= until) { more = true; break; }
       store.make(index, key); made += 1;
     }
-    if (made > 0) { revision += 1; onGrown(); }
+    // Each addition draws the world again, so what is made ahead of the glass is added together: when all of it is there, when
+    // the way of a flight is covered, or after a while.
+    unsaid ||= made > 0;
+    if (unsaid && (!more || arrived.length > 0 || now() - lastGrown >= TOGETHER_MS)) { unsaid = false; lastGrown = now(); revision += 1; onGrown(); }
     // Told after the drawing holds it, never before.
     for (const told of arrived.splice(0)) told();
     if (more) schedule();
