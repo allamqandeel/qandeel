@@ -103,7 +103,7 @@ describe('the CURRENT Personal World owner (Slice C, D-5 Option U)', () => {
     world.refresh();
     await flush();
     expect([0, 1, 2].map(wide)).toEqual([1, 1, 1]);
-    expect(owner.getSnapshot().relations).toEqual([{ id: 'thread-1|thread-2', label: said[0] }]);
+    expect(owner.getSnapshot().relations).toEqual([{ id: 'thread-1|thread-2', label: said[0], to: { id: currentThreadMarkId('thread-2'), name: 'My plan' } }]);
     owner.dispose();
   });
 
