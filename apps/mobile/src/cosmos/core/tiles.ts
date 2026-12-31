@@ -8,7 +8,7 @@
  * prepared for drawing. A tile is kept while what it was made from is the same, and made again only when it is not.
  * Pure: no clock, no host.
  */
-import { buildBaseLayer, fieldHits, layerDigest, orbitOf, personalHit, rungScale, strandCrowds, type Entity, type SceneInput, type StageHit, type StageLabel, type StageLayer, type Tie } from './stage';
+import { buildBaseLayer, fieldHits, layerDigest, orbitOf, personalHit, rungScale, strandCalmOf, strandCrowds, tieSpanId, type Entity, type SceneInput, type StageHit, type StageLabel, type StageLayer, type Tie } from './stage';
 
 export interface Area { readonly minX: number; readonly minY: number; readonly maxX: number; readonly maxY: number }
 export const meets = (a: Area, b: Area): boolean => a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY;
@@ -126,7 +126,10 @@ export interface TileStore {
   /** The tile, if what it was made from is unchanged; null when it has to be made. */
   held(index: SceneIndex, key: TileKey): StageLayer | null;
   make(index: SceneIndex, key: TileKey): StageLayer;
-  /** The relation lines that may cross an area, by the group they always belong to: one part a group, kept while it is as it was. */
+  /**
+   * The relation lines that may cross an area. Of the whole view, by the group each always belongs to: one part a group, kept
+   * while it is as it was. Closer in few lines pass, and exactly those are one part.
+   */
   strands(index: SceneIndex, rung: number, area: Area): readonly StageLayer[];
   /** The layer a rung draws: these parts, their labels in the scene's order, and every mark of the world to tap. */
   layer(index: SceneIndex, rung: number, parts: readonly StageLayer[]): StageLayer;
@@ -136,6 +139,7 @@ export function createTileStore(): TileStore {
   const tiles = new Map<string, Made>();
   /** By the marks they join (one index's, whatever is selected or said) and the very lists of relations. */
   const curves = new WeakMap<object, { readonly from: readonly unknown[]; readonly ties: readonly Curve[]; readonly relations: readonly Curve[] }>();
+  let crowded: { readonly from: readonly unknown[]; readonly crowds: ReadonlyMap<string, number> } | null = null;
   const strandsHeld = new Map<number, Map<string, { readonly ends: readonly unknown[]; readonly layer: StageLayer }>>();
   const layers = new Map<number, { readonly index: SceneIndex; readonly parts: readonly StageLayer[]; readonly layer: StageLayer }>();
   const hits = new WeakMap<SceneIndex, StageHit[][]>();
@@ -153,6 +157,12 @@ export function createTileStore(): TileStore {
   const heldFor = (key: TileKey, from: { own: readonly Entity[]; around: readonly Entity[]; said: string }): Made | null => {
     const made = tiles.get(nameOf(key));
     return made !== undefined && made.said === from.said && same(made.own, from.own) && same(made.around, from.around) ? made : null;
+  };
+  /** The crowds of the world's lines, counted again only when a line or the place of one of its ends is new. */
+  const crowdsOf = (index: SceneIndex): ReadonlyMap<string, number> => {
+    const from = (index.input.ties ?? []).flatMap((t) => [index.byId.get(t.a), index.byId.get(t.b)]);
+    if (crowded === null || !same(crowded.from, from)) crowded = { from, crowds: strandCrowds(index.input.ties ?? [], (id) => index.byId.get(id)) };
+    return crowded.crowds;
   };
   const curvesOf = (index: SceneIndex) => {
     const from = [index.input.ties, index.input.words?.relations];
@@ -192,20 +202,23 @@ export function createTileStore(): TileStore {
     strands(index, rung, area) {
       const { ties, relations } = curvesOf(index); const { words, track } = index.input;
       const spoken = words !== undefined && rung >= words.fromRung ? relations : [];
-      const wanted = new Set([...ties, ...spoken].filter((c) => crosses(c, area)).map((c) => c.group));
+      const crossing = (list: readonly Curve[]) => list.filter((c) => crosses(c, area));
+      const groupOf = (c: Curve) => (rung === 0 ? c.group : '');
+      const wanted = new Set([...crossing(ties), ...crossing(spoken)].map(groupOf));
+      const crowds = crowdsOf(index); const k = 1 / rungScale(rung);
       const { focusId } = index.input;
       const groups = new Map([...wanted].sort().map((name) => [name, { near: [] as Tie[], said: [] as Tie[] }] as const));
-      for (const c of ties) groups.get(c.group)?.near.push(c.tie);
-      for (const c of spoken) groups.get(c.group)?.said.push(c.tie);
+      for (const c of rung === 0 ? ties : crossing(ties)) groups.get(groupOf(c))?.near.push(c.tie);
+      for (const c of rung === 0 ? spoken : crossing(spoken)) groups.get(groupOf(c))?.said.push(c.tie);
       const kept = strandsHeld.get(rung); const now = new Map<string, { readonly ends: readonly unknown[]; readonly layer: StageLayer }>();
       strandsHeld.set(rung, now);
       for (const [name, { near, said }] of groups) {
         const ends = [...near, ...said].flatMap((t) => [index.byId.get(t.a)!, index.byId.get(t.b)!]);
-        const from = [near.length, index.input.ties, near.some((t) => t.a === focusId || t.b === focusId) ? focusId : null, ...ends, ...(track === undefined ? [] : near.map((t) => `TIE:${t.a}|${t.b}`).filter((id) => track.has(id)))];
+        const from = [near.length, ...near.map((t) => strandCalmOf((crowds.get(tieSpanId(t.a, t.b)) ?? 0) * k)), near.some((t) => t.a === focusId || t.b === focusId) ? focusId : null, ...ends, ...(track === undefined ? [] : near.map((t) => `TIE:${t.a}|${t.b}`).filter((id) => track.has(id)))];
         const held = kept?.get(name);
         if (held !== undefined && same(held.ends, from)) { now.set(name, held); continue; }
         const layer: StageLayer = { ...buildBaseLayer({ ...index.input, entities: [...new Set(ends)], ties: near, ...(words === undefined ? {} : { words: { ...words, relations: said } }) }, rung, {
-          focus: null, around: [], strands: true, crowds: strandCrowds(index.input.ties ?? [], (id) => index.byId.get(id)),
+          focus: null, around: [], strands: true, crowds,
         }), strands: true };
         now.set(name, { ends: from, layer });
       }
