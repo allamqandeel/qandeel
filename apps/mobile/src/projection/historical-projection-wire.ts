@@ -167,6 +167,27 @@ function list<T>(value: unknown, path: string, decode: (entry: unknown, entryPat
   if (!Array.isArray(value)) return reject('MALFORMED_SHAPE', `${path}: must be an array`);
   return value.map((entry, index) => decode(entry, `${path}[${index}]`));
 }
+/**
+ * R3 WP2: a family whose entries are checked by themselves alone (topics, Readings, Moments; what is checked against another
+ * family is checked anew in every answer). The parts of the map a phone holds are the same raw objects in every answer (`map-parts`), so an
+ * entry already accepted for this family at this position or an earlier one is the same accepted value again, and an
+ * unchanged list the same list. An entry this process has not seen is decoded exactly as always.
+ */
+const accepted = new WeakMap<object, { readonly path: string; readonly tc: number; readonly value: unknown }>();
+function family<T>(value: unknown, path: string, tc: number, decode: (entry: unknown, entryPath: string) => T): readonly T[] {
+  if (!Array.isArray(value)) return reject('MALFORMED_SHAPE', `${path}: must be an array`);
+  const known = accepted.get(value);
+  if (known !== undefined && known.path === path && known.tc <= tc) return known.value as readonly T[];
+  const out = value.map((entry: unknown, index): T => {
+    const held = typeof entry === 'object' && entry !== null ? accepted.get(entry) : undefined;
+    if (held !== undefined && held.path === path && held.tc <= tc) return held.value as T;
+    const next = decode(entry, `${path}[${index}]`);
+    if (typeof entry === 'object' && entry !== null) accepted.set(entry, { path, tc, value: next });
+    return next;
+  });
+  accepted.set(value, { path, tc, value: out });
+  return out;
+}
 
 function liveFocusValue(raw: unknown, path: string): LiveFocusWireValue {
   if (!isPlainRecord(raw)) return reject('MALFORMED_SHAPE', `${path}: must be a plain object`);
@@ -205,7 +226,7 @@ function threadOrigin(raw: unknown, path: string, establishedInSession: boolean,
 
 function decodeWorld(raw: unknown, tc: number): DisclosedWorldRung {
   const world = shape(raw, 'world', WORLD_KEYS);
-  const threads = list(world.threads, 'world.threads', (entry, path): DisclosedThread => {
+  const threads = family(world.threads, 'world.threads', tc, (entry, path): DisclosedThread => {
     const thread = shape(entry, path, THREAD_KEYS);
     const home = shape(thread.home, `${path}.home`, ['x', 'y']);
     const establishedInSession = flag(thread.establishedInSession, `${path}.establishedInSession`);
@@ -227,12 +248,23 @@ function decodeWorld(raw: unknown, tc: number): DisclosedWorldRung {
   const liveFocus: DisclosedLiveFocusAtTc = { value: liveFocusValue(liveFocusRaw.value, 'world.liveFocus.value'), atSp: spOrNull(liveFocusRaw.atSp, 'world.liveFocus.atSp', tc) };
   if ((liveFocus.value.kind === 'NONE') !== (liveFocus.atSp === null) && liveFocus.value.kind !== 'NONE') return reject('INCOHERENT_FAMILY', 'world.liveFocus: a non-NONE Live Focus became effective at a Session Position');
   if (liveFocus.value.kind === 'THREAD' && !threads.some((thread) => thread.id === (liveFocus.value as { threadId: string }).threadId)) return reject('INCOHERENT_FAMILY', 'world.liveFocus: a Thread that is not known at TC');
-  const relations = decodeThreadRelations(world.relations, threads.map((thread) => thread.id)) ?? reject('INCOHERENT_FAMILY', 'world.relations: not the established relations of the disclosed topics');
+  const relations = relationsAmong(world.relations, threads) ?? reject('INCOHERENT_FAMILY', 'world.relations: not the established relations of the disclosed topics');
   return { threads, liveFocus, relations };
 }
 
 const THREAD_RELATION_KEYS = ['a', 'b', 'kind'] as const;
 const THREAD_RELATION_KINDS: readonly ThreadRelationKind[] = ['PART_OF', 'CONTAINS', 'RELATED'];
+
+/** R3 WP2: the same relations among the same topics, already accepted, are not read again. */
+const relationsAccepted = new WeakMap<object, { readonly threads: readonly DisclosedThread[]; readonly value: DisclosedThreadRelation[] | null }>();
+function relationsAmong(raw: unknown, threads: readonly DisclosedThread[]): DisclosedThreadRelation[] | null {
+  if (!Array.isArray(raw)) return null;
+  const known = relationsAccepted.get(raw);
+  if (known !== undefined && known.threads === threads) return known.value;
+  const value = decodeThreadRelations(raw, threads.map((thread) => thread.id));
+  relationsAccepted.set(raw, { threads, value });
+  return value;
+}
 
 /**
  * MAP-RECOVERY-01 FIX-2 (migration 0211): the established relations among the topics one read disclosed, as the server
@@ -282,7 +314,7 @@ function decodeThreadRung(raw: unknown, tc: number): DisclosedThreadRung {
 
 function decodeSessionRung(raw: unknown, tc: number): DisclosedSessionRung {
   const value = shape(raw, 'session.value', SESSION_RUNG_KEYS);
-  const moments = list(value.moments, 'session.value.moments', (entry, path): DisclosedMoment => {
+  const moments = family(value.moments, 'session.value.moments', tc, (entry, path): DisclosedMoment => {
     const moment = shape(entry, path, MOMENT_KEYS);
     const spanStart = integer(moment.spanStart, `${path}.spanStart`);
     const spanEnd = integer(moment.spanEnd, `${path}.spanEnd`);
@@ -330,7 +362,7 @@ function decodeSessionRung(raw: unknown, tc: number): DisclosedSessionRung {
 function decodeAnalyticalRung(raw: unknown, tc: number): DisclosedAnalyticalObjectRung {
   const value = shape(raw, 'analyticalObject.value', ANALYTICAL_RUNG_KEYS);
   const base = 'analyticalObject.value';
-  const readings = list(value.readings, `${base}.readings`, (entry, path): DisclosedReading => {
+  const readings = family(value.readings, `${base}.readings`, tc, (entry, path): DisclosedReading => {
     const reading = shape(entry, path, READING_KEYS);
     const versionAtTc = integer(reading.versionAtTc, `${path}.versionAtTc`);
     const lineage = list(reading.lineage, `${path}.lineage`, (stepRaw, stepPath): DisclosedReadingLineageStep => {

@@ -38,11 +38,12 @@
  * supplied. A stale local frame therefore cannot exist: there is no store to render until the server
  * has answered.
  */
-import { HistoricalDisclosureCache, HistoricalTransportError, type HistoricalProjectionApiClient } from '../../projection';
+import { createRegionPlanner, HistoricalDisclosureCache, HistoricalTransportError, lookOf, type HistoricalProjectionApiClient } from '../../projection';
 import { initialCameraIntent } from '../../map';
 import {
   createCanonicalStore,
   sessionPosition,
+  type CameraIntent,
   type CanonicalStateInit,
   type StoreDependencies,
 } from '../../state';
@@ -213,7 +214,7 @@ export async function bootstrapCanonicalRuntime(request: BootstrapRequest): Prom
   let initialDisclosure: InitialDisclosureDisposition = 'NOT_APPLICABLE';
   const initialTc = init.temporal.kind === 'PINNED' ? init.temporal.at : snapshot.liveHead;
   if (initialTc !== null) {
-    initialDisclosure = await answerInTime(loadInitialDisclosure(clients.projection, projection, sessionId, initialTc), () => 'NOT_FETCHED');
+    initialDisclosure = await answerInTime(loadInitialDisclosure(clients.projection, projection, sessionId, initialTc, init.camera ?? null), () => 'NOT_FETCHED');
     if (!isCurrent()) return failed({ kind: 'RETIRED' });
   }
 
@@ -291,10 +292,15 @@ async function loadInitialDisclosure(
   cache: HistoricalDisclosureCache,
   sessionId: string,
   tc: number,
+  camera: CameraIntent | null,
 ): Promise<InitialDisclosureDisposition> {
   try {
-    const disclosure = await client.fetchDisclosure(sessionId, { tc });
-    cache.hold(disclosure);
+    // R3 WP2 (AM-02): the world as it opens - every topic, and what is known around where the camera opens - in one read.
+    const at = lookOf(camera ?? initialCameraIntent());
+    const disclosures = client.parts === null || at === null
+      ? [await client.fetchDisclosure(sessionId, { tc })]
+      : (await client.fetchLiveMap(sessionId, { tc }, createRegionPlanner().look(at))).disclosures;
+    for (const disclosure of disclosures) cache.hold(disclosure);
     return 'FETCHED';
   } catch (cause) {
     if (cause instanceof HistoricalTransportError && cause.failure.kind === 'UNAVAILABLE') {

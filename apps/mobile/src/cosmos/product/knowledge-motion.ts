@@ -32,6 +32,8 @@
 
 import type { HistoricalDisclosure, HistoricalRevision, ThreadRelationKind } from '@andeel/runtime';
 
+import { detailOf } from '../../projection';
+
 /** One committed change of knowledge, in the contract's terms. Ids are the canonical ones (no scene prefix). */
 export type KnowledgeChange =
   | { readonly kind: 'TOPIC_ESTABLISHED'; readonly threadId: string }
@@ -73,7 +75,8 @@ interface WorldFacts {
   readonly threads: ReadonlyMap<string, { readonly inSession: boolean }>;
   readonly relations: ReadonlyMap<string, ThreadRelationKind>;
 }
-interface AppearanceFacts { readonly at: Revision; readonly byBinding: ReadonlyMap<string, { readonly threadId: string; readonly readingId: string; readonly current: boolean }> }
+/** R3 WP2: `detail`, the topics whose knowledge that read carried (null: every topic's). */
+interface AppearanceFacts { readonly at: Revision; readonly detail: ReadonlySet<string> | null; readonly byBinding: ReadonlyMap<string, { readonly threadId: string; readonly readingId: string; readonly current: boolean; readonly boundSp: number }> }
 interface ReadingFacts { readonly at: Revision; readonly byId: ReadonlyMap<string, string> }
 
 const pairKey = (a: string, b: string): string => `${a}|${b}`;
@@ -87,7 +90,7 @@ function worldOf(d: HistoricalDisclosure): WorldFacts {
 }
 function appearancesOf(d: HistoricalDisclosure): AppearanceFacts | null {
   if (d.thread.status !== 'DISCLOSED') return null;
-  return { at: revisionOf(d), byBinding: new Map(d.thread.value.threadReadingAppearances.map((a) => [a.bindingId, { threadId: a.threadId, readingId: a.readingId, current: a.current }] as const)) };
+  return { at: revisionOf(d), detail: detailOf(d), byBinding: new Map(d.thread.value.threadReadingAppearances.map((a) => [a.bindingId, { threadId: a.threadId, readingId: a.readingId, current: a.current, boundSp: a.boundSp }] as const)) };
 }
 function readingsOf(d: HistoricalDisclosure): ReadingFacts | null {
   if (d.analyticalObject.status !== 'DISCLOSED') return null;
@@ -173,10 +176,17 @@ export function createKnowledgeObserver(): KnowledgeObserver {
           else if (later(at, appearances.at)) {
             for (const [bindingId, next] of nextAppearances.byBinding) {
               const known = appearances.byBinding.get(bindingId);
+              // R3 WP2: knowledge of a topic that was not read before (it lay outside the regions held) is shown now, not formed now,
+              // unless it was placed there after what was last held.
+              if (known === undefined && appearances.detail !== null && !appearances.detail.has(next.threadId) && next.boundSp <= appearances.at.liveHead
+                && !changes.some((change) => change.kind === 'TOPIC_ESTABLISHED' && change.threadId === next.threadId)) continue;
               if (known === undefined) changes.push({ kind: 'KNOWLEDGE_ADDED', threadId: next.threadId, readingId: next.readingId, bindingId });
               else if (known.current !== next.current) changes.push({ kind: 'KNOWLEDGE_REVISED', threadId: next.threadId, readingId: next.readingId, bindingId });
             }
             appearances = nextAppearances;
+          } else if (same(at, appearances.at) && nextAppearances.detail !== null && appearances.detail !== null) {
+            // Another region of the same revision: what it holds is learned beside what was held.
+            appearances = { at: appearances.at, detail: new Set([...appearances.detail, ...nextAppearances.detail]), byBinding: new Map([...appearances.byBinding, ...nextAppearances.byBinding]) };
           }
         }
 

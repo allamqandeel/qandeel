@@ -30,7 +30,7 @@
  * Nothing here mounts anything. T-12 composes the bundle this produces into the Product shell;
  * T-12P deliberately leaves `FoundationShell` as the route output.
  */
-import { HistoricalProjectionApiClient } from '../projection';
+import { createMapPartStore, HistoricalProjectionApiClient, type MapPartStore } from '../projection';
 import { TemporalApiClient } from '../temporal';
 import { createAuthSessionStorage, type AuthSessionStorage } from './auth/auth-session-storage';
 import { createMobileAuthAuthority, type MobileAuthAuthority } from './auth/mobile-auth-authority';
@@ -163,6 +163,8 @@ export interface MobileRuntimeEntry {
   conversationCatalogFor(bundle: CanonicalRuntimeBundle): ConversationCatalogApiClient;
   /** Slice C (D-5, Option U): the person's CURRENT Personal World, on the same identity-bound seam. */
   currentPersonalWorldFor(bundle: CanonicalRuntimeBundle): CurrentPersonalWorldApiClient;
+  /** R3 WP2 (AM-03): the parts of the person's map this phone holds in memory, for this identity alone. */
+  mapPartsFor(bundle: CanonicalRuntimeBundle): MapPartStore;
   /**
    * W1B-01 — the account client for a bundle this coordinator produced, on the same AC-01 seam bound
    * to the bundle's own auth generation: a replaced identity's request is refused before it is issued.
@@ -349,6 +351,12 @@ export function createMobileRuntimeEntry(options: MobileRuntimeEntryOptions = {}
    * a refresh keeps the generation and the seam simply carries the new token, while a replacement
    * changes it and the seam refuses instead of authorizing a request for the wrong person.
    */
+  // R3 WP2 (AM-03): the parts of the map held for the ONE signed-in person of this generation; a new identity starts from nothing.
+  let mapParts: { readonly authGeneration: number; readonly store: MapPartStore } | null = null;
+  const mapPartsFor = (authGeneration: number): MapPartStore => {
+    if (mapParts === null || mapParts.authGeneration !== authGeneration) mapParts = { authGeneration, store: createMapPartStore() };
+    return mapParts.store;
+  };
   const authorizedFetchFor = (authGeneration: number): RuntimeHttpFetch =>
     createAuthorizedFetch({ credential, authGeneration, fetch: httpFetch });
 
@@ -389,6 +397,7 @@ export function createMobileRuntimeEntry(options: MobileRuntimeEntryOptions = {}
             baseUrl: config.apiBaseUrl,
             accessToken: NO_CAPTURED_CREDENTIAL,
             fetch: authorized,
+            parts: mapPartsFor(state.authGeneration),
           }),
         },
         runtimeGeneration: generation,
@@ -432,8 +441,9 @@ export function createMobileRuntimeEntry(options: MobileRuntimeEntryOptions = {}
       return new ConversationCatalogApiClient({ baseUrl: config.apiBaseUrl, fetch: authorizedFetchFor(bundle.authGeneration) });
     },
     currentPersonalWorldFor(bundle) {
-      return new CurrentPersonalWorldApiClient({ baseUrl: config.apiBaseUrl, fetch: authorizedFetchFor(bundle.authGeneration) });
+      return new CurrentPersonalWorldApiClient({ baseUrl: config.apiBaseUrl, fetch: authorizedFetchFor(bundle.authGeneration), parts: mapPartsFor(bundle.authGeneration) });
     },
+    mapPartsFor: (bundle) => mapPartsFor(bundle.authGeneration),
     accountFor(bundle) {
       return new AccountApiClient({ baseUrl: config.apiBaseUrl, fetch: authorizedFetchFor(bundle.authGeneration) });
     },

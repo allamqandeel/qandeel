@@ -64,8 +64,8 @@ import { createPresentationController, disclosedTrack, type PresentationControll
 import { MAP_ACTION_AUTHORITY } from '../../map';
 import { TEMPORAL_ACTION_AUTHORITY } from '../../temporal-navigation';
 import { RETURN_ACTION_AUTHORITY, type ReturnSurface } from '../../return-navigation';
-import { HistoricalProjectionApiClient } from '../../projection';
-import { sessionPosition, type CanonicalStore, type StoreDependencies } from '../../state';
+import { HistoricalProjectionApiClient, lookOf } from '../../projection';
+import { effectiveTC, sessionPosition, type CanonicalStore, type StoreDependencies } from '../../state';
 import {
   createMobileRuntimeEntry,
   type BootstrapFailure,
@@ -672,6 +672,7 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
     // the Session has none, and no surface reads it as one.
     const presentation = createPresentationController(disclosedTrack(bundle.sessionId, []));
 
+    const mapParts = entry.mapPartsFor(bundle);
     const projection = createProjectionCoordinator({
       sessionId: bundle.sessionId,
       cache: bundle.projection,
@@ -687,9 +688,21 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
           baseUrl: entry.config.apiBaseUrl,
           accessToken,
           fetch: options.httpFetch ?? ((input, init) => fetch(input, init as RequestInit) as never),
+          parts: mapParts,
         }),
       isCurrent,
+      live: {
+        parts: mapParts,
+        look: () => {
+          const state = bundle.store.getState();
+          const tc = effectiveTC(state);
+          const at = lookOf(state.camera);
+          return tc === null || at === null ? null : { ...at, tc };
+        },
+      },
     });
+    // R3 WP2 (AM-02): wherever the camera comes to rest, by hand or guided, what is known around it is made ready.
+    bundle.store.subscribe(() => projection.look());
 
     // T-13: the durable snapshot advances from the ONE store, for THIS identity and THIS Session, and
     // continues strictly above the sequence the resumed record carried. Retired with the generation.

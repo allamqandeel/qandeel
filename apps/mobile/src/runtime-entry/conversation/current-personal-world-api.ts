@@ -17,6 +17,7 @@ import {
   requestTopicCorrection, requestTopicParts, requestUnderstandingNotes, requestUnderstandingNoteSeen, requestUnitsMove,
   type KnowledgeCorrectionOutcome, type TopicCorrectionAct, type TopicPartsOutcome, type UnderstandingNotesOutcome,
 } from './knowledge-corrections-wire';
+import { isMapAnswer, type MapPartStore } from '../../projection';
 import { requestUnderstandingDeletion, type UnderstandingDeletionOutcome } from './understanding-deletion-wire';
 
 export type CurrentPersonalWorldOutcome =
@@ -42,6 +43,8 @@ export const TOPIC_CONVERSATIONS_PAGE_SIZE = 50;
 export interface CurrentPersonalWorldApiConfig {
   readonly baseUrl: string;
   readonly fetch: RuntimeHttpFetch;
+  /** R3 WP2 (AM-03): the parts of the map this phone holds. Absent: the plain read. */
+  readonly parts?: MapPartStore;
 }
 
 const THREAD_KEYS = ['id', 'home', 'name', 'origin'] as const;
@@ -103,6 +106,17 @@ function decodeRelations(value: unknown, ids: ReadonlySet<string>): DisclosedThr
   return out;
 }
 
+/** R3 WP2: an entry of a part this phone holds is the same object in every answer, and so is the topic it was accepted as. */
+const accepted = new WeakMap<object, CurrentPersonalThread>();
+function heldThread(value: unknown): CurrentPersonalThread | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const known = accepted.get(value);
+  if (known !== undefined) return known;
+  const thread = decodeThread(value);
+  if (thread !== null) accepted.set(value, thread);
+  return thread;
+}
+
 const PAGE_KEYS = ['conversations', 'next'] as const;
 const CONVERSATION_KEYS = ['sessionId', 'latestSp', 'latestAt', 'title', 'opening', 'covered'] as const;
 const CURSOR_KEYS = ['afterLatestAt', 'afterSessionId'] as const;
@@ -154,9 +168,13 @@ export class CurrentPersonalWorldApiClient {
 
   /** The caller's own current world. Ordered by the server; this client reorders nothing and derives nothing. */
   async read(): Promise<CurrentPersonalWorldOutcome> {
+    // R3 WP2 (AM-03): only the parts of the world this phone does not hold are sent; a server that does not know them answers plainly.
+    const offered = this.config.parts?.offer();
     let response: Awaited<ReturnType<RuntimeHttpFetch>>;
     try {
-      response = await this.config.fetch(`${this.config.baseUrl}/conversation/personal-world`, { method: 'GET', headers: { Accept: 'application/json' } });
+      response = await this.config.fetch(`${this.config.baseUrl}/conversation/personal-world`, { method: 'GET', headers: {
+        Accept: 'application/json', ...(offered === undefined ? {} : { 'x-andeel-map': '1', 'x-andeel-held': offered.header }),
+      } });
     } catch (cause) {
       return { kind: 'UNAVAILABLE', detail: detailOf(cause, 'the request did not complete') };
     }
@@ -168,6 +186,11 @@ export class CurrentPersonalWorldApiClient {
     } catch {
       return { kind: 'UNAVAILABLE', detail: 'the response body could not be read' };
     }
+    if (isMapAnswer(body)) {
+      const answer = offered === undefined ? null : this.config.parts?.read(body, offered.parts) ?? null;
+      if (answer === null) return { kind: 'UNAVAILABLE', detail: 'the current world is malformed' };
+      body = answer.value;
+    }
     const row = exact(body, WORLD_KEYS);
     if (row === null || typeof row.asOf !== 'string' || Number.isNaN(Date.parse(row.asOf)) || !Array.isArray(row.threads)) {
       return { kind: 'UNAVAILABLE', detail: 'the current world is malformed' };
@@ -175,7 +198,7 @@ export class CurrentPersonalWorldApiClient {
     const threads: CurrentPersonalThread[] = [];
     const seen = new Set<string>();
     for (const item of row.threads) {
-      const thread = decodeThread(item);
+      const thread = heldThread(item);
       if (thread === null || seen.has(thread.id)) return { kind: 'UNAVAILABLE', detail: 'a current-world row is malformed' };
       seen.add(thread.id);
       threads.push(thread);

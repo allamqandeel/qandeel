@@ -22,6 +22,7 @@
  */
 import type { HistoricalDisclosure, HistoricalInspectionRequest, HistoricalProjectionUnavailableCode, HistoricalSemanticDepth } from '@andeel/runtime';
 import { isSemanticDepth, isSessionPosition } from '../state';
+import { atEveryDepth, isMapAnswer, regionsHeader, type MapPartStore, type MapRegion } from './map-parts';
 import { decodeHistoricalDisclosure, decodeUnavailableBody, type HistoricalWireRejectionReason } from './historical-projection-wire';
 
 export type HistoricalTransportFailure =
@@ -51,7 +52,12 @@ export interface HistoricalProjectionApiConfig {
   /** The caller's own access token. Never read from storage by this module. */
   readonly accessToken: string;
   readonly fetch: HistoricalFetchLike;
+  /** R3 WP2: the parts this person's phone holds. Absent: the plain read, as before. */
+  readonly parts?: MapPartStore;
 }
+
+/** R3 WP2: one read of the live map - every depth it answers, or the one depth asked for when the server answers plainly. */
+export interface LiveMapAnswer { readonly disclosures: readonly HistoricalDisclosure[]; readonly whole: boolean }
 
 export interface HistoricalDisclosureRequest {
   /** An addressable Session Position: an integer >= 1. SP(0), null and the technical absence sentinel are not requests. */
@@ -86,15 +92,44 @@ function query(request: HistoricalDisclosureRequest): string {
   return `?${parts.join('&')}`;
 }
 
+/** The topics an answer carries whole: null for all of them. Anything else is not an answer. */
+function detailOfAnswer(raw: unknown): ReadonlySet<string> | null {
+  if (raw === null) return null;
+  if (!Array.isArray(raw) || !raw.every((id) => typeof id === 'string' && id !== '')) throw new HistoricalTransportError({ kind: 'MALFORMED_BODY' });
+  return new Set(raw as string[]);
+}
+
 export class HistoricalProjectionApiClient {
   constructor(private readonly config: HistoricalProjectionApiConfig) {}
 
+  /** R3 WP2: the parts this client's reads are laid out from, or null when it reads plainly. */
+  get parts(): MapPartStore | null { return this.config.parts ?? null; }
+
   /** `GET /conversation/sessions/:sessionId/historical-projection`: V for (Session, TC, depth, inspection). */
   async fetchDisclosure(sessionId: string, request: HistoricalDisclosureRequest): Promise<HistoricalDisclosure> {
+    return (await this.read(sessionId, request, null)).disclosure;
+  }
+
+  /**
+   * R3 WP2 (AM-02, AM-03): the live map for (Session, TC) - every topic, and what is known in the topics inside `regions` and
+   * in this conversation - in ONE read that serves the five depths, sending only the parts this phone does not hold. A
+   * server that does not know map answers gives the plain disclosure of the depth asked for.
+   */
+  async fetchLiveMap(sessionId: string, request: HistoricalDisclosureRequest, regions: readonly MapRegion[]): Promise<LiveMapAnswer> {
+    const { disclosure, detail, map } = await this.read(sessionId, request, regions);
+    return map ? { disclosures: atEveryDepth(disclosure, detail, regions), whole: true } : { disclosures: [disclosure], whole: false };
+  }
+
+  private async read(sessionId: string, request: HistoricalDisclosureRequest, regions: readonly MapRegion[] | null): Promise<{ readonly disclosure: HistoricalDisclosure; readonly detail: ReadonlySet<string> | null; readonly map: boolean }> {
+    const parts = regions === null ? undefined : this.config.parts;
+    const offered = parts?.offer();
     const url = `${this.config.baseUrl}/conversation/sessions/${encodeURIComponent(sessionId)}/historical-projection${query(request)}`;
     let response: Awaited<ReturnType<HistoricalFetchLike>>;
     try {
-      response = await this.config.fetch(url, { method: 'GET', headers: { Authorization: `Bearer ${this.config.accessToken}`, Accept: 'application/json' } });
+      response = await this.config.fetch(url, { method: 'GET', headers: {
+        Authorization: `Bearer ${this.config.accessToken}`, Accept: 'application/json',
+        ...(offered === undefined || regions === null ? {} : { 'x-andeel-map': '1', 'x-andeel-held': offered.header, 'x-andeel-regions': regionsHeader(regions) }),
+      } });
     } catch {
       throw new HistoricalTransportError({ kind: 'NETWORK' });
     }
@@ -110,7 +145,12 @@ export class HistoricalProjectionApiClient {
     }
     let body: unknown;
     try { body = await response.json(); } catch { throw new HistoricalTransportError({ kind: 'MALFORMED_BODY' }); }
-    const decoded = decodeHistoricalDisclosure(body);
+    const answer = parts === undefined || offered === undefined || !isMapAnswer(body) ? null : parts.read(body, offered.parts);
+    if (answer === null && isMapAnswer(body)) throw new HistoricalTransportError({ kind: 'MALFORMED_BODY' });
+    const map = answer !== null;
+    if (offered !== undefined) parts?.learn(map ? 'MAP' : 'PLAIN');
+    const detail = answer === null ? null : detailOfAnswer(answer.beside.detail);
+    const decoded = decodeHistoricalDisclosure(answer === null ? body : answer.value);
     if (!decoded.ok) throw new HistoricalTransportError({ kind: 'INVALID_PAYLOAD', reason: decoded.reason, detail: decoded.detail });
     // The requested Session, TC and depth are part of the trust boundary: a
     // well-shaped disclosure of another Session, another Session Position or
@@ -121,9 +161,9 @@ export class HistoricalProjectionApiClient {
     if (decoded.value.tc !== request.tc) {
       throw new HistoricalTransportError({ kind: 'INVALID_PAYLOAD', reason: 'INCOHERENT_HEADER', detail: `disclosure.tc: requested ${request.tc}, received ${decoded.value.tc}` });
     }
-    if (decoded.value.depth !== (request.depth ?? 'WORLD')) {
+    if (decoded.value.depth !== (map && request.inspection === undefined ? 'SOURCE_PROVENANCE' : request.depth ?? 'WORLD')) {
       throw new HistoricalTransportError({ kind: 'INVALID_PAYLOAD', reason: 'INVALID_DEPTH', detail: `disclosure.depth: requested ${request.depth ?? 'WORLD'}, received ${decoded.value.depth}` });
     }
-    return decoded.value;
+    return { disclosure: decoded.value, detail, map };
   }
 }
