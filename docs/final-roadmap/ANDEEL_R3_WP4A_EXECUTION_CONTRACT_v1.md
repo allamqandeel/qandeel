@@ -1,6 +1,6 @@
 # ANDEEL — R3 / WP4-A — عقد التنفيذ النهائي v1
 
-**الحالة:** معتمد مع تعديلات ملزمة، 2026-12-31. التنفيذ محلي فقط.
+**الحالة:** معتمد مع تعديلات ملزمة، 2026-12-31. **أُغلق هندسيًا بشرط** ([القرار](ANDEEL_R3_WP4A_CONDITIONAL_CLOSURE_AND_INTEGRATION_PO_DECISION_2026-12-31.md)، [التقرير](ANDEEL_R3_WP4A_CLOSURE_REPORT_v1.md)). A3 غير محقق ويمنع الإطلاق، ولا قبول معرفي.
 **المصدر الحاكم:** [قرار الاعتماد](ANDEEL_R3_WP4A_CONTRACT_AUTHORIZATION_PO_DECISION_2026-12-31.md) بنصه، وهو يعلو على هذا العقد عند الاختلاف.
 **الأدلة والتفاصيل:** [المقترح v1](ANDEEL_R3_WP4A_EXECUTION_CONTRACT_PROPOSAL_v1.md)، §1–§4 و§7. لا تُعاد كتابتها هنا.
 **الفرع:** `r3/wp4a-unified-foundation`، فوق وثائق إغلاق WP1 (`7ecc654a`) و`main` (`16905e74`).
