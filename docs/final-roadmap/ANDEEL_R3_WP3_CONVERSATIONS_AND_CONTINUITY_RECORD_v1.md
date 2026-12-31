@@ -73,7 +73,13 @@ Everything on a real phone, iPhone included; a second keyboard; the stop of a re
 
 ## 7. Final run
 
-RESULTS
+| Check (2026-12-31, local) | Result |
+|---|---|
+| API tests | 9,663 pass, 1 skipped. One failed in the full run (the list of in-process caches lacked the new list of replies being written); it was reviewed, listed, and its file run again |
+| Mobile tests | 4,985 pass, 3 skipped, in 415 files |
+| Root and database contracts | 3,461 pass, forward safety included (35) |
+| Types and lint | No error |
+| Paid requests | None |
 
 ## 8. New words, proposed
 
