@@ -120,7 +120,7 @@ The rules below are the repository's own, each cited to where it is stated.
 | [`apps/api/`](apps/api/README.md) | NestJS backend. `src/` holds the conversation, intelligence, memory, hypothesis, question, human-model (HIM), thread / focus / live-focus, historical-projection, post-response, runtime-events and health modules, plus `connected-worlds/` (the server-side kernel and authority services) |
 | [`apps/mobile/`](apps/mobile/README.md) | React Native + Expo client for the Living Analysis Map: `src/state`, `map`, `timeline`, `temporal-navigation`, `return-navigation`, `orientation-chrome`, `motion`, `responsive`, `integration`, `recovery`, `runtime-entry` and others |
 | [`packages/runtime/`](packages/runtime/README.md) | `@andeel/runtime`, the type-only wire contracts shared by API and mobile |
-| [`database/`](database/README.md) | PostgreSQL / Supabase: `migrations/` (0001–0327 on `main`, `0328` in R3 WP2; next `0329`), `tests/`, the `verify-migration-NNNN.mjs` verifiers and the focused-verification runner. Its README is also the canonical record of Connected Worlds `I-05` |
+| [`database/`](database/README.md) | PostgreSQL / Supabase: `migrations/` (0001–0328 on `main`; next `0329`), `tests/`, the `verify-migration-NNNN.mjs` verifiers and the focused-verification runner. Its README is also the canonical record of Connected Worlds `I-05` |
 | [`tests/`](tests/) | root static contract gates (`*-contract.test.mjs`), including `task-closure-governance-contract.test.mjs` and `forward-safety-contract.test.mjs` |
 | [`scripts/`](scripts/) | `preflight.mjs`, integration diagnostics, and the T-12 / T-13 Phase-M device-validation helpers |
 | [`infra/`](infra/README.md) | placeholder for deployment configuration |

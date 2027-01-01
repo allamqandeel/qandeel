@@ -484,6 +484,7 @@ as a side effect of another task.
 | `QAN-BL-ACT-01` | Every Approved Function Is Activated and Qualified, Not Only Merged | `R12 — Final Integrated Product Acceptance & Launch` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-CI-18` | The Expo Dependency Check Has Failed for Over Twelve Weeks | `E1 — Controlled Engineering Cleanup` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-CI-19` | Repeated Full Cycles, One Long Path, and No Required Checks on main | `R2 — CI & Engineering Efficiency` | `MEDIUM` | `CLOSED — TOMBSTONE` |
+| `QAN-BL-CI-20` | The `0196` Verifier Failed Once on a File Readable Until the End of Its Source, and Passed on the Same Commit | `E1 — Controlled Engineering Cleanup` | `LOW` | `DEFERRED — OWNED` |
 | `QAN-BL-NAV-07` | iPhone: a Tap on a World Tab Leaves the App in the Personal Conversation | `R3 — Functional Corrections & COSMOS Completion` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-ENG-01` | The Previous Map Renderer Is Still in the Code | `E1 — Controlled Engineering Cleanup` | `LOW` | `DEFERRED — OWNED` |
 
@@ -499,7 +500,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 4 — Required verification & acceptance · **Severity:** `MEDIUM` · **Release blocker:** yes
 - **Present truth:** The iPhone World gate has no full pass on the merged head: no case failed, several were not tested because a machine was not given. Evidence is lost when a job is cancelled. **R2 WP1 (local, 2026-12-29):** the evidence change is on current code and also covers the short case list added since; no iPhone run has exercised it. **Run 52610201093 (2026-12-30):** no case failed; iPhone 17 English passed; `X-PAN-ZOOMED` on the SE stays NOT TESTED because dimmed beads fall under the tool's size floor and the fixed rail covers two of five ([report](final-roadmap/ANDEEL_R2_PROGRESS_AND_COMPARISON_REPORT_v1.md) §3). **Run 52645834439 on `main` (2026-12-30): one FAIL and four more cases NOT TESTED, owned by `QAN-BL-NAV-07` (R3);** the five Arabic cases open before passed. R2 criterion 8 is NOT MET. Moved from R2 to R3 by the Product Owner on 2026-12-30, still a release blocker.
-- **Remaining work:** Keep evidence on cancellation (PR #406), correct the identity rule of one case, then one clean result. The Product Owner accepted on 2026-12-29 that real-device evidence may stand for an equivalent case; the R2 contract names which.
+- **Remaining work:** Keep evidence on cancellation (PR #406), correct the identity rule of one case, then one clean result. The Product Owner accepted on 2026-12-29 that real-device evidence may stand for an equivalent case; the R2 contract names which. R3 WP2 (pull request 457): `X-PAN-ZOOMED` on the small iPhone was not tested in either round, nor on `main`; ten World and four Replay cases were merged by exception, not as passes.
 - **Carries:** `QAN-BL-CI-01`, `QAN-BL-CI-06` (§6.1)
 - **Done when:** the exit condition of the archived entry is met, and that of each carried item. **Archive:** lines 4548–4707.
 - **Status:** `DEFERRED — OWNED`
@@ -517,7 +518,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 4 — Required verification & acceptance · **Severity:** `HIGH` · **Release blocker:** no
 - **Present truth:** No heavy-history or dense-world stress proof was found on the current COSMOS renderer; the entry still describes the I-08B1 world, which no world draws any more. HONOR evidence: 150 emerging marks covered 60% of the width and took taps. **Measured on 2026-12-31 (local database, migrations to `0326`):** when more than 256 topics have a link, `server_read_thread_relations_v1` (`0213`) refuses, and with it both map reads: the Personal map does not open. 256 answered, 257 refused.
-- **Progress (R3 WP2, 2026-12-31; [accepted conditionally as engineering](final-roadmap/ANDEEL_R3_WP3_WP2_INTEGRATION_AND_WP4B_PREPARATION_PO_DECISION_2026-12-31.md), local, not merged):** the target is 1,000 topics in full and 5,000 to open, move and search. `0328` removes the 256 limit and Shared's 400, the phone draws the parts near the camera, and HONOR was measured at 150 to 5,000 topics ([report](final-roadmap/ANDEEL_R3_WP2_CLOSURE_REPORT_v1.md)).
+- **Progress (R3 WP2, 2026-12-31; [accepted conditionally as engineering and merged](final-roadmap/ANDEEL_R3_WP2_FINAL_MERGE_AND_WP4B_EXECUTION_PO_DECISION_2027-01-01.md), pull request 457):** the target is 1,000 topics in full and 5,000 to open, move and search. `0328` removes the 256 limit and Shared's 400, the phone draws the parts near the camera, and HONOR was measured at 150 to 5,000 topics ([report](final-roadmap/ANDEEL_R3_WP2_CLOSURE_REPORT_v1.md)).
 - **Remaining work:** iPhone; on a phone in WP7: a large Shared World, Timeline, and the camera, Replay, Timeline and video together in a large dense world; in R10: an answer to a touch up to 0.3 s late at 1,000 topics and 0.6 s at 5,000, some drags over 100 ms at 150, memory on other devices, and more than 5,000 topics; Public's field read gives at most 400 topics of one area, in order of place, and says nothing of the rest (Public's own stage). Part of **Knowledge World Scalability, Navigation & Live Understanding** (Roadmap §5).
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 870–913.
 - **Status:** `DEFERRED — OWNED`
@@ -573,7 +574,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-VIS-06` — Personal World: Topic Names Crowd Each Other Where Topics Gather, and Choosing a Topic or Moving Between Topics Is Hard
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `MEDIUM` · **Release blocker:** no
-- **Present truth:** Addressed in R3 WP2 (2026-12-31; local, not merged): a drawn name opens its topic, a touch between close topics brings the map closer, topics are found by name and by relation, and relation lines calm where they crowd ([report](final-roadmap/ANDEEL_R3_WP2_CLOSURE_REPORT_v1.md)).
+- **Present truth:** Addressed in R3 WP2 (merged 2027-01-01): a drawn name opens its topic, a touch between close topics brings the map closer, topics are found by name and by relation, and relation lines calm where they crowd ([report](final-roadmap/ANDEEL_R3_WP2_CLOSURE_REPORT_v1.md)).
 - **Remaining work:** The Product Owner's acceptance on the phone, and iPhone. Part of **Knowledge World Scalability, Navigation & Live Understanding** (Roadmap §5).
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 7885–7907.
 - **Status:** `DEFERRED — OWNED`
@@ -1337,7 +1338,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 - **Owner:** `R9a — AI Economy & Cost Audit` · **Class:** 3 — Production & launch readiness · **Severity:** `HIGH` · **Release blocker:** yes
 - **Present truth:** No reviewed rates for the providers in use are registered in the cost ledger.
-- **Remaining work:** Rates; the measured cost of text, voice, calls, knowledge, Replay and hosting for light, normal and heavy use; cache reuse. **Mandatory in R3 WP4-B, before launch ([decision](final-roadmap/ANDEEL_R3_WP3_COPY_APPROVAL_AND_OUTSTANDING_DECISIONS_PO_DECISION_2026-12-31.md) §2; measured growth and a proposed correction in the [WP4-B proposal](final-roadmap/ANDEEL_R3_WP4B_CONTRACT_PROPOSAL_v1.md) §3, [approved with amendments](final-roadmap/ANDEEL_R3_WP3_MERGE_WP2_INTEGRATION_AND_WP4B_AUTHORIZATION_PO_DECISION_2026-12-31.md) §4, not built yet):** after each exchange the background reading sends the whole conversation again (migration `0066`), so the cost of a long conversation grows roughly with the square of its length. WP4-B measures and corrects it with no limit on length, no summary that loses meaning or evidence and no second knowledge store, and compares quality, cost and speed before and after. The full audit stays in R9a.
+- **Remaining work:** Rates; the measured cost of text, voice, calls, knowledge, Replay and hosting for light, normal and heavy use; cache reuse. **Mandatory in R3 WP4-B, before launch ([decision](final-roadmap/ANDEEL_R3_WP3_COPY_APPROVAL_AND_OUTSTANDING_DECISIONS_PO_DECISION_2026-12-31.md) §2; measured growth and a proposed correction in the [WP4-B proposal](final-roadmap/ANDEEL_R3_WP4B_CONTRACT_PROPOSAL_v1.md) §3, [approved with amendments](final-roadmap/ANDEEL_R3_WP3_MERGE_WP2_INTEGRATION_AND_WP4B_AUTHORIZATION_PO_DECISION_2026-12-31.md) §4, being built locally since 2027-01-01):** after each exchange the background reading sends the whole conversation again (migration `0066`), so the cost of a long conversation grows roughly with the square of its length. WP4-B measures and corrects it with no limit on length, no summary that loses meaning or evidence and no second knowledge store, and compares quality, cost and speed before and after. The full audit stays in R9a.
 - **Carries:** `QAN-BL-INTEL-23` (§6.1)
 - **Done when:** A month of each use has a measured cost.
 - **Source:** Decision §10 R9a. Admitted by R1 (2026-12-29).
@@ -1508,6 +1509,15 @@ After R11 and before R12 ([decision of 2026-12-30](final-roadmap/ANDEEL_R3_DIREC
 - **Remaining work:** Reconcile the versions or state the accepted difference.
 - **Done when:** The check is green, or fails only on a new difference.
 - **Source:** CI history (run 52321675337). Admitted by R1 (2026-12-29).
+- **Status:** `DEFERRED — OWNED`
+
+### `QAN-BL-CI-20` — The `0196` Verifier Failed Once on a File Readable Until the End of Its Source, and Passed on the Same Commit
+
+- **Owner:** `E1 — Controlled Engineering Cleanup` · **Class:** 5 — Parallel engineering improvement · **Severity:** `LOW` · **Release blocker:** no
+- **Present truth:** API CI run 53074055618 on `4e556be6` failed at one of 33 scenarios, V31r5 / V12 / V14 ("every successful read happened before E"); the one rerun on the same commit passed. **Cause not established.** A possible one: `server_read_transient_media_v1` checks the clock and then reports a later reading of it, so an allowed read can carry a time after E. The log kept neither time.
+- **Remaining work:** Keep both times in the message, establish the cause, then correct the verifier or the function. If a read was really allowed after E, it is a privacy defect and its severity rises.
+- **Done when:** The cause is established and what it asks for is corrected.
+- **Source:** Product Owner decision of 2027-01-01 §2 ([text](final-roadmap/ANDEEL_R3_WP2_FINAL_MERGE_AND_WP4B_EXECUTION_PO_DECISION_2027-01-01.md)). Admitted by R3 WP4-B.
 - **Status:** `DEFERRED — OWNED`
 
 ### `QAN-BL-CI-10` — Interrupted `forward-safety-contract` Mirrors in `%TEMP%` Hold Junctions to the Shared `node_modules`; Removing Them Naively Can Delete the Shared Tree
@@ -1723,7 +1733,7 @@ Two closures explain rules of this register, so their sentence stays here:
 Generated from the index; the governance check recomputes them.
 
 - **Index:** 252 items.
-- `DEFERRED — OWNED`: 118
+- `DEFERRED — OWNED`: 119
 - `VALIDATION — OPEN`: 3
 - `OPEN — UNASSIGNED`: 0
 - `MERGED — CARRIED`: 45
