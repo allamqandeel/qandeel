@@ -35,10 +35,11 @@ export type ReminderOutcome = 'APPLIED' | 'PAST' | 'NOT_FOUND' | 'FULL' | 'NOT_N
 /** One line of the person's own list. */
 export interface MyReminder {
   readonly id: string;
-  /** null: its words hold what they asked to forget (0341). */
+  /** null: withheld (0341), because its words hold what they asked to forget (`forgotten`), or only until that is known. */
   readonly what: string | null;
   readonly dueAt: string;
   readonly version: number;
+  readonly forgotten: boolean;
 }
 
 /** The person's message whose reply asks for them. */

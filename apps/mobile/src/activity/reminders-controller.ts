@@ -55,7 +55,8 @@ export function createRemindersController({ transport, isCurrent }: { readonly t
       return () => listeners.delete(listener);
     },
     open() {
-      publish({ ...state, status: state.status === 'READY' ? 'READY' : 'LOADING', notice: null });
+      // (as the feed: what was read before may hold words the reader has asked to forget since)
+      publish({ ...state, status: 'LOADING', reminders: [], notice: null });
       void read();
     },
     async cancel(reminder) {

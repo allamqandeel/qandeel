@@ -5569,7 +5569,8 @@ node --env-file-if-exists=.env database/verify-migration-0340.mjs
 ## 0341 — R3 WP5: a reminder never brings back what the person asked to forget
 
 - **What changed.** The search of a forgetting (0310) is shown the waiting reminders among what is kept, in the same request. One that Luna names is not cancelled:
-  its words are withheld from her, from the person's list and from its arrival (`reminder_private.withheld_v1`). Words given after the forgetting are new.
+  its words are withheld from her, from the person's list and from its arrival (`reminder_private.withheld_v1`). Words given after the forgetting are new. One that arrived before loses them in Activity;
+  from the yes until she has read it, a reminder says «تذكير» alone everywhere; a data copy prepared before is prepared again (`reminder_private.follow_forgetting_v1`).
 - **Corrected.** What is due is found by its index. `0340` compared with `clock_timestamp()`, which no index can answer, so each ask read the waiting reminders of
   every person: 66 ms at 200,000, now 0.2 ms.
 - **Deployment order.** Before the API. An API of before it reads a reminder without words as the text `null`, so the two go together. **The next migration is 0342.**

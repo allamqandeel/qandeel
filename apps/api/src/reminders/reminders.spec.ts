@@ -167,8 +167,8 @@ describe('what Luna is told', () => {
 describe('their own list', () => {
   it('reads and cancels as the person, and refuses a request it cannot read', async () => {
     const { reminders, request } = service();
-    request.mockResolvedValueOnce([{ id: ID, what: 'العيادة', due_at: '2027-01-05T07:00:00+00:00', version: 3 }]).mockResolvedValueOnce('CANCELLED');
-    expect(await reminders.list('token')).toEqual({ reminders: [{ id: ID, what: 'العيادة', dueAt: '2027-01-05T07:00:00.000Z', version: 3 }] });
+    request.mockResolvedValueOnce([{ id: ID, what: 'العيادة', due_at: '2027-01-05T07:00:00+00:00', version: 3, forgotten: false }]).mockResolvedValueOnce('CANCELLED');
+    expect(await reminders.list('token')).toEqual({ reminders: [{ id: ID, what: 'العيادة', dueAt: '2027-01-05T07:00:00.000Z', version: 3, forgotten: false }] });
     expect(await reminders.cancel('token', ID, { version: 3 })).toEqual({ outcome: 'CANCELLED' });
     expect(request).toHaveBeenLastCalledWith('token', 'rpc/cancel_my_reminder_v1', { method: 'POST', body: JSON.stringify({ p_reminder_id: ID, p_version: 3 }) });
     for (const [id, body] of [['x', { version: 1 }], [ID, {}], [ID, null], [ID, { version: 0 }], [ID, { version: '3' }]] as const) await expect(reminders.cancel('token', id, body)).rejects.toThrow('Invalid reminder.');

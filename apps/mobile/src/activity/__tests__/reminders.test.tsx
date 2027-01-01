@@ -19,7 +19,7 @@ afterEach(async () => {
   jest.clearAllMocks();
 });
 
-const reminder = (what: string): WaitingReminder => ({ id: itemId(), what, dueAt: '2027-03-04T07:00:00.000Z', version: 2 });
+const reminder = (what: string): WaitingReminder => ({ id: itemId(), what, dueAt: '2027-03-04T07:00:00.000Z', version: 2, forgotten: false });
 function controller(answers: readonly RemindersOutcome[], cancelled: ReminderCancelOutcome = { kind: 'CANCELLED' }) {
   const left = [...answers];
   const readReminders = jest.fn(async () => (left.length > 1 ? left.shift()! : left[0]!));
@@ -27,6 +27,14 @@ function controller(answers: readonly RemindersOutcome[], cancelled: ReminderCan
   return { readReminders, cancelReminder, controller: createRemindersController({ transport: { readReminders, cancelReminder }, isCurrent: () => true }) };
 }
 const list = (...reminders: WaitingReminder[]): RemindersOutcome => ({ kind: 'READ', reminders });
+
+it('opened again, nothing read before is shown while it is read again (0341)', async () => {
+  const c = controller([list(reminder('السلفة')), new Promise(() => undefined) as never]);
+  c.controller.open();
+  await waitFor(() => expect(c.controller.getState().reminders).toHaveLength(1));
+  c.controller.open();
+  expect(c.controller.getState().reminders).toEqual([]);
+});
 
 describe.each<ChromeLanguage>(['ar', 'en'])('waiting reminders — %s', (language) => {
   const copy = remindersCopy(language);
@@ -39,9 +47,10 @@ describe.each<ChromeLanguage>(['ar', 'en'])('waiting reminders — %s', (languag
   });
 
   it('one whose words hold what the reader asked to forget stands without them, and can be cancelled (0341)', async () => {
-    const one: WaitingReminder = { ...reminder('x'), what: null };
-    const view = await render(<WaitingReminders controller={controller([list(one)]).controller} language={language} />);
+    const one: WaitingReminder = { ...reminder('x'), what: null, forgotten: true };
+    const view = await render(<WaitingReminders controller={controller([list(one, { ...reminder('y'), what: null, dueAt: '2027-03-05T08:00:00.000Z' })]).controller} language={language} />);
     await waitFor(() => expect(view.getByText(copy.forgotten)).toBeTruthy());
+    expect(view.getByText(copy.held)).toBeTruthy(); // not known yet: it does not say it was forgotten
     expect(view.getByText(reminderTime(one.dueAt, language))).toBeTruthy();
     expect(view.getByTestId(`andeel-waiting-reminder-${one.id}-cancel`)).toBeTruthy();
   });
