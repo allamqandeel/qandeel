@@ -5,7 +5,7 @@ import { ActivityApiClient, createManualForegroundSignal } from '../../runtime-e
 import { createActivityAttentionController, type AttentionTransport } from '../attention-controller';
 import { PRODUCTION_CALL_TRUTH } from '../call-truth';
 import { decidePresentation, type PresentationContext } from '../presentation';
-import { PREFERENCES, candidate, item, snapshot } from '../__fixtures__/activity';
+import { PREFERENCES, candidate, item, itemId, snapshot } from '../__fixtures__/activity';
 
 const CONVERSATION: PresentationContext = { foreground: true, surface: 'CONVERSATION', call: PRODUCTION_CALL_TRUTH, showing: false };
 
@@ -33,6 +33,20 @@ describe('the presentation law', () => {
     expect(decidePresentation([personal], CONVERSATION)).toEqual({ kind: 'SETTLE', settled: [personal] });
     // …but the same event strips over General Settings, a different non-Analysis surface.
     expect(decidePresentation([personal], { ...CONVERSATION, surface: 'SETTINGS' }).kind).toBe('PRESENT');
+  });
+
+  it('R3 WP5: a reminder the reader asked for is shown wherever they are but the Analysis, and two at once are both shown, one after the other', () => {
+    const reminder = (id: string) => candidate({ id, category: 'QANDEEL', speaker: 'QANDEEL' }, { interruptionClass: 2, contextKind: 'PERSONAL', callSafe: true });
+    const context = { foreground: true, call: PRODUCTION_CALL_TRUTH, showing: false } as const;
+    const first = reminder(itemId());
+    const second = reminder(itemId());
+    const ordinary = candidate({}, { interruptionClass: 3 });
+    for (const surface of ['CONVERSATION', 'ACTIVITY', 'UNDERSTANDING'] as const) expect(decidePresentation([first], { ...context, surface })).toMatchObject({ kind: 'PRESENT', form: 'ORDINARY', presented: first });
+    expect(decidePresentation([first], { ...context, surface: 'ANALYSIS' })).toEqual({ kind: 'WAIT' });
+    const both = decidePresentation([first, second, ordinary], { ...context, surface: 'SETTINGS' });
+    expect(both).toMatchObject({ kind: 'PRESENT', settled: [ordinary] });
+    // What ANDEEL began on its own in this conversation is there in place, as before.
+    expect(decidePresentation([{ ...first, callSafe: false }], { ...context, surface: 'CONVERSATION' })).toMatchObject({ kind: 'SETTLE' });
   });
 
   it('Activity represents every item in place', () => {

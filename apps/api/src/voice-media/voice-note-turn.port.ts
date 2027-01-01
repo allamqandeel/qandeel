@@ -12,6 +12,8 @@ export const VOICE_NOTE_TURN_RUNNER = Symbol('VOICE_NOTE_TURN_RUNNER');
 /** S8B-04 (CP2): the automatic voice reply the turn's reply is released into while it is generated (D-S2 / D-S3). */
 export interface VoiceNoteTurnRunOptions {
   readonly liveReply?: LiveReplySink;
+  /** The phone's validated IANA zone, as a typed turn carries it (R3 WP5): without it "nine o'clock" is no moment. */
+  readonly timeZone?: string;
 }
 
 export interface VoiceNoteTurnRunner {

@@ -39,9 +39,16 @@ export type PresentationDecision =
   /** One strip; the rest settled. `form` is the ordinary strip, or — only during a known Live Call — the call-safe one. */
   | { readonly kind: 'PRESENT'; readonly form: 'ORDINARY' | 'CALL_SAFE'; readonly presented: InterruptionCandidate; readonly settled: readonly InterruptionCandidate[] };
 
+/**
+ * R3 WP5: a reminder the reader asked for at an exact time (the one call-safe Personal exception). It changes nothing on any surface by itself, so no
+ * surface stands for it, and one is never given up because another arrived with it: each is shown, one after the other.
+ */
+const isRequestedReminder = (candidate: InterruptionCandidate): boolean => candidate.callSafe && candidate.contextKind === 'PERSONAL';
+
 /** The originating context IS the surface in front: the event lands there in place (P3 §15). */
 export function isInPlace(candidate: InterruptionCandidate, surface: ProductSurface): boolean {
   // Activity represents every item in place. The Personal Conversation is the Personal context's own surface.
+  if (isRequestedReminder(candidate)) return false;
   return surface === 'ACTIVITY' || (surface === 'CONVERSATION' && candidate.contextKind === 'PERSONAL');
 }
 
@@ -66,5 +73,5 @@ export function decidePresentation(candidates: readonly InterruptionCandidate[],
   const inPlace = candidates.filter((candidate) => isInPlace(candidate, context.surface));
   const strip = rank(candidates.filter((candidate) => !isInPlace(candidate, context.surface)));
   if (strip.length === 0) return { kind: 'SETTLE', settled: inPlace };
-  return { kind: 'PRESENT', form: 'ORDINARY', presented: strip[0], settled: [...inPlace, ...strip.slice(1)] };
+  return { kind: 'PRESENT', form: 'ORDINARY', presented: strip[0], settled: [...inPlace, ...strip.slice(1).filter((candidate) => !isRequestedReminder(candidate))] };
 }

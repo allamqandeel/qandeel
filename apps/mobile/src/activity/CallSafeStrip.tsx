@@ -36,7 +36,7 @@ export function CallSafeStrip({ item, language, onDismiss }: CallSafeStripProps)
   const palette = usePalette();
   const copy = activityCopy(language);
   const writing = language === 'ar' ? 'rtl' : 'ltr';
-  const sentence = pick(item.body, language);
+  const sentence = item.secondary === null ? pick(item.body, language) : `${pick(item.body, language)} ${pick(item.secondary, language)}`;
   useEffect(() => {
     AccessibilityInfo.announceForAccessibility(`${copy.callSafeRegion}: ${sentence}`);
     // Announced once, on appearance.

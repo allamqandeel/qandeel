@@ -5603,8 +5603,35 @@ node --env-file-if-exists=.env database/verify-migration-0331.mjs
 - **One command expected.** `background_turn_commands_v1` and `history_material_in_session_v1` take the command that was carried out before the one that only asked.
 - **Retired.** The one-command rule. No row is changed or removed.
 - **Deployment order.** Before the API. An API of before it works as it did: it never opens a request beside an answer.
-  **The next migration is 0333.**
+  **0340 follows.**
 
 ```sh
 node --env-file-if-exists=.env database/verify-migration-0332.mjs
+```
+
+## 0340 — R3 WP5: reminders the person asks for
+
+- **What changed.** `reminder_private.reminders` keeps what a person asked to be reminded of and when. `server_apply_reminders_v1` carries out the lines of one reply, all
+  or none, once however often it is sent; `server_reply_reminders_v1` is what the reply is told; `server_fire_due_reminders_v1` tells each due reminder once, as an
+  Activity item and notification intents, however many servers ask. `list_my_reminders_v1` and `cancel_my_reminder_v1` are the person's own.
+- **Edited, by exact text.** The push planning (a requested reminder is not held for a minute), the person's copy of their data (one section). `own_opening_session_v1`
+  also answers for a reminder. The verifiers that pin the export undo that section first (`pmc-0318-anchor.mjs`).
+- **Kept.** A cancelled reminder keeps no words; an arrived one is removed after 90 days; account deletion removes all.
+- **Deployment order.** The migration is applied before the API; an API of before it keeps working. `0329` to `0339` are left to R3 WP4-B: where `0340` is applied
+  first, they still apply after it: shown on a local copy with `0329` to `0332`. **0341 follows.**
+
+```sh
+node --env-file-if-exists=.env database/verify-migration-0340.mjs
+```
+
+## 0341 — R3 WP5: a reminder never brings back what the person asked to forget
+
+- **What changed.** The search of a forgetting (0310) is shown the waiting reminders among what is kept, in the same request. One that Luna names is not cancelled:
+  its words are withheld from her, from the person's list and from its arrival (`reminder_private.withheld_v1`). Words given after the forgetting are new.
+- **Corrected.** What is due is found by its index. `0340` compared with `clock_timestamp()`, which no index can answer, so each ask read the waiting reminders of
+  every person: 66 ms at 200,000, now 0.2 ms.
+- **Deployment order.** Before the API. An API of before it reads a reminder without words as the text `null`, so the two go together. **The next migration is 0342.**
+
+```sh
+node --env-file-if-exists=.env database/verify-migration-0341.mjs
 ```

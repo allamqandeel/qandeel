@@ -73,6 +73,9 @@ export function AttentionStrip({ item, language, top, insets, onEnter, onDismiss
   const writing = language === 'ar' ? 'rtl' : 'ltr';
   const source = sourceOf(item, language);
   const sentence = pick(item.body, language);
+  // A late reminder names its own time (R3 WP5, D9).
+  const secondary = item.secondary === null ? null : pick(item.secondary, language);
+  const whole = secondary === null ? sentence : `${sentence} ${secondary}`;
   const [held, setHeld] = useState(false);
   const leaving = useRef(false);
 
@@ -80,7 +83,7 @@ export function AttentionStrip({ item, language, top, insets, onEnter, onDismiss
   useEffect(() => {
     shown.set(withTiming(1, { duration: reduceMotion ? STRIP_TIMING.reducedAppearMs : STRIP_TIMING.appearMs, reduceMotion: ReduceMotion.Never }));
     // Announced once, when it appears.
-    AccessibilityInfo.announceForAccessibility(`${copy.stripRegion}: ${source}. ${sentence}`);
+    AccessibilityInfo.announceForAccessibility(`${copy.stripRegion}: ${source}. ${whole}`);
     // The item changes only for a new strip, which is a new mount; the announcement must not repeat on re-render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -119,7 +122,7 @@ export function AttentionStrip({ item, language, top, insets, onEnter, onDismiss
       <Pressable
         testID="andeel-attention-strip-body"
         accessibilityRole="button"
-        accessibilityLabel={`${source}${language === 'ar' ? '، ' : ', '}${sentence}`}
+        accessibilityLabel={`${source}${language === 'ar' ? '، ' : ', '}${whole}`}
         accessibilityLanguage={language}
         onPress={() => leave(onEnter)}
         onPressIn={() => setHeld(true)}
@@ -134,6 +137,7 @@ export function AttentionStrip({ item, language, top, insets, onEnter, onDismiss
           <Text numberOfLines={2} style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>
             {sentence}
           </Text>
+          {secondary === null ? null : <Text numberOfLines={2} style={{ ...typeStyle('metadata'), color: palette.tertiary, writingDirection: writing }}>{secondary}</Text>}
         </View>
       </Pressable>
       {/* Dismiss: the approved words, as the act's visible label (no P2 close glyph is ported by A3-01). */}

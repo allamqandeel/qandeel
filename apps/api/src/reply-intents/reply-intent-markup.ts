@@ -17,12 +17,15 @@
  *   [[mem:OPEN | question: q | meant: OTHER or UNCLEAR]]          the question stays open (R3 WP4-A): the message is about another matter,
  *                                                                 or could be meant either way. It begins the reply too; nothing is done,
  *                                                                 nothing waits for it, and it overrules an answer in the same reply
+ *   [[rem:SET | at: YYYY-MM-DD HH:MM | what: words]]              a reminder the person asked for, to make, change or cancel (R3 WP5, 0340);
+ *   [[rem:CHANGE | item: T1 | at: ... | what: ...]]               one line each. They BEGIN the reply: the app carries them out before
+ *   [[rem:CANCEL | item: T1]]                                     any word after them is shown or heard, and says so when it could not
  * This module is the ONE parser of that channel. It runs on EVERY Personal reply path — typed, voice note and live call —
  * and, on the spoken paths, IN FRONT of the speech parser (speech-markup.ts), so an intent marker is never shown, spoken,
  * stored with the reply, put in the model's history or read by any intelligence.
  *
  * The certainty rules (S8B-04 CP1 brief C, RECOVERY-01 Task 8), as v1.2 (FIX-2) narrowed rule 3:
- *   1. Only a marker PROVEN to be one is removed: an exact opener (`[[act:` / `[[pref:` / `[[mem:`, case sensitive), content of
+ *   1. Only a marker PROVEN to be one is removed: an exact opener (`[[act:` / `[[pref:` / `[[mem:` / `[[rem:`, case sensitive), content of
  *      1–2400 characters with no bracket (v1.2: line breaks allowed, so a drafted text may have paragraphs), and its own
  *      `]]`. Any other `[[` is the reply's own text.
  *   2. A removal never merges two words: a marker with a letter or digit on both sides makes the reply MALFORMED.
@@ -40,8 +43,8 @@
  *           Neither is ever a word of a reply; a `[[wiki]]`, a lone `[[`, a `|` or a `<` in prose stay text;
  *        b. the end block: an intent marker that ends its line is the "one line at the very end of your reply" the guidance
  *           prescribes, so after it only further intent markers may follow; the first other content ends the message (an
- *           inline marker with words after it on its own line stays inline, rule 4). A mem:ANSWER or mem:OPEN that begins the reply is no end
- *           block: the reply follows it;
+ *           inline marker with words after it on its own line stays inline, rule 4). The mem:ANSWER, mem:OPEN and rem lines that begin
+ *           the reply are no end block: the reply follows them;
  *        c. a glued residue: a markup character (a bracket, brace, angle, pipe, backslash, caret, tilde or backtick)
  *           directly after a marker's closing `]]` (`[[act:X]]\|final`, `[[act:X]][][]`); words and punctuation after a
  *           marker stay the reply's own (rule 4).
@@ -51,12 +54,12 @@
  * removed all the same and simply not acted on (counted).
  */
 
-const OPENERS = ['[[act:', '[[pref:', '[[mem:'] as const;
+const OPENERS = ['[[act:', '[[pref:', '[[mem:', '[[rem:'] as const;
 /** The longest marker content (v1.2: a Public draft's title 100 and text 2000, with the kind and its separators). */
 export const MAX_MARKER_CONTENT = 2400;
-const CLOSED_MARKER = /\[\[(act|pref|mem):([^[\]]{1,2400})\]\]/gu;
-const CLOSED_MARKER_AT = /^\[\[(?:act|pref|mem):[^[\]]{1,2400}\]\]/u;
-const ANY_OPENER = /\[\[(?:act|pref|mem):/u;
+const CLOSED_MARKER = /\[\[(act|pref|mem|rem):([^[\]]{1,2400})\]\]/gu;
+const CLOSED_MARKER_AT = /^\[\[(?:act|pref|mem|rem):[^[\]]{1,2400}\]\]/u;
+const ANY_OPENER = /\[\[(?:act|pref|mem|rem):/u;
 const WORD_CHAR = /[\p{L}\p{N}ً-ْٰ]/u;
 /** Rule 5a: a closing role token or a special token, by its opening shape (decided as soon as the letter after it arrives). */
 const PROTOCOL_DELIMITER = /\[\[\/\p{L}|<\|\p{L}/u;
@@ -122,6 +125,8 @@ export interface ReplyIntents {
   readonly answer?: RawMemoryAnswer;
   /** R3 WP4-A: she read the message as leaving the open question unsettled. Nothing is done about it. */
   readonly leftOpen?: 'OTHER' | 'UNCLEAR';
+  /** R3 WP5: the reminders it makes, changes or cancels, in order, and how many of its lines could not be read. Absent: it wrote none. */
+  readonly reminders?: { readonly requests: readonly RawActionIntent[]; readonly unreadable: number };
 }
 
 export interface ReplyIntentCounts {
@@ -196,6 +201,8 @@ export function stripReplyIntentMarkup(whole: string, options: { readonly final?
   let answer: RawMemoryAnswer | undefined;
   let leftOpen: ReplyIntents['leftOpen'];
   const preferences: RawPreferenceIntent[] = [];
+  const reminders: RawActionIntent[] = [];
+  let unreadableReminders = 0;
   let ignoredActions = 0;
   let ignoredPreferences = 0;
   for (const match of raw.matchAll(CLOSED_MARKER)) {
@@ -228,6 +235,10 @@ export function stripReplyIntentMarkup(whole: string, options: { readonly final?
       memory ??= parseMemoryContent(match[2]) ?? undefined;
       answer ??= parseMemoryAnswer(match[2]) ?? undefined;
       leftOpen ??= LEFT_OPEN.exec(match[2])?.[1] as ReplyIntents['leftOpen'];
+    } else if (match[1] === 'rem') {
+      const parsed = parseActionContent(match[2]);
+      if (parsed === null) unreadableReminders += 1;
+      else reminders.push(parsed);
     } else {
       const parsed = parsePreferenceContent(match[2]);
       if (parsed === null || preferences.length >= MAX_PREFERENCE_MARKERS) ignoredPreferences += 1;
@@ -244,17 +255,22 @@ export function stripReplyIntentMarkup(whole: string, options: { readonly final?
     if (!final || isWordChar(leftover > 0 ? out[leftover - 1] : undefined)) return { kind: 'MALFORMED', reason: 'UNCLOSED_MARKER' };
     if (out.startsWith('[[act:', leftover)) ignoredActions += 1;
     else if (out.startsWith('[[pref:', leftover)) ignoredPreferences += 1;
+    else if (out.startsWith('[[rem:', leftover)) unreadableReminders += 1;
     out = out.slice(0, leftover).replace(/\s+$/u, '');
     truncatedTail = 1;
     markers += 1;
   }
   // Rule 5: nothing beyond the message is read; an action opener there is only counted, so a claim is never left silent.
   // The message's own whitespace stays exactly as rules 1–4 leave it (a stream has already passed it on; callers trim).
-  if (messageEnd !== null) ignoredActions += whole.slice(messageEnd.at).split('[[act:').length - 1;
+  if (messageEnd !== null) {
+    ignoredActions += whole.slice(messageEnd.at).split('[[act:').length - 1;
+    unreadableReminders += whole.slice(messageEnd.at).split('[[rem:').length - 1;
+  }
   return {
     kind: 'OK',
     text: out,
-    intents: { action, preferences, ...(ignoredActions > 0 ? { rejectedActions: ignoredActions } : {}), ...(memory ? { memory } : {}), ...(leftOpen ? { leftOpen } : answer ? { answer } : {}) },
+    intents: { action, preferences, ...(ignoredActions > 0 ? { rejectedActions: ignoredActions } : {}), ...(memory ? { memory } : {}), ...(leftOpen ? { leftOpen } : answer ? { answer } : {}),
+      ...(reminders.length + unreadableReminders > 0 ? { reminders: { requests: reminders, unreadable: unreadableReminders } } : {}) },
     counts: { markers, ignoredActions, ignoredPreferences, truncatedTail },
     ...(messageEnd === null ? {} : { beyond: messageEnd }),
   };
@@ -268,6 +284,7 @@ export function stripReplyIntentMarkup(whole: string, options: { readonly final?
 export function findMessageEnd(raw: string, final = true): ReplyMessageEnd | null {
   const delimiter = raw.search(PROTOCOL_DELIMITER);
   const limit = delimiter >= 0 ? delimiter : raw.length;
+  const begins = BEGINNING_LINES.exec(raw)![0].length;
   let block = false;
   let previousEnd = 0;
   for (const match of raw.slice(0, limit).matchAll(CLOSED_MARKER)) {
@@ -277,7 +294,7 @@ export function findMessageEnd(raw: string, final = true): ReplyMessageEnd | nul
     }
     const end = match.index + match[0].length;
     if (end < limit && MARKUP_CHAR.test(raw[end])) return { boundary: 'GLUED_RESIDUE', at: end };
-    if (!block && /^[ \t]*\r?\n/u.test(raw.slice(end, limit)) && match.index !== QUESTION_LINE_BEGINS.exec(raw)?.[0].length) block = true;
+    if (!block && /^[ \t]*\r?\n/u.test(raw.slice(end, limit)) && match.index >= begins) block = true;
     previousEnd = end;
   }
   if (block) {
@@ -302,12 +319,15 @@ export function parseMemoryContent(content: string): RawMemoryIntent | null {
 
 /** (A spoken reply may open with its speech marker, which is not a word of it.) */
 const ANSWER_BEGINS = /^\s*(?:\[\[speech:[^\]]*\]\]\s*)?(?=\[\[mem:\s*ANSWER\b)/u;
-/** The line that says what became of the open question, either way: the reply follows it, so it ends nothing (rule 5b). */
-const QUESTION_LINE_BEGINS = /^\s*(?:\[\[speech:[^\]]*\]\]\s*)?(?=\[\[mem:\s*(?:ANSWER|OPEN)\b)/u;
+/** The lines that say what became of the open question, either way, and the reminders: the reply follows them, so they end nothing (rule 5b). */
+const BEGINNING_LINES = /^\s*(?:\[\[speech:[^\]]*\]\]\s*)?(?:\[\[(?:mem:\s*(?:ANSWER|OPEN)\b|rem:)[^[\]]{0,2400}\]\]\s*)*/u;
 /** What she adds after it changes nothing (R3 WP4-A, the real check: `| said: ...`): the line can only leave the question open. */
 const LEFT_OPEN = /^\s*OPEN\s*\|\s*question\s*:[^|]*\|\s*meant\s*:\s*(OTHER|UNCLEAR)\s*(?:\|[\s\S]*)?$/u;
 /** The reply begins with an answer to the open question: nothing of it is released before the app has acted (0320). */
 export const beginsWithMemoryAnswer = (raw: string): boolean => ANSWER_BEGINS.test(raw);
+
+/** R3 WP5: a reminder has been written: nothing after it is released before the app has carried it out. */
+export const writesReminder = (raw: string): boolean => raw.includes('[[rem:');
 
 /** R3 WP4-A: the reply says nothing of the question that is open: no answer, no line that leaves it open, and no new question in its place. */
 export const saysNothingOfQuestion = (intents: ReplyIntents): boolean => !intents.answer && !intents.leftOpen && !intents.memory;

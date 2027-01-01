@@ -135,6 +135,10 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   'PUT /activity/snooze': 'AUTHENTICATED',
   'PUT /activity/mutes': 'AUTHENTICATED',
 
+  // Reminders (R3 WP5, 0340): the owner's own list, and the cancelling of one of them.
+  'GET /reminders': 'AUTHENTICATED',
+  'POST /reminders/:id/cancel': 'AUTHENTICATED',
+
   // Interaction Preferences (IP-IMP-01): owner-only Settings reads and single-field writes, and the optional legacy review.
   'GET /interaction-preferences': 'AUTHENTICATED',
   'PUT /interaction-preferences': 'AUTHENTICATED',

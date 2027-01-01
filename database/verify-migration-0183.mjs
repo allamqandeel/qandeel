@@ -356,6 +356,8 @@ async function textFingerprint() {
   const pick = await picker(FIXED.user);
   const compose = await composeOutcome(FIXED.user, FIXED.session, 1, 2);
   const exported = await exportOf(FIXED.user);
+  // RE-ANCHORED by R3 WP5 (declared): 0340 adds `reminders`, empty here; the rest is fingerprinted as before.
+  assert.ok(exported.reminders === undefined || exported.reminders.length === 0); delete exported.reminders;
   await rt.setGate();
   const created = await rt.create(FIXED.user, FIXED.replayCommand, FIXED.session, 1, 2);
   await owner();

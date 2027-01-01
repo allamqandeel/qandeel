@@ -30,6 +30,9 @@ import { HimModule } from '../human-model/him.module';
 import { ObservabilityModule } from '../observability/observability.module';
 import { HypothesisModule } from '../hypothesis/hypothesis.module';
 import { InteractionPreferencesModule } from '../interaction-preferences/interaction-preferences.module';
+import { RemindersModule } from '../reminders/reminders.module';
+import { RemindersService } from '../reminders/reminders.service';
+import { REPLY_REMINDERS } from '../reminders/reminders.types';
 import { ReplyIntentsModule } from '../reply-intents/reply-intents.module';
 import { IntegratedContextBudgetAssemblerService } from '../intelligence-runtime/integrated-context-budget-assembler.service';
 import { ConversationTemporalController } from './conversation-temporal.controller';
@@ -122,7 +125,7 @@ export function callAnalysisChainTimeouts(environment: NodeJS.ProcessEnv = proce
 @Module({
   // CTKL-01 T6-B: PostResponseIntelligenceModule for its lane-done publisher (the live analysis worker's frontier wake).
   // RECOVERY-01 Task 9: ReplyIntentsModule for ANDEEL's capability truth and the reply intents ledger (Personal only).
-  imports: [CognitionModule, ModelRouterModule, MemoryModule, HimModule, HypothesisModule, ObservabilityModule, InteractionPreferencesModule, VoiceModule, PostResponseIntelligenceModule, ReplyIntentsModule],
+  imports: [CognitionModule, ModelRouterModule, MemoryModule, HimModule, HypothesisModule, ObservabilityModule, InteractionPreferencesModule, VoiceModule, PostResponseIntelligenceModule, ReplyIntentsModule, RemindersModule],
   // QHIA-011A: the explicit session context activation entry is its own
   // authenticated controller. It is a separate product command surface, never
   // part of create-turn input and never reached from a normal turn.
@@ -154,6 +157,7 @@ export function callAnalysisChainTimeouts(environment: NodeJS.ProcessEnv = proce
     IntegratedContextBudgetAssemblerService,
     ReplyContinuityRepository,
     { provide: REPLY_CONTINUITY, useExisting: ReplyContinuityRepository },
+    { provide: REPLY_REMINDERS, useExisting: RemindersService },
     PersonalReplyKnowledgeAdapter,
     { provide: PERSONAL_REPLY_KNOWLEDGE, useExisting: PersonalReplyKnowledgeAdapter },
     ConversationOrchestratorService,
