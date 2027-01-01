@@ -588,6 +588,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 8170–8219.
 - **Status:** `DEFERRED — OWNED`
 - **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** The one open point has no code of its own left: it is a case of the knowledge-safety group of the paid check proposed for WP4-B. Status unchanged.
+- **Progress (R3 WP4-B, 2027-01-01, paid check; local, not pushed):** No statement about her brother, grandmother or friend was stored as about herself in the life. No dedicated round was run. Still a blocker.
 
 ### `QAN-BL-MOB-07` — iOS: the First Screen Says Nothing When the Server Is Unreachable or Its Certificate Is Not Trusted
 
@@ -641,6 +642,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 9422–9461.
 - **Status:** `DEFERRED — OWNED`
 - **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** No code is missing. The three cases without real-model evidence (a matter read in more than one part, one named wrongly, one formed again) are the knowledge-safety group of the paid check. `0330` keeps the rule for an understanding inside a fuller one: what is forgotten in the earlier one withholds the fuller. Still a blocker.
+- **Progress (R3 WP4-B, 2027-01-01, paid check; local, not pushed):** A matter told in more than one part was forgotten whole and was not formed again (one life, synthetic). A matter named wrongly has no evidence. The forgotten topic keeps a nameless, empty point on the map; what the person sees there is for WP7. Still a blocker. See `docs/final-roadmap/ANDEEL_R3_WP4B_FINAL_REPORT_AND_CLOSURE_RECOMMENDATION_v1.md`.
 
 ### `QAN-BL-INTEL-52` — ANDEEL — An Ordinary Sentence Is Taken as a Memory Correction by a Fixed Text Rule, and a True Memory Is Overwritten; a Confirmed "Forget It" With Two Matches Is Left Unfinished
 
@@ -651,6 +653,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Status:** `DEFERRED — OWNED`
 - **Progress (R3 WP4-A, 2026-12-31; merged, pull request 455):** (p) is NOT resolved. With the amended wording Luna still took a "yes" about other news as the answer and one fact was forgotten (11 of 12, then stopped); see `docs/final-roadmap/ANDEEL_R3_WP4A_FORGETTING_STOP_REPORT_v1.md`. A second, separate judgement before a forgetting (approved the same day) stopped two of three such mistakes and blocked no meant forgetting, but both judgements failed once on the same case (37 of 38, then stopped): still NOT resolved, see `docs/final-roadmap/ANDEEL_R3_WP4A_FORGETTING_SECOND_STOP_REPORT_v1.md`. The last approved try (that judgement at medium effort) failed too, on another case (N01, after its longest thinking). The Product Owner ended this tuning (2026-12-31): (p) stays open and blocks release; no real personal data before it is closed. The Product Owner closed WP4-A as engineering on condition that this stays open, and it does not hold up WP3 or WP2. To be reviewed and approved later within R3, not started and no task of its own: a yes Luna read never erases by itself; it only stops the fact from being used, and erasing needs a press or a plain request (`docs/final-roadmap/ANDEEL_R3_WP4A_CLOSURE_REPORT_v1.md` §1). (q) has its code; its check did not run.
 - **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** (k) corrected: the list is given whole, a page at a time (`0331`), and a fact of any page can be corrected. (l) corrected: a topic question counts as asked only when the reply that carries it is kept. (m) measured, not changed: the added words cost about USD 0.00005 a reply and only while a question is open; moving them would touch the forgetting text, whose tuning was ended. (q), (r) and (n) have no code left: the first two are in the paid check, the third is the phone check of WP7. **(p) is unchanged: open, and a mandatory pre-launch blocker.**
+- **Progress (R3 WP4-B, 2027-01-01, paid check; local, not pushed):** In the long run (`9e287d77`) a refusal and a new request in one message lost the request, so a forgetting was never carried out and the matter was used again; this is older than WP4-B and is not (p). Corrected free (`0332`, `bf4421f4`); that exact case has no real-model evidence yet. In the life (`c68d9ac2`) one confirmed forgetting and one deleted conversation were complete and nothing withdrawn was in any later request. **(p) is unchanged: open, a mandatory pre-launch blocker.** See `docs/final-roadmap/ANDEEL_R3_WP4B_FINAL_REPORT_AND_CLOSURE_RECOMMENDATION_v1.md`.
 
 ### `QAN-BL-VOICE-24` — The First Live Understanding on the Map Freezes the App, and the Call's Microphone Audio Stops With It
 
@@ -716,6 +719,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Source:** Decision §3.1–§3.2; log 001, 005, 006 (core), 007, 008, 009 (core). Admitted by R1 (2026-12-29).
 - **Status:** `DEFERRED — OWNED`
 - **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** No code is missing. Its four cases are in the paid check of a long conversation. Status unchanged until then.
+- **Progress (R3 WP4-B, 2027-01-01, paid check; local, not pushed):** Kept: a preference in a 50-message conversation, and a future employer told apart from the current one (`9e287d77`). Not clean: one reply in 118 addressed her as a man (`c68d9ac2`; the same place failed in Stage 7), and "no driving licence yet" stayed current after she passed. No correction was made. See `docs/final-roadmap/ANDEEL_R3_WP4B_FINAL_REPORT_AND_CLOSURE_RECOMMENDATION_v1.md`.
 
 ### `QAN-BL-REPLAY-SEL-01` — Replay Selection: Leave a Part Out, Join Separate Parts, and Edit by Speaking
 
@@ -858,6 +862,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Carries:** `QAN-BL-INTEL-05`, `QAN-BL-INTEL-06`, `QAN-BL-INTEL-29`, `QAN-BL-INTEL-33`, `QAN-BL-INTEL-34`, `QAN-BL-INTEL-35`, `QAN-BL-INTEL-36`, `QAN-BL-INTEL-37`, `QAN-BL-INTEL-39`, `QAN-BL-INTEL-40`, `QAN-BL-INTEL-41`, `QAN-BL-IP-02`, `QAN-BL-ACE-02`, `QAN-BL-BRAND-02` (§6.1)
 - **Done when:** the exit condition of the archived entry is met, and that of each carried item. **Archive:** lines 8871–8904.
 - **Status:** `DEFERRED — OWNED`
+- **Progress (R3 WP4-B, 2027-01-01, paid check; local, not pushed):** To be judged in R4: ANDEEL opened a conversation 3 times in the life where Stage 7 did 12 and 8 times. Luna formed 4 intentions; every earlier full life since 2026-12-26 formed 7 to 14. Nothing was refused by the system. The cause is not known and nothing was tuned. About half of the replies end with a question, as in Stage 7. See `docs/final-roadmap/ANDEEL_R3_WP4B_FINAL_REPORT_AND_CLOSURE_RECOMMENDATION_v1.md`.
 
 ### `QAN-BL-INTEL-45` — ANDEEL — Intelligent Knowledge Retention & Evolution: Low-Value Information Is Kept as Durable Personal Knowledge (K6 2/12, then 5/12, Now 7/12) — Blocks General Production Activation and Public Release
 
@@ -1353,6 +1358,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Source:** Decision §10 R9a. Admitted by R1 (2026-12-29).
 - **Status:** `DEFERRED — OWNED`
 - **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** corrected and measured free. The analysis request no longer grows with the conversation (at 1,000 exchanges 221,951 to 14,737 tokens; the largest seen 16,429), the database read at 1,000 went from 7.5 to 1.5 seconds, and the reply's input at 200 exchanges costs about a sixth. The database time still grows (2.9 seconds at 1,650). What the real model does with it is in the paid check. Results: `docs/final-roadmap/ANDEEL_R3_WP4B_FREE_RESULTS_AND_PAID_CHECK_RECOMMENDATION_v1.md`.
+- **Progress (R3 WP4-B, 2027-01-01, paid check; local, not pushed):** Real cost of text: USD 0.00205 a message in the life (0.00212 and 0.00214 in Stage 7, 0.0080 before it) and 0.0018 in the long conversation; 58% of the input reused. The extra look-back was never used in 168 messages. Database time was not measured apart; its growth is an obligation of R10. See `docs/final-roadmap/ANDEEL_R3_WP4B_FINAL_REPORT_AND_CLOSURE_RECOMMENDATION_v1.md`.
 
 ## 5.R9b — Plans, Credits & Payment
 
