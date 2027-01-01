@@ -245,6 +245,32 @@ describe('S8B-04 — the voice-note speech channel in the orchestrator', () => {
       expect(result.assistantTurn?.content).toBe('تم. وإيه أخبارك؟');
     });
 
+    // R3 WP4-B (0332): «لا، بس انسى السلفة» is an answer and a request of its own.
+    it('an answer and a new request in one message: the answer is carried out, then the new one is put to them, typed and spoken', async () => {
+      const MEMORY = '[[mem:FORGET | item: m5 | said: انسى السلفة]]'; const memoryIntent = { operation: 'FORGET', item: 'm5', said: 'انسى السلفة' };
+      const openedAfter = () => {
+        expect(memory.openConfirmation).toHaveBeenCalledTimes(1);
+        expect(memory.openConfirmation).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user', sourceTurnId: TURN, intent: memoryIntent }));
+        expect(memory.openConfirmation.mock.invocationCallOrder[0]).toBeGreaterThan(repository.finalizeMemoryControlTurn.mock.invocationCallOrder[0]!);
+      };
+      reply(`${LINE.replace('confirm: all', 'refuse: all')}\nطيب، أنسى السلفة؟\n${MEMORY}`);
+      await orchestrator.orchestrate('token', 'user', turnOf('اه لا، انسى السلفة'));
+      expect(memory.planAnswer.mock.calls[0]![2]).toMatchObject({ act: 'REFUSE' });
+      openedAfter();
+      for (const heardFirst of [false, true]) {
+        memory.openConfirmation.mockClear(); repository.finalizeMemoryControlTurn.mockClear();
+        stream(heardFirst ? ['ماشي.'] : [], { text: 'ماشي.', tail: heardFirst ? '' : 'ماشي.', intents: { ...intents, memory: memoryIntent } });
+        await orchestrator.orchestrate('token', 'user', turnOf('اه لا، انسى السلفة'), { ...voice, liveReply: sink().live });
+        openedAfter();
+      }
+      // The answer could not be carried out as she read it: the app says that nothing was changed; the new request is put to them all the same.
+      memory.openConfirmation.mockClear(); memory.planAnswer.mockResolvedValue(null);
+      reply(`${LINE}\nطيب، أنسى السلفة؟\n${MEMORY}`);
+      await orchestrator.orchestrate('token', 'user', turnOf('اه لا، انسى السلفة'));
+      expect(storedContent()).toBe('لم أغيّر شيئًا. | طيب، أنسى السلفة؟');
+      expect(memory.openConfirmation).toHaveBeenCalledTimes(1);
+    });
+
     it('an answer that settles nothing says first that nothing was changed, then her words (R3 WP4-A)', async () => {
       memory.planAnswer.mockResolvedValue(null);
       reply(`${LINE}\nتقصد أنهي واحدة؟`);

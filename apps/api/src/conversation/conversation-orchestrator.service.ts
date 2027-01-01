@@ -272,9 +272,13 @@ export class ConversationOrchestratorService {
       if (confirmation && assembled.instructed) askedTopic = confirmation.pendingId;
       // 0320: carries out what Luna understood the message to answer. The app's words for what was really done are saved with it, before hers.
       const use = personCachePurge.useOf(userId);
+      // R3 WP4-B (0332): what the same message asks for besides its answer is a request of its own: it is put to the person, and waits for its own confirmation.
+      const requestBeside = async (intents: ReplyIntents): Promise<void> => {
+        if (safety.disposition === 'ALLOW') await this.openMemoryConfirmation(accessToken, userId, userTurn.id, intents, assembled.supplied);
+      };
       const answered = async (intents: ReplyIntents, beside: string, alreadyHeard = false): Promise<OrchestratedTurnResult | null> => {
         const plan = intents.answer ? await this.memoryControl.planAnswer(memoryTurn(), openQuestion, intents.answer, beside, alreadyHeard, assembled.request.context.slice(0, -1)) : null;
-        if (plan === null && (openQuestion === null || intents.leftOpen || intents.memory || alreadyHeard)) return null;
+        if (plan === null && (openQuestion === null || intents.leftOpen || (intents.memory && !intents.answer) || alreadyHeard)) return null;
         await this.recordSupply(userId, userTurn, assembled);
         if (plan === null) { // R3 WP4-A: nothing was settled and the reply did not say so: an ordinary reply, which first says that nothing was changed
           const kept = await this.repository.finalizeTurn({
@@ -283,6 +287,7 @@ export class ConversationOrchestratorService {
           });
           if (!kept) { options.liveReply?.end({ kind: 'FAILED' }); return this.currentResult(accessToken, userId, claimed); }
           const replyIntents = await this.recordReplyIntents(userId, userTurn.id, intents, capabilities, false);
+          await requestBeside(intents);
           this.telemetry.recordTurnOutcome('completed', selection.path);
           return { userTurn: kept.userTurn, assistantTurn: kept.assistantTurn, ...(replyIntents ? { replyIntents } : {}) };
         }
@@ -292,6 +297,7 @@ export class ConversationOrchestratorService {
         if (!done) { options.liveReply?.end({ kind: 'FAILED' }); return this.currentResult(accessToken, userId, claimed); }
         this.settledMemoryCommand(userId, plan, done.outcome, use);
         const replyIntents = await this.recordReplyIntents(userId, userTurn.id, intents, capabilities, false);
+        await requestBeside(intents);
         this.telemetry.recordTurnOutcome('completed', selection.path);
         return { userTurn: done.userTurn, assistantTurn: done.assistantTurn, ...(replyIntents ? { replyIntents } : {}) };
       };

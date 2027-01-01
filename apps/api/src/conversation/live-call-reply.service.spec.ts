@@ -656,6 +656,28 @@ describe('ISR-01 Stage 5 (CA-S5-11) — a Memory request on a call is confirmed 
     }
   });
 
+  // R3 WP4-B (0332): «لا، بس انسى السلفة» is an answer and a request of its own.
+  it('an answer and a new request in the same words: the answer is carried out first, then the new one is put to them, heard before or after', async () => {
+    const order: string[] = [];
+    const memory = { operation: 'FORGET' as const, item: 'm5', said: 'انسى السلفة' };
+    const both = { ...answers, answer: { ...answer, act: 'REFUSE' as const, items: undefined, said: 'لا' }, memory };
+    const executor = { finalizeMemoryControlTurn: jest.fn(async () => { order.push('done'); return committed('CLARIFICATION_DECLINED'); }) };
+    const openConfirmation = jest.fn(async () => { order.push('opened'); return 'OPENED'; });
+    for (const written of [{ text: 'طيب، أنسى السلفة؟', release: '' }, undefined]) {
+      order.length = 0; openConfirmation.mockClear();
+      const h = harness({ intents: both, ...(written ? { written } : {}), memoryControl: asking({ openConfirmation }), memoryExecutor: executor });
+      expect((await h.reply('لا، بس انسى السلفة')).kind).toBe('COMPLETE');
+      expect(order).toEqual(['done', 'opened']);
+      expect(openConfirmation).toHaveBeenCalledWith(expect.objectContaining({ userId: USER, sourceTurnId: TURN, intent: memory }));
+    }
+    // The answer could not be carried out as she read it: the app says that nothing was changed, and the new request is put to them all the same.
+    openConfirmation.mockClear();
+    const none = harness({ intents: both, written: { text: 'طيب، أنسى السلفة؟', release: '' }, memoryControl: asking({ openConfirmation, planAnswer: jest.fn().mockResolvedValue(null) }), memoryExecutor: executor });
+    await none.reply('لا، بس انسى السلفة');
+    expect(none.released).toEqual(['لم أغيّر شيئًا.\n\nطيب، أنسى السلفة؟']);
+    expect(openConfirmation).toHaveBeenCalledTimes(1);
+  });
+
   it('interrupted before it was carried out: nothing is done and nothing is said', async () => {
     const controller = new AbortController();
     const executor = { finalizeMemoryControlTurn: jest.fn() };
