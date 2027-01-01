@@ -1,6 +1,7 @@
 # ANDEEL — R3 WP5 — Reminders — Record v1 (2027-01-01)
 
 **Status:** ENGINEERING ACCEPTED CONDITIONALLY — DELIVERED LOCALLY & VERIFIED ([decision of 2027-01-01](ANDEEL_R3_WP5_CONDITIONAL_ACCEPTANCE_AND_WP6_AUTHORIZATION_PO_DECISION_2027-01-01.md)). Not a final functional acceptance and no release. Not pushed, not merged, not hosted. `QAN-BL-NOTIF-03` stays open until two phones have shown it.
+**Later decision (2027-01-01):** forgetting inside reminders (`0341`) approved, subject to the review in §5.1; the text «تذكير بأمر طلبت نسيانه» approved. No limit is changed.
 **Authorization:** [decision of 2027-01-01](ANDEEL_R3_WP5_WP6_PARALLEL_AUTHORIZATION_PO_DECISION_2027-01-01.md). **Contract:** [R3 V2](ANDEEL_R3_EXECUTION_CONTRACT_v2.md) WP5, D9, acceptance 15.
 **Branch:** `r3/wp5-reminders`. **Base:** `622556be`. **Migrations:** `0340`, `0341` (`0329` to `0339` are left to WP4-B). **Cost:** USD 0.00.
 
@@ -95,7 +96,7 @@ say, when asked to forget, that a reminder about it is there, and to cancel it o
 | Limit | 200 waiting reminders for one person; 10 requests in one message |
 | Why | It stops a runaway loop from filling the table and every phone. It is not a cost of Luna: she is given the 30 soonest and how many more there are |
 | At the limit | Nothing is saved and it is said so; cancelling one, or its arrival, makes room |
-| Needed? | As a guard only. No ordinary use comes near it, and raising it costs nothing measurable |
+| Needed? | Some guard is; the number 200 is a choice, not a measured need. No ordinary use comes near it. Recommended: keep it, and raise it if real use ever meets it |
 | The schedule | Measured with 200,000 waiting: an ask that finds nothing took 66 ms, because of a defect of `0340`; now **0.2 ms**, and it no longer grows with users. 200 due reminders take about 0.2 s, so one server tells about 1,000 a second |
 | More servers | Each asks 12 times a minute; they never take the same reminder. R10 (`QAN-BL-CAP-01`) measures it hosted, with many due at the same round hour and the notification services behind it |
 
