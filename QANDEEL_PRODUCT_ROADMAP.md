@@ -161,7 +161,7 @@ stays a description of the code.
 ### R10 — Capacity, Performance & Reliability
 
 - **Size:** long, with external dependencies
-- **Scope:** capacity, speed and stability on production infrastructure, by an ascending plan. **The target of 1,000 simultaneous calls stands** (GCR-01, Project Map §5). An economical capacity mechanism and operating limits are proposed before any large paid test.
+- **Scope:** capacity, speed and stability on production infrastructure, by an ascending plan. **The target of 1,000 simultaneous calls stands** (GCR-01, Project Map §5). An economical capacity mechanism and operating limits are proposed before any large paid test. The limit of 100 parts in a Replay is measured and set here ([decision](docs/final-roadmap/ANDEEL_R3_WP5_WP6_PROTECTION_LIMITS_AND_INTEGRATION_PO_DECISION_2027-01-01.md)).
 - **Can start when:** R6 is running; provider capacity requests may start now.
 - **Complete when:** the approved tier is proven with real providers, not with stand-ins alone.
 - **Backlog items (4).** Release blockers: `VOICE-07`, `CAP-01`. Others: `PROD-05`, `INTEL-51`.

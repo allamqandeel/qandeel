@@ -70,7 +70,7 @@ Read against the [R11 handoff](#6-answers-to-the-r11-handoff-of-2027-01-01). It 
 3. **من الموضوع:** الموضوع يفتح حيث بدأ، وكل جملة من كلام الشخص تفتح عند موضعها هي. إذا حُذفت المحادثة الأصلية فلا يظهر الزر. إذا انتهى التسجيل فقط يعمل العرض بالكلمات. الإغلاق يعيد إلى المكان نفسه في المحادثة ذاتها. ومن محادثة أخرى يعود زر الرجوع إلى خريطة كل الموضوعات إن كان الفتح منها، وإلا يبقى الشخص في المحادثة التي فُتحت.
 4. **بيانات الخط الزمني:** لكل رسالة المتحدث، ونوعها، وعدد ما حُذف قبلها، والتحليل المعروض عندها. ومدة الكلام من خريطة الصوت، أو من سرعة القراءة للنص. وقت ظهور المعاني محسوب في المشغّل. لا يوجد حد مُقاس لعدد العلامات، فلا تفترضوا رقمًا.
 5. **الكلام المتداخل:** يصل لكل كلام بداية ونهاية، وقد يبدأ اللاحق قبل انتهاء السابق. الخط الواحد يحتاج قاعدة رسم منكم.
-6. **نسخة المشاركة:** ينقصها الإثبات في الستة معًا. لم يبدأ داخل WP6. رد أنديل الكاشف ينتظر قرار مالك المنتج. ونأخذ بقاعدتكم للعلاقة: طرفاها وأصلها داخل الأجزاء، وهي متفقة مع §5.3.
+6. **نسخة المشاركة:** ينقصها الإثبات في الستة معًا. لم يبدأ داخل WP6. رد أنديل الكاشف حُسم (§6.1). ونأخذ بقاعدتكم للعلاقة: طرفاها وأصلها داخل الأجزاء، وهي متفقة مع §5.3.
 7. **الحذف:** حذف المحادثة يحذف نسخ إعادة عرضها. حذف التسجيل يُبقي الكلمات مع بيان ذلك. لا يوجد حذف لرسالة واحدة أو لمكالمة نصًا وصوتًا. طلب النسيان لا يغيّر كلمات النسخة الخاصة.
 8. **الحالات:** الفتح: غير متاح الآن، غير متاح، التسجيل غير متاح، تغيّر الاختيار، تغيّر المصدر، تعارض الطلب، تعذّر الاتصال. العرض: نسخة لم تعد الحالية، مصدر متغيّر، مصدر غير متاح، تحليل غير مكتمل، لحظة بلا تحليل. الفيديو: غير متاح الآن، تغيّر المصدر، تعارض الطلب. وإغلاقه بسبب الأجزاء يعرفه التطبيق من نوع النسخة، فلا يلزم رد جديد من الخادم.
 9. **الأداء:** لم تُقَس أرقام جديدة على هاتف في WP6. المسجّل من قبل: توقف أو اثنان على الأكثر، بين 66.6 و99.9 مللي ثانية، في العرض الواحد على HONOR (`MOB-06`).
@@ -89,7 +89,7 @@ Read against the [R11 handoff](#6-answers-to-the-r11-handoff-of-2027-01-01). It 
 | What it is | An implementation choice, to bound one request. The engine needs no such number, and no measurement set it |
 | Its effect | One Replay holds at most 100 separate pieces, of any length. By hand it is hardly ever met. In speech, a very long conversation "without" a topic that comes and goes more than 100 times cannot be prepared: the person is left to choose, and would meet the same limit |
 | Without it | Each piece costs a little reading when it is opened; no model is called. Not measured above 100 |
-| Recommendation | Raise it to 1,000 before launch, after one free measurement of opening and playing that many. Nothing is changed until the Product Owner says so |
+| Decision | **Kept for now, not a final limit of the product** ([2027-01-01](ANDEEL_R3_WP5_WP6_PROTECTION_LIMITS_AND_INTEGRATION_PO_DECISION_2027-01-01.md) §2). R10 measures (`QAN-BL-CAP-01`), and the measurement sets the limit |
 
 ## 7. Texts (approved by the Product Owner, 2027-01-01)
 
