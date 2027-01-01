@@ -525,7 +525,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-NOTIF-03` — No User-Requested Exact-Time Reminder Runtime and No Reminder Event Producer
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `MEDIUM` · **Release blocker:** no
-- **Present truth:** On `main`: no reminder runtime or producer exists; the app tells the model it cannot promise an exact time. It is part of the first release (D-02). **R3 WP5 (2027-01-01; local, not pushed, not merged):** a reminder is asked for, changed and cancelled by writing, voice note or call, kept and told once at its minute, listed in Activity, with migration `0340` ([record](final-roadmap/ANDEEL_R3_WP5_REMINDERS_RECORD_v1.md)).
+- **Present truth:** On `main`: no reminder runtime or producer exists; the app tells the model it cannot promise an exact time. It is part of the first release (D-02). **R3 WP5 (accepted conditionally as engineering, 2027-01-01; what was forgotten never returns through a reminder, `0341`; local, not pushed, not merged):** a reminder is asked for, changed and cancelled by writing, voice note or call, kept and told once at its minute, listed in Activity, with migration `0340` ([record](final-roadmap/ANDEEL_R3_WP5_REMINDERS_RECORD_v1.md)).
 - **Remaining work:** The Product Owner's review and the copy batch; integration; the real Luna's understanding of requests (paid); arrival on a locked Android and iPhone (with `QAN-BL-NOTIF-05`; WP7). To judge with real use in R4: a reminder and a conversation ANDEEL begins about the same matter at the same time.
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 2163–2179.
 - **Status:** `DEFERRED — OWNED`
@@ -1393,7 +1393,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 - **Owner:** `R10 — Capacity, Performance & Reliability` · **Class:** 3 — Production & launch readiness · **Severity:** `HIGH` · **Release blocker:** yes
 - **Present truth:** The binding target is 1,000 people, including 1,000 simultaneous calls. The speech provider allowed about 12 replies a minute, enough for one call. On 2026-12-30 one real call met two refusals (429) and two of its six replies ended with the recovery line; the server also counted a reply's paused time as played, which shortened its wait (corrected locally in R3 WP1, 2026-12-30; the provider's capacity itself is unchanged). The sizing figures predate the present architecture. In the second real call (2026-12-30) the provider refused two requests again, and two replies ended with the recovery line. An internal defect had part in both: the server, slowed by those refusals, gave a reply's last segment up without ever asking for it. Corrected locally: it asks once before giving up; not yet tried in a real call ([closure](final-roadmap/ANDEEL_R3_WP1_CONDITIONAL_CLOSURE_v1.md)).
-- **Remaining work:** First a costed capacity mechanism and operating limits for the Product Owner. Then provider capacity, measured load per person, isolation read from the database, and a proof that grows in steps. With several servers, a stopped reply must also be aborted at the provider by the server that holds the request (R3 WP3; today the others only end it in the database).
+- **Remaining work:** First a costed capacity mechanism and operating limits for the Product Owner. Then provider capacity, measured load per person, isolation read from the database, and a proof that grows in steps. With several servers, a stopped reply must also be aborted at the provider by the server that holds the request (R3 WP3; today the others only end it in the database). The reminder schedule with many due at one round hour and several servers (R3 WP5 record §5.2).
 - **Carries:** `QAN-BL-VOICE-10`, `QAN-BL-PROD-13`, `QAN-BL-CI-07` (§6.1)
 - **Done when:** The approved number is demonstrated, not estimated, within the GCR-01-A speed limits.
 - **Source:** GCR-01 and GCR-01-A (Project Map §5); Decision §10 R10. Admitted by R1 (2026-12-29).
@@ -1730,7 +1730,7 @@ Generated from the index; the governance check recomputes them.
 - `MERGED — CARRIED`: 45
 - `CLOSED — TOMBSTONE`: 86
 - **Open release blockers:** 58
-- **Next database migration:** `0341` (`0327` is on `main`; `0328`, R3 WP2, is written, local, not merged)
+- **Next database migration:** `0342` (`0327` is on `main`; `0328`, R3 WP2, is written, local, not merged)
 
 ---
 

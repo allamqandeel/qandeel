@@ -156,6 +156,9 @@ describe('what Luna is told', () => {
     expect(remindersMoment(supplied)).toEqual({ waiting: [{ item: 'T1', at: '2027-01-05T09:00', what: 'العيادة' }], more: 2, arrived: [{ at: '2027-01-01T08:00', what: 'الدوا' }], phoneNotifications: 'OFF' });
     expect(JSON.stringify(remindersMoment(supplied))).not.toContain(ID);
     expect(remindersMoment({ waiting: [], more: 0, arrived: [], phone: true })).toBeUndefined();
+    // 0341: one whose words hold what they asked to forget keeps its place and time, so that it can still be moved or cancelled.
+    const held = await service([{ waiting: [{ id: ID, version: 3, at: '2027-01-05T09:00', what: null }], more: 0, arrived: [], phone: true }]).reminders.read('u', 'UTC');
+    expect(remindersMoment(held)).toEqual({ waiting: [{ item: 'T1', at: '2027-01-05T09:00', what: null }] });
     expect(remindersMoment('UNREAD')).toBe('UNREAD');
     await expect(service([{}]).reminders.read('u', 'UTC')).rejects.toThrow('REMINDERS_ANSWER_INVALID');
   });

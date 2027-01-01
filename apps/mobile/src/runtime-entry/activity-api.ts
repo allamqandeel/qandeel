@@ -123,7 +123,8 @@ export type ActivityPreferencesOutcome = { readonly kind: 'READ'; readonly prefe
 /** R3 WP5: one reminder that waits. `version` names exactly what the reader saw, so cancelling never ends another. */
 export interface WaitingReminder {
   readonly id: string;
-  readonly what: string;
+  /** null: its words hold what the reader asked ANDEEL to forget (0341). */
+  readonly what: string | null;
   readonly dueAt: string;
   readonly version: number;
 }
@@ -283,7 +284,7 @@ export function decodeReminders(body: unknown): readonly WaitingReminder[] | nul
   for (const entry of body.reminders as unknown[]) {
     if (!isRecord(entry) || !hasExactly(entry, ['id', 'what', 'dueAt', 'version'])) return null;
     const { id, what, dueAt, version } = entry;
-    if (typeof id !== 'string' || !UUID.test(id) || !isText(what, 400) || typeof dueAt !== 'string' || !INSTANT.test(dueAt) || !Number.isSafeInteger(version)) return null;
+    if (typeof id !== 'string' || !UUID.test(id) || (what !== null && !isText(what, 400)) || typeof dueAt !== 'string' || !INSTANT.test(dueAt) || !Number.isSafeInteger(version)) return null;
     reminders.push({ id, what, dueAt, version: version as number });
   }
   return reminders;

@@ -7,7 +7,8 @@ export interface WaitingReminder {
   readonly version: number;
   /** YYYY-MM-DDTHH:MM on the person's clock now. */
   readonly at: string;
-  readonly what: string;
+  /** null: its words hold what the person asked to forget (0341). */
+  readonly what: string | null;
 }
 
 /** What a reply was given about them; UNREAD when it could not be read (never told as "there are none"). */
@@ -22,7 +23,7 @@ export type ReplyReminders = 'UNREAD' | {
 
 /** What `<now>` says of them. Absent: none waits, none just arrived, and the phone can be notified. */
 export type RemindersMoment = 'UNREAD' | {
-  readonly waiting?: readonly { readonly item: string; readonly at: string; readonly what: string }[];
+  readonly waiting?: readonly { readonly item: string; readonly at: string; readonly what: string | null }[];
   readonly more?: number;
   readonly arrived?: readonly { readonly at: string; readonly what: string }[];
   readonly phoneNotifications?: 'OFF';
@@ -34,7 +35,8 @@ export type ReminderOutcome = 'APPLIED' | 'PAST' | 'NOT_FOUND' | 'FULL' | 'NOT_N
 /** One line of the person's own list. */
 export interface MyReminder {
   readonly id: string;
-  readonly what: string;
+  /** null: its words hold what they asked to forget (0341). */
+  readonly what: string | null;
   readonly dueAt: string;
   readonly version: number;
 }

@@ -48,7 +48,7 @@ export class RemindersService implements ReplyRemindersReader {
       return value as Record<string, unknown>[];
     };
     return {
-      waiting: list(answer?.waiting).map((row, index): WaitingReminder => ({ item: `T${index + 1}`, id: String(row.id), version: Number(row.version), at: String(row.at), what: String(row.what) })),
+      waiting: list(answer?.waiting).map((row, index): WaitingReminder => ({ item: `T${index + 1}`, id: String(row.id), version: Number(row.version), at: String(row.at), what: row.what === null ? null : String(row.what) })),
       more: Number(answer?.more ?? 0),
       arrived: list(answer?.arrived).map((row) => ({ at: String(row.at), what: String(row.what) })),
       phone: answer?.phone === true,
@@ -106,7 +106,7 @@ export class RemindersService implements ReplyRemindersReader {
   }
 
   async list(accessToken: string): Promise<{ readonly reminders: readonly MyReminder[] }> {
-    const rows = await this.dataApi.request<{ id: string; what: string; due_at: string; version: number }[]>(accessToken, 'rpc/list_my_reminders_v1', { method: 'POST', body: '{}' });
+    const rows = await this.dataApi.request<{ id: string; what: string | null; due_at: string; version: number }[]>(accessToken, 'rpc/list_my_reminders_v1', { method: 'POST', body: '{}' });
     return { reminders: rows.map((row) => ({ id: row.id, what: row.what, dueAt: new Date(row.due_at).toISOString(), version: row.version })) };
   }
 

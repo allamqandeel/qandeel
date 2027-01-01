@@ -52,22 +52,23 @@ export function WaitingReminders({ controller, language }: { readonly controller
       {shown.map((reminder) => {
         const due = reminderTime(reminder.dueAt, language);
         const busy = state.cancelling === reminder.id;
+        const what = reminder.what ?? copy.forgotten;
         const sep = language === 'ar' ? '، ' : ', ';
         return (
           <View key={reminder.id} testID={`andeel-waiting-reminder-${reminder.id}`} style={{ paddingTop: 10, opacity: busy ? BUSY_OPACITY : 1 }}>
-            <View accessible accessibilityLabel={`${due}${sep}${reminder.what}`} accessibilityLanguage={language}>
+            <View accessible accessibilityLabel={`${due}${sep}${what}`} accessibilityLanguage={language}>
               <Text style={{ ...typeStyle('metadata'), color: palette.secondary, writingDirection: writing }}>{due}</Text>
-              <Text style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{reminder.what}</Text>
+              <Text style={{ ...typeStyle('body'), color: palette.primary, writingDirection: writing }}>{what}</Text>
             </View>
             {confirming === reminder.id ? (
               <View testID={`andeel-waiting-reminder-${reminder.id}-confirm`}>
                 <Text style={{ ...typeStyle('supporting'), color: palette.secondary, paddingTop: 4, writingDirection: writing }}>{copy.explain}</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 20 }}>
                   {act(copy.keep, copy.keep, () => setConfirming(null), `andeel-waiting-reminder-${reminder.id}-keep`, { busy })}
-                  {act(copy.cancel, `${copy.cancel}${sep}${reminder.what}`, () => void controller.cancel(reminder).then(() => setConfirming(null)), `andeel-waiting-reminder-${reminder.id}-do`, { busy, strong: true })}
+                  {act(copy.cancel, `${copy.cancel}${sep}${what}`, () => void controller.cancel(reminder).then(() => setConfirming(null)), `andeel-waiting-reminder-${reminder.id}-do`, { busy, strong: true })}
                 </View>
               </View>
-            ) : act(copy.cancel, `${copy.cancel}${sep}${reminder.what}`, () => setConfirming(reminder.id), `andeel-waiting-reminder-${reminder.id}-cancel`, { busy: state.cancelling !== null })}
+            ) : act(copy.cancel, `${copy.cancel}${sep}${what}`, () => setConfirming(reminder.id), `andeel-waiting-reminder-${reminder.id}-cancel`, { busy: state.cancelling !== null })}
           </View>
         );
       })}

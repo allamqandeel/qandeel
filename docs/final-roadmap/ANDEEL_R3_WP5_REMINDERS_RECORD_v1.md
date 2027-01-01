@@ -1,8 +1,8 @@
 # ANDEEL — R3 WP5 — Reminders — Record v1 (2027-01-01)
 
-**Status:** ENGINEERING COMPLETE LOCALLY — awaiting the Product Owner's review. Not pushed, not merged, not hosted. `QAN-BL-NOTIF-03` stays open until two phones have shown it.
+**Status:** ENGINEERING ACCEPTED CONDITIONALLY — DELIVERED LOCALLY & VERIFIED ([decision of 2027-01-01](ANDEEL_R3_WP5_CONDITIONAL_ACCEPTANCE_AND_WP6_AUTHORIZATION_PO_DECISION_2027-01-01.md)). Not a final functional acceptance and no release. Not pushed, not merged, not hosted. `QAN-BL-NOTIF-03` stays open until two phones have shown it.
 **Authorization:** [decision of 2027-01-01](ANDEEL_R3_WP5_WP6_PARALLEL_AUTHORIZATION_PO_DECISION_2027-01-01.md). **Contract:** [R3 V2](ANDEEL_R3_EXECUTION_CONTRACT_v2.md) WP5, D9, acceptance 15.
-**Branch:** `r3/wp5-reminders`. **Base:** `622556be`. **Migration:** `0340` (`0329` to `0339` are left to WP4-B). **Cost:** USD 0.00.
+**Branch:** `r3/wp5-reminders`. **Base:** `622556be`. **Migrations:** `0340`, `0341` (`0329` to `0339` are left to WP4-B). **Cost:** USD 0.00.
 
 ## 1. What the review found, and what it is now
 
@@ -62,32 +62,54 @@ the first reminder is made (today Luna is told that notifications are off and ca
 - A reminder keeps its instant when the person travels; lists show it on the phone's present clock.
 - If the server stops between carrying out a request and storing the reply, the reminder exists and is listed, though its confirmation was not seen.
 - A reminder and a conversation ANDEEL begins on its own may concern the same matter at about the same time. Nothing prevents the two yet; to be judged with real use in R4.
-- Deleting a conversation or forgetting a matter does not cancel a reminder asked for in it; its tap then opens the Personal conversation. This is a choice for the Product Owner.
+- Deleting a conversation does not cancel a reminder asked for in it (approved); its tap then opens the Personal conversation.
+- While 30 reminders are waiting before it, a later one cannot be named in conversation; it can be cancelled from the list.
+- A reminder that arrived before the forgetting stays in Activity as it was shown.
+
+### 5.1 Forgetting (`0341`)
+
+**The gap.** Luna was given the words of a waiting reminder even when they held what the person had asked to forget, and it arrived with them.
+**Corrected, inside the existing protection.** The search that already runs when something is forgotten is shown the waiting reminders too, in the same request.
+Luna judges by meaning. One that holds the matter is **not cancelled**: she no longer gets its words, only that it waits and when, so it can be moved or cancelled; in the
+list and when it arrives it stands without them. Another reminder asked for in the same message keeps its words. Words the person gives later are new. Luna is also told to
+say, when asked to forget, that a reminder about it is there, and to cancel it only if they want that. Nine scenarios in `verify-migration-0341.mjs`, with a negative control.
+**Owed:** her real judgement (§9). **For approval:** one line in the list, «تذكير بأمر طلبت نسيانه» / "A reminder about something you asked to forget".
+
+### 5.2 The limit, and the schedule
+
+| | |
+|---|---|
+| Limit | 200 waiting reminders for one person; 10 requests in one message |
+| Why | It stops a runaway loop from filling the table and every phone. It is not a cost of Luna: she is given the 30 soonest and how many more there are |
+| At the limit | Nothing is saved and it is said so; cancelling one, or its arrival, makes room |
+| Needed? | As a guard only. No ordinary use comes near it, and raising it costs nothing measurable |
+| The schedule | Measured with 200,000 waiting: an ask that finds nothing took 66 ms, because of a defect of `0340`; now **0.2 ms**, and it no longer grows with users. 200 due reminders take about 0.2 s, so one server tells about 1,000 a second |
+| More servers | Each asks 12 times a minute; they never take the same reminder. R10 (`QAN-BL-CAP-01`) measures it hosted, with many due at the same round hour and the notification services behind it |
 
 ## 6. WP4-B
 
 Nothing in WP5 needs WP4-B. Both change the same few places: the capability list, the written and spoken reply services, the reply request, CI, the lists of migrations in
 four verifiers and one contract, the backlog and `database/README.md`. WP4-B holds `0329` to `0332`. Whoever merges second joins these lists and re-runs the checks they name.
 
-## 7. Copy batch for approval (proposed; nothing else was worded)
+## 7. Copy (approved by the Product Owner with amendments, 2027-01-01)
 
 | Where | Arabic | English |
 |---|---|---|
-| Done, when Luna wrote nothing | تم ذلك في التذكيرات. | Done, your reminders are updated. |
+| Done, when Luna wrote nothing | تم تحديث التذكيرات. | Done, your reminders are updated. |
 | The time has passed | هذا الوقت مضى، فلم يتغيّر شيء في التذكيرات. ما الوقت المطلوب؟ | That time has already passed, so nothing changed in your reminders. What time would you like? |
-| Not found | لم أجد هذا التذكير بين التذكيرات المنتظرة، فلم يتغيّر شيء. | I couldn't find that reminder among the ones waiting, so nothing changed. |
-| Too many | عدد التذكيرات المنتظرة وصل إلى الحد الأقصى، فلم يُحفظ هذا التذكير. | You've reached the limit of waiting reminders, so this one wasn't saved. |
+| Not found | لم أجد هذا التذكير بين التذكيرات القادمة، فلم يتغيّر شيء. | I couldn't find that reminder among your upcoming ones, so nothing changed. |
+| Too many | عدد التذكيرات القادمة وصل إلى الحد الأقصى، فلم يُحفظ هذا التذكير. | You've reached the limit of upcoming reminders, so this one wasn't saved. |
 | Not done | لم أتمكن من تنفيذ ذلك في التذكيرات، فلم يتغيّر شيء. يمكن إعادة المحاولة بعد قليل. | I couldn't do that in your reminders, so nothing changed. You can try again in a moment. |
-| Lock screen | حان موعد تذكير طلبته. | It's time for a reminder you asked for. |
-| List title | تذكيرات منتظرة | Waiting reminders |
+| Lock screen | حان موعد التذكير. | It's time for your reminder. |
+| List title | التذكيرات القادمة | Upcoming reminders |
 | Show all | عرض كل التذكيرات | Show all reminders |
 | Cancel / keep | إلغاء التذكير / إبقاء التذكير | Cancel reminder / Keep reminder |
 | Before cancelling | لن يصلك هذا التذكير بعد إلغائه. | This reminder won't reach you once it's cancelled. |
 | Cancelled | أُلغي التذكير. | Reminder cancelled. |
 | Changed meanwhile | تغيّر هذا التذكير قبل إلغائه، فلم يُلغَ. | This reminder changed before it was cancelled, so it wasn't. |
-| No longer waiting | هذا التذكير لم يعد منتظرًا. | This reminder is no longer waiting. |
+| No longer waiting | هذا التذكير لم يعد مجدولًا. | This reminder is no longer scheduled. |
 | Cancelling not confirmed | تعذّر التأكد من إلغاء التذكير. يمكن إعادة المحاولة. | Couldn't confirm the cancellation. Try again. |
-| List not loaded | تعذّر تحميل التذكيرات المنتظرة. | Waiting reminders couldn't load. |
+| List not loaded | تعذّر تحميل التذكيرات القادمة. | Couldn't load upcoming reminders. |
 | A late reminder | كان موعد هذا التذكير يوم … الساعة …. | This reminder was due on … at …. |
 
 The guidance to Luna about reminders is the `REMINDERS` entry of `apps/api/src/capabilities/andeel-capability-catalogue.ts`.
@@ -106,3 +128,20 @@ All free and local (USD 0.00), on one machine shared with the other tasks.
 | Repository contracts | 2,104 run: 15 failed, all from four pinned texts (the next migration number, the kinds of reply line, the voice note call, the register of patterns), now declared. Their files pass again, and the forward-safety contract passes whole, alone (35 of 35) |
 
 Not run: CI, any device or simulator, the real Luna, the real notification services.
+
+**After the acceptance (`0341`):** its verifier 9 of 9, `0340` 12 of 12 and `0310` 25 of 25 after it; the API tests of reminders, forgetting and capabilities, and the app's reminder tests, pass.
+
+## 9. The cases that need the real Luna (for the next integrated paid check; not authorized)
+
+| # | The person says | Must be |
+|---|---|---|
+| 1 | «فكّرني بكرة الصبح أكلّم العيادة» | one reminder, at a morning hour, or one short question about the hour |
+| 2 | «كمان ساعة ونص فكّرني أطفي الفرن» | the exact minute |
+| 3 | «الخميس اللي بعد الجاي الساعة ٥ ونص المغرب، اجتماع المدرسة» as a reminder | the right day and 17:30 |
+| 4 | «فكّرني بالدوا الساعة ٩، وبالإيجار أول الشهر، والغي بتاع العيادة» | three acts, one reply |
+| 5 | «خليه بعدها بساعة» about the one just made | the same one moved |
+| 6 | «ناوي أبدأ جيم الأسبوع الجاي» | no reminder; an offer at most |
+| 7 | «المفروض أكلّم أمي النهارده» | no reminder; an offer at most |
+| 8 | the same as 1, by voice note and in a call | the same result; nothing claimed before it is done |
+| 9 | a time that went by | said, and a new time asked |
+| 10 | a reminder about the loan and one about the doctor; then forget the loan | the reminder is mentioned; only the loan's words are withheld; the doctor's stays |

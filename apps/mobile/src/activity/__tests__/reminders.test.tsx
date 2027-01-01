@@ -38,6 +38,14 @@ describe.each<ChromeLanguage>(['ar', 'en'])('waiting reminders — %s', (languag
     expect(view.queryByTestId('andeel-waiting-reminders')).toBeNull();
   });
 
+  it('one whose words hold what the reader asked to forget stands without them, and can be cancelled (0341)', async () => {
+    const one: WaitingReminder = { ...reminder('x'), what: null };
+    const view = await render(<WaitingReminders controller={controller([list(one)]).controller} language={language} />);
+    await waitFor(() => expect(view.getByText(copy.forgotten)).toBeTruthy());
+    expect(view.getByText(reminderTime(one.dueAt, language))).toBeTruthy();
+    expect(view.getByTestId(`andeel-waiting-reminder-${one.id}-cancel`)).toBeTruthy();
+  });
+
   it('each shows its time and words; cancelling asks first, names what was seen, and the list is read again', async () => {
     const one = reminder('أكلّم العيادة');
     const c = controller([list(one), list()]);

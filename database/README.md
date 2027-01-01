@@ -5560,8 +5560,20 @@ node --env-file-if-exists=.env database/verify-migration-0328.mjs
   also answers for a reminder. The verifiers that pin the export undo that section first (`pmc-0318-anchor.mjs`).
 - **Kept.** A cancelled reminder keeps no words; an arrived one is removed after 90 days; account deletion removes all.
 - **Deployment order.** The migration is applied before the API; an API of before it keeps working. `0329` to `0339` are left to R3 WP4-B: where `0340` is applied
-  first, they still apply after it: shown on a local copy with `0329` to `0332`. **The next migration is 0341.**
+  first, they still apply after it: shown on a local copy with `0329` to `0332`. **0341 follows.**
 
 ```sh
 node --env-file-if-exists=.env database/verify-migration-0340.mjs
+```
+
+## 0341 — R3 WP5: a reminder never brings back what the person asked to forget
+
+- **What changed.** The search of a forgetting (0310) is shown the waiting reminders among what is kept, in the same request. One that Luna names is not cancelled:
+  its words are withheld from her, from the person's list and from its arrival (`reminder_private.withheld_v1`). Words given after the forgetting are new.
+- **Corrected.** What is due is found by its index. `0340` compared with `clock_timestamp()`, which no index can answer, so each ask read the waiting reminders of
+  every person: 66 ms at 200,000, now 0.2 ms.
+- **Deployment order.** Before the API. An API of before it reads a reminder without words as the text `null`, so the two go together. **The next migration is 0342.**
+
+```sh
+node --env-file-if-exists=.env database/verify-migration-0341.mjs
 ```
