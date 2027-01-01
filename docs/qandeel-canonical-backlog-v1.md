@@ -1732,14 +1732,14 @@ Two closures explain rules of this register, so their sentence stays here:
 
 Generated from the index; the governance check recomputes them.
 
-- **Index:** 252 items.
+- **Index:** 253 items.
 - `DEFERRED — OWNED`: 119
 - `VALIDATION — OPEN`: 3
 - `OPEN — UNASSIGNED`: 0
 - `MERGED — CARRIED`: 45
 - `CLOSED — TOMBSTONE`: 86
 - **Open release blockers:** 58
-- **Next database migration:** `0329` (`0327` is on `main`; `0328`, R3 WP2, is written, local, not merged)
+- **Next database migration:** `0329` (`0328` is on `main`)
 
 ---
 
