@@ -245,7 +245,8 @@ export class UnderstandingApiClient implements CognitiveConsentTransport {
     return items === null ? { kind: 'UNAVAILABLE' } : { kind: 'READ', items };
   }
 
-  /** R3 WP4-B (0331): a page at a time. A server of before the pages answers the newest 500 and no `next`. */
+  /** R3 WP4-B (0331): a page at a time. A server of before the pages answers the newest 500 and no `next`.
+   * The empty `before` is sent: without it the server takes the app for one of before the pages. */
   async readFacts(before = ''): Promise<UnderstandingFactsOutcome> {
     const body = await this.readJson(`/understanding/facts?before=${encodeURIComponent(before)}`);
     const page = body === undefined ? null : decodeUnderstandingFacts(body);
