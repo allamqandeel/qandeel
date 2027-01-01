@@ -22,7 +22,7 @@ describe('SEMANTIC-ZOOM-RICHNESS-01 Product Copy Gate — CLOSED', () => {
     expect([...SEMANTIC_ZOOM_COPY_GATE.approved].sort()).toEqual([...Object.keys(ROWS).map((key) => `readingWords.${key}`), ...Object.keys(CP2)].sort());
     for (const [index, language] of (['ar', 'en'] as const).entries()) {
       const words = analysisCopy(language).readingWords;
-      expect(Object.keys(words).filter((key) => !FULLER_UNDERSTANDING_COPY_GATE.proposed.includes(`readingWords.${key}`)).sort()).toEqual(Object.keys(ROWS).sort());
+      expect(Object.keys(words).filter((key) => !FULLER_UNDERSTANDING_COPY_GATE.approved.includes(`readingWords.${key}`)).sort()).toEqual(Object.keys(ROWS).sort());
       for (const [key, pair] of Object.entries(ROWS)) expect(words[key as keyof typeof ROWS]).toBe(pair[index]);
       expect(analysisCopy(language).conversationsMore).toBe(CP2.conversationsMore[index]);
     }
@@ -42,6 +42,8 @@ describe('SEMANTIC-ZOOM-RICHNESS-01 Product Copy Gate — CLOSED', () => {
 
   it('an understanding inside a fuller one has its own word: never that it is wrong, ended or withdrawn', () => {
     const [ar, en] = [analysisCopy('ar').readingWords, analysisCopy('en').readingWords];
+    expect(FULLER_UNDERSTANDING_COPY_GATE.status).toMatch(/CLOSED - 1 row APPROVED by the Product Owner, 2027-01-01/u);
+    expect(FULLER_UNDERSTANDING_COPY_GATE.proposed).toEqual([]);
     expect([ar.inFullerOne, en.inFullerOne]).toEqual(['ضمن فهم أكمل', 'In a fuller view']);
     for (const words of [ar, en]) { expect(words.inFullerOne).not.toBe(words.noLongerCurrent); expect(words.inFullerOne.length).toBeLessThanOrEqual(18); }
   });

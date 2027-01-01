@@ -166,9 +166,9 @@ export const SEMANTIC_ZOOM_COPY_GATE = Object.freeze({
 
 /** R3 WP4-B (0330) PRODUCT COPY GATE: one row, shown beside an understanding whose meaning now lives in a fuller one. */
 export const FULLER_UNDERSTANDING_COPY_GATE = Object.freeze({
-  status: 'R3 WP4-B PRODUCT COPY GATE - OPEN - 1 row PROPOSED, 2027-01-01',
-  approved: [] as readonly string[],
-  proposed: ['readingWords.inFullerOne'] as readonly string[],
+  status: 'R3 WP4-B PRODUCT COPY GATE - CLOSED - 1 row APPROVED by the Product Owner, 2027-01-01',
+  approved: ['readingWords.inFullerOne'] as readonly string[],
+  proposed: [] as readonly string[],
 });
 
 const digits = (value: number): string => String(value);
