@@ -59,6 +59,8 @@ export interface UnderstandingCopy {
   /** INTEL-TM-01: shown, and announced, instead of a withheld statement. */
   readonly evidenceChange: Readonly<Record<Exclude<UnderstandingEvidenceChange, 'NONE'>, string>>;
   /** 0321: the facts ANDEEL keeps, and the reader's correction of one. */
+  /** R3 WP4-B: the older facts. The word approved for the older conversations (CP-2, 2026-12-04). */
+  readonly factsMore: string;
   readonly facts: Readonly<Record<'title' | 'correct' | 'field' | 'confirm' | 'saved' | 'changed' | 'failed' | 'empty', string>>;
 }
 
@@ -114,6 +116,7 @@ const AR: UnderstandingCopy = Object.freeze({
     REVIEW_PENDING: 'هذا الاستنتاج يحتاج إلى مراجعة بعد تغيير معلومات كان يعتمد عليها.',
     NO_REMAINING_SUPPORT: 'لا توجد حاليًا معلومات مؤهلة تدعم هذا الاستنتاج، ولذلك لن يعتمد عليه أنديل.',
   }),
+  factsMore: 'المزيد',
   facts: Object.freeze({
     title: 'ما يتذكره أنديل',
     correct: 'تصحيح',
@@ -178,6 +181,7 @@ const EN: UnderstandingCopy = Object.freeze({
     REVIEW_PENDING: 'This conclusion needs review after a change to information it relied on.',
     NO_REMAINING_SUPPORT: "No eligible information currently supports this conclusion, so ANDEEL won't rely on it.",
   }),
+  factsMore: 'More',
   facts: Object.freeze({
     title: 'What ANDEEL remembers',
     correct: 'Correct',

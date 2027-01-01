@@ -157,3 +157,31 @@ describe('CROSS-TOPIC-KNOWLEDGE-LINKS-01 the OpenAI transport', () => {
     });
   });
 });
+
+// R3 WP4-B: what a request and the next one have in common is marked; the words themselves are the same, in the same order.
+describe('a structured request that says where its reusable parts end', () => {
+  const text = (request: ReturnType<typeof openAIStructuredRequest>, role: string) => (request.input as { role: string; content: string | { text: string }[] }[])
+    .filter((message) => message.role === role)
+    .flatMap(({ content }) => (typeof content === 'string' ? [content] : content.map((part) => part.text))).join('');
+  const marks = (request: ReturnType<typeof openAIStructuredRequest>) => JSON.stringify(request.input).split('"prompt_cache_breakpoint"').length - 1;
+
+  it('is the plain request when nothing is named', () => {
+    for (const reusableTo of [undefined, [], [0], [REQUEST.data.length]]) {
+      const request = openAIStructuredRequest({ ...REQUEST, ...(reusableTo ? { reusableTo } : {}) }, ROLE);
+      expect(request).toEqual(openAIStructuredRequest(REQUEST, ROLE));
+      expect(request.prompt_cache_options).toBeUndefined();
+    }
+  });
+
+  it('keeps every word and every order, and never marks more than four places', () => {
+    const data = 'abcdefghij'.repeat(20);
+    for (const reusableTo of [[10], [10, 50], [5, 10, 50, 90, 90, 120]]) {
+      const request = openAIStructuredRequest({ ...REQUEST, data, reusableTo }, ROLE);
+      expect(text(request, 'developer')).toBe(REQUEST.instructions);
+      expect(text(request, 'user')).toBe(data);
+      expect(marks(request)).toBe(Math.min(3, new Set(reusableTo).size) + 1);
+      expect(request.prompt_cache_options).toEqual({ mode: 'explicit' });
+      expect(request.instructions).toBeUndefined();
+    }
+  });
+});

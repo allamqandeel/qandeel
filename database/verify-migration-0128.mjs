@@ -141,7 +141,9 @@ async function verifyCatalog() {
   ], 'no Memory content, no conversation text, no reasoning, no score');
   const constraints = Object.fromEntries((await rows(`SELECT conname, pg_get_constraintdef(oid) AS def FROM pg_constraint
     WHERE conrelid = 'public.memory_control_commands'::regclass`)).map((c) => [c.conname, c.def]));
-  assert.match(constraints.memory_control_commands_source_turn_key, /UNIQUE \(source_turn_id\)/u);
+  // RE-ANCHORED by R3 WP4-B (0332; declared): a message holds one answer and one request of its own, each once.
+  const turnKeys = (await rows(`SELECT indexdef AS d FROM pg_indexes WHERE tablename = 'memory_control_commands' AND indexname LIKE 'memory_control_commands_source_turn_%' ORDER BY indexname`)).map((r) => r.d);
+  assert.deepEqual(turnKeys.map((d) => /^CREATE UNIQUE INDEX .*\(source_turn_id\) WHERE \(answers_command_id IS (NOT NULL|NULL)\)$/u.exec(d)?.[1]), ['NOT NULL', 'NULL']);
   assert.match(constraints.memory_control_commands_answers_key, /UNIQUE \(answers_command_id\)/u);
   assert.match(constraints.memory_control_commands_session_fk, /FOREIGN KEY \(session_id, user_id\) REFERENCES conversation_sessions\(id, user_id\)/u);
   assert.match(constraints.memory_control_commands_target_fk, /FOREIGN KEY \(target_memory_id, user_id\) REFERENCES memories\(id, user_id\)/u);

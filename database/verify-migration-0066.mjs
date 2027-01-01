@@ -18,6 +18,7 @@ import { randomUUID } from 'node:crypto';
 import process from 'node:process';
 import pg from 'pg';
 import { intelRecoveryApplied } from './intel-recovery-0210-substitutions.mjs';
+import { whole0329 } from './r3-0329-anchor.mjs'; // R3 WP4-B (0329, declared: one shared body for one message or many)
 
 const { Client } = pg;
 const databaseUrl = process.env.DATABASE_URL;
@@ -272,7 +273,7 @@ async function verifyStaticAuthority() {
     'exactly one Session clock is acquired by one semantic transaction');
   assert.match(coordinator, /clock_row\.current_sp IS DISTINCT FROM p_expected_current_sp\s+OR clock_row\.same_sp_event_sequence IS DISTINCT FROM p_expected_same_sp_event_sequence/u,
     'the token is compared against the LOCKED clock row');
-  const [{ definition: context }] = await rows('SELECT pg_get_functiondef(to_regprocedure($1)) definition', [CONTEXT]);
+  const context = await whole0329(rows, CONTEXT.replace(/\s/gu, ''));
   assert.doesNotMatch(context, /created_at|CURRENT_TIMESTAMP|now\(\)|clock_timestamp/u, 'no timestamp influences the returned semantic order');
   assert.match(context, /ORDER BY cu\.session_position/u, 'prior CUs are ordered by Session Position');
   assert.match(context, /ORDER BY e\.session_position DESC, e\.same_sp_event_sequence DESC/u, 'the current focus is the latest START/ATTEND by (SP, sequence)');

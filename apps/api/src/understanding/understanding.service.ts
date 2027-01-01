@@ -545,6 +545,8 @@ function lifecycleKind(row: UnderstandingLifecycleTransitionRow): UnderstandingE
     case 'MIXED': return 'BECAME_MIXED';
     case 'REJECTED': case 'RETIRED': return 'WITHDRAWN';
     case 'REOPENED': return 'RECONSIDERED';
+    // R3 WP4-B (0330): it entered a fuller understanding. It was not withdrawn, and its own words did not change.
+    case 'ABSORBED': return null;
     case 'ACTIVE': return row.before_status === 'WEAK' ? 'RECONSIDERED' : null;
     default: return null;
   }

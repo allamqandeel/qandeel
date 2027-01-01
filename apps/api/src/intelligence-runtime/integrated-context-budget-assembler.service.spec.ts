@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { IntegratedContextBudgetAssemblerService } from './integrated-context-budget-assembler.service';
 import {
-  EARLIER_EXCHANGES_BUDGET_TOKENS, GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES, GLOBAL_MODEL_INPUT_TOKEN_BUDGET, HISTORY_BUDGET_BYTES, HISTORY_BUDGET_TOKENS,
+  EARLIER_EXCHANGES_BUDGET_TOKENS, HISTORY_STEP_TOKENS, GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES, GLOBAL_MODEL_INPUT_TOKEN_BUDGET, HISTORY_BUDGET_BYTES, HISTORY_BUDGET_TOKENS,
   HUMAN_INTELLIGENCE_BUDGET_TOKENS, IntegratedContextBudgetInvariantError, MANDATORY_CORE_BUDGET_TOKENS, MEMORY_BUDGET_TOKENS,
   MODEL_OUTPUT_RESERVE_TOKENS, MODEL_REQUEST_TOKEN_CEILING, PERSONAL_REPLY_ANSWER_TOKENS, READINGS_BUDGET_TOKENS, RESOURCE_BYTES_PER_BUDGET_TOKEN,
   type IntegratedContextAssemblyInput, type IntegratedContextAssemblyResult, type IntegratedContextBudgetSource, type IntegratedContextSourceDecision,
@@ -342,13 +342,13 @@ describe('QIR-004 A4 the conversation', () => {
     const result = assembler().assemble(input(conversation(history)));
     const held = decisionFor(result, 'HISTORY');
     expect(held.outcome).toBe('PARTIALLY_RETAINED');
-    expect(held.retainedTokens).toBeGreaterThan(3 * HISTORY_BUDGET_TOKENS);
+    expect(held.retainedTokens).toBeGreaterThan(3 * HISTORY_BUDGET_TOKENS - HISTORY_STEP_TOKENS);
     const kept = marks(result);
     expect(kept.length % 2).toBe(0);
     expect(kept).toEqual(Array.from({ length: kept.length / 2 }, (_, i) => 60 - kept.length / 2 + i).flatMap((i) => [`m${i}u`, `m${i}a`]));
     for (const message of result.request.context.slice(0, -1)) expect(history).toContainEqual(message);
     expect(result.finalInputTokens).toBeLessThanOrEqual(GLOBAL_MODEL_INPUT_TOKEN_BUDGET);
-    expect(GLOBAL_MODEL_INPUT_TOKEN_BUDGET - result.finalInputTokens).toBeLessThan(1_010); // room for no further exchange
+    expect(GLOBAL_MODEL_INPUT_TOKEN_BUDGET - result.finalInputTokens).toBeLessThan(HISTORY_STEP_TOKENS + 2_020); // no room but what one step may leave
   });
 
   it('no count of exchanges bounds it: two hundred short ones are all kept', () => {
@@ -383,13 +383,15 @@ describe('QIR-004 A4 older exchanges the message reaches back to', () => {
   const history = () => conversation(Array.from({ length: 60 }, (_, i) => heavyExchange(`m${i}`, 1_000)).flat());
   const newest = (result: IntegratedContextAssemblyResult) => marks(result).filter((mark) => mark.endsWith('u'));
 
-  it('are added in their place, whole, within their own bound of what is left; the newest stay contiguous', () => {
+  it('are given before the message, whole, within their own bound; the conversation shown stays contiguous', () => {
     expect(EARLIER_EXCHANGES_BUDGET_TOKENS).toBe(2_048);
     const earlierExchanges = jest.fn(() => [5, 2, 9]);
     const result = assembler().assemble(input({ ...history(), earlierExchanges }));
     const kept = newest(result);
-    expect(kept.slice(0, 2)).toEqual(['m2u', 'm5u']); // two fit 2,048 tokens; conversation order, not rank order
-    const rest = kept.slice(2);
+    const told = result.request.personalReply!.toldEarlier!;
+    expect(told.map(({ they }) => they.split(' ')[0])).toEqual(['m2u', 'm5u']); // two fit 2,048 tokens; conversation order, not rank order
+    expect(told[0].you.startsWith('m2a ')).toBe(true);
+    const rest = kept;
     expect(rest).toEqual(Array.from({ length: rest.length }, (_, i) => `m${60 - rest.length + i}u`));
     expect(rest.length).toBeGreaterThan(8); // the newest ones the guaranteed room holds are never replaced
     expect(result.finalInputTokens).toBe(measured(result).tokens);
@@ -398,7 +400,7 @@ describe('QIR-004 A4 older exchanges the message reaches back to', () => {
     const [[older]] = earlierExchanges.mock.calls as unknown as [[ReadonlyArray<{ user: string; reply: string }>]];
     expect(older[0].user.startsWith('m0u ')).toBe(true);
     expect(older[0].reply.startsWith('m0a ')).toBe(true);
-    expect(older.length).toBeGreaterThan(50); // only the exchanges that found no room are offered
+    expect(older.length).toBeGreaterThan(30); // only the exchanges that found no room are offered
   });
 
   it('one the newest then reach again is carried once, and a conversation that fits asks nothing', () => {
@@ -445,8 +447,8 @@ describe('QIR-004 A4 what is known', () => {
   it('what is left over goes to the conversation FIRST, then to knowledge that qualified without room', () => {
     const waiting = Array.from({ length: 10 }, (_, i) => heavy(`o${i}`, 1_000));
     const long = assembler().assemble(input({ ...longHistory(), knowledgeOverflow: waiting }));
-    expect(handles(long).inPlay).toEqual([]); // the conversation used the whole of it
-    expect(decisionFor(long, 'MEMORY').outcome).toBe('OMITTED_BUDGET');
+    expect(handles(long).inPlay.length).toBeLessThanOrEqual(5); // only what one step of the conversation left
+    expect(decisionFor(long, 'HISTORY').retainedTokens).toBeGreaterThan(3 * HISTORY_BUDGET_TOKENS - HISTORY_STEP_TOKENS);
     const short = assembler().assemble(input({ ...conversation(heavyExchange('m', 1_000)), knowledgeOverflow: waiting }));
     expect(handles(short).inPlay).toEqual(waiting.map((known) => known.h));
     expect(decisionFor(short, 'MEMORY').outcome).toBe('INCLUDED_FULL');

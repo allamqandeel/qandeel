@@ -77,8 +77,10 @@ export function verifyFormationWith(
     const stated = [...proposal.supports, ...proposal.contradicts].map((handle) => cite(handle)?.content ?? '');
     if (checkSensitiveInference([statement], stated).outcome !== 'ACCEPTED') { refused(); continue; }
     existing.add(statement);
-    const grewFrom = [...new Set((proposal.grewFrom ?? []).flatMap((handle) => known.find((reading) => reading.handle === handle)?.readingId ?? []))];
-    readings.push({ id: randomUUID(), statement, type: FORMATION_READING_TYPE, domain: FORMATION_READING_DOMAIN, supporting, contradicting, ...(grewFrom.length > 0 ? { grewFrom } : {}) });
+    const readingIds = (handles: readonly string[] = []): string[] => [...new Set(handles.flatMap((handle) => known.find((reading) => reading.handle === handle)?.readingId ?? []))];
+    const grewFrom = readingIds(proposal.grewFrom);
+    const absorbs = readingIds(proposal.absorbs);
+    readings.push({ id: randomUUID(), statement, type: FORMATION_READING_TYPE, domain: FORMATION_READING_DOMAIN, supporting, contradicting, ...(grewFrom.length > 0 ? { grewFrom } : {}), ...(absorbs.length > 0 ? { absorbs } : {}) });
   }
 
   const pendingOpen: string[] = []; const pendingResolved: string[] = []; const pendingDropped: string[] = [];

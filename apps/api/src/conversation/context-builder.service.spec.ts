@@ -24,7 +24,7 @@ describe('ContextBuilderService', () => {
   };
 
   beforeEach(() => {
-    repository = { findRecentAuthoritativeExchanges: jest.fn().mockResolvedValue([]) } as unknown as jest.Mocked<ConversationRepository>;
+    repository = { findExchangesSharing: jest.fn().mockResolvedValue([]), findRecentAuthoritativeExchanges: jest.fn().mockResolvedValue([]) } as unknown as jest.Mocked<ConversationRepository>;
     builder = new ContextBuilderService(repository);
   });
 
@@ -62,6 +62,20 @@ describe('ContextBuilderService', () => {
       exchange(4, { user: { id: current.id, content: current.content }, assistant: { source_turn_id: current.id } }),
     ]);
     await expect(builder.build('token-a', 'user-a', current)).resolves.toEqual([{ role: 'USER', content: 'current input' }]);
+  });
+
+  // R3 WP4-B: a conversation longer than the page.
+  it('asks for the exchanges before the page that share words with the message, only when there is something before it, and puts them first', async () => {
+    const full = Array.from({ length: CONVERSATION_READ_PAGE }, (_, index) => exchange(index));
+    repository.findExchangesSharing.mockResolvedValue([{ user: 'older words', reply: 'older reply' }]);
+    repository.findRecentAuthoritativeExchanges.mockResolvedValue(full.slice(1));
+    expect((await builder.build('token-a', 'user-a', current))[0]).toEqual({ role: 'USER', content: 'input-1' });
+    expect(repository.findExchangesSharing).not.toHaveBeenCalled();
+    repository.findRecentAuthoritativeExchanges.mockResolvedValue(full);
+    const context = await builder.build('token-a', 'user-a', current);
+    expect(context.slice(0, 3)).toEqual([{ role: 'USER', content: 'older words' }, { role: 'ASSISTANT', content: 'older reply' }, { role: 'USER', content: 'input-0' }]);
+    expect(context).toHaveLength(CONVERSATION_READ_PAGE * 2 + 3);
+    expect(repository.findExchangesSharing).toHaveBeenCalledWith('token-a', 'session-a', CONVERSATION_READ_PAGE, expect.arrayContaining(['current']));
   });
 
   it('truncates only at complete exchange boundaries when excess history is returned', async () => {

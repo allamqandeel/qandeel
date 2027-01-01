@@ -22,11 +22,11 @@ const flush = () => act(async () => { for (let i = 0; i < 4; i += 1) await new P
 function world(facts: UnderstandingFactsOutcome = { kind: 'READ', facts: [A, B] }) {
   const sent: { ref: string; commandId: string; text: string }[] = [];
   const answers: (UnderstandingFactCorrectionOutcome | Promise<UnderstandingFactCorrectionOutcome>)[] = [];
-  const held = { facts, reads: 0 };
+  const held = { facts, reads: 0, asked: [] as (string | undefined)[], pages: [] as UnderstandingFactsOutcome[] };
   const never = async () => { throw new Error('not used'); };
   const transport = {
     readItems: async () => ({ kind: 'READ', items: [] }), readItem: never, openDiscussion: never, closeDiscussion: never, disagree: never, resolveDisagreement: never,
-    readFacts: async () => { held.reads += 1; return held.facts; },
+    readFacts: async (before?: string) => { held.reads += 1; held.asked.push(before); return held.pages.length > 0 ? held.pages[Number(before ?? 0)]! : held.facts; },
     correctFact: async (ref: string, commandId: string, text: string) => { sent.push({ ref, commandId, text }); return (await answers.shift()) ?? { kind: 'FAILED' }; },
   } as unknown as UnderstandingTransport;
   let n = 0;
@@ -93,6 +93,19 @@ describe('what ANDEEL remembers', () => {
     expect(view.getByText('تغيرت هذه المعلومة للتو. راجعها مرة أخرى.')).toBeTruthy(); expect(view.getByText(A2.text)).toBeTruthy(); expect(view.queryByText('تم حفظ التصحيح.')).toBeNull();
   });
 
+  it('QAN-BL-INTEL-52 (k): the older ones follow when asked for, each once; a page that did not come can be asked again; a correction keeps what was opened', async () => {
+    const C = { ref: 'D'.repeat(22), text: 'يسكن في الإسكندرية.' };
+    const w = world(); w.held.pages = [{ kind: 'READ', facts: [A, B], next: '1' }, { kind: 'UNAVAILABLE' }];
+    const view = await shown(w); expect(view.queryByText(C.text)).toBeNull(); expect(view.getByText('المزيد')).toBeTruthy();
+    await press(view, 'andeel-understanding-facts-more'); expect(view.getByText(A.text)).toBeTruthy(); expect(view.queryByText('المزيد')).toBeNull();
+    w.held.pages[1] = { kind: 'READ', facts: [B, C], next: null };
+    await press(view, 'andeel-understanding-facts-more');
+    expect([view.getAllByText(B.text).length, view.getAllByText(C.text).length, view.queryByTestId('andeel-understanding-facts-more')]).toEqual([1, 1, null]);
+    await press(view, `${T}-${C.ref}-correct`); await write(view, 'يسكن في القاهرة.'); w.answers.push({ kind: 'CORRECTED' });
+    w.held.pages = [{ kind: 'READ', facts: [A2, A], next: '1' }, { kind: 'READ', facts: [B], next: null }]; await press(view, `${T}-confirm`);
+    expect([A2, A, B].map((fact) => view.getAllByText(fact.text).length)).toEqual([1, 1, 1]); expect(view.queryByText(C.text)).toBeNull();
+  });
+
   it('after a correction facts that cannot be read again are not shown as they were', async () => {
     const w = world(); const view = await shown(w); w.answers.push({ kind: 'CORRECTED' }); w.held.facts = { kind: 'UNAVAILABLE' };
     await press(view, `${T}-${A.ref}-correct`); await write(view, 'أ ب'); await press(view, `${T}-confirm`); expect(view.queryByText(A.text)).toBeNull();
@@ -107,7 +120,11 @@ describe('the client', () => {
     return { api, calls };
   };
   it('takes exactly a list of references and words', async () => {
-    expect(await client(200, { facts: [A] }).api.readFacts()).toEqual({ kind: 'READ', facts: [A] });
+    expect(await client(200, { facts: [A] }).api.readFacts()).toEqual({ kind: 'READ', facts: [A], next: null });
+    const paged = client(200, { facts: [A], next: '2026-12-01T00:00:00.5+00:00' });
+    expect(await paged.api.readFacts('2026-12-02T00:00:00+00:00')).toEqual({ kind: 'READ', facts: [A], next: '2026-12-01T00:00:00.5+00:00' });
+    expect(paged.calls[0]!.url).toBe('https://x.test/understanding/facts?before=2026-12-02T00%3A00%3A00%2B00%3A00');
+    expect(await client(200, { facts: [A], next: 7 }).api.readFacts()).toEqual({ kind: 'UNAVAILABLE' });
     for (const body of [{}, { facts: [{ ...A, id: 'x' }] }, { facts: [A, A] }, { facts: [{ ref: 'short', text: 'x' }] }, { facts: [{ ref: A.ref, text: ' ' }] }]) expect(await client(200, body).api.readFacts()).toEqual({ kind: 'UNAVAILABLE' });
     expect(await client(503, {}).api.readFacts()).toEqual({ kind: 'UNAVAILABLE' });
   });

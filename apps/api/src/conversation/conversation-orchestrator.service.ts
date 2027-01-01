@@ -163,6 +163,7 @@ export class ConversationOrchestratorService {
     const heard = { any: false };
     const stop = new AbortController();
     if (options.modality !== 'VOICE_NOTE') this.writing.set(userTurn.id, stop);
+    let askedTopic: string | null = null;
     const answer = async (): Promise<OrchestratedTurnResult> => {
       // S8B-03 (E8): the voice source is read only once a Memory command is planned; the database re-checks the band under its locks.
       const memoryTurn = (previousUserContent?: string) => ({
@@ -268,12 +269,16 @@ export class ConversationOrchestratorService {
       // Independent of the cognitive-analysis consent. Until a text is installed: covered, unchanged.
       await personalReply.disclosure?.require();
       // The question travels in this final request: the person's answer can only come from a later turn (0282).
-      if (confirmation && assembled.instructed) await this.correctionConfirmation?.markAsked(userId, confirmation.pendingId, userTurn.id);
+      if (confirmation && assembled.instructed) askedTopic = confirmation.pendingId;
       // 0320: carries out what Luna understood the message to answer. The app's words for what was really done are saved with it, before hers.
       const use = personCachePurge.useOf(userId);
+      // R3 WP4-B (0332): what the same message asks for besides its answer is a request of its own: it is put to the person, and waits for its own confirmation.
+      const requestBeside = async (intents: ReplyIntents): Promise<void> => {
+        if (safety.disposition === 'ALLOW') await this.openMemoryConfirmation(accessToken, userId, userTurn.id, intents, assembled.supplied);
+      };
       const answered = async (intents: ReplyIntents, beside: string, alreadyHeard = false): Promise<OrchestratedTurnResult | null> => {
         const plan = intents.answer ? await this.memoryControl.planAnswer(memoryTurn(), openQuestion, intents.answer, beside, alreadyHeard, assembled.request.context.slice(0, -1)) : null;
-        if (plan === null && (openQuestion === null || intents.leftOpen || intents.memory || alreadyHeard)) return null;
+        if (plan === null && (openQuestion === null || intents.leftOpen || (intents.memory && !intents.answer) || alreadyHeard)) return null;
         await this.recordSupply(userId, userTurn, assembled);
         if (plan === null) { // R3 WP4-A: nothing was settled and the reply did not say so: an ordinary reply, which first says that nothing was changed
           const kept = await this.repository.finalizeTurn({
@@ -282,6 +287,7 @@ export class ConversationOrchestratorService {
           });
           if (!kept) { options.liveReply?.end({ kind: 'FAILED' }); return this.currentResult(accessToken, userId, claimed); }
           const replyIntents = await this.recordReplyIntents(userId, userTurn.id, intents, capabilities, false);
+          await requestBeside(intents);
           this.telemetry.recordTurnOutcome('completed', selection.path);
           return { userTurn: kept.userTurn, assistantTurn: kept.assistantTurn, ...(replyIntents ? { replyIntents } : {}) };
         }
@@ -291,6 +297,7 @@ export class ConversationOrchestratorService {
         if (!done) { options.liveReply?.end({ kind: 'FAILED' }); return this.currentResult(accessToken, userId, claimed); }
         this.settledMemoryCommand(userId, plan, done.outcome, use);
         const replyIntents = await this.recordReplyIntents(userId, userTurn.id, intents, capabilities, false);
+        await requestBeside(intents);
         this.telemetry.recordTurnOutcome('completed', selection.path);
         return { userTurn: done.userTurn, assistantTurn: done.assistantTurn, ...(replyIntents ? { replyIntents } : {}) };
       };
@@ -328,13 +335,19 @@ export class ConversationOrchestratorService {
       this.telemetry.recordTurnOutcome('completed',selection.path);
       return { userTurn: finalized.userTurn, assistantTurn: finalized.assistantTurn, ...(replyIntents ? { replyIntents } : {}) };
     };
+    // QAN-BL-INTEL-52 (l): a question about their topics was asked only when the reply that carries it is theirs; one refused or stopped leaves it to the next.
+    const asked = async (result: OrchestratedTurnResult): Promise<OrchestratedTurnResult> => {
+      if (askedTopic !== null && result.assistantTurn?.content.trim()) await this.correctionConfirmation?.markAsked(userId, askedTopic, userTurn.id);
+      return result;
+    };
     const execute = async () => { try {
       try {
-        return await answer();
+        return await asked(await answer());
       } catch (error) {
         if (stop.signal.aborted || heard.any || !renewKnowledge()) throw error;
         personCachePurge.purgePerson(userId);
-        return await answer();
+        askedTopic = null;
+        return await asked(await answer());
       }
     } catch {
       // The person stopped it: the exchange is already closed, and this request answers what is stored.

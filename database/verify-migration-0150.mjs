@@ -688,25 +688,37 @@ const ISR01_ERASURE_DYNAMIC_SQL = Object.freeze({
     'DELETE FROM shared_knowledge_private.uses WHERE memory_id IN %s', 'DELETE FROM %s WHERE call_id IN %s'],
 });
 const isr01ErasureDynamic = (x) => x.kind === 'DYNAMIC_SQL' && Object.hasOwn(ISR01_ERASURE_DYNAMIC_SQL, x.signature);
+/** R3 WP4-B (0330; declared): its two steps for an understanding inside a fuller one, held to the same proof. Nothing but the core names them. */
+const ABSORB_HELPERS = Object.freeze(['cognition_private.absorb_reading_v1(uuid,uuid,uuid)', 'cognition_private.return_absorbed_readings_v1(uuid,uuid)']);
+const ABSORB_CALLEES = Object.freeze([FORMATION_CORE_CALLEES.find((c) => c.includes('transition_hypothesis_core_v1'))]);
+const absorbHelpers = (analysis) => ABSORB_HELPERS.filter((signature) => analysis.fns.some((f) => f.signature === signature));
+function proveProtectedCalls(analysis, holder, callees) {
+  const f = fnOf(analysis, holder);
+  assert.ok(!f.tokens.some((t) => isWord(t, 'EXECUTE')), `${holder} executes no dynamic SQL`);
+  assert.ok(!analysis.findings.some((x) => x.signature === holder), `${holder} raises no finding of the analysis`);
+  for (const signature of callees) {
+    const callee = fnOf(analysis, signature);
+    const sites = f.calls.filter((c) => c.callee === callee.oid && !c.trigger);
+    assert.ok(sites.length > 0, `${holder} calls ${callee.name}`);
+    for (const site of sites) {
+      const [innermost] = f.blocks.protectors(site.at);
+      assert.ok(innermost && innermost.clauses.some((c) => c.conditions.includes('PT409')), `${holder}: every call of ${callee.name} is inside a block whose handler names PT409`);
+    }
+    assert.equal(f.tokens.filter((t) => t.t === 'word' && t.v.toLowerCase() === callee.name).length, sites.length, `${holder} names ${callee.name} only where it calls it`);
+    assert.ok(!f.tokens.some((t) => t.t === 'str' && t.v.toLowerCase().includes(callee.name)), `${holder} never names ${callee.name} inside a string`);
+  }
+}
 /** The structural proof behind FORMATION_CORE's discharge (0288): see the constant. Its own escape is asserted by verifyGuard, last. */
 // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 Stage 6B (0308; declared): the same command took one argument more. Whichever stands is held to the same posture.
 let REFLECTION_CALLER = 'public.server_complete_reflection_v1(uuid,integer,jsonb,jsonb,jsonb,jsonb,jsonb)';
 const REFLECTION_CALLER_0308 = 'public.server_complete_reflection_v1(uuid,integer,jsonb,jsonb,jsonb,jsonb,jsonb,jsonb)';
 const bareCaller = (signature) => signature.slice(0, signature.indexOf('('));
 async function proveFormationCore(analysis) {
-  const f = fnOf(analysis, FORMATION_CORE);
-  assert.ok(!f.tokens.some((t) => isWord(t, 'EXECUTE')), `${FORMATION_CORE} executes no dynamic SQL`);
-  assert.ok(!analysis.findings.some((x) => x.signature === FORMATION_CORE), `${FORMATION_CORE} raises no finding of the analysis`);
-  for (const signature of FORMATION_CORE_CALLEES) {
-    const callee = fnOf(analysis, signature);
-    const sites = f.calls.filter((c) => c.callee === callee.oid && !c.trigger);
-    assert.ok(sites.length > 0, `${FORMATION_CORE} calls ${callee.name}`);
-    for (const site of sites) {
-      const [innermost] = f.blocks.protectors(site.at);
-      assert.ok(innermost && innermost.clauses.some((c) => c.conditions.includes('PT409')), `${FORMATION_CORE}: every call of ${callee.name} is inside a block whose handler names PT409`);
-    }
-    assert.equal(f.tokens.filter((t) => t.t === 'word' && t.v.toLowerCase() === callee.name).length, sites.length, `${FORMATION_CORE} names ${callee.name} only where it calls it`);
-    assert.ok(!f.tokens.some((t) => t.t === 'str' && t.v.toLowerCase().includes(callee.name)), `${FORMATION_CORE} never names ${callee.name} inside a string`);
+  proveProtectedCalls(analysis, FORMATION_CORE, FORMATION_CORE_CALLEES);
+  for (const helper of absorbHelpers(analysis)) {
+    proveProtectedCalls(analysis, helper, ABSORB_CALLEES);
+    const name = helper.slice(helper.indexOf('.') + 1, helper.indexOf('('));
+    assert.deepEqual((await rows("SELECT p.oid::regprocedure::text AS f FROM pg_proc p WHERE p.prosrc ~* ('\\m' || $1 || '\\M')", [name])).map((r) => r.f), [FORMATION_CORE], `${helper}: only the formation core names it`);
   }
   const namers = (await rows(`SELECT n.nspname || '.' || p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
                                WHERE p.prosrc ~* '\\mapply_knowledge_formation_v1\\M' AND p.oid <> $1::regprocedure ORDER BY 1`, [FORMATION_CORE])).map((r) => r.f);
@@ -761,7 +773,7 @@ async function proveIsr01ErasureDynamicSql(analysis) {
   // discharged pair set, by proof; the list below stays exact - every other pair fails, and a missing proof fails.
   const formation = await knowledgeFormationApplied();
   if (formation) await proveFormationCore(analysis);
-  const discharged = formation ? FORMATION_CORE_CALLEES.map((callee) => `${FORMATION_CORE} -> ${callee}`) : [];
+  const discharged = formation ? [...FORMATION_CORE_CALLEES.map((callee) => `${FORMATION_CORE} -> ${callee}`), ...absorbHelpers(analysis).flatMap((helper) => [`${FORMATION_CORE} -> ${helper}`, ...ABSORB_CALLEES.map((callee) => `${helper} -> ${callee}`)])] : [];
   assert.deepEqual(analysis.fns.filter((f) => f.schema === 'cognition_private').flatMap((f) => names(f.prosrc).map((r) => `${f.signature} -> ${r}`))
     .filter((pair) => !discharged.includes(pair)), [],
   'no cognition_private function names (even in a predicate string) a function that lets a tracked SQLSTATE escape');
@@ -830,6 +842,7 @@ async function verifyGuard(analysis = null) {
   if (await knowledgeFormationApplied()) {
     assert.ok(erasureHazards, 'the ISR-01 erasure proof ran (0288 is applied only on top of it)');
     assert.deepEqual(erasureHazards(fnOf(a, FORMATION_CORE).oid), [], `${FORMATION_CORE} lets no tracked SQLSTATE escape`);
+    for (const helper of absorbHelpers(a)) assert.deepEqual(erasureHazards(fnOf(a, helper).oid), [], `${helper} lets no tracked SQLSTATE escape`);
   }
   return a;
 }

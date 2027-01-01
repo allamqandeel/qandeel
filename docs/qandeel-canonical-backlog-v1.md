@@ -484,6 +484,7 @@ as a side effect of another task.
 | `QAN-BL-ACT-01` | Every Approved Function Is Activated and Qualified, Not Only Merged | `R12 — Final Integrated Product Acceptance & Launch` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-CI-18` | The Expo Dependency Check Has Failed for Over Twelve Weeks | `E1 — Controlled Engineering Cleanup` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-CI-19` | Repeated Full Cycles, One Long Path, and No Required Checks on main | `R2 — CI & Engineering Efficiency` | `MEDIUM` | `CLOSED — TOMBSTONE` |
+| `QAN-BL-CI-20` | The `0196` Verifier Failed Once on a File Readable Until the End of Its Source, and Passed on the Same Commit | `E1 — Controlled Engineering Cleanup` | `LOW` | `DEFERRED — OWNED` |
 | `QAN-BL-NAV-07` | iPhone: a Tap on a World Tab Leaves the App in the Personal Conversation | `R3 — Functional Corrections & COSMOS Completion` | `MEDIUM` | `DEFERRED — OWNED` |
 | `QAN-BL-ENG-01` | The Previous Map Renderer Is Still in the Code | `E1 — Controlled Engineering Cleanup` | `LOW` | `DEFERRED — OWNED` |
 
@@ -499,7 +500,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 4 — Required verification & acceptance · **Severity:** `MEDIUM` · **Release blocker:** yes
 - **Present truth:** The iPhone World gate has no full pass on the merged head: no case failed, several were not tested because a machine was not given. Evidence is lost when a job is cancelled. **R2 WP1 (local, 2026-12-29):** the evidence change is on current code and also covers the short case list added since; no iPhone run has exercised it. **Run 52610201093 (2026-12-30):** no case failed; iPhone 17 English passed; `X-PAN-ZOOMED` on the SE stays NOT TESTED because dimmed beads fall under the tool's size floor and the fixed rail covers two of five ([report](final-roadmap/ANDEEL_R2_PROGRESS_AND_COMPARISON_REPORT_v1.md) §3). **Run 52645834439 on `main` (2026-12-30): one FAIL and four more cases NOT TESTED, owned by `QAN-BL-NAV-07` (R3);** the five Arabic cases open before passed. R2 criterion 8 is NOT MET. Moved from R2 to R3 by the Product Owner on 2026-12-30, still a release blocker.
-- **Remaining work:** Keep evidence on cancellation (PR #406), correct the identity rule of one case, then one clean result. The Product Owner accepted on 2026-12-29 that real-device evidence may stand for an equivalent case; the R2 contract names which.
+- **Remaining work:** Keep evidence on cancellation (PR #406), correct the identity rule of one case, then one clean result. The Product Owner accepted on 2026-12-29 that real-device evidence may stand for an equivalent case; the R2 contract names which. R3 WP2 (pull request 457): `X-PAN-ZOOMED` on the small iPhone was not tested in either round, nor on `main`; ten World and four Replay cases were merged by exception, not as passes.
 - **Carries:** `QAN-BL-CI-01`, `QAN-BL-CI-06` (§6.1)
 - **Done when:** the exit condition of the archived entry is met, and that of each carried item. **Archive:** lines 4548–4707.
 - **Status:** `DEFERRED — OWNED`
@@ -517,7 +518,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 4 — Required verification & acceptance · **Severity:** `HIGH` · **Release blocker:** no
 - **Present truth:** No heavy-history or dense-world stress proof was found on the current COSMOS renderer; the entry still describes the I-08B1 world, which no world draws any more. HONOR evidence: 150 emerging marks covered 60% of the width and took taps. **Measured on 2026-12-31 (local database, migrations to `0326`):** when more than 256 topics have a link, `server_read_thread_relations_v1` (`0213`) refuses, and with it both map reads: the Personal map does not open. 256 answered, 257 refused.
-- **Progress (R3 WP2, 2026-12-31; [accepted conditionally as engineering](final-roadmap/ANDEEL_R3_WP3_WP2_INTEGRATION_AND_WP4B_PREPARATION_PO_DECISION_2026-12-31.md), local, not merged):** the target is 1,000 topics in full and 5,000 to open, move and search. `0328` removes the 256 limit and Shared's 400, the phone draws the parts near the camera, and HONOR was measured at 150 to 5,000 topics ([report](final-roadmap/ANDEEL_R3_WP2_CLOSURE_REPORT_v1.md)).
+- **Progress (R3 WP2, 2026-12-31; [accepted conditionally as engineering and merged](final-roadmap/ANDEEL_R3_WP2_FINAL_MERGE_AND_WP4B_EXECUTION_PO_DECISION_2027-01-01.md), pull request 457):** the target is 1,000 topics in full and 5,000 to open, move and search. `0328` removes the 256 limit and Shared's 400, the phone draws the parts near the camera, and HONOR was measured at 150 to 5,000 topics ([report](final-roadmap/ANDEEL_R3_WP2_CLOSURE_REPORT_v1.md)).
 - **Remaining work:** iPhone; on a phone in WP7: a large Shared World, Timeline, and the camera, Replay, Timeline and video together in a large dense world; in R10: an answer to a touch up to 0.3 s late at 1,000 topics and 0.6 s at 5,000, some drags over 100 ms at 150, memory on other devices, and more than 5,000 topics; Public's field read gives at most 400 topics of one area, in order of place, and says nothing of the rest (Public's own stage). Part of **Knowledge World Scalability, Navigation & Live Understanding** (Roadmap §5).
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 870–913.
 - **Status:** `DEFERRED — OWNED`
@@ -569,11 +570,12 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Remaining work:** Accept the extra field harmlessly; re-run the Replay requests
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 7699–7733.
 - **Status:** `DEFERRED — OWNED`
+- **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** The extra field no longer refuses anything: words cited with a whole or a chosen part are left aside and the Replay is prepared. What the real model writes now is read in the paid check.
 
 ### `QAN-BL-VIS-06` — Personal World: Topic Names Crowd Each Other Where Topics Gather, and Choosing a Topic or Moving Between Topics Is Hard
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `MEDIUM` · **Release blocker:** no
-- **Present truth:** Addressed in R3 WP2 (2026-12-31; local, not merged): a drawn name opens its topic, a touch between close topics brings the map closer, topics are found by name and by relation, and relation lines calm where they crowd ([report](final-roadmap/ANDEEL_R3_WP2_CLOSURE_REPORT_v1.md)).
+- **Present truth:** Addressed in R3 WP2 (merged 2027-01-01): a drawn name opens its topic, a touch between close topics brings the map closer, topics are found by name and by relation, and relation lines calm where they crowd ([report](final-roadmap/ANDEEL_R3_WP2_CLOSURE_REPORT_v1.md)).
 - **Remaining work:** The Product Owner's acceptance on the phone, and iPhone. Part of **Knowledge World Scalability, Navigation & Live Understanding** (Roadmap §5).
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 7885–7907.
 - **Status:** `DEFERRED — OWNED`
@@ -585,6 +587,8 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Remaining work:** One attribution check round on the current Read text
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 8170–8219.
 - **Status:** `DEFERRED — OWNED`
+- **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** The one open point has no code of its own left: it is a case of the knowledge-safety group of the paid check proposed for WP4-B. Status unchanged.
+- **Progress (R3 WP4-B, 2027-01-01, paid check; local, not pushed):** No statement about her brother, grandmother or friend was stored as about herself in the life. No dedicated round was run. Still a blocker.
 
 ### `QAN-BL-MOB-07` — iOS: the First Screen Says Nothing When the Server Is Unreachable or Its Certificate Is Not Trusted
 
@@ -601,6 +605,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Remaining work:** Add or accept the missing visibility
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 9008–9025.
 - **Status:** `DEFERRED — OWNED`
+- **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** Corrected. Each analysed message leaves one record, `TOPICS_SHOWN`, of the topics Luna was shown, the ones marked as possibly the same first, with the two numbers; identifiers only, 64 at most with the message itself, pruned with the other records. Closes with the merge that carries it.
 
 ### `QAN-BL-INTEL-42` — ISR-01 Knowledge Integrity Findings Open at the Stage 4 Development Closure: Grouped-Knowledge Detail Loss, Dependent Review, Transient Knowledge, Stale Pending Matters, Context Capacity, Attribution
 
@@ -609,6 +614,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Remaining work:** List what is left on current main, correct it, prove it
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 9302–9325.
 - **Status:** `DEFERRED — OWNED`
+- **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** Reviewed against the present code. (2) is corrected by `0319`. (5) the bounds it names are not on the present path: a statement may hold 20,000 characters and no number of facts or known items is fixed. (1), (3), (4) and (6) are asked of Luna in the present Reflect text (what still holds is kept when something is ended or corrected; what was of its moment is let go; an open matter is closed when it is seen to have ended; whose a fact is), and need the real model, not code: they are read in the paid check of the whole life. Status unchanged until then.
 
 ### `QAN-BL-INTEL-44` — ISR-01 Shared Disclosure Check: the Request Declares an Empty List Without Its Items When a Reply Has No Claim Span (the Shape the Provider Refused in the Personal Capture)
 
@@ -617,6 +623,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Remaining work:** Correct the schema before any Shared privacy measurement (`QAN-BL-SHARED-01` depends on it); one provider check.
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 9353–9370.
 - **Status:** `DEFERRED — OWNED`
+- **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** Corrected. A Shared reply that states none of the offered facts sends a list that says what its items are and holds none; any other answer to it is refused. Shown free; the provider's own acceptance is one request of the paid check.
 
 ### `QAN-BL-INTEL-46` — ANDEEL — What the Person Asks of Their Topics Is Understood and Not Carried Out: a Join Refused for One Extra Field, a Confirmation Refused Because It Came Before the Question, Luna's Own Joins Refused Within 24 Hours; and a Corrected Ended Fact Becomes Current Again
 
@@ -625,6 +632,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Remaining work:** Confirm and close leftovers
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 9401–9421.
 - **Status:** `DEFERRED — OWNED`
+- **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** Reviewed. Findings 1 to 4 stay corrected. A topic question carried by a reply that was refused or stopped is asked again by the next one (see `QAN-BL-INTEL-52` (l)). The mark that does not exist (`[[corr]]`) was seen once, under an earlier text, and in no record since; it is counted in the paid check and nothing is added for it. Status unchanged until then.
 
 ### `QAN-BL-INTEL-47` — ANDEEL — A Reading Still Tells What the Person Asked to Be Forgotten When It Also Rests on Something Else — Blocks General Production Activation and Public Release
 
@@ -633,6 +641,9 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Remaining work:** Reconcile this exit condition with the `0324` evidence. If one case is not covered, run only that case.
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 9422–9461.
 - **Status:** `DEFERRED — OWNED`
+- **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** No code is missing. The three cases without real-model evidence (a matter read in more than one part, one named wrongly, one formed again) are the knowledge-safety group of the paid check. `0330` keeps the rule for an understanding inside a fuller one: what is forgotten in the earlier one withholds the fuller. Still a blocker.
+- **Progress (R3 WP4-B, 2027-01-01, paid check; local, not pushed):** A matter told in more than one part was forgotten whole and was not formed again (one life, synthetic). A matter named wrongly has no evidence. The forgotten topic keeps a nameless, empty point on the map; what the person sees there is for WP7. Still a blocker. See `docs/final-roadmap/ANDEEL_R3_WP4B_FINAL_REPORT_AND_CLOSURE_RECOMMENDATION_v1.md`.
+- **With reminders (Product Owner decision of 2027-01-01 ([text](final-roadmap/ANDEEL_R3_WP4B_CONDITIONAL_CLOSURE_AND_INTEGRATION_PO_DECISION_2027-01-01.md)), §6):** a reminder or its context must not become another way for something forgotten to appear. To be shown when WP5 (`0340`) is joined with WP4-B.
 
 ### `QAN-BL-INTEL-52` — ANDEEL — An Ordinary Sentence Is Taken as a Memory Correction by a Fixed Text Rule, and a True Memory Is Overwritten; a Confirmed "Forget It" With Two Matches Is Left Unfinished
 
@@ -642,6 +653,9 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 9569–9623.
 - **Status:** `DEFERRED — OWNED`
 - **Progress (R3 WP4-A, 2026-12-31; merged, pull request 455):** (p) is NOT resolved. With the amended wording Luna still took a "yes" about other news as the answer and one fact was forgotten (11 of 12, then stopped); see `docs/final-roadmap/ANDEEL_R3_WP4A_FORGETTING_STOP_REPORT_v1.md`. A second, separate judgement before a forgetting (approved the same day) stopped two of three such mistakes and blocked no meant forgetting, but both judgements failed once on the same case (37 of 38, then stopped): still NOT resolved, see `docs/final-roadmap/ANDEEL_R3_WP4A_FORGETTING_SECOND_STOP_REPORT_v1.md`. The last approved try (that judgement at medium effort) failed too, on another case (N01, after its longest thinking). The Product Owner ended this tuning (2026-12-31): (p) stays open and blocks release; no real personal data before it is closed. The Product Owner closed WP4-A as engineering on condition that this stays open, and it does not hold up WP3 or WP2. To be reviewed and approved later within R3, not started and no task of its own: a yes Luna read never erases by itself; it only stops the fact from being used, and erasing needs a press or a plain request (`docs/final-roadmap/ANDEEL_R3_WP4A_CLOSURE_REPORT_v1.md` §1). (q) has its code; its check did not run.
+- **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** (k) corrected: the list is given whole, a page at a time (`0331`), and a fact of any page can be corrected. (l) corrected: a topic question counts as asked only when the reply that carries it is kept. (m) measured, not changed: the added words cost about USD 0.00005 a reply and only while a question is open; moving them would touch the forgetting text, whose tuning was ended. (q), (r) and (n) have no code left: the first two are in the paid check, the third is the phone check of WP7. **(p) is unchanged: open, and a mandatory pre-launch blocker.**
+- **Progress (R3 WP4-B, 2027-01-01, paid check; local, not pushed):** In the long run (`9e287d77`) a refusal and a new request in one message lost the request, so a forgetting was never carried out and the matter was used again; this is older than WP4-B and is not (p). Corrected free (`0332`, `bf4421f4`); that exact case has no real-model evidence yet. In the life (`c68d9ac2`) one confirmed forgetting and one deleted conversation were complete and nothing withdrawn was in any later request. **(p) is unchanged: open, a mandatory pre-launch blocker.** See `docs/final-roadmap/ANDEEL_R3_WP4B_FINAL_REPORT_AND_CLOSURE_RECOMMENDATION_v1.md`.
+- **To verify in the next integrated cognitive check (Product Owner decision of 2027-01-01 ([text](final-roadmap/ANDEEL_R3_WP4B_CONDITIONAL_CLOSURE_AND_INTEGRATION_PO_DECISION_2027-01-01.md)), §6):** a refusal and a new request in one message, with the real model; not the whole long conversation again. (p) needs its own decision about a protection in execution against unclear approvals.
 
 ### `QAN-BL-VOICE-24` — The First Live Understanding on the Map Freezes the App, and the Call's Microphone Audio Stops With It
 
@@ -706,6 +720,8 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Done when:** Each of the six core obligations has a recorded result. The final judgement of naturalness is in R4.
 - **Source:** Decision §3.1–§3.2; log 001, 005, 006 (core), 007, 008, 009 (core). Admitted by R1 (2026-12-29).
 - **Status:** `DEFERRED — OWNED`
+- **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** No code is missing. Its four cases are in the paid check of a long conversation. Status unchanged until then.
+- **Progress (R3 WP4-B, 2027-01-01, paid check; local, not pushed):** Kept: a preference in a 50-message conversation, and a future employer told apart from the current one (`9e287d77`). Not clean: one reply in 118 addressed her as a man (`c68d9ac2`; the same place failed in Stage 7), and "no driving licence yet" stayed current after she passed. No correction was made. See `docs/final-roadmap/ANDEEL_R3_WP4B_FINAL_REPORT_AND_CLOSURE_RECOMMENDATION_v1.md`.
 
 ### `QAN-BL-REPLAY-SEL-01` — Replay Selection: Leave a Part Out, Join Separate Parts, and Edit by Speaking
 
@@ -848,6 +864,8 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Carries:** `QAN-BL-INTEL-05`, `QAN-BL-INTEL-06`, `QAN-BL-INTEL-29`, `QAN-BL-INTEL-33`, `QAN-BL-INTEL-34`, `QAN-BL-INTEL-35`, `QAN-BL-INTEL-36`, `QAN-BL-INTEL-37`, `QAN-BL-INTEL-39`, `QAN-BL-INTEL-40`, `QAN-BL-INTEL-41`, `QAN-BL-IP-02`, `QAN-BL-ACE-02`, `QAN-BL-BRAND-02` (§6.1)
 - **Done when:** the exit condition of the archived entry is met, and that of each carried item. **Archive:** lines 8871–8904.
 - **Status:** `DEFERRED — OWNED`
+- **Progress (R3 WP4-B, 2027-01-01, paid check; local, not pushed):** To be judged in R4: ANDEEL opened a conversation 3 times in the life where Stage 7 did 12 and 8 times. Luna formed 4 intentions; every earlier full life since 2026-12-26 formed 7 to 14. Nothing was refused by the system. The cause is not known and nothing was tuned. About half of the replies end with a question, as in Stage 7. See `docs/final-roadmap/ANDEEL_R3_WP4B_FINAL_REPORT_AND_CLOSURE_RECOMMENDATION_v1.md`.
+- **Also to be judged in R4 (Product Owner decision of 2027-01-01 ([text](final-roadmap/ANDEEL_R3_WP4B_CONDITIONAL_CLOSURE_AND_INTEGRATION_PO_DECISION_2027-01-01.md)), §5):** room for the person to speak; fewer needless questions and advice; dialect, form of address and preferences; knowledge that changes with circumstances and does not stay current after it ended; selective keeping; understanding that grows without repetition; topic names that grow with their meaning; the person told apart from others; real use of knowledge across conversations and channels. No cognitive work is open on these now.
 
 ### `QAN-BL-INTEL-45` — ANDEEL — Intelligent Knowledge Retention & Evolution: Low-Value Information Is Kept as Durable Personal Knowledge (K6 2/12, then 5/12, Now 7/12) — Blocks General Production Activation and Public Release
 
@@ -864,6 +882,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Remaining work:** Review the limits
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 9522–9547.
 - **Status:** `DEFERRED — OWNED`
+- **Priority for R4 (Product Owner decision of 2027-01-01 ([text](final-roadmap/ANDEEL_R3_WP4B_CONDITIONAL_CLOSURE_AND_INTEGRATION_PO_DECISION_2027-01-01.md)), §4):** natural initiative is a core part of ANDEEL, not a later improvement. R4 proves that ANDEEL opens a conversation when there is a real and useful reason, with no number, rate or fixed rule. Found in WP4-B: 3 openings in a life where Stage 7 made 12 and 8. A [free review](final-roadmap/ANDEEL_R3_WP4B_INITIATIVE_INSTRUCTION_REVIEW_v1.md) found the words about coming back the same in `v8` and `v10`, so no clear change explains it; several times Luna wrote "ask about it" only in the note that serves when the person writes first. Nothing was tuned.
 
 ## 5.R5 — Legal, Consent, Safety & Providers
 
@@ -1143,6 +1162,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Done when:** The five levels of evidence in Roadmap §8 are met and the Product Owner has accepted the capability in a record.
 - **Source:** Decision of 2026-12-29, five core capabilities §2.02. Admitted by R1 (2026-12-29).
 - **Status:** `DEFERRED — OWNED`
+- **Binding directive (Product Owner decision of 2027-01-01 ([text](final-roadmap/ANDEEL_R3_WP4B_CONDITIONAL_CLOSURE_AND_INTEGRATION_PO_DECISION_2027-01-01.md)), §8):** R8a proves that this World uses ANDEEL's newest intelligence and the shared COSMOS engine ([Roadmap §4.1](../QANDEEL_PRODUCT_ROADMAP.md)): social understanding, people and their views told apart, relevant shared knowledge found again, shared understanding that grows and shows on the map, and the gains in map size, camera, movement and speed.
 
 ### `QAN-BL-SHARED-01` — Shared World Privacy and Attribution Qualification on the Selected Model
 
@@ -1232,6 +1252,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Done when:** The five levels of evidence in Roadmap §8 are met and the Product Owner has accepted the capability in a record.
 - **Source:** Decision of 2026-12-29, five core capabilities §2.03. Admitted by R1 (2026-12-29).
 - **Status:** `DEFERRED — OWNED`
+- **Binding directive (Product Owner decision of 2027-01-01 ([text](final-roadmap/ANDEEL_R3_WP4B_CONDITIONAL_CLOSURE_AND_INTEGRATION_PO_DECISION_2027-01-01.md)), §8):** R8b proves that this World uses ANDEEL's newest intelligence and the shared COSMOS engine ([Roadmap §4.1](../QANDEEL_PRODUCT_ROADMAP.md)): ideas, experiences and discussions understood; meaning between topics; topics that grow; search and discovery by meaning; the map showing it; gradual loading and a growing World, **with the limit of 400 topics in one region resolved**; popularity and views never the basis of the order of knowledge.
 
 ### `QAN-BL-PUB-LENS-01` — Public World Lenses: Now, New, Rising, Most Discussed, Most Viewed
 
@@ -1321,6 +1342,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Done when:** The five levels of evidence in Roadmap §8 are met and the Product Owner has accepted the capability in a record.
 - **Source:** Decision of 2026-12-29, five core capabilities §2.04. Admitted by R1 (2026-12-29).
 - **Status:** `DEFERRED — OWNED`
+- **Binding directive (Product Owner decision of 2027-01-01 ([text](final-roadmap/ANDEEL_R3_WP4B_CONDITIONAL_CLOSURE_AND_INTEGRATION_PO_DECISION_2027-01-01.md)), §8):** R8c proves that fit is judged with ANDEEL's newest understanding of people, their goals and how their circumstances change, within what they allowed to be used; with reasons, and with no judgement when knowledge is not enough. Matching stays a service inside the Personal World and uses the shared COSMOS engine in the introduction's shared World.
 
 ### `QAN-BL-MATCH-08` — ANDEEL's Role in the Introduction, and the Step to a Shared World
 
@@ -1337,11 +1359,13 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 - **Owner:** `R9a — AI Economy & Cost Audit` · **Class:** 3 — Production & launch readiness · **Severity:** `HIGH` · **Release blocker:** yes
 - **Present truth:** No reviewed rates for the providers in use are registered in the cost ledger.
-- **Remaining work:** Rates; the measured cost of text, voice, calls, knowledge, Replay and hosting for light, normal and heavy use; cache reuse. **Mandatory in R3 WP4-B, before launch ([decision](final-roadmap/ANDEEL_R3_WP3_COPY_APPROVAL_AND_OUTSTANDING_DECISIONS_PO_DECISION_2026-12-31.md) §2; measured growth and a proposed correction in the [WP4-B proposal](final-roadmap/ANDEEL_R3_WP4B_CONTRACT_PROPOSAL_v1.md) §3, [approved with amendments](final-roadmap/ANDEEL_R3_WP3_MERGE_WP2_INTEGRATION_AND_WP4B_AUTHORIZATION_PO_DECISION_2026-12-31.md) §4, not built yet):** after each exchange the background reading sends the whole conversation again (migration `0066`), so the cost of a long conversation grows roughly with the square of its length. WP4-B measures and corrects it with no limit on length, no summary that loses meaning or evidence and no second knowledge store, and compares quality, cost and speed before and after. The full audit stays in R9a.
+- **Remaining work:** Rates; the measured cost of text, voice, calls, knowledge, Replay and hosting for light, normal and heavy use; cache reuse. **Mandatory in R3 WP4-B, before launch ([decision](final-roadmap/ANDEEL_R3_WP3_COPY_APPROVAL_AND_OUTSTANDING_DECISIONS_PO_DECISION_2026-12-31.md) §2; measured growth and a proposed correction in the [WP4-B proposal](final-roadmap/ANDEEL_R3_WP4B_CONTRACT_PROPOSAL_v1.md) §3, [approved with amendments](final-roadmap/ANDEEL_R3_WP3_MERGE_WP2_INTEGRATION_AND_WP4B_AUTHORIZATION_PO_DECISION_2026-12-31.md) §4, being built locally since 2027-01-01):** after each exchange the background reading sends the whole conversation again (migration `0066`), so the cost of a long conversation grows roughly with the square of its length. WP4-B measures and corrects it with no limit on length, no summary that loses meaning or evidence and no second knowledge store, and compares quality, cost and speed before and after. The full audit stays in R9a.
 - **Carries:** `QAN-BL-INTEL-23` (§6.1)
 - **Done when:** A month of each use has a measured cost.
 - **Source:** Decision §10 R9a. Admitted by R1 (2026-12-29).
 - **Status:** `DEFERRED — OWNED`
+- **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** corrected and measured free. The analysis request no longer grows with the conversation (at 1,000 exchanges 221,951 to 14,737 tokens; the largest seen 16,429), the database read at 1,000 went from 7.5 to 1.5 seconds, and the reply's input at 200 exchanges costs about a sixth. The database time still grows (2.9 seconds at 1,650). What the real model does with it is in the paid check. Results: `docs/final-roadmap/ANDEEL_R3_WP4B_FREE_RESULTS_AND_PAID_CHECK_RECOMMENDATION_v1.md`.
+- **Progress (R3 WP4-B, 2027-01-01, paid check; local, not pushed):** Real cost of text: USD 0.00205 a message in the life (0.00212 and 0.00214 in Stage 7, 0.0080 before it) and 0.0018 in the long conversation; 58% of the input reused. The extra look-back was never used in 168 messages. Database time was not measured apart; its growth is an obligation of R10. See `docs/final-roadmap/ANDEEL_R3_WP4B_FINAL_REPORT_AND_CLOSURE_RECOMMENDATION_v1.md`.
 
 ## 5.R9b — Plans, Credits & Payment
 
@@ -1508,6 +1532,15 @@ After R11 and before R12 ([decision of 2026-12-30](final-roadmap/ANDEEL_R3_DIREC
 - **Remaining work:** Reconcile the versions or state the accepted difference.
 - **Done when:** The check is green, or fails only on a new difference.
 - **Source:** CI history (run 52321675337). Admitted by R1 (2026-12-29).
+- **Status:** `DEFERRED — OWNED`
+
+### `QAN-BL-CI-20` — The `0196` Verifier Failed Once on a File Readable Until the End of Its Source, and Passed on the Same Commit
+
+- **Owner:** `E1 — Controlled Engineering Cleanup` · **Class:** 5 — Parallel engineering improvement · **Severity:** `LOW` · **Release blocker:** no
+- **Present truth:** API CI run 53074055618 on `4e556be6` failed at one of 33 scenarios, V31r5 / V12 / V14 ("every successful read happened before E"); the one rerun on the same commit passed. **Cause not established.** A possible one: `server_read_transient_media_v1` checks the clock and then reports a later reading of it, so an allowed read can carry a time after E. The log kept neither time.
+- **Remaining work:** Keep both times in the message, establish the cause, then correct the verifier or the function. If a read was really allowed after E, it is a privacy defect and its severity rises.
+- **Done when:** The cause is established and what it asks for is corrected.
+- **Source:** Product Owner decision of 2027-01-01 §2 ([text](final-roadmap/ANDEEL_R3_WP2_FINAL_MERGE_AND_WP4B_EXECUTION_PO_DECISION_2027-01-01.md)). Admitted by R3 WP4-B.
 - **Status:** `DEFERRED — OWNED`
 
 ### `QAN-BL-CI-10` — Interrupted `forward-safety-contract` Mirrors in `%TEMP%` Hold Junctions to the Shared `node_modules`; Removing Them Naively Can Delete the Shared Tree
@@ -1722,14 +1755,14 @@ Two closures explain rules of this register, so their sentence stays here:
 
 Generated from the index; the governance check recomputes them.
 
-- **Index:** 252 items.
-- `DEFERRED — OWNED`: 118
+- **Index:** 253 items.
+- `DEFERRED — OWNED`: 119
 - `VALIDATION — OPEN`: 3
 - `OPEN — UNASSIGNED`: 0
 - `MERGED — CARRIED`: 45
 - `CLOSED — TOMBSTONE`: 86
 - **Open release blockers:** 58
-- **Next database migration:** `0329` (`0327` is on `main`; `0328`, R3 WP2, is written, local, not merged)
+- **Next database migration:** `0333` (`0328` is on `main`, `0329` to `0332` are local)
 
 ---
 

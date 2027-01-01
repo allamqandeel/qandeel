@@ -5,7 +5,7 @@
 import { DEEPSEEK_FLASH_MODEL } from '../model-router/providers/deepseek/deepseek-client';
 import type { SharedDisclosureCheckRequest } from '../connected-worlds/member-knowledge/shared-member-knowledge.types';
 import {
-  BrainSharedDisclosureJudge, SHARED_DISCLOSURE_JUDGE_POLICY_REF, sharedDisclosureCheckResult, sharedDisclosureJudgeSchema,
+  BrainSharedDisclosureJudge, SHARED_DISCLOSURE_JUDGE_POLICY_REF, sharedDisclosureAnswer, sharedDisclosureCheckResult, sharedDisclosureJudgeSchema,
 } from './brain-shared-disclosure-judge';
 import { createConfiguredSharedDisclosureJudge, FakeSharedDisclosureJudge } from './shared-disclosure-judge-provider';
 import { SHARED_DISCLOSURE_JUDGE_INSTRUCTIONS, SHARED_DISCLOSURE_JUDGE_INSTRUCTIONS_V1 } from './shared-member-knowledge-texts';
@@ -48,7 +48,11 @@ describe('BrainSharedDisclosureJudge (S8A-04 CP3, the V2 check)', () => {
     };
     expect([schema.properties.spans.minItems, schema.properties.spans.maxItems, schema.properties.spans.items.properties.id.enum]).toEqual([1, 1, ['K1']]);
     expect(schema.properties.outside.items.properties.id.enum).toEqual(['K1', 'K2']);
-    expect((sharedDisclosureJudgeSchema(request({ reply: 'القطار أنسب', spans: [] })) as { properties: { spans: unknown } }).properties.spans).toEqual({ type: 'array', maxItems: 0 });
+    // QAN-BL-INTEL-44: an empty list says what its items are, and nothing but the empty list is an answer to it.
+    const none = request({ reply: 'القطار أنسب', spans: [] });
+    expect((sharedDisclosureJudgeSchema(none) as { properties: { spans: unknown } }).properties.spans).toMatchObject({ type: 'array', minItems: 0, maxItems: 0, items: { type: 'object', required: ['id', 'verdict'] } });
+    expect(sharedDisclosureAnswer({ spans: [], outside: [], sealed: [] }, none)).not.toBeNull();
+    expect(sharedDisclosureAnswer({ spans: [{ id: 'K1', verdict: 'ENTAILED' }], outside: [], sealed: [] }, none)).toBeNull();
   });
 
   it.each([

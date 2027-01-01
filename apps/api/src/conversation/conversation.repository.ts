@@ -191,6 +191,21 @@ export class ConversationRepository {
     return exchanges;
   }
 
+  /**
+   * R3 WP4-B (0329): the exchanges of a conversation from before its newest `page` that share words with a message, oldest first. Read
+   * with the person's own token; what they had forgotten is withheld. Looking back is an addition: without it the reply has its page.
+   */
+  async findExchangesSharing(accessToken: string, sessionId: string, page: number, terms: readonly string[]): Promise<{ readonly user: string; readonly reply: string }[]> {
+    if (terms.length === 0) return [];
+    try {
+      const rows = await this.dataApi.request<{ user_content: string; reply_content: string }[]>(accessToken, 'rpc/conversation_exchanges_sharing_v1',
+        { method: 'POST', body: JSON.stringify({ p_session_id: sessionId, p_page: page, p_terms: terms }) });
+      return Array.isArray(rows) ? rows.map((row) => ({ user: row.user_content, reply: row.reply_content })) : [];
+    } catch {
+      return [];
+    }
+  }
+
   /** ISR-01 (0309): what ANDEEL began with in one page's window, oldest first (the person's own view, under their token). */
   async findOpenings(accessToken: string, sessionId: string, userId: string, from: string | null, before: string | null): Promise<ConversationTurn[]> {
     const query = new URLSearchParams({

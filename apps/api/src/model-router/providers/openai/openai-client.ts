@@ -162,12 +162,27 @@ export function openAIMaxOutputTokens(answerTokens: number, effort: OpenAIReason
   return effort === 'none' ? answerTokens : answerTokens + OPENAI_REASONING_RESERVE_TOKENS;
 }
 
+/** A text whose end the next request repeats up to: the provider reuses only what is marked. */
+export const openAIMarked = (text: string): OpenAIInputText => ({ type: 'input_text', text, prompt_cache_breakpoint: { mode: 'explicit' } });
+
+/** With nothing to reuse: the two fields as they always were. Otherwise the same text with its reusable ends marked (`instructions` cannot carry a mark). */
+function structuredInput({ instructions, data, reusableTo = [] }: StructuredBrainRequest): Pick<OpenAIResponsesRequest, 'instructions' | 'input' | 'prompt_cache_options'> {
+  const ends = [...new Set(reusableTo)].filter((end) => end > 0 && end < data.length).slice(-3);
+  if (ends.length === 0) return { instructions, input: [{ role: 'user', content: data }] };
+  return {
+    prompt_cache_options: { mode: 'explicit' },
+    input: [
+      { role: 'developer', content: [openAIMarked(instructions)] },
+      { role: 'user', content: [...ends.map((end, index) => openAIMarked(data.slice(index === 0 ? 0 : ends[index - 1], end))), { type: 'input_text', text: data.slice(ends[ends.length - 1]) }] },
+    ],
+  };
+}
+
 /** One structured request: the adapter's instructions, its data as the one user input, its schema as the strict format. */
 export function openAIStructuredRequest(input: StructuredBrainRequest, role: OpenAIStructuredRole): OpenAIResponsesRequest {
   return {
     model: role.model,
-    instructions: input.instructions,
-    input: [{ role: 'user', content: input.data }],
+    ...structuredInput(input),
     max_output_tokens: openAIMaxOutputTokens(input.maxTokens, role.reasoningEffort),
     reasoning: { effort: role.reasoningEffort },
     text: { format: { type: 'json_schema', name: role.schemaName, schema: openAIStrictSchema(input.schema) as Record<string, unknown>, strict: true } },

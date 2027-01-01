@@ -81,12 +81,14 @@ describe('reply intent validators', () => {
       ['OPEN_CONVERSATION', {}],
       ['OPEN_CONVERSATION', { topic: 'x', session: '00000000-0000-4000-8000-000000000001' }],
       ['OPEN_TOPIC', { topic: '[[act:X]]' }],
-      // Closure (R3a): cited words only on a recent or topic part, and within their bound.
-      ['REPLAY', { part: 'whole', said: 'المحادثة كلها' }],
-      ['VIDEO_EXPORT', { part: 'choose', said: 'الحتة ديك' }],
+      // Closure (R3a): cited words within their bound, and only where the action knows them.
+      ['REPLAY', { part: 'choose', said: 'ا'.repeat(201) }],
       ['REPLAY', { part: 'recent', exchanges: '2', said: 'ا'.repeat(201) }],
       ['OPEN_TOPIC', { topic: 'المرتب', said: 'المرتب' }],
     ];
+    // QAN-BL-AI-10: words cited with a whole or a chosen part are left aside; what was asked is prepared, and nothing of them is carried.
+    for (const [kind, part] of [['REPLAY', 'whole'], ['VIDEO_EXPORT', 'choose']] as const)
+      expect(validateActionProposal({ kind, fields: { part, said: 'الحتة ديك' } }, all)).toEqual({ ok: true, proposal: { kind, params: { part } } });
     for (const [kind, fields] of invalid) expect([kind, fields, validateActionProposal({ kind, fields }, all)]).toEqual([kind, fields, { ok: false, reason: 'INVALID_FIELDS' }]);
   });
 

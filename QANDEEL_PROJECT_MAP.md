@@ -71,7 +71,8 @@ The rules below are the repository's own, each cited to where it is stated.
      [Canonical Authority Index](docs/canonical-authority/CANONICAL_AUTHORITY_INDEX.md));
    - **the later intelligence authority wins over the four S8A entries here wherever they differ:** the model is Luna, and Reply,
      Read and Reflect over One Living Knowledge is the one architecture (`INTEL-SEMANTIC-REVIEW-01`, the
-     [Product Owner's decision of 2026-12-29](docs/final-roadmap/ANDEEL_FINAL_ROADMAP_PO_DECISIONS_2026-12-29.md) §5);
+     [Product Owner's decision of 2026-12-29](docs/final-roadmap/ANDEEL_FINAL_ROADMAP_PO_DECISIONS_2026-12-29.md) §5;
+     in every World, with one shared COSMOS engine: [decision of 2027-01-01](docs/final-roadmap/ANDEEL_R3_WP4B_CONDITIONAL_CLOSURE_AND_INTEGRATION_PO_DECISION_2027-01-01.md) §8, [Roadmap §4.1](QANDEEL_PRODUCT_ROADMAP.md));
    - the [S8A-03 DeepSeek Structured Functions controlled amendment](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_S8A-03_DEEPSEEK_STRUCTURED_FUNCTIONS_CONTROLLED_AMENDMENT_v1.0.md),
      in its named scope: the provider, model, transport and output of the seven structured AI functions (DeepSeek Flash,
      Chat Completions with JSON Output, the `SYNTHETIC_ONLY` gate) and the removal of every non-DeepSeek production AI
@@ -120,7 +121,7 @@ The rules below are the repository's own, each cited to where it is stated.
 | [`apps/api/`](apps/api/README.md) | NestJS backend. `src/` holds the conversation, intelligence, memory, hypothesis, question, human-model (HIM), thread / focus / live-focus, historical-projection, post-response, runtime-events and health modules, plus `connected-worlds/` (the server-side kernel and authority services) |
 | [`apps/mobile/`](apps/mobile/README.md) | React Native + Expo client for the Living Analysis Map: `src/state`, `map`, `timeline`, `temporal-navigation`, `return-navigation`, `orientation-chrome`, `motion`, `responsive`, `integration`, `recovery`, `runtime-entry` and others |
 | [`packages/runtime/`](packages/runtime/README.md) | `@andeel/runtime`, the type-only wire contracts shared by API and mobile |
-| [`database/`](database/README.md) | PostgreSQL / Supabase: `migrations/` (0001–0327 on `main`, `0328` in R3 WP2; next `0329`), `tests/`, the `verify-migration-NNNN.mjs` verifiers and the focused-verification runner. Its README is also the canonical record of Connected Worlds `I-05` |
+| [`database/`](database/README.md) | PostgreSQL / Supabase: `migrations/` (0001–0328 on `main`; next `0333`), `tests/`, the `verify-migration-NNNN.mjs` verifiers and the focused-verification runner. Its README is also the canonical record of Connected Worlds `I-05` |
 | [`tests/`](tests/) | root static contract gates (`*-contract.test.mjs`), including `task-closure-governance-contract.test.mjs` and `forward-safety-contract.test.mjs` |
 | [`scripts/`](scripts/) | `preflight.mjs`, integration diagnostics, and the T-12 / T-13 Phase-M device-validation helpers |
 | [`infra/`](infra/README.md) | placeholder for deployment configuration |

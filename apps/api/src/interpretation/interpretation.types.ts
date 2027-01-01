@@ -128,6 +128,8 @@ export interface InterpretationPrior {
    * as INFERRED. Never model-authored.
    */
   readonly owner?: EvidenceOwner;
+  /** R3 WP4-B: it stands before the near part, because it is still open or because the search found it. Absent: the near part. */
+  readonly earlierPart?: 'UNSETTLED' | 'RECALLED';
 }
 
 /** One focus of this conversation: an open strand (`topicRef` null) or one already bound to a topic. */
@@ -199,8 +201,24 @@ export interface InterpretationRequest {
   readonly pendingCorrection?: InterpretationPendingCorrection;
   /** ISR-01 Stage 6B (0309): what ANDEEL said first, on its own, right before these units. Present only then. */
   readonly begunWith?: readonly string[];
+  /**
+   * R3 WP4-B (QAN-BL-ECON-02): present only when the conversation is longer than one request shows. `episode`, `strands` and `topics`
+   * are then the ones shown; the rest is counted here, and the person's words in it stay on the server for its own checks.
+   */
+  readonly partial?: InterpretationPartial;
   /** Set on the ONE bounded re-ask after an answer that was not a usable envelope. */
   readonly reask?: true;
+}
+
+export interface InterpretationPartial {
+  /** Earlier units not shown, and those of them that are still open. */
+  readonly unitsLeftOut: number;
+  readonly unsettledLeftOut: number;
+  /** Open matters, and topics of this conversation, not shown. */
+  readonly openMattersLeftOut: number;
+  readonly topicsLeftOut: number;
+  /** Server side only (never shown): what the person said in the units not shown. */
+  readonly personWords: readonly string[];
 }
 
 /** The open confirmation as the interpretation is shown it: the correction's kind and the topics (T#) it names. */

@@ -25,7 +25,7 @@ const counts = { responses: 0, streams: 0, structured: 0, structuredIncomplete: 
 const REASONING_TOKENS = { none: 0, low: 120, medium: 480, high: 1200, xhigh: 2400, max: 4000 };
 const sleep = (ms, signal) => new Promise((resolve, reject) => {
   if (signal?.aborted) { reject(Object.assign(new Error('The operation was aborted.'), { name: 'AbortError' })); return; }
-  const t = setTimeout(resolve, ms);
+  const t = setTimeout(resolve, process.env.CTKL_SIMULATED_LATENCY === 'none' ? 0 : ms);
   signal?.addEventListener('abort', () => { clearTimeout(t); reject(Object.assign(new Error('The operation was aborted.'), { name: 'AbortError' })); }, { once: true });
 });
 
@@ -138,9 +138,11 @@ BUILDERS.personal_understanding_capture = (schema, _body, data) => {
   return out;
 };
 
+/** A message's text, whole or in parts (a part whose end is marked for reuse is still the same text). */
+const textOf = (content) => (Array.isArray(content) ? content.map((part) => part?.text ?? '').join('') : String(content ?? ''));
 function structuredAnswer(body) {
   const format = body.text.format;
-  const data = Array.isArray(body.input) ? String(body.input.at(-1)?.content ?? '') : String(body.input ?? '');
+  const data = Array.isArray(body.input) ? textOf(body.input.at(-1)?.content) : String(body.input ?? '');
   try {
     const builder = BUILDERS[format.name];
     const value = builder ? builder(format.schema, body, data) : synth(format.schema, format.schema);

@@ -11,14 +11,15 @@ import { HYPOTHESIS_STATUSES, type HypothesisStatus } from './hypothesis.types';
 // infrastructure.
 const CANONICAL_GRAPH: Readonly<Record<HypothesisStatus, readonly HypothesisStatus[]>> = {
   CANDIDATE: ['ACTIVE'],
-  ACTIVE: ['SUPPORTED', 'MIXED', 'WEAK', 'REJECTED', 'RETIRED'],
+  ACTIVE: ['SUPPORTED', 'MIXED', 'WEAK', 'REJECTED', 'RETIRED', 'ABSORBED'],
   // 0315 (Product Owner, 2026-12-27): what was well supported can be held with less certainty without falling to the lowest level.
-  SUPPORTED: ['ACTIVE', 'MIXED', 'WEAK', 'REJECTED', 'RETIRED'],
-  MIXED: ['SUPPORTED', 'WEAK', 'REJECTED', 'RETIRED'],
-  WEAK: ['ACTIVE', 'MIXED', 'REJECTED', 'RETIRED'],
+  SUPPORTED: ['ACTIVE', 'MIXED', 'WEAK', 'REJECTED', 'RETIRED', 'ABSORBED'],
+  MIXED: ['SUPPORTED', 'WEAK', 'REJECTED', 'RETIRED', 'ABSORBED'],
+  WEAK: ['ACTIVE', 'MIXED', 'REJECTED', 'RETIRED', 'ABSORBED'],
   REJECTED: ['REOPENED'],
   RETIRED: ['REOPENED'],
   REOPENED: ['ACTIVE'],
+  ABSORBED: ['ACTIVE', 'SUPPORTED', 'MIXED', 'WEAK'],
 };
 
 const migration = readFileSync(
@@ -29,6 +30,7 @@ const migration = readFileSync(
 const added = readFileSync(
   join(__dirname, '../../../../database/migrations/0315_intel_semantic_review_01_shared_corrections_v1.sql'), 'utf8',
 );
+const absorbed = readFileSync(join(__dirname, '../../../../database/migrations/0330_r3_wp4b_fuller_understanding_v1.sql'), 'utf8');
 const EDGE = /'from', \$e\$(WHEN 'SUPPORTED' THEN p_to_status IN \([^)]*\))\$e\$, 'to', \$e\$(WHEN 'SUPPORTED' THEN p_to_status IN \([^)]*\))\$e\$/u.exec(added) as RegExpExecArray;
 
 // The exact policy primitive body, isolated so no other CASE in the migration
@@ -53,13 +55,18 @@ function sqlGraph(): Record<string, string[]> {
       ? [single]
       : (list ?? '').split(',').map((value) => value.trim().replace(/'/gu, ''));
   }
+  // 0330 states its two rules before the CASE.
+  const into = /p_to_status = 'ABSORBED' THEN RETURN p_from_status IN \(([^)]*)\)/u.exec(absorbed), back = /p_from_status = 'ABSORBED' THEN RETURN p_to_status IN \(([^)]*)\)/u.exec(absorbed);
+  const names = (found: RegExpExecArray | null): string[] => (found?.[1] ?? '').split(',').map((value) => value.trim().replace(/'/gu, ''));
+  for (const from of names(into)) graph[from].push('ABSORBED');
+  graph.ABSORBED = names(back);
   return graph;
 }
 
 describe('canonical Hypothesis lifecycle graph', () => {
   it('states exactly the frozen status vocabulary with no CONFIRMED status', () => {
     expect([...HYPOTHESIS_STATUSES]).toEqual([
-      'CANDIDATE', 'ACTIVE', 'SUPPORTED', 'MIXED', 'WEAK', 'REJECTED', 'RETIRED', 'REOPENED',
+      'CANDIDATE', 'ACTIVE', 'SUPPORTED', 'MIXED', 'WEAK', 'REJECTED', 'RETIRED', 'REOPENED', 'ABSORBED',
     ]);
     expect(HYPOTHESIS_STATUSES).not.toContain('CONFIRMED' as never);
   });

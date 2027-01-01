@@ -47,6 +47,7 @@ import { createSemanticWorld } from './isr-01-0253-semantic-world.mjs';
 import { SESSION_MAP_0326, before0326 } from './r3-0326-anchor.mjs';
 import { before0328, holder0328 } from './r3-0328-anchor.mjs'; // R3 WP2 (0328, declared: V1's and V2's text lives in a private core)
 import { EDITED_0253, LEDGER_READERS_ADDED_0253, RETURNED_0303, declaredEdits0253, returned0303, reverse0253 } from './isr-01-0253-anchor.mjs';
+import { before0329 } from './r3-0329-anchor.mjs'; // R3 WP4-B (0329, declared: one shared body for one message or many)
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
@@ -322,7 +323,7 @@ async function snapshot(w, call) {
 async function installPre0253() {
   await owner();
   for (const fn of EDITED_0253) {
-    const live = before0328(fn, (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d);
+    const live = before0329(fn, before0328(fn, (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d));
     // RE-ANCHORED by R3 WP4-A (0326, declared): the pre-0253 session map is the live one without 0326's edits either.
     const before = reverse0253(fn === SESSION_MAP_0326 ? before0326(fn, live) : live, fn);
     assert.ok(!before.includes('0253') && !/current_thread_names_v1|projected_(focus_bindings|unit_results)_v1|thread_in_force_v1|name_revision_at_v1|revision_readable_v1/u.test(before),
@@ -381,7 +382,7 @@ async function verifyCatalogue(report) {
       .map((r) => r['QUERY PLAN']).join('\n');
     assert.ok(!/Function Scan/u.test(plan), 'the relations are inlined into the reader (no Function Scan)');
     for (const fn of EDITED_0253) {
-      const live = before0328(fn, (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d);
+      const live = before0329(fn, before0328(fn, (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d));
       const edits = declaredEdits0253(fn);
       assert.ok(edits.length > 0, `${fn}: declared edits`);
       // RE-ANCHORED by ARC 2 Stage 6A (0303, declared): four of them read the committed relations again.

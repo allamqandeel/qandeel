@@ -48,6 +48,7 @@ import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
 import { REACH_CALL_0246, REACH_OFF_0246, replayErasure0246Applied, voiceDeletionEnd0246 } from './isr-01-0246-anchor.mjs';
 import { LEDGER_READERS_ADDED_0253, readers0253Applied } from './isr-01-0253-anchor.mjs';
+import { holder0329 } from './r3-0329-anchor.mjs'; // R3 WP4-B (0329, declared: one shared body for one message or many)
 
 const URL_ = process.env.DATABASE_URL;
 const a = new pg.Client({ connectionString: URL_ });
@@ -273,7 +274,7 @@ async function catalogue(report) {
       // RE-ANCHORED by ISR-01 ARC 1 Stage 2 (0270; a declared re-anchor): the topics the interpretation reads take each topic's
       // current name and status from the ledger's own readers (0270's server_read_interpretation_topics_v1; SHADOW / ACTIVE
       // only, service_role only). No present reader is re-pointed by it.
-      ...((await rows("SELECT to_regprocedure('cognition_private.interpretation_writer_v1()') IS NOT NULL AS ok"))[0].ok ? ['server_read_interpretation_topics_v1(uuid,uuid)'] : []),
+      ...((await rows("SELECT to_regprocedure('cognition_private.interpretation_writer_v1()') IS NOT NULL AS ok"))[0].ok ? [(await holder0329(rows, 'public.server_read_interpretation_topics_v1(uuid,uuid)')).replace('public.', '')] : []),
       // RE-ANCHORED by ISR-01 ARC 1 Stage 2 (0271; a declared re-anchor): the topics a consolidation judges on take each topic's
       // current name and status from the ledger's own readers (consolidation_topics_v1, internal, behind a held claim), and
       // the reconciliation's decision reads the ledger for its stale rule (a newer re-attribution is never overwritten) and
@@ -383,7 +384,7 @@ async function catalogue(report) {
       // checked below) and reads the CONSOLIDATION mode only to refuse when LEGACY. It always was; the census's textual test
       // found it once its body named the understanding ledger. Still no projection reads a mode.
       ...(establishment0278 ? ['server_establish_consolidated_topic_v1(uuid,jsonb,text,jsonb)'] : []),
-      ...(topics0270 ? ['server_read_interpretation_topics_v1(uuid,uuid)'] : []),
+      ...(topics0270 ? [(await holder0329(rows, 'public.server_read_interpretation_topics_v1(uuid,uuid)')).replace('public.', '')] : []),
       // RE-ANCHORED by ISR-01 ARC 1 Stage 3 (0281, 2026-12-20; a declared re-anchor): the act writer is a WRITER of the ledger
       // (through the ledger's own triggers) and reads the STEWARDSHIP mode as 0242's writer does; still no projection reads one.
       // Its world read is the stewardship's INPUT (as 0270's topics are the interpretation's), supplied only while STEWARDSHIP

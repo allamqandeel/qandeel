@@ -122,9 +122,10 @@ describe('E2E-D-14 — ANDEEL Understanding, a depth of Personal ANDEEL (P4-C1 U
     expect(layer.props.importantForAccessibility).toBe('no-hide-descendants');
     expect(layer.props.pointerEvents).toBe('none');
     // The owner's own data, with the owner's own credential, and no user id anywhere.
+    // RE-ANCHORED by R3 WP4-B (0331; declared): the facts are asked for a page at a time, and the empty `before` is how the first page is named.
     // RE-ANCHORED by Protection & Memory Control part 6 (0321, PO 2026-12-28; declared): and the facts ANDEEL keeps of them, one read more, the same way.
     expect(understandingRequests(h).map((request) => [request.method, request.authorization, request.url.slice(request.url.indexOf('/understanding/'))]).sort((x, y) => String(x[2]).localeCompare(String(y[2]))))
-      .toEqual([['GET', 'Bearer token-a', '/understanding/facts'], ['GET', 'Bearer token-a', '/understanding/items']]);
+      .toEqual([['GET', 'Bearer token-a', '/understanding/facts?before='], ['GET', 'Bearer token-a', '/understanding/items']]);
     expect(understandingRequests(h).every((request) => !/alice|user/iu.test(request.url + (request.body ?? '')))).toBe(true);
     expect(view.getByText(COPY.confidenceName(COPY.confidence.MIXED))).toBeTruthy();
     await press(view, 'andeel-understanding-back');

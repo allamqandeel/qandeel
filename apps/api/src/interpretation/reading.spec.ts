@@ -40,6 +40,47 @@ const committed = (texts: [string, 'USER' | 'ASSISTANT'][]): InterpretationConte
   sequence: texts.map(([committedText, sourceRole], index) => ({ cuId: `cu-${index + 1}`, sourceTurnId: sourceRole === 'USER' ? 'turn-1' : 'turn-2', sourceRole, committedText, ordinalWithinTurn: index })),
   unitSpans: [{ cuId: 'cu-1', turnId: 'turn-1', spanStart: 0, spanEnd: 5 }, { cuId: 'cu-2', turnId: 'turn-1', spanStart: 6, spanEnd: 9 }] });
 
+describe('a conversation longer than one reading shows: looking back (R3 WP4-B)', () => {
+  const words = 'كنت قاعد بفكر في اللي حصل وحسيت إن اليوم كان طويل شوية والجو حر';
+  const long: ReadingInput = { ...input, priorContext: { ...base.priorContext, priorCus: Array.from({ length: 600 }, (_, index) => ({ cuId: `c${index}`, sourceTurnId: `t${index}`, sourceRole: index % 2 === 0 ? 'USER' : 'ASSISTANT',
+    committedText: index === 4 ? 'مربى التين بتاعة جدتي' : `${words} ${index}`, ordinalWithinTurn: 0, functions: ['INFORM_REPORT'], sequencePosition: 'UNMARKED', targetCuId: null })) as never } };
+  const whole = answer([unit(1, 'USER', U1), unit(2, 'USER', U2), unit(3, 'ASSISTANT', null)]);
+
+  it('reads once when Luna asks for nothing, and never offers looking back in a short conversation', async () => {
+    const { runtime, asked } = setup([{ ...whole, lookFor: null }]);
+    await runtime.read(long);
+    expect(asked).toHaveLength(1);
+    expect(asked[0].instructions).toContain('lookFor');
+    const short = setup([{ ...whole, lookFor: 'مربى التين' }]);
+    await short.runtime.read(input);
+    expect(short.asked).toHaveLength(1);
+    expect(short.asked[0].instructions).not.toContain('lookFor');
+  });
+
+  it('reads once more with what it asked for when the search finds it, and never a third time', async () => {
+    const { runtime, asked } = setup([{ ...whole, lookFor: 'مربى التين' }]);
+    const read = await runtime.read(long);
+    expect(asked).toHaveLength(2);
+    expect(asked[0].data).not.toContain('مربى التين');
+    expect(asked[1].data).toContain('مربى التين');
+    expect(asked[1].instructions).not.toContain('lookFor');
+    const finished = await read!.finish(committed([[U1, 'USER'], [U2, 'USER'], [REPLY, 'ASSISTANT']]));
+    expect(finished!.item.lookedBack).toBe('READ_AGAIN');
+    expect(finished!.item.request.episode.some((prior) => prior.cuId === 'c4')).toBe(true);
+  });
+
+  it('keeps the first answer when nothing more is found, or when the second reading fails', async () => {
+    const nothing = setup([{ ...whole, lookFor: 'زرافة' }]);
+    const read = await nothing.runtime.read(long);
+    expect(nothing.asked).toHaveLength(1);
+    expect((await read!.finish(committed([[U1, 'USER'], [U2, 'USER'], [REPLY, 'ASSISTANT']])))!.item.lookedBack).toBe('NOTHING_MORE');
+    const failing = setup([{ ...whole, lookFor: 'مربى التين' }]);
+    failing.provider.ask.mockImplementationOnce(async () => ({ ...whole, lookFor: 'مربى التين' })).mockImplementationOnce(async () => { throw new Error('TIMEOUT'); });
+    const kept = await failing.runtime.read(long);
+    expect((await kept!.finish(committed([[U1, 'USER'], [U2, 'USER'], [REPLY, 'ASSISTANT']])))!.item.validated.outcome).toBe('VALID');
+  });
+});
+
 describe('the unified reading: one request finds the units and reads them', () => {
   it('is asked once with the exact words, whole; the answer gives the excerpts and the validated interpretation of the units cut from them', async () => {
     const { runtime, provider, asked } = setup([answer([unit(1, 'USER', U1), unit(2, 'USER', U2), unit(3, 'ASSISTANT', null)])]);

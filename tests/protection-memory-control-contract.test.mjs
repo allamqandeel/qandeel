@@ -106,7 +106,7 @@ test('0321: the correction is one function, is default-deny, and the screen has 
   assert.deepEqual([...controller.matchAll(/@(Get|Post|Put|Patch|Delete)\(([^)]*)\)/gu)].map((m) => `${m[1]} ${m[2]}`), ['Get ', "Post ':ref/correction'"]);
   assert.equal((controller.match(/request\.authenticatedUser\.userId/gu) ?? []).length, 2);
   const service = read('apps/api/src/understanding/understanding-facts.service.ts');
-  assert.deepEqual([...service.matchAll(/'(server_\w+)'/gu)].map((m) => m[1]).sort(), ['server_correct_memory_v1', 'server_owner_facts_v1']);
+  assert.deepEqual([...service.matchAll(/'(server_\w+)'/gu)].map((m) => m[1]).sort(), ['server_correct_memory_v1', 'server_owner_facts_v2']); // R3 WP4-B (0331): the same rule, a page at a time
   assert.doesNotMatch(service, /interpretMemoryControl|explicitStatementCandidate|screenMemoryCapture/u, 'the words are written as they were typed');
 });
 test('0323: every request to a model or to the voice is held to the time it was let go for, on each transport', () => {

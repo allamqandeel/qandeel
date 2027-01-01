@@ -1477,6 +1477,9 @@ export class ConversationSemanticEstablishmentService {
       for (const code of new Set(item.validated.rejections.map((rejection) => rejection.code))) notes.add(`INTERPRETATION_REJ_${code}`.slice(0, 64));
       const read = item.validated.subjects.filter((subject) => subject.establish).length;
       if (read > 0) notes.add(`INTERPRETATION_TOPICS_READ_${Math.min(read, 99)}`);
+      // R3 WP4-B: how a long conversation was read (Decision C section 4: how often Luna looked back, and whether it found anything).
+      if (item.request.partial) notes.add('READ_LONG_CONVERSATION');
+      if (item.lookedBack) notes.add(`READ_LOOKED_BACK_${item.lookedBack}`);
     }
     if (item !== null) notes.interpreted = { item, sourceTurnId: interpretationInput.sourceTurnId, unitThreads, heldCodes: [...walk.holds] };
     else if (mode === 'PROVIDER' && notes.use === 'SHADOW' && sequence.length > 0) notes.shadow = { input: interpretationInput, legacy: unitThreads };

@@ -125,7 +125,8 @@ export interface UnderstandingFactView {
 }
 
 export type UnderstandingFactsOutcome =
-  | { readonly kind: 'READ'; readonly facts: readonly UnderstandingFactView[] }
+  /** `next` is where the following page begins; absent or null when nothing follows. */
+  | { readonly kind: 'READ'; readonly facts: readonly UnderstandingFactView[]; readonly next?: string | null }
   | { readonly kind: 'UNAVAILABLE' };
 
 export type UnderstandingFactCorrectionOutcome =
@@ -181,8 +182,8 @@ export function decodeUnderstandingList(body: unknown): readonly UnderstandingIt
   return items;
 }
 
-export function decodeUnderstandingFacts(body: unknown): readonly UnderstandingFactView[] | null {
-  if (!isRecord(body) || !hasExactly(body, ['facts']) || !Array.isArray(body.facts) || body.facts.length > MAX_FACTS) return null;
+export function decodeUnderstandingFacts(body: unknown): { readonly facts: readonly UnderstandingFactView[]; readonly next: string | null } | null {
+  if (!isRecord(body) || !(hasExactly(body, ['facts']) || (hasExactly(body, ['facts', 'next']) && (body.next === null || isText(body.next)))) || !Array.isArray(body.facts) || body.facts.length > MAX_FACTS) return null;
   const refs = new Set<string>();
   const facts: UnderstandingFactView[] = [];
   for (const entry of body.facts as unknown[]) {
@@ -192,7 +193,7 @@ export function decodeUnderstandingFacts(body: unknown): readonly UnderstandingF
     refs.add(ref);
     facts.push({ ref, text });
   }
-  return facts;
+  return { facts, next: (body.next as string | null | undefined) ?? null };
 }
 
 export function decodeUnderstandingDetail(body: unknown): UnderstandingDetailView | null {
@@ -244,10 +245,12 @@ export class UnderstandingApiClient implements CognitiveConsentTransport {
     return items === null ? { kind: 'UNAVAILABLE' } : { kind: 'READ', items };
   }
 
-  async readFacts(): Promise<UnderstandingFactsOutcome> {
-    const body = await this.readJson('/understanding/facts');
-    const facts = body === undefined ? null : decodeUnderstandingFacts(body);
-    return facts === null ? { kind: 'UNAVAILABLE' } : { kind: 'READ', facts };
+  /** R3 WP4-B (0331): a page at a time. A server of before the pages answers the newest 500 and no `next`.
+   * The empty `before` is sent: without it the server takes the app for one of before the pages. */
+  async readFacts(before = ''): Promise<UnderstandingFactsOutcome> {
+    const body = await this.readJson(`/understanding/facts?before=${encodeURIComponent(before)}`);
+    const page = body === undefined ? null : decodeUnderstandingFacts(body);
+    return page === null ? { kind: 'UNAVAILABLE' } : { kind: 'READ', ...page };
   }
 
   /** 0321 — issued once. The body is the command identity and the words the reader typed for this fact, and nothing else. */

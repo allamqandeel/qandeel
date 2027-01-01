@@ -15,7 +15,7 @@ import type { CurrentCuInput, PriorContext } from '../conversational-focus/conve
 import type { FocusAttentionHistoryEntry } from '../thread-establishment/thread-establishment.types';
 import type { InterpretationBinding, InterpretationBindingFactory } from './interpretation-binding';
 import {
-  buildInterpretationRequest,
+  buildInterpretationRequest, planConversation, showsMore,
   type InterpretationEarlierItem,
   type InterpretationLiveHint,
   type InterpretationWorldTopic,
@@ -51,6 +51,8 @@ export interface InterpretedItem {
   readonly durationMs: number;
   /** The answer needed the one bounded re-ask. */
   readonly reasked: boolean;
+  /** R3 WP4-B: Luna asked for something told earlier; whether the search found more to show, and so the item was read once more. */
+  readonly lookedBack?: 'READ_AGAIN' | 'NOTHING_MORE';
   /** The ledger head of each topic shown, as read with the topics (0242: a revision must be based on the head). */
   readonly headRevisionIds: ReadonlyMap<string, string | null>;
 }
@@ -117,6 +119,8 @@ const STAGE_FOUND_BY: Readonly<Record<string, TopicFoundBy>> = { WORDS: 'WORDS',
 const RETRIEVAL_LIMIT = 32;
 /** 0284's read bound (at most 200 topics per read). */
 const MAX_TOPIC_VECTOR_READ = 200;
+/** 0329's read bound on the topics asked for by name. */
+const MAX_TOPIC_READ = 500;
 const CODE = /^[A-Z][A-Z0-9_]{2,63}$/u;
 const PENDING_KINDS = Object.freeze(['SAME_AS', 'NOT_A_TOPIC', 'NOT_PART_OF', 'BELONGS_TO', 'SEPARATE'] as const);
 
@@ -138,53 +142,61 @@ export class InterpretationRuntime {
   }
 
   /**
-   * The person's topics for one interpretation: every topic of this conversation, then the wider world - what the unified
-   * retrieval FOUND for the item's own words (words, meaning, structure, time), then the most recently alive - up to the
-   * configured work bound. The database applies consent, the bar and the activation mode; a read that does not land shows
-   * the interpretation the conversation's own topics only (a strand then stays a strand; nothing is invented).
+   * The topics the unified retrieval FOUND for the item's own words (words, meaning, structure, time), nearest first, and how each was
+   * found. Retrieval is a finder, never a gate: without it the interpretation still sees its conversation's and the recently alive topics.
    */
-  async worldTopics(input: { userId: string; sessionId: string; sourceTurnId: string; text: string }): Promise<{ topics: InterpretationWorldTopic[]; heads: Map<string, string | null>;
+  private async findTopics(input: { userId: string; sessionId: string; sourceTurnId: string; text: string }): Promise<{ found: Map<string, Set<TopicFoundBy>>; queried: boolean }> {
+    const found = new Map<string, Set<TopicFoundBy>>();
+    if (this.retrieval === null || input.text.trim() === '') return { found, queried: false };
+    try {
+      const result = await this.retrieval.search({
+        userId: input.userId, turnId: input.sourceTurnId, responsibility: 'INTERPRETATION', text: input.text, limit: RETRIEVAL_LIMIT,
+        kinds: ['TOPIC_NAME_GIST'], anchorSessionId: input.sessionId,
+      });
+      for (const candidate of result.candidates) {
+        if (candidate.kind !== 'TOPIC_NAME_GIST') continue;
+        const stages = found.get(candidate.itemId) ?? new Set<TopicFoundBy>();
+        for (const stage of candidate.stages) if (STAGE_FOUND_BY[stage] !== undefined) stages.add(STAGE_FOUND_BY[stage]);
+        found.set(candidate.itemId, stages);
+      }
+      return { found, queried: result.query === 'QUERIED' };
+    } catch {
+      return { found, queried: false };
+    }
+  }
+
+  /**
+   * The person's topics for one interpretation: the ones of this conversation it needs (`needed`), then what the retrieval found,
+   * then the most recently alive, up to the configured work bound. Only these are read (0329), however many topics the person has. The
+   * database applies consent, the bar and the activation mode; a read that does not land shows the conversation's own strands only (a
+   * strand then stays a strand; nothing is invented).
+   */
+  async worldTopics(input: { userId: string; sessionId: string; sourceTurnId: string; text: string; needed?: readonly string[];
+    search?: { readonly found: ReadonlyMap<string, ReadonlySet<TopicFoundBy>>; readonly queried: boolean } }): Promise<{ topics: InterpretationWorldTopic[]; heads: Map<string, string | null>;
     /** v6 (the duplicate guard): the cosine of the turn's query vector and each shown topic's vector, where both exist. */
     cosineByThread: Map<string, number> }> {
+    const { found, queried } = input.search ?? await this.findTopics(input);
+    const needed = new Set(input.needed ?? []);
     let rows: TopicRow[] = [];
     try {
-      const read = await this.serviceApi.rpc<TopicRow[]>('server_read_interpretation_topics_v1', { p_user_id: input.userId, p_session_id: input.sessionId });
+      const read = await this.serviceApi.rpc<TopicRow[]>('server_read_interpretation_topics_v2', { p_user_id: input.userId, p_session_id: input.sessionId,
+        p_thread_ids: [...new Set([...needed, ...found.keys()])].slice(0, MAX_TOPIC_READ), p_latest: this.worldTopicBudget });
       rows = Array.isArray(read) ? read : [];
     } catch {
       rows = [];
     }
-    const found = new Map<string, Set<TopicFoundBy>>();
-    let queried = false;
-    if (this.retrieval !== null && input.text.trim() !== '' && rows.some((row) => !row.in_session)) {
-      try {
-        const result = await this.retrieval.search({
-          userId: input.userId, turnId: input.sourceTurnId, responsibility: 'INTERPRETATION', text: input.text, limit: RETRIEVAL_LIMIT,
-          kinds: ['TOPIC_NAME_GIST'], anchorSessionId: input.sessionId,
-        });
-        queried = result.query === 'QUERIED';
-        for (const candidate of result.candidates) {
-          if (candidate.kind !== 'TOPIC_NAME_GIST') continue;
-          const stages = found.get(candidate.itemId) ?? new Set<TopicFoundBy>();
-          for (const stage of candidate.stages) if (STAGE_FOUND_BY[stage] !== undefined) stages.add(STAGE_FOUND_BY[stage]);
-          found.set(candidate.itemId, stages);
-        }
-      } catch {
-        // Retrieval is a finder, never a gate: without it the interpretation still sees the recently alive topics.
-      }
-    }
     const heads = new Map(rows.map((row) => [row.thread_id, row.head_revision_id ?? null]));
-    const inSession = rows.filter((row) => row.in_session);
-    const world = rows.filter((row) => !row.in_session);
     const byRecency = (a: TopicRow, b: TopicRow): number => (b.last_alive_at ?? '').localeCompare(a.last_alive_at ?? '');
+    const others = rows.filter((row) => !needed.has(row.thread_id));
     const chosen = [
-      ...world.filter((row) => found.has(row.thread_id)).sort(byRecency),
-      ...world.filter((row) => !found.has(row.thread_id)).sort(byRecency),
+      ...others.filter((row) => found.has(row.thread_id)).sort(byRecency),
+      ...others.filter((row) => !found.has(row.thread_id)).sort(byRecency),
     ].slice(0, this.worldTopicBudget);
     const toTopic = (row: TopicRow): InterpretationWorldTopic => ({
       threadId: row.thread_id, name: row.name_text, gist: row.gist, lastAliveAt: row.last_alive_at, inSession: row.in_session,
       foundBy: [...(found.get(row.thread_id) ?? []), ...(!row.in_session && !found.has(row.thread_id) ? (['TIME'] as const) : [])],
     });
-    const topics = [...inSession, ...chosen].map(toTopic);
+    const topics = [...rows.filter((row) => needed.has(row.thread_id)), ...chosen].map(toTopic);
     return { topics, heads, cosineByThread: queried ? await this.topicCosines(input, topics.map((topic) => topic.threadId)) : new Map() };
   }
 
@@ -218,17 +230,18 @@ export class InterpretationRuntime {
    * establishes). The database applies consent, the bar and the activation mode. A read that does not land shows the
    * interpretation nothing earlier - never an error of the item.
    */
-  async earlier(input: { userId: string; sessionId: string; sourceTurnId: string; text: string; supplied?: boolean }): Promise<InterpretationEarlierItem[]> {
+  async earlier(input: { userId: string; sessionId: string; sourceTurnId: string; text: string; supplied?: boolean; lookFor?: string }): Promise<InterpretationEarlierItem[]> {
     const memoryIds: string[] = [];
     // Stage 5, Step 2: the facts the replies around this message were given - a person who corrects ANDEEL answers what it just said.
     if (input.supplied === true) {
       const ids = await this.serviceApi.rpc<string[]>('server_turn_supply_v1', { p_user_id: input.userId, p_turn_id: input.sourceTurnId }).catch(() => []);
       if (Array.isArray(ids)) memoryIds.push(...ids);
     }
-    if (this.retrieval !== null && input.text.trim() !== '') {
+    for (const text of [input.text, input.lookFor ?? '']) {
+      if (this.retrieval === null || text.trim() === '') continue;
       try {
         const result = await this.retrieval.search({
-          userId: input.userId, turnId: input.sourceTurnId, responsibility: 'INTERPRETATION', text: input.text, limit: RETRIEVAL_LIMIT,
+          userId: input.userId, turnId: input.sourceTurnId, responsibility: 'INTERPRETATION', text, limit: RETRIEVAL_LIMIT,
           kinds: ['MEMORY_ITEM'], anchorSessionId: input.sessionId,
         });
         for (const candidate of result.candidates) if (candidate.kind === 'MEMORY_ITEM' && !memoryIds.includes(candidate.itemId)) memoryIds.push(candidate.itemId);
@@ -347,9 +360,12 @@ export class InterpretationRuntime {
     if (held.provider.ask === undefined) return null;
     const binding: InterpretationBinding = { ...held, promptVersion: READING_PROMPT_VERSION };
     const whole = input.sources.map((source, index): CurrentCuInput => ({ ...source.cu, cuId: `source-${index + 1}` }));
-    const [{ request: context, heads }, unsure] = await Promise.all([this.requestOf({ ...input, supplied: true, sequence: whole, unitSpans: [] }), this.heardUnsurely(input)]);
+    const item = { ...input, supplied: true, sequence: whole, unitSpans: [] };
+    const [first, unsure] = await Promise.all([this.requestOf(item), this.heardUnsurely(input)]);
+    let { request: context, heads } = first;
     const sources = context.units.map((unit, index): ReadingSource => ({ speaker: unit.speaker, text: unit.text, heardUnsurely: unsure.get(`S${index + 1}`) ?? [] }));
-    const ask = (reask: boolean) => binding.provider.ask!<ReadingProposal>(readingRequest({ context, sources, ...(reask ? { reask: true as const } : {}) }, INTERPRETATION_MAX_OUTPUT_TOKENS));
+    const ask = (reask: boolean, shown = context) => binding.provider.ask!<ReadingProposal>(readingRequest({ context: shown, sources, ...(reask ? { reask: true as const } : {}),
+      ...(shown.partial && shown === first.request ? { mayLookBack: true as const } : {}) }, INTERPRETATION_MAX_OUTPUT_TOKENS));
     const started = Date.now();
     let proposal = await ask(false);
     let reasked = false;
@@ -357,6 +373,18 @@ export class InterpretationRuntime {
       reasked = true;
       proposal = await ask(true);
       if (!Array.isArray(proposal.units) || !numbered(proposal)) throw new InterpretationProviderError('INVALID_STRUCTURED_OUTPUT');
+    }
+    // R3 WP4-B: Luna says these words refer to something it was not shown. It is looked for once; only when the search finds more is the
+    // item read again with it. A second reading that fails leaves the first, which is a whole answer.
+    let lookedBack: InterpretedItem['lookedBack'];
+    const lookFor = context.partial && typeof proposal.lookFor === 'string' ? proposal.lookFor.trim() : '';
+    if (lookFor !== '') {
+      const further = await this.requestOf({ ...item, lookFor });
+      lookedBack = 'NOTHING_MORE';
+      if (showsMore(further.request, context)) {
+        const again = await ask(false, further.request).catch(() => null);
+        if (again !== null && Array.isArray(again.units) && numbered(again)) { proposal = again; ({ request: context, heads } = further); lookedBack = 'READ_AGAIN'; }
+      }
     }
     const durationMs = Date.now() - started;
     return {
@@ -368,7 +396,7 @@ export class InterpretationRuntime {
         if (request.units.length !== proposal.units.length || request.units.some((unit, index) => unit.speaker !== proposal.units[index].speaker)) return null;
         const validated = validateInterpretation(interpretationOf(proposal), request);
         if (validated.outcome === 'REJECTED') return null;
-        return { item: { request, validated, binding, durationMs, reasked, headRevisionIds: heads }, updates: readUpdates(proposal, request) };
+        return { item: { request, validated, binding, durationMs, reasked, ...(lookedBack ? { lookedBack } : {}), headRevisionIds: heads }, updates: readUpdates(proposal, request) };
       },
     };
   }
@@ -389,17 +417,25 @@ export class InterpretationRuntime {
   }
 
   /** The one request of an item, and the ledger head of each topic it shows. */
-  private async requestOf(input: InterpretationContextInput & { readonly supplied?: boolean }): Promise<{ request: InterpretationRequest; heads: Map<string, string | null> }> {
-    const liveSubjects = await this.liveHints(input);
+  private async requestOf(input: InterpretationContextInput & { readonly supplied?: boolean; readonly lookFor?: string }): Promise<{ request: InterpretationRequest; heads: Map<string, string | null> }> {
     const text = input.sequence.filter((cu) => cu.sourceRole === 'USER').map((cu) => cu.committedText).join('\n');
-    const { topics, heads, cosineByThread } = await this.worldTopics({ userId: input.userId, sessionId: input.sessionId, sourceTurnId: input.sourceTurnId, text });
-    const hearingDoubtfulCuIds = await this.doubtfullyHeard(input);
-    const [pendingCorrection, begunWith] = await Promise.all([this.openCorrection(input.userId, input.sessionId), this.begunWith(input)]);
-    const request = buildInterpretationRequest({ ...(begunWith.length > 0 ? { begunWith } : {}),
-      sequence: input.sequence, priorContext: input.priorContext, focusAttentionHistory: input.focusAttentionHistory,
-      focusThreadBindings: input.focusThreadBindings, worldTopics: topics, liveSubjects, hearingDoubtfulCuIds,
-      earlier: await this.earlier({ userId: input.userId, sessionId: input.sessionId, sourceTurnId: input.sourceTurnId, text, supplied: input.supplied }),
-      pendingCorrection,
+    const about = { userId: input.userId, sessionId: input.sessionId, sourceTurnId: input.sourceTurnId, text };
+    // The search first: what it finds decides which earlier words and which topics are read.
+    const search = await this.findTopics(about);
+    if (input.lookFor !== undefined) {
+      // What Luna asked for comes first; what the message itself found stays.
+      const asked = await this.findTopics({ ...about, text: input.lookFor });
+      for (const [threadId, stages] of search.found) asked.found.set(threadId, new Set([...(asked.found.get(threadId) ?? []), ...stages]));
+      search.found = asked.found;
+    }
+    const [earlier, liveSubjects, hearingDoubtfulCuIds, pendingCorrection, begunWith] = await Promise.all([this.earlier({ ...about, supplied: input.supplied, lookFor: input.lookFor }),
+      this.liveHints(input), this.doubtfullyHeard(input), this.openCorrection(input.userId, input.sessionId), this.begunWith(input)]);
+    const shown = { sequence: input.sequence, priorContext: input.priorContext, focusAttentionHistory: input.focusAttentionHistory,
+      focusThreadBindings: input.focusThreadBindings, liveSubjects, hearingDoubtfulCuIds, earlier, pendingCorrection, ...(begunWith.length > 0 ? { begunWith } : {}),
+      ...(input.lookFor === undefined ? {} : { lookFor: input.lookFor }) };
+    const plan = planConversation({ ...shown, foundThreads: [...search.found.keys()] });
+    const { topics, heads, cosineByThread } = await this.worldTopics({ ...about, search, needed: [...plan.neededThreads] });
+    const request = buildInterpretationRequest({ ...shown, plan, worldTopics: topics,
       // v6 (the duplicate guard): nearness by meaning where vectors exist. No read of the pairs the person kept apart exists
       // per item (their PERSON SPLIT / NOT_RELATED revisions are read only by the stewardship world read of an ENDED
       // episode), so none are supplied here; the guard skips such a pair whenever they are (contract §7 amendment 6 record).
@@ -516,7 +552,7 @@ export class InterpretationRuntime {
       subjectIds: [input.sourceTurnId], sessionId: input.sessionId,
       ...(input.item ? provenanceOf(input.item) : {}),
     };
-    await this.gate.recordDecision(input.userId, decision).catch(() => undefined);
+    await Promise.all([decision, ...topicsShown(input)].map((one) => this.gate.recordDecision(input.userId, one).catch(() => undefined)));
   }
 
   /** SHADOW: what the interpretation WOULD have decided beside what the present path decided, as counts in a code. */
@@ -630,6 +666,20 @@ export class InterpretationRuntime {
     await this.gate.recordFailure(input.userId, { responsibility: 'INTERPRETATION', mode: 'ACTIVE', decisionKind: 'INTERPRETATION', reasonCode: input.reasonCode,
       subjectIds: [input.sourceTurnId], sessionId: input.sessionId }, cause).catch(() => undefined);
   }
+}
+
+/**
+ * QAN-BL-INTEL-38: which topics Luna was shown with the item, those marked as possibly the same first; identifiers and the two counts only. The record
+ * holds 64 identifiers, the turn among them, so the count says when more were shown.
+ */
+function topicsShown(input: { sessionId: string; sourceTurnId: string; mode: ActivationMode; item?: InterpretedItem | null }): CognitiveDecision[] {
+  const topics = input.item?.request.topics ?? [];
+  if (topics.length === 0) return [];
+  const marked = topics.filter((topic) => topic.possiblySame);
+  return [{
+    responsibility: 'INTERPRETATION', mode: input.mode, decisionKind: 'TOPICS_SHOWN', outcome: 'NO_CHANGE', reasonCode: `SHOWN_${topics.length}_MARKED_${marked.length}`,
+    subjectIds: [input.sourceTurnId, ...[...marked, ...topics.filter((topic) => !topic.possiblySame)].map((topic) => topic.threadId)].slice(0, 64), sessionId: input.sessionId,
+  }];
 }
 
 function provenanceOf(item: InterpretedItem): Pick<CognitiveDecision, 'promptVersion' | 'model' | 'reasoningEffort' | 'durationMs'> {

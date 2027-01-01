@@ -80,7 +80,7 @@ describe('ANDEEL self-knowledge', () => {
       expect(line).not.toContain('or a specific item changed');
       expect(line).toContain('[[mem:FORGET | item: its handle or their words | said: their words]]');
       expect(line).toContain('[[mem:CORRECT | item: its handle or their words | to: the statement as it should now read | said: their words]]');
-      expect(line).toContain('For these two lines the app acts only once they confirm, and tells them what happened');
+      expect(line).toContain('For these two lines the app acts only once they confirm, by saying so here in the conversation (no window or buttons appear), and tells them what happened');
       const withheld = renderCapabilityKnowledge({ ...capabilityStates(closed), MEMORY: 'NOT_AVAILABLE' });
       expect(entry(withheld, 'MEMORY')).toBe('MEMORY: what you carry forward for this person, when they have allowed it; it is not available to them now.');
       expect(withheld).not.toContain('[[mem:');

@@ -164,6 +164,13 @@ export const SEMANTIC_ZOOM_COPY_GATE = Object.freeze({
   proposed: [] as readonly string[],
 });
 
+/** R3 WP4-B (0330) PRODUCT COPY GATE: one row, shown beside an understanding whose meaning now lives in a fuller one. */
+export const FULLER_UNDERSTANDING_COPY_GATE = Object.freeze({
+  status: 'R3 WP4-B PRODUCT COPY GATE - CLOSED - 1 row APPROVED by the Product Owner, 2027-01-01',
+  approved: ['readingWords.inFullerOne'] as readonly string[],
+  proposed: [] as readonly string[],
+});
+
 const digits = (value: number): string => String(value);
 
 const AR: AnalysisCopy = Object.freeze<AnalysisCopy>({
@@ -228,7 +235,7 @@ const AR: AnalysisCopy = Object.freeze<AnalysisCopy>({
   currentWorldUnavailable: 'تعذّر عرض موضوعاتك الآن.',
   readingWords: Object.freeze({
     // APPROVED 2026-12-04 - SEMANTIC-ZOOM-RICHNESS-01 Product Copy Gate (CLOSED), PO decision
-    supportsIt: 'يدعمه', challengesIt: 'يدعو لمراجعته', notYetClear: 'لم يتّضح بعد', fromYourWords: 'من كلامك', noLongerCurrent: 'لم تعد قائمة',
+    supportsIt: 'يدعمه', challengesIt: 'يدعو لمراجعته', notYetClear: 'لم يتّضح بعد', fromYourWords: 'من كلامك', noLongerCurrent: 'لم تعد قائمة', inFullerOne: 'ضمن فهم أكمل',
     recordsUnavailable: 'لا تتوفّر سجلات الأدلة لتلك اللحظة', andeelAsked: 'سأل أنديل',
   }),
   conversationsMore: 'المزيد',
@@ -293,7 +300,7 @@ const EN: AnalysisCopy = Object.freeze<AnalysisCopy>({
   currentWorldEmpty: 'No topics yet',
   currentWorldUnavailable: "Your topics can't be shown right now.",
   readingWords: Object.freeze({
-    supportsIt: 'Supports it', challengesIt: 'Challenges it', notYetClear: 'Not yet clear', fromYourWords: 'From your words', noLongerCurrent: 'No longer current',
+    supportsIt: 'Supports it', challengesIt: 'Challenges it', notYetClear: 'Not yet clear', fromYourWords: 'From your words', noLongerCurrent: 'No longer current', inFullerOne: 'In a fuller view',
     recordsUnavailable: "Evidence records for that moment aren't available", andeelAsked: 'ANDEEL asked',
   }),
   conversationsMore: 'More',

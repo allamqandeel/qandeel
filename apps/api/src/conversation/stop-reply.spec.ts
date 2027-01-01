@@ -13,7 +13,7 @@ const message: ConversationTurn = { id: 'user-turn', session_id: 'session', role
 
 function world(disposition: 'ALLOW' | 'BLOCK' = 'ALLOW') {
   let user = message; let reply: ConversationTurn | undefined;
-  const failed = jest.fn();
+  const failed = jest.fn(); const markAsked = jest.fn(async () => undefined);
   const repository = {
     claimTurn: jest.fn(async () => (user.status === 'RECEIVED' ? (user = { ...user, status: 'GENERATING' }) : undefined)),
     // As the database: only a GENERATING message is ever answered, once.
@@ -38,10 +38,31 @@ function world(disposition: 'ALLOW' | 'BLOCK' = 'ALLOW') {
     { evaluate: () => (disposition === 'BLOCK' ? { category: 'SELF_HARM_OR_SUICIDE', disposition, deterministicResponse: 'safe words' } : { category: 'NONE', disposition }) } as never,
     personalReplyRequest({ telemetry, correlation, assembler: new IntegratedContextBudgetAssemblerService(telemetry), knowledge: { supply: async () => NOTHING_KNOWN } as never }),
     router, correlation, telemetry, { plan: async () => null, openQuestion: async () => null } as never,
-    { readForTurn: async () => ({ preferences: DEFAULT_INTERACTION_PREFERENCES, version: 0 }), planCommand: () => null } as never);
+    { readForTurn: async () => ({ preferences: DEFAULT_INTERACTION_PREFERENCES, version: 0 }), planCommand: () => null } as never, undefined, undefined, undefined,
+    { prepare: async () => ({ pendingId: 'pending', guidance: 'CONFIRM_CORRECTION: ask once.' }), markAsked } as never);
   const generating = async () => { for (let i = 0; i < 200 && !provider.signal; i += 1) await new Promise((r) => setTimeout(r, 1)); expect(provider.signal).toBeDefined(); };
-  return { repository, router, provider, orchestrator, failed, generating, now: () => ({ user, reply }) };
+  return { markAsked, repository, router, provider, orchestrator, failed, generating, now: () => ({ user, reply }) };
 }
+
+describe('QAN-BL-INTEL-52 (l): a question about their topics is asked when the reply that carries it is theirs', () => {
+  const sent = async (w: ReturnType<typeof world>) => { const sending = w.orchestrator.orchestrate('token', 'user', message); sending.catch(() => undefined); await w.generating(); return { sending }; };
+
+  it('marks it once the reply is kept, not before', async () => {
+    const w = world(); const { sending } = await sent(w);
+    expect(w.markAsked).not.toHaveBeenCalled();
+    w.provider.answer!('the reply'); await sending;
+    expect(w.markAsked.mock.calls).toEqual([['user', 'pending', 'user-turn']]);
+  });
+
+  it('a reply that was stopped, or that failed, leaves the question to the next reply', async () => {
+    const stopped = world(); const one = await sent(stopped);
+    await stopped.orchestrator.stop('token', 'user', stopped.now().user); await one.sending;
+    expect(stopped.markAsked).not.toHaveBeenCalled();
+    const refused = world(); const two = await sent(refused);
+    refused.provider.answer!('[[act:'); await expect(two.sending).rejects.toBeDefined();
+    expect(refused.markAsked).not.toHaveBeenCalled();
+  });
+});
 
 describe('stop a written reply', () => {
   it('ends the provider request, closes the exchange with no words, and both requests answer it; the message stays', async () => {

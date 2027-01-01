@@ -236,7 +236,9 @@ const ADAPTER_CENSUS = [
   // 2026-10-26 for CP3-D V2 (Controlled Amendment R4, Trusted Claim Spans): ONE check per reply over opaque K-ids, the CG-6b′
   // text (PROPOSED at the Copy Gate), the per-request schema and the V2 policy reference; same family, client, envelope,
   // accounting boundary, payer and gate, zero retries.
-  { key: 'sharedJudgeAdapter', role: 'SHARED_DISCLOSURE_JUDGE', family: 'SHARED_DISCLOSURE_JUDGE', composition: 'sharedJudgeModule', frozen: '56a4d685cf8a435c291265874c4830155670c337' },
+  // 2027-01-01 (R3 WP4-B, QAN-BL-INTEL-44): a list of claims that must stay empty says what its items are. Schema shape only; same
+  // family, client, envelope, payer, gate and retries.
+  { key: 'sharedJudgeAdapter', role: 'SHARED_DISCLOSURE_JUDGE', family: 'SHARED_DISCLOSURE_JUDGE', composition: 'sharedJudgeModule', frozen: 'c663a134c7e0397698d1cc32efc6658835197e99' },
   // S8A-05 CP3 (2026-10-27, Controlled Amendment A-4): the Public semantic interpretation under its own 0181 family, through
   // the same shared client, JSON Output envelope, accounting boundary and SYNTHETIC_ONLY gate; paid by the publisher who
   // asked, zero retries. The Public placement is the database's deterministic rule: no transport, no family.
@@ -794,13 +796,18 @@ function structuredRequestViolations(world) {
   // The OpenAI structured request: strict JSON Schema, one effort, stateless, no tools, no end-user identifier.
   const openai = ts(world.openaiClient);
   const structured = between(openai, 'export function openAIStructuredRequest(', '\n}\n');
-  for (const field of ['model: role.model,', 'instructions: input.instructions,', "input: [{ role: 'user', content: input.data }],", 'max_output_tokens: openAIMaxOutputTokens(input.maxTokens, role.reasoningEffort),',
+  for (const field of ['model: role.model,', '...structuredInput(input),', 'max_output_tokens: openAIMaxOutputTokens(input.maxTokens, role.reasoningEffort),',
     // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-12, 2026-12-05): the strict form of the role's own schema
     // (every property required, optional ones nullable) - OpenAI rejected five roles' schemas with HTTP 400 otherwise.
     'reasoning: { effort: role.reasoningEffort },', "text: { format: { type: 'json_schema', name: role.schemaName, schema: openAIStrictSchema(input.schema) as Record<string, unknown>, strict: true } },", 'store: false,']) {
     if (!structured.includes(field)) out.push(`(STRUCTURED) the OpenAI structured request lost ${field}`);
   }
-  if (/tools|tool_choice|previous_response_id|safety_identifier|\buser:|summary/u.test(structured)) out.push('(STRUCTURED) the OpenAI structured request carries more than the schema answer');
+  // RE-ANCHORED by R3 WP4-B (the Product Owner's approval of 2027-01-01; declared): the same instructions and the same data, whole and in order, their reusable ends marked when named.
+  const parts = between(openai, 'function structuredInput(', '\n}\n');
+  for (const field of ["if (ends.length === 0) return { instructions, input: [{ role: 'user', content: data }] };", "{ role: 'developer', content: [openAIMarked(instructions)] },", 'openAIMarked(data.slice(index === 0 ? 0 : ends[index - 1], end))', 'text: data.slice(ends[ends.length - 1])']) {
+    if (!parts.includes(field)) out.push(`(STRUCTURED) the OpenAI structured request lost ${field}`);
+  }
+  if (/tools|tool_choice|previous_response_id|safety_identifier|\buser:|summary/u.test(structured + parts)) out.push('(STRUCTURED) the OpenAI structured request carries more than the schema answer');
   const answer = between(openai, 'export function openAIResponseContent(', '\n}\n');
   if (!answer.includes("if (response?.status === 'failed') throw new BrainUnavailableError(") || !answer.includes("return response?.status === 'completed' && typeof content === 'string' && content.trim().length > 0 ? content : undefined;")) {
     out.push('(STRUCTURED) an incomplete, failed or empty OpenAI response can be parsed as an answer');

@@ -5545,8 +5545,66 @@ node --env-file-if-exists=.env database/verify-migration-0327.mjs
   world. A relation corrected in 0242's ledger is the one drawn.
 - **Retired.** Nothing. No row is changed or removed.
 - **Deployment order.** The API of this change reads the new function, so the migration is applied before the API; an API of before it keeps working.
-  **The next migration is 0329.**
 
 ```sh
 node --env-file-if-exists=.env database/verify-migration-0328.mjs
+```
+
+## 0329 — R3 WP4-B: a conversation of any length
+
+- **What changed.** What was asked once for each message, unit or topic is asked once for all of them. `withheld_spans_of_v1` (messages) and
+  `withheld_units_v1` (units) hold the one rule of forgetting; `withheld_spans_but_v1`, `unit_withheld_v1` and `topic_name_withheld_v1` read it. Nothing is
+  remembered between reads: each read asks the current state. `incomplete_batch_v1` checks every batch of the conversation in one pass.
+- **One body.** The four history reads (`get_conversation_*_runtime_context_v1`) are `analysed_history_v1`. `server_read_interpretation_topics_v2` gives the
+  topics a reading names and the latest it asks for; V1 is V2 with everything.
+- **New.** `conversation_exchanges_sharing_v1`: the exchanges before a reply's page that share words with the message, in their own words, for their person
+  only (SECURITY INVOKER), what is forgotten withheld. No new table and no new index.
+- **Retired.** Nothing. No row is changed or removed. `verify-migration-0329.mjs` runs the replaced definitions (`r3-0329-before.sql`) beside the new ones;
+  earlier verifiers read the old text through `r3-0329-anchor.mjs`.
+- **Deployment order.** The API of this change reads the new functions, so the migration is applied before the API; an API of before it keeps working.
+
+```sh
+node --env-file-if-exists=.env database/verify-migration-0329.mjs
+```
+
+## 0330 — R3 WP4-B: an understanding that now lives whole in a fuller one
+
+- **What changed.** A new standing, `ABSORBED`, beside the eight: reached only from what is current, and left only back to it. It is not `RETIRED`: the
+  understanding was not wrong. Its words, evidence and history are untouched, and the map and Replay say what stood at each moment.
+- **Who decides.** Luna alone (`absorbs` on a new reading). No similarity, no score, no count. The database refuses only what it may not touch: another
+  person's, one no longer current, one withheld, and one the person disagrees with. A refused step leaves it whole; the fuller one is formed either way.
+- **What it carries.** The fuller one is recorded as grown from it (`reading_sources.absorbed`), so what is forgotten in the earlier one reaches it; it joins
+  the topics and the parts of their life that held the earlier one.
+- **When the fuller one no longer holds** (deleted, forgotten, or over), the earlier one stands again as it stood, at the next completion of Reflect.
+- **Retired.** Nothing. No row is changed or removed.
+- **Deployment order.** Before the API: an API of before it never sends `absorbs`; one of after it needs the new shape.
+
+```sh
+node --env-file-if-exists=.env database/verify-migration-0330.mjs
+```
+
+## 0331 — R3 WP4-B: the whole list of what ANDEEL remembers
+
+- **What changed.** `server_owner_facts_v2` gives the person's facts a page at a time, newest first, by the rule 0321 set (nothing they asked to forget).
+  Facts of one moment are never parted between two pages. `server_owner_facts_v1` is its first 500, for an API of before this change.
+- **Retired.** The rule's own copy inside V1. No row is changed or removed.
+- **Deployment order.** Before the API, which reads V2.
+
+```sh
+node --env-file-if-exists=.env database/verify-migration-0331.mjs
+```
+
+## 0332 — R3 WP4-B: an answer beside a new request
+
+- **What changed.** A message could hold one Memory command, so "no, not those; forget the loan" closed the open question and dropped the new request. It now
+  holds one answer and one request of its own (two partial unique indexes in place of `memory_control_commands_source_turn_key`).
+  `server_open_memory_confirmation_v1` opens the new request beside an answer that settled its question; never beside one that is still asked or was not
+  heard, and never twice. The new request only asks: what it names is forgotten when a later message confirms it.
+- **One command expected.** `background_turn_commands_v1` and `history_material_in_session_v1` take the command that was carried out before the one that only asked.
+- **Retired.** The one-command rule. No row is changed or removed.
+- **Deployment order.** Before the API. An API of before it works as it did: it never opens a request beside an answer.
+  **The next migration is 0333.**
+
+```sh
+node --env-file-if-exists=.env database/verify-migration-0332.mjs
 ```

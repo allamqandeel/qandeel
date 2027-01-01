@@ -87,9 +87,23 @@ export function interpretationData(request: InterpretationRequest): string {
   return `<interpretation_source>${escapeBrainData(interpretationSource(request))}</interpretation_source>`;
 }
 
+const episodeRow = (prior: InterpretationRequest['episode'][number]) => ({ ref: prior.ref, speaker: prior.speaker, text: prior.text, strand: prior.strandRef, understood: prior.understood });
+
+/** R3 WP4-B: what Luna is told when the conversation is longer than one request shows. */
+export const BEFORE_NOTE = 'This conversation began before episode. unsettled: earlier units still open. recalled: earlier units these words may be returning to, found by a search that only finds; you judge. They are part of the same conversation and are cited like episode. notShown counts what is kept but not shown here.';
+
 export function interpretationSource(request: InterpretationRequest) {
   return {
     schemaVersion: request.schemaVersion,
+    // R3 WP4-B: the conversation first. Its beginning is the same from one request to the next, so the provider can reuse it; what
+    // changes with every item comes after it.
+    episode: request.episode.filter((prior) => prior.earlierPart === undefined).map(episodeRow),
+    ...(request.partial ? { before: {
+      note: BEFORE_NOTE,
+      unsettled: request.episode.filter((prior) => prior.earlierPart === 'UNSETTLED').map(episodeRow),
+      recalled: request.episode.filter((prior) => prior.earlierPart === 'RECALLED').map(episodeRow),
+      notShown: { units: request.partial.unitsLeftOut, unsettled: request.partial.unsettledLeftOut, openMatters: request.partial.openMattersLeftOut, topics: request.partial.topicsLeftOut },
+    } } : {}),
     topics: request.topics.map((topic) => ({
       ref: topic.ref, name: topic.name, gist: topic.gist, surfaces: topic.surfaces, lastAliveAt: topic.lastAliveAt, inThisConversation: topic.inThisConversation,
       // v6 (the duplicate guard): only on a marked row, so an item with nothing marked shows its topics exactly as before.
@@ -101,7 +115,6 @@ export function interpretationSource(request: InterpretationRequest) {
     strands: request.strands.map((strand) => ({ ref: strand.ref, surfaces: strand.surfaces, topic: strand.topicRef })),
     // ISR-01 Stage 6B (0309): only where ANDEEL began it; otherwise the envelope is byte-identical.
     ...((request.begunWith ?? []).length > 0 ? { begunWith: { note: 'What ANDEEL said first, on its own, just before these units. It is context for them, and has no ref.', words: request.begunWith } } : {}),
-    episode: request.episode.map((prior) => ({ ref: prior.ref, speaker: prior.speaker, text: prior.text, strand: prior.strandRef, understood: prior.understood })),
     ...(request.liveSubjects.length > 0
       ? { liveSubjects: request.liveSubjects.map((live) => ({ ref: live.ref, label: live.label, topic: live.topicRef, provisional: true })) }
       : {}),

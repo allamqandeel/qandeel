@@ -25,7 +25,7 @@ import { actionAttempted } from '../reply-intents/reply-intents';
 import { personCachePurge, type PersonUse } from '../cognition/person-cache-purge';
 import { MemoryControlService } from '../memory/memory-control.service';
 import type { OpenMemoryQuestion } from '../memory/memory-control.types';
-import type { RawMemoryAnswer } from '../reply-intents/reply-intent-markup';
+import type { RawMemoryAnswer, ReplyIntents } from '../reply-intents/reply-intent-markup';
 import { VoiceNotesRepository } from '../voice-media/voice-notes.repository';
 
 /** S8B-05 CP2 (contract §5, L1): the live call's own streaming router (REALTIME); null where no call reply may be generated. */
@@ -399,12 +399,13 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
         const told = await this.answerMemoryQuestion(request, openQuestion, streamed.intents.answer, streamed.text, assembled, use);
         if (told !== null) {
           release(told, { performance: plainPerformance(true), hints: [] });
+          await this.openMemoryRequest(request, streamed.intents, safety.disposition, assembled);
           return { kind: 'COMPLETE', stages, context };
         }
         if (streamed.text.trim() === '' && !openQuestion) return { kind: 'FAILED', failure: 'UNKNOWN', stages, context };
       }
       // R3 WP4-A: nothing was settled and the reply did not say so: it first says that nothing was changed, and the question waits.
-      const unsettled = openQuestion !== null && this.memoryControl !== null && first && !request.signal.aborted && !streamed.intents.leftOpen && !streamed.intents.memory;
+      const unsettled = openQuestion !== null && this.memoryControl !== null && first && !request.signal.aborted && !streamed.intents.leftOpen && (!streamed.intents.memory || streamed.intents.answer !== undefined);
       if (unsettled) {
         release(this.memoryControl!.unsettledReply(request, openQuestion!, streamed.text), { performance: plainPerformance(true), hints: [] });
       }
@@ -420,6 +421,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
         const told = await this.answerMemoryQuestion(request, openQuestion, streamed.intents.answer, '', assembled, use).catch(() => null);
         if (told !== null) {
           release(`\n${told}`, { performance: plainPerformance(true), hints: [] });
+          await this.openMemoryRequest(request, streamed.intents, safety.disposition, assembled);
           return { kind: 'COMPLETE', stages, context };
         }
       }
@@ -430,13 +432,7 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       if (this.replyIntents && (actionAttempted(streamed.intents) || streamed.intents.preferences.length > 0)) {
         await this.replyIntents.record(request.userId, request.userTurnId, streamed.intents, capabilities.states, safety.disposition === 'GUIDED', preferenceVersion);
       }
-      if (this.memoryControl && streamed.intents.memory && safety.disposition === 'ALLOW') {
-        try {
-          await this.memoryControl.openConfirmation({
-            accessToken: request.accessToken, userId: request.userId, sourceTurnId: request.userTurnId, intent: streamed.intents.memory, supplied: assembled.supplied,
-          });
-        } catch { /* best effort: nothing was changed and nothing says it was */ }
-      }
+      await this.openMemoryRequest(request, streamed.intents, safety.disposition, assembled);
       return { kind: 'COMPLETE', stages, context };
     } catch (error) {
       mark('generation_end');
@@ -444,6 +440,16 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       const failure = request.signal.aborted ? 'INTERRUPTED' : error instanceof ModelRouterProviderError ? error.failure : 'UNKNOWN';
       return { kind: 'FAILED', failure, stages, context };
     }
+  }
+
+  /** What the reply asked the person to confirm, put to them; beside an answer it is a request of its own (R3 WP4-B, 0332). Nothing is changed by it. */
+  private async openMemoryRequest(request: LiveCallReplyRequest, intents: ReplyIntents, disposition: string, assembled: AssembledPersonalReply): Promise<void> {
+    if (!this.memoryControl || !intents.memory || disposition !== 'ALLOW') return;
+    try {
+      await this.memoryControl.openConfirmation({
+        accessToken: request.accessToken, userId: request.userId, sourceTurnId: request.userTurnId, intent: intents.memory, supplied: assembled.supplied,
+      });
+    } catch { /* best effort: nothing was changed and nothing says it was */ }
   }
 
   /**

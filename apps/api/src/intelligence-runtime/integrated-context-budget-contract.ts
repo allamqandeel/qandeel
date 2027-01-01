@@ -58,6 +58,8 @@ export class IntegratedContextBudgetInvariantError extends Error {
 
 /** Of the capacity left over, what older exchanges the message reaches back to may use before the newest ones extend. */
 export const EARLIER_EXCHANGES_BUDGET_TOKENS = 2_048;
+/** R3 WP4-B: how much of its room a conversation longer than it may leave empty, so that one reply repeats the beginning of the one before it. */
+export const HISTORY_STEP_TOKENS = 4_096;
 /**
  * ISR-01 Stage 5, Steps 2 and 3: what the last messages brought shares the guaranteed room of what is known, for as many exchanges
  * as an item stayed in play before (recencyTurns). What older messages brought stays while the conversation leaves it room: it never
@@ -74,6 +76,8 @@ export interface IntegratedContextAssemblyInput {
   /** The conversation, whole exchanges oldest first, then the current message. */
   readonly messages: ReadonlyArray<ModelRouterContextMessage>;
   readonly currentUserContent: string;
+  /** How many of the newest exchanges are the conversation itself; the ones before them are there only to be reached back to. Absent: all. */
+  readonly conversationPage?: number;
   /**
    * Which of the exchanges that found no room the person's message reaches back to, best first (indexes into the list
    * given). They use capacity left over, up to EARLIER_EXCHANGES_BUDGET_TOKENS; without it only the newest are carried.

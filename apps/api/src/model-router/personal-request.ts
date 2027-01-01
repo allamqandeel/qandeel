@@ -10,10 +10,11 @@ import { composeServerGuidance, type ModelRouterContextMessage, type ModelRouter
  *   instructions   the instruction text and the capabilities, Safety's guidance and Human Intelligence when present,
  *                  then `<about_this_person>`
  *   conversation   whole exchanges, oldest first (unified path: what a message brought stands right before it, in `<in_play>`)
- *   data           ONE server item right before the person's message: `<in_play>` and `<now>`
+ *   data           ONE server item right before the person's message: `<told_earlier>` (only in a conversation longer than its room),
+ *                  `<in_play>` and `<now>`
  *   the message    the person's own words, last
  *
- * Everything inside the three containers is DATA. What is known is one readable line an item (`knowledgeLine`); the moment is
+ * Everything inside the containers is DATA. What is known is one readable line an item (`knowledgeLine`); the moment is
  * a JSON object. `<` and `>` are escaped in both, so nothing a person ever said can open or close a container. A World reply has no `personalReply` and is rendered exactly as before.
  */
 export interface PersonalReplyContext {
@@ -21,8 +22,13 @@ export interface PersonalReplyContext {
   readonly knowledge: PersonalReplyKnowledge;
   /** What earlier messages brought: `at` is the index in the request's context of the message it stands right before. */
   readonly placed?: ReadonlyArray<{ readonly at: number; readonly items: readonly PersonalKnowledgeItem[] }>;
+  /** Exchanges from before the conversation shown, that the person's message may be reaching back to; oldest first. */
+  readonly toldEarlier?: ReadonlyArray<ToldEarlier>;
+  /** The conversation is longer than its room: only this many of its newest exchanges may have knowledge beside them, which leaves with the next reply. */
+  readonly passing?: number;
   readonly moment: ReplyMoment;
 }
+export interface ToldEarlier { readonly they: string; readonly you: string }
 
 export interface RenderedMessage {
   /** DATA: server-supplied information, never a speaker of the conversation (OpenAI `developer`, DeepSeek `system`). */
@@ -37,10 +43,15 @@ export interface RenderedModelRequest {
    * marked prefix marks the end of each.
    */
   readonly prefix?: readonly [string, string];
+  /**
+   * Personal reply only: the two earlier messages of the person (indexes) up to which the next reply repeats this request; the older one is
+   * where the request before this one ended them.
+   */
+  readonly repeatedTo?: readonly number[];
   readonly messages: ReadonlyArray<RenderedMessage>;
 }
 
-export const PERSONAL_CONTAINERS = { about: 'about_this_person', inPlay: 'in_play', now: 'now' } as const;
+export const PERSONAL_CONTAINERS = { about: 'about_this_person', inPlay: 'in_play', now: 'now', toldEarlier: 'told_earlier' } as const;
 
 function escaped(value: unknown): string {
   return JSON.stringify(value).replace(/&/g, '\\u0026').replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
@@ -91,6 +102,16 @@ export function renderInPlay(items: readonly PersonalKnowledgeItem[]): string {
   return items.length === 0 ? '' : `${itemsBlock(PERSONAL_CONTAINERS.inPlay, items)}\n\n`;
 }
 
+const TOLD_EARLIER_NOTE = 'Earlier exchanges of this same conversation, from before the part shown above, in their own words: a search by words brought them, and they may or may not be what this message is about.';
+const told = ({ they, you }: ToldEarlier): string => `${escaped({ they, you })}\n`;
+/**
+ * R3 WP4-B: they stand here and not before the conversation, where a different one each time changed the request from its beginning
+ * and nothing of a long conversation could be reused ('' when there is none). Each exchange costs its own line.
+ */
+export function renderToldEarlier(exchanges: readonly ToldEarlier[] = []): string {
+  return exchanges.length === 0 ? '' : `<${PERSONAL_CONTAINERS.toldEarlier}>\n${TOLD_EARLIER_NOTE}\n${exchanges.map(told).join('')}</${PERSONAL_CONTAINERS.toldEarlier}>\n\n`;
+}
+
 /** The knowledge an earlier message brought, as its own data item right before that message. */
 export function renderPlaced(items: readonly PersonalKnowledgeItem[]): string {
   return itemsBlock(PERSONAL_CONTAINERS.inPlay, items);
@@ -121,15 +142,14 @@ export function renderModelRequest(request: ModelRouterRequest): RenderedModelRe
   const prefix = [request.behavioralGuidance,
     renderPersonalCore(request).slice(request.behavioralGuidance.length) + renderHumanIntelligence(request.humanIntelligence)
       + renderAboutThisPerson(personal.knowledge.aboutThisPerson)] as const;
-  return {
-    instructions: prefix.join(''), prefix,
-    messages: [
+  const messages: RenderedMessage[] = [
       ...request.context.slice(0, -1).flatMap((message, index): RenderedMessage[] => {
         const placed = personal.placed?.find(({ at }) => at === index);
         return placed ? [{ role: 'DATA', content: renderPlaced(placed.items) }, message] : [message];
       }),
-      { role: 'DATA', content: renderInPlay(personal.knowledge.inPlay) + renderMoment(personal.moment) },
+      { role: 'DATA', content: renderToldEarlier(personal.toldEarlier) + renderInPlay(personal.knowledge.inPlay) + renderMoment(personal.moment) },
       current,
-    ],
-  };
+  ];
+  const said = messages.flatMap(({ role }, index) => (role === 'USER' && index < messages.length - 1 ? [index] : []));
+  return { instructions: prefix.join(''), prefix, messages, repeatedTo: said.slice(0, said.length - (personal.passing ?? 0)).slice(-2) };
 }

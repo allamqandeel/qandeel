@@ -18,7 +18,7 @@ import { INTERPRETATION_SCHEMA, interpretationSource } from './brain-interpretat
 import { InterpretationProviderError, type InterpretationProposal, type InterpretationRequest, type UnitReadingProposal } from './interpretation.types';
 
 /** 0274 accepts `isr-01-interpretation-v<N>`: the unified reading is the next version of the one interpretation. */
-export const READING_PROMPT_VERSION = 'isr-01-interpretation-v11';
+export const READING_PROMPT_VERSION = 'isr-01-interpretation-v12';
 
 /** One text of the item, whole and exact: the person's message or ANDEEL's reply. */
 export interface ReadingSource {
@@ -33,6 +33,8 @@ export interface ReadingRequest {
   readonly context: InterpretationRequest;
   readonly sources: readonly ReadingSource[];
   readonly reask?: true;
+  /** R3 WP4-B: the conversation is longer than what is shown, and looking back is still possible. */
+  readonly mayLookBack?: true;
 }
 
 export const KNOWN_CHANGES = Object.freeze(['CORRECTED', 'ENDED'] as const);
@@ -60,6 +62,8 @@ export interface ReadUnitProposal extends UnitReadingProposal {
 export interface ReadingProposal extends InterpretationProposal {
   readonly units: readonly ReadUnitProposal[];
   readonly knownUpdates?: readonly KnownUpdateProposal[];
+  /** R3 WP4-B: what Luna needs of the earlier conversation and was not shown, in words to look for; asked only when it may look back. */
+  readonly lookFor?: string | null;
 }
 
 export const READING_INSTRUCTIONS = [
@@ -124,16 +128,45 @@ export const READING_SCHEMA: object = Object.freeze({
   },
 });
 
+/**
+ * R3 WP4-B (Decision C section 4): only when the conversation is longer than one request shows, Luna may ask for something told earlier. Most
+ * messages need nothing of it; at most one second reading follows, and only when the search found something new.
+ */
+export const LOOK_BACK_INSTRUCTION = 'lookFor: null, unless these words refer to something told earlier in this conversation that you need in order to understand them and that is not shown. Then say what to look for: the words it may have been told in, and other words for the same thing. Answer all the rest as well as you can now; if it is found, you will read this item once more with it.';
+export const LOOK_BACK_SCHEMA: object = Object.freeze({
+  ...READING_SCHEMA,
+  required: [...(READING_SCHEMA as { required: string[] }).required, 'lookFor'],
+  properties: { ...(READING_SCHEMA as { properties: object }).properties, lookFor: { anyOf: [{ type: 'string', minLength: 1, maxLength: 400 }, { type: 'null' }] } },
+});
+
 /** The interpretation's own envelope (what changes slowly first), the exact texts of the item last. Refs only: no identity. */
 export function readingRequest(request: ReadingRequest, maxTokens: number): StructuredBrainRequest {
   if (request.sources.length === 0 || request.sources.some((source) => source.text.length === 0)) throw new InterpretationProviderError('INVALID_STRUCTURED_OUTPUT');
   const { units: _units, ...context } = interpretationSource({ ...request.context, ...(request.reask ? { reask: true as const } : {}) });
   return {
-    instructions: READING_INSTRUCTIONS,
-    schema: READING_SCHEMA,
-    data: `<interpretation_source>${escapeBrainData({ ...context, sources: request.sources.map((source) => ({ speaker: source.speaker, text: source.text, ...(source.heardUnsurely.length > 0 ? { heardUnsurely: source.heardUnsurely } : {}) })) })}</interpretation_source>`,
+    instructions: request.mayLookBack ? `${READING_INSTRUCTIONS} ${LOOK_BACK_INSTRUCTION}` : READING_INSTRUCTIONS,
+    schema: request.mayLookBack ? LOOK_BACK_SCHEMA : READING_SCHEMA,
+    data: `${OPEN_TAG}${escapeBrainData({ ...context, sources: request.sources.map((source) => ({ speaker: source.speaker, text: source.text, ...(source.heardUnsurely.length > 0 ? { heardUnsurely: source.heardUnsurely } : {}) })) })}</interpretation_source>`,
     maxTokens,
+    reusableTo: repeatedTo(context),
   };
+}
+
+const OPEN_TAG = '<interpretation_source>';
+
+/**
+ * R3 WP4-B: where the next reading of this conversation says the same again. The envelope opens with the conversation, which only grows at
+ * its end, so these are the ends of its last units and of what the two readings before this one ended with (one exchange, or the two
+ * halves of a call turn).
+ */
+function repeatedTo({ schemaVersion, episode }: Pick<ReturnType<typeof interpretationSource>, 'schemaVersion' | 'episode'>): number[] {
+  const ends: number[] = [];
+  for (let units = episode.length; units > 0 && ends.length < 3;) {
+    ends.unshift(OPEN_TAG.length + escapeBrainData({ schemaVersion, episode: episode.slice(0, units) }).length - ']}'.length);
+    const { speaker } = episode[units - 1];
+    while (units > 0 && episode[units - 1].speaker === speaker) units -= 1;
+  }
+  return ends;
 }
 
 /**

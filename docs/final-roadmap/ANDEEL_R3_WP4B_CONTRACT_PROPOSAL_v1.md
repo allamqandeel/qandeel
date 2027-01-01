@@ -1,6 +1,6 @@
 # ANDEEL — R3 WP4-B — مقترح العقد v1: استكمال الذكاء واقتصاديات المحادثات الطويلة (2026-12-31)
 
-**الحالة:** معتمد بإضافات ملزمة ([القرار](ANDEEL_R3_WP3_MERGE_WP2_INTEGRATION_AND_WP4B_AUTHORIZATION_PO_DECISION_2026-12-31.md)، AM-01 إلى AM-07). التنفيذ المحلي المجاني بعد دمج WP2. **الإنفاق غير مفوض:** يحتاج إلى اعتماد مستقل بعد عرض النتائج المجانية. عند أي اختلاف يحكم القرار.
+**الحالة:** معتمد بإضافات ملزمة ([القرار](ANDEEL_R3_WP3_MERGE_WP2_INTEGRATION_AND_WP4B_AUTHORIZATION_PO_DECISION_2026-12-31.md)، AM-01 إلى AM-07). التنفيذ المحلي المجاني جارٍ منذ 2027-01-01 ([القرار](ANDEEL_R3_WP2_FINAL_MERGE_AND_WP4B_EXECUTION_PO_DECISION_2027-01-01.md)، و[توضيح ECON-02](ANDEEL_R3_WP4B_ECON02_CLARIFICATION_PO_DECISION_2027-01-01.md)). **الإنفاق غير مفوض:** يحتاج إلى اعتماد مستقل بعد عرض النتائج المجانية. عند أي اختلاف يحكم القرار.
 **الأساس:** [توجيه 2026-12-31](ANDEEL_R3_WP3_WP2_INTEGRATION_AND_WP4B_PREPARATION_PO_DECISION_2026-12-31.md) §7–§9، و[عقد R3](ANDEEL_R3_EXECUTION_CONTRACT_v2.md)، و[إغلاق WP4-A](ANDEEL_R3_WP4A_CLOSURE_REPORT_v1.md)، والكود الحالي. **الترحيل التالي:** `0329`.
 
 ## 1. الخلاصة

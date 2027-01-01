@@ -273,6 +273,7 @@ export function validateInterpretation(proposal: InterpretationProposal, request
   const personWords = [
     ...request.episode.filter((prior) => prior.speaker === 'USER').map((prior) => prior.text),
     ...request.units.filter((unit) => unit.speaker === 'USER').map((unit) => unit.text),
+    ...(request.partial?.personWords ?? []),
   ];
 
   // ---- 1. Unit readings: one per request unit, each accepted or refused alone. ----
