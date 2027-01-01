@@ -50,7 +50,8 @@ async function searched(u) {
 }
 const stub = async (signature, from, to) => {
   const { d } = await one("SELECT replace(pg_get_functiondef($1::regprocedure), E'\\r', '') AS d", [signature]);
-  assert.equal(d.split(from).length, 2, 'the control edits one place'); await q(d.replace(from, () => to));
+  assert.equal(d.split(from).length, 2, 'the control edits one place');
+  const weakened = d.replace(from, () => to); assert.notEqual(weakened, d, 'the control changed the text'); await q(weakened);
 };
 
 async function scenarios(report) {
