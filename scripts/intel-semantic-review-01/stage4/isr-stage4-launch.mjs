@@ -75,7 +75,7 @@ const PORT = '55840';
 const log = (line) => console.log(`[isr-01 stage4 launch] ${line}`);
 const refuse = (why) => { console.error(`[isr-01 stage4 launch] NOT RUN: ${why}; nothing was sent.`); process.exit(2); };
 
-const KNOWN = ['case', 'arch', 'base', 'quiet-ms', 'template', 'out-root', 'ceiling-usd', 'judge-run', 'judge-runs', 'judge-tag', 'judge-passes', 'call', 'unified', 'quiet', 'judge-life', 'again', 'states', 'cases', 'compare', 'slots', 'inject', 'budget', 'mode', 'permission', 'confirm-cap-usd', 'campaign', 'campaign-cap-usd'];
+const KNOWN = ['case', 'arch', 'base', 'quiet-ms', 'template', 'out-root', 'ceiling-usd', 'stop-usd', 'judge-run', 'judge-runs', 'judge-tag', 'judge-passes', 'call', 'unified', 'quiet', 'judge-life', 'again', 'states', 'cases', 'compare', 'slots', 'inject', 'budget', 'mode', 'permission', 'confirm-cap-usd', 'campaign', 'campaign-cap-usd'];
 const args = {};
 for (const a of process.argv.slice(2)) {
   const m = /^--([a-z0-9-]+)=(.+)$/u.exec(a);
@@ -106,6 +106,9 @@ const theCase = JSON.parse(readFileSync(casePath, 'utf8'));
 if (theCase.schema !== 'ISR01_CASE_V1' || !/^[a-z0-9][a-z0-9-]{0,40}$/u.test(theCase.id ?? '')) refuse('the case is not an ISR01_CASE_V1 file with a short lower-case id');
 const ceiling = args['ceiling-usd'] ?? '0.50';
 if (!/^\d{1,2}\.\d{1,4}$/u.test(ceiling) || !(Number(ceiling) > 0 && Number(ceiling) <= 5)) refuse('--ceiling-usd=<USD in (0, 5]>');
+// --stop-usd: the run ends once it has SPENT this much; --ceiling-usd also covers the highest price the guard holds for a request on its way.
+const stopUsd = args['stop-usd'] ?? ceiling;
+if (!/^\d{1,2}\.\d{1,4}$/u.test(stopUsd) || !(Number(stopUsd) > 0 && Number(stopUsd) <= Number(ceiling))) refuse('--stop-usd=<USD, at most the ceiling>');
 const mode = args.mode ?? 'simulated';
 if (!['simulated', 'paid'].includes(mode)) refuse('--mode=simulated|paid');
 if (args.call !== undefined && args.call !== 'live') refuse('--call=live');
@@ -329,7 +332,7 @@ Object.assign(env, { READING_EMBEDDINGS: 'openai', READING_MEANING_DOOR: 'open',
   // The capture verifier's disposition CODES of every turn (content-free; the product never writes them).
   ANDEEL_EVAL_CAPTURE_DISPOSITIONS: join(out, 'capture-dispositions.jsonl'),
   // The controlled stand-in answers are for a free run only (the replay refuses them in a paid one).
-  ISR_CEILING_USD: ceiling, ISR_PROFILE: 'integrated', ...(PAID ? {} : { ISR_STAGE2_FIXTURES: join(HERE, 'isr-stage4-fixtures.cjs') }),
+  ISR_CEILING_USD: stopUsd, ISR_PROFILE: 'integrated', ...(PAID ? {} : { ISR_STAGE2_FIXTURES: join(HERE, 'isr-stage4-fixtures.cjs') }),
   // The ARC 1 base: Stages 1-3 ACTIVE for the person under EITHER architecture - interpretation, consolidation,
   // reconciliation, stewardship and the Stage 1 unified retrieval - so baseline and candidate differ by Stage 4 alone.
   ...(base === 'arc1' ? { ISR_STAGE2: 'active', ISR_STEWARDSHIP: 'active', ISR_RETRIEVAL: 'active' } : {}),
