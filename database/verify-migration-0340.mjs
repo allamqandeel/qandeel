@@ -193,6 +193,8 @@ async function scenarios(report) {
     await phone(x); assert.equal((await server('SELECT public.server_reply_reminders_v1($1, $2) AS r', [x.u, ZONE]))[0].r.phone, true);
     const copy = (await one('SELECT personal_data_private.build_personal_export_v1($1) AS e', [x.u])).e.reminders;
     assert.deepEqual(copy.map((r) => [r.text, r.state]), [['وصل', 'arrived'], ['ينتظر', 'waiting']]);
+    // (0341: one that Activity still shows is kept, so that a later forgetting finds it; Activity keeps 90 days itself, 0136)
+    await q("DELETE FROM public.activity_items WHERE user_id = $1 AND kind = 'REMINDER'", [x.u]);
     await q("UPDATE reminder_private.reminders SET ended_at = now() - interval '91 days' WHERE user_id = $1 AND state <> 'WAITING'", [x.u]); await fire();
     assert.deepEqual((await mine(x)).map((r) => r.what), ['ينتظر'], 'what ended long ago is removed');
   });
