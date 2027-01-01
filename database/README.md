@@ -5589,8 +5589,22 @@ node --env-file-if-exists=.env database/verify-migration-0330.mjs
   Facts of one moment are never parted between two pages. `server_owner_facts_v1` is its first 500, for an API of before this change.
 - **Retired.** The rule's own copy inside V1. No row is changed or removed.
 - **Deployment order.** Before the API, which reads V2.
-  **The next migration is 0332.**
 
 ```sh
 node --env-file-if-exists=.env database/verify-migration-0331.mjs
+```
+
+## 0332 — R3 WP4-B: an answer beside a new request
+
+- **What changed.** A message could hold one Memory command, so "no, not those; forget the loan" closed the open question and dropped the new request. It now
+  holds one answer and one request of its own (two partial unique indexes in place of `memory_control_commands_source_turn_key`).
+  `server_open_memory_confirmation_v1` opens the new request beside an answer that settled its question; never beside one that is still asked or was not
+  heard, and never twice. The new request only asks: what it names is forgotten when a later message confirms it.
+- **One command expected.** `background_turn_commands_v1` and `history_material_in_session_v1` take the command that was carried out before the one that only asked.
+- **Retired.** The one-command rule. No row is changed or removed.
+- **Deployment order.** Before the API. An API of before it works as it did: it never opens a request beside an answer.
+  **The next migration is 0333.**
+
+```sh
+node --env-file-if-exists=.env database/verify-migration-0332.mjs
 ```
