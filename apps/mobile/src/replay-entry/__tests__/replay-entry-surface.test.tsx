@@ -314,6 +314,6 @@ describe('S7-05 — the English of the S7-02 rows (Product Owner decision D2, 20
 });
 
 it('R3 WP6: the count of parts keeps its plural rule in both languages', () => {
-  expect([2, 3, 10, 11].map((n) => replayPartsCopy('ar').countInParts(12, n))).toEqual(['جزأين', '3 أجزاء', '10 أجزاء', '11 جزءًا'].map((p) => `${replayEntryCopy('ar').count(12)} في ${p}`));
+  expect([2, 3, 10, 11, 99, 100].map((n) => replayPartsCopy('ar').countInParts(12, n))).toEqual(['جزأين', '3 أجزاء', '10 أجزاء', '11 جزءًا', '99 جزءًا', '100 جزء'].map((p) => `${replayEntryCopy('ar').count(12)} في ${p}`));
   expect(replayPartsCopy('en').countInParts(12, 2)).toBe('12 messages in 2 parts');
 });

@@ -114,7 +114,7 @@ stays a description of the code.
 - **Scope:** control of data, deletion, export, reporting, blocking and protection in every World.
 - **Can start when:** the World each part touches is stable.
 - **Complete when:** each right works across all Worlds, with proof of erasure.
-- **Backlog items (7).** Release blockers: `PRIV-05`, `PROD-09`, `SAFE-01`, `PRIV-07`. Others: `PRIV-01`, `NOTIF-04`, `INTEL-02`.
+- **Backlog items (8).** Release blockers: `PRIV-05`, `PRIV-09` (deleting a call, sound and words), `PROD-09`, `SAFE-01`, `PRIV-07`. Others: `PRIV-01`, `NOTIF-04`, `INTEL-02`.
 
 ### R8a — Shared World Completion
 
@@ -122,6 +122,7 @@ stays a description of the code.
 - **Scope:** Shared World in full: social understanding, shared knowledge, privacy, attribution, functions and journeys, with the restored obligations. Earlier attribution results are neither current measurements nor proof.
 - **Can start when:** R4 is accepted.
 - **Complete when:** every approved Shared function is active and qualified, the current model is measured, and the Product Owner accepts the capability (§8).
+- **Replay:** one informed consent for each Replay and every declared use ([amendment](docs/canonical-authority/connected-worlds-v2/architecture/ANDEEL_SHARED_REPLAY_UNIFIED_CONSENT_AND_INTRODUCTION_EXCLUSION_CONTROLLED_AMENDMENT_v1.0.md)).
 - **Backlog items (10).** Release blockers: `ACCT-01`, `NAV-03`, `SHARED-02`, `SHARED-01`. Others: `CW-05`, `CW-07`, `AI-08`, `CW-09`, `CW-10`, `ACCT-04`.
 
 ### R8b — Public World & Replay Publishing Completion
@@ -130,7 +131,7 @@ stays a description of the code.
 - **Scope:** Public World in full: publishing, discussion, topics and how they grow, managing, withdrawing and deleting content, and Replay publishing under §6.
 - **Can start when:** R4 is accepted; safety and reporting parts of R7 are ready.
 - **Complete when:** every approved Public function is active and qualified, the Replay gate in §6 passes, and the Product Owner accepts the capability (§8).
-- **Backlog items (11).** Release blockers: `PUB-REV-01`, `REPLAY-S9-01`, `PUB-ERASE-01`, `PUB-EXP-01`. Others: `CW-04`, `BRAND-04`, `PUB-LENS-01`, `PUB-VOICE-01`, `NAV-06`, `NOTIF-06`, `PUB-LANG-01`.
+- **Backlog items (12).** Release blockers: `PUB-REV-01`, `REPLAY-S9-01`, `REPLAY-SEL-02` (sharing chosen parts), `PUB-ERASE-01`, `PUB-EXP-01`. Others: `CW-04`, `BRAND-04`, `PUB-LENS-01`, `PUB-VOICE-01`, `NAV-06`, `NOTIF-06`, `PUB-LANG-01`.
 
 ### R8c — Matching & Introductions Completion
 
@@ -138,7 +139,8 @@ stays a description of the code.
 - **Scope:** Matching and Introductions in full: enough understanding, readiness, fit, consent, privacy and the whole journey.
 - **Can start when:** R4 is accepted. `MATCH-04` and R5's consent texts come first.
 - **Complete when:** the whole service is active and qualified, matching itself is proven good and not only its journey, and the Product Owner accepts the capability (§8). ANDEEL does not launch without it.
-- **Backlog items (6).** Release blockers: `MATCH-03`, `MATCH-04`, `MATCH-09`, `MATCH-08`. Others: `LAUNCH-05`, `PROD-10`.
+- **Backlog items (7).** Release blockers: `MATCH-03`, `MATCH-04`, `MATCH-09`, `MATCH-08`, `REPLAY-INTRO-01`. Others: `LAUNCH-05`, `PROD-10`.
+- **Replay:** none in an Introduction and none of its material later; permanent.
 
 ### R9a — AI Economy & Cost Audit
 
@@ -246,7 +248,8 @@ permissions; publication in the idea cluster the person chooses, with no public 
 person's Worlds; erasure of all Replay, distribution and publication data with the account; every right in
 `REPLAY-DIST-01`; no Replay-only restriction, extra approval or hidden content without a new decision; Replay resources kept
 apart from live calls, which have priority; Replay in the one Credit balance; selection as approved, including leaving out a
-part and joining separate parts (`REPLAY-SEL-01`, R3).
+part and joining separate parts (`REPLAY-SEL-01`, R3), and sharing them safely (`REPLAY-SEL-02`, R8b, before launch). In a Shared World one
+informed consent covers every declared use; a newer decision than the addendum ([2027-01-01](docs/final-roadmap/ANDEEL_R3_WP5_WP6_ACCEPTANCE_REPLAY_CONSENT_AND_INTRODUCTION_PO_DECISION_2027-01-01.md)).
 
 **Gate.** None of these may regress: original voices, visual analysis and historical topic names; video quality and sync;
 save, share and publish; viewing a published video and withdrawing it; account erasure; privacy and permissions; live-call

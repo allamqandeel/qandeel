@@ -60,7 +60,7 @@ export const PROACTIVE_QUESTION_COPY = Object.freeze({
 export const REMINDERS_COPY = Object.freeze({
   ar: Object.freeze({
     heading: 'التذكيرات القادمة', showAll: 'عرض كل التذكيرات', cancel: 'إلغاء التذكير', keep: 'إبقاء التذكير', explain: 'لن يصلك هذا التذكير بعد إلغائه.',
-    /** PROPOSED (0341): one whose words hold what the reader asked to forget. */
+    /** APPROVED by the Product Owner on 2027-01-01 (0341): one whose words hold what the reader asked to forget. */
     forgotten: 'تذكير بأمر طلبت نسيانه',
     unavailable: 'تعذّر تحميل التذكيرات القادمة.',
     notices: Object.freeze({

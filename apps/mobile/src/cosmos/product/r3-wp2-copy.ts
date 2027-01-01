@@ -1,10 +1,10 @@
 /**
  * R3 WP2 — the few new words of the map, in both Product languages (Simplified Modern Standard Arabic, PO 2026-12-21).
- * PROPOSED: the Product Owner approves them as one batch before WP2 is pushed. Nothing else on the map is reworded.
+ * The two Replay rows (`replayFromHere`, `notShownHere`, R3 WP6) are APPROVED by the Product Owner on 2027-01-01. Nothing else on the map is reworded.
  */
 import type { ChromeLanguage } from '../../orientation-chrome';
 
-export const R3_WP2_COPY_GATE = Object.freeze({ status: 'R3 WP2 PRODUCT COPY GATE — PROPOSED — awaiting the Product Owner' } as const);
+export const R3_WP2_COPY_GATE = Object.freeze({ status: 'R3 WP2 PRODUCT COPY GATE — CLOSED — approved by the Product Owner (WP2 closure report §9; the two Replay rows on 2027-01-01)' } as const);
 
 export interface R3Wp2Copy {
   readonly searchTopics: string;

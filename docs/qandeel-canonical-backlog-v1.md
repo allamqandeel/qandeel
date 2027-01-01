@@ -486,6 +486,9 @@ as a side effect of another task.
 | `QAN-BL-CI-19` | Repeated Full Cycles, One Long Path, and No Required Checks on main | `R2 — CI & Engineering Efficiency` | `MEDIUM` | `CLOSED — TOMBSTONE` |
 | `QAN-BL-CI-20` | The `0196` Verifier Failed Once on a File Readable Until the End of Its Source, and Passed on the Same Commit | `E1 — Controlled Engineering Cleanup` | `LOW` | `DEFERRED — OWNED` |
 | `QAN-BL-NAV-07` | iPhone: a Tap on a World Tab Leaves the App in the Personal Conversation | `R3 — Functional Corrections & COSMOS Completion` | `MEDIUM` | `DEFERRED — OWNED` |
+| `QAN-BL-PRIV-09` | Deleting a Call Deletes Its Recording and Its Transcript Together | `R7 — Data Rights & User Protection` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-REPLAY-SEL-02` | A Safe Share Copy and Video of Selected Parts of a Replay | `R8b — Public World & Replay Publishing Completion` | `HIGH` | `DEFERRED — OWNED` |
+| `QAN-BL-REPLAY-INTRO-01` | No Replay of an Introduction, During It or After It | `R8c — Matching & Introductions Completion` | `HIGH` | `DEFERRED — OWNED` |
 | `QAN-BL-ENG-01` | The Previous Map Renderer Is Still in the Code | `E1 — Controlled Engineering Cleanup` | `LOW` | `DEFERRED — OWNED` |
 
 ---
@@ -727,8 +730,8 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `HIGH` · **Release blocker:** no
 - **Present truth:** Only a whole conversation or one continuous part is accepted. S7-01 narrowed it for that task; no later decision was found, and nothing tracked it. **R3 WP0 (2026-12-30, read in the code):** a selection filters only the spoken turns. The Map in the player and the video is read from the whole conversation, so a shared part can reveal names, Readings and sources from what was left out. Sharing a part stays closed until this is corrected ([report](final-roadmap/ANDEEL_R3_WP0_DIAGNOSTIC_REPORT_v1.md)). **R3 WP6 (2027-01-01, local, not merged):** several parts, leaving a part out and the spoken edits are built (`0342`), and the server now refuses a video of a part ([record](final-roadmap/ANDEEL_R3_WP6_REPLAY_RECORD_v1.md)).
-- **Remaining work:** The merge; both phones; real Luna; and the share copy of a part with its video, which needs the proof of contract R3 V2 §5.3 and the Product Owner's decision on a reply of ANDEEL that tells of what was left out.
-- **Done when:** Each form works in the app and in the exported video on both phones, with historical truth and original audio unchanged.
+- **Remaining work:** The merge; both phones; real Luna. Sharing a part and its video are `QAN-BL-REPLAY-SEL-02`.
+- **Done when:** Each form works in the app on both phones, with historical truth and original audio unchanged.
 - **Source:** Replay definition §10–§11 («استبعاد جزء», «ربط أكثر من جزء غير متجاور»; "a basic part of the product's value"); `replay.types.ts:26`. Admitted by R1 (2026-12-29).
 - **Status:** `DEFERRED — OWNED`
 
@@ -1111,6 +1114,15 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Source:** W3-PDG-01 closure. Admitted by R1 (2026-12-29).
 - **Status:** `DEFERRED — OWNED`
 
+### `QAN-BL-PRIV-09` — Deleting a Call Deletes Its Recording and Its Transcript Together
+
+- **Owner:** `R7 — Data Rights & User Protection` · **Class:** 2 — Mandatory safety, privacy & reliability · **Severity:** `HIGH` · **Release blocker:** yes
+- **Present truth:** No act deletes one call. Deleting a recording removes the sound and keeps the transcript in the conversation; the consent text describes that. Deleting a conversation removes everything formed in it, which is not this.
+- **Remaining work:** One act that erases the recording and every word of the call, ANDEEL's included, wherever they are kept (search words, titles, the export, lists to publish from), and treats the Replays that rest on it by the approved deletion rules. What ANDEEL learned stays unless the person asks to forget it, and evidence then says its words were deleted. A separate act for the recording alone, if offered, keeps the transcript and is never shown as deleting the call. Consent words with R5; controls and confirmations with R11. Nothing is merely hidden.
+- **Done when:** The words are proved gone from every store and reading, knowledge and forgetting still work, and both phones show it.
+- **Source:** [Decision of 2027-01-01](final-roadmap/ANDEEL_R3_WP5_WP6_ACCEPTANCE_REPLAY_CONSENT_AND_INTRODUCTION_PO_DECISION_2027-01-01.md) §8; first decided in R11 on the same day.
+- **Status:** `DEFERRED — OWNED`
+
 ## 5.R8a — Shared World Completion
 
 ### `QAN-BL-ACCT-01` — Account Deletion Across Connected Worlds — Explicit Connected-Worlds Deletion Blocker
@@ -1149,7 +1161,8 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 - **Owner:** `R8a — Shared World Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `HIGH` · **Release blocker:** yes
 - **Present truth:** Replay serves the Personal World only (`0208:124-150`). The Shared World product definition calls Replay "a basic ability available inside the Shared World" (§21), and no decision removed it.
-- **Remaining work:** The consent and participation rules for several people, the subject authority (carried from PRIV-06), then Shared Replay on the existing engine without rebuilding Replay. Replay of one's own Public experience is `QAN-BL-NAV-06`.
+- **Binding rule ([amendment](canonical-authority/connected-worlds-v2/architecture/ANDEEL_SHARED_REPLAY_UNIFIED_CONSENT_AND_INTRODUCTION_EXCLUSION_CONTROLLED_AMENDMENT_v1.0.md) §1, 2027-01-01):** one informed consent from each other person concerned, before the Replay is available to its maker, for every declared use; never asked again inside its scope. Its §5 lists what the R8a contract still brings to the Product Owner.
+- **Remaining work:** That consent and its request, the subject authority (carried from PRIV-06), then Shared Replay on the existing engine, COSMOS and timeline, without rebuilding them; the approver sets of `0104`–`0107` changed forward. ANDEEL's own knowledge of the app is updated when it opens. Replay of one's own Public experience is `QAN-BL-NAV-06`.
 - **Carries:** `QAN-BL-PRIV-06` (§6.1)
 - **Done when:** the exit condition of the archived entry is met, and that of each carried item. **Archive:** lines 4173–4193.
 - **Status:** `DEFERRED — OWNED`
@@ -1299,7 +1312,25 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Source:** Log 017; `brain-public-semantic-interpreter.ts:49`. Admitted by R1 (2026-12-29).
 - **Status:** `DEFERRED — OWNED`
 
+### `QAN-BL-REPLAY-SEL-02` — A Safe Share Copy and Video of Selected Parts of a Replay
+
+- **Owner:** `R8b — Public World & Replay Publishing Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `HIGH` · **Release blocker:** yes
+- **Present truth:** Parts can be chosen and watched privately. Sharing them or making a video of them is refused by the server (`0342`), because the map and the conclusions are read from the whole conversation. This is a temporary protection, not a finished function.
+- **Remaining work:** The share copy and its video, closed on the chosen parts in everything [the amendment](canonical-authority/connected-worlds-v2/architecture/ANDEEL_SHARED_REPLAY_UNIFIED_CONSENT_AND_INTRODUCTION_EXCLUSION_CONTROLLED_AMENDMENT_v1.0.md) §3 lists. A reply of ANDEEL not proved safe is left out whole; a copy not proved safe is refused. With R8a for Shared material. When it opens, ANDEEL's own knowledge of the app stops saying it is not possible.
+- **Done when:** A proof per channel that nothing left out can be found in the finished file, on both phones, with the private Replay unchanged. Never moved after launch.
+- **Source:** [Decision of 2027-01-01](final-roadmap/ANDEEL_R3_WP5_WP6_ACCEPTANCE_REPLAY_CONSENT_AND_INTRODUCTION_PO_DECISION_2027-01-01.md) §7; contract R3 V2 §5.3; split from `QAN-BL-REPLAY-SEL-01`.
+- **Status:** `DEFERRED — OWNED`
+
 ## 5.R8c — Matching & Introductions Completion
+
+### `QAN-BL-REPLAY-INTRO-01` — No Replay of an Introduction, During It or After It
+
+- **Owner:** `R8c — Matching & Introductions Completion` · **Class:** 2 — Mandatory safety, privacy & reliability · **Severity:** `HIGH` · **Release blocker:** yes
+- **Present truth:** Built in `S6-02` (`0155`) and kept by every later change: material of an Introduction is refused as a source of a Replay, before and after both accept. Permanent, no longer waiting for a contract.
+- **Remaining work:** Keep it; rebuild nothing. Prove it again after the move to a Shared World in every way in: sources, readings, video, download, publishing, and direct requests to the server. No Replay control in an Introduction.
+- **Done when:** Those refusals are proved on the final build, and new material of the resulting Shared World follows the one consent of `QAN-BL-NAV-03`.
+- **Source:** [Decision of 2027-01-01](final-roadmap/ANDEEL_R3_WP5_WP6_ACCEPTANCE_REPLAY_CONSENT_AND_INTRODUCTION_PO_DECISION_2027-01-01.md) §6; [the amendment](canonical-authority/connected-worlds-v2/architecture/ANDEEL_SHARED_REPLAY_UNIFIED_CONSENT_AND_INTRODUCTION_EXCLUSION_CONTROLLED_AMENDMENT_v1.0.md) §2; `GATE-35`.
+- **Status:** `DEFERRED — OWNED`
 
 ### `QAN-BL-MATCH-03` — Safe Compatibility Conclusion Production Capability, AI Cost Attribution and Evaluation
 
@@ -1470,6 +1501,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Owner:** `R11 — Brand, Complete Product Experience & Store Readiness` · **Class:** 4 — Required verification & acceptance · **Severity:** `HIGH` · **Release blocker:** yes
 - **Present truth:** Not started, and not to start yet. The present look was approved piece by piece while functions were still changing; no review of the whole app exists.
 - **Added by R3 WP5 (2027-01-01):** final designs owed for the list of waiting reminders with its confirmation and failures, a line under a reply that shows what was done, editing a reminder with a date and time control (or the decision to keep it by conversation), and asking for notification permission at the first reminder ([record](final-roadmap/ANDEEL_R3_WP5_REMINDERS_RECORD_v1.md) §4).
+- **Added by R3 WP6 (2027-01-01; [record](final-roadmap/ANDEEL_R3_WP6_REPLAY_RECORD_v1.md) §4, [decision](final-roadmap/ANDEEL_R3_WP5_WP6_ACCEPTANCE_REPLAY_CONSENT_AND_INTRODUCTION_PO_DECISION_2027-01-01.md) §9):** final designs owed, function kept: the way from a topic to Replay; the cut's mark on the timeline (design, then build); overlapping speech on the timeline; reaching saved Replays (kept by the server, no screen: design, then build); the one consent for a Shared Replay, with its request, yes, no and states; deleting a call and its confirmation. **Temporary:** words for why a part has no video yet (`QAN-BL-REPLAY-SEL-02`). **Permanent:** no Replay control in an Introduction.
 - **Remaining work:** After every function is stable and before R12: colours and visual identity; buttons and icons, their size and place; layout of each screen and moving between screens; type, motion and transitions; one ANDEEL Design System; professional visual alternatives prepared with AI. Reviewed with the Product Owner screen by screen, and each design approved before it is built.
 - **Done when:** The Product Owner has approved every screen, the approved designs are built and checked on Android and iOS, and nothing approved has regressed in function, speed, ease of use or Replay.
 - **Source:** Decision of 2026-12-29, final design review. Admitted by R1 (2026-12-29).
@@ -1756,13 +1788,13 @@ Two closures explain rules of this register, so their sentence stays here:
 
 Generated from the index; the governance check recomputes them.
 
-- **Index:** 253 items.
-- `DEFERRED — OWNED`: 119
+- **Index:** 256 items.
+- `DEFERRED — OWNED`: 122
 - `VALIDATION — OPEN`: 3
 - `OPEN — UNASSIGNED`: 0
 - `MERGED — CARRIED`: 45
 - `CLOSED — TOMBSTONE`: 86
-- **Open release blockers:** 58
+- **Open release blockers:** 61
 - **Next database migration:** `0343` (`0328` is on `main`, `0329` to `0332` and `0340` to `0342` are local)
 
 ---

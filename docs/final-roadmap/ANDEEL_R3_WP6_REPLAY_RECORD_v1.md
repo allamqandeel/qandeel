@@ -1,6 +1,6 @@
 # ANDEEL — R3 WP6 — Replay and Recordings — Record v1 (2027-01-01)
 
-**Status:** BUILT LOCALLY, WAITING FOR THE PRODUCT OWNER. Not accepted, not pushed, not merged, not hosted. `QAN-BL-REPLAY-SEL-01` and `QAN-BL-VOICE-03` stay open until two phones have shown them.
+**Status:** ENGINEERING ACCEPTED CONDITIONALLY — DELIVERED LOCALLY & VERIFIED ([decision of 2027-01-01](ANDEEL_R3_WP5_WP6_ACCEPTANCE_REPLAY_CONSENT_AND_INTRODUCTION_PO_DECISION_2027-01-01.md), at `ee2efa69`). Not a final functional acceptance and no release. Not pushed, not merged, not hosted. `QAN-BL-REPLAY-SEL-01` and `QAN-BL-VOICE-03` stay open until two phones have shown them.
 **Authorization:** [decision of 2027-01-01](ANDEEL_R3_WP5_CONDITIONAL_ACCEPTANCE_AND_WP6_AUTHORIZATION_PO_DECISION_2027-01-01.md). **Contract:** [R3 V2](ANDEEL_R3_EXECUTION_CONTRACT_v2.md) WP6, §5.3.
 **Branch:** `r3/wp6-replay`, on WP4-B `dd66a821` joined with WP5 `2aa6ffed`. **Migration:** `0342`. **Cost:** USD 0.00. Synthetic data only.
 
@@ -56,8 +56,8 @@ Read against the [R11 handoff](#6-answers-to-the-r11-handoff-of-2027-01-01). It 
 
 ## 5. What stays open
 
-- **Sharing a part.** It opens only when the copy is proved closed on its parts in sound, text, map, conclusions, sources and video together. A reply of ANDEEL inside a part can tell of what was left out: leaving the whole reply out, or refusing the copy, is the Product Owner's decision. The proof was not started in WP6.
-- **Forgetting.** A private Replay still holds the words of its messages, also those about something the person asked to forget: the recorded policy, unchanged. The Product Owner may want it looked at with the call deletion decision of 2027-01-01, which has no owner yet.
+- **Sharing a part.** It opens only when the copy is proved closed on its parts in sound, text, map, conclusions, sources and video together. **Decided (2027-01-01):** a reply of ANDEEL not proved safe is left out whole, and a copy not proved safe is refused. Owned by R8b (`QAN-BL-REPLAY-SEL-02`), before launch.
+- **Forgetting.** A private Replay still holds the words of its messages, also those about something the person asked to forget: the recorded policy, unchanged. **Kept by the decision of 2027-01-01**, without using it to form the forgotten knowledge again. Deleting a call, sound and words, is R7's (`QAN-BL-PRIV-09`).
 - `VIS-02`, `MOB-06` (R4) · `NAV-03`, `PRIV-06`, `CW-07`, `CW-09` (R8a) · `REPLAY-S9-01`, `PUB-ERASE-01`, `NAV-06` (R8b) · `PROD-12` (R6) · `PRIV-05` (R7).
 - `0342` and the API of this change go together at a deployment.
 
@@ -78,7 +78,20 @@ Read against the [R11 handoff](#6-answers-to-the-r11-handoff-of-2027-01-01). It 
 11. **إعادة الاستخدام:** المشغّل، والمسرح، والكاميرا، والقص، واختيار الأجزاء لا تفترض مالكًا واحدًا. الفتح على الخادم، وقراءة التحليل، والموافقات شخصية اليوم وتحتاج R8a.
 12. **النصوص:** القسم 7.
 
-## 7. Texts waiting for approval
+### 6.1 Changed by the decision of 2027-01-01
+
+الإجابة 6: رد أنديل غير الآمن يُستبعد كاملًا. الإجابة 11: موافقة Replay المشترك طلب واحد لكل الاستخدامات، ولا Replay في التعارف ولا لمحتواه بعده.
+
+### 6.2 Why 100 parts
+
+| | |
+|---|---|
+| What it is | An implementation choice, to bound one request. The engine needs no such number, and no measurement set it |
+| Its effect | One Replay holds at most 100 separate pieces, of any length. By hand it is hardly ever met. In speech, a very long conversation "without" a topic that comes and goes more than 100 times cannot be prepared: the person is left to choose, and would meet the same limit |
+| Without it | Each piece costs a little reading when it is opened; no model is called. Not measured above 100 |
+| Recommendation | Raise it to 1,000 before launch, after one free measurement of opening and playing that many. Nothing is changed until the Product Owner says so |
+
+## 7. Texts (approved by the Product Owner, 2027-01-01)
 
 | Where | العربية | English |
 |---|---|---|
@@ -88,4 +101,4 @@ Read against the [R11 handoff](#6-answers-to-the-r11-handoff-of-2027-01-01). It 
 | From a topic or quoted words | إعادة العرض من هنا | Replay from here |
 | WP5: a reminder about a forgotten matter | تذكير بأمر طلبت نسيانه | A reminder about something you asked to forget |
 
-What ANDEEL is told about `without`, `also`, a video of parts and a reminder of a forgotten matter (`andeel-capability-catalogue.ts`) waits with them.
+What ANDEEL is told about `without`, `also`, a video of parts and a reminder of a forgotten matter (`andeel-capability-catalogue.ts`) is approved with them, and changes when a closed function opens.
