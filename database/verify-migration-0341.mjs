@@ -13,7 +13,7 @@ import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
 import { a, commandOf, control, erase, exchange, finalize, newSession, one, open, q, rows, section, server, turn, unifiedPerson } from './unified-verifier-support.mjs';
 
-const LOAN = 'أكلّم أحمد بشأن السلفة'; const DOCTOR = 'ميعاد الدكتور'; const NEUTRAL = 'حان موعد التذكير.';
+const LOAN = 'أكلّم أحمد بشأن السلفة'; const DOCTOR = 'ميعاد الدكتور'; const NEUTRAL = 'تذكير بأمر طلبت نسيانه';
 const inHours = async (n) => (await one("SELECT to_char((clock_timestamp() + $1 * interval '1 hour') AT TIME ZONE 'Africa/Cairo', 'YYYY-MM-DD\"T\"HH24:MI') AS t", [n])).t;
 const reminders = (u) => rows('SELECT * FROM reminder_private.reminders WHERE user_id = $1 ORDER BY due_at', [u]);
 async function ask(u, s, requests, content = 'فكّرني بالحاجتين دول') {
@@ -47,6 +47,7 @@ async function read(x, ids, turns = []) {
 }
 const told = async (u) => (await server("SELECT public.server_reply_reminders_v1($1, 'Africa/Cairo') AS r", [u]))[0].r;
 const words = async (u) => (await told(u)).waiting.map((w) => w.what);
+const copied = async (u) => (await one('SELECT personal_data_private.build_personal_export_v1($1) AS e', [u])).e.reminders.map((r) => r.text).sort();
 async function list(u) {
   await q('BEGIN');
   try { await q("SELECT set_config('request.jwt.claims', $1, true), set_config('request.jwt.claim.sub', $2, true)", [JSON.stringify({ sub: u, role: 'authenticated' }), u]); await q('SET LOCAL ROLE authenticated');
@@ -69,10 +70,12 @@ async function scenarios(report) {
     assert.deepEqual(shown.filter((k) => k.kind === 'REMINDER').map((k) => k.content).sort(), [LOAN, DOCTOR].sort(), 'the search is shown both');
     assert.deepEqual(await words(x.u), [null, DOCTOR], 'asked for in the same message, the other keeps its words');
     assert.deepEqual(await list(x.u), [null, DOCTOR]);
+    assert.deepEqual(await copied(x.u), [null, DOCTOR].sort(), 'nor in the copy of their data, while it waits');
     assert.deepEqual((await reminders(x.u)).map((r) => r.state), ['WAITING', 'WAITING'], 'nothing was cancelled');
     const text = JSON.stringify(await arrive(x.u));
     assert.ok(!text.includes('السلفة') && text.includes(NEUTRAL) && text.includes(DOCTOR), text);
     assert.deepEqual((await told(x.u)).arrived.map((r) => r.what), [DOCTOR], 'nor is Luna told of it once it arrived');
+    assert.deepEqual(await copied(x.u), [null, DOCTOR].sort(), 'nor in the copy once it arrived');
   });
   await section(report, 'S2 while it is looked for, and without a yes', async () => {
     const x = await person(); const asked = await wants(x);

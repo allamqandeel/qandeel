@@ -4,7 +4,8 @@
 -- already reads what is kept of the person when they ask to forget something (0310) is now shown their waiting reminders too, in the SAME request, and
 -- Luna says by meaning which hold it. No text is compared, and no request is added. Where she named one:
 --   1. Luna is no longer given its words; she still knows that one waits and when, so that it can be moved or cancelled.
---   2. At its moment it arrives without them. In the person's own list it stands without them, and can be cancelled.
+--   2. At its moment it arrives without them. In the person's own list it stands without them, and can be cancelled. Nor are they in the copy of their data,
+--      whether it waits or arrived.
 -- Words the person gives it after the forgetting are their own new words.
 --
 -- And what is due is found by its index. 0340 compared with a clock that moves while the statement runs, which no index can answer: every ask, every five
@@ -82,8 +83,12 @@ SELECT pg_temp.r3_0341_edit('public.server_fire_due_reminders_v1(integer)'::regp
     v_held := EXISTS (SELECT 1 FROM reminder_private.withheld_v1(v_row.user_id, false) h WHERE h.id = v_row.id); /* 0341 */$e$),
   jsonb_build_object('from', $e$  v_late boolean;$e$, 'to', $e$  v_late boolean;
   v_held boolean;$e$),
-  jsonb_build_object('from', $e$'QANDEEL', v_row.what, v_row.what,$e$, 'to', $e$'QANDEEL', CASE WHEN v_held THEN 'حان موعد التذكير.' ELSE v_row.what END, CASE WHEN v_held THEN 'It''s time for your reminder.' ELSE v_row.what END,$e$)));
+  jsonb_build_object('from', $e$'QANDEEL', v_row.what, v_row.what,$e$, 'to', $e$'QANDEEL', CASE WHEN v_held THEN 'تذكير بأمر طلبت نسيانه' ELSE v_row.what END, CASE WHEN v_held THEN 'A reminder about something you asked to forget' ELSE v_row.what END,$e$)));
 SELECT pg_temp.r3_0341_edit('public.list_my_reminders_v1()'::regprocedure, jsonb_build_array(
   jsonb_build_object('from', $e$SELECT r.id, r.what,$e$, 'to', $e$SELECT r.id, CASE WHEN r.id IN (SELECT h.id FROM reminder_private.withheld_v1((SELECT auth.uid()), false) h) THEN NULL ELSE r.what END /* 0341 */,$e$)));
+
+-- 5. The copy of their data.
+SELECT pg_temp.r3_0341_edit('personal_data_private.build_personal_export_v1(uuid)'::regprocedure, jsonb_build_array(
+  jsonb_build_object('from', $e$jsonb_build_object('text', r.what, 'dueAt', r.due_at$e$, 'to', $e$jsonb_build_object('text', CASE WHEN r.id NOT IN (SELECT h.id FROM reminder_private.withheld_v1(p_subject, false) h) THEN r.what END /* 0341 */, 'dueAt', r.due_at$e$)));
 
 NOTIFY pgrst, 'reload schema';
