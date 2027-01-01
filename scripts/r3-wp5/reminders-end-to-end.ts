@@ -46,10 +46,16 @@ import { RemindersService } from '../../apps/api/src/reminders/reminders.service
 import { RemindersWorker } from '../../apps/api/src/reminders/reminders.worker';
 import { LivingKnowledgeService } from '../../apps/api/src/unified/living-knowledge.service';
 import { LiveCallConversationBinding } from '../../apps/api/src/voice/call-turn/live-call-conversation.port';
-import { createRemindersController } from '../../apps/mobile/src/activity/reminders-controller';
-import { decidePresentation } from '../../apps/mobile/src/activity/presentation';
-import { PRODUCTION_CALL_TRUTH } from '../../apps/mobile/src/activity/call-truth';
-import { ActivityApiClient } from '../../apps/mobile/src/runtime-entry/activity-api';
+
+// The phone's own modules, loaded when this runs and not named in an import: their types bring React Native's globals into the server's type check,
+// where setTimeout would answer a number (API CI, "Type-check the operator scripts"). They are type-checked with the app itself.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AppModule = any;
+const appModule = (path: string): AppModule => require(`../../apps/mobile/src/${path}`);
+const { createRemindersController } = appModule('activity/reminders-controller');
+const { decidePresentation } = appModule('activity/presentation');
+const { PRODUCTION_CALL_TRUTH } = appModule('activity/call-truth');
+const { ActivityApiClient } = appModule('runtime-entry/activity-api');
 
 type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const emu = new PostgrestEmulator(process.env.DATABASE_URL ?? '', { prefixes: ['isr_'], poolMax: 16 });
@@ -105,12 +111,12 @@ const orchestrator = new ConversationOrchestratorService(conversation, new Conte
 const calls = new LiveCallReplyService(new LiveCallConversationBinding(), dataApi, new SafetyResponseGateService(), preferences, personalReply, router, conversation, null, memoryControl, conversation, null, reminders);
 
 // ------------------------------------------------------------------------------------------------ the person and their phone
-interface Person { readonly user: string; readonly session: string; readonly token: string; readonly app: ActivityApiClient; readonly pushed: Json[]; readonly pushToken: string }
+interface Person { readonly user: string; readonly session: string; readonly token: string; readonly app: AppModule; readonly pushed: Json[]; readonly pushToken: string }
 const pushes = new Map<string, Json[]>();
 const transport = { configured: true, send: async (token: string, message: Json) => { pushes.get(token)?.push({ ...message, at: Date.now() }); return { kind: 'ACCEPTED' as const }; } };
 const dispatcher = () => new PushDispatcherWorker(new PushRepository(dataApi, serviceApi), telemetry, { FCM: transport, APNS: transport } as never);
 /** The phone's own client, answered by the API's own controllers and services (the HTTP layer stands in). */
-function appOf(user: string, token: string): ActivityApiClient {
+function appOf(user: string, token: string): AppModule {
   const request = { authenticatedUser: { userId: user, accessToken: token } } as never;
   const fetch = async (url: string, init?: Json) => {
     const { pathname, searchParams } = new URL(url);
