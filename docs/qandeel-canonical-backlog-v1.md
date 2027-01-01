@@ -1352,6 +1352,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Done when:** A month of each use has a measured cost.
 - **Source:** Decision §10 R9a. Admitted by R1 (2026-12-29).
 - **Status:** `DEFERRED — OWNED`
+- **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** corrected and measured free. The analysis request no longer grows with the conversation (at 1,000 exchanges 221,951 to 14,737 tokens; the largest seen 16,429), the database read at 1,000 went from 7.5 to 1.5 seconds, and the reply's input at 200 exchanges costs about a sixth. The database time still grows (2.9 seconds at 1,650). What the real model does with it is in the paid check. Results: `docs/final-roadmap/ANDEEL_R3_WP4B_FREE_RESULTS_AND_PAID_CHECK_RECOMMENDATION_v1.md`.
 
 ## 5.R9b — Plans, Credits & Payment
 
