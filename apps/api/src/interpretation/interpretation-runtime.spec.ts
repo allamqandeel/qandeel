@@ -439,6 +439,19 @@ describe('InterpretationRuntime records (content-free)', () => {
     for (const decision of decisionsOf(gate)) expect(JSON.stringify(decision)).not.toContain('النيل');
   });
 
+  it('QAN-BL-INTEL-38: records which topics were shown with an item, the marked ones first, by identifier and number only, within what a record holds', async () => {
+    const gate = fakeGate();
+    const subject = runtime(fakeRpc(), fakeBinding([ANSWER]), gate);
+    const item = await subject.interpret(INPUT);
+    const topics = Array.from({ length: 70 }, (_, n) => ({ ref: `T${n + 1}`, threadId: `thread-${n}`, name: 'النيل', ...(n === 68 ? { possiblySame: true } : {}) }));
+    await subject.recordOutcome({ userId: USER, sessionId: SESSION, sourceTurnId: TURN, mode: 'ACTIVE', outcome: 'PARTLY_UNDERSTOOD', item: { ...item, request: { ...item.request, topics } } as never });
+    const shown = decisionsOf(gate).filter((one) => one.decisionKind === 'TOPICS_SHOWN');
+    expect(shown).toEqual([expect.objectContaining({ outcome: 'NO_CHANGE', reasonCode: 'SHOWN_70_MARKED_1', sessionId: SESSION })]);
+    expect(shown[0].subjectIds).toHaveLength(64);
+    expect(shown[0].subjectIds?.slice(0, 3)).toEqual([TURN, 'thread-68', 'thread-0']);
+    expect(JSON.stringify(shown)).not.toContain('النيل');
+  });
+
   it('records a shadow comparison as SHADOW_ONLY, a shadow failure with its own outcome, and nothing for a malformed code', async () => {
     const gate = fakeGate();
     const subject = runtime(fakeRpc(), fakeBinding([ANSWER]), gate);

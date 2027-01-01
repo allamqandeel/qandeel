@@ -45,15 +45,14 @@ export function sharedDisclosureJudgeSchema(request: SharedDisclosureCheckReques
     type: 'array',
     items: { type: 'object', additionalProperties: false, required: ['id', 'passage'], properties: { id: { type: 'string', enum: ids }, passage: { type: 'string' } } },
   };
-  const spans = request.spans.length === 0
-    ? { type: 'array', maxItems: 0 }
-    : {
-      type: 'array', minItems: request.spans.length, maxItems: request.spans.length,
-      items: {
-        type: 'object', additionalProperties: false, required: ['id', 'verdict'],
-        properties: { id: { type: 'string', enum: [...request.spans] }, verdict: { type: 'string', enum: [...SHARED_CLAIM_SPAN_VERDICTS] } },
-      },
-    };
+  // QAN-BL-INTEL-44: a list that must stay empty still says what its items are; the provider refuses a list that does not.
+  const spans = {
+    type: 'array', minItems: request.spans.length, maxItems: request.spans.length,
+    items: {
+      type: 'object', additionalProperties: false, required: ['id', 'verdict'],
+      properties: { id: { type: 'string', enum: request.spans.length === 0 ? ids : [...request.spans] }, verdict: { type: 'string', enum: [...SHARED_CLAIM_SPAN_VERDICTS] } },
+    },
+  };
   return { type: 'object', additionalProperties: false, required: ['spans', 'outside', 'sealed'], properties: { spans, outside: passage, sealed: passage } };
 }
 

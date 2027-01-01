@@ -5578,8 +5578,19 @@ node --env-file-if-exists=.env database/verify-migration-0329.mjs
 - **When the fuller one no longer holds** (deleted, forgotten, or over), the earlier one stands again as it stood, at the next completion of Reflect.
 - **Retired.** Nothing. No row is changed or removed.
 - **Deployment order.** Before the API: an API of before it never sends `absorbs`; one of after it needs the new shape.
-  **The next migration is 0331.**
 
 ```sh
 node --env-file-if-exists=.env database/verify-migration-0330.mjs
+```
+
+## 0331 — R3 WP4-B: the whole list of what ANDEEL remembers
+
+- **What changed.** `server_owner_facts_v2` gives the person's facts a page at a time, newest first, by the rule 0321 set (nothing they asked to forget).
+  Facts of one moment are never parted between two pages. `server_owner_facts_v1` is its first 500, for an API of before this change.
+- **Retired.** The rule's own copy inside V1. No row is changed or removed.
+- **Deployment order.** Before the API, which reads V2.
+  **The next migration is 0332.**
+
+```sh
+node --env-file-if-exists=.env database/verify-migration-0331.mjs
 ```

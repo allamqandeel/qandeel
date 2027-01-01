@@ -127,6 +127,11 @@ export function UnderstandingFacts({ controller, facts, ...drawn }: Drawn & { re
           )}
         </View>
       ))}
+      {facts.status !== 'UNAVAILABLE' && facts.more !== 'NONE' ? (
+        <View style={{ flexDirection: 'row', paddingStart: ROW_START - 12 }}>
+          <Act {...drawn} label={facts.more === 'FAILED' ? copy.tryAgain : copy.factsMore} busy={facts.more === 'LOADING'} onPress={controller.readMoreFacts} testID="andeel-understanding-facts-more" />
+        </View>
+      ) : null}
     </View>
   );
 }

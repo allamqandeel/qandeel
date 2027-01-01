@@ -570,6 +570,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Remaining work:** Accept the extra field harmlessly; re-run the Replay requests
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 7699–7733.
 - **Status:** `DEFERRED — OWNED`
+- **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** The extra field no longer refuses anything: words cited with a whole or a chosen part are left aside and the Replay is prepared. What the real model writes now is read in the paid check.
 
 ### `QAN-BL-VIS-06` — Personal World: Topic Names Crowd Each Other Where Topics Gather, and Choosing a Topic or Moving Between Topics Is Hard
 
@@ -586,6 +587,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Remaining work:** One attribution check round on the current Read text
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 8170–8219.
 - **Status:** `DEFERRED — OWNED`
+- **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** The one open point has no code of its own left: it is a case of the knowledge-safety group of the paid check proposed for WP4-B. Status unchanged.
 
 ### `QAN-BL-MOB-07` — iOS: the First Screen Says Nothing When the Server Is Unreachable or Its Certificate Is Not Trusted
 
@@ -602,6 +604,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Remaining work:** Add or accept the missing visibility
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 9008–9025.
 - **Status:** `DEFERRED — OWNED`
+- **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** Corrected. Each analysed message leaves one record, `TOPICS_SHOWN`, of the topics Luna was shown, the ones marked as possibly the same first, with the two numbers; identifiers only, 64 at most with the message itself, pruned with the other records. Closes with the merge that carries it.
 
 ### `QAN-BL-INTEL-42` — ISR-01 Knowledge Integrity Findings Open at the Stage 4 Development Closure: Grouped-Knowledge Detail Loss, Dependent Review, Transient Knowledge, Stale Pending Matters, Context Capacity, Attribution
 
@@ -610,6 +613,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Remaining work:** List what is left on current main, correct it, prove it
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 9302–9325.
 - **Status:** `DEFERRED — OWNED`
+- **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** Reviewed against the present code. (2) is corrected by `0319`. (5) the bounds it names are not on the present path: a statement may hold 20,000 characters and no number of facts or known items is fixed. (1), (3), (4) and (6) are asked of Luna in the present Reflect text (what still holds is kept when something is ended or corrected; what was of its moment is let go; an open matter is closed when it is seen to have ended; whose a fact is), and need the real model, not code: they are read in the paid check of the whole life. Status unchanged until then.
 
 ### `QAN-BL-INTEL-44` — ISR-01 Shared Disclosure Check: the Request Declares an Empty List Without Its Items When a Reply Has No Claim Span (the Shape the Provider Refused in the Personal Capture)
 
@@ -618,6 +622,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Remaining work:** Correct the schema before any Shared privacy measurement (`QAN-BL-SHARED-01` depends on it); one provider check.
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 9353–9370.
 - **Status:** `DEFERRED — OWNED`
+- **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** Corrected. A Shared reply that states none of the offered facts sends a list that says what its items are and holds none; any other answer to it is refused. Shown free; the provider's own acceptance is one request of the paid check.
 
 ### `QAN-BL-INTEL-46` — ANDEEL — What the Person Asks of Their Topics Is Understood and Not Carried Out: a Join Refused for One Extra Field, a Confirmation Refused Because It Came Before the Question, Luna's Own Joins Refused Within 24 Hours; and a Corrected Ended Fact Becomes Current Again
 
@@ -626,6 +631,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Remaining work:** Confirm and close leftovers
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 9401–9421.
 - **Status:** `DEFERRED — OWNED`
+- **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** Reviewed. Findings 1 to 4 stay corrected. A topic question carried by a reply that was refused or stopped is asked again by the next one (see `QAN-BL-INTEL-52` (l)). The mark that does not exist (`[[corr]]`) was seen once, under an earlier text, and in no record since; it is counted in the paid check and nothing is added for it. Status unchanged until then.
 
 ### `QAN-BL-INTEL-47` — ANDEEL — A Reading Still Tells What the Person Asked to Be Forgotten When It Also Rests on Something Else — Blocks General Production Activation and Public Release
 
@@ -634,6 +640,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Remaining work:** Reconcile this exit condition with the `0324` evidence. If one case is not covered, run only that case.
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 9422–9461.
 - **Status:** `DEFERRED — OWNED`
+- **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** No code is missing. The three cases without real-model evidence (a matter read in more than one part, one named wrongly, one formed again) are the knowledge-safety group of the paid check. `0330` keeps the rule for an understanding inside a fuller one: what is forgotten in the earlier one withholds the fuller. Still a blocker.
 
 ### `QAN-BL-INTEL-52` — ANDEEL — An Ordinary Sentence Is Taken as a Memory Correction by a Fixed Text Rule, and a True Memory Is Overwritten; a Confirmed "Forget It" With Two Matches Is Left Unfinished
 
@@ -643,6 +650,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 9569–9623.
 - **Status:** `DEFERRED — OWNED`
 - **Progress (R3 WP4-A, 2026-12-31; merged, pull request 455):** (p) is NOT resolved. With the amended wording Luna still took a "yes" about other news as the answer and one fact was forgotten (11 of 12, then stopped); see `docs/final-roadmap/ANDEEL_R3_WP4A_FORGETTING_STOP_REPORT_v1.md`. A second, separate judgement before a forgetting (approved the same day) stopped two of three such mistakes and blocked no meant forgetting, but both judgements failed once on the same case (37 of 38, then stopped): still NOT resolved, see `docs/final-roadmap/ANDEEL_R3_WP4A_FORGETTING_SECOND_STOP_REPORT_v1.md`. The last approved try (that judgement at medium effort) failed too, on another case (N01, after its longest thinking). The Product Owner ended this tuning (2026-12-31): (p) stays open and blocks release; no real personal data before it is closed. The Product Owner closed WP4-A as engineering on condition that this stays open, and it does not hold up WP3 or WP2. To be reviewed and approved later within R3, not started and no task of its own: a yes Luna read never erases by itself; it only stops the fact from being used, and erasing needs a press or a plain request (`docs/final-roadmap/ANDEEL_R3_WP4A_CLOSURE_REPORT_v1.md` §1). (q) has its code; its check did not run.
+- **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** (k) corrected: the list is given whole, a page at a time (`0331`), and a fact of any page can be corrected. (l) corrected: a topic question counts as asked only when the reply that carries it is kept. (m) measured, not changed: the added words cost about USD 0.00005 a reply and only while a question is open; moving them would touch the forgetting text, whose tuning was ended. (q), (r) and (n) have no code left: the first two are in the paid check, the third is the phone check of WP7. **(p) is unchanged: open, and a mandatory pre-launch blocker.**
 
 ### `QAN-BL-VOICE-24` — The First Live Understanding on the Map Freezes the App, and the Call's Microphone Audio Stops With It
 
@@ -707,6 +715,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Done when:** Each of the six core obligations has a recorded result. The final judgement of naturalness is in R4.
 - **Source:** Decision §3.1–§3.2; log 001, 005, 006 (core), 007, 008, 009 (core). Admitted by R1 (2026-12-29).
 - **Status:** `DEFERRED — OWNED`
+- **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** No code is missing. Its four cases are in the paid check of a long conversation. Status unchanged until then.
 
 ### `QAN-BL-REPLAY-SEL-01` — Replay Selection: Leave a Part Out, Join Separate Parts, and Edit by Speaking
 
@@ -1739,7 +1748,7 @@ Generated from the index; the governance check recomputes them.
 - `MERGED — CARRIED`: 45
 - `CLOSED — TOMBSTONE`: 86
 - **Open release blockers:** 58
-- **Next database migration:** `0331` (`0328` is on `main`, `0329` and `0330` are local)
+- **Next database migration:** `0332` (`0328` is on `main`, `0329` to `0331` are local)
 
 ---
 

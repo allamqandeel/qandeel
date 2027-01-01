@@ -12,7 +12,7 @@ const SWITCHES = Object.freeze({ MODEL_PROVIDER: 'openai', OPENAI_QUALIFICATION_
 
 const RESPONSIBILITIES = Object.freeze(['CONSOLIDATION', 'INTERPRETATION', 'PICTURE', 'READING_FORMATION', 'RECONCILIATION', 'RETRIEVAL', 'STEWARDSHIP']);
 const CONSENT = 'COGNITIVE_ANALYSIS_V1';
-const VERSIONS = Object.freeze({ reply: 'andeel-personal-reply-v8', read: 'isr-01-interpretation-v12', reflect: 'andeel-reflection-v10' });
+const VERSIONS = Object.freeze({ reply: 'andeel-personal-reply-v9', read: 'isr-01-interpretation-v12', reflect: 'andeel-reflection-v10' });
 
 /** Every line of the configuration, with what was found. Content-free. */
 async function activationChecks({ owner, user, environment, versions, hosted, quietMs }) {

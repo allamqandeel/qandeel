@@ -19,8 +19,9 @@ describe('the Personal reply instructions', () => {
   });
   const only = (state: CapabilityState) => Object.fromEntries(ANDEEL_CAPABILITY_IDS.map((id) => [id, state])) as Readonly<Record<typeof ANDEEL_CAPABILITY_IDS[number], CapabilityState>>;
 
-  it('is the Stage 7 instruction set', () => {
-    expect(PERSONAL_INSTRUCTION_SET).toBe('andeel-personal-reply-v8');
+  it("is the Stage 7 instruction set with the Product Owner's exact words of 2026-12-31 (R3 WP4-B, AM-03), once", () => {
+    expect(PERSONAL_INSTRUCTION_SET).toBe('andeel-personal-reply-v9');
+    expect(build().split('Ask when you want to know or when the question would help them, not to keep the conversation going; leaving them room is also a way of being with them. Build on what you have already suggested rather than repeating it, and revisit or revise it naturally when your understanding or their circumstances change.')).toHaveLength(2);
   });
 
   it('three surfaces: the same text but for the surface line, the speech grammar and, on a call, where prepared actions appear', () => {

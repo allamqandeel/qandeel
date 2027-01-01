@@ -309,8 +309,8 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
   // RE-ANCHORED by R3 WP4-A (the Product Owner's authorization of 2026-12-31; declared): 0326 follows 0325 (137 -> 138).
   // RE-ANCHORED by R3 WP3 (declared): 0327 follows 0326 (138 -> 139).
   // RE-ANCHORED by R3 WP2 (0328, the Product Owner's approval of 2026-12-31; declared): 0328 follows 0327 (139 -> 140).
-  // RE-ANCHORED by R3 WP4-B (0329; declared): 0329 and 0330 follow 0328 (140 -> 142).
-  assert.deepEqual(migrations.slice(-142), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
+  // RE-ANCHORED by R3 WP4-B (0329; declared): 0329 to 0331 follow 0328 (140 -> 143).
+  assert.deepEqual(migrations.slice(-143), ['0189_s8b_05_live_call_authority_v1.sql', '0190_s8b_05_live_call_spoken_turn_v1.sql',
     '0191_s8b_05_live_call_ordered_halves_v1.sql', '0192_s8b_05_live_call_barge_in_text_turn_v1.sql',
     '0193_s8b_06_session_finished_calls_read_v1.sql', '0194_intel_04_lifecycle_relation_at_binding_sp_v1.sql',
     '0195_s8b_07_replay_original_audio_source_truth_v1.sql', '0196_s8b_07_transient_media_v1.sql',
@@ -414,7 +414,7 @@ test('0189 is forward-only, one transaction, opens no voice gate, grants no clie
       '0319_protection_memory_control_held_knowledge_v1.sql', '0320_protection_memory_control_natural_answers_v1.sql',
       '0321_protection_memory_control_direct_correction_v1.sql',
       '0322_protection_memory_control_older_knowledge_review_v1.sql', '0323_protection_memory_control_leaving_boundary_v1.sql',
-      '0324_protection_memory_control_unread_messages_v1.sql', '0325_r3_late_correction_during_the_call_v1.sql', '0326_r3_wp4a_unified_foundation_v1.sql', '0327_r3_wp3_conversation_continuity_v1.sql', '0328_r3_wp2_cosmos_scalability_v1.sql', '0329_r3_wp4b_long_conversation_v1.sql', '0330_r3_wp4b_fuller_understanding_v1.sql' /* R3 WP4-B */],
+      '0324_protection_memory_control_unread_messages_v1.sql', '0325_r3_late_correction_during_the_call_v1.sql', '0326_r3_wp4a_unified_foundation_v1.sql', '0327_r3_wp3_conversation_continuity_v1.sql', '0328_r3_wp2_cosmos_scalability_v1.sql', '0329_r3_wp4b_long_conversation_v1.sql', '0330_r3_wp4b_fuller_understanding_v1.sql', '0331_r3_wp4b_whole_memory_list_v1.sql' /* R3 WP4-B */],
   'CP2 adds exactly 0190 after 0189, CP3 exactly 0191 after 0190, CP4 exactly 0192 after 0191, S8B-06 CP3 R3 exactly 0193 after 0192, INTEL-04 exactly 0194 after 0193, S8B-07 CP1-A exactly 0195 after 0194, S8B-07 CP1-B exactly 0196 after 0195, COSMOS E-2 Slice B exactly 0197 after 0196');
   const scripts = JSON.parse(read('package.json')).scripts;
   assert.equal(scripts['verify:live-call-authority:integration'], 'node --env-file-if-exists=.env database/verify-migration-0189.mjs');

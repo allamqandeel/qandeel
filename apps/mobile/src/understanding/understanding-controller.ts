@@ -75,6 +75,8 @@ export interface UnderstandingState {
 export interface UnderstandingFactsState {
   readonly status: UnderstandingReadStatus;
   readonly items: readonly UnderstandingFactView[];
+  /** R3 WP4-B: older facts follow; LOADING while they are read, FAILED when that reading did not answer (it can be asked again). */
+  readonly more: 'NONE' | 'THERE' | 'LOADING' | 'FAILED';
   readonly correction: { readonly state: 'SENDING' | 'FAILED'; readonly ref: string } | { readonly state: 'SAVED' | 'CHANGED' } | null;
 }
 
@@ -87,7 +89,7 @@ export interface UnderstandingTransport {
   closeDiscussion(ref: string): Promise<boolean>;
   disagree(ref: string, commandId: string, revision: string): Promise<UnderstandingDisagreementOutcome>;
   resolveDisagreement(ref: string, commandId: string, revision: string): Promise<UnderstandingResolutionOutcome>;
-  readFacts(): Promise<UnderstandingFactsOutcome>;
+  readFacts(before?: string): Promise<UnderstandingFactsOutcome>;
   correctFact(ref: string, commandId: string, text: string): Promise<UnderstandingFactCorrectionOutcome>;
 }
 
@@ -134,6 +136,8 @@ export interface UnderstandingController {
   /** 0321 — the right words for a fact that is shown. `null` when refused (not shown, empty, the same words, or one in flight). */
   correctFact(ref: string, text: string): Promise<UnderstandingFactCorrectionResult | null>;
   /** The reader opened or left a correction: what the last one came to is no longer said. */
+  /** R3 WP4-B: the next page of what ANDEEL remembers. */
+  readMoreFacts(): void;
   clearFactCorrection(): void;
   /** The reader ends the discussion context. Local first; the server is told once. */
   endDiscussion(): void;
@@ -156,7 +160,7 @@ export function mintUnderstandingCommandId(): string {
   return `${hex(8)}-${hex(4)}-4${hex(3)}-${variant}${hex(3)}-${hex(12)}`;
 }
 
-const INITIAL: UnderstandingState = Object.freeze({ list: 'LOADING', items: [], detail: null, talk: 'IDLE', discussion: null, facts: Object.freeze({ status: 'LOADING' as const, items: [], correction: null }) });
+const INITIAL: UnderstandingState = Object.freeze({ list: 'LOADING', items: [], detail: null, talk: 'IDLE', discussion: null, facts: Object.freeze({ status: 'LOADING' as const, items: [], more: 'NONE' as const, correction: null }) });
 
 export function createUnderstandingController({
   transport,
@@ -171,6 +175,9 @@ export function createUnderstandingController({
   let disagreeing = false;
   let agreeing = false;
   let factsRead = 0;
+  /** Where the next page of facts begins, and how many pages the reader has opened (a correction reads as many again). */
+  let factsNext: string | null = null;
+  let factsPages = 1;
   let correcting = false;
   /** 0321: same fact, same words → same command. */
   let factCommand: { readonly ref: string; readonly text: string; readonly id: string } | null = null;
@@ -191,13 +198,39 @@ export function createUnderstandingController({
   };
 
   const updateFacts = (next: Partial<UnderstandingFactsState>) => update({ facts: { ...state.facts, ...next } });
+  const readPage = (before?: string) => transport.readFacts(before).catch((): UnderstandingFactsOutcome => ({ kind: 'UNAVAILABLE' }));
+  /** A fact that changed while the pages were read comes first in the list and may be met again: it is shown once. */
+  const beside = (items: readonly UnderstandingFactView[], page: readonly UnderstandingFactView[]) => {
+    const shown = new Set(items.map((fact) => fact.ref));
+    return [...items, ...page.filter((fact) => !shown.has(fact.ref))];
+  };
   const readFacts = async () => {
     const read = ++factsRead;
-    updateFacts({ status: 'LOADING' });
-    const outcome = await transport.readFacts().catch((): UnderstandingFactsOutcome => ({ kind: 'UNAVAILABLE' }));
+    updateFacts({ status: 'LOADING', ...(state.facts.more === 'LOADING' ? { more: 'THERE' as const } : {}) });
+    let items: readonly UnderstandingFactView[] = [];
+    let next: string | null = null;
+    for (let page = 0; page < factsPages; page += 1) {
+      const outcome = await readPage(next ?? undefined);
+      if (!live() || read !== factsRead) return;
+      // Facts that could not be read again are not shown as they were: one of them may have been corrected or forgotten.
+      if (outcome.kind !== 'READ') { updateFacts({ status: 'UNAVAILABLE', items: [], more: 'NONE' }); return; }
+      items = beside(items, outcome.facts);
+      next = outcome.next ?? null;
+      if (next === null) break;
+    }
+    factsNext = next;
+    updateFacts({ status: 'READY', items, more: next === null ? 'NONE' : 'THERE' });
+  };
+  const readMoreFacts = async () => {
+    if (!live() || state.facts.status !== 'READY' || factsNext === null || state.facts.more === 'LOADING') return;
+    const read = factsRead;
+    updateFacts({ more: 'LOADING' });
+    const outcome = await readPage(factsNext);
     if (!live() || read !== factsRead) return;
-    // Facts that could not be read again are not shown as they were: one of them may have been corrected or forgotten.
-    updateFacts(outcome.kind === 'READ' ? { status: 'READY', items: outcome.facts } : { status: 'UNAVAILABLE', items: [] });
+    if (outcome.kind !== 'READ') { updateFacts({ more: 'FAILED' }); return; }
+    factsNext = outcome.next ?? null;
+    factsPages += 1;
+    updateFacts({ items: beside(state.facts.items, outcome.facts), more: factsNext === null ? 'NONE' : 'THERE' });
   };
 
   const readDetail = (ref: string) => {
@@ -412,6 +445,9 @@ export function createUnderstandingController({
       } finally {
         correcting = false;
       }
+    },
+    readMoreFacts() {
+      void readMoreFacts();
     },
     clearFactCorrection() {
       if (live() && !correcting && state.facts.correction !== null) updateFacts({ correction: null });

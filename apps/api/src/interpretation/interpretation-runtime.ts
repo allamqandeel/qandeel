@@ -552,7 +552,7 @@ export class InterpretationRuntime {
       subjectIds: [input.sourceTurnId], sessionId: input.sessionId,
       ...(input.item ? provenanceOf(input.item) : {}),
     };
-    await this.gate.recordDecision(input.userId, decision).catch(() => undefined);
+    await Promise.all([decision, ...topicsShown(input)].map((one) => this.gate.recordDecision(input.userId, one).catch(() => undefined)));
   }
 
   /** SHADOW: what the interpretation WOULD have decided beside what the present path decided, as counts in a code. */
@@ -666,6 +666,20 @@ export class InterpretationRuntime {
     await this.gate.recordFailure(input.userId, { responsibility: 'INTERPRETATION', mode: 'ACTIVE', decisionKind: 'INTERPRETATION', reasonCode: input.reasonCode,
       subjectIds: [input.sourceTurnId], sessionId: input.sessionId }, cause).catch(() => undefined);
   }
+}
+
+/**
+ * QAN-BL-INTEL-38: which topics Luna was shown with the item, those marked as possibly the same first; identifiers and the two counts only. The record
+ * holds 64 identifiers, the turn among them, so the count says when more were shown.
+ */
+function topicsShown(input: { sessionId: string; sourceTurnId: string; mode: ActivationMode; item?: InterpretedItem | null }): CognitiveDecision[] {
+  const topics = input.item?.request.topics ?? [];
+  if (topics.length === 0) return [];
+  const marked = topics.filter((topic) => topic.possiblySame);
+  return [{
+    responsibility: 'INTERPRETATION', mode: input.mode, decisionKind: 'TOPICS_SHOWN', outcome: 'NO_CHANGE', reasonCode: `SHOWN_${topics.length}_MARKED_${marked.length}`,
+    subjectIds: [input.sourceTurnId, ...[...marked, ...topics.filter((topic) => !topic.possiblySame)].map((topic) => topic.threadId)].slice(0, 64), sessionId: input.sessionId,
+  }];
 }
 
 function provenanceOf(item: InterpretedItem): Pick<CognitiveDecision, 'promptVersion' | 'model' | 'reasoningEffort' | 'durationMs'> {

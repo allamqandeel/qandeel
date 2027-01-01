@@ -163,6 +163,7 @@ export class ConversationOrchestratorService {
     const heard = { any: false };
     const stop = new AbortController();
     if (options.modality !== 'VOICE_NOTE') this.writing.set(userTurn.id, stop);
+    let askedTopic: string | null = null;
     const answer = async (): Promise<OrchestratedTurnResult> => {
       // S8B-03 (E8): the voice source is read only once a Memory command is planned; the database re-checks the band under its locks.
       const memoryTurn = (previousUserContent?: string) => ({
@@ -268,7 +269,7 @@ export class ConversationOrchestratorService {
       // Independent of the cognitive-analysis consent. Until a text is installed: covered, unchanged.
       await personalReply.disclosure?.require();
       // The question travels in this final request: the person's answer can only come from a later turn (0282).
-      if (confirmation && assembled.instructed) await this.correctionConfirmation?.markAsked(userId, confirmation.pendingId, userTurn.id);
+      if (confirmation && assembled.instructed) askedTopic = confirmation.pendingId;
       // 0320: carries out what Luna understood the message to answer. The app's words for what was really done are saved with it, before hers.
       const use = personCachePurge.useOf(userId);
       const answered = async (intents: ReplyIntents, beside: string, alreadyHeard = false): Promise<OrchestratedTurnResult | null> => {
@@ -328,13 +329,19 @@ export class ConversationOrchestratorService {
       this.telemetry.recordTurnOutcome('completed',selection.path);
       return { userTurn: finalized.userTurn, assistantTurn: finalized.assistantTurn, ...(replyIntents ? { replyIntents } : {}) };
     };
+    // QAN-BL-INTEL-52 (l): a question about their topics was asked only when the reply that carries it is theirs; one refused or stopped leaves it to the next.
+    const asked = async (result: OrchestratedTurnResult): Promise<OrchestratedTurnResult> => {
+      if (askedTopic !== null && result.assistantTurn?.content.trim()) await this.correctionConfirmation?.markAsked(userId, askedTopic, userTurn.id);
+      return result;
+    };
     const execute = async () => { try {
       try {
-        return await answer();
+        return await asked(await answer());
       } catch (error) {
         if (stop.signal.aborted || heard.any || !renewKnowledge()) throw error;
         personCachePurge.purgePerson(userId);
-        return await answer();
+        askedTopic = null;
+        return await asked(await answer());
       }
     } catch {
       // The person stopped it: the exchange is already closed, and this request answers what is stored.
