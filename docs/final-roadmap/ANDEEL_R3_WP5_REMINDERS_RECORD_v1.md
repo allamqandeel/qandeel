@@ -73,7 +73,20 @@ the first reminder is made (today Luna is told that notifications are off and ca
 Luna judges by meaning. One that holds the matter is **not cancelled**: she no longer gets its words, only that it waits and when, so it can be moved or cancelled; in the
 list and when it arrives it stands without them. Another reminder asked for in the same message keeps its words. Words the person gives later are new. Luna is also told to
 say, when asked to forget, that a reminder about it is there, and to cancel it only if they want that. Nine scenarios in `verify-migration-0341.mjs`, with a negative control.
-**Owed:** her real judgement (§9). **For approval:** one line in the list, «تذكير بأمر طلبت نسيانه» / "A reminder about something you asked to forget".
+**Owed:** her real judgement (§9). **Approved (2027-01-01, second decision of that day):** «تذكير بأمر طلبت نسيانه» / "A reminder about something you asked to forget", in the list and when it arrives.
+
+**Protection review (2027-01-01), every path the decision names:**
+
+| Path | Result |
+|---|---|
+| The copy of their data («تصدير بياناتي») | **GAP FOUND AND CLOSED in `0341`:** it still held the words, waiting and arrived. The verifier fails on `0341` as it was and passes now |
+| What Luna is given | protected: no words while it waits, and nothing once it arrived; already so while the matter is still searched for |
+| The notification and Activity, when it arrives | protected; the approved line now stands there too. On a locked phone it shows only where the person chose full details; otherwise the general line |
+| The list of waiting reminders | protected |
+| The phone | nothing is stored: the list is read again each time Activity opens |
+| A reminder that arrived **before** the forgetting | stays in Activity as it was shown, like the conversation itself. Luna does not read Activity |
+| Between the person's yes and the end of the search (normally moments) | Luna is given no words. The list, the copy and an arrival still hold them, for it is not yet known which reminder holds the matter, and hiding all would take the words from unrelated ones, a medicine for example |
+| The row in the database | keeps the words, withheld, as the forgetting of messages does; it is deleted 90 days after the reminder ended, and at once with the account |
 
 ### 5.2 The limit, and the schedule
 
