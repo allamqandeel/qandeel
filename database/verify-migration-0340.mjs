@@ -113,19 +113,19 @@ async function scenarios(report) {
   });
 
   await section(report, 'F1 its moment, once', async () => {
-    const x = await someone(); await phone(x);
-    await ask(x, Array.from({ length: 10 }, (_, i) => ({ act: 'SET', at: soonAt(i), what: `تذكير ${i}` })).map((r) => ({ ...r })));
+    const x = await someone(); await phone(x); const asked = 10; // all of a new person's reminders, so each count below is this number
+    await ask(x, Array.from({ length: asked }, (_, i) => ({ act: 'SET', at: soonAt(i), what: `تذكير ${i}` })).map((r) => ({ ...r })));
     assert.deepEqual(await fire(), { fired: 0, late: 0, failed: 0 }, 'not before its time');
     await pass(x, '3 hours');
     const other = async (sql) => (await b.query(sql)).rows;
     const both = await Promise.all([fire(), fire(other)]);
-    assert.equal(both[0].fired + both[1].fired, 10);
+    assert.equal(both[0].fired + both[1].fired, asked);
     assert.equal((await fire()).fired, 0, 'asked again, as after a restart');
     const shown = await items(x);
-    assert.equal(shown.length, 10);
+    assert.equal(shown.length, asked);
     for (const i of shown) assert.deepEqual([i.category, i.requested, i.interruption_class, i.entry_destination, i.disclosure_max, i.attention], ['QANDEEL', true, 2, 'PERSONAL_CONVERSATION', 'L3', 'NEW']);
     await server('SELECT * FROM public.server_plan_push_attempts_v1(200)'); await server('SELECT * FROM public.server_plan_push_attempts_v1(200)');
-    assert.equal(await count('SELECT count(*) FROM public.push_delivery_attempts WHERE user_id = $1', [x.u]), 10);
+    assert.equal(await count('SELECT count(*) FROM public.push_delivery_attempts WHERE user_id = $1', [x.u]), asked);
   });
 
   await section(report, 'F2 late, moved, cancelled', async () => {
