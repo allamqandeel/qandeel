@@ -643,6 +643,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Status:** `DEFERRED — OWNED`
 - **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** No code is missing. The three cases without real-model evidence (a matter read in more than one part, one named wrongly, one formed again) are the knowledge-safety group of the paid check. `0330` keeps the rule for an understanding inside a fuller one: what is forgotten in the earlier one withholds the fuller. Still a blocker.
 - **Progress (R3 WP4-B, 2027-01-01, paid check; local, not pushed):** A matter told in more than one part was forgotten whole and was not formed again (one life, synthetic). A matter named wrongly has no evidence. The forgotten topic keeps a nameless, empty point on the map; what the person sees there is for WP7. Still a blocker. See `docs/final-roadmap/ANDEEL_R3_WP4B_FINAL_REPORT_AND_CLOSURE_RECOMMENDATION_v1.md`.
+- **With reminders (Product Owner decision of 2027-01-01 ([text](final-roadmap/ANDEEL_R3_WP4B_CONDITIONAL_CLOSURE_AND_INTEGRATION_PO_DECISION_2027-01-01.md)), §6):** a reminder or its context must not become another way for something forgotten to appear. To be shown when WP5 (`0340`) is joined with WP4-B.
 
 ### `QAN-BL-INTEL-52` — ANDEEL — An Ordinary Sentence Is Taken as a Memory Correction by a Fixed Text Rule, and a True Memory Is Overwritten; a Confirmed "Forget It" With Two Matches Is Left Unfinished
 
@@ -654,6 +655,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Progress (R3 WP4-A, 2026-12-31; merged, pull request 455):** (p) is NOT resolved. With the amended wording Luna still took a "yes" about other news as the answer and one fact was forgotten (11 of 12, then stopped); see `docs/final-roadmap/ANDEEL_R3_WP4A_FORGETTING_STOP_REPORT_v1.md`. A second, separate judgement before a forgetting (approved the same day) stopped two of three such mistakes and blocked no meant forgetting, but both judgements failed once on the same case (37 of 38, then stopped): still NOT resolved, see `docs/final-roadmap/ANDEEL_R3_WP4A_FORGETTING_SECOND_STOP_REPORT_v1.md`. The last approved try (that judgement at medium effort) failed too, on another case (N01, after its longest thinking). The Product Owner ended this tuning (2026-12-31): (p) stays open and blocks release; no real personal data before it is closed. The Product Owner closed WP4-A as engineering on condition that this stays open, and it does not hold up WP3 or WP2. To be reviewed and approved later within R3, not started and no task of its own: a yes Luna read never erases by itself; it only stops the fact from being used, and erasing needs a press or a plain request (`docs/final-roadmap/ANDEEL_R3_WP4A_CLOSURE_REPORT_v1.md` §1). (q) has its code; its check did not run.
 - **Progress (R3 WP4-B, 2027-01-01; local, not pushed):** (k) corrected: the list is given whole, a page at a time (`0331`), and a fact of any page can be corrected. (l) corrected: a topic question counts as asked only when the reply that carries it is kept. (m) measured, not changed: the added words cost about USD 0.00005 a reply and only while a question is open; moving them would touch the forgetting text, whose tuning was ended. (q), (r) and (n) have no code left: the first two are in the paid check, the third is the phone check of WP7. **(p) is unchanged: open, and a mandatory pre-launch blocker.**
 - **Progress (R3 WP4-B, 2027-01-01, paid check; local, not pushed):** In the long run (`9e287d77`) a refusal and a new request in one message lost the request, so a forgetting was never carried out and the matter was used again; this is older than WP4-B and is not (p). Corrected free (`0332`, `bf4421f4`); that exact case has no real-model evidence yet. In the life (`c68d9ac2`) one confirmed forgetting and one deleted conversation were complete and nothing withdrawn was in any later request. **(p) is unchanged: open, a mandatory pre-launch blocker.** See `docs/final-roadmap/ANDEEL_R3_WP4B_FINAL_REPORT_AND_CLOSURE_RECOMMENDATION_v1.md`.
+- **To verify in the next integrated cognitive check (Product Owner decision of 2027-01-01 ([text](final-roadmap/ANDEEL_R3_WP4B_CONDITIONAL_CLOSURE_AND_INTEGRATION_PO_DECISION_2027-01-01.md)), §6):** a refusal and a new request in one message, with the real model; not the whole long conversation again. (p) needs its own decision about a protection in execution against unclear approvals.
 
 ### `QAN-BL-VOICE-24` — The First Live Understanding on the Map Freezes the App, and the Call's Microphone Audio Stops With It
 
@@ -863,6 +865,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Done when:** the exit condition of the archived entry is met, and that of each carried item. **Archive:** lines 8871–8904.
 - **Status:** `DEFERRED — OWNED`
 - **Progress (R3 WP4-B, 2027-01-01, paid check; local, not pushed):** To be judged in R4: ANDEEL opened a conversation 3 times in the life where Stage 7 did 12 and 8 times. Luna formed 4 intentions; every earlier full life since 2026-12-26 formed 7 to 14. Nothing was refused by the system. The cause is not known and nothing was tuned. About half of the replies end with a question, as in Stage 7. See `docs/final-roadmap/ANDEEL_R3_WP4B_FINAL_REPORT_AND_CLOSURE_RECOMMENDATION_v1.md`.
+- **Also to be judged in R4 (Product Owner decision of 2027-01-01 ([text](final-roadmap/ANDEEL_R3_WP4B_CONDITIONAL_CLOSURE_AND_INTEGRATION_PO_DECISION_2027-01-01.md)), §5):** room for the person to speak; fewer needless questions and advice; dialect, form of address and preferences; knowledge that changes with circumstances and does not stay current after it ended; selective keeping; understanding that grows without repetition; topic names that grow with their meaning; the person told apart from others; real use of knowledge across conversations and channels. No cognitive work is open on these now.
 
 ### `QAN-BL-INTEL-45` — ANDEEL — Intelligent Knowledge Retention & Evolution: Low-Value Information Is Kept as Durable Personal Knowledge (K6 2/12, then 5/12, Now 7/12) — Blocks General Production Activation and Public Release
 
@@ -879,6 +882,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Remaining work:** Review the limits
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 9522–9547.
 - **Status:** `DEFERRED — OWNED`
+- **Priority for R4 (Product Owner decision of 2027-01-01 ([text](final-roadmap/ANDEEL_R3_WP4B_CONDITIONAL_CLOSURE_AND_INTEGRATION_PO_DECISION_2027-01-01.md)), §4):** natural initiative is a core part of ANDEEL, not a later improvement. R4 proves that ANDEEL opens a conversation when there is a real and useful reason, with no number, rate or fixed rule. Found in WP4-B: 3 openings in a life where Stage 7 made 12 and 8. A [free review](final-roadmap/ANDEEL_R3_WP4B_INITIATIVE_INSTRUCTION_REVIEW_v1.md) found the words about coming back the same in `v8` and `v10`, so no clear change explains it; several times Luna wrote "ask about it" only in the note that serves when the person writes first. Nothing was tuned.
 
 ## 5.R5 — Legal, Consent, Safety & Providers
 
@@ -1158,6 +1162,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Done when:** The five levels of evidence in Roadmap §8 are met and the Product Owner has accepted the capability in a record.
 - **Source:** Decision of 2026-12-29, five core capabilities §2.02. Admitted by R1 (2026-12-29).
 - **Status:** `DEFERRED — OWNED`
+- **Binding directive (Product Owner decision of 2027-01-01 ([text](final-roadmap/ANDEEL_R3_WP4B_CONDITIONAL_CLOSURE_AND_INTEGRATION_PO_DECISION_2027-01-01.md)), §8):** R8a proves that this World uses ANDEEL's newest intelligence and the shared COSMOS engine ([Roadmap §4.1](../QANDEEL_PRODUCT_ROADMAP.md)): social understanding, people and their views told apart, relevant shared knowledge found again, shared understanding that grows and shows on the map, and the gains in map size, camera, movement and speed.
 
 ### `QAN-BL-SHARED-01` — Shared World Privacy and Attribution Qualification on the Selected Model
 
@@ -1247,6 +1252,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Done when:** The five levels of evidence in Roadmap §8 are met and the Product Owner has accepted the capability in a record.
 - **Source:** Decision of 2026-12-29, five core capabilities §2.03. Admitted by R1 (2026-12-29).
 - **Status:** `DEFERRED — OWNED`
+- **Binding directive (Product Owner decision of 2027-01-01 ([text](final-roadmap/ANDEEL_R3_WP4B_CONDITIONAL_CLOSURE_AND_INTEGRATION_PO_DECISION_2027-01-01.md)), §8):** R8b proves that this World uses ANDEEL's newest intelligence and the shared COSMOS engine ([Roadmap §4.1](../QANDEEL_PRODUCT_ROADMAP.md)): ideas, experiences and discussions understood; meaning between topics; topics that grow; search and discovery by meaning; the map showing it; gradual loading and a growing World, **with the limit of 400 topics in one region resolved**; popularity and views never the basis of the order of knowledge.
 
 ### `QAN-BL-PUB-LENS-01` — Public World Lenses: Now, New, Rising, Most Discussed, Most Viewed
 
@@ -1336,6 +1342,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 - **Done when:** The five levels of evidence in Roadmap §8 are met and the Product Owner has accepted the capability in a record.
 - **Source:** Decision of 2026-12-29, five core capabilities §2.04. Admitted by R1 (2026-12-29).
 - **Status:** `DEFERRED — OWNED`
+- **Binding directive (Product Owner decision of 2027-01-01 ([text](final-roadmap/ANDEEL_R3_WP4B_CONDITIONAL_CLOSURE_AND_INTEGRATION_PO_DECISION_2027-01-01.md)), §8):** R8c proves that fit is judged with ANDEEL's newest understanding of people, their goals and how their circumstances change, within what they allowed to be used; with reasons, and with no judgement when knowledge is not enough. Matching stays a service inside the Personal World and uses the shared COSMOS engine in the introduction's shared World.
 
 ### `QAN-BL-MATCH-08` — ANDEEL's Role in the Introduction, and the Step to a Shared World
 

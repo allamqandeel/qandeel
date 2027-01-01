@@ -71,7 +71,8 @@ The rules below are the repository's own, each cited to where it is stated.
      [Canonical Authority Index](docs/canonical-authority/CANONICAL_AUTHORITY_INDEX.md));
    - **the later intelligence authority wins over the four S8A entries here wherever they differ:** the model is Luna, and Reply,
      Read and Reflect over One Living Knowledge is the one architecture (`INTEL-SEMANTIC-REVIEW-01`, the
-     [Product Owner's decision of 2026-12-29](docs/final-roadmap/ANDEEL_FINAL_ROADMAP_PO_DECISIONS_2026-12-29.md) §5);
+     [Product Owner's decision of 2026-12-29](docs/final-roadmap/ANDEEL_FINAL_ROADMAP_PO_DECISIONS_2026-12-29.md) §5;
+     in every World, with one shared COSMOS engine: [decision of 2027-01-01](docs/final-roadmap/ANDEEL_R3_WP4B_CONDITIONAL_CLOSURE_AND_INTEGRATION_PO_DECISION_2027-01-01.md) §8, [Roadmap §4.1](QANDEEL_PRODUCT_ROADMAP.md));
    - the [S8A-03 DeepSeek Structured Functions controlled amendment](docs/canonical-authority/connected-worlds-v2/architecture/QANDEEL_S8A-03_DEEPSEEK_STRUCTURED_FUNCTIONS_CONTROLLED_AMENDMENT_v1.0.md),
      in its named scope: the provider, model, transport and output of the seven structured AI functions (DeepSeek Flash,
      Chat Completions with JSON Output, the `SYNTHETIC_ONLY` gate) and the removal of every non-DeepSeek production AI

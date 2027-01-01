@@ -1,6 +1,6 @@
 # ANDEEL — R3 WP4-B: التقرير النهائي وتوصية الإغلاق
 
-**التاريخ:** 2027-01-01 · **الحالة:** محلي، لم يُرفع، لا PR ولا دمج · **الفرع:** `r3/wp4b-intelligence-economics`
+**التاريخ:** 2027-01-01 · **الحالة:** **مقبول هندسيًا بشروط** ([القرار](ANDEEL_R3_WP4B_CONDITIONAL_CLOSURE_AND_INTEGRATION_PO_DECISION_2027-01-01.md))، غير مدموج · **الفرع:** `r3/wp4b-intelligence-economics`
 **يستند إلى:** [قرار التصحيح واستكمال التحقق](ANDEEL_R3_WP4B_FORGETTING_CORRECTION_AND_PAID_CONTINUATION_PO_DECISION_2027-01-01.md)، و[قرار الفحص المدفوع](ANDEEL_R3_WP4B_FREE_RESULTS_ACCEPTANCE_AND_PAID_CHECK_PO_DECISION_2027-01-01.md)، و[النتائج المجانية](ANDEEL_R3_WP4B_FREE_RESULTS_AND_PAID_CHECK_RECOMMENDATION_v1.md).
 
 ## 1. الخلاصة
