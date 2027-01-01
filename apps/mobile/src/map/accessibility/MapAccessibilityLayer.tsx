@@ -58,6 +58,18 @@ export interface MapAccessibilityLayerProps {
 /** The Map families are exactly the disclosure families of the same name. */
 const historicalFamilyOf = (family: MapObjectFamily): 'THREAD' | 'READING' | 'EMERGING_FOCUS' => family;
 
+/** Up to this many objects, every one has its own native view. */
+const EVERY_ONE_UP_TO = 120;
+/**
+ * R3 WP2 (AM-08): a native view for each of thousands of topics was made on opening and compared after every movement, and held the
+ * phone's answers for a fifth of a second and more. In a large world the views are those of what the glass shows, what has no
+ * place, and what is inspected; the others are met as the camera moves (the same viewport routes) or by the topic search.
+ */
+export function offeredNodes(nodes: readonly MapAccessibilityNode[], focus: MapAccessibilityFocus | null): readonly MapAccessibilityNode[] {
+  if (nodes.length <= EVERY_ONE_UP_TO) return nodes;
+  return nodes.filter((node) => node.withinVisibleFootprint || node.placement === 'UNGEOGRAPHIC' || (focus !== null && focus.family === node.family && focus.id === node.id));
+}
+
 export function MapAccessibilityLayer({ store, context, camera, envelope, onOutcome, language = 'en' }: MapAccessibilityLayerProps) {
   // Subscribed, not sampled: the offered actions depend on the current `IF_ref` and the whole
   // projection tuple, so a tree built from a snapshot taken once at mount would keep offering — or
@@ -87,6 +99,8 @@ export function MapAccessibilityLayer({ store, context, camera, envelope, onOutc
     () => (freshness.fresh ? buildMapAccessibilityTree(context.scene, camera, envelope, focus, language) : mapAccessibilityWithoutProjection(language)),
     [freshness, context.scene, camera, envelope, focus, language],
   );
+
+  const offered = useMemo(() => offeredNodes(tree.nodes, focus), [tree, focus]);
 
   // The act runs first and the observer is notified afterwards. An optional call would not
   // evaluate its argument at all when no observer is attached, which would silently make the
@@ -159,7 +173,7 @@ export function MapAccessibilityLayer({ store, context, camera, envelope, onOutc
       accessibilityActions={[...tree.viewportActions]}
       onAccessibilityAction={(event: AccessibilityActionEvent) => runViewportAction(event.nativeEvent.actionName)}
     >
-      {tree.nodes.map((node) => (
+      {offered.map((node) => (
         <View
           key={node.key}
           testID={`${MAP_ACCESSIBILITY_TEST_ID}:${node.key}`}

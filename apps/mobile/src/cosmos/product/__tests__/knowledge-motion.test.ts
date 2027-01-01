@@ -488,3 +488,23 @@ describe('LIVE-KNOWLEDGE-MOTION-01 — K-1.2 relations: the 0211 read carries no
     expect(knowledgeMotionOf(next).some((item) => item.id.startsWith('TIE:'))).toBe(false);
   });
 });
+
+describe('R3 WP2 (AM-04) — a conclusion\'s evidence', () => {
+  const APPEARS: AppearanceFixture[] = [{ bindingId: 'b1', threadId: 't1', readingId: 'r1', boundSp: 2 }];
+  const withEvidence = (lh: number, ids: readonly string[], versionAtTc = 1): HistoricalDisclosure => {
+    const base = at({ lh, depth: 'SOURCE_PROVENANCE', appearances: APPEARS, readings: [{ id: 'r1', versionAtTc }] });
+    const evidenceParticipations = ids.map((id) => ({ readingId: 'r1', materialId: `m-${id}`, evidenceId: id, role: 'SUPPORTING' as const }));
+    return { ...base, sourceProvenance: { status: 'DISCLOSED', value: { evidenceParticipations } } };
+  };
+
+  it('new evidence for a standing conclusion is its own change: the Reading and its topic grow, and nothing is restated', () => {
+    const [first, next] = observe([withEvidence(4, ['e1'])], [withEvidence(5, ['e1', 'e2'])]);
+    expect(first).toEqual([]);
+    expect(next).toEqual([{ kind: 'EVIDENCE_CHANGED', threadId: 't1', readingId: 'r1', bindingId: 'b1' }]);
+    expect(knowledgeMotionOf(next)).toEqual([{ id: 'READING:r1@b1', treatment: 'GROW', below: 4 }, { id: 'THREAD:t1', treatment: 'GROW', below: 1 }]);
+  });
+  it('evidence that left (forgotten or deleted) is never announced; a revised conclusion states the revision alone', () => {
+    expect(observe([withEvidence(4, ['e1', 'e2'])], [withEvidence(5, ['e1'])])[1]).toEqual([]);
+    expect(observe([withEvidence(4, ['e1'])], [withEvidence(5, ['e1', 'e2'], 2)])[1].map((change) => change.kind)).toEqual(['KNOWLEDGE_REVISED']);
+  });
+});

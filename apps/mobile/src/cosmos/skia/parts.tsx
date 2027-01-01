@@ -4,8 +4,8 @@
 // thread (`./CosmosCanvas` passes derived values; the headless pixel test passes numbers and rasterises the very same
 // elements with CanvasKit, which is how the look is checked without a device).
 
-import { Atlas, Fill, Group, ImageShader, LinearGradient, Path, RadialGradient, Rect, type SkImage, type Transforms3d } from '@shopify/react-native-skia';
-import type { ReactNode } from 'react';
+import { Atlas, Fill, Group, Image, ImageShader, LinearGradient, Path, Picture, RadialGradient, Rect, type SkImage, type SkPicture, type Transforms3d } from '@shopify/react-native-skia';
+import { memo, type ReactNode } from 'react';
 import type { SharedValue } from 'react-native-reanimated';
 
 import { TINT } from '../core/stage';
@@ -36,21 +36,39 @@ export function Sprites({ atlas, instances }: { readonly atlas: SkImage; readonl
   );
 }
 
+/** R3 WP2: one part of a rung drawn as parts; kept as it is while its prepared drawing is. */
+const PartDraws = memo(function PartDraws({ part, atlas, mode }: { readonly part: PreparedRung; readonly atlas: SkImage | null; readonly mode: OverdrawMode }) {
+  return (
+    <>
+      {part.haze === undefined || mode === 'NO_BODIES' ? null : <Image image={part.haze.image} x={part.haze.x} y={part.haze.y} width={part.haze.width} height={part.haze.height} fit="fill" blendMode="plus" sampling={PLATE_SAMPLING} />}
+      {atlas === null ? null : <Sprites atlas={atlas} instances={mode === 'NO_BODIES' ? part.lights : part.full} />}
+      {part.lines.map((set) => (
+        <Path key={set.key} path={set.path} style="stroke" strokeCap="round" strokeJoin="round" strokeWidth={set.width}
+          color={set.color} opacity={set.alpha} blendMode="plus" />
+      ))}
+    </>
+  );
+});
+
 /**
  * One rung: its atlas draw(s), one stroked path per hairline set and (Shared) its horizon, under one opacity.
  * LIVE-KNOWLEDGE-MOTION-01: `children` are the rung's movers (`MoverDraws`), drawn under the same opacity.
  */
-export function RungDraws({ layer, atlas, mode, opacity, hair, children }: {
+export function RungDraws({ layer, atlas, mode, opacity, hair, strands, children }: {
   readonly layer: PreparedRung; readonly atlas: SkImage | null; readonly mode: OverdrawMode;
   readonly opacity: Live<number>;
   /** One point in world units (1 / scale): the horizon is a hairline at every depth. */
   readonly hair: Live<number>;
+  /** R3 WP2: the relation lines of a rung drawn as parts, already at this opacity's step of light. */
+  readonly strands?: Live<SkPicture>;
   readonly children?: ReactNode;
 }) {
   const gold = rgbOf(TINT.GOLD);
   return (
     <Group opacity={opacity}>
-      {atlas === null ? null : <Sprites atlas={atlas} instances={mode === 'NO_BODIES' ? layer.lights : layer.full} />}
+      {layer.parts?.map((part) => <PartDraws key={part.key} part={part} atlas={atlas} mode={mode} />)}
+      {strands === undefined ? null : <Picture picture={strands} />}
+      {atlas === null || layer.parts !== undefined ? null : <Sprites atlas={atlas} instances={mode === 'NO_BODIES' ? layer.lights : layer.full} />}
       {layer.lines.map((set) => (
         <Path key={set.key} path={set.path} style="stroke" strokeCap="round" strokeJoin="round" strokeWidth={set.width}
           color={set.color} opacity={set.alpha} blendMode="plus" />

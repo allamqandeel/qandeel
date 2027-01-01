@@ -30,6 +30,7 @@ import process from 'node:process';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { declaredEdits0263, SESSION_MAP_0263 } from './isr-01-0263-anchor.mjs';
+import { before0328, holder0328 } from './r3-0328-anchor.mjs'; // R3 WP2 (0328, declared: V1's and V2's text lives in a private core)
 import { EDITED_0266, RELATIONS_0266, SESSION_MAP_0266, V1_0266, declaredEdits0266, reverse0266 } from './isr-01-0266-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
@@ -52,10 +53,12 @@ const DIRECT_CALLERS = Object.freeze([
   'cognition_private.replay_digest_equality_v1(uuid)',
   'cognition_private.replay_projection_shows_v1(uuid,uuid,integer,uuid[])',
   'derive_replay_version_truth_currency_v1(uuid)',
-  'get_my_thread_relations_v1(uuid,integer)',
-  'get_session_historical_projection_v2(uuid,integer)',
   'replay_private.read_my_replay_moment_analysis_v1(uuid,uuid,integer)',
 ]);
+// RE-ANCHORED by R3 WP2 (0328, declared): V1's text lives in a private core that no role executes; the person's own reads that asked V1 ask the core. Every
+// caller of the core, and of the map's core above it, is named here with what it is, as V1's callers are.
+const CORE_CALLERS = Object.freeze(['get_my_thread_relations_v1(uuid,integer)', 'get_session_historical_projection_v1(uuid,integer)', 'live_map_at_v1(uuid,integer,uuid[],uuid[])']);
+const MAP_CALLERS = Object.freeze(['get_my_reading_words_v1(uuid,integer,uuid)', 'get_session_historical_projection_v2(uuid,integer)', 'get_session_live_map_v1(uuid,integer,jsonb,uuid)']);
 /** The one invoker chain that reaches V1, and the definers it is entered from. */
 const INVOKER_CHAIN = Object.freeze([
   'cognition_private.erasure_step_v1(cognition_private.erasure_runs,integer)',
@@ -259,16 +262,16 @@ async function rewriteBody(fn, body) {
   await q(body);
   assert.ok(!(await one('SELECT prosrc FROM pg_proc WHERE oid = $1::regprocedure', [fn])).prosrc.includes('ISR-01 (0266'), `${fn}: the control installs the pre-0266 body`);
 }
-const pre0266 = async (fn) => reverse0266((await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d, fn);
+const pre0266 = async (fn) => reverse0266(before0328(fn, (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d), fn);
 
 // ------------------------------------------------------------------------------------------------------------ catalogue
 /** The census: every function whose body calls one of `names`, transitively through invokers. */
-async function census() {
+async function census(core = 'get_session_historical_projection_v1') {
   const all = await rows(`SELECT p.oid::regprocedure::text AS sig, p.proname AS name, p.prosecdef AS definer, pg_get_userbyid(p.proowner) AS owner, p.prosrc AS src,
       has_function_privilege('anon', p.oid, 'EXECUTE') OR has_function_privilege('authenticated', p.oid, 'EXECUTE')
         OR has_function_privilege('service_role', p.oid, 'EXECUTE') AS app
       FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')`);
-  const direct = all.filter((f) => f.name !== 'get_session_historical_projection_v1' && f.src.includes('get_session_historical_projection_v1('));
+  const direct = all.filter((f) => f.name !== core && f.src.includes(`${core}(`));
   const chain = new Map();
   const entries = new Set();
   let frontier = direct.filter((f) => !f.definer);
@@ -303,6 +306,11 @@ async function verifyCatalogue(report) {
     for (const f of c.direct) {
       if (f.definer) assert.equal(f.owner, 'postgres', `${f.sig}: a postgres-owned definer`);
     }
+    for (const [core, callers] of [['session_knowledge_at_v1', CORE_CALLERS], ['live_map_at_v1', MAP_CALLERS]]) {
+      const { direct } = await census(core); assert.deepEqual(direct.map((f) => f.sig).sort(), [...callers].sort(), `the direct callers of ${core} are exactly the declared ones`);
+      for (const f of direct) assert.ok(f.definer ? f.owner === 'postgres' : !f.app, `${f.sig}: a postgres-owned definer, or nobody's`);
+      assert.equal((await rows('SELECT 1 FROM pg_proc WHERE proname = $1 AND prosecdef', [core])).length, 0, `${core}: an invoker, reached only through them`);
+    }
     assert.deepEqual(c.chain.map((f) => f.sig).sort(), [...INVOKER_CHAIN].sort(), 'the one invoker chain reaching V1');
     for (const f of c.chain) assert.equal(f.app, false, `${f.sig}: no application role executes this invoker`);
     assert.deepEqual(c.entries.map((f) => f.sig).sort(), [...CHAIN_ENTRIES].sort(), 'the chain is entered only from these definers');
@@ -313,11 +321,11 @@ async function verifyCatalogue(report) {
     // 0266's counted edits, reversing exactly; earlier edits kept.
     assert.deepEqual(EDITED_0266, [SESSION_MAP_0266, RELATIONS_0266], 'the declared edits are exactly these two readers');
     for (const fn of EDITED_0266) {
-      const live = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d.replace(/\r\n/gu, '\n');
+      const live = before0328(fn, (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d.replace(/\r\n/gu, '\n'));
       for (const e of declaredEdits0266(fn)) assert.equal(live.split(e.to).length - 1, e.count, `${fn}: carries 0266's edit`);
       assert.ok(!reverse0266(live, fn).includes('0266'), `${fn}: reverses to the pre-0266 body`);
     }
-    const map = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [SESSION_MAP_0266])).d.replace(/\r\n/gu, '\n');
+    const map = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [await holder0328(rows, SESSION_MAP_0266)])).d.replace(/\r\n/gu, '\n');
     for (const e of declaredEdits0263(SESSION_MAP_0263)) assert.equal(map.split(e.to).length - 1, e.count, 'V2 keeps 0263\'s edit verbatim');
     assert.ok(map.includes("'origin', CASE WHEN t.established_session_id IS NULL THEN 'null'::jsonb /* ISR-01 (0256) DEC-14 */"), 'V2 keeps 0256\'s edit');
     for (const [fn, role, can] of [[SESSION_MAP_0266, 'authenticated', true], [SESSION_MAP_0266, 'anon', false], [RELATIONS_0266, 'authenticated', true],

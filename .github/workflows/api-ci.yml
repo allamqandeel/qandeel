@@ -2152,6 +2152,10 @@ jobs:
       # empty ones omitted, another person's never, a deleted one gone at once, and the unpaged v1 retired.
       - name: Verify the paged conversation list (0327) against real PostgreSQL
         run: node --env-file-if-exists=.env database/verify-migration-0327.mjs
+      # R3 WP2 (0328): the live map at any size - every topic and link of a person of 300, the knowledge of the regions asked for, what is forgotten withheld,
+      # and the definitions it replaced answering the same (negative controls).
+      - name: Verify the live map at any size (0328) against real PostgreSQL
+        run: node --env-file-if-exists=.env database/verify-migration-0328.mjs
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier
@@ -2458,6 +2462,9 @@ jobs:
             # command through this PostgREST line (42501 as it answers it); only DeepSeek's transport is replaced. It ends
             # every call it opens, so it takes no capacity from a later line's live call proofs.
             POSTGREST_VERSION="$version" npm run --silent prove:call-attr-01-attribution:integration || { docker logs "postgrest-$version"; exit 1; }
+            # R3 WP2 (0328): the live map the phone asks for, by the API's compiled route and its own data client over this line - the regions arrive as
+            # a JSON list, a small world whole and a large one's region as the database gives it; another person's conversation is not found.
+            POSTGREST_VERSION="$version" npm run --silent prove:live-map:postgrest || { docker logs "postgrest-$version"; exit 1; }
             docker stop "postgrest-$version" >/dev/null
           done
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "DROP ROLE authenticator"

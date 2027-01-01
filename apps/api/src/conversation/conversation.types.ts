@@ -52,6 +52,8 @@ export interface ConversationThreadAlias {
  * relations, and its Readings with their appearances, lineage, evidence, contests, confidence and open gaps. The
  * database's own shape; the API neither adds to nor reorders it.
  */
+export interface ConversationReadingWord { session_id: string; session_position: number; said: string; said_at: string; this_conversation: boolean }
+export interface ConversationOpenMatter { memory_id: string; content: string; open_since: string; thread_ids: string[] }
 // ISR-01 B-2 / DEC-14 (migration 0256): origin is null for a topic kept after its founding conversation was deleted.
 export interface ConversationThreadKnowledgeThread { id: string; name: { text: string; source: 'ALIAS' | 'DISPLAY' }; origin: { sessionId: string; sp: number } | null }
 export interface ConversationThreadKnowledgeSession { sessionId: string; firstSp: number; lastSp: number; firstAt: string; startedAt: string }

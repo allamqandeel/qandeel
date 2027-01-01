@@ -153,6 +153,15 @@ export interface StageLayer {
   readonly rung: number; readonly sprites: Sprites; readonly lines: readonly Hairlines[]; readonly labels: readonly StageLabel[]; readonly hits: readonly StageHit[];
   /** LIVE-KNOWLEDGE-MOTION-01: the tracked marks' spans (`SceneInput.track`); absent when nothing is tracked. */
   readonly spans?: readonly StageSpan[];
+  /**
+   * R3 WP2 (AM-01 / AM-02): a live world too large to be drawn whole is drawn as the parts of it near the camera
+   * (`./tiles.ts`): each a layer of its own, together exactly what the whole layer would draw there. `sprites` and `lines`
+   * are then empty, `labels` the parts' own, and `hits` still every mark of the world. Absent: the layer is whole, as it
+   * always is in the Replay and its video.
+   */
+  readonly tiles?: readonly StageLayer[];
+  /** R3 WP2: this part is the relation lines of a rung drawn as parts; the canvas draws them as one mesh. */
+  readonly strands?: true;
 }
 export interface Stage {
   readonly world: WorldKind; readonly layers: readonly StageLayer[];
@@ -195,6 +204,8 @@ export function attentionFieldOf(camera: { readonly cx: number; readonly cy: num
 
 /** A Thread's nebula at a rung, in points at rest: the size `buildLayer` draws it at. */
 const threadNebula = (rung: number): number => (rung === 0 ? 300 : 420);
+/** A nebula's second plate, as a share of its first. */
+const NEBULA_SECOND = 0.8;
 /** A lit Reading's fibre, in points at rest: the size `buildLayer` draws it at. */
 const READING_FIBRE = 96;
 
@@ -224,8 +235,71 @@ function buildLayer(input: SceneInput, rung: number): StageLayer {
   return attendLayer(buildBaseLayer(input, rung), input, rung);
 }
 
+/**
+ * R3 WP2: what a PART of a world must know of the rest of it (`./tiles.ts`): the focused entity wherever it is, and the
+ * entities near enough for their light to be counted in the crowd's calm. `strands`: only the relation lines are drawn (their
+ * ends are the entities given).
+ */
+export interface LayerPart { readonly focus: Entity | null; readonly around: readonly Entity[]; readonly strands?: boolean; readonly crowds?: ReadonlyMap<string, number> }
+
+/**
+ * R3 WP2 (AM-01: the dense places stay clear): how crowded with relation lines the places each line crosses are - how many
+ * lines cross a square of `CROWD_CELL` whole-world points there, itself included, on average along it. Of the WHOLE world,
+ * whatever part is drawn; once per list of relations.
+ */
+const CROWD_CELL = 64;
+const crowdsKnown = new WeakMap<readonly Tie[], ReadonlyMap<string, number>>();
+export function strandCrowds(ties: readonly Tie[], find: (id: string) => { readonly x: number; readonly y: number } | undefined): ReadonlyMap<string, number> {
+  const known = crowdsKnown.get(ties);
+  if (known !== undefined) return known;
+  const ink = new Map<number, number>(); const crossed: { readonly id: string; readonly cells: readonly number[] }[] = [];
+  for (const t of ties) {
+    const a = find(t.a); const b = find(t.b);
+    if (a === undefined || b === undefined) continue;
+    const length = Math.hypot(b.x - a.x, b.y - a.y); const steps = Math.max(1, Math.ceil((length * 2) / CROWD_CELL)); const cells: number[] = [];
+    for (let i = 0; i < steps; i += 1) {
+      const at = (i + 0.5) / steps;
+      const cell = Math.floor((a.x + (b.x - a.x) * at) / CROWD_CELL) * 2097152 + Math.floor((a.y + (b.y - a.y) * at) / CROWD_CELL);
+      cells.push(cell); ink.set(cell, (ink.get(cell) ?? 0) + length / steps / CROWD_CELL);
+    }
+    crossed.push({ id: tieSpanId(t.a, t.b), cells });
+  }
+  const crowds = new Map(crossed.map(({ id, cells }) => [id, cells.reduce((sum, cell) => sum + ink.get(cell)!, 0) / cells.length] as const));
+  crowdsKnown.set(ties, crowds);
+  return crowds;
+}
+/**
+ * The share of its light a relation line keeps in such a crowd: all of it up to `few` lines (an ordinary world is drawn exactly
+ * as it was), then ever less, so that the crowd's light together does not grow and the topics are what is seen. None is left
+ * out. In a few steps, so that lines of one look are still painted together. Only the live map of a large world, drawn in parts
+ * (`./tiles.ts`), is calmed: a small world, every Replay and its video are drawn exactly as before (AM-05).
+ */
+const STRAND_CALM = { few: 7, steps: [1, 0.5, 0.25, 0.14, 0.08] } as const;
+export function strandCalmOf(crowd: number): number {
+  if (crowd <= STRAND_CALM.few) return 1;
+  const wanted = (STRAND_CALM.few / crowd) ** 2;
+  return STRAND_CALM.steps.reduce((best, step) => (Math.abs(step - wanted) < Math.abs(best - wanted) ? step : best));
+}
+
+/** A Personal mark's own place at a rung and what a tap on it covers: the drawing and the tap read this one place. */
+export function personalHit(e: Entity, k: number): StageHit {
+  if (e.kind !== 'READING') return { id: e.id, x: e.x, y: e.y, r: 26 };
+  const o = orbitOf(e.ordinal ?? 0, turnOf(e.hostId ?? e.id));
+  return { id: e.id, x: e.x + Math.cos(o.angle) * o.radius * k, y: e.y + Math.sin(o.angle) * o.radius * k, r: 22 };
+}
+
+/** R3 WP2: where the places of a field world are touched at a rung: exactly the hits `buildBaseLayer` gives them there. */
+export function fieldHits(input: SceneInput, rung: number): StageHit[] {
+  if (rung === 0) return [];
+  const focus = rung === input.rungs - 1 && input.focusId !== null ? input.entities.find((e) => e.id === input.focusId) ?? null : null;
+  return input.entities.filter((e) => e.fromRung <= rung).map((e) => {
+    const lit = input.receded?.has(e.id) !== true && (focus === null || (e.region !== undefined && e.region === focus.region));
+    return { id: e.id, x: e.x, y: e.y, r: e.id === input.focusId ? 44 : lit ? 24 : 22 };
+  });
+}
+
 /** One rung as it is without the call's attention (R3 WP1: kept by its host while its own scene is unchanged). */
-export function buildBaseLayer(input: SceneInput, rung: number): StageLayer {
+export function buildBaseLayer(input: SceneInput, rung: number, part?: LayerPart): StageLayer {
   const k = 1 / rungScale(rung);
   const sprites: Sprites = []; const labels: StageLabel[] = []; const hits: StageHit[] = [];
   const lineSets = new Map<string, Hairlines>();
@@ -237,10 +311,15 @@ export function buildBaseLayer(input: SceneInput, rung: number): StageLayer {
   const put = (x: number, y: number, size: number, sprite: number, tint: number, alpha: number, rot = 0) => sprites.push(x, y, size * k, sprite, tint, alpha, rot);
   /** A luminous strand: a soft wide stroke under a fine bright one. */
   const strand = (tint: number, x0: number, y0: number, x1: number, y1: number, bow: number) => { curve(line(tint, 0.22, 5), x0, y0, x1, y1, bow); curve(line(tint, 0.95, 1.3), x0, y0, x1, y1, bow); };
+  /** A relation line among many: its fine stroke at its share of light; the soft one only while it can still be seen. */
+  const calmStrand = (tint: number, x0: number, y0: number, x1: number, y1: number, calm: number) => {
+    if (calm > 0.25) curve(line(tint, 0.22 * calm, 5), x0, y0, x1, y1, 0.16);
+    curve(line(tint, 0.95 * calm, 1.3), x0, y0, x1, y1, 0.16);
+  };
   /** A fibrous nebula body: two turned plates of the same dye, so no two bodies look alike. */
   const nebula = (id: string, x: number, y: number, size: number, tint: number, alpha: number) => {
     const turn = turnOf(id); const v = Math.floor((turn / (Math.PI * 2)) * 3) % 3;
-    put(x, y, size, SPRITE.FIBRE_A + v, tint, alpha, turn); put(x, y, size * 0.8, SPRITE.FIBRE_A + ((v + 1) % 3), tint, alpha * 0.8, -turn * 1.7);
+    put(x, y, size, SPRITE.FIBRE_A + v, tint, alpha, turn); put(x, y, size * NEBULA_SECOND, SPRITE.FIBRE_A + ((v + 1) % 3), tint, alpha * 0.8, -turn * 1.7);
     put(x, y, size * 0.55, SPRITE.PUFF, tint, alpha * 0.16);
   };
   const node = (x: number, y: number, size: number, tint: number) => { put(x, y, size * 3.6, SPRITE.HALO, tint, 0.7); put(x, y, size, SPRITE.CORE, tint, 1); };
@@ -257,7 +336,7 @@ export function buildBaseLayer(input: SceneInput, rung: number): StageLayer {
   };
   const last = input.rungs - 1; const field = input.world !== 'PERSONAL';
   const byId = new Map(input.entities.map((e) => [e.id, e] as const));
-  const focus = input.focusId === null ? null : byId.get(input.focusId) ?? null;
+  const focus = part !== undefined ? part.focus : input.focusId === null ? null : byId.get(input.focusId) ?? null;
   const TAU = Math.PI * 2;
 
   /** The instrument: fine rings, a graduated scale and counted motes around the ONE focused entity. */
@@ -368,14 +447,25 @@ export function buildBaseLayer(input: SceneInput, rung: number): StageLayer {
   if (field && rung === last && input.ties && focus) for (const t of input.ties) { const a = byId.get(t.a); const c = byId.get(t.b); if (a && c) strand(a.dye, a.x, a.y, c.x, c.y, 0.16); }
   // MAP-RECOVERY-01 FIX-2: a served, established relation of two of the person's topics, wherever both are drawn.
   if (!field && input.ties) {
+    const crowds = part?.crowds;
     for (const t of input.ties) {
       const a = byId.get(t.a); const c = byId.get(t.b);
-      if (a && c && a.fromRung <= rung && c.fromRung <= rung) own(tieSpanId(t.a, t.b), (a.x + c.x) / 2, (a.y + c.y) / 2, null, () => strand(a.dye, a.x, a.y, c.x, c.y, 0.16));
+      if (a && c && a.fromRung <= rung && c.fromRung <= rung) own(tieSpanId(t.a, t.b), (a.x + c.x) / 2, (a.y + c.y) / 2, null, () => {
+        // The chosen topic's own relations, and one ANDEEL has just understood, are always at full light.
+        const full = crowds === undefined || t.a === input.focusId || t.b === input.focusId || input.track?.has(tieSpanId(t.a, t.b)) === true;
+        const calm = full ? 1 : strandCalmOf((crowds!.get(tieSpanId(t.a, t.b)) ?? 0) * k);
+        if (calm === 1) strand(a.dye, a.x, a.y, c.x, c.y, 0.16); else calmStrand(a.dye, a.x, a.y, c.x, c.y, calm);
+      });
     }
   }
 
   for (const e of input.entities) {
     if (e.fromRung > rung) continue;
+    if (part?.strands === true) {
+      // Where a Reading is first drawn is where its relation to another starts; nothing else of it is drawn here.
+      if (e.kind === 'READING' && sw !== undefined && rung >= sw.fromRung && !firstAt.has(readingIdOf(e.id))) firstAt.set(readingIdOf(e.id), personalHit(e, k));
+      continue;
+    }
     const selected = focus?.id === e.id;
     if (e.kind === 'READING') {
       const host = e.hostId === undefined ? undefined : byId.get(e.hostId);
@@ -453,7 +543,7 @@ export function buildBaseLayer(input: SceneInput, rung: number): StageLayer {
   }
   // RECOVERY-01 Task 11: the Personal world's light is calmed where its nebulae crowd, BEFORE the call's attention is
   // added (a live attention glow keeps its full light).
-  if (input.world === 'PERSONAL') calmCrowdedLight(sprites);
+  if (input.world === 'PERSONAL') calmCrowdedLight(sprites, part === undefined ? [] : fibresOf(part.around, rung));
   const layer: StageLayer = { rung, sprites, lines: [...lineSets.values()].filter((l) => l.data.length > 0), labels, hits };
   return input.track === undefined ? layer : { ...layer, spans };
 }
@@ -462,8 +552,10 @@ export function buildBaseLayer(input: SceneInput, rung: number): StageLayer {
 export function attendLayer(base: StageLayer, input: SceneInput, rung: number): StageLayer {
   if (input.attention === undefined || input.attention.length === 0) return base;
   const k = 1 / rungScale(rung);
-  const sprites = base.sprites.slice(); const labels = [...base.labels];
+  const labels = [...base.labels];
+  const sprites: Sprites = base.tiles === undefined ? base.sprites.slice() : [];
   attend(input, rung, k, (x, y, size, sprite, tint, alpha) => sprites.push(x, y, size * k, sprite, tint, alpha, 0), labels);
+  if (base.tiles !== undefined) return { ...base, tiles: [...base.tiles, { rung, sprites, lines: [], labels: [], hits: [] }], labels };
   return { ...base, sprites, labels };
 }
 
@@ -522,6 +614,7 @@ const digests = new WeakMap<StageLayer, string>();
 /** One layer's own digest (its hairlines' look included), computed once per layer. */
 export function layerDigest(layer: StageLayer): string {
   let digest = digests.get(layer);
+  if (digest === undefined && layer.tiles !== undefined) { digest = `[${layer.tiles.map(layerDigest).join(',')}]`; digests.set(layer, digest); }
   if (digest === undefined) { digest = `${digestOf([layer])}${layer.lines.map((l) => `.${l.tint}:${l.alpha}:${l.width}`).join('')}`; digests.set(layer, digest); }
   return digest;
 }
@@ -533,15 +626,17 @@ export function boundsOf(entities: readonly Entity[]): Stage['bounds'] {
 }
 
 /** Compile the stage. Pure and deterministic: no clock, no randomness, no host. */
+/** Shared only: the circle that encloses every served place. */
+export function horizonOf(bounds: Stage['bounds']): Stage['horizon'] {
+  if (bounds === null) return null;
+  return { cx: (bounds.minX + bounds.maxX) / 2, cy: (bounds.minY + bounds.maxY) / 2, r: Math.hypot(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY) / 2 + 58 };
+}
+
 export function compileStage(input: SceneInput): Stage {
   const layers: StageLayer[] = [];
   for (let rung = 0; rung < input.rungs; rung += 1) layers.push(buildLayer(input, rung));
   const bounds = boundsOf(input.entities);
-  let horizon: Stage['horizon'] = null;
-  if (input.world === 'SHARED' && bounds !== null) {
-    const cx = (bounds.minX + bounds.maxX) / 2; const cy = (bounds.minY + bounds.maxY) / 2;
-    horizon = { cx, cy, r: Math.hypot(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY) / 2 + 58 };
-  }
+  const horizon = input.world === 'SHARED' ? horizonOf(bounds) : null;
   return { world: input.world, layers, bounds, horizon, fringe: input.fringe ?? 0, digest: digestOf(layers) };
 }
 
@@ -564,11 +659,22 @@ export function compileStage(input: SceneInput): Stage {
 export const CROWD_CALM = { reach: 0.5, knee: 4 } as const;
 const isFibre = (sprite: number): boolean => sprite === SPRITE.FIBRE_A || sprite === SPRITE.FIBRE_B || sprite === SPRITE.FIBRE_C;
 const isDiffuse = (sprite: number): boolean => isFibre(sprite) || sprite === SPRITE.PUFF || sprite === SPRITE.HALO;
+/** R3 WP2: the fibres (x, y, size: 3 each) entities would lay at a rung, for the calm of a part that does not draw them. */
+export function fibresOf(entities: readonly Entity[], rung: number): number[] {
+  const k = 1 / rungScale(rung); const out: number[] = [];
+  for (const e of entities) {
+    if (e.fromRung > rung) continue;
+    if (e.kind === 'THREAD') out.push(e.x, e.y, threadNebula(rung) * k, e.x, e.y, threadNebula(rung) * NEBULA_SECOND * k);
+    else if (e.kind === 'READING' && e.solid !== false) { const at = personalHit(e, k); out.push(at.x, at.y, READING_FIBRE * k); }
+  }
+  return out;
+}
 /** The factor a diffuse light's alpha is multiplied by, among `w` overlapping topics. Exported for its tests. */
 export const crowdCalmOf = (w: number): number => (w > 0 ? 1 / Math.sqrt((1 + w) * (1 + w / CROWD_CALM.knee)) : 1);
 /** Calms one layer's diffuse light in place (`sprites` as `buildLayer` laid them). Exported for its tests. */
-export function calmCrowdedLight(s: Sprites): void {
+export function calmCrowdedLight(s: Sprites, around: readonly number[] = []): void {
   const fx: number[] = []; const fy: number[] = []; const fr: number[] = [];
+  for (let i = 0; i < around.length; i += 3) { fx.push(around[i]); fy.push(around[i + 1]); fr.push(around[i + 2] * CROWD_CALM.reach); }
   for (let i = 0; i < s.length; i += SPRITE_STRIDE) if (isFibre(s[i + 3])) { fx.push(s[i]); fy.push(s[i + 1]); fr.push(s[i + 2] * CROWD_CALM.reach); }
   if (fx.length === 0) return;
   let cell = 0; for (const r of fr) if (r > cell) cell = r;

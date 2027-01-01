@@ -96,7 +96,8 @@ test('E — the API reads it through ONE RPC (0211\'s owner-scoped relations bes
   // migration 0212; a declared re-anchor): a fourth read, 0212's owner-scoped list of ONE topic's conversations (the
   // caller's token, the topic and a keyset cursor, a page of 50 and no cap). The set stays exact. Previously: three.
   const rpcs = [...repository.matchAll(/'rpc\/([a-z0-9_]+)'/gu)].map((match) => match[1]).sort();
-  assert.deepEqual(rpcs, ['get_my_thread_conversations_v1', 'get_my_thread_relations_v1', 'get_session_historical_projection_v2', 'get_user_current_personal_world_v1'],
+  // RE-ANCHORED by R3 WP2 (0328, the Product Owner's approval of 2026-12-31; declared): a fifth read, 0328's owner-scoped live map. Previously: four.
+  assert.deepEqual(rpcs, ['get_my_thread_conversations_v1', 'get_my_thread_relations_v1', 'get_session_historical_projection_v2', 'get_session_live_map_v1', 'get_user_current_personal_world_v1'],
     'the V2 projection, the current world, the 0211 relations and the 0212 topic conversations: nothing else');
   // The relations read is the caller's own: their token, a position or nothing, and no identity or role of the API's own.
   assert.match(repository, /'rpc\/get_my_thread_relations_v1', \{\n\s*method: 'POST',\n\s*body: JSON\.stringify\(\{ p_session_id: at\?\.sessionId \?\? null, p_tc: at\?\.tc \?\? null \}\),/u);

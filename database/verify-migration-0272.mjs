@@ -53,6 +53,7 @@ import { createScenarioReport } from './verifier-scenarios.mjs';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { grantableVoiceConsent } from './andeel-voice-0188-anchor.mjs';
 import { createSemanticWorld } from './isr-01-0253-semantic-world.mjs';
+import { CORE_0328 } from './r3-0328-anchor.mjs'; // R3 WP2 (0328, declared: V1's and V2's text lives in a private core)
 
 const URL_ = process.env.DATABASE_URL;
 const a = new pg.Client({ connectionString: URL_ }); // the owner: fixtures, operator acts
@@ -1389,7 +1390,8 @@ async function replayIntegrity(report) {
     await openReplay(w.u, w.s2);
     await reviseWorld(w);
     assert.equal((await digestEquality(w.u)).point_mismatches, 0, 'with the as-of view: equal');
-    const live = (await tone("SELECT pg_get_functiondef('public.get_session_historical_projection_v1(uuid,integer)'::regprocedure) d")).d;
+    // RE-ANCHORED by R3 WP2 (0328, declared): V1's text lives in its core.
+    const live = (await tone('SELECT pg_get_functiondef(coalesce(to_regprocedure($1), $2::regprocedure)) d', [CORE_0328['public.get_session_historical_projection_v1(uuid,integer)'], 'public.get_session_historical_projection_v1(uuid,integer)'])).d;
     const weakened = live.split('projected_focus_bindings_v1(p_session_id, p_tc)').join('projected_focus_bindings_v1(NULL, NULL)');
     assert.notEqual(weakened, live);
     await tq(weakened);

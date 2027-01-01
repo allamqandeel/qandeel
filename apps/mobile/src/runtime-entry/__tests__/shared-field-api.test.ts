@@ -24,9 +24,10 @@ describe('SHARED-VIS-01 — the strict Shared field client', () => {
       { outcome: 'ALLOW', places: [{ ...place, x: '4611686018427387904' }] },
       { outcome: 'ALLOW', places: [{ ...place, author: 'x' }] },
       { outcome: 'ALLOW', places: [place], count: 1 },
-      { outcome: 'ALLOW', places: Array.from({ length: 401 }, () => place) },
       null,
     ]) expect(decodeSharedField(bad).kind).toBe('UNAVAILABLE');
+    // RE-ANCHORED by R3 WP2 (declared; `QAN-BL-VIS-01`): a World of more than 400 places is a World, not a refusal.
+    expect(decodeSharedField({ outcome: 'ALLOW', places: Array.from({ length: 1200 }, () => place) })).toMatchObject({ kind: 'READ', entries: { length: 1200 } });
   });
 
   it('decodes one place with its exact sources, or one neutral ABSENT', () => {

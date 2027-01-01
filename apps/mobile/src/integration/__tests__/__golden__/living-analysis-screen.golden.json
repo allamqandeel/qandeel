@@ -2439,6 +2439,102 @@
            {
             "type": "View",
             "props": {
+             "accessibilityLabel": "Search topics",
+             "accessibilityRole": "button",
+             "accessibilityState": {},
+             "accessibilityValue": {},
+             "accessible": true,
+             "collapsable": false,
+             "focusable": true,
+             "onBlur": "[fn]",
+             "onClick": "[fn]",
+             "onFocus": "[fn]",
+             "onResponderGrant": "[fn]",
+             "onResponderMove": "[fn]",
+             "onResponderRelease": "[fn]",
+             "onResponderTerminate": "[fn]",
+             "onResponderTerminationRequest": "[fn]",
+             "onStartShouldSetResponder": "[fn]",
+             "style": [
+              {
+               "justifyContent": "center",
+               "minHeight": 44,
+               "minWidth": 44
+              },
+              {
+               "flexShrink": 0
+              }
+             ],
+             "testID": "andeel-cosmos-find"
+            },
+            "children": [
+             {
+              "type": "View",
+              "props": {
+               "style": [
+                {
+                 "alignItems": "center",
+                 "backgroundColor": "rgba(11, 13, 26, 0.62)",
+                 "borderColor": "rgba(233, 234, 244, 0.16)",
+                 "borderRadius": 20,
+                 "borderWidth": 0.5,
+                 "justifyContent": "center",
+                 "minHeight": 40,
+                 "minWidth": 44,
+                 "paddingHorizontal": 14
+                },
+                {
+                 "paddingHorizontal": 0
+                }
+               ]
+              },
+              "children": [
+               {
+                "type": "View",
+                "props": {
+                 "style": {
+                  "borderColor": "#E9EAF4",
+                  "borderRadius": 7,
+                  "borderWidth": 1.6,
+                  "height": 13,
+                  "marginBottom": 4,
+                  "marginRight": 4,
+                  "width": 13
+                 }
+                },
+                "children": []
+               },
+               {
+                "type": "View",
+                "props": {
+                 "style": {
+                  "backgroundColor": "#E9EAF4",
+                  "borderRadius": 1,
+                  "height": 1.6,
+                  "position": "absolute",
+                  "transform": [
+                   {
+                    "translateX": 4
+                   },
+                   {
+                    "translateY": 4
+                   },
+                   {
+                    "rotate": "45deg"
+                   }
+                  ],
+                  "width": 7
+                 }
+                },
+                "children": []
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "View",
+            "props": {
              "accessibilityLabel": "Overview",
              "accessibilityRole": "button",
              "accessibilityState": {
@@ -6434,6 +6530,102 @@
              }
             },
             "children": []
+           },
+           {
+            "type": "View",
+            "props": {
+             "accessibilityLabel": "البحث في الموضوعات",
+             "accessibilityRole": "button",
+             "accessibilityState": {},
+             "accessibilityValue": {},
+             "accessible": true,
+             "collapsable": false,
+             "focusable": true,
+             "onBlur": "[fn]",
+             "onClick": "[fn]",
+             "onFocus": "[fn]",
+             "onResponderGrant": "[fn]",
+             "onResponderMove": "[fn]",
+             "onResponderRelease": "[fn]",
+             "onResponderTerminate": "[fn]",
+             "onResponderTerminationRequest": "[fn]",
+             "onStartShouldSetResponder": "[fn]",
+             "style": [
+              {
+               "justifyContent": "center",
+               "minHeight": 44,
+               "minWidth": 44
+              },
+              {
+               "flexShrink": 0
+              }
+             ],
+             "testID": "andeel-cosmos-find"
+            },
+            "children": [
+             {
+              "type": "View",
+              "props": {
+               "style": [
+                {
+                 "alignItems": "center",
+                 "backgroundColor": "rgba(11, 13, 26, 0.62)",
+                 "borderColor": "rgba(233, 234, 244, 0.16)",
+                 "borderRadius": 20,
+                 "borderWidth": 0.5,
+                 "justifyContent": "center",
+                 "minHeight": 40,
+                 "minWidth": 44,
+                 "paddingHorizontal": 14
+                },
+                {
+                 "paddingHorizontal": 0
+                }
+               ]
+              },
+              "children": [
+               {
+                "type": "View",
+                "props": {
+                 "style": {
+                  "borderColor": "#E9EAF4",
+                  "borderRadius": 7,
+                  "borderWidth": 1.6,
+                  "height": 13,
+                  "marginBottom": 4,
+                  "marginRight": 4,
+                  "width": 13
+                 }
+                },
+                "children": []
+               },
+               {
+                "type": "View",
+                "props": {
+                 "style": {
+                  "backgroundColor": "#E9EAF4",
+                  "borderRadius": 1,
+                  "height": 1.6,
+                  "position": "absolute",
+                  "transform": [
+                   {
+                    "translateX": 4
+                   },
+                   {
+                    "translateY": 4
+                   },
+                   {
+                    "rotate": "45deg"
+                   }
+                  ],
+                  "width": 7
+                 }
+                },
+                "children": []
+               }
+              ]
+             }
+            ]
            },
            {
             "type": "View",
@@ -10441,6 +10633,102 @@
            {
             "type": "View",
             "props": {
+             "accessibilityLabel": "Search topics",
+             "accessibilityRole": "button",
+             "accessibilityState": {},
+             "accessibilityValue": {},
+             "accessible": true,
+             "collapsable": false,
+             "focusable": true,
+             "onBlur": "[fn]",
+             "onClick": "[fn]",
+             "onFocus": "[fn]",
+             "onResponderGrant": "[fn]",
+             "onResponderMove": "[fn]",
+             "onResponderRelease": "[fn]",
+             "onResponderTerminate": "[fn]",
+             "onResponderTerminationRequest": "[fn]",
+             "onStartShouldSetResponder": "[fn]",
+             "style": [
+              {
+               "justifyContent": "center",
+               "minHeight": 44,
+               "minWidth": 44
+              },
+              {
+               "flexShrink": 0
+              }
+             ],
+             "testID": "andeel-cosmos-find"
+            },
+            "children": [
+             {
+              "type": "View",
+              "props": {
+               "style": [
+                {
+                 "alignItems": "center",
+                 "backgroundColor": "rgba(11, 13, 26, 0.62)",
+                 "borderColor": "rgba(233, 234, 244, 0.16)",
+                 "borderRadius": 20,
+                 "borderWidth": 0.5,
+                 "justifyContent": "center",
+                 "minHeight": 40,
+                 "minWidth": 44,
+                 "paddingHorizontal": 14
+                },
+                {
+                 "paddingHorizontal": 0
+                }
+               ]
+              },
+              "children": [
+               {
+                "type": "View",
+                "props": {
+                 "style": {
+                  "borderColor": "#E9EAF4",
+                  "borderRadius": 7,
+                  "borderWidth": 1.6,
+                  "height": 13,
+                  "marginBottom": 4,
+                  "marginRight": 4,
+                  "width": 13
+                 }
+                },
+                "children": []
+               },
+               {
+                "type": "View",
+                "props": {
+                 "style": {
+                  "backgroundColor": "#E9EAF4",
+                  "borderRadius": 1,
+                  "height": 1.6,
+                  "position": "absolute",
+                  "transform": [
+                   {
+                    "translateX": 4
+                   },
+                   {
+                    "translateY": 4
+                   },
+                   {
+                    "rotate": "45deg"
+                   }
+                  ],
+                  "width": 7
+                 }
+                },
+                "children": []
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "View",
+            "props": {
              "accessibilityLabel": "Overview",
              "accessibilityRole": "button",
              "accessibilityState": {
@@ -14436,6 +14724,102 @@
              }
             },
             "children": []
+           },
+           {
+            "type": "View",
+            "props": {
+             "accessibilityLabel": "البحث في الموضوعات",
+             "accessibilityRole": "button",
+             "accessibilityState": {},
+             "accessibilityValue": {},
+             "accessible": true,
+             "collapsable": false,
+             "focusable": true,
+             "onBlur": "[fn]",
+             "onClick": "[fn]",
+             "onFocus": "[fn]",
+             "onResponderGrant": "[fn]",
+             "onResponderMove": "[fn]",
+             "onResponderRelease": "[fn]",
+             "onResponderTerminate": "[fn]",
+             "onResponderTerminationRequest": "[fn]",
+             "onStartShouldSetResponder": "[fn]",
+             "style": [
+              {
+               "justifyContent": "center",
+               "minHeight": 44,
+               "minWidth": 44
+              },
+              {
+               "flexShrink": 0
+              }
+             ],
+             "testID": "andeel-cosmos-find"
+            },
+            "children": [
+             {
+              "type": "View",
+              "props": {
+               "style": [
+                {
+                 "alignItems": "center",
+                 "backgroundColor": "rgba(11, 13, 26, 0.62)",
+                 "borderColor": "rgba(233, 234, 244, 0.16)",
+                 "borderRadius": 20,
+                 "borderWidth": 0.5,
+                 "justifyContent": "center",
+                 "minHeight": 40,
+                 "minWidth": 44,
+                 "paddingHorizontal": 14
+                },
+                {
+                 "paddingHorizontal": 0
+                }
+               ]
+              },
+              "children": [
+               {
+                "type": "View",
+                "props": {
+                 "style": {
+                  "borderColor": "#E9EAF4",
+                  "borderRadius": 7,
+                  "borderWidth": 1.6,
+                  "height": 13,
+                  "marginBottom": 4,
+                  "marginRight": 4,
+                  "width": 13
+                 }
+                },
+                "children": []
+               },
+               {
+                "type": "View",
+                "props": {
+                 "style": {
+                  "backgroundColor": "#E9EAF4",
+                  "borderRadius": 1,
+                  "height": 1.6,
+                  "position": "absolute",
+                  "transform": [
+                   {
+                    "translateX": 4
+                   },
+                   {
+                    "translateY": 4
+                   },
+                   {
+                    "rotate": "45deg"
+                   }
+                  ],
+                  "width": 7
+                 }
+                },
+                "children": []
+               }
+              ]
+             }
+            ]
            },
            {
             "type": "View",
@@ -18443,6 +18827,102 @@
            {
             "type": "View",
             "props": {
+             "accessibilityLabel": "Search topics",
+             "accessibilityRole": "button",
+             "accessibilityState": {},
+             "accessibilityValue": {},
+             "accessible": true,
+             "collapsable": false,
+             "focusable": true,
+             "onBlur": "[fn]",
+             "onClick": "[fn]",
+             "onFocus": "[fn]",
+             "onResponderGrant": "[fn]",
+             "onResponderMove": "[fn]",
+             "onResponderRelease": "[fn]",
+             "onResponderTerminate": "[fn]",
+             "onResponderTerminationRequest": "[fn]",
+             "onStartShouldSetResponder": "[fn]",
+             "style": [
+              {
+               "justifyContent": "center",
+               "minHeight": 44,
+               "minWidth": 44
+              },
+              {
+               "flexShrink": 0
+              }
+             ],
+             "testID": "andeel-cosmos-find"
+            },
+            "children": [
+             {
+              "type": "View",
+              "props": {
+               "style": [
+                {
+                 "alignItems": "center",
+                 "backgroundColor": "rgba(11, 13, 26, 0.62)",
+                 "borderColor": "rgba(233, 234, 244, 0.16)",
+                 "borderRadius": 20,
+                 "borderWidth": 0.5,
+                 "justifyContent": "center",
+                 "minHeight": 40,
+                 "minWidth": 44,
+                 "paddingHorizontal": 14
+                },
+                {
+                 "paddingHorizontal": 0
+                }
+               ]
+              },
+              "children": [
+               {
+                "type": "View",
+                "props": {
+                 "style": {
+                  "borderColor": "#E9EAF4",
+                  "borderRadius": 7,
+                  "borderWidth": 1.6,
+                  "height": 13,
+                  "marginBottom": 4,
+                  "marginRight": 4,
+                  "width": 13
+                 }
+                },
+                "children": []
+               },
+               {
+                "type": "View",
+                "props": {
+                 "style": {
+                  "backgroundColor": "#E9EAF4",
+                  "borderRadius": 1,
+                  "height": 1.6,
+                  "position": "absolute",
+                  "transform": [
+                   {
+                    "translateX": 4
+                   },
+                   {
+                    "translateY": 4
+                   },
+                   {
+                    "rotate": "45deg"
+                   }
+                  ],
+                  "width": 7
+                 }
+                },
+                "children": []
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "View",
+            "props": {
              "accessibilityLabel": "Overview",
              "accessibilityRole": "button",
              "accessibilityState": {
@@ -22438,6 +22918,102 @@
              }
             },
             "children": []
+           },
+           {
+            "type": "View",
+            "props": {
+             "accessibilityLabel": "Search topics",
+             "accessibilityRole": "button",
+             "accessibilityState": {},
+             "accessibilityValue": {},
+             "accessible": true,
+             "collapsable": false,
+             "focusable": true,
+             "onBlur": "[fn]",
+             "onClick": "[fn]",
+             "onFocus": "[fn]",
+             "onResponderGrant": "[fn]",
+             "onResponderMove": "[fn]",
+             "onResponderRelease": "[fn]",
+             "onResponderTerminate": "[fn]",
+             "onResponderTerminationRequest": "[fn]",
+             "onStartShouldSetResponder": "[fn]",
+             "style": [
+              {
+               "justifyContent": "center",
+               "minHeight": 44,
+               "minWidth": 44
+              },
+              {
+               "flexShrink": 0
+              }
+             ],
+             "testID": "andeel-cosmos-find"
+            },
+            "children": [
+             {
+              "type": "View",
+              "props": {
+               "style": [
+                {
+                 "alignItems": "center",
+                 "backgroundColor": "rgba(11, 13, 26, 0.62)",
+                 "borderColor": "rgba(233, 234, 244, 0.16)",
+                 "borderRadius": 20,
+                 "borderWidth": 0.5,
+                 "justifyContent": "center",
+                 "minHeight": 40,
+                 "minWidth": 44,
+                 "paddingHorizontal": 14
+                },
+                {
+                 "paddingHorizontal": 0
+                }
+               ]
+              },
+              "children": [
+               {
+                "type": "View",
+                "props": {
+                 "style": {
+                  "borderColor": "#E9EAF4",
+                  "borderRadius": 7,
+                  "borderWidth": 1.6,
+                  "height": 13,
+                  "marginBottom": 4,
+                  "marginRight": 4,
+                  "width": 13
+                 }
+                },
+                "children": []
+               },
+               {
+                "type": "View",
+                "props": {
+                 "style": {
+                  "backgroundColor": "#E9EAF4",
+                  "borderRadius": 1,
+                  "height": 1.6,
+                  "position": "absolute",
+                  "transform": [
+                   {
+                    "translateX": 4
+                   },
+                   {
+                    "translateY": 4
+                   },
+                   {
+                    "rotate": "45deg"
+                   }
+                  ],
+                  "width": 7
+                 }
+                },
+                "children": []
+               }
+              ]
+             }
+            ]
            },
            {
             "type": "View",
@@ -26441,6 +27017,102 @@
            {
             "type": "View",
             "props": {
+             "accessibilityLabel": "البحث في الموضوعات",
+             "accessibilityRole": "button",
+             "accessibilityState": {},
+             "accessibilityValue": {},
+             "accessible": true,
+             "collapsable": false,
+             "focusable": true,
+             "onBlur": "[fn]",
+             "onClick": "[fn]",
+             "onFocus": "[fn]",
+             "onResponderGrant": "[fn]",
+             "onResponderMove": "[fn]",
+             "onResponderRelease": "[fn]",
+             "onResponderTerminate": "[fn]",
+             "onResponderTerminationRequest": "[fn]",
+             "onStartShouldSetResponder": "[fn]",
+             "style": [
+              {
+               "justifyContent": "center",
+               "minHeight": 44,
+               "minWidth": 44
+              },
+              {
+               "flexShrink": 0
+              }
+             ],
+             "testID": "andeel-cosmos-find"
+            },
+            "children": [
+             {
+              "type": "View",
+              "props": {
+               "style": [
+                {
+                 "alignItems": "center",
+                 "backgroundColor": "rgba(11, 13, 26, 0.62)",
+                 "borderColor": "rgba(233, 234, 244, 0.16)",
+                 "borderRadius": 20,
+                 "borderWidth": 0.5,
+                 "justifyContent": "center",
+                 "minHeight": 40,
+                 "minWidth": 44,
+                 "paddingHorizontal": 14
+                },
+                {
+                 "paddingHorizontal": 0
+                }
+               ]
+              },
+              "children": [
+               {
+                "type": "View",
+                "props": {
+                 "style": {
+                  "borderColor": "#E9EAF4",
+                  "borderRadius": 7,
+                  "borderWidth": 1.6,
+                  "height": 13,
+                  "marginBottom": 4,
+                  "marginRight": 4,
+                  "width": 13
+                 }
+                },
+                "children": []
+               },
+               {
+                "type": "View",
+                "props": {
+                 "style": {
+                  "backgroundColor": "#E9EAF4",
+                  "borderRadius": 1,
+                  "height": 1.6,
+                  "position": "absolute",
+                  "transform": [
+                   {
+                    "translateX": 4
+                   },
+                   {
+                    "translateY": 4
+                   },
+                   {
+                    "rotate": "45deg"
+                   }
+                  ],
+                  "width": 7
+                 }
+                },
+                "children": []
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "View",
+            "props": {
              "accessibilityLabel": "نظرة عامة",
              "accessibilityRole": "button",
              "accessibilityState": {
@@ -30438,6 +31110,102 @@
              }
             },
             "children": []
+           },
+           {
+            "type": "View",
+            "props": {
+             "accessibilityLabel": "Search topics",
+             "accessibilityRole": "button",
+             "accessibilityState": {},
+             "accessibilityValue": {},
+             "accessible": true,
+             "collapsable": false,
+             "focusable": true,
+             "onBlur": "[fn]",
+             "onClick": "[fn]",
+             "onFocus": "[fn]",
+             "onResponderGrant": "[fn]",
+             "onResponderMove": "[fn]",
+             "onResponderRelease": "[fn]",
+             "onResponderTerminate": "[fn]",
+             "onResponderTerminationRequest": "[fn]",
+             "onStartShouldSetResponder": "[fn]",
+             "style": [
+              {
+               "justifyContent": "center",
+               "minHeight": 44,
+               "minWidth": 44
+              },
+              {
+               "flexShrink": 0
+              }
+             ],
+             "testID": "andeel-cosmos-find"
+            },
+            "children": [
+             {
+              "type": "View",
+              "props": {
+               "style": [
+                {
+                 "alignItems": "center",
+                 "backgroundColor": "rgba(11, 13, 26, 0.62)",
+                 "borderColor": "rgba(233, 234, 244, 0.16)",
+                 "borderRadius": 20,
+                 "borderWidth": 0.5,
+                 "justifyContent": "center",
+                 "minHeight": 40,
+                 "minWidth": 44,
+                 "paddingHorizontal": 14
+                },
+                {
+                 "paddingHorizontal": 0
+                }
+               ]
+              },
+              "children": [
+               {
+                "type": "View",
+                "props": {
+                 "style": {
+                  "borderColor": "#E9EAF4",
+                  "borderRadius": 7,
+                  "borderWidth": 1.6,
+                  "height": 13,
+                  "marginBottom": 4,
+                  "marginRight": 4,
+                  "width": 13
+                 }
+                },
+                "children": []
+               },
+               {
+                "type": "View",
+                "props": {
+                 "style": {
+                  "backgroundColor": "#E9EAF4",
+                  "borderRadius": 1,
+                  "height": 1.6,
+                  "position": "absolute",
+                  "transform": [
+                   {
+                    "translateX": 4
+                   },
+                   {
+                    "translateY": 4
+                   },
+                   {
+                    "rotate": "45deg"
+                   }
+                  ],
+                  "width": 7
+                 }
+                },
+                "children": []
+               }
+              ]
+             }
+            ]
            },
            {
             "type": "View",
@@ -34529,6 +35297,102 @@
              }
             },
             "children": []
+           },
+           {
+            "type": "View",
+            "props": {
+             "accessibilityLabel": "Search topics",
+             "accessibilityRole": "button",
+             "accessibilityState": {},
+             "accessibilityValue": {},
+             "accessible": true,
+             "collapsable": false,
+             "focusable": true,
+             "onBlur": "[fn]",
+             "onClick": "[fn]",
+             "onFocus": "[fn]",
+             "onResponderGrant": "[fn]",
+             "onResponderMove": "[fn]",
+             "onResponderRelease": "[fn]",
+             "onResponderTerminate": "[fn]",
+             "onResponderTerminationRequest": "[fn]",
+             "onStartShouldSetResponder": "[fn]",
+             "style": [
+              {
+               "justifyContent": "center",
+               "minHeight": 44,
+               "minWidth": 44
+              },
+              {
+               "flexShrink": 0
+              }
+             ],
+             "testID": "andeel-cosmos-find"
+            },
+            "children": [
+             {
+              "type": "View",
+              "props": {
+               "style": [
+                {
+                 "alignItems": "center",
+                 "backgroundColor": "rgba(11, 13, 26, 0.62)",
+                 "borderColor": "rgba(233, 234, 244, 0.16)",
+                 "borderRadius": 20,
+                 "borderWidth": 0.5,
+                 "justifyContent": "center",
+                 "minHeight": 40,
+                 "minWidth": 44,
+                 "paddingHorizontal": 14
+                },
+                {
+                 "paddingHorizontal": 0
+                }
+               ]
+              },
+              "children": [
+               {
+                "type": "View",
+                "props": {
+                 "style": {
+                  "borderColor": "#E9EAF4",
+                  "borderRadius": 7,
+                  "borderWidth": 1.6,
+                  "height": 13,
+                  "marginBottom": 4,
+                  "marginRight": 4,
+                  "width": 13
+                 }
+                },
+                "children": []
+               },
+               {
+                "type": "View",
+                "props": {
+                 "style": {
+                  "backgroundColor": "#E9EAF4",
+                  "borderRadius": 1,
+                  "height": 1.6,
+                  "position": "absolute",
+                  "transform": [
+                   {
+                    "translateX": 4
+                   },
+                   {
+                    "translateY": 4
+                   },
+                   {
+                    "rotate": "45deg"
+                   }
+                  ],
+                  "width": 7
+                 }
+                },
+                "children": []
+               }
+              ]
+             }
+            ]
            },
            {
             "type": "View",
@@ -38660,6 +39524,102 @@
              }
             },
             "children": []
+           },
+           {
+            "type": "View",
+            "props": {
+             "accessibilityLabel": "Search topics",
+             "accessibilityRole": "button",
+             "accessibilityState": {},
+             "accessibilityValue": {},
+             "accessible": true,
+             "collapsable": false,
+             "focusable": true,
+             "onBlur": "[fn]",
+             "onClick": "[fn]",
+             "onFocus": "[fn]",
+             "onResponderGrant": "[fn]",
+             "onResponderMove": "[fn]",
+             "onResponderRelease": "[fn]",
+             "onResponderTerminate": "[fn]",
+             "onResponderTerminationRequest": "[fn]",
+             "onStartShouldSetResponder": "[fn]",
+             "style": [
+              {
+               "justifyContent": "center",
+               "minHeight": 44,
+               "minWidth": 44
+              },
+              {
+               "flexShrink": 0
+              }
+             ],
+             "testID": "andeel-cosmos-find"
+            },
+            "children": [
+             {
+              "type": "View",
+              "props": {
+               "style": [
+                {
+                 "alignItems": "center",
+                 "backgroundColor": "rgba(11, 13, 26, 0.62)",
+                 "borderColor": "rgba(233, 234, 244, 0.16)",
+                 "borderRadius": 20,
+                 "borderWidth": 0.5,
+                 "justifyContent": "center",
+                 "minHeight": 40,
+                 "minWidth": 44,
+                 "paddingHorizontal": 14
+                },
+                {
+                 "paddingHorizontal": 0
+                }
+               ]
+              },
+              "children": [
+               {
+                "type": "View",
+                "props": {
+                 "style": {
+                  "borderColor": "#E9EAF4",
+                  "borderRadius": 7,
+                  "borderWidth": 1.6,
+                  "height": 13,
+                  "marginBottom": 4,
+                  "marginRight": 4,
+                  "width": 13
+                 }
+                },
+                "children": []
+               },
+               {
+                "type": "View",
+                "props": {
+                 "style": {
+                  "backgroundColor": "#E9EAF4",
+                  "borderRadius": 1,
+                  "height": 1.6,
+                  "position": "absolute",
+                  "transform": [
+                   {
+                    "translateX": 4
+                   },
+                   {
+                    "translateY": 4
+                   },
+                   {
+                    "rotate": "45deg"
+                   }
+                  ],
+                  "width": 7
+                 }
+                },
+                "children": []
+               }
+              ]
+             }
+            ]
            },
            {
             "type": "View",
@@ -43105,6 +44065,102 @@
            {
             "type": "View",
             "props": {
+             "accessibilityLabel": "Search topics",
+             "accessibilityRole": "button",
+             "accessibilityState": {},
+             "accessibilityValue": {},
+             "accessible": true,
+             "collapsable": false,
+             "focusable": true,
+             "onBlur": "[fn]",
+             "onClick": "[fn]",
+             "onFocus": "[fn]",
+             "onResponderGrant": "[fn]",
+             "onResponderMove": "[fn]",
+             "onResponderRelease": "[fn]",
+             "onResponderTerminate": "[fn]",
+             "onResponderTerminationRequest": "[fn]",
+             "onStartShouldSetResponder": "[fn]",
+             "style": [
+              {
+               "justifyContent": "center",
+               "minHeight": 44,
+               "minWidth": 44
+              },
+              {
+               "flexShrink": 0
+              }
+             ],
+             "testID": "andeel-cosmos-find"
+            },
+            "children": [
+             {
+              "type": "View",
+              "props": {
+               "style": [
+                {
+                 "alignItems": "center",
+                 "backgroundColor": "rgba(11, 13, 26, 0.62)",
+                 "borderColor": "rgba(233, 234, 244, 0.16)",
+                 "borderRadius": 20,
+                 "borderWidth": 0.5,
+                 "justifyContent": "center",
+                 "minHeight": 40,
+                 "minWidth": 44,
+                 "paddingHorizontal": 14
+                },
+                {
+                 "paddingHorizontal": 0
+                }
+               ]
+              },
+              "children": [
+               {
+                "type": "View",
+                "props": {
+                 "style": {
+                  "borderColor": "#E9EAF4",
+                  "borderRadius": 7,
+                  "borderWidth": 1.6,
+                  "height": 13,
+                  "marginBottom": 4,
+                  "marginRight": 4,
+                  "width": 13
+                 }
+                },
+                "children": []
+               },
+               {
+                "type": "View",
+                "props": {
+                 "style": {
+                  "backgroundColor": "#E9EAF4",
+                  "borderRadius": 1,
+                  "height": 1.6,
+                  "position": "absolute",
+                  "transform": [
+                   {
+                    "translateX": 4
+                   },
+                   {
+                    "translateY": 4
+                   },
+                   {
+                    "rotate": "45deg"
+                   }
+                  ],
+                  "width": 7
+                 }
+                },
+                "children": []
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "View",
+            "props": {
              "accessibilityLabel": "Overview",
              "accessibilityRole": "button",
              "accessibilityState": {
@@ -44935,6 +45991,79 @@
                              "Open the original conversation"
                             ]
                            }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "type": "View",
+                    "props": {
+                     "pointerEvents": "box-none",
+                     "style": {
+                      "paddingHorizontal": 20
+                     },
+                     "testID": "andeel-personal-open-matters"
+                    },
+                    "children": [
+                     {
+                      "type": "View",
+                      "props": {
+                       "accessibilityLabel": "Try again",
+                       "accessibilityRole": "button",
+                       "accessibilityState": {},
+                       "accessibilityValue": {},
+                       "accessible": true,
+                       "collapsable": false,
+                       "focusable": true,
+                       "onBlur": "[fn]",
+                       "onClick": "[fn]",
+                       "onFocus": "[fn]",
+                       "onResponderGrant": "[fn]",
+                       "onResponderMove": "[fn]",
+                       "onResponderRelease": "[fn]",
+                       "onResponderTerminate": "[fn]",
+                       "onResponderTerminationRequest": "[fn]",
+                       "onStartShouldSetResponder": "[fn]",
+                       "style": {
+                        "justifyContent": "center",
+                        "maxWidth": "100%",
+                        "minHeight": 44,
+                        "minWidth": 44
+                       },
+                       "testID": "andeel-personal-open-matters:retry"
+                      },
+                      "children": [
+                       {
+                        "type": "View",
+                        "props": {
+                         "style": {
+                          "alignItems": "center",
+                          "backgroundColor": "rgba(11, 13, 26, 0.62)",
+                          "borderColor": "rgba(233, 234, 244, 0.16)",
+                          "borderRadius": 16,
+                          "borderWidth": 0.5,
+                          "justifyContent": "center",
+                          "minHeight": 32,
+                          "paddingHorizontal": 12
+                         }
+                        },
+                        "children": [
+                         {
+                          "type": "Text",
+                          "props": {
+                           "style": {
+                            "color": "#E9EAF4",
+                            "fontSize": 12,
+                            "lineHeight": 18,
+                            "textAlign": "center"
+                           }
+                          },
+                          "children": [
+                           "Try again"
                           ]
                          }
                         ]
@@ -51107,6 +52236,102 @@
              }
             },
             "children": []
+           },
+           {
+            "type": "View",
+            "props": {
+             "accessibilityLabel": "Search topics",
+             "accessibilityRole": "button",
+             "accessibilityState": {},
+             "accessibilityValue": {},
+             "accessible": true,
+             "collapsable": false,
+             "focusable": true,
+             "onBlur": "[fn]",
+             "onClick": "[fn]",
+             "onFocus": "[fn]",
+             "onResponderGrant": "[fn]",
+             "onResponderMove": "[fn]",
+             "onResponderRelease": "[fn]",
+             "onResponderTerminate": "[fn]",
+             "onResponderTerminationRequest": "[fn]",
+             "onStartShouldSetResponder": "[fn]",
+             "style": [
+              {
+               "justifyContent": "center",
+               "minHeight": 44,
+               "minWidth": 44
+              },
+              {
+               "flexShrink": 0
+              }
+             ],
+             "testID": "andeel-cosmos-find"
+            },
+            "children": [
+             {
+              "type": "View",
+              "props": {
+               "style": [
+                {
+                 "alignItems": "center",
+                 "backgroundColor": "rgba(11, 13, 26, 0.62)",
+                 "borderColor": "rgba(233, 234, 244, 0.16)",
+                 "borderRadius": 20,
+                 "borderWidth": 0.5,
+                 "justifyContent": "center",
+                 "minHeight": 40,
+                 "minWidth": 44,
+                 "paddingHorizontal": 14
+                },
+                {
+                 "paddingHorizontal": 0
+                }
+               ]
+              },
+              "children": [
+               {
+                "type": "View",
+                "props": {
+                 "style": {
+                  "borderColor": "#E9EAF4",
+                  "borderRadius": 7,
+                  "borderWidth": 1.6,
+                  "height": 13,
+                  "marginBottom": 4,
+                  "marginRight": 4,
+                  "width": 13
+                 }
+                },
+                "children": []
+               },
+               {
+                "type": "View",
+                "props": {
+                 "style": {
+                  "backgroundColor": "#E9EAF4",
+                  "borderRadius": 1,
+                  "height": 1.6,
+                  "position": "absolute",
+                  "transform": [
+                   {
+                    "translateX": 4
+                   },
+                   {
+                    "translateY": 4
+                   },
+                   {
+                    "rotate": "45deg"
+                   }
+                  ],
+                  "width": 7
+                 }
+                },
+                "children": []
+               }
+              ]
+             }
+            ]
            },
            {
             "type": "View",

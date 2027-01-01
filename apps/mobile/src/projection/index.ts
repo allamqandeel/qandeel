@@ -56,5 +56,11 @@ export { decodeHistoricalDisclosure, decodeUnavailableBody } from './historical-
 export type { HistoricalDisclosureRequest, HistoricalFetchLike, HistoricalProjectionApiConfig, HistoricalTransportFailure } from './historical-projection-api';
 export { HistoricalProjectionApiClient, HistoricalTransportError } from './historical-projection-api';
 
+export type { LiveMapAnswer } from './historical-projection-api';
+export type { MapPartStore, MapRegion } from './map-parts';
+export { createMapPartStore, detailOf, inspectedNow, isMapAnswer, knowsTopic, recentOf, regionsOf } from './map-parts';
+export type { MapLook, RegionPlanner } from './live-regions';
+export { coversLook, createRegionPlanner, lookOf } from './live-regions';
+
 export type { HistoricalDisclosureEntry } from './historical-projection-cache';
 export { HistoricalDisclosureCache, inspectionKey } from './historical-projection-cache';

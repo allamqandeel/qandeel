@@ -21,10 +21,15 @@
  *    depths are the person's to enter; Replay and its video: SESSION, as v1.2 already does). Knowledge below the ceiling
  *    is approached at the deepest depth allowed, or HOLDS when the camera is already aimed at its topic (the knowledge
  *    motion itself shows it: a GROW on the topic, a forming mark).
+ *
+ * R3 WP2 (AM-04, the approved flexible depth guide): on a surface whose ceiling is below SESSION (Live: the fifth depth),
+ * knowledge is approached at the depth it is understood at (`KNOWLEDGE_DEPTH`): a known conclusion met again in new words, at
+ * the person's words; a conclusion formed or changed, at the conclusion; its evidence changed, at its sources. A depth whose
+ * marks are not drawn yields the next shallower one. The Replay and its video keep SESSION, and every shot they had.
  */
 import type { NasijCamera } from '../core/camera';
 import type { GuidedView } from './path';
-import { APPROACH_LIFT, approachCamera, frameCamera, type GuidedPoint, type ShotKind } from './shots';
+import { APPROACH_LIFT, approachCamera, frameCamera, frameHolds, type GuidedPoint, type ShotKind } from './shots';
 
 /** One committed change of knowledge, in stage ids (`THREAD:<id>`, a rung-2 appearance hit id). */
 export type CameraCue =
@@ -33,9 +38,11 @@ export type CameraCue =
   /** A drawn topic renamed, or the conversation came back to it (MAP-RECOVERY-01 M5). */
   | { readonly kind: 'TOPIC_RENAMED' | 'TOPIC_RETURNED'; readonly topic: string }
   /** Knowledge committed in a topic: `mark`, its appearance's hit id at SESSION (rung 2) when drawn there, else null. */
-  | { readonly kind: 'KNOWLEDGE_ADDED'; readonly topic: string; readonly mark: string | null }
+  | { readonly kind: 'KNOWLEDGE_ADDED'; readonly topic: string; readonly mark: string | null; /** The conclusion was known: these are new words for it. */ readonly known?: boolean }
   /** What a topic's knowledge states was corrected or revised. */
-  | { readonly kind: 'KNOWLEDGE_REVISED'; readonly topic: string }
+  | { readonly kind: 'KNOWLEDGE_REVISED'; readonly topic: string; readonly mark?: string | null }
+  /** R3 WP2: a conclusion stands as it was, on more evidence for or against it. */
+  | { readonly kind: 'EVIDENCE_CHANGED'; readonly topic: string; readonly mark: string | null }
   /** Relations between drawn topics understood (`established`), corrected or withdrawn at this change. */
   | { readonly kind: 'RELATION_CHANGED'; readonly pairs: readonly { readonly a: string; readonly b: string; readonly established: boolean }[] };
 
@@ -49,6 +56,8 @@ export interface CameraSituation {
   readonly aimed: string | null;
   /** The deepest rung a guided shot may reach on this surface. */
   readonly depthCeiling: number;
+  /** R3 WP2 (Live): a framing that cannot hold its topics on one glass is not made; the topic itself is approached. */
+  readonly framesMustHold?: boolean;
 }
 
 export interface GuidedShot {
@@ -60,6 +69,8 @@ export interface GuidedShot {
   readonly rung: number | null;
   /** The topic the camera is aimed at once the shot ends (null: none). */
   readonly aims: string | null;
+  /** R3 WP2: the mark the shot arrives at, when it is not the aimed topic itself. */
+  readonly subject?: string;
   /** A fixed duration (ms) instead of one proportional to the path. */
   readonly fixedMs?: number;
   /** A hold (ms) after the previous shot before this one starts: the reveal is given time to be seen. */
@@ -72,10 +83,22 @@ export const FOLLOW_HOLD_MS = 1600;
 export const FOLLOW_APPEARANCE_MS = 2400;
 const THREAD = 1;
 const SESSION = 2;
+/** R3 WP2 (AM-04): the depth each kind of understanding is met at. */
+export const KNOWLEDGE_DEPTH = Object.freeze({ WORDS: 2, CONCLUSION: 3, EVIDENCE: 4 });
 
 const approachTopic = (situation: CameraSituation, topic: string): GuidedShot | null => {
   const p = situation.pointOf(THREAD, topic);
   return p === null ? null : { kind: 'APPROACH_TOPIC', ids: [topic], to: approachCamera(p, THREAD, APPROACH_LIFT), rung: THREAD, aims: topic };
+};
+
+/** R3 WP2: straight to a conclusion's mark, at `depth` or the deepest shallower one that draws it; null: not on this surface. */
+const approachKnowledge = (situation: CameraSituation, topic: string, mark: string | null | undefined, depth: number): GuidedShot | null => {
+  if (mark == null || situation.depthCeiling <= SESSION) return null;
+  for (let rung = Math.min(depth, situation.depthCeiling); rung >= SESSION; rung -= 1) {
+    const p = situation.pointOf(rung, mark);
+    if (p !== null) return { kind: 'APPROACH_KNOWLEDGE', ids: [mark.split('@')[0]], to: approachCamera(p, rung, 10), rung, aims: topic, subject: mark };
+  }
+  return null;
 };
 
 /** The shots one cue deserves, in order; empty: the camera holds. Pure. */
@@ -85,7 +108,7 @@ export function shotsForCue(cue: CameraCue, situation: CameraSituation): readonl
     case 'TOPIC_ESTABLISHED': {
       if (cue.topicCount >= 3 && cue.topicCount % 3 === 0) {
         const points = situation.topics.map((id) => situation.pointOf(0, id)).filter((p): p is GuidedPoint => p !== null);
-        return [{ kind: 'FRAME_ESTABLISHED_TOPICS', ids: [cue.topic], to: frameCamera(view, points, 1.6), rung: null, aims: null }];
+        if (situation.framesMustHold !== true || frameHolds(view, points)) return [{ kind: 'FRAME_ESTABLISHED_TOPICS', ids: [cue.topic], to: frameCamera(view, points, 1.6), rung: null, aims: null }];
       }
       const shot = approachTopic(situation, cue.topic);
       return shot === null ? [] : [shot];
@@ -96,12 +119,17 @@ export function shotsForCue(cue: CameraCue, situation: CameraSituation): readonl
       const shot = approachTopic(situation, cue.topic);
       return shot === null ? [] : [shot];
     }
+    case 'EVIDENCE_CHANGED':
     case 'KNOWLEDGE_REVISED': {
+      const deep = approachKnowledge(situation, cue.topic, cue.mark, cue.kind === 'EVIDENCE_CHANGED' ? KNOWLEDGE_DEPTH.EVIDENCE : KNOWLEDGE_DEPTH.CONCLUSION);
+      if (deep !== null) return [deep];
       if (cue.topic === situation.aimed) return [];
       const shot = approachTopic(situation, cue.topic);
       return shot === null ? [] : [shot];
     }
     case 'KNOWLEDGE_ADDED': {
+      const deep = approachKnowledge(situation, cue.topic, cue.mark, cue.known === true ? KNOWLEDGE_DEPTH.WORDS : KNOWLEDGE_DEPTH.CONCLUSION);
+      if (deep !== null) return [deep];
       const host = situation.pointOf(SESSION, cue.topic);
       const mark = cue.mark === null ? null : situation.pointOf(SESSION, cue.mark);
       if (situation.depthCeiling >= SESSION && host !== null && mark !== null && cue.mark !== null) {
@@ -120,6 +148,11 @@ export function shotsForCue(cue: CameraCue, situation: CameraSituation): readonl
       const ends = [...new Set(drawn.flatMap((r) => [r.a, r.b]))];
       const points = ends.map((id) => situation.pointOf(0, id)).filter((p): p is GuidedPoint => p !== null);
       if (points.length < 2) return [];
+      if (situation.framesMustHold === true && !frameHolds(view, points)) {
+        // Too far apart for one glass: the camera goes to the related topic itself (the one it is not aimed at).
+        const far = approachTopic(situation, ends.find((id) => id !== situation.aimed) ?? ends[0]);
+        return far === null || !drawn.some((r) => r.established) ? [] : [far];
+      }
       const reveal: GuidedShot = { kind: 'REVEAL_CONNECTION', ids: ends, to: frameCamera(view, points, 1.6), rung: null, aims: null };
       // Task 7: one relation newly established from the topic the camera was aimed at: follow it to the related topic.
       const only = drawn.length === 1 ? drawn[0] : null;

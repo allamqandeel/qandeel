@@ -122,6 +122,12 @@
  * (old sha256 a5e11475…, new fc699f4d…). A structural comparison proved the difference: the `inspection` case only; one
  * View (`collapsable: false`) around the scroller's content and five scroll props on the scroller; with those removed the
  * two recordings are identical.
+ *
+ * R3 WP2 — CONTROLLED RE-ANCHOR (Product Owner, 2026-12-31; the approved contract's Q2 and AM-07): the stage's top controls gain
+ * the search for a topic, and an open topic says what is not clear yet. The golden was regenerated ONCE for them (old sha256
+ * fc699f4d…, new 441c00d7…). Before it was kept, a per-case comparison proved: in 12 of the 13 cases the ONLY difference is one
+ * added control (`andeel-cosmos-find`); `inspection` also gains `andeel-personal-open-matters` (its approved retry here: this
+ * recording has no such route); `stale-projection` is byte-identical. Nothing was removed, moved or changed.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

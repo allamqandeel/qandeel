@@ -102,7 +102,9 @@ const FROZEN = [
   ['apps/mobile/src/living-analysis/LivingAnalysisSurface.tsx', 'd9027f7c6ae3f99d9795f512cf6ded2d6df164f6cc46e6071d26df07ecb1a3e5'],
   ['apps/mobile/src/map/renderer/MapSurface.tsx', '80f43042d3d06066084d5fb9fbe2623222c7ce2be1fffb2d5448148a4c5aff62'],
   ['apps/mobile/src/map/renderer/WorldViewSurface.tsx', 'acf84151abbf02663b569fe2105f8dd85c40062f21f5e9d78b075ab9e6e3c645'],
-  ['apps/mobile/src/map/projection/map-scene.ts', '786ebb669163840421450f388bce887cbc9212389d517fb41d43abb7d0867061'],
+  // R3 WP2 RE-ANCHOR (the same approval, AM-01 / AM-03; a declared re-anchor): the same scene, order, places and refusals, derived
+  // once for a list that did not change instead of at each of the five depths. Previous pin 786ebb66.
+  ['apps/mobile/src/map/projection/map-scene.ts', 'c2b9cf78631c127a2704b47a6ab5bd362a1edfe483877fb8ebd698c5bea83586'],
   ['apps/mobile/src/map/inspection/map-actions.ts', 'e740b74bbc239024858c6c5bfcbf7365c332f9d49e1f6b8e8fbc67c916f2cd2f'],
   ['apps/mobile/src/map/inspection/entitlement.ts', '797a1d7eb934b93c0671a6cd4c1648089840a8662ed61814d5f265b189fc25c1'],
   // S8B-07 CP1-B RE-ANCHOR (2026-11-08, the Product Owner's order on QAN-BL-MOB-05): a Map read whose fetch ENDED without an
@@ -170,13 +172,17 @@ const FROZEN = [
   // acts and test ids are unchanged, and so is Replay. Previous pin: c24bea73.
   // R3 WP3 RE-ANCHOR (`QAN-BL-MOB-07`, 2026-12-31; a declared re-anchor): a topic name that was not kept is said in words beside its
   // field, not only by its border. Nothing else changes, and no Replay surface mounts or reads this composition. Previous pin: 58b64488.
-  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', '95f55cdd30d790862067930a100738d3407ca101ee281c3ab8d44288efdcf7d7'],
+  // R3 WP2 RE-ANCHOR (the Product Owner's approval of 2026-12-31, Q2 / AM-04 / AM-06 / AM-07; a declared re-anchor): the LIVE Personal
+  // screen gains the search for a topic, the topics related to an open one, the words said elsewhere and what is not clear yet, and
+  // moves to a known topic; Replay reaches none of them. Previous pin 95f55cdd.
+  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', 'b5aff76b4f086ea7ea543ce1eb14d69ea2e3172f1a4f387874b39f6dce28b98c'],
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): each Reading carries its served reliance `evidenceChange`; a withheld Reading carries no words of its own and is refused whole otherwise; every frozen field keeps its meaning. Previous pin: 4c3fd718.
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the wire admits the QANDEEL_NAME source. Previous pin f2551300.
   // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-2 - the disclosure wire decodes the WORLD rung's relations strictly (INCOHERENT_FAMILY otherwise). Previous pin a007deae.
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-2 / DEC-14, 2026-12-15; a declared re-anchor): a Thread's origin may be null (a topic kept after its founding conversation was deleted, migration 0256), and only when it is not established in this Session (INCOHERENT_FAMILY otherwise); every other field keeps its meaning. Previous pin f9cfa1fa.
-  ['apps/mobile/src/projection/historical-projection-wire.ts', '71af37d640e439b0cb0b5d5b6119e47304d8f3cbb52cbd5050cca40dc6d8c0d1'],
+  // RE-ANCHORED by R3 WP2 (0328, the Product Owner's approval of 2026-12-31; declared): a topic, Reading or Moment already read and held is not read again; every check stays. Previous pin 71af37d6.
+  ['apps/mobile/src/projection/historical-projection-wire.ts', '00ed9e06e1cec33eb7b6126872cf84b74cb63e4107bdfc5c2d3a13ecafc5f1a7'],
   ['apps/mobile/src/state/store.ts', '3177b9b6a322dc506a5095018b4dd9b14dddacc21bcfd77297decd5dbe62fff3'],
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): DisclosedReading gains `evidenceChange` (null only where the serving projection is the frozen V1 a Replay moment reads) and its `statement` is null exactly when withheld; every other field is unchanged. Previous pin: 8a7dd96e.

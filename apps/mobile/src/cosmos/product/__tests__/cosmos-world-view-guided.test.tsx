@@ -250,3 +250,58 @@ describe('CosmosWorldView — the calm gap (one timer, owned by the view)', () =
     expect(cameraActs(acts)).toEqual([]);
   });
 });
+
+describe('R3 WP2 (AM-04) — the conversation returns to a known topic', () => {
+  it('the topic it turned to is gone to, with no new knowledge; the topic it was already at when the stage opened is not', async () => {
+    const { owner, acts, set, snapshot } = fakeOwner({ attended: 'THREAD:t1' });
+    view = await mount(owner, { guided: true });
+    expect(cameraActs(acts)).toEqual([]);
+    await act(async () => { set({ attended: 'THREAD:t3' }); });
+    expect(snapshot()).toMatchObject({ rung: 1, camera: { cx: 900, cy: 0, scale: 8 } });
+    expect(flies()).toHaveLength(1);
+    await act(async () => { set({ attended: 'THREAD:t3' }); });
+    expect(flies()).toHaveLength(1);
+  });
+
+  it('a topic not drawn yet is waited for, and gone to when it is', async () => {
+    const { owner, acts, set } = fakeOwner({ list: compileStage({ world: 'PERSONAL', rungs: 5, focusId: null, rtl: false, entities: [topic('THREAD:t1', 0, 0)] }) });
+    view = await mount(owner, { guided: true });
+    await act(async () => { set({ attended: 'THREAD:t3' }); });
+    expect(cameraActs(acts)).toEqual([]);
+    await act(async () => { set({ list: LIST }); });
+    expect(flies()).toHaveLength(1);
+  });
+
+  it('the person holds the camera: it is not taken back; the chip offers the way, and only the chip goes', async () => {
+    const { owner, acts, set } = fakeOwner();
+    view = await mount(owner, { guided: true });
+    await act(async () => { (canvas.props!.onGestureStart as () => void)(); });
+    await act(async () => { set({ attended: 'THREAD:t3' }); });
+    expect(cameraActs(acts)).toEqual([]);
+    await act(async () => { fireEvent.press(view!.getByTestId(GUIDED_CAMERA_CHIP_TEST_ID)); });
+    expect(flies()).toHaveLength(1);
+  });
+});
+
+describe('R3 WP2 (AM-02) — where the map opens', () => {
+  it('at the topic spoken of last, when it lies off the glass: placed there, not flown, and still guided', async () => {
+    const { owner, acts, set, snapshot } = fakeOwner({ opensAt: 'THREAD:t3' });
+    view = await mount(owner, { guided: true });
+    expect(snapshot().camera).toEqual({ cx: 900, cy: 0, scale: 1 });
+    expect(canvas.calls.filter((c) => c.kind === 'jumpTo').map((c) => c.args[0])).toEqual([{ cx: 900, cy: 0, scale: 1 }]);
+    expect(flies()).toEqual([]);
+    expect(cameraActs(acts)).toHaveLength(1);
+    // It is not the person's own move: guidance still answers the next knowledge.
+    await act(async () => { set({ motion: [established('THREAD:t1')] }); });
+    expect(flies()).toHaveLength(1);
+  });
+
+  it('nowhere else: a topic already on the glass, one not drawn, or a camera already held moves nothing', async () => {
+    for (const initial of [{ opensAt: 'THREAD:t2' }, { opensAt: 'THREAD:gone' }, { opensAt: null }, { opensAt: 'THREAD:t3', camera: { cx: 40, cy: 0, scale: 1 } }]) {
+      const { owner, acts } = fakeOwner(initial);
+      view = await mount(owner, { guided: true });
+      expect(cameraActs(acts)).toEqual([]);
+      await cleanup();
+    }
+  });
+});

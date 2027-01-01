@@ -780,6 +780,8 @@ const CLASSIFICATION = Object.freeze({
   // above; it adds each Reading's reliance at TC and drops the Materials the owner withdrew, never a Shared body.
   // Previously: 0211's one was last.
   'replay_private.read_my_replay_moment_analysis_v4': EXCLUDES,
+  // RE-ANCHORED by R3 WP2 / 0328 (declared): the member's map in one row reaches a body only through the v2 read's own definer above.
+  'public.list_own_shared_semantic_field_v3': EXCLUDES,
 });
 const PUBLIC_WRAPPER_OF = (name) => `public.${name.split('.')[1]}`;
 /**
@@ -801,6 +803,8 @@ const MAP_RECOVERY_SURFACES = ['replay_private.read_my_replay_moment_analysis_v3
  * unclassified. Where 0212 is not applied, v4 does not exist and v1..v3 are classified exactly as before.
  */
 const ZOOM_SURFACES = ['replay_private.read_my_replay_moment_analysis_v4'];
+/** The member's map in one row exists only where 0328 is applied (R3 WP2). */
+const WHOLE_FIELD_SURFACES = ['public.list_own_shared_semantic_field_v3'];
 const ZOOM_RETIRED_MOMENT_READS = ['replay_private.read_my_replay_moment_analysis_v1', 'replay_private.read_my_replay_moment_analysis_v2',
   'replay_private.read_my_replay_moment_analysis_v3'];
 
@@ -835,7 +839,8 @@ async function verifyDisplaySafety(h, w) {
     WHERE n.nspname = 'public' AND p.proname = 'open_my_replay_selection_v1') AS recovered`);
   const [{ mapped }] = await rows(`SELECT to_regprocedure('replay_private.read_my_replay_moment_analysis_v3(uuid,uuid,integer)') IS NOT NULL AS mapped`);
   const [{ zoomed }] = await rows(`SELECT to_regprocedure('replay_private.read_my_replay_moment_analysis_v4(uuid,uuid,integer)') IS NOT NULL AS zoomed`);
-  const expected = Object.keys(CLASSIFICATION).filter((name) => (recovered ? !RETIRED_REPLAY_STEPS.includes(name) : !RECOVERY_SURFACES.includes(name)))
+  const [{ whole }] = await rows(`SELECT to_regprocedure('public.list_own_shared_semantic_field_v3(uuid,text)') IS NOT NULL AS whole`);
+  const expected = Object.keys(CLASSIFICATION).filter((name) => whole || !WHOLE_FIELD_SURFACES.includes(name)).filter((name) => (recovered ? !RETIRED_REPLAY_STEPS.includes(name) : !RECOVERY_SURFACES.includes(name)))
     .filter((name) => mapped || !MAP_RECOVERY_SURFACES.includes(name))
     .filter((name) => (zoomed ? !ZOOM_RETIRED_MOMENT_READS.includes(name) : !ZOOM_SURFACES.includes(name))).flatMap((name) => (name.startsWith('public.') ? [name] : [name, PUBLIC_WRAPPER_OF(name)])).sort();
   const unclassified = reaching.filter((name) => !expected.includes(name));

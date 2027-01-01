@@ -26,8 +26,7 @@ export type SharedPlaceView =
   | { readonly outcome: 'ABSENT' }
   | { readonly outcome: 'UNAVAILABLE' };
 
-/** The database's bounds: at most 400 places per World read, 24 sources per place. */
-export const SHARED_FIELD_MAX = 400;
+/** The database's bound: 24 sources per place. A World's places have none (R3 WP2). */
 export const SHARED_PLACE_SOURCES_MAX = 24;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
@@ -91,9 +90,10 @@ export class SharedSemanticFieldService {
     if (!UUID.test(worldId)) return Promise.resolve({ outcome: 'UNAVAILABLE' });
     return this.guard(async () => {
       if (!(await this.allowed(token, worldId))) return { outcome: 'UNAVAILABLE' };
-      const rows = await this.rpc<SharedFieldRow>(token, 'list_own_shared_semantic_field_v2', { p_world_id: worldId, p_locale: null });
-      if (rows.length > SHARED_FIELD_MAX) return unavailable();
-      return { outcome: 'ALLOW', places: rows.map(placeOf) };
+      // R3 WP2 (0328; `QAN-BL-VIS-01`): every place the reader may see, in one row; there is no count beyond which one is left out.
+      const [row] = await this.rpc<{ places: unknown }>(token, 'list_own_shared_semantic_field_v3', { p_world_id: worldId, p_locale: null });
+      if (!Array.isArray(row?.places)) return unavailable();
+      return { outcome: 'ALLOW', places: (row.places as SharedFieldRow[]).map(placeOf) };
     });
   }
 

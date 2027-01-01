@@ -253,7 +253,7 @@ function fieldHarness(options: { entry?: 'ALLOW' | 'UNAVAILABLE'; field?: unknow
     request: jest.fn(async (_token: string, path: string, init?: { body?: string }) => {
       calls.push(path);
       bodies.push(init?.body === undefined ? undefined : JSON.parse(init.body));
-      if (path.endsWith('list_own_shared_semantic_field_v2')) return options.field ?? [];
+      if (path.endsWith('list_own_shared_semantic_field_v3')) return [{ places: options.field ?? [] }];
       if (path.endsWith('read_own_shared_semantic_place_v2')) return options.place ?? [];
       return options.sources ?? [];
     }),
@@ -303,7 +303,7 @@ describe('SHARED-VIS-01 — the member reads', () => {
     await served.service.field('token', WORLD);
     await served.service.place('token', WORLD, PLACE);
     expect(served.calls.map((path) => path.split('/').pop())).toEqual([
-      'list_own_shared_semantic_field_v2', 'read_own_shared_semantic_place_v2', 'list_own_shared_semantic_place_sources_v2',
+      'list_own_shared_semantic_field_v3', 'read_own_shared_semantic_place_v2', 'list_own_shared_semantic_place_sources_v2',
     ]);
     expect(served.bodies).toEqual([
       { p_world_id: WORLD, p_locale: null }, { p_world_id: WORLD, p_place_id: PLACE, p_locale: null }, { p_world_id: WORLD, p_place_id: PLACE },

@@ -45,6 +45,7 @@ import { createScenarioReport } from './verifier-scenarios.mjs';
 import { fixtureCall } from './live-call-0189-anchor.mjs';
 import { createSemanticWorld } from './isr-01-0253-semantic-world.mjs';
 import { SESSION_MAP_0326, before0326 } from './r3-0326-anchor.mjs';
+import { before0328, holder0328 } from './r3-0328-anchor.mjs'; // R3 WP2 (0328, declared: V1's and V2's text lives in a private core)
 import { EDITED_0253, LEDGER_READERS_ADDED_0253, RETURNED_0303, declaredEdits0253, returned0303, reverse0253 } from './isr-01-0253-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
@@ -321,7 +322,7 @@ async function snapshot(w, call) {
 async function installPre0253() {
   await owner();
   for (const fn of EDITED_0253) {
-    const live = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d;
+    const live = before0328(fn, (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d);
     // RE-ANCHORED by R3 WP4-A (0326, declared): the pre-0253 session map is the live one without 0326's edits either.
     const before = reverse0253(fn === SESSION_MAP_0326 ? before0326(fn, live) : live, fn);
     assert.ok(!before.includes('0253') && !/current_thread_names_v1|projected_(focus_bindings|unit_results)_v1|thread_in_force_v1|name_revision_at_v1|revision_readable_v1/u.test(before),
@@ -380,7 +381,7 @@ async function verifyCatalogue(report) {
       .map((r) => r['QUERY PLAN']).join('\n');
     assert.ok(!/Function Scan/u.test(plan), 'the relations are inlined into the reader (no Function Scan)');
     for (const fn of EDITED_0253) {
-      const live = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d;
+      const live = before0328(fn, (await one('SELECT pg_get_functiondef($1::regprocedure) d', [fn])).d);
       const edits = declaredEdits0253(fn);
       assert.ok(edits.length > 0, `${fn}: declared edits`);
       // RE-ANCHORED by ARC 2 Stage 6A (0303, declared): four of them read the committed relations again.
@@ -393,7 +394,7 @@ async function verifyCatalogue(report) {
         AND p.pronamespace <> 'cognition_private'::regnamespace
         AND (p.prosrc ~ 'public\\.conversation_thread_semantic_names[^_]' OR p.prosrc ~ 'FROM public\\.conversation_thread_focus_bindings '
              OR p.prosrc ~ 'JOIN public\\.conversation_thread_focus_bindings ' OR p.prosrc ~ 'FROM public\\.conversation_thread_semantic_unit_results '
-             OR p.prosrc ~ 'JOIN public\\.conversation_thread_semantic_unit_results ')`, [EDITED_0253]);
+             OR p.prosrc ~ 'JOIN public\\.conversation_thread_semantic_unit_results ')`, [await Promise.all(EDITED_0253.map((fn) => holder0328(rows, fn)))]);
     assert.deepEqual(raw.map((r) => r.f).filter((f) => !RETURNED_0303.some((fn) => fn.replace('public.', '').startsWith(f.replace('public.', '').split('(')[0]))), [], 'no re-pointed reader reads a raw first name, first binding or unit result');
     assert.ok(LEDGER_READERS_ADDED_0253.length > 0);
     assert.equal(Number((await one("SELECT count(*) n FROM pg_indexes WHERE indexname = 'isr01_semantic_unit_results_focus_idx'")).n), 1, 'the focus index');
@@ -703,7 +704,7 @@ async function verifyBehaviour(report) {
     await openReplay(w.u, w.s2);
     await revision(w, { kind: 'REATTRIBUTION', thread: w.C.id, focus: w.F2 });
     assert.equal((await digestEquality(w.u)).point_mismatches, 0, 'with the as-of view: equal');
-    const live = (await one("SELECT pg_get_functiondef('public.get_session_historical_projection_v1(uuid,integer)'::regprocedure) d")).d;
+    const live = (await one('SELECT pg_get_functiondef($1::regprocedure) d', [await holder0328(rows, 'public.get_session_historical_projection_v1(uuid,integer)')])).d;
     const weakened = live.split('projected_focus_bindings_v1(p_session_id, p_tc)').join('projected_focus_bindings_v1(NULL, NULL)');
     assert.notEqual(weakened, live);
     await q(weakened);

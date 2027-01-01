@@ -1,5 +1,5 @@
 {
-  "about": "What is known to fail, or was not tested, on main. First read at 491785e4 (2026-12-29), last at af4412b0 (2026-12-30). R2. An entry never turns a red result green; it says who owns it and what removes it. Delete the entry in the change that removes the failure.",
+  "about": "What is known to fail, or was not tested, on main. First read at 491785e4 (2026-12-29), last at 16905e74 (2026-12-31). R2. An entry never turns a red result green; it says who owns it and what removes it. Delete the entry in the change that removes the failure.",
   "failures": [
     {
       "workflow": "iOS Targeted Gate (live call)",
@@ -57,6 +57,16 @@
       "owner": "R3",
       "what": "FAIL on af4412b0: the Public World did not open. It passed on the same content in run 52610201093. After the tap on its tab the app stayed in the Personal conversation; the cause is not established, so it is not called an environment failure.",
       "removedBy": "the cause found and corrected, then a passing run"
+    },
+    {
+      "workflow": "iOS World gate (COSMOS stages, touch)",
+      "job": "iOS World gate — iPhone SE (3rd generation)|iPhone 16e en",
+      "case": "P-TAP-RAIL",
+      "kind": "TEST",
+      "item": "QAN-BL-NAV-07",
+      "owner": "R3",
+      "what": "NOT TESTED on 16905e74 (run 52920529031) with P-TAP, F1-RESOLVED, P-PAN and P-PAN-RAIL: after the first tap on the Analysis door the app stayed in the Personal conversation. The same happened on iPhone 17 en at 20b8628e (run 52983839227), where later taps on the same door opened it. The cause is not established.",
+      "removedBy": "one clean run of the cell, or the cause found and corrected"
     }
   ]
 }

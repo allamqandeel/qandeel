@@ -517,7 +517,8 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 4 — Required verification & acceptance · **Severity:** `HIGH` · **Release blocker:** no
 - **Present truth:** No heavy-history or dense-world stress proof was found on the current COSMOS renderer; the entry still describes the I-08B1 world, which no world draws any more. HONOR evidence: 150 emerging marks covered 60% of the width and took taps. **Measured on 2026-12-31 (local database, migrations to `0326`):** when more than 256 topics have a link, `server_read_thread_relations_v1` (`0213`) refuses, and with it both map reads: the Personal map does not open. 256 answered, 257 refused.
-- **Remaining work:** Fix a target history size with the Product Owner, seed it, measure Personal, Shared and Public on a phone, and correct what fails. Part of **Knowledge World Scalability, Navigation & Live Understanding** (Roadmap §5).
+- **Progress (R3 WP2, 2026-12-31; [accepted conditionally as engineering](final-roadmap/ANDEEL_R3_WP3_WP2_INTEGRATION_AND_WP4B_PREPARATION_PO_DECISION_2026-12-31.md), local, not merged):** the target is 1,000 topics in full and 5,000 to open, move and search. `0328` removes the 256 limit and Shared's 400, the phone draws the parts near the camera, and HONOR was measured at 150 to 5,000 topics ([report](final-roadmap/ANDEEL_R3_WP2_CLOSURE_REPORT_v1.md)).
+- **Remaining work:** iPhone; on a phone in WP7: a large Shared World, Timeline, and the camera, Replay, Timeline and video together in a large dense world; in R10: an answer to a touch up to 0.3 s late at 1,000 topics and 0.6 s at 5,000, some drags over 100 ms at 150, memory on other devices, and more than 5,000 topics; Public's field read gives at most 400 topics of one area, in order of place, and says nothing of the rest (Public's own stage). Part of **Knowledge World Scalability, Navigation & Live Understanding** (Roadmap §5).
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 870–913.
 - **Status:** `DEFERRED — OWNED`
 
@@ -540,7 +541,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-MOB-01` — Local `expo-sqlite` Stores Fail After BACK and a Relaunch in the Same Process (`NullPointerException`)
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 2 — Mandatory safety, privacy & reliability · **Severity:** `HIGH` · **Release blocker:** yes
-- **Present truth:** Still present in pattern: five stores hold one SQLiteStorage handle for the process and none reopens it. **R3 WP3 (2026-12-31, local, not merged):** One shared opener now serves the five stores, reopens after a failure, and a lost write is said on screen. Shown on an Android emulator and the HONOR (BACK then relaunch). [Record](final-roadmap/ANDEEL_R3_WP3_CONVERSATIONS_AND_CONTINUITY_RECORD_v1.md).
+- **Present truth:** Still present in pattern: five stores hold one SQLiteStorage handle for the process and none reopens it. **R3 WP3 (2026-12-31; merged, pull request 456):** One shared opener now serves the five stores, reopens after a failure, and a lost write is said on screen. Shown on an Android emulator and the HONOR (BACK then relaunch). [Record](final-roadmap/ANDEEL_R3_WP3_CONVERSATIONS_AND_CONTINUITY_RECORD_v1.md).
 - **Remaining work:** Merge.
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 3930–3949.
 - **Status:** `DEFERRED — OWNED`
@@ -548,7 +549,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-MOB-02` — Written Composer on Android: the Last Composing Word Returns at the Start of the Next Message
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 2 — Mandatory safety, privacy & reliability · **Severity:** `MEDIUM` · **Release blocker:** no
-- **Present truth:** Not corrected: the composer is a plain controlled TextInput cleared through its value; nothing ends the keyboard composition. **R3 WP0 (2026-12-30):** cause shown on an Android emulator: text typed before the app clears the field brings the old word back, or loses the first typed letters ([report](final-roadmap/ANDEEL_R3_WP0_DIAGNOSTIC_REPORT_v1.md)). **R3 WP3 (2026-12-31, local, not merged):** The sent word no longer returns, in more than 50 sends on an Android emulator (Gboard) and 6 on the HONOR (SwiftKey). [Record](final-roadmap/ANDEEL_R3_WP3_CONVERSATIONS_AND_CONTINUITY_RECORD_v1.md).
+- **Present truth:** Not corrected: the composer is a plain controlled TextInput cleared through its value; nothing ends the keyboard composition. **R3 WP0 (2026-12-30):** cause shown on an Android emulator: text typed before the app clears the field brings the old word back, or loses the first typed letters ([report](final-roadmap/ANDEEL_R3_WP0_DIAGNOSTIC_REPORT_v1.md)). **R3 WP3 (2026-12-31; merged, pull request 456):** The sent word no longer returns, in more than 50 sends on an Android emulator (Gboard) and 6 on the HONOR (SwiftKey). [Record](final-roadmap/ANDEEL_R3_WP3_CONVERSATIONS_AND_CONTINUITY_RECORD_v1.md).
 - **Remaining work:** Merge.
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 4032–4052.
 - **Status:** `DEFERRED — OWNED`
@@ -572,8 +573,8 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-VIS-06` — Personal World: Topic Names Crowd Each Other Where Topics Gather, and Choosing a Topic or Moving Between Topics Is Hard
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `MEDIUM` · **Release blocker:** no
-- **Present truth:** Not addressed: the only commits to COSMOS since Task 11 are the brand rename.
-- **Remaining work:** A label and selection rule for crowded areas that hides no topic, on both platforms, with the Product Owner's acceptance. Part of **Knowledge World Scalability, Navigation & Live Understanding** (Roadmap §5).
+- **Present truth:** Addressed in R3 WP2 (2026-12-31; local, not merged): a drawn name opens its topic, a touch between close topics brings the map closer, topics are found by name and by relation, and relation lines calm where they crowd ([report](final-roadmap/ANDEEL_R3_WP2_CLOSURE_REPORT_v1.md)).
+- **Remaining work:** The Product Owner's acceptance on the phone, and iPhone. Part of **Knowledge World Scalability, Navigation & Live Understanding** (Roadmap §5).
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 7885–7907.
 - **Status:** `DEFERRED — OWNED`
 
@@ -588,7 +589,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-MOB-07` — iOS: the First Screen Says Nothing When the Server Is Unreachable or Its Certificate Is Not Trusted
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `LOW` · **Release blocker:** no
-- **Present truth:** Start-up phases other than sign-in still show a technical line, start-up failure offers no retry or way out, there is no app-wide offline state, and the call button is shown while calls are closed (`ProductRoot.tsx:94-111,186-215`; `call/CallViews.tsx:55-76`). **R3 WP3 (2026-12-31, local, not merged):** Words, a retry and a way out for starting, unreachable, gone and failed; a 15-second limit on an unanswered start; no call button where the build or phone cannot call; a topic name that was not saved says so. [Record](final-roadmap/ANDEEL_R3_WP3_CONVERSATIONS_AND_CONTINUITY_RECORD_v1.md).
+- **Present truth:** Start-up phases other than sign-in still show a technical line, start-up failure offers no retry or way out, there is no app-wide offline state, and the call button is shown while calls are closed (`ProductRoot.tsx:94-111,186-215`; `call/CallViews.tsx:55-76`). **R3 WP3 (2026-12-31; merged, pull request 456):** Words, a retry and a way out for starting, unreachable, gone and failed; a 15-second limit on an unanswered start; no call button where the build or phone cannot call; a topic name that was not saved says so. [Record](final-roadmap/ANDEEL_R3_WP3_CONVERSATIONS_AND_CONTINUITY_RECORD_v1.md).
 - **Remaining work:** Merge; proof on the iPhone, its first launch with the local-network question included.
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 8480–8500.
 - **Status:** `DEFERRED — OWNED`
@@ -663,7 +664,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-NAV-07` — iPhone: a Tap on a World Tab Leaves the App in the Personal Conversation
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 4 — Required verification & acceptance · **Severity:** `MEDIUM` · **Release blocker:** no
-- **Present truth:** Seen twice on `main` `af4412b0` (run 52645834439, 2026-12-30), on iPhone 17 simulators. **Public World, English: FAIL** (`testPublicSearchExecutedWhileTheSectionListIsOpenShowsItsAnswer`). **Shared World, Arabic: `S-TAP` and, after it, `S-EXPANDED`, `S-SOURCES` and `S-CONV-ENTRY` NOT TESTED.** In both, the last picture shows the app working, still in the Personal conversation, after a tap on the World's tab. The same cases passed on the same content in run 52610201093. **The cause is not established:** the tap may not have reached the app, or the app may have ignored it. It is not recorded as an environment failure. **R3 WP0 (2026-12-30):** Arabic: the simulator dropped the touch before the app. English: the tap was aimed correctly and nothing changed; the gate keeps no touch record for it, so its cause is still open ([report](final-roadmap/ANDEEL_R3_WP0_DIAGNOSTIC_REPORT_v1.md)).
+- **Present truth:** Seen twice on `main` `af4412b0` (run 52645834439, 2026-12-30), on iPhone 17 simulators. **Public World, English: FAIL** (`testPublicSearchExecutedWhileTheSectionListIsOpenShowsItsAnswer`). **Shared World, Arabic: `S-TAP` and, after it, `S-EXPANDED`, `S-SOURCES` and `S-CONV-ENTRY` NOT TESTED.** In both, the last picture shows the app working, still in the Personal conversation, after a tap on the World's tab. The same cases passed on the same content in run 52610201093. **The cause is not established:** the tap may not have reached the app, or the app may have ignored it. It is not recorded as an environment failure. **R3 WP0 (2026-12-30):** Arabic: the simulator dropped the touch before the app. English: the tap was aimed correctly and nothing changed; the gate keeps no touch record for it, so its cause is still open ([report](final-roadmap/ANDEEL_R3_WP0_DIAGNOSTIC_REPORT_v1.md)). **The same sign on the Analysis door (`p-door`), before and after WP3:** `main` `16905e74`, iPhone SE (run 52920529031), and pull request 456 at `20b8628e`, iPhone 17 English (run 52983839227): the tap is recorded as done, the Personal conversation stays, and `P-TAP-RAIL`, `P-TAP`, `F1-RESOLVED`, `P-PAN` and `P-PAN-RAIL` are NOT TESTED. Later taps on the same door in the same run open it.
 - **Remaining work:** Find out whether the tap reached the app. If it did, correct the app; if not, correct the way the gate taps, without removing or loosening a case.
 - **Done when:** The cause is written with its evidence, and the five cases pass in one run of each cell. Until then `QAN-BL-CI-04` holds the release.
 - **Source:** Decision of 2026-12-30 (R2 final integration, "الالتزامات المتبقية"). Admitted by R2 (2026-12-30).
@@ -672,8 +673,8 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-CONV-01` — Stop a Reply While It Is Being Written
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `MEDIUM` · **Release blocker:** yes
-- **Present truth:** The server can cancel a turn; the app has no control for it. **R3 WP3 (2026-12-31, local, not merged):** The control is in the written conversation; the server ends the reply and aborts the provider request. [Record](final-roadmap/ANDEEL_R3_WP3_CONVERSATIONS_AND_CONTINUITY_RECORD_v1.md).
-- **Remaining work:** Merge; proof on the iPhone (WP7); proof that the real provider stops generating, where it supports that; a study of stopping a spoken reply (stopping the sound is not stopping the generation) before any change. Several servers: `QAN-BL-CAP-01`. All before launch ([decision](final-roadmap/ANDEEL_R3_WP3_COPY_APPROVAL_AND_OUTSTANDING_DECISIONS_PO_DECISION_2026-12-31.md) §3).
+- **Present truth:** The server can cancel a turn; the app has no control for it. **R3 WP3 (2026-12-31; merged, pull request 456):** The control is in the written conversation; the server ends the reply and aborts the provider request. [Record](final-roadmap/ANDEEL_R3_WP3_CONVERSATIONS_AND_CONTINUITY_RECORD_v1.md).
+- **Remaining work:** Proof on the iPhone (WP7); proof that the real provider stops generating, where it supports that; a study of stopping a spoken reply (stopping the sound is not stopping the generation) before any change. Several servers: `QAN-BL-CAP-01`. All before launch ([decision](final-roadmap/ANDEEL_R3_WP3_COPY_APPROVAL_AND_OUTSTANDING_DECISIONS_PO_DECISION_2026-12-31.md) §3).
 - **Done when:** A person stops a reply on both phones; nothing continues in the background and nothing is claimed as said.
 - **Source:** Decision D-05 (2026-12-29); `conversation.controller.ts:70-73`. Admitted by R1 (2026-12-29).
 - **Status:** `DEFERRED — OWNED`
@@ -681,7 +682,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-CONV-02` — A New Visit Opens the Last Conversation, and an Empty Conversation Is Recorded Before Any Interaction
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `MEDIUM` · **Release blocker:** no
-- **Present truth:** A cold start resumes the last conversation (T-13, decision D-2 of 2026-11-20). Each new conversation is written to the database before the person says anything. A typed draft lives in memory only and is lost when the app is closed. **R3 WP3 (2026-12-31, local, not merged):** Implemented as contract V2 §5.1 states, with migration `0327`; on the HONOR ten openings make no record, and drafts survive a closed app. [Record](final-roadmap/ANDEEL_R3_WP3_CONVERSATIONS_AND_CONTINUITY_RECORD_v1.md).
+- **Present truth:** A cold start resumes the last conversation (T-13, decision D-2 of 2026-11-20). Each new conversation is written to the database before the person says anything. A typed draft lives in memory only and is lost when the app is closed. **R3 WP3 (2026-12-31; merged, pull request 456):** Implemented as contract V2 §5.1 states, with migration `0327`; on the HONOR ten openings make no record, and drafts survive a closed app. [Record](final-roadmap/ANDEEL_R3_WP3_CONVERSATIONS_AND_CONTINUITY_RECORD_v1.md).
 - **Remaining work:** Merge; proof on the iPhone.
 - **Done when:** On both phones a new visit opens an empty conversation, repeated visits without interaction create no record, and no conversation or draft is lost in the cases above.
 - **Source:** [Decision of 2026-12-30](final-roadmap/ANDEEL_R3_DIRECTION_AND_E1_POSTPONEMENT_PO_DECISION_2026-12-30.md) §4.
@@ -1336,7 +1337,7 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 
 - **Owner:** `R9a — AI Economy & Cost Audit` · **Class:** 3 — Production & launch readiness · **Severity:** `HIGH` · **Release blocker:** yes
 - **Present truth:** No reviewed rates for the providers in use are registered in the cost ledger.
-- **Remaining work:** Rates; the measured cost of text, voice, calls, knowledge, Replay and hosting for light, normal and heavy use; cache reuse. **Mandatory in R3 WP4-B, before launch ([decision](final-roadmap/ANDEEL_R3_WP3_COPY_APPROVAL_AND_OUTSTANDING_DECISIONS_PO_DECISION_2026-12-31.md) §2):** after each exchange the background reading sends the whole conversation again (migration `0066`), so the cost of a long conversation grows roughly with the square of its length. WP4-B measures and corrects it with no limit on length, no summary that loses meaning or evidence and no second knowledge store, and compares quality, cost and speed before and after. The full audit stays in R9a.
+- **Remaining work:** Rates; the measured cost of text, voice, calls, knowledge, Replay and hosting for light, normal and heavy use; cache reuse. **Mandatory in R3 WP4-B, before launch ([decision](final-roadmap/ANDEEL_R3_WP3_COPY_APPROVAL_AND_OUTSTANDING_DECISIONS_PO_DECISION_2026-12-31.md) §2; measured growth and a proposed correction in the [WP4-B proposal](final-roadmap/ANDEEL_R3_WP4B_CONTRACT_PROPOSAL_v1.md) §3, [approved with amendments](final-roadmap/ANDEEL_R3_WP3_MERGE_WP2_INTEGRATION_AND_WP4B_AUTHORIZATION_PO_DECISION_2026-12-31.md) §4, not built yet):** after each exchange the background reading sends the whole conversation again (migration `0066`), so the cost of a long conversation grows roughly with the square of its length. WP4-B measures and corrects it with no limit on length, no summary that loses meaning or evidence and no second knowledge store, and compares quality, cost and speed before and after. The full audit stays in R9a.
 - **Carries:** `QAN-BL-INTEL-23` (§6.1)
 - **Done when:** A month of each use has a measured cost.
 - **Source:** Decision §10 R9a. Admitted by R1 (2026-12-29).
@@ -1728,7 +1729,7 @@ Generated from the index; the governance check recomputes them.
 - `MERGED — CARRIED`: 45
 - `CLOSED — TOMBSTONE`: 86
 - **Open release blockers:** 58
-- **Next database migration:** `0328` (`0326` is on `main`; `0327`, R3 WP3, is written, local, not merged)
+- **Next database migration:** `0329` (`0327` is on `main`; `0328`, R3 WP2, is written, local, not merged)
 
 ---
 

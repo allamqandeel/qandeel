@@ -200,6 +200,7 @@
     "prove:forward-dispatch:postgrest": "node --env-file-if-exists=.env database/prove-0166-forward-dispatch-postgrest.mjs",
     "prove:export-bundle:postgrest": "node --env-file-if-exists=.env database/prove-0168-export-bundle-postgrest.mjs",
     "prove:voice-media-lifecycle:postgrest": "node --env-file-if-exists=.env database/prove-0185-voice-media-lifecycle-postgrest.mjs",
+    "prove:live-map:postgrest": "node --env-file-if-exists=.env database/verify-migration-0328.mjs --wire",
     "prove:personal-voice-notes:postgrest": "node --env-file-if-exists=.env database/prove-0186-voice-notes-postgrest.mjs",
     "prove:andeel-voice-listen:integration": "node --env-file-if-exists=.env database/prove-0187-listen-fake-vertex.mjs",
     "verify:supabase-default-privilege-drift:integration": "node --env-file-if-exists=.env database/verify-migration-0133.mjs",

@@ -1,6 +1,6 @@
 # ANDEEL — R3 WP3 — Conversations & App Continuity — Record v1 (2026-12-31)
 
-**Status:** READY FOR CLOSURE — implemented and checked locally; not pushed, not merged. [Closure report](ANDEEL_R3_WP3_CLOSURE_REPORT_v1.md). Product Owner authorization of 2026-12-31: parallel local work, with no
+**Status:** CONDITIONALLY ACCEPTED AND ENGINEERING CLOSED — merged on 2026-12-31, pull request 456, `4ccc0330` ([decision](ANDEEL_R3_WP3_MERGE_WP2_INTEGRATION_AND_WP4B_AUTHORIZATION_PO_DECISION_2026-12-31.md) §1), with two named checks not passed ([checks report](ANDEEL_R3_WP3_PR456_CHECKS_REPORT_v1.md)). [Closure report](ANDEEL_R3_WP3_CLOSURE_REPORT_v1.md). Product Owner authorization of 2026-12-31: parallel local work, with no
 push, pull request, CI or paid test. **Contract:** [R3 V2](ANDEEL_R3_EXECUTION_CONTRACT_v2.md) WP3 and §5.1. **Branch:** `r3/wp3-conversations-continuity`.
 **Base:** the head of pull request 455, whose content equals `main` at `aa94f8a8`. **Cost:** USD 0.00. **Migration:** `0327`.
 

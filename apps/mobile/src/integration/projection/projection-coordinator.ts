@@ -58,11 +58,19 @@ import {
   inspectionKey,
   type HistoricalDisclosure,
   type HistoricalDisclosureCache,
+  coversLook,
+  inspectedNow,
+  createRegionPlanner,
+  detailOf,
+  regionsOf,
   type HistoricalInspectionRequest,
+  type MapLook,
+  type MapPartStore,
+  type MapRegion,
   type HistoricalProjectionApiClient,
 } from '../../projection';
 import { decodeInspectionRef, type MapProjectionRequest } from '../../map';
-import type { InspectionRef } from '../../state';
+import { SEMANTIC_DEPTHS, type InspectionRef, type SessionPosition } from '../../state';
 
 /**
  * COSMOS-FINAL-01 F-1 — a Map projection request, optionally asked about the inspection the reader holds
@@ -105,6 +113,11 @@ export interface ProjectionCoordinatorOptions {
   readonly createProjectionClient: (accessToken: string) => HistoricalProjectionApiClient;
   /** Whether this coordinator's runtime generation is still the current one. */
   readonly isCurrent: () => boolean;
+  /**
+   * R3 WP2 (AM-02): the parts this person's phone holds, and where the canonical camera rests (null: nothing addressable). With
+   * them the five depths are one read, of what is around the camera. Absent: one plain read per depth, as before.
+   */
+  readonly live?: { readonly parts: MapPartStore; readonly look: () => (MapLook & { readonly tc: SessionPosition }) | null };
 }
 
 /** Why a fetch did not happen, or what it produced. Technical throughout; never a semantic claim. */
@@ -129,6 +142,15 @@ export interface ProjectionCoordinator {
   ensure(request: ProjectionRequest): Promise<ProjectionFetchOutcome>;
   /** Re-fetch a key whose held value the cache has invalidated. Same gate, same identity proof. */
   refresh(request: ProjectionRequest): Promise<ProjectionFetchOutcome>;
+  /**
+   * R3 WP2 (AM-02): the camera came to rest. What is known around it is asked for when it is not here yet; otherwise nothing is.
+   */
+  look(): void;
+  /**
+   * R3 WP2 (AM-02, AM-04): what is known where the camera is about to go, asked for before it travels. Settles when it is here (true),
+   * or when it could not be read (false); it never holds the camera by itself.
+   */
+  prepare(to: MapLook): Promise<boolean>;
   /**
    * MAP-RECOVERY-01 (M4): a kept topic rename — every disclosure this Session holds (or is still fetching) at a position
    * other than `tc` is forgotten, so no position keeps showing the old name; a later read of it asks again.
@@ -165,7 +187,8 @@ function answers(disclosure: HistoricalDisclosure, request: ProjectionRequest): 
 }
 
 export function createProjectionCoordinator(options: ProjectionCoordinatorOptions): ProjectionCoordinator {
-  const { sessionId, cache, authGeneration, credential, createProjectionClient, isCurrent } = options;
+  const { sessionId, cache, authGeneration, credential, createProjectionClient, isCurrent, live } = options;
+  const planner = createRegionPlanner();
 
   /** key -> the epoch of the most recent request issued for it. The whole staleness rule. */
   const latest = new Map<string, number>();
@@ -179,7 +202,34 @@ export function createProjectionCoordinator(options: ProjectionCoordinatorOption
     for (const listener of Array.from(listeners)) listener();
   };
 
-  async function issue(request: ProjectionRequest): Promise<ProjectionFetchOutcome> {
+  /** R3 WP2: the one live-map read on its way, and the depths waiting for it. Every depth it answers is held at once. */
+  let reading: { readonly tc: number; readonly done: Promise<ProjectionFetchOutcome> } | null = null;
+  const mapped = (request: ProjectionRequest): boolean => live !== undefined && live.parts.server !== 'PLAIN' && request.inspection === undefined;
+  const readMap = (request: ProjectionRequest, regions: readonly MapRegion[]): Promise<ProjectionFetchOutcome> => {
+    const own: NonNullable<typeof reading> = { tc: request.tc, done: issue(request, regions).then((outcome) => {
+      if (reading === own) reading = null;
+      // The camera may have moved on meanwhile. A read that failed is not asked again until something changes.
+      if (outcome === 'FETCHED') lookAgain();
+      return outcome;
+    }) };
+    reading = own;
+    return own.done;
+  };
+  const regionsHere = (tc: number): readonly MapRegion[] => { const at = live?.look() ?? null; return at === null || at.tc !== tc ? [] : planner.look(at); };
+  /** The open or pinned position's held world, when it was read by region and is not whole. */
+  const partial = (tc: number): readonly MapRegion[] | null => {
+    const held = cache.lookup(sessionId, tc, 'SOURCE_PROVENANCE');
+    return held.status !== 'FETCHED' || detailOf(held.value) === null ? null : regionsOf(held.value);
+  };
+  function lookAgain(): void {
+    if (live === undefined || retired || reading !== null || !isCurrent()) return;
+    const at = live.look();
+    const held = at === null ? null : partial(at.tc);
+    if (at === null || held === null || coversLook(held, at)) return;
+    void readMap({ sessionId, tc: at.tc, depth: 'WORLD' }, planner.look(at));
+  }
+
+  async function issue(request: ProjectionRequest, regions: readonly MapRegion[] | null = null): Promise<ProjectionFetchOutcome> {
     if (retired || !isCurrent()) return 'RETIRED';
     // A request for another Session cannot be built from this bundle at all: the Session is the
     // bundle's, not the caller's, so a foreign viewpoint is refused before a URL exists.
@@ -190,17 +240,21 @@ export function createProjectionCoordinator(options: ProjectionCoordinatorOption
     // A credential belonging to a replaced identity never authorizes a request for this bundle.
     if (held.authGeneration !== authGeneration) return 'RETIRED';
 
-    const key = keyOf(request);
+    // R3 WP2: reads of the live map answer every depth, so they supersede each other whatever depth asked.
+    const key = regions === null ? keyOf(request) : [request.sessionId, String(request.tc), 'MAP'].join(' ');
     const epoch = (epochs += 1);
     latest.set(key, epoch);
 
     // Built here, immediately before the request, from the credential read one line above.
     const client = createProjectionClient(held.accessToken);
 
-    let disclosure: HistoricalDisclosure;
+    // R3 WP2 (AM-03): where the live map is read by part, a question about an inspection is too: every part is held, so opening a
+    // topic costs its answer, not the world again.
+    const about = request.inspection !== undefined && live?.parts.server === 'MAP' ? partial(request.tc) : null;
+    let disclosures: readonly HistoricalDisclosure[];
     try {
-      disclosure = await client.fetchDisclosure(request.sessionId,
-        request.inspection === undefined ? { tc: request.tc, depth: request.depth } : { tc: request.tc, depth: request.depth, inspection: request.inspection });
+      const asked = request.inspection === undefined ? { tc: request.tc, depth: request.depth } : { tc: request.tc, depth: request.depth, inspection: request.inspection };
+      disclosures = regions === null && about === null ? [await client.fetchDisclosure(request.sessionId, asked)] : (await client.fetchLiveMap(request.sessionId, asked, regions ?? about ?? [])).disclosures;
     } catch (cause) {
       // The gate applies to a refusal exactly as it does to a success: a typed refusal that lost the
       // race describes a viewpoint whose answer has already been superseded, and writing it would
@@ -209,7 +263,7 @@ export function createProjectionCoordinator(options: ProjectionCoordinatorOption
       if (latest.get(key) !== epoch) return 'STALE';
       latest.delete(key);
       if (cause instanceof HistoricalTransportError && cause.failure.kind === 'UNAVAILABLE') {
-        cache.holdUnavailable(request.sessionId, request.tc, request.depth, cause.failure.code, request.inspection);
+        for (const depth of regions === null ? [request.depth] : SEMANTIC_DEPTHS) cache.holdUnavailable(request.sessionId, request.tc, depth, cause.failure.code, request.inspection);
         changed();
         return 'UNAVAILABLE';
       }
@@ -220,17 +274,17 @@ export function createProjectionCoordinator(options: ProjectionCoordinatorOption
 
     if (retired || !isCurrent()) return 'RETIRED';
     if (latest.get(key) !== epoch) return 'STALE';
-    if (!answers(disclosure, request)) {
+    if (!disclosures.some((disclosure) => answers(disclosure, request))) {
       latest.delete(key);
       return 'IDENTITY_MISMATCH';
     }
     latest.delete(key);
-    cache.hold(disclosure, request.inspection);
+    for (const disclosure of disclosures) cache.hold(disclosure, request.inspection);
     changed();
     return 'FETCHED';
   }
 
-  return {
+  const coordinator: ProjectionCoordinator = {
     ensure(request) {
       if (retired || !isCurrent()) return Promise.resolve<ProjectionFetchOutcome>('RETIRED');
       if (request.sessionId !== sessionId) return Promise.resolve<ProjectionFetchOutcome>('IDENTITY_MISMATCH');
@@ -242,11 +296,34 @@ export function createProjectionCoordinator(options: ProjectionCoordinatorOption
       if (cache.lookup(request.sessionId, request.tc, request.depth, request.inspection).status !== 'NOT_FETCHED') {
         return Promise.resolve<ProjectionFetchOutcome>('ALREADY_HELD');
       }
-      return issue(request);
+      if (!mapped(request)) return issue(request);
+      // One read answers every depth: another depth of the same position waits for the one on its way. A server that answers
+      // plainly gave that depth alone, so this one is then asked for itself.
+      const waiting = reading;
+      if (waiting !== null && waiting.tc === request.tc) {
+        return waiting.done.then((outcome) => (outcome === 'FETCHED' ? coordinator.ensure(request) : outcome));
+      }
+      return readMap(request, regionsHere(request.tc));
     },
 
     refresh(request) {
-      return issue(request);
+      return mapped(request) ? readMap(request, regionsHere(request.tc)) : issue(request);
+    },
+
+    look: lookAgain,
+
+    async prepare(to) {
+      for (let tries = 0; tries < 3; tries += 1) {
+        const at = live?.look() ?? null;
+        if (live === undefined || retired || !isCurrent() || at === null) return false;
+        const held = partial(at.tc);
+        if (held === null && cache.lookup(sessionId, at.tc, 'WORLD').status === 'FETCHED') return true; // a whole world: everything is here
+        if (held !== null && coversLook(held, to)) return true;
+        const regions = planner.ahead(to);
+        const outcome = reading !== null ? await reading.done : await readMap({ sessionId, tc: at.tc, depth: 'WORLD' }, regions);
+        if (outcome === 'NOT_FETCHED' || outcome === 'RETIRED' || outcome === 'NOT_AUTHENTICATED') return false;
+      }
+      return false;
     },
 
     forgetOtherPositions(tc) {
@@ -275,13 +352,15 @@ export function createProjectionCoordinator(options: ProjectionCoordinatorOption
       listeners.clear();
     },
   };
+  return coordinator;
 }
 
 /**
  * COSMOS-FINAL-01 F-1 — the ONE rule for what a viewpoint's inspection-reading surfaces (T-04's context, T-08's chrome)
  * read from the one cache: the inspected V when it is held for the inspection asked NOW (its key is that inspection,
  * so an answer about an earlier one is never read), otherwise the plain V. Both are the same disclosure; the inspected
- * one adds the server's answer about the inspection. Nothing is fetched here and nothing is merged.
+ * one adds the server's answer about the inspection. R3 WP2: where the map is read by region, that answer is read with the
+ * plain V of the same state of knowledge, which knows the regions read since. Nothing is fetched here.
  */
 export function heldContextEntry(
   cache: HistoricalDisclosureCache,
@@ -290,7 +369,10 @@ export function heldContextEntry(
 ): ReturnType<HistoricalDisclosureCache['lookup']> {
   if (inspection !== null && inspection !== undefined) {
     const inspected = cache.lookup(request.sessionId, request.tc, request.depth, inspection);
-    if (inspected.status === 'FETCHED') return inspected;
+    if (inspected.status === 'FETCHED') {
+      const plain = cache.lookup(request.sessionId, request.tc, request.depth);
+      return plain.status === 'FETCHED' ? inspectedNow(plain, inspected) : inspected;
+    }
   }
   return cache.lookup(request.sessionId, request.tc, request.depth);
 }

@@ -9,7 +9,7 @@ import type { CurrentPersonalThread, CurrentPersonalWorld, DisclosedThreadRelati
 
 import type {
   CurrentPersonalWorldApiClient, KnowledgeCorrectionOutcome, TopicConversationsOutcome, TopicCorrectionAct, TopicKnowledgeOutcome, TopicKnowledgePageRequest,
-  TopicPartsOutcome, UnderstandingNotesOutcome,
+  KnowledgeWordsOutcome, OpenMatter, ReadingWord, TopicPartsOutcome, UnderstandingNotesOutcome,
 } from '../runtime-entry';
 import { createUnderstandingDeletionCommands, mintDeletionCommandId, type UnderstandingDeletionResult } from './understanding-deletion';
 
@@ -56,6 +56,12 @@ export interface CurrentPersonalWorldController {
    */
   topicKnowledge(threadId: string, request: TopicKnowledgePageRequest): Promise<TopicKnowledgeOutcome>;
   /**
+   * R3 WP2 (AM-07): the person's own words behind one Reading, and what is not clear yet: read for the open sheet that asks, on
+   * the same identity-bound transport, and held nowhere.
+   */
+  readingWords(sessionId: string, tc: number, readingId: string): Promise<KnowledgeWordsOutcome<ReadingWord>>;
+  openMatters(): Promise<KnowledgeWordsOutcome<OpenMatter>>;
+  /**
    * ISR-01 S1-D: the person's confirmed deletion of one of their topics. Once the server says it is gone (deleted, already
    * deleted, or not theirs / no longer there) the topic leaves the held world at once and is never shown again in this
    * generation, even from a read that was already on its way; the world is then read again. A failure changes nothing,
@@ -89,7 +95,7 @@ export interface CurrentPersonalWorldController {
 
 export interface CurrentPersonalWorldControllerOptions {
   readonly transport: Pick<CurrentPersonalWorldApiClient, 'read'>
-    & Partial<Pick<CurrentPersonalWorldApiClient, 'topicConversations' | 'topicKnowledge' | 'deleteTopic' | 'deleteReading'
+    & Partial<Pick<CurrentPersonalWorldApiClient, 'topicConversations' | 'topicKnowledge' | 'readingWords' | 'openMatters' | 'deleteTopic' | 'deleteReading'
       | 'understandingNotes' | 'seeUnderstandingNote' | 'correctTopic' | 'topicParts' | 'moveUnits'>>;
   readonly isCurrent: () => boolean;
   /** ISR-01 S1-D: the command id of a new confirmed deletion (tests pin it). */
@@ -182,6 +188,18 @@ export function createCurrentPersonalWorldController(options: CurrentPersonalWor
       const read = options.transport.topicKnowledge;
       if (!live() || read === undefined) return { kind: 'UNAVAILABLE', detail: 'no current generation reads it' };
       const outcome = await read.call(options.transport, threadId, request);
+      return live() ? outcome : { kind: 'UNAVAILABLE', detail: 'the generation was retired' };
+    },
+    async readingWords(sessionId, tc, readingId) {
+      const read = options.transport.readingWords;
+      if (!live() || read === undefined) return { kind: 'UNAVAILABLE', detail: 'no current generation reads it' };
+      const outcome = await read.call(options.transport, sessionId, tc, readingId);
+      return live() ? outcome : { kind: 'UNAVAILABLE', detail: 'the generation was retired' };
+    },
+    async openMatters() {
+      const read = options.transport.openMatters;
+      if (!live() || read === undefined) return { kind: 'UNAVAILABLE', detail: 'no current generation reads it' };
+      const outcome = await read.call(options.transport);
       return live() ? outcome : { kind: 'UNAVAILABLE', detail: 'the generation was retired' };
     },
     async deleteTopic(threadId) {

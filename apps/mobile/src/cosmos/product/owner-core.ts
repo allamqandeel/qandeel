@@ -24,6 +24,7 @@ import { FAR_UNITS_PER_POINT, toFarX, toFarY } from '../core/adapters';
 import { project, unproject, type NasijCamera, type NasijView } from '../core/camera';
 import { compileStage, rungScale, type Stage, type WorldKind } from '../core/stage';
 import type { KnowledgeMotionItem } from './knowledge-motion';
+import type { CosmosTopic } from './topics';
 
 /** The scene origin: every FAR-point coordinate is the exact-integer difference from the canonical origin. */
 export const ORIGIN = { x: 0n, y: 0n };
@@ -34,7 +35,11 @@ export interface CosmosPoint { readonly id: string; readonly x: number; readonly
 /** A Personal object the production derivation disclosed with NO place (G-6): shown in the register, never placed. */
 export interface CosmosUnplaced { readonly id: string; readonly family: 'THREAD' | 'READING' | 'EMERGING_FOCUS' }
 /** One explicit, served relation of the focused entity (S5-03C), with its approved accessible name: the strand the stage draws at NEAR. */
-export interface CosmosRelation { readonly id: string; readonly label: string }
+export interface CosmosRelation {
+  readonly id: string; readonly label: string;
+  /** R3 WP2 (Personal): the other topic itself: its mark, to go to, and its served name (null: unnamed). */
+  readonly to?: { readonly id: string; readonly name: string | null };
+}
 
 export interface CosmosWorldSnapshot {
   readonly world: WorldKind;
@@ -61,9 +66,14 @@ export interface CosmosWorldSnapshot {
    * stage resolves each one once, locally. Absent or empty: nothing moves. It never changes what is drawn at rest.
    */
   readonly motion?: readonly KnowledgeMotionItem[];
+  /** R3 WP2 (AM-04; Personal, live only): the topic the conversation is at, as the server's Live Focus names it; null: none. */
+  readonly attended?: string | null;
+  /** R3 WP2 (AM-02; Personal, live only): the topic this world opens at, the one spoken of last; null: its own origin. */
+  readonly opensAt?: string | null;
 }
 
-export type CosmosTapResult = 'FOCUS' | 'FIELD' | 'NONE';
+/** `BETWEEN` (R3 WP2, Personal): the touch lies between bodies too near one another to tell which was meant; nothing was opened. */
+export type CosmosTapResult = 'FOCUS' | 'FIELD' | 'NONE' | 'BETWEEN';
 export interface CosmosStepResult { readonly applied: boolean; /** The step was taken about the fingers: the settle may keep its anchor. */ readonly aboutFingers: boolean }
 
 export interface CosmosWorldOwner {
@@ -87,6 +97,12 @@ export interface CosmosWorldOwner {
   /** Move the camera to a FAR-point position at the current rung (the "go to the nearest" act): one pan. */
   goTo(x: number, y: number): boolean;
   labelOf(id: string): string;
+  /** R3 WP2: the stage's own camera moved (a finger still holds it, or an overview): prepare what lies around it now. */
+  look?(camera: NasijCamera): void;
+  /** R3 WP2: the stage's camera is about to go through these views (`./world-window`). */
+  cover?(cameras: readonly NasijCamera[], ready?: () => void): 'WHOLE' | 'READY' | 'PREPARING';
+  /** R3 WP2 (Personal): every topic of the world, to be found by name; the same list until the world changes. */
+  topics?(): readonly CosmosTopic[];
   dispose(): void;
 }
 
@@ -194,6 +210,24 @@ export function nearestHit(list: Stage, rung: number, camera: NasijCamera, view:
   return hit;
 }
 
+/**
+ * R3 WP2 (AM-06; the contract's Q3): whether a touch lies BETWEEN two bodies: both reach it, and neither is nearer than the
+ * other by more than a finger can tell. Nothing is then opened by a guess; the map comes closer until they part. A touch
+ * squarely on a body's own centre - where a touch on its drawn name is aimed - is that body's, however near the next one is.
+ */
+const TOLD_APART = 10; const SQUARELY = 1.5;
+export function betweenHits(list: Stage, rung: number, camera: NasijCamera, view: NasijView, x: number, y: number): boolean {
+  if (rung + 1 >= list.layers.length) return false;
+  const w = unproject(camera, view, x, y);
+  let first = Infinity; let second = Infinity;
+  for (const h of list.layers[rung]?.hits ?? []) {
+    const d = Math.hypot(h.x - w.x, h.y - w.y) * camera.scale;
+    if (d > h.r) continue;
+    if (d < first) { second = first; first = d; } else if (d < second) second = d;
+  }
+  return first > SQUARELY && second - first < TOLD_APART;
+}
+
 export function emitter() {
   const listeners = new Set<() => void>();
   return {
@@ -234,6 +268,8 @@ export interface FieldAuthority {
   tapField(x: number, y: number): void;
   focus(id: string): void;
   back(): boolean;
+  /** R3 WP2 (AM-02; CURRENT Personal only): the topic a world with nothing to restore opens at. */
+  readonly opensAt?: () => string | null;
   compile(): Stage;
   labelOf(id: string): string;
   /** The focused entity's served explicit relations at NEAR, with their accessible names; none when the authority has none. */
@@ -297,6 +333,7 @@ export function createFieldOwner(authority: FieldAuthority, rtl: boolean, option
       entityCount: ready ? read.entries.length : 0,
       unplaced: [],
       relations: ready ? (authority.relations?.() ?? []) : [],
+      ...(ready && authority.opensAt !== undefined ? { opensAt: authority.opensAt() } : {}),
     };
   };
   const current = () => { snapshot ??= build(); return snapshot; };
@@ -347,6 +384,7 @@ export function createFieldOwner(authority: FieldAuthority, rtl: boolean, option
       const s = current();
       const view = viewNow();
       if (view === null || s.status !== 'READY') return 'NONE';
+      if (options.centring !== undefined && betweenHits(s.list, s.rung, released, view, x, y)) return 'BETWEEN';
       const hit = nearestHit(s.list, s.rung, released, view, x, y);
       if (hit !== null) { authority.focus(hit); return 'FOCUS'; }
       if (s.rung !== 0) return 'NONE';

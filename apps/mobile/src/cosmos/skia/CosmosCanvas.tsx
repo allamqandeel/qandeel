@@ -39,7 +39,7 @@
 // where it is, exactly as it stops a settle; a settle (any act of the person's) replaces it; Reduce Motion makes it a
 // jump. The knowledge motion above is untouched: the fly moves only the camera's values, the motion clock never.
 
-import { BlurMask, Canvas, Fill, Group, Line, RoundedRect, useImage, type SkImage, type Transforms3d } from '@shopify/react-native-skia';
+import { BlurMask, Canvas, Fill, Group, Line, RoundedRect, useImage, type SkImage, type SkPicture, type Transforms3d } from '@shopify/react-native-skia';
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { AccessibilityInfo, PixelRatio, Pressable, StyleSheet, Text, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -54,7 +54,8 @@ import type { NasijCamera } from '../core/camera';
 import { rungScale, type Stage, type StageHit, type StageLabel, type WorldKind } from '../core/stage';
 import { Lens, MoverDraws, PlateFill, RungDraws, VOID, type OverdrawMode } from './parts';
 import { useMirrors, useQuietDerived, useQuietShared } from './quiet-shared';
-import { disposeRung, lightRgbOf, prepareStage, type PreparedMover, type PreparedRung, type PreparedStage, type StageMover } from './prepare';
+import { strandLightOf } from './strands';
+import { disposeRung, lightRgbOf, ownedRungsOf, prepareStage, type PreparedMover, type PreparedRung, type PreparedStage, type StageMover } from './prepare';
 import {
   KNOWLEDGE_SLOTS, SETTLE_BEZIER, SETTLE_MS, alongTether, clampLs, depthOfLs, knowledgeDurationMs, knowledgeGrowLift, knowledgeLook, knowledgeProgressAt, layerAlphaAt, percentileOf,
   plateMotions, plateOffsetOf, stepForLs, uiNow, unheldMaskOf, type PlateMotion,
@@ -136,6 +137,8 @@ export interface CosmosCanvasProps {
    * gesture here). The host's guided camera yields from this moment, before the gesture ends.
    */
   readonly onGestureStart?: () => void;
+  /** R3 WP2: the fingers have moved the world this far (never per frame; only while a gesture lasts). */
+  readonly onLook?: (camera: Camera3) => void;
   /**
    * One completed pinch: the step its ratio asks for (or none), the point the fingers held, and the camera at release.
    * MAP-RECOVERY-01: in the Personal world, `named` is the topic whose DRAWN name the fingers held (the same `labelBodyAt`
@@ -183,6 +186,11 @@ const INPUT_RING = 256;
 const LABEL_WIDTH = 240;
 const LABEL_MAX_CHARS = 34;
 const MAX_LABELS_PER_RUNG = 60;
+/**
+ * R3 WP2: the names laid at once in a large world. The glass holds some thirty at the most and has them first; the rest are
+ * its nearest neighbours, for a pan. Each name laid costs the screen's own thread time when a movement ends.
+ */
+const MANY_NAMES = 40;
 /**
  * COSMOS E-2 corrections, Slice D-1 (PO directive 2026-11-20 §7): how far an ordinary label may be moved inward from
  * its body so that it is drawn whole near a side of the glass. Beyond this it is left out (whole or not at all), never
@@ -262,9 +270,11 @@ const RungLayer = memo(function RungLayer({ layer, atlas, mode, ls, rungs, unhel
   const clip = useQuietDerived(() => { 'worklet'; return rungClipOf(opacity.get()); });
   // The horizon is a hairline at every depth: one point wide whatever the scale.
   const hair = useQuietDerived(() => { 'worklet'; return 1 / Math.exp(ls.get()); });
+  const lit = layer.strands;
+  const strands = useQuietDerived(() => { 'worklet'; return lit === undefined ? null : lit[strandLightOf(opacity.get())]; });
   return (
     <Group clip={clip}>
-      <RungDraws layer={layer} atlas={atlas} mode={mode} opacity={opacity} hair={hair}>
+      <RungDraws layer={layer} atlas={atlas} mode={mode} opacity={opacity} hair={hair} strands={lit === undefined ? undefined : strands as SharedValue<SkPicture>}>
         {layer.movers.map((mover) => {
           const play = motion.plan.get(mover.key);
           return play === undefined ? null : (
@@ -371,6 +381,10 @@ export type GlassBox = readonly [number, number, number, number];
  * keeps that place and is laid first among its equals (absent in a Replay, whose frames are a function of their inputs).
  */
 export interface BloomPlacement {
+  /** R3 WP2: the live map's: among more names than are laid at once, those on the glass come first. Absent (the Replay and its video): as before. */
+  readonly glassFirst?: boolean;
+  /** R3 WP2: how many names are laid at most (absent: `MAX_LABELS_PER_RUNG`). */
+  readonly most?: number;
   readonly reserved: readonly GlassBox[];
   readonly focus?: { readonly x: number; readonly y: number };
   readonly previous?: ReadonlyMap<string, number>;
@@ -382,7 +396,9 @@ export interface BloomPlacement {
 }
 /** COSMOS E-2 final corrections (PO, 2026-11-21): `floor`, the glass y no label may reach (a host rail's top); `fit`, shorten an edge name instead of leaving it out (Personal). `bloom`: Knowledge Bloom (absent: the frozen placement, unchanged). */
 export interface LabelPlacementOptions { readonly floor?: number; readonly fit?: boolean; readonly bloom?: BloomPlacement }
-export interface LabelLayout { readonly rung: number; /** The scale this rung's labels were laid out at. */ readonly scale: number; readonly labels: readonly PlacedLabel[] }
+export interface LabelLayout {
+  /** R3 WP2: a rung of a large world (drawn as parts): many names, close together. */
+  readonly many?: boolean; readonly rung: number; /** The scale this rung's labels were laid out at. */ readonly scale: number; readonly labels: readonly PlacedLabel[] }
 
 const ARABIC = /[\u0600-\u06FF]/u;
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -567,6 +583,13 @@ function placeBloom(labels: readonly StageLabel[], rung: number, scale: number, 
     && Math.abs(gx(l.x) - width / 2) <= 2 * width && Math.abs(gy(l.y) - height / 2) <= 2 * height)
     .map((l) => ({ l, w: weight(l), names: l.words === true ? 0 : 1, fresh: previous?.has(l.id) === true ? 0 : 1, rank: l.rank ?? 0, d: Math.hypot(gx(l.x) - fx, gy(l.y) - fy) }));
   keyed.sort((a, b) => b.w - a.w || a.names - b.names || a.fresh - b.fresh || a.rank - b.rank || a.d - b.d || (a.l.id < b.l.id ? -1 : a.l.id > b.l.id ? 1 : 0));
+  // R3 WP2 (AM-06): with more names than are laid at once, those on the glass come first, then the nearest to it (kept for a
+  // pan); names beyond the glass never use up the room of the ones a person sees. With fewer, the order is as it was.
+  const beyond = (l: StageLabel) => { const x = gx(l.x); const y = gy(l.y); return Math.hypot(x - clamp(x, 0, width), y - clamp(y, 0, height)); };
+  if (bloom.glassFirst === true && keyed.reduce((n, k) => n + k.names, 0) > MAX_LABELS_PER_RUNG) {
+    const away = new Map(keyed.map((k) => [k.l, beyond(k.l)] as const));
+    keyed.sort((a, b) => b.w - a.w || a.names - b.names || away.get(a.l)! - away.get(b.l)!);
+  }
   const order = keyed.map((k) => k.l);
   const clearOfChrome = (box: GlassBox) => !bloom.reserved.some((q) => overlaps(box, q));
   const clearOfLabels = (box: GlassBox) => !taken.some((q) => overlaps(box, q));
@@ -593,7 +616,7 @@ function placeBloom(labels: readonly StageLabel[], rung: number, scale: number, 
   let names = 0;
   for (const label of order) {
     const words = label.words === true;
-    if (!words && names >= MAX_LABELS_PER_RUNG) continue;
+    if (!words && names >= (bloom.most ?? MAX_LABELS_PER_RUNG)) continue;
     const m = measureLabel(label, k, fontScale);
     if (m === null) continue;
     const follower = followers.get(label.id);
@@ -776,6 +799,8 @@ export function bloomUnderlayElements(veils: readonly BloomVeil[], leaders: read
 }
 /** How far the underlay reaches beyond its rects: the blur's three sigmas. */
 const UNDERLAY_REACH = 3 * BLOOM_VEIL.sigma;
+/** R3 WP2: how far beyond the glass the underlay of many names reaches, as a share of it. */
+const UNDERLAY_BEYOND = { x: 0.15, y: 0.08 } as const;
 
 /** Knowledge Bloom: the faint leader of a label laid away from its mark - from the mark to the nearest point of its words. */
 export function leaderOf(label: PlacedLabel): readonly [number, number, number, number] | null {
@@ -790,13 +815,13 @@ export function leaderOf(label: PlacedLabel): readonly [number, number, number, 
  * centre on the UI thread so that every label follows its world point exactly.
  */
 /**
- * COSMOS E-2 final corrections (§4): the topic whose DRAWN name holds the world point (tx, ty), or null. A tap within a
- * body's own reach is the body's (null here), so a name never takes a tap from a body. The layout's boxes are glass
+ * COSMOS E-2 final corrections (§4): the topic whose DRAWN name holds the world point (tx, ty), or null. R3 WP2 (AM-06, the
+ * Product Owner, 2026-12-31; declared): what is touched is the name that is SEEN there. Before it, a name lying within the
+ * reach of another body gave the touch to that other body, and the wrong topic opened. The layout's boxes are glass
  * rectangles at its own camera (`origin`, its scale, `focusY`); they are taken back to the world to meet the tap.
  * Exported for its tests only.
  */
-export function labelBodyAt(layout: LabelLayout, origin: Camera3, focusY: number, width: number, hits: readonly StageHit[], scale: number, tx: number, ty: number): string | null {
-  if (hits.some((h) => Math.hypot(h.x - tx, h.y - ty) * scale <= h.r)) return null;
+export function labelBodyAt(layout: LabelLayout, origin: Camera3, focusY: number, width: number, hits: readonly StageHit[], tx: number, ty: number): string | null {
   const gx = (tx - origin.cx) * layout.scale + width / 2;
   const gy = (ty - origin.cy) * layout.scale + focusY;
   for (const label of layout.labels) {
@@ -843,13 +868,19 @@ const LabelLayer = memo(function LabelLayer({ layout, origin, focusY, width, hei
   const underlay = useMemo(() => {
     const { veils, leaders } = bloomUnderlayOf(layout.labels);
     if (veils.length + leaders.length === 0) return null;
+    // R3 WP2 (AM-08): where names are many they reach three glasses each way, and a surface that large, of a new size for every
+    // layout, held the glass for over a tenth of a second (HONOR, 1,000 topics). It is then one size, a little beyond the glass.
+    if (layout.many === true) {
+      const left = -Math.ceil(width * UNDERLAY_BEYOND.x); const top = -Math.ceil(height * UNDERLAY_BEYOND.y);
+      return { left, top, width: Math.ceil(width) - 2 * left, height: Math.ceil(height) - 2 * top, elements: bloomUnderlayElements(veils, leaders) };
+    }
     const xs = [...veils.flatMap((v) => [v.l, v.r]), ...leaders.flatMap((l) => [l.x0, l.x1])];
     const ys = [...veils.flatMap((v) => [v.t, v.b]), ...leaders.flatMap((l) => [l.y0, l.y1])];
     const left = Math.floor(Math.max(-width, Math.min(...xs) - UNDERLAY_REACH)); const right = Math.ceil(Math.min(2 * width, Math.max(...xs) + UNDERLAY_REACH));
     const top = Math.floor(Math.max(-height, Math.min(...ys) - UNDERLAY_REACH)); const bottom = Math.ceil(Math.min(2 * height, Math.max(...ys) + UNDERLAY_REACH));
     if (right <= left || bottom <= top) return null;
     return { left, top, width: right - left, height: bottom - top, elements: bloomUnderlayElements(veils, leaders) };
-  }, [layout.labels, width, height]);
+  }, [layout.labels, layout.many, width, height]);
   return (
     <Animated.View pointerEvents="none" style={[styles.labelLayer, { width, height }, style]}>
       {underlay === null ? null : (
@@ -895,7 +926,8 @@ const LabelLayer = memo(function LabelLayer({ layout, origin, focusY, width, hei
  * canvas has committed the tree that no longer draws it; one that is current again inside that moment (carried into the next
  * preparation, or an effect replayed by React) is simply kept. On unmount everything pending is released by its timer.
  */
-function useOwnedRungs(rungs: readonly PreparedRung[]): void {
+function useOwnedRungs(drawn: readonly PreparedRung[]): void {
+  const rungs = useMemo(() => ownedRungsOf(drawn), [drawn]);
   const pending = useRef(new Map<PreparedRung, ReturnType<typeof setTimeout>>());
   useEffect(() => {
     const waiting = pending.current;
@@ -927,7 +959,7 @@ function createHost(initial: CosmosCanvasProps) {
     remember(layouts: readonly LabelLayout[]) { slots = new Map(layouts.map((l) => [l.rung, new Map(l.labels.map((p) => [p.id, p.slot ?? 0]))])); },
     slotsOf: (rung: number): ReadonlyMap<string, number> | undefined => slots.get(rung),
     /** R3 WP1: a rung whose layer draws the same keeps its prepared natives; only the changed ones are made again. */
-    prepare(stage: Stage, movers: readonly StageMover[]) { prepared = prepareStage(stage, movers, prepared); return prepared; },
+    prepare(stage: Stage, movers: readonly StageMover[], atlas: SkImage | null) { prepared = prepareStage(stage, movers, prepared, atlas); return prepared; },
     /** R3 WP1: a rung whose labels, camera and glass are the ones it was last laid out with keeps that layout. */
     layout(rung: number, key: readonly unknown[], lay: () => LabelLayout): LabelLayout {
       const held = laid.get(rung);
@@ -1097,7 +1129,7 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
     const route = host.route();
     const hits = props.stage.layers[props.rung]?.hits ?? [];
     const named = props.world === 'PERSONAL' && route !== null && route.layout !== undefined
-      ? labelBodyAt(route.layout, route.origin, route.focusY, route.width, hits, route.origin.scale, tx, ty) : null;
+      ? labelBodyAt(route.layout, route.origin, route.focusY, route.width, hits, tx, ty) : null;
     props.onPinchEnd(step > 0 ? 'IN' : step < 0 ? 'OUT' : null, fx, fyAt, { cx, cy, scale }, named);
   }, [host]);
   // COSMOS E-2 final corrections (PO directive 2026-11-21, §4): in the Personal world a tap that meets no body but lands
@@ -1108,7 +1140,7 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
     const route = host.route();
     const hits = props.stage.layers[props.rung]?.hits ?? [];
     const id = props.world === 'PERSONAL' && route !== null && route.layout !== undefined
-      ? labelBodyAt(route.layout, route.origin, route.focusY, route.width, hits, scale, tx, ty) : null;
+      ? labelBodyAt(route.layout, route.origin, route.focusY, route.width, hits, tx, ty) : null;
     const body = id === null ? undefined : hits.find((h) => h.id === id);
     if (body === undefined) { props.onTap(x, y, { cx, cy, scale }); return; }
     props.onTap(x + (body.x - tx) * scale, y + (body.y - ty) * scale, { cx, cy, scale });
@@ -1282,6 +1314,22 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
     host.props().onViewSize?.(width, height);
   }, [host, jump, vh, vw]);
 
+  // R3 WP2: while the fingers move the world, the host is told where it has got to each time a third of a glass has gone by,
+  // so what lies ahead is prepared before it is reached. Nothing is told where the host does not ask.
+  const looking = useSharedValue(0); const toldX = useSharedValue(0); const toldY = useSharedValue(0); const toldLs = useSharedValue(0);
+  const asksLook = props.onLook !== undefined;
+  useEffect(() => { looking.set(asksLook ? 1 : 0); }, [asksLook, looking]);
+  const emitLook = useCallback((cx: number, cy: number, scale: number) => host.props().onLook?.({ cx, cy, scale }), [host]);
+  const tell = useCallback((from: boolean) => {
+    'worklet';
+    if (looking.get() === 0) return;
+    const s = Math.exp(ls.get());
+    const cx = wx.get() + (vw.get() / 2 - sx.get()) / s; const cy = wy.get() + (fyTarget.get() - sy.get()) / s;
+    if (!from && Math.abs(cx - toldX.get()) * s < vw.get() * 0.3 && Math.abs(cy - toldY.get()) * s < vh.get() * 0.3 && Math.abs(ls.get() - toldLs.get()) < 0.7) return;
+    toldX.set(cx); toldY.set(cy); toldLs.set(ls.get());
+    if (!from) scheduleOnRN(emitLook, cx, cy, s);
+  }, [emitLook, fyTarget, looking, ls, sx, sy, toldLs, toldX, toldY, vh, vw, wx, wy]);
+
   // ── gestures: worklets that only move the shared values ─────────────────────────────────────────────────────────
   const gesture = useMemo(() => {
     const begin = () => {
@@ -1297,6 +1345,7 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
         // A new measurement begins with the gesture.
         frameCount.set(0); inputCount.set(0); probeSkip.set(1); probeKind.set(0); probing.set(1);
         scheduleOnRN(beginGesture);
+        tell(true);
       }
       active.set(active.get() + 1);
       if (pendingInput.get() === 0) pendingInput.set(uiNow());
@@ -1323,6 +1372,7 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
         // from the first one; counting the pan's average here as well would move the world twice.
         if (pinching.get() === 1) return;
         sx.set(sx.get() + event.changeX); sy.set(sy.get() + event.changeY);
+        tell(false);
       })
       .onEnd(() => { 'worklet'; finish(); });
     const pinch = Gesture.Pinch().withTestId('cosmos-pinch')
@@ -1351,6 +1401,7 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
         sx.set(sx.get() + (event.focalX - focalLastX.get())); sy.set(sy.get() + (event.focalY - focalLastY.get()));
         focalLastX.set(event.focalX); focalLastY.set(event.focalY);
         if (event.scale > 0) ls.set(clampLs(lsAtPinchStart.get() + Math.log(event.scale), rungs.get()));
+        tell(false);
       })
       .onEnd(() => { 'worklet'; pinching.set(0); finish(); });
     const tap = Gesture.Tap().withTestId('cosmos-tap').maxDistance(8).maxDuration(400)
@@ -1363,7 +1414,7 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
       });
     // The first to activate wins: a drag or a pinch cancels the tap, and a completed tap never becomes a drag.
     return Gesture.Race(Gesture.Simultaneous(pan, pinch), tap);
-  }, [active, beginGesture, emitPanEnd, emitPinchEnd, emitTap, flyT, flying, focalLastX, focalLastY, frameCount, fy, fyTarget, inputCount, ls, lsAtGestureStart, lsAtPinchStart, pendingInput, pinched, pinching, probeKind, probeSkip, probing, rungs, settleT, sx, sy, vw, wx, wy]);
+  }, [active, beginGesture, emitPanEnd, emitPinchEnd, emitTap, flyT, flying, focalLastX, focalLastY, frameCount, fy, fyTarget, inputCount, ls, lsAtGestureStart, lsAtPinchStart, pendingInput, pinched, pinching, probeKind, probeSkip, probing, rungs, settleT, sx, sy, vw, wx, wy, tell]);
 
   // ── owned Skia resources ────────────────────────────────────────────────────────────────────────────────────────
   // Slice D-1 (2026-11-20): a stage object that compiles to the SAME content (its digest, over sprites, hairlines and
@@ -1423,7 +1474,7 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [motionKey]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const prepared: PreparedStage = useMemo(() => host.prepare(stage, movers), [stage.digest, stage.layers.length, movers]);
+  const prepared: PreparedStage = useMemo(() => host.prepare(stage, movers, atlas), [stage.digest, stage.layers.length, movers, atlas]);
   useOwnedRungs(prepared.rungs);
 
   // The first frame after a non-empty stage and its images reached the canvas (a proxy for "first drawn": the canvas
@@ -1455,8 +1506,8 @@ export const CosmosCanvas = forwardRef<CosmosCanvasHandle, CosmosCanvasProps>(fu
       const scale = layer.rung === resting ? settled.camera.scale : rungScale(layer.rung);
       return host.layout(layer.rung, [layer, scale, settled, size, fontScale, rtl, placement, labelReserved], () => {
       const options = labelReserved === undefined ? placement
-        : { ...placement, bloom: { reserved: labelReserved, focus: { x: size.width / 2, y: settled.focusY }, previous: host.slotsOf(layer.rung), bright: layer.hits } };
-      return { rung: layer.rung, scale, labels: placeLabels(layer.labels, layer.rung, scale, settled.camera, size.width, size.height, settled.focusY, fontScale, rtl, options) };
+        : { ...placement, bloom: { glassFirst: true, ...(layer.tiles === undefined ? {} : { most: MANY_NAMES }), reserved: labelReserved, focus: { x: size.width / 2, y: settled.focusY }, previous: host.slotsOf(layer.rung), bright: layer.hits } };
+      return { rung: layer.rung, scale, many: layer.tiles !== undefined, labels: placeLabels(layer.labels, layer.rung, scale, settled.camera, size.width, size.height, settled.focusY, fontScale, rtl, options) };
       });
     }).filter((layout) => layout.labels.length > 0);
   }, [stage, settled, size, fontScale, rtl, mode, placement, labelReserved, host]);

@@ -61,6 +61,9 @@ export const ROUTE_RATE_LIMIT_CENSUS: Readonly<Record<string, Exclude<RateLimitC
   'PATCH /conversation/threads/:threadId/alias': 'CONVERSATION',
   // CROSS-TOPIC-KNOWLEDGE-LINKS-01 CP-1 (D-CTKL-03, E-C, 0213): what ANDEEL knows about one owned topic, one bounded read.
   'GET /conversation/threads/:threadId/knowledge': 'CONVERSATION',
+  // R3 WP2 (AM-07; 0326 / 0328): the person's words behind one Reading, and what is not clear yet, one bounded read each.
+  'GET /conversation/sessions/:sessionId/readings/:readingId/words': 'CONVERSATION',
+  'GET /conversation/open-matters': 'CONVERSATION',
   'GET /conversation/sessions/:sessionId': 'CONVERSATION',
   'GET /conversation/sessions/:sessionId/turns': 'CONVERSATION',
   'POST /conversation/sessions/:sessionId/turns': 'CONVERSATION',

@@ -18,11 +18,13 @@
 // shared ones, so the host can resolve it alone. Every light and line is still prepared exactly once: drawn together
 // at rest (additive blending), the rung looks exactly as it does without the split.
 
-import { FilterMode, MipmapMode, Skia, type SkColor, type SkPath, type SkPathBuilder, type SkRSXform, type SkRect } from '@shopify/react-native-skia';
+import { FilterMode, MipmapMode, Skia, type SkColor, type SkImage, type SkPath, type SkPathBuilder, type SkPicture, type SkRSXform, type SkRect } from '@shopify/react-native-skia';
 
 import { ATLAS_RECTS } from '../assets/atlas';
 import { TINTS } from '../core/atmosphere';
-import { SPRITE, SPRITE_STRIDE, TINT, layerDigest, rungScale, type Stage, type StageSpan } from '../core/stage';
+import { hazeOf, type Haze } from './haze';
+import { strandMesh, strandPictures, type StrandMesh } from './strands';
+import { SPRITE, SPRITE_STRIDE, TINT, layerDigest, rungScale, type Stage, type StageLayer, type StageSpan } from '../core/stage';
 
 export interface PreparedAtlas { readonly sprites: SkRect[]; readonly transforms: SkRSXform[]; readonly colors: SkColor[] }
 export interface PreparedLines { readonly key: string; readonly path: SkPath; readonly color: string; readonly alpha: number; /** World units: points at the rung / 8^rung. */ readonly width: number }
@@ -56,6 +58,14 @@ export interface PreparedRung {
   readonly key: string;
   /** Every Skia object this rung's preparation made, for `disposeRung`. */
   readonly owned: readonly { dispose?: () => void }[];
+  /** R3 WP2: a rung drawn as parts (`StageLayer.tiles`): each prepared, kept and released on its own; the rest here is empty. */
+  readonly parts?: readonly PreparedRung[];
+  /** R3 WP2: the relation lines of a rung drawn as parts, as one mesh, by step of light (`./strands.ts`). */
+  readonly strands?: readonly SkPicture[];
+  /** R3 WP2: a part that is a group of relation lines: its mesh. */
+  readonly mesh?: StrandMesh;
+  /** R3 WP2: a crowded region's diffuse light as one image (`./haze.ts`); its discs are then in neither atlas draw. */
+  readonly haze?: Haze;
 }
 export interface PreparedStage {
   readonly digest: string;
@@ -63,6 +73,8 @@ export interface PreparedStage {
   readonly instanceCount: number;
 }
 
+/** From how many discs on a region's light is one image (fewer cost less drawn). */
+const HAZE_FROM = 24;
 const WHITE_HOT = { size: 0.45, alpha: 0.9 } as const;
 const isBody = (sprite: number): boolean => sprite === SPRITE.PUFF || sprite === SPRITE.FIBRE_A || sprite === SPRITE.FIBRE_B || sprite === SPRITE.FIBRE_C;
 
@@ -118,12 +130,16 @@ const joined = (bodies: PreparedAtlas, lights: PreparedAtlas): PreparedAtlas => 
  * Prepares every rung, or (R3 WP1) only those that differ from `previous`'s: a rung with the same drawing (its layer's
  * digest), the same horizon and the same movers is carried over as it is, natives included.
  */
-export function prepareStage(stage: Stage, movers: readonly StageMover[] = [], previous: PreparedStage | null = null): PreparedStage {
+export function prepareStage(stage: Stage, movers: readonly StageMover[] = [], previous: PreparedStage | null = null, atlas: SkImage | null = null): PreparedStage {
   const horizonKey = stage.horizon === null ? '' : `${stage.horizon.cx},${stage.horizon.cy},${stage.horizon.r}`;
-  const moversKey = movers.map((m) => `${m.key}:${m.id}:${m.below ?? ''}`).join('|');
-  const rungs = stage.layers.map((layer): PreparedRung => {
-    const key = `${layer.rung}#${layerDigest(layer)}#${horizonKey}#${moversKey}`;
-    const same = previous?.rungs.find((rung) => rung.key === key);
+  const held = new Map((previous?.rungs ?? []).flatMap((rung) => [rung, ...(rung.parts ?? [])]).map((rung) => [rung.key, rung] as const));
+  const one = (layer: StageLayer, region = false): PreparedRung => {
+    const hazy = region && layer.rung === 0 && atlas !== null;
+    // The movers this layer can draw on their own; a mover it does not hold changes nothing of it (R3 WP2).
+    const spans = new Map((layer.spans ?? []).map((span) => [span.id, span] as const));
+    const here = movers.filter((m) => spans.has(m.id) && (m.below === undefined || layer.rung < m.below));
+    const key = `${layer.rung}#${layerDigest(layer)}#${horizonKey}#${here.map((m) => `${m.key}:${m.id}`).join('|')}${hazy ? '#haze' : ''}`;
+    const same = held.get(key);
     if (same !== undefined) return same;
     const owned: { dispose?: () => void }[] = [];
     const keep = <T extends { dispose?: () => void }>(made: T): T => { owned.push(made); return made; };
@@ -132,6 +148,7 @@ export function prepareStage(stage: Stage, movers: readonly StageMover[] = [], p
     let instanceCount = 0;
     const bodies: PreparedAtlas = { sprites: [], transforms: [], colors: [] };
     const lights: PreparedAtlas = { sprites: [], transforms: [], colors: [] };
+    const discs: number[] = [];
     const put = (into: PreparedAtlas, sprite: number, x: number, y: number, diameter: number, rotation: number, color: SkColor) => {
       const rect = ATLAS_RECTS[sprite];
       // RSXform: p' = [scos -ssin; ssin scos]·p + t, with p in the sprite's own pixels from its top-left corner. The
@@ -148,10 +165,8 @@ export function prepareStage(stage: Stage, movers: readonly StageMover[] = [], p
 
     // LIVE-KNOWLEDGE-MOTION-01: the movers this rung draws on their own (newest first; one per mark; a host-only mover
     // stops at its `below`), with the instances and polylines their spans own.
-    const spans = new Map((layer.spans ?? []).map((span) => [span.id, span] as const));
     const chosen: { readonly mover: StageMover; readonly span: StageSpan; readonly bodies: PreparedAtlas; readonly lights: PreparedAtlas }[] = [];
-    for (const mover of movers) {
-      if (mover.below !== undefined && layer.rung >= mover.below) continue;
+    for (const mover of here) {
       const span = spans.get(mover.id);
       if (span === undefined || chosen.some((c) => c.mover.id === mover.id)) continue;
       chosen.push({ mover, span, bodies: { sprites: [], transforms: [], colors: [] }, lights: { sprites: [], transforms: [], colors: [] } });
@@ -165,6 +180,7 @@ export function prepareStage(stage: Stage, movers: readonly StageMover[] = [], p
       if (ATLAS_RECTS[sprite] === undefined || !(d > 0)) continue;
       const m = ownerOf[i / SPRITE_STRIDE];
       const group = m >= 0 ? chosen[m] : { bodies, lights };
+      if (m < 0 && isBody(sprite)) discs.push(x, y, d);
       put(isBody(sprite) ? group.bodies : group.lights, sprite, x, y, d, rotation, colorOf(TINTS[tint] ?? TINTS[TINT.PALE], alpha));
       if (sprite === SPRITE.CORE || sprite === SPRITE.SPARK) put(group.lights, sprite, x, y, d * WHITE_HOT.size, rotation, colorOf(null, alpha * WHITE_HOT.alpha));
     }
@@ -181,7 +197,8 @@ export function prepareStage(stage: Stage, movers: readonly StageMover[] = [], p
       }
     };
     const moverLines: PreparedLines[][] = chosen.map(() => []);
-    const lines = layer.lines.map((set, index): PreparedLines => {
+    const cutsOf = new Map<number, readonly { readonly from: number; readonly to: number }[]>();
+    const lines = layer.lines.flatMap((set, index): PreparedLines[] => {
       const data = set.data;
       const width = set.width / rungScale(layer.rung);
       const cuts = chosen.flatMap((c, m) => c.span.lines.filter((l) => l.tint === set.tint && l.alpha === set.alpha && l.width === set.width).map((l) => ({ m, from: l.from, to: l.to })));
@@ -189,9 +206,14 @@ export function prepareStage(stage: Stage, movers: readonly StageMover[] = [], p
         const path = keep(pathOf((b) => polylines(b, data, cut.from, cut.to, () => false)));
         moverLines[cut.m].push({ key: `${layer.rung}:${index}:m${cut.m}:${set.tint}:${set.alpha}:${set.width}`, path, color: rgbOf(set.tint), alpha: set.alpha, width });
       }
+      if (layer.strands === true) { cutsOf.set(index, cuts); return []; }
       const path = keep(pathOf((b) => polylines(b, data, 0, data.length, (at) => cuts.some((cut) => at >= cut.from && at < cut.to))));
-      return { key: `${layer.rung}:${index}:${set.tint}:${set.alpha}:${set.width}`, path, color: rgbOf(set.tint), alpha: set.alpha, width };
+      return [{ key: `${layer.rung}:${index}:${set.tint}:${set.alpha}:${set.width}`, path, color: rgbOf(set.tint), alpha: set.alpha, width }];
     });
+    const mesh = layer.strands === true
+      ? strandMesh(layer.lines, rungScale(layer.rung), (set, at) => cutsOf.get(set)?.some((cut) => at >= cut.from && at < cut.to) === true, keep) : null;
+    const haze = hazy && discs.length / 3 >= HAZE_FROM ? hazeOf(bodies, discs, atlas) : null;
+    if (haze !== null) keep(haze.image);
     let horizon: PreparedHorizon | null = null;
     if (stage.horizon !== null) {
       horizon = horizonAt(stage.horizon, layer.rung);
@@ -201,16 +223,33 @@ export function prepareStage(stage: Stage, movers: readonly StageMover[] = [], p
       rung: layer.rung, key, owned, instanceCount,
       // Bodies first, lights after: with an additive blend the order changes nothing, and the split costs no second
       // set of native objects (the arrays share the same rects and transforms).
-      full: joined(bodies, lights),
-      lights, lines, horizon,
+      full: haze === null ? joined(bodies, lights) : lights, ...(haze === null ? {} : { haze }),
+      lights, lines, horizon, ...(mesh === null ? {} : { mesh }),
       movers: chosen.map((c, m) => ({ key: c.mover.key, id: c.mover.id, full: joined(c.bodies, c.lights), lights: c.lights, lines: moverLines[m], x: c.span.x, y: c.span.y, host: c.span.host })),
     };
+  };
+  const rungs = stage.layers.map((layer): PreparedRung => {
+    if (layer.tiles === undefined) return one(layer);
+    const parts = layer.tiles.map((tile) => one(tile, true));
+    const key = `[${parts.map((part) => part.key).join(',')}]`;
+    const same = held.get(key);
+    if (same !== undefined) return same;
+    const groups = parts.flatMap((part) => (part.mesh === undefined ? [] : [part.mesh]));
+    // The same groups as before keep their pictures, whatever else of the rung changed.
+    const before = previous?.rungs.find((rung) => rung.rung === layer.rung && rung.strands !== undefined);
+    const meshes = before?.parts?.flatMap((part) => (part.mesh === undefined ? [] : [part.mesh])) ?? [];
+    const strands = groups.length === 0 ? undefined : meshes.length === groups.length && meshes.every((mesh, i) => mesh === groups[i]) ? before!.strands : strandPictures(groups);
+    const none: PreparedAtlas = { sprites: [], transforms: [], colors: [] };
+    return { rung: layer.rung, key, owned: [], instanceCount: parts.reduce((sum, part) => sum + part.instanceCount, 0), full: none, lights: none, lines: [], horizon: null, movers: parts.flatMap((part) => part.movers), parts, ...(strands === undefined ? {} : { strands }) };
   });
   return { digest: stage.digest, rungs, instanceCount: rungs.reduce((sum, rung) => sum + rung.instanceCount, 0) };
 }
 
+/** The rungs that own natives: a rung drawn as parts owns none itself. */
+export const ownedRungsOf = (rungs: readonly PreparedRung[]): readonly PreparedRung[] => rungs.flatMap((rung) => rung.parts ?? [rung]);
+
 export function disposePrepared(prepared: PreparedStage): void {
-  for (const rung of prepared.rungs) disposeRung(rung);
+  for (const rung of ownedRungsOf(prepared.rungs)) disposeRung(rung);
 }
 export function disposeRung(rung: PreparedRung): void {
   for (const made of rung.owned) { try { made.dispose?.(); } catch { /* already released with its runtime */ } }

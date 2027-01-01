@@ -15,7 +15,9 @@
  *  - `READING:<id>@<binding>` RESOLVE / REVISE: the same knowledge as its host topic's GROW / REVISE item, which the same
  *    delivery always carries (or a stronger item of that topic); a Reading item is attributed to a host only when the
  *    delivery names exactly one topic, and adds a mark (its SESSION hit) and nothing else. No host is ever guessed.
- * The shots come from the ONE choreography table (`./choreography`), with Live's depth ceiling: THREAD. Every target is
+ *  - R3 WP2: `READING:<id>@<binding>` GROW: that Reading's evidence grew; and `returned`, the topic the conversation turned to
+ *    (the server's Live Focus): the camera goes back to a known topic though nothing new is known about it.
+ * The shots come from the ONE choreography table (`./choreography`), with Live's depth ceiling: the fifth depth. Every target is
  * a mark the stage draws now; a cue whose target is not drawn yields no shot, truthfully.
  *
  * THE PERSON KEEPS THE CAMERA. Two modes, GUIDED (the default) and MANUAL (the person took the camera: any drag, pinch,
@@ -40,9 +42,12 @@ import type { KnowledgeMotionItem } from '../product/knowledge-motion';
 import { shotsForCue, type CameraCue, type CameraSituation, type GuidedShot } from './choreography';
 import type { GuidedPoint } from './shots';
 
-/** Live never guides deeper than THREAD: SESSION and deeper are the person's to enter. */
-export const LIVE_DEPTH_CEILING = 1;
-/** At SESSION (rung 2) or deeper the person is reading: nothing pulls them out. */
+/**
+ * R3 WP2 (AM-04, the Product Owner, 2026-12-31): Live guides to the fifth depth when what was understood stands there
+ * (`KNOWLEDGE_DEPTH`). Before it, THREAD (Task 7).
+ */
+export const LIVE_DEPTH_CEILING = 4;
+/** At SESSION (rung 2) or deeper, where guidance itself did not bring them, the person is reading: nothing pulls them out. */
 export const LIVE_READING_RUNG = 2;
 /** PROPOSED: the calm between the end of one guided move and the start of the next (ms). */
 export const LIVE_CALM_GAP_MS = 2500;
@@ -79,6 +84,7 @@ export function liveSituation(stage: Stage, view: { readonly width: number; read
     topics: (stage.layers[WORLD]?.hits ?? []).filter((h) => h.id.startsWith(THREAD_PREFIX)).map((h) => h.id),
     aimed,
     depthCeiling: LIVE_DEPTH_CEILING,
+    framesMustHold: true,
   };
 }
 
@@ -91,7 +97,7 @@ export function tiePairOf(id: string): { a: string; b: string } | null {
 }
 
 /** The ONE cue of one delivery (see the header), or null when it names no knowledge the camera could show. */
-export function cueOfDelivery(items: readonly KnowledgeMotionItem[], stage: Stage): CameraCue | null {
+export function cueOfDelivery(items: readonly KnowledgeMotionItem[], stage: Stage, returned: string | null = null): CameraCue | null {
   const newest = [...items].sort((x, y) => y.seq - x.seq);
   const topic = (item: KnowledgeMotionItem) => item.id.startsWith(THREAD_PREFIX);
   // 1. Relations established.
@@ -105,18 +111,27 @@ export function cueOfDelivery(items: readonly KnowledgeMotionItem[], stage: Stag
   const topics = [...new Set(newest.filter(topic).map((i) => i.id))];
   const host = topics.length === 1 ? topics[0] : null;
   const readings = newest.filter((i) => i.id.startsWith(READING_PREFIX));
+  const drawnAtSession = (id: string) => stage.layers[SESSION]?.hits.some((h) => h.id === id) ?? false;
+  /** The mark of this kind of change, when the change is the subject's and it is drawn. */
+  const markOf = (treatment: KnowledgeMotionItem['treatment'], subject: string) => (subject !== host ? null : readings.find((i) => i.treatment === treatment && drawnAtSession(i.id))?.id ?? null);
   // 3. A revision of a topic's knowledge.
   const revised = newest.find((i) => topic(i) && i.treatment === 'REVISE' && i.below !== undefined);
-  if (revised !== undefined) return { kind: 'KNOWLEDGE_REVISED', topic: revised.id };
-  if (host !== null && readings.some((i) => i.treatment === 'REVISE')) return { kind: 'KNOWLEDGE_REVISED', topic: host };
+  if (revised !== undefined) return { kind: 'KNOWLEDGE_REVISED', topic: revised.id, mark: markOf('REVISE', revised.id) };
+  if (host !== null && readings.some((i) => i.treatment === 'REVISE')) return { kind: 'KNOWLEDGE_REVISED', topic: host, mark: markOf('REVISE', host) };
   // 4. Knowledge added in a topic; its mark when the Reading is drawn at SESSION.
   const grew = newest.find((i) => topic(i) && i.treatment === 'GROW');
   const added = host === null ? undefined : readings.find((i) => i.treatment === 'RESOLVE');
   const subject = grew?.id ?? (added === undefined ? null : host);
   if (subject !== null) {
-    const mark = added !== undefined && subject === host && (stage.layers[SESSION]?.hits.some((h) => h.id === added.id) ?? false) ? added.id : null;
-    return { kind: 'KNOWLEDGE_ADDED', topic: subject, mark };
+    // R3 WP2: nothing new stated, but a conclusion rests on more than it did.
+    if (added === undefined && host !== null && readings.some((i) => i.treatment === 'GROW')) return { kind: 'EVIDENCE_CHANGED', topic: host, mark: markOf('GROW', host) };
+    const mark = added !== undefined && subject === host && drawnAtSession(added.id) ? added.id : null;
+    const of = mark?.split('@')[0];
+    const known = mark !== null && (stage.layers[SESSION]?.hits.some((h) => h.id !== mark && h.id.split('@')[0] === of) ?? false);
+    return { kind: 'KNOWLEDGE_ADDED', topic: subject, mark, ...(known ? { known } : {}) };
   }
+  // R3 WP2 (AM-04): the conversation came back to a topic already known, with nothing new about it.
+  if (returned !== null) return { kind: 'TOPIC_RETURNED', topic: returned };
   // 5. Any other relation change: a kind or direction revised, or a relation withdrawn (exactly two topics revised everywhere).
   const revisedTies = newest.filter((i) => i.treatment === 'REVISE').map((i) => tiePairOf(i.id)).filter((p): p is { a: string; b: string } => p !== null);
   const withdrawn = items.filter((i) => topic(i) && i.treatment === 'REVISE' && i.below === undefined).map((i) => i.id);
@@ -141,15 +156,16 @@ export function comfortablyInView(context: LiveDirectorContext, id: string): boo
 }
 
 /** The marks a shot is about: a framing of the established topics frames every topic. */
-const subjectsOf = (shot: GuidedShot, situation: CameraSituation): readonly string[] => (shot.kind === 'FRAME_ESTABLISHED_TOPICS' ? situation.topics : shot.ids);
+const subjectsOf = (shot: GuidedShot, situation: CameraSituation): readonly string[] => (shot.kind === 'FRAME_ESTABLISHED_TOPICS' ? situation.topics : shot.subject !== undefined ? [shot.subject] : shot.ids);
 
 /**
- * Proportionality: the development of a topic already comfortably in view holds (its own motion shows it); a first shot
+ * Proportionality: the development of a topic already comfortably in view holds (its own motion shows it), unless it is the
+ * topic the conversation is at (`present`, R3 WP2: the one last approached or returned to), whose understanding is followed; a first shot
  * that would rest at the depth the camera already holds, with everything it is about already comfortably in view, is
  * dropped (what follows it, if anything, still plays, after its own hold).
  */
-export function proportionate(cue: CameraCue, shots: readonly GuidedShot[], context: LiveDirectorContext, situation: CameraSituation): readonly GuidedShot[] {
-  if ((cue.kind === 'KNOWLEDGE_ADDED' || cue.kind === 'KNOWLEDGE_REVISED') && comfortablyInView(context, cue.topic)) return [];
+export function proportionate(cue: CameraCue, shots: readonly GuidedShot[], context: LiveDirectorContext, situation: CameraSituation, present: string | null = null): readonly GuidedShot[] {
+  if ((cue.kind === 'KNOWLEDGE_ADDED' || cue.kind === 'KNOWLEDGE_REVISED' || cue.kind === 'EVIDENCE_CHANGED') && cue.topic !== present && comfortablyInView(context, cue.topic)) return [];
   const first = shots[0];
   if (first === undefined) return [];
   const framed = canonicalRungOf(first) === context.rung && subjectsOf(first, situation).every((id) => comfortablyInView(context, id));
@@ -164,8 +180,8 @@ export interface LiveCameraDirector {
   readonly chipVisible: boolean;
   /** When the waiting move may be taken (the injected clock's ms), or null: the host's one timer. */
   readonly dueAt: number | null;
-  /** The items new in one snapshot: the shot to play NOW, or null (held, waiting, or nothing to show). */
-  deliver(items: readonly KnowledgeMotionItem[], context: LiveDirectorContext): GuidedShot | null;
+  /** The items new in one snapshot, and the topic just returned to, if any: the shot to play NOW, or null (held, waiting, or nothing to show). */
+  deliver(items: readonly KnowledgeMotionItem[], context: LiveDirectorContext, returned?: string | null): GuidedShot | null;
   /** The host's timer reached `dueAt`: the shot to play now, or null. */
   due(context: LiveDirectorContext): GuidedShot | null;
   /**
@@ -193,6 +209,8 @@ interface Slot {
 export function createLiveCameraDirector({ now, calmGapMs = LIVE_CALM_GAP_MS }: { readonly now: () => number; readonly calmGapMs?: number }): LiveCameraDirector {
   let mode: LiveDirectorMode = 'GUIDED';
   let aimed: string | null = null;
+  /** R3 WP2: the depth guidance itself brought the camera to: being there is not the person's reading. */
+  let broughtTo: number | null = null;
   /** When the last guided move ends. */
   let busyUntil = -Infinity;
   /** ONE slot: the newest move not yet (fully) played. */
@@ -200,7 +218,7 @@ export function createLiveCameraDirector({ now, calmGapMs = LIVE_CALM_GAP_MS }: 
 
   const take = (context: LiveDirectorContext): GuidedShot | null => {
     if (slot === null) return null;
-    if (!slot.granted && (mode === 'MANUAL' || context.reducedMotion || context.reading || context.rung >= LIVE_READING_RUNG)) { slot.held = true; return null; }
+    if (!slot.granted && (mode === 'MANUAL' || context.reducedMotion || context.reading || (context.rung >= LIVE_READING_RUNG && context.rung !== broughtTo))) { slot.held = true; return null; }
     if (now() < slot.at) return null;
     const [shot, ...rest] = slot.shots;
     slot = rest.length === 0 ? null : { shots: rest, at: Infinity, held: false, granted: slot.granted };
@@ -212,11 +230,11 @@ export function createLiveCameraDirector({ now, calmGapMs = LIVE_CALM_GAP_MS }: 
     get aimed() { return aimed; },
     get chipVisible() { return slot !== null && slot.held; },
     get dueAt() { return slot === null || slot.held || !Number.isFinite(slot.at) ? null : slot.at; },
-    deliver(items, context) {
-      const cue = cueOfDelivery(items, context.stage);
+    deliver(items, context, returned = null) {
+      const cue = cueOfDelivery(items, context.stage, returned);
       if (cue === null) return null;
       const situation = liveSituation(context.stage, context.view, aimed);
-      const shots = proportionate(cue, shotsForCue(cue, situation), context, situation);
+      const shots = proportionate(cue, shotsForCue(cue, situation), context, situation, returned ?? aimed);
       // HOLD: nothing to show, or already shown. An older move still waiting is kept.
       if (shots.length === 0) return null;
       slot = { shots, at: Math.max(now(), busyUntil + calmGapMs) + (shots[0].holdBeforeMs ?? 0), held: false, granted: false };
@@ -225,6 +243,7 @@ export function createLiveCameraDirector({ now, calmGapMs = LIVE_CALM_GAP_MS }: 
     due(context) { return take(context); },
     played(shot, durationMs, arrived = true) {
       aimed = arrived ? shot.aims : null;
+      broughtTo = arrived ? canonicalRungOf(shot) : null;
       busyUntil = now() + Math.max(0, durationMs);
       // The rest of the same move follows after its own hold (the reveal is given time to be seen), not after the calm gap.
       if (slot !== null && !Number.isFinite(slot.at)) slot.at = busyUntil + (slot.shots[0]?.holdBeforeMs ?? 0);
@@ -232,6 +251,7 @@ export function createLiveCameraDirector({ now, calmGapMs = LIVE_CALM_GAP_MS }: 
     onManual() {
       mode = 'MANUAL';
       aimed = null;
+      broughtTo = null;
       if (slot !== null) { slot.held = true; slot.granted = false; if (!Number.isFinite(slot.at)) slot.at = now(); }
     },
     resume(context) {

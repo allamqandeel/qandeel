@@ -1,0 +1,24 @@
+/**
+ * R3 WP2 — the few new words of the map, in both Product languages (Simplified Modern Standard Arabic, PO 2026-12-21).
+ * PROPOSED: the Product Owner approves them as one batch before WP2 is pushed. Nothing else on the map is reworded.
+ */
+import type { ChromeLanguage } from '../../orientation-chrome';
+
+export const R3_WP2_COPY_GATE = Object.freeze({ status: 'R3 WP2 PRODUCT COPY GATE — PROPOSED — awaiting the Product Owner' } as const);
+
+export interface R3Wp2Copy {
+  readonly searchTopics: string;
+  readonly searchField: string;
+  readonly searchNone: string;
+  readonly searchClose: string;
+  readonly relatedTopics: string;
+  /** Over the person's own words, said in another of their conversations, that a Reading rests on. */
+  readonly wordsElsewhere: string;
+  /** In an open topic whose own knowledge is still on its way to the phone: never read as 'nothing is known'. */
+  readonly onItsWay: string;
+}
+const WORDS: Readonly<Record<ChromeLanguage, R3Wp2Copy>> = {
+  ar: { searchTopics: 'البحث في الموضوعات', searchField: 'اكتب اسم الموضوع', searchNone: 'لا يوجد موضوع بهذا الاسم.', searchClose: 'إغلاق البحث', relatedTopics: 'موضوعات مرتبطة', wordsElsewhere: 'من كلامك في محادثات أخرى', onItsWay: 'جارٍ تحميل تفاصيل الموضوع…' },
+  en: { searchTopics: 'Search topics', searchField: 'Type a topic name', searchNone: 'No topic has this name.', searchClose: 'Close search', relatedTopics: 'Related topics', wordsElsewhere: 'From your words in other conversations', onItsWay: 'Loading topic details…' },
+};
+export const r3Wp2Copy = (language: ChromeLanguage): R3Wp2Copy => WORDS[language];
