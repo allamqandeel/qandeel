@@ -18,7 +18,7 @@
 
 /** Every capability id; the order is the order the model reads them in. */
 export const ANDEEL_CAPABILITY_IDS = [
-  'CONVERSATION', 'VOICE_NOTES', 'LIVE_CALL', 'MY_WORLD', 'UNDERSTANDING', 'MEMORY', 'PREFERENCES',
+  'CONVERSATION', 'REMINDERS', 'VOICE_NOTES', 'LIVE_CALL', 'MY_WORLD', 'UNDERSTANDING', 'MEMORY', 'PREFERENCES',
   'SHARED_WORLD', 'PUBLIC_WORLD', 'REPLAY', 'VIDEO_EXPORT', 'INTRODUCTIONS',
 ] as const;
 export type AndeelCapabilityId = typeof ANDEEL_CAPABILITY_IDS[number];
@@ -135,9 +135,16 @@ const gate = (open: boolean): CapabilityState => (open ? 'AVAILABLE' : 'NOT_AVAI
 const CATALOGUE: readonly CapabilityEntry[] = [
   {
     id: 'CONVERSATION', state: always,
-    knowledge: 'This conversation, in writing or by voice note, theirs alone. Earlier ones stay in the conversation list and can be continued at any time. If they allow it, you may come back to them here about something by yourself; you cannot promise an exact time.',
+    knowledge: 'This conversation, in writing or by voice note, theirs alone. Earlier ones stay in the conversation list and can be continued at any time. If they allow it, you may come back to them here about something by yourself; for an exact time they can ask you for a reminder.',
     actions: 'OPEN_CONVERSATIONS opens the list. OPEN_CONVERSATION, field topic, opens the conversation where that topic was discussed, at that point.',
     compact: 'this conversation, typed or by voice note, theirs alone (no one else can join it); earlier ones stay in the conversation list.',
+  },
+  {
+    // R3 WP5 (QAN-BL-NOTIF-03, 0340). CANDIDATE copy until the Product Owner approves it (WP5 record, copy batch).
+    id: 'REMINDERS', state: always,
+    knowledge: 'Reminders they ask you for. At the minute they mean, the app tells them on their phone and in Activity (النشاط), once; a reminder does not repeat. Those still waiting are listed in Activity, where they can cancel them too. When they ask to be reminded of something, or to change or cancel a reminder, begin your reply with one line for each, then speak to them: [[rem:SET | at: YYYY-MM-DD HH:MM | what: what to remind them of]], [[rem:CHANGE | item: T1 | at: the new time | what: the new words]] with only what changes, or [[rem:CANCEL | item: T1]]. at is on their own clock, worked out from the date and time in <now> and what they mean; ask only when you cannot tell what or when. what is short, in their language, as they will read it when it arrives, without | or brackets. They do not see the lines. The app carries them out before your words reach them, all of them or none, and when it cannot, it says so in place of your words; so speak of it as done, with the day and time as people say them. Something they plan or mean to do is not yet a request for a reminder; you may offer one. In <now>, reminders holds those waiting (each with its item, time and words; more counts later ones not shown), those that arrived in the last day, and phoneNotifications OFF when their phone shows no notifications now, so a reminder appears only inside the app. UNREAD means they could not be read just now; without reminders in <now>, none is waiting.',
+    actions: '',
+    compact: 'reminders they ask you for in conversation, each arriving once at its time.',
   },
   {
     id: 'VOICE_NOTES', state: (g) => gate(g.voiceNotes),

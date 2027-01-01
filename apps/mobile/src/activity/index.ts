@@ -9,6 +9,8 @@ export type { ActivityAttentionController, AttentionState, AttentionTransport, S
 export { ATTENTION_POLL_MS, createActivityAttentionController } from './attention-controller';
 export type { ActivityFeedController, FeedState, FeedTransport } from './feed-controller';
 export { ACTIVITY_PAGE_LIMIT, createActivityFeedController } from './feed-controller';
+export type { RemindersController, RemindersState, RemindersTransport } from './reminders-controller';
+export { createRemindersController } from './reminders-controller';
 export type { ActivityPreferencesController, PreferencesState, PreferencesTransport } from './preferences-controller';
 export { createActivityPreferencesController } from './preferences-controller';
 export { ACTIVITY_CATEGORIES, DISCLOSURE_LEVELS, LOCK_SUBJECTS } from './vocabulary';

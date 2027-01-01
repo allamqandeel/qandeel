@@ -202,6 +202,9 @@ export type {
   DisclosureLevel,
   InterruptionCandidate,
   LockSubject,
+  ReminderCancelOutcome,
+  RemindersOutcome,
+  WaitingReminder,
   ProactiveChoice,
   SettingsSection,
 } from './activity-api';

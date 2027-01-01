@@ -116,6 +116,8 @@ const OPERATIONAL_OUTCOMES:ReadonlyMap<string,ReadonlyMap<string,ReadonlySet<str
  // RECOVERY-01 Task 9: the reply intent channel (a prepared action, standing preferences) - separated by its one parser, and
  // recorded after the reply. Never a person, turn, kind, value or word.
  ['REPLY_INTENTS',new Map([['separate',new Set(['success','malformed','leak','rejected'])],['record',new Set(['success',...OPERATION_FAILURES])]])],
+ // R3 WP5 (0340): the reminders a reply asked for - carried out, refused, or no answer - and those that came due. Never a person, time or word.
+ ['REMINDERS',new Map([['carry_out',new Set(['success','rejected','transport_failure'])],['arrive',new Set(['success','late','deferred','transport_failure','integrity_failure'])]])],
  ['VOICE_LISTEN',new Map([...['start','synthesis','audio','cancel'].map((op):[string,ReadonlySet<string>]=>[op,new Set(['success','replayed','in_progress','refused_expected','overloaded','provider_failure',...OPERATION_FAILURES])]),['sweep',new Set(['success',...OPERATION_FAILURES])]])],
  // S8B-05 (CP1): the live call (0189) - its commands, its lease, its connection's endings and the call sweep. A fenced
  // connection, a protocol violation and an overload are the connection's own outcomes. Never a person, call, epoch, word or byte.

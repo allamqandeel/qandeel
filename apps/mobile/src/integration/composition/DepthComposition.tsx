@@ -1081,7 +1081,7 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
             importantForAccessibility={settingsShown ? 'no-hide-descendants' : 'auto'}
             accessibilityElementsHidden={settingsShown}
           >
-            <ActivitySurface feed={runtime.activityFeed} attention={runtime.attention} language={locale.language} insets={edges} onBack={closeActivity} onOpenSettings={openNotificationSettings} onEnter={enter} />
+            <ActivitySurface feed={runtime.activityFeed} attention={runtime.attention} reminders={runtime.reminders} language={locale.language} insets={edges} onBack={closeActivity} onOpenSettings={openNotificationSettings} onEnter={enter} />
           </View>
         ) : null}
         {settingsShown && depth === 'CONVERSATION' && onSignOut !== undefined ? (

@@ -1,3 +1,4 @@
+import { RemindersService } from '../reminders/reminders.service';
 import { randomUUID } from 'node:crypto';
 import type { ReplyDisclosureAnswer, ReplyDisclosureGate } from '../model-router/provider-disclosure-binding';
 import { Inject, Injectable, Optional, type OnModuleInit } from '@nestjs/common';
@@ -227,6 +228,8 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
     @Optional() private readonly memoryControl: MemoryControlService | null = null,
     @Optional() @Inject(ConversationRepository) private readonly memoryExecutor: Pick<ConversationRepository, 'finalizeMemoryControlTurn'> | null = null,
     @Optional() private readonly voiceNotes: VoiceNotesRepository | null = null,
+    // R3 WP5: absent (unit tests), a reminder a call's reply writes is removed and nothing is made of it.
+    @Optional() private readonly reminders: RemindersService | null = null,
   ) {
     // RECOVERY-01 Task 9.1 v1.4 §4: the call's capability read is bounded; a slow Data API never delays the first words.
     const intents = this.replyIntents;
@@ -390,8 +393,13 @@ export class LiveCallReplyService implements LiveCallConversation, OnModuleInit 
       request.release(piece, { ...speech, performance: inEffectPerformance(speech.performance, languageInEffect), use: { stands: use.stands, end: use.end, epoch: currentKnowledgeEpoch() } });
     };
     try {
-      const streamed = await router.stream(assembled.request, { safetyGuided: safety.disposition === 'GUIDED', ...(openQuestion ? { memoryQuestionOpen: true } : {}), onRelease: releaseWritten, signal: request.signal });
+      const written = await router.stream(assembled.request, { safetyGuided: safety.disposition === 'GUIDED', ...(openQuestion ? { memoryQuestionOpen: true } : {}), onRelease: releaseWritten, signal: request.signal });
       mark('generation_end');
+      // R3 WP5: nothing written after a reminder was released; it is carried out first. Interrupted before that, it is not made.
+      const streamed = written.kind === 'COMPLETE' && this.reminders && !request.signal.aborted
+        ? await this.reminders.settleSpoken({
+          userId: request.userId, sourceTurnId: request.userTurnId, content: request.content, ...(request.timeZone !== undefined ? { timeZone: request.timeZone } : {}),
+        }, assembled.reminders, written) : written;
       if (streamed.kind === 'WITHHELD_TAIL' && first && !use.stands()) return { kind: 'FAILED', failure: 'UNKNOWN', stages, context };
       if (streamed.kind === 'WITHHELD_TAIL') return { kind: 'WITHHELD_TAIL', stages, context };
       // 0320: nothing of a reply that begins with an answer was released: what was really done is said first, then the rest, whole.

@@ -56,6 +56,25 @@ export const PROACTIVE_QUESTION_COPY = Object.freeze({
   en: Object.freeze({ question: 'May ANDEEL start a conversation with you when there is a reason worth it? You can change this at any time in settings.', allow: 'Allow', notNow: 'Not now' }),
 });
 
+/** R3 WP5 — PROPOSED, in one batch for the Product Owner's approval (WP5 record, copy batch): the waiting reminders. */
+export const REMINDERS_COPY = Object.freeze({
+  ar: Object.freeze({
+    heading: 'تذكيرات منتظرة', showAll: 'عرض كل التذكيرات', cancel: 'إلغاء التذكير', keep: 'إبقاء التذكير', explain: 'لن يصلك هذا التذكير بعد إلغائه.',
+    unavailable: 'تعذّر تحميل التذكيرات المنتظرة.',
+    notices: Object.freeze({
+      CANCELLED: 'أُلغي التذكير.', CHANGED: 'تغيّر هذا التذكير قبل إلغائه، فلم يُلغَ.', GONE: 'هذا التذكير لم يعد منتظرًا.', UNCONFIRMED: 'تعذّر التأكد من إلغاء التذكير. يمكن إعادة المحاولة.',
+    }),
+  }),
+  en: Object.freeze({
+    heading: 'Waiting reminders', showAll: 'Show all reminders', cancel: 'Cancel reminder', keep: 'Keep reminder', explain: "This reminder won't reach you once it's cancelled.",
+    unavailable: "Waiting reminders couldn't load.",
+    notices: Object.freeze({
+      CANCELLED: 'Reminder cancelled.', CHANGED: "This reminder changed before it was cancelled, so it wasn't.", GONE: 'This reminder is no longer waiting.', UNCONFIRMED: "Couldn't confirm the cancellation. Try again.",
+    }),
+  }),
+});
+export const remindersCopy = (language: ChromeLanguage) => REMINDERS_COPY[language];
+
 type Gate = typeof ACTIVITY_COPY_GATE.rows;
 const gate = (language: ChromeLanguage) => Object.fromEntries(
   Object.entries(ACTIVITY_COPY_GATE.rows).map(([key, pair]) => [key, pair[language]]),

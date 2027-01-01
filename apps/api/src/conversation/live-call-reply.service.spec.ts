@@ -24,6 +24,8 @@ import { PERSONAL_IDENTITY, PERSONAL_SURFACE_LINE } from './personal-reply-instr
 import type { SuppliedPersonalKnowledge } from './personal-reply-request.types';
 import type { ReplyContinuity } from './reply-moment';
 import { approvedInstructions, knownInPlay, NOTHING_KNOWN, personalReplyRequest, readingItem, sentText, statedItem } from './testing/personal-reply-request.fixture';
+import { REMINDER_COPY } from '../reminders/reminders.copy';
+import { RemindersService } from '../reminders/reminders.service';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const SESSION = '22222222-2222-4222-8222-222222222222';
@@ -127,7 +129,7 @@ function harness(options: {
   // Task 10 (Workstream A): the language the brain declares on each successive reply (null = it wrote no language).
   languages?: ReadonlyArray<string | null>;
   // ISR-01 Stage 5 (CA-S5-11): the Memory request opened by a reply, and its answer.
-  preferences?: InteractionPreferencesService; memoryControl?: { openQuestion?: jest.Mock; planAnswer?: jest.Mock; openConfirmation?: jest.Mock }; written?: { text: string; release?: string }; memoryExecutor?: { finalizeMemoryControlTurn: jest.Mock }; voiceNotes?: { memoryCommandVoice: jest.Mock };
+  preferences?: InteractionPreferencesService; memoryControl?: { openQuestion?: jest.Mock; planAnswer?: jest.Mock; openConfirmation?: jest.Mock }; remind?: jest.Mock; written?: { text: string; release?: string }; memoryExecutor?: { finalizeMemoryControlTurn: jest.Mock }; voiceNotes?: { memoryCommandVoice: jest.Mock };
 } = {}) {
   const correlation = new CorrelationService();
   const telemetry = new TelemetryService(correlation);
@@ -184,7 +186,8 @@ function harness(options: {
     telemetry, correlation, knowledge: { supply }, ...(options.continuity ? { continuity: { read: jest.fn().mockResolvedValue(options.continuity) } } : {}),
   });
   const service = new LiveCallReplyService(binding, dataApi, safety, options.preferences ?? preferences, personalReply, router, options.readingSupply as never, options.replyIntents as never,
-    memoryControl as never, options.memoryExecutor as never, options.voiceNotes as never);
+    memoryControl as never, options.memoryExecutor as never, options.voiceNotes as never,
+    options.remind ? new RemindersService({ rpc: options.remind } as never, {} as never, telemetry) : null);
   const order: string[] = [];
   const released: string[] = [];
   const speeches: LiveCallReleasedSpeech[] = [];
@@ -213,6 +216,29 @@ const callInstructions = (languageInEffect?: string) => approvedInstructions({
     ...(languageInEffect === undefined ? [] : [spokenLanguageInEffectLine(languageInEffect)])],
 });
 
+describe('R3 WP5 — a reminder asked for on a call', () => {
+  const intents = { action: null, preferences: [], reminders: { requests: [{ kind: 'SET', fields: { at: '2027-01-02 09:00', what: 'العيادة' } }], unreadable: 0 } };
+  const ask = async (answer: string, written: { text: string; release: string }, extra: Partial<LiveCallReplyRequest> = {}) => {
+    const remind = jest.fn().mockResolvedValue(answer);
+    const h = harness({ remind, intents, written });
+    expect((await h.reply('فكّرني بكرة', { timeZone: 'Africa/Cairo', ...extra })).kind).toBe('COMPLETE');
+    return { remind, released: h.released };
+  };
+
+  it('is carried out before anything is said; what is said is true', async () => {
+    expect((await ask('APPLIED', { text: 'تمام، هفكّرك.', release: '' })).released).toEqual(['تمام، هفكّرك.']);
+    expect((await ask('PAST', { text: 'تمام، هفكّرك.', release: '' })).released).toEqual([REMINDER_COPY.past.ar]);
+  });
+
+  it('interrupted before it was carried out, it is not made', async () => {
+    const gone = new AbortController();
+    gone.abort();
+    const remind = jest.fn();
+    await harness({ remind, intents, written: { text: 'تمام.', release: '' } }).reply('فكّرني', { timeZone: 'Africa/Cairo', signal: gone.signal });
+    expect(remind).not.toHaveBeenCalled();
+  });
+});
+
 describe('RECOVERY-01 Task 9 — what a call reply prepared', () => {
   const states = capabilityStates({ sharedInvitation: false, sharedBirth: false, replayCreation: true, voiceNotes: true, liveCall: true, introductions: false, publicEntry: false });
   const capabilities = { states, topics: ['التكلفة'] };
@@ -226,7 +252,7 @@ describe('RECOVERY-01 Task 9 — what a call reply prepared', () => {
     expect(guidance).toContain(PERSONAL_IDENTITY);
     expect(guidance).toContain(PERSONAL_SURFACE_LINE.CALL);
     expect(guidance).toContain(ANDEEL_CALL_ACTION_GUIDANCE);
-    expect(guidance).toContain('For this person now — AVAILABLE: CONVERSATION, VOICE_NOTES, LIVE_CALL, MY_WORLD, UNDERSTANDING, MEMORY, PREFERENCES, REPLAY, VIDEO_EXPORT;');
+    expect(guidance).toContain('For this person now — AVAILABLE: CONVERSATION, REMINDERS, VOICE_NOTES, LIVE_CALL, MY_WORLD, UNDERSTANDING, MEMORY, PREFERENCES, REPLAY, VIDEO_EXPORT;');
     // CA-S5-02: the conversation's topics are a fact of the moment, never an instruction.
     expect(h.requests[0].personalReply!.moment.topics).toEqual(['التكلفة']);
     expect(guidance).not.toContain('التكلفة');
