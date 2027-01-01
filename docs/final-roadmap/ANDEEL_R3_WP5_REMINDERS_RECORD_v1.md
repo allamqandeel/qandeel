@@ -94,4 +94,15 @@ The guidance to Luna about reminders is the `REMINDERS` entry of `apps/api/src/c
 
 ## 8. Checks run
 
-CHECKS_ROWS
+All free and local (USD 0.00), on one machine shared with the other tasks.
+
+| Check | Result |
+|---|---|
+| End-to-end proof | 7 of 7 scenes, one of them waiting for its real minute |
+| Migration `0340` | 12 of 12; also with WP4-B's `0329` to `0332` applied after it |
+| All database verifiers of API CI (210) | 202 passed at first. Three pinned the person's copy of their data and now declare its new section. One needed a built API, and two (`0203`, `0221`) failed only under load: all pass again alone. The last two, `0218` and `0259`, met a time limit under load and pass with no other load: 210 of 210 |
+| API tests | 9,707 passed, 1 skipped; one of them timed out under load and passed alone |
+| App tests | 5,076 passed, 3 skipped. Types clean on both sides; the API builds |
+| Repository contracts | 2,104 run: 15 failed, all from four pinned texts (the next migration number, the kinds of reply line, the voice note call, the register of patterns), now declared. Their files pass again, and the forward-safety contract passes whole, alone (35 of 35) |
+
+Not run: CI, any device or simulator, the real Luna, the real notification services.
