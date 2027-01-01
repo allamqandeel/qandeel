@@ -91,9 +91,16 @@ test('the TypeScript mirror still states the identical frozen graph', () => {
     .exec(read('../migrations/0315_intel_semantic_review_01_shared_corrections_v1.sql'));
   assert.equal(after, before.replace("IN (", "IN ('ACTIVE',"), 'exactly one edge is added');
   const policy = frozen.replace(/WHEN 'SUPPORTED' THEN[^\n]*/u, (line) => { assert.equal(line.trim(), before); return after; });
+  // RE-ANCHORED by R3 WP4-B (migration 0330; declared): into ABSORBED, and back, for exactly the states 0330 names. Both directions are compared whole.
+  const absorbing = read('../migrations/0330_r3_wp4b_fuller_understanding_v1.sql');
+  const [, into] = /IF p_to_status = 'ABSORBED' THEN RETURN p_from_status IN \(([^)]*)\); END IF;/u.exec(absorbing);
+  const [, back] = /IF p_from_status = 'ABSORBED' THEN RETURN p_to_status IN \(([^)]*)\); END IF;/u.exec(absorbing);
+  const named = (list) => list.replace(/'/gu, '').split(',').sort();
+  assert.deepEqual(Object.keys(parsed).filter((from) => parsed[from].includes('ABSORBED')).sort(), named(into), 'the states that enter a fuller understanding');
+  assert.deepEqual([...parsed.ABSORBED].sort(), named(back), 'the states it returns to');
   for (const status of STATUSES) {
     assert.ok(parsed[status], `TypeScript graph is missing ${status}`);
-    for (const target of parsed[status]) {
+    for (const target of parsed[status].filter((to) => to !== 'ABSORBED')) {
       assert.match(policy, new RegExp(`WHEN '${status}'[\\s\\S]{0,160}?'${target}'`, 'u'),
         `the database graph is missing the TypeScript edge ${status} -> ${target}`);
     }

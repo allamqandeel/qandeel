@@ -63,7 +63,7 @@ test('0070 is the FINAL Thread-layer migration, 0071 (T-03D) orders directly aft
   }
   // (T-03D re-anchored the 0068 / 0069 verifiers' T-03A2 grant posture to the cutover: the temporal-only producer is retired.)
   assert.equal(gitBlobId(read('../verify-migration-0068.mjs')), '4f5984ac54c4ba03662c9336eea66578adc80b23', 'the 0068 verifier is byte-identical');
-  assert.equal(gitBlobId(read('../verify-migration-0069.mjs')), 'ff46e09409b6db850a16cc3f7c6ea0029f2f37a4', 'the 0069 verifier is byte-identical');
+  assert.equal(gitBlobId(read('../verify-migration-0069.mjs')), '17f2cdaf22dc59085b1996248ef4ff8cabcd93bc' /* RE-ANCHORED by R3 WP4-B (was ff46e094): 0329 gives one message and many one shared body; the check reads the whole of it. */, 'the 0069 verifier is byte-identical');
   assert.match(migration, /current_setting\('server_encoding'\) <> 'UTF8'/u);
   for (const precondition of ['public.conversation_thread_batch_state_v1(uuid,uuid,uuid,uuid)', 'public.validate_conversation_thread_decision_v1(public.conversation_units,jsonb)',
     'public.persist_conversation_thread_establishment_v1(', 'public.compute_canonical_home_placement_v1(', 'public.get_conversation_focus_thread_runtime_context_v1(uuid,uuid)',
