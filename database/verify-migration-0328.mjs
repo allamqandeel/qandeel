@@ -14,6 +14,11 @@
 //   P12 a Shared World of 1,200 places: its reader has every place, the first and the last; a member without a place's message does not have the place;
 //       someone outside has none, and someone who left has none     N12 NEGATIVE CONTROL: the read 0328 replaced had the oldest 400 and never the newest
 //   Z1  the account erasure leaves nothing
+// With `--wire` (npm run prove:live-map:postgrest; needs POSTGREST_URL and POSTGREST_JWT_SECRET) the same worlds are read as the phone reads them: the API's own
+// compiled map route, its own data client, and a REAL PostgREST - the one part nothing above, and no stand-in of a proof server, can show:
+//   W1  the regions the phone names reach the function: a small world whole, a large one's region exactly as the database gives it
+//   W2  the function reads the regions as a JSON list     N-W2 NEGATIVE CONTROL: as the array text a database driver writes, they are refused
+//   W3  another person's conversation is not found, and nobody without an identity, nor the server's own role, can ask
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createScenarioReport } from './verifier-scenarios.mjs';
@@ -235,11 +240,74 @@ async function scenarios(report) {
   await section(report, 'Z1 the account erasure leaves nothing', async () => { await erase(); });
 }
 
+/** The Supabase gateway's shape, minimally: `/rest/v1/*` to PostgREST, and `/auth/v1/user` answering a verified token. */
+async function overTheWire(report) {
+  const http = await import('node:http'); const { createHmac } = await import('node:crypto'); const require = (await import('node:module')).createRequire(import.meta.url);
+  const postgrest = process.env.POSTGREST_URL; const secret = process.env.POSTGREST_JWT_SECRET; assert.ok(postgrest && secret, 'POSTGREST_URL and POSTGREST_JWT_SECRET are required');
+  const sign = (text) => createHmac('sha256', secret).update(text).digest('base64url'); const part = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const token = (given) => { const text = `${part({ alg: 'HS256', typ: 'JWT' })}.${part({ ...given, exp: Math.floor(Date.now() / 1000) + 600 })}`; return `${text}.${sign(text)}`; };
+  const person = (u) => token({ sub: u, role: 'authenticated' });
+  const sent = [];
+  const gateway = http.createServer(async (request, response) => {
+    const body = []; for await (const chunk of request) body.push(chunk); const text = Buffer.concat(body).toString('utf8'); const authorization = request.headers.authorization ?? '';
+    if (request.url === '/auth/v1/user') {
+      const [head, claimed, signature] = authorization.replace(/^Bearer /u, '').split('.'); const good = signature === sign(`${head}.${claimed}`);
+      response.writeHead(good ? 200 : 401, { 'content-type': 'application/json' }).end(good ? JSON.stringify({ id: JSON.parse(Buffer.from(claimed, 'base64url').toString('utf8')).sub }) : '{}'); return;
+    }
+    sent.push({ path: request.url, text });
+    const upstream = await fetch(`${postgrest.replace(/\/$/u, '')}${request.url.slice('/rest/v1'.length)}`, { method: request.method, headers: { authorization, 'content-type': 'application/json' }, body: text || undefined });
+    response.writeHead(upstream.status, { 'content-type': 'application/json' }).end(await upstream.text());
+  });
+  await new Promise((resolve) => { gateway.listen(0, '127.0.0.1', resolve); });
+  Object.assign(process.env, { SUPABASE_URL: `http://127.0.0.1:${gateway.address().port}`, SUPABASE_PUBLISHABLE_KEY: 'synthetic' });
+  const load = (path, name) => require(`../apps/api/dist/${path}.js`)[name];
+  const Repository = load('historical-projection/historical-projection.repository', 'HistoricalProjectionRepository'); const Auth = load('auth/supabase-auth.service', 'SupabaseAuthService');
+  const Client = load('conversation/supabase-data-api.service', 'SupabaseDataApiService'); const Controller = load('conversation/conversation-historical-projection.controller', 'ConversationHistoricalProjectionController');
+  const { Module } = require('@nestjs/common'); class WireModule {}
+  Module({ controllers: [Controller], providers: [Auth, { provide: Repository, useValue: new Repository(new Client()) }] })(WireModule);
+  const app = await require('@nestjs/core').NestFactory.create(WireModule, { logger: false }); await app.listen(0, '127.0.0.1');
+  const map = async (u, s, regions) => {
+    const got = await fetch(`${await app.getUrl()}/conversation/sessions/${s}/historical-projection?tc=1&depth=WORLD`, { headers: { authorization: `Bearer ${person(u)}`, 'x-andeel-map': '1', 'x-andeel-held': '', 'x-andeel-regions': regions } });
+    return { status: got.status, body: await got.json() };
+  };
+  const ask = async (bearer, body) => {
+    const got = await fetch(`${postgrest.replace(/\/$/u, '')}/rpc/get_session_live_map_v1`, { method: 'POST', headers: { ...(bearer ? { authorization: `Bearer ${bearer}` } : {}), 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    return { status: got.status, body: await got.json() };
+  };
+  try {
+    const small = await world(5); const large = await world(300); const header = (from, to) => JSON.parse(over(from, to))[0].join(',');
+    const words = (answer) => JSON.stringify(answer.body); const named = (answer) => large.topics.filter((t) => words(answer).includes(`"${t.reading}"`)).length;
+    await section(report, 'W1 the map the phone asks for, through the real data service', async () => {
+      for (const regions of ['', header(1, 5)]) {
+        const got = await map(small.u, small.s, regions); assert.equal(got.status, 200, words(got));
+        for (const t of small.topics) for (const id of [t.id, t.reading]) assert.ok(words(got).includes(id), 'a small world is given whole');
+      }
+      const got = await map(large.u, large.s, header(100, 120)); assert.equal(got.status, 200, words(got));
+      for (const t of large.topics) assert.ok(words(got).includes(t.id), 'every topic');
+      assert.equal(named(got), (await live(large, over(100, 120))).detail.length); assert.ok(large.topics.slice(99, 120).every((t) => words(got).includes(t.reading)), 'what is known in the region');
+      const two = await map(large.u, large.s, `${header(10, 12)};${header(200, 201)}`); assert.equal(two.status, 200); assert.equal(named(two), 5, 'two regions');
+      assert.deepEqual(sent.filter((x) => x.path === '/rest/v1/rpc/get_session_live_map_v1').map((x) => JSON.parse(x.text).p_regions.length), [0, 1, 1, 2], 'the client sends a JSON list, empty or not');
+    });
+    await section(report, 'W2 the regions are a JSON list on the wire', async () => {
+      const body = { p_session_id: large.s, p_tc: 1, p_reading_id: null }; const mineToken = person(large.u);
+      const row = (await ask(mineToken, { ...body, p_regions: JSON.parse(over(100, 120)) })).body[0];
+      const same = (await mine(large.u, LIVE_SQL, [large.s, over(100, 120), null]))[0]; assert.deepEqual(row.readings, same.readings); assert.deepEqual(row.detail_thread_ids, same.detail_thread_ids);
+      assert.equal((await ask(mineToken, { ...body, p_regions: null })).status, 200, 'none: the index alone');
+      const wrong = await ask(mineToken, { ...body, p_regions: '{}' }); assert.deepEqual([wrong.status, wrong.body.code], [400, '22023'], 'N-W2 a database array\'s text is refused');
+    });
+    await section(report, 'W3 only the person\'s own', async () => {
+      assert.equal((await map(small.u, large.s, '')).status, 404);
+      const body = { p_session_id: large.s, p_tc: 1, p_regions: [], p_reading_id: null };
+      for (const bearer of [null, token({ role: 'anon' }), token({ role: 'service_role' })]) { const got = await ask(bearer, body); assert.ok(['42501', 'PGRST202'].includes(got.body.code), words(got)); }
+    });
+  } finally { await app.close(); gateway.closeAllConnections(); await new Promise((resolve) => { gateway.close(resolve); }); }
+}
+
 runVerifier('0328', async (setStage) => {
   await a.connect();
   await q("SET lock_timeout = '20s'"); await q("SET statement_timeout = '120s'");
   const report = createScenarioReport('0328', { query: q, restore: async () => { await q('ROLLBACK').catch(() => undefined); await q('RESET ROLE').catch(() => undefined); } });
-  setStage('scenarios'); await scenarios(report);
+  setStage('scenarios'); await (process.argv.includes('--wire') ? overTheWire : scenarios)(report);
   report.print();
   report.assertAllPassed();
 }, async () => {

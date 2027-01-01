@@ -453,9 +453,27 @@ const POSTGREST_OWNER_TYPES: PgTypes = {
   getTypeParser: (oid, format) => (oid === 20 && format !== 'binary' ? (value: string) => Number(value) : pgTypes.getTypeParser(oid, format)),
 };
 
-/** PostgREST's owner hop, as a shim: `authenticated` with the owner's claims, RPC only. */
+/**
+ * PostgREST's owner hop, as a shim: `authenticated` with the owner's claims, RPC only.
+ * R3 WP2 (ITG-07, run 53048144779): PostgREST gives each argument by the type the function DECLARES, so a list for a `jsonb` argument is JSON; node-postgres
+ * writes any list as a PostgreSQL array, which 0328's live map refuses (its `p_regions`). The declared types are read from the catalogue, never from a name here.
+ */
 class PgOwnerDataApi {
+  private readonly jsonArguments = new Map<string, Promise<ReadonlySet<string>>>();
+
   constructor(private readonly pool: PgPool) {}
+
+  /** The names of a function's json / jsonb arguments. */
+  private jsonArgumentsOf(name: string): Promise<ReadonlySet<string>> {
+    const known = this.jsonArguments.get(name);
+    if (known) return known;
+    const read = this.pool.query(`SELECT p.proargnames[a.i] AS name FROM pg_proc p CROSS JOIN LATERAL unnest(p.proargtypes::oid[]) WITH ORDINALITY a(type, i)
+      WHERE p.pronamespace = 'public'::regnamespace AND p.proname = $1 AND a.type IN ('json'::regtype, 'jsonb'::regtype)`, [name])
+      .then((found) => new Set((found.rows as { name: string }[]).map((row) => row.name)));
+    this.jsonArguments.set(name, read);
+    read.catch(() => this.jsonArguments.delete(name));
+    return read;
+  }
 
   async request<T>(accessToken: string, path: string, init: { body?: string } = {}): Promise<T> {
     if (accessToken !== PROOF_BEARER) throw new DataApiError(401);
@@ -463,12 +481,13 @@ class PgOwnerDataApi {
     if (!name) throw new Error('S806CP3_PROOF_OWNER_PATH');
     const entries = Object.entries(JSON.parse(init.body ?? '{}') as Record<string, unknown>);
     const args = entries.map(([key], i) => `${key} => $${i + 1}`).join(', ');
+    const json = await this.jsonArgumentsOf(name);
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
       await client.query('SET LOCAL ROLE authenticated');
       await client.query("SELECT set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: PROOF_USER, role: 'authenticated' })]);
-      const result = await client.query({ text: `SELECT * FROM public.${name}(${args})`, values: entries.map(([, v]) => v), types: POSTGREST_OWNER_TYPES });
+      const result = await client.query({ text: `SELECT * FROM public.${name}(${args})`, values: entries.map(([key, v]) => (json.has(key) && v !== null ? JSON.stringify(v) : v)), types: POSTGREST_OWNER_TYPES });
       await client.query('COMMIT');
       return JSON.parse(JSON.stringify(result.rows)) as T;
     } catch (error) {

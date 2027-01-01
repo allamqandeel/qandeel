@@ -14,7 +14,7 @@
 
 - **ANDEEL is a large, working product in development. It is not hosted, not released and not cleared for real personal data.**
 - `main` is `aa94f8a8` (pull request 455, 2026-12-31), or a later change of documents only. Its product code is that of `491785e4` (pull request 445) with R3 WP1 and WP4-A.
-- Database migrations `0001` to `0327` are on `main`. `0328` (R3 WP2) is written and verified, [accepted conditionally as engineering](docs/final-roadmap/ANDEEL_R3_WP3_WP2_INTEGRATION_AND_WP4B_PREPARATION_PO_DECISION_2026-12-31.md), local, not merged ([WP2 closure report](docs/final-roadmap/ANDEEL_R3_WP2_CLOSURE_REPORT_v1.md)). **Next migration: `0329`.** None of the later ones is hosted.
+- Database migrations `0001` to `0327` are on `main`. `0328` (R3 WP2) is written and verified, [accepted conditionally as engineering](docs/final-roadmap/ANDEEL_R3_WP3_WP2_INTEGRATION_AND_WP4B_PREPARATION_PO_DECISION_2026-12-31.md), in pull request 457, not merged ([WP2 closure report](docs/final-roadmap/ANDEEL_R3_WP2_CLOSURE_REPORT_v1.md)). **Next migration: `0329`.** None of the later ones is hosted.
 - Personal is the most complete part. Shared, Public, Introductions, voice, calls and Replay are built to a large extent and stand
   behind closed gates. Plans, Credits, payment, reporting and blocking do not exist yet.
 - **R1 and R2 are closed and merged** ([R2 record](docs/final-roadmap/ANDEEL_R2_CLOSURE_RECORD_v1.md)). **Current step:** the R3 scope is approved with
