@@ -13,7 +13,13 @@ export function declaredEdits0318(signature) {
   return [...block.matchAll(/'from', \$e\$([\s\S]*?)\$e\$,\s*'to', \$e\$([\s\S]*?)\$e\$\)/gu)].map((m) => ({ from: m[1], to: m[2] }));
 }
 /** The text as it was before 0318: every declared edit undone, each found exactly once; unchanged where 0318 is not applied. */
-export function before0318(signature, text) {
+/* RE-ANCHORED by R3 WP4-B (0330, AM-02; declared): the export says of an understanding inside a fuller one that it is that, and lists it. Exactly those two edits undone first. */
+const EXPORT_0330 = Object.freeze([["\n                                      WHEN h.status = 'ABSORBED' THEN 'part of a fuller understanding'", ''], ["'RETIRED', 'ABSORBED')", "'RETIRED')"]]);
+export function before0318(signature, live) {
+  const text = signature !== EXPORT_0318 || !live.includes("'ABSORBED'") ? live : EXPORT_0330.reduce((out, [to, from]) => {
+    assert.equal(out.split(to).length, 2, `${signature}: 0330's edit is live once`);
+    return out.replace(to, () => from);
+  }, live);
   if (!text.includes('/* 0318 */')) return text;
   let out = text;
   for (const { from, to } of declaredEdits0318(signature)) {

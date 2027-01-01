@@ -21,6 +21,8 @@ export interface ReadingWordsCopy {
   readonly notYetClear: string;
   readonly fromYourWords: string;
   readonly noLongerCurrent: string;
+  /** R3 WP4-B (0330): it was not wrong; its meaning now lives in a fuller one. */
+  readonly inFullerOne: string;
   readonly recordsUnavailable: string;
   /** «سأل قنديل» / "ANDEEL asked": the SESSION Formal Question line (Copy Gate, 2026-12-04). */
   readonly andeelAsked: string;
@@ -97,7 +99,7 @@ const NOT_CURRENT = new Set(['REJECTED', 'RETIRED']);
 
 /** H-2 (Replay) and the 0200 gate (present): whether a Reading's words may be shown, and with which qualification. */
 export function readingWordsOf(reading: WordsReading, copy: ReadingWordsCopy): ReadingWords {
-  const stale = NOT_CURRENT.has(reading.statusAtTc) ? copy.noLongerCurrent : null;
+  const stale = NOT_CURRENT.has(reading.statusAtTc) ? copy.noLongerCurrent : reading.statusAtTc === 'ABSORBED' ? copy.inFullerOne : null;
   const evidence = reading.historicalEvidence;
   if (evidence !== undefined) {
     const shown = (evidence.relianceAtTc === 'RELIED' || evidence.relianceAtTc === 'UNKNOWN') && evidence.presentRestriction === 'NONE';

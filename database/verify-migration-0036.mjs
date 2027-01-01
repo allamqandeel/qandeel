@@ -314,7 +314,9 @@ async function verifyGraphPolicy() {
     "SELECT pg_get_constraintdef(c.oid) definition FROM pg_constraint c WHERE c.conname='hypotheses_status_check'",
   );
   for (const status of STATUSES) assert.match(definition, new RegExp(`'${status}'`, 'u'));
-  assert.equal((definition.match(/'[A-Z_]+'/gu) ?? []).length, STATUSES.length, 'the status vocabulary is exactly the frozen eight');
+  // RE-ANCHORED by R3 WP4-B (0330, AM-02, the Product Owner's approval of 2026-12-31; declared): one standing more, ABSORBED. Its steps are its own verifier's; the eight are as they were.
+  const absorbed = definition.includes("'ABSORBED'") ? 1 : 0;
+  assert.equal((definition.match(/'[A-Z_]+'/gu) ?? []).length, STATUSES.length + absorbed, 'the status vocabulary is exactly the frozen eight, and ABSORBED since 0330');
   assert.doesNotMatch(definition, /CONFIRMED/u, 'there is no CONFIRMED status');
 
   // RE-ANCHORED by ISR-01, the final focused package (0315, 2026-12-27; declared): one edge more, SUPPORTED -> ACTIVE.

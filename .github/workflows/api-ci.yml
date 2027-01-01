@@ -2160,6 +2160,10 @@ jobs:
       # replaced run beside it and say the same for every kind of forgetting (negative controls), and older words are found only by their person.
       - name: Verify a conversation of any length (0329) against real PostgreSQL
         run: node --env-file-if-exists=.env database/verify-migration-0329.mjs
+      # R3 WP4-B (0330): an understanding that now lives whole in a fuller one - its history stands, what is forgotten in it reaches the fuller one, and it
+      # stands again when none holds it (negative control).
+      - name: Verify an understanding inside a fuller one (0330) against real PostgreSQL
+        run: node --env-file-if-exists=.env database/verify-migration-0330.mjs
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

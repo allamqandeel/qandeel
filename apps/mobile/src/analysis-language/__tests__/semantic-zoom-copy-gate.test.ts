@@ -1,7 +1,7 @@
 // SEMANTIC-ZOOM-RICHNESS-01 Product Copy Gate — CLOSED (the Product Owner's decision, 2026-12-04, §11). The seven
 // `readingWords` rows and CP-2's `conversationsMore`, held byte-exact in both languages (Arabic authoritative), all APPROVED.
 // A row whose wording changes here changes on purpose: the gate is the one place it is pinned.
-import { SEMANTIC_ZOOM_COPY_GATE, analysisCopy } from '../analysis-copy';
+import { FULLER_UNDERSTANDING_COPY_GATE, SEMANTIC_ZOOM_COPY_GATE, analysisCopy } from '../analysis-copy';
 
 const ROWS = {
   supportsIt: ['يدعمه', 'Supports it'],
@@ -22,7 +22,7 @@ describe('SEMANTIC-ZOOM-RICHNESS-01 Product Copy Gate — CLOSED', () => {
     expect([...SEMANTIC_ZOOM_COPY_GATE.approved].sort()).toEqual([...Object.keys(ROWS).map((key) => `readingWords.${key}`), ...Object.keys(CP2)].sort());
     for (const [index, language] of (['ar', 'en'] as const).entries()) {
       const words = analysisCopy(language).readingWords;
-      expect(Object.keys(words).sort()).toEqual(Object.keys(ROWS).sort());
+      expect(Object.keys(words).filter((key) => !FULLER_UNDERSTANDING_COPY_GATE.proposed.includes(`readingWords.${key}`)).sort()).toEqual(Object.keys(ROWS).sort());
       for (const [key, pair] of Object.entries(ROWS)) expect(words[key as keyof typeof ROWS]).toBe(pair[index]);
       expect(analysisCopy(language).conversationsMore).toBe(CP2.conversationsMore[index]);
     }
@@ -38,6 +38,12 @@ describe('SEMANTIC-ZOOM-RICHNESS-01 Product Copy Gate — CLOSED', () => {
     for (const language of ['ar', 'en'] as const) {
       expect(analysisCopy(language).readingWords.recordsUnavailable).not.toMatch(/حُذف|حذف|محذوف|لم يوجد|لا يوجد|deleted|removed|never existed|no evidence/iu);
     }
+  });
+
+  it('an understanding inside a fuller one has its own word: never that it is wrong, ended or withdrawn', () => {
+    const [ar, en] = [analysisCopy('ar').readingWords, analysisCopy('en').readingWords];
+    expect([ar.inFullerOne, en.inFullerOne]).toEqual(['ضمن فهم أكمل', 'In a fuller view']);
+    for (const words of [ar, en]) { expect(words.inFullerOne).not.toBe(words.noLongerCurrent); expect(words.inFullerOne.length).toBeLessThanOrEqual(18); }
   });
 
   it('the role words are short labels, never sentences', () => {

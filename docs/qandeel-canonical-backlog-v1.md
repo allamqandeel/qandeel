@@ -1739,7 +1739,7 @@ Generated from the index; the governance check recomputes them.
 - `MERGED — CARRIED`: 45
 - `CLOSED — TOMBSTONE`: 86
 - **Open release blockers:** 58
-- **Next database migration:** `0330` (`0328` is on `main`, `0329` is local)
+- **Next database migration:** `0331` (`0328` is on `main`, `0329` and `0330` are local)
 
 ---
 

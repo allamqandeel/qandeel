@@ -49,6 +49,7 @@ describe('ISR-01 Stage 7, the refinement (0314)', () => {
   it("what is over or weakly held says so in the data", async () => {
     const { schema, data } = reflectionRequest(await material());
     expect(JSON.stringify(schema)).toContain("grewFrom");
+    expect(JSON.stringify(schema)).toContain("absorbs");
     expect(source(data).contexts.map(({ name, over }) => [name, over])).toEqual([["العود", true], ["البيت", undefined]]);
     expect(source(data).readings[1]).toMatchObject({ ref: "R2", standing: "WEAK", grewFrom: ["R1"] });
     expect(source(data).readings[0]).not.toHaveProperty("grewFrom");

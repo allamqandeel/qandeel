@@ -44,6 +44,8 @@ export interface FormationReadingProposal {
   readonly statement: string;
   /** 0314: the handles of the known understandings it grew from. */
   readonly grewFrom?: readonly string[];
+  /** R3 WP4-B (0330): the handles of the known understandings whose whole meaning now lives in it. */
+  readonly absorbs?: readonly string[];
   readonly supports: readonly string[];
   readonly contradicts: readonly string[];
 }
@@ -68,7 +70,9 @@ export interface VerifiedFormation {
   readonly readings: ReadonlyArray<{ readonly id: string; readonly statement: string; readonly type: HypothesisType; readonly domain: HypothesisDomain;
     readonly supporting: readonly string[]; readonly contradicting: readonly string[];
     /** 0314: the earlier understandings it grew from. Recorded; nothing about them changes. */
-    readonly grewFrom?: readonly string[] }>;
+    readonly grewFrom?: readonly string[];
+    /** R3 WP4-B (0330): those that now live whole in it. They leave what is current, and were not wrong. */
+    readonly absorbs?: readonly string[] }>;
   readonly moves: ReadonlyArray<{ readonly readingId: string; readonly expectedVersion: number; readonly supporting: readonly string[];
     readonly contradicting: readonly string[]; readonly standing: HypothesisStatus | null }>;
   readonly pendingOpen: readonly string[];

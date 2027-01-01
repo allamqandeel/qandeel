@@ -5562,8 +5562,24 @@ node --env-file-if-exists=.env database/verify-migration-0328.mjs
 - **Retired.** Nothing. No row is changed or removed. `verify-migration-0329.mjs` runs the replaced definitions (`r3-0329-before.sql`) beside the new ones;
   earlier verifiers read the old text through `r3-0329-anchor.mjs`.
 - **Deployment order.** The API of this change reads the new functions, so the migration is applied before the API; an API of before it keeps working.
-  **The next migration is 0330.**
 
 ```sh
 node --env-file-if-exists=.env database/verify-migration-0329.mjs
+```
+
+## 0330 — R3 WP4-B: an understanding that now lives whole in a fuller one
+
+- **What changed.** A new standing, `ABSORBED`, beside the eight: reached only from what is current, and left only back to it. It is not `RETIRED`: the
+  understanding was not wrong. Its words, evidence and history are untouched, and the map and Replay say what stood at each moment.
+- **Who decides.** Luna alone (`absorbs` on a new reading). No similarity, no score, no count. The database refuses only what it may not touch: another
+  person's, one no longer current, one withheld, and one the person disagrees with. A refused step leaves it whole; the fuller one is formed either way.
+- **What it carries.** The fuller one is recorded as grown from it (`reading_sources.absorbed`), so what is forgotten in the earlier one reaches it; it joins
+  the topics and the parts of their life that held the earlier one.
+- **When the fuller one no longer holds** (deleted, forgotten, or over), the earlier one stands again as it stood, at the next completion of Reflect.
+- **Retired.** Nothing. No row is changed or removed.
+- **Deployment order.** Before the API: an API of before it never sends `absorbs`; one of after it needs the new shape.
+  **The next migration is 0331.**
+
+```sh
+node --env-file-if-exists=.env database/verify-migration-0330.mjs
 ```
