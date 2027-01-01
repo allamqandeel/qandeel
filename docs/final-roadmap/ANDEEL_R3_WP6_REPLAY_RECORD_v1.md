@@ -36,6 +36,7 @@ Replay was not rebuilt. Opening, playing, the original recordings, the five leve
 | API and app tests: choice, opening, place, cut, notices, prepared parts, both languages | no screen was seen on a device |
 | The recorded drawing of the Replay and its video (`r3-wp2-replay-pins`) is unchanged | |
 | The refusal of a part's video is proved in the database | |
+| Final local run on the joined branch: API 9,733 and app 5,089 tests; 216 database verifiers on copies holding `0342`; 1,358 static database checks; 146 project contracts. Two verifiers and one app test first failed on this change, were re-anchored and passed alone | no GitHub check ran |
 | **Owed: real Luna** (paid, unauthorized) | that she uses `without` and `also` when they are meant |
 | **Owed: two real phones** (R3 WP7, R4) | playing parts, the cut, the way from a topic, and a real recording from such an Android phone |
 
