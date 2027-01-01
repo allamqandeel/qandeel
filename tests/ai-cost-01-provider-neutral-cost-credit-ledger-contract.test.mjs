@@ -236,7 +236,9 @@ const ADAPTER_CENSUS = [
   // 2026-10-26 for CP3-D V2 (Controlled Amendment R4, Trusted Claim Spans): ONE check per reply over opaque K-ids, the CG-6b′
   // text (PROPOSED at the Copy Gate), the per-request schema and the V2 policy reference; same family, client, envelope,
   // accounting boundary, payer and gate, zero retries.
-  { key: 'sharedJudgeAdapter', role: 'SHARED_DISCLOSURE_JUDGE', family: 'SHARED_DISCLOSURE_JUDGE', composition: 'sharedJudgeModule', frozen: '56a4d685cf8a435c291265874c4830155670c337' },
+  // 2027-01-01 (R3 WP4-B, QAN-BL-INTEL-44): a list of claims that must stay empty says what its items are. Schema shape only; same
+  // family, client, envelope, payer, gate and retries.
+  { key: 'sharedJudgeAdapter', role: 'SHARED_DISCLOSURE_JUDGE', family: 'SHARED_DISCLOSURE_JUDGE', composition: 'sharedJudgeModule', frozen: 'c663a134c7e0397698d1cc32efc6658835197e99' },
   // S8A-05 CP3 (2026-10-27, Controlled Amendment A-4): the Public semantic interpretation under its own 0181 family, through
   // the same shared client, JSON Output envelope, accounting boundary and SYNTHETIC_ONLY gate; paid by the publisher who
   // asked, zero retries. The Public placement is the database's deterministic rule: no transport, no family.

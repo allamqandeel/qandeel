@@ -166,6 +166,13 @@ export function r3wp4aAdmission(states, { laneUsd, campaign, campaignCapUsd }) {
     nonSealedLimitUsd: R3WP4A_BUDGET.capUsd, cumulativeBeforeStage4Usd: 0, cumulativeCapUsd: R3WP4A_BUDGET.capUsd });
   return { ...answer, refusal: answer.refusal?.replaceAll('Stage 4', 'R3 WP4-A') ?? null };
 }
+/** R3 WP4-B's own money (Product Owner, 2027-01-01, AM-06: the scope and this cap in principle; spending it needs its own approval). Counted by itself. */
+export const R3WP4B_BUDGET = Object.freeze({ capUsd: 0.42 });
+export function r3wp4bAdmission(states, { laneUsd, campaign, campaignCapUsd }) {
+  const answer = laneAdmission(states.filter((s) => s.budget === 'r3wp4b'), { laneUsd, campaign, campaignCapUsd, stage4CapUsd: R3WP4B_BUDGET.capUsd,
+    nonSealedLimitUsd: R3WP4B_BUDGET.capUsd, cumulativeBeforeStage4Usd: 0, cumulativeCapUsd: R3WP4B_BUDGET.capUsd });
+  return { ...answer, refusal: answer.refusal?.replaceAll('Stage 4', 'R3 WP4-B') ?? null };
+}
 /** Stage 7's own money: the paid evaluation, WP4, USD 1.75 of the stage's 2.50 (Product Owner, 2026-12-26, Checkpoint 2; the rest needs its own authorization), counted by itself (both versions of a comparison); ISR-01 as a whole up to 44.10, raised from 43.00 for this evaluation only. The shared small check (check30) raised it to 1.92: at most 0.45 more, the lanes of --campaign=s7-check30 --campaign-cap-usd=0.45 (Product Owner, 2026-12-26). */
 export const STAGE7_BUDGET = Object.freeze({ capUsd: 1.92, cumulativeCapUsd: 44.10 });
 export function stage7Admission(states, { laneUsd, campaign, campaignCapUsd, cumulativeBeforeStage4Usd }) {
