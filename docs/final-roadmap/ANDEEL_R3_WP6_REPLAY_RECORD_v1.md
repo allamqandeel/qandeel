@@ -102,3 +102,16 @@ Read against the [R11 handoff](#6-answers-to-the-r11-handoff-of-2027-01-01). It 
 | WP5: a reminder about a forgotten matter | تذكير بأمر طلبت نسيانه | A reminder about something you asked to forget |
 
 What ANDEEL is told about `without`, `also`, a video of parts and a reminder of a forgotten matter (`andeel-capability-catalogue.ts`) is approved with them, and changes when a closed function opens.
+
+## Integration state and recommendation (2027-01-01)
+
+WP4-B is pull request 458, head `3ed9cdbc`: exactly the head joined here. `main` is still `622556be`. Both are ancestors of this branch, so a merge commit of 458 brings nothing new here; any later change of 458 is joined before the push.
+
+| | |
+|---|---|
+| Shared with WP4-B | 23 files, already joined and checked; nothing is applied twice |
+| Migrations | `0329`–`0332` → `0340` → `0341` → `0342`. They apply in this order on a clean copy; the next is `0343` |
+| Recommended | One pull request from this branch, holding WP5 then WP6 as their own commits: one CI cycle, and the approved order kept by the history. Two pull requests would run the same long checks twice and prove no more |
+| Before the push | Merge `main`; if the result differs from this head in documents only, no local chain again |
+| CI | The pull request's own checks and the merge gate, once |
+| Afterwards | WP7 starts on the merged `main` |
