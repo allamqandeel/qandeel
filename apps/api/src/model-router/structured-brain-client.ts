@@ -17,6 +17,11 @@ export interface StructuredBrainRequest {
   readonly data: string;
   /** The bound on the ANSWER. A provider that counts reasoning inside its output bound adds its own documented reserve. */
   readonly maxTokens: number;
+  /**
+   * R3 WP4-B: places in `data` (ascending) up to which the next request of this role will say the same again. A provider that reuses
+   * only a marked beginning marks them, and the instructions before them; one that does not ignores them. The text is the same either way.
+   */
+  readonly reusableTo?: readonly number[];
 }
 
 /**

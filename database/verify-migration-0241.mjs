@@ -53,6 +53,7 @@ import pg from 'pg';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
 import { RESPONSIBILITIES_0259, setBasedBar0259Applied } from './isr-01-0259-anchor.mjs';
+import { holder0329 } from './r3-0329-anchor.mjs'; // R3 WP4-B (0329, declared: one shared body for one message or many)
 
 const URL_ = process.env.DATABASE_URL;
 const a = new pg.Client({ connectionString: URL_ }); // the owner: fixtures, operator acts
@@ -363,7 +364,7 @@ async function catalogue(report) {
       // the ACTIVE test of the writer's admission and of its wrappers, the statement fence (its item's responsibility must
       // be ACTIVE), and the topics the interpretation reads (SHADOW / ACTIVE only). The present path still reads no mode.
       ...((await rows("SELECT to_regprocedure('cognition_private.interpretation_writer_v1()') IS NOT NULL AS ok"))[0].ok
-        ? ['cognition_private.evidence_statement_fence_v1', 'cognition_private.interpretation_active_v1', 'public.server_read_interpretation_topics_v1'] : []),
+        ? ['cognition_private.evidence_statement_fence_v1', 'cognition_private.interpretation_active_v1', (await holder0329(rows, 'public.server_read_interpretation_topics_v1(uuid,uuid)')).split('(')[0]] : []),
       // RE-ANCHORED by ISR-01 ARC 1 Stage 2 (0271, consolidation and reconciliation; a declared re-anchor): the new path's own
       // seven - the consolidation work's enqueue / backstop / claim / settle (CONSOLIDATION, or RECONCILIATION for its rows),
       // the reconciliation's detection in the settlement and its decision (RECONCILIATION), and the live hints supplied to

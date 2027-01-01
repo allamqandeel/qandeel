@@ -326,7 +326,11 @@ function assertIntegratedContextBudgetContract(world) {
     violated('every optional admission stays under the global ceiling, in both units');
   // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 Steps 2 and 3 (the Product Owner's implementation authorization, 2026-12-23; declared): the same whole
   // exchanges in the same order, by the list of those carried (knowledge placed beside an exchange follows that list).
-  if (!exe.assembler.includes('const kept = [...exchanges.keys()].filter(carried);') || !exe.assembler.includes('context: [...kept.flatMap((index) => exchanges[index].messages), current],'))
+  // RE-ANCHORED by R3 WP4-B (the Product Owner's approval of 2027-01-01; declared): the exchanges carried are the newest ones, whole and in order; an older one the
+  // message reaches back to is given beside the message, and a reply that has no words is no message to the model.
+  if (!exe.assembler.includes('const kept = [...exchanges.keys()].filter(inWindow);') || !exe.assembler.includes('const inWindow = (index: number): boolean => index >= oldest;')
+    || !exe.assembler.includes('const context = kept.flatMap((index) => exchanges[index].messages.filter(hasWords));') || !exe.assembler.includes('context: [...context, current],')
+    || !exe.assembler.includes("const hasWords = ({ role, content }: ModelRouterContextMessage): boolean => role === 'USER' || content !== '';"))
     violated('the current user turn is retained by identity and stays the final context message');
   if (/content\.slice\(|currentUserContent\.slice|substring|truncat/u.test(exe.assembler))
     violated('no message, item or current user turn is ever shortened');
@@ -339,9 +343,10 @@ function assertIntegratedContextBudgetContract(world) {
   if (/\.sort\(|\.reverse\(|summari/u.test(exe.assembler))
     violated('nothing is reordered or summarized');
   // The exchanges the message reaches back to: whole, bounded, only from what is left, and never an unknown index.
-  const earlier = slice(exe.assembler, 'if (oldest > 0 && input.earlierExchanges) {', '\n    }\n');
-  if (!earlier.includes('if (!cost || index >= oldest) throw new IntegratedContextBudgetInvariantError();')
-    || !earlier.includes('if (earlier.units + cost.units > tokens(EARLIER_EXCHANGES_BUDGET_TOKENS) || !fits(cost)) continue;'))
+  const earlier = slice(exe.assembler, 'let earlier = NOTHING;', '\n      toldEarlierCost = earlier;');
+  if (!earlier.includes('if (older[index] === undefined) throw new IntegratedContextBudgetInvariantError();') || !earlier.includes('const older = Array.from({ length: oldest },')
+    || !exe.assembler.includes('const room: Cost = { units: tokens(EARLIER_EXCHANGES_BUDGET_TOKENS), bytes: 0 };')
+    || !earlier.includes('if (cost.units > room.units || !fits(more)) { reached.delete(index); continue; }'))
     violated('earlier exchanges are whole, bounded, and only ever taken from the room left');
 
   // 8. What is known: measured as RENDERED, in the order given, whole items; one that has no room keeps no other out.
@@ -377,9 +382,13 @@ function assertIntegratedContextBudgetContract(world) {
     'const known = tokens(MEMORY_BUDGET_TOKENS + READINGS_BUDGET_TOKENS);',
     'admit(alone.filter(({ item }) => !overflow.includes(item)), known);',
     'stand(exchanges.length - RECENTLY_BROUGHT_EXCHANGES, known);',
-    'if (oldest > 0 && input.earlierExchanges) {',
+    // RE-ANCHORED by R3 WP4-B (declared): a conversation longer than its room gives up, of what it took beyond its guaranteed room, only the room of the older
+    // exchanges reached back to and the step that lets it begin where it began before; what its older messages brought does not stand in it.
+    'const guaranteed = oldest;',
     'extendHistory(Number.POSITIVE_INFINITY);',
-    'stand(0, Number.POSITIVE_INFINITY);',
+    'while (input.earlierExchanges && oldest < guaranteed && !fits(room)) leaveOut();',
+    'let earlier = NOTHING;',
+    'if (oldest === 0) stand(0, Number.POSITIVE_INFINITY);',
     'admit(alone, Number.POSITIVE_INFINITY);',
   ]) {
     const at = exe.assembler.indexOf(step);
@@ -741,13 +750,13 @@ test('B2 - anti-vacuity: the real guard rejects every named regression', () => {
       assembler: shipped.assembler.replace("if (historyCost.units + cost.units > limitUnits || !fits(cost)) return;", "if (historyCost.units + cost.units > limitUnits || !fits(cost)) { oldest -= 1; continue; }"),
     }],
     ['earlier exchanges lost their own bound', {
-      assembler: shipped.assembler.replace("earlier.units + cost.units > tokens(EARLIER_EXCHANGES_BUDGET_TOKENS) || ", ""),
+      assembler: shipped.assembler.replace("cost.units > room.units || !fits(more)", "!fits(more)"),
     }],
     ['A3: History stopped being admitted by tokens', {
       assembler: shipped.assembler.replace("historyCost.units + cost.units > limitUnits || ", ""),
     }],
     ['History started being reordered', {
-      assembler: shipped.assembler.replace("[...kept.flatMap((index) => exchanges[index].messages), current],", "[...[...kept].reverse().flatMap((index) => exchanges[index].messages), current],"),
+      assembler: shipped.assembler.replace("const context = kept.flatMap(", "const context = [...kept].reverse().flatMap("),
     }],
     // RE-ANCHORED by CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QIR-004 amendment, PO 2026-12-05): one stop line over both units.
     ['one oversized item started keeping every later one out', {
@@ -808,7 +817,7 @@ test('B2 - anti-vacuity: the real guard rejects every named regression', () => {
       assembler: shipped.assembler.replace("!Number.isSafeInteger(final.units) || ", ""),
     }],
     ['the current user turn stopped being carried by identity', {
-      assembler: shipped.assembler.replace("exchanges[index].messages), current],", "exchanges[index].messages), { role: 'USER' as const, content: input.currentUserContent.slice(0, 4096) }],"),
+      assembler: shipped.assembler.replace("context: [...context, current],", "context: [...context, { role: 'USER' as const, content: input.currentUserContent.slice(0, 4096) }],"),
     }],
     ['a World reply lost its charter to the Personal rendering', {
       personalRequest: shipped.personalRequest.replace("instructions: composeServerGuidance(request), messages: request.context", "instructions: request.behavioralGuidance, messages: request.context"),

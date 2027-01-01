@@ -44,10 +44,11 @@ describe('a written conversation beyond its room', () => {
   it('carries the early exchange the message reaches back to, and the newest ones too', () => {
     const without = assemble(long, false).request.context.map((m) => m.content);
     const withReach = assemble(long, true);
-    const carried = withReach.request.context.map((m) => m.content);
+    const told = withReach.request.personalReply!.toldEarlier!;
     expect(without).not.toContain(OLD.user);
-    expect(carried.slice(0, 2)).toEqual([OLD.user, OLD.reply]);
-    expect(carried.at(-2)).toBe('رد رقم 119');
+    expect(told[0]).toEqual({ they: OLD.user, you: OLD.reply });
+    expect(withReach.request.context.at(-2)!.content).toBe('رد رقم 119');
+    expect(withReach.request.context.some((m) => m.content === OLD.user)).toBe(false);
     expect(withReach.decisions[0].outcome).toBe('PARTIALLY_RETAINED');
     expect(withReach.decisions[0].retainedTokens).toBeGreaterThan(HISTORY_BUDGET_TOKENS - 1_000);
   });

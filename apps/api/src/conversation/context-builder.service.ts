@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { ModelRouterContextMessage } from '../model-router/model-router.types';
 import type { ContextBuilder } from './context-builder.types';
+import { callRetrievalTerms } from '../voice/call-turn/call-reply';
 import { ConversationRepository } from './conversation.repository';
 import type { ConversationTurn } from './conversation.types';
 
@@ -44,11 +45,18 @@ export class ContextBuilderService implements ContextBuilder {
       )
       .slice(-CONVERSATION_READ_PAGE);
 
+    // R3 WP4-B: a conversation longer than the page also offers the exchanges before it that share words with this message. They stand
+    // before the page and are only there to be reached back to (`conversationPage`).
+    const before = authoritativeExchanges.length < CONVERSATION_READ_PAGE ? []
+      : await this.repository.findExchangesSharing(accessToken, sourceTurn.session_id, CONVERSATION_READ_PAGE, callRetrievalTerms(sourceTurn.content));
+
     return [
+      ...before.flatMap(({ user, reply }) => [{ role: 'USER' as const, content: user }, { role: 'ASSISTANT' as const, content: reply }]),
       ...authoritativeExchanges.flatMap(({ userTurn, assistantTurn }) => [
         { role: 'USER' as const, content: userTurn.content },
-        // R3 WP3: a reply the person stopped before any of it, or heard nothing of, has no words to give the model.
-        ...(assistantTurn.content === '' ? [] : [{ role: 'ASSISTANT' as const, content: assistantTurn.content }]),
+        // R3 WP3: a reply the person stopped before any of it, or heard nothing of, has no words. The exchange stays whole here; the
+        // assembler gives the model the words there are.
+        { role: 'ASSISTANT' as const, content: assistantTurn.content },
       ]),
       { role: 'USER' as const, content: sourceTurn.content },
     ];

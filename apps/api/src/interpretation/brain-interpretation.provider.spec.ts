@@ -46,9 +46,9 @@ describe('BrainInterpretationProvider', () => {
     expect(data.match(/<\/interpretation_source>/g)).toHaveLength(1);
   });
 
-  it('orders the envelope for prefix reuse: topics, strands, episode, then the units last', () => {
+  it('orders the envelope for reuse: the conversation first, then topics and strands, then the units last', () => {
     const data = interpretationData({ ...REQUEST, liveSubjects: [{ ref: 'L1', label: 'السفر', topicRef: null }], reask: true });
-    const order = ['"topics"', '"strands"', '"episode"', '"liveSubjects"', '"note"', '"units"'].map((key) => data.indexOf(key));
+    const order = ['"episode"', '"topics"', '"strands"', '"liveSubjects"', '"note"', '"units"'].map((key) => data.indexOf(key));
     expect(order.every((position) => position >= 0)).toBe(true);
     expect([...order].sort((left, right) => left - right)).toEqual(order);
     expect(data).toContain('"provisional":true');

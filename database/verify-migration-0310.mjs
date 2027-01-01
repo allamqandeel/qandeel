@@ -31,6 +31,7 @@ import { runVerifier } from './public-runtime-verifier-support.mjs';
 import { a, capture, commandOf, continuity, control, count, erase, exchange, fact, finalize, newSession, one, open, q, replica, replyKnowledge, rows, section, server, statusOf, turn, unifiedPerson, withdraw } from './unified-verifier-support.mjs';
 import { claim as claimReflection, command, complete, context, contextsOf, material, memory, only, said } from './reflection-verifier-support.mjs';
 import { reading, reflect, state, want, world } from './initiative-verifier-support.mjs';
+import { holder0329 } from './r3-0329-anchor.mjs'; // R3 WP4-B (0329, declared: one shared body for one message or many)
 
 const MARK = '[removed at their request]';
 const claim = async (u, budget = 48_000, run = server) => (await run('SELECT public.server_claim_forget_scope_v1(NULL, $1, $2) AS s', [u, budget]))[0].s;
@@ -625,7 +626,7 @@ async function scenarios(report) {
     await control(async () => {
       const about = " AND EXISTS (SELECT 1 FROM public.memory_control_commands k WHERE k.source_turn_id = SCOPE.confirm_turn_id AND k.outcome = 'TARGET_NOT_FOUND')";
       for (const [fn, from, to] of [['unfinished_forgettings_v1', 'f.named_at IS NULL', `f.named_at IS NULL${about.replace('SCOPE', 'f')}`],
-        ['withheld_spans_but_v1', 'WHERE p.user_id = t.user_id) OR t.session_id', `WHERE p.user_id = t.user_id${about.replace('SCOPE', 's')}) OR t.session_id`]]) {
+        [(await holder0329(rows, 'cognition_private.withheld_spans_but_v1(uuid,uuid)')).replace(/^cognition_private\.|\(.*$/gu, ''), 'WHERE p.user_id = t.user_id) OR t.session_id', `WHERE p.user_id = t.user_id${about.replace('SCOPE', 's')}) OR t.session_id`]]) {
         const def = (await one('SELECT pg_get_functiondef(p.oid) AS d FROM pg_proc p WHERE p.proname = $1', [fn])).d;
         const broken = def.replace(from, () => to); assert.notEqual(broken, def); await q(broken);
       }

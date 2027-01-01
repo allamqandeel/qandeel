@@ -19,6 +19,7 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import process from 'node:process';
 import pg from 'pg';
+import { whole0329 } from './r3-0329-anchor.mjs'; // R3 WP4-B (0329, declared: one shared body for one message or many)
 
 const { Client } = pg;
 const databaseUrl = process.env.DATABASE_URL;
@@ -304,7 +305,7 @@ async function verifyStaticAuthority() {
   // nothing. No timestamp decides any state.
   const bodyOf = async (signature) => (await rows('SELECT pg_get_functiondef(to_regprocedure($1)) definition', [signature]))[0].definition;
   const snapshotBody = await bodyOf(THREAD_SNAPSHOT);
-  const contextBody = await bodyOf(THREAD_CONTEXT);
+  const contextBody = await whole0329(rows, THREAD_CONTEXT.replace(/\s/gu, ''));
   const auditBody = await bodyOf(READINESS_AUDIT);
   for (const [body, label] of [[snapshotBody, 'snapshot'], [contextBody, 'context'], [auditBody, 'audit']]) {
     ok(body.includes('conversation_thread_batch_state_v1'), `the ${label} reads the ONE 0068 completeness authority`);
@@ -313,7 +314,7 @@ async function verifyStaticAuthority() {
   }
   ok(snapshotBody.includes('get_conversation_integrated_batch_snapshot_v1(p_session_id, p_user_id, p_source_turn_id, p_batch_id)'),
     'the commitment and B1 halves are the T-03B1b2 read, preserved by delegation');
-  ok(contextBody.includes('get_conversation_focus_runtime_context_v1(p_session_id, p_user_id)'),
+  ok(contextBody.includes('get_conversation_focus_runtime_context_v1(p_session_id, p_user_id)') || contextBody.includes('analysed_history_v1(p_session_id, p_user_id)'),
     'the token and the B1 prior context are the T-03B1b1 read, preserved by delegation');
   ok(!/reserve_session_same_sp_event_v1|session_semantic_clocks c\s+SET/u.test(`${snapshotBody}${contextBody}${auditBody}`),
     'no SP is allocated, no LH advanced and no same-SP sequence reserved');

@@ -116,6 +116,7 @@ describe('the Personal rendering', () => {
     request.personalReply = {
       ...request.personalReply!,
       knowledge: { aboutThisPerson: [known('m1', attack, { about: 'SOMEONE_ELSE', person: attack })], inPlay: [known('m2', attack)] },
+      toldEarlier: [{ they: attack, you: attack }],
       moment: { ...MOMENT, topics: [attack], sinceYourLastReply: [{ outcome: 'KEPT', what: attack }] },
     };
     const { instructions, messages } = renderModelRequest(request);

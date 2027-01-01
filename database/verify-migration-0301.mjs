@@ -12,6 +12,7 @@ import { randomUUID } from 'node:crypto';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
 import { a, activate, call, capture, erase, exchange, fact, finalize, newSession, one, person, q, replica, rows, section, server, turn, unifiedPerson } from './unified-verifier-support.mjs';
+import { holder0329 } from './r3-0329-anchor.mjs'; // R3 WP4-B (0329, declared: one shared body for one message or many)
 
 const MARK = '[removed at their request]';
 const NEW = ['cognition_private.withheld_memories_v1(uuid)', 'cognition_private.reading_withheld_v1(uuid,uuid)', 'public.server_call_attention_withheld_v1(uuid,uuid)'];
@@ -133,8 +134,8 @@ async function control(report) {
     const x = await story(await unifiedPerson());
     await forget(x.u, x.s, x.told.id, [span(x.t1, SECRET)]);
     await q('BEGIN');
-    const now = (await one("SELECT pg_get_functiondef('public.get_conversation_focus_runtime_context_v1(uuid,uuid)'::regprocedure) AS d")).d;
-    const was = now.replace('cognition_private.shown_unit_v1(p_user_id, r.cu_id, r.anchor_text)', 'r.anchor_text');
+    const now = (await one('SELECT pg_get_functiondef($1::regprocedure) AS d', [await holder0329(rows, 'public.get_conversation_focus_runtime_context_v1(uuid,uuid)')])).d;
+    const was = now.replace('CASE WHEN w.id IS NOT NULL THEN cognition_private.withheld_mark_v1() ELSE r.anchor_text END', 'r.anchor_text').replace('cognition_private.shown_unit_v1(p_user_id, r.cu_id, r.anchor_text)', 'r.anchor_text');
     assert.notEqual(was, now);
     await q(was);
     const given = (await rows('SELECT reference_handles AS h FROM public.get_conversation_focus_runtime_context_v1($1, $2)', [x.s, x.u]))[0].h;

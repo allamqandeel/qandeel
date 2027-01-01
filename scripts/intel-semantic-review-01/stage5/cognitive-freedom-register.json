@@ -163,6 +163,16 @@
    "basis": "K-8: one read page (200 exchanges), a transport bound; the four-exchange count (R-1) is removed and the token budget decides"
   },
   {
+   "id": "b01745e86fed",
+   "file": "apps/api/src/conversation/context-builder.service.ts",
+   "kind": "CUT",
+   "where": "before",
+   "text": "authoritativeExchanges.length < CONVERSATION_READ_PAGE",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: whether the page is full, so that there is anything before it to search; it judges no meaning"
+  },
+  {
    "id": "8b400c562316",
    "file": "apps/api/src/conversation/conversation-orchestrator.service.ts",
    "kind": "CUT",
@@ -501,6 +511,16 @@
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "155a51aac9b0",
+   "file": "apps/api/src/intelligence-runtime/integrated-context-budget-contract.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "HISTORY_STEP_TOKENS",
+   "text": "HISTORY_STEP_TOKENS = 4_096",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: how far the start of a conversation beyond its room may move at once; no exchange it would have carried is lost to meaning, older ones are searched"
   },
   {
    "id": "fd158341c8a7",
@@ -1183,16 +1203,6 @@
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
   },
   {
-   "id": "ff8a12e0f5ae",
-   "file": "apps/api/src/memory/forgetting-consent.service.ts",
-   "kind": "NUMERIC_LIMIT",
-   "where": "BOUNDS",
-   "text": "maxOutputTokens = 32",
-   "occurrence": 1,
-   "disposition": "RESOURCE_BUDGET",
-   "basis": "R3 WP4-A: the second judgement before a forgetting; the answer is one of two words; the thinking has its own room"
-  },
-  {
    "id": "cc09fe504775",
    "file": "apps/api/src/memory/forgetting-consent.service.ts",
    "kind": "CUT",
@@ -1211,6 +1221,16 @@
    "occurrence": 1,
    "disposition": "TECHNICAL",
    "basis": "R3 WP4-A: the second judgement before a forgetting; names who wrote each message; no meaning is judged"
+  },
+  {
+   "id": "ff8a12e0f5ae",
+   "file": "apps/api/src/memory/forgetting-consent.service.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "BOUNDS",
+   "text": "maxOutputTokens = 32",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "R3 WP4-A: the second judgement before a forgetting; the answer is one of two words; the thinking has its own room"
   },
   {
    "id": "3c38ac43a557",
@@ -2553,6 +2573,16 @@
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
   },
   {
+   "id": "453a4af06bb1",
+   "file": "apps/api/src/model-router/personal-request.ts",
+   "kind": "CUT",
+   "where": "renderModelRequest",
+   "text": "said.slice(0, said.length - (personal.passing ?? 0)).slice(-2)",
+   "occurrence": 1,
+   "disposition": "RESOURCE_BUDGET",
+   "basis": "K-8: which messages are marked as reusable by the provider; every message is sent whole"
+  },
+  {
    "id": "638c05b5a07d",
    "file": "apps/api/src/personal-understanding/personal-understanding-capture-provider.config.ts",
    "kind": "NUMERIC_LIMIT",
@@ -2813,6 +2843,16 @@
    "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
   },
   {
+   "id": "774b423d7f91",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "CUT",
+   "where": "memoryQuestionLine",
+   "text": "start.length < 200",
+   "occurrence": 1,
+   "disposition": "TECHNICAL",
+   "basis": "R3 WP4-A: how long an unfinished first line of a reply is waited for while a question is open; no meaning is judged"
+  },
+  {
    "id": "ab82f45dcd4c",
    "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
    "kind": "CUT",
@@ -2871,6 +2911,16 @@
    "occurrence": 1,
    "disposition": "PROTECTION",
    "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "b91b54636c95",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "LEFT_OPEN",
+   "text": "/^\\s*OPEN\\s*\\|\\s*question\\s*:[^|]*\\|\\s*meant\\s*:\\s*(OTHER|UNCLEAR)\\s*(?:\\|[\\s\\S]*)?$/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser; R3 WP4-A (A3): reads only the shape of the line Luna writes for an open question (which of her two answers; what she adds after it changes nothing); the person's words are not looked at and no meaning is judged"
   },
   {
    "id": "be302dffaae9",
@@ -2981,26 +3031,6 @@
    "occurrence": 1,
    "disposition": "PROTECTION",
    "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
-  },
-  {
-   "id": "b91b54636c95",
-   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
-   "kind": "LANGUAGE_PATTERN",
-   "where": "LEFT_OPEN",
-   "text": "/^\\s*OPEN\\s*\\|\\s*question\\s*:[^|]*\\|\\s*meant\\s*:\\s*(OTHER|UNCLEAR)\\s*(?:\\|[\\s\\S]*)?$/u",
-   "occurrence": 1,
-   "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser; R3 WP4-A (A3): reads only the shape of the line Luna writes for an open question (which of her two answers; what she adds after it changes nothing); the person's words are not looked at and no meaning is judged"
-  },
-  {
-   "id": "774b423d7f91",
-   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
-   "kind": "CUT",
-   "where": "memoryQuestionLine",
-   "text": "start.length < 200",
-   "occurrence": 1,
-   "disposition": "TECHNICAL",
-   "basis": "R3 WP4-A: how long an unfinished first line of a reply is waited for while a question is open; no meaning is judged"
   },
   {
    "id": "b71ab2dbfaa1",

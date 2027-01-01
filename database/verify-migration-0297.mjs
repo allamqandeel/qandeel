@@ -18,6 +18,7 @@ import { randomUUID } from 'node:crypto';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { runVerifier } from './public-runtime-verifier-support.mjs';
 import { a, activate, capture, commandOf, continuity, control, count, erase, exchange, fact, finalize, newSession, one, open, person, q, rows, section, server, statusOf, turn, unifiedPerson, withdraw } from './unified-verifier-support.mjs';
+import { holder0329 } from './r3-0329-anchor.mjs'; // R3 WP4-B (0329, declared: one shared body for one message or many)
 
 const MARK = '[removed at their request]';
 const TABLES = ['forget_scopes', 'learned_turns', 'read_starts', 'unified_people', 'withheld_words'];
@@ -43,7 +44,7 @@ async function yes(u, s, asked, target = null) {
 
 async function catalogue(report) {
   await section(report, 'T0 every reader that gives a topic name to a model asks whether it is withheld', async () => {
-    const readers = ['consolidation_topics_v1', 'read_my_andeel_capability_availability_v1', 'server_read_call_attention_threads_v1', 'server_read_interpretation_topics_v1', 'server_read_pending_correction_v1',
+    const readers = ['consolidation_topics_v1', 'read_my_andeel_capability_availability_v1', 'server_read_call_attention_threads_v1', (await holder0329(rows, 'public.server_read_interpretation_topics_v1(uuid,uuid)')).replace(/^public\.|\(.*$/gu, ''), 'server_read_pending_correction_v1',
       'server_read_sensitive_inference_review_v1', 'server_read_stewardship_world_v1', 'server_read_understanding_current_v1', 'stewardship_topic_texts_v1'];
     assert.deepEqual((await rows("SELECT p.proname AS f FROM pg_proc p WHERE p.proname = ANY ($1) AND p.prosrc LIKE '%topic_name_withheld_v1%' ORDER BY 1", [readers])).map((r) => r.f), readers);
   });
@@ -105,7 +106,7 @@ async function unlearned(report) {
     const next = await exchange(u, s, 'كلام جديد بعدها');
     assert.equal((await withheld(u, s)).has(next), false, 'what is said afterwards is never withheld');
     await control(async () => {
-      const def = (await one("SELECT pg_get_functiondef('cognition_private.withheld_spans_but_v1(uuid,uuid)'::regprocedure) AS d")).d;
+      const def = (await one('SELECT pg_get_functiondef($1::regprocedure) AS d', [await holder0329(rows, 'cognition_private.withheld_spans_but_v1(uuid,uuid)')])).d;
       const broken = def.replace('s.named_at IS NULL AND t.created_at <= s.confirmed_at', 's.named_at IS NULL AND false AND t.created_at <= s.confirmed_at');
       assert.notEqual(broken, def);
       await q(broken);

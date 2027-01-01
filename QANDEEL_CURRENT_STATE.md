@@ -14,7 +14,7 @@
 
 - **ANDEEL is a large, working product in development. It is not hosted, not released and not cleared for real personal data.**
 - `main` is `aa94f8a8` (pull request 455, 2026-12-31), or a later change of documents only. Its product code is that of `491785e4` (pull request 445) with R3 WP1 and WP4-A.
-- Database migrations `0001` to `0328` are on `main`. At a deployment `0328` goes before the server. **Next migration: `0329`.** None of the later ones is hosted.
+- Database migrations `0001` to `0328` are on `main`; `0329` (R3 WP4-B) is local. At a deployment each goes before the server. **Next migration: `0330`.** None of the later ones is hosted.
 - Personal is the most complete part. Shared, Public, Introductions, voice, calls and Replay are built to a large extent and stand
   behind closed gates. Plans, Credits, payment, reporting and blocking do not exist yet.
 - **R1 and R2 are closed and merged** ([R2 record](docs/final-roadmap/ANDEEL_R2_CLOSURE_RECORD_v1.md)). **Current step:** the R3 scope is approved with

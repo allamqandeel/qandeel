@@ -95,9 +95,9 @@ describe('InterpretationRuntime.worldTopics', () => {
   ] };
 
   it('shows every topic of the conversation, then what retrieval found, then the most recently alive', async () => {
-    const rpc = fakeRpc({ server_read_interpretation_topics_v1: () => ROWS });
+    const rpc = fakeRpc({ server_read_interpretation_topics_v2: () => ROWS });
     const search = jest.fn().mockResolvedValue(FOUND);
-    const { topics, heads } = await runtime(rpc, undefined, undefined, retrieval(search)).worldTopics({ userId: USER, sessionId: SESSION, sourceTurnId: TURN, text: 'النيل' });
+    const { topics, heads } = await runtime(rpc, undefined, undefined, retrieval(search)).worldTopics({ userId: USER, sessionId: SESSION, sourceTurnId: TURN, needed: ['s-1'], text: 'النيل' });
     expect(topics.map((topic) => [topic.threadId, topic.foundBy])).toEqual([
       ['s-1', []],
       ['w-found-new', ['MEANING', 'STRUCTURE']],
@@ -109,39 +109,38 @@ describe('InterpretationRuntime.worldTopics', () => {
     expect(topics[0]).toEqual({ threadId: 's-1', name: 'النقل', gist: null, lastAliveAt: null, inSession: true, foundBy: [] });
     expect(heads.get('s-1')).toBe('head-s1');
     expect(heads.get('w-new')).toBeNull();
-    expect(rpc.calls).toEqual([{ name: 'server_read_interpretation_topics_v1', body: { p_user_id: USER, p_session_id: SESSION } }]);
+    expect(rpc.calls).toEqual([{ name: 'server_read_interpretation_topics_v2', body: { p_user_id: USER, p_session_id: SESSION, p_thread_ids: ['s-1', 'w-found-old', 'w-found-new'], p_latest: 40 } }]);
     expect(search).toHaveBeenCalledWith({ userId: USER, turnId: TURN, responsibility: 'INTERPRETATION', text: 'النيل', limit: 32, kinds: ['TOPIC_NAME_GIST'], anchorSessionId: SESSION });
   });
 
-  it('applies the work bound to the wider world only: the conversation\'s own topics are always all shown', async () => {
-    const rpc = fakeRpc({ server_read_interpretation_topics_v1: () => ROWS });
-    const bounded = await runtime(rpc, undefined, undefined, retrieval(jest.fn().mockResolvedValue(FOUND)), 3).worldTopics({ userId: USER, sessionId: SESSION, sourceTurnId: TURN, text: 'النيل' });
+  it('applies the work bound beside what the shown conversation needs, which is always all shown', async () => {
+    const rpc = fakeRpc({ server_read_interpretation_topics_v2: () => ROWS });
+    const bounded = await runtime(rpc, undefined, undefined, retrieval(jest.fn().mockResolvedValue(FOUND)), 3).worldTopics({ userId: USER, sessionId: SESSION, sourceTurnId: TURN, needed: ['s-1'], text: 'النيل' });
     expect(bounded.topics.map((topic) => topic.threadId)).toEqual(['s-1', 'w-found-new', 'w-found-old', 'w-new']);
     // The heads of every topic read are kept, shown or not.
     expect(bounded.heads.size).toBe(ROWS.length);
-    const none = await runtime(rpc, undefined, undefined, null, 0).worldTopics({ userId: USER, sessionId: SESSION, sourceTurnId: TURN, text: 'النيل' });
+    const none = await runtime(rpc, undefined, undefined, null, 0).worldTopics({ userId: USER, sessionId: SESSION, sourceTurnId: TURN, needed: ['s-1'], text: 'النيل' });
     expect(none.topics.map((topic) => topic.threadId)).toEqual(['s-1']);
   });
 
   it('tolerates a retrieval failure: the recently alive topics are still shown', async () => {
-    const rpc = fakeRpc({ server_read_interpretation_topics_v1: () => ROWS });
-    const { topics } = await runtime(rpc, undefined, undefined, retrieval(jest.fn().mockRejectedValue(new Error('down')))).worldTopics({ userId: USER, sessionId: SESSION, sourceTurnId: TURN, text: 'النيل' });
+    const rpc = fakeRpc({ server_read_interpretation_topics_v2: () => ROWS });
+    const { topics } = await runtime(rpc, undefined, undefined, retrieval(jest.fn().mockRejectedValue(new Error('down')))).worldTopics({ userId: USER, sessionId: SESSION, sourceTurnId: TURN, needed: ['s-1'], text: 'النيل' });
     expect(topics.map((topic) => topic.threadId)).toEqual(['s-1', 'w-new', 'w-found-new', 'w-old', 'w-found-old', 'w-never']);
     expect(topics.slice(1).every((topic) => topic.foundBy.join() === 'TIME')).toBe(true);
   });
 
-  it('does not search for an item with no words of the person, or when there is no wider world to search', async () => {
+  it('does not search for an item with no words of the person', async () => {
     const search = jest.fn().mockResolvedValue(FOUND);
-    await runtime(fakeRpc({ server_read_interpretation_topics_v1: () => ROWS }), undefined, undefined, retrieval(search)).worldTopics({ userId: USER, sessionId: SESSION, sourceTurnId: TURN, text: '  ' });
-    await runtime(fakeRpc({ server_read_interpretation_topics_v1: () => [ROWS[1]] }), undefined, undefined, retrieval(search)).worldTopics({ userId: USER, sessionId: SESSION, sourceTurnId: TURN, text: 'النيل' });
+    await runtime(fakeRpc({ server_read_interpretation_topics_v2: () => ROWS }), undefined, undefined, retrieval(search)).worldTopics({ userId: USER, sessionId: SESSION, sourceTurnId: TURN, needed: ['s-1'], text: '  ' });
     expect(search).not.toHaveBeenCalled();
   });
 
   it('shows nothing of the world when the topic read does not land or answers something else', async () => {
-    const failing = fakeRpc({ server_read_interpretation_topics_v1: () => { throw new Error('PT409'); } });
-    expect(await runtime(failing).worldTopics({ userId: USER, sessionId: SESSION, sourceTurnId: TURN, text: 'النيل' })).toEqual({ topics: [], heads: new Map(), cosineByThread: new Map() });
-    const odd = fakeRpc({ server_read_interpretation_topics_v1: () => null });
-    expect((await runtime(odd).worldTopics({ userId: USER, sessionId: SESSION, sourceTurnId: TURN, text: 'النيل' })).topics).toEqual([]);
+    const failing = fakeRpc({ server_read_interpretation_topics_v2: () => { throw new Error('PT409'); } });
+    expect(await runtime(failing).worldTopics({ userId: USER, sessionId: SESSION, sourceTurnId: TURN, needed: ['s-1'], text: 'النيل' })).toEqual({ topics: [], heads: new Map(), cosineByThread: new Map() });
+    const odd = fakeRpc({ server_read_interpretation_topics_v2: () => null });
+    expect((await runtime(odd).worldTopics({ userId: USER, sessionId: SESSION, sourceTurnId: TURN, needed: ['s-1'], text: 'النيل' })).topics).toEqual([]);
   });
 });
 
@@ -155,8 +154,8 @@ describe('InterpretationRuntime.worldTopics: nearness by meaning for the duplica
   const ROWS = [row('s-1', { in_session: true }), row('w-1'), row('w-2')];
   const QUERY = { state: 'QUERIED', query: { embedding: [1, 0], model: 'embed-model', dimensions: 2 } };
   const read = (search: jest.Mock, queryFor: jest.Mock, vectorRead: RpcHandler = () => vectors()) => {
-    const rpc = fakeRpc({ server_read_interpretation_topics_v1: () => ROWS, server_read_stewardship_topic_vectors_v1: vectorRead });
-    return { rpc, go: () => runtime(rpc, undefined, undefined, { search, queryFor }).worldTopics({ userId: USER, sessionId: SESSION, sourceTurnId: TURN, text: 'النيل' }) };
+    const rpc = fakeRpc({ server_read_interpretation_topics_v2: () => ROWS, server_read_stewardship_topic_vectors_v1: vectorRead });
+    return { rpc, go: () => runtime(rpc, undefined, undefined, { search, queryFor }).worldTopics({ userId: USER, sessionId: SESSION, sourceTurnId: TURN, needed: ['s-1'], text: 'النيل' }) };
   };
 
   it('reads the shown topics\' vectors once and gives the cosine with the turn\'s query vector the search already computed', async () => {
@@ -190,7 +189,7 @@ describe('InterpretationRuntime.worldTopics: nearness by meaning for the duplica
 
 describe('InterpretationRuntime.interpret', () => {
   it('makes ONE call, builds the binding once on first need, and returns the validated item with the heads', async () => {
-    const rpc = fakeRpc({ server_read_interpretation_topics_v1: () => [row(T_OLD, { head_revision_id: 'head-old' })] });
+    const rpc = fakeRpc({ server_read_interpretation_topics_v2: () => [row(T_OLD, { head_revision_id: 'head-old' })] });
     const binding = fakeBinding([ANSWER]);
     const subject = runtime(rpc, binding);
     expect(binding.factory).not.toHaveBeenCalled();

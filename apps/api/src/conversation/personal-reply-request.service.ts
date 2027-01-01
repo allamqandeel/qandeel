@@ -19,6 +19,7 @@ import {
   PERSONAL_REPLY_KNOWLEDGE, REPLY_CONTINUITY,
   type PersonalKnowledgeTurn, type PersonalReplyKnowledgeSupply, type ReplyContinuityReader, type SuppliedPersonalKnowledge,
 } from './personal-reply-request.types';
+import { CONVERSATION_READ_PAGE } from './context-builder.service';
 import { withSaidElsewhere } from './said-elsewhere';
 import { NO_CONTINUITY, replyMoment, type ReplyContinuity } from './reply-moment';
 import { suppliedMemoryQuestion } from '../memory/memory-control.service';
@@ -124,7 +125,7 @@ export class PersonalReplyRequestService {
           path: 'FAST', instructionSet: PERSONAL_INSTRUCTION_SET,
           instructions: [instructions, ...(turnInstruction === undefined ? [] : [turnInstruction]), ...(openQuestion ? [OPEN_MEMORY_QUESTION_GUIDANCE] : [])].join('\n\n'),
           ...(input.safety.guidance ? { safetyGuidance: input.safety.guidance } : {}),
-          messages, currentUserContent,
+          messages, currentUserContent, conversationPage: CONVERSATION_READ_PAGE,
           earlierExchanges: (older) => {
             const allowed = new Set(withoutForgotten(older, forgottenFrom(history)));
             return rankEarlierExchanges(older, input.currentUserContent).filter((index) => allowed.has(older[index]!));

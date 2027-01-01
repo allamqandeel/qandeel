@@ -25,6 +25,7 @@ const INTERNAL_CONTAINERS = [
   // ISR-01 Stage 5: what is held about the person, what is in play, and the moment.
   'about_this_person',
   'in_play',
+  'told_earlier',
   'now',
   'think',
 ] as const;

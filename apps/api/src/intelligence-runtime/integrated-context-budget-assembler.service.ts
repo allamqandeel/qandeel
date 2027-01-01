@@ -3,10 +3,10 @@ import { Injectable } from '@nestjs/common';
 import type { ModelRouterContextMessage, ModelRouterRequest, ProcessingPath } from '../model-router/model-router.types';
 import { inputTokenUnits, INPUT_TOKEN_ESTIMATE_SCALE, MESSAGE_OVERHEAD_TOKEN_UNITS, REQUEST_OVERHEAD_TOKEN_UNITS, tokensFromUnits } from '../model-router/input-token-estimate';
 import type { PersonalKnowledgeItem, PersonalReplyKnowledge, PlacedKnowledge } from '../model-router/personal-reply-context.types';
-import { renderAboutThisPerson, renderHumanIntelligence, renderInPlay, renderModelRequest, renderMoment, renderPersonalCore, renderPlaced } from '../model-router/personal-request';
+import { renderAboutThisPerson, renderHumanIntelligence, renderInPlay, renderModelRequest, renderMoment, renderPersonalCore, renderPlaced, renderToldEarlier, type ToldEarlier } from '../model-router/personal-request';
 import { TelemetryService } from '../observability/telemetry.service';
 import {
-  EARLIER_EXCHANGES_BUDGET_TOKENS, RECENTLY_BROUGHT_EXCHANGES, GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES, GLOBAL_MODEL_INPUT_TOKEN_BUDGET, HISTORY_BUDGET_TOKENS, HUMAN_INTELLIGENCE_BUDGET_TOKENS,
+  EARLIER_EXCHANGES_BUDGET_TOKENS, HISTORY_STEP_TOKENS, RECENTLY_BROUGHT_EXCHANGES, GLOBAL_MODEL_INPUT_TEXT_BUDGET_BYTES, GLOBAL_MODEL_INPUT_TOKEN_BUDGET, HISTORY_BUDGET_TOKENS, HUMAN_INTELLIGENCE_BUDGET_TOKENS,
   IntegratedContextBudgetInvariantError, MEMORY_BUDGET_TOKENS, MODEL_OUTPUT_RESERVE_TOKENS, READINGS_BUDGET_TOKENS,
   type IntegratedContextAssemblyInput, type IntegratedContextAssemblyResult, type IntegratedContextBudgetOutcome,
   type IntegratedContextBudgetSource, type IntegratedContextSourceDecision,
@@ -18,6 +18,8 @@ const NOTHING: Cost = { units: 0, bytes: 0 };
 const add = (...costs: readonly Cost[]): Cost => costs.reduce((sum, cost) => ({ units: sum.units + cost.units, bytes: sum.bytes + cost.bytes }), NOTHING);
 const textCost = (text: string): Cost => ({ units: inputTokenUnits(text), bytes: Buffer.byteLength(text, 'utf8') });
 const messageCost = (content: string): Cost => add(textCost(content), { units: MESSAGE_OVERHEAD_TOKEN_UNITS, bytes: 0 });
+/** A reply the person stopped or never heard has no words: it is no message to the model. What the person says is never empty. */
+const hasWords = ({ role, content }: ModelRouterContextMessage): boolean => role === 'USER' || content !== '';
 const tokens = (count: number): number => count * INPUT_TOKEN_ESTIMATE_SCALE;
 
 /**
@@ -102,7 +104,7 @@ export class IntegratedContextBudgetAssemblerService {
     const exchanges: Array<{ messages: readonly ModelRouterContextMessage[]; cost: Cost }> = [];
     for (let index = 0; index < conversation.length - 1; index += 2) {
       const messages = [conversation[index], conversation[index + 1]];
-      exchanges.push({ messages, cost: add(...messages.map((message) => messageCost(message.content))) });
+      exchanges.push({ messages, cost: add(...messages.filter(hasWords).map((message) => messageCost(message.content))) });
     }
     // What earlier messages brought, beside them. It is what is known, not the conversation, and is never charged to it.
     const placedAt = placesOf(input.knowledgePlaced ?? [], exchanges);
@@ -110,10 +112,15 @@ export class IntegratedContextBudgetAssemblerService {
     let standingCost = NOTHING;
     let oldest = exchanges.length;
     let historyCost = NOTHING;
+    let toldEarlierCost = NOTHING;
     const reached = new Set<number>();
+    // What is before the last page is there only to be reached back to: the page is the conversation itself.
+    const first = Math.max(0, exchanges.length - (input.conversationPage ?? exchanges.length));
+    const toldOf = (index: number): ToldEarlier => { const [user, reply] = exchanges[index].messages; return { they: user.content, you: reply.content }; };
+    const told = (): ToldEarlier[] => [...exchanges.keys()].filter((index) => reached.has(index)).map(toldOf);
+    const toldCost = (): Cost => textCost(renderToldEarlier(told()));
     const extendHistory = (limitUnits: number): void => {
-      while (oldest > 0) {
-        if (reached.delete(oldest - 1)) { oldest -= 1; continue; }
+      while (oldest > first) {
         const { cost } = exchanges[oldest - 1];
         if (historyCost.units + cost.units > limitUnits || !fits(cost)) return;
         historyCost = add(historyCost, cost);
@@ -140,7 +147,8 @@ export class IntegratedContextBudgetAssemblerService {
       const digest = createHash('sha256').update(content, 'utf8').digest('hex');
       saidAt.set(digest, [...(saidAt.get(digest) ?? []), Math.floor(index / 2)]);
     });
-    const carried = (index: number): boolean => index < 0 || index >= oldest || reached.has(index);
+    const inWindow = (index: number): boolean => index >= oldest;
+    const carried = (index: number): boolean => index < 0 || inWindow(index) || reached.has(index);
     /** Beside the message that brought it, in this request. */
     const inItsPlace = (item: PersonalKnowledgeItem): boolean => { const index = again.get(item); return index !== undefined && standingAt.has(index); };
     // Every message it came from is in the request, each with the exchange before it, which is what it answers.
@@ -177,7 +185,7 @@ export class IntegratedContextBudgetAssemblerService {
     const stand = (from: number, limitUnits: number): void => {
       for (let index = exchanges.length - 1; index >= from; index -= 1) {
         const items = placedAt.get(index);
-        if (!items || standingAt.has(index) || !carried(index)) continue;
+        if (!items || standingAt.has(index) || !inWindow(index)) continue;
         const cost = messageCost(renderPlaced(items));
         if (heldCost.units + standingCost.units + cost.units > limitUnits || !fits(cost)) continue;
         standingCost = add(standingCost, cost);
@@ -192,24 +200,45 @@ export class IntegratedContextBudgetAssemblerService {
     const known = tokens(MEMORY_BUDGET_TOKENS + READINGS_BUDGET_TOKENS);
     admit(alone.filter(({ item }) => !overflow.includes(item)), known);
     stand(exchanges.length - RECENTLY_BROUGHT_EXCHANGES, known);
-    // What is left goes first to the older exchanges the person's message reaches back to: a long conversation stays usable
-    // beyond its room, as an in-call retrieval already keeps it. They add to the newest exchanges and replace none.
-    if (oldest > 0 && input.earlierExchanges) {
-      const older = exchanges.slice(0, oldest).map(({ messages: [user, reply] }) => ({ user: user.content, reply: reply.content }));
-      let earlier = NOTHING;
-      for (const index of new Set(input.earlierExchanges(older))) {
-        const cost = exchanges[index]?.cost;
-        if (!cost || index >= oldest) throw new IntegratedContextBudgetInvariantError();
-        if (earlier.units + cost.units > tokens(EARLIER_EXCHANGES_BUDGET_TOKENS) || !fits(cost)) continue;
-        earlier = add(earlier, cost);
-        historyCost = add(historyCost, cost);
-        used = add(used, cost);
-        reached.add(index);
-      }
-    }
     // The one pass over what is left: the conversation first, then what its older messages brought, then the knowledge that had no room.
+    const guaranteed = oldest;
     extendHistory(Number.POSITIVE_INFINITY);
-    stand(0, Number.POSITIVE_INFINITY);
+    if (oldest > 0) {
+      const leaveOut = (): void => {
+        const { cost } = exchanges[oldest];
+        historyCost = { units: historyCost.units - cost.units, bytes: historyCost.bytes - cost.bytes };
+        used = { units: used.units - cost.units, bytes: used.bytes - cost.bytes };
+        oldest += 1;
+      };
+      // Older exchanges the person's message reaches back to have their own room: a long conversation stays usable beyond its room, as an
+      // in-call retrieval already keeps it. They replace none of the guaranteed ones.
+      const room: Cost = { units: tokens(EARLIER_EXCHANGES_BUDGET_TOKENS), bytes: 0 };
+      while (input.earlierExchanges && oldest < guaranteed && !fits(room)) leaveOut();
+      // R3 WP4-B: a conversation longer than its room begins where the request before it began, most times, so that it can be reused: of
+      // the exchanges one step holds, at the one whose words come first by digest. It stays while the room moves past others.
+      let [start, best, passed] = [oldest, '', NOTHING];
+      for (let index = oldest; index < guaranteed && passed.units <= tokens(HISTORY_STEP_TOKENS); index += 1) {
+        const digest = createHash('sha256').update(exchanges[index].messages.map(({ content }) => content).join('\n'), 'utf8').digest('hex');
+        if (best === '' || digest < best) [start, best] = [index, digest];
+        passed = add(passed, exchanges[index].cost);
+      }
+      while (oldest < start) leaveOut();
+      let earlier = NOTHING;
+      const older = Array.from({ length: oldest }, (_, index) => { const { they, you } = toldOf(index); return { user: they, reply: you }; });
+      for (const index of new Set(input.earlierExchanges?.(older) ?? [])) {
+        if (older[index] === undefined) throw new IntegratedContextBudgetInvariantError();
+        reached.add(index);
+        const cost = toldCost();
+        const more = { units: cost.units - earlier.units, bytes: cost.bytes - earlier.bytes };
+        if (cost.units > room.units || !fits(more)) { reached.delete(index); continue; }
+        used = add(used, more);
+        earlier = cost;
+      }
+      toldEarlierCost = earlier;
+    }
+    // Beyond its room only the last messages keep what they brought beside them: older ones would come and go with what is left, and the
+    // conversation after them would be new to the provider each time.
+    if (oldest === 0) stand(0, Number.POSITIVE_INFINITY);
     admit(alone, Number.POSITIVE_INFINITY);
     // The conversation may have grown past an item's messages after the item was admitted.
     const alreadyThere = everything.filter(({ item }) => inConversation(item)).map(({ item }) => item);
@@ -219,8 +248,10 @@ export class IntegratedContextBudgetAssemblerService {
     const itemsHeld = knowledge.aboutThisPerson.length + knowledge.inPlay.length + alreadyThere.length;
     const itemsOffered = offered.aboutThisPerson.length + offered.inPlay.length + overflow.length;
 
-    const kept = [...exchanges.keys()].filter(carried);
-    const inPlace = kept.flatMap((index, position) => (standingAt.has(index) ? [{ at: position * 2, items: placedAt.get(index)! }] : []));
+    const longer = oldest > 0;
+    const kept = [...exchanges.keys()].filter(inWindow);
+    const context = kept.flatMap((index) => exchanges[index].messages.filter(hasWords));
+    const inPlace = kept.flatMap((index) => (standingAt.has(index) ? [{ at: context.indexOf(exchanges[index].messages[0]), items: placedAt.get(index)! }] : []));
     const clean = handlesOnly(new Set([...knowledge.aboutThisPerson, ...knowledge.inPlay, ...inPlace.flatMap(({ items }) => items)].map((item) => item.h)));
     knowledge = { aboutThisPerson: knowledge.aboutThisPerson.map(clean), inPlay: knowledge.inPlay.map(clean) };
     const standing = inPlace.map(({ at, items }) => ({ at, items: items.map(clean) }));
@@ -238,9 +269,10 @@ export class IntegratedContextBudgetAssemblerService {
       complexity: 'LOW',
       behavioralGuidance: input.instructions,
       ...(input.safetyGuidance !== undefined ? { safetyGuidance: input.safetyGuidance } : {}),
-      context: [...kept.flatMap((index) => exchanges[index].messages), current],
+      context: [...context, current],
       ...(human ? { humanIntelligence: human } : {}),
-      personalReply: { instructionSet: input.instructionSet, knowledge, ...(standing.length > 0 ? { placed: standing } : {}), moment: input.moment },
+      personalReply: { instructionSet: input.instructionSet, knowledge, ...(standing.length > 0 ? { placed: standing } : {}),
+        ...(reached.size > 0 ? { toldEarlier: told() } : {}), ...(longer ? { passing: RECENTLY_BROUGHT_EXCHANGES } : {}), moment: input.moment },
       ...(input.answerTokens !== undefined ? { answerTokens: input.answerTokens } : {}),
       locale: input.locale,
       modality: 'TEXT',
@@ -261,7 +293,7 @@ export class IntegratedContextBudgetAssemblerService {
       source, outcome: result, offeredBytes: offeredCost.bytes, retainedBytes: retained.bytes, offeredTokens: tokensFromUnits(offeredCost.units), retainedTokens: tokensFromUnits(retained.units),
     });
     const decisions = [
-      decision('HISTORY', outcome(exchanges.length - oldest + reached.size, exchanges.length), allHistory, historyCost),
+      decision('HISTORY', outcome(exchanges.length - oldest + reached.size, exchanges.length), allHistory, add(historyCost, toldEarlierCost)),
       decision('MEMORY', outcome(itemsHeld, itemsOffered), allKnowledge, add(memoryCost, standingCost)),
       decision('HUMAN_INTELLIGENCE', outcome(human ? 1 : 0, input.humanIntelligence ? 1 : 0), humanCost, human ? humanCost : NOTHING),
     ];

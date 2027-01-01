@@ -5545,8 +5545,25 @@ node --env-file-if-exists=.env database/verify-migration-0327.mjs
   world. A relation corrected in 0242's ledger is the one drawn.
 - **Retired.** Nothing. No row is changed or removed.
 - **Deployment order.** The API of this change reads the new function, so the migration is applied before the API; an API of before it keeps working.
-  **The next migration is 0329.**
 
 ```sh
 node --env-file-if-exists=.env database/verify-migration-0328.mjs
+```
+
+## 0329 — R3 WP4-B: a conversation of any length
+
+- **What changed.** What was asked once for each message, unit or topic is asked once for all of them. `withheld_spans_of_v1` (messages) and
+  `withheld_units_v1` (units) hold the one rule of forgetting; `withheld_spans_but_v1`, `unit_withheld_v1` and `topic_name_withheld_v1` read it. Nothing is
+  remembered between reads: each read asks the current state. `incomplete_batch_v1` checks every batch of the conversation in one pass.
+- **One body.** The four history reads (`get_conversation_*_runtime_context_v1`) are `analysed_history_v1`. `server_read_interpretation_topics_v2` gives the
+  topics a reading names and the latest it asks for; V1 is V2 with everything.
+- **New.** `conversation_exchanges_sharing_v1`: the exchanges before a reply's page that share words with the message, in their own words, for their person
+  only (SECURITY INVOKER), what is forgotten withheld. No new table and no new index.
+- **Retired.** Nothing. No row is changed or removed. `verify-migration-0329.mjs` runs the replaced definitions (`r3-0329-before.sql`) beside the new ones;
+  earlier verifiers read the old text through `r3-0329-anchor.mjs`.
+- **Deployment order.** The API of this change reads the new functions, so the migration is applied before the API; an API of before it keeps working.
+  **The next migration is 0330.**
+
+```sh
+node --env-file-if-exists=.env database/verify-migration-0329.mjs
 ```
