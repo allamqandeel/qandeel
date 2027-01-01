@@ -46,6 +46,7 @@ import { readFileSync } from 'node:fs';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { fixtureCall } from './live-call-0189-anchor.mjs';
+import { withoutPartRefusal0342 } from './replay-parts-0342-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
 const { q, rows, asRole } = rt;
@@ -796,7 +797,10 @@ runVerifier('0254', async (setStage) => {
   setStage('catalogue');
   await catalogue(report);
   setStage('behaviour');
+  const restore0342 = await withoutPartRefusal0342(q, rows); // R3 WP6 (0342, `QAN-BL-REPLAY-SEL-01`, 2027-01-01; a declared re-anchor)
   await behaviour(report);
+  await owner();
+  await restore0342();
   setStage('after');
   await report.section('Z after every scenario: nothing was committed', async () => {
     await owner();

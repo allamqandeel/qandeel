@@ -17,9 +17,31 @@ export function before0342(signature, body) {
   }, body);
 }
 
+const INTENTS = ['andeel_reply_intent_private.action_valid_v1(text, jsonb)', 'public.server_record_reply_intents_v1(uuid, uuid, jsonb, jsonb, integer, boolean)'];
+const OPEN_ACTION = 'public.open_my_reply_action_v1(uuid)';
 /**
- * The Replays 0207's and 0208's fixtures make videos of are parts of a conversation, which 0342 refuses a video of (verify-0342 proves it). What those two
- * prove is the video itself, so their fixtures run without that refusal, and it is put back before they end. Answers the act that puts it back.
+ * For 0279's rename proof, inside its rolled-back transaction: the reply-intent functions as 0279 wrote them. `former` is 0279's own statement of the open
+ * read, whose answer 0342 gives one more column. Nothing is done where 0342 is not applied.
+ */
+export async function withoutReplyParts0342(q, rows, former) {
+  const [{ applied }] = await rows("SELECT to_regprocedure('replay_private.parts_valid_v1(jsonb)') IS NOT NULL AS applied");
+  if (!applied) return;
+  for (const fn of INTENTS) {
+    const [{ def }] = await rows('SELECT pg_get_functiondef($1::regprocedure) AS def', [fn]);
+    const before = before0342(fn, def.replace(/\r\n/gu, '\n'));
+    assert.notEqual(before, def, `${fn}: 0342's edits are live`);
+    await q(before);
+  }
+  await q(`DROP FUNCTION ${OPEN_ACTION}`);
+  await q(former);
+  await q(`ALTER FUNCTION ${OPEN_ACTION} OWNER TO postgres`);
+  await q(`REVOKE ALL ON FUNCTION ${OPEN_ACTION} FROM PUBLIC, anon, authenticated, service_role`);
+  await q(`GRANT EXECUTE ON FUNCTION ${OPEN_ACTION} TO authenticated`);
+}
+
+/**
+ * The Replays the fixtures of 0207, 0208 and 0254 make videos of are parts of a conversation, which 0342 refuses a video of (verify-0342 proves it). What those two
+ * prove is the video itself, or its erasure, so their fixtures run without that refusal, and it is put back before they end. Answers the act that puts it back.
  */
 export async function withoutPartRefusal0342(q, rows) {
   const live = [];

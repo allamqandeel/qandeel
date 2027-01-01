@@ -25,7 +25,8 @@ Replay was not rebuilt. Opening, playing, the original recordings, the five leve
 2. **In conversation.** `REPLAY` takes `without` and `also`, each a topic found as any topic is. Nothing is guessed: what cannot be found exactly is left for the person to choose.
 3. **The cut.** As the presentation passes what was left out, a line stands over the map for 1.8 seconds, whole from its first instant. The count stays in the reading area. Nothing is said of what lies before the first chosen message. A Replay with nothing left out draws exactly what it drew.
 4. **From a topic.** The whole conversation opens and starts at the first message at or after that place, so what came before is there to go back to. A topic leads to where it began; each quoted sentence to its own place. In the same conversation, closing returns to the same place. In another, that conversation opens, and from the map of all topics Back returns there.
-5. **Android recordings.** The first sound frame alone may be longer, under two frames; the length is counted exactly from the file. This amends S8B-03 §4.6.2 step 4; everything else is refused as before.
+5. **On the topic's sheet.** SD-3 (COSMOS contract §19.5) kept the general Conversation and Replay entries out of it, because they were not bound to the topic. The new button is bound to the topic's own place, by the order of 2027-01-01; the general entries are still not there.
+6. **Android recordings.** The first sound frame alone may be longer, under two frames; the length is counted exactly from the file. This amends S8B-03 §4.6.2 step 4; everything else is refused as before.
 
 ## 3. Evidence, and its limits
 

@@ -69,6 +69,10 @@ describe('Slice D CP4 — one Detail Sheet across the three Worlds', () => {
     expect(drawing).toHaveLength(1);
     expect(drawing[0]).toMatch(/\bacts=\{\[\]\}[\s\S]*\bnote=\{false\}[\s\S]*\btestID=\{PERSONAL_PEEK_CHOICE_TEST_ID\}/u);
     const peek = personal.slice(personal.indexOf('function PersonalPeek('));
-    expect(peek).not.toMatch(/Replay|depth-to-conversation|openConversation/u);
+    // R3 WP6 (the Product Owner's order of 2027-01-01, C): the way to the topic's OWN place in Replay stands here. SD-3 kept the general entry out because
+    // it was not bound to the topic; this one is, and the general entry is still not here.
+    expect(peek.match(/<ReplayFromHere\b[^>]*>/gu)).toHaveLength(1);
+    expect(peek).toMatch(/<ReplayFromHere at=\{origin\}/u);
+    expect(peek.replace(/ReplayFromHere\b/gu, '')).not.toMatch(/Replay|depth-to-conversation|openConversation/u);
   });
 });
