@@ -58,6 +58,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { PixelRatio, StyleSheet, View } from 'react-native';
 
 import { GuidedCameraChip } from '../cosmos/camera-motion/GuidedCameraChip';
+import { r3Wp2Copy } from '../cosmos/product/r3-wp2-copy';
 import { PERSONAL_DEPTHS } from '../cosmos/core/adapters';
 import type { NasijCamera } from '../cosmos/core/camera';
 import { disposePrepared, prepareStage } from '../cosmos/skia/prepare';
@@ -198,11 +199,15 @@ export function ReplayCosmosWorld(props: ReplayCosmosWorldProps) {
     if (timeline === null || stages === null || prepared === null) return null;
     // The guided closing (PO finding, 2026-12-09): the delayed knowledge is shown after the audio with its own shots.
     const guided = guidedReplayClosing(timeline, stages);
+    // R3 WP6: where a part is left out, it is said as the presentation passes it (a Replay of the whole has none).
+    const left = new Set(moments.filter((moment) => moment.omittedBefore > 0).map((moment) => moment.ordinal));
+    const atMs = windows.filter((window) => left.has(window.ordinal)).map((window) => window.windowStartMs - timeline.startMs).filter((at) => at >= 0);
     return {
       timeline: guided, plan: buildReplayCameraPlan(guided, stages, { width, height }), stages: prepared.byOrdinal, empty: prepared.empty,
       rtl, fontScale: PixelRatio.getFontScale(), typography, fonts: null, faces, ...(attention === null ? {} : { attention }),
+      ...(atMs.length === 0 ? {} : { cuts: { atMs, text: r3Wp2Copy(rtl ? 'ar' : 'en').notShownHere } }),
     };
-  }, [timeline, stages, prepared, width, height, rtl, typography, faces, attention]);
+  }, [timeline, stages, prepared, width, height, rtl, typography, faces, attention, moments, windows]);
 
   const startMs = timeline?.startMs ?? 0;
   const durationMs = timeline?.durationMs ?? 0;

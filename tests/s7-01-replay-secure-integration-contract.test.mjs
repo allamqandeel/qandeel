@@ -111,7 +111,8 @@ const DIST01_V2 = Object.freeze({ read_my_replay_moment_analysis_v1: 'read_my_re
  * 0209's moments read (each point's analytical state) is called IN PLACE of its v1. */
 const RECOVERY = Object.freeze({
   retired: COMMANDS,
-  open: 'open_my_replay_selection_v1',
+  // R3 WP6 declared re-anchor (0342): the one open act names its parts.
+  open: 'open_my_replay_selection_v2',
   v2: Object.freeze({ read_my_replay_moments_v1: 'read_my_replay_moments_v2' }),
   retiredRoutes: /@Post\('(?:drafts|:replayId\/(?:revisions|preview|finalize|reopen))'\)/u,
 });
@@ -339,8 +340,8 @@ LANGUAGE sql STABLE SECURITY DEFINER`)],
     'CREATE OR REPLACE FUNCTION public.get_session_historical_projection_v1() RETURNS void LANGUAGE sql AS $f$ SELECT $f$;\nGRANT USAGE ON SCHEMA replay_private TO authenticated;')],
   ['an unowned residue class', 'migrationViolations', () => plant('migration', "'QAN-BL-ACCT-03 - not opened: non-Personal Replay sources and Replay distribution')", "'nobody')")],
   // REPLAY-RECOVERY-01: the anchor is the open act (the finalize wrapper it used to be is retired).
-  ['the repository calling a frozen core', 'apiViolations', () => plant('api', "this.rpc(token, 'open_my_replay_selection_v1'", "this.rpc(token, 'finalize_replay_version_v1'", 'replay.repository.ts')],
-  ['a retired command called again', 'apiViolations', () => plant('api', "this.rpc(token, 'open_my_replay_selection_v1'", "this.rpc(token, 'create_my_replay_draft_v1'", 'replay.repository.ts')],
+  ['the repository calling a frozen core', 'apiViolations', () => plant('api', "this.rpc(token, 'open_my_replay_selection_v2'", "this.rpc(token, 'finalize_replay_version_v1'", 'replay.repository.ts')],
+  ['a retired command called again', 'apiViolations', () => plant('api', "this.rpc(token, 'open_my_replay_selection_v2'", "this.rpc(token, 'create_my_replay_draft_v1'", 'replay.repository.ts')],
   ['a retired route served again', 'apiViolations', () => plant('api', "  @Post('open')", "  @Post(':replayId/finalize')\n  @HttpCode(200)\n  finalize() { return null; }\n\n  @Post('open')", 'replay.controller.ts')],
   ['a mobile import in the API', 'apiViolations', () => plant('api', "import { ReplayRepository, type ReplayRow } from './replay.repository';", "import { ReplayRepository, type ReplayRow } from './replay.repository';\nimport { LivingAnalysisSurface } from '../../../mobile/src/living-analysis';", 'replay.service.ts')],
   ['a second mapper', 'apiViolations', () => plant('api', "mapHistoricalAnalyticalFamilies(row.analysis, tc, 'V4')", "mapOwnAnalysis(row.analysis, tc, 'V4')", 'replay.service.ts')],

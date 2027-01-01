@@ -15,7 +15,7 @@ import {
   REPLAY_HINT_RETRY_MS,
   createReplayEntryController,
   mintReplayCommandId,
-  partOf,
+  partsOf,
   type ReplayEntryController,
   type ReplayOpenHandoff,
 } from '../replay-entry-controller';
@@ -172,10 +172,10 @@ describe('REPLAY-RECOVERY-01 — one act: the whole conversation, a call, a part
     const r = await rig();
     await choose(r, 'PART');
     r.controller.toggle(r.history[1].userTurn.id);
-    expect(r.controller.getState().selection!.range).toEqual({ firstId: user(r, 1), lastId: user(r, 1), messageIds: [user(r, 1)], messageCount: 1 });
+    expect(r.controller.getState().selection!.range).toEqual({ parts: [{ firstTurnId: user(r, 1), lastTurnId: user(r, 1) }], messageIds: [user(r, 1)], messageCount: 1 });
     r.controller.confirm();
     await flush();
-    expect(r.transport.commands[0].target).toEqual({ kind: 'PART', firstTurnId: user(r, 1), lastTurnId: user(r, 1) });
+    expect(r.transport.commands[0].target).toEqual({ kind: 'PART', parts: [{ firstTurnId: user(r, 1), lastTurnId: user(r, 1) }] });
     r.transport.commands[0].answer(openedAnswer({ coverage: 'SELECTED_EXCERPT', momentCount: 1 }));
     await flush();
     expect(r.controller.getState().selection).toBeNull();
@@ -195,39 +195,68 @@ describe('REPLAY-RECOVERY-01 — one act: the whole conversation, a call, a part
     r.controller.toggle(r.history[0].userTurn.id);
     r.controller.toggle(r.history[1].userTurn.id);
     expect(r.controller.getState().selection!.range).toEqual({
-      firstId: user(r, 0), lastId: user(r, 1), messageIds: [user(r, 0), reply(r, 0), user(r, 1)], messageCount: 3,
+      parts: [{ firstTurnId: user(r, 0), lastTurnId: user(r, 1) }], messageIds: [user(r, 0), reply(r, 0), user(r, 1)], messageCount: 3,
     });
     r.controller.confirm();
     await flush();
-    expect(r.transport.commands[0].target).toEqual({ kind: 'PART', firstTurnId: user(r, 0), lastTurnId: user(r, 1) });
+    expect(r.transport.commands[0].target).toEqual({ kind: 'PART', parts: [{ firstTurnId: user(r, 0), lastTurnId: user(r, 1) }] });
   });
 
-  it('the two ends in either order make the same part; the reader\'s own two ends are sent, and the server orders them', async () => {
+  it('the two ends in either order make the same part; it is sent in the conversation\'s order', async () => {
     const r = await rig();
     await choose(r, 'PART');
     r.controller.toggle(r.history[2].reply!.id);
     r.controller.toggle(r.history[0].userTurn.id);
-    expect(r.controller.getState().selection!.range).toMatchObject({ firstId: user(r, 0), lastId: reply(r, 2), messageCount: 6 });
+    expect(r.controller.getState().selection!.range).toMatchObject({ parts: [{ firstTurnId: user(r, 0), lastTurnId: reply(r, 2) }], messageCount: 6 });
     r.controller.confirm();
     await flush();
-    expect(r.transport.commands[0].target).toEqual({ kind: 'PART', firstTurnId: reply(r, 2), lastTurnId: user(r, 0) });
+    expect(r.transport.commands[0].target).toEqual({ kind: 'PART', parts: [{ firstTurnId: user(r, 0), lastTurnId: reply(r, 2) }] });
   });
 
-  it('a third tap starts the part again from that message', async () => {
+  // R3 WP6 (`QAN-BL-REPLAY-SEL-01`): a third tap used to throw the part away and start again; several parts are one Replay.
+  it('a third tap begins another part, and the next ends it there; both open as one Replay', async () => {
     const r = await rig();
     await choose(r, 'PART');
     r.controller.toggle(r.history[0].userTurn.id);
-    r.controller.toggle(r.history[1].reply!.id);
+    r.controller.toggle(r.history[0].reply!.id);
+    expect(r.controller.getState().selection!.anchor).toBeNull();
+    r.controller.toggle(r.history[2].reply!.id);
+    expect(r.controller.getState().selection).toMatchObject({ anchor: reply(r, 2), range: { messageCount: 3 } });
     r.controller.toggle(r.history[2].userTurn.id);
-    expect(r.controller.getState().selection).toMatchObject({ firstId: user(r, 2), lastId: user(r, 2), range: { messageCount: 1 } });
+    r.controller.confirm();
+    await flush();
+    expect(r.transport.commands[0].target).toEqual({ kind: 'PART', parts: [{ firstTurnId: user(r, 0), lastTurnId: reply(r, 0) }, { firstTurnId: user(r, 2), lastTurnId: reply(r, 2) }] });
   });
 
-  it('partOf is pure and exact: the ends in either order, nothing added, nothing removed; an end not displayed makes no part', () => {
+  it('a chosen message is left out by a tap on it: the part becomes two, and everything left out is nothing to open', async () => {
+    const r = await rig();
+    await choose(r, 'PART');
+    r.controller.toggle(r.history[0].userTurn.id);
+    r.controller.toggle(r.history[1].userTurn.id);
+    r.controller.toggle(r.history[0].reply!.id);
+    expect(r.controller.getState().selection!.range).toMatchObject({ messageIds: [user(r, 0), user(r, 1)], parts: [{ firstTurnId: user(r, 0), lastTurnId: user(r, 0) }, { firstTurnId: user(r, 1), lastTurnId: user(r, 1) }] });
+    r.controller.toggle(r.history[0].userTurn.id);
+    r.controller.toggle(r.history[1].userTurn.id);
+    expect(r.controller.getState().selection!.range).toBeNull();
+    r.controller.confirm();
+    await flush();
+    expect(r.transport.commands).toEqual([]);
+  });
+
+  it('parts that meet are one; a tap twice on one message makes a part of it alone', async () => {
+    const r = await rig();
+    await choose(r, 'PART');
+    for (const id of [user(r, 0), user(r, 0), user(r, 1), reply(r, 1), reply(r, 0), reply(r, 0)]) r.controller.toggle(id);
+    expect(r.controller.getState().selection!.range).toMatchObject({ parts: [{ firstTurnId: user(r, 0), lastTurnId: reply(r, 1) }], messageCount: 4 });
+  });
+
+  it('partsOf is pure and exact: whatever order they were chosen in, nothing added, nothing removed; what is not displayed is no part', () => {
     const history = [exchange('a'), exchange('b'), exchange('c', { replyState: 'PENDING' })];
     const ids = history.flatMap((e) => [e.userTurn.id.toLowerCase(), ...(e.reply === null ? [] : [e.reply.id.toLowerCase()])]);
-    expect(partOf(history, history[1].userTurn.id, history[0].userTurn.id)).toEqual({ firstId: ids[0], lastId: ids[2], messageIds: ids.slice(0, 3), messageCount: 3 });
-    expect(partOf(history, history[2].userTurn.id, history[2].userTurn.id)).toMatchObject({ messageIds: [ids[4]], messageCount: 1 });
-    expect(partOf(history, history[0].userTurn.id, 'not-displayed')).toBeNull();
+    expect(partsOf(history, [ids[4]!.toUpperCase(), ids[1]!, ids[0]!, 'not-displayed'])).toEqual({
+      parts: [{ firstTurnId: ids[0], lastTurnId: ids[1] }, { firstTurnId: ids[4], lastTurnId: ids[4] }], messageIds: [ids[0], ids[1], ids[4]], messageCount: 3 });
+    expect(partsOf(history, ['not-displayed'])).toBeNull();
+    expect(partsOf(history, [])).toBeNull();
   });
 
   it('D-02 / D-03: the latest message, sent and not yet answered, is chosen and opened like any other', async () => {
@@ -238,7 +267,7 @@ describe('REPLAY-RECOVERY-01 — one act: the whole conversation, a call, a part
     expect(r.controller.getState().selection!.range).toMatchObject({ messageIds: [pending.userTurn.id.toLowerCase()], messageCount: 1 });
     r.controller.confirm();
     await flush();
-    expect(r.transport.commands[0].target).toEqual({ kind: 'PART', firstTurnId: pending.userTurn.id.toLowerCase(), lastTurnId: pending.userTurn.id.toLowerCase() });
+    expect(r.transport.commands[0].target).toEqual({ kind: 'PART', parts: [{ firstTurnId: pending.userTurn.id.toLowerCase(), lastTurnId: pending.userTurn.id.toLowerCase() }] });
   });
 
   it('the committed-unit proof never decides what may be opened: unreadable events still let the part open', async () => {
@@ -258,7 +287,7 @@ describe('REPLAY-RECOVERY-01 — one act: the whole conversation, a call, a part
     r.controller.toggle('99999999-9999-4999-8999-999999999999');
     r.controller.confirm();
     await flush();
-    expect(r.controller.getState().selection).toMatchObject({ firstId: null, lastId: null, range: null });
+    expect(r.controller.getState().selection).toMatchObject({ chosen: [], anchor: null, range: null });
     expect(r.transport.commands).toEqual([]);
   });
 });
@@ -272,7 +301,6 @@ describe('S7-02 — the selection is stable while the conversation moves', () =>
     const before = r.controller.getState().selection!.range;
     r.conversation.set([exchange('older'), ...r.history, exchange('newer', { replyState: 'PENDING' })]);
     await flush();
-    expect(r.controller.getState().selection).toMatchObject({ firstId: user(r, 0), lastId: user(r, 1) });
     expect(r.controller.getState().selection!.range).toEqual(before);
   });
 
@@ -344,11 +372,11 @@ describe('REPLAY-RECOVERY-01 — three outcomes, and Try again', () => {
     await flush();
     r.transport.commands[0].answer({ kind: 'OUTCOME_UNKNOWN' });
     await flush();
-    expect(r.controller.getState().selection).toMatchObject({ firstId: user(r, 1), lastId: user(r, 1), problem: 'FAILED', command: { id: 'cmd-1', retrySame: true } });
+    expect(r.controller.getState().selection).toMatchObject({ chosen: [user(r, 1)], problem: 'FAILED', command: { id: 'cmd-1', retrySame: true } });
     expect(r.controller.getState().notice).toBeNull();
     r.controller.retry();
     await flush();
-    expect(r.transport.commands[1]).toMatchObject({ commandId: 'cmd-1', target: { kind: 'PART', firstTurnId: user(r, 1), lastTurnId: user(r, 1) } });
+    expect(r.transport.commands[1]).toMatchObject({ commandId: 'cmd-1', target: { kind: 'PART', parts: [{ firstTurnId: user(r, 1), lastTurnId: user(r, 1) }] } });
   });
 
   it('a part not available is said in the selection, and the reader may choose again', async () => {
@@ -361,7 +389,7 @@ describe('REPLAY-RECOVERY-01 — three outcomes, and Try again', () => {
     await flush();
     expect(r.controller.getState().selection).toMatchObject({ problem: 'NOT_AVAILABLE', command: null });
     r.controller.toggle(r.history[2].userTurn.id);
-    expect(r.controller.getState().selection).toMatchObject({ problem: null, firstId: user(r, 1), lastId: user(r, 2), range: { messageCount: 3 } });
+    expect(r.controller.getState().selection).toMatchObject({ problem: null, chosen: [user(r, 1), reply(r, 1), user(r, 2)], range: { messageCount: 3 } });
   });
 });
 
@@ -377,7 +405,7 @@ describe('S7-02 — one act at a time, and its id', () => {
     r.controller.confirm();
     r.controller.openMenu();
     await flush();
-    expect(r.controller.getState().selection).toMatchObject({ firstId: user(r, 0), command: { phase: 'OPENING' } });
+    expect(r.controller.getState().selection).toMatchObject({ chosen: [user(r, 0)], command: { phase: 'OPENING' } });
     expect(r.transport.commands).toHaveLength(1);
     const whole = await rig();
     await choose(whole, 'WHOLE');
@@ -397,7 +425,23 @@ describe('S7-02 — one act at a time, and its id', () => {
     r.controller.cancel();
     expect(r.controller.getState().selection).toBeNull();
     await choose(r, 'PART');
-    expect(r.controller.getState().selection).toMatchObject({ firstId: null, lastId: null, range: null });
+    expect(r.controller.getState().selection).toMatchObject({ chosen: [], anchor: null, range: null });
+  });
+
+  // R3 WP6: from a topic or its evidence - the same whole conversation, and where the player starts.
+  it('openFrom opens the whole conversation and hands on where it starts; Try again keeps the place', async () => {
+    const r = await rig();
+    r.controller.openFrom('ANALYSIS', 7);
+    await flush();
+    expect(r.transport.commands[0].target).toEqual({ kind: 'WHOLE' });
+    r.transport.commands[0].answer({ kind: 'NOT_ADMITTED' });
+    await flush();
+    expect(r.controller.getState()).toMatchObject({ notice: 'FAILED', opened: null });
+    r.controller.retry();
+    await flush();
+    r.transport.commands.at(-1)!.answer(openedAnswer({}));
+    await flush();
+    expect(r.opened.at(-1)).toMatchObject({ origin: 'ANALYSIS', startAt: 7 });
   });
 
   it('the default command id is a UUID v4, a new one each time', () => {

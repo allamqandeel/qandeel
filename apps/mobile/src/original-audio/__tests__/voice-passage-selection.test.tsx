@@ -117,7 +117,7 @@ describe.each(['ar', 'en'] as const)('in the Conversation surface (%s)', (langua
     expect(view.queryByTestId(`andeel-selection-beneath-${turns[3]!.reply!.id}`)).toBeNull();
   });
 
-  it('B1b / B1c: a press on the voice turn selects all of it as one message; a range that leaves it removes all of it', async () => {
+  it('B1b / B1c: a press on the voice turn selects all of it as one message; leaving it out removes all of it', async () => {
     const { view, turns } = await mounted(language);
     const copy = replayEntryCopy(language);
     await press(view, 'andeel-replay-entry');
@@ -126,14 +126,13 @@ describe.each(['ar', 'en'] as const)('in the Conversation surface (%s)', (langua
     await press(view, `andeel-selectable-${voice}`);
     expect(view.getByTestId(`andeel-selectable-${voice}`).props.accessibilityState).toMatchObject({ checked: true });
     expect(view.getByText(copy.count(1))).toBeTruthy();
-    // The S7-02 ends, unchanged: a range from the voice turn to the call's reply holds it whole, a new range that starts
-    // after it leaves it whole.
+    // A range from the voice turn to the call's reply holds it whole; leaving it out (R3 WP6) leaves all of it out.
     await press(view, `andeel-selectable-${turns[3]!.reply!.id}`);
     expect(view.getByTestId(`andeel-selectable-${voice}`).props.accessibilityState).toMatchObject({ checked: true });
     expect(view.getByText(copy.count(6))).toBeTruthy();
-    await press(view, `andeel-selectable-${turns[3]!.userTurn.id}`);
+    await press(view, `andeel-selectable-${voice}`);
     expect(view.getByTestId(`andeel-selectable-${voice}`).props.accessibilityState).toMatchObject({ checked: false });
-    expect(view.getByText(copy.count(1))).toBeTruthy();
+    expect(view.getByText(copy.count(5))).toBeTruthy();
     // The words stay on the one mark whether it is in or out.
     expect(view.getByTestId(`andeel-selectable-${voice}`).props.accessibilityHint).toBe(originalAudioText('RA-16', language));
   });

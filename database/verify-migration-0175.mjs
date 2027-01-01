@@ -771,6 +771,8 @@ const CLASSIFICATION = Object.freeze({
   // primitives over the creator's own MY_WORLD conversation (capture, closed to a place by 0175 G.5); the moments v2 read
   // reaches one only through its v1, classified above, adding each moment's analytical state.
   'replay_private.open_my_replay_selection_v1': EXCLUDES,
+  // R3 WP6 (0342, `QAN-BL-REPLAY-SEL-01`, 2027-01-01; a declared re-anchor): the same act with several parts, over the same one conversation.
+  'replay_private.open_my_replay_selection_v2': EXCLUDES,
   'replay_private.read_my_replay_moments_v2': EXCLUDES,
   // RE-ANCHORED by MAP-RECOVERY-01 / 0211 (amendment R-5, FIX-2; Final CI Remediation 2026-12-03): the moment read v3
   // reaches a body only through its v2, classified above; it adds the relations among the analysis's own Personal Threads
@@ -796,6 +798,7 @@ const RETIRED_REPLAY_STEPS = ['replay_private.create_my_replay_draft_v1', 'repla
 /** The one-act open and the moments v2 read exist only where 0209 is applied. */
 const RECOVERY_SURFACES = ['replay_private.open_my_replay_selection_v1', 'replay_private.read_my_replay_moments_v2'];
 /** The moment read v3 exists only where 0211 is applied (MAP-RECOVERY-01). */
+const PARTS_SURFACES = ['replay_private.open_my_replay_selection_v2'];
 const MAP_RECOVERY_SURFACES = ['replay_private.read_my_replay_moment_analysis_v3'];
 /**
  * SEMANTIC-ZOOM-RICHNESS-01 (0212, amendment section 3 P-1): where the moment read v4 exists, v1..v3 are RETIRED - no client
@@ -840,7 +843,8 @@ async function verifyDisplaySafety(h, w) {
   const [{ mapped }] = await rows(`SELECT to_regprocedure('replay_private.read_my_replay_moment_analysis_v3(uuid,uuid,integer)') IS NOT NULL AS mapped`);
   const [{ zoomed }] = await rows(`SELECT to_regprocedure('replay_private.read_my_replay_moment_analysis_v4(uuid,uuid,integer)') IS NOT NULL AS zoomed`);
   const [{ whole }] = await rows(`SELECT to_regprocedure('public.list_own_shared_semantic_field_v3(uuid,text)') IS NOT NULL AS whole`);
-  const expected = Object.keys(CLASSIFICATION).filter((name) => whole || !WHOLE_FIELD_SURFACES.includes(name)).filter((name) => (recovered ? !RETIRED_REPLAY_STEPS.includes(name) : !RECOVERY_SURFACES.includes(name)))
+  const [{ parted }] = await rows(`SELECT to_regprocedure('replay_private.open_my_replay_selection_v2(uuid,uuid,uuid,jsonb)') IS NOT NULL AS parted`);
+  const expected = Object.keys(CLASSIFICATION).filter((name) => parted || !PARTS_SURFACES.includes(name)).filter((name) => whole || !WHOLE_FIELD_SURFACES.includes(name)).filter((name) => (recovered ? !RETIRED_REPLAY_STEPS.includes(name) : !RECOVERY_SURFACES.includes(name)))
     .filter((name) => mapped || !MAP_RECOVERY_SURFACES.includes(name))
     .filter((name) => (zoomed ? !ZOOM_RETIRED_MOMENT_READS.includes(name) : !ZOOM_SURFACES.includes(name))).flatMap((name) => (name.startsWith('public.') ? [name] : [name, PUBLIC_WRAPPER_OF(name)])).sort();
   const unclassified = reaching.filter((name) => !expected.includes(name));

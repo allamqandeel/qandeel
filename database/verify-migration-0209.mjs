@@ -44,6 +44,7 @@ import { createPersonalReplayRuntime, runVerifier } from './replay-personal-veri
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { fixtureCall } from './live-call-0189-anchor.mjs';
 import { ABSENT_POINT_DIGEST_PREIMAGE, SUBSTITUTIONS, TAG, substitutedBody, substitutedStatement } from './replay-recovery-0209-substitutions.mjs';
+import { before0342 } from './replay-parts-0342-anchor.mjs';
 import { reanchored0246, replayErasure0246Applied } from './isr-01-0246-anchor.mjs';
 
 const rt = createPersonalReplayRuntime(process.env.DATABASE_URL);
@@ -215,7 +216,10 @@ async function verifyCatalogue(report) {
       // 0246's counted edits (isr-01-0246-anchor.mjs; verify-migration-0246.mjs proves them): the conversation list reads the
       // person's deletion of the conversation. Every other body is unchanged.
       const derived = await replayErasure0246Applied(rows) ? reanchored0246(substitutedBody(s), `${schema}.${name}`) : substitutedBody(s);
-      assert.equal(live[0].prosrc, derived, `${s.key}: the live body is the derived body`);
+      // R3 WP6 (0342, `QAN-BL-REPLAY-SEL-01`, 2027-01-01; a declared re-anchor): the two video functions, 0342's refusal of a part undone.
+      const body = s.key === 'video-hint' ? before0342('replay_private.read_my_replay_video_availability_v1(uuid, uuid)', live[0].prosrc)
+        : name === 'prepare_my_replay_video_package_v1' && schema === 'replay_private' ? before0342('replay_private.prepare_my_replay_video_package_v1(uuid, uuid, uuid, text)', live[0].prosrc) : live[0].prosrc;
+      assert.equal(body, derived, `${s.key}: the live body is the derived body`);
     }
   });
 
@@ -283,7 +287,9 @@ async function verifyCatalogue(report) {
       if (fn.startsWith('public.open') || fn.startsWith('public.read')) assert.equal(p.secdef, false, `${fn} is an INVOKER wrapper`);
       assert.doesNotMatch(p.prosrc.replace(/--[^\n]*/gu, ''), /\bEXECUTE\s/u, `${fn} runs no dynamic SQL`);
     }
-    const src = (await rt.functionPosture('replay_private.open_my_replay_selection_v1(uuid,uuid,uuid,uuid,uuid)')).prosrc;
+    // R3 WP6 (0342, `QAN-BL-REPLAY-SEL-01`, 2027-01-01; a declared re-anchor): V1 is V2 with one part, so the one body is V2's.
+    const [{ parted }] = await rows("SELECT to_regprocedure('replay_private.open_my_replay_selection_v2(uuid,uuid,uuid,jsonb)') IS NOT NULL AS parted");
+    const src = (await rt.functionPosture(parted ? 'replay_private.open_my_replay_selection_v2(uuid,uuid,uuid,jsonb)' : 'replay_private.open_my_replay_selection_v1(uuid,uuid,uuid,uuid,uuid)')).prosrc;
     const gate = src.indexOf('replay_private.bind_replay_launch_gate_v1()');
     assert.ok(gate > 0 && gate < src.indexOf('public.create_replay_draft_v1('), 'the gate is bound before the frozen core');
     assert.ok(src.indexOf('public.create_replay_draft_v1(') < src.indexOf('public.prepare_replay_preview_v1(')

@@ -86,11 +86,12 @@ const sha = (text) => createHash('sha256').update(text, 'utf8').digest('hex');
 // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 1 Final Corrective Round (B-5, 2026-12-15; a declared re-anchor): the PO's binding
 // B-5 requirement (the erasure reaches the public and shared Replay copies ANDEEL holds; the re-arm covers REPLAY / PUBLIC
 // holds) is migration 0254, the ninth, named by its whole file name. Still not a pattern.
+// RE-ANCHORED by R3 WP6 (0342, `QAN-BL-REPLAY-SEL-01`, 2027-01-01; a declared re-anchor): several parts of one conversation is the tenth. Still not a pattern.
 const APPROVED_LATER_REPLAY_MIGRATIONS = Object.freeze(['0195_s8b_07_replay_original_audio_source_truth_v1.sql',
   '0202_s8b_07_replay_historical_availability_v1.sql', '0205_intel_live_01_replay_attention_read_v1.sql',
   '0206_s8b_07_replay_export_audio_v1.sql', '0207_s8b_07_replay_distribution_delivery_v1.sql',
   '0208_s8b_07_replay_dist_01_v1.sql', '0209_replay_recovery_01_source_first_v1.sql',
-  '0246_intel_semantic_review_01_replay_recording_erasure_v1.sql', '0254_intel_semantic_review_01_replay_public_erasure_v1.sql']);
+  '0246_intel_semantic_review_01_replay_recording_erasure_v1.sql', '0254_intel_semantic_review_01_replay_public_erasure_v1.sql', '0342_r3_wp6_replay_parts_v1.sql']);
 
 const PLAYER = 'apps/mobile/src/replay-player';
 /** REPLAY-RECOVERY-01: the S7-04 lifecycle client, RETIRED. It must not exist; it is read only to prove that. */
@@ -131,7 +132,10 @@ const FROZEN = [
   // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; ANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
   // re-anchor): the five step-by-step routes (drafts, revisions, preview, finalize, reopen) are removed and the one
   // open act (`POST /replay/open`) is added; every read, the guard and G-1 are unchanged. Previous pin: ac7c8c1f.
-  ['apps/api/src/replay/replay.controller.ts', '672fe88258f3dc53059f9b9430eb0654374e147d5e5f313fe4c6e9c7d5d28bf3'],
+  // R3 WP6 declared re-anchor (0342): a Replay may hold several parts of the conversation (`open_my_replay_selection_v2`), and the
+  // Analysis leads to a place in Replay. Every read, refusal and frozen row is unchanged.
+  // Previous pin: 672fe88258f3dc53059f9b9430eb0654374e147d5e5f313fe4c6e9c7d5d28bf3.
+  ['apps/api/src/replay/replay.controller.ts', '1839729238c8cd1bd8ee73b38215367ffb233982cdf61474ce9a93bf6721e660'],
   ['apps/api/src/replay/replay.module.ts', '76d7012b0a76cfea0bad39d264e1d011a3b4c0089231538b31f50381a6e0e985'],
   // S8B-07 CP2-B G-1 RE-ANCHOR (the PO's "G-1 FINAL AUTHORIZATION", 2026-11-30; 0207 §10b; record §23.13, a declared
   // re-anchor): the four public INVOKER wrappers called by name through the Data API, additive only; every existing read, decoder and route is unchanged. Previous pin: 5921784c.
@@ -144,7 +148,8 @@ const FROZEN = [
   // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-2 - the moment analysis is read through the additive 0211 v3 wrapper (v2 plus the topics' relations known at the moment's TC). Previous pin b5be7e5c.
   // SEMANTIC-ZOOM-RICHNESS-01 RE-ANCHOR (apps/api/src/replay/replay.repository.ts) - the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; a declared
   // re-anchor: the moment read calls the additive v4 IN PLACE of v3 (0212; v1..v3 retired). Previous pin: 2d2048f1.
-  ['apps/api/src/replay/replay.repository.ts', 'eaa0f9c6fec8c7312936ba000edd9e23dfc90eb3965930a81a6d91e150cf6948'],
+  // Previous pin: eaa0f9c6fec8c7312936ba000edd9e23dfc90eb3965930a81a6d91e150cf6948.
+  ['apps/api/src/replay/replay.repository.ts', '7d4b85bb08a3c7e846162366dd55685735ac4fb4a6d4f7fe9ddbef9eec502180'],
   // S7-04 RE-ANCHOR (2026-10-20, Product Owner decision G-1): the conversation list's summary decoder reads 0169's
   // EXISTS answer `false` beside a null version as "no version yet" and leaves it as the wire's null; a contradiction
   // stays refused. Nothing else in the service changed; 0169 and the wire are unchanged.
@@ -172,7 +177,8 @@ const FROZEN = [
   // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-2 - the analysis row carries thread_relations, mapped strictly (disclosed topics, a < b, one per pair, a closed kind) onto the WORLD rung; null whenever the analysis is not available. Previous pin a27c2f18.
   // SEMANTIC-ZOOM-RICHNESS-01 RE-ANCHOR (apps/api/src/replay/replay.service.ts) - the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; a declared
   // re-anchor: the v4 moment analysis is mapped by the same T-03C mapper and each Reading carries its reliance AT TC; its words leave only where H-2 shows them, refused otherwise. Previous pin: 1b7bd172.
-  ['apps/api/src/replay/replay.service.ts', '0a92ed486eacfd94974c716ff6ef8273c2542445c3dce6f4b1c8f7fc38d5096b'],
+  // Previous pin: 0a92ed486eacfd94974c716ff6ef8273c2542445c3dce6f4b1c8f7fc38d5096b.
+  ['apps/api/src/replay/replay.service.ts', 'a3681312033c0aef28a02244d01f739d876967293dadcf2b8c98644114a28069'],
   // S7-05 RE-ANCHOR (2026-10-20, Product Owner decision D1, F-2 Option B: the Replay Reading's scope is typed as its class alone).
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): the Replay World rung keeps V1 Threads (no name / origin) and a Replay Reading omits `evidenceChange`; the scope is still typed as its class alone. Previous pin: 165fc747.
@@ -188,7 +194,8 @@ const FROZEN = [
   // Previous pin: d2efdccf.
   // SEMANTIC-ZOOM-RICHNESS-01 RE-ANCHOR (apps/api/src/replay/replay.types.ts) - the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; a declared
   // re-anchor: the Replay Reading carries `historicalEvidence` (H-2); its scope is still typed as its class alone. Previous pin: 1c789bf8.
-  ['apps/api/src/replay/replay.types.ts', 'f0e72b7dce9e84d9a33a2ec33e07f3f7e3779347ce6830955ab393685deb376a'],
+  // Previous pin: f0e72b7dce9e84d9a33a2ec33e07f3f7e3779347ce6830955ab393685deb376a.
+  ['apps/api/src/replay/replay.types.ts', '906520e621e4c00ec95d28e7f842eb3e71f4ae0bb6007df81c839ca04bb5bd7d'],
   ['database/migrations/0169_replay_personal_secure_integration_erasure_v1.sql', '319435d8514b8d4621667d75dbd62efb645ed4beb38e769fcc479066eb52fa2d'],
   // S7-05 RE-ANCHOR (2026-10-20, Product Owner decision D2: the English of every S7-02 row and of the count APPROVED word for word; no Arabic changed).
   ['apps/mobile/src/replay-entry/copy.ts', 'e3afc223476941ce0e7d060947a3138da2a2eefee1d0ebfb31b7773f88d6aeaa'],
@@ -331,7 +338,8 @@ const FROZEN = [
   // R3 WP2 RE-ANCHOR (the Product Owner's approval of 2026-12-31, Q2 / AM-04 / AM-06 / AM-07; a declared re-anchor): the LIVE Personal
   // screen gains the search for a topic, the topics related to an open one, the words said elsewhere and what is not clear yet, and
   // moves to a known topic; Replay reaches none of them. Previous pin 95f55cdd.
-  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', 'b5aff76b4f086ea7ea543ce1eb14d69ea2e3172f1a4f387874b39f6dce28b98c'],
+  // Previous pin: b5aff76b4f086ea7ea543ce1eb14d69ea2e3172f1a4f387874b39f6dce28b98c.
+  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', '8f8ba23b02f9f13c15bf8caabbc361e6c5f2dde19172d29604e62e8d82be9465'],
 ];
 
 const shipped = () => {
@@ -670,7 +678,7 @@ test('S8B-07 CP1-A: the S-1 re-anchor admits exactly the approved 0195, and the 
     '0202_s8b_07_replay_historical_availability_v1.sql', '0205_intel_live_01_replay_attention_read_v1.sql',
   '0206_s8b_07_replay_export_audio_v1.sql', '0207_s8b_07_replay_distribution_delivery_v1.sql',
   '0208_s8b_07_replay_dist_01_v1.sql', '0209_replay_recovery_01_source_first_v1.sql',
-  '0246_intel_semantic_review_01_replay_recording_erasure_v1.sql', '0254_intel_semantic_review_01_replay_public_erasure_v1.sql']);
+  '0246_intel_semantic_review_01_replay_recording_erasure_v1.sql', '0254_intel_semantic_review_01_replay_public_erasure_v1.sql', '0342_r3_wp6_replay_parts_v1.sql']);
   for (const name of APPROVED_LATER_REPLAY_MIGRATIONS) assert.ok(w.migrations.includes(name), name + ' is in the repository');
   assert.deepEqual(DETECTORS.apiViolations(w), [], 'the approved 0195 is admitted');
   const later = w.migrations.filter((name) => name.slice(0, 4) > '0169' && /replay/iu.test(name));

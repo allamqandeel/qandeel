@@ -236,7 +236,7 @@ export type {
 export { IntroductionAlertsApiClient } from './introduction-alerts-api';
 export type {
   CommittedEventsResult, ReplayApiConfig, ReplayCapabilityResult, ReplayCoverageView, ReplayCurrentVersionView,
-  ReplayDraftView, ReplayLifecycleView, ReplayListResult, ReplayOpenAnswer, ReplayOpenRefusal, ReplayOpenResult, ReplayOpenTarget, ReplayReadResult,
+  ReplayDraftView, ReplayLifecycleView, ReplayListResult, ReplayOpenAnswer, ReplayOpenRefusal, ReplayOpenResult, ReplayOpenTarget, ReplayPartEnds, ReplayReadResult,
   ReplaySummaryView, TemporalHeadResult,
 } from './replay-api';
 export { ReplayApiClient } from './replay-api';

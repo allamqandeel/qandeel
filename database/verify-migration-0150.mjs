@@ -196,6 +196,8 @@ const ABSORBED = [
   // answers the bounded SOURCE_CHANGED / CHANGED, naming PT409 too and rolling back every write of the act; it raises
   // neither itself. Where 0209 is not applied it is no entry point.
   'open_my_replay_selection_v1',
+  // R3 WP6 (0342, `QAN-BL-REPLAY-SEL-01`, 2027-01-01; a declared re-anchor): V1 with several parts, the same body and the same one handler.
+  'open_my_replay_selection_v2',
 ];
 /**
  * RE-ANCHORED by REPLAY-RECOVERY-01 (migration 0209 section 7b; the Product Owner's architectural clarification,
@@ -831,7 +833,7 @@ async function verifyGuard(analysis = null) {
   const recovered = entries.has('open_my_replay_selection_v1');
   const expectedAbsorbed = ABSORBED.filter((name) => name !== (writerV2 ? 'complete_shared_semantic_place_v1' : 'complete_shared_semantic_place_v2'))
     .filter((name) => name !== 'complete_shared_world_andeel_reply_v2' || entries.has(name))
-    .filter((name) => !['prepare_my_replay_video_package_v1', 'publish_my_replay_video_v1', 'open_my_replay_selection_v1'].includes(name) || entries.has(name))
+    .filter((name) => !['prepare_my_replay_video_package_v1', 'publish_my_replay_video_v1', 'open_my_replay_selection_v1', 'open_my_replay_selection_v2'].includes(name) || entries.has(name))
     .filter((name) => !(recovered && RETIRED_REPLAY_STEPS.includes(name)));
   if (recovered) for (const name of RETIRED_REPLAY_STEPS) assert.ok(!entries.has(name), `${name} is retired (0209 section 7b): no Data API entry point`);
   assert.deepEqual(absorbed.map((e) => e.name).sort(), [...expectedAbsorbed].sort(), 'every other entry point that reaches a 40001 absorbs it');

@@ -18,6 +18,7 @@ import {
   CONVERSATION_REPLY_ACTION_KINDS, decodeReplyPreferences,
   type ConversationReplyActionKind, type ConversationReplyActionResolution, type ConversationReplyPreference,
 } from './conversation-turn-api';
+import type { ReplayPartEnds } from '../replay-api';
 import type { RuntimeHttpFetch } from './conversation-session-api';
 
 export type ReplyActionOpenOutcome =
@@ -35,8 +36,8 @@ export type ReplyActionOpenOutcome =
     readonly targetPosition: number | null;
     /** OPEN_TOPIC / a resolved topic part: the person's own topic. */
     readonly topicId: string | null;
-    /** A resolved Replay or export part: the range the server resolved when the reply was prepared. */
-    readonly range: { readonly firstTurnId: string; readonly lastTurnId: string } | null;
+    /** A resolved Replay or export: the parts the server resolved when the reply was prepared, in the conversation's order. */
+    readonly parts: readonly ReplayPartEnds[] | null;
   }
   /** The capability is closed for the reader now; nothing opens. */
   | { readonly kind: 'NOT_AVAILABLE_NOW' }
@@ -61,7 +62,7 @@ export interface ReplyActionApiConfig {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const KINDS: ReadonlySet<unknown> = new Set(CONVERSATION_REPLY_ACTION_KINDS);
-const PARAM_KEYS: ReadonlySet<string> = new Set(['name', 'purpose', 'title', 'text', 'part', 'exchanges', 'topic']);
+const PARAM_KEYS: ReadonlySet<string> = new Set(['name', 'purpose', 'title', 'text', 'part', 'exchanges', 'topic', 'without', 'also']);
 const optionalId = (value: unknown): string | null | undefined =>
   value === null || value === undefined ? null : typeof value === 'string' && UUID.test(value) ? value : undefined;
 
@@ -78,12 +79,15 @@ export function decodeReplyActionOpen(body: unknown): ReplyActionOpenOutcome {
     if (!PARAM_KEYS.has(key) || !(typeof value === 'string' || (typeof value === 'number' && Number.isInteger(value)))) return { kind: 'FAILED' };
     params[key] = value;
   }
-  let range: { firstTurnId: string; lastTurnId: string } | null = null;
-  if (body.range !== null && body.range !== undefined) {
-    const raw = body.range;
-    if (!isRecord(raw) || typeof raw.firstTurnId !== 'string' || typeof raw.lastTurnId !== 'string'
-      || !UUID.test(raw.firstTurnId) || !UUID.test(raw.lastTurnId)) return { kind: 'FAILED' };
-    range = { firstTurnId: raw.firstTurnId, lastTurnId: raw.lastTurnId };
+  let parts: ReplayPartEnds[] | null = null;
+  if (body.parts !== null && body.parts !== undefined) {
+    if (!Array.isArray(body.parts) || body.parts.length < 1 || body.parts.length > 100) return { kind: 'FAILED' };
+    parts = [];
+    for (const raw of body.parts as unknown[]) {
+      if (!isRecord(raw) || typeof raw.firstTurnId !== 'string' || typeof raw.lastTurnId !== 'string'
+        || !UUID.test(raw.firstTurnId) || !UUID.test(raw.lastTurnId)) return { kind: 'FAILED' };
+      parts.push({ firstTurnId: raw.firstTurnId, lastTurnId: raw.lastTurnId });
+    }
   }
   const resolution = body.resolution === undefined ? null : body.resolution;
   const targetSessionId = optionalId(body.targetSessionId);
@@ -96,20 +100,22 @@ export function decodeReplyActionOpen(body: unknown): ReplyActionOpenOutcome {
   const replay = body.kind === 'REPLAY' || body.kind === 'VIDEO_EXPORT';
   const place = body.kind === 'OPEN_CONVERSATION' || body.kind === 'OPEN_TOPIC';
   const consistent = place
-    ? resolution === 'RESOLVED' && targetSessionId !== null && targetPosition !== null && topicId !== null && range === null
-    : replay && params.part === 'whole' ? resolution === null && targetSessionId === null && range === null
-      : replay && params.part === 'recent' ? resolution === 'RESOLVED' && targetSessionId === body.sessionId && range !== null && topicId === null
+    ? resolution === 'RESOLVED' && targetSessionId !== null && targetPosition !== null && topicId !== null && parts === null
+    // R3 WP6 (0342): the whole with a topic left out is a resolved part of this conversation.
+    : replay && params.part === 'whole' && params.without !== undefined ? resolution === 'RESOLVED' && targetSessionId === body.sessionId && parts !== null && topicId === null
+    : replay && params.part === 'whole' ? resolution === null && targetSessionId === null && parts === null
+      : replay && params.part === 'recent' ? resolution === 'RESOLVED' && targetSessionId === body.sessionId && parts !== null && topicId === null
         : replay && params.part === 'topic'
-          ? (resolution === 'RESOLVED' && targetSessionId !== null && topicId !== null && range !== null)
-            || (resolution === 'UNRESOLVED' && targetSessionId === null && topicId === null && range === null)
+          ? (resolution === 'RESOLVED' && targetSessionId !== null && topicId !== null && parts !== null)
+            || (resolution === 'UNRESOLVED' && targetSessionId === null && topicId === null && parts === null)
           // v1.2 (FIX-3): the reader's reference did not say which part: no range, the reader chooses it.
           : replay && params.part === 'choose'
-            ? resolution === 'UNRESOLVED' && targetSessionId === null && targetPosition === null && topicId === null && range === null
-          : resolution === null && targetSessionId === null && targetPosition === null && topicId === null && range === null;
+            ? resolution === 'UNRESOLVED' && targetSessionId === null && targetPosition === null && topicId === null && parts === null
+          : resolution === null && targetSessionId === null && targetPosition === null && topicId === null && parts === null;
   if (!consistent) return { kind: 'FAILED' };
   return {
     kind: 'OPEN', action: body.kind as ConversationReplyActionKind, params, sessionId: body.sessionId,
-    resolution: resolution as ConversationReplyActionResolution, targetSessionId, targetPosition, topicId, range,
+    resolution: resolution as ConversationReplyActionResolution, targetSessionId, targetPosition, topicId, parts,
   };
 }
 

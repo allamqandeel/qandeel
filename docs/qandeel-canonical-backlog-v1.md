@@ -534,8 +534,8 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-VOICE-03` — A Real Android Recording Refused by the Voice Note Duration Proof (First AAC Frame of 1792 Ticks)
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 2 — Mandatory safety, privacy & reliability · **Severity:** `HIGH` · **Release blocker:** no
-- **Present truth:** Still open in code: the server refuses any recording whose first sound frame is not exactly 1024 ticks. Some Android encoders write 1792, so on those phones every voice note would fail for good.
-- **Remaining work:** Approve the first-frame rule, change the check, flip the fixtures
+- **Present truth:** Still open in code: the server refuses any recording whose first sound frame is not exactly 1024 ticks. Some Android encoders write 1792, so on those phones every voice note would fail for good. **R3 WP6 (2027-01-01, local, not merged):** the first frame alone may be longer, under two frames; the three recorded files pass with their exact length ([record](final-roadmap/ANDEEL_R3_WP6_REPLAY_RECORD_v1.md)).
+- **Remaining work:** The merge, and a real recording from such a phone
 - **Done when:** the exit condition of the archived entry is met. **Archive:** lines 3883–3905.
 - **Status:** `DEFERRED — OWNED`
 
@@ -726,8 +726,8 @@ Open items by step. *Archive* gives the lines of the earlier register that stay 
 ### `QAN-BL-REPLAY-SEL-01` — Replay Selection: Leave a Part Out, Join Separate Parts, and Edit by Speaking
 
 - **Owner:** `R3 — Functional Corrections & COSMOS Completion` · **Class:** 1 — Mandatory functional completion · **Severity:** `HIGH` · **Release blocker:** no
-- **Present truth:** Only a whole conversation or one continuous part is accepted. S7-01 narrowed it for that task; no later decision was found, and nothing tracked it. **R3 WP0 (2026-12-30, read in the code):** a selection filters only the spoken turns. The Map in the player and the video is read from the whole conversation, so a shared part can reveal names, Readings and sources from what was left out. Sharing a part stays closed until this is corrected ([report](final-roadmap/ANDEEL_R3_WP0_DIAGNOSTIC_REPORT_v1.md)).
-- **Remaining work:** Selection of several parts, exclusion of a part, and the natural spoken edits, on the existing engine and without weakening any Replay contract.
+- **Present truth:** Only a whole conversation or one continuous part is accepted. S7-01 narrowed it for that task; no later decision was found, and nothing tracked it. **R3 WP0 (2026-12-30, read in the code):** a selection filters only the spoken turns. The Map in the player and the video is read from the whole conversation, so a shared part can reveal names, Readings and sources from what was left out. Sharing a part stays closed until this is corrected ([report](final-roadmap/ANDEEL_R3_WP0_DIAGNOSTIC_REPORT_v1.md)). **R3 WP6 (2027-01-01, local, not merged):** several parts, leaving a part out and the spoken edits are built (`0342`), and the server now refuses a video of a part ([record](final-roadmap/ANDEEL_R3_WP6_REPLAY_RECORD_v1.md)).
+- **Remaining work:** The merge; both phones; real Luna; and the share copy of a part with its video, which needs the proof of contract R3 V2 §5.3 and the Product Owner's decision on a reply of ANDEEL that tells of what was left out.
 - **Done when:** Each form works in the app and in the exported video on both phones, with historical truth and original audio unchanged.
 - **Source:** Replay definition §10–§11 («استبعاد جزء», «ربط أكثر من جزء غير متجاور»; "a basic part of the product's value"); `replay.types.ts:26`. Admitted by R1 (2026-12-29).
 - **Status:** `DEFERRED — OWNED`
@@ -1763,7 +1763,7 @@ Generated from the index; the governance check recomputes them.
 - `MERGED — CARRIED`: 45
 - `CLOSED — TOMBSTONE`: 86
 - **Open release blockers:** 58
-- **Next database migration:** `0342` (`0328` is on `main`, `0329` to `0332`, `0340` and `0341` are local)
+- **Next database migration:** `0343` (`0328` is on `main`, `0329` to `0332` and `0340` to `0342` are local)
 
 ---
 

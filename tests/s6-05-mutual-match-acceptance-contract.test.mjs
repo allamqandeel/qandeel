@@ -135,7 +135,8 @@ test('6 — the named exceptions: 0149 NO_BACKDOOR, 0150 ABSORBED and the 0112 a
   // RE-ANCHORED by S6-07 CP2 (2026-10-18, migration 0166): the forward dispatcher's absorber follows the enrollment's.
   // RE-ANCHORED by S8B-07 CP2-B G-1 (migration 0207, 2026-11-30; a declared re-anchor): the Replay absorbers after it may
   // come in groups, each under its own comment (S7-01's five, then G-1's two); still only `_my_replay_` names follow it.
-  assert.match(read('database/verify-migration-0150.mjs'), /'withdraw_my_matching_proposal_v1',\n  'accept_my_matching_proposal_v1',\n  'approve_my_introduction_success_v1', 'withdraw_my_introduction_success_v1', 'reactivate_my_introductions_v1',\n(?: {2}\/\/[^\n]*\n)* {2}'enroll_my_matching_setup_v1',\n(?: {2}\/\/[^\n]*\n)* {2}'server_forward_approved_matching_proposals_v1',\n(?:(?: {2}\/\/[^\n]*\n)*(?: {2}'[a-z_]+_my_replay_[a-z_]+_v1',(?: '[a-z_]+_my_replay_[a-z_]+_v1',)*\n)+)*\];/u);
+  // R3 WP6 declared re-anchor (0342): a Personal Replay command may be its second version (`open_my_replay_selection_v2`).
+  assert.match(read('database/verify-migration-0150.mjs'), /'withdraw_my_matching_proposal_v1',\n  'accept_my_matching_proposal_v1',\n  'approve_my_introduction_success_v1', 'withdraw_my_introduction_success_v1', 'reactivate_my_introductions_v1',\n(?: {2}\/\/[^\n]*\n)* {2}'enroll_my_matching_setup_v1',\n(?: {2}\/\/[^\n]*\n)* {2}'server_forward_approved_matching_proposals_v1',\n(?:(?: {2}\/\/[^\n]*\n)*(?: {2}'[a-z_]+_my_replay_[a-z_]+_v[12]',(?: '[a-z_]+_my_replay_[a-z_]+_v[12]',)*\n)+)*\];/u);
   assert.match(read('database/verify-migration-0112.mjs'), /\['accept_my_matching_proposal_v1', I07C_MATCH_PRODUCER\]\.sort\(\)/u);
   const v0158 = read('database/verify-migration-0158.mjs');
   assert.match(v0158, /actions: \['ACCEPT', 'DECLINE'\], view: secondView/u, 'the S6-04 pin is re-anchored to the offered acceptance');

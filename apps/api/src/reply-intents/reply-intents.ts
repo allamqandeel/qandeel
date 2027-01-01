@@ -63,8 +63,11 @@ export function validateActionProposal(
   if (raw.kind === 'REPLAY' || raw.kind === 'VIDEO_EXPORT') {
     const needs = { whole: [false, false], recent: [true, false], topic: [false, true], choose: [false, false] }[params.part as 'whole' | 'recent' | 'topic' | 'choose'];
     if ((params.exchanges !== undefined) !== needs[0] || (params.topic !== undefined) !== needs[1]) return { ok: false, reason: 'INVALID_FIELDS' };
+    // R3 WP6: a topic left out of what is opened, or joined to it. Joined to the whole, or to a part they choose themselves, it changes nothing.
+    if (params.part === 'choose') delete params.without;
+    if (!(needs[0] || needs[1])) delete params.also;
     // QAN-BL-AI-10: words cited where no part needs them change nothing, and are not a reason to refuse what was asked.
-    if (!(needs[0] || needs[1])) delete params.said;
+    if (!(needs[0] || needs[1]) && params.without === undefined) delete params.said;
   }
   return { ok: true, proposal: { kind: raw.kind as AndeelActionKind, params } };
 }

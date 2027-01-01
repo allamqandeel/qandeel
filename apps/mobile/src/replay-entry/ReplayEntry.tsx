@@ -37,6 +37,7 @@ import {
 import type { ChromeLanguage } from '../orientation-chrome';
 import type { ConversationExchangeView, ConversationOpeningView } from '../runtime-entry';
 import { replayEntryCopy } from './copy';
+import { replayPartsCopy } from './parts-copy';
 import { replaySaveCopy } from './save-copy';
 import { displayedMessageIds } from './replay-anchors';
 import type { ReplayEntryController, ReplaySelectionState } from './replay-entry-controller';
@@ -186,8 +187,12 @@ export function ReplaySelectionBar({ controller, selection, language, insets }: 
   }, [controller]);
 
   const problem = selection.problem === 'NOT_AVAILABLE' ? copy.notAvailable : selection.problem === 'FAILED' ? copy.failed : null;
-  // What is chosen: the hint until a message is, then how many messages the part holds.
-  const what = selection.range !== null ? copy.count(selection.range.messageCount) : copy.pickHint;
+  // What is chosen: the hint until a message is, then how many messages it holds, and in how many parts when they are several.
+  const range = selection.range;
+  const parts = replayPartsCopy(language);
+  const what = range === null ? copy.pickHint : range.parts.length > 1 ? parts.countInParts(range.messageCount, range.parts.length) : copy.count(range.messageCount);
+  // Once a part is ended: how another is added and a message left out. Nothing while a part waits for its end, or something went wrong.
+  const more = range !== null && selection.anchor === null && selection.command === null && problem === null ? parts.moreHint : null;
   const primaryLabel = failed ? saveCopy.tryAgain : saveCopy.openReplay;
   const primaryEnabled = failed || canOpen;
 
@@ -208,6 +213,9 @@ export function ReplaySelectionBar({ controller, selection, language, insets }: 
         <Text testID="andeel-replay-problem" accessibilityLiveRegion="polite" style={{ ...typeStyle('supporting'), color: palette.error, writingDirection: writing, paddingBottom: 4 }}>
           {problem}
         </Text>
+      )}
+      {more === null ? null : (
+        <Text testID="andeel-replay-selection-more" style={{ ...typeStyle('supporting'), color: palette.tertiary, writingDirection: writing, paddingBottom: 4 }}>{more}</Text>
       )}
       <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 8 }}>
         <Text testID="andeel-replay-selection-what" accessibilityLiveRegion="polite" style={{ flex: 1, ...typeStyle('supporting'), color: palette.tertiary, writingDirection: writing }}>
@@ -257,8 +265,8 @@ export function useReplaySelection(
   const selection = state.selection;
   return useMemo(() => {
     if (selection === null) return null;
-    // Every message shown can be chosen (REPLAY-RECOVERY-01, D-02 / D-03: the newest one too); the part is EXACTLY what
-    // the server will open - the messages between its two ends, never extended to an answer and never shortened.
+    // Every message shown can be chosen (REPLAY-RECOVERY-01, D-02 / D-03: the newest one too); what opens is EXACTLY what
+    // the server will open - the messages chosen, never extended to an answer and never shortened.
     const displayed = displayedMessageIds(exchanges, openings);
     const inside = new Set(selection.range?.messageIds ?? []);
     const marks = new Map<string, ConversationSelectionMark>();

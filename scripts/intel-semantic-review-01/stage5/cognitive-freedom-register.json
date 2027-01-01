@@ -3131,6 +3131,26 @@
    "occurrence": 1,
    "disposition": "PROTECTION",
    "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "1de23ac957a3",
+   "file": "apps/api/src/capabilities/andeel-capability-catalogue.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "REPLAY_PARAMS",
+   "text": "max = 60",
+   "occurrence": 2,
+   "disposition": "TECHNICAL",
+   "basis": "field bounds of prepared actions, and the brand name"
+  },
+  {
+   "id": "3d07c1deb059",
+   "file": "apps/api/src/capabilities/andeel-capability-catalogue.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "REPLAY_PARAMS",
+   "text": "max = 60",
+   "occurrence": 3,
+   "disposition": "TECHNICAL",
+   "basis": "field bounds of prepared actions, and the brand name"
   }
  ],
  "gone": [

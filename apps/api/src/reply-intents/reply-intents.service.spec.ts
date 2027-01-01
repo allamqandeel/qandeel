@@ -126,18 +126,18 @@ describe('ReplyIntentsService', () => {
 
   it('opens with what to open and where, as the server resolved it; a closed capability, a dismissal and an unknown action say so', async () => {
     const opened = { outcome: 'OPENED', action_kind: 'REPLAY', action_params: { part: 'recent', exchanges: 2 }, session_id: SESSION, target_session_id: SESSION,
-      target_sp: null, target_thread_id: null, replay_first_turn_id: TURN, replay_last_turn_id: TURN, resolution: 'RESOLVED' };
+      target_sp: null, target_thread_id: null, replay_first_turn_id: TURN, replay_last_turn_id: COMMAND, resolution: 'RESOLVED', replay_parts: [{ first: TURN, last: TURN }, { first: OTHER, last: COMMAND }] };
     expect(await service({ open: jest.fn().mockResolvedValue([opened]) }).intents.open('token', TURN)).toEqual({ outcome: 'OPENED', kind: 'REPLAY',
       params: { part: 'recent', exchanges: 2 }, sessionId: SESSION, resolution: 'RESOLVED', targetSessionId: SESSION, targetPosition: null, topicId: null,
-      range: { firstTurnId: TURN, lastTurnId: TURN } });
+      parts: [{ firstTurnId: TURN, lastTurnId: TURN }, { firstTurnId: OTHER, lastTurnId: COMMAND }] });
     const topic = { ...opened, action_kind: 'OPEN_TOPIC', action_params: { topic: 'التكلفة' }, target_session_id: OTHER, target_sp: 4, target_thread_id: COMMAND,
-      replay_first_turn_id: null, replay_last_turn_id: null };
+      replay_first_turn_id: null, replay_last_turn_id: null, replay_parts: null };
     expect(await service({ open: jest.fn().mockResolvedValue([topic]) }).intents.open('token', TURN)).toEqual(expect.objectContaining({
-      kind: 'OPEN_TOPIC', targetSessionId: OTHER, targetPosition: 4, topicId: COMMAND, range: null }));
+      kind: 'OPEN_TOPIC', targetSessionId: OTHER, targetPosition: 4, topicId: COMMAND, parts: null }));
     expect(await service({ open: jest.fn().mockResolvedValue([{ outcome: 'NOT_AVAILABLE_NOW' }]) }).intents.open('token', TURN)).toEqual({ outcome: 'NOT_AVAILABLE_NOW' });
     expect(await service({ open: jest.fn().mockResolvedValue([{ outcome: 'DISMISSED' }]) }).intents.open('token', TURN)).toEqual({ outcome: 'DISMISSED' });
     await expect(service({ open: jest.fn().mockResolvedValue([{ outcome: 'UNAVAILABLE' }]) }).intents.open('token', TURN)).rejects.toBeInstanceOf(NotFoundException);
-    for (const broken of [{ ...opened, action_kind: 'RUN_SQL' }, { ...opened, target_session_id: 'x' }, { ...opened, replay_last_turn_id: null },
+    for (const broken of [{ ...opened, action_kind: 'RUN_SQL' }, { ...opened, target_session_id: 'x' }, { ...opened, replay_parts: [] }, { ...opened, replay_parts: [{ first: TURN, last: null }] }, { ...opened, replay_parts: { first: TURN, last: TURN } },
       { ...opened, target_sp: -1 }, { ...opened, resolution: 'MAYBE' }]) {
       await expect(service({ open: jest.fn().mockResolvedValue([broken]) }).intents.open('token', TURN)).rejects.toBeInstanceOf(ServiceUnavailableException);
     }

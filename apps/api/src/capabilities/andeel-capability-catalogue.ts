@@ -90,6 +90,9 @@ const REPLAY_PARAMS = {
   part: { kind: 'CHOICE', values: ['whole', 'recent', 'topic', 'choose'], required: true },
   exchanges: { kind: 'COUNT', min: 1, max: 20, required: false },
   topic: { kind: 'TEXT', max: 60, required: false },
+  // R3 WP6 (0342): a topic to leave out, and a topic to join; each resolved like any topic, never guessed.
+  without: { kind: 'TEXT', max: 60, required: false },
+  also: { kind: 'TEXT', max: 60, required: false },
   // Closure (R3a): the person's own words in this message that point to a recent or topic part (contextual references
   // allowed); the 0233 writer resolves the part only when they are in the message, and does not keep them.
   said: { kind: 'TEXT', max: 200, required: false },
@@ -200,14 +203,15 @@ const CATALOGUE: readonly CapabilityEntry[] = [
   {
     id: 'REPLAY', state: (g) => gate(g.replayCreation),
     knowledge: 'Watching a conversation again as it unfolded, with its map forming moment by moment: a whole conversation, one call, or a chosen part.',
-    actions: 'REPLAY, field part: whole (this conversation); recent, with exchanges: how many before this one (1 to 20); topic, with topic: its name; or choose, when it is not clear which part they mean, so they choose it themselves. With recent or topic, add said: the words in this message that point to that part, copied exactly. The app finds the part; if it cannot, they choose it.',
+    actions: 'REPLAY, field part: whole (this conversation); recent, with exchanges: how many before this one (1 to 20); topic, with topic: its name; or choose, when it is not clear which part they mean, so they choose it themselves. To leave a topic out, add without: its name; to join another topic to a recent or topic part, add also: its name. With recent, topic or without, add said: the words in this message that point to that part, copied exactly. The app finds the part; if it cannot, they choose it.',
     compact: 'watching a conversation again with its map forming moment by moment: the whole, its recent exchanges, or the part about one topic.',
   },
   {
     id: 'VIDEO_EXPORT', state: (g) => gate(g.replayCreation),
-    knowledge: 'Turning a Replay into a video, made on their phone when they start it, then saved or shared only if they choose.',
-    actions: 'VIDEO_EXPORT, the same fields as REPLAY, opens that Replay ready for them to start the video.',
-    compact: 'turning a Replay into a video the person starts themselves, made on their phone, then saved or shared only if they choose.',
+    // R3 WP6 (0342, contract R3 V2 §5.3): a video of parts stays closed until it is proved to show nothing of what was left out.
+    knowledge: 'Turning a Replay of a whole conversation into a video, made on their phone when they start it, then saved or shared only if they choose. A Replay of parts can be watched, but not made into a video yet.',
+    actions: 'VIDEO_EXPORT, field part: whole, opens that Replay ready for them to start the video. Asked for a video of a part, say it is not possible yet; the part can be opened with REPLAY.',
+    compact: 'turning a Replay of a whole conversation, not of parts yet, into a video the person starts themselves, made on their phone, then saved or shared only if they choose.',
   },
   {
     id: 'INTRODUCTIONS', state: (g) => gate(g.introductions),

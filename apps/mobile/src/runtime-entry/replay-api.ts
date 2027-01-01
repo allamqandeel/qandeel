@@ -7,7 +7,7 @@
  *   GET  /replay/:replayId                                      — FOUND | UNAVAILABLE
  *   POST /replay/drafts              { commandId, sessionId, firstTc, lastTc }              — CREATED | a bounded refusal
  *   POST /replay/:replayId/revisions { commandId, expectedDraftRevision, firstTc, lastTc } — REVISED | a bounded refusal
- *   POST /replay/open { commandId, sessionId, callId?, firstTurnId?, lastTurnId? }        — OPENED | a bounded refusal
+ *   POST /replay/open { commandId, sessionId, callId?, parts? }        — OPENED | a bounded refusal
  *                                    (REPLAY-RECOVERY-01, 0209: the whole conversation, one finished call, or a part of
  *                                    either - one message when both ends name it - opened and ready to watch in ONE act)
  *   GET  /conversation/sessions/:sessionId/temporal             — the Live Head
@@ -83,13 +83,17 @@ export type ReplayReadResult = { readonly kind: 'FOUND'; readonly replay: Replay
  */
 
 /**
- * REPLAY-RECOVERY-01 (0209): what one open act names - the whole conversation, one finished call (entire), or a part of
- * either by its first and last message (in either order; one message when both are the same).
+ * REPLAY-RECOVERY-01 (0209): what one open act names - the whole conversation, one finished call (entire), or parts of
+ * either (R3 WP6), each by its first and last message (in either order; one message when both are the same).
  */
+export interface ReplayPartEnds {
+  readonly firstTurnId: string;
+  readonly lastTurnId: string;
+}
 export type ReplayOpenTarget =
   | { readonly kind: 'WHOLE' }
   | { readonly kind: 'CALL'; readonly callId: string }
-  | { readonly kind: 'PART'; readonly firstTurnId: string; readonly lastTurnId: string; readonly callId?: string };
+  | { readonly kind: 'PART'; readonly parts: readonly ReplayPartEnds[]; readonly callId?: string };
 
 export type ReplayOpenRefusal = 'NOT_AVAILABLE_NOW' | 'UNAVAILABLE' | 'RECORDING_UNAVAILABLE' | 'CHANGED' | 'SOURCE_CHANGED' | 'COMMAND_CONFLICT';
 
@@ -215,7 +219,7 @@ export class ReplayApiClient {
   async open(commandId: string, sessionId: string, target: ReplayOpenTarget): Promise<ReplayOpenResult> {
     const named = target.kind === 'WHOLE' ? {}
       : target.kind === 'CALL' ? { callId: target.callId }
-        : { ...(target.callId === undefined ? {} : { callId: target.callId }), firstTurnId: target.firstTurnId, lastTurnId: target.lastTurnId };
+        : { ...(target.callId === undefined ? {} : { callId: target.callId }), parts: target.parts };
     const exchange = await this.exchange('POST', '/replay/open', { commandId, sessionId, ...named });
     if (exchange.kind === 'NOT_ISSUED') return { kind: 'NOT_ADMITTED' };
     if (exchange.kind === 'NETWORK' || exchange.status >= 500) return { kind: 'OUTCOME_UNKNOWN' };

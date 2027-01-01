@@ -5630,8 +5630,22 @@ node --env-file-if-exists=.env database/verify-migration-0340.mjs
   its words are withheld from her, from the person's list and from its arrival (`reminder_private.withheld_v1`). Words given after the forgetting are new.
 - **Corrected.** What is due is found by its index. `0340` compared with `clock_timestamp()`, which no index can answer, so each ask read the waiting reminders of
   every person: 66 ms at 200,000, now 0.2 ms.
-- **Deployment order.** Before the API. An API of before it reads a reminder without words as the text `null`, so the two go together. **The next migration is 0342.**
+- **Deployment order.** Before the API. An API of before it reads a reminder without words as the text `null`, so the two go together. **0342 follows.**
 
 ```sh
 node --env-file-if-exists=.env database/verify-migration-0341.mjs
+```
+
+## 0342 — R3 WP6: a Replay of several parts
+
+- **What changed.** `open_my_replay_selection_v2` takes up to 100 parts, each by its first and last message; together they are one selection in the order of the
+  conversation. `open_my_replay_selection_v1` is V2 with one part. A part asked for in conversation is exactly the exchanges it names
+  (`andeel_reply_intents.replay_parts`); the request can also leave a topic out (`without`) or join one (`also`).
+- **Closed.** A video is made of a whole conversation only. The map of a part is read from the whole conversation, so a copy of a part could show what was left
+  out; until now only the launch gate stopped it.
+- **Kept.** Every saved Replay. What a reply prepared before opens as one part. No row is changed or removed.
+- **Deployment order.** `open_my_reply_action_v1` answers one column more, so this and the API of this change go together. **The next migration is 0343.**
+
+```sh
+node --env-file-if-exists=.env database/verify-migration-0342.mjs
 ```

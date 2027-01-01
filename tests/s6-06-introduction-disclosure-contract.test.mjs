@@ -73,7 +73,8 @@ test('4 - the census verifiers name the S6-06 exceptions exactly', () => {
   // RE-ANCHORED by S6-07 CP2 (2026-10-18, migration 0166): the forward dispatcher's absorber follows the enrollment's.
   // RE-ANCHORED by S8B-07 CP2-B G-1 (migration 0207, 2026-11-30; a declared re-anchor): the Replay absorbers after it may
   // come in groups, each under its own comment (S7-01's five, then G-1's two); still only `_my_replay_` names follow it.
-  assert.match(read('database/verify-migration-0150.mjs'), /'approve_my_introduction_success_v1', 'withdraw_my_introduction_success_v1', 'reactivate_my_introductions_v1',\n(?: {2}\/\/[^\n]*\n)* {2}'enroll_my_matching_setup_v1',\n(?: {2}\/\/[^\n]*\n)* {2}'server_forward_approved_matching_proposals_v1',\n(?:(?: {2}\/\/[^\n]*\n)*(?: {2}'[a-z_]+_my_replay_[a-z_]+_v1',(?: '[a-z_]+_my_replay_[a-z_]+_v1',)*\n)+)*\];/u);
+  // R3 WP6 declared re-anchor (0342): a Personal Replay command may be its second version (`open_my_replay_selection_v2`).
+  assert.match(read('database/verify-migration-0150.mjs'), /'approve_my_introduction_success_v1', 'withdraw_my_introduction_success_v1', 'reactivate_my_introductions_v1',\n(?: {2}\/\/[^\n]*\n)* {2}'enroll_my_matching_setup_v1',\n(?: {2}\/\/[^\n]*\n)* {2}'server_forward_approved_matching_proposals_v1',\n(?:(?: {2}\/\/[^\n]*\n)*(?: {2}'[a-z_]+_my_replay_[a-z_]+_v[12]',(?: '[a-z_]+_my_replay_[a-z_]+_v[12]',)*\n)+)*\];/u);
 });
 
 test('5 - the API: two modules composed through AccountModule, exact routes and rate classes, no service_role in continuation', () => {

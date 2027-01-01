@@ -178,7 +178,7 @@ import { createCallListening, createReplayAudio, createPlaybackOwner, type CallL
 import { createReplayVideoRuntime, type ReplayVideoController } from '../../replay-video';
 import { mintReplayCommandId } from '../../replay-entry';
 import { createAnalysisLandingInbox, type AnalysisLandingInbox } from './analysis-landing';
-import { createPreparedReplayInbox, type PreparedReplayInbox } from './prepared-replay';
+import { createPreparedReplayInbox, type PreparedReplayInbox, type PreparedReplayTarget } from './prepared-replay';
 
 /**
  * The three frozen promoted-act authorities, as ONE value.
@@ -223,7 +223,7 @@ export type SessionOrigin = 'NEW' | 'OPENED' | 'RESUMED';
  */
 export type IntegrationSwitchTarget =
   | Exclude<ConversationSwitchTarget, { readonly kind: 'OPEN' }>
-  | (Extract<ConversationSwitchTarget, { readonly kind: 'OPEN' }> & { readonly replay?: { readonly firstTurnId: string; readonly lastTurnId: string } });
+  | (Extract<ConversationSwitchTarget, { readonly kind: 'OPEN' }> & { readonly replay?: PreparedReplayTarget });
 
 /** Everything bound to one runtime generation. Replaced as a whole, never field by field. */
 export interface IntegrationSessionRuntime {

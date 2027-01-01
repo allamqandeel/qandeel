@@ -272,7 +272,7 @@ priority. A regression blocks R8b and R12 until it is fixed or the Product Owner
 | R12 | everything, E1 last | closed-test plan |
 
 **Limits on parallel work.** Two streams never change the same code in conflict. One stream at a time holds the next
-migration number, now `0342` (`0326` is R3 WP4-A, `0327` R3 WP3, `0328` R3 WP2, `0329` to `0332` WP4-B, `0340` and `0341` WP5). One stream at a time edits the governing documents. Any two of R8a, R8b and R8c run together
+migration number, now `0343` (`0326` is R3 WP4-A, `0327` R3 WP3, `0328` R3 WP2, `0329` to `0332` WP4-B, `0340` and `0341` WP5, `0342` WP6). One stream at a time edits the governing documents. Any two of R8a, R8b and R8c run together
 only if their contracts show separate files.
 
 ---

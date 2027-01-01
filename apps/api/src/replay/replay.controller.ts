@@ -20,7 +20,7 @@ import { ReplayService } from './replay.service';
  * (0209 section 7b; the Product Owner's architectural clarification, 2026-12-01: one engine, no competing path, no
  * fallback to a mandatory draft): no route offers them and no application role may execute them. Every Replay they made
  * stays readable, playable and exportable through the reads and the video path below.
- *   POST /replay/open  { commandId, sessionId, callId?, firstTurnId?, lastTurnId? }
+ *   POST /replay/open  { commandId, sessionId, callId?, parts?: [{ firstTurnId, lastTurnId }] }
  *        -> OPENED | NOT_AVAILABLE_NOW | UNAVAILABLE | RECORDING_UNAVAILABLE | CHANGED | SOURCE_CHANGED | COMMAND_CONFLICT
  *        The whole conversation (no call, no turns), one call (its id), a part of either (both ends), or one message -
  *        exactly the messages the caller chose, never extended and never shortened.

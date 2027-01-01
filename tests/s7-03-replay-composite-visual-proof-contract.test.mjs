@@ -175,7 +175,10 @@ const FROZEN = [
   // R3 WP2 RE-ANCHOR (the Product Owner's approval of 2026-12-31, Q2 / AM-04 / AM-06 / AM-07; a declared re-anchor): the LIVE Personal
   // screen gains the search for a topic, the topics related to an open one, the words said elsewhere and what is not clear yet, and
   // moves to a known topic; Replay reaches none of them. Previous pin 95f55cdd.
-  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', 'b5aff76b4f086ea7ea543ce1eb14d69ea2e3172f1a4f387874b39f6dce28b98c'],
+  // R3 WP6 declared re-anchor (0342): a Replay may hold several parts of the conversation (`open_my_replay_selection_v2`), and the
+  // Analysis leads to a place in Replay. Every read, refusal and frozen row is unchanged.
+  // Previous pin: b5aff76b4f086ea7ea543ce1eb14d69ea2e3172f1a4f387874b39f6dce28b98c.
+  ['apps/mobile/src/integration/composition/LivingAnalysisMap.tsx', '8f8ba23b02f9f13c15bf8caabbc361e6c5f2dde19172d29604e62e8d82be9465'],
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): each Reading carries its served reliance `evidenceChange`; a withheld Reading carries no words of its own and is refused whole otherwise; every frozen field keeps its meaning. Previous pin: 4c3fd718.
   // RE-ANCHORED by INTEL-RECOVERY-01 completion round (C1, amendment R-8; a declared re-anchor): the wire admits the QANDEEL_NAME source. Previous pin f2551300.
@@ -199,7 +202,8 @@ const FROZEN = [
   // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; ANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
   // re-anchor): the five step-by-step routes (drafts, revisions, preview, finalize, reopen) are removed and the one
   // open act (`POST /replay/open`) is added; every read, the guard and G-1 are unchanged. Previous pin: ac7c8c1f.
-  ['apps/api/src/replay/replay.controller.ts', '672fe88258f3dc53059f9b9430eb0654374e147d5e5f313fe4c6e9c7d5d28bf3'],
+  // Previous pin: 672fe88258f3dc53059f9b9430eb0654374e147d5e5f313fe4c6e9c7d5d28bf3.
+  ['apps/api/src/replay/replay.controller.ts', '1839729238c8cd1bd8ee73b38215367ffb233982cdf61474ce9a93bf6721e660'],
   ['apps/api/src/replay/replay.module.ts', '76d7012b0a76cfea0bad39d264e1d011a3b4c0089231538b31f50381a6e0e985'],
   // S8B-07 CP2-B G-1 RE-ANCHOR (the PO's "G-1 FINAL AUTHORIZATION", 2026-11-30; 0207 §10b; record §23.13, a declared
   // re-anchor): the four public INVOKER wrappers called by name through the Data API, additive only; every existing read, decoder and route is unchanged. Previous pin: 5921784c.
@@ -212,7 +216,8 @@ const FROZEN = [
   // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-2 - the moment analysis is read through the additive 0211 v3 wrapper (v2 plus the topics' relations known at the moment's TC). Previous pin b5be7e5c.
   // SEMANTIC-ZOOM-RICHNESS-01 RE-ANCHOR (apps/api/src/replay/replay.repository.ts) - the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; a declared
   // re-anchor: the moment read calls the additive v4 IN PLACE of v3 (0212; v1..v3 retired). Previous pin: 2d2048f1.
-  ['apps/api/src/replay/replay.repository.ts', 'eaa0f9c6fec8c7312936ba000edd9e23dfc90eb3965930a81a6d91e150cf6948'],
+  // Previous pin: eaa0f9c6fec8c7312936ba000edd9e23dfc90eb3965930a81a6d91e150cf6948.
+  ['apps/api/src/replay/replay.repository.ts', '7d4b85bb08a3c7e846162366dd55685735ac4fb4a6d4f7fe9ddbef9eec502180'],
   // S7-04 RE-ANCHOR (2026-10-20, Product Owner decision G-1): the conversation list's summary decoder reads 0169's
   // EXISTS answer `false` beside a null version as "no version yet" and leaves it as the wire's null; a contradiction
   // stays refused. Nothing else in the service changed; 0169 and the wire are unchanged.
@@ -240,7 +245,8 @@ const FROZEN = [
   // RE-ANCHORED by MAP-RECOVERY-01 (the PO's Final Correction & Completion Authorization, 2026-12-02; a declared re-anchor): FIX-2 - the analysis row carries thread_relations, mapped strictly (disclosed topics, a < b, one per pair, a closed kind) onto the WORLD rung; null whenever the analysis is not available. Previous pin a27c2f18.
   // SEMANTIC-ZOOM-RICHNESS-01 RE-ANCHOR (apps/api/src/replay/replay.service.ts) - the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; a declared
   // re-anchor: the v4 moment analysis is mapped by the same T-03C mapper and each Reading carries its reliance AT TC; its words leave only where H-2 shows them, refused otherwise. Previous pin: 1b7bd172.
-  ['apps/api/src/replay/replay.service.ts', '0a92ed486eacfd94974c716ff6ef8273c2542445c3dce6f4b1c8f7fc38d5096b'],
+  // Previous pin: 0a92ed486eacfd94974c716ff6ef8273c2542445c3dce6f4b1c8f7fc38d5096b.
+  ['apps/api/src/replay/replay.service.ts', 'a3681312033c0aef28a02244d01f739d876967293dadcf2b8c98644114a28069'],
   // S7-05 RE-ANCHOR (2026-10-20, Product Owner decision D1, F-2 Option B: the Replay Reading's scope is typed as its class alone).
   // COSMOS E-2 CONTROLLED RE-ANCHOR (Product Owner directive "COMPLETE ALL CORRECTIONS BEFORE FINAL CI", 2026-11-21;
   // contract §31.10; migration 0200, PG-02 / INTEL-TM-01): the Replay World rung keeps V1 Threads (no name / origin) and a Replay Reading omits `evidenceChange`; the scope is still typed as its class alone. Previous pin: 165fc747.
@@ -256,14 +262,16 @@ const FROZEN = [
   // Previous pin: d2efdccf.
   // SEMANTIC-ZOOM-RICHNESS-01 RE-ANCHOR (apps/api/src/replay/replay.types.ts) - the Product Owner's CP-1 / CP-2 authorization, 2026-12-03; a declared
   // re-anchor: the Replay Reading carries `historicalEvidence` (H-2); its scope is still typed as its class alone. Previous pin: 1c789bf8.
-  ['apps/api/src/replay/replay.types.ts', 'f0e72b7dce9e84d9a33a2ec33e07f3f7e3779347ce6830955ab393685deb376a'],
+  // Previous pin: f0e72b7dce9e84d9a33a2ec33e07f3f7e3779347ce6830955ab393685deb376a.
+  ['apps/api/src/replay/replay.types.ts', '906520e621e4c00ec95d28e7f842eb3e71f4ae0bb6007df81c839ca04bb5bd7d'],
   ['database/migrations/0169_replay_personal_secure_integration_erasure_v1.sql', '319435d8514b8d4621667d75dbd62efb645ed4beb38e769fcc479066eb52fa2d'],
   // S7-04 RE-ANCHOR (2026-10-19): the S7-02 Replay read keeps the current version the S7-01 read already answered
   // (`currentVersion`: its id, its revision, whether it is the private copy) - no new server field, no new route.
   // REPLAY-RECOVERY-01 RE-ANCHOR (2026-12-01; 0209; ANDEEL_REPLAY_RECOVERY_01_CONTROLLED_AMENDMENT_v1.0, a declared
   // re-anchor): the draft commands are retired; the client's one command is the open act, whose body names only the
   // command, the Session and what is opened; the three reads are unchanged. Previous pin: 83df75fb.
-  ['apps/mobile/src/runtime-entry/replay-api.ts', '1e5c5aeddbb55481170155506fcdf8e481a3bf76b31bd1f72d833838d344f1ef'],
+  // Previous pin: 1e5c5aeddbb55481170155506fcdf8e481a3bf76b31bd1f72d833838d344f1ef.
+  ['apps/mobile/src/runtime-entry/replay-api.ts', '63cfc2c884e66433e53bad8f683c3c43130aff6d26777a80d3cdc5de4b13f5f2'],
   // S7-05 RE-ANCHOR (2026-10-20, Product Owner decision D2: the English of every S7-02 row and of the count APPROVED word for word; no Arabic changed).
   ['apps/mobile/src/replay-entry/copy.ts', 'e3afc223476941ce0e7d060947a3138da2a2eefee1d0ebfb31b7773f88d6aeaa'],
 ];
