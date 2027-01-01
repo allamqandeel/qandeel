@@ -28,7 +28,7 @@
  * The one ambiguity it refuses to hide: an upload with no readable answer MAY have been stored. That is UNKNOWN, never
  * "not sent"; the caller retries it with the SAME command id, which the server resolves to the same recording.
  */
-import { decodeSubmitResponse, EXPORT_VOICE_FILE_NAME, type ConversationExchangeView } from '../runtime-entry';
+import { decodeSubmitResponse, deviceTimeZone, EXPORT_VOICE_FILE_NAME, timeZoneHeader, type ConversationExchangeView } from '../runtime-entry';
 import { VOICE_CONSENT_VERSION } from './voice-note-copy';
 import { VOICE_NOTE_CONTENT_TYPE } from './voice-note-limits';
 
@@ -199,11 +199,11 @@ export class VoiceNoteApiClient {
     return `${this.config.baseUrl}${path}`;
   }
 
-  private async send(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<{ status: number; body: unknown } | null> {
+  private async send(method: string, path: string, body?: unknown, signal?: AbortSignal, headers: Record<string, string> = {}): Promise<{ status: number; body: unknown } | null> {
     try {
       const response = await this.config.fetch(this.url(path), {
         method,
-        headers: body === undefined ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' },
+        headers: { Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         ...(signal === undefined ? {} : { signal }),
       });
@@ -290,7 +290,7 @@ export class VoiceNoteApiClient {
 
   /** Commit a READY note as ONE user turn; the answer is the same turn shape as a typed turn's. A replay answers the same. */
   async commitTurn(recordingId: string, automaticVoiceReply = false): Promise<VoiceNoteCommitResult> {
-    const answer = await this.send('POST', `/voice/notes/${encodeURIComponent(recordingId)}/turn${automaticVoiceReply ? '?auto=1' : ''}`);
+    const answer = await this.send('POST', `/voice/notes/${encodeURIComponent(recordingId)}/turn${automaticVoiceReply ? '?auto=1' : ''}`, undefined, undefined, timeZoneHeader(deviceTimeZone()));
     if (answer === null || answer.status >= 500 && answer.status !== 503) return { kind: 'UNKNOWN' };
     const outcome = isRecord(answer.body) ? answer.body.outcome : undefined;
     if (answer.status === 503) return outcome === 'NOT_AVAILABLE_NOW' ? { kind: 'NOT_AVAILABLE_NOW' } : { kind: 'UNKNOWN' };

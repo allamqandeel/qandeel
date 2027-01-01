@@ -62,6 +62,7 @@ test('§12 — the public barrel is exactly this surface, and the three private 
   // CROSS-TOPIC-KNOWLEDGE-LINKS-01 D-CTKL-05 (the decided time zone, a CP-2 obligation; a declared re-anchor) added exactly one:
   // deviceTimeZone, the phone's IANA zone or null (a guarded runtime read, not copy), so the call owner sends it in the live
   // call's upgrade header through this barrel (T-12P); the turn transport reads it inside this layer.
+  // R3 WP5 (QAN-BL-NOTIF-03; a declared re-anchor) added exactly one: timeZoneHeader, so a Voice Note carries the same zone.
   // RECOVERY-01 Task 9 (the Product Owner's Implementation Directive v1.0, 2026-12-07; a declared re-anchor) added exactly
   // four: ReplyActionApiClient, the prepared-action open / dismiss transport (a plain class); decodeReplyActionOpen and
   // decodeReplyIntents, its two decoders (readers, not copy); CONVERSATION_REPLY_ACTION_KINDS, the closed vocabulary of
@@ -135,6 +136,7 @@ test('§12 — the public barrel is exactly this surface, and the three private 
     'isEmailIdentifier',
     'publicEntryLabel',
     'readMobilePublicConfig',
+    'timeZoneHeader',
   ]);
 
   // The storage implementation, the Supabase client and the scheduler internals stay private and

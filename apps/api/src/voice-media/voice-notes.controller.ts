@@ -1,6 +1,7 @@
-import { Body, Controller, Get, Header, HttpCode, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, Headers, HttpCode, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import { SupabaseAuthGuard } from '../auth/supabase-auth.guard';
+import { PERSON_TIME_ZONE_HEADER, personTimeZone } from '../conversation/person-time-zone';
 import { VoiceNotesService } from './voice-notes.service';
 
 const PRIVATE_NO_STORE = 'no-store, private';
@@ -76,8 +77,8 @@ export class VoiceNotesController {
   @Post('notes/:recordingId/turn')
   @HttpCode(200)
   @Header('Cache-Control', PRIVATE_NO_STORE)
-  turn(@Req() request: AuthenticatedRequest, @Param('recordingId') recordingId: string, @Query('auto') auto?: string) {
+  turn(@Req() request: AuthenticatedRequest, @Param('recordingId') recordingId: string, @Query('auto') auto?: string, @Headers(PERSON_TIME_ZONE_HEADER) timeZone?: unknown) {
     const { userId, accessToken } = request.authenticatedUser;
-    return this.notes.commitTurn(userId, accessToken, recordingId, auto === '1');
+    return this.notes.commitTurn(userId, accessToken, recordingId, auto === '1', personTimeZone(timeZone));
   }
 }

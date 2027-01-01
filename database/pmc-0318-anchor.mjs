@@ -14,6 +14,7 @@ export function declaredEdits0318(signature) {
 }
 /** The text as it was before 0318: every declared edit undone, each found exactly once; unchanged where 0318 is not applied. */
 export function before0318(signature, text) {
+  text = before0340(text); // R3 WP5 (0340, declared): the later edit is undone first
   if (!text.includes('/* 0318 */')) return text;
   let out = text;
   for (const { from, to } of declaredEdits0318(signature)) {
@@ -21,5 +22,12 @@ export function before0318(signature, text) {
     out = out.replace(to, () => from);
   }
   return out;
+}
+/** R3 WP5 (0340, declared): the one section the person's copy of their data gained - exactly it, once; unchanged where 0340 is not applied. */
+const REMINDERS_0340 = /        'reminders', coalesce\(\((?:(?!'interactionPreferences')[\s\S])*?\/\* 0340 \*\/\n/gu;
+function before0340(text) {
+  if (!text.includes('/* 0340 */')) return text;
+  assert.equal(text.match(REMINDERS_0340)?.length, 1, "0340's section is live once");
+  return text.replace(REMINDERS_0340, '');
 }
 export const EXPORT_0318 = 'personal_data_private.build_personal_export_v1(uuid)';

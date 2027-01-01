@@ -44,7 +44,7 @@ export class VoiceNotesService {
    * admission bounds, one turn + its voice source in one transaction), then run that turn through the unchanged
    * Orchestrator. The commit never calls the transcription provider (A6). A replay answers the same turn and reply.
    */
-  async commitTurn(userId: string, accessToken: string, recordingId: string, automaticVoiceReply = false) {
+  async commitTurn(userId: string, accessToken: string, recordingId: string, automaticVoiceReply = false, timeZone?: string) {
     if (!UUID.test(recordingId)) throw notFound();
     const row = await this.notes.commitTurn(userId, recordingId);
     switch (row?.outcome) {
@@ -55,10 +55,10 @@ export class VoiceNotesService {
         // S8B-04 (CP2, the automatic voice reply): only the request that committed the turn opens its reply; a replay of
         // the same note (ALREADY_COMMITTED) answers the turn exactly as before and never opens a second reply or paid work.
         if (automaticVoiceReply && row.outcome === 'COMMITTED') {
-          const replying = await this.replyAutomatically(runner, userId, accessToken, row.session_id, row.turn_id);
+          const replying = await this.replyAutomatically(runner, userId, accessToken, row.session_id, row.turn_id, timeZone);
           if (replying) return replying;
         }
-        return runner.run(userId, accessToken, row.session_id, row.turn_id);
+        return runner.run(userId, accessToken, row.session_id, row.turn_id, ...(timeZone === undefined ? [] : [{ timeZone }]));
       }
       case 'ADMISSION_LIMITED':
         // The same machine-readable refusal as a typed turn (PROD-SEC-02): nothing was committed.
@@ -82,7 +82,7 @@ export class VoiceNotesService {
    * here changes the turn: the same runner, the same Orchestrator path, the same stored reply. No reply could be opened
    * (no synthesis route, the database refused it): null, and the turn is answered exactly as before, text only.
    */
-  private async replyAutomatically(runner: VoiceNoteTurnRunner, userId: string, accessToken: string, sessionId: string, turnId: string) {
+  private async replyAutomatically(runner: VoiceNoteTurnRunner, userId: string, accessToken: string, sessionId: string, turnId: string, timeZone?: string) {
     let path: FastVoicePath | undefined;
     try {
       path = this.moduleRef.get<FastVoicePath>(FAST_VOICE_PATH, { strict: false }) ?? undefined;
@@ -92,7 +92,7 @@ export class VoiceNotesService {
     const sink = path ? await path.openReply(userId, sessionId, turnId).catch(() => undefined) : undefined;
     if (!path || !sink) return null;
     const fast = path;
-    void runner.run(userId, accessToken, sessionId, turnId, { liveReply: sink }).then(
+    void runner.run(userId, accessToken, sessionId, turnId, { liveReply: sink, ...(timeZone === undefined ? {} : { timeZone }) }).then(
       (exchange) => fast.attachExchange(userId, sink.replyId, exchange),
       () => {
         // The orchestrator already ended the reply on its own failures; this covers a failure before it started.

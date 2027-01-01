@@ -48,8 +48,8 @@ export class PostgrestEmulator {
     const prefixes = options.prefixes ?? ['t6m_'];
     // INTEL-SEMANTIC-REVIEW-01: its own disposable loopback cluster (127.0.0.1:55630, scripts/intel-semantic-review-01/
     // isr-db.mjs), its pgvector twin (127.0.0.1:55640) and ISR-01 ARC 2 / Stage 4's own cluster (127.0.0.1:55840) are the
-    // other addresses allowed; the database-name prefixes still apply.
-    const m = /^postgres:\/\/postgres:postgres@127\.0\.0\.1:(?:55561|55630|55640|55840)\/([a-z][a-z0-9_]*)$/u.exec(connectionString);
+    // other addresses allowed, and R3 WP5's (127.0.0.1:55850); the database-name prefixes still apply.
+    const m = /^postgres:\/\/postgres:postgres@127\.0\.0\.1:(?:55561|55630|55640|55840|55850)\/([a-z][a-z0-9_]*)$/u.exec(connectionString);
     if (!m || !prefixes.some((p) => /^[a-z][a-z0-9]*_$/u.test(p) && m[1].startsWith(p))) throw new Error(`emulator: a disposable ${prefixes.join(' / ')} database on 127.0.0.1:55561 only`);
     this.pool = new Pool({ connectionString, max: options.poolMax ?? 8 });
   }
@@ -177,7 +177,7 @@ export class PostgrestEmulator {
   }
 
   // CTKL-01 0229 (O-4): memory_retrieval_profiles - the degraded Memory read's standing read (the owner's rows under RLS).
-  private static readonly TABLES = new Set(['conversation_sessions', 'conversation_turns', 'memories', 'hypotheses', 'confidence_evaluations', 'interaction_preferences', 'understanding_discussion_focus', 'understanding_contests', 'memory_retrieval_profiles']);
+  private static readonly TABLES = new Set(['activity_items', 'activity_preferences', 'activity_context_mutes', 'conversation_sessions', 'conversation_turns', 'memories', 'hypotheses', 'confidence_evaluations', 'interaction_preferences', 'understanding_discussion_focus', 'understanding_contests', 'memory_retrieval_profiles']);
   private static readonly EMBEDS = new Map([
     ['memory_subject_attributions(subject)', "(SELECT coalesce(json_agg(json_build_object('subject', r.subject)), '[]'::json) FROM public.memory_subject_attributions r WHERE r.memory_id = t.id AND r.user_id = t.user_id) AS memory_subject_attributions"],
     ['memory_typed_confirmations(memory_id)', "(SELECT coalesce(json_agg(json_build_object('memory_id', r.memory_id) ORDER BY r.source_turn_id), '[]'::json) FROM public.memory_typed_confirmations r WHERE r.memory_id = t.id AND r.user_id = t.user_id) AS memory_typed_confirmations"],
@@ -220,6 +220,8 @@ export class PostgrestEmulator {
       if (key === 'offset') { if (!/^\d{1,6}$/u.test(raw)) throw this.refuse('offset'); limit += ` OFFSET ${Number(raw)}`; continue; }
       if (key === 'or') {
         const inner = /^\((.*)\)$/u.exec(raw)?.[1]; if (!inner) throw this.refuse('or-shape');
+        // ActivityRepository's attention read (R3 WP5), exactly this shape.
+        if (table === 'activity_items' && inner === 'attention.eq.NEW,and(actionable.is.true,attention.eq.SEEN)') { where.push(`(t.attention = 'NEW' OR (t.actionable IS TRUE AND t.attention = 'SEEN'))`); continue; }
         if (inner.startsWith('and(')) {
           // ConfidenceRepository's exact-version shape: (and(a.eq.x,b.eq.y),and(...),...)
           const groups = [...inner.matchAll(/and\(([a-z_]+)\.eq\.([^,()]+),([a-z_]+)\.eq\.([^,()]+)\)/gu)];

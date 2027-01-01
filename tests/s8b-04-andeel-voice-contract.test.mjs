@@ -410,7 +410,8 @@ test('TM-04 on VOICE_NOTE turns and spoken call replies, TM-03 only with the hin
   const service = read('apps/api/src/conversation/conversation.service.ts');
   const runner = /async runCommittedTurn\([\s\S]*?\n  \}\n/u.exec(service)[0];
   // RE-ANCHORED by S8B-04 CP2: the runner may also hand over the automatic voice reply (D-S2 / D-S3), nothing else.
-  assert.match(runner, /\{ modality: 'VOICE_NOTE'(?:, liveReply: options\.liveReply)? \}/u);
+  // RE-ANCHORED by R3 WP5 (declared): and the phone's time zone, as a typed turn carries it.
+  assert.match(runner, /\{ modality: 'VOICE_NOTE', liveReply: options\.liveReply, \.\.\.\(options\.timeZone === undefined \? \{\} : \{ timeZone: options\.timeZone \}\) \}/u);
   assert.equal((codeOnly(service).match(/modality: 'VOICE_NOTE'/gu) ?? []).length, 1);
   // RE-PINNED by ISR-01 Stage 5 (CA-S5-01): the ONE Personal instruction builder wires every speech text, by surface, with the
   // same grammar as before: a typed reply gets none; a voice note TM-04 (then TM-03 only when the hint policy is on); a

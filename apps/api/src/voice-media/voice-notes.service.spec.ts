@@ -127,6 +127,12 @@ describe('VoiceNotesService (S8B-03 CP1)', () => {
     }
   });
 
+  it('R3 WP5: the phone\'s zone travels with it, written or spoken reply', async () => {
+    const { service, runner } = setup({ commitTurn: jest.fn().mockResolvedValue({ outcome: 'COMMITTED', turn_id: TURN, session_id: SESSION }) });
+    await service.commitTurn(USER, 'token', NOTE, false, 'Africa/Cairo');
+    expect(runner.run).toHaveBeenCalledWith(USER, 'token', SESSION, TURN, { timeZone: 'Africa/Cairo' });
+  });
+
   it.each([
     ['ADMISSION_LIMITED', 429], ['CONSENT_REQUIRED', 403], ['NOT_AVAILABLE_NOW', 503],
     ['NOT_READY', 409], ['SESSION_NOT_ACTIVE', 409], ['COMMAND_CONFLICT', 409], ['NOT_FOUND', 404],
