@@ -123,10 +123,12 @@ export type ActivityPreferencesOutcome = { readonly kind: 'READ'; readonly prefe
 /** R3 WP5: one reminder that waits. `version` names exactly what the reader saw, so cancelling never ends another. */
 export interface WaitingReminder {
   readonly id: string;
-  /** null: its words hold what the reader asked ANDEEL to forget (0341). */
+  /** null: withheld (0341). */
   readonly what: string | null;
   readonly dueAt: string;
   readonly version: number;
+  /** Its words hold what the reader asked to forget. Withheld without it: not known yet. */
+  readonly forgotten: boolean;
 }
 export type RemindersOutcome = { readonly kind: 'READ'; readonly reminders: readonly WaitingReminder[] } | { readonly kind: 'UNAVAILABLE' };
 export type ReminderCancelOutcome = { readonly kind: 'CANCELLED' | 'CHANGED' | 'GONE' | 'UNCONFIRMED' };
@@ -282,10 +284,11 @@ export function decodeReminders(body: unknown): readonly WaitingReminder[] | nul
   if (!isRecord(body) || !hasExactly(body, ['reminders']) || !Array.isArray(body.reminders)) return null;
   const reminders: WaitingReminder[] = [];
   for (const entry of body.reminders as unknown[]) {
-    if (!isRecord(entry) || !hasExactly(entry, ['id', 'what', 'dueAt', 'version'])) return null;
-    const { id, what, dueAt, version } = entry;
-    if (typeof id !== 'string' || !UUID.test(id) || (what !== null && !isText(what, 400)) || typeof dueAt !== 'string' || !INSTANT.test(dueAt) || !Number.isSafeInteger(version)) return null;
-    reminders.push({ id, what, dueAt, version: version as number });
+    if (!isRecord(entry) || !hasExactly(entry, ['id', 'what', 'dueAt', 'version', 'forgotten'])) return null;
+    const { id, what, dueAt, version, forgotten } = entry;
+    if (typeof id !== 'string' || !UUID.test(id) || (what !== null && !isText(what, 400)) || typeof dueAt !== 'string' || !INSTANT.test(dueAt) || !Number.isSafeInteger(version)
+      || typeof forgotten !== 'boolean' || (forgotten && what !== null)) return null;
+    reminders.push({ id, what, dueAt, version: version as number, forgotten });
   }
   return reminders;
 }

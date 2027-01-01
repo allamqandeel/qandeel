@@ -106,8 +106,8 @@ export class RemindersService implements ReplyRemindersReader {
   }
 
   async list(accessToken: string): Promise<{ readonly reminders: readonly MyReminder[] }> {
-    const rows = await this.dataApi.request<{ id: string; what: string | null; due_at: string; version: number }[]>(accessToken, 'rpc/list_my_reminders_v1', { method: 'POST', body: '{}' });
-    return { reminders: rows.map((row) => ({ id: row.id, what: row.what, dueAt: new Date(row.due_at).toISOString(), version: row.version })) };
+    const rows = await this.dataApi.request<{ id: string; what: string | null; due_at: string; version: number; forgotten: boolean }[]>(accessToken, 'rpc/list_my_reminders_v1', { method: 'POST', body: '{}' });
+    return { reminders: rows.map((row) => ({ id: row.id, what: row.what, dueAt: new Date(row.due_at).toISOString(), version: row.version, forgotten: row.forgotten })) };
   }
 
   async cancel(accessToken: string, id: string, body: unknown): Promise<{ readonly outcome: 'CANCELLED' | 'CHANGED' | 'GONE' }> {

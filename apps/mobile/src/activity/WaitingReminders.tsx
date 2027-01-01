@@ -52,7 +52,7 @@ export function WaitingReminders({ controller, language }: { readonly controller
       {shown.map((reminder) => {
         const due = reminderTime(reminder.dueAt, language);
         const busy = state.cancelling === reminder.id;
-        const what = reminder.what ?? copy.forgotten;
+        const what = reminder.what ?? (reminder.forgotten ? copy.forgotten : copy.held);
         const sep = language === 'ar' ? '، ' : ', ';
         return (
           <View key={reminder.id} testID={`andeel-waiting-reminder-${reminder.id}`} style={{ paddingTop: 10, opacity: busy ? BUSY_OPACITY : 1 }}>

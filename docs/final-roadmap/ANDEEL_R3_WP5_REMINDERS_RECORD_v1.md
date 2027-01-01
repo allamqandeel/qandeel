@@ -1,7 +1,7 @@
 # ANDEEL — R3 WP5 — Reminders — Record v1 (2027-01-01)
 
 **Status:** ENGINEERING ACCEPTED CONDITIONALLY — DELIVERED LOCALLY & VERIFIED ([decision of 2027-01-01](ANDEEL_R3_WP5_CONDITIONAL_ACCEPTANCE_AND_WP6_AUTHORIZATION_PO_DECISION_2027-01-01.md)). Not a final functional acceptance and no release. Not pushed, not merged, not hosted. `QAN-BL-NOTIF-03` stays open until two phones have shown it.
-**Later decision (2027-01-01):** forgetting inside reminders (`0341`) approved, subject to the review in §5.1; the text «تذكير بأمر طلبت نسيانه» approved. No limit is changed.
+**Later decision (2027-01-01):** forgetting inside reminders (`0341`) approved, subject to the review in §5.1; the text «تذكير بأمر طلبت نسيانه» approved. No limit is changed. **Third decision (2027-01-01):** the limit of 200 approved; the two cases left in §5.1 corrected.
 **Authorization:** [decision of 2027-01-01](ANDEEL_R3_WP5_WP6_PARALLEL_AUTHORIZATION_PO_DECISION_2027-01-01.md). **Contract:** [R3 V2](ANDEEL_R3_EXECUTION_CONTRACT_v2.md) WP5, D9, acceptance 15.
 **Branch:** `r3/wp5-reminders`. **Base:** `622556be`. **Migrations:** `0340`, `0341` (`0329` to `0339` are left to WP4-B). **Cost:** USD 0.00.
 
@@ -65,15 +65,15 @@ the first reminder is made (today Luna is told that notifications are off and ca
 - A reminder and a conversation ANDEEL begins on its own may concern the same matter at about the same time. Nothing prevents the two yet; to be judged with real use in R4.
 - Deleting a conversation does not cancel a reminder asked for in it (approved); its tap then opens the Personal conversation.
 - While 30 reminders are waiting before it, a later one cannot be named in conversation; it can be cancelled from the list.
-- A reminder that arrived before the forgetting stays in Activity as it was shown.
+- A notification the phone already showed cannot be taken back from it.
 
 ### 5.1 Forgetting (`0341`)
 
 **The gap.** Luna was given the words of a waiting reminder even when they held what the person had asked to forget, and it arrived with them.
-**Corrected, inside the existing protection.** The search that already runs when something is forgotten is shown the waiting reminders too, in the same request.
+**Corrected, inside the existing protection.** The search that already runs when something is forgotten is shown the reminders too, those that wait and those that arrived, in the same request.
 Luna judges by meaning. One that holds the matter is **not cancelled**: she no longer gets its words, only that it waits and when, so it can be moved or cancelled; in the
 list and when it arrives it stands without them. Another reminder asked for in the same message keeps its words. Words the person gives later are new. Luna is also told to
-say, when asked to forget, that a reminder about it is there, and to cancel it only if they want that. Nine scenarios in `verify-migration-0341.mjs`, with a negative control.
+say, when asked to forget, that a reminder about it is there, and to cancel it only if they want that. Thirteen scenarios in `verify-migration-0341.mjs`, with a negative control.
 **Owed:** her real judgement (§9). **Approved (2027-01-01, second decision of that day):** «تذكير بأمر طلبت نسيانه» / "A reminder about something you asked to forget", in the list and when it arrives.
 
 **Protection review (2027-01-01), every path the decision names:**
@@ -81,13 +81,23 @@ say, when asked to forget, that a reminder about it is there, and to cancel it o
 | Path | Result |
 |---|---|
 | The copy of their data («تصدير بياناتي») | **GAP FOUND AND CLOSED in `0341`:** it still held the words, waiting and arrived. The verifier fails on `0341` as it was and passes now |
-| What Luna is given | protected: no words while it waits, and nothing once it arrived; already so while the matter is still searched for |
+| What Luna is given | protected: no words while it waits, and nothing once it arrived |
 | The notification and Activity, when it arrives | protected; the approved line now stands there too. On a locked phone it shows only where the person chose full details; otherwise the general line |
 | The list of waiting reminders | protected |
 | The phone | nothing is stored: the list is read again each time Activity opens |
-| A reminder that arrived **before** the forgetting | stays in Activity as it was shown, like the conversation itself. Luna does not read Activity |
-| Between the person's yes and the end of the search (normally moments) | Luna is given no words. The list, the copy and an arrival still hold them, for it is not yet known which reminder holds the matter, and hiding all would take the words from unrelated ones, a medicine for example |
-| The row in the database | keeps the words, withheld, as the forgetting of messages does; it is deleted 90 days after the reminder ended, and at once with the account |
+| A reminder that arrived **before** the forgetting | **CLOSED (second correction):** it stays in Activity with its place, time and state, and its words give way to the approved line |
+| Between the person's yes and the end of the search | **CLOSED (second correction):** from the yes itself no path tells the words of a reminder not read yet: list, Activity, notification, copy, Luna. It stands as «تذكير» / "Reminder" (the lock screen's approved word), keeps its time and arrives. One that is not the matter has its words again as soon as it was read |
+| A copy of their data prepared before the yes | **GAP FOUND AND CLOSED:** it could still be fetched for 7 days, with every forgotten word, not only reminders. It is prepared again by the same worker |
+| The phone's screen when Activity opens again | **GAP FOUND AND CLOSED:** it showed what it had read before until the new answer came. It now shows nothing old |
+| The row in the database | keeps the words, withheld, as the forgetting of messages does; it is deleted 90 days after the reminder ended and once Activity no longer shows it, and at once with the account |
+
+**How (second correction, 2027-01-01; no new engine, no new request, no rule of words).** «Forgotten» was already said only when the search is finished (`0310`); reminders now follow
+the same hold. What was written down before follows the forgetting before that transaction ends. Confirming, telling a reminder and preparing a copy take one lock.
+
+- **Fails before, passes now:** the scenarios S2, S6, S7, S8 and R1 (at the same time, in both orders) fail on the former `0341` and pass on this one.
+- **If the search cannot finish** (the model is away for long), the reminders asked for before that yes stay «تذكير» until it does: they still arrive on time. This is the rule of `0310`, where no time and no number of tries ends a hold. Seen only in such a failure.
+- **Cost:** reminders that arrived (up to 90 days) are more words in the same reading. Someone with very many could need one more part of it. Not seen in the tests.
+- **Left as it is:** a notification already on the phone, a copy already downloaded, and the words in the conversation and the private Replay, under their own rules.
 
 ### 5.2 The limit, and the schedule
 
