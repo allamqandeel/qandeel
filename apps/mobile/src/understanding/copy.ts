@@ -25,6 +25,7 @@
  * a process in progress, and neither names, quotes or hints at any Memory.
  *
  * PROTECTION & MEMORY CONTROL, PART 6 (Product Owner, 2026-12-28): `facts` is APPROVED in Arabic and English, byte-for-byte.
+ * R3 WP7 (0343): `stopped` is PROPOSED to the Product Owner (2027-01-02) and is fixed when approved.
  * Leaving a correction reuses the approved «إلغاء» / "Cancel" (the conversation catalogue's).
  */
 import type { ChromeLanguage } from '../orientation-chrome';
@@ -62,6 +63,8 @@ export interface UnderstandingCopy {
   /** R3 WP4-B: the older facts. The word approved for the older conversations (CP-2, 2026-12-04). */
   readonly factsMore: string;
   readonly facts: Readonly<Record<'title' | 'correct' | 'field' | 'confirm' | 'saved' | 'changed' | 'failed' | 'empty', string>>;
+  /** 0343: what ANDEEL does not rely on and has not erased, and the reader's two acts on it. */
+  readonly stopped: Readonly<Record<'title' | 'note' | 'asked' | 'rely' | 'erase' | 'eraseQuestion' | 'eraseConfirm' | 'relied' | 'erased' | 'changed' | 'failed', string>>;
 }
 
 const AR: UnderstandingCopy = Object.freeze({
@@ -127,6 +130,19 @@ const AR: UnderstandingCopy = Object.freeze({
     failed: 'لم يُحفظ التصحيح. حاول مرة أخرى.',
     empty: 'لا توجد معلومات محفوظة لعرضها.',
   }),
+  stopped: Object.freeze({
+    title: 'ما لا يعتمد عليه أنديل الآن',
+    note: 'لا يستخدم أنديل هذه المعلومات، لكنها لم تُمحَ.',
+    asked: 'ما طلبت نسيانه:',
+    rely: 'العودة إلى الاعتماد عليها',
+    erase: 'محو نهائي',
+    eraseQuestion: 'هل تريد محو هذه المعلومة نهائيًا؟ لا يمكن التراجع عن ذلك.',
+    eraseConfirm: 'نعم، محو نهائي',
+    relied: 'عاد أنديل إلى الاعتماد على هذه المعلومة.',
+    erased: 'مُحيت المعلومة نهائيًا.',
+    changed: 'تغيرت هذه المعلومة للتو، ولم يُنفَّذ الطلب.',
+    failed: 'لم يُنفَّذ الطلب. حاول مرة أخرى.',
+  }),
 });
 
 const EN: UnderstandingCopy = Object.freeze({
@@ -191,6 +207,19 @@ const EN: UnderstandingCopy = Object.freeze({
     changed: 'This information has changed. Please review it again.',
     failed: "Couldn't save the correction. Please try again.",
     empty: 'No saved information to display.',
+  }),
+  stopped: Object.freeze({
+    title: 'What ANDEEL isn’t relying on now',
+    note: 'ANDEEL doesn’t use these, but they haven’t been erased.',
+    asked: 'What you asked to forget:',
+    rely: 'Rely on it again',
+    erase: 'Erase for good',
+    eraseQuestion: 'Erase this for good? This can’t be undone.',
+    eraseConfirm: 'Yes, erase for good',
+    relied: 'ANDEEL is relying on this again.',
+    erased: 'This has been erased for good.',
+    changed: 'This just changed, so nothing was done.',
+    failed: 'That didn’t go through. Try again.',
   }),
 });
 

@@ -1,16 +1,16 @@
 /**
  * Protection & Memory Control, part 6 (migration 0321) — «ما يتذكره أنديل» on the first view of ANDEEL Understanding: the facts ANDEEL
- * keeps, in its words, and «تصحيح» on each. One is corrected at a time, in place; confirming it is the whole act. There is no forgetting
- * here and no editing of an understanding: those stay where they are. "Saved" is said only when the server has said so.
+ * keeps, in its words, and «تصحيح» on each. One is corrected at a time, in place; confirming it is the whole act. There is no editing of an
+ * understanding here. Below them (0343), what ANDEEL does not rely on and has not erased: one press relies on it again; erasing it asks first. "Saved" is said only when the server has said so.
  */
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
 import { Control, MIN_TARGET, knowledgeCorrectionsCopy, typeStyle, type ConversationPalette } from '../conversation';
 import type { ChromeLanguage } from '../orientation-chrome';
-import type { UnderstandingFactView } from '../runtime-entry';
+import type { UnderstandingFactView, UnderstandingStoppedView } from '../runtime-entry';
 import type { UnderstandingCopy } from './copy';
-import type { UnderstandingController, UnderstandingFactsState } from './understanding-controller';
+import type { UnderstandingController, UnderstandingFactsState, UnderstandingStoppedState } from './understanding-controller';
 
 const ROW_START = 24;
 const ROW_END = 20;
@@ -132,6 +132,70 @@ export function UnderstandingFacts({ controller, facts, ...drawn }: Drawn & { re
           <Act {...drawn} label={facts.more === 'FAILED' ? copy.tryAgain : copy.factsMore} busy={facts.more === 'LOADING'} onPress={controller.readMoreFacts} testID="andeel-understanding-facts-more" />
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/** One matter: its facts, or the person's own words when no fact is known. */
+function Stopped({ matter, state, disabled, onRely, onErase, onOpen, ...drawn }: Drawn & {
+  readonly matter: UnderstandingStoppedView; readonly state: UnderstandingStoppedState['act']; readonly disabled: boolean;
+  readonly onRely: () => void; readonly onErase: () => void; readonly onOpen: () => void;
+}) {
+  const { copy, palette, writing } = drawn;
+  const [asking, setAsking] = useState(false);
+  const own = state !== null && 'ref' in state && state.ref === matter.ref ? state : null;
+  const busy = own?.state === 'SENDING';
+  const named = matter.facts.length > 0 ? matter.facts.join(' ') : matter.asked ?? '';
+  const id = `andeel-understanding-stopped-${matter.ref}`;
+  const line = { ...typeStyle('body'), color: palette.primary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 8, writingDirection: writing };
+  return (
+    <View testID={id}>
+      {matter.facts.length === 0 ? <Text style={{ ...typeStyle('metadata'), color: palette.secondary, paddingStart: ROW_START, paddingEnd: ROW_END, paddingTop: 8, writingDirection: writing }}>{copy.stopped.asked}</Text> : null}
+      {matter.facts.length === 0 ? <Text style={line}>{matter.asked}</Text> : matter.facts.map((fact, index) => <Text key={index} style={line}>{fact}</Text>)}
+      {asking ? <Said {...drawn} text={copy.stopped.eraseQuestion} error={false} testID={`${id}-question`} /> : null}
+      {own?.state === 'FAILED' ? <Said {...drawn} text={copy.stopped.failed} error testID={`${id}-failed`} /> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingStart: ROW_START - 12, columnGap: 4 }}>
+        {asking ? (
+          <>
+            <Act {...drawn} label={copy.stopped.eraseConfirm} name={`${copy.stopped.eraseConfirm}: ${named}`} disabled={disabled} busy={busy} onPress={onErase} testID={`${id}-erase-confirm`} />
+            <Act {...drawn} label={knowledgeCorrectionsCopy(drawn.language).cancel} disabled={busy} onPress={() => setAsking(false)} testID={`${id}-erase-cancel`} />
+          </>
+        ) : (
+          <>
+            <Act {...drawn} label={copy.stopped.rely} name={`${copy.stopped.rely}: ${named}`} disabled={disabled} busy={busy} onPress={onRely} testID={`${id}-rely`} />
+            <Act {...drawn} label={copy.stopped.erase} name={`${copy.stopped.erase}: ${named}`} disabled={disabled || busy} onPress={() => { onOpen(); setAsking(true); }} testID={`${id}-erase`} />
+          </>
+        )}
+      </View>
+    </View>
+  );
+}
+
+/** 0343. Absent while there is nothing in it; what could not be read is said, never taken for "nothing". */
+export function UnderstandingStopped({ controller, stopped, ...drawn }: Drawn & { readonly controller: UnderstandingController; readonly stopped: UnderstandingStoppedState }) {
+  const { copy, language, palette, writing } = drawn;
+  const { act, items, status } = stopped;
+  if (items.length === 0 && act === null && status !== 'UNAVAILABLE') return null;
+  const settle = (ref: string, what: 'RELY' | 'ERASE') => { void controller.settleStopped(ref, what); };
+  return (
+    <View testID="andeel-understanding-stopped">
+      <Text accessibilityRole="header" accessibilityLanguage={language}
+        style={{ ...typeStyle('metadata'), color: palette.tertiary, paddingTop: 22, paddingBottom: 4, paddingStart: ROW_START, paddingEnd: ROW_END, writingDirection: writing }}>
+        {copy.stopped.title}
+      </Text>
+      {items.length > 0 ? <Said {...drawn} text={copy.stopped.note} error={false} testID="andeel-understanding-stopped-note" /> : null}
+      {act?.state === 'DONE' ? <Said {...drawn} text={act.act === 'ERASE' ? copy.stopped.erased : copy.stopped.relied} error={false} testID="andeel-understanding-stopped-done" /> : null}
+      {act?.state === 'CHANGED' ? <Said {...drawn} text={copy.stopped.changed} error testID="andeel-understanding-stopped-changed" /> : null}
+      {status === 'UNAVAILABLE' ? (
+        <View testID="andeel-understanding-stopped-unavailable">
+          <Said {...drawn} text={copy.unavailable} error testID="andeel-understanding-stopped-unavailable-text" />
+          <View style={{ flexDirection: 'row', paddingStart: ROW_START - 12 }}><Act {...drawn} label={copy.tryAgain} onPress={controller.refresh} testID="andeel-understanding-stopped-retry" /></View>
+        </View>
+      ) : null}
+      {items.map((matter) => (
+        <Stopped key={matter.ref} {...drawn} matter={matter} state={act} disabled={act?.state === 'SENDING'} onOpen={controller.clearStoppedAct}
+          onRely={() => settle(matter.ref, 'RELY')} onErase={() => settle(matter.ref, 'ERASE')} />
+      ))}
     </View>
   );
 }

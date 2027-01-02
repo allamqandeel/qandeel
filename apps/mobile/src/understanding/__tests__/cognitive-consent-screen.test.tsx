@@ -135,7 +135,7 @@ async function surface(language: ChromeLanguage, fake = server()) {
   const list: UnderstandingListOutcome = { kind: 'READ', items: [] };
   const understanding = createUnderstandingController({
     transport: {
-      readItems: async () => list, readFacts: async () => ({ kind: 'READ' as const, facts: [] }), correctFact: async () => ({ kind: 'FAILED' as const }), readItem: async () => ({ kind: 'GONE' }), openDiscussion: async () => ({ kind: 'FAILED' }),
+      readItems: async () => list, readFacts: async () => ({ kind: 'READ' as const, facts: [] }), correctFact: async () => ({ kind: 'FAILED' as const }), readStopped: async () => ({ kind: 'READ' as const, stopped: [] }), settleStopped: async () => ({ kind: 'FAILED' as const }), readItem: async () => ({ kind: 'GONE' }), openDiscussion: async () => ({ kind: 'FAILED' }),
       closeDiscussion: async () => true, disagree: async () => ({ kind: 'FAILED' }), resolveDisagreement: async () => ({ kind: 'FAILED' }),
     },
     isCurrent: () => true,

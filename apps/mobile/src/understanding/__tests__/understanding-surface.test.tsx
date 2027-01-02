@@ -71,7 +71,7 @@ function server(initial: { list?: UnderstandingListOutcome; detail?: Understandi
     answer(value: UnderstandingDiscussionOutcome) { answers.push(value); },
     transport: {
       readItems: async () => list,
-    readFacts: async () => ({ kind: 'READ' as const, facts: [] }), correctFact: async () => ({ kind: 'FAILED' as const }),
+    readFacts: async () => ({ kind: 'READ' as const, facts: [] }), correctFact: async () => ({ kind: 'FAILED' as const }), readStopped: async () => ({ kind: 'READ' as const, stopped: [] }), settleStopped: async () => ({ kind: 'FAILED' as const }),
       readItem: async () => detail,
       openDiscussion: async (ref: string, revision: string) => {
         discussions.push({ ref, revision });

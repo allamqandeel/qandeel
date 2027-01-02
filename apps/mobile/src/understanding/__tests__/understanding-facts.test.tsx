@@ -5,7 +5,7 @@
 import { act, fireEvent, render } from '@testing-library/react-native';
 
 import { AppearanceProvider, createAppearanceAuthority, createEphemeralAppearancePreferenceStore } from '../../appearance';
-import { UnderstandingApiClient, type UnderstandingFactCorrectionOutcome, type UnderstandingFactsOutcome } from '../../runtime-entry';
+import { UnderstandingApiClient, type UnderstandingFactCorrectionOutcome, type UnderstandingFactsOutcome, type UnderstandingStoppedActOutcome, type UnderstandingStoppedOutcome } from '../../runtime-entry';
 import { UnderstandingSurface, createUnderstandingController, understandingCopy, type UnderstandingTransport } from '..';
 
 jest.mock('react-native/Libraries/ReactNative/RendererProxy', () => ({
@@ -22,16 +22,20 @@ const flush = () => act(async () => { for (let i = 0; i < 4; i += 1) await new P
 function world(facts: UnderstandingFactsOutcome = { kind: 'READ', facts: [A, B] }) {
   const sent: { ref: string; commandId: string; text: string }[] = [];
   const answers: (UnderstandingFactCorrectionOutcome | Promise<UnderstandingFactCorrectionOutcome>)[] = [];
-  const held = { facts, reads: 0, asked: [] as (string | undefined)[], pages: [] as UnderstandingFactsOutcome[] };
+  const held = { facts, reads: 0, asked: [] as (string | undefined)[], pages: [] as UnderstandingFactsOutcome[], stopped: { kind: 'READ', stopped: [] } as UnderstandingStoppedOutcome, stoppedReads: 0 };
+  const settled: { ref: string; commandId: string; act: string }[] = [];
+  const settlements: (UnderstandingStoppedActOutcome | Promise<UnderstandingStoppedActOutcome>)[] = [];
   const never = async () => { throw new Error('not used'); };
   const transport = {
     readItems: async () => ({ kind: 'READ', items: [] }), readItem: never, openDiscussion: never, closeDiscussion: never, disagree: never, resolveDisagreement: never,
     readFacts: async (before?: string) => { held.reads += 1; held.asked.push(before); return held.pages.length > 0 ? held.pages[Number(before ?? 0)]! : held.facts; },
     correctFact: async (ref: string, commandId: string, text: string) => { sent.push({ ref, commandId, text }); return (await answers.shift()) ?? { kind: 'FAILED' }; },
+    readStopped: async () => { held.stoppedReads += 1; return held.stopped; },
+    settleStopped: async (ref: string, commandId: string, what: string) => { settled.push({ ref, commandId, act: what }); return (await settlements.shift()) ?? { kind: 'FAILED' }; },
   } as unknown as UnderstandingTransport;
   let n = 0;
   const controller = createUnderstandingController({ transport, isCurrent: () => true, newCommandId: () => `command-${++n}` });
-  return { sent, answers, held, controller };
+  return { sent, answers, held, settled, settlements, controller };
 }
 async function shown(w: ReturnType<typeof world>, language: 'ar' | 'en' = 'ar') {
   const appearance = createAppearanceAuthority({
@@ -112,6 +116,52 @@ describe('what ANDEEL remembers', () => {
   });
 });
 
+/** R3 WP7 (0343): what ANDEEL does not rely on and has not erased. */
+describe('what ANDEEL is not relying on', () => {
+  const S = { ref: 'S'.repeat(22), facts: ['يحب الكشري.'], asked: null };
+  const W = { ref: 'W'.repeat(22), facts: [], asked: 'انسى موضوع السفر' };
+  const P = 'andeel-understanding-stopped';
+  const held = (...stopped: (typeof S | typeof W)[]) => { const w = world(); w.held.stopped = { kind: 'READ', stopped }; return w; };
+
+  it('is absent while there is nothing in it, and what could not be read is said', async () => {
+    const none = await shown(world()); expect(none.queryByTestId(P)).toBeNull(); await none.unmount();
+    const w = world(); w.held.stopped = { kind: 'UNAVAILABLE' }; const view = await shown(w); expect(view.getByTestId(`${P}-unavailable`)).toBeTruthy();
+    w.held.stopped = { kind: 'READ', stopped: [S] }; await press(view, `${P}-retry`); expect(view.getByText('يحب الكشري.')).toBeTruthy();
+  });
+
+  it('says that it is not erased, and shows the person\'s own words where no fact is known', async () => {
+    const view = await shown(held(S, W)); const copy = understandingCopy('ar').stopped;
+    for (const text of [copy.title, copy.note, 'يحب الكشري.', copy.asked, 'انسى موضوع السفر']) expect(view.getByText(text)).toBeTruthy();
+    expect(view.queryByText(copy.erased)).toBeNull();
+  });
+
+  it('one press relies on it again', async () => {
+    const w = held(S, W); const view = await shown(w); w.settlements.push({ kind: 'DONE' }); w.held.stopped = { kind: 'READ', stopped: [W] };
+    const reads = w.held.reads; await press(view, `${P}-${S.ref}-rely`);
+    expect(w.settled).toEqual([{ ref: S.ref, commandId: 'command-1', act: 'RELY' }]); expect(view.getByText(understandingCopy('ar').stopped.relied)).toBeTruthy();
+    expect(view.queryByText('يحب الكشري.')).toBeNull(); expect(w.held.reads).toBe(reads + 1);
+  });
+
+  it('never erases on the first press: it asks, and the question can be left', async () => {
+    const w = held(S); const view = await shown(w); const copy = understandingCopy('ar').stopped;
+    await press(view, `${P}-${S.ref}-erase`); expect(w.settled).toEqual([]); expect(view.getByText(copy.eraseQuestion)).toBeTruthy();
+    await press(view, `${P}-${S.ref}-erase-cancel`); expect(w.settled).toEqual([]); expect(view.queryByText(copy.eraseQuestion)).toBeNull();
+    let answer = (_: UnderstandingStoppedActOutcome) => undefined as void; w.settlements.push(new Promise((resolve) => { answer = resolve; }));
+    await press(view, `${P}-${S.ref}-erase`); await press(view, `${P}-${S.ref}-erase-confirm`); await press(view, `${P}-${S.ref}-erase-confirm`);
+    expect(w.settled).toEqual([{ ref: S.ref, commandId: 'command-1', act: 'ERASE' }]); expect(view.queryByText(copy.erased)).toBeNull();
+    w.held.stopped = { kind: 'READ', stopped: [] }; answer({ kind: 'DONE' }); await flush(); expect(view.getByText(copy.erased)).toBeTruthy();
+  });
+
+  it('a press not known to be done is not said to be; the same one sent again is the same command, another act another', async () => {
+    const w = held(S); const view = await shown(w); const copy = understandingCopy('ar').stopped;
+    await press(view, `${P}-${S.ref}-erase`); await press(view, `${P}-${S.ref}-erase-confirm`); expect(view.getByText(copy.failed)).toBeTruthy(); expect(view.getByText('يحب الكشري.')).toBeTruthy();
+    await press(view, `${P}-${S.ref}-erase-confirm`); await press(view, `${P}-${S.ref}-erase-cancel`);
+    w.settlements.push({ kind: 'CHANGED' }); w.held.stopped = { kind: 'READ', stopped: [] }; await press(view, `${P}-${S.ref}-rely`);
+    expect(w.settled.map((one) => [one.commandId, one.act])).toEqual([['command-1', 'ERASE'], ['command-1', 'ERASE'], ['command-2', 'RELY']]);
+    expect(view.getByText(copy.changed)).toBeTruthy();
+  });
+});
+
 describe('the client', () => {
   const COMMAND = '33333333-3333-4333-8333-333333333333';
   const client = (status: number, body: unknown) => {
@@ -127,6 +177,17 @@ describe('the client', () => {
     expect(await client(200, { facts: [A], next: 7 }).api.readFacts()).toEqual({ kind: 'UNAVAILABLE' });
     for (const body of [{}, { facts: [{ ...A, id: 'x' }] }, { facts: [A, A] }, { facts: [{ ref: 'short', text: 'x' }] }, { facts: [{ ref: A.ref, text: ' ' }] }]) expect(await client(200, body).api.readFacts()).toEqual({ kind: 'UNAVAILABLE' });
     expect(await client(503, {}).api.readFacts()).toEqual({ kind: 'UNAVAILABLE' });
+  });
+  it('0343: takes exactly what is not relied on, and sends a press as its command and nothing else', async () => {
+    const one = { ref: A.ref, facts: ['x'], asked: null }; const other = { ref: B.ref, facts: [], asked: 'y' };
+    expect(await client(200, { stopped: [one, other] }).api.readStopped()).toEqual({ kind: 'READ', stopped: [one, other] });
+    for (const body of [{}, { stopped: [{ ...one, id: 'x' }] }, { stopped: [one, one] }, { stopped: [{ ...one, asked: 'y' }] }, { stopped: [{ ...other, asked: null }] }]) expect(await client(200, body).api.readStopped()).toEqual({ kind: 'UNAVAILABLE' });
+    for (const [what, path] of [['RELY', 'reliance'], ['ERASE', 'erasure']] as const) {
+      const c = client(200, { done: true }); expect(await c.api.settleStopped(A.ref, COMMAND, what)).toEqual({ kind: 'DONE' });
+      expect(c.calls).toEqual([{ url: `https://x.test/understanding/facts/stopped/${A.ref}/${path}`, init: expect.objectContaining({ method: 'POST', body: JSON.stringify({ commandId: COMMAND }) }) }]);
+    }
+    expect(await client(409, {}).api.settleStopped(A.ref, COMMAND, 'ERASE')).toEqual({ kind: 'CHANGED' });
+    for (const [status, body] of [[200, {}], [200, { done: false }], [400, {}], [503, {}]] as const) expect(await client(status, body).api.settleStopped(A.ref, COMMAND, 'ERASE')).toEqual({ kind: 'FAILED' });
   });
   it('sends the command and the words, and nothing else; only the server\'s own answer is a success', async () => {
     const c = client(200, { corrected: true }); expect(await c.api.correctFact(A.ref, COMMAND, 'x')).toEqual({ kind: 'CORRECTED' });

@@ -36,7 +36,7 @@ async function surface(language: ChromeLanguage, shown: UnderstandingItemView, o
   authority.bindAccount('reader');
   const transport = {
     readItems: async () => ({ kind: 'READ' as const, items: [shown] }),
-    readFacts: async () => ({ kind: 'READ' as const, facts: [] }), correctFact: async () => ({ kind: 'FAILED' as const }),
+    readFacts: async () => ({ kind: 'READ' as const, facts: [] }), correctFact: async () => ({ kind: 'FAILED' as const }), readStopped: async () => ({ kind: 'READ' as const, stopped: [] }), settleStopped: async () => ({ kind: 'FAILED' as const }),
     readItem: async () => ({ kind: 'READ' as const, view: detail(shown) }),
     openDiscussion: async () => ({ kind: 'OPENED' as const }),
     closeDiscussion: async () => true,

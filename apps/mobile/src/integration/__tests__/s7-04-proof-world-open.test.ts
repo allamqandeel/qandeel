@@ -4,6 +4,7 @@
  * stand-in; what a part contains is proven by verify-migration-0209 and the API's specs, never by this world).
  */
 import { createS704ProofWorld, S704_PROOF_CONFIG } from '../__validation__/s704-proof-world';
+import { ReplayApiClient } from '../../runtime-entry';
 import { PLAYER_WIRE } from '../../replay-player/__fixtures__/player-wire';
 
 const OPEN = `${S704_PROOF_CONFIG.apiBaseUrl}/replay/open`;
@@ -33,13 +34,17 @@ describe('the S7-04 proof world: the open act the iOS journey reads', () => {
     expect(await answer.json()).toEqual(PLAYER_WIRE.steps.open.body);
   });
 
-  it('a part is recorded as exactly its two ends, in the order sent, and answered by the captured open act', async () => {
+  it('a part, as the app itself sends it, is recorded as exactly its ends in the order sent, and answered by the captured open act', async () => {
     const world = createS704ProofWorld();
-    const answer = await world.fetch(OPEN, { method: 'POST', body: JSON.stringify({ commandId: COMMAND, sessionId: SESSION, firstTurnId: U1, lastTurnId: R2 }) });
+    // The app's own client, so that this world cannot keep an older form of the request than the app sends (run 53192498647).
+    const api = new ReplayApiClient({ baseUrl: S704_PROOF_CONFIG.apiBaseUrl, fetch: world.fetch, getAccessToken: async () => 'bearer' } as never);
+    const open = (...parts: { firstTurnId: string; lastTurnId: string }[]) => api.open(COMMAND, SESSION, { kind: 'PART', parts });
+    expect((await open({ firstTurnId: U1, lastTurnId: R2 })).kind).toBe('OPENED');
     expect(world.openRequests.get()).toBe('open=PART:0001-0004');
-    expect(await answer.json()).toEqual(PLAYER_WIRE.steps.open.body);
-    await world.fetch(OPEN, { method: 'POST', body: JSON.stringify({ commandId: COMMAND, sessionId: SESSION, firstTurnId: R2, lastTurnId: U1 }) });
+    await open({ firstTurnId: R2, lastTurnId: U1 });
     expect(world.openRequests.get()).toBe('open=PART:0004-0001');
+    await open({ firstTurnId: U1, lastTurnId: U1 }, { firstTurnId: R2, lastTurnId: R2 });
+    expect(world.openRequests.get()).toBe('open=PART:0001-0001+0004-0004');
   });
 
   it('a call is not answered: the captured wire holds no call', async () => {

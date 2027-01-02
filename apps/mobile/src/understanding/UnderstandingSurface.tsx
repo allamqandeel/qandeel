@@ -16,6 +16,7 @@
  *     a PRIVATE Public topic draft, which the composition opens in Public World. Offered only while the summary is shown
  *     and not under review; a changed item asks the reader to open it again. Its words are the S8A-05 CP2 copy's.
  *   - 0321 — «ما يتذكره أنديل»: on the first view, the facts ANDEEL keeps, each with «تصحيح» (UnderstandingFacts.tsx).
+ *   - 0343 — below them, what ANDEEL does not rely on and has not erased: «العودة إلى الاعتماد عليها» and «محو نهائي».
  *
  * The frame is laid out logically (`direction`), so start and end are the reader's in Arabic and English alike, and
  * every colour is the canonical palette's in the reader's effective (non-Analysis) appearance.
@@ -33,7 +34,7 @@ import { understandingCopy, type UnderstandingCopy } from './copy';
 import type { UnderstandingController } from './understanding-controller';
 import type { CognitiveConsentController, CognitiveConsentControllerState } from './cognitive-consent-controller';
 import { CognitiveConsentSection } from './CognitiveConsentSection';
-import { UnderstandingFacts } from './UnderstandingFacts';
+import { UnderstandingFacts, UnderstandingStopped } from './UnderstandingFacts';
 
 export const UNDERSTANDING_SURFACE_TEST_ID = 'andeel-understanding';
 
@@ -365,6 +366,7 @@ export function UnderstandingSurface({ controller, language, insets, onBack, onT
         {consentSection !== null && consentFirst ? consentSection : null}
         {body}
         {detail === null && !(state.list === 'UNAVAILABLE' && state.facts.status === 'UNAVAILABLE') ? <UnderstandingFacts controller={controller} facts={state.facts} copy={copy} language={language} palette={palette} writing={writing} /> : null}
+        {detail === null && !(state.list === 'UNAVAILABLE' && state.stopped.status === 'UNAVAILABLE') ? <UnderstandingStopped controller={controller} stopped={state.stopped} copy={copy} language={language} palette={palette} writing={writing} /> : null}
         {consentSection !== null && !consentFirst ? consentSection : null}
       </ScrollView>
     </View>

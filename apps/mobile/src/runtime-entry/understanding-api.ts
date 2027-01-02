@@ -137,6 +137,24 @@ export type UnderstandingFactCorrectionOutcome =
   /** It is not known to have been saved. The SAME command may be sent again. */
   | { readonly kind: 'FAILED' };
 
+/** 0343: a matter ANDEEL does not rely on, and has not erased: its facts, or the words the person asked with when none is known. */
+export interface UnderstandingStoppedView {
+  readonly ref: string;
+  readonly facts: readonly string[];
+  readonly asked: string | null;
+}
+
+export type UnderstandingStoppedOutcome = { readonly kind: 'READ'; readonly stopped: readonly UnderstandingStoppedView[] } | { readonly kind: 'UNAVAILABLE' };
+/** RELY: it is relied on again. ERASE: it is erased, for good. */
+export type UnderstandingStoppedAct = 'RELY' | 'ERASE';
+export type UnderstandingStoppedActOutcome =
+  /** Done (also when the same command was sent again). */
+  | { readonly kind: 'DONE' }
+  /** It is not among them any more; nothing was done. */
+  | { readonly kind: 'CHANGED' }
+  /** It is not known to have been done. The SAME command may be sent again. */
+  | { readonly kind: 'FAILED' };
+
 export interface UnderstandingApiConfig {
   /** Origin plus any base path, without a trailing slash. */
   readonly baseUrl: string;
@@ -194,6 +212,20 @@ export function decodeUnderstandingFacts(body: unknown): { readonly facts: reado
     facts.push({ ref, text });
   }
   return { facts, next: (body.next as string | null | undefined) ?? null };
+}
+
+export function decodeUnderstandingStopped(body: unknown): readonly UnderstandingStoppedView[] | null {
+  if (!isRecord(body) || !hasExactly(body, ['stopped']) || !Array.isArray(body.stopped) || body.stopped.length > MAX_FACTS) return null;
+  const refs = new Set<string>();
+  const stopped: UnderstandingStoppedView[] = [];
+  for (const entry of body.stopped as unknown[]) {
+    if (!isRecord(entry) || !hasExactly(entry, ['ref', 'facts', 'asked'])) return null;
+    const { ref, facts, asked } = entry;
+    if (typeof ref !== 'string' || !TOKEN.test(ref) || refs.has(ref) || !isTextList(facts, MAX_FACTS) || (facts.length > 0 ? asked !== null : !isText(asked))) return null;
+    refs.add(ref);
+    stopped.push({ ref, facts, asked: asked as string | null });
+  }
+  return stopped;
 }
 
 export function decodeUnderstandingDetail(body: unknown): UnderstandingDetailView | null {
@@ -265,6 +297,29 @@ export class UnderstandingApiClient implements CognitiveConsentTransport {
       if (!response.ok) return { kind: 'FAILED' };
       const body: unknown = await response.json();
       return isRecord(body) && hasExactly(body, ['corrected']) && body.corrected === true ? { kind: 'CORRECTED' } : { kind: 'FAILED' };
+    } catch {
+      return { kind: 'FAILED' };
+    }
+  }
+
+  /** 0343 */
+  async readStopped(): Promise<UnderstandingStoppedOutcome> {
+    const body = await this.readJson('/understanding/facts/stopped');
+    const stopped = body === undefined ? null : decodeUnderstandingStopped(body);
+    return stopped === null ? { kind: 'UNAVAILABLE' } : { kind: 'READ', stopped };
+  }
+
+  /** 0343 — issued once per press. The body is the command identity, and nothing else. */
+  async settleStopped(ref: string, commandId: string, act: UnderstandingStoppedAct): Promise<UnderstandingStoppedActOutcome> {
+    if (!TOKEN.test(ref) || !COMMAND.test(commandId)) return { kind: 'FAILED' };
+    try {
+      const response = await this.config.fetch(`${this.config.baseUrl}/understanding/facts/stopped/${ref}/${act === 'ERASE' ? 'erasure' : 'reliance'}`, {
+        method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ commandId }),
+      });
+      if (response.status === 409) return { kind: 'CHANGED' };
+      if (!response.ok) return { kind: 'FAILED' };
+      const body: unknown = await response.json();
+      return isRecord(body) && hasExactly(body, ['done']) && body.done === true ? { kind: 'DONE' } : { kind: 'FAILED' };
     } catch {
       return { kind: 'FAILED' };
     }

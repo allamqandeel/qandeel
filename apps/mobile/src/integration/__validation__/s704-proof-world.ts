@@ -107,11 +107,13 @@ export function createS704ProofWorld(): S704ProofWorld {
     if (path.startsWith(S704_PROOF_CONFIG.apiBaseUrl) && path.slice(S704_PROOF_CONFIG.apiBaseUrl.length).split('/')[1] === 'replay') {
       if (method === 'POST' && /^\/replay\/open$/u.test(path.slice(S704_PROOF_CONFIG.apiBaseUrl.length)) && typeof init?.body === 'string') {
         const body = JSON.parse(init.body) as Record<string, unknown>;
+        // R3 WP6: a part travels as `parts`, each by its two ends; several are read one after another.
+        const parts = Array.isArray(body.parts) ? (body.parts as Record<string, unknown>[]) : null;
         lastOpen = typeof body.callId === 'string' ? `open=CALL:${tail(body.callId)}`
-          : typeof body.firstTurnId === 'string' ? `open=PART:${tail(body.firstTurnId)}-${tail(body.lastTurnId)}` : 'open=WHOLE';
+          : parts !== null ? `open=PART:${parts.map((part) => `${tail(part.firstTurnId)}-${tail(part.lastTurnId)}`).join('+')}` : 'open=WHOLE';
         for (const listener of Array.from(openListeners)) listener();
         // The declared stand-in (above): a part is answered with the one captured open act.
-        if (typeof body.firstTurnId === 'string') {
+        if (parts !== null) {
           return replay.fetch(input, { method, body: JSON.stringify({ commandId: body.commandId, sessionId: body.sessionId }) });
         }
       }

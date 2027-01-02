@@ -36,6 +36,10 @@ import type {
   UnderstandingItemView,
   UnderstandingListOutcome,
   UnderstandingResolutionOutcome,
+  UnderstandingStoppedAct,
+  UnderstandingStoppedActOutcome,
+  UnderstandingStoppedOutcome,
+  UnderstandingStoppedView,
   UnderstandingTheme,
 } from '../runtime-entry';
 
@@ -69,6 +73,17 @@ export interface UnderstandingState {
   readonly talk: 'IDLE' | 'OPENING' | 'FAILED';
   readonly discussion: UnderstandingDiscussion | null;
   readonly facts: UnderstandingFactsState;
+  readonly stopped: UnderstandingStoppedState;
+}
+
+/**
+ * 0343: what ANDEEL does not rely on and has not erased. `act` is what the reader's last press on one of them came to; SENDING and FAILED name
+ * the one it is about. Nothing is said to be done before the server says so.
+ */
+export interface UnderstandingStoppedState {
+  readonly status: UnderstandingReadStatus;
+  readonly items: readonly UnderstandingStoppedView[];
+  readonly act: { readonly state: 'SENDING' | 'FAILED'; readonly act: UnderstandingStoppedAct; readonly ref: string } | { readonly state: 'DONE'; readonly act: UnderstandingStoppedAct } | { readonly state: 'CHANGED' } | null;
 }
 
 /** 0321. `correction` is what the reader's last correction came to; SENDING and FAILED name the fact it is about. */
@@ -91,6 +106,8 @@ export interface UnderstandingTransport {
   resolveDisagreement(ref: string, commandId: string, revision: string): Promise<UnderstandingResolutionOutcome>;
   readFacts(before?: string): Promise<UnderstandingFactsOutcome>;
   correctFact(ref: string, commandId: string, text: string): Promise<UnderstandingFactCorrectionOutcome>;
+  readStopped(): Promise<UnderstandingStoppedOutcome>;
+  settleStopped(ref: string, commandId: string, act: UnderstandingStoppedAct): Promise<UnderstandingStoppedActOutcome>;
 }
 
 /**
@@ -139,6 +156,9 @@ export interface UnderstandingController {
   /** R3 WP4-B: the next page of what ANDEEL remembers. */
   readMoreFacts(): void;
   clearFactCorrection(): void;
+  /** 0343 — the reader's own act on a matter that is not relied on. `null` when refused (not shown, or one in flight). */
+  settleStopped(ref: string, act: UnderstandingStoppedAct): Promise<'DONE' | 'CHANGED' | 'FAILED' | null>;
+  clearStoppedAct(): void;
   /** The reader ends the discussion context. Local first; the server is told once. */
   endDiscussion(): void;
   retire(): void;
@@ -160,7 +180,8 @@ export function mintUnderstandingCommandId(): string {
   return `${hex(8)}-${hex(4)}-4${hex(3)}-${variant}${hex(3)}-${hex(12)}`;
 }
 
-const INITIAL: UnderstandingState = Object.freeze({ list: 'LOADING', items: [], detail: null, talk: 'IDLE', discussion: null, facts: Object.freeze({ status: 'LOADING' as const, items: [], more: 'NONE' as const, correction: null }) });
+const INITIAL: UnderstandingState = Object.freeze({ list: 'LOADING', items: [], detail: null, talk: 'IDLE', discussion: null, facts: Object.freeze({ status: 'LOADING' as const, items: [], more: 'NONE' as const, correction: null }),
+  stopped: Object.freeze({ status: 'LOADING' as const, items: [], act: null }) });
 
 export function createUnderstandingController({
   transport,
@@ -179,6 +200,10 @@ export function createUnderstandingController({
   let factsNext: string | null = null;
   let factsPages = 1;
   let correcting = false;
+  let stoppedRead = 0;
+  let settling = false;
+  /** 0343: same matter, same act → same command. */
+  let stoppedCommand: { readonly ref: string; readonly act: UnderstandingStoppedAct; readonly id: string } | null = null;
   /** 0321: same fact, same words → same command. */
   let factCommand: { readonly ref: string; readonly text: string; readonly id: string } | null = null;
   /** The ONE command identity for the disagreement the reader is making: same item, same revision → same command. */
@@ -221,6 +246,14 @@ export function createUnderstandingController({
     factsNext = next;
     updateFacts({ status: 'READY', items, more: next === null ? 'NONE' : 'THERE' });
   };
+  const updateStopped = (next: Partial<UnderstandingStoppedState>) => update({ stopped: { ...state.stopped, ...next } });
+  const readStopped = async () => {
+    const read = ++stoppedRead;
+    updateStopped({ status: 'LOADING' });
+    const outcome = await transport.readStopped().catch((): UnderstandingStoppedOutcome => ({ kind: 'UNAVAILABLE' }));
+    if (!live() || read !== stoppedRead) return;
+    updateStopped(outcome.kind === 'READ' ? { status: 'READY', items: outcome.stopped } : { status: 'UNAVAILABLE', items: [] });
+  };
   const readMoreFacts = async () => {
     if (!live() || state.facts.status !== 'READY' || factsNext === null || state.facts.more === 'LOADING') return;
     const read = factsRead;
@@ -260,6 +293,7 @@ export function createUnderstandingController({
       if (!live()) return;
       const read = ++listRead;
       void readFacts();
+      void readStopped();
       update({ list: 'LOADING' });
       void transport.readItems().then(
         (outcome) => {
@@ -448,6 +482,28 @@ export function createUnderstandingController({
     },
     readMoreFacts() {
       void readMoreFacts();
+    },
+    async settleStopped(ref, act) {
+      if (!live() || settling || !state.stopped.items.some((item) => item.ref === ref)) return null;
+      if (stoppedCommand === null || stoppedCommand.ref !== ref || stoppedCommand.act !== act) stoppedCommand = { ref, act, id: newCommandId() };
+      const { id } = stoppedCommand;
+      settling = true;
+      updateStopped({ act: { state: 'SENDING', act, ref } });
+      try {
+        const outcome = await transport.settleStopped(ref, id, act).catch((): UnderstandingStoppedActOutcome => ({ kind: 'FAILED' }));
+        if (!live()) return 'FAILED';
+        // Unknown: the SAME command is sent again next time.
+        if (outcome.kind === 'FAILED') { updateStopped({ act: { state: 'FAILED', act, ref } }); return 'FAILED'; }
+        stoppedCommand = null;
+        updateStopped({ items: state.stopped.items.filter((item) => item.ref !== ref), act: outcome.kind === 'DONE' ? { state: 'DONE', act } : { state: 'CHANGED' } });
+        await Promise.all([readStopped(), readFacts()]);
+        return outcome.kind;
+      } finally {
+        settling = false;
+      }
+    },
+    clearStoppedAct() {
+      if (live() && !settling && state.stopped.act !== null) updateStopped({ act: null });
     },
     clearFactCorrection() {
       if (live() && !correcting && state.facts.correction !== null) updateFacts({ correction: null });
