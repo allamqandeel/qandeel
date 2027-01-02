@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { SupabaseDataApiService } from '../conversation/supabase-data-api.service';
+import type { ReplayPartEnds } from './replay.types';
 
 /** A migration 0169 result row, untrusted until the service has checked every field. */
 export type ReplayRow = Readonly<Record<string, unknown>>;
@@ -27,10 +28,11 @@ export class ReplayRepository {
   }
 
   // REPLAY-RECOVERY-01 (0209 section 5): the one open act. The caller names its conversation and, optionally, one call
-  // and / or the two ends of a part, by the ids it already holds; the database decides everything else.
-  open(token: string, commandId: string, sessionId: string, callId: string | null, firstTurnId: string | null, lastTurnId: string | null) {
-    return this.rpc(token, 'open_my_replay_selection_v1', {
-      p_command_id: commandId, p_session_id: sessionId, p_call_id: callId, p_first_turn_id: firstTurnId, p_last_turn_id: lastTurnId,
+  // and / or its parts (0342), each by its two ends, by the ids it already holds; the database decides everything else.
+  open(token: string, commandId: string, sessionId: string, callId: string | null, parts: readonly ReplayPartEnds[] | null) {
+    return this.rpc(token, 'open_my_replay_selection_v2', {
+      p_command_id: commandId, p_session_id: sessionId, p_call_id: callId,
+      p_parts: parts === null ? null : parts.map((part) => ({ first: part.firstTurnId, last: part.lastTurnId })),
     });
   }
 

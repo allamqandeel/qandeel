@@ -22,7 +22,7 @@ export type {
   ReplaySelectionProblem,
   ReplaySelectionState,
 } from './replay-entry-controller';
-export { MAX_PROOF_PAGES, createReplayEntryController, mintReplayCommandId, partOf } from './replay-entry-controller';
+export { MAX_PROOF_PAGES, createReplayEntryController, mintReplayCommandId, partsOf } from './replay-entry-controller';
 export type { AnchorProof, ProvenRange } from './replay-anchors';
 export type { ReplayCopyStatus, ReplayEntryCopy } from './copy';
 export { REPLAY_ENTRY_COPY_GATE, REPLAY_ENTRY_COPY_ROWS, replayEntryCopy } from './copy';

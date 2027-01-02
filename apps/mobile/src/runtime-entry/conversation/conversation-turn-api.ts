@@ -386,7 +386,7 @@ export function decodeHistoryResponse(body: unknown): Decoded<ConversationHistor
 const ACTION_KINDS: ReadonlySet<unknown> = new Set(CONVERSATION_REPLY_ACTION_KINDS);
 const ACTION_STATES: ReadonlySet<unknown> = new Set(['PROPOSED', 'OPENED', 'DISMISSED']);
 const PREFERENCE_OUTCOMES: ReadonlySet<unknown> = new Set(['PROPOSED', 'SAVED', 'UNCHANGED', 'STALE', 'DISMISSED', 'UNGROUNDED']);
-const PARAM_KEYS: ReadonlySet<string> = new Set(['name', 'purpose', 'title', 'text', 'part', 'exchanges', 'topic']);
+const PARAM_KEYS: ReadonlySet<string> = new Set(['name', 'purpose', 'title', 'text', 'part', 'exchanges', 'topic', 'without', 'also']);
 const RESOLUTIONS: ReadonlySet<unknown> = new Set(['RESOLVED', 'UNRESOLVED', null]);
 
 /**

@@ -1,3 +1,5 @@
+import { RemindersService } from '../reminders/reminders.service';
+import type { ReminderTurn } from '../reminders/reminders.types';
 import { VoiceNotesRepository } from '../voice-media/voice-notes.repository';
 import { ReplySpeechRepository } from '../voice-media/reply-speech.repository';
 import {
@@ -109,6 +111,8 @@ export class ConversationOrchestratorService {
     @Optional() private readonly replyIntents?: ReplyIntentsService,
     // ISR-01 Stage 3 (§2.6): the reply intent CONFIRM_CORRECTION; absent (tests) or its flag off, the guidance is unchanged.
     @Optional() private readonly correctionConfirmation?: CorrectionConfirmationService,
+    // R3 WP5: absent (tests), a reminder a reply writes is removed and nothing is made of it.
+    @Optional() private readonly reminders?: RemindersService,
   ) {}
 
   async orchestrate(accessToken: string, userId: string, userTurn: ConversationTurn, options: OrchestrateOptions = {}): Promise<OrchestratedTurnResult> {
@@ -303,7 +307,7 @@ export class ConversationOrchestratorService {
       };
       const live = voiceNote && options.liveReply && this.router.stream ? options.liveReply : undefined;
       if (live) return await this.streamVoiceNoteReply(live, assembled.request, safety.disposition, selection.path, accessToken, userId, userTurn, claimed,
-        assembled, capabilities, heard, use, answered, openQuestion !== null);
+        assembled, capabilities, heard, use, answered, openQuestion !== null, options.timeZone);
       if (stop.signal.aborted) throw new Error('REPLY_STOPPED');
       const candidate = await this.engine('model_router',selection.path,()=>this.router.generate(assembled.request, { signal: stop.signal }));
       // S8B-04 (CP1, item C): a VOICE_NOTE reply's speech channel is separated here, and ONLY here; a typed turn's output
@@ -312,7 +316,10 @@ export class ConversationOrchestratorService {
       // model call, no substitute wording).
       // RECOVERY-01 Task 9: the reply's intent channel is separated FIRST, on every path (typed included), by its ONE
       // parser; a reply without markers is unchanged byte for byte. Uncertain markers fail the turn closed (no text).
-      const separated = this.separateReplyIntents(candidate.content, openQuestion !== null);
+      const parted = this.separateReplyIntents(candidate.content, openQuestion !== null);
+      // R3 WP5: the reminders it asks for are carried out first; its words stand only when they were.
+      const reminding: ReminderTurn = { userId, sourceTurnId: userTurn.id, content: userTurn.content, ...(options.timeZone !== undefined ? { timeZone: options.timeZone } : {}) };
+      const separated = this.reminders ? { ...parted, text: await this.reminders.settle(reminding, assembled.reminders, parted.intents, parted.text) } : parted;
       if (separated.intents.answer || (openQuestion && saysNothingOfQuestion(separated.intents))) {
         const beside = voiceNote && separated.text.trim() !== '' ? this.separateVoiceNoteChannel(separated.text, false).text : separated.text;
         const settled = await answered(separated.intents, beside);
@@ -398,7 +405,7 @@ export class ConversationOrchestratorService {
   private separateReplyIntents(raw: string, questionOpen = false): { readonly text: string; readonly intents: ReplyIntents } {
     const parsed = stripReplyIntentMarkup(raw, { final: true });
     // (0320: with an answer to the open question, the app's own words may be the whole reply)
-    if (parsed.kind !== 'OK' || (parsed.text.trim() === '' && !parsed.intents.answer && !(questionOpen && saysNothingOfQuestion(parsed.intents)))) {
+    if (parsed.kind !== 'OK' || (parsed.text.trim() === '' && !parsed.intents.answer && !(this.reminders && parsed.intents.reminders) && !(questionOpen && saysNothingOfQuestion(parsed.intents)))) {
       this.telemetry.recordOperationalOutcome('REPLY_INTENTS', 'separate', 'malformed');
       throw new ReplyIntentMalformedError();
     }
@@ -522,12 +529,12 @@ export class ConversationOrchestratorService {
   private async streamVoiceNoteReply(live: LiveReplySink, request: ModelRouterRequest, disposition: 'ALLOW' | 'GUIDED', path: ProcessingPath,
     accessToken: string, userId: string, userTurn: ConversationTurn, claimed: ConversationTurn,
     assembled: AssembledPersonalReply, capabilities: ReplyIntentTurn, heard: { any: boolean }, use: PersonUse,
-    answered: (intents: ReplyIntents, beside: string, alreadyHeard?: boolean) => Promise<OrchestratedTurnResult | null>, questionOpen: boolean): Promise<OrchestratedTurnResult> {
+    answered: (intents: ReplyIntents, beside: string, alreadyHeard?: boolean) => Promise<OrchestratedTurnResult | null>, questionOpen: boolean, timeZone?: string): Promise<OrchestratedTurnResult> {
     const { supplied } = assembled;
     let releasedText = '';
     // What they paused, withdrew, deleted or had forgotten while it is being written: nothing more of it is said (what was given to the voice before may have been heard).
     const speech = <T extends object>(one: T) => ({ ...one, use: { stands: use.stands, end: use.end, epoch: currentKnowledgeEpoch() } });
-    const streamed = await this.engine('model_router', path, () => this.router.stream!(request, {
+    const written = await this.engine('model_router', path, () => this.router.stream!(request, {
       safetyGuided: disposition === 'GUIDED', ...(questionOpen ? { memoryQuestionOpen: true } : {}),
       onRelease: (piece, said) => {
         if (!use.stands()) throw new AiKnowledgeChangedError();
@@ -536,6 +543,10 @@ export class ConversationOrchestratorService {
         live.release(piece, speech(said));
       },
     }));
+    // R3 WP5: nothing written after a reminder was released; it is carried out first.
+    const streamed = written.kind === 'COMPLETE' && this.reminders
+      ? await this.reminders.settleSpoken({ userId, sourceTurnId: userTurn.id, content: userTurn.content, ...(timeZone !== undefined ? { timeZone } : {}) }, assembled.reminders, written)
+      : written;
     if (streamed.kind === 'WITHHELD_TAIL' && releasedText === '' && !use.stands()) throw new AiKnowledgeChangedError();
     let channel: VoiceReplyChannel | null = null;
     // 0320: nothing of a reply that begins with an answer was released: what was done is told first, then the rest, whole.

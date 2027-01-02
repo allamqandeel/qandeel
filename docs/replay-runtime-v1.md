@@ -271,6 +271,8 @@ historical-version capability possible.
 
 ## 8. Creation is not distribution
 
+> **Amended for Shared material (2027-01-01, not built; R8a):** the others' one informed consent comes before creation and covers every declared use ([amendment](canonical-authority/connected-worlds-v2/architecture/ANDEEL_SHARED_REPLAY_UNIFIED_CONSENT_AND_INTRODUCTION_EXCLUSION_CONTROLLED_AMENDMENT_v1.0.md) §1). Below is what is built.
+
 Creating a draft creates no Public audience, no external audience, reserves no distribution right,
 requires no external-distribution approval, does not become public because its source was public, and
 creates no World.

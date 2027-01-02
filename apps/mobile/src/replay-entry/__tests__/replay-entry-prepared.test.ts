@@ -26,13 +26,13 @@ describe('RECOVERY-01 Task 9 — the prepared part', () => {
     expect(r.transport.commands).toHaveLength(0);
     const first = r.history[0]!.userTurn.id.toUpperCase();
     const last = r.history[1]!.reply!.id.toUpperCase();
-    r.controller.openPrepared(first, last);
+    r.controller.openPrepared([{ firstTurnId: first, lastTurnId: last }]);
     await flush();
     expect(r.transport.commands).toHaveLength(1);
-    expect(r.transport.commands[0]).toMatchObject({ sessionId: SESSION, target: { kind: 'PART', firstTurnId: first.toLowerCase(), lastTurnId: last.toLowerCase() } });
+    expect(r.transport.commands[0]).toMatchObject({ sessionId: SESSION, target: { kind: 'PART', parts: [{ firstTurnId: first.toLowerCase(), lastTurnId: last.toLowerCase() }] } });
     expect(r.controller.getState()).toMatchObject({ notice: 'OPENING', selection: null, menu: null });
     // A second tap while it opens issues nothing.
-    r.controller.openPrepared(first, last);
+    r.controller.openPrepared([{ firstTurnId: first, lastTurnId: last }]);
     expect(r.transport.commands).toHaveLength(1);
     r.transport.commands[0]!.answer(openedAnswer({ coverage: 'SELECTED_EXCERPT', momentCount: 4 }));
     await flush();
@@ -43,7 +43,7 @@ describe('RECOVERY-01 Task 9 — the prepared part', () => {
 
   it('a refusal is said on the line, as for the whole conversation; nothing opens', async () => {
     const r = await rig();
-    r.controller.openPrepared(r.history[0]!.userTurn.id, r.history[0]!.reply!.id);
+    r.controller.openPrepared([{ firstTurnId: r.history[0]!.userTurn.id, lastTurnId: r.history[0]!.reply!.id }]);
     await flush();
     r.transport.commands[0]!.answer({ kind: 'REFUSED_BY_SERVER', refusal: 'NOT_AVAILABLE_NOW' });
     await flush();
@@ -57,7 +57,7 @@ describe('RECOVERY-01 Task 9 v1.1 — a part the server could not find exactly',
     const r = await rig();
     r.controller.choosePart();
     await flush();
-    expect(r.controller.getState().selection).toMatchObject({ scope: 'PART', firstId: null, lastId: null });
+    expect(r.controller.getState().selection).toMatchObject({ scope: 'PART', chosen: [], range: null });
     expect(r.controller.getState().menu).toBeNull();
     expect(r.transport.commands).toHaveLength(0);
     // Once a selection is open, a second call changes nothing.

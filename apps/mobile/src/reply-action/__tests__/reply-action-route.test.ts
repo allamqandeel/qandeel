@@ -11,9 +11,9 @@ const SESSION = '33333333-3333-4333-8333-333333333333';
 const OTHER = '66666666-6666-4666-8666-666666666666';
 const THREAD = '77777777-7777-4777-8777-777777777777';
 const SOURCE = '88888888-8888-4888-8888-888888888888';
-const RANGE = { firstTurnId: '44444444-4444-4444-8444-444444444444', lastTurnId: '55555555-5555-4555-8555-555555555555' };
+const PARTS = [{ firstTurnId: '44444444-4444-4444-8444-444444444444', lastTurnId: '55555555-5555-4555-8555-555555555555' }];
 const target = (action: ReplyActionTarget['action'], params: ReplyActionTarget['params'] = {}, rest: Partial<ReplyActionTarget> = {}): ReplyActionTarget => ({
-  kind: 'OPEN', action, params, sessionId: SESSION, sourceTurnId: SOURCE, resolution: null, targetSessionId: null, targetPosition: null, topicId: null, range: null, ...rest,
+  kind: 'OPEN', action, params, sessionId: SESSION, sourceTurnId: SOURCE, resolution: null, targetSessionId: null, targetPosition: null, topicId: null, parts: null, ...rest,
 });
 
 function surfaces(canDraft = true) {
@@ -37,14 +37,14 @@ describe('routeReplyAction', () => {
     }
   });
 
-  it('hands the Shared invitation its suggestion and the reply it came from, and the Replay or video its range', () => {
+  it('hands the Shared invitation its suggestion and the reply it came from, and the Replay or video its parts', () => {
     const shared = surfaces();
     expect(routeReplyAction(target('SHARED_WORLD_INVITE', { name: 'بيتنا' }), shared.value)).toBe(true);
     expect(shared.calls).toEqual(['prepare', `sharedInvite {"name":"بيتنا","purpose":null,"sourceTurnId":"${SOURCE}"}`]);
     for (const kind of ['REPLAY', 'VIDEO_EXPORT'] as const) {
       const replay = surfaces();
-      expect(routeReplyAction(target(kind, { part: 'recent', exchanges: 2 }, { resolution: 'RESOLVED', targetSessionId: SESSION, range: RANGE }), replay.value)).toBe(true);
-      expect(replay.calls).toEqual(['prepare', `replay ${JSON.stringify(RANGE)} "${SESSION}"`]);
+      expect(routeReplyAction(target(kind, { part: 'recent', exchanges: 2 }, { resolution: 'RESOLVED', targetSessionId: SESSION, parts: PARTS }), replay.value)).toBe(true);
+      expect(replay.calls).toEqual(['prepare', `replay ${JSON.stringify(PARTS)} "${SESSION}"`]);
       const whole = surfaces();
       expect(routeReplyAction(target(kind, { part: 'whole' }), whole.value)).toBe(true);
       expect(whole.calls).toEqual(['prepare', `replay null "${SESSION}"`]);
@@ -53,12 +53,12 @@ describe('routeReplyAction', () => {
 
   it('v1.1: a topic part opens in the conversation the server found it in; an unresolved one opens the choice of part', () => {
     const elsewhere = surfaces();
-    expect(routeReplyAction(target('REPLAY', { part: 'topic', topic: 'التكلفة' }, { resolution: 'RESOLVED', targetSessionId: OTHER, topicId: THREAD, range: RANGE }), elsewhere.value)).toBe(true);
-    expect(elsewhere.calls).toEqual(['prepare', `replay ${JSON.stringify(RANGE)} "${OTHER}"`]);
+    expect(routeReplyAction(target('REPLAY', { part: 'topic', topic: 'التكلفة' }, { resolution: 'RESOLVED', targetSessionId: OTHER, topicId: THREAD, parts: PARTS }), elsewhere.value)).toBe(true);
+    expect(elsewhere.calls).toEqual(['prepare', `replay ${JSON.stringify(PARTS)} "${OTHER}"`]);
     const unresolved = surfaces();
     expect(routeReplyAction(target('VIDEO_EXPORT', { part: 'topic', topic: 'حاجة' }, { resolution: 'UNRESOLVED' }), unresolved.value)).toBe(true);
     expect(unresolved.calls).toEqual(['prepare', 'choosePart']);
-    // A recent or topic part with no server range opens nothing (never a guessed whole).
+    // A recent or topic part with no server parts opens nothing (never a guessed whole).
     const missing = surfaces();
     expect(routeReplyAction(target('REPLAY', { part: 'recent', exchanges: 2 }), missing.value)).toBe(false);
     expect(missing.calls).toEqual([]);

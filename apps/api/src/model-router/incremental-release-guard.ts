@@ -32,7 +32,7 @@
 // Deterministic, provider-neutral, log-free; it keeps nothing after the turn. Not a content classifier.
 import { SENTENCE_END } from '../speech-rendering/arabic-text';
 import { SpeechMarkupStream, type SpeechHintCandidate } from '../speech-rendering/speech-markup';
-import { beginsWithMemoryAnswer, memoryQuestionLine, ReplyIntentStream, stripReplyIntentMarkup, type ReplyIntents } from '../reply-intents/reply-intent-markup';
+import { beginsWithMemoryAnswer, writesReminder, memoryQuestionLine, ReplyIntentStream, stripReplyIntentMarkup, type ReplyIntents } from '../reply-intents/reply-intent-markup';
 import type { SpeechPerformance } from '../speech-rendering/speech-performance';
 import {
   collapse,
@@ -52,7 +52,7 @@ const INTERNAL_CONTAINER_HINT = /<\s*\/?\s*[a-z_]+\s*>/iu;
 const CLAUSE_END = /[،,؛;:]/u;
 const INTENT_OPENER = /\[\[(?:act|pref):/u;
 
-export type EarlyReleaseStop = 'SAFETY_GUIDED' | 'CHECK_FAILED' | 'MARKUP_HELD' | 'OPEN_ANGLE' | 'GUIDANCE_ECHO' | 'MEMORY_ANSWER';
+export type EarlyReleaseStop = 'SAFETY_GUIDED' | 'CHECK_FAILED' | 'MARKUP_HELD' | 'OPEN_ANGLE' | 'GUIDANCE_ECHO' | 'MEMORY_ANSWER' | 'REMINDER';
 
 export type IncrementalReleaseOutcome =
   | {
@@ -146,10 +146,11 @@ export class IncrementalReleaseGuard {
   /**
    * RECOVERY-01 Task 9.1 (QAN-BL-VOICE-15): the model has begun its intent channel (an `[[act:` or `[[pref:` opener). The
    * words the person hears are written before it ("one line at the very end of your reply"), so from here a router spends
-   * the action-completion budget, never the speech budget.
+   * the action-completion budget, never the speech budget. R3 WP5: a reminder line begins the reply; only while it is being written is it no speech.
    */
   get intentChannelOpened(): boolean {
-    return this.intentOpened;
+    const reminder = this.raw.lastIndexOf('[[rem:');
+    return this.intentOpened || (reminder >= 0 && !this.raw.includes(']]', reminder));
   }
 
   /** One model delta; returns the newly released piece ('' when nothing new may leave the server). */
@@ -162,6 +163,8 @@ export class IncrementalReleaseGuard {
     if (this.stopped !== null) return '';
     // 0320: what the person confirmed is done, and told, before any other word of this reply: it is released whole at the end.
     if (this.released === 0 && beginsWithMemoryAnswer(this.raw)) return this.stop('MEMORY_ANSWER');
+    // R3 WP5: whether a reminder was really made, changed or cancelled is known before any word written after it leaves.
+    if (writesReminder(this.raw)) return this.stop('REMINDER');
     // R3 WP4-A: a reply that does not begin with that line is held whole as well: what it says of the question is decided at the end, before anything is heard.
     if (this.options.memoryQuestionOpen && this.released === 0) {
       const line = memoryQuestionLine(this.raw);

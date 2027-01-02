@@ -15,6 +15,7 @@ import { ConversationSurface, createConversationController, type ConversationCon
 import { exchange, page, scriptedTransport } from '../../conversation/__fixtures__/conversation';
 import type { ChromeLanguage } from '../../orientation-chrome';
 import { REPLAY_ENTRY_COPY_GATE, REPLAY_ENTRY_COPY_ROWS, REPLAY_SAVE_COPY_GATE, REPLAY_SAVE_COPY_ROWS, REPLAY_SAVE_REUSED_ROWS, ReplayEntryControl, ReplayEntryMenu, ReplayNoticeLine, createReplayEntryController, replayEntryCopy, replaySaveCopy, useReplaySelection, type ReplayEntryController, type ReplayOpenHandoff } from '..';
+import { replayPartsCopy } from '../parts-copy';
 import { SESSION, fakeReplayTransport, flush, openedAnswer, timeline, type FakeReplayTransport } from '../__fixtures__/replay';
 
 // The test renderer has no native node handles; the precedent (introductions.test.tsx) stands one in.
@@ -145,6 +146,19 @@ describe('S7-02 — the selection mode over the conversation’s own messages', 
     expect(view.getByTestId(`andeel-selectable-${history[0].reply!.id}`).props.accessibilityState).toMatchObject({ checked: true });
     expect(view.getByTestId(`andeel-selectable-${history[1].reply!.id}`).props.accessibilityState).toMatchObject({ checked: false });
     expect(view.getByText(copy.count(2))).toBeTruthy();
+    // R3 WP6: another part is added, and its count says so; a message of it is left out by pressing it.
+    expect(view.getByTestId('andeel-replay-selection-more').props.children).toBe(replayPartsCopy('ar').moreHint);
+    await press(view, `andeel-selectable-${history[0].userTurn.id}`);
+    expect(view.queryByTestId('andeel-replay-selection-more')).toBeNull();
+    await press(view, `andeel-selectable-${history[0].userTurn.id}`);
+    expect(view.getByText(copy.count(3))).toBeTruthy();
+    await press(view, `andeel-selectable-${history[0].reply!.id}`);
+    expect(view.getByText(replayPartsCopy('ar').countInParts(2, 2))).toBeTruthy();
+    expect(view.getByTestId(`andeel-selectable-${history[0].reply!.id}`).props.accessibilityState).toMatchObject({ checked: false });
+    await press(view, `andeel-selectable-${history[0].reply!.id}`);
+    await press(view, `andeel-selectable-${history[0].reply!.id}`);
+    await press(view, `andeel-selectable-${history[0].userTurn.id}`);
+    expect(view.getByText(copy.count(2))).toBeTruthy();
     // The mark is in the END gutter: the left for Arabic.
     expect(style(view.getByTestId(`andeel-selection-mark-${history[0].reply!.id}`)).left).toBeDefined();
     await press(view, 'andeel-replay-cancel');
@@ -236,7 +250,7 @@ describe('S8B-07 CP2-A.1 — saving is said, and a save not done offers Try agai
     expect(view.getByTestId('andeel-replay-open').props.accessibilityLabel).toBe(words.openReplay);
     await press(view, 'andeel-replay-open');
     const id = history[1].userTurn.id.toLowerCase();
-    expect(replayTransport.commands[0].target).toEqual({ kind: 'PART', firstTurnId: id, lastTurnId: id });
+    expect(replayTransport.commands[0].target).toEqual({ kind: 'PART', parts: [{ firstTurnId: id, lastTurnId: id }] });
     expect(view.getByTestId('andeel-replay-open').props.accessibilityState).toMatchObject({ busy: true });
     expect(view.queryByText(words.saving)).toBeNull();
     await act(async () => {
@@ -297,4 +311,9 @@ describe('S7-05 — the English of the S7-02 rows (Product Owner decision D2, 20
     expect(en.count(11)).toBe('11 messages');
     for (const n of [1, 2, 7]) expect(en.count(n)).not.toMatch(/[()[\]/]/u);
   });
+});
+
+it('R3 WP6: the count of parts keeps its plural rule in both languages', () => {
+  expect([2, 3, 10, 11, 99, 100].map((n) => replayPartsCopy('ar').countInParts(12, n))).toEqual(['جزأين', '3 أجزاء', '10 أجزاء', '11 جزءًا', '99 جزءًا', '100 جزء'].map((p) => `${replayEntryCopy('ar').count(12)} في ${p}`));
+  expect(replayPartsCopy('en').countInParts(12, 2)).toBe('12 messages in 2 parts');
 });

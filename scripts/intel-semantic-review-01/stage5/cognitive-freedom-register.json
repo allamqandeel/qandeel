@@ -2883,34 +2883,34 @@
    "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
   },
   {
-   "id": "1e47fec940e8",
+   "id": "f85c8fed09fb",
    "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
    "kind": "LANGUAGE_PATTERN",
    "where": "ANY_OPENER",
-   "text": "/\\[\\[(?:act|pref|mem):/u",
+   "text": "/\\[\\[(?:act|pref|mem|rem):/u",
    "occurrence": 1,
    "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+   "basis": "K-7: the markup parser; R3 WP5 adds the reminder line: it reads only the form of the line Luna writes for the app, never the person's words, and judges no meaning"
   },
   {
-   "id": "0c8a64dad2db",
+   "id": "e90736a50697",
    "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
    "kind": "LANGUAGE_PATTERN",
    "where": "CLOSED_MARKER",
-   "text": "/\\[\\[(act|pref|mem):([^[\\]]{1,2400})\\]\\]/gu",
+   "text": "/\\[\\[(act|pref|mem|rem):([^[\\]]{1,2400})\\]\\]/gu",
    "occurrence": 1,
    "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+   "basis": "K-7: the markup parser; R3 WP5 adds the reminder line: it reads only the form of the line Luna writes for the app, never the person's words, and judges no meaning"
   },
   {
-   "id": "071d3220fb05",
+   "id": "30c2416308bf",
    "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
    "kind": "LANGUAGE_PATTERN",
    "where": "CLOSED_MARKER_AT",
-   "text": "/^\\[\\[(?:act|pref|mem):[^[\\]]{1,2400}\\]\\]/u",
+   "text": "/^\\[\\[(?:act|pref|mem|rem):[^[\\]]{1,2400}\\]\\]/u",
    "occurrence": 1,
    "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+   "basis": "K-7: the markup parser; R3 WP5 adds the reminder line: it reads only the form of the line Luna writes for the app, never the person's words, and judges no meaning"
   },
   {
    "id": "b91b54636c95",
@@ -2923,14 +2923,14 @@
    "basis": "K-7: the markup parser; R3 WP4-A (A3): reads only the shape of the line Luna writes for an open question (which of her two answers; what she adds after it changes nothing); the person's words are not looked at and no meaning is judged"
   },
   {
-   "id": "be302dffaae9",
+   "id": "b26a44426b14",
    "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
    "kind": "LANGUAGE_PATTERN",
-   "where": "QUESTION_LINE_BEGINS",
-   "text": "/^\\s*(?:\\[\\[speech:[^\\]]*\\]\\]\\s*)?(?=\\[\\[mem:\\s*(?:ANSWER|OPEN)\\b)/u",
+   "where": "BEGINNING_LINES",
+   "text": "/^\\s*(?:\\[\\[speech:[^\\]]*\\]\\]\\s*)?(?:\\[\\[(?:mem:\\s*(?:ANSWER|OPEN)\\b|rem:)[^[\\]]{0,2400}\\]\\]\\s*)*/u",
    "occurrence": 1,
    "disposition": "PROTECTION",
-   "basis": "K-7: the markup parser; R3 WP4-A (A3): reads only the shape of the line Luna writes for an open question (is it one; which of her two answers); the person's words are not looked at and no meaning is judged"
+   "basis": "K-7: the markup parser; R3 WP5 adds the reminder line: it reads only the form of the line Luna writes for the app, never the person's words, and judges no meaning"
   },
   {
    "id": "d2a07427cbef",
@@ -3131,6 +3131,26 @@
    "occurrence": 1,
    "disposition": "PROTECTION",
    "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "1de23ac957a3",
+   "file": "apps/api/src/capabilities/andeel-capability-catalogue.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "REPLAY_PARAMS",
+   "text": "max = 60",
+   "occurrence": 2,
+   "disposition": "TECHNICAL",
+   "basis": "field bounds of prepared actions, and the brand name"
+  },
+  {
+   "id": "3d07c1deb059",
+   "file": "apps/api/src/capabilities/andeel-capability-catalogue.ts",
+   "kind": "NUMERIC_LIMIT",
+   "where": "REPLAY_PARAMS",
+   "text": "max = 60",
+   "occurrence": 3,
+   "disposition": "TECHNICAL",
+   "basis": "field bounds of prepared actions, and the brand name"
   }
  ],
  "gone": [
@@ -6793,6 +6813,46 @@
    "occurrence": 1,
    "disposition": "RESOURCE_BUDGET",
    "basis": "K-8: a capacity or cost bound; it names no topic and judges no meaning"
+  },
+  {
+   "id": "0c8a64dad2db",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "CLOSED_MARKER",
+   "text": "/\\[\\[(act|pref|mem):([^[\\]]{1,2400})\\]\\]/gu",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "071d3220fb05",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "CLOSED_MARKER_AT",
+   "text": "/^\\[\\[(?:act|pref|mem):[^[\\]]{1,2400}\\]\\]/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "1e47fec940e8",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "ANY_OPENER",
+   "text": "/\\[\\[(?:act|pref|mem):/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser and the check that quoted words are the person's own; no meaning is judged"
+  },
+  {
+   "id": "be302dffaae9",
+   "file": "apps/api/src/reply-intents/reply-intent-markup.ts",
+   "kind": "LANGUAGE_PATTERN",
+   "where": "QUESTION_LINE_BEGINS",
+   "text": "/^\\s*(?:\\[\\[speech:[^\\]]*\\]\\]\\s*)?(?=\\[\\[mem:\\s*(?:ANSWER|OPEN)\\b)/u",
+   "occurrence": 1,
+   "disposition": "PROTECTION",
+   "basis": "K-7: the markup parser; R3 WP4-A (A3): reads only the shape of the line Luna writes for an open question (is it one; which of her two answers); the person's words are not looked at and no meaning is judged"
   }
  ]
 }

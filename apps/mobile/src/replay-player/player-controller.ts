@@ -45,6 +45,12 @@
  * (playing, it continues from there; paused, it is placed there and stays paused); a paced moment's reading pace runs from
  * that offset. The reading pace keeps its elapsed part: pausing inside a paced moment and playing again continues it, and
  * `pacedElapsed` reports it for the timeline and the stage, so neither times the moment again on its own.
+ *
+ * ## R3 WP6: started at a place
+ *
+ * A Replay opened from a topic, or from words a Reading rests on, carries the Session Position it starts from (`startAt`):
+ * it opens at the first moment that stands at or after that position, and plays from there. The version is the whole
+ * conversation, unchanged; only the moment shown first differs.
  */
 import type { HistoricalSemanticDepth } from '@andeel/runtime';
 
@@ -205,6 +211,8 @@ export function createReplayPlayerController(options: ReplayPlayerControllerOpti
   let placedIn: number | null = null;
   /** REPLAY-RECOVERY-01: the epoch whose opening plays as soon as its moments may be navigated (once). */
   let autoplay: number | null = null;
+  /** R3 WP6: where the Replay just opened starts, as a Session Position; used once, with `autoplay`. */
+  let startAt: number | null = null;
 
   const live = () => !retired && isCurrent();
   const view = () => state.open;
@@ -256,7 +264,7 @@ export function createReplayPlayerController(options: ReplayPlayerControllerOpti
     // Opened by the reader: it plays once its moments are here (REPLAY-RECOVERY-01, watch directly).
     if (autoplay === epoch && ordinals() !== null && !current.playing) {
       autoplay = null;
-      patch({ playing: true });
+      patch({ playing: true, ordinal: startOrdinal() ?? current.ordinal });
       return;
     }
     if (current.playing && ordinals() === null) {
@@ -264,6 +272,16 @@ export function createReplayPlayerController(options: ReplayPlayerControllerOpti
       return;
     }
     rearm();
+  }
+
+  /** The moment the opening asked to start from: the first at or after its position; past them all, the last. */
+  function startOrdinal(): number | null {
+    const at = startAt;
+    startAt = null;
+    const read = view()?.composite?.state();
+    if (at === null || read === undefined || read.status !== 'READY') return null;
+    const placed = read.moments.filter((moment) => moment.tc !== null).sort((a, b) => a.ordinal - b.ordinal);
+    return (placed.find((moment) => moment.tc! >= at) ?? placed[placed.length - 1])?.ordinal ?? null;
   }
 
   // ---------------------------------------------------------------------------------------------- playback
@@ -489,6 +507,7 @@ export function createReplayPlayerController(options: ReplayPlayerControllerOpti
   // ------------------------------------------------------------------------------------------------ opening
   function opening(origin: ReplayPlayerOrigin, replayId: string | null): void {
     epoch += 1;
+    startAt = null;
     disarm();
     paced = null;
     attach(null);
@@ -520,6 +539,7 @@ export function createReplayPlayerController(options: ReplayPlayerControllerOpti
       const replayId = handoff.replayId.toLowerCase();
       opening(handoff.origin, replayId);
       autoplay = epoch;
+      startAt = handoff.startAt ?? null;
       // Read, so what is shown is the server's own record of what was opened: its finalized version.
       readReplay(replayId);
     },

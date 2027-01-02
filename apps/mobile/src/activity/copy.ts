@@ -56,6 +56,30 @@ export const PROACTIVE_QUESTION_COPY = Object.freeze({
   en: Object.freeze({ question: 'May ANDEEL start a conversation with you when there is a reason worth it? You can change this at any time in settings.', allow: 'Allow', notNow: 'Not now' }),
 });
 
+/** R3 WP5 — approved by the Product Owner with amendments on 2027-01-01 (WP5 record §7): the upcoming reminders. */
+export const REMINDERS_COPY = Object.freeze({
+  ar: Object.freeze({
+    heading: 'التذكيرات القادمة', showAll: 'عرض كل التذكيرات', cancel: 'إلغاء التذكير', keep: 'إبقاء التذكير', explain: 'لن يصلك هذا التذكير بعد إلغائه.',
+    /** APPROVED by the Product Owner on 2027-01-01 (0341): one whose words hold what the reader asked to forget. */
+    forgotten: 'تذكير بأمر طلبت نسيانه',
+    /** While it is not known yet whether it holds the matter: the lock screen's own approved word (push-projection, REMINDERS). */
+    held: 'تذكير',
+    unavailable: 'تعذّر تحميل التذكيرات القادمة.',
+    notices: Object.freeze({
+      CANCELLED: 'أُلغي التذكير.', CHANGED: 'تغيّر هذا التذكير قبل إلغائه، فلم يُلغَ.', GONE: 'هذا التذكير لم يعد مجدولًا.', UNCONFIRMED: 'تعذّر التأكد من إلغاء التذكير. يمكن إعادة المحاولة.',
+    }),
+  }),
+  en: Object.freeze({
+    heading: 'Upcoming reminders', showAll: 'Show all reminders', cancel: 'Cancel reminder', keep: 'Keep reminder', explain: "This reminder won't reach you once it's cancelled.",
+    forgotten: 'A reminder about something you asked to forget', held: 'Reminder',
+    unavailable: "Couldn't load upcoming reminders.",
+    notices: Object.freeze({
+      CANCELLED: 'Reminder cancelled.', CHANGED: "This reminder changed before it was cancelled, so it wasn't.", GONE: 'This reminder is no longer scheduled.', UNCONFIRMED: "Couldn't confirm the cancellation. Try again.",
+    }),
+  }),
+});
+export const remindersCopy = (language: ChromeLanguage) => REMINDERS_COPY[language];
+
 type Gate = typeof ACTIVITY_COPY_GATE.rows;
 const gate = (language: ChromeLanguage) => Object.fromEntries(
   Object.entries(ACTIVITY_COPY_GATE.rows).map(([key, pair]) => [key, pair[language]]),

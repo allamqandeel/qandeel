@@ -115,6 +115,25 @@ export interface ReplayCosmosScene {
   readonly faces?: ReplayLabelFaces | null;
   /** INTEL-LIVE-01 CP3: Lane B (absent: none — the frame is exactly Lane A's). */
   readonly attention?: ReplayFrameAttention;
+  /** R3 WP6: where a part of the conversation is left out, and the words that say so (absent: nothing is left out). */
+  readonly cuts?: ReplayFrameCuts;
+}
+
+/** The cuts of a Replay of parts: each at the start of the first moment after what is left out, in presentation time. */
+export interface ReplayFrameCuts { readonly atMs: readonly number[]; readonly text: string }
+/** PROPOSED (R3 WP6): how long a cut is said, and its fade at either end. */
+export const REPLAY_CUT_MS = 1800;
+const CUT_FADE_MS = 300;
+
+/** How strongly a cut is said at t (0: none), in tenths, so the export's unchanged-frame test sees each change. */
+export function replayCutAlpha(cuts: ReplayFrameCuts, t: number): number {
+  let alpha = 0;
+  for (const at of cuts.atMs) {
+    const since = t - at;
+    // It is whole from its first instant: a reader who steps to that moment, paused, is told.
+    if (since >= 0 && since < REPLAY_CUT_MS) alpha = Math.max(alpha, Math.min(1, (REPLAY_CUT_MS - since) / CUT_FADE_MS));
+  }
+  return Math.ceil(alpha * 10) / 10;
 }
 
 export interface ReplayFrameFacts {
@@ -132,6 +151,8 @@ export interface ReplayFrameFacts {
    * words) without changing the subject list, so the export's unchanged-frame test reads this too.
    */
   readonly attentionKey?: string;
+  /** R3 WP6: a cut being said (only while one is). */
+  readonly cut?: number;
 }
 
 /** What frame t shows, as facts (for tests and the proof's sidecar). */
@@ -150,7 +171,8 @@ export function replayFrameFacts(scene: ReplayCosmosScene, t: number): ReplayFra
   const closing = closingIndexAt(scene.timeline, t);
   if (closing >= 1) { at = closingAtMs(scene.timeline, closing); previous = scene.timeline.closing[closing - 1]!; }
   const mix = at === -Infinity ? 1 : Math.min(1, REVEAL_FLOOR + (1 - REVEAL_FLOOR) * ((t - at) / REVEAL_MS));
-  const facts = { t, camera, anchor, segment: segment?.id ?? null, knowledge, previous: mix < 1 ? previous : null, mix };
+  const cut = scene.cuts === undefined ? 0 : replayCutAlpha(scene.cuts, t);
+  const facts = { t, camera, anchor, segment: segment?.id ?? null, knowledge, previous: mix < 1 ? previous : null, mix, ...(cut === 0 ? {} : { cut }) };
   if (scene.attention === undefined) return facts;
   const state = attentionAt(scene.attention.timeline, t);
   let attentionKey = '';
@@ -358,6 +380,13 @@ function labelPlansOf(key: string, scene: ReplayCosmosScene, stage: ReplayMoment
   return out;
 }
 
+/** R3 WP6: the words of a cut, still, at the top of the frame: about the conversation, never a place in the map. */
+function cutPlansOf(scene: ReplayCosmosScene, facts: ReplayFrameFacts, width: number, height: number, cache: ReplayParagraphCache): ReplayLabelLayerPlan[] {
+  if (scene.cuts === undefined || facts.cut === undefined) return [];
+  const label: PlacedLabel = { id: 'cut', text: scene.cuts.text, left: (width - LABEL_WIDTH) / 2, top: height * 0.14, size: 15, major: true, color: '#F4EFE6', box: [0, 0, 0, 0] };
+  return [{ key: 'cut', tx: 0, ty: 0, sc: 1, opacity: facts.cut, labels: [{ id: label.id, paragraph: paragraphOf(label, scene, cache), left: label.left, top: label.top }], veils: [], leaders: [] }];
+}
+
 function rungPlansOf(key: string, frame: ReplayFrameStage, depth: number, alpha: number): ReplayRungPlan[] {
   const unheld = unheldMaskOf(frame.stage.held);
   return frame.prepared.rungs.map((layer) => ({ key: `${key}:${layer.rung}`, layer, opacity: layerAlphaAt(depth, RUNGS, unheld, layer.rung) * alpha }));
@@ -412,6 +441,7 @@ function framePlanAt(scene: ReplayCosmosScene, images: ReplayFrameImages, t: num
     labels: !labels ? [] : [
       ...(prev === null ? [] : labelPlansOf('prev', scene, prev.stage, camera, anchor, width, height, 1 - facts.mix, cache)),
       ...labelPlansOf('cur', scene, cur.stage, camera, anchor, width, height, facts.mix, cache),
+      ...cutPlansOf(scene, facts, width, height, cache),
     ],
     unit: facesOf(scene)?.unit ?? 1,
   };

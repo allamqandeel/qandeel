@@ -53,12 +53,12 @@ describe('REPLAY-RECOVERY-01 — the open act carries the command and what is op
   it('a call, and a part (of the conversation or of a call): only the ids the target names', async () => {
     const { api, sent } = client(() => ({ status: 200, body: OPENED }));
     await api.open('cmd-2', SESSION, { kind: 'CALL', callId: CALL });
-    await api.open('cmd-3', SESSION, { kind: 'PART', firstTurnId: TURN_A, lastTurnId: TURN_B });
-    await api.open('cmd-4', SESSION, { kind: 'PART', firstTurnId: TURN_A, lastTurnId: TURN_A, callId: CALL });
+    await api.open('cmd-3', SESSION, { kind: 'PART', parts: [{ firstTurnId: TURN_A, lastTurnId: TURN_B }, { firstTurnId: TURN_B, lastTurnId: TURN_B }] });
+    await api.open('cmd-4', SESSION, { kind: 'PART', parts: [{ firstTurnId: TURN_A, lastTurnId: TURN_A }], callId: CALL });
     expect(sent.map((s) => s.body)).toEqual([
       { commandId: 'cmd-2', sessionId: SESSION, callId: CALL },
-      { commandId: 'cmd-3', sessionId: SESSION, firstTurnId: TURN_A, lastTurnId: TURN_B },
-      { commandId: 'cmd-4', sessionId: SESSION, callId: CALL, firstTurnId: TURN_A, lastTurnId: TURN_A },
+      { commandId: 'cmd-3', sessionId: SESSION, parts: [{ firstTurnId: TURN_A, lastTurnId: TURN_B }, { firstTurnId: TURN_B, lastTurnId: TURN_B }] },
+      { commandId: 'cmd-4', sessionId: SESSION, callId: CALL, parts: [{ firstTurnId: TURN_A, lastTurnId: TURN_A }] },
     ]);
     expect(sent.every((s) => s.url === `${BASE}/replay/open` && s.method === 'POST')).toBe(true);
   });

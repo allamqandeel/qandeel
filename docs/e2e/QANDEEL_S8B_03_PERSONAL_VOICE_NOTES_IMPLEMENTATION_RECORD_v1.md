@@ -448,7 +448,8 @@ PROVEN on the simulator).
    §4.6.2 step 4 allows 1024 only, except the last entry, so the CP1 prover refuses such a file
    `AUDIO_CONTAINER_INCONSISTENT` and the note fails with C-29. The Product Owner's phone wrote 1024 throughout (every file
    `PROVEN`), so this is device-dependent. The approved rule is not changed by CP2: it needs a Product Owner decision and
-   a controlled amendment of §4.6.2 before `PERSONAL_VOICE_NOTE` opens. Pinned by `m4a-device-fixtures.spec.ts`.
+   a controlled amendment of §4.6.2 before `PERSONAL_VOICE_NOTE` opens. Pinned by `m4a-device-fixtures.spec.ts`. **Amended by R3 WP6
+   (2027-01-01, local):** the first frame alone, in an entry of its own, may be longer than 1024 and under 2048 ticks; the fixtures now pass.
 7. **`QAN-BL-MOB-01` — `expo-sqlite` handles fail after BACK and a relaunch in the same process.** After the activity is
    finished by BACK and the app reopened in the same process, a `SQLiteStorage` opened earlier rejects
    (`NativeDatabase.prepareAsync` / `execAsync` → `NullPointerException`), so a capture fails at `store.begin`

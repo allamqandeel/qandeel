@@ -18,7 +18,7 @@
 
 /** Every capability id; the order is the order the model reads them in. */
 export const ANDEEL_CAPABILITY_IDS = [
-  'CONVERSATION', 'VOICE_NOTES', 'LIVE_CALL', 'MY_WORLD', 'UNDERSTANDING', 'MEMORY', 'PREFERENCES',
+  'CONVERSATION', 'REMINDERS', 'VOICE_NOTES', 'LIVE_CALL', 'MY_WORLD', 'UNDERSTANDING', 'MEMORY', 'PREFERENCES',
   'SHARED_WORLD', 'PUBLIC_WORLD', 'REPLAY', 'VIDEO_EXPORT', 'INTRODUCTIONS',
 ] as const;
 export type AndeelCapabilityId = typeof ANDEEL_CAPABILITY_IDS[number];
@@ -90,6 +90,9 @@ const REPLAY_PARAMS = {
   part: { kind: 'CHOICE', values: ['whole', 'recent', 'topic', 'choose'], required: true },
   exchanges: { kind: 'COUNT', min: 1, max: 20, required: false },
   topic: { kind: 'TEXT', max: 60, required: false },
+  // R3 WP6 (0342): a topic to leave out, and a topic to join; each resolved like any topic, never guessed.
+  without: { kind: 'TEXT', max: 60, required: false },
+  also: { kind: 'TEXT', max: 60, required: false },
   // Closure (R3a): the person's own words in this message that point to a recent or topic part (contextual references
   // allowed); the 0233 writer resolves the part only when they are in the message, and does not keep them.
   said: { kind: 'TEXT', max: 200, required: false },
@@ -135,9 +138,16 @@ const gate = (open: boolean): CapabilityState => (open ? 'AVAILABLE' : 'NOT_AVAI
 const CATALOGUE: readonly CapabilityEntry[] = [
   {
     id: 'CONVERSATION', state: always,
-    knowledge: 'This conversation, in writing or by voice note, theirs alone. Earlier ones stay in the conversation list and can be continued at any time. If they allow it, you may come back to them here about something by yourself; you cannot promise an exact time.',
+    knowledge: 'This conversation, in writing or by voice note, theirs alone. Earlier ones stay in the conversation list and can be continued at any time. If they allow it, you may come back to them here about something by yourself; for an exact time they can ask you for a reminder.',
     actions: 'OPEN_CONVERSATIONS opens the list. OPEN_CONVERSATION, field topic, opens the conversation where that topic was discussed, at that point.',
     compact: 'this conversation, typed or by voice note, theirs alone (no one else can join it); earlier ones stay in the conversation list.',
+  },
+  {
+    // R3 WP5 (QAN-BL-NOTIF-03, 0340). Approved on 2027-01-01 (WP5 record §7), with what it says of forgetting (0341).
+    id: 'REMINDERS', state: always,
+    knowledge: 'Reminders they ask you for. At the minute they mean, the app tells them on their phone and in Activity (النشاط), once; a reminder does not repeat. Those still waiting are listed in Activity, where they can cancel them too. When they ask to be reminded of something, or to change or cancel a reminder, begin your reply with one line for each, then speak to them: [[rem:SET | at: YYYY-MM-DD HH:MM | what: what to remind them of]], [[rem:CHANGE | item: T1 | at: the new time | what: the new words]] with only what changes, or [[rem:CANCEL | item: T1]]. at is on their own clock, worked out from the date and time in <now> and what they mean; ask only when you cannot tell what or when. what is short, in their language, as they will read it when it arrives, without | or brackets. They do not see the lines. The app carries them out before your words reach them, all of them or none, and when it cannot, it says so in place of your words; so speak of it as done, with the day and time as people say them. Something they plan or mean to do is not yet a request for a reminder; you may offer one. When they want a matter forgotten that a waiting reminder is about, say that it is there as you ask them, and cancel it only if they want that too. In <now>, reminders holds those waiting (each with its item, time and words; more counts later ones not shown; what null: its words hold something they asked you to forget, so leave that unsaid and do not ask about it, though it can still be moved or cancelled), those that arrived in the last day, and phoneNotifications OFF when their phone shows no notifications now, so a reminder appears only inside the app. UNREAD means they could not be read just now; without reminders in <now>, none is waiting.',
+    actions: '',
+    compact: 'reminders they ask you for in conversation, each arriving once at its time.',
   },
   {
     id: 'VOICE_NOTES', state: (g) => gate(g.voiceNotes),
@@ -193,14 +203,15 @@ const CATALOGUE: readonly CapabilityEntry[] = [
   {
     id: 'REPLAY', state: (g) => gate(g.replayCreation),
     knowledge: 'Watching a conversation again as it unfolded, with its map forming moment by moment: a whole conversation, one call, or a chosen part.',
-    actions: 'REPLAY, field part: whole (this conversation); recent, with exchanges: how many before this one (1 to 20); topic, with topic: its name; or choose, when it is not clear which part they mean, so they choose it themselves. With recent or topic, add said: the words in this message that point to that part, copied exactly. The app finds the part; if it cannot, they choose it.',
+    actions: 'REPLAY, field part: whole (this conversation); recent, with exchanges: how many before this one (1 to 20); topic, with topic: its name; or choose, when it is not clear which part they mean, so they choose it themselves. To leave a topic out, add without: its name; to join another topic to a recent or topic part, add also: its name. With recent, topic or without, add said: the words in this message that point to that part, copied exactly. The app finds the part; if it cannot, they choose it.',
     compact: 'watching a conversation again with its map forming moment by moment: the whole, its recent exchanges, or the part about one topic.',
   },
   {
     id: 'VIDEO_EXPORT', state: (g) => gate(g.replayCreation),
-    knowledge: 'Turning a Replay into a video, made on their phone when they start it, then saved or shared only if they choose.',
-    actions: 'VIDEO_EXPORT, the same fields as REPLAY, opens that Replay ready for them to start the video.',
-    compact: 'turning a Replay into a video the person starts themselves, made on their phone, then saved or shared only if they choose.',
+    // R3 WP6 (0342, contract R3 V2 §5.3): a video of parts stays closed until it is proved to show nothing of what was left out.
+    knowledge: 'Turning a Replay of a whole conversation into a video, made on their phone when they start it, then saved or shared only if they choose. A Replay of parts can be watched, but not made into a video yet.',
+    actions: 'VIDEO_EXPORT, field part: whole, opens that Replay ready for them to start the video. Asked for a video of a part, say it is not possible yet; the part can be opened with REPLAY.',
+    compact: 'turning a Replay of a whole conversation, not of parts yet, into a video the person starts themselves, made on their phone, then saved or shared only if they choose.',
   },
   {
     id: 'INTRODUCTIONS', state: (g) => gate(g.introductions),

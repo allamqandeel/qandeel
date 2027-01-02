@@ -32,7 +32,7 @@ describe('ANDEEL self-knowledge', () => {
       expect(lines.slice(1, -2).map((line) => /^([A-Z_]+)(?: — |: )/u.exec(line)?.[1])).toEqual([...ANDEEL_CAPABILITY_IDS]);
       // v1.2: never the Human Intelligence instruction bullet (the hardening v2 C8 counts those across the guidance).
       expect(lines.filter((line) => line.startsWith('- '))).toEqual([]);
-      expect(lines.at(-2)).toBe('For this person now — AVAILABLE: CONVERSATION, MY_WORLD, UNDERSTANDING, MEMORY, PREFERENCES, REPLAY, VIDEO_EXPORT; '
+      expect(lines.at(-2)).toBe('For this person now — AVAILABLE: CONVERSATION, REMINDERS, MY_WORLD, UNDERSTANDING, MEMORY, PREFERENCES, REPLAY, VIDEO_EXPORT; '
         + 'NOT_AVAILABLE: VOICE_NOTES, LIVE_CALL, SHARED_WORLD, PUBLIC_WORLD, INTRODUCTIONS; NOT_RELEASED: publishing on PUBLIC_WORLD.');
     });
 
@@ -55,7 +55,7 @@ describe('ANDEEL self-knowledge', () => {
 
     it('UNKNOWN is never read as available, in the line or in the knowledge', () => {
       const states = unknownCapabilityStates();
-      const ungated = new Set(['CONVERSATION', 'MY_WORLD', 'UNDERSTANDING', 'MEMORY', 'PREFERENCES']);
+      const ungated = new Set(['CONVERSATION', 'REMINDERS', 'MY_WORLD', 'UNDERSTANDING', 'MEMORY', 'PREFERENCES']);
       const text = renderCapabilityKnowledge(states);
       for (const id of ANDEEL_CAPABILITY_IDS) {
         expect(states[id]).toBe(ungated.has(id) ? 'AVAILABLE' : 'UNKNOWN');

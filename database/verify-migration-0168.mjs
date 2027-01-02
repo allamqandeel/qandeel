@@ -279,8 +279,10 @@ async function verifyBehaviour(report, H) {
     await report.isolated('B01 a reader with no footprint: the new section is empty, the earlier sections are untouched', async () => {
       const exported = await exportOf(c);
       // RE-ANCHORED by S8A-05 CP1 (validation only): 0179 adds `publicTopicDrafts`; it is empty for this reader.
+      // RE-ANCHORED by R3 WP5 (declared): 0340 adds `reminders`; it is empty for this reader.
+      assert.deepEqual(exported.reminders, [], 'B01 no reminder of this reader');
       assert.deepEqual(Object.keys(exported).sort(), ['account', 'conversations', 'format', 'interactionPreferences', 'matchingAndIntroductions',
-        'memory', 'notYetIncluded', 'preparedAt', 'publicTopicDrafts', 'understanding'], 'B01 the earlier sections are all still there');
+        'memory', 'notYetIncluded', 'preparedAt', 'publicTopicDrafts', 'reminders', 'understanding'], 'B01 the earlier sections are all still there');
       assert.deepEqual(exported.publicTopicDrafts, [], 'B01 no draft, none exported');
       assert.equal(exported.format, 'qandeel.personal-data-export.v1', 'B01 the format is unchanged');
       assert.deepEqual(exported.notYetIncluded, ['shared', 'public', 'replay'], 'B01 three categories left');

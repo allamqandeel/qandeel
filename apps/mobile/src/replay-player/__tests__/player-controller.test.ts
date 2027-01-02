@@ -160,6 +160,31 @@ describe('REPLAY-RECOVERY-01 — opened, then watched', () => {
     expect(clock.pending.size).toBe(0);
   });
 
+  // R3 WP6: opened from a topic or its evidence.
+  it('starts at the first moment at or after the place it was opened from, and plays on; past them all, at the last; the next opening starts at its beginning', async () => {
+    const built = build();
+    built.player.openOpened(openedHandoff('ANALYSIS'));
+    await settle();
+    const read = open(built.player).composite!.state();
+    if (read.status !== 'READY') throw new Error('ready');
+    const third = read.moments[2]!;
+    expect(third.tc).not.toBeNull();
+    built.player.close();
+    built.player.openOpened({ ...openedHandoff('ANALYSIS'), startAt: third.tc! });
+    await settle();
+    const first = read.moments.find((m) => m.tc !== null && m.tc >= third.tc!)!;
+    expect(open(built.player)).toMatchObject({ ordinal: first.ordinal, playing: true });
+    await drawn(built.player);
+    built.clock.fire();
+    expect(open(built.player).ordinal).toBe(first.ordinal + 1);
+    built.player.openOpened({ ...openedHandoff('ANALYSIS'), startAt: 999_999 });
+    await settle();
+    expect(open(built.player).ordinal).toBe(read.moments.filter((m) => m.tc !== null).at(-1)!.ordinal);
+    built.player.openOpened(openedHandoff());
+    await settle();
+    expect(open(built.player).ordinal).toBe(1);
+  });
+
   it('a handoff from another Session is not opened', async () => {
     const built = build();
     built.player.openOpened({ ...openedHandoff(), sessionId: '00000000-0000-4000-8000-000000000000' });

@@ -6,7 +6,7 @@ import { mapHistoricalAnalyticalFamilies, mapThreadRelations } from '../historic
 import { ReplayRepository, type ReplayRow } from './replay.repository';
 import type {
   ReplayAnalysisState, ReplayCapabilityView, ReplayCoverageClass, ReplayLifecycle, ReplayMoment,
-  ReplayMomentAnalysisView, ReplayMomentsView, ReplayNotViewableClass, ReplayOpenRefusal, ReplayOpenView, ReplayReading,
+  ReplayMomentAnalysisView, ReplayMomentsView, ReplayNotViewableClass, ReplayOpenRefusal, ReplayOpenView, ReplayPartEnds, ReplayReading,
   ReplaySummary, ReplayVersionView, ReplayVideoAvailabilityView, ReplayVideoDestination, ReplayVideoPackageView, ReplayVideoPublishView,
   ReplayVideoPublishState, ReplayVideoUnpublishView, ReplayView,
 } from './replay.types';
@@ -29,7 +29,10 @@ const NOT_VIEWABLE: readonly ReplayNotViewableClass[] = ['VERSION_SUPERSEDED', '
 /** REPLAY-RECOVERY-01 (0209 section 5): the words the one open act can answer, and its request and answer shapes. */
 const OPEN_REFUSALS: readonly ReplayOpenRefusal[] = ['NOT_AVAILABLE_NOW', 'UNAVAILABLE', 'RECORDING_UNAVAILABLE', 'CHANGED', 'SOURCE_CHANGED',
   'COMMAND_CONFLICT'];
-const OPEN_BODY_KEYS = ['commandId', 'sessionId', 'callId', 'firstTurnId', 'lastTurnId'];
+const OPEN_BODY_KEYS = ['commandId', 'sessionId', 'callId', 'parts'];
+const PART_KEYS = ['firstTurnId', 'lastTurnId'];
+/** The bound 0342 applies to one selection's parts. */
+const MAX_PARTS = 100;
 const OPEN_KEYS = ['outcome', 'replay_id', 'replay_version_id', 'moment_count', 'coverage_class'];
 const ANALYSIS_STATES: readonly ReplayAnalysisState[] = ['OWN', 'HELD', 'ABSENT'];
 
@@ -121,24 +124,23 @@ function bodyOf(body: unknown, keys: readonly string[]): Record<string, unknown>
   return value;
 }
 /**
- * REPLAY-RECOVERY-01: the open request - its command and conversation, and optionally one call and / or both ends of a
- * part. An absent optional key and an explicit null are the same answer; one end of a part alone is the client's error.
+ * REPLAY-RECOVERY-01: the open request - its command and conversation, and optionally one call and / or its parts (R3 WP6),
+ * each by both its ends. An absent optional key and an explicit null are the same answer; one end alone is the client's error.
  */
 function openBodyOf(body: unknown): { readonly commandId: string; readonly sessionId: string; readonly callId: string | null;
-  readonly firstTurnId: string | null; readonly lastTurnId: string | null } {
+  readonly parts: readonly ReplayPartEnds[] | null } {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return invalid();
   const value = body as Record<string, unknown>;
   if (Object.keys(value).some((key) => !OPEN_BODY_KEYS.includes(key)) || !isUuid(value.commandId) || !isUuid(value.sessionId)) return invalid();
-  const optional = (key: string): string | null => {
-    const raw = value[key];
-    if (raw === undefined || raw === null) return null;
-    return isUuid(raw) ? lower(raw) : invalid();
-  };
-  const callId = optional('callId');
-  const firstTurnId = optional('firstTurnId');
-  const lastTurnId = optional('lastTurnId');
-  if ((firstTurnId === null) !== (lastTurnId === null)) return invalid();
-  return { commandId: value.commandId, sessionId: value.sessionId, callId, firstTurnId, lastTurnId };
+  const callId = value.callId === undefined || value.callId === null ? null : isUuid(value.callId) ? lower(value.callId) : invalid();
+  const named = value.parts === undefined ? null : value.parts;
+  if (named === null) return { commandId: value.commandId, sessionId: value.sessionId, callId, parts: null };
+  if (!Array.isArray(named) || named.length < 1 || named.length > MAX_PARTS) return invalid();
+  const parts = named.map((part: unknown): ReplayPartEnds => {
+    if (!isRow(part, PART_KEYS) || !isUuid(part.firstTurnId) || !isUuid(part.lastTurnId)) return invalid();
+    return { firstTurnId: lower(part.firstTurnId), lastTurnId: lower(part.lastTurnId) };
+  });
+  return { commandId: value.commandId, sessionId: value.sessionId, callId, parts };
 }
 function ordinalOf(raw: string): number | null {
   if (!/^[0-9]{1,10}$/u.test(raw)) return null;
@@ -275,14 +277,14 @@ export class ReplayService {
 
   /**
    * REPLAY-RECOVERY-01 (0209 section 5): open a Replay of the caller's own conversation in one act - the whole of it (no
-   * call, no turns), one finished call (its id), a part of either (its first and last message, in either order), or one
-   * message (the same one twice). The messages are named by the ids the caller already holds; the database decides what
-   * the caller may replay. A part is named whole: both ends, or neither.
+   * call, no turns), one finished call (its id), or parts of either (each by its first and last message, in either
+   * order; one message is the same one twice). The messages are named by the ids the caller already holds; the database decides what
+   * the caller may replay. A part is named by both its ends.
    */
   async open(token: string, body: unknown): Promise<ReplayOpenView> {
     const value = openBodyOf(body);
     const row = oneRow(await this.guard(() => this.repository.open(token, lower(value.commandId), lower(value.sessionId), value.callId,
-      value.firstTurnId, value.lastTurnId)), OPEN_KEYS);
+      value.parts)), OPEN_KEYS);
     return commandOf(row, 'OPENED', OPEN_REFUSALS, () => (isUuid(row.replay_id) && isUuid(row.replay_version_id) && isPosition(row.moment_count)
       && isOneOf(row.coverage_class, COVERAGE)
       ? { outcome: 'OPENED' as const, replayId: lower(row.replay_id), versionId: lower(row.replay_version_id), momentCount: row.moment_count,

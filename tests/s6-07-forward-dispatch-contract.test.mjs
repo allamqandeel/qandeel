@@ -135,7 +135,8 @@ function censusViolations(w) {
     'f19 the census refuses the forward dispatcher granted to a client role']) if (!w.verify0149.includes(probe)) out.push(`0149 probe: ${probe}`);
   // RE-ANCHORED by S8B-07 CP2-B G-1 (migration 0207, 2026-11-30; a declared re-anchor): the Replay absorbers after it may
   // come in groups, each under its own comment (S7-01's five, then G-1's two); still only `_my_replay_` names follow it.
-  if (!/ {2}'server_forward_approved_matching_proposals_v1',\n(?:(?: {2}\/\/[^\n]*\n)*(?: {2}'[a-z_]+_my_replay_[a-z_]+_v1',(?: '[a-z_]+_my_replay_[a-z_]+_v1',)*\n)+)*\];/u.test(w.verify0150)) out.push('0150 ABSORBED names the dispatcher');
+  // R3 WP6 declared re-anchor (0342): a Personal Replay command may be its second version (`open_my_replay_selection_v2`).
+  if (!/ {2}'server_forward_approved_matching_proposals_v1',\n(?:(?: {2}\/\/[^\n]*\n)*(?: {2}'[a-z_]+_my_replay_[a-z_]+_v[12]',(?: '[a-z_]+_my_replay_[a-z_]+_v[12]',)*\n)+)*\];/u.test(w.verify0150)) out.push('0150 ABSORBED names the dispatcher');
   return out;
 }
 

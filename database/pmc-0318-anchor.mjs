@@ -15,7 +15,8 @@ export function declaredEdits0318(signature) {
 /** The text as it was before 0318: every declared edit undone, each found exactly once; unchanged where 0318 is not applied. */
 /* RE-ANCHORED by R3 WP4-B (0330, AM-02; declared): the export says of an understanding inside a fuller one that it is that, and lists it. Exactly those two edits undone first. */
 const EXPORT_0330 = Object.freeze([["\n                                      WHEN h.status = 'ABSORBED' THEN 'part of a fuller understanding'", ''], ["'RETIRED', 'ABSORBED')", "'RETIRED')"]]);
-export function before0318(signature, live) {
+export function before0318(signature, current) {
+  const live = before0340(current); // R3 WP5 (0340, declared): the later edit is undone first
   const text = signature !== EXPORT_0318 || !live.includes("'ABSORBED'") ? live : EXPORT_0330.reduce((out, [to, from]) => {
     assert.equal(out.split(to).length, 2, `${signature}: 0330's edit is live once`);
     return out.replace(to, () => from);
@@ -27,5 +28,12 @@ export function before0318(signature, live) {
     out = out.replace(to, () => from);
   }
   return out;
+}
+/** R3 WP5 (0340, declared): the one section the person's copy of their data gained - exactly it, once; unchanged where 0340 is not applied. */
+const REMINDERS_0340 = /        'reminders', coalesce\(\((?:(?!'interactionPreferences')[\s\S])*?\/\* 0340 \*\/\n/gu;
+function before0340(text) {
+  if (!text.includes('/* 0340 */')) return text;
+  assert.equal(text.match(REMINDERS_0340)?.length, 1, "0340's section is live once");
+  return text.replace(REMINDERS_0340, '');
 }
 export const EXPORT_0318 = 'personal_data_private.build_personal_export_v1(uuid)';

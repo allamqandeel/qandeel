@@ -62,7 +62,8 @@ export function createActivityFeedController(options: { readonly transport: Feed
   function load(filter: ActivityCategory | null): void {
     if (!live()) return;
     const mine = ++generation;
-    publish({ status: 'LOADING', filter, items: state.filter === filter ? state.items : [], before: null, loadingOlder: false });
+    // Nothing read before is shown while it is read again: it may hold words the reader has asked to forget since (0341).
+    publish({ status: 'LOADING', filter, items: [], before: null, loadingOlder: false });
     void options.transport.readPage({ category: filter, before: null, limit: ACTIVITY_PAGE_LIMIT }).then((page) => {
       if (!live() || mine !== generation) return;
       publish(page.kind === 'READ'

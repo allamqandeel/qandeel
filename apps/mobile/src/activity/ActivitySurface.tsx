@@ -31,7 +31,9 @@ import { pick, sourceOf } from './AttentionStrip';
 import type { ActivityAttentionController } from './attention-controller';
 import { activityCopy, fill, type ActivityCopy } from './copy';
 import type { ActivityFeedController } from './feed-controller';
+import type { RemindersController } from './reminders-controller';
 import { dayGroupOf, rowTime, type DayGroup } from './time';
+import { WaitingReminders } from './WaitingReminders';
 
 export const ACTIVITY_SURFACE_TEST_ID = 'andeel-activity';
 const HEADER_MIN_HEIGHT = 48;
@@ -45,6 +47,8 @@ const SEEN_VIEWABILITY = { itemVisiblePercentThreshold: 50, minimumViewTime: 120
 export interface ActivitySurfaceProps {
   readonly feed: ActivityFeedController;
   readonly attention: ActivityAttentionController;
+  /** R3 WP5: the reader's waiting reminders; absent, none are shown. */
+  readonly reminders?: RemindersController;
   readonly language: ChromeLanguage;
   readonly insets: { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number };
   readonly onBack: () => void;
@@ -99,7 +103,7 @@ function FilterButton({ label, selected, indicator, onPress, language, palette, 
   );
 }
 
-export function ActivitySurface({ feed, attention, language, insets, onBack, onOpenSettings, onEnter }: ActivitySurfaceProps) {
+export function ActivitySurface({ feed, attention, reminders, language, insets, onBack, onOpenSettings, onEnter }: ActivitySurfaceProps) {
   const ready = useConversationTypeface();
   const palette = usePalette();
   const copy = activityCopy(language);
@@ -165,6 +169,9 @@ export function ActivitySurface({ feed, attention, language, insets, onBack, onO
     const value = categories[category] as { readonly present: boolean; readonly count?: number | null };
     return { present: value.present, count: value.count ?? null };
   };
+
+  // R3 WP5: what waits stands above what happened, where ANDEEL's own items are read.
+  const waiting = reminders !== undefined && (state.filter === null || state.filter === 'QANDEEL') ? <WaitingReminders controller={reminders} language={language} /> : null;
 
   const renderRow = ({ item: row }: { item: Row }) => {
     if (row.kind === 'DAY') {
@@ -272,6 +279,7 @@ export function ActivitySurface({ feed, attention, language, insets, onBack, onO
         </ScrollView>
       </View>
 
+      {waiting !== null && state.items.length === 0 && (state.status === 'READY' || state.status === 'UNAVAILABLE') ? <ScrollView style={{ flexGrow: 0 }}>{waiting}</ScrollView> : null}
       {state.status === 'UNAVAILABLE' ? (
         <View testID="andeel-activity-unavailable" accessibilityLiveRegion="polite" style={{ padding: ROW_START, rowGap: 8 }}>
           <Text style={{ ...typeStyle('body'), color: palette.secondary, writingDirection: writing }}>{copy.gate.unavailable}</Text>
@@ -293,6 +301,7 @@ export function ActivitySurface({ feed, attention, language, insets, onBack, onO
           data={rows}
           keyExtractor={(row) => row.key}
           renderItem={renderRow}
+          ListHeaderComponent={waiting}
           onViewableItemsChanged={onViewable}
           viewabilityConfig={SEEN_VIEWABILITY}
           onEndReached={() => feed.loadOlder()}

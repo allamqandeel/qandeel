@@ -7,6 +7,7 @@
  *   POST /activity/items/:itemId/open                    — attention only: OPENED; Direct Entry revalidated at that moment
  *   POST /activity/strip                                 — in-app presentation evidence
  *   GET / PUT /activity/preferences, PUT /activity/snooze, PUT /activity/mutes
+ *   GET  /reminders, POST /reminders/:id/cancel          — the reader's waiting reminders (R3 WP5)
  *
  * A transport and nothing else, exactly like the account and Understanding clients: no credential of its own (the AC-01
  * request-time seam its caller hands it), no user id, no retry, no meaning. It decodes STRICTLY: a missing, extra or
@@ -118,6 +119,19 @@ export type ActivityPreferencesInput = Omit<ActivityPreferences, 'snoozeUntil' |
 export type ActivityPage = { readonly kind: 'READ'; readonly items: readonly ActivityItem[]; readonly before: string | null } | { readonly kind: 'UNAVAILABLE' };
 export type ActivityAttentionOutcome = { readonly kind: 'READ'; readonly snapshot: ActivityAttentionSnapshot } | { readonly kind: 'UNAVAILABLE' };
 export type ActivityPreferencesOutcome = { readonly kind: 'READ'; readonly preferences: ActivityPreferences } | { readonly kind: 'UNAVAILABLE' };
+
+/** R3 WP5: one reminder that waits. `version` names exactly what the reader saw, so cancelling never ends another. */
+export interface WaitingReminder {
+  readonly id: string;
+  /** null: withheld (0341). */
+  readonly what: string | null;
+  readonly dueAt: string;
+  readonly version: number;
+  /** Its words hold what the reader asked to forget. Withheld without it: not known yet. */
+  readonly forgotten: boolean;
+}
+export type RemindersOutcome = { readonly kind: 'READ'; readonly reminders: readonly WaitingReminder[] } | { readonly kind: 'UNAVAILABLE' };
+export type ReminderCancelOutcome = { readonly kind: 'CANCELLED' | 'CHANGED' | 'GONE' | 'UNCONFIRMED' };
 
 export interface ActivityApiConfig {
   readonly baseUrl: string;
@@ -266,6 +280,19 @@ export function decodePreferences(body: unknown): ActivityPreferences | null {
   };
 }
 
+export function decodeReminders(body: unknown): readonly WaitingReminder[] | null {
+  if (!isRecord(body) || !hasExactly(body, ['reminders']) || !Array.isArray(body.reminders)) return null;
+  const reminders: WaitingReminder[] = [];
+  for (const entry of body.reminders as unknown[]) {
+    if (!isRecord(entry) || !hasExactly(entry, ['id', 'what', 'dueAt', 'version', 'forgotten'])) return null;
+    const { id, what, dueAt, version, forgotten } = entry;
+    if (typeof id !== 'string' || !UUID.test(id) || (what !== null && !isText(what, 400)) || typeof dueAt !== 'string' || !INSTANT.test(dueAt) || !Number.isSafeInteger(version)
+      || typeof forgotten !== 'boolean' || (forgotten && what !== null)) return null;
+    reminders.push({ id, what, dueAt, version: version as number, forgotten });
+  }
+  return reminders;
+}
+
 /** The signed-in Activity client. Built on the AC-01 seam bound to one identity. */
 export class ActivityApiClient {
   constructor(private readonly config: ActivityApiConfig) {}
@@ -311,6 +338,18 @@ export class ActivityApiClient {
 
   async recordStrip(presentedItemId: string | null, settledItemIds: readonly string[]): Promise<boolean> {
     return (await this.status('POST', '/activity/strip', { presentedItemId, settledItemIds })) === 204;
+  }
+
+  async readReminders(): Promise<RemindersOutcome> {
+    const reminders = decodeReminders(await this.request('GET', '/reminders'));
+    return reminders === null ? { kind: 'UNAVAILABLE' } : { kind: 'READ', reminders };
+  }
+
+  /** UNCONFIRMED: no answer came. It may have been cancelled; asking again is harmless. */
+  async cancelReminder({ id, version }: WaitingReminder): Promise<ReminderCancelOutcome> {
+    const body = await this.request('POST', `/reminders/${id}/cancel`, { version });
+    const outcome = isRecord(body) ? body.outcome : undefined;
+    return { kind: outcome === 'CANCELLED' || outcome === 'CHANGED' || outcome === 'GONE' ? outcome : 'UNCONFIRMED' };
   }
 
   async readPreferences(): Promise<ActivityPreferencesOutcome> {

@@ -2171,6 +2171,17 @@ jobs:
       # a yes to the other (negative controls).
       - name: Verify an answer beside a new request (0332) against real PostgreSQL
         run: node --env-file-if-exists=.env database/verify-migration-0332.mjs
+      # R3 WP5 (0340, `QAN-BL-NOTIF-03`): a reminder the person asked for - set, changed, cancelled and fired once by any number of servers, late with its own
+      # time, never after its cancelling; isolation, export, erasure and a negative control.
+      - name: Verify the reminders a person asks for (0340) against real PostgreSQL
+        run: node --env-file-if-exists=.env database/verify-migration-0340.mjs
+      # R3 WP5 (0341): what the person asked to forget never comes back through a reminder, and no reminder is cancelled by it.
+      - name: Verify reminders and forgetting (0341) against real PostgreSQL
+        run: node --env-file-if-exists=.env database/verify-migration-0341.mjs
+      # R3 WP6 (0342, `QAN-BL-REPLAY-SEL-01`): a Replay of several parts, a part left out or joined by asking, and no video of a part while a copy of one is
+      # not proved closed (negative control).
+      - name: Verify a Replay of several parts (0342) against real PostgreSQL
+        run: node --env-file-if-exists=.env database/verify-migration-0342.mjs
       # CROSS-TOPIC-KNOWLEDGE-LINKS-01 (QAN-BL-INTEL-13, AEA-DESIGN-v1 Addenda A-D): the integrity of the corrected Analysis
       # Execution Architecture, composed on committed transactions over two instance connections - S1-S8 (intention then
       # negation, a later turn develops an earlier Reading, related updates, topic change, a correction before an earlier

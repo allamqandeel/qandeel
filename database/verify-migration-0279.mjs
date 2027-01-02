@@ -20,6 +20,7 @@ import pg from 'pg';
 import { ANDEEL_0279_NAMES, formerNames } from './andeel-identity-0279.mjs';
 import { forgottenEvidence0301Applied, withoutWithholding } from './isr-01-0301-anchor.mjs';
 import { before0318, EXPORT_0318 } from './pmc-0318-anchor.mjs';
+import { withoutReplyParts0342 } from './replay-parts-0342-anchor.mjs';
 
 const MIGRATION = readFileSync(new URL('./migrations/0279_andeel_identity_db_rename_v1.sql', import.meta.url), 'utf8');
 const INVERSE = readFileSync(new URL('./andeel-identity/0279_inverse.sql', import.meta.url), 'utf8');
@@ -59,7 +60,7 @@ const bare = (name) => name.slice(name.lastIndexOf('.') + 1);
 async function main() {
   await client.connect();
   stage = 'C1 forward state';
-  const live = await catalogue();
+  let live = await catalogue();
   const present = names(live);
   for (const name of CURRENT) assert.ok(present.has(bare(name)), `C1 ${name} exists`);
   for (const name of FORMER) assert.ok(!present.has(bare(name)), `C1 no ${name} is left`);
@@ -91,6 +92,11 @@ async function main() {
 
   await client.query('BEGIN');
   try {
+    // RE-ANCHORED by R3 WP6 (0342, 2027-01-01; declared): three reply-intent functions learn of several parts. Exactly that is undone in this rolled-back transaction.
+    stage = 'C2 before 0342';
+    const opened = MIGRATION.slice(MIGRATION.indexOf('CREATE OR REPLACE FUNCTION public.open_my_reply_action_v1('));
+    await withoutReplyParts0342((sql) => client.query(sql), rows, opened.slice(0, opened.indexOf(';', opened.search(/^\$function\$/mu)) + 1));
+    live = await catalogue();
     stage = 'C2 rename only';
     await client.query(body(INVERSE));
     const before = await catalogue();
@@ -104,7 +110,7 @@ async function main() {
     const rewritten = [];
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 Stage 5 (0293): a function created after 0279 under the current names has no former
     // body, so the inverse leaves it as it is. Each is named here; verify-migration-0293 proves its behaviour.
-    const createdSince = new Set(['server_open_memory_confirmation_v1']);
+    const createdSince = new Set(['server_open_memory_confirmation_v1', 'replay_parts_v1']); // the second: R3 WP6 (0342), proven by its verifier
     // RE-ANCHORED by INTEL-SEMANTIC-REVIEW-01 ARC 2 Stage 5 (0297; declared): the availability read names no topic named with forgotten words. 0279's generated
     // statements know the body before that one counted edit, so it is compared (here and in C3) with exactly that edit undone.
     const EDITED_SINCE = 'read_my_andeel_capability_availability_v1';

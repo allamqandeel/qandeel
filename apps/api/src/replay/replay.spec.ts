@@ -137,13 +137,13 @@ describe('S7-01 - ReplayService', () => {
       it('opens the whole conversation, a call, a part or one message, sending only the command, the conversation and what was named', async () => {
         await expect(service.open('token', { commandId: COMMAND.toUpperCase(), sessionId: SESSION })).resolves.toEqual({
           outcome: 'OPENED', replayId: REPLAY, versionId: VERSION, momentCount: 4, coverageClass: 'FULL_SOURCE' });
-        expect(repository.open).toHaveBeenLastCalledWith('token', COMMAND, SESSION, null, null, null);
-        await service.open('token', { commandId: COMMAND, sessionId: SESSION, callId: CALL.toUpperCase(), firstTurnId: null, lastTurnId: null });
-        expect(repository.open).toHaveBeenLastCalledWith('token', COMMAND, SESSION, CALL, null, null);
-        await service.open('token', { commandId: COMMAND, sessionId: SESSION, firstTurnId: TURN_B, lastTurnId: TURN_A });
-        expect(repository.open).toHaveBeenLastCalledWith('token', COMMAND, SESSION, null, TURN_B, TURN_A);
-        await service.open('token', { commandId: COMMAND, sessionId: SESSION, callId: CALL, firstTurnId: TURN_A, lastTurnId: TURN_A });
-        expect(repository.open).toHaveBeenLastCalledWith('token', COMMAND, SESSION, CALL, TURN_A, TURN_A);
+        expect(repository.open).toHaveBeenLastCalledWith('token', COMMAND, SESSION, null, null);
+        await service.open('token', { commandId: COMMAND, sessionId: SESSION, callId: CALL.toUpperCase(), parts: null });
+        expect(repository.open).toHaveBeenLastCalledWith('token', COMMAND, SESSION, CALL, null);
+        await service.open('token', { commandId: COMMAND, sessionId: SESSION, parts: [{ firstTurnId: TURN_B, lastTurnId: TURN_A }, { firstTurnId: TURN_A.toUpperCase(), lastTurnId: TURN_A }] });
+        expect(repository.open).toHaveBeenLastCalledWith('token', COMMAND, SESSION, null, [{ firstTurnId: TURN_B, lastTurnId: TURN_A }, { firstTurnId: TURN_A, lastTurnId: TURN_A }]);
+        await service.open('token', { commandId: COMMAND, sessionId: SESSION, callId: CALL, parts: [{ firstTurnId: TURN_A, lastTurnId: TURN_A }] });
+        expect(repository.open).toHaveBeenLastCalledWith('token', COMMAND, SESSION, CALL, [{ firstTurnId: TURN_A, lastTurnId: TURN_A }]);
       });
 
       it.each([
@@ -151,9 +151,12 @@ describe('S7-01 - ReplayService', () => {
         ['a source class', { commandId: COMMAND, sessionId: SESSION, sourceClass: 'SHARED_WORLD' }],
         ['conversation units', { commandId: COMMAND, sessionId: SESSION, unitIds: [SESSION] }],
         ['a range of positions', { commandId: COMMAND, sessionId: SESSION, firstTc: 1, lastTc: 2 }],
-        ['one end of a part alone', { commandId: COMMAND, sessionId: SESSION, firstTurnId: TURN_A }],
-        ['the other end alone', { commandId: COMMAND, sessionId: SESSION, firstTurnId: null, lastTurnId: TURN_A }],
-        ['a malformed turn', { commandId: COMMAND, sessionId: SESSION, firstTurnId: 't1', lastTurnId: TURN_A }],
+        ['one end of a part alone', { commandId: COMMAND, sessionId: SESSION, parts: [{ firstTurnId: TURN_A }] }],
+        ['no part in the parts', { commandId: COMMAND, sessionId: SESSION, parts: [] }],
+        ['more than 100 parts', { commandId: COMMAND, sessionId: SESSION, parts: Array.from({ length: 101 }, () => ({ firstTurnId: TURN_A, lastTurnId: TURN_A })) }],
+        ['the two ends outside the parts', { commandId: COMMAND, sessionId: SESSION, firstTurnId: TURN_A, lastTurnId: TURN_A }],
+        ['the other end alone', { commandId: COMMAND, sessionId: SESSION, parts: [{ firstTurnId: null, lastTurnId: TURN_A }] }],
+        ['a malformed turn', { commandId: COMMAND, sessionId: SESSION, parts: [{ firstTurnId: 't1', lastTurnId: TURN_A }] }],
         ['a malformed call', { commandId: COMMAND, sessionId: SESSION, callId: 7 }],
         ['a malformed command', { commandId: 'c1', sessionId: SESSION }],
         ['no conversation', { commandId: COMMAND }],
@@ -674,7 +677,7 @@ describe('S7-01 - ReplayRepository', () => {
   it('calls exactly the migration 0169 product reads (0209\'s open and moments v2) on the caller\'s token, never a frozen I-06 core, a private function or a retired command', async () => {
     const request = jest.fn().mockResolvedValue([]);
     const repository = new ReplayRepository({ request } as unknown as SupabaseDataApiService);
-    await repository.open('t', COMMAND, SESSION, CALL, TURN_A, TURN_B);
+    await repository.open('t', COMMAND, SESSION, CALL, [{ firstTurnId: TURN_A, lastTurnId: TURN_B }]);
     await repository.capability('t');
     await repository.conversationReplays('t', SESSION);
     await repository.replay('t', REPLAY);
@@ -682,13 +685,12 @@ describe('S7-01 - ReplayRepository', () => {
     await repository.moments('t', REPLAY, VERSION);
     await repository.momentAnalysis('t', REPLAY, VERSION, 2);
     expect(request.mock.calls.map(([token, path]) => [token, path])).toEqual([
-      ['t', 'rpc/open_my_replay_selection_v1'],
+      ['t', 'rpc/open_my_replay_selection_v2'],
       ['t', 'rpc/read_my_replay_capability_v1'], ['t', 'rpc/list_my_conversation_replays_v1'],
       ['t', 'rpc/read_my_replay_v1'], ['t', 'rpc/read_my_replay_version_v1'],
       ['t', 'rpc/read_my_replay_moments_v2'], ['t', 'rpc/read_my_replay_moment_analysis_v4'],
     ]);
-    expect(JSON.parse(request.mock.calls[0][2].body)).toEqual({ p_command_id: COMMAND, p_session_id: SESSION, p_call_id: CALL, p_first_turn_id: TURN_A,
-      p_last_turn_id: TURN_B });
+    expect(JSON.parse(request.mock.calls[0][2].body)).toEqual({ p_command_id: COMMAND, p_session_id: SESSION, p_call_id: CALL, p_parts: [{ first: TURN_A, last: TURN_B }] });
     expect(request.mock.calls[0][2].method).toBe('POST');
     for (const [, , init] of request.mock.calls) expect(Object.keys(JSON.parse(init.body)).some((key) => /user|owner|actor|source_class|unit/u.test(key))).toBe(false);
   });

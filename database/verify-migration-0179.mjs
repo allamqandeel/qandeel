@@ -369,7 +369,7 @@ async function verifyDrafts(f) {
   await asRole('postgres');
   const [{ x }] = await rows('SELECT personal_data_private.build_personal_export_v1($1) x', [f.mohamed]);
   assert.deepEqual(Object.keys(x).sort(), ['account', 'conversations', 'format', 'interactionPreferences', 'matchingAndIntroductions',
-    'memory', 'notYetIncluded', 'preparedAt', 'publicTopicDrafts', 'understanding'], 'D07 one added section');
+    'memory', 'notYetIncluded', 'preparedAt', 'publicTopicDrafts', 'reminders', 'understanding'], 'D07 one added section'); // RE-ANCHORED by R3 WP5 (declared): and 0340's `reminders`
   assert.deepEqual(x.notYetIncluded, ['shared', 'public', 'replay'], 'D07 the not-yet-included list is unchanged');
   const exported = x.publicTopicDrafts.find((d) => d.text === f.body1);
   assert.deepEqual([exported.title, exported.section, exported.state], [f.title1, 'family', 'editing'], 'D07 the draft, as written');

@@ -31,7 +31,8 @@
  *
  * ## The send rules it enforces
  *
- *   - A part is named by its first and last MESSAGE (their turn ids), never by a position: the server reads the
+ *   - A part is named by its first and last MESSAGE (their turn ids), never by a position; several parts of the conversation are
+ *     one Replay (R3 WP6), and what lies between them is left out. The server reads the
  *     conversation as the reader saw it and opens EXACTLY the messages between the two ends - never extended and never
  *     shortened; a human message chosen alone, or at the end of a part, is opened without ANDEEL's answer to it (the
  *     Product Owner's architectural clarification, 2026-12-01, principle 5: exact user selection). The marks and the
@@ -49,6 +50,7 @@ import type {
   ReplayCoverageView,
   ReplayOpenResult,
   ReplayOpenTarget,
+  ReplayPartEnds,
   TemporalHeadResult,
 } from '../runtime-entry';
 import { MAX_TEMPORAL_EVENT_PAGE as REPLAY_EVENTS_PAGE } from '../temporal';
@@ -100,13 +102,15 @@ export interface ReplayCommandAttempt {
   readonly scope: ReplayScope;
   readonly origin: ReplayOpenOrigin;
   readonly target: ReplayOpenTarget;
+  /** R3 WP6: where it starts once it opens (`openFrom`); never sent, and kept for Try again. */
+  readonly startAt?: number;
   /** OPENING while in flight; FAILED when it did not work (Try again is offered). */
   readonly phase: 'OPENING' | 'FAILED';
   /** FAILED only: whether Try again re-issues THIS command id (the server may hold it) or a new one. */
   readonly retrySame: boolean;
 }
 
-/** The part being chosen: its two ends, as message ids — never list positions — so new messages move nothing. */
+/** What is being chosen, as message ids — never list positions — so new messages move nothing. */
 export interface ReplaySelectionState {
   readonly scope: 'PART';
   /**
@@ -114,18 +118,20 @@ export interface ReplaySelectionState {
    * what may be opened: a part is opened by its messages, proven or not.
    */
   readonly proof: 'LOADING' | 'UNAVAILABLE' | AnchorProof;
-  readonly firstId: string | null;
-  readonly lastId: string | null;
-  /** The part as it will open: its ends in the conversation's order, and the messages it holds. */
+  /** Every message chosen, in no order of its own. */
+  readonly chosen: readonly string[];
+  /** A part begun and not yet ended: its first tap. The next tap on another message ends the part there. */
+  readonly anchor: string | null;
+  /** What will open: the chosen messages in the conversation's order, as parts. Null while nothing is chosen. */
   readonly range: ReplayPartView | null;
   readonly problem: ReplaySelectionProblem | null;
   readonly command: ReplayCommandAttempt | null;
 }
 
 export interface ReplayPartView {
-  readonly firstId: string;
-  readonly lastId: string;
-  /** The displayed messages the part holds: exactly those between its two ends, never extended and never shortened. */
+  /** Each run of chosen messages, by its first and last; one unbroken part is one. */
+  readonly parts: readonly ReplayPartEnds[];
+  /** The displayed messages it holds: exactly those chosen, never extended and never shortened. */
   readonly messageIds: readonly string[];
   readonly messageCount: number;
 }
@@ -139,6 +145,8 @@ export interface ReplayOpenHandoff {
   /** The server's count of the messages it holds. */
   readonly momentCount: number;
   readonly origin: ReplayOpenOrigin;
+  /** R3 WP6: the Session Position it starts from (a topic's place, or the words a Reading rests on). Absent: its beginning. */
+  readonly startAt?: number;
 }
 
 // REPLAY-RECOVERY-01 (0209 section 7b; the Product Owner's architectural clarification, 2026-12-01): the S7-03 / S7-04
@@ -170,18 +178,26 @@ export interface ReplayEntryController {
   choose(choice: 'WHOLE' | 'PART'): void;
   /** The whole conversation, from elsewhere (the Analysis's own entry). */
   openWhole(origin: ReplayOpenOrigin): void;
+  /**
+   * R3 WP6: the whole conversation, started at the moment of one Session Position - from a topic, or from words a Reading
+   * rests on. Nothing is left out: what came before is there to go back to.
+   */
+  openFrom(origin: ReplayOpenOrigin, startAt: number): void;
   /** One finished call, entire. */
   openCall(callId: string): void;
   /**
-   * RECOVERY-01 Task 9: the part a reply prepared, between the two turns the server resolved, on the reader's tap. The
-   * server orders the ends and opens exactly what lies between them; it is never opened without the tap.
+   * RECOVERY-01 Task 9: the parts a reply prepared, as the server resolved them, on the reader's tap. The server opens
+   * exactly what they hold; they are never opened without the tap.
    */
-  openPrepared(firstTurnId: string, lastTurnId: string): void;
+  openPrepared(parts: readonly ReplayPartEnds[]): void;
   /** RECOVERY-01 Task 9 v1.1: start choosing a part directly (a part a reply named that the server could not find exactly). */
   choosePart(): void;
-  /** PART only: the first tap names one message; the second makes the range; a third starts again. */
+  /**
+   * PART only (R3 WP6). The first tap begins a part with one message and the second ends it there. After that, a message not
+   * chosen begins another part, and a chosen one is left out.
+   */
   toggle(messageId: string): void;
-  /** PART only: open the part chosen (one message, or more). */
+  /** PART only: open what is chosen (one message, or more). */
   confirm(): void;
   /** Try again after FAILED: the same command where the server may hold it, else a new one. */
   retry(): void;
@@ -229,20 +245,34 @@ export function mintReplayCommandId(): string {
 
 const lower = (id: string) => id.toLowerCase();
 
+/** The displayed messages from one to the other, both included, whichever comes first. */
+function between(displayed: readonly string[], one: string, other: string): readonly string[] {
+  const a = displayed.indexOf(one);
+  const b = displayed.indexOf(other);
+  return a < 0 || b < 0 ? [] : displayed.slice(Math.min(a, b), Math.max(a, b) + 1);
+}
+
 /**
- * The part two ends make, as the server will open it: EXACTLY the displayed messages between them, in the conversation's
- * order (the ends in either order) - never extended to ANDEEL's answer and never shortened (REPLAY-RECOVERY-01; the
- * Product Owner's architectural clarification, 2026-12-01, principle 5). Pure.
+ * What the chosen messages make, as the server will open it: EXACTLY them, in the conversation's order, each unbroken run a
+ * part - never extended to ANDEEL's answer and never shortened (REPLAY-RECOVERY-01; the Product Owner's architectural
+ * clarification, 2026-12-01, principle 5). Pure.
  */
-export function partOf(exchanges: readonly ConversationExchangeView[], firstId: string, lastId: string, openings: readonly ConversationOpeningView[] = []): ReplayPartView | null {
-  const displayed = displayedMessageIds(exchanges, openings);
-  const a = displayed.indexOf(lower(firstId));
-  const b = displayed.indexOf(lower(lastId));
-  if (a < 0 || b < 0) return null;
-  const from = Math.min(a, b);
-  const to = Math.max(a, b);
-  const messageIds = displayed.slice(from, to + 1);
-  return Object.freeze({ firstId: displayed[from]!, lastId: displayed[to]!, messageIds: Object.freeze(messageIds), messageCount: messageIds.length });
+export function partsOf(exchanges: readonly ConversationExchangeView[], chosen: readonly string[], openings: readonly ConversationOpeningView[] = []): ReplayPartView | null {
+  const wanted = new Set(chosen.map(lower));
+  const messageIds: string[] = [];
+  const parts: { firstTurnId: string; lastTurnId: string }[] = [];
+  let open = false;
+  for (const id of displayedMessageIds(exchanges, openings)) {
+    const inside = wanted.has(id);
+    if (inside) {
+      messageIds.push(id);
+      if (open) parts[parts.length - 1]!.lastTurnId = id;
+      else parts.push({ firstTurnId: id, lastTurnId: id });
+    }
+    open = inside;
+  }
+  if (messageIds.length === 0) return null;
+  return Object.freeze({ parts: Object.freeze(parts.map((part) => Object.freeze(part))), messageIds: Object.freeze(messageIds), messageCount: messageIds.length });
 }
 
 type ReplayEventPage = Extract<CommittedEventsResult, { kind: 'READ' }>['events'];
@@ -277,9 +307,9 @@ export function createReplayEntryController(options: ReplayEntryControllerOption
     for (const listener of Array.from(listeners)) listener();
   }
 
-  /** Re-derive the part from its ends and what is displayed now. Never moves an end. */
+  /** Re-derive what will open from what is chosen and what is displayed now. Never moves a choice. */
   function resolved(selection: Omit<ReplaySelectionState, 'range'> & { readonly range?: ReplayPartView | null }): ReplaySelectionState {
-    const range = selection.firstId !== null && selection.lastId !== null ? partOf(exchanges(), selection.firstId, selection.lastId, openings()) : null;
+    const range = partsOf(exchanges(), selection.chosen, openings());
     return Object.freeze({ ...selection, range });
   }
 
@@ -371,7 +401,7 @@ export function createReplayEntryController(options: ReplayEntryControllerOption
 
   function enterPart(): void {
     selectionGeneration += 1;
-    setSelection(resolved({ scope: 'PART', proof: 'LOADING', firstId: null, lastId: null, problem: null, command: null }));
+    setSelection(resolved({ scope: 'PART', proof: 'LOADING', chosen: [], anchor: null, problem: null, command: null }));
     update({ menu: null, notice: null, command: null });
     startProof(selectionGeneration);
   }
@@ -412,7 +442,7 @@ export function createReplayEntryController(options: ReplayEntryControllerOption
       case 'OPENED': {
         const opened: ReplayOpenHandoff = Object.freeze({
           sessionId, replayId: result.answer.replayId, versionId: result.answer.versionId, coverage: result.answer.coverage,
-          momentCount: result.answer.momentCount, origin: attempt.origin,
+          momentCount: result.answer.momentCount, origin: attempt.origin, ...(attempt.startAt === undefined ? {} : { startAt: attempt.startAt }),
         });
         if (attempt.scope === 'PART') selectionGeneration += 1;
         update({ opened, command: null, notice: null, ...(attempt.scope === 'PART' ? { selection: null } : {}) });
@@ -442,8 +472,8 @@ export function createReplayEntryController(options: ReplayEntryControllerOption
     }
   }
 
-  function openNew(scope: ReplayScope, origin: ReplayOpenOrigin, target: ReplayOpenTarget): void {
-    issue({ id: newId(), scope, origin, target, phase: 'OPENING', retrySame: false });
+  function openNew(scope: ReplayScope, origin: ReplayOpenOrigin, target: ReplayOpenTarget, startAt?: number): void {
+    issue({ id: newId(), scope, origin, target, ...(startAt === undefined ? {} : { startAt }), phase: 'OPENING', retrySame: false });
   }
 
   return {
@@ -484,18 +514,25 @@ export function createReplayEntryController(options: ReplayEntryControllerOption
       update({ menu: null, selection: null });
       openNew('WHOLE', origin, { kind: 'WHOLE' });
     },
+    openFrom(origin, startAt) {
+      // The act itself is where the server decides; the gate is not waited for (a conversation just opened has not read it yet).
+      if (!live() || state.command?.phase === 'OPENING') return;
+      selectionGeneration += 1;
+      update({ menu: null, selection: null });
+      openNew('WHOLE', origin, { kind: 'WHOLE' }, startAt);
+    },
     openCall(callId) {
       if (!live() || !hintOpen || state.command?.phase === 'OPENING') return;
       selectionGeneration += 1;
       update({ menu: null, selection: null });
       openNew('CALL', 'CONVERSATION', { kind: 'CALL', callId: lower(callId) });
     },
-    openPrepared(firstTurnId, lastTurnId) {
+    openPrepared(parts) {
       // The capability was re-read by the server when the reader opened the prepared action; the open act checks it again.
       if (!live() || state.command?.phase === 'OPENING') return;
       selectionGeneration += 1;
       update({ menu: null, selection: null });
-      openNew('PREPARED', 'CONVERSATION', { kind: 'PART', firstTurnId: lower(firstTurnId), lastTurnId: lower(lastTurnId) });
+      openNew('PREPARED', 'CONVERSATION', { kind: 'PART', parts: parts.map((part) => ({ firstTurnId: lower(part.firstTurnId), lastTurnId: lower(part.lastTurnId) })) });
     },
     choosePart() {
       if (!live() || state.status !== 'AVAILABLE' || state.selection !== null || state.command?.phase === 'OPENING') return;
@@ -505,24 +542,26 @@ export function createReplayEntryController(options: ReplayEntryControllerOption
       const selection = state.selection;
       if (!live() || selection === null || selection.command?.phase === 'OPENING') return;
       const id = lower(messageId);
-      if (!displayedMessageIds(exchanges(), openings()).includes(id)) return;
-      const { firstId, lastId } = selection;
-      const next = firstId === null || firstId !== lastId ? { firstId: id, lastId: id } : { firstId, lastId: id };
+      const displayed = displayedMessageIds(exchanges(), openings());
+      if (!displayed.includes(id)) return;
+      const { chosen, anchor } = selection;
+      const next = anchor !== null && displayed.includes(anchor) ? { chosen: [...new Set([...chosen, ...between(displayed, anchor, id)])], anchor: null }
+        : chosen.includes(id) ? { chosen: chosen.filter((other) => other !== id), anchor: null }
+          : { chosen: [...chosen, id], anchor: id };
       setSelection(resolved({ ...selection, ...next, problem: null, command: null }));
     },
     confirm() {
       const selection = state.selection;
       if (!live() || selection === null || selection.command?.phase === 'OPENING' || selection.range === null) return;
-      if (selection.firstId === null || selection.lastId === null) return;
-      // The reader's own two ends: the server orders them and opens exactly what lies between them.
-      openNew('PART', 'CONVERSATION', { kind: 'PART', firstTurnId: selection.firstId, lastTurnId: selection.lastId });
+      // The reader's own choice: the server opens exactly it.
+      openNew('PART', 'CONVERSATION', { kind: 'PART', parts: selection.range.parts });
     },
     retry() {
       if (!live()) return;
       const attempt = state.selection?.command ?? state.command;
       if (attempt === null || attempt === undefined || attempt.phase !== 'FAILED') return;
       if (attempt.retrySame) issue(attempt);
-      else openNew(attempt.scope, attempt.origin, attempt.target);
+      else openNew(attempt.scope, attempt.origin, attempt.target, attempt.startAt);
     },
     cancel() {
       const selection = state.selection;

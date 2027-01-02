@@ -106,15 +106,15 @@ import type { TopicConversation, TopicConversationsCursor } from '@andeel/runtim
 
 import {
   conversationCatalogCopy, conversationDisplayName, conversationWhenOf, followCurrentWorldFreshness, understandingDeletionCopy,
-  type ConversationSwitchOutcome, type ConversationSwitchTarget, type CurrentPersonalWorldController, type UnderstandingDeletionResult,
+  type ConversationSwitchOutcome, type CurrentPersonalWorldController, type UnderstandingDeletionResult,
 } from '../../conversation';
 import { heldContextEntry, inspectionRequestOf } from '../projection/projection-coordinator';
 import { knowledgeAhead, type KnowledgeRevisionSource } from '../../temporal';
-import { OpenMatters, ReadingWords } from './KnowledgeWords';
+import { OpenMatters, ReadingWords, ReplayFromHere, ReplayFromHereContext } from './KnowledgeWords';
 import { PeekDeleteAct } from './PeekDeleteAct';
 import { TopicCorrectionActs, QuietNotesStrip, useKnowledgeCorrections } from './TopicCorrectionActs';
 import { TopicKnowledgeList } from './TopicKnowledgeList';
-import type { IntegrationSessionRuntime } from '../runtime/integration-runtime';
+import type { IntegrationSessionRuntime, IntegrationSwitchTarget } from '../runtime/integration-runtime';
 import type { ProductLocale } from '../locale/product-locale';
 import { TIMELINE_TRACK_DEPTH, trackFromDisclosure } from '../timeline/disclosed-track-source';
 
@@ -155,7 +155,7 @@ export interface LivingAnalysisMapProps {
    * SEMANTIC-ZOOM-RICHNESS-01 CP-2 (E-A / E-B; supersedes Slice A's `onOpenSource`): open another conversation of the
    * person's - with a `land`, INSIDE its analysis at the topic's position, the topic inspected and framed.
    */
-  readonly onOpenConversation?: (target: Extract<ConversationSwitchTarget, { readonly kind: 'OPEN' }>) => Promise<ConversationSwitchOutcome>;
+  readonly onOpenConversation?: (target: Extract<IntegrationSwitchTarget, { readonly kind: 'OPEN' }>) => Promise<ConversationSwitchOutcome>;
   /** S5-03B R1 — the Analysis top band (the way back to the Conversation), drawn by the surface above the world. */
   readonly top?: LivingAnalysisTopBand | null;
   /** COSMOS-INT-01: the stage's slow drift at rest is paused while a live call shares this surface (the call path is protected). */
@@ -543,6 +543,18 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
     if (sessionId === bundle.sessionId) { setMode('SESSION'); return; }
     if (onOpenConversation !== undefined) void onOpenConversation({ kind: 'OPEN', sessionId }).then((outcome) => { if (outcome === 'BUSY') setOpenBusy(focusedCurrent); });
   }, [bundle.sessionId, focusedCurrent, onOpenConversation]);
+  /**
+   * R3 WP6: from a topic, or from words a Reading rests on, to that place in Replay. Here it opens over this very surface, so
+   * closing it returns to the same place. In another conversation it is the switch a topic's opening makes: from the CURRENT
+   * world that conversation's analysis opens at the topic under the Replay, and Back returns to this CURRENT context.
+   */
+  const replayState = useSyncExternalStore(runtime.replayEntry.subscribe, runtime.replayEntry.getState);
+  const replayFrom = useCallback((at: { readonly sessionId: string; readonly sp: number }) => {
+    if (at.sessionId === bundle.sessionId) { runtime.replayEntry.openFrom('ANALYSIS', at.sp); return Promise.resolve('SWITCHED' as const); }
+    if (onOpenConversation === undefined) return Promise.resolve('NOT_READY' as const);
+    const land = mode === 'CURRENT' && focusedCurrent !== null ? { land: { sp: at.sp, threadId: focusedCurrent, back: currentOwner.it.held() } } : {};
+    return onOpenConversation({ kind: 'OPEN', sessionId: at.sessionId, sp: at.sp, replay: { startAt: at.sp }, ...land });
+  }, [bundle.sessionId, currentOwner, focusedCurrent, mode, onOpenConversation, runtime.replayEntry]);
   const openFromCurrent = useCallback((threadId: string, sessionId: string, sp: number) => openTopic(threadId, sessionId, sp, true), [openTopic]);
   const openFromSession = useCallback((threadId: string, sessionId: string, sp: number) => openTopic(threadId, sessionId, sp, false), [openTopic]);
 
@@ -599,6 +611,7 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
     // top band, with the approved rail (the disclosed Timeline, the orientation line above it, the Live edge) and the
     // compact contextual controls (the T-07 return acts, the context choice) in the stage's own chrome. The composition
     // brings no timeline row and no chrome band: the stage occupies the reclaimed area (Contract v1.3 §14 C-6).
+    <ReplayFromHereContext.Provider value={replayState.status === 'AVAILABLE' ? replayFrom : null}>
     <LivingAnalysisSurface
       insets={insets}
       fontScale={fontScale}
@@ -708,6 +721,7 @@ export function LivingAnalysisMap({ runtime, locale, insets, fontScale, envelope
       chrome={() => null}
       after={onComposed !== undefined && settledWithoutMap ? <ComposedMark onComposed={onComposed} /> : null}
     />
+    </ReplayFromHereContext.Provider>
   );
 }
 
@@ -945,7 +959,7 @@ function PersonalPeek({ store, chrome, context, language, bottomInset, cover, ch
         extra={actsThread === null ? null : (
           <TopicNameActs key={actsThread.id} current={actsThread.name.source === 'USER_ALIAS' ? actsThread.name.text : null} language={language}
             onAlias={onAlias === undefined ? null : async (alias: string) => onAlias(actsThread.id, alias)}
-            onOpenSource={openSource} declined={busy === actsThread.id} />
+            onOpenSource={openSource} declined={busy === actsThread.id} origin={actsThread.origin} />
         )} />
       {related}
     </CosmosPeekScroll>
@@ -1047,7 +1061,7 @@ function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips,
               extra={(
                 <TopicNameActs key={thread.id} current={thread.name.source === 'USER_ALIAS' ? thread.name.text : null} language={language}
                   onAlias={onAlias === undefined ? null : async (alias: string) => onAlias(thread.id, alias)}
-                  onOpenSource={openSource} declined={busy === thread.id} />
+                  onOpenSource={openSource} declined={busy === thread.id} origin={source} />
               )} />
             <OpenMatters key={`open:${thread.id}`} world={world} threadId={thread.id} language={language} knowledge={knowledge} testID={PERSONAL_NOT_CLEAR_YET_TEST_ID} />
             <CosmosRelatedTopics key={`related:${thread.id}`} owner={seam} language={language} unnamed={copy.topicUnnamed} onGo={goTo} />
@@ -1078,7 +1092,9 @@ function CurrentStage({ owner: seam, world, glass, language, driftPaused, chips,
 }
 
 /** The name's acts (COSMOS E-2 Slice A): name / rename the topic in the person's own words, and open where it began. */
-function TopicNameActs({ current, language, onAlias, onOpenSource, declined = false }: {
+function TopicNameActs({ current, language, onAlias, onOpenSource, declined = false, origin }: {
+  /** R3 WP6: where the topic began, as a place in Replay; none once that conversation was deleted. */
+  readonly origin: { readonly sessionId: string; readonly sp: number } | null;
   readonly current: string | null; readonly language: ProductLocale['language'];
   readonly onAlias: ((alias: string) => Promise<boolean>) | null; readonly onOpenSource: (() => void) | null;
   /** SEMANTIC-ZOOM-RICHNESS-01 CP-2: the switch was declined (a message is being sent, or a call is up): said, in the approved words. */
@@ -1133,6 +1149,7 @@ function TopicNameActs({ current, language, onAlias, onOpenSource, declined = fa
               <View style={peekStyles.chip}><Text style={peekStyles.chipText}>{copy.openSource}</Text></View>
             </Pressable>
           )}
+          {origin === null ? null : <ReplayFromHere at={origin} about={null} language={language} testID={`${PERSONAL_PEEK_TEST_ID}:replay`} />}
           {declined ? <Text testID={`${PERSONAL_PEEK_TEST_ID}:busy`} style={peekStyles.chipText}>{conversationCatalogCopy(language).busy}</Text> : null}
         </>
       )}

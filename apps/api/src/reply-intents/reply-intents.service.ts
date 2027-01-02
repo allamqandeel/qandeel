@@ -60,8 +60,8 @@ export type ReplyActionOpenView =
     readonly targetPosition: number | null;
     /** OPEN_TOPIC / a resolved topic part: the person's own topic. */
     readonly topicId: string | null;
-    /** A resolved REPLAY / VIDEO_EXPORT part: the range of the Personal Replay's own source turns. */
-    readonly range: { readonly firstTurnId: string; readonly lastTurnId: string } | null;
+    /** A resolved REPLAY / VIDEO_EXPORT: its parts, each by its first and last message, in the conversation's order (0342). */
+    readonly parts: readonly { readonly firstTurnId: string; readonly lastTurnId: string }[] | null;
   }
   | { readonly outcome: 'NOT_AVAILABLE_NOW' | 'DISMISSED' | 'UNAVAILABLE' };
 
@@ -160,18 +160,16 @@ export class ReplyIntentsService {
     const kind = actionKind(row.action_kind);
     const params = decodeParams(row.action_params);
     const resolution = decodeResolution(row.resolution);
-    const first = optionalId(row.replay_first_turn_id);
-    const last = optionalId(row.replay_last_turn_id);
+    const parts = decodeParts(row.replay_parts);
     const targetSessionId = optionalId(row.target_session_id);
     const topicId = optionalId(row.target_thread_id);
     const targetPosition = row.target_sp === null ? null : Number.isSafeInteger(row.target_sp) && (row.target_sp as number) >= 0 ? row.target_sp as number : undefined;
     if (row.outcome !== 'OPENED' || kind === null || params === null || typeof row.session_id !== 'string' || resolution === undefined
-      || first === undefined || last === undefined || (first === null) !== (last === null)
+      || parts === undefined
       || targetSessionId === undefined || topicId === undefined || targetPosition === undefined) {
       throw new ServiceUnavailableException('Action could not be opened.');
     }
-    return { outcome: 'OPENED', kind, params, sessionId: row.session_id, resolution, targetSessionId, targetPosition, topicId,
-      range: first !== null && last !== null ? { firstTurnId: first, lastTurnId: last } : null };
+    return { outcome: 'OPENED', kind, params, sessionId: row.session_id, resolution, targetSessionId, targetPosition, topicId, parts };
   }
 
   async dismiss(accessToken: string, sourceTurnId: string): Promise<{ readonly outcome: 'DISMISSED' }> {
@@ -299,6 +297,19 @@ const optionalId = (value: unknown): string | null | undefined =>
 
 const decodeResolution = (value: unknown): ReplyActionResolution | undefined =>
   value === null || value === undefined ? null : value === 'RESOLVED' || value === 'UNRESOLVED' ? value : undefined;
+
+/** The parts as 0342 answers them; undefined when they are not exactly that. */
+function decodeParts(value: unknown): readonly { readonly firstTurnId: string; readonly lastTurnId: string }[] | null | undefined {
+  if (value === null) return null;
+  if (!Array.isArray(value) || value.length < 1) return undefined;
+  const out: { firstTurnId: string; lastTurnId: string }[] = [];
+  for (const part of value as unknown[]) {
+    const { first, last } = (part ?? {}) as Record<string, unknown>;
+    if (typeof first !== 'string' || typeof last !== 'string' || !UUID.test(first) || !UUID.test(last)) return undefined;
+    out.push({ firstTurnId: first, lastTurnId: last });
+  }
+  return out;
+}
 
 function decodeParams(value: unknown): Record<string, ActionParamValue> | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;

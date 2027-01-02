@@ -28,6 +28,8 @@ describe('forgotten words (0297)', () => {
     expect(forgottenWordsData(scope)).toContain('"kept":[{"ref":"K1","kind":"FACT","text":"أخته انفصلت"},{"ref":"K2","kind":"UNDERSTANDING","text":"قلقان على أخته","asked":true}]');
     expect(forgottenWordsData(scope)).not.toMatch(/"m1"|"r1"/u);
     expect(forgottenItems('{"kept":["K1","K1"]}', scope)).toEqual(['m1']);
+    // R3 WP5 (0341): what they asked to be reminded of is kept too.
+    expect(forgottenWordsData({ ...scope, kept: [{ id: 'z', kind: 'REMINDER', content: 'أكلّم أختي' }] })).toContain('"kept":[{"ref":"K1","kind":"REMINDER","text":"أكلّم أختي"}]');
     expect(forgottenItems('{"kept":[]}', scope)).toEqual([]);
     for (const answer of ['not json', '{}', '{"kept":["K3"]}', '{"kept":["M1"]}', '{"kept":[1]}']) expect(forgottenItems(answer, scope)).toBeNull();
   });

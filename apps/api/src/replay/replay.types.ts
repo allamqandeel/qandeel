@@ -230,6 +230,12 @@ export type ReplayMomentAnalysisView =
  * to save and no further step. `RECORDING_UNAVAILABLE` says an original voice can no longer be played; it is never
  * replaced by synthesis or a transcript. `CHANGED` / `SOURCE_CHANGED` say the conversation moved while opening: open again.
  */
+/** R3 WP6 (0342): one part of a conversation, by its first and last message, in either order. */
+export interface ReplayPartEnds {
+  readonly firstTurnId: string;
+  readonly lastTurnId: string;
+}
+
 export type ReplayOpenRefusal = 'NOT_AVAILABLE_NOW' | 'UNAVAILABLE' | 'RECORDING_UNAVAILABLE' | 'CHANGED' | 'SOURCE_CHANGED' | 'COMMAND_CONFLICT';
 
 export type ReplayOpenView =

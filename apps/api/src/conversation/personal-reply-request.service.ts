@@ -20,6 +20,8 @@ import {
   type PersonalKnowledgeTurn, type PersonalReplyKnowledgeSupply, type ReplyContinuityReader, type SuppliedPersonalKnowledge,
 } from './personal-reply-request.types';
 import { CONVERSATION_READ_PAGE } from './context-builder.service';
+import { remindersMoment } from '../reminders/reminders.service';
+import { REPLY_REMINDERS, type ReplyReminders, type ReplyRemindersReader } from '../reminders/reminders.types';
 import { withSaidElsewhere } from './said-elsewhere';
 import { NO_CONTINUITY, replyMoment, type ReplyContinuity } from './reply-moment';
 import { suppliedMemoryQuestion } from '../memory/memory-control.service';
@@ -60,6 +62,8 @@ export interface AssembledPersonalReply extends IntegratedContextAssemblyResult 
   readonly instructed: boolean;
   /** Nothing in the request rests on what is stored about the person, beyond what the conversation itself says (0317). */
   readonly givenNothing: boolean;
+  /** R3 WP5: the reminders this reply was told of, so that what it says of one of them names the right one. */
+  readonly reminders?: ReplyReminders;
 }
 
 export interface OpenPersonalReply {
@@ -88,6 +92,7 @@ export class PersonalReplyRequestService {
     @Optional() @Inject(REPLY_CONTINUITY) private readonly continuity?: ReplyContinuityReader,
     @Optional() private readonly cognition?: CognitionGateService,
     @Optional() private readonly providerDisclosure?: ProviderDisclosureGateService,
+    @Optional() @Inject(REPLY_REMINDERS) private readonly reminders?: ReplyRemindersReader,
   ) {}
 
   open(turn: Omit<PersonalKnowledgeTurn, 'covered'>): OpenPersonalReply {
@@ -96,13 +101,15 @@ export class PersonalReplyRequestService {
     const disclosure = this.providerDisclosure?.replyGate(turn.userId);
     const known = this.readKnowledge({ ...turn, ...(gate ? { covered: gate.answer } : {}) });
     const continuity = this.readContinuity(turn);
+    const asked = this.readReminders(turn);
     // Handled at once, so a failure that settles before the join is never unhandled; the join still sees the original.
     known.catch(() => undefined);
     return {
       disclosure,
       withoutForgotten: (exchanges) => (exchanges.length === 0 ? Promise.resolve([]) : continuity.then((history) => withoutForgotten(exchanges, forgottenFrom(history)))),
       assemble: async (input) => {
-        const [found, history] = await Promise.all([known, continuity]);
+        const [found, history, reminders] = await Promise.all([known, continuity, asked]);
+        const waiting = remindersMoment(reminders);
         const { permission, sinceOpened } = await standsNow(gate, found.refused === true);
         const withdrawn = permission?.state === 'WITHDRAWN';
         // What was read before the withdrawal is not used after it: neither the knowledge nor the exchanges that repeat it.
@@ -137,7 +144,7 @@ export class PersonalReplyRequestService {
             now, ...(turn.timeZone !== undefined ? { timeZone: turn.timeZone } : {}), topics: replyKnowledgeTopics(input.capabilities.topics, gate),
             // What the app kept or forgot is analysed knowledge as well: told only to a covered reply.
             continuity: { ...history, ...(turn.heardUnsurely ? { heardUnsurely: turn.heardUnsurely } : {}), ...(covered ? {} : { outcomes: [] }) },
-            ...(openQuestion ? { openQuestion } : {}),
+            ...(openQuestion ? { openQuestion } : {}), ...(waiting ? { reminders: waiting } : {}),
           }),
           locale: resolveConversationLocale({ currentUserContent: turn.content, preferences: input.preferences }),
           latencyBudgetMs: input.latencyBudgetMs,
@@ -150,7 +157,7 @@ export class PersonalReplyRequestService {
         const { moment: told } = assembled.request.personalReply!;
         const givenNothing = handles.size === 0 && placed.length === 0 && turnInstruction === undefined && !(supplied.elsewhere?.length)
           && !(told?.topics || told?.youBegan || told?.sinceYourLastReply || told?.changes || told?.notWorkedThrough || told?.openQuestion?.to || told?.openQuestion?.options?.some(({ text }) => text !== undefined));
-        return { ...assembled, instructed: turnInstruction !== undefined, givenNothing, supplied: [...supplied.handles, ...(supplied.borrowed?.(handles) ?? [])].filter(({ h }) => handles.has(h)).map((handle) => {
+        return { ...assembled, ...(reminders ? { reminders } : {}), instructed: turnInstruction !== undefined, givenNothing, supplied: [...supplied.handles, ...(supplied.borrowed?.(handles) ?? [])].filter(({ h }) => handles.has(h)).map((handle) => {
           const said = assembled.inConversation.get(handle.h);
           return said === undefined ? handle : { ...handle, said };
         }) };
@@ -178,6 +185,15 @@ export class PersonalReplyRequestService {
     const source = this.continuity;
     if (!source) return Promise.resolve(NO_CONTINUITY);
     return within(this.engine('reply_continuity', () => source.read(turn)).catch(() => UNREAD_CONTINUITY), REPLY_CONTINUITY_WAIT_MS, UNREAD_CONTINUITY);
+  }
+
+  /** R3 WP5: the reminders they asked for. Not analysed knowledge, so no consent stands before them. Unread is told as unread, never as none. */
+  private readReminders(turn: Omit<PersonalKnowledgeTurn, 'covered'>): Promise<ReplyReminders | undefined> {
+    const source = this.reminders;
+    if (!source) return Promise.resolve(undefined);
+    const { timeZone } = turn;
+    if (timeZone === undefined) return Promise.resolve('UNREAD');
+    return within<ReplyReminders>(this.engine('reply_reminders', () => source.read(turn.userId, timeZone)).catch(() => 'UNREAD' as const), REPLY_CONTINUITY_WAIT_MS, 'UNREAD');
   }
 
   private record(outcome: string): void {

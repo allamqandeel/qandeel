@@ -29,10 +29,10 @@ export interface ReplyActionSurfaces {
   readonly canDraftPublic: () => boolean;
   readonly publicDraft: (words: { readonly title: string; readonly text: string }) => void;
   /**
-   * The Replay player on the whole conversation (null) or on the resolved part, in the conversation it belongs to
+   * The Replay player on the whole conversation (null) or on the resolved parts, in the conversation it belongs to
    * (`sessionId`, which may be another of the reader's conversations); a video is created there, by the reader.
    */
-  readonly replay: (range: { readonly firstTurnId: string; readonly lastTurnId: string } | null, sessionId: string) => void;
+  readonly replay: (parts: ReplyActionTarget['parts'], sessionId: string) => void;
   /** The Replay's own choice of part, in this conversation: a part the server could not find exactly. */
   readonly choosePart: () => void;
 }
@@ -67,8 +67,8 @@ export function routeReplyAction(target: ReplyActionTarget, surfaces: ReplyActio
     case 'REPLAY':
     case 'VIDEO_EXPORT': {
       if (target.resolution === 'UNRESOLVED') return open(surfaces.choosePart);
-      if (target.range === null) return target.params.part === 'whole' ? open(() => surfaces.replay(null, target.sessionId)) : false;
-      return open(() => surfaces.replay(target.range, target.targetSessionId ?? target.sessionId));
+      if (target.parts === null) return target.params.part === 'whole' ? open(() => surfaces.replay(null, target.sessionId)) : false;
+      return open(() => surfaces.replay(target.parts, target.targetSessionId ?? target.sessionId));
     }
     default: return false;
   }

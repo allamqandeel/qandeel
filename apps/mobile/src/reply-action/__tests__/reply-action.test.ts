@@ -75,33 +75,33 @@ describe('POST /andeel-actions/:sourceTurnId/open | dismiss', () => {
   it('opens with exactly what the server named; a closed capability, a set-aside action and an unknown one open nothing', async () => {
     const { http, api } = client();
     const recent = { resolution: 'RESOLVED', targetSessionId: SESSION_A, targetPosition: null, topicId: null } as const;
-    http.on('/open', () => ({ status: 200, body: { outcome: 'OPENED', kind: 'REPLAY', params: { part: 'recent', exchanges: 2 }, sessionId: SESSION_A, ...recent, range: { firstTurnId: FIRST, lastTurnId: LAST } } }));
-    expect(await api.open(TURN)).toEqual({ kind: 'OPEN', sourceTurnId: TURN, action: 'REPLAY', params: { part: 'recent', exchanges: 2 }, sessionId: SESSION_A, ...recent, range: { firstTurnId: FIRST, lastTurnId: LAST } });
+    http.on('/open', () => ({ status: 200, body: { outcome: 'OPENED', kind: 'REPLAY', params: { part: 'recent', exchanges: 2 }, sessionId: SESSION_A, ...recent, parts: [{ firstTurnId: FIRST, lastTurnId: LAST }] } }));
+    expect(await api.open(TURN)).toEqual({ kind: 'OPEN', sourceTurnId: TURN, action: 'REPLAY', params: { part: 'recent', exchanges: 2 }, sessionId: SESSION_A, ...recent, parts: [{ firstTurnId: FIRST, lastTurnId: LAST }] });
     expect(http.calls[0]!.url).toBe(`${BASE}/andeel-actions/${TURN}/open`);
     expect(http.calls[0]!.method).toBe('POST');
 
     expect(decodeReplyActionOpen({ outcome: 'NOT_AVAILABLE_NOW' })).toEqual({ kind: 'NOT_AVAILABLE_NOW' });
     expect(decodeReplyActionOpen({ outcome: 'DISMISSED' })).toEqual({ kind: 'DISMISSED' });
-    const opened = { outcome: 'OPENED', kind: 'OPEN_MY_WORLD', params: {}, sessionId: SESSION_A, ...NONE, range: null };
-    expect(decodeReplyActionOpen(opened)).toEqual({ kind: 'OPEN', action: 'OPEN_MY_WORLD', params: {}, sessionId: SESSION_A, ...NONE, range: null });
+    const opened = { outcome: 'OPENED', kind: 'OPEN_MY_WORLD', params: {}, sessionId: SESSION_A, ...NONE, parts: null };
+    expect(decodeReplyActionOpen(opened)).toEqual({ kind: 'OPEN', action: 'OPEN_MY_WORLD', params: {}, sessionId: SESSION_A, ...NONE, parts: null });
     // v1.1: a topic, in another conversation, at the position the server resolved; an unresolved part names nothing.
     const topic = { ...opened, kind: 'OPEN_TOPIC', params: { topic: 'التكلفة' }, resolution: 'RESOLVED', targetSessionId: OTHER, targetPosition: 7, topicId: THREAD };
-    expect(decodeReplyActionOpen(topic)).toEqual({ kind: 'OPEN', action: 'OPEN_TOPIC', params: { topic: 'التكلفة' }, sessionId: SESSION_A, resolution: 'RESOLVED', targetSessionId: OTHER, targetPosition: 7, topicId: THREAD, range: null });
+    expect(decodeReplyActionOpen(topic)).toEqual({ kind: 'OPEN', action: 'OPEN_TOPIC', params: { topic: 'التكلفة' }, sessionId: SESSION_A, resolution: 'RESOLVED', targetSessionId: OTHER, targetPosition: 7, topicId: THREAD, parts: null });
     const part = { ...opened, kind: 'REPLAY', params: { part: 'topic', topic: 'حاجة' }, resolution: 'UNRESOLVED' };
-    expect(decodeReplyActionOpen(part)).toMatchObject({ kind: 'OPEN', resolution: 'UNRESOLVED', range: null, targetSessionId: null });
+    expect(decodeReplyActionOpen(part)).toMatchObject({ kind: 'OPEN', resolution: 'UNRESOLVED', parts: null, targetSessionId: null });
     for (const odd of [
       { ...opened, kind: 'OPEN_URL' },
       { ...opened, params: { command: 'rm -rf' } },
       { ...opened, sessionId: 'not-a-session' },
       // A recent part always carries its range; nothing else does.
-      { ...opened, kind: 'REPLAY', params: { part: 'recent', exchanges: 2 }, range: null },
-      { ...opened, range: { firstTurnId: FIRST, lastTurnId: LAST } },
+      { ...opened, kind: 'REPLAY', params: { part: 'recent', exchanges: 2 }, parts: null },
+      { ...opened, parts: [{ firstTurnId: FIRST, lastTurnId: LAST }] },
       // v1.1: each kind carries exactly what the server resolved for it.
       { ...topic, resolution: 'UNRESOLVED' },
       { ...topic, topicId: null },
       { ...topic, targetSessionId: 'not-a-session' },
       { ...topic, targetPosition: -1 },
-      { ...part, range: { firstTurnId: FIRST, lastTurnId: LAST } },
+      { ...part, parts: [{ firstTurnId: FIRST, lastTurnId: LAST }] },
       { ...part, resolution: 'RESOLVED' },
       { ...opened, resolution: 'RESOLVED' },
       { ...opened, topicId: THREAD },
@@ -115,9 +115,9 @@ describe('POST /andeel-actions/:sourceTurnId/open | dismiss', () => {
   });
 
   it('v1.2 (FIX-3): a part the reader chooses opens with no range, as their own choice; anything else is FAILED', async () => {
-    const chosen = { outcome: 'OPENED', kind: 'VIDEO_EXPORT', params: { part: 'choose' }, sessionId: SESSION_A, ...NONE, resolution: 'UNRESOLVED', range: null };
-    expect(decodeReplyActionOpen(chosen)).toMatchObject({ kind: 'OPEN', action: 'VIDEO_EXPORT', resolution: 'UNRESOLVED', range: null, targetSessionId: null, topicId: null });
-    for (const odd of [{ ...chosen, resolution: 'RESOLVED' }, { ...chosen, range: { firstTurnId: FIRST, lastTurnId: LAST } }, { ...chosen, targetSessionId: OTHER },
+    const chosen = { outcome: 'OPENED', kind: 'VIDEO_EXPORT', params: { part: 'choose' }, sessionId: SESSION_A, ...NONE, resolution: 'UNRESOLVED', parts: null };
+    expect(decodeReplyActionOpen(chosen)).toMatchObject({ kind: 'OPEN', action: 'VIDEO_EXPORT', resolution: 'UNRESOLVED', parts: null, targetSessionId: null, topicId: null });
+    for (const odd of [{ ...chosen, resolution: 'RESOLVED' }, { ...chosen, parts: [{ firstTurnId: FIRST, lastTurnId: LAST }] }, { ...chosen, targetSessionId: OTHER },
       { ...chosen, topicId: THREAD }, { ...chosen, resolution: null }]) expect(decodeReplyActionOpen(odd)).toEqual({ kind: 'FAILED' });
   });
 
@@ -152,7 +152,7 @@ describe('POST /andeel-actions/:sourceTurnId/open | dismiss', () => {
 
 describe('the reader-side controller', () => {
   it('opens only on the call, executes once what the server answered, and says when nothing could open', async () => {
-    const target = { kind: 'OPEN' as const, action: 'OPEN_MY_WORLD' as const, params: {}, sessionId: SESSION_A, ...NONE, range: null };
+    const target = { kind: 'OPEN' as const, action: 'OPEN_MY_WORLD' as const, params: {}, sessionId: SESSION_A, ...NONE, parts: null };
     const api = { open: jest.fn().mockResolvedValue(target), dismiss: jest.fn().mockResolvedValue(true) };
     const execute = jest.fn().mockReturnValue(true);
     const controller = createReplyActionController({ api, execute, isCurrent: () => true });
@@ -195,7 +195,7 @@ describe('the reader-side controller', () => {
 
   it('a retired generation changes nothing', async () => {
     let current = true;
-    const api = { open: jest.fn().mockResolvedValue({ kind: 'OPEN', action: 'OPEN_MY_WORLD', params: {}, sessionId: SESSION_A, ...NONE, range: null }), dismiss: jest.fn() };
+    const api = { open: jest.fn().mockResolvedValue({ kind: 'OPEN', action: 'OPEN_MY_WORLD', params: {}, sessionId: SESSION_A, ...NONE, parts: null }), dismiss: jest.fn() };
     const execute = jest.fn().mockReturnValue(true);
     const controller = createReplyActionController({ api, execute, isCurrent: () => current });
     controller.open(TURN);

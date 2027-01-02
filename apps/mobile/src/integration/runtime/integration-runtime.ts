@@ -127,9 +127,11 @@ import {
   createActivityAttentionController,
   createActivityFeedController,
   createActivityPreferencesController,
+  createRemindersController,
   type ActivityAttentionController,
   type ActivityFeedController,
   type ActivityPreferencesController,
+  type RemindersController,
 } from '../../activity';
 import {
   createAppearanceAuthority,
@@ -176,7 +178,7 @@ import { createCallListening, createReplayAudio, createPlaybackOwner, type CallL
 import { createReplayVideoRuntime, type ReplayVideoController } from '../../replay-video';
 import { mintReplayCommandId } from '../../replay-entry';
 import { createAnalysisLandingInbox, type AnalysisLandingInbox } from './analysis-landing';
-import { createPreparedReplayInbox, type PreparedReplayInbox } from './prepared-replay';
+import { createPreparedReplayInbox, type PreparedReplayInbox, type PreparedReplayTarget } from './prepared-replay';
 
 /**
  * The three frozen promoted-act authorities, as ONE value.
@@ -221,7 +223,7 @@ export type SessionOrigin = 'NEW' | 'OPENED' | 'RESUMED';
  */
 export type IntegrationSwitchTarget =
   | Exclude<ConversationSwitchTarget, { readonly kind: 'OPEN' }>
-  | (Extract<ConversationSwitchTarget, { readonly kind: 'OPEN' }> & { readonly replay?: { readonly firstTurnId: string; readonly lastTurnId: string } });
+  | (Extract<ConversationSwitchTarget, { readonly kind: 'OPEN' }> & { readonly replay?: PreparedReplayTarget });
 
 /** Everything bound to one runtime generation. Replaced as a whole, never field by field. */
 export interface IntegrationSessionRuntime {
@@ -393,6 +395,8 @@ export interface IntegrationSessionRuntime {
    */
   readonly attention: ActivityAttentionController;
   readonly activityFeed: ActivityFeedController;
+  /** R3 WP5: the reader's waiting reminders, on the same Activity transport. */
+  readonly reminders: RemindersController;
   readonly activityPreferences: ActivityPreferencesController;
   /** A3-02 — this installation's OS permission and registration, for this identity. */
   readonly push: PushController;
@@ -628,6 +632,7 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
     session.introductionShares.retire();
     session.attention.retire();
     session.activityFeed.retire();
+    session.reminders.retire();
     session.activityPreferences.retire();
     session.push.retire();
     session.sharedWorld.retire();
@@ -885,6 +890,7 @@ export function createIntegrationRuntime(options: IntegrationRuntimeOptions = {}
       attention: createActivityAttentionController({ transport: activity, foreground: entry.foreground, isCurrent,
         call: () => (call.getState().stage === 'IDLE' || call.getState().stage === 'PREPARING' ? { kind: 'NO_CALL_KNOWN' } : { kind: 'ACTIVE' }) }),
       activityFeed: createActivityFeedController({ transport: activity, isCurrent, onAttentionChanged: () => built.attention.refresh() }),
+      reminders: createRemindersController({ transport: activity, isCurrent }),
       activityPreferences: createActivityPreferencesController({ transport: activity, isCurrent }),
       push,
       notificationEntries,

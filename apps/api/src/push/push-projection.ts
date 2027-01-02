@@ -1,5 +1,6 @@
 import { lockSubjectOf } from '../activity/activity-decision';
 import { INTERRUPTION_FRESHNESS_MS, type ActivityCategory, type DisclosureLevel, type LockSubject } from '../activity/activity.types';
+import { REMINDER_COPY } from '../reminders/reminders.copy';
 import type { ClaimedItem, PlatformMessage, PushChannelId, PushLocale } from './push.types';
 
 /**
@@ -83,7 +84,10 @@ export function projectForPlatform(item: ClaimedItem, level: DisclosureLevel, lo
     body = LOCK_SCREEN_COPY.generic[subject][locale];
   } else {
     title = pick({ ar: item.context_label_ar, en: item.context_label_en }, locale) ?? LOCK_SCREEN_COPY.title[subject][locale];
-    const sentence = pick({ ar: item.body_ar, en: item.body_en }, locale);
+    // R3 WP5: a reminder's sentence is the person's own words, so at L2 it says that it is time (or when it was due, if late), not what for.
+    const sentence = subject === 'REMINDERS' && level === 'L2'
+      ? pick({ ar: item.secondary_ar, en: item.secondary_en }, locale) ?? REMINDER_COPY.due[locale]
+      : pick({ ar: item.body_ar, en: item.body_en }, locale);
     // A producer's sentence is required by 0136; if it were ever absent, the generic line is the safe fallback.
     body = sentence ?? LOCK_SCREEN_COPY.generic[subject][locale];
     if (level === 'L3') {

@@ -15,10 +15,9 @@ import { proveM4aAudioDuration } from './m4a-audio-duration';
  *
  * The container is exactly the S8B-03 recording format (AAC-LC, one channel, 16 kHz, about 32 kbps, moov before mdat).
  * Android's software AAC path (MPEG4Writer) gives the FIRST sample the encoder's start offset: stts = [1 × 1792] then
- * n × 1024. Contract v1.2 §4.6.2 step 4 requires every delta but the last to be 1024, so the CP1 prover refuses these
- * files AUDIO_CONTAINER_INCONSISTENT — a true device recording that the approved rule does not accept. That is the open
- * residue QAN-BL-VOICE-03 (S8B-03 record §12): this spec pins the current truth; the controlled amendment that decides
- * it flips the verdict expected here. The Product Owner's phone (HONOR) wrote 1024 throughout and its files were PROVEN.
+ * n × 1024. Contract v1.2 §4.6.2 step 4 required every delta but the last to be 1024, so these files were refused
+ * (QAN-BL-VOICE-03, S8B-03 record §12). R3 WP6 amended it: the first frame alone, in an entry of its own, may be longer, under
+ * two frames, and its ticks are counted as stated. The Product Owner's phone (HONOR) wrote 1024 throughout and its files were PROVEN.
  */
 // Binary fixtures live outside src/: every file under apps/api/src is TypeScript source (the HIM authority scan).
 const FIXTURES = join(__dirname, '../../../fixtures/voice-m4a');
@@ -95,9 +94,9 @@ describe('S8B-03 device-recorded M4A fixtures (B5)', () => {
     expect(bitsPerSecond).toBeLessThan(36_000);
   });
 
-  it.each(DEVICE_FILES)('$file: the CP1 prover refuses it under contract §4.6.2 step 4 (QAN-BL-VOICE-03, open)', async ({ file }) => {
+  it.each(DEVICE_FILES)('$file: its length is proved exactly, its first frame longer by the priming (QAN-BL-VOICE-03)', async ({ file, ms, frames }) => {
     const bytes = readFileSync(join(FIXTURES, file));
     const proof = await proveM4aAudioDuration(async (offset, length) => bytes.subarray(offset, offset + length), bytes.length);
-    expect(proof).toEqual({ kind: 'REJECTED', rejection: 'AUDIO_CONTAINER_INCONSISTENT' });
+    expect(proof).toMatchObject({ durationMs: ms, sampleRate: 16_000, frames });
   });
 });

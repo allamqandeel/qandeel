@@ -5,15 +5,15 @@
  *
  * As for the analysis landing (analysis-landing.ts), a switch retires the whole session generation, so the part is held
  * here, app-level, keyed by the Session it belongs to. The opened composition takes it once and opens it through the
- * Replay entry's own prepared opening, where the server orders the two ends and checks everything again; a part for
- * another Session is never taken, a failed switch drops it, and sign-out drops it. The two ends are turn ids the SERVER
+ * Replay entry's own prepared opening, where the server checks everything again; a part for
+ * another Session is never taken, a failed switch drops it, and sign-out drops it. The ends of its parts are turn ids the SERVER
  * resolved when the reply was prepared - never the model's words.
  */
-export interface PreparedReplay {
-  readonly sessionId: string;
-  readonly firstTurnId: string;
-  readonly lastTurnId: string;
-}
+import type { ReplayPartEnds } from '../../runtime-entry';
+
+/** What is opened there: the parts a reply prepared, or (R3 WP6) the whole conversation from one Session Position. */
+export type PreparedReplayTarget = { readonly parts: readonly ReplayPartEnds[] } | { readonly startAt: number };
+export type PreparedReplay = { readonly sessionId: string } & PreparedReplayTarget;
 
 export interface PreparedReplayInbox {
   put(part: PreparedReplay): void;

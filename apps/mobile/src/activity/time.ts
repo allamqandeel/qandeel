@@ -38,6 +38,16 @@ export function rowTime(instant: string, language: ChromeLanguage, now: number):
   }
 }
 
+/** When a waiting reminder is due, on this phone's clock: the weekday, the day and month, and the clock time. */
+export function reminderTime(instant: string, language: ChromeLanguage): string {
+  try {
+    const day = new Intl.DateTimeFormat(tag(language), { weekday: 'long', day: 'numeric', month: 'long', ...(new Date(instant).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }).format(new Date(instant));
+    return `${day} · ${clockTime(instant, language)}`;
+  } catch {
+    return `${instant.slice(0, 10)} · ${clockTime(instant, language)}`;
+  }
+}
+
 /** A device-local end moment within the next week: the weekday and clock time ("Thu 14:00"). */
 export function weekTime(instant: string | number, language: ChromeLanguage): string {
   try {

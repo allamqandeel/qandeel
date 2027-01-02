@@ -96,6 +96,10 @@ const mr01Applied = async () => (await rows('SELECT to_regprocedure($1) IS NOT N
 // their posture) - and ONE private helper no role executes (the reliance rule). It RETIRES the moment reads v1..v3: no
 // application role reaches their wrappers or their definers, so v4 is the only moment read a client has. Every other rule
 // below still holds for them; only who may execute them changed. Previously: 0211's set was the last.
+// R3 WP6 (0342, `QAN-BL-REPLAY-SEL-01`, 2027-01-01; a declared re-anchor): the open of several parts and the check of their shape.
+const PARTS_DEFINERS = ['replay_private.open_my_replay_selection_v2(uuid,uuid,uuid,jsonb)'];
+const PARTS_HELPERS = ['replay_private.parts_valid_v1(jsonb)'];
+const partsApplied = async () => (await rows('SELECT to_regprocedure($1) IS NOT NULL AS applied', [PARTS_DEFINERS[0]]))[0].applied;
 const SZR_DEFINERS = ['replay_private.read_my_replay_moment_analysis_v4(uuid,uuid,integer)'];
 const SZR_HELPERS = ['replay_private.reading_evidence_at_v1(uuid,uuid,integer,uuid,jsonb,jsonb)'];
 const szrApplied = async () => (await rows('SELECT to_regprocedure($1) IS NOT NULL AS applied', [SZR_DEFINERS[0]]))[0].applied;
@@ -229,10 +233,11 @@ async function verifyPosture(report) {
                               FROM pg_proc pr JOIN pg_namespace n ON n.oid = pr.pronamespace WHERE n.nspname = 'replay_private'`);
     const dist01 = await dist01Applied();
     const rr01 = await rr01Applied();
+    const parts = await partsApplied();
     const szr = await szrApplied();
     const definers = [...PRIVATE_DEFINERS, ...((await g1Applied()) ? G1_DEFINERS : []), ...(dist01 ? DIST01_DEFINERS : []),
-      ...(rr01 ? RR01_DEFINERS : []), ...((await mr01Applied()) ? MR01_DEFINERS : []), ...(szr ? SZR_DEFINERS : [])];
-    const helpers = 6 + (dist01 ? DIST01_HELPERS.length : 0) + (rr01 ? RR01_HELPERS.length : 0) + (szr ? SZR_HELPERS.length : 0);
+      ...(rr01 ? RR01_DEFINERS : []), ...((await mr01Applied()) ? MR01_DEFINERS : []), ...(szr ? SZR_DEFINERS : []), ...(parts ? PARTS_DEFINERS : [])];
+    const helpers = 6 + (dist01 ? DIST01_HELPERS.length : 0) + (rr01 ? RR01_HELPERS.length : 0) + (szr ? SZR_HELPERS.length : 0) + (parts ? PARTS_HELPERS.length : 0);
     assert.equal(fns.length, definers.length + helpers,
       'A02 the private schema holds exactly the eleven definers (and 0207’s four, G-1; 0208’s two, REPLAY-DIST-01; 0209’s two, REPLAY-RECOVERY-01; 0211’s one, MAP-RECOVERY-01; 0212’s one, SEMANTIC-ZOOM-RICHNESS-01) and six helpers (and 0208’s one; 0209’s one; 0212’s one)');
     if (dist01) for (const fn of DIST01_HELPERS) assert.ok(fns.some((x) => x.sig === fn), `A02 0208's helper is exactly ${fn}`);
@@ -250,7 +255,7 @@ async function verifyPosture(report) {
       assert.equal(await rt.canExecute('authenticated', fn), await authenticatedReaches(fn),
         `A02 authenticated executes ${fn} (the INVOKER wrapper runs as it), unless 0209 or 0212 retired it`);
     }
-    for (const fn of [...NOBODY, ...(dist01 ? DIST01_HELPERS : []), ...(rr01 ? RR01_HELPERS : []), ...(szr ? SZR_HELPERS : [])]) {
+    for (const fn of [...NOBODY, ...(dist01 ? DIST01_HELPERS : []), ...(rr01 ? RR01_HELPERS : []), ...(szr ? SZR_HELPERS : []), ...(parts ? PARTS_HELPERS : [])]) {
       for (const role of ['public', 'anon', 'authenticated', 'service_role']) assert.equal(await rt.canExecute(role, fn), false, `A02 ${role} must not execute ${fn}`);
     }
     const [{ usage }] = await rows("SELECT has_schema_privilege('service_role', 'replay_private', 'USAGE') usage");
@@ -263,7 +268,8 @@ async function verifyPosture(report) {
       ...((await dist01Applied()) ? DIST01_DEFINERS.map((fn) => fn.slice('replay_private.'.length, fn.indexOf('('))) : []),
       ...((await rr01Applied()) ? RR01_DEFINERS.map((fn) => fn.slice('replay_private.'.length, fn.indexOf('('))) : []),
       ...((await mr01Applied()) ? MR01_DEFINERS.map((fn) => fn.slice('replay_private.'.length, fn.indexOf('('))) : []),
-      ...((await szrApplied()) ? SZR_DEFINERS.map((fn) => fn.slice('replay_private.'.length, fn.indexOf('('))) : [])]);
+      ...((await szrApplied()) ? SZR_DEFINERS.map((fn) => fn.slice('replay_private.'.length, fn.indexOf('('))) : []),
+      ...((await partsApplied()) ? PARTS_DEFINERS.map((fn) => fn.slice('replay_private.'.length, fn.indexOf('('))) : [])]);
     const frozen = await rows(`SELECT pr.oid::regprocedure::text sig, pr.proname FROM pg_proc pr
                                  JOIN pg_namespace n ON n.oid = pr.pronamespace
                                 WHERE n.nspname = 'public' AND pr.proname ~ 'replay' AND pr.prokind = 'f'`);

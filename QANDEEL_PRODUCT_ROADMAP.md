@@ -80,7 +80,7 @@ stays a description of the code.
 
 - **Size:** long
 - **Scope:** the remaining core functions; integrity of knowledge, correction and forgetting; ambiguous approvals that could delete by mistake; correct activation of the approved architecture (§4); defects people feel; the core Map problems (§5) and the completion of COSMOS; how conversations open; the obligations restored from Future Improvements.
-- **State:** the [contract V2](docs/final-roadmap/ANDEEL_R3_EXECUTION_CONTRACT_v2.md) is [approved](docs/final-roadmap/ANDEEL_R3_V2_APPROVAL_AND_WP1_AUTHORIZATION_PO_DECISION_2026-12-30.md) and WP1 is [accepted conditionally](docs/final-roadmap/ANDEEL_R3_WP1_CONDITIONAL_CLOSURE_v1.md) and merged (pull request 454). The scope is [approved with amendments](docs/final-roadmap/ANDEEL_R3_SCOPE_APPROVAL_AND_WP0_AUTHORIZATION_PO_DECISION_2026-12-30.md) and the diagnosis WP0 is [delivered](docs/final-roadmap/ANDEEL_R3_WP0_DIAGNOSTIC_REPORT_v1.md). WP4-A (the unified foundation) is [approved with amendments](docs/final-roadmap/ANDEEL_R3_WP4A_CONTRACT_AUTHORIZATION_PO_DECISION_2026-12-31.md) and [conditionally closed as engineering](docs/final-roadmap/ANDEEL_R3_WP4A_CONDITIONAL_CLOSURE_AND_INTEGRATION_PO_DECISION_2026-12-31.md) and merged (pull request 455); an unintended forgetting still blocks release. WP3 is accepted conditionally as engineering and merged (pull request 456) ([record](docs/final-roadmap/ANDEEL_R3_WP3_CONVERSATIONS_AND_CONTINUITY_RECORD_v1.md)). WP2 (COSMOS at any size) is [conditionally accepted as engineering and merged](docs/final-roadmap/ANDEEL_R3_WP2_FINAL_MERGE_AND_WP4B_EXECUTION_PO_DECISION_2027-01-01.md) (pull request 457, `622556be`): shown up to 5,000 topics on HONOR, the live call passed on the iPhone simulator, 14 iPhone cases not tested, the final integrated acceptance pending ([record](docs/final-roadmap/ANDEEL_R3_WP2_CLOSURE_REPORT_v1.md)). WP4-B (with the cost of long conversations, `ECON-02`) is [approved with amendments](docs/final-roadmap/ANDEEL_R3_WP3_MERGE_WP2_INTEGRATION_AND_WP4B_AUTHORIZATION_PO_DECISION_2026-12-31.md) and is accepted conditionally as engineering on 2027-01-01 ([decision](docs/final-roadmap/ANDEEL_R3_WP4B_CONDITIONAL_CLOSURE_AND_INTEGRATION_PO_DECISION_2027-01-01.md); one paid check, USD 0.3505 of 0.42; formal cognitive acceptance NOT MET, it belongs to R4), and its integration is authorized up to a pull request; the merge needs its own approval ([final report and recommendation](docs/final-roadmap/ANDEEL_R3_WP4B_FINAL_REPORT_AND_CLOSURE_RECOMMENDATION_v1.md), [contract](docs/final-roadmap/ANDEEL_R3_WP4B_CONTRACT_PROPOSAL_v1.md), [free results](docs/final-roadmap/ANDEEL_R3_WP4B_FREE_RESULTS_AND_PAID_CHECK_RECOMMENDATION_v1.md)). Then WP6, WP5, WP7. The decision of 2026-12-30 names this step "Functional Corrections & COSMOS Completion"; the title here changes with its first package.
+- **State:** the [contract V2](docs/final-roadmap/ANDEEL_R3_EXECUTION_CONTRACT_v2.md) is [approved](docs/final-roadmap/ANDEEL_R3_V2_APPROVAL_AND_WP1_AUTHORIZATION_PO_DECISION_2026-12-30.md) and WP1 is [accepted conditionally](docs/final-roadmap/ANDEEL_R3_WP1_CONDITIONAL_CLOSURE_v1.md) and merged (pull request 454). The scope is [approved with amendments](docs/final-roadmap/ANDEEL_R3_SCOPE_APPROVAL_AND_WP0_AUTHORIZATION_PO_DECISION_2026-12-30.md) and the diagnosis WP0 is [delivered](docs/final-roadmap/ANDEEL_R3_WP0_DIAGNOSTIC_REPORT_v1.md). WP4-A (the unified foundation) is [approved with amendments](docs/final-roadmap/ANDEEL_R3_WP4A_CONTRACT_AUTHORIZATION_PO_DECISION_2026-12-31.md) and [conditionally closed as engineering](docs/final-roadmap/ANDEEL_R3_WP4A_CONDITIONAL_CLOSURE_AND_INTEGRATION_PO_DECISION_2026-12-31.md) and merged (pull request 455); an unintended forgetting still blocks release. WP3 is accepted conditionally as engineering and merged (pull request 456) ([record](docs/final-roadmap/ANDEEL_R3_WP3_CONVERSATIONS_AND_CONTINUITY_RECORD_v1.md)). WP2 (COSMOS at any size) is [conditionally accepted as engineering and merged](docs/final-roadmap/ANDEEL_R3_WP2_FINAL_MERGE_AND_WP4B_EXECUTION_PO_DECISION_2027-01-01.md) (pull request 457, `622556be`): shown up to 5,000 topics on HONOR, the live call passed on the iPhone simulator, 14 iPhone cases not tested, the final integrated acceptance pending ([record](docs/final-roadmap/ANDEEL_R3_WP2_CLOSURE_REPORT_v1.md)). WP4-B (with the cost of long conversations, `ECON-02`) is [approved with amendments](docs/final-roadmap/ANDEEL_R3_WP3_MERGE_WP2_INTEGRATION_AND_WP4B_AUTHORIZATION_PO_DECISION_2026-12-31.md) and is accepted conditionally as engineering on 2027-01-01 ([decision](docs/final-roadmap/ANDEEL_R3_WP4B_CONDITIONAL_CLOSURE_AND_INTEGRATION_PO_DECISION_2027-01-01.md); one paid check, USD 0.3505 of 0.42; formal cognitive acceptance NOT MET, it belongs to R4), and is merged (pull request 458, `8ae8f4f5`) ([final report and recommendation](docs/final-roadmap/ANDEEL_R3_WP4B_FINAL_REPORT_AND_CLOSURE_RECOMMENDATION_v1.md), [contract](docs/final-roadmap/ANDEEL_R3_WP4B_CONTRACT_PROPOSAL_v1.md), [free results](docs/final-roadmap/ANDEEL_R3_WP4B_FREE_RESULTS_AND_PAID_CHECK_RECOMMENDATION_v1.md)). WP5 (reminders, `0340` and `0341`) is **accepted conditionally as engineering** ([decision](docs/final-roadmap/ANDEEL_R3_WP5_CONDITIONAL_ACCEPTANCE_AND_WP6_AUTHORIZATION_PO_DECISION_2027-01-01.md), [record](docs/final-roadmap/ANDEEL_R3_WP5_REMINDERS_RECORD_v1.md)), and so is WP6 (Replay and recordings, `0342`, [record](docs/final-roadmap/ANDEEL_R3_WP6_REPLAY_RECORD_v1.md)); they go to `main` in [one pull request](docs/final-roadmap/ANDEEL_R3_WP5_WP6_FINAL_ACCEPTANCE_AND_COMBINED_PR_PO_DECISION_2027-01-01.md), whose merge needs its own approval. Then WP7. The decision of 2026-12-30 names this step "Functional Corrections & COSMOS Completion"; the title here changes with its first package.
 - **Complete when:** every item below is closed on evidence, and the running app is proven to use the one approved path.
 - **Backlog items (26).** Release blockers: `CI-04`, `CI-12`, `MOB-01`, `INTEL-22`, `INTEL-47`, `INTEL-52`, `VOICE-24`, `INTEL-55`, `INTEL-53`, `CONV-01`. Others: `VIS-01`, `NOTIF-03`, `VOICE-03`, `MOB-02`, `VIS-04`, `AI-10`, `VIS-06`, `MOB-07`, `INTEL-38`, `INTEL-42`, `INTEL-44`, `INTEL-46`, `CONV-02`, `INTEL-54`, `REPLAY-SEL-01`, `NAV-07`.
 
@@ -114,7 +114,7 @@ stays a description of the code.
 - **Scope:** control of data, deletion, export, reporting, blocking and protection in every World.
 - **Can start when:** the World each part touches is stable.
 - **Complete when:** each right works across all Worlds, with proof of erasure.
-- **Backlog items (7).** Release blockers: `PRIV-05`, `PROD-09`, `SAFE-01`, `PRIV-07`. Others: `PRIV-01`, `NOTIF-04`, `INTEL-02`.
+- **Backlog items (8).** Release blockers: `PRIV-05`, `PRIV-09` (deleting a call, sound and words), `PROD-09`, `SAFE-01`, `PRIV-07`. Others: `PRIV-01`, `NOTIF-04`, `INTEL-02`.
 
 ### R8a — Shared World Completion
 
@@ -122,6 +122,7 @@ stays a description of the code.
 - **Scope:** Shared World in full: social understanding, shared knowledge, privacy, attribution, functions and journeys, with the restored obligations. Earlier attribution results are neither current measurements nor proof.
 - **Can start when:** R4 is accepted.
 - **Complete when:** every approved Shared function is active and qualified, the current model is measured, and the Product Owner accepts the capability (§8).
+- **Replay:** one informed consent for each Replay and every declared use ([amendment](docs/canonical-authority/connected-worlds-v2/architecture/ANDEEL_SHARED_REPLAY_UNIFIED_CONSENT_AND_INTRODUCTION_EXCLUSION_CONTROLLED_AMENDMENT_v1.0.md)).
 - **Backlog items (10).** Release blockers: `ACCT-01`, `NAV-03`, `SHARED-02`, `SHARED-01`. Others: `CW-05`, `CW-07`, `AI-08`, `CW-09`, `CW-10`, `ACCT-04`.
 
 ### R8b — Public World & Replay Publishing Completion
@@ -130,7 +131,7 @@ stays a description of the code.
 - **Scope:** Public World in full: publishing, discussion, topics and how they grow, managing, withdrawing and deleting content, and Replay publishing under §6.
 - **Can start when:** R4 is accepted; safety and reporting parts of R7 are ready.
 - **Complete when:** every approved Public function is active and qualified, the Replay gate in §6 passes, and the Product Owner accepts the capability (§8).
-- **Backlog items (11).** Release blockers: `PUB-REV-01`, `REPLAY-S9-01`, `PUB-ERASE-01`, `PUB-EXP-01`. Others: `CW-04`, `BRAND-04`, `PUB-LENS-01`, `PUB-VOICE-01`, `NAV-06`, `NOTIF-06`, `PUB-LANG-01`.
+- **Backlog items (12).** Release blockers: `PUB-REV-01`, `REPLAY-S9-01`, `REPLAY-SEL-02` (sharing chosen parts), `PUB-ERASE-01`, `PUB-EXP-01`. Others: `CW-04`, `BRAND-04`, `PUB-LENS-01`, `PUB-VOICE-01`, `NAV-06`, `NOTIF-06`, `PUB-LANG-01`.
 
 ### R8c — Matching & Introductions Completion
 
@@ -138,7 +139,8 @@ stays a description of the code.
 - **Scope:** Matching and Introductions in full: enough understanding, readiness, fit, consent, privacy and the whole journey.
 - **Can start when:** R4 is accepted. `MATCH-04` and R5's consent texts come first.
 - **Complete when:** the whole service is active and qualified, matching itself is proven good and not only its journey, and the Product Owner accepts the capability (§8). ANDEEL does not launch without it.
-- **Backlog items (6).** Release blockers: `MATCH-03`, `MATCH-04`, `MATCH-09`, `MATCH-08`. Others: `LAUNCH-05`, `PROD-10`.
+- **Backlog items (7).** Release blockers: `MATCH-03`, `MATCH-04`, `MATCH-09`, `MATCH-08`, `REPLAY-INTRO-01`. Others: `LAUNCH-05`, `PROD-10`.
+- **Replay:** none in an Introduction and none of its material later; permanent.
 
 ### R9a — AI Economy & Cost Audit
 
@@ -159,7 +161,7 @@ stays a description of the code.
 ### R10 — Capacity, Performance & Reliability
 
 - **Size:** long, with external dependencies
-- **Scope:** capacity, speed and stability on production infrastructure, by an ascending plan. **The target of 1,000 simultaneous calls stands** (GCR-01, Project Map §5). An economical capacity mechanism and operating limits are proposed before any large paid test.
+- **Scope:** capacity, speed and stability on production infrastructure, by an ascending plan. **The target of 1,000 simultaneous calls stands** (GCR-01, Project Map §5). An economical capacity mechanism and operating limits are proposed before any large paid test. The limit of 100 parts in a Replay is measured and set here ([decision](docs/final-roadmap/ANDEEL_R3_WP5_WP6_PROTECTION_LIMITS_AND_INTEGRATION_PO_DECISION_2027-01-01.md)).
 - **Can start when:** R6 is running; provider capacity requests may start now.
 - **Complete when:** the approved tier is proven with real providers, not with stand-ins alone.
 - **Backlog items (4).** Release blockers: `VOICE-07`, `CAP-01`. Others: `PROD-05`, `INTEL-51`.
@@ -246,7 +248,8 @@ permissions; publication in the idea cluster the person chooses, with no public 
 person's Worlds; erasure of all Replay, distribution and publication data with the account; every right in
 `REPLAY-DIST-01`; no Replay-only restriction, extra approval or hidden content without a new decision; Replay resources kept
 apart from live calls, which have priority; Replay in the one Credit balance; selection as approved, including leaving out a
-part and joining separate parts (`REPLAY-SEL-01`, R3).
+part and joining separate parts (`REPLAY-SEL-01`, R3), and sharing them safely (`REPLAY-SEL-02`, R8b, before launch). In a Shared World one
+informed consent covers every declared use; a newer decision than the addendum ([2027-01-01](docs/final-roadmap/ANDEEL_R3_WP5_WP6_ACCEPTANCE_REPLAY_CONSENT_AND_INTRODUCTION_PO_DECISION_2027-01-01.md)).
 
 **Gate.** None of these may regress: original voices, visual analysis and historical topic names; video quality and sync;
 save, share and publish; viewing a published video and withdrawing it; account erasure; privacy and permissions; live-call
@@ -272,7 +275,7 @@ priority. A regression blocks R8b and R12 until it is fixed or the Product Owner
 | R12 | everything, E1 last | closed-test plan |
 
 **Limits on parallel work.** Two streams never change the same code in conflict. One stream at a time holds the next
-migration number, now `0333` (`0326` is R3 WP4-A, `0327` R3 WP3, `0328` R3 WP2). One stream at a time edits the governing documents. Any two of R8a, R8b and R8c run together
+migration number, now `0343` (`0326` is R3 WP4-A, `0327` R3 WP3, `0328` R3 WP2, `0329` to `0332` WP4-B, `0340` and `0341` WP5, `0342` WP6). One stream at a time edits the governing documents. Any two of R8a, R8b and R8c run together
 only if their contracts show separate files.
 
 ---

@@ -38,6 +38,7 @@ import pg from 'pg';
 import { createPersonalReplayRuntime, runVerifier } from './replay-personal-verifier-support.mjs';
 import { createScenarioReport } from './verifier-scenarios.mjs';
 import { fixtureCall } from './live-call-0189-anchor.mjs';
+import { withoutPartRefusal0342 } from './replay-parts-0342-anchor.mjs';
 
 const POOL = 'qandeel_replay_media';
 const GATE = 'REPLAY_AUDIO_DISTRIBUTION';
@@ -1352,10 +1353,13 @@ runVerifier('0208', async (setStage) => {
   setStage('catalogue');
   await verifyCatalogue(report);
   setStage('behaviour');
+  const restore0342 = await withoutPartRefusal0342(q, rows); // R3 WP6 (0342, `QAN-BL-REPLAY-SEL-01`, 2027-01-01; a declared re-anchor)
   await verifyBehaviour(report);
   setStage('concurrency');
   progress.scenario = 'concurrency';
   await verifyConcurrency(report);
+  await owner();
+  await restore0342();
   setStage('after');
   await report.section('T-DB-12 after every scenario: the seams are 0208\'s, both gates closed, nothing left behind', async () => {
     await owner();

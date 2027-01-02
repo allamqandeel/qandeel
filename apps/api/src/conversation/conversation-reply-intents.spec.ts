@@ -19,6 +19,8 @@ import { InteractionPreferencesService } from '../interaction-preferences/intera
 import type { InteractionPreferencesRepository } from '../interaction-preferences/interaction-preferences.repository';
 import { SAFETY_HUMOUR_SUSPENSION_LINE } from '../interaction-preferences/interaction-preference-guidance';
 import { capabilityStates, CAPABILITY_CONTAINER } from '../capabilities/andeel-capability-catalogue';
+import { REMINDER_COPY } from '../reminders/reminders.copy';
+import { RemindersService } from '../reminders/reminders.service';
 import type { ReplyIntentsService } from '../reply-intents/reply-intents.service';
 import { ProviderDisclosureGateService } from '../cognition/provider-disclosure.service';
 import { PROVIDER_NOT_COVERED } from '../model-router/cognitive-provider-binding';
@@ -45,6 +47,7 @@ describe('RECOVERY-01 Task 9 — the orchestrator separates and records what a r
   let orchestrator: ConversationOrchestratorService;
   let build: (disclosure?: ProviderDisclosureGateService) => ConversationOrchestratorService;
   let replyIntents: { capabilities: jest.Mock; record: jest.Mock };
+  const remind = jest.fn();
 
   const dispatched = (): ModelRouterRequest => router.generate.mock.calls[0][0] as ModelRouterRequest;
   const decide = (decision: Partial<SafetyResponseGateResult>) => safety.evaluate.mockReturnValue({ category: 'NONE', disposition: 'ALLOW', ...decision });
@@ -79,6 +82,7 @@ describe('RECOVERY-01 Task 9 — the orchestrator separates and records what a r
       repository, contextBuilder, safety as unknown as SafetyResponseGate,
       personalReplyRequest({ telemetry, correlation, disclosure, knowledge: { supply: async () => knowledge } }),
       router, correlation, telemetry, memoryControl as never, preferences, undefined, undefined, replyIntents as unknown as ReplyIntentsService,
+      undefined, new RemindersService({ rpc: remind } as never, {} as never, telemetry),
     );
     orchestrator = build();
   });
@@ -95,7 +99,7 @@ describe('RECOVERY-01 Task 9 — the orchestrator separates and records what a r
     expect(guidance.startsWith(PERSONAL_IDENTITY)).toBe(true);
     expect(guidance).toContain(`<${CAPABILITY_CONTAINER}>`);
     // Amendments record 4: what is available to this person is described with its actions; everything else has one compact line and no action.
-    expect(guidance).toContain('For this person now — AVAILABLE: CONVERSATION, MY_WORLD, UNDERSTANDING, MEMORY, PREFERENCES, SHARED_WORLD, REPLAY, VIDEO_EXPORT; NOT_AVAILABLE: VOICE_NOTES, LIVE_CALL, PUBLIC_WORLD, INTRODUCTIONS;');
+    expect(guidance).toContain('For this person now — AVAILABLE: CONVERSATION, REMINDERS, MY_WORLD, UNDERSTANDING, MEMORY, PREFERENCES, SHARED_WORLD, REPLAY, VIDEO_EXPORT; NOT_AVAILABLE: VOICE_NOTES, LIVE_CALL, PUBLIC_WORLD, INTRODUCTIONS;');
     // The topics the conversation holds are facts of the moment, never part of the stable instructions.
     expect(guidance).not.toContain('مشروع التطبيق');
     expect(dispatched().personalReply!.moment.topics).toEqual(['مشروع التطبيق']);
@@ -115,6 +119,24 @@ describe('RECOVERY-01 Task 9 — the orchestrator separates and records what a r
     expect(intents).toEqual({ action: { kind: 'OPEN_MY_WORLD', fields: {} }, preferences: [{ field: 'HUMOUR', value: 'DECLINED', said: 'من غير هزار' }] });
     expect(replyIntents.record.mock.invocationCallOrder[0]).toBeGreaterThan(repository.finalizeTurn.mock.invocationCallOrder[0]);
     expect(result).toMatchObject({ replyIntents: { action: { kind: 'OPEN_MY_WORLD', state: 'PROPOSED' } } });
+  });
+
+  it('R3 WP5: a reminder is carried out before the reply is stored, and the reply claims it only when it was', async () => {
+    const SET = '[[rem:SET | at: 2027-01-02 09:00 | what: أكلّم العيادة]]\nتمام، هفكّرك بكرة الساعة تسعة.';
+    remind.mockReset().mockResolvedValueOnce('APPLIED');
+    reply(SET);
+    await orchestrator.orchestrate('token', 'user', turnOf('فكّرني بكرة ٩ أكلّم العيادة'), { timeZone: 'Africa/Cairo' });
+    expect(finalizedContent()).toBe('تمام، هفكّرك بكرة الساعة تسعة.');
+    expect(remind).toHaveBeenCalledWith('server_apply_reminders_v1', expect.objectContaining({ p_source_turn_id: TURN, p_time_zone: 'Africa/Cairo' }));
+    expect(remind.mock.invocationCallOrder[0]).toBeLessThan(repository.finalizeTurn.mock.invocationCallOrder[0]!);
+    expect(router.generate).toHaveBeenCalledTimes(1);
+    for (const [content, answer] of [[SET, 'PAST'], [SET.split('\n')[0]!, 'NOT_NOW']] as const) {
+      repository.finalizeTurn.mockClear();
+      remind.mockResolvedValueOnce(answer);
+      reply(content);
+      await orchestrator.orchestrate('token', 'user', turnOf('فكّرني'), { timeZone: 'Africa/Cairo' });
+      expect(finalizedContent()).toBe(answer === 'PAST' ? REMINDER_COPY.past.ar : REMINDER_COPY.failed.ar);
+    }
   });
 
   it('a Safety GUIDED turn says so to the recorder (which acts on nothing), and its guidance offers no action', async () => {

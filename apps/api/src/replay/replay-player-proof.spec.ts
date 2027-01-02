@@ -57,6 +57,8 @@ const text = (value: unknown) => String(value);
 
 /** A repository whose ONE method answers exactly what the database answered, and only for exactly those arguments. */
 function repositoryFor(step: CapturedStep): ReplayRepository {
+  // Captured through 0209's V1 (whole: a null call, first and last). Since 0342 the service names the parts, and V1 is V2 with one
+  // part; the whole conversation names none either way.
   const answering = (method: string, expected: readonly unknown[]) => async (_token: string, ...args: unknown[]) => {
     expect({ method, args }).toEqual({ method, args: expected });
     return step.rows;
@@ -74,7 +76,7 @@ function repositoryFor(step: CapturedStep): ReplayRepository {
     'public.read_my_replay_version_v1': 'version',
   }[step.fn];
   if (name === undefined) throw new Error(`an unmapped step: ${step.fn}`);
-  repository[name] = answering(name, step.args);
+  repository[name] = answering(name, name === 'open' ? [...step.args.slice(0, 3), null] : step.args);
   return repository as unknown as ReplayRepository;
 }
 

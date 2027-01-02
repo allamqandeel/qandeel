@@ -154,7 +154,10 @@ async function prove(read: M4aRangeReader, byteSize: number) {
     const sampleCount = buffer.readUInt32BE(at);
     const delta = buffer.readUInt32BE(at + 4);
     const last = i === sttsCount - 1;
-    if (last ? delta < 1 || delta > M4A_LIMITS.frameSamples : delta !== M4A_LIMITS.frameSamples) reject('AUDIO_CONTAINER_INCONSISTENT');
+    // `QAN-BL-VOICE-03`: Android's own recorder gives its FIRST frame, alone, the encoder's priming as well (1792 = 1024 + 768 as
+    // recorded), under two frames' worth. The ticks are counted exactly as the table states them; nothing is assumed.
+    const primed = i === 0 && !last && sampleCount === 1 && delta > M4A_LIMITS.frameSamples && delta < 2 * M4A_LIMITS.frameSamples;
+    if (!primed && (last ? delta < 1 || delta > M4A_LIMITS.frameSamples : delta !== M4A_LIMITS.frameSamples)) reject('AUDIO_CONTAINER_INCONSISTENT');
     frames += BigInt(sampleCount);
     ticks += BigInt(sampleCount) * BigInt(delta);
   }

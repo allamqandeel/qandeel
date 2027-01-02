@@ -46,6 +46,14 @@ describe('reply intent validators', () => {
     // Closure (R3a): a recent or topic part may cite the person's words that point to it (the 0233 writer grounds them).
     expect(validateActionProposal({ kind: 'REPLAY', fields: { part: 'recent', exchanges: '1', said: 'اللي لسه قايلينه' } }, all))
       .toEqual({ ok: true, proposal: { kind: 'REPLAY', params: { part: 'recent', exchanges: 1, said: 'اللي لسه قايلينه' } } });
+    // R3 WP6 (0342): a topic left out, a topic joined; where either changes nothing it is dropped, never a reason to refuse.
+    for (const [fields, params] of [
+      [{ part: 'whole', without: 'الصحة', said: 'من غير العيا' }, { part: 'whole', without: 'الصحة', said: 'من غير العيا' }],
+      [{ part: 'recent', exchanges: '4', without: 'الصحة', said: 'آخر أربعة' }, { part: 'recent', exchanges: 4, without: 'الصحة', said: 'آخر أربعة' }],
+      [{ part: 'topic', topic: 'الشغل', also: 'البيت', said: 'الشغل والبيت' }, { part: 'topic', topic: 'الشغل', also: 'البيت', said: 'الشغل والبيت' }],
+      [{ part: 'whole', also: 'البيت', said: 'x' }, { part: 'whole' }],
+      [{ part: 'choose', without: 'الصحة', also: 'البيت' }, { part: 'choose' }],
+    ] as const) expect(validateActionProposal({ kind: 'REPLAY', fields }, all)).toEqual({ ok: true, proposal: { kind: 'REPLAY', params } });
     expect(validateActionProposal({ kind: 'VIDEO_EXPORT', fields: { part: 'topic', topic: 'المرتب', said: 'الجزء بتاع الفلوس' } }, all))
       .toEqual({ ok: true, proposal: { kind: 'VIDEO_EXPORT', params: { part: 'topic', topic: 'المرتب', said: 'الجزء بتاع الفلوس' } } });
   });

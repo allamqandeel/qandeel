@@ -166,9 +166,10 @@ const DETECTORS = {
     for (const key of keys) {
       if (!['commandId', 'sessionId', '...named'].includes(key)) out.push(`a request body carries ${key}`);
     }
-    // What the open act names, beyond the command and the Session: a call, and the two ends of a part - nothing else.
+    // What the open act names, beyond the command and the Session: a call, and the parts chosen, each by its two ends - nothing
+    // else. R3 WP6 declared re-anchor (0342): a Replay may hold several parts.
     const named = [...code.matchAll(/(\w+): target\.\w+/gu)].map((m) => m[1]);
-    if (named.length === 0 || named.some((key) => !['callId', 'firstTurnId', 'lastTurnId'].includes(key))) out.push('the open act names only a call and the two ends of a part');
+    if (named.length === 0 || named.some((key) => !['callId', 'parts'].includes(key))) out.push('the open act names only a call and the parts chosen');
     if (!keys.has('...named')) out.push('the open act names what it opens');
     if (/userId|ownerId|user_id|owner_id|unitId|unit_id|sourceClass|source_class|Authorization/u.test(code)) out.push('the client sends no identity of its own');
     if (!/if \(exchange\.kind === 'NETWORK' \|\| exchange\.status >= 500\) return \{ kind: 'OUTCOME_UNKNOWN' \};/u.test(code)) out.push('an unreadable command answer is OUTCOME_UNKNOWN, never a guess');
@@ -183,7 +184,7 @@ const DETECTORS = {
     if (!/retry\(\) \{[\s\S]*?if \(attempt\.retrySame\) issue\(attempt\);/u.test(controller)) out.push('Try again re-issues the same command when its outcome is unknown');
     if (!/openWhole\(origin\) \{\s*if \(!live\(\) \|\| state\.status !== 'AVAILABLE' \|\| state\.command\?\.phase === 'OPENING'\) return;/u.test(controller)) out.push('no second attempt while one is opening');
     if (!/selection\.command\?\.phase === 'OPENING' \|\| selection\.range === null\) return;/u.test(controller)) out.push('no range that is not proven, and no second attempt while one is opening');
-    if (!/openNew\('PART', 'CONVERSATION', \{ kind: 'PART', firstTurnId: selection\.firstId, lastTurnId: selection\.lastId \}\)/u.test(controller)) out.push('a part is opened as exactly the reader\'s two ends (principle 5)');
+    if (!/openNew\('PART', 'CONVERSATION', \{ kind: 'PART', parts: selection\.range\.parts \}\)/u.test(controller)) out.push('exactly what the reader chose is opened (principle 5)');
     return out;
   },
 
@@ -287,7 +288,7 @@ const PLANTED = [
   ['an identity in a request body', 'clientViolations', edit('client', '', '{ commandId, sessionId, ...named }', '{ commandId, sessionId, userId, ...named }')],
   ['an identity named as what is opened', 'clientViolations', edit('client', '', '{ callId: target.callId }', '{ callId: target.callId, ownerId: target.callId }')],
   ['a new command id on retry', 'commandViolations', edit('entry', 'replay-entry-controller.ts', 'if (attempt.retrySame) issue(attempt);', 'if (attempt.retrySame) issue({ ...attempt, id: newId() });')],
-  ['a part extended past the reader\'s end', 'commandViolations', edit('entry', 'replay-entry-controller.ts', 'lastTurnId: selection.lastId }', 'lastTurnId: replyAfter(selection.lastId) }')],
+  ['a part extended past the reader\'s end', 'commandViolations', edit('entry', 'replay-entry-controller.ts', 'parts: selection.range.parts }', 'parts: selection.range.parts.map(replyAfter) }')],
   ['a second open while one is opening', 'commandViolations', edit('entry', 'replay-entry-controller.ts', "if (!live() || state.status !== 'AVAILABLE' || state.command?.phase === 'OPENING') return;", "if (!live() || state.status !== 'AVAILABLE') return;")],
   ['an entry outside the generation', 'wiringViolations', edit('runtime', '', 'session.replayEntry.retire();', '')],
   ['an entry in every world', 'wiringViolations', edit('depth', '', 'chromeEnd={onSignOut === undefined ? null : ', 'chromeEnd={')],

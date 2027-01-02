@@ -106,7 +106,7 @@ import { createPreparedWorldsController, GlobalSwitcher, globalSwitcherHeight, S
 import { createReplyActionController, ReplyActionLine, routeReplyAction, type ReplyActionTarget } from '../../reply-action';
 import { PublicWorldArea } from '../../public-world';
 import { PublicShareEntry, usePublicShareSelection } from '../../public-share';
-import { ReplayEntryControl, ReplayEntryMenu, ReplayNoticeLine, useReplaySelection } from '../../replay-entry';
+import { ReplayEntryControl, ReplayEntryMenu, ReplayNoticeLine, useReplaySelection, type ReplayEntryController } from '../../replay-entry';
 import { ReplayAnalysisEntry, ReplayPlayer, type ReplayPlayerVideo } from '../../replay-player';
 import { useReplayVideoEntry } from '../../replay-video';
 import type { DirectEntryDestination, ExportVoiceSet } from '../../runtime-entry';
@@ -159,6 +159,19 @@ export interface DepthCompositionProps {
   readonly onSwitchConversation?: (target: IntegrationSwitchTarget) => Promise<ConversationSwitchOutcome>;
 }
 
+/**
+ * R3 WP6: the Replay entry's one line over the Analysis, under its top band: a Replay asked for here that could not open was
+ * said only in the Conversation. Leaving the Analysis takes it away.
+ */
+function AnalysisReplayNotice({ controller, language, insets, top }: { readonly controller: ReplayEntryController; readonly language: ProductLocale['language']; readonly insets: { readonly left: number; readonly right: number }; readonly top: number }) {
+  useEffect(() => () => controller.dismissNotice(), [controller]);
+  return (
+    <View style={{ position: 'absolute', left: 0, right: 0, top }} pointerEvents="box-none">
+      <ReplayNoticeLine controller={controller} language={language} insets={insets} />
+    </View>
+  );
+}
+
 export function DepthComposition({ runtime, locale, insets, fontScale, envelope, onSignOut, onSwitchConversation }: DepthCompositionProps) {
   // The safe-area edges as numbers: T-11's inset type allows an absent edge, which is zero.
   const edges = useMemo(
@@ -168,6 +181,7 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
   // SEMANTIC-ZOOM-RICHNESS-01 CP-2 E-A: a conversation opened from a topic is composed in its analysis (the topic's landing
   // waits for it); every other opening lands in the Conversation, as before.
   const [depth, setDepth] = useState<WorldDepth>(() => (runtime.analysisLanding.peek(runtime.bundle.sessionId) !== null ? 'ANALYSIS' : LANDING_DEPTH));
+  const [openedAt] = useState(depth);
   const [leaving, setLeaving] = useState<WorldDepth | null>(null);
   // Focus follows the reader across the boundary only when THEY crossed it, never on first arrival.
   const [crossed, setCrossed] = useState(false);
@@ -684,16 +698,16 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
         setArea('PUBLIC_WORLD');
       },
       // The Replay opens in the player; its video is created there, by the reader, as for any Replay.
-      replay: (range, of) => {
-        if (range !== null && of.toLowerCase() !== sessionId.toLowerCase()) {
+      replay: (parts, of) => {
+        if (parts !== null && of.toLowerCase() !== sessionId.toLowerCase()) {
           // A part of another of the reader's conversations: opened there once it is composed (prepared-replay.ts).
-          void onSwitchConversation?.({ kind: 'OPEN', sessionId: of, replay: range });
+          void onSwitchConversation?.({ kind: 'OPEN', sessionId: of, replay: { parts } });
           return;
         }
         setArea('MY_WORLD');
         cross('CONVERSATION');
-        if (range === null) replayEntryOwner.openWhole('CONVERSATION');
-        else replayEntryOwner.openPrepared(range.firstTurnId, range.lastTurnId);
+        if (parts === null) replayEntryOwner.openWhole('CONVERSATION');
+        else replayEntryOwner.openPrepared(parts);
       },
       // A part the reply named that the server could not find exactly: the reader chooses it, in this conversation.
       choosePart: () => {
@@ -706,9 +720,12 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
     runtime.analysisLanding, onSwitchConversation, replayEntryOwner]);
   // v1.1: a prepared part of THIS conversation carried here by a switch, opened once (the server checks it again).
   useEffect(() => {
-    const part = runtime.preparedReplay.take(sessionId);
-    if (part !== null) replayEntryOwner.openPrepared(part.firstTurnId, part.lastTurnId);
-  }, [runtime.preparedReplay, sessionId, replayEntryOwner]);
+    const prepared = runtime.preparedReplay.take(sessionId);
+    if (prepared === null) return;
+    if ('parts' in prepared) replayEntryOwner.openPrepared(prepared.parts);
+    // R3 WP6: from a topic or its evidence, over the depth this conversation opened at (a topic's landing opens its analysis).
+    else replayEntryOwner.openFrom(openedAt, prepared.startAt);
+  }, [runtime.preparedReplay, sessionId, replayEntryOwner, openedAt]);
   const replyActionApi = runtime.replyActions ?? null;
   const replyActions = useMemo(() => (replyActionApi === null ? null : createReplyActionController({ api: replyActionApi, isCurrent: () => true })), [replyActionApi]);
   // The composition's current surfaces open what the server answered; bound after render, never read during it.
@@ -966,6 +983,8 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
               height: bandHeight,
             }}
           />
+          {/* R3 WP6: a Replay asked for here that did not open is said here, not only in the Conversation. */}
+          {current ? <AnalysisReplayNotice controller={runtime.replayEntry} language={locale.language} insets={edges} top={bandHeight} /> : null}
           {/* S8B-06 CP3 (P4-C3): the Analysis's call-line box, on the Dark family; the world is laid out above it. */}
           {callLive && callOwner !== null ? (
             <View testID="andeel-analysis-call-box" style={[styles.callBox, { paddingBottom: edges.bottom, paddingLeft: edges.left, paddingRight: edges.right }]} onLayout={(event) => setCallBoxHeight(event.nativeEvent.layout.height - edges.bottom)}>
@@ -1081,7 +1100,7 @@ export function DepthComposition({ runtime, locale, insets, fontScale, envelope,
             importantForAccessibility={settingsShown ? 'no-hide-descendants' : 'auto'}
             accessibilityElementsHidden={settingsShown}
           >
-            <ActivitySurface feed={runtime.activityFeed} attention={runtime.attention} language={locale.language} insets={edges} onBack={closeActivity} onOpenSettings={openNotificationSettings} onEnter={enter} />
+            <ActivitySurface feed={runtime.activityFeed} attention={runtime.attention} reminders={runtime.reminders} language={locale.language} insets={edges} onBack={closeActivity} onOpenSettings={openNotificationSettings} onEnter={enter} />
           </View>
         ) : null}
         {settingsShown && depth === 'CONVERSATION' && onSignOut !== undefined ? (
